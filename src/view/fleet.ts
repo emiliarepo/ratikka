@@ -6,7 +6,7 @@ import * as T from 'three'
 import {fleetFor} from '../tram/livery.js'
 import {createTram} from '../tram/index.js'
 import {loadOperatorMark} from '../tram/finishes.js'
-import {createLife,type Passenger} from '../life/index.js'
+import {createLife,type StreetPerson} from '../life/index.js'
 import {bodySections,type DutyRun} from '../core/duties.js'
 import {displayService} from '../core/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../core/session.js'
@@ -112,16 +112,24 @@ export class Fleet{
     return this.current
   }
   carriages:ReturnType<typeof createLife>
-  passengers:Passenger[]=[]
-  constructor(routes:Routes){
+  passengers:StreetPerson[]=[]
+  private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
+  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
+  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
     this.carriages=createLife()
-    // The street shadow map reuses old poses between updates. Moving riders
-    // would cross their own stale shadows inside the carriage.
+    // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
+  }
+  private detailed(route:Route,number:number,stock:Stock):Car{
+    const car=makeCar(route,'high',number,stock),release=this.join(car.group),{dispose}=car
+    return Object.assign(car,{dispose(){
+      release()
+      dispose()
+    }})
   }
   setRoute(key:string,number=638,stock:Stock='x54'){
     if(this.current?.stock===stock&&this.player.fleetNumber===number&&(stock!=='sm5'||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
@@ -129,7 +137,8 @@ export class Fleet{
       return
     }
     this.current?.dispose()
-    this.current=makeCar(this.routes[key],'high',number,stock)
+    this.riders=[]
+    this.current=this.detailed(this.routes[key],number,stock)
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
@@ -150,6 +159,28 @@ export class Fleet{
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
       people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit'})
+    }
+  }
+
+  /** Take over the people who stand in the player's tram, where they are now. */
+  board(people:readonly StreetPerson[]){
+    this.riders=people.map(p=>{
+      const spot=new T.Vector3(p.x,p.y,p.z),far=({group}:{group:T.Object3D})=>group.position.distanceToSquared(spot)
+      const body=this.player.sections.reduce((a,b)=>far(b)<far(a)?b:a).group
+      return {person:p,body,spot:body.worldToLocal(spot),turn:p.yaw-body.rotation.y}
+    })
+  }
+
+  /** Draw everybody inside the trams. Riders keep their place in a moving car,
+   * also in frames where the street stands still. */
+  drawRiders(ctx:Frame,eye:Position){
+    for(const {person,body,spot,turn} of this.riders){
+      const {x,y,z}=body.localToWorld(tmp.copy(spot))
+      this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn})
+    }
+    if(this.passengers.length||this.hadPassengers){
+      this.carriages.update({...ctx,eye,people:this.passengers,cars:[]})
+      this.hadPassengers=this.passengers.length>0
     }
   }
 
@@ -219,7 +250,8 @@ export class Fleet{
       let fresh=false
       if(!train){
         if((deferSpawn||spawned>=1)&&dist>110*110)continue
-        train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time,posed:false})
+        const car=detail==='high'?this.detailed(route,numberFor(entry),stock):makeCar(route,detail,numberFor(entry),stock)
+        train=Object.assign(car,{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
         fresh=true
@@ -249,10 +281,6 @@ export class Fleet{
       }
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,stock,train,pos,dist})
-    }
-    if(this.passengers.length||this.hadPassengers){
-      this.carriages.update({...ctx,eye:here,people:this.passengers,cars:[]})
-      this.hadPassengers=this.passengers.length>0
     }
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){

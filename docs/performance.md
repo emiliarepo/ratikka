@@ -7,7 +7,8 @@ Use this when the game stutters, loads slowly or runs out of memory, or before y
 - **Measure on a real GPU, one run at a time.** Keep the Mac idle and plugged in. GitHub runners give no useful frame times.
 - **Compare two builds in alternation.** Shader caches, heat and other apps move results more than most changes do.
 - **Look at the worst frames.** An average hides the stall a player feels.
-- A short drive says nothing about a phone. Memory, heat and long Safari journeys need a physical device.
+- A short drive says nothing about a phone. Memory, heat and long Safari journeys need a physical device. Touch mode in Chromium does not copy the memory limits of iOS.
+- **Browser counters miss memory.** JS heap plus backing storage leaves out Blobs, GPU allocations and the process itself.
 
 ## How the city streams
 
@@ -37,6 +38,12 @@ The gap between showing and dropping stops a small reversal from rebuilding ever
 
 The game saves the trip, stops the clock, clears input and suspends sound, then rebuilds from the scene. After 12 seconds it also offers a reload. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
 
+## Cab drives on a Mac
+
+Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
+
+One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
+
 ## Tools
 
 | Question | Command |
@@ -52,18 +59,9 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 
 In `traverse.py`, **gap** is the time between two frame callbacks, **raf** is the browser's own timestamp and **main** is our work inside the frame. None of them is GPU time. The train position follows the clock, so a stall skips metres.
 
-## What to improve next
+## Where the time goes
 
-Measured on the December 2026 build, mostly with other work on the machine, so compare rather than quote. "Touch" is desktop Chromium with the CPU slowed four times. In rough order of gain:
-
-1. **Startup download.** At 25 Mbit/s the menu takes 23 s, and the main thread is idle for 18 of them. The terrain in `horizon.rc` is about 20 MB, nearly half of what arrives before the menu. Split it out and shrink it in a bake. Startup also makes about 890 script requests. Bundling needs a build dependency and a deploy change.
-2. **Regional traffic map.** Desktop reads 6.5 MB of `kartta.rc` for road lines. Packing them under `ways` in `traffic.rc` removes that download, and the [game already reads them](region-traffic.md).
-3. **Shader compiles on first sight.** One Metro run on touch waited 1.4 s on a single shader. Try compiling ahead in parallel. Turning off `checkShaderErrors` only moves the wait.
-4. **Traffic on tram streets.** The controller runs on one frame in six, and that frame takes 6.3 ms on Mannerheimintie. Check fewer neighbours, or spread a tick over several frames. More cars wait on this.
-5. **Deep platforms build in one frame.** Kamppi takes about 126 ms on desktop. Build it in slices.
-6. **Tile streaming.** Touch frames peak at 82–90 ms on a fast run. `city.process` averages 1.6 ms a frame there.
-7. **Garbage.** Each frame allocates about 1 MB.
-8. **Simulation.** `Separation.update` is the largest part, about 0.4 ms a frame on desktop.
+Open work is in the [performance issues](https://github.com/emiliarepo/ratikka/issues?q=is%3Aopen+label%3Aperformance).
 
 Drawing calls inside Three.js take 34–39% of our work in a frame, simulation 17–25% and street life 9–20%.
 
@@ -71,6 +69,6 @@ Drawing calls inside Three.js take 34–39% of our work in a frame, simulation 1
 
 ## Known gaps
 
-- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [known issues](issues.md#visual-and-platform-work).
+- Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [#639](https://github.com/emiliarepo/ratikka/issues/639), the crash during a ride in [#636](https://github.com/emiliarepo/ratikka/issues/636).
 - The browser may omit GPU timers. Leave those frames out of GPU figures only.
 - Comparing the Three.js renderer with Godot and Rust is in [renderers](renderers.md).

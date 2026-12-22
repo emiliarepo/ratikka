@@ -1,5 +1,5 @@
 import {Batch,type Point} from '../stations/frame.js'
-import {servedLift,type LiftFloor,type LiftStop} from './vertical-lift.js'
+import {servedLift,type LiftFloor,type LiftStop,type MiddleStop} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
 import {Group} from 'three'
 
@@ -22,7 +22,7 @@ export function glazedLeaf(group:Group,world:(p:Point)=>Point,side:number,width:
 type CarSpec={cx:number;cz:number;depth:number;width:number;door:number;levels:readonly[number,number];
   upperSide:-1|1;travel:number;name:string;cab:string;destinations:readonly[string,string];
   atBottom?:boolean;streetFront?:boolean;customHeader?:boolean;glazed?:boolean;sameSide?:boolean;
-  intermediate?:{y:number;label:string;upperSide?:boolean}}
+  intermediate?:MiddleStop&{upperSide?:boolean}}
 export function orientedLift(spec:CarSpec,[x,z]:readonly[number,number],[dx,dz]:readonly[number,number]){
   const car=createLiftCar(spec),c=car.contact
   car.group.position.set(x,0,z)
@@ -51,7 +51,7 @@ export function createLiftCar(spec:CarSpec){
   const stop=(y:number):LiftStop=>y===levels[0]?0:y===levels[1]?1:2
   const sideAt=(y:number)=>face[stop(y)]
   const through=!spec.sameSide||middle&&!middle.upperSide
-  const motion=servedLift(levels,spec.atBottom?1:0,spec.travel,middle?.y)
+  const motion=servedLift(levels,spec.atBottom?1:0,spec.travel,middle)
   function request(y:number){return motion.request(stop(y))}
   function state(){
     const r=motion.state()

@@ -2,7 +2,7 @@
 
 Use this when you read or write a packed city file, or change the order of compiler steps. To build a city, see [rebuilding](rebuilding.md).
 
-The game consumes static files. No running spatial server, proprietary map API, geometry library, Python environment or live location is required at play time. The browser and the [native studies](renderers.md#the-native-studies) read the same files. Treat the raw data as a versioned external input to a reproducible build.
+The game consumes static files. No running spatial server, proprietary map API, geometry library, Python environment or live location is required at play time. The browser and the desktop apps read the same files. Treat the raw data as a versioned external input to a reproducible build.
 
 ## Rebuild from the repository root
 
@@ -55,4 +55,4 @@ The [client implementation](../src/core/elevations.ts) restores a single Int16Ar
 
 ## Recheck and extend
 
-Run the [Godot 4.8 viewer](renderers.md#godot-city-viewer) to test a second importer and use the [aerial comparison tool](surveys.md#orthophotos) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.
+Use the [aerial comparison tool](surveys.md#orthophotos) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.

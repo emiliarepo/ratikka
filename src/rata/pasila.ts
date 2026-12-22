@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
@@ -158,12 +159,7 @@ export function pasila(root:Group,m:Batch,level:(x:number,z:number,y:number)=>nu
     }
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x> -690||x+size< -840||z> -3430||z+size< -3530))return ''
-    return `{vec2 d=worldPos.xz+vec2(700.,3133.);
-      float u=dot(d,vec2(${c},-${s})),v=dot(d,vec2(${s},${c}));
-      if(v< -368.59&&v> -375.01&&u> -43.&&u<82.&&worldPos.y<21.2)discard;
-      if(v< -330.&&v>= -368.61&&(${banks.map(b=>'abs(u-('+b.north.toFixed(2)+'))<1.68').join('||')}))discard;}`
-  }
-  return {surface,cut,barriers,lifts}
+  const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
+    ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]
+  return {surface,cuts,barriers,lifts}
 }

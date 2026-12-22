@@ -53,6 +53,13 @@ function noiseTexture(){
   return map
 }
 
+// Share of shops with their lights down. They close between six and ten in
+// the evening and open between seven and nine. One in five stays open.
+export function closedShops(hour:number){
+  const h=mod(hour,24)
+  return .8*(h<12?1-T.MathUtils.clamp((h-7)/2,0,1):T.MathUtils.clamp((h-18)/4,0,1))
+}
+
 // The apparent sun is evaluated at 60.17°N, 24.94°E with the regional time
 // zone and four representative solar declinations. Clock and season are free.
 export function sunPosition(hour:number,season:Season,out=v3(0,0,0)){
@@ -348,7 +355,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     grains:{value:noiseTexture()},reflection:{value:mirror.texture},
     mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
     sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),cloudPhase:scalar(),night:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
+    t:scalar(),cloudPhase:scalar(),night:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
@@ -464,6 +471,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const mist=u.mist.value=weather==='mist'?.94:weather==='rain'?.49:weather==='snow'?.6:0
       u.rain.value=weather==='rain'?1:0
       u.snow.value=season==='winter'?1:0
+      u.closed.value=closedShops(hour)
       const sunVec=sunPosition(hour,season)
       u.sunDir.value.copy(sunVec)
       const h=sunVec.y
@@ -593,23 +601,20 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(u.high.value>0){
       // Update the direction between whole-second palette samples.
       sunPosition(hour,season,d)
-      if(renderer.shadowMap.enabled){
-        // Match the orthographic light camera's lookAt basis. Quantising
-        // world X/Z instead changes the depth-map sample phase while driving.
-        const {camera:box,mapSize}=sun.shadow
-        const dx=(box.right-box.left)/mapSize.x,dy=(box.top-box.bottom)/mapSize.y
-        // The directional light stops at a shallow angle below the disc.
-        // Use its real axis even when the visible sun is below the horizon.
-        lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
-        right.crossVectors(box.up,lightDir).normalize()
-        up.crossVectors(lightDir,right)
-        const x=aim.dot(right),y=aim.dot(up)
-        aim.addScaledVector(right,Math.round(x/dx)*dx-x)
-        aim.addScaledVector(up,Math.round(y/dy)*dy-y)
-      }
-    }else{
-      aim.x=Math.round(aim.x*2)*.5
-      aim.z=Math.round(aim.z*2)*.5
+    }
+    if(renderer.shadowMap.enabled){
+      // Match the orthographic light camera's lookAt basis. Quantising
+      // world X/Z instead changes the depth-map sample phase while driving.
+      const {camera:box,mapSize}=sun.shadow
+      const dx=(box.right-box.left)/mapSize.x,dy=(box.top-box.bottom)/mapSize.y
+      // The directional light stops at a shallow angle below the disc.
+      // Use its real axis even when the visible sun is below the horizon.
+      lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
+      right.crossVectors(box.up,lightDir).normalize()
+      up.crossVectors(lightDir,right)
+      const x=aim.dot(right),y=aim.dot(up)
+      aim.addScaledVector(right,Math.round(x/dx)*dx-x)
+      aim.addScaledVector(up,Math.round(y/dy)*dy-y)
     }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4

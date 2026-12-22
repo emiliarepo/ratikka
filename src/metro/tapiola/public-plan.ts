@@ -1,5 +1,6 @@
 import {add,normal,passage,point,section,unit,type Plan} from '../access/passage.js'
 import type {StreetThreshold} from '../access/street-portal.js'
+import type {MiddleStop} from '../access/vertical-lift.js'
 import type {Point} from '../stations/frame.js'
 import {hApproachThreshold} from './h-approach.js'
 import {H_HALL_Y,H_PLATFORM_Y,H_POINT,lowerHRoute,upperHRoute,tapiolaH} from './h-route.js'
@@ -27,7 +28,7 @@ export function outside({point:[x,y,z],outward}:StreetThreshold,d:number):Point{
 }
 
 function lift(name:string,cx:number,cz:number,levels:[number,number],upperSide:1|-1,
-              destinations:[string,string],yaw=0,intermediate?:{y:number;label:string;upperSide?:boolean}){
+              destinations:[string,string],yaw=0,intermediate?:MiddleStop&{upperSide?:boolean}){
   const stops=(intermediate?[...levels,intermediate.y]:levels).map((y,i)=>({y,side:i===0||i===2&&intermediate?.upperSide?upperSide:-upperSide}))
   return {cx,cz,levels,upperSide,stops,intermediate,travel:Math.max(4,(levels[0]-levels[1])/2),name,cab:name,
     destinations,yaw,depth:1.18,width:.99,door:.75}
@@ -41,10 +42,10 @@ export const islandAxis=unit(westEnd,[-7844.505,-597.633])
 export const island=(s:number,d:number)=>add(add(westEnd,islandAxis,s),normal(islandAxis),d)
 const liftYaw=Math.atan2(-islandAxis[0],-islandAxis[1])
 const westCars=islandLift.west.map((d,i)=>lift('Länsi · Väst '+(i+1),...island(islandLift.inset,d),[T,M],1,
-  ['T · A · 1–7','M · Laituri / Plattform'],liftYaw,{y:L,label:'L · Lippuhalli / Biljetthall',upperSide:true}))
+  ['T · A · 1–7','M · Laituri / Plattform'],liftYaw,{y:L,names:['buses','platform','ticket hall'],upperSide:true}))
 
 export const publicLifts=[
-  lift('Helmakuja',hx,hz,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,label:'T · G · 10–11'}),
+  lift('Helmakuja',hx,hz,[one,L],1,['1 · H','L · Lippuhalli / Biljetthall'],hShaftYaw,{y:T,names:['street','ticket hall','buses']}),
   lift('Itätuulenkuja',gx,gz,[T,L],1,['G · 10–11','L · Lippuhalli / Biljetthall'],hShaftYaw),
   ...westCars,
   lift('Itä · Öst',...island(90-islandLift.inset,islandLift.east[0]),[L,M],-1,['L · E–I','M · Laituri / Plattform'],liftYaw),
