@@ -4,7 +4,7 @@ import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
-export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine';
+export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'loyly' | 'gull' | 'tap' | 'gulp';
 export interface SoundFrame {
   stock?: TramVoice;
   view?: 'cab' | 'saloon' | 'walk' | 'exterior';
@@ -446,6 +446,27 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         for (let i = 0; i < 5; i++) hit(street, 105, .22, .13, i * .14, 0, 82);
         hit(street, 58, .3, 2.6, .75, 0, 128, .12);
         hit(street, 420, .2, 2.2, .75, .7, 640, .2);
+      } else if (kind === 'loyly') {
+        // Water on hot stones: a crack, a wide hiss that falls as it boils away, and spitting drops.
+        hit(car, 5200, .55, .3, 0, .4, 7200, .004);
+        hit(car, 6400, .5, seconds, .03, .35, 3400, .05);
+        hit(car, 2500, .26, seconds * .8, .05, .5, 1200, .07);
+        for (let i = 0; i < 14; i++) hit(car, 3000 + random() * 3800, .1 + random() * .14, .05, .1 + random() * seconds * .8, 2.4);
+      } else if (kind === 'gull') {
+        // The long call: one long note, then a shorter laugh that slows down.
+        for (const [at, long, top] of [[0,.62,1130],[.68,.3,1390],[1.02,.27,1370],[1.33,.27,1330],[1.66,.3,1260],[2.02,.34,1160]]) {
+          hit(ground, top * .8, .12, long, at, 0, top, .05);
+          hit(ground, top * 1.6, .05, long * .9, at, 0, top * 2, .05);
+          hit(ground, top * 2.4, .16, long * .7, at, 3.2, top * 2.9, .04);
+        }
+      } else if (kind === 'tap') {
+        for (const at of [0, .21, .34]) {
+          hit(ground, 1900, .13, .05, at, 0, 1500);
+          hit(ground, 3700, .3, .035, at, 1.4);
+        }
+      } else if (kind === 'gulp') {
+        hit(ground, 240, .24, .2, 0, 0, 105, .02);
+        hit(ground, 160, .2, .24, .24, 0, 330, .03);
       } else {
         for (let i = 0; i < seconds * 5; i++) hit(ground, 2300 + random() * 500, .3, .17, i * .2, .8, 1500, .05);
         hit(ground, 210, .12, seconds, 0, 2.5, 90, .1);

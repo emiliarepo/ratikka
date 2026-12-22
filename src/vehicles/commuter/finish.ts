@@ -95,16 +95,22 @@ export function printSm5(c: CanvasRenderingContext2D, line: string, destination:
 }
 
 function atlas(print: Print, line: string, destination: string, number: number) {
-  const map = drawnPicture(1024, 512, (c) => print.paint(c, line, destination, number));
+  let shown = destination;
+  const map = drawnPicture(1024, 512, (c) => print.paint(c, line, shown, number));
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  return map;
+  return {map, repaint(destination: string) {
+    if (shown === destination) return;
+    shown = destination;
+    map.needsUpdate = true;
+  }};
 }
 
 export function finish(print: Print, line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };
+  const {map, repaint} = atlas(print, line, destination, number);
   const material = new T.MeshPhongMaterial({
-    map: atlas(print, line, destination, number),
+    map,
     side: T.DoubleSide,
     vertexColors: true,
     shininess: 47,
@@ -143,5 +149,5 @@ export function finish(print: Print, line: string, destination: string, number: 
  #include <opaque_fragment>`,
       );
   };
-  return { material, state };
+  return { material, state, repaint };
 }

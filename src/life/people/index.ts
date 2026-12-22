@@ -20,6 +20,8 @@ export interface StreetPerson extends MovingActor {
   fined?:boolean
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
+  /** Still in the sauna, in a towel. */
+  towel?:boolean
   /** On the head, in place of a hat. */
   wears?:'cap'|'headphones'
   /** Where the palms go, in metres in the person's own frame: right, up and back. */

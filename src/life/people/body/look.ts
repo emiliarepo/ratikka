@@ -6,7 +6,7 @@ import type {Suit} from './suit.js'
  * The season changes the clothes and never the person. */
 export type Hair='bald'|'buzz'|'short'|'side'|'curls'|'afro'|'bob'|'fringe'|'long'|'waves'|'ponytail'|'bun'|'pigtails'|'thinning'|'undercut'|'receding'|'braids'
 export type Hat='none'|'beanie'|'pompom'|'cap'|'headscarf'|'beret'|'sunhat'|'helmet'|'towel'|'earflaps'
-export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'uniform'|'suit'
+export type Top='tee'|'shirt'|'sweater'|'hoodie'|'jacket'|'puffer'|'coat'|'parka'|'raincoat'|'dress'|'work'|'robe'|'towel'|'uniform'|'suit'
 export type Bottom='jeans'|'wide'|'slim'|'shorts'|'skirt'|'midi'|'work'
 export type Shoes='sneakers'|'boots'|'shoes'|'slippers'
 export type Bag='none'|'backpack'|'tote'|'crossbody'|'school'
@@ -49,7 +49,7 @@ export interface Look {
   bare:boolean
 }
 /** What a scene asks of the person. */
-export interface Role {officer?:boolean;robe?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit}
+export interface Role {officer?:boolean;robe?:boolean;towel?:boolean;cycling?:boolean;wears?:'cap'|'headphones';suit?:Suit}
 
 // From light to dark. Hair and eyes follow in plausible steps, never clothes or manner.
 const skins=[0xefc4a6,0xecbb98,0xe6b08a,0xe0a47c,0xd89a70,0xcd9067,0xbd8059,0xa9714e,0x946548,0x805742,0x6d4a39,0x5c4034]
@@ -66,7 +66,7 @@ const leathers=[0x2b2522,0x5b3f2c,0x1f1f21,0x7a5334]
 const trainers=[0xf1efe9,0x26282b,0xdcdcd8,0x7f8a93,0x3c4c63,0x2f3133]
 
 export function lookOf(id:number,season:string,role:Role={}):Look{
-  const d=dice(id,1),grown=role.officer||role.robe||role.cycling
+  const d=dice(id,1),grown=role.officer||role.robe||role.towel||role.cycling
   const stage=draw(d,[[9,'child'],[11,'teen'],[36,'young'],[26,'middle'],[18,'old']] as const)
   const share=d()
   const age=grown&&(stage==='child'||stage==='teen')?24+share*20:
@@ -135,6 +135,13 @@ export function lookOf(id:number,season:string,role:Role={}):Look{
     shoes:'boots',shoeInk:0x1f1f21,scarf:undefined,hatInk:0x18202c,bare:false})
   if(role.robe)Object.assign(look,{top:'robe',topInk:0xe6aebb,second:0xf3d3da,pattern:'plain',bottom:'shorts',bottomInk:0xe6aebb,
     shoes:'slippers',shoeInk:0xf0a5b8,scarf:undefined,gloves:undefined,glasses:'none',bare:false})
+  if(role.towel){
+    // The upper part of the wrap is skin, and the towel takes the second colour.
+    const own=dice(id,3)
+    Object.assign(look,{top:'towel',topInk:skin,second:pick(own,[0xf4f1e8,0xf4f1e8,0x9fc3d6,0xe7b7a6,0xb9cfa8,0xe9d28a]),pattern:'plain',bottom:'shorts',
+      shoes:'slippers',shoeInk:skin,hat:draw(own,[[9,'towel'],[6,'beanie'],[8,'none']] as const),hatInk:0xbdb4a1,
+      scarf:undefined,gloves:undefined,glasses:'none',bag:'none',bare:true})
+  }
   if(role.cycling)Object.assign(look,{top:cold?'jacket':warm?'tee':'jacket',bare:warm,bottom:look.bottom==='skirt'||look.bottom==='midi'?'slim':look.bottom})
   if(role.wears==='cap')look.hat='none'
   if(role.suit){

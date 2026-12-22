@@ -131,7 +131,7 @@ export function* carriageSteps(quality: 'light' | 'high', seed: number, stock:Me
   const material = new T.MeshBasicMaterial({ vertexColors: true });
   const { centres, doors } = stockGeometry(stock);
   /** Where people sit, in the frame the walking rider uses. */
-  const people = centres.flatMap((_, car) => riders(car, seed, quality === 'high', stock).map((p) => ({ x: p.x, z: p.z - doors[car * 3 + 1] })));
+  const people = centres.flatMap((_, car) => riders(car, seed, quality === 'high', stock).map(({ id, x, z, yaw, pose }) => ({ id, x, z: z - doors[car * 3 + 1], yaw, pose })));
   const cars = (yield* saloons(seed, quality === 'high', stock)).map((geometry) => new T.Mesh(geometry, material));
   group.add(...cars);
   const right = new T.Vector3(),
