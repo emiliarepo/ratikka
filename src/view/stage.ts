@@ -75,7 +75,7 @@ import {Neighbours} from './street.js'
 import {cityCars} from '../traffic/index.js'
 import {decorate} from './decoration.js'
 import {createTrack} from './track.js'
-import {readWorld,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
+import {readWorld,readHorizon,walkerNetwork,decodeWalkers,roads} from './scene-data.js'
 
 export interface StageSettings {
   quality:0|1|2
@@ -180,13 +180,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.08)
   // Only count the bundles in the initial download phase.
   const totalWeight=mobileBoot?19.5:24.5
-  let loadedWeight=0
+  // Stations are prepared while the terrain is still on its way, so both move the bar.
+  let loadedWeight=0,prepared=0
+  const showLoad=()=>progress(.08+.16*Math.min(1,loadedWeight/totalWeight)+prepared)
+  const advance=(share:number)=>{prepared=share;showLoad()}
   const trackLoad=<T>(load:Promise<T>|((report:(share:number)=>void)=>Promise<T>),weight:number)=>{
     let counted=0
     const report=(share:number)=>{
       loadedWeight+=weight*share-counted
       counted=weight*share
-      progress(.08+.16*Math.min(1,loadedWeight/totalWeight))
+      showLoad()
     }
     return (typeof load==='function'?load(report):load).then(v=>{report(1);return v})
   }
@@ -235,17 +238,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   let showSkyline=()=>{}
   const titled=new Promise<void>(resolve=>{showSkyline=resolve})
+  const pathsP=trackLoad(bulkLoad(()=>read('paths.rc')),4)
+  // The terrain is the largest file and only the city view needs it. Inflating
+  // off-thread keeps it out of the main heap, so it need not wait its turn on a phone.
+  const horizonP=trackLoad(report=>inventoryP.then(r=>{
+    const region=r?.regional
+    return region?loadHorizon({url:asset('horizon.rc').href,sha256:region.hashMap['horizon.rc']},
+      ()=>region.checked('horizon.rc'),report,titled):bulkLoad(()=>read('horizon.rc'))
+  }),11).then(readHorizon)
+  // A failure counts where the terrain is needed, below.
+  horizonP.catch(()=>{})
   // The title needs street life, but station construction and WebGL setup do not.
-  const [cityRaw,pathsRaw,horizonRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
+  const [cityRaw,pathsRaw,timetable,network,earlyTraffic,earlyWalkers,fronts,,[piersRaw,signalsRaw,boats,originalMetro]]=await Promise.all([
     cityP,
-    trackLoad(bulkLoad(()=>read('paths.rc')),4),
-    // Inflating off-thread keeps this out of the main heap, so it need not
-    // wait its turn on a phone.
-    trackLoad(report=>inventoryP.then(r=>{
-      const region=r?.regional
-      return region?loadHorizon({url:asset('horizon.rc').href,sha256:region.hashMap['horizon.rc']},
-        ()=>region.checked('horizon.rc'),report,titled):bulkLoad(()=>read('horizon.rc'))
-    }),11),
+    pathsP,
     trackLoad(read('timetable.rc'),1),
     trackLoad(read('network.rc'),.5),
     mobileBoot?undefined:trackLoad(inventoryP.then(r=>r?.regional?undefined:read('traffic.rc')),2),
@@ -263,8 +269,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const trunkFiles=installed?await (await import('../metro/west-extension.js')).archivedFiles(installed.checked):await releaseP
   if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
-  const {meta,paths,horizon}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,
-    pathsRaw,horizonRaw)
+  const {meta,paths}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,pathsRaw)
   if(piersRaw)paths.piers=piersRaw
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
@@ -272,7 +277,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns)
   table.sharing=createSharing(paths.sharing)
   const works=table.works=new WorkCars(table)
-  progress(.26)
+  advance(.02)
   await nextPaint()
   const quality=settings.quality&&!mobileBoot?'high':'light'
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
@@ -298,7 +303,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let sourceHertsi:Awaited<ReturnType<typeof prepareSourceHertsiArt>>|undefined
   const nativeRoomFailures=new Map<string,string>()
   let kulosaariNative:StreetPortal|undefined
-  progress(.29)
+  advance(.05)
   // Prepare the Kulosaari grade before either extension copies the trunk stations.
   let candidates:readonly StreetPortal[]=[]
   if(reviewedDoors&&metro&&continuous.size){
@@ -365,7 +370,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
   }
   const doors=portals?.doors??[],components=portals?.components??[],centralDoors=portals?.atStation(centralStreetStation)??[]
-  progress(.36)
+  advance(.12)
   const nativeCenter=reviewedDoors?metro:undefined
   const stagedHaka=nativeCenter&&hakaniemiNorthPublic.staged(portals,scene,nativeCenter)
   const market=stagedHaka&&preparedStreet&&nativeCenter&&hakaniemiAccess(nativeCenter.week,hakaniemiNativeStation,HAKANIEMI_D)==='market-hall-only'
@@ -380,6 +385,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const stagedH=nativeCenter&&sourceTapiolaHStageFit(portals,scene,nativeCenter,
     door=>stagedNativeStreetRenderer(portals,scene,nativeCenter,door,tapiolaHDepthRole))
   const hShaft=!!stagedH
+  if(mobileBoot)await horizonP
   const display=earlyDisplay??makeDisplay()
   const kiven=western&&localWestHall&&meta.cells.includes('-90_8')
     ?await (await import('../metro/kivenlahti/access.js')).kivenlahtiStreet(western.extension.stations,quality,
@@ -412,7 +418,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     (siiliTerrain?.(x,z,size)??'')+streetTerrain.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join('')+
     (hShaft?hShaftTerrainFragment(x,z,size):''):siiliTerrain
   const tileBytes=installed?undefined:preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
-  progress(.40)
+  advance(.16)
+  const horizon=await horizonP
   await nextPaint()
   const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,mobileBoot,
     metro,westCut||portals?(x,z,size,fitted)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join('')+

@@ -1,0 +1,92 @@
+// Join the scripts of a packaged site into a few files with hashed names. Play from
+// web/ needs none of this: the packager runs it on its own staged copy.
+import {createHash} from 'node:crypto'
+import {existsSync} from 'node:fs'
+import {readdir,readFile,rm,writeFile} from 'node:fs/promises'
+import path from 'node:path'
+import {build,type BuildOptions,type Metafile,type Plugin} from 'esbuild'
+
+const site=path.resolve(process.argv[2]??'')
+if(process.argv[2]===undefined||!existsSync(path.join(site,'index.html')))throw Error('Name a staged site to bundle')
+/** One level down, so an address relative to a script needs only its old folder. */
+const folder='app'
+const posix=(name:string)=>name.split(path.sep).join('/')
+const local=(name:string)=>posix(path.relative(site,path.resolve(site,name)))
+
+const pages=new Map<string,string>()
+const files=(await readdir(site,{recursive:true})).map(posix).sort()
+for(const name of files)if(/^[^/]+\.html$/.test(name))pages.set(name,await readFile(path.join(site,name),'utf8'))
+const scripts=files.filter(name=>name.endsWith('.js'))
+
+const importMap=/\s*<script type="importmap">(.*?)<\/script>/s
+const entry=/<script type="module" src="\.\/([^"]+)"><\/script>/g
+// A worker, or a module a worker loads, is named by its address.
+const address=/new URL\((['"])([^'"]+\.js)\1,\s*import\.meta\.url\)/g
+const addresses=new RegExp(address.source+'|import\\.meta\\.url','g')
+
+const alias:Record<string,string>={}
+for(const html of pages.values()){
+  const map=importMap.exec(html)?.[1]
+  if(map===undefined)continue
+  const {imports}=JSON.parse(map) as {imports:Record<string,string>}
+  for(const [name,file] of Object.entries(imports))alias[name]=path.join(site,file)
+}
+const workers=new Set<string>(),sources=new Map<string,string>(),all=createHash('sha256')
+for(const name of scripts){
+  const source=await readFile(path.join(site,name),'utf8')
+  sources.set(name,source)
+  all.update(name+'\0'+source+'\0')
+  if(name.startsWith('vendor/'))continue
+  for(const match of source.matchAll(address))workers.add(posix(path.join(path.dirname(name),match[2])))
+}
+// A worker's own code can name a worker, so its name comes from the sources instead of the result.
+const stamp=all.digest('hex').slice(0,8)
+const workerFile=(name:string)=>path.basename(name,'.js')+'-'+stamp
+
+/** Scripts move to one folder. Addresses relative to them keep meaning the old place. */
+const relocate:Plugin={name:'relocate',setup(run){
+  run.onLoad({filter:/\.js$/},({path:file})=>{
+    const name=local(file)
+    const contents=sources.get(name)?.replace(addresses,(_,_quote,target?:string)=>target===undefined
+      ?`new URL('../${name}',import.meta.url).href`
+      :`new URL('./${workerFile(target)}.js',import.meta.url)`)
+    return {contents}
+  })
+}}
+const shared={
+  absWorkingDir:site,outdir:folder,bundle:true,format:'esm',target:'es2023',alias,
+  // Names stay readable in the errors players report.
+  minifyWhitespace:true,minifySyntax:true,
+  entryNames:'[name]-[hash]',chunkNames:'[name]-[hash]',plugins:[relocate],logLevel:'warning',
+} satisfies BuildOptions
+
+const outputs:Metafile['outputs']={},hashed=new Map<string,string>()
+async function bundle(options:BuildOptions){
+  const {metafile}=await build({...shared,...options,metafile:true})
+  Object.assign(outputs,metafile.outputs)
+  for(const [name,{entryPoint}] of Object.entries(metafile.outputs))if(entryPoint!==undefined)hashed.set(local(entryPoint),name)
+}
+await bundle({entryPoints:[...workers],entryNames:'[name]-'+stamp})
+const entries=new Set([...pages.values()].flatMap(html=>[...html.matchAll(entry)].map(match=>match[1])))
+await bundle({entryPoints:[...entries],splitting:true})
+
+/** Everything a script imports before it can run, so nothing is discovered late. */
+function needed(name:string,found=new Set<string>()){
+  for(const {path:next,kind} of outputs[name]?.imports??[])if(kind==='import-statement'&&!found.has(next)){
+    found.add(next)
+    needed(next,found)
+  }
+  return found
+}
+for(const [name,html] of pages){
+  const text=html.replace(importMap,'').replace(entry,(_,source:string)=>{
+    const output=hashed.get(source)
+    if(output===undefined)throw Error('No bundle for '+source)
+    return [...needed(output)].map(next=>`<link rel="modulepreload" href="./${next}">\n  `).join('')+
+      `<script type="module" src="./${output}"></script>`
+  })
+  await writeFile(path.join(site,name),text)
+}
+for(const name of scripts)await rm(path.join(site,name))
+const bytes=Object.values(outputs).reduce((sum,file)=>sum+file.bytes,0)
+console.log(`Bundled ${scripts.length} scripts into ${Object.keys(outputs).length} · ${bytes.toLocaleString('en')} bytes`)
