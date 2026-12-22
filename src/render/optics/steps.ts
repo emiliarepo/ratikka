@@ -8,7 +8,7 @@ import {look,passes,pictureNode,place} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
 import {FAR,NEAR,contactShadow,shaded,skySeen} from './shade.js'
-import {speckle,speckleToo,type Space} from './space.js'
+import {woven,type Space} from './space.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -38,7 +38,7 @@ const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,skyOpen:(p:V3,n:V3)=>F,maps:Pictures,grains:Texture){
-  const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
+  const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt,broadNormalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
@@ -46,11 +46,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   /** Hidden sky in X, sunbeams in Y, metres in Z and the shadows of small things in W. */
   function field(slices:number,taps:number,small:number,steps:number,far:number){
     const seen=skySeen(space,slices,taps),sunless=contactShadow(space,u.sunEye,small)
-    const surroundings=(uv:V2,p:V3,seed:F)=>{
+    const surroundings=(uv:V2,p:V3,[seed,shift]:F[])=>{
       const hidden=float(0).toVar(),shadow=float(0).toVar(),depth=p.z.negate().toVar()
       If(depth.lessThan(FAR),()=>{
-        const n=normalAt(p,uv).toVar()
-        hidden.assign(one.sub(seen(uv,p,n,seed,speckleToo())).mul(one.sub(smoothstep(NEAR,FAR,depth))))
+        const n=broadNormalAt(p,uv).toVar()
+        hidden.assign(one.sub(seen(uv,p,n,seed,shift)).mul(one.sub(smoothstep(NEAR,FAR,depth))))
         If(u.sunny.greaterThan(0).and(depth.lessThan(60)).and(dot(n,u.sunEye).greaterThan(.04)),()=>{
           shadow.assign(sunless(p,n,seed).mul(one.sub(smoothstep(35,60,depth))))
         })
@@ -96,8 +96,8 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       return beam
     }
     return Fn(()=>{
-      const uv=snapped(),p=eyeAt(uv).toVar(),seed=speckle().toVar(),surface=surroundings(uv,p,seed).toVar()
-      return vec4(surface.x,shafts(p,seed),p.z.negate(),surface.y)
+      const uv=snapped(),p=eyeAt(uv).toVar(),weave=woven(),surface=surroundings(uv,p,weave).toVar()
+      return vec4(surface.x,shafts(p,weave[0]),p.z.negate(),surface.y)
     })()
   }
 
@@ -145,7 +145,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       const sum=vec4(0).toVar()
       for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
         const s=look(raw,place.add(vec2(x,y).div(sizes.lighting))).toVar(),dz=s.z.sub(centre.z).div(centre.z.mul(.044).add(.018)).toVar()
-        const w=one.div(dz.mul(dz).add(1+.16*(x*x+y*y)))
+        const w=one.div(dz.mul(dz).add(1)).mul((x%2||!x?1:.5)*(y%2||!y?1:.5))
         sum.addAssign(vec4(s.xyw,1).mul(w))
       }
       out.assign(vec4(sum.xy.div(sum.w),centre.z,sum.z.div(sum.w)))
@@ -267,7 +267,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       c.mulAssign(one.sub(fx.z.mul(one.sub(sky))))
       // Lamps, lit windows and screens have light of their own.
       sky.mulAssign(one.sub(smoothstep(.25,.9,bright).mul(max(dusk,u.below))))
-      c.mulAssign(mix(vec3(1),shaded(one.sub(fx.x),c.div(max(bright,.02)).mul(.24)),sky))
+      c.mulAssign(mix(vec3(1),shaded(one.sub(fx.x),c.div(max(bright,.02)).mul(.14)),sky))
       If(u.open.greaterThan(0),()=>{c.mulAssign(mix(1,skyOpen(p,n),sky.mul(u.open).mul(one.sub(night.mul(.35)))))})
     })
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})

@@ -9,11 +9,12 @@ type U=Node<'uint'>
 
 /** Metres around a surface that can take light from it, and the metres of picture that are left unshaded beyond `FAR`. */
 export const REACH=5,NEAR=110,FAR=210
-/** How thick a thing is taken to be, as the picture shows only its front. Wires and posts then hide little. */
-const THICK=1
+/** How thick a thing is taken to be, as the picture shows only its front: metres right here, and more for each metre away.
+ * People and posts then hide little, and the wall of a house leaves no gap between two taps. */
+const THICK=.12,THICKER=.42
 const SECTORS=32
 /** Houses, kerbs and trees farther off than `REACH` take light too, and most where something near already does. */
-const DEPTH=2
+const DEPTH=3
 
 /** The share of the sky that a surface sees past its surroundings, 0 to 1. A slice through the
  * line of sight is cut into 32 sectors, and each thing on the way fills those that lie behind it.
@@ -44,9 +45,9 @@ export function skySeen({pixel,frustum,eyeAt}:Pick<Space,'pixel'|'frustum'|'eyeA
         If(min(min(q.x,q.y),min(q.x.oneMinus(),q.y.oneMinus())).lessThan(0),()=>{Break()})
         const d=eyeAt(q).sub(p).toVar(),r2=dot(d,d).toVar()
         // Lines painted on the road are drawn a little in front of it, more so far off, and must not cast shade.
-        If(r2.lessThan(REACH*REACH).and(dot(d,n).greaterThan(depth.mul(.0025).add(.03))),()=>{
+        If(r2.lessThan(REACH*REACH).and(dot(d,n).greaterThan(depth.mul(depth).mul(.00006).add(depth.mul(.0015)).add(.03))),()=>{
           // Far bodies are thicker in the picture's own coarse steps, and those at the end of the reach fade.
-          const body=float(THICK).add(depth.mul(.004)).mul(smoothstep(REACH*REACH,REACH*REACH*.25,r2)).toVar()
+          const body=r2.sqrt().mul(THICKER).add(depth.mul(.004).add(THICK)).mul(smoothstep(REACH*REACH,REACH*REACH*.5,r2)).toVar()
           const a=spot(d,sign>0?1:0).toVar(),b=spot(d.sub(v.mul(body)),sign>0?1:0).toVar(),low=min(a,b).toVar(),high=max(a,b)
           const first=uint(floor(low.mul(SECTORS).add(.5)).min(SECTORS)).toVar(),count=uint(floor(high.mul(SECTORS).add(.5)).min(SECTORS)).sub(first).toVar() as unknown as U
           If(count.greaterThan(uint(0)).and(first.lessThan(uint(32))),()=>{
