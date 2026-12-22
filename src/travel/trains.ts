@@ -1,7 +1,7 @@
 // The compiler says which run each train makes next. In between it stands at the platform.
 import {finite,list} from '../core/rc.js'
 import type {DutyRun} from './duties.js'
-import type {Timetable} from './service.js'
+import type {Run,RunningChart,Timetable} from './service.js'
 import type {Route} from '../core/route.js'
 
 /** Where a route out of a terminus is too close to one into it for two trains: metres along each. */
@@ -12,9 +12,9 @@ export function checkMeets(data:unknown):asserts data is Meet[] {
 }
 
 // Time for everyone to get off and for the driver to walk to the other end.
-const TURN=120
+export const TURN=120
 // A door cycle, for a train that goes straight on.
-const DWELL=20
+export const DWELL=20
 // Half an Sm7, and the time that the switches need after a train.
 export const HALF=54
 const SWITCHES=10
@@ -56,9 +56,9 @@ function link(table:Timetable,runs:readonly DutyRun[]){
 }
 
 /** Leave later, and make up for it at the stops with time to spare. */
-function hold(table:Timetable,run:DutyRun,seconds:number){
+export function hold({legs}:Pick<RunningChart,'legs'>,run:Pick<Run,'start'|'arrive'|'depart'>,seconds:number){
   if(seconds<=0)return
-  const {legs}=table.charts[run.key],end=run.arrive.length-1
+  const end=run.arrive.length-1
   run.start+=seconds
   run.depart[0]+=seconds
   for(let i=1;i<=end;i++){
@@ -103,11 +103,11 @@ export function settleTrains(table:Timetable,runs:readonly DutyRun[],meets:reado
     const before:DutyRun|undefined=run.previousId===undefined?undefined:table.byId.get(run.previousId)
     if(before){
       const arrival=before.arrive[before.arrive.length-1]
-      hold(table,run,arrival+(before.trip.through?DWELL:TURN)-run.start)
+      hold(table.charts[run.key],run,arrival+(before.trip.through?DWELL:TURN)-run.start)
       run.arrive[0]=arrival
     }
     const crossed=places.get(run.key)
-    if(crossed)hold(table,run,wait(table,run,crossed))
+    if(crossed)hold(table.charts[run.key],run,wait(table,run,crossed))
     // One door cycle for both runs.
     if(before)before.depart[before.depart.length-1]=run.start
   }
