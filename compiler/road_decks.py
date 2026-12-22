@@ -16,6 +16,7 @@ import shapely as sh
 
 from .crossings import OWNED, entrances, grade, lanes, roadclass, traversable, walkway_width
 from .geo import BOUND, Feature, Layer, area_only, parts
+from .graded_streets import shave
 from .layout import PAVE, ROAD
 from .terrain import smooth
 
@@ -684,7 +685,9 @@ def empty(land, decks):
         left = binary_dilation(left, iterations=3) & near & ~(high & ~left) & ~wet
         nearest = distance_transform_edt(left, return_distances=False, return_indices=True)
         fill = h[tuple(nearest)]
+        was = h.copy()
         h[left] = np.minimum(h, uniform_filter(fill, 5))[left]
+        shave(h, was, near & ~wet & ~(high & ~left))
 
 
 def settle(land, deck):

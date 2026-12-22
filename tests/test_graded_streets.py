@@ -94,6 +94,21 @@ def test_a_street_below_a_bridge_ignores_the_deck_in_the_survey(lay):
     assert h[R, 5:-5] == pytest.approx(6, abs=.1)
 
 
+def test_a_strip_that_two_streets_cut_free_does_not_stand_alone(lay):
+    # The survey shows an old plateau here. The streets on both sides now run 3 m lower.
+    strip = np.where(((AXIS == 0) | (AXIS == 1))[:, None], 9., np.full(len(AXIS), 6.))
+    terrace = np.where((abs(AXIS) <= 1)[:, None], 9., np.full(len(AXIS), 6.))
+    plateau, free = np.full(strip.shape, 9.), np.ones(strip.shape, bool)
+    h = strip.copy()
+    graded_streets.shave(h, plateau, free)
+    assert np.ptp(h) == 0
+    # A ridge that the survey knows, a terrace of three points and a street stay.
+    for ground, was, loose in ((strip, strip, free), (terrace, plateau, free), (strip, plateau, ~free)):
+        h = ground.copy()
+        graded_streets.shave(h, was, loose)
+        assert (h == ground).all()
+
+
 def test_water_and_distant_ground_stay(lay):
     water = np.zeros((2*R+1, 2*R+1), bool)
     water[R+3:] = True

@@ -17,6 +17,7 @@ import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 from scipy import sparse
+from scipy.ndimage import grey_opening
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -40,6 +41,7 @@ BANK = 6.     # and at most this far
 WALL = .5     # A cut or a drop starts this far outside the street
 CLIFF = 1.3   # Rise within VERGE that can be a wall or a rock face
 SHEER = 1.2   # and the rise within one metre that makes it one
+THIN = .3    # A strip under three metres wide that stands up like this was cut free by the streets beside it
 TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
 ABUTMENT = 4.  # Before a bridge the survey can show its smeared edge this far
@@ -378,14 +380,14 @@ def held(block):
 
 
 def fit(city, x, z):
-    """The ground that the streets of a block change: lattice points, their new heights and the number of sections."""
+    """The ground that the streets of a block change: lattice points, their new heights, which are free and the number of sections."""
     block, land = Block(city, x, z), city.land
     s = Sections(block)
     if len(s.p):
         s.solve()
     parts = [np.concatenate(q) for q in zip(*splat(s, block, BANK+.5))] if len(s.p) else []
     if not parts or not len(parts[0]):
-        return np.empty(0, int), np.empty(0, 'f4'), 0
+        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), 0
     at, k, edge, y, side = clear(block, s, parts)
     # Deepest inside wins. A street beats a path of the same depth.
     order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
@@ -437,7 +439,26 @@ def fit(city, x, z):
         near, top = near[np.abs(fresh[near]-top) < SAME], top[np.abs(fresh[near]-top) < SAME]
         fresh[near] = np.minimum(fresh[near], top)
     inside = ((s.p >= block.lo) & (s.p < block.hi)).all(axis=1)
-    return cells, np.where(keep, old, fresh).astype('f4'), int((s.known & inside).sum())
+    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), int((s.known & inside).sum())
+
+
+def shave(h, was, free):
+    """Cut the strips that stand alone since `was`. A ridge that the survey knows stays."""
+    low = grey_opening(h, (3, 3))
+    up = h-low
+    thin = free & (up > THIN) & (up > 2*(was-grey_opening(was, (3, 3))))
+    h[thin] = low[thin]
+
+
+def shave_strips(h, cells, was, free):
+    """The same for a block of lattice points, in place."""
+    rows, cols = np.divmod(cells, h.shape[1])
+    top, left = max(rows.min()-3, 0), max(cols.min()-3, 0)
+    window = h[top:rows.max()+4, left:cols.max()+4]
+    before, loose = window.copy(), np.zeros(window.shape, bool)
+    before[rows-top, cols-left] = was
+    loose[rows-top, cols-left] = free
+    shave(window, before, loose)
 
 
 CITY = None
@@ -461,6 +482,10 @@ def apply(city, workers=3):
         with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
             out = list(pool.map(job, blocks))
         CITY = None
-    for cells, h, _ in out:
+    out = [q for q in out if len(q[0])]
+    was = [city.land.h.flat[cells] for cells, *_ in out]
+    for cells, h, _, _ in out:
         city.land.h.flat[cells] = h
-    city.counts['street_sections'] = sum(n for _, _, n in out)
+    for (cells, _, free, _), old in zip(out, was):
+        shave_strips(city.land.h, cells, old, free)
+    city.counts['street_sections'] = sum(n for *_, n in out)
