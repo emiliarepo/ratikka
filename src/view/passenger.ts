@@ -1,5 +1,8 @@
-import {Vector3, Quaternion, type PerspectiveCamera} from 'three'
-import {angle, mix, smooth} from '../core/route.js'
+import {isTrain} from '../core/train-type.js'
+import {Euler, Vector3, Quaternion, type PerspectiveCamera} from 'three'
+import {angle, clamp, mix, smooth} from '../core/route.js'
+import {glide,hurry} from './glide.js'
+import type {Stock} from '../core/stock.js'
 import type {Session} from '../core/session.js'
 import type {Rider} from '../interior/index.js'
 import {occupied,type Door as Opening} from '../interior/layout.js'
@@ -10,11 +13,18 @@ import type {CameraCar} from './lens.js'
 // the local standing eye, including the moving floor of the Valmet stairs.
 interface Point {x:number; z:number; drop:number}
 interface Eye extends Rider, Point {}
-type View='walk'|'aisle'|'saloon'
+type View='walk'|'aisle'|'saloon'|'cab'
 interface Stop extends Point {time:number}
 interface Door extends Opening {yaw:number; entryOffset?:number}
 
-const up=new Vector3(),rotation=new Quaternion()
+const up=new Vector3(),rotation=new Quaternion(),turned=new Euler()
+const eyeAt=new Vector3(),gaze=new Quaternion()
+// Clear metres behind the driver's eye. Glass closes the other cabs, so there
+// the eye only turns and sinks into the seat, on the driver's side of it.
+const cabRoom:Partial<Record<Stock,number>>={sparakoff:.45,sm5:2,sm7:2}
+const sink=.12
+// A seat farther away than this starts from the aisle near it.
+const nearby=2.5
 const laneAt=(door:Door)=>door.z+(door.entryOffset??0)
 function project(camera:PerspectiveCamera,car:CameraCar,p:Eye,door?:Door){
   if(door&&p.x*door.side>=.98){
@@ -43,7 +53,7 @@ function seatEye(g:Session,yaw:number,pitch:number,touch:boolean):Eye{
   // The sideways folding seats already face the opposite door.
   if(native&&'fold' in s&&s.fold)return {x:native.x,z:native.z,drop:.41,
     bearing:-native.yaw-yaw,pitch:native.pitch+pitch}
-  if(g.stock==='sm5'){
+  if(isTrain(g.stock)){
     const window=Math.abs(s.x)>1
     return {x:s.x,z:s.z-.074*s.facing,drop:.44,
       bearing:-forward+side*s.facing*(window?1.18:-.29)-yaw,pitch:-.066+pitch}
@@ -100,7 +110,7 @@ class Move{
   elapsed=0
   bearing:number
   pitch:number
-  constructor(from:Eye,to:Eye,centre:number,readonly fovDelta:number,door?:Door,board=false){
+  constructor(from:Eye,to:Eye,lane:(z:number)=>number,readonly fovDelta:number,door?:Door,board=false){
     this.bearing=angle(to.bearing,from.bearing)
     this.pitch=from.pitch-to.pitch
     const add=(point:Point,duration?:number)=>{
@@ -112,7 +122,7 @@ class Move{
       }
       this.stops.push({...point,time:this.time})
     }
-    const aisle=(p:Point)=>({x:centre,z:p.z,drop:0})
+    const aisle=(p:Point)=>({x:lane(p.z),z:p.z,drop:0})
     // Finish standing as we step inward, below the X54 side sign.
     // The highest seated head is still below the eye at this point.
     const upright=(p:Point)=>({...p,drop:Math.min(p.drop,.09)})
@@ -148,6 +158,9 @@ class Move{
       add(upright(to))
       add(to,.22)
     }
+    const pace=hurry(this.time)
+    this.time/=pace
+    for(const p of this.stops)p.time/=pace
   }
   sample(to:Eye,dt:number):Eye|null{
     this.elapsed+=dt
@@ -172,9 +185,56 @@ export class Passenger{
   private door?:Door
   private platform=new Vector3()
   private fov=0
+  private cab?:{offset:Vector3;bearing:number;pitch:number;elapsed:number}
   private duty?:string|null
   clear(){
-    this.view=this.move=this.door=this.point=this.car=this.journey=this.duty=undefined
+    this.view=this.move=this.cab=this.door=this.point=this.car=this.journey=this.duty=undefined
+  }
+  /** Hand the turn still to come to a player who looks around, so nothing pulls against them. */
+  release(){
+    const m=this.cab??this.move
+    if(!m?.bearing&&!m?.pitch)return
+    const left=1-smooth(m.elapsed/('time' in m?m.time:glide)),turn={bearing:m.bearing*left,pitch:m.pitch*left}
+    m.bearing=m.pitch=0
+    return turn
+  }
+  /** Settle into the driver's seat. The camera already has the driver's view. */
+  drive(camera:PerspectiveCamera,g:Session,car:CameraCar,section:number,dt:number,reduced:boolean){
+    if(this.journey!==g.fixed||this.view!=='walk'&&car!==this.car)this.clear()
+    const group=car.sections[section].group,home=eyeAt.copy(camera.position)
+    group.getWorldQuaternion(rotation)
+    const local=()=>turned.setFromQuaternion(gaze.copy(rotation).invert().multiply(camera.quaternion),'YXZ')
+    const {x:pitch,y:yaw}=local()
+    if(reduced)this.cab=undefined
+    else if(this.view&&this.view!=='cab'&&this.point){
+      if(this.view==='walk'){
+        camera.position.copy(this.platform)
+        camera.rotation.set(this.point.pitch,-this.point.bearing,0,'YXZ')
+      }else{
+        // Come up the aisle, never across the seats beside the cab.
+        const {minZ,maxZ}=g.interior,{bearing,pitch}=this.point
+        project(camera,car,this.view==='aisle'?this.point:{...g.interior.aisle(section?maxZ:minZ,bearing,pitch),drop:0})
+      }
+      const offset=camera.position.clone().sub(home).applyQuaternion(gaze.copy(rotation).invert()),from=local()
+      const room=this.view==='walk'?0:cabRoom[g.stock]
+      if(room)offset.clampLength(0,room)
+      else offset.set(0,sink,0)
+      this.cab={offset,bearing:angle(-yaw,-from.y),pitch:from.x-pitch,elapsed:0}
+    }
+    this.view='cab'
+    this.car=car
+    this.journey=g.fixed
+    this.move=this.door=undefined
+    const move=this.cab
+    if(move)move.elapsed+=dt
+    if(move&&move.elapsed>=glide)this.cab=undefined
+    const left=this.cab?1-smooth(this.cab.elapsed/glide):0
+    camera.position.copy(home)
+    camera.rotation.set(pitch+left*(move?.pitch??0),yaw-left*(move?.bearing??0),0,'YXZ')
+    camera.quaternion.premultiply(rotation)
+    this.point={...group.worldToLocal(up.copy(home)),drop:0,bearing:-yaw,pitch}
+    this.point.z+=g.interior.centres[section]
+    if(move)camera.position.addScaledVector(up.copy(move.offset).applyQuaternion(rotation),left)
   }
   update(camera:PerspectiveCamera,g:Session,car:CameraCar,dt:number,reduced:boolean,
     fov:number,yaw=0,pitch=0,touch=false){
@@ -187,7 +247,6 @@ export class Passenger{
       const duty=g.traffic.find(t=>t.uid===this.duty)
       if(!duty||duty.doors<.78||Math.abs(duty.speed)>.01)this.clear()
     }
-    if(g.stock==='sm5'&&this.view!==view&&(this.view==='walk'||view==='walk'))this.clear()
     const changed=this.view!==view||view==='saloon'&&this.seat!==g.seat
     let from=this.point
     if(changed||reduced){
@@ -200,6 +259,8 @@ export class Passenger{
         if(door&&g.train.doors>=.78&&Math.abs(g.train.speed)<.01){
           this.door=door
           if(board)from=platformEye(g,car,door,this.platform,from.bearing,from.pitch)
+          // The driver leaves through the cab wall, so start inside the door.
+          else if(this.view==='cab')from={...from,x:door.side*.6,z:laneAt(door),drop:0}
         }else from=undefined
       }
     }
@@ -213,7 +274,12 @@ export class Passenger{
       to={...g.rider,drop:0}
     }else to=seatEye(g,yaw,pitch,touch)
     if(changed&&from&&!reduced){
-      this.move=new Move(from,to,g.interior.lane,this.fov-fov,this.door,this.view==='walk')
+      const room=g.interior
+      if(this.view==='cab'&&!this.door&&!cabRoom[g.stock])
+        from={...from,...room.aisle(from.z,from.bearing,from.pitch),drop:0}
+      const away=from.z-to.z
+      if(!this.door&&Math.abs(away)>nearby)from={...from,x:g.interior.lane,z:to.z+clamp(away,-nearby,nearby),drop:0}
+      this.move=new Move(from,to,z=>g.interior.aisle(z).x,this.fov-fov,this.door,this.view==='walk')
     }
     const p=this.move?.sample(to,dt)
     if(!p)this.move=this.door=undefined

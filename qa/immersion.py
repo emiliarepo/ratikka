@@ -6,6 +6,9 @@ cab, saloon, streets, shore, parks and weather. Frames advance at --hz steps.
 
 Add your own camera with --view name=x,y,z,toX,toY,toZ[@hour[,weather[,season]]]
 in local metres. A first height below 2 is the eye height above the pavement.
+Add --sky hour[,weather[,season]] to repeat every scene you name under another
+sky, once per --sky. The corner-*, back-*, shop-*, setts-* and above-* scenes are
+the fixed views of the graphics plan, and menu is the title without its panels.
 Use --phone for a portrait touch page on the Light setting. Join two folders
 with qa/pair_sheet.py.
 
@@ -35,6 +38,10 @@ def ride(view, key, at, hour, weather='clear', season='summer', speed=8):
 
 STREET = [94, 1.7, -210], [202, 8, -315], 64
 SQUARE = [-55, 1.7, -156], [-151, 10, -175], 60
+BACK = [146, 1.7, -318], [94, 5, -210], 62
+SHOP = [110.9, 1.7, -264.3], [103.1, 5.7, -268.7], 62
+SETTS = [120, .6, -262], [94, 3, -210], 62
+ABOVE = [70, 48, -160], [175, 6, -300], 62
 QUAY = [3020, 5, -540], [2948, 13, -610], 52
 SCENES = {
     'cab-noon': ride('cab', '12-0', 234, 13),
@@ -74,6 +81,26 @@ SCENES = {
     'street-far': fly([211, 9, -411], [174, 12, -368], 60, 9),
     'roofs': fly([340, 60, 150], [-78, 6, -328], 55, 10),
     'tram-noon': ride('chase', '12-0', 245, 13),
+    'corner-noon': fly(*STREET, 13),
+    'corner-dusk': fly(*STREET, 19.1, 'clear', 'autumn'),
+    'corner-night': fly(*STREET, 22.8, 'clear', 'autumn'),
+    'corner-rain-night': fly(*STREET, 22.8, 'rain', 'autumn'),
+    'corner-winter': fly(*STREET, 12.3, 'clear', 'winter'),
+    'back-noon': fly(*BACK, 13),
+    'back-dusk': fly(*BACK, 19.1, 'clear', 'autumn'),
+    'shop-noon': fly(*SHOP, 13),
+    'shop-dusk': fly(*SHOP, 19.1, 'clear', 'autumn'),
+    'setts-low': fly(*SETTS, 18, 'clear', 'autumn'),
+    'setts-dusk': fly(*SETTS, 19.1, 'clear', 'autumn'),
+    'setts-rain': fly(*SETTS, 14, 'rain', 'autumn'),
+    'above-dusk': fly(*ABOVE, 19.1, 'clear', 'autumn'),
+    'above-night': fly(*ABOVE, 22.8, 'clear', 'autumn'),
+    'cab-corner': ride('cab', '12-0', 315, 13),
+    'cab-corner-back': ride('cab', '12-1', 7344, 13),
+    # The two tram signals on line 12, the second one against the western sky.
+    'signal-east': fly([4160.5, 1.7, 126.8], [4167.8, 7.4, 130.2], 50, 13),
+    'signal-west': fly([4217.5, 1.7, 143.5], [4210.1, 7.1, 140.3], 50, 19.1, 'clear', 'autumn'),
+    'menu': dict(menu=True, hour=13, weather='clear', season='summer'),
 }
 
 # Eye heights of fixed cameras are above the pavement when below two metres.
@@ -82,7 +109,8 @@ TAKE = """async ([v,quality,hz,seconds])=>{
   a.loading=true;a.playing=false
   Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:!v.speed})
   s.resize()
-  await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
+  if(v.menu){a.settings.time=v.hour*3600;await s.prepare({mode:'menu'})}
+  else await s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:v.at,view:v.view||'exterior'})
   if(v.eye){
     const [x,h,z]=v.eye,[u,w,t]=v.aim,d=Math.hypot(u-x,t-z)
     await s.city.prepare({x,z,tx:(u-x)/d,tz:(t-z)/d},()=>{},true)
@@ -171,6 +199,11 @@ def custom(text):
     return name, fly(points[:3], points[3:], 62, float(hour), *rest)
 
 
+def sky(text):
+    hour, *rest = text.split(',')
+    return dict(weather='clear', season='summer') | dict(zip(('hour', 'weather', 'season'), (float(hour), *rest)))
+
+
 def motion(args, errors):
     for label, web in (('old', args.against), ('new', args.web)):
         if not web:
@@ -219,6 +252,7 @@ def main():
     parser.add_argument('--width', type=int, default=1440)
     parser.add_argument('--motion', action='store_true')
     parser.add_argument('--view', action='append', default=[], type=custom)
+    parser.add_argument('--sky', action='append', default=[], type=sky, help='hour[,weather[,season]]')
     parser.add_argument('--phone', action='store_true', help='Portrait touch page at quality 0')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
@@ -230,6 +264,9 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     scenes = SCENES | dict(args.view)
     names = [*args.names, *dict(args.view)] or SCENES
+    if args.sky:
+        scenes = {'-'.join([name, *(f'{v:g}' if isinstance(v, float) else v for v in (look['hour'], look['weather'], look['season']))]): scenes[name] | look for name in names for look in args.sky}
+        names = list(scenes)
     quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:

@@ -1,3 +1,4 @@
+import {isTrain} from './train-type.js'
 import {driverDemand,passengerDoorCommand,passengerDoorFrame,type DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
 import type {Stock} from './stock.js'
@@ -85,7 +86,7 @@ export class Cab implements CabState {
   readonly #specificPower:number
   constructor(route:Route,station:number,initial:Partial<CabState>={},stock:Stock='x54'){
     const equipment=stock==='valmet'?valmetSpec:stock==='x34'?x34Spec:null
-    this.#specificPower=stock==='sm5'?2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
+    this.#specificPower=isTrain(stock)?2000/132:equipment?equipment.powerKW*1000/equipment.massKg:10.6
     this.route=route
     this.s=station
     this.approach=route.first

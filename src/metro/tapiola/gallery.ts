@@ -87,15 +87,17 @@ export function galleryLights(plain:Batch,room:Gallery){
 }
 
 export function galleryGuards(boundary:{room:Gallery;a:Point;b:Point}[]){
-  const rails=boundary.filter(({a,b,room})=>room.kind==='overlook'||eastWall(room,a,b)==='rock').map(({a,b,room})=>{
-    const {p,rail,length}=galleryEdge(a,b,room.kind==='east')
+  // Walls below the street have no doors in them, so each one keeps the eye clear of its face.
+  const rails=boundary.filter(({a,room})=>room.kind==='overlook'||a[1]<0).map(({a,b,room})=>{
+    const railed=room.kind==='overlook'||eastWall(room,a,b)==='rock',edge=galleryEdge(a,b,room.kind==='east')
+    const {p,length}=edge,rail=railed?edge.rail:0
     const [x,y,z]=p(0,0,rail),[u,,v]=p(length,0,rail)
-    return {x,y,z,u:u-x,v:v-z,length}
+    return {x,y,z,u:u-x,v:v-z,length,behind:railed?.55:.15,clear:railed?.23:.3}
   })
   return ([x,y,z]:Point)=>rails.some(r=>{
     if(Math.abs(y-r.y)>.2)return false
     const along=((x-r.x)*r.u+(z-r.z)*r.v)/r.length
     const inward=((z-r.z)*r.u-(x-r.x)*r.v)/r.length
-    return along>=-.14&&along<=r.length+.14&&inward<.23&&inward>-.55
+    return along>=-.14&&along<=r.length+.14&&inward<r.clear&&inward>-r.behind
   })
 }

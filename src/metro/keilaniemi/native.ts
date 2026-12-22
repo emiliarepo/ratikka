@@ -2,7 +2,7 @@ import {stationInterior} from '../access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
-import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalators,passageFloor,point,section,sub,unit,
+import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalatorSteps,passageFloor,point,section,sub,unit,
   type Passage,type Plan,type Section} from '../access/passage.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -584,6 +584,9 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   for(const [p,q] of north?[[link+2,turn],[turn,far]]:[[link+2,far]])
     wall(m.at(hallEnd(p),p),m.at(hallEnd(q),q),hall)
   flight(m,42,7,1.5,hall,deck,true)
+  // The landing's ceiling is higher than the escalator tunnel's.
+  solid.quad(point(m.at(7,-1.2),deck+hallHeight-.02),point(m.at(7,4.2),deck+hallHeight-.02),
+    point(m.at(7,4.2),deck+3.45),point(m.at(7,-1.2),deck+3.45),0x425366)
   pair(lower,shaftS,[hall,deck],1,primary+' '+secondary)
   rect(m,7,toe,lower.start,lower.end,deck)
   for(const d of [lower.start,lower.end])wall(m.at(7,d),m.at(toe,d),deck,3.45,d===lower.start?0x7c8680:0x717e7b)
@@ -928,8 +931,9 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
     art.box(s,hall+1.055,d,1.26,.051,.123,steel)
   }
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([mapS+v,hall+h,mapCentre-m.sign*u]),mapWidth))
-  const belts=stationInterior(main.point,defer,flights=>{
-    const ramps=passageEscalators(flights,paths,quality)
+  const belts=stationInterior(main.point,defer,function*(flights){
+    const ramps=yield* passageEscalatorSteps(flights,paths,quality)
+    yield
     flights.traverse(part=>{
       if(!(part instanceof Mesh))return
       if(part.material instanceof MeshPhongMaterial)part.material.color.setHex(0x7794ad)
@@ -962,7 +966,8 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
       if(Math.abs(y-deck)<.2){
         const [s,d]=m.local([x,z])
         return (s>3.18&&s<4.64&&panels.some(k=>Math.abs(k-d)<.265))||
-          (s>=4.64&&s<7.3&&Math.abs(d-divider)<.25)
+          (s>=4.64&&s<7.3&&Math.abs(d-divider)<.25)||
+          s>=4.64&&s<toe&&d>liftSide-.25||s>=7&&s<toe&&d>=lower.start&&d<lower.start+.25
       }
       if(Math.abs(y-hall)>.2)return false
       const [s,d]=m.local([x,z])

@@ -6,7 +6,7 @@ import {aaltoApron} from './apron.js'
 import {campusBay,liftBank,tietotieLobby} from './native-lifts.js'
 import {createEscalator} from '../escalator/index.js'
 import {finishes} from '../stations/finishes.js'
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,finishEach,type Point} from '../stations/frame.js'
 import {bone,facet,metalTint,perforation,seam,sides,slate} from './material.js'
 import {tietotieAisle} from './lift-aisle.js'
 import {connectorWall,glazedDoors,landingBoards} from './connector.js'
@@ -66,7 +66,9 @@ export function landingCuts(plan:AaltoLevels){
   return approach.concat(plan.flights.flatMap(f=>[f.s-2.1,f.s-1.65,f.s-1.4,f.s,f.s+f.run,f.s+f.run+1.54,f.s+f.run+2.1]))
 }
 
-const {edge:bankSide,end:upperWing}=campusBay,elbow=20.25,glazingEnd=26.3,bankDepth=3.8,campusPier=2.27,tietotieReveal=1.14
+const {edge:bankSide,end:upperWing}=campusBay,elbow=20.25,glazingEnd=26.3,bankDepth=3.8,campusPier=2.27
+// Dark wall between the inclined lifts and the lit wall of the B hall.
+export const tietotieReveal=1.14
 
 function tietotieWall(s:number){
   const t=Math.min(1,s/4.45)
@@ -180,7 +182,7 @@ export function hallDeparture(route:Route):DepartureScreen{
   return {at:[p.x,p.y+1.57,p.z],width:1.55,bearing:Math.atan2(r.z-l.z,r.x-l.x),wall:true}
 }
 
-export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number],live=false){
+export function* createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|'high',nativeMouth=false,sideOpening?:readonly [number,number],live=false){
   const high=quality==='high',group=new Group()
   const tex=perforation(high),signs=aaltoSigns(plan.door),info=hallMap(),{floor,stone,tactile}=finishes()
   const apron=live?aaltoApron(route):undefined
@@ -268,9 +270,11 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   }
 
   for(let j=1;j<points.length;j++){
+    yield
     const x=points[j-1],z=points[j],mid=(x+z)/2,shape=shapes(mid)
     const n=Math.max(1,Math.ceil((z-x)/(shape.hall?1.26:high?.86:1.04)))
     for(let i=0;i<n;i++){
+      yield
       const s=x+(z-x)*i/n,t=x+(z-x)*(i+1)/n,u=(s+t)/2
       // Use the owning segment to decide surface type, then evaluate its
       // edges once so thin taper and comb plates never overlap or crack.
@@ -781,9 +785,11 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
   if(!live)board(ss+Math.min(2.63,(stop-ss)/2),0,3.32,2.87,2,true)
   if(!live)board(route.length-2.27,0,3.45,2.78,1)
   for(const f of plan.flights){
+    yield
     const centre=live?liftBank(plan,f).axis:0
     const span=live?2.52:1.67,l=centre-span,r=centre+span
     for(const s of [f.s-.57,f.s+f.run+.56]){
+      yield
       if(live){
         b.quad([s-.35,.012,l],[s+.35,.012,l],[s+.35,.012,r],[s-.35,.012,r],0x696768,[.73,.63,1.19,.78])
         for(let j=0;j<39;j++)for(const d of [-.18,.18]){
@@ -802,9 +808,9 @@ export function createAaltoPassage(route:Route,plan:AaltoLevels,quality:'light'|
     group.add(stairs.group)
     return stairs
   })
-  const frees=[b,metal,floorwork,stonework,dots,maps].map(o=>o.finish(group))
-  if(live&&!A)frees.push(panes.finish(group,.52))
-  frees.push(signs.finish(group,world))
+  const frees=yield* finishEach([b,metal,floorwork,stonework,dots,maps],group)
+  if(live&&!A)frees.push(yield* panes.finishing(group,.52))
+  frees.push(yield* signs.finishing(group,world))
   if(A)frees.push(aaltoGallery(group,world))
   return {group,update(t:number){banks.forEach(o=>o.update(t))},dispose(){
     group.removeFromParent()

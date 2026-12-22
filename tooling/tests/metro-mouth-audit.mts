@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type {Ground} from '../web/core/spatial.js'
 import type {StreetPortal,StreetPortals} from '../web/metro/access/street-portal.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import type {Point} from '../web/metro/stations/frame.js'
 
 type Receipt={

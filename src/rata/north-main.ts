@@ -1,8 +1,10 @@
+import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 function frame(x:number,z:number,tx:number):LinePose{
   return {x,z,tx,tz:-Math.sqrt(1-tx*tx),y:0}
@@ -41,7 +43,7 @@ export function northMainRoofs(ids:Set<string>){
 
 export function northMain(ids:Set<string>,m:Batch,root:Group){
   const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
-  const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
+  const cuts:Cut[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[]
   function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
     const points=line.map(([r,y,s])=>xyz(p,r,y,s))
@@ -63,19 +65,19 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     m.axis(p,r,y+3.6,s,width,.21,len,colour)
     for(const side of [-1,1]){
       m.axis(p,r+side*width*.47,y+3.48,s,.17,.34,len,colour)
-      m.axis(p,r+side*width*.29,y+3.45,s,.13,.08,len,0xfff5cd)
+      m.axis(p,r+side*width*.29,y+3.45,s,.13,.08,len,glowing)
       for(let j=a+1;j<b;j+=6)m.axis(p,r+side*(width/2-.22),y+1.72,j,.14,3.5,.14,colour)
     }
   }
   function underpass(p:LinePose,name:string,s:number,y:number,a:number,b:number){
     route(p,name,5,0,[a,y,s],[b,y,s])
-    cuts.push({p,r:(a+b)/2,s,w:b-a,l:5})
+    cuts.push(cutAround(p,(a+b)/2,s,b-a,5))
     for(const side of [-1,1]){
       for(const [left,right] of [[a,-2.5],[3,b]]){
         const r=(left+right)/2
         m.axis(p,r,y+1.65,s+side*2.52,right-left,3.5,.2,0xb5b6b0)
         m.axis(p,r,y+3.47,s,right-left,.28,5.25,steel)
-        m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,0xfff6d2)
+        m.axis(p,r,y+3.3,s+side*1.4,right-left,.07,.15,glowing)
       }
     }
   }
@@ -93,7 +95,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
       const e=r+side*half
       m.quad(xyz(p,r,at(a)+3.6,a),xyz(p,e,at(a)+3.96,a),xyz(p,e,at(b)+3.96,b),xyz(p,r,at(b)+3.6,b),cream)
       m.beam(xyz(p,e,at(a)+3.91,a),xyz(p,e,at(b)+3.91,b),.14,.28,colour)
-      m.beam(xyz(p,r+side*half*.6,at(a)+3.57,a),xyz(p,r+side*half*.6,at(b)+3.57,b),.13,.09,0xfff4ce)
+      m.beam(xyz(p,r+side*half*.6,at(a)+3.57,a),xyz(p,r+side*half*.6,at(b)+3.57,b),.13,.09,glowing)
     }
     for(let i=0;i<=n;i++){
       const s=a+(b-a)*i/n,h=at(s)
@@ -147,10 +149,10 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     cover(p,-.2,-90,-63,22.45,3.8,0x768684)
     canopy(p,'Oulunkylä','Åggelby',-.15,-49,60,22.34,-.0018,7.8,0x768684,['3','4'])
     route(p,'w30490642',3.65,0,[-.2,22.45,-58],[-.2,18.2,-115])
-    cuts.push({p,r:-.2,s:-86.5,w:3.7,l:57})
+    cuts.push(cutAround(p,-.2,-86.5,3.7,57))
     well(p,-.2,3.8,-112.5,-58,17.8,22.58)
     m.axis(p,-.2,22.28,-101.25,3.95,.32,22.5,steel)
-    m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,0xfff5cd)
+    m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,glowing)
     for(const d of [-1,1])for(const h of [.52,1.02])
       m.beam(xyz(p,-.2+d*1.78,22.45+h,-58),xyz(p,-.2+d*1.78,18.2+h,-113),.08,.08,steel)
     underpass(p,'w19835389',-115,18.2,-33,22)
@@ -165,7 +167,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     well(p,1.2,2.73,6.1,25.2,7.5,16.04)
     well(p,.2,4.87,94,104.5,9.85,16.4)
     m.axis(p,1.2,12.25,9.5,2.85,.35,7.2,steel)
-    m.axis(p,1.2,12.04,9.5,.18,.07,6.9,0xfff5cd)
+    m.axis(p,1.2,12.04,9.5,.18,.07,6.9,glowing)
     m.axis(p,1.2,14.12,12.95,2.7,3.8,.22,cream)
     platformBoard(root,m,p,1.2,13.4,13.12,'↓','Kehä I','Ring I')
     route(p,'w53016506',2.5,49,[.8,15.45,-82.8],[.8,8.35,-94])
@@ -182,8 +184,8 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'w1445947401',2,0,[-1,16.4,93],[-1,16.4,100])
     route(p,'w1445947400',2,0,[-1,10.15,101.8],[-1,10.15,107])
     cover(p,.2,93,103,16.4,5.7,green)
-    cuts.push({p,r:.8,s:-88.4,w:2.5,l:11.4},{p,r:1.2,s:14.5,w:2.6,l:22},
-      {p,r:12,s:3.7,w:22,l:3.6},{p,r:.2,s:100.5,w:4.8,l:13.5})
+    cuts.push(cutAround(p,.8,-88.4,2.5,11.4),cutAround(p,1.2,14.5,2.6,22),
+      cutAround(p,12,3.7,22,3.6),cutAround(p,.2,100.5,4.8,13.5))
   }
   if(ids.has('w479888077')){
     const p=malmi
@@ -258,15 +260,5 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     }
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    let out=''
-    for(const {p,r,s,w,l} of cuts){
-      const [u,,v]=xyz(p,r,0,s),radius=Math.hypot(w,l)/2
-      if(x!==undefined&&z!==undefined&&(x>u+radius||x+size<u-radius||z>v+radius||z+size<v-radius))continue
-      out+=`{vec2 d=worldPos.xz-vec2(${u.toFixed(3)},${v.toFixed(3)}),a=vec2(${p.tx.toFixed(6)},${p.tz.toFixed(6)});
-        if(abs(dot(d,a))<${(l/2).toFixed(3)}&&abs(dot(d,vec2(-a.y,a.x)))<${(w/2).toFixed(3)})discard;}`
-    }
-    return out
-  }
-  return {surface,cut,lifts,barriers,hasCuts:cuts.length>0}
+  return {surface,cuts,lifts,barriers,hasCuts:cuts.length>0}
 }

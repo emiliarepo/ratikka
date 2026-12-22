@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import {boardMaterial} from './platform-boards.js'
 import {Mesh,PlaneGeometry,type Group} from 'three'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../metro/escalator/index.js'
@@ -7,10 +8,11 @@ import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import type {railLift} from './lift.js'
 import {myyrmakiExit,type Myyrmaki} from './myyrmaki.js'
+import {glowing} from './station-batch.js'
 
 type Position={x:number,y:number,z:number}
 type Walk=ReturnType<typeof accessDeck>
-const steel=0x46525b,blue=0x1f447c,light=0xfff3ce
+const steel=0x46525b,blue=0x1f447c,light=glowing
 // Local north points up the island. The head of the stairs is beyond the
 // shared deck so neither a solid platform nor a train bed crosses the flight.
 export const islands=[
@@ -23,7 +25,7 @@ export const islands=[
 export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Group,
     level:(x:number,z:number,y:number)=>number,old:Pick<ReturnType<typeof railLift>,'lift'|'contact'|'surface'|'canSave'|'advanceStreetLifts'|'dispose'>|undefined){
   const walks:Walk[]=[],cars:ReturnType<typeof orientedLift>[]=[],roofs:string[]=[]
-  const barriers:((x:number,z:number)=>boolean)[]=[],cuts:((x?:number,z?:number,size?:number)=>string)[]=[]
+  const barriers:((x:number,z:number)=>boolean)[]=[],cuts:Cut[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((walker:Position,dt:number)=>void)[]=[]
   // Reserve only passages installed by this station overlay.
   const clearances:((x:number,z:number,radius:number)=>boolean)[]=[]
@@ -72,11 +74,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const q={x,y:a[1],z,tx:(bx-x)/len,tz:(bz-z)/len}
     link(id,a,b,2.38)
     reserve(x,z,q.tx,q.tz,len,1.4)
-    cuts.push((cx,cz,size=0)=>{
-      if(cx!==undefined&&cz!==undefined&&(cx>Math.max(x,bx)+2||cx+size<Math.min(x,bx)-2||cz>z+2||cz+size<bz-2))return ''
-      return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${q.tx},${q.tz});
-        float s=dot(v,t);if(s>0.0&&s<${len}&&abs(dot(v,vec2(-t.y,t.x)))<1.18)discard;}`
-    })
+    cuts.push({p:q,s:[0,len],r:[-1.18,1.18]})
     for(const edge of [-1,1]){
       if(mural){
         m.beam(xyz(q,edge*1.29,-.3),xyz(q,edge*1.29,-.3,len-4),.22,.55,steel)
@@ -114,11 +112,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     const [x,y,z]=xyz(p,0,3.19,27.23)
     board({...p,x,y,z},'Myyrmäki · Myrbacka')
     board({...p,y:p.y+3.16,tx:-p.tx,tz:-p.tz},'↑  Bussit · Bussar')
-    cuts.push((x,z,size=0)=>{
-      if(x!==undefined&&z!==undefined&&(x>p.x+5||x+size<p.x-5||z>p.z+32||z+size<p.z-3))return ''
-      return `{vec2 v=worldPos.xz-vec2(${p.x},${p.z}),t=vec2(${p.tx},${p.tz});
-        float s=dot(v,t);if(s>1.3&&s<27.0&&abs(dot(v,vec2(-t.y,t.x)))<1.78)discard;}`
-    })
+    cuts.push({p,s:[1.3,27],r:[-1.78,1.78]})
   }
   if(my)for(const [wing,track] of [[my.west,1],[my.east,2]] as const){
     const [[a,b],[x,z]]=wing.stairs,len=Math.hypot(a-x,b-z)
@@ -131,12 +125,7 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
     bank.group.rotation.y=Math.atan2(-p.tz,p.tx)
     root.add(bank.group)
     banks.push(bank)
-    cuts.push((cx,cz,size=0)=>{
-      if(cx!==undefined&&cz!==undefined&&(cx>x+6||cx+size<x-6||cz>z+len+2||cz+size<z-len-2))return ''
-      return `{vec2 v=worldPos.xz-vec2(${x},${z}),t=vec2(${p.tx},${p.tz});
-        float s=dot(v,t),r=dot(v,vec2(-t.y,t.x));
-        if(s> -1.5&&s<${len}&&r> -3.72&&r<0.92)discard;}`
-    })
+    cuts.push({p,s:[-1.5,len],r:[-3.72,.92]})
     const speed=escalatorSpeed(run,rise)
     const height=(s:number)=>lower.y+escalatorHeight(s,run,rise)
     function lane(x:number,z:number,y:number){
@@ -297,16 +286,11 @@ export function westVantaa(ids:Set<string>,my:Myyrmaki|undefined,m:Batch,root:Gr
       const r=(z-p.z)*p.tx-(x-p.x)*p.tz,s=(x-p.x)*p.tx+(z-p.z)*p.tz
       return blocks.some(([u,v,w,d])=>Math.abs(r-u)<w&&Math.abs(s-v)<d)
     })
-    cuts.push((x,z,size=0)=>{
-      if(x!==undefined&&z!==undefined&&(x>p.x+28||x+size<p.x-28||z>p.z+28||z+size<p.z-28))return ''
-      return `{vec2 v=worldPos.xz-vec2(${p.x},${p.z.toFixed(2)}),t=vec2(${p.tx},${p.tz});
-        float s=dot(v,t),r=abs(dot(v,vec2(-t.y,t.x)));
-        if((s< -0.95&&s> -16.0&&r<2.84)||(abs(s+16.0)<1.86&&r<17.0))discard;}`
-    })
+    cuts.push({p,s:[-16,-.95],r:[-2.84,2.84]},{p,s:[-17.86,-14.14],r:[-17,17]})
   }
   const near=(x:number,z:number)=>cars.find(({group:{position:p}})=>Math.abs(x-p.x)<3&&Math.abs(z-p.z)<3)
   const point=({x,y,z}:Position):Point=>[x,y,z]
-  return {roofs,barriers,keepPlant,cut:(x?:number,z?:number,size?:number)=>cuts.map(f=>f(x,z,size)).join(''),
+  return {roofs,barriers,keepPlant,cuts,
     lift(p:Position,apply=false){return near(p.x,p.z)?.contact.interaction?.(point(p),apply)??old?.lift(p,apply)},
     canSave(p:Position){return near(p.x,p.z)?.contact.canSave?.(point(p))!==false&&old?.canSave(p)!==false},
     advanceStreetLifts(p:Position,dt:number){

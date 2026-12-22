@@ -2,14 +2,14 @@ import {Batch,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {core,galleries} from './harbour-gallery.js'
 import {harbourVault} from './harbour-vault.js'
-import {foot,harbourHallPoint} from './ruoholahti-street.js'
+import {foot,harbourFlight,harbourHallPoint,harbourTravel} from './ruoholahti-street.js'
 import {harbourLiftFlare} from './ruoholahti-lifts.js'
 import {square} from './harbour-square.js'
 
 const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db,red=0xd91f20
 type XY=[number,number]
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const {frame:{length,world},solid,rock,block,sign,boards,high}=room
   const glazing=new Batch(world)
   const [u]=room.frame.local(foot),west=u+1.23,east=u+26
@@ -19,9 +19,9 @@ export function interior(room:PlatformInterior){
     return [x,z] as XY
   })
   const bay=room.opening?.[1]?flare[1][0]:0
-  const gallery=galleries(room,west,east,bay)
-  const paving=square(room,centre,axis,bay)
-  const vault=harbourVault(room,centre,west,east)
+  const gallery=yield* galleries(room,west,east,bay)
+  const paving=yield* square(room,centre,axis,bay)
+  const vault=yield* harbourVault(room,centre,west,east,bay)
   const box=solid.box.bind(solid)
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
@@ -96,6 +96,10 @@ export function interior(room:PlatformInterior){
     }
   }
   for(const s of [-1,1]){
+    yield
+    // Rock fills the narrow slot between the escalator mouth and the rounded wall.
+    const [x,,z]=room.frame.local(harbourFlight(harbourTravel+1.2,s<0?-3.77:2.12))
+    rock.quad([x,0,z],[west+.02,0,s*2.99],[west+.02,6.7,s*2.99],[x,6.7,z],0x5c5e65,[.4,.4,.5,.5],.1,2)
     let startX=0
     if(s>0&&bay){
       const [[x,z],[end]]=flare
@@ -107,6 +111,10 @@ export function interior(room:PlatformInterior){
       for(let j=1;j<=4;j++)mullion([j*1.12,z])
       cladding([x,z],corner,[-.79,.61],[0,1])
       mullion([x,z])
+      // Rock starts behind both lobby walls.
+      for(let q=0;q<x;q+=.5)block(q,z-.5,.5)
+      const run=Math.hypot(end-x,core-z),back:XY=[(core-z)/run*.5,(x-end)/run*.5]
+      for(let q=0;q<run;q+=.5)block(x+(end-x)*q/run+back[0],z+(core-z)*q/run+back[1],.5)
       for(let j=1;j<6;j++)mullion([x+(end-x)*j/6,z+(core-z)*j/6])
       const p=(u:number,d:number):Point=>[u,4.12,d]
       solid.quad([0,2.77,z],[0,2.77,core],p(0,core),p(0,z),0x363834)
@@ -127,6 +135,7 @@ export function interior(room:PlatformInterior){
       }
     }
     for(const [a,b,base,k] of [[startX,west,west,1],[east,length,east,-1]]){
+      yield
       const n=Math.ceil((b-a)/1.31),pitch=(b-a)/n
       for(let i=0;i<n;i++){
         const start:XY=[a+i*pitch,s*core],end:XY=[a+(i+1)*pitch,s*core]
@@ -152,6 +161,11 @@ export function interior(room:PlatformInterior){
       if(k>0&&s>0)for(let i=0;i<4;i++){
         const theta=(i+.5)*Math.PI/4,d=r-.38
         gallery.exhibit(base+d*Math.sin(theta),mid+d*Math.cos(theta),theta,i)
+      }
+      // Behind the glass, the recess ends where the straight wall begins.
+      for(const i of [0,count]){
+        const [x,z]=at(i),[,n]=normal(i)
+        rock.quad([x,.01,z],[x,.01,z-n*.65],[x,2.31,z-n*.65],[x,2.31,z],0x5c5e65,[.4,.3,.6,.8],.2,.7)
       }
       mullion(at(count))
       block(base,mid,r)
@@ -192,6 +206,6 @@ export function interior(room:PlatformInterior){
       }
     }
   }
-  const ceiling=vault.finish(),glass=glazing.finish(room.group,.28),cases=gallery.finish()
+  const ceiling=yield* vault.finishing(),glass=yield* glazing.finishing(room.group,.28),cases=yield* gallery.finishing()
   return ()=>{ceiling();cases();paving();glass()}
 }

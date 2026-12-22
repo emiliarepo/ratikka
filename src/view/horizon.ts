@@ -1,4 +1,5 @@
 import {decodeBase64} from '../edges/index.js'
+import {readFarHeights} from '../core/elevations.js'
 import {finite,list,numbers} from '../core/rc.js'
 import {registerFacts} from '../residential/typology.js'
 import type {HorizonData} from './distant.js'
@@ -80,7 +81,7 @@ async function peekStream(stream:ReadableStream<Uint8Array<ArrayBuffer>>):Promis
 }
 
 // The checked V3 pack contains two base64 grids and two dictionaries keyed
-// by tile. Frame one dictionary entry at a time, leaving row syntax to JSON.
+// by tile. Heights are plain (`h`) or bit planes (`side`, `unit`, `planes`). Frame one dictionary entry at a time, leaving row syntax to JSON.
 export async function decodeHorizon(source:ArrayBuffer|ReadableStream<Uint8Array<ArrayBuffer>>,pageScenery=false,
   terrain?:(value:HorizonTerrain)=>void){
   const stream=source instanceof ArrayBuffer?slices(source):source
@@ -177,7 +178,7 @@ export async function decodeHorizon(source:ArrayBuffer|ReadableStream<Uint8Array
     if(!finite(value))invalid()
     return value
   }
-  let step=0,h:Int16Array<ArrayBuffer>|undefined,ground:Uint8Array<ArrayBuffer>|undefined
+  let step=0,side=0,unit=0,h:Int16Array<ArrayBuffer>|undefined,ground:Uint8Array<ArrayBuffer>|undefined
   let skyline:Record<string,SkylineCell>|undefined
   let crowns:PackedHorizon['crowns']=Object.create(null)
   const pages:HorizonPages|undefined=pageScenery&&typeof CompressionStream!=='undefined'?new Map():undefined
@@ -196,6 +197,14 @@ export async function decodeHorizon(source:ArrayBuffer|ReadableStream<Uint8Array
         case 'version':await number();break
         case 'step':step=await number();break
         case 'h':h=new Int16Array((await binary()).buffer);break
+        case 'side':side=await number();break
+        case 'unit':unit=await number();break
+        case 'planes':{
+          const planes=await binary()
+          h=readFarHeights(planes,side,unit)
+          release(planes.buffer)
+          break
+        }
         case 'ground':ground=await binary();if(step>0&&h)terrain?.({step,h,ground});break
         case 'skyline':
           skyline=Object.create(null)

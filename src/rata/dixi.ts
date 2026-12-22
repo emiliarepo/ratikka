@@ -1,4 +1,5 @@
 import {platformBoard} from './platform-boards.js'
+import {glowing} from './station-batch.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import type {StationLift} from './station-lifts.js'
 import {record} from '../core/rc.js'
@@ -14,7 +15,7 @@ export function dixiData(data:unknown):data is Dixi{
 }
 
 export function dixi(d:Dixi,flights:Access[],m:Batch,root:Group){
-  const silver=0xcad3d6,iron=0x354151,glass=0x48657a,warm=0xffe6aa
+  const silver=0xcad3d6,iron=0x354151,glass=0x48657a,warm=glowing
   const glazing=new Batch(),windows=group('Dixi · lasikate')
   root.add(windows)
   const blocks:((x:number,z:number)=>boolean)[]=[]

@@ -16,16 +16,22 @@ import {places} from './crowd/places.js'
 import type {SkyTime} from '../view/weather.js'
 import {createDisplays} from './displays/index.js'
 import {platformReflections} from './stations/reflection.js'
+import {createApproach} from './approach.js'
+import {works} from '../view/works.js'
 import {createStations} from './stations/index.js'
 import {metroCamera} from './camera.js'
 import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
+import {M300_WIDTH} from './m300/geometry.js'
+import {cars as trainCars} from '../core/step-aside.js'
 import {createMetroSound} from './sound/index.js'
 import {MetroJourney} from './journey.js'
 import {callAt,outOfService,type MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
 
+// This many metres down, only a door that says so has the street in sight.
+const SEALED=10
 // The western bore ends at the daylight portal. Covered sections farther
 // east still need the street scene for rail, lining and open sightlines.
 export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:number)=>M300Pose,
@@ -112,7 +118,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const sourceEast=stage.sourceEast?.live()?stage.sourceEast:undefined
   const {east,kalasatama,kulosaari}=stage.city
   for(const place of [branch,east,kalasatama,kulosaari])if(place)stations.obstacles.push(...place.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket,'nearby')
+  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(east?.crowdObstacles??[]),...(kalasatama?.crowdObstacles??[]),
   ],quality,seed,places,stations.deferred)
@@ -132,6 +138,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
+  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,central?.bank.group,...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
+    east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group]
@@ -139,18 +147,25 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
-  let previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
+  let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
   const screenSize=new T.Vector2()
   const eyes=metroCamera(journey,camera,settings)
   function reset(){
     eyes.reset()
+    fresh=true
     previousSpeed=journey.train?.speed??0
     mix?.sound.reset()
   }
   function advance(dt:number,input:JourneyInput){
-    const rider=journey.rider
+    journey.still=!!settings.reduced
     journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
-    if(rider&&!journey.rider&&journey.mode==='drive')eyes.seated(rider)
+  }
+  /** Whether the eye is so far down that anything outdoors could only show through a gap. */
+  function sealed(eye:T.Vector3){
+    if(stage.city.cover(eye)<SEALED)return false
+    const {x,y,z}=journey.person,at:Point=[x,y,z],station=journey.station.id
+    return !street?.portals.componentsAt(station)?.some(d=>d.skylit?.(at)||d.contains(at)&&d.streetSight?.(at))&&
+      !westRooms.some(west=>west.station===station&&(west.streetSight(at)||'skylit' in west&&west.skylit(at)))
   }
   /** Metres of open sky ahead of the eye (negative inside a tunnel), and how much a roof covers it. */
   function openSky(eye:T.Vector3){
@@ -188,14 +203,16 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {daylight,cover}
   }
+  /** Returns false, and leaves the last picture up, when a station ahead is not ready to be seen. */
   function render(display:T.WebGLRenderer,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
-    if(sourceEast&&!sourceEast.live())return
+    if(sourceEast&&!sourceEast.live())return true
     const {own,nearest}=updateCars()
     boarded=own
     const aspect=display.getSize(screenSize).x/screenSize.y
     const view=eyes.frame(aspect,own,dt,paused)
     const eye=camera.position
+    approach.follow(eye,true)
     branch?.updateTracks(eye)
     branch?.update(step)
     for(const west of westRooms)west.update(eye,j.clock)
@@ -211,6 +228,10 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     stations.tapiola?.update(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
+    if(works.late.size&&!works.settling){
+      silence()
+      return false
+    }
     if(mix){
       const car=own??nearest
       if(car&&!paused){
@@ -229,13 +250,16 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
-    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors)
+    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
+    fresh=false
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
+    approach.hide(enclosed&&!works.settling?eye:undefined)
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
       ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
-    const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
+    const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera,sealed(eye))
       :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
     if(!presented)throw Error('Metro and street clocks diverged')
+    return true
   }
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
@@ -253,6 +277,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.level(settings)
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    approach.work()
   }
   function silence(){
     crowd.silence()
@@ -261,11 +286,13 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   }
   function dispose(){
     silence()
+    approach.dispose()
     if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}
     stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     network.surface=undefined
+    stage.game.passing=[]
   }
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
   network.surface=(clock,eye,concourseAudio,aboard)=>{
@@ -273,12 +300,21 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     floors?.update(stage.display,0,reflectedActors)
     journey.clock=clock
     updateCars(eye)
+    approach.follow(eye,false)
+    // The airport trains run in a tunnel of their own.
+    const buried=aboard&&stage.city.ground.surface(eye.x,eye.z).y-eye.y>12
+    approach.hide(buried?eye:undefined)
     const near=[...cars.values()].filter(car=>car.near)
+    // The player on foot keeps out of the trains wherever they run outdoors.
+    stage.game.passing=stage.game.walking?near.map(({frame,direction,model})=>{
+      const {centres,length}=model.geometry
+      return trainCars(frame.path??journey.routeFor(direction,frame.run),frame.s,frame.speed,centres,length/centres.length,M300_WIDTH)
+    }):[]
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
-  return {journey,camera,render,reset,silence,dispose,advance,attachAudio,
+  return {journey,camera,stations,render,reset,silence,dispose,advance,attachAudio,
     look:eyes.look,choose:eyes.choose,stepOff:eyes.stepOff,reverse:eyes.reverse,
     get inputMode(){return journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
     /** The train the player is in, as last drawn. */

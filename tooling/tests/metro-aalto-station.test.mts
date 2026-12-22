@@ -1,4 +1,6 @@
+import {aaltoFactory} from '../web/metro/access/native-aalto.js'
 import {Group,Mesh,Raycaster,Vector3} from 'three'
+import {complete} from '../web/view/works.js'
 import {createAalto} from '../web/landmarks/aalto/index.js'
 import {aaltoCrown,lightChannel} from '../web/metro/aalto/platform.js'
 import {createJokeriSites} from '../web/landmarks/jokeri/index.js'
@@ -16,7 +18,7 @@ import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {aaltoApron} from '../web/metro/aalto/apron.js'
 import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {createStations} from '../web/metro/stations/index.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {getStationProfile} from '../web/metro/stations/index.js'
@@ -395,6 +397,18 @@ test('southeast grass shave follows the actual curved branch skirt and stays out
     assert(!aaltoSouthTerrainProbe(fit,q.x+x,7.13,q.z+z),[q.x+x,q.z+z,'public'].join('/'))
 })
 
+test('The dark wall beside the sloping Tietotie lifts stops a walker and leaves the lift doors free',()=>{
+  // The factory accepts only the reviewed line of sixteen stations.
+  const line=[station,...Array.from({length:15},(_,i)=>({...station,id:`other-${i}`}))]
+  const doors=aaltoFactory.build('light',line,{vuorikatuCover:false})
+  try{
+    const {contact}=doors[2],y=-12
+    const behind:[number,number,number]=[-6910.19,y,-1705.28],before:[number,number,number]=[-6909,y,-1704]
+    assert(contact.obstructed(before,behind))
+    assert(!contact.obstructed(before,before))
+  }finally{doors[0].dispose();doors[2].dispose()}
+})
+
 test('Aalto’s folded ceiling seals both bore portals and keeps the track clearance, dark reveal and cross recesses',()=>{
   const prior=Object.getOwnPropertyDescriptor(globalThis,'document')
   const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
@@ -404,7 +418,7 @@ test('Aalto’s folded ceiling seals both bore portals and keeps the track clear
     const frame=stationFrame(station), k=frame.length/Math.ceil(frame.length/4.6)
     for(const high of [true,false]){
       const group=new Group(),solid=new Batch(frame.world),rock=new Batch(frame.world)
-      const free=aaltoCrown(frame,solid,rock,high,group)
+      const free=complete(aaltoCrown(frame,solid,rock,high,group))
       const freeSolid=solid.finish(group),freeRock=rock.finish(group)
       try{
         group.updateMatrixWorld(true)
@@ -418,6 +432,13 @@ test('Aalto’s folded ceiling seals both bore portals and keeps the track clear
             const aim=at(0,h,r).sub(eye),distance=aim.length()
             const hit=new Raycaster(eye,aim.normalize(),0,distance+.01).intersectObject(group)[0]
             assert.equal(!!hit,h>3.75,JSON.stringify({high,x,side,r,h}))
+          }
+        }
+        for(const x of [0,frame.length])for(let r=-.95;r<1;r+=.1){
+          const eye=new Vector3(...frame.world([x?x-4:4,1.65,0]))
+          for(let h=6.7;h<7.7;h+=.02){
+            const aim=new Vector3(...frame.world([x,h,r*frame.half(x)])).sub(eye),distance=aim.length()
+            assert(new Raycaster(eye,aim.normalize(),0,distance+.01).intersectObject(group)[0],`open above the end wall at ${x} ${r.toFixed(2)} ${h.toFixed(2)}`)
           }
         }
         for(const x of [6,22,44,74])for(const side of [-1,1]){

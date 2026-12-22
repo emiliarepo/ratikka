@@ -40,7 +40,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   })
   const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
-    app:{stage,game,play(){plays++}},network:{journey,reset(){}},
+    app:{stage,game,play(){plays++}},network:{journey,reset(){},render(){return true}},
   })
   await assert.rejects(client.continueJourney(ride),/Missing city tiles/)
   assert.match(String(errors.mock.calls[0]?.arguments[1]),/503/)
@@ -107,9 +107,11 @@ test('Walk through A, use an open door, drive one stop and walk out of A in both
     assert.deepEqual(j.checkpoint(city),ride)
     assert(j.canTakeOver)
     assert(command('take')?.transition)
-    assert.equal(j.checkpoint(city),null)
-    assert(!j.toggleDoors(),'the driver is still in the aisle')
-    for(let n=0;n<6*hz&&j.crossing;n++)j.advance(1/hz,{})
+    assert(j.settling&&!j.crossing)
+    assert(j.toggleDoors()&&j.toggleDoors(),'the controls answer while the driver sits down')
+    let sitting=0
+    for(;j.settling;sitting++)j.advance(1/hz,{})
+    assert(sitting/hz<=.7+1/hz,'seated after '+sitting/hz+' s')
     assert.equal(prompt(true),'Close doors')
     command('doors')
     assert(!j.doorOpen)

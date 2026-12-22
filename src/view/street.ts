@@ -8,7 +8,7 @@ type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
-  {showAvatar?:boolean;fined?:boolean}
+  {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 interface StreetTime {night:number;season?:string}
 import {createItavayla} from '../itavayla/index.js'
 import {kaarlenkatu} from '../linjat3/index.js'
@@ -23,11 +23,14 @@ import {localSurface} from '../core/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../traffic/index.js'
 import {clearsSnow} from '../talvi/plough.js'
 import {createWalkers} from '../walkers/index.js'
+import {playerId} from '../core/solids.js'
 import {Avatar,createLife} from '../life/index.js'
+import {Glide} from '../life/glide.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
 import {RegionTraffic} from '../traffic/flow/region.js'
 import type {Net} from '../traffic/flow/net.js'
 import {createVaihto} from '../vaihto/index.js'
+import {createWaiting} from '../rata/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
@@ -180,6 +183,7 @@ export class Neighbours{
   traffic?:ReturnType<typeof createTraffic>|null
   walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
+  readonly waiting:ReturnType<typeof createWaiting>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -195,7 +199,10 @@ export class Neighbours{
   board:(people:readonly StreetPerson[])=>void=()=>{}
   /** What the winter adds to the street: a badly parked car and its owner. */
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
+  /** The cast of a street scene. */
+  guests:readonly StreetPerson[]=[]
   private avatar:Avatar
+  private glide=new Glide()
   private previous=NaN
   private stepTick=0
   private lastClock=NaN
@@ -210,7 +217,8 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
-    this.life=createLife()
+    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
+    this.life=createLife(this.glide)
     this.wildlife=createWildlife(city.ground)
     this.group=this.life.group
     this.group.add(this.wildlife.group)
@@ -227,20 +235,25 @@ export class Neighbours{
   }
   // Every road beyond the tram streets, once the street map has been read.
   installRegion(net:Net,city:ConstructorParameters<typeof RegionTraffic>[1]){
-    this.region=new RegionTraffic(net,city)
+    this.region=new RegionTraffic(net,city,this.glide)
     this.group.add(this.region.fleet.group)
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
-    // On Light mode or mobile (outside third-person walk), pace pedestrian/car
-    // simulation + 47-buffer GPU instance uploads to 30 Hz.
+    // On Light mode or mobile (outside third-person walk), update pedestrians
+    // and cars in every second frame. The frame between moves what is drawn.
     const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&game.view==='follow')
     const tick=this.stepTick++
-    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock))return
+    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
+      this.life.step()
+      this.region?.fleet.step()
+      return
+    }
     const elapsed=clock-(Number.isFinite(this.lastClock)?this.lastClock:this.previous)
     this.previous=this.lastClock=clock
+    this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
     const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
@@ -287,18 +300,23 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     region?.draw(cars.slice(most),focus,ctx.night)
     this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
+      aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker
-      const pose=this.avatar.sample(p,elapsed)
+      const {y,...pose}=this.avatar.sample(p,elapsed)
       if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
+        this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
+      people:this.people,share:[.45,.75,1][this.detail]})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
+    for(const p of this.guests)this.people.push({...p,d:0})
+    game.bystanders=this.people
     // On board, the fleet draws the riders, in step with the tram.
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])

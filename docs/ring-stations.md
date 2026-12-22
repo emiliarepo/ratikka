@@ -36,6 +36,25 @@ a playable or accessible journey.
 | [Huopalahti](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/huopalahti_700x1000_11_2023.pdf) | 11/2023 | `a20cf5ffcb4cbd7c86bb1d8c8ac80d85f5866d731a869f64c6eaedf72a90a244` |
 | [Ilmala](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/ilmala_700x1000_02_2026.pdf) | 02/2026 | `d198251efcfa3a2bdbe17573b564cc4608a72e32811caac6f1448d044df8fb85` |
 
+## Waiting passengers
+
+`src/rata/waiting.ts` puts people beside the doors of a stopped I or P train
+at every berth except Helsinki, which has its own crowd. They stand at least
+a metre from the platform edge and clear of columns, benches and the way to
+the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
+and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
+vanishes in view.
+
+## Station lights and building
+
+Light fittings are drawn with the colour `glowing` from `src/rata/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/rata/hall-light.ts`), day and night.
+
+A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It is finished at once when the player jumps there or comes within 400 m. Builders are generators: put a `yield` between parts that take several milliseconds. Longest single update on approach at a quarter of the CPU speed, 22 December 2026: Lentoasema 230 ms before and 31 ms after, Tikkurila 141 and 51, Aviapolis 123 and 31.
+
+## Platform furniture
+
+`src/rata/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/rata/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has
@@ -265,18 +284,24 @@ connection leads to Leinelän puistotie.
 
 The July 2026 sheet places track 1 to the northwest of the island
 and track 2 southeast. The three entrances are Vantaankoskentie,
-Topaasiaukio and Keimolantie. The [station
-architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station)
-show alternating grey concrete panels, long lights and suspended
-blue signs. Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
+Topaasiaukio and Keimolantie. The main reference is the [station
+architect’s photographs](https://www.onearchitects.fi/projects/kivist%C3%B6-railway-station).
+Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. The canopy cross section, light spacing and panel
-layout are visual estimates. Each entrance has two through lifts,
-a fixed stair and two moving escalators. The three facades replace
-OSM buildings 320317131, 320317134 and 452947236. The vertical fins,
-ceiling rings and seating are approximations.
+side of the box. On 22 December 2026 I rebuilt the station from the architect's
+photographs. They show panels of about two by one metres in cool greys
+with a few beige ones, pairs of round columns, a pale glass ceiling with
+round lights between them, board-marked concrete above the tracks,
+small pale paving, blue track signs beside the columns and spotlights
+on arms. The entrance halls follow the outlines of OSM buildings
+320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
+Their coloured blades, concrete base, side doors with pale canopies and
+grille ceiling come from the photographs. The 8.4 m height, the column
+spacing, the door positions and which hall has which colour are
+estimates. Each entrance has two through lifts, a fixed stair and two
+moving escalators.
 
 ### Northern station replay
 
@@ -290,9 +315,8 @@ ground. Bridge grades, headroom, signs and facade colours still need
 field confirmation. The surrounding bus bays and onward transfers
 have not been audited.
 
-Run `python -m qa.north_vantaa PREVIEW` after building the client.
-Use the private regional directory containing `city`, `trunk` and the
-western route files. The check starts with line 12 in both directions
+Run `python -m qa.north_vantaa STAGE` after building the client, where
+STAGE is a regional stage with its `release.json`. The check starts with line 12 in both directions
 and both driving and riding modes. At each I and P call it leaves the
 train, walks each entrance, visits the street, rides the lifts and
 boards again at 15 and 60 Hz. It also checks both escalator directions
@@ -488,7 +512,18 @@ north of the packed bridge and podium. This shortens some transfers and
 moves some lift doors about 40 m from their mapped positions. Two bays
 lead to the bridge frontage. Escalators, other retail doors and onward
 boarding at individual street stops remain unverified. Check dimensions
-and finishes against current interior photographs before a public release.
+before a public release.
+
+The hall follows these Wikimedia Commons photographs:
+[June 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_in_June_2026.jpg),
+[towards the street, January 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_facing_the_exit_on_a_morning_in_January_2026.jpg),
+[departure board, December 2025](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Pasila_railway_station_on_an_afternoon_in_December_2025.jpg),
+[corridor, July 2025](https://commons.wikimedia.org/wiki/File:Corridor_at_Pasila_railway_station_empty_of_people_on_a_morning_in_July_2025.jpg)
+and [towards track 11, November 2022](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_going_to_platform_11.jpg).
+They show the banded grey floor, black ceiling with scattered light lines, white dish,
+ribbed pale columns, long dark benches, round kiosk and hanging departure board.
+Shop names, goods and exact positions are ours. The upper floors, the escalators and the
+glazed way into the shopping centre are not built.
 
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,

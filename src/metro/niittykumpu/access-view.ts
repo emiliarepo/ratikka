@@ -1,5 +1,5 @@
 import type {HallFloor} from '../west/contact.js'
-import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {floorGuide,guideRibs} from '../stations/floor-guide.js'
@@ -340,8 +340,13 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
       // Stand just clear of the lobby walls that share this line.
       for(const side of [-1,1]){
         const inner=side*2.78/2.8
-        wall(section(j,inner),section(j+1,inner),roof-.15,j%2?0xa4a8aa:0x9fa4a8)
+        wall(section(j,inner,-.22),section(j+1,inner,-.22),roof+.07,j%2?0xa4a8aa:0x9fa4a8)
         wall(section(j,inner,roof-.15),section(j+1,inner,roof-.15),.15,0xffffef)
+      }
+      // Meet the lobby corners at both ends.
+      if(j===0||j===count-1)for(const side of [-1,1]){
+        const end=j&&count
+        wall(section(end,side*2.78/2.8,-.22),section(end,side,-.22),roof+.22,0x9fa4a8)
       }
       for(const h of [-.22,roof])batch.quad(section(j,-1,h),section(j,1,h),section(j+1,1,h),
         section(j+1,-1,h),h<0?0x303135:0x656467)

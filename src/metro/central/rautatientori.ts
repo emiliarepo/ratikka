@@ -17,7 +17,7 @@ function barrier(block:Block,a:Plan,b:Plan,r=.21){
   for(let i=0;i<=n;i++)block(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,r)
 }
 
-function floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis:number){
+function* floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis:number){
   const light=([x,,z]:Point)=>{
     const d=half(x)-Math.abs(z)
     const core=(a:number,b:number,l:number,r:number)=>
@@ -33,6 +33,7 @@ function floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis
   }
   const bands=[0,.47,.77,.867,1.08,1.35,1.92,2.7,3.55,3.9,4.16,4.42,4.95,5.28,5.56,6,6.8,7.8,8.5,9.15,9.68,10.45,11.44,12.5]
   for(const s of sides)for(let i=0;i<240;i++)for(let j=0;j<bands.length;j++){
+    yield
     const p=(u:number,k:number):Point=>{
       const x=u*length/240
       return [x,0,s*(half(x)-(bands[k]??half(x)))]
@@ -43,7 +44,7 @@ function floor({frame:{length,half},dots}:PlatformInterior,{paving}:Surface,axis
   }
 }
 
-function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:Surface,exit:number){
+function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:Surface,exit:number){
   const box=solid.box.bind(solid)
   const led=(x:number,y:number,d:number,w:number,h:number)=>{
     const p=(u:number,v:number):Point=>[x+u*w*.5,y,d+v*h*.5]
@@ -51,6 +52,7 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
   }
   rock.quad([0,4.19,-7.6],[length,4.19,-7.6],[length,4.19,7.6],[0,4.19,7.6],0xbeb9b0,[.61,.62,.9,.82],length/4,3.8)
   for(const s of sides){
+    yield
     const edge=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
     const wall=(d:number,a:number,b:number,col:number,l=1)=>{
       solid.quad(edge(0,a,d),edge(length,a,d),edge(length,b,d),edge(0,b,d),col,[.56*l,.56*l,.97*l,.97*l])
@@ -64,6 +66,7 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
     const profile=[[-4.7,3.43,.34],[-4.42,4.42,.4],[-3.61,5.15,.42],[-2.38,5.55,.47],[-.26,5.62,.49],
       [.17,5.58,.65],[1.84,5.39,.86],[3.3,5.06,.87],[4.47,4.56,.63],[5.76,4.19,.31]]
     for(let i=1;i<profile.length;i++){
+      yield
       const [a,y,l]=profile[i-1],[b,h,r]=profile[i]
       rock.quad(edge(0,y,a),edge(length,y,a),edge(length,h,b),edge(0,h,b),0xcac1b6,[l,l,r,r],length/3.2,(b-a)/3,a/3)
       for(const end of [0,length]){
@@ -79,6 +82,7 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
     wall(.24,2.81,3.09,0xe32120,1.16)
     solid.quad(edge(0,2.49,.23),edge(length,2.49,.23),edge(length,2.49,-.13),edge(0,2.49,-.13),ink)
     for(let i=0;i<40;i++){
+      yield
       const x=(i+.5)*pitch
       for(const o of [-.69,.69])led(x+o,2.48,edge(x+o,0,.063)[2],1.28,.059)
       const u=x-s*1.52,v=x+s*1.52
@@ -90,7 +94,10 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
       }
     }
     for(const x of [0,length]){
+      yield
       const k=x===0?1:-1,z=s*(half(x)-2.15)
+      // Dark joints behind the granite rows.
+      solid.quad([x-k*.02,0,0],[x-k*.02,0,s*half(x)],[x-k*.02,4.72,s*half(x)],[x-k*.02,4.72,0],0x2b2726)
       for(let j=0;j<11;j++)for(let t=0;t<8;t++){
         const d=half(x)/11
         const u=s*d*j,v=s*d*(j+1)
@@ -108,7 +115,9 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
     }
   }
   for(const x of [pitch*10,pitch*11,pitch*12,pitch*13,pitch*26,pitch*27]){
+    yield
     for(const k of sides){
+      yield
       const z=1.95*k
       box(x+.46,3.8,z,.071,.38,2.48,0xb8b3ab)
       box(x+.47,3.787,z,.095,.017,2.49,0x696668)
@@ -116,13 +125,16 @@ function cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:S
     }
   }
   for(let i=0;i<=40;i++){
+    yield
     const x=i*length/40
     box(x,grid+.006,0,.119,.172,2*half(x)-.33,beam)
     for(const z of [-3.91,3.91]){
+      yield
       box(x,grid+.179,z,.077,.44,1.67,0x9d9790)
       if(high)box(x,grid+.178,z,.118,.016,1.685,steel)
     }
     for(const k of sides){
+      yield
       for(const z of [1.93,6.07,10.94]){
         led(x,grid-.013,z*k,.068,z>10?3.34:2.08)
         if(high)box(x+.049,grid-.009,z*k,.015,.013,z>10?3.37:2.11,steel)
@@ -287,14 +299,16 @@ function liftLobby({rock,solid,high,block}:PlatformInterior){
   }
 }
 
-function cores(room:PlatformInterior,surface:Surface,axis:number){
+function* cores(room:PlatformInterior,surface:Surface,axis:number){
   const {frame:{length},solid,block,sign,boards,rock}=room
   const {tile,flute}=surface
   const box=solid.box.bind(solid)
   const wall=lining(room,surface),{panel,round,face,placard}=wall
   for(const k of sides){
+    yield
     pier(room,wall,surface,k)
     for(const [a,b,z,side] of [[0,23.5,9.1,1],[86.6,length,9.1,-1]]){
+      yield
       const start=a+(side===1?0:1.04),end=b-(side===1?1.04:0)
       const x=side===1?end:start
       const d=z*k
@@ -327,6 +341,7 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
     const width=Math.abs(z-k*1.52-origin)
     panel([46.1,origin],[46.1,z-k*1.52],clay)
     for(let n=0;n<12;n++){
+      yield
       const lo=origin+k*width*n/12,hi=origin+k*width*(n+1)/12
       const h=1.54+n*.089
       if(k<0&&n%2===0)box(46.076,h-.59,(lo+hi)/2,.028,.59,Math.abs(hi-lo)*.62,ink)
@@ -344,6 +359,7 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
     placard(62.23,z,k,3.14,0)
     placard(70.48,z,k,11.67,-1)
     for(const m of [51.83,65.02,76]){
+      yield
       box(m,.52,z+k*.174,.29,.48,.255,steel)
       box(m,.972,z+k*.174,.302,.042,.261,ink)
       block(m,z+k*.18,.18)
@@ -352,16 +368,19 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
   }
   const ends=[[23.5,8.06],[78.32,6.42],[86.6,8.06]]
   for(const [x,w] of ends){
+    yield
     barrier(block,[x,-w],[x,w])
     if(x===86.6)rock.quad([x,0,-w],[x,0,w],[x,4.23,w],[x,4.23,-w],0xc1b6a8,[.62,.83,.94,.86],w/1.5,1.4)
     else panel([x,-w],[x,w],x===23.5?ivory:0xbba897,x===23.5?tile:flute)
   }
   for(let i=-2;i<=2;i++){
+    yield
     const z=i*1.38-2.85
     box(23.54,1.22,z,.062,.395,1.31,beam)
     box(23.59,1.27,z,.045,.30,1.20,ink)
   }
   for(let i=0;i<34;i++)for(let j=0;j<26;j++){
+    yield
     const tone=(i+j)%2===0?0x362b26:i<16?j<13?0xe8c98c:0x55413b:j<13?0x483a37:0xb6a384
     const z=1.48+i*.13,y=.187+j*.133
     const relief=.034*Math.sin(i*.71+j*.11)
@@ -370,6 +389,7 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
       [23.57,y+.13,z],tone,[.64*shade,.59*shade,1.15*shade,.98*shade])
   }
   for(const z of [.62,7.05]){
+    yield
     box(23.54,.02,z,.072,2.35,1.42,ink)
     box(23.59,.05,z,.061,2.22,1.31,0x574739)
     for(const k of sides)box(23.628,.063,z+.61*k,.014,2.19,.023,0x8c7967)
@@ -382,17 +402,18 @@ function cores(room:PlatformInterior,surface:Surface,axis:number){
   liftLobby(room)
 }
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const surface=finishes(room),[exit,,axis]=room.frame.local([...centralBankFoot])
-  floor(room,surface,axis)
-  cavern(room,surface,exit+vestibule.front)
-  cores(room,surface,axis)
+  yield* floor(room,surface,axis)
+  yield* cavern(room,surface,exit+vestibule.front)
+  yield* cores(room,surface,axis)
   for(const {x,z,u,v,length} of vestibule.frames){
+    yield
     const post=(s:number):Plan=>{
       const [a,,b]=room.frame.local(centralBankWorld([x+s*u,0,z+s*v]))
       return [a,b]
     }
     barrier(room.block,post(0),post(length),.068)
   }
-  return surface.finish()
+  return yield* surface.finishing()
 }

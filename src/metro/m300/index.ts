@@ -2,12 +2,14 @@ import {classicRows} from '../classic/geometry.js';
 import {buildClassicCar} from '../classic/index.js';
 import {stockGeometry,type MetroStock} from '../stock.js';
 import * as T from 'three';
+import {complete,type Finished} from '../../view/works.js';
 import { buildDesk, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
 import { buildCar, buildGangway } from './model.js';
 
 import {M300_FLOOR,M300_WIDTH,m300CarFrame,m300Side,type M300Pose,type M300Rail,type M300Side} from './geometry.js';
 export {M300_LENGTH,M300_WIDTH,M300_FLOOR,M300_DOOR_WIDTH,M300_DOORS,type M300Pose,type M300Side} from './geometry.js';
+type Car = Finished<typeof buildCar>|Finished<typeof buildClassicCar>;
 interface Options {
   detail?: 'near' | 'far';
   line?: string;
@@ -16,12 +18,13 @@ interface Options {
 }
 
 
-export function createM300(options:Options={}) {
-  return createMetroTrain({...options, stock:'M300'});
+type Train = Options & {stock?:MetroStock};
+export function createMetroTrain(options: Train = {}) {
+  return complete(trainSteps(options));
 }
 
-// Local +X is right and -Z points towards the leading cab.
-export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Options & {stock?:MetroStock} = {}) {
+/** The same train, made in steps. Local +X is right and -Z points towards the leading cab. */
+export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'Kivenlahti', sv = 'Stensvik' }: Train = {}) {
   const group = new T.Group();
   group.name = stock;
   const geometry=stockGeometry(stock),{cab}=geometry;
@@ -29,12 +32,15 @@ export function createMetroTrain({stock='M300', detail = 'near', line = 'M1', fi
   const near = detail === 'near';
   const { materials, map, setDestination } = finishes(near,stock);
   setDestination(line, fi, sv);
-  const cars = geometry.centres.map((centre, i) => {
+  const cars: (Car & {centre:number;doors:number[]})[] = [];
+  for (const [i, centre] of geometry.centres.entries()) {
+    yield;
     const doors = geometry.doors.slice(i * 3, i * 3 + 3).map((s) => centre - s);
-    const car = stock!=='M300' ? buildClassicCar(stock,materials,near,i,doors) : buildCar(materials, near, i, doors);
+    const car = stock!=='M300' ? yield* buildClassicCar(stock,materials,near,i,doors) : yield* buildCar(materials, near, i, doors);
     group.add(car.body);
-    return { ...car, centre, doors };
-  });
+    cars.push({ ...car, centre, doors });
+  }
+  yield;
   const links = new Map<number,T.Group>();
   if (stock!=='M100') {
     const link=buildGangway(materials,near);

@@ -1,5 +1,7 @@
+import {complete,type Steps} from '../../view/works.js'
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
+import {paintAhead} from '../../view/drawn.js'
 import {batchArtwork,terrazzoPainter} from '../stations/finishes.js'
 import {gekkoCove} from './east-fit.js'
 import {westBank,westOffset,westToe} from './west-fit.js'
@@ -231,8 +233,8 @@ export function shopWindows(world:World,art:Batch,y:number){
 }
 
 export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline=world){
-  const stone=typeof document==='undefined'?undefined:batchArtwork(512,512,c=>{
-    terrazzoPainter().draw(c)
+  const stone=typeof document==='undefined'?undefined:batchArtwork(512,512,function*(c){
+    yield* terrazzoPainter().drawing(c)
     c.fillStyle='rgba(184,180,171,.47)';c.fillRect(0,0,512,512)
     if(hall==='terminal'){
       c.fillStyle='rgba(65,62,54,.36)'
@@ -242,8 +244,9 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
       }
     }
   })
-  const {shadow,finish:contact}=contactShadows(world)
-  const grid=stone&&batchArtwork(512,512,c=>{
+  const {shadow,finishing:contact}=contactShadows(world)
+  const grid=stone&&batchArtwork(512,512,function*(c){
+    yield* paintAhead(stone)
     c.fillStyle=hall==='west'?'#fdfdfa':'#56594f';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=256)for(let j=0;j<512;j+=256){
       c.fillStyle='#faf9f7';c.fillRect(i+2,j+2,252,252)
@@ -267,7 +270,7 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
     const cleanup=[floor.finish(group)]
     polishedFloor(group,world,hall,exit)
     cleanup.push(ceiling.finish(group))
-    cleanup.push(contact(group))
+    cleanup.push(complete(contact(group)))
     return ()=>{for(const drop of cleanup)drop();stone?.dispose();grid?.dispose();steel?.dispose()}
   }
   return {floor,ceiling,wave,finish,shadow}
@@ -327,16 +330,17 @@ export function contactShadows(world:(p:Point)=>Point){
   const shadow=(s:number,d:number,h:number,w:number,r=w)=>{
     if(shade)shadows.quad([s-w,h,d-r],[s+w,h,d-r],[s+w,h,d+r],[s-w,h,d+r],0xffffff)
   }
-  return {shadow,finish(group:Group){
-    const release=shade?shadows.finish(group,.86):undefined
+  return {shadow,finish:(group:Group)=>complete(finishing(group)),finishing}
+  function* finishing(group:Group):Steps<()=>void>{
+    const release=shade?yield* shadows.finishing(group,.86):undefined
     return ()=>{release?.();shade?.dispose()}
-  }}
+  }
 }
 
 export function blueGlass(){
   if(typeof document==='undefined')return
   const width=1792,height=224
-  return batchArtwork(width,height,c=>{
+  return batchArtwork(width,height,function*(c){
     const pixels=c.createImageData(width,height)
     let seed=21733
     const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
@@ -360,6 +364,7 @@ export function blueGlass(){
       return sum
     }
     for(let i=0;i<width*height;i++){
+      if(i%3584===0)yield
       const x=i%width,y=Math.floor(i/width)
       const u=x/75,v=y/77
       const a=sea(u*.91,v*.92),b=sea(u+.57,v+4)

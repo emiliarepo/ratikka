@@ -149,7 +149,9 @@ def check_pages(origin, dist, live):
         if live:
             require(fetch('' if name == 'index.html' else name) == html, 'Stale ' + name)
     if live:
-        for name in ('identity/ratikka-helsinki.png', 'core/city-url.js', 'core/files.js', 'ui/geodata.js'):
+        scripts = sorted(path.relative_to(dist).as_posix() for path in (dist / 'app').glob('*.js'))
+        require(scripts, 'Missing scripts')
+        for name in ('identity/ratikka-helsinki.png', *scripts):
             require(fetch(name) == (dist / name).read_bytes(), 'Stale ' + name)
         # Legacy clients and already-open tabs must keep streaming their original tiles.
         first = json.loads(fetch('city/city.json'))['cells'][0]
@@ -166,13 +168,15 @@ if __name__ == '__main__':
     if args.pages_preview_project:
         require(args.live, "Preview preflight must compare the exact live app and city pair")
         args.origin = validated_pages_preview(args.origin, args.pages_preview_project)
-    for attempt in range(4):
+    # A new Pages deployment can answer 404 for a minute or two before it is everywhere.
+    waits = [5, 10, 15, 30, 30, 30, 30, 30] if args.live else [5, 5, 5]
+    for wait in [*waits, None]:
         try:
             check_pages(args.origin, args.dist, args.live)
             print('Pages check passed:', args.origin)
             break
         except Exception as error:
-            if attempt == 3:
+            if wait is None:
                 raise
             print('Retrying:', error)
-            time.sleep(5)
+            time.sleep(wait)

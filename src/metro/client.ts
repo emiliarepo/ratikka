@@ -6,6 +6,7 @@ import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import type {StreetMapApproach} from './access/street-portal.js'
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
 import {mountedNativeStreetEntry} from './access/native-room-owners.js'
+import {works} from '../view/works.js'
 import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from './east-access/contract.js'
 import {eastStation} from './east-access/geometry.js'
@@ -177,7 +178,16 @@ export class MetroClient {
       throw error
     }
     this.occupy(false,surface)
+    await this.settle()
     return true
+  }
+  /** Finish the station around the player. The loading cover must be up. */
+  private settle(){
+    const {app}=this,draw=()=>this.world?.render(app.stage.display,0,true)
+    // Playing starts under the cover. Hold the clock until it lifts.
+    app.loading=true
+    draw()
+    return works.settle(draw)
   }
   launch(start:MetroStart&{shift?:boolean}){
     const a=this.app
@@ -189,7 +199,7 @@ export class MetroClient {
       a.shift=leg?new DriverShift([leg]):null
       await this.preparePosition()
       this.occupy(false)
-      this.frame(performance.now(),0)
+      await this.settle()
     })
   }
   end(){
@@ -215,10 +225,6 @@ export class MetroClient {
     else if(name==='metro-stop'&&b){
       const index=Number(b.dataset.index),stop=j.route.stops[index]
       if(stop)this.locate({...j.route.pose(stop.s),index},true)
-    }else if(name==='ride'&&a.pages.type==='pause'){
-      const active=j.routes===j.service.routes?'M2':'M1'
-      const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&active===d.line)?.metro
-      if(line)a.pages.planMetro(line,j.index(),j.clock)
     }else if(name==='inspect'||name==='bird'||name==='photo')return true
     else if(!a.playing)return false
     else if(name==='camera'||name.startsWith('cam')){
@@ -289,7 +295,8 @@ export class MetroClient {
         a.save()
       }
     }
-    w.render(a.stage.display,dt,!a.playing)
+    if(w.render(a.stage.display,dt,!a.playing)===false&&!a.loading)
+      void a.loadJourney('Preparing the station',()=>this.settle())
   }
   dispose(){
     this.network.dispose()

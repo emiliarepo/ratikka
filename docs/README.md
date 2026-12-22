@@ -12,6 +12,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | --- | --- |
 | [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
 | [Cleanup plan](cleanup-plan.md) | You move folders, share code between vehicles or stations, or wonder where new code will go. |
+| [Coast line and the main line north](coast-line.md) | You work on the railway to Kauklahti or north of Hiekkaharju, or on its stations. |
 
 ## Code
 
@@ -22,7 +23,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Performance](performance.md) | The game stutters, loads slowly or runs out of memory, or you change streaming. |
 | [Renderers](renderers.md) | You want the measured results of the old Godot and Rust studies. |
 | [Engines](engines.md) | You wonder why the game uses Three.js, or plan an engine trial. |
-| [Interface](interface.md) | You change the menu, prompts, map, trip planner or icon. |
+| [Interface](interface.md) | You change the menu, prompts, map, trip page or icon. |
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
 | [Sound](sound.md) | You change music, announcements or effects. |
 | [Encounters](events.md) | You add or change a street scene or seasonal event. |

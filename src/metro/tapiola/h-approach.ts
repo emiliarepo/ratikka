@@ -49,8 +49,7 @@ const proposed: Frame[]=[
   [-7833.57,7.827,-527.8,1.32],
 ]
 export const hApproachRoute:readonly Point[]=proposed.map(([x,y,z])=>[x,y,z])
-const depth=.24
-export const hApproachDepth=depth
+export const hApproachDepth=.24
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 const horizontal=(a:Point,b:Point)=>Math.hypot(b[0]-a[0],b[2]-a[2])
 export function hApproachGeometry(){
@@ -95,7 +94,7 @@ export function hApproachSurface(contact=hApproachGeometry().contact){
 export function hApproachDetails(sections:readonly Section[]){
   const underside:Face[]=[]
   const side:Face[]=[]
-  const low=([x,y,z]:Point):Point=>[x,y-depth,z]
+  const low=([x,y,z]:Point):Point=>[x,y-hApproachDepth,z]
   for(let i=2;i<sections.length-1;i++){
     const a=sections[i-1],b=sections[i]
     const al=low(a.left),ar=low(a.right),bl=low(b.left),br=low(b.right)

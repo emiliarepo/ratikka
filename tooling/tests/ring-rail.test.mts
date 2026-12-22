@@ -9,6 +9,7 @@ import {isSessionSave,Session} from '../web/core/session.js'
 import {displayService} from '../web/core/depot.js'
 import {Cab} from '../web/core/drive.js'
 import {drive} from '../web/core/separation.js'
+import {RunSection} from '../web/core/service.js'
 
 const key='I-0'
 const route=new Route(key,{vehicle:'sm5',line:'I',first:42,last:3042,length:3084,
@@ -53,6 +54,30 @@ test('the Sm5 clears a stopped unit with both rates of driver input',()=>{
     for(let i=0;i<35*hz;i++)drive(cab,1/hz,{power:1},[{key,s:300}],undefined,undefined,'sm5')
     assert(cab.s>200&&cab.s<=220)
   }
+})
+
+test('a train slows for a bend but not for a kink between surveyed points',()=>{
+  // Straight for 1 km, then a bend of 400 m radius, with the line drawn as chords of 30 m.
+  const line=(vehicle:'sm5'|undefined,radius:number)=>{
+    const corners:[number,number][]=[[0,0]]
+    for(let i=0,heading=0;i<100;i++){
+      if(i>33)heading+=30/radius
+      const [x,z]=corners[i]
+      corners.push([x+30*Math.sin(heading),z-30*Math.cos(heading)])
+    }
+    const points=Array.from({length:1501},(_,i):Point=>{
+      const at=Math.min(i*2/30,99.999),j=Math.floor(at),u=at-j,a=corners[j],b=corners[j+1]
+      return [a[0]+(b[0]-a[0])*u,0,a[1]+(b[1]-a[1])*u]
+    })
+    return new RunSection(new Route(key,{vehicle,first:0,last:3000,length:3000,points,speed:Array<number>(1501).fill(120),
+      stops:[{s:0,side:1},{s:3000,side:1}]}),0,3000)
+  }
+  const slowest=(section:RunSection)=>Math.min(...section.v.slice(900,1500))*3.6
+  assert(slowest(line('sm5',1200))>118)
+  const bend=slowest(line('sm5',400))
+  assert(bend>72&&bend<84,String(bend))
+  // Trams keep their own rule.
+  assert(slowest(line(undefined,1200))<85)
 })
 
 test('local city resolves every scheduled Sm5 berth without a crossover',t=>{

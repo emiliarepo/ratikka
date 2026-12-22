@@ -1,4 +1,4 @@
-import {Batch,type Point} from '../stations/frame.js'
+import {Batch,finishEach,type Point} from '../stations/frame.js'
 import {paint} from '../stations/finishes.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {exitBanks,metroRed,stationName,platformStrip} from '../stations/wayfinding.js'
@@ -119,12 +119,12 @@ export function finishes(room:PlatformInterior){
   function poster(a:Point,b:Point,h:number,i:number,shade=1){
     post.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],white,Array(4).fill(shade),1,254/1280,(1025-i*256)/1280)
   }
-  function finish(){
-    const dispose=[tile,flute,signs,post,paving].map(m=>m.finish(room.group))
+  function* finishing(){
+    const dispose=yield* finishEach([tile,flute,signs,post,paving],room.group)
     return ()=>{
       for(const d of dispose)d()
       for(const t of [ceramic,metal,names,posters])t.dispose()
     }
   }
-  return {tile,flute,ribbon,poster,paving,finish}
+  return {tile,flute,ribbon,poster,paving,finishing}
 }

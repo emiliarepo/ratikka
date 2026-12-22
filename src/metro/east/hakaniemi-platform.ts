@@ -8,7 +8,7 @@ const sides=[-1,1],ink=0x23222a,steel=0xa7a6a6,white=0xfaffff
 const seats=[13,21,35,45,56,66,111,121]
 const panels=[17,40,61,116],displays=[28,51,69,127]
 
-function terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
+function* terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
   const tile=paint(512,512,c=>{
     c.drawImage(maps.floor.image,0,0)
     c.globalAlpha=.68;c.drawImage(maps.stone.image,0,0)
@@ -30,16 +30,17 @@ function terrazzo({frame:{world,length,half},maps,group,dots}:PlatformInterior){
   }
   const bands=[0,.58,.68,.9,1.42,2,2.77,3.54,4.16,4.51,4.8,5]
   for(const s of sides)for(let i=0;i<270;i++)for(let j=1;j<bands.length;j++){
+    yield
     const p=(u:number,k:number):Point=>[u*length/270,0,s*(k===bands.length-1?0:half(u*length/270)-bands[k])]
     const a=p(i,j-1),b=p(i+1,j-1),c=p(i+1,j),d=p(i,j)
     const material=j===2?dots:stone
     material.quad(a,b,c,d,j===1?0xfffdfa:j===2?0xffeb74:0xe9e8e4,[a,b,c,d].map(light),.84,.5)
   }
-  const finish=stone.finish(group)
+  const finish=yield* stone.finishing(group)
   return ()=>{finish();tile.dispose()}
 }
 
-function furniture({solid,sign,block,boards,high}:PlatformInterior){
+function* furniture({solid,sign,block,boards,high}:PlatformInterior){
   const box=solid.box.bind(solid)
   function post(x:number,z:number,r:number,y:number,h:number,taper=1){
     const n=high?16:10
@@ -52,12 +53,15 @@ function furniture({solid,sign,block,boards,high}:PlatformInterior){
     }
   }
   for(const x of seats){
+    yield
     for(let i=-2;i<=2;i++)block(x+i*.55,0,.62)
     for(const k of sides){
+      yield
       box(x+k*1.1,.268,0,.068,.078,.81,steel)
       for(const s of sides)post(x+k*1.1,s*.31,.039,0,.32)
     }
     for(const s of sides){
+      yield
       box(x,.31,.36*s,2.71,.075,.09,0x67636a)
       box(x,.34,.19*s,2.71,.065,.09,steel)
       const curve=[[.62,.415],[.61,.444],[.557,.46],[.209,.409],[.165,.423],[.132,.47],[.065,.843],[.043,.862],[.012,.854]]
@@ -82,13 +86,16 @@ function furniture({solid,sign,block,boards,high}:PlatformInterior){
     }
   }
   for(const x of panels){
+    yield
     for(let i=-4;i<=4;i++)block(x+.39*i,0,.204)
     box(x,.68,0,3.28,1.89,.083,steel)
     for(const u of [-1.57,0,1.57]){
+      yield
       post(x+u,0,.033,0,2.64)
       post(x+u,0,.079,0,.022)
     }
     for(const s of sides){
+      yield
       post(x+s*1.85,s*.094,.118,.582,.31,1.16)
       box(x+s*1.7,.76,0,.25,.06,.045,steel)
       const face=(w:number,y:number,d=.062):Point=>[x+w*s,y,s*d]
@@ -100,13 +107,14 @@ function furniture({solid,sign,block,boards,high}:PlatformInterior){
     }
   }
   for(const x of displays){
+    yield
     box(x,0,0,.22,.41,.76,ink)
     box(x,.4,0,.205,1.7,1.018,ink)
     for(const s of sides)block(x,s*.285,.26)
   }
 }
 
-function vault({frame:{world,length},solid,group}:PlatformInterior){
+function* vault({frame:{world,length},solid,group}:PlatformInterior){
   const slats=paint(64,512,c=>{
     c.fillStyle='#161519';c.fillRect(0,0,64,512)
     for(let y=0;y<512;y+=32){
@@ -118,7 +126,9 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
   const roof=new Batch(world,slats,undefined,([x,,z])=>[x*.125,z/1.63])
   const crest=(z:number)=>6.02-1.84*(z/9.7)**2
   for(const s of sides){
+    yield
     for(let i=0;i<28;i++){
+      yield
       const z=9.7*i/28,d=9.7*(i+1)/28
       const p=(x:number,v:number,h=0):Point=>[x,crest(v)-h,s*v]
       const cuts=i<10||s<0?[0,88,116,length]:[0,length]
@@ -138,6 +148,7 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
     }
     const n=s<0?28:10
     for(const [a,cut] of [[88,crossHall[3][1]],[116,crossHall[2][1]]]){
+      yield
       const at=(v:number)=>{
         const z=world([0,0,s*v])[2]
         return (cut-z)/(world([1,0,s*v])[2]-z)
@@ -153,11 +164,11 @@ function vault({frame:{world,length},solid,group}:PlatformInterior){
       }
     }
   }
-  const free=roof.finish(group)
+  const free=yield* roof.finishing(group)
   return ()=>{free();slats.dispose()}
 }
 
-function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:PlatformInterior){
+function* trackside({solid,rock,frame:{length,half,world},group,boards,sign}:PlatformInterior){
   const box=solid.box.bind(solid)
   const closure=paint(1024,144,c=>{
     c.fillStyle='#ffdf35';c.fillRect(0,0,1024,144)
@@ -221,12 +232,14 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
   })
   const paper=new Batch(world,prints)
   for(const s of sides){
+    yield
     const p=(u:number,h:number,d:number):Point=>[u,h,(half(u)+d)*s]
     const strip=(a:number,b:number,d:number,color:number,l=1,r=1)=>
       solid.quad(p(0,a,d),p(length,a,d),p(length,b,d),p(0,b,d),color,[l,l,r,r])
     strip(-1.6,0,0,0x787777,.31,.89)
     strip(-.18,-.013,.018,0xcecec7)
     for(let i=0;i<45;i++){
+      yield
       const a=i*length/45,b=(i+1)*length/45
       const u=.49+.17*Math.sin(a),v=.49+.17*Math.sin(b)
       rock.quad(p(a,-1.62,4.7),p(b,-1.62,4.7),p(b,4.18,4.7),p(a,4.18,4.7),0xc0b7ad,
@@ -250,6 +263,7 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
     for(const y of [3.71,3.83,3.95,4.07])strip(y,y+.046,4.61,ink)
     const n=46,r=3.63*s
     for(let i=0;i<n;i++){
+      yield
       const a=i*length/n,b=(i+1)*length/n,m=(a+b)/2
       box(m,3.26,r,b-a-.014,.62,1.89,0x888684)
       box(m,3.249,r,b-a-.021,.011,1.77,0xaaa79f)
@@ -289,6 +303,7 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
       }
     }
     for(const x of [0,length]){
+      yield
       solid.quad([x,0,0],[x,0,s*half(x)],[x,4.18,s*half(x)],[x,4.18,0],0x4c494d,[.43,.31,.81,.9])
       if(x===0){
         for(let i=0;i<5;i++){
@@ -311,34 +326,38 @@ function trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Plat
     }
   }
   for(let i=0;i<20;i++){
+    yield
     const l=half(length)*(i/10-1),r=l+half(length)/10-.009
     const p=(u:number,h:number):Point=>[length-(h>3.21?.152:.023),h,u]
     const glow=(x:number)=>.57+.39*Math.cos(x*1.72)**2+.61*Math.exp(-((Math.abs(x)-3.4)**2)/.36)
     const heights=[.07,.42,1.69,2.53,3.21],values=[.42,.58,.77,1,.46]
     for(let j=1;j<heights.length;j++){
+      yield
       const lo=heights[j-1],hi=heights[j],a=values[j-1],b=values[j]
       solid.quad(p(l,lo),p(r,lo),p(r,hi),p(l,hi),0xc0bcb6,
         [glow(l)*a,glow(r)*a,glow(r)*b,glow(l)*b])
     }
     for(const x of [3.22,4.18]){
+      yield
       const h=x===3.22?4.18:6.02-1.84*(l/9.7)**2,t=x===3.22?h:6.02-1.84*(r/9.7)**2
       solid.quad(p(l,x),p(r,x),p(r,t),p(l,h),0x494343,[.57,.58,.94,.87])
     }
   }
-  const free=paper.finish(group),release=way.finish(group)
+  const free=yield* paper.finishing(group),release=yield* way.finishing(group)
   return ()=>{free();release();prints.dispose();closure.dispose()}
 }
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const {group,frame:{world,length},station,line,solid,block}=room
-  const floor=terrazzo(room),ceiling=vault(room),walls=trackside(room)
-  furniture(room)
+  const floor=yield* terrazzo(room),ceiling=yield* vault(room),walls=yield* trackside(room)
+  yield* furniture(room)
   const directory=islandDirectory(group,world,station,line,displays)
   const boarding=stationFrame(station).length,bays=Math.round(boarding/4)
   const bay=(2*Math.round((bays/2-1.5)/2)+1.5)*boarding/bays
   solid.box(bay,3.816,0,.098,.101,5.47,ink)
   for(const s of sides)solid.box(bay,3.91,s*2.16,.045,2.04,.045,ink)
   for(let x=70;x<88;x+=2.68)for(const d of [-.54,.54]){
+    yield
     const h=5.978
     solid.box(x,h,d,.228,.029,.198,ink)
     solid.quad([x-.071,h-.008,d-.077],[x+.071,h-.008,d-.077],[x+.071,h-.008,d+.077],[x-.071,h-.008,d+.077],white)
@@ -346,15 +365,21 @@ export function interior(room:PlatformInterior){
   for(let x=87.34;x<99.72;x+=.6)for(const d of [-1.25,0,1.25])block(x,d-.66+(x-87)*.053,.613)
   solid.box(103.18,4.056,-3.11,8.48,.332,13.18,0x494654)
   for(const z of [-2.43,-.68,1.05,2.79])for(let i=0;i<5;i++){
+    yield
     const x=88.83+i*1.94,y=5.91+(x-88)*.17-1.84*(z/9.7)**2
     solid.quad([x-.888,y-.151,z-.079],[x+.888,y+.151,z-.079],[x+.888,y+.151,z+.079],[x-.888,y-.151,z+.079],white)
   }
   solid.quad([99.12,4.056,3.46],[107.05,4.056,3.46],[107.05,7.65,3.46],[99.12,7.65,3.46],ink)
+  // The cross hall is a little narrower than the opening in the vault. Close both corners.
+  for(const [a,z,b] of [[98.98,3.04,99.12],[106.888,3.37,107.05]])
+    solid.quad([a,4.056,z],[b,4.056,3.46],[b,7.65,3.46],[a,7.65,z],ink)
   solid.box(length-.07,2.693,0,.2,.54,6.11,ink)
   for(const s of sides){
+    yield
     const z=s*4.29
     solid.box(length-.121,1.32,z,.176,.66,.97,s>0?0x165ca1:0xc0371d)
     for(const k of sides){
+      yield
       const u=z+k*.233
       solid.box(length-.214,1.58,u,.019,.24,.218,white)
       solid.box(length-.226,1.63,u,.015,.15,.124,s>0?0x1d7091:0xd35223)

@@ -1,5 +1,5 @@
-import {interchange} from '../lahijuna/transfers.js'
 import {isNonRevenueLine} from '../core/depot.js'
+import {interchange} from '../lahijuna/transfers.js'
 
 // Keys identify services, not array positions or assumptions about a terminus.
 export interface Direction {
@@ -12,28 +12,36 @@ export interface Direction {
   stops: readonly {code:string, name:string, name_sv?:string}[]
 }
 
-export function directionLabel(d:Direction){
-  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return d.destination
+/** The stop that tells the two ways round the airport ring apart. */
+function ringStop(d:Direction){
+  if(d.vehicle!=='sm5'||d.stops[0]?.name!==d.destination)return
   const airport=d.stops.findIndex(s=>s.name==='Lentoasema')
-  const via=d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')
-  return via?via.name+' → Lentoasema → '+d.destination:d.destination
+  return d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')?.name
+}
+export function directionLabel(d:Direction){
+  const via=ringStop(d)
+  return via?via+' → Lentoasema → '+d.destination:d.destination
+}
+export function wayLabel(d:Direction){
+  const via=ringStop(d)
+  return via?'Round trip by '+via+' and the airport':'→\u00a0'+d.destination
 }
 
-export function playableLines(directions:readonly Direction[]):string[]{
-  return [...new Set(directions.filter(d=>d.ride&&!isNonRevenueLine(d.line)).map(d=>d.line))]
-}
+/** Depot runs keep their names in traffic and on displays, but nobody picks one. */
+const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.line)||d.key===current?.key
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
   if(current.vehicle==='sm5'){
-    const other=current.line==='I'?'P':'I'
-    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.ride===current.ride&&
+    // The Ring Rail runs both ways round under two letters. Other lines come back as themselves.
+    const other=current.line==='I'?'P':current.line==='P'?'I':current.line
+    return directions.find(d=>d.vehicle==='sm5'&&d.line===other&&d.key!==current.key&&d.ride===current.ride&&
       d.stops[0].name===current.destination&&d.destination===current.stops[0].name)
   }
   return directions.find(d=>d.line===current.line&&d.key!==current.key&&d.ride===current.ride)
 }
 
 export function atPlatform<T extends Direction>(directions:readonly T[],code:string|null):T[]{
-  return code?directions.filter(d=>d.stops.some(s=>s.code===code)):[]
+  return code?directions.filter(d=>offered(d)&&d.stops.some(s=>s.code===code)):[]
 }
 
 // Keep physical boarding codes separate. A station transfer moves the
@@ -71,7 +79,7 @@ export function matches(d:Direction,query:string):boolean{
 export function lineRows<T extends Direction>(directions:readonly T[],current:T|null,query=''){
   const grouped=new Map<string,T>()
   for(const d of directions){
-    if(query&&!matches(d,query))continue
+    if(!offered(d,current)||query&&!matches(d,query))continue
     const key=d.vehicle==='sm5'?d.key:d.line
     const saved=grouped.get(key)
     if(!saved||d.ride&&!saved.ride||d.key===current?.key&&saved.ride===d.ride)grouped.set(key,d)
@@ -89,13 +97,4 @@ export function runningDays(line:string){
   if(line==='1T'||line==='5T')return 'Sat–Sun'
   if(line==='1'||line==='5')return 'Mon–Fri'
   return ''
-}
-
-// Keep the clock time when choosing a variant that needs a different day.
-export function serviceTime(line:string,time:number){
-  const day=Math.floor(time/86400),weekday=((day%7)+7)%7
-  const days=runningDays(line)
-  if(days==='Sat–Sun'&&weekday<5)return time+(5-weekday)*86400
-  if(days==='Mon–Fri'&&weekday>4)return time+(7-weekday)*86400
-  return time
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,type Object3D} from 'three'
 import {createTrack,type TrackPaths} from '../web/view/track.js'
 import {networkWires} from '../web/contact/index.js'
+import {lowRoofs} from '../web/contact/low-roof.js'
 import {Route,type Routes,type Point} from '../web/core/route.js'
 
 test('all compiled directions can support a span, including new lines and chained joins',()=>{
@@ -33,7 +34,7 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
   const bases:Point[]=[[20,0,4]]
   const paths:TrackPaths={contactNetwork:{shared:{[key]:[]},rows:[{contacts:[[key,20]],bases,median:true}]},
     platforms:[{track:key,s:20,start:0,end:40,side:1,width:3,points,code:'a',name:'Test'}]}
-  const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile:true,streamPlatforms:true})
+  const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile:true})
   const meshes=()=>[...track.wireLayer.children,...track.stops.children]
   const camera=new PerspectiveCamera()
   const move=(z:number)=>{
@@ -74,4 +75,21 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
       assert.deepEqual(a.array,b.array)
     }
   }
+})
+
+test('the wire dips under a tunnel roof that carries a railway, and only there',()=>{
+  const slab=[-3,20.8,-3, 3,20.8,-3, 3,20.8,3, -3,20.8,-3, 3,20.8,3, -3,20.8,3]
+  const {covered,contactHeight}=lowRoofs({crossings:[{way:'w1/tracks',faces:[[13,'w1',slab]]},{way:'w2',faces:[]}]})
+  assert.ok(Math.abs(contactHeight({x:0,y:17,z:0})-3.57)<1e-9)
+  assert.equal(contactHeight({x:0,y:17,z:80}),5.5)
+  for(let z=0,last=contactHeight({x:0,y:17,z:0});z<80;z++){
+    const next=contactHeight({x:0,y:17,z})
+    assert.ok(next>=last&&next-last<.05)
+    last=next
+  }
+  assert.ok(covered({x:0,y:17,z:12}))
+  assert.ok(!covered({x:0,y:17,z:30}))
+  // A bridge above the railway keeps its own wire.
+  assert.equal(contactHeight({x:0,y:27,z:0}),5.5)
+  assert.ok(!covered({x:0,y:27,z:0}))
 })

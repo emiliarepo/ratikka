@@ -1,4 +1,4 @@
-import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
 import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -63,6 +63,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
   // Meet the tapered island's actual west edge, including the skew across its width.
   room(platform,[[westEdge(-5.84),-5.84],[6.16,-5.84],[6.16,-.24],[27.2,-.24],[27.2,.16],
     [27.2,5.12],[westEdge(5.12),5.12]],[1,4,6])
+  for(const v of [-5.84,5.12])batch.box(westEdge(v),platform,v,.06,roof,.06,0x35434d)
   room(turn,[[27.94,-5.84],[37.6,-5.84],[37.6,21.39],[39.09,21.39],[39.09,26.99],
     [32.4,26.99],[32.4,-.24],[27.94,-.24]],[3,7])
   room(hall,[[29.5,.16],[36,.16],[36,7.8],[70,17.1],[70,21.14],[80.4,21.14],
@@ -126,6 +127,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
       wall([x,y+2.8,mid-half],[x,y+2.8,mid+half],roof-2.8,0x263646)
       sign([x+side*.08,y+3.27,mid],side*Math.PI/2,half*1.94)
       batch.box(x,y,mid,.13,2.8,2*half-4.25,0x34445b)
+      for(const s of [-1,1])batch.box(x,y,mid+s*(half-.045),.128,2.8,.09,0x34445b)
     }
   }
   for(const v of [0,5,10,15,20,24]){
@@ -154,7 +156,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
         low+escalatorHeight(run*k/count,run,rise)+h,v+side*(i===0&&side===1?2.78:2.8)]
       const tint=new Color(0xffaf63).lerp(new Color(0x9a417e),j/count).getHex()
       for(const side of [-1,1]){
-        wall(section(j,side),section(j+1,side),roof,i===0?tint:tiles[j%tiles.length])
+        wall(section(j,side,-.22),section(j+1,side,-.22),roof+.22,i===0?tint:tiles[j%tiles.length])
       }
       for(const h of [-.22,roof])batch.quad(section(j,-1,h),section(j,1,h),section(j+1,1,h),
         section(j+1,-1,h),h<0?0x303135:i===0?0x61514e:0xf4f3ec)

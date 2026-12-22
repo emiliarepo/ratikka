@@ -79,6 +79,8 @@ A tie in these reports can be hidden or intended. Confirm it in motion before yo
 
 The sun map has two layers, in `src/view/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
+Light and phones update cars and people in every second frame. `src/life/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
+
 ## Checks
 
 `.venv/bin/python -m qa.immersion STAGE` takes the High and Ultra review views. Add `--against OLD_WEB` to alternate timings with another build, and `--motion` for shimmer on line 12. Look at day, dusk, night, rain and snow, and at Light as well as High.

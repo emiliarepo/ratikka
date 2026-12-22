@@ -30,8 +30,10 @@ class _Path:
         d = self.at(s+1) - self.at(s-1)
         return d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
 
-    def project(self, points):
-        _, idx = self.tree.query(points)
+    def project(self, points, reach=np.inf):
+        # Points out of reach get the end of the path, and a true distance to it.
+        _, idx = self.tree.query(points, distance_upper_bound=reach)
+        idx = np.minimum(idx, len(self.grid)-1)
         # Resolve sub-metre station by projecting onto the two adjacent chords.
         k = np.searchsorted(self.s, self.grid[idx])
         best = np.full(len(points), np.inf)
@@ -47,26 +49,26 @@ class _Path:
         return station, best
 
 
-def _knots(s, t):
-    """Keep enough knots to bound interpolation error at every probe to 2 mm."""
+def _knots(s, t, tolerance=.002):
+    """Keep enough knots to bound interpolation error at every probe."""
     keep = {0, len(s)-1}
     pending = [(0, len(s)-1)]
     while pending:
         i, j = pending.pop()
         error = abs(t[i:j+1]-np.interp(s[i:j+1], s[[i,j]], t[[i,j]]))
         k = int(error.argmax())+i
-        if error[k-i] > .002:
+        if error[k-i] > tolerance:
             keep.add(k)
             pending.extend([(i,k), (k,j)])
     return np.column_stack((s,t))[sorted(keep)].round(4).tolist()
 
 
-def _ranges(a, b):
+def _ranges(a, b, tolerance=.002):
     # Include the target's projected ends so short terminal handoffs reach
     # their exact limits even when the two sampling grids have different phase.
     ends, _ = a.project(b.xy[[0,-1]])
     s = np.unique(np.r_[np.arange(0, a.s[-1], .25), a.s[-1], ends])
-    t, distance = b.project(a.at(s))
+    t, distance = b.project(a.at(s), 5)
     heading = np.linalg.norm(a.heading(s)-b.heading(t), axis=1)
     level = abs(np.interp(s, a.s, a.h)-np.interp(t, b.s, b.h))
     # Independent smoothing and resampling can differ inside tight curves.
@@ -89,7 +91,7 @@ def _ranges(a, b):
         core = hits[distance[hits] <= .002]
         if len(core) < 2 or s[core[-1]]-s[core[0]] < min(12, .8*(s[hi]-s[lo])):
             continue
-        yield _knots(s[lo:hi+1], t[lo:hi+1])
+        yield _knots(s[lo:hi+1], t[lo:hi+1], tolerance)
 
 
 def _crossings(a,b):
@@ -120,15 +122,20 @@ def _crossings(a,b):
             yield [a.key,b.key,*key]
 
 
-def compile_routes(routes):
-    """Return one reversible table per shared span, first route owns the rail."""
+def compile_spans(routes, meet=lambda a, b: True, tolerance=.002):
+    """Return one reversible table per shared span, first route owns the rail. meet can rule out a pair of keys."""
     paths = [_Path(r) for r in routes]
     if len({r.key for r in paths}) != len(paths):
         raise ValueError('Duplicate route key')
-    payload=dict(version=1, spans=[
+    return paths, [
         dict(owner=a.key, other=b.key, knots=knots)
-        for a,b in combinations(paths, 2) for knots in _ranges(a,b)
-    ])
+        for a,b in combinations(paths, 2) if meet(a.key, b.key) for knots in _ranges(a,b,tolerance)
+    ]
+
+
+def compile_routes(routes):
+    paths, spans = compile_spans(routes)
+    payload=dict(version=1, spans=spans)
     conflicts=[row for a,b in combinations(paths,2) for row in _crossings(a,b)]
     if conflicts:
         payload['crossings']=conflicts
