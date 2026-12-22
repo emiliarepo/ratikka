@@ -1,4 +1,8 @@
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,uv,vec3} from 'three/tsl'
+import {LitMaterial} from '../gpu/lit.js'
+import {ownTexture} from '../gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
 import {displayPanels,visibleStreetRows,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
@@ -14,6 +18,21 @@ type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'> & {
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
 const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 
+/** Shop windows and signs, each with a sheet of drawings of its own. */
+class PrintMaterial extends LitMaterial {
+  constructor(readonly sheet:T.Texture){super()}
+}
+const blank=new T.DataTexture(new Uint8Array(4),1,1)
+blank.colorSpace=T.SRGBColorSpace
+blank.needsUpdate=true
+const drawing=ownTexture<PrintMaterial>(blank,m=>m.sheet).sample(uv()) as unknown as Node<'vec4'>
+const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
+const lamp=materialEmissive as unknown as Node<'vec3'>
+const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
+const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
+const paneColour=mix(sheetColour,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.58).add(.15))
+const paneGlow=lamp.mul(drawing.rgb).mul(float(1).sub(paneEdge.mul(.8)))
+
 function batch(){
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],indices:number[]=[],color=new T.Color()
   function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1]){
@@ -24,7 +43,7 @@ function batch(){
     uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function mesh(material:T.MeshLambertMaterial){
+  function mesh(material:T.Material){
     if(!pos.length)return null
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -167,30 +186,18 @@ export function createFronts(data:unknown={}){
   const records=record(data)?data:{}
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  const signs=new Map<T.MeshLambertMaterial,T.CanvasTexture>()
+  const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
   function material(map:T.CanvasTexture,glass:boolean){
-    const print=new T.MeshLambertMaterial({vertexColors:true,map,emissiveMap:map,
-      emissive:0xffe6c1,emissiveIntensity:intensity})
-    print.customProgramCacheKey=()=>glass?'streetfront-glass-2':'streetfront-sign'
-    print.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
-        vec3 ink=texture2D(emissiveMap,vEmissiveMapUv).rgb;
-        ${glass?`
-          vec3 ray=normalize(vViewPosition);
-          float edge=pow(1.-abs(dot(ray,normal)),3.);
-          vec3 sky=vec3(.11,.18,.23)*(.4+edge);
-          diffuseColor.rgb=mix(diffuseColor.rgb,sky,.15+.58*edge);
-          totalEmissiveRadiance*=ink*(1.-edge*.8);
-        `:`
-          totalEmissiveRadiance*=ink*smoothstep(.35,.76,ink.g);
-        `}
-      `)
-    }
+    const print=new PrintMaterial(map)
+    print.emissive.setHex(0xffe6c1)
+    print.emissiveIntensity=intensity
+    print.colorNode=glass?paneColour:sheetColour
+    print.emissiveNode=glass?paneGlow:inkGlow
     return print
   }
   const print=material(atlas.texture,true)
-  function release(sign:T.MeshLambertMaterial){
+  function release(sign:PrintMaterial){
     const map=signs.get(sign)
     if(!map)return
     signs.delete(sign)

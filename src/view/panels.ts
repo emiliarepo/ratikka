@@ -26,7 +26,8 @@ interface Face extends Rect {
 // Only the static tram paint shader has a known extra channel. City batches
 // with custom shaders may attach UVs or other attributes after mesh creation.
 function panelMaterial(m:T.Material,tram=false){
-  return (m instanceof T.MeshLambertMaterial || m instanceof T.MeshPhongMaterial || m instanceof T.MeshBasicMaterial)
+  // A shared shader reads the colours itself and says so.
+  return m.userData.panels===true || (m instanceof T.MeshLambertMaterial || m instanceof T.MeshPhongMaterial || m instanceof T.MeshBasicMaterial)
     && m.vertexColors && m.side===T.DoubleSide && m.opacity===1 && !m.transparent
     && m.depthWrite && m.depthTest && m.depthFunc===T.LessEqualDepth
     && !m.polygonOffset && !m.alphaTest && !m.alphaHash && !m.wireframe
