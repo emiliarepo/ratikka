@@ -98,7 +98,24 @@ export function doorsOf(route:Route,{s,uid,stop=-1,doors:open=0,doorSide=1,run}:
   const last=route.stops.length-1
   return {uid,track:Number(at.platform)||0,leaves:stop<last,ends:stop===last,doors}
 }
-/** Every long-distance train that stands at a platform now. */
-export function atPlatforms(routes:Readonly<Record<string,Route>>,traffic:readonly (Entry&{key:string})[]){
-  return traffic.flatMap(t=>routes[t.key].far?doorsOf(routes[t.key],t)??[]:[])
+/** Every long-distance train that stands at a platform now. A train that stands still keeps its places, which are slow to find. */
+export function atPlatforms(routes:Readonly<Record<string,Route>>){
+  let known=new Map<string,AtPlatform&{s:number;side?:number}>()
+  return (traffic:readonly (Entry&{key:string})[]):readonly AtPlatform[]=>{
+    const now:typeof known=new Map()
+    for(const t of traffic){
+      const route=routes[t.key]
+      if(!route.far||(t.stop??-1)<0)continue
+      const old=known.get(t.uid)
+      if(old&&old.s===t.s&&old.side===t.doorSide&&old.ends===(t.stop===route.stops.length-1)){
+        for(const d of old.doors)d.open=t.doors??0
+        now.set(t.uid,old)
+        continue
+      }
+      const at=doorsOf(route,t)
+      if(at)now.set(t.uid,{...at,s:t.s,side:t.doorSide})
+    }
+    known=now
+    return [...now.values()]
+  }
 }

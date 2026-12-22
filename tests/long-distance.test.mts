@@ -83,6 +83,12 @@ test('the doors of a waiting train are beside the platform and stay where they a
 })
 
 test('only long-distance trains at a platform are listed for the passengers',()=>{
-  const base={uid:'a',speed:0,doors:1,run},list=atPlatforms(routes,[{...base,key:'N32-0',s:58,stop:0},{...base,key:'N32-0',s:900,stop:-1},{...base,key:'R-0',s:58,stop:0}])
+  const base={uid:'a',speed:0,doors:1,run},at=atPlatforms(routes)
+  const list=at([{...base,key:'N32-0',s:58,stop:0},{...base,uid:'b',key:'N32-0',s:900,stop:-1},{...base,uid:'c',key:'R-0',s:58,stop:0}])
   assert.deepEqual(list.map(t=>t.uid),['a'])
+  // The doors shut where they are, and move with the train.
+  const z=list[0].doors[0].z,shut=at([{...base,key:'N32-0',s:58,stop:0,doors:0}])
+  assert.ok(shut[0].doors.every(d=>d.open===0)&&shut[0].doors[0].z===z)
+  assert.ok(Math.abs(at([{...base,key:'N32-0',s:60,stop:0}])[0].doors[0].z-z+2)<.01)
+  assert.deepEqual(at([]),[])
 })
