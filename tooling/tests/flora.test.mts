@@ -7,7 +7,7 @@ import {BufferAttribute,InstancedMesh,MeshDepthMaterial,MeshLambertMaterial} fro
 import {distant,geometry,model} from '../web/flora/trees.js'
 import {createFlora,type Plant} from '../web/flora/index.js'
 
-function snapshot(plants:readonly Plant[]){
+async function snapshot(plants:readonly Plant[]){
   const sha=createHash('sha256')
   const hash=(v:unknown)=>sha.update(JSON.stringify(v))
   // The atlas uses powers and trigonometry. Node 20 and 24 differ by
@@ -27,8 +27,16 @@ function snapshot(plants:readonly Plant[]){
   canvas.getContext=()=>ctx
   const original=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>canvas}})
+  const media=Object.getOwnPropertyDescriptor(globalThis,'matchMedia')
+  Object.defineProperty(globalThis,'matchMedia',{configurable:true,value:()=>({matches:false})})
   const flora=createFlora()
+  // The atlas is painted for its upload and forgotten in the next task.
+  const [{material:sample}]=flora.makeTile([[10,1,10,9,'birch',3]],0).children.filter(o=>o instanceof InstancedMesh)
+  assert.ok(sample instanceof MeshLambertMaterial&&sample.map)
+  const map=sample.map
+  const upload=async()=>{assert.ok(map.image);await Promise.resolve()}
   try {
+    await upload()
     let count=0
     const brushes=new Set()
     const frame={vertexShader:'#include <begin_vertex>',
@@ -63,7 +71,12 @@ function snapshot(plants:readonly Plant[]){
     }
     assert.ok(count>=21)
     assert.equal(brushes.size,4)
-    for(const season of ['winter','spring','autumn','summer'] as const)flora.update({season,time:31.3,wind:.59})
+    for(const season of ['winter','spring','autumn','summer'] as const){
+      const {version}=map
+      flora.update({season,time:31.3,wind:.59})
+      assert.equal(map.version,version+1)
+      await upload()
+    }
     const after=flora.makeTile(plants,0)
     const tree:Plant=[10,1,10,9,'birch',3]
     const paired=[flora.makeTile([tree],0,true),flora.makeTile([tree],2,true)]
@@ -95,12 +108,14 @@ function snapshot(plants:readonly Plant[]){
   } finally {
     if(original)Object.defineProperty(globalThis,'document',original)
     else Reflect.deleteProperty(globalThis,'document')
+    if(media)Object.defineProperty(globalThis,'matchMedia',media)
+    else Reflect.deleteProperty(globalThis,'matchMedia')
   }
 }
 
-test('vegetation atlases, geometry, materials and depth at every LOD',()=>{
+test('vegetation atlases, geometry, materials and depth at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
-  assert.equal(snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'eae1fe5efeca60e18c58f0568a52fd3ac42700c161c2d962c0e0b1da1083fd88')
+  assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'eae1fe5efeca60e18c58f0568a52fd3ac42700c161c2d962c0e0b1da1083fd88')
 })
 
 function isPlants(value:unknown):value is Plant[]{
@@ -109,7 +124,7 @@ function isPlants(value:unknown):value is Plant[]{
     (p.length===6||typeof p[6]==='string'))
 }
 
-test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_TILE},()=>{
+test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_TILE},async()=>{
   assert.ok(process.env.FLORA_TILE)
   const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
   assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
@@ -120,7 +135,7 @@ test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_T
   ])
   const input=createHash('sha256').update(JSON.stringify(tile.plants)).digest('hex')
   assert.ok(expected.has(input),'review changed plant inputs for 9_-10')
-  assert.equal(snapshot(tile.plants),expected.get(input))
+  assert.equal(await snapshot(tile.plants),expected.get(input))
 })
 
 

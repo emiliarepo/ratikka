@@ -1,0 +1,32 @@
+name: Something is wrong in the game
+description: Report a crash, a stuck trip or something that looks broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for telling us. This page is public, so leave out personal details.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect? A picture helps.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where were you?
+      placeholder: Line 12 towards Yliskylä, near Kalasatama
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 15, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Session report
+      description: Open the game again and go to Settings → "Last session" → "Copy the report". Paste it here. If it is not there, leave this empty.
+      render: text

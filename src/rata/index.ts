@@ -23,6 +23,7 @@ import {accessData,accessDeck,type Access} from './access.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
+import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
 
@@ -39,7 +40,7 @@ type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
 type Section={segments:Segment[],switches:Switch[],portals:Portal[],
-  x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,approx?:{center:Eye,radius:number},
+  x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
   bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,sleepers?:ReturnType<typeof sleepers>|null}
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
@@ -522,7 +523,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
     register(bounds,m=>span(deck,m))
   }
-  for(const path of data.airportTunnel?.tubes??[])tubeSections(path,register)
+  const bores=data.airportTunnel?.tubes??[],firstBore=sections.length
+  for(const path of bores)tubeSections(path,register)
+  const tubes=new Set(sections.slice(firstBore))
+  // The first pair and the last pair of tubes open to the air at their outer ends.
+  const sight=tunnelSight(bores,bores.length?[0,1,4,5].map(i=>{
+    const path=i<2?bores[i]:bores[i].toReversed()
+    return {at:eyeAt(path[0]),inner:eyeAt(path[Math.min(4,path.length-1)])}
+  }):[],
+    data.airportTunnel?[data.airportTunnel.airport,data.airportTunnel.aviapolis]:[])
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
   const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
@@ -665,8 +674,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     return mesh
   }
   if(!stream)sites.forEach(show)
-  function update(_ctx:unknown,eye?:Eye|null){
+  function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
     if(!eye)return
+    const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
@@ -690,7 +700,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         section.draw(batch)
         section.mesh=batch.add(root,mat,'Sillat ja laiturit')
       }
-      if(section.mesh)section.mesh.visible=d<740
+      if(section.mesh)section.mesh.visible=d<740&&(inside||!tubes.has(section))
     }
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
@@ -716,11 +726,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         ballast(row,root,gravel,mat)
       }
       if(d<255&&!row.near)closeTracks(row,root,mat,tieShape,tiePaint)
-      if(row.bed)row.bed.visible=d<740
-      if(row.distant)row.distant.visible=d<740&&d>=185
+      const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
+      if(row.bed)row.bed.visible=seen&&d<740
+      if(row.distant)row.distant.visible=seen&&d<740&&d>=185
       if(row.near){
-        row.near.visible=d<185
-        if(row.sleepers)row.sleepers.visible=d<116
+        row.near.visible=seen&&d<185
+        if(row.sleepers)row.sleepers.visible=seen&&d<116
       }
     }
   }

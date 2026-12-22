@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
+import {Mesh,Texture,type Material,type Object3D} from 'three'
 import {Ground,hydrate} from '../../web/core/spatial.js'
 import {stepWalker,type WalkInput} from '../../web/core/stride.js'
 import {readReleasedEastService} from '../../web/metro/data.js'
@@ -55,11 +56,30 @@ export function withStationCanvas<T>(build:()=>T,draw:Partial<CanvasRenderingCon
   }
 }
 
+/** Read pictures as the renderer does for an upload: once for each version,
+ * from the material and from the uniforms its shader adds. */
+export function uploads(){
+  const done=new WeakMap<Texture,number>()
+  return (mesh:Object3D)=>{
+    if(!(mesh instanceof Mesh))return
+    for(const material of [mesh.material].flat() as Material[]){
+      const shader={uniforms:{} as Record<string,{value:unknown}>,vertexShader:'',fragmentShader:''}
+      Reflect.apply(material.onBeforeCompile,material,[shader])
+      for(const map of [...Object.values(material) as unknown[],...Object.values(shader.uniforms).map(u=>u.value)]){
+        if(!(map instanceof Texture)||done.get(map)===map.version)continue
+        done.set(map,map.version)
+        const image=map.image as {width?:number}|null
+        assert.ok(image?.width,'a blank picture was uploaded')
+      }
+    }
+  }
+}
+
 export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):Plan{
   return [x+d*Math.sin(a)+v*Math.cos(a),z-d*Math.cos(a)+v*Math.sin(a)]
 }
 
-// Three-stop lifts loop on one key. A ride names both floors, so a reversed
+// Pressed once, a three-stop lift takes the next floor. A ride names both floors, so a reversed
 // path rides back.
 export type Ride={between:readonly [number,number]}
 export const rideLift=(...between:[number,number]):Ride=>({between})
@@ -137,7 +157,7 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
     function rideBetween({between:[a,b]}:Ride){
       const near=(y:number)=>Math.abs(person.y-y)<.05
       assert.ok(near(a)!==near(b),'Lift ride between '+a+' and '+b+' starts at '+person.y)
-      const to=near(a)?b:a,ready=()=>!!j.mappedWalk?.contact?.interaction?.(at())
+      const to=near(a)?b:a,ready=()=>/^(?!Change )/.test(j.mappedWalk?.contact?.interaction?.(at())?.label??'Change ')
       for(let press=0;press<2&&!near(to);press++){
         lift(1)
         let i=0

@@ -1,4 +1,5 @@
 import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {floorGuide,guideRibs} from '../stations/floor-guide.js'
@@ -19,13 +20,10 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
   const signs:(()=>void)[]=[]
   function sign(at:Point,yaw:number,width:number,letter?:string){
     if(typeof document==='undefined')return
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=128
-    const paint=canvas.getContext('2d')!
-    if(letter)hallStrip(paint,0,128,'Matinkylä','Mattby',letter,{lift:true})
-    else liftPair(paint,128,'Matinkylä','Mattby')
-    const map=new CanvasTexture(canvas)
+    const map=drawnPicture(1024,128,paint=>{
+      if(letter)hallStrip(paint,0,128,'Matinkylä','Mattby',letter,{lift:true})
+      else liftPair(paint,128,'Matinkylä','Mattby')
+    })
     map.colorSpace=SRGBColorSpace
     const mesh=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
     mesh.position.set(...at)
