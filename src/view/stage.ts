@@ -34,6 +34,7 @@ import {cityRevision,cityProducer} from '../core/city-url.js'
 import {siiliBCabinTerrainFragment} from '../metro/siilitie/b-floor-cut.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../metro/east-access/contract.js'
 import {canSharpen,createCadence} from './cadence.js'
+import type {Cut,Cuts} from '../core/steady.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
@@ -575,7 +576,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
-  let adaptive=false
+  let adaptive=false,fewer=false
+  /** Parts of the picture left out for now. None of them needs new shaders. */
+  const relief:{out:Cuts}={out:new Set()}
+  /** Parts that cost something in the picture as it was last drawn. */
+  function costly(){
+    const parts=new Set<Cut>()
+    if(settings.optics!==false&&settings.quality>1)parts.add('light')
+    if(settings.reflections&&(lastMirror||ctx.weather==='rain'))parts.add('reflections')
+    if(!adaptive&&settings.resolution>.55)parts.add('pixels')
+    if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
+    return parts
+  }
   function resize(){
     const detail=settings.quality
     const px=innerWidth*innerHeight
@@ -586,7 +598,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     cadence.reset()
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
     const dprCap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
-    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)
+    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)*(fewer?.77:1)
     display.setPixelRatio(effective)
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
@@ -758,6 +770,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       const ratio=cadence.sample(dt)
       if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
     }
+    if(fewer!==relief.out.has('pixels')){
+      fewer=!fewer
+      display.setDrawingBufferSize(innerWidth,innerHeight,display.getPixelRatio()*(fewer?.77:1/.77))
+    }
     display.info.reset()
     const menu=game.mode==='menu'
     const step=game.paused&&!shared?0:dt
@@ -803,7 +819,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // The camera can fly across a covered area while the timetable is paused.
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
-    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.ultra?3:settings.quality
+    const quality=settings.optics===false||(coarse&&settings.quality<2)?0:relief.out.has('light')?1:settings.ultra?3:settings.quality
     const p=camera.position
     eastScenery?.updateTracks(p)
     const wet=p.x>725&&p.x<4020||p.z< -671&&p.z> -897||p.y>31
@@ -824,7 +840,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       tick++
       return
     }
-    const mirror=settings.reflections&&wet
+    const reflective=settings.reflections&&!relief.out.has('reflections')
+    const mirror=reflective&&wet
     city.update(camera,forward,ctx,heavyAdvance)
     sourceHertsi?.updateResident(city.ground.tiles)
     const tileBuilt=city.busy
@@ -857,7 +874,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     marine.update(ctx,camera.position)
     weatherFX(ctx,game)
-    rainlight.update(ctx,settings.ultra?3:settings.quality,settings.reflections,heavyAdvance||tileBuilt)
+    rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
@@ -885,7 +902,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const trackingCar=tramView&&!lens.free&&!lens.bird&&(game.view==='exterior'||game.view==='chase')
     const liveShadow=settings.shadows&&(trackingCar&&game.train.s!==lastShadowTrainS||
       menu&&step>0&&!settings.reduced&&titleRear(titleTime))
-    const shadowSkip=!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+    const shaded=!relief.out.has('shadows')
+    sky.sun.shadow.intensity=shaded?1:0
+    if(!shaded)lastShadowChanged=-1
+    const shadowSkip=!shaded||!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0))
     display.shadowMap.autoUpdate=!shadowSkip
     if(!shadowSkip){
@@ -916,7 +936,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=trackingCar||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    stationsNear(p,()=>surroundings.update(camera,quality===3&&settings.reflections,aboard?3.2:0,aroundHide),metroEye,onTram)
+    stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
     stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
@@ -949,7 +969,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,relief,costly,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

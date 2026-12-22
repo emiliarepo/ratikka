@@ -14,8 +14,6 @@
 
 - **Release 2.3.0** once the second new city is in, with street lamps, bridge decks and the remaining shores.
 
-- **Refresh the README with 2.3.0.** Replace the header postcard with just the wordmark. Put a few pictures from the game lower down, taken on the new city, and bring every fact up to date.
-
 - **Bake the second outer terrain city.** The first, with smooth ground around the 14 outer stations, is [live](progress.md). The next one adds bridge decks, shores, station banks, land cover, street lamps and packed roads. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) on it. Publish when every check passes.
 
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
@@ -189,15 +187,29 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | [Graphics](renderers.md) | Refine steep wet roads, articulated glazing and vehicle grounding. |
 | [Desktop previews](desktop.md) | Add signing and Intel Mac support if players ask for them. |
 
-## Next gameplay, after 2.3.0
+## Order of work, agreed 22 December 2026
 
-The owner went through these on 22 December 2026. Start them once 2.3.0 and its trailer are done.
+The owner agreed to this order. Driver shifts, the current Helsinki start, winter, photo mode and ticket inspectors from the earlier list are done.
 
-1. **Driver shifts.** A duty from the real timetable, with breaks and vehicle changes, ending in a clear result. `src/core/shift.ts` already grades each trip on stops, braking, speed and wheel slip, and shows it at the terminus. Build on it.
-2. **Rethink how a trip starts.** New trips already use the current Helsinki time, but nothing says so, and season and weather start from fixed defaults. Try one clear “right now in Helsinki” start with today's season and live weather. Live HSL vehicle positions are a possible second step. Check the terms, and keep the game working offline.
-3. **Winter that matters.** Low grip and wheel slip exist. Add snow depth, ploughs, visible breath, sanding and the parked car that blocks the track. See the season and track obstruction entries in this file.
-4. **Photo mode, if it stays small.** The F2 survey camera already flies freely, stores positions and saves a PNG. Give players a simple version with time, weather, lens and hidden interface.
-5. **Ticket inspectors.** An owner idea still being shaped. Riding needs a valid ticket, and inspectors sometimes board. Being caught should be absurd and funny, not a chore, and players who only want to ride can switch it off.
+1. **Release 2.3.0** with the flicker fix, the second new city and a fix for the iPhone crash.
+2. **Repository cleanup.** See [the layout request](#later-projects). Run nothing else large beside it.
+3. **Faster start.** Combine the roughly 890 script requests before the menu. The new city already shrinks the first download.
+4. **Road bridges.** Recount the main-road bridge sections without a deck on the new city, then close the gaps. Join the side roads that stop short at the interchanges near (−7200, −4400), (−16800, −5600) and (2000, −13200).
+5. **Smooth approach to Metro stations.** Started on 22 December. Build deep platforms in slices.
+
+Then, or alongside when they touch no shared files:
+
+- **More variety in events and encounters.** Add new kinds, not only new props at more stops, with summer scenes and scenes at the newer Metro and Ring Rail stations and their neighbourhoods. The owner likes deadpan, absurd comedy like the ticket inspectors.
+- **Clouds and winter trees on High and Ultra.** Give clouds depth and steady drift, and give bare trees fine twigs. Wait for the flicker fix, which changes the same files.
+- **The next graphics push, in the broad sense.** On 22 December the owner named [Bike Around NYC](https://bikearoundnyc.com) as looking amazing at certain points. Compared with it, our streets lack depth at eye height more than they lack effects. Prove one ordinary Helsinki corner first, in daylight and after dark, and compare moving views before spreading each part over the whole city by rule. In order:
+  1. **Street level.** Shopfronts with visible lit rooms, doors and thresholds. Windows set into the wall, with sills and cornices.
+  2. **Ground.** Asphalt patches, cracks, worn paint, kerb stones, manholes, leaves and raised cobbles.
+  3. **Light and colour.** Sun warmer than shade, light bouncing off sunlit walls, distance haze, and a dusk that isn't grey. Calmer greens and yellows.
+  4. **People and cars.** Natural proportions, clothes, faces and walking for the nearest ones, and car paint that reflects the street.
+  5. **Small things.** Plants, bicycles, signs and bins where they belong.
+
+  High and Ultra get the full look. Light and phones keep their memory limits.
+- **A drivable Banaani night shift.** Suggested to the owner, who has not decided.
 
 Later, not now: **buses** and the **Suomenlinna ferry**.
 
@@ -242,10 +254,9 @@ Add events and encounters at the new Metro and Ring Rail stations and in their s
 - **Waterfront.** Add vessel movements and passenger activity around the quays.
 - **Special services.** Retain rare SpåraKOFF appearances in ordinary service. Keep the optional two-car [summer circuit](surveys.md#spårakoff-circuit) as a later idea with staggered departures and a separate game timetable. Keep H and N services off the playable list.
 
-- **Simplify the repository layout (owner request, 22 December 2026).** The owner finds there are too many top-level folders. Start only when the shared-code, traffic, lamp and terrain work has merged. Make one move per pull request, with no behaviour changes.
+- **Simplify the repository layout (owner request, 22 December 2026).** The owner finds there are too many top-level folders. This comes next after 2.3.0. The shared-code, traffic and lamp work has merged. The second city bake and the flicker fix still have to land, because they change the same files. Start no other large change to `src/` until the moves are done. Make one move per pull request, with no behaviour changes.
   - Drop the `tooling/` and `browser-tooling/` mirrors by keeping each TypeScript tool beside the code it serves. Check that Node can run them directly and raise the minimum Node version if needed.
   - Move `types/` under `tests/`, join `score/` and `cinema/` as `media/`, and move `sources/` under `compiler/`.
-  - Decide with the owner whether the old engine trials in `native/` stay.
   - Keep `functions/` at the root, where Cloudflare Pages looks for it.
   - Group the 68 `src/` folders by area, and split everyday checks from one-off investigations in `qa/`.
 
