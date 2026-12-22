@@ -313,7 +313,8 @@ class City:
         near = self.around(key)
         for reach in (0, .35, .7, 1.05):
             for heading in COMPASS[::9] if reach else COMPASS[:1]:
-                p = np.array([x, z])+heading*reach
+                # Check the packed position. A centimetre can cross a kerb.
+                p = np.round(np.array([x, z])+heading*reach, 2)
                 if (floor(p[0]/T), floor(p[1]/T)) != key:
                     continue
                 y, slope, material, blocked = block.at(*p)
