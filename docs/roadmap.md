@@ -201,6 +201,14 @@ Then, or alongside when they touch no shared files:
 
 - **More variety in events and encounters.** Add new kinds, not only new props at more stops, with summer scenes and scenes at the newer Metro and Ring Rail stations and their neighbourhoods. The owner likes deadpan, absurd comedy like the ticket inspectors.
 - **Clouds and winter trees on High and Ultra.** Give clouds depth and steady drift, and give bare trees fine twigs. Wait for the flicker fix, which changes the same files.
+- **The next graphics push, in the broad sense.** On 22 December the owner named [Bike Around NYC](https://bikearoundnyc.com) as looking amazing at certain points. Compared with it, our streets lack depth at eye height more than they lack effects. Prove one ordinary Helsinki corner first, in daylight and after dark, and compare moving views before spreading each part over the whole city by rule. In order:
+  1. **Street level.** Shopfronts with visible lit rooms, doors and thresholds. Windows set into the wall, with sills and cornices.
+  2. **Ground.** Asphalt patches, cracks, worn paint, kerb stones, manholes, leaves and raised cobbles.
+  3. **Light and colour.** Sun warmer than shade, light bouncing off sunlit walls, distance haze, and a dusk that isn't grey. Calmer greens and yellows.
+  4. **People and cars.** Natural proportions, clothes, faces and walking for the nearest ones, and car paint that reflects the street.
+  5. **Small things.** Plants, bicycles, signs and bins where they belong.
+
+  High and Ultra get the full look. Light and phones keep their memory limits.
 - **A drivable Banaani night shift.** Suggested to the owner, who has not decided.
 
 Later, not now: **buses** and the **Suomenlinna ferry**.
