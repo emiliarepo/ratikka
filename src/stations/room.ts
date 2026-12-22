@@ -5,7 +5,8 @@ import type {Ground,Tile} from '../town/ground/spatial.js'
 import type {WalkPose} from './parts/access/walk-surface.js'
 import type {MetroReleaseFiles,RegionalTerrain} from './metro/admission/release.js'
 import type {StreetMapApproach,StreetPortals} from './parts/access/street-portal.js'
-import type {Point,Station} from './parts/platforms/frame.js'
+import type {Obstacle,Point,Station} from './parts/platforms/frame.js'
+import type {StationPart} from '../town/landmarks/station-parts.js'
 
 /** Shader code that opens the ground for one tile, or for all of it when no tile is given. */
 export type GroundCut=(x?:number,z?:number,size?:number,fitted?:boolean)=>string
@@ -83,12 +84,42 @@ export interface StationHall {
   update?(clock:number):void
 }
 
+/** What a station finds when the city around it is built. */
+export interface Surroundings {
+  readonly metro:MetroData
+  readonly ground:Ground
+  readonly quality:'light'|'high'
+  readonly parts:ReadonlySet<StationPart>
+}
+
+/** The part of a station that stands in the city itself. */
+export interface StationScenery {
+  readonly station:string
+  /** What stands above the ground. */
+  readonly group?:Group
+  /** What lies below it. */
+  readonly room?:Group
+  /** A deck that people cross. */
+  readonly bridge?:Group
+  readonly obstacles?:readonly Obstacle[]
+  /** Where nobody waits, although one can walk there. */
+  readonly crowdObstacles?:readonly Obstacle[]
+  readonly near?:StreetFit['near']
+  /** Builds onto a new tile, and names the map buildings that this replaces. */
+  readonly furnish?:(tile:Tile)=>{group:Group;replaced:ReadonlySet<string>}|undefined
+  /** The plants of a tile that may stay. */
+  readonly plants?:(tile:Pick<Tile,'key'|'plants'>)=>Tile['plants']
+  readonly update?:(eye:Eye,time:number)=>void
+  dispose?():void
+}
+
 /** The module of one station. */
 export interface StationModule {
   /** Map buildings that the station draws itself. The horizon leaves them out too. */
   readonly shells?:readonly string[]
   /** Shader code that keeps the sea out of the station. */
   sea?(stations:readonly Station[]):string
+  scenery?(city:Surroundings):StationScenery|undefined
   hall?(trunk:Trunk):StationHall|undefined|Promise<StationHall|undefined>
   /** A station whose doors are not part of the trunk opens its whole room. */
   open?(site:Site):Promise<StationRoom>

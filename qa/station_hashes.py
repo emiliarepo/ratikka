@@ -88,8 +88,9 @@ HASH = """async sliced=>{
     if(r.residency)await until(off=>r.residency({x:x+off,z},36000))
     out['west '+st.fi]=await hash(r.group)
   }
-  for(const [name,g] of Object.entries({tapiola:s.city.tapiolaRoom?.group,east:s.city.east?.group,kalasatama:s.city.kalasatama?.group,
-    kulosaari:s.city.kulosaari?.group,central:s.halls.find(h=>h.station==='1000103')?.group})){
+  const place=id=>s.city.scenery.find(p=>p.station===id)
+  for(const [name,g] of Object.entries({tapiola:place('2000103')?.room,east:s.city.east?.group,kalasatama:place('1000107')?.group,
+    kulosaari:place('1000108')?.group,central:s.halls.find(h=>h.station==='1000103')?.group})){
     if(!g)continue
     if(name!=='east'&&name!=='kalasatama')out[name]=await hash(g)
     // Lifts and escalators move with the clock here, so look at each shape alone.
