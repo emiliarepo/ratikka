@@ -371,7 +371,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const paving=new Batch()
   yield
   const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+    data.kivisto||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -390,7 +390,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const western=haaga(platformIds,station,root)
   barriers.push(...western.barriers)
   yield
-  const vantaa=yield* northVantaa(platformIds,station,root)
+  const vantaa=yield* northVantaa(platformIds,station,root,sky)
   yield
   const north=northMain(platformIds,station,root)
   barriers.push(...north.barriers)
@@ -400,7 +400,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
   yield
-  const covers=data.kivisto&&kivisto(data.kivisto,station,root)
+  const covers=data.kivisto&&kivisto(data.kivisto,station,paving,root)
   yield
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
   yield
@@ -411,9 +411,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   barriers.push(vantaa.blocked,...car.barriers)
-  const cuts=[...car.cuts,...cave?.cuts??[],...covers??[],...mouths?.cuts??[],...eastern.cuts,...north.cuts,
+  const cuts=[...car.cuts,...cave?.cuts??[],...covers?.cuts??[],...mouths?.cuts??[],...eastern.cuts,...north.cuts,
     ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[]]
   if(cave)barriers.push(cave.blocked)
+  if(covers)barriers.push(covers.blocked)
   yield
   const links=data.access.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
   const hallBelow=data.myyrmaki?.hall
@@ -463,13 +464,14 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   // Metres from the platforms up to the ground above an underground hall.
   const depth=data.airport?20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
-  const indoor=depth?roomLight(paint(),ceiling):undefined,own=new Set<Material>()
+  const fade=data.kivisto?1.2:3
+  const indoor=depth?roomLight(paint(),ceiling,undefined,fade):undefined,own=new Set<Material>()
   if(indoor)root.traverse(o=>{
     if(!(o instanceof Mesh))return
     if(o.material===mat)o.material=indoor
     else if(o.material instanceof MeshLambertMaterial&&!own.has(o.material)){
       own.add(o.material)
-      roomLight(o.material,ceiling)
+      roomLight(o.material,ceiling,undefined,fade)
     }
   })
   let known:Float32Array|undefined
