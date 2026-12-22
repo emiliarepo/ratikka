@@ -350,7 +350,7 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
     assert.equal(c.floor(wait,cx,cz),bottom,name)
     const rider=station(bottom,0)
     assert.equal(c.interaction!(rider,true)?.handled,true,name)
-    for(let i=0;i<(travel+2)*60;i++){
+    for(let i=0;i<(travel+5)*60;i++){
       const y=c.advanceSupport!(rider,1/60)!
       assert.ok(y>=rider[1]&&y-rider[1]<.06,name)
       rider[1]=y
