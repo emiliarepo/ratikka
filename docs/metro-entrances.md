@@ -72,15 +72,9 @@ With the matching city and metro.rc installed under web/city, run
 npm run build
 node --test tests/metro-entrances.test.mjs tests/metro-map.test.mjs
 METRO_FILE=/path/to/central/metro.rc node --test tests/metro-entrances.test.mjs tests/metro-map.test.mjs
-.venv/bin/python qa/metro_entrances.py
 ```
 
-The harness mounts the signs in the real street scene for an isolated
-integration check. Inspect .local/captures/metro-entrances for the exit view,
-the return approach and a frontal view eight metres from each sign except Kurvi B
-(or the transfer at Vuorikatu). The frontal camera is for sign inspection only.
-The walks start at the checked exit facing the street, run for six seconds, turn around and
-walk back for six seconds. The client uses its own fixed simulation clock.
+An earlier browser check walked away from each door for six seconds and back.
 
 On the December Espoo city, all ten round trips passed at 15 Hz at noon and
 60 Hz at 22:30 in both Light and High. The checks used summer clouds,

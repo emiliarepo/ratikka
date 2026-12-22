@@ -85,6 +85,7 @@ def tree_height(f):
     return round(min(21.,4.7+diameter*.23) * (.87 + digest(f.id)%29*.01),1)
 
 
+NO_PLANTS = (ROAD, CAST_ROAD, CYCLE, ASPHALT_CYCLE, ROADSETTS, STOP, TRAM)
 _SLIVER_BARE = (GROUND, GRASS)
 _SLIVER_HARD = (ROAD, ROADSETTS, CAST_ROAD, PAVE, STONE, SETT, CURB,
                 CYCLE, ASPHALT_WALK, ASPHALT_CYCLE, TRAM, CONCRETE, CROSSING)
@@ -170,6 +171,8 @@ def sanitize_props(props_by_tile, height_fn, *, min_y=0.35, max_slope=0.45):
 
 
 class Space:
+    x0,z0 = X0,Z0
+
     def __init__(self,city):
         self.city = city
         self.props = defaultdict(list)
@@ -178,6 +181,8 @@ class Space:
         self.cars = defaultdict(list)
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
+        from .relief import refit
+        refit(city, self.ground)
         canopy_entries = [(f.g, int(round(f.get('canopy_m'))))
                           for f in sorted(city.surfaces, key=lambda f: f.get('priority'))
                           if f.get('source') == 'hsy' and (f.get('canopy_m') or 0) > 0]
@@ -205,7 +210,7 @@ class Space:
             self.forbid |= binary_dilation(stencil([city.metrosilta_outline]),iterations=1)
         if hasattr(city,'junatie_outline'):
             self.forbid |= stencil([city.junatie_outline]).astype(bool)
-        self.forbid |= np.isin(self.ground,[ROAD,CAST_ROAD,CYCLE,ASPHALT_CYCLE,ROADSETTS,STOP,TRAM])
+        self.forbid |= np.isin(self.ground,NO_PLANTS)
         # Grass pavers remain transport infrastructure, including the margins.
         if len(city.grass_beds):
             self.forbid |= stencil([f.g for f in city.grass_beds]).astype(bool)
@@ -271,7 +276,7 @@ class Space:
         wet = sh.contains_xy(sh.union_all([f.g for f in self.city.land.sea]),*coords.T)
         keep = []
         for f,(x,z),y,valid in zip(candidates,coords,heights,ok&~wet):
-            if (not valid or y<.39 or self.city.buildings.touches(f.g,.6) or
+            if (not valid or y<.39 or self.city.corridor.blocks_way((x,z)) or self.city.buildings.touches(f.g,.6) or
                     self.city.tracks.touches(f.g,3.05) or self.city.platforms.touches(f.g,.6)):
                 self.city.counts['removed_tree']+=1
                 continue
@@ -286,7 +291,7 @@ class Space:
     def understory(self,i,k,bounds,distance):
         rng = np.random.default_rng(digest(f'vegetation/{i}/{k}'))
         x0,z0 = i*T,k*T
-        window = self.ground[z0-Z0:z0-Z0+T,x0-X0:x0-X0+T]
+        window = self.ground[z0-self.z0:z0-self.z0+T,x0-self.x0:x0-self.x0+T]
         # All random samples still need a classified planting surface. Multiple
         # densities keep the birch margins open and the conifer stands dense.
         tile_plants = list(self.plants[i,k])
@@ -308,13 +313,13 @@ class Space:
             # Jittered strata are aligned across shared tile boundaries.
             points = np.column_stack([a.ravel() for a in np.meshgrid(np.arange(count),np.arange(count))])
             points = (points+rng.uniform(.16,.84,size=points.shape))*(T/count)+[x0,z0]
-            xx = np.rint(points[:,0]).astype(int)-X0
-            zz = np.rint(points[:,1]).astype(int)-Z0
+            xx = np.rint(points[:,0]).astype(int)-self.x0
+            zz = np.rint(points[:,1]).astype(int)-self.z0
             land = self.ground[zz,xx]
             exclude = self.forbid[zz,xx].copy()
             if measured and kind=='wood':
                 exclude |= measured.query(points)[0]<3.9
-            p = np.zeros(32)
+            p = np.zeros(256)
             for code,prob in types.items():
                 p[code] = prob
             valid=(rng.random(len(xx))<p[land])&(~exclude)
@@ -397,6 +402,7 @@ class Space:
         from .suojatie import resolve
         self.crosswalks = resolve(self.city,self.props)
         self.furniture = Layer(tracked)
+        self.forbid |= stencil([self.city.corridor.approaches()]).astype(bool)
         self.fill_offroute_streetlife(road, walk)
         self.streets = self.city.roads.tiles(self.city, self.props)
 

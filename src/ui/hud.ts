@@ -5,8 +5,8 @@ import {surfacePrompt,metroPrompt,type DoorDuty,type Prompt} from './prompt.js'
 
 interface Host {
   readonly metro?:import('../metro/world.js').Underground
-  /** Street lifts and the separate Metro world, which owns its own boarding rules. */
-  metroPrompt?(duty:DoorDuty):Prompt|null
+  /** A public lift within reach of the pavement. */
+  streetPrompt?():Prompt|null
   stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
   settings:{touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,keyFor(action:Prompt['action']):string|undefined,readonly axes:{power:number}}
@@ -133,8 +133,7 @@ export class HUD{
       if(!trip.doorOpen)duty.departing=false
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
-    this.offer(m&&w.shared?metroPrompt(m,duty):m?this.app.metroPrompt?.(duty)??null:
-      surfacePrompt(g,duty,walk?this.app.metroPrompt?.(duty):null))
+    this.offer(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null))
     present(get('aim'),standing&&!m?.crossing)
 
     // Cab and saloon displays already show the trip. Only outside cameras need it.

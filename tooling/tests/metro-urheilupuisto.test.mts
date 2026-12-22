@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {Material,Mesh,Raycaster,Vector3} from 'three'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {advanceWalkSupport,StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {alight,board} from './fixtures/metro-doors.mjs'
 import {platformModels,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
@@ -258,7 +259,7 @@ for(const hz of [15,60])test('Urheilupuisto passenger crosses both ends and boar
   t.after(()=>{room.dispose();island.dispose()})
   const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
   j.start({mode:'ride',direction:0,index:0,time:43200})
-  assert.ok(j.alight())
+  assert.ok(alight(j))
   const p=j.person,door={...p}
   function walk(x:number,z:number){
     const steps=Math.ceil(Math.hypot(x-p.x,z-p.z)*hz/1.65)
@@ -296,6 +297,6 @@ for(const hz of [15,60])test('Urheilupuisto passenger crosses both ends and boar
   walk(door.x,-536)
   walk(door.x,door.z)
   j.advance(43500-8-j.clock,{})
-  assert.ok(j.board(true))
+  assert.ok(board(j))
   assert.equal(j.train!.run.trip.id,'43500')
 })

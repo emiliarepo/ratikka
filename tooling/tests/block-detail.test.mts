@@ -73,7 +73,7 @@ test('machine rooms stand on the roof with outward faces, except on Light',()=>{
   for(const seed of seeds){
     const b=block(seed),styled=dress(b,-11700,1000),cap=readCap(b.tri)
     assert.ok(styled&&cap)
-    assert.equal(dress(b,-11700,1000,undefined,true)?.plant,undefined)
+    assert.equal(dress(b,-11700,1000,undefined,undefined,true)?.plant,undefined)
     const plant=styled.plant
     assert.equal(!!plant?.length,!styled.roof)
     if(!plant?.length)continue

@@ -25,15 +25,9 @@ The exterior uses the four pinned source footprint IDs only (bw404404551, bw4044
 
 Build with the eleven-stop preview installed in a local test city. Keep the 8/10 predecessors available when comparing; they do not have a Keilaniemi public route.
 
-    npm run build
-    node --test tests/metro-keilaniemi.test.mjs
-    .venv/bin/python qa/metro_keilaniemi.py --rays
-    .venv/bin/python qa/metro_keilaniemi.py
-
 The source-independent walker suite covers 29 checks, including convergence from all three moving lanes at 15/60 Hz and exact geometry alignment. The renderer probe exercises both banks, both corridors, physical floor/roof and the four thresholds in Light and High: 3,816 interior rays, 36 jamb rays in each tier, minimum 2.665 m clearance on the checked lines. The game browser replay walks all four real doors to the platform, returns correctly, crosses both public halls from both sides, boards the eastbound train, and rides from Koivusaari westbound to a full berth, opening doors and disembarking at Keilaniemi. It exercises desktop High and a narrow touch-configured viewport in Light; this is not a physical phone hardware test.\n
 
 Final compatibility run: 108/108 across the focused regression set on the 10-stop build and 105/105 on the 8-stop predecessor. Both are unchanged when installing this optional station package in the code and serving their original data.
-
 
 On the 12-stop preview the same station is no longer the western terminus.
 The browser test now disembarks from the Koivusaari run, boards **that same
@@ -85,19 +79,7 @@ box `25490472,6673560,25490570,6673720`. 17 December snapshots respectively
 `51549388aae7615e85adbc8babb5236bace936bfd5a27dd87914315efe5c4caa`
 and `c2951752bbae6bfc40caa3dafc2d2e78af967023045e5021f8b395553fd59267`.
 
-
-The earlier QA script simulated the fitted traversal by setting a pose, so it
-cannot prove that a person reaching today's walking path can enter without a
-scene switch. A private **mechanical path** experiment targets A only; it is
-not a requalification of Keilaniemi's independent real lift cabins, free
-roam or its four public doors. It uses the known compiled pavement at the
-real A X/Z, the existing fitted pavilion/façade, southern hall and platform,
-and checks retained surface traffic and camera continuity at the street
-handoffs. The optional upper vestibule clip affects only the conflicting
-terrain pixels *inside* its existing slab; the public pavement and all
-collision heights remain untouched. No B/F/G public threshold or exact
-archive validator changes.
-Require `?qa&keilaniemi-a-street` on loopback and the full exact city manifest.
+The earlier QA script simulated the fitted traversal by setting a pose, so it cannot prove that a person reaching today's walking path can enter without a scene switch. A private **mechanical path** experiment targets A only; it is not a requalification of Keilaniemi's independent real lift cabins, free roam or its four public doors. It uses the known compiled pavement at the real A X/Z, the existing fitted pavilion/façade, southern hall and platform, and checks retained surface traffic and camera continuity at the street handoffs. The optional upper vestibule clip affects only the conflicting terrain pixels *inside* its existing slab; the public pavement and all collision heights remain untouched. No B/F/G public threshold or exact archive validator changes.
 
 At `f384758`, a 1280 px Chromium/Metal run in Light graphics walked
 through the real A threshold, the southern hall and the -20 m platform,
@@ -133,8 +115,6 @@ the original traffic separation. The combined checkout retains only the
 verified A behavior and does not certify B/F/G, lifts, Cold Continue, or a
 physical phone. Separate combined hardware proof is not implied.
 
-
-
 For geometry from the pinned 17 December snapshots (only OSM and CityGML are
 needed, not archived photographs):
 
@@ -165,7 +145,7 @@ source hashes are asserted by the survey. A new publication needs review.
 - Treat F as its own cabinet by Keilasatama 2A, not G/Keilaranta. [HSL's station diagram](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/keilaniemi_865x1180_62024.pdf) and [Länsimetro's station page](https://www.lansimetro.fi/asemat/keilaniemi/) separate the routes: F goes to the south A/F ticket hall. [Music Finland's visitor directions](https://musicfinland.fi/en/how-to-get-there) corroborate the Keilasatama entrance. OSM n4107580278, approach w489569063, and below-grade w408848205 fix the outer doorway and direction independently of the old slot. The visible internal stairs/underpass remain fitted; no updated as-built vertical dimension or complete passage survey was available (the fitted segment after the stairs is shorter than the mapped underpass).
 - The foot starts on exact existing Keilasatama setts, not the adjoining cycleway. The sill is the tagged threshold projected 4.23 cm onto the real straight cabinet face, not a free-standing portal. F's fitted +6.330 m matches the loaded city floor +6.3513 m. The physics cut is confined to the one retained wall `bw408848204` in `-34_-3`; eight adjacent source tiles do not duplicate that wall. Terrain, rail, A/B/G placement and the southern island are unchanged.
 - Exact frozen-archive CPU proof exercises normal Ground strides, the actual Metro client crossing and return gates, the original A/F shared lower bank and island, and the return to the same setts at 15/60 Hz. The 60 Hz pass is 0.39 m off-centre at the entrance. Both preserve the view except for commanded turns, and reject the wrong side, level, oversized movement and detached-art button shortcut. A sibling approach remains reversible; it does not claim an A return or create another scene.
-- To rerun: after `npm run build`, run `METRO_KEILA_F_CITY=/absolute/exact/archive/city node --test tests/metro-keila-f-native.test.mjs`. The local code admits only `localhost`/loopback with `?qa&keilaniemi-f-street` and the exact 16-station manifest. No new browser or live GPU approval, public work, step-free route, Continue exercise, or alternate exit claim.
+- To rerun: after `npm run build`, run `METRO_KEILA_F_CITY=/absolute/exact/archive/city node --test tests/metro-keila-f-native.test.mjs`.
 
 The first empty-query High hardware fixture failed before F admission: the client had mounted the F art, but Stage still consulted the separate generic QA-mask admission, so neither its exact collision notch nor terrain clip was installed. Shared F eligibility now guards both callers. The clip also intersects the projected convex bounds of the actual cabinet; it cannot erase neighboring street or lawn. Keep the failed run in the record and require another ordinary hardware pass rather than using CPU to overturn it.
 

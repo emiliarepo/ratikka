@@ -95,7 +95,7 @@ def upload_city(city, release, revision, config):
     require(sha(release) == revision, 'Prepared city differs from requested SHA-256')
     files = json.loads(release)
     if files.get('format') == 3:
-        require(revision == v3.CANDIDATE, 'Unreviewed regional release')
+        require(v3.reviewed(revision), 'Unreviewed regional release')
         files = files['files']
     prefix = f'city/r/{revision}/'
 

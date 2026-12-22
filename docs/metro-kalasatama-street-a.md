@@ -1,10 +1,6 @@
 # Kalasatama: Hermannin rantatie A to both platforms
 
-**Private loopback QA only.** This is not a complete Kalasatama, a claim that
-the closed bridge reopened, or a publishable accessibility upgrade. The app
-flag `?qa&kalasatama-street-a` also requires the checked 16-station city
-inventory `94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7`.
-The versioned city, route and schedule files are unchanged.
+This is not a complete Kalasatama, a claim that the closed bridge reopened, or a publishable accessibility upgrade. The versioned city, route and schedule files are unchanged.
 
 ## Current circulation evidence
 
@@ -122,18 +118,6 @@ limit are documented above, independent of the two published deck doors.
   This does not certify lighting or visual fidelity. Supply the exact local
   relay archive directory in `RATIKKA_KALA_ARCHIVE` to additionally check
   the actual packed sidewalk and its tile hash at six offsets per leaf.
-- Against a local relay serving that exact immutable archive:
-  `python qa/metro_kalasatama_street_a.py http://127.0.0.1:PORT north`.
-  Use `south --bank north --quality 2` to start at the A south sidewalk,
-  reach the actual H0026 westbound platform and exit through A north.
-  Add `--transfer` to also exercise both decks and their ground connection
-  within the same trip; it is not part of the single-bank browser result.
-  The browser harness drives ordinary Explore and real keyboard
-  input, checks the bounds and both seams without writing the avatar pose,
-  checks legacy shortcut keys, verifies the same retained city session,
-  and keeps screenshots local. No public deploy.
-
-
 ### Exact-pack browser proof
 
 Tested private commit `8effb0f` on Chromium / ANGLE Metal (Apple M1 Max),

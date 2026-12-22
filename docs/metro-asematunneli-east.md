@@ -25,19 +25,12 @@ The local visual recheck replaced coplanar retail highlights with same-face pane
 
 ## Packaged K-only pilot
 
-On the exact non-publishable 16-station pack, opt into
-`?qa&central-street&central-east-k` on loopback. K is the only new street
-entry; neither the L pavilion, J railway vestibule, nor the documented
-lower east bank is opened. This pilot joins K to the existing physical A
-gallery at the same level. Other city geometry, the station facade and
-the railway tracks are not replaced.
+K is the only new street entry; neither the L pavilion, J railway vestibule, nor the documented lower east bank is opened. The K room joins K to the existing physical A gallery at the same level. Other city geometry, the station facade and the railway tracks are not replaced.
 
 From the normal K forecourt, use the fixed stone stair lane beside the
 real escalator. For a keyboard doorway proof or a full walk:
 
 ```sh
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --central-east-k --joint \
-  --door n315285956 --require-depth --require-state --width 1320 --width 390
 # Add for the full expected physical route:
 # --waypoints qa/central-asematunneli-k-waypoints.json
 ```
@@ -65,27 +58,6 @@ checked in an additional desktop doorway loop. The 390 px run is not a
 touch, Safari or device performance certification.
 
 ## L and J follow-on, loopback only
-
-`?qa&central-street&central-east-k&central-east-l` opts into the separately
-documented Rautatientori-side L wind lobby, not an alternative exit marker
-at K. The same actual K1 group and north balcony serve both approaches.
-The rendered lower roof keeps the narrow slot dry. Only L's own slope
-and rear well use the measured private tile elevations; there is no
-global terrain adjustment, deleted building, or change to its sidewalks.
-In the original packed walk the innermost sill and ground differed
-about 10.5 cm. A transverse fit across the top stone treads reduced the
-final 390 px keyboard threshold change to 3.79 cm inward and 1.85 cm
-outward. The 43 ordinary checkpoints include the actual −22 m platform,
-then a return to real street grade (about 4.00 m on the selected bit of
-pavement, not the 4.216 m nominal centre of the sill). All 448 captured
-street frames kept actor groups visible, with no main-depth clear,
-automatic heading/pitch change, WebGL error, or separation replacement:
-
-```sh
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --joint \
-  --central-east-l --door n189440704 --width 390 --require-depth --require-state \
-  --waypoints qa/central-asematunneli-l-waypoints.json
-```
 
 The additive flag `central-east-j` is distinct from the L flag and requires
 K's upper balcony binding. It keeps J's one internal bronze well, dual
@@ -117,11 +89,6 @@ rendered contact and ray verification, not that browser replay.
 The separate photo-based stone, glazing and wayfinding polish uses
 render-only geometry after the collision index is built. The tracked keyboard receipt runner supports both levels of proof:
 
-```sh
-python qa/metro_railway_hall.py "$LOCAL_ORIGIN" west --short --out private-captures
-python qa/metro_railway_hall.py "$LOCAL_ORIGIN" east --out private-captures
-```
-
 No verified part of J or L changes the
 separate lower east Metro bank or connects the alternative railway floor
 to an invented corridor. All local captures use the private 16-station
@@ -147,14 +114,6 @@ It does not change K/L, Metro Ride, tram travel, normal published mode,
 source city data, or a passage resumed separately from the street.
 Do not treat this opt-in as production activation, evidence for a lift,
 or verification of all Central architecture and street entries.
-
-Use the archive-pinned private relay; the final fixture is never a public
-release:
-
-```sh
-python -B qa/metro_railway_hall.py "$LOCAL_ORIGIN" west --joined-pilots \
-    --native-depth --quality 2 --width 1320 --out private-captures
-```
 
 The gate checks actual native city rendering and original perspective,
 including High optics depth, from outside through the real west leaf,

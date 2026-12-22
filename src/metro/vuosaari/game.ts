@@ -38,10 +38,7 @@ export function vuosaariWalks(stations:MetroData['stations']){
 export function branchGame(data:MetroData){
   const service=metroService(data)
   const {layouts,mapped,obstacles}=vuosaariWalks(service.stations.slice(1))
-  const journey=new MetroJourney(service,[...itisPlatformObstacles(),...obstacles],{
-    pack:'vuosaari-local',
-    supports:()=>false,
-    platform:(id,deck,at,to)=>id===ITAKESKUS&&itisDeckAt(at)===deck&&(!to||itisDeckAt(to)===deck),
-  },mapped)
+  const journey=new MetroJourney(service,[...itisPlatformObstacles(),...obstacles],
+    (id,deck,at,to)=>id===ITAKESKUS&&itisDeckAt(at)===deck&&(!to||itisDeckAt(to)===deck),mapped)
   return {journey,layouts}
 }

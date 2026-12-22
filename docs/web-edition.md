@@ -28,6 +28,8 @@ node qa/corridor_review.mjs web/city 12-0 12-1 15-0 15-1 > .local/corridors.json
 
 The last command packages the committed client and local complete city, compares every packed height and writes a sorted file-digest inventory outside Git at `.local/cloudflare-r2-sync/release.json`. Its SHA-256 is the revision. No credentials or upload are needed. Check the compiler receipt, compare old/new cells and service, verify the Line 12 ramps, the returning Line 15, every metro entrance and both directions, and review the game in motion before promotion.
 
+The [City checks workflow](city-checks.md) runs the regional journeys, client tests and interface checks on GitHub.
+
 ## Check flicker before release
 
 After compiling the client and preparing the city, run these checks from the repository root.
@@ -60,6 +62,10 @@ for the 21 December candidate. The first copies only public files, compares
 all compact tiles byte for byte and decodes each with the client. The second
 rechecks every file against the inventory and rejects staged symlinks.
 Neither command needs credentials. For staging after qualification, repeat the V3 check with `--upload "$REV"` and the R2 credentials below. Only the exact reviewed digest is accepted. The uploader writes the inventory last.
+
+Its successor `b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73`
+comes from [regional ground](regional-ground.md). Check it with the second
+command and its own directory.
 
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths

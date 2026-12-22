@@ -1,16 +1,5 @@
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial,type Group} from 'three'
 import type {Batch,Point} from '../stations/frame.js'
-import type {TicketHall} from '../passage/hall.js'
-import type {WestPanels} from './panels.js'
-
-export function harbourClock(hall:TicketHall,plain:Batch,skin:WestPanels,world:(p:Point)=>Point,group:Group){
-  const x=hall.end-3.52
-  plain.box(x,2.52,1.14,.093,.414,1.658,0x263336)
-  skin.panel('board',[x-.05,2.56,.36],[x-.05,2.56,1.92],[x-.05,2.897,1.92],[x-.05,2.897,.36])
-  skin.panel('board',[x+.05,2.56,1.92],[x+.05,2.56,.36],[x+.05,2.897,.36],[x+.05,2.897,1.92])
-  for(const u of [.52,1.76])plain.box(x,2.933,u,.032,hall.ceiling-2.933,.034,0x636462)
-  return suspendedClock([hall.start+3.77,hall.ceiling-.34,1.38],plain,world,group)
-}
 
 export function suspendedClock([s,h,z]:Point,plain:Batch,world:(p:Point)=>Point,group:Group){
   const p=(angle:number,r:number,d=0):Point=>[s+d,h+r*Math.cos(angle),z+r*Math.sin(angle)]

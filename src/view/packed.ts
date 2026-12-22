@@ -1,4 +1,4 @@
-import {type BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
+import {BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
 // linear colour together in one 12-byte stride. Never quantise positions,
@@ -23,6 +23,45 @@ export function packSurface(geometry:BufferGeometry){
   const buffer=new InterleavedBuffer(values,6)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
   geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,3,true))
+}
+
+// Share repeated vertices of flat-shaded scenery. Every float of every
+// attribute must match, so creases, facade bays and procedural IDs survive. This
+// overwrites the source arrays. Call it on fresh geometry only.
+export function shareVertices(geometry:BufferGeometry){
+  const attributes=Object.entries(geometry.attributes),count=attributes[0]?.[1].count??0
+  if(geometry.index||count<3)return
+  const words:{name:string;size:number;normalized:boolean;data:Uint32Array}[]=[]
+  for(const [name,a] of attributes){
+    if(a instanceof InterleavedBufferAttribute||a.usage!==StaticDrawUsage||a.count!==count||!(a.array instanceof Float32Array))return
+    words.push({name,size:a.itemSize,normalized:a.normalized,data:new Uint32Array(a.array.buffer,a.array.byteOffset,a.array.length)})
+  }
+  const index=count>65535?new Uint32Array(count):new Uint16Array(count)
+  const mask=2**Math.ceil(Math.log2(count*2))-1,table=new Uint32Array(mask+1)
+  let used=0
+  for(let i=0;i<count;i++){
+    let hash=0
+    for(const {size,data} of words)for(let j=i*size,end=j+size;j<end;j++)hash=Math.imul(hash^data[j],0x9e3779b1)^hash>>>15
+    let slot=(hash^hash>>>16)&mask
+    for(;table[slot];slot=slot+1&mask){
+      const other=table[slot]-1
+      let same=true
+      for(const {size,data} of words){
+        for(let j=0;j<size;j++)if(data[i*size+j]!==data[other*size+j]){same=false;break}
+        if(!same)break
+      }
+      if(same)break
+    }
+    if(!table[slot]){
+      // Kept vertices move down in place, never past the one being read.
+      for(const {size,data} of words)for(let j=0;j<size;j++)data[used*size+j]=data[i*size+j]
+      table[slot]=++used
+    }
+    index[i]=table[slot]-1
+  }
+  for(const {name,size,normalized,data} of words)
+    geometry.setAttribute(name,new BufferAttribute(new Float32Array(data.slice(0,used*size).buffer),size,normalized))
+  geometry.setIndex(new BufferAttribute(index,1))
 }
 
 // Baked station lighting can exceed white. Keep the range and leave

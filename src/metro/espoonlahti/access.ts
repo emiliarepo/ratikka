@@ -10,7 +10,7 @@ import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {MappedStationWalk} from '../journey.js'
 import {stationFrame,type Point,type Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {piers,plaza,cars,centre,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,rise,roof,run,transfer,type StreetFit} from './plan.js'
+import {piers,plaza,cars,centre,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,rise,roof,run,type StreetFit} from './plan.js'
 import {endView} from './view.js'
 
 export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'high'){

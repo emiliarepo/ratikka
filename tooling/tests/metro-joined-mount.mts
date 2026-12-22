@@ -3,7 +3,7 @@ import {createCentralStreetPortals} from '../web/metro/central/street-portals.js
 import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
 import {createHakaniemiNorthPortals} from '../web/metro/east/hakaniemi-north-portal.js'
 import {createKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
-import {createLauttasaariStreet} from '../web/metro/west/lauttasaari-street.js'
+import {createLauttasaariPublic} from '../web/metro/west/lauttasaari-street.js'
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
 import {createKalasatamaStreetA} from '../web/metro/kalasatama/street-a.js'
 
@@ -11,7 +11,7 @@ import {createKalasatamaStreetA} from '../web/metro/kalasatama/street-a.js'
  * Does not claim Itäkeskus and Keilaniemi's separate route-owned adapters. */
 export function sharedMountedDoors(stations:readonly Station[],fennia=false){
   const by=(id:string)=>stations.find(s=>s.id===id)!
-  const lautta=createLauttasaariStreet('light',by('1000118'),true)
+  const lautta=createLauttasaariPublic('light',by('1000118'))
   const rue=createRuoholahtiStreet('light',by('1000101'),true)
   const kala=createKalasatamaStreetA('light',by('1000107'),true)
   return [

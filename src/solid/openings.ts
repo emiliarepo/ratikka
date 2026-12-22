@@ -107,6 +107,14 @@ export function crest(h:Int16Array,x:number,z:number,u:number,v:number){
   return high
 }
 
+// Ground height just outside a wall, by the coordinate along its tangent.
+// Beyond the tile it repeats the height at the edge.
+export function groundLine(h:ArrayLike<number>,p:Wall){
+  const det=p.dx*p.nz-p.dz*p.nx,d=p.distance*.01+.3,inside=(v:number)=>Math.max(0,Math.min(192,v))
+  if(h.length!==193*193||!(Math.abs(det)>.99))return
+  return (u:number)=>elevation(h,inside(96+(u*p.nz-d*p.dz)/det),inside(96+(d*p.dx-u*p.nx)/det))
+}
+
 // The shader projects onto a rounded tangent. Invert that projection on
 // the actual vertical survey plane, whose signed distance is in centimetres.
 function wallCrests(h:Int16Array,p:Wall,center:number,radius:number,threshold:number){
