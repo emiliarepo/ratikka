@@ -41,7 +41,7 @@ def railway(pbf, relations=RELATIONS, repairs=REPAIRS, beyond=()):
     class Relations(osmium.SimpleHandler):
         def relation(self, relation):
             line = relations.get(relation.id)
-            if line and relation.tags.get('ref') == line.split('-')[0] and relation.tags.get('route') == 'train':
+            if line and relation.tags.get('ref') == line.split('-')[0].upper() and relation.tags.get('route') == 'train':
                 walks[line] = [m.ref for m in relation.members if m.type == 'w' and not m.role]
 
     Relations().apply_file(pbf)
@@ -121,7 +121,8 @@ def timetable(feed, week, tracks, routes=ROUTES, beyond=()):
             ends[stops[ids[0]]['stop_name'], stops[ids[-1]]['stop_name']] += len(days[trip['service_id']])
             if line in beyond:
                 # Trains to several towns share the part inside the map.
-                on = [i for i, ref in enumerate(ids) if path.distance(Point(spot(stops[ref]))) < 60]
+                # Helsinki has two points for all its tracks, up to 72 m from the outer ones.
+                on = [i for i, ref in enumerate(ids) if path.distance(Point(spot(stops[ref]))) < 100]
                 part = slice(on[0], on[-1]+1)
                 # The next town is where a train leaving the map says it goes.
                 track['after'] = stops[ids[part.stop]]['stop_name'] if part.stop < len(ids) else None

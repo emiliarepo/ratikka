@@ -117,3 +117,46 @@ test('the way back is the other letter on the Ring Rail and the same letter else
     .map(([key,line,from,destination])=>({key,line,destination,ride:true,vehicle:'sm5' as const,stops:[{code:'x',name:from}]}))
   assert.deepEqual(rows.map(r=>reverse(rows,r)?.key),['P-0','I-0','A-1','A-0'])
 })
+
+test('a train goes on past the map in the same direction, and riders get off before that',()=>{
+  const line={vehicle:'sm5',line:'U',destination:'Kirkkonummi'},step=2
+  const part=(from:number,n:number,stops:object[],more={})=>({...line,length:(n-1)*step,first:42,last:(n-1)*step-42,
+    points:straight(0,-from,-step,n),speed:Array(n).fill(80),stops,...more})
+  const routes=routesFrom({version:1,routes:{
+    'U-0':part(0,1001,[stop('Helsinki','14',42,1),stop('Kauklahti','1',1958,1,'H9')]),
+    'U-0x':part(1916,501,[stop('Kauklahti','1',42,1,'H9'),{...stop('Masala','',958,1,''),edge:true}],{passing:true})
+  }})
+  const t=new DutyTable(routes,{week:date,routes:{
+    'U-0':[row('1',[30000,30180],{next:date+'/U-0x/1',through:true})],
+    'U-0x':[row('1',[30200,30300])]
+  }},{})
+  const [run]=t.runs['U-0'][0],[onward]=t.runs['U-0x'][0]
+  assert.equal(run.next,onward)
+  assert.equal(run.ends,true)
+  assert(!run.reverses)
+  // No longer than at any station, and nobody can wait for the rest of the way.
+  assert(onward.start-run.arrive[1]<=30)
+  assert.equal(t.at(onward.start-5).length,1)
+  assert.equal(t.at(onward.start+30)[0].key,'U-0x')
+  const at=(time:number)=>{const [e]=t.at(time);return t.routes[e.key].pose(e.s).z}
+  assert(Math.abs(at(onward.start-1)-at(onward.start+.5))<1)
+  assert.deepEqual(t.nextAt('H9/1',29000),[])
+})
+
+test('a train that turns on the way waits for one that calls there over the same switches',()=>{
+  const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(dir<0?0:6,from,2*dir),speed:Array(count).fill(80)})
+  const routes=routesFrom({version:1,routes:{
+    'A-1':{...track(-4000,1),line:'A',destination:'Helsinki',stops:[stop('Leppävaara','3',42,1),stop('Helsinki','16',3958,1)]},
+    'L-0':{...track(-1000,-1),line:'L',destination:'Kauklahti',
+      stops:[stop('Huopalahti','4',42,1),stop('Leppävaara','4',3000,1),stop('Kilo','3',3958,1)]}
+  }})
+  const service=(arrives:number)=>({week:date,routes:{'A-1':[row('a',[30000,30300])],
+    'L-0':[row('l',[arrives-170,arrives,arrives+200])]}})
+  const start=(meets:unknown,arrives=30060)=>new DutyTable(routes,service(arrives),{},meets).runs['A-1'][0][0].start
+  const crossing=[['A-1','L-0',200,260,2740,2800]]
+  assert.equal(start([]),30000)
+  const late=start(crossing)-30000
+  assert(late>5&&late<60,`${late} s`)
+  // A train that already stands at the platform is out of the way.
+  assert.equal(start(crossing,29950),30000)
+})

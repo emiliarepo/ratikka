@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from compiler.rail_berths import Yard, joined, lead, meets, plan, variants
+from compiler.rail_berths import Yard, carry_on, joined, lead, meets, plan, shared_calls, variants
 
 DAY = '2026-12-15'
 
@@ -78,7 +78,33 @@ def test_the_most_common_tracks_keep_the_key():
 def test_ways_out_and_in_meet_only_where_they_are_close():
     routes = {'I-0': line('I-0'), 'K-1': line('K-1')}
     routes['K-1']['points'] = [[x if z > -400 else 0, y, z] for (x, y, z), x in zip(routes['K-1']['points'], [6]*501)]
-    (out, into, start, end, theirs, last), = meets(routes)
+    (out, into, start, end, theirs, last), turning = meets(routes)
     assert (out, into) == ('I-0', 'K-1')
+    # K starts at Pasila here, where I comes in on the same track.
+    assert turning[:2] == ['K-1', 'I-0']
+    routes['K-1']['stops'][0]['edge'] = True
+    assert len(list(meets(routes))) == 1
     assert (start, end) == (398, 1000)
     assert (theirs, last) == (0, 600)
+
+
+def test_train_that_goes_on_past_the_map_keeps_one_run_after_the_other():
+    answer = {f'{DAY}/U-0/a': dict(start=14)}
+    carry_on(answer, 'U-0', 'U-0x', [run('a', 30000, 28000)])
+    carry_on(answer, 'U-1x', 'U-1', [run('b', 30000, 28000)])
+    assert answer == {f'{DAY}/U-0/a': dict(start=14, next=f'{DAY}/U-0x/a', through=True),
+                      f'{DAY}/U-1x/b': dict(next=f'{DAY}/U-1/b', through=True)}
+
+
+def test_train_from_the_depot_waits_for_one_that_only_calls_at_its_platform():
+    def coast(*stops):
+        return dict(points=[[0, 3, z] for z in range(0, -1001, -2)], length=1000,
+                    stops=[dict(name=name, s=s) for name, s in stops])
+    routes = {'A-1': coast(('Leppävaara', 500), ('Helsinki', 950)), 'E-0': coast(('Helsinki', 50), ('Leppävaara', 500), ('Kilo', 900)),
+              'A-0': coast(('Helsinki', 50), ('Leppävaara', 500))}
+    call = dict(date=DAY, trip_id='e', arrivals=[29000, 29690, 30000], departures=[29000, 29710, 30000])
+    calls = list(shared_calls(routes, {'E-0': [call]}))
+    assert calls == [(DAY, 'Leppävaara', 29690, 29710)]
+    starts = {'A-1': [run('a', 30500, 30000)]}
+    assert plan(starts)[f'{DAY}/A-1/a']['ready'] == 300
+    assert plan(starts, calls)[f'{DAY}/A-1/a']['ready'] == 180

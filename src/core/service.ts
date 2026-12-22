@@ -15,6 +15,8 @@ export interface Trip extends Timings {
   trip_id: string
   /** The run that the same train makes after this one. */
   next?: string
+  /** The train goes on in the same direction, so its driver stays in the same cab. */
+  through?: boolean
 }
 export interface Schedule {
   week: string
@@ -95,6 +97,7 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
     if (!record(row) || !validDate(row.date) || typeof row.trip_id !== 'string' || !row.trip_id)
       throw Error('timetable.rc '+key+' row '+i+' needs a date and trip ID')
     if (row.next !== undefined && typeof row.next !== 'string' ||
+        row.through !== undefined && typeof row.through !== 'boolean' ||
         [row.ready,row.stay].some(v => v !== undefined && !(finite(v) && v >= 0)))
       throw Error('timetable.rc '+key+' row '+i+' needs a valid stay at its ends')
     checkTimes(row,key,count)

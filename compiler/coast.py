@@ -1,4 +1,4 @@
-"""Add the A and E trains, and the trains north of Tikkurila, to a city that has the railway.
+"""Add the trains of the coast line, and those north of Tikkurila, to a city that has the railway.
 
     python -m compiler.coast CITY OUTPUT HSL_ZIP PBF
 
@@ -22,14 +22,17 @@ from .geo import pack
 from .sharing import compile_spans
 
 RELATIONS = {357190: 'A-0', 7440363: 'A-1', 357220: 'E-0', 7442188: 'E-1'}
-# These go on past the map. Players see them but can't board.
+# These go on past the map. Players see them but can't board. H-0 is a tram to the depot, so the H train is h.
 PASSING = {358138: 'K-0', 7435652: 'K-1', 358111: 'R-0', 7439054: 'R-1', 358115: 'Z-0', 7435585: 'Z-1',
-           358140: 'T-0', 7439174: 'T-1', 358112: 'D-0', 7433392: 'D-1'}
+           358140: 'T-0', 7439174: 'T-1', 358112: 'D-0', 7433392: 'D-1',
+           357219: 'Y-0', 7442715: 'Y-1', 17394212: 'h-0', 17395418: 'h-1'}
+# Players can ride these as far as the last station on the map. There the train goes on as one of its own.
+ONWARD = {357221: 'U-0', 7442495: 'U-1', 358114: 'L-0', 7442588: 'L-1'}
 # The relations stop at the first metres of the Leppävaara platform.
 PLATFORM = 512385249
 REPAIRS = {'A-0': lambda ids: ids if PLATFORM in ids else [*ids, PLATFORM],
            'A-1': lambda ids: ids if PLATFORM in ids else [PLATFORM, *ids]}
-ROUTES = {'3002A': 'A', '3002E': 'E', '3001K': 'K', '3001R': 'R', '3001Z': 'Z', '3001T': 'T', '3001D': 'D'}
+ROUTES = {'3002A': 'A', '3002E': 'E', '3002U': 'U', '3002L': 'L', '3002Y': 'Y', '3001H': 'h', '3001K': 'K', '3001R': 'R', '3001Z': 'Z', '3001T': 'T', '3001D': 'D'}
 # Helsinki to Pasila lies east of this. The coast line comes back south beyond Espoo.
 WEST = -2000
 # Room behind the last stop for the rest of the train.
@@ -87,7 +90,7 @@ def route(key, track, paths, swedish):
     pad = paths['yard']['pads'][road['track']-1]
     berth = MARKS.get(key[0], pad['bufferZ']-pad['z'])
     half = HALVES.get(key[0], HALF)
-    passing = key in PASSING.values()
+    passing = key in PASSING.values() or key in ONWARD.values()
     start = max(0, stops[0]['s']-TAIL) if inbound and not passing else 0
     end = axis.length if inbound or passing else min(axis.length, stops[-1]['s']+TAIL)
     length = end-start
@@ -137,10 +140,29 @@ def route(key, track, paths, swedish):
                           z=round(here[1]+3*side*dx, 3), name_sv=swedish.get(call['name'], call['name']),
                           platform=pad['ref'] if terminal else call['platform']))
     destination = track['ends'][1] if passing else calls[-1]['name']
-    return dict(line=key[0], vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
+    return dict(line=key[0].upper(), vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
                 destination=destination, destinationSV=swedish.get(destination, destination), stops=calls,
                 **(dict(passing=True) if passing else {}),
                 points=np.column_stack((points[:, 0], level, points[:, 1])).round(3).tolist(), speed=speed)
+
+
+def onward(line, inbound):
+    """Split a line at its last station on the map: the part that players can ride, and the rest."""
+    stops, count = line['stops'], len(line['points'])-1
+    step = line['length']/count
+    here = 1 if inbound else len(stops)-2
+    # The whole train stands on both parts at the station.
+    before = max(0, int(np.floor((stops[here]['s']-TAIL)/step)))
+    after = min(count, int(np.ceil((stops[here]['s']+TAIL)/step)))
+
+    def part(first, last, calls):
+        calls = [dict(s, s=round(s['s']-first*step, 3)) for s in calls]
+        return dict(line, length=(last-first)*step, stops=calls, first=calls[0]['s'], last=calls[-1]['s'],
+                    points=line['points'][first:last+1], speed=line['speed'][first:last+1])
+    out, back = part(0, after, stops[:here+1]), part(before, count, stops[here:])
+    ridden, rest = (back, out) if inbound else (out, back)
+    del ridden['passing']
+    return ridden, rest
 
 
 def times(line, track, run):
@@ -173,7 +195,10 @@ class Rails:
 def berths(paths, timetable, service, pbf):
     """Give the trains their tracks at Helsinki, and each one the run it makes next."""
     trains = {key: line for key, line in paths['routes'].items() if line.get('vehicle') == 'sm5'}
-    answer = rail_berths.plan({key: timetable['routes'][key] for key in trains})
+    runs = {key: timetable['routes'][key] for key in trains}
+    answer = rail_berths.plan(runs, rail_berths.shared_calls(trains, runs))
+    for key in ONWARD.values():
+        rail_berths.carry_on(answer, *((key, key+'x') if key.endswith('-0') else (key+'x', key)), timetable['routes'][key])
     yard = rail_berths.Yard(pbf)
     tracks, pads = ({t['track']: t for t in paths['yard'][name]} for name in ('tracks', 'pads'))
     whole, names, rows = {}, {}, {}
@@ -188,13 +213,13 @@ def berths(paths, timetable, service, pbf):
                 rows[name].append((run, answer.get(uid, {})))
     for name, runs in rows.items():
         timetable['routes'][name] = service['routes'][name] = [
-            dict(run, **{k: turn[k] for k in ('ready', 'stay') if k in turn},
+            dict(run, **{k: turn[k] for k in ('ready', 'stay', 'through') if k in turn},
                  **(dict(next=names[turn['next']]) if 'next' in turn else {})) for run, turn in runs]
     paths['sharing']['meets'] = list(rail_berths.meets(whole))
     # The client works out the shared track of the other routes from these.
     # Only the Ring Rail trains go both out and back. Trains keep so far apart that 5 cm is exact enough.
     paths['sharing']['spans'] += compile_spans(
-        [Rails(key, whole[key]) for key in trains], lambda a, b: a[-1] == b[-1] or a[0] in 'IP' or b[0] in 'IP', .05)[1]
+        [Rails(key, whole[key]) for key in trains], lambda a, b: a[2] == b[2] or a[0] in 'IP' or b[0] in 'IP', .05)[1]
 
 
 def build(city, output, hsl, pbf):
@@ -202,17 +227,31 @@ def build(city, output, hsl, pbf):
         with gzip.open(city/name) as stream:
             return json.load(stream)
     paths, network, timetable, service = map(read, ['paths.rc', 'network.rc', 'timetable.rc', 'service.rc'])
-    beyond = set(PASSING.values())
-    tracks = ring_rail.railway(pbf, RELATIONS | PASSING, REPAIRS, beyond)
+    beyond = {*PASSING.values(), *ONWARD.values()}
+    tracks = ring_rail.railway(pbf, RELATIONS | PASSING | ONWARD, REPAIRS, beyond)
     with ZipFile(hsl) as feed:
         ring_rail.timetable(feed, date.fromisoformat(timetable['week']), tracks, ROUTES, beyond)
         swedish = {r['field_value']: r['translation'] for r in rows(feed, 'translations')
                    if (r['table_name'], r['field_name'], r['language']) == ('stops', 'stop_name', 'sv')}
     for key, track in tracks.items():
-        line = paths['routes'][key] = route(key, track, paths, swedish)
-        timetable['routes'][key] = service['routes'][key] = [dict(run, **times(line, track, run)) for run in track['runs']]
+        line = route(key, track, paths, swedish)
+        parts = {key: line}
+        if key in ONWARD.values():
+            parts = dict(zip((key, key+'x'), onward(line, key.endswith('-1')), strict=True))
+            line = parts[key]
+        for name, part in parts.items():
+            if name in paths['routes'] or name in network['routes']:
+                raise ValueError(f'{name} is taken by another line')
+            paths['routes'][name] = part
+            timetable['routes'][name] = service['routes'][name] = [
+                dict(run, **times(part, track, run)) for run in track['runs']]
+        if key in ONWARD.values():
+            # The feed often gives one minute for both. The doors need a little time.
+            before, after = parts if key.endswith('-0') else reversed(parts)
+            for run, then in zip(timetable['routes'][before], timetable['routes'][after], strict=True):
+                run['arrivals'][-1] = min(run['arrivals'][-1], then['departures'][0]-rail_berths.DWELL)
         # Only lines with a network entry show up in the line list and the map.
-        if key in beyond:
+        if key in PASSING.values():
             continue
         shape = sh.LineString(np.array(line['points'])[:, ::2]).simplify(.5)
         network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
