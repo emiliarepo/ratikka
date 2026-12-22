@@ -76,7 +76,10 @@ const APART=2.8
 // A tram that has no head to wait at goes when it gets there, and the others wait for it.
 const unasked=(p:Phase)=>p.move.head===null&&!!p.call?.committed
 const crossing=(a:Movement,b:Movement)=>a!==b&&a.axis.some(p=>b.axis.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<APART))
-interface Phase {move:Movement;against:Phase[];call?:Call;open:boolean;since?:number;closing?:number}
+// A tram that has passed the head, or would have by now without the signal.
+const inside=(p:Phase)=>!!p.call&&p.call.gap<=0
+const overdue=(p:Phase,clock:number)=>!!p.call&&!p.call.boarding&&p.due!==undefined&&p.due<clock
+interface Phase {move:Movement;against:Phase[];call?:Call;due?:number;open:boolean;since?:number;closing?:number}
 
 /** The signals of a junction. A tram asks for its way and gets it once the way is clear. */
 export class Priority {
@@ -88,7 +91,7 @@ export class Priority {
   }
   reset(){
     this.last=undefined
-    for(const p of this.phases){p.open=false;p.call=p.since=p.closing=undefined}
+    for(const p of this.phases){p.open=false;p.call=p.due=p.since=p.closing=undefined}
   }
   update(clock:number,game:Snapshot,roads:readonly RoadUser[]|(()=>readonly RoadUser[])){
     const fresh=this.last===undefined||clock<this.last||clock-this.last>2
@@ -96,6 +99,7 @@ export class Priority {
     this.last=clock
     const calls=this.phases.map(p=>p.call=request([p.move],game))
     if(!calls.some(Boolean)&&!this.phases.some(p=>p.open))return
+    for(const p of this.phases)p.due=p.call&&!p.open?p.due??clock+p.call.eta:undefined
     const users=typeof roads==='function'?roads():roads
     for(const p of this.phases){
       if(!p.open)continue
@@ -104,13 +108,16 @@ export class Priority {
       // loses it to a road user in the way, and at the platform to a tram that is ready to go.
       const keeps=call&&(call.committed||!occupied(p.move,users)&&
         !p.against.some(q=>unasked(q)||call.boarding&&q.call&&!q.call.boarding))
-      if(keeps&&p.closing===undefined)continue
+      // Behind this tram it is somebody else's turn, or a stream of trams would keep the others out.
+      const turn=inside(p)&&p.against.some(q=>overdue(q,clock))
+      if(keeps&&!turn&&p.closing===undefined)continue
       p.closing??=clock
-      if(clock-p.closing<2)continue
+      if(clock-p.closing<2||call?.committed)continue
       p.open=false
       p.since=p.closing=undefined
     }
-    const order=(p:Phase)=>(p.call?.committed?-1e6:p.call?.boarding?1e6:0)+(p.call?.eta??0)
+    // First come, first served. A tram at the platform lets the others by.
+    const order=(p:Phase)=>(inside(p)||fresh&&p.call?.committed?-1e9:p.call?.boarding?1e9:0)+(p.due??clock)
     for(const p of this.phases.filter(p=>!p.open).sort((a,b)=>order(a)-order(b))){
       if(!p.call||occupied(p.move,users)&&p.call.gap>0||p.against.some(q=>q.open||unasked(q))){
         p.since=undefined
