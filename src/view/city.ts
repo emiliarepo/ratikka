@@ -531,7 +531,7 @@ export class CityView {
     }
   }
   /** The distant view of a new tile stays until the tile itself can be drawn. */
-  private cover(){
+  private settle(){
     for(const [key,parts] of this.unready){
       const row=this.active.get(key)
       if(row&&this.hold&&!this.hold.ready(parts))continue
@@ -602,7 +602,7 @@ export class CityView {
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
     if(!row)this.unready.set(tile.key,parts)
     else this.hold?.ready(parts)
-    this.cover()
+    this.settle()
     this.loaded.delete(tile.key)
     this.changed++
     this.budget.tiles++
@@ -698,7 +698,7 @@ export class CityView {
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
-    if(this.unready.size)this.cover()
+    if(this.unready.size)this.settle()
     let selected=false
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
