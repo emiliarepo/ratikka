@@ -157,6 +157,53 @@ def station_decks(rata,platforms):
         rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),faces=paving(rim),scenic=True))
 
 
+def fit_edges(rata):
+    """Keep the same gap to the trains along the whole of every platform on the passenger lines.
+
+    The mapped edge lies up to half a metre off, and the station compilers fit only the part
+    around the berth. This moves the edges alone: the deck keeps its heights and the seams
+    where two halves of one platform meet."""
+    lines=[np.asarray(line['points'],float) for line in rata['lines']]
+    axes=[sh.LineString(p[:,::2]) for p in lines]
+    served=sh.STRtree([a for a,line in zip(axes,rata['lines'],strict=True) if 'id' not in line])
+    near=sh.STRtree(axes)
+    islands=[i for i in rata['islands'] if not i.get('scenic')]
+    decks=[sh.Polygon(np.asarray(i['points'])[:,::2]) for i in islands]
+    shapes=sh.STRtree(decks)
+    for n,(island,deck) in enumerate(zip(islands,decks,strict=True)):
+        if not len(served.query(deck,predicate='dwithin',distance=EDGE+1)):
+            continue
+        rim=np.asarray(island['points'],float)
+        level=float(np.median(rim[:,1]))
+        beside=[]
+        for i in near.query(deck,predicate='dwithin',distance=EDGE+1):
+            # A track that passes over or under the platform has no edge here.
+            inside=sh.dwithin(sh.points(lines[i][:,::2]),deck,60)
+            if inside.any() and abs(np.median(lines[i][inside,1])-level)<LEVEL:
+                beside.append(axes[i])
+        if not beside:
+            continue
+        gap=sh.union_all([a.buffer(EDGE) for a in beside])
+        reach=deck.intersection(sh.union_all([a.buffer(EDGE+1) for a in beside])).buffer(1)
+        others=[decks[i] for i in shapes.query(reach,predicate='intersects') if i!=n]
+        fitted=deck.union(reach.difference(sh.union_all([gap,*others]))).difference(gap)
+        fitted=max(sh.get_parts(fitted),key=lambda g:g.area)
+        if fitted.area<.8*deck.area:
+            raise ValueError(f"Platform {island['ids']} does not fit beside its tracks")
+        # Halves of one platform must still meet, within the centimetre the client allows.
+        shape=np.array(sh.Polygon(fitted.exterior).simplify(.005).segmentize(5).exterior.coords)
+        edge=sh.LineString(rim[:,::2])
+        along=np.r_[0,np.cumsum(np.hypot(*np.diff(rim[:,::2],axis=0).T))]
+        y=np.interp(sh.line_locate_point(edge,sh.points(shape)),along,rim[:,1])
+        if 'seams' in island:
+            seams=sh.union_all([sh.LineString(rim[k:k+2,::2]) for k in island['seams']])
+            middle=sh.points((shape[1:]+shape[:-1])/2)
+            island['seams']=np.flatnonzero(sh.distance(middle,seams)<.03).tolist()
+        if 'faces' in island:
+            island['faces']=paving(shape)
+        island['points']=np.column_stack((shape[:,0],y,shape[:,1])).round(3).tolist()
+
+
 def paving(rim):
     """Triangles between near corners. Long slivers would sag where the track curves up or down."""
     tree=cKDTree(rim[:-1])
@@ -323,6 +370,7 @@ def extend(rata, ways, switches, platforms, height, natural=None):
     found=list(bores(additions))
     if found:
         rata['tunnels']=[*rata.get('tunnels',()),*found]
+    fit_edges(rata)
     station_decks(rata,platforms)
     return len(additions)
 
