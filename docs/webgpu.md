@@ -186,14 +186,11 @@ After three rounds, at 420 × 746 on Light, in MB (graphics card / script arrays
 
 ## What is left
 
-Two packages that touch separate files, for two agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
+One package is left. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
 | 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `scene/metro-world.ts` ask for the reflection again. |
-| 5 | Landmarks | the rest of `town/landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
-
-Package 3 is the bigger one.
 
 ## What WebGPU makes possible
 
