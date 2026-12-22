@@ -187,6 +187,18 @@ Retain the existing journey picker and original opening view. [Title, Pause, the
 | [Graphics](renderers.md) | Refine steep wet roads, articulated glazing and vehicle grounding. |
 | [Desktop previews](desktop.md) | Add signing and Intel Mac support if players ask for them. |
 
+## Next gameplay, after 2.3.0
+
+The owner went through these on 22 December 2026. Start them once 2.3.0 and its trailer are done.
+
+1. **Driver shifts.** A duty from the real timetable, with breaks and vehicle changes, ending in a clear result. `src/core/shift.ts` already grades each trip on stops, braking, speed and wheel slip, and shows it at the terminus. Build on it.
+2. **Rethink how a trip starts.** New trips already use the current Helsinki time, but nothing says so, and season and weather start from fixed defaults. Try one clear “right now in Helsinki” start with today's season and live weather. Live HSL vehicle positions are a possible second step. Check the terms, and keep the game working offline.
+3. **Winter that matters.** Low grip and wheel slip exist. Add snow depth, ploughs, visible breath, sanding and the parked car that blocks the track. See the season and track obstruction entries in this file.
+4. **Photo mode, if it stays small.** The F2 survey camera already flies freely, stores positions and saves a PNG. Give players a simple version with time, weather, lens and hidden interface.
+5. **Ticket inspectors.** An owner idea still being shaped. Riding needs a valid ticket, and inspectors sometimes board. Being caught should be absurd and funny, not a chore, and players who only want to ride can switch it off.
+
+Later, not now: **buses** and the **Suomenlinna ferry**.
+
 ## Longer-term gameplay
 
 - **Physical season and weather effects.** Build on the four independent seasonal presets. Check road treatment, snow depth, visible breath and ambient sound alongside seasonal adhesion. Check twilight and underpass legibility in each.
