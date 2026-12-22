@@ -33,6 +33,8 @@ A [maintenance car](vehicles.md#maintenance-cars) has five voices of its own for
 
 The three [outdoor raves](events.md#pop-up-parks) rotate with the evening programme. Only a stage drawn on clear meadow ground supplies a cue. The camera determines distance and stereo position. The effects mixer loads one stereo loop on approach. Treble and volume fall with distance. Leaving the 145 m radius stops playback and releases the buffer. No rave music loads at startup.
 
+The hiss of water on hot stones, the gull, its beak on the glass and its gulp are synthesized from oscillators and seeded noise in [`src/audio/index.ts`](../src/audio/index.ts). They are our own work and nothing was recorded or sampled.
+
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.
 
 Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/index.ts), with oscillators, seeded noise and two synthetic room responses. Nothing is recorded from a real train or station. Effects drop under speech, there is one call per leg and one door warning per dwell, and a driver who holds the doors open does not get the scheduled warning.

@@ -18,7 +18,7 @@ export function runningTrain({line,destination,detail,number}:Service & {number:
     rooms?.visible(visible)
   }
   return {
-    group:train.group,sections,trainDesk,livery:'train' as const,length:room.half*2,fleetNumber:number,inside,
+    group:train.group,sections,trainDesk,livery:'train' as const,length:room.half*2,fleetNumber:number,inside,repaint:train.repaint,
     seats:seats.map(s=>({...s,z:s.z-centres[s.section],floor:floorAt(s.z),yaw:s.facing===1?0:Math.PI})),
     driverEye:{section:0,position:new T.Vector3(0,2.48,2.555-lengths[0]/2+deskBack),yaw:0},
     passengerEye:{section:1,position:new T.Vector3(0,2.19,0),yaw:0},

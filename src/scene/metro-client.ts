@@ -193,6 +193,7 @@ export class MetroClient {
     const a=this.app
     if(a.loading)return
     if(!this.world)a.save()
+    a.calm()
     void a.loadJourney('Preparing your Metro journey',async()=>{
       this.cityJourney.start(start)
       const leg=start.shift&&this.cityJourney.shiftLeg()

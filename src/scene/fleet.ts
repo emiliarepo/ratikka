@@ -49,6 +49,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
+  let notice:string|undefined
   /** The bodies alone, without doors, displays and wipers. */
   function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
     const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
@@ -67,14 +68,19 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     const activeRun=run!==undefined?run:('run' in state?state.run as Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>:null)
     const shown=displayService(route,activeRun,state)
     tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
-      doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:shown.destination,time:ctx.time,
+      doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:notice??shown.destination,time:ctx.time,
       weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
       wireHeight:ctx.contactHeight?.(contact)??5.5,
       nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-s)})
     tram.group.updateMatrixWorld()
     return sections
   }
-  return {...tram,stock,pose,place,get route(){return route},setRoute(next:Route){route=next}}
+  /** Show this in place of the destination, until called without a text. */
+  function announce(text?:string){
+    notice=text
+    if('repaint' in tram)tram.repaint(text??destination??'')
+  }
+  return {...tram,stock,pose,place,announce,get route(){return route},setRoute(next:Route){route=next}}
 }
 export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
   if('cabView' in tram){
@@ -119,6 +125,8 @@ export class Fleet{
   }
   carriages:ReturnType<typeof createLife>
   passengers:StreetPerson[]=[]
+  /** Everybody in this car wears a towel. */
+  heated?:Car
   private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
   constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
@@ -150,13 +158,13 @@ export class Fleet{
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
     if(tram.stock==='sparakoff')return
     const people=this.passengers
-    const n=tram.seats.length,seed=tram.fleetNumber*101
+    const n=tram.seats.length,seed=tram.fleetNumber*101,towel=tram===this.heated
     if(showDriver&&tram.stock==='x34'&&n){
       const body=tram.sections[0].group
       tmp.copy(tram.driverEye.position)
       tmp.y-=1.18
       body.localToWorld(tmp)
-      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit'})
+      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit',towel})
     }
     for(let i=0;i<n;++i){
       const seat=tram.seats[i],body=tram.sections[seat.section].group
@@ -164,7 +172,7 @@ export class Fleet{
       tmp.set(seat.x,seat.floor??.38,seat.z)
       body.localToWorld(tmp)
       // Grade adds a tiny world-space vertical correction through localToWorld.
-      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit'})
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit',towel})
     }
   }
 
@@ -182,7 +190,7 @@ export class Fleet{
   drawRiders(ctx:Frame,eye:Position){
     for(const {person,body,spot,turn} of this.riders){
       const {x,y,z}=body.localToWorld(tmp.copy(spot))
-      this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn})
+      this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
     }
     if(this.passengers.length||this.hadPassengers){
       this.carriages.setLamps(lampLevel(ctx.night))
