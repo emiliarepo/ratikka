@@ -14,43 +14,45 @@
   <a href="https://tramdle.emiliarepo.dev/">Tramdle Daily Puzzle</a>
 </p>
 
-Drive a tram, ride the Metro or catch a commuter train across Helsinki, Espoo and Vantaa. You can step off, explore on foot and board the next departure. [Play in your browser](https://ratikka.emiliarepo.dev/) with a keyboard and mouse, touch controls or a [gamepad](docs/controls.md#gamepad). You’ll need WebGL 2.
+Drive a tram, ride the Metro or catch a commuter train across Helsinki, Espoo and Vantaa. Step off, explore on foot and board the next departure. [Play in your browser](https://ratikka.emiliarepo.dev/) (WebGL 2) with keyboard, touch or a [gamepad](docs/controls.md#gamepad).
 
-- **Trams** run on lines 1–13 and 15, with 1T and 5T on weekends. Try line 12 across Kruunuvuorensilta at sunset.
-- **Metro** covers 30 stations. Take M1 from Kivenlahti to Vuosaari or M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
-- **Ring Rail** serves 24 stations. From Helsinki Central, take I via Tikkurila or P via Myyrmäki to the airport.
+![A line 12 tram crossing Kruunuvuorensilta at sunset](docs/images/bridge.jpg)
 
-New trips start in today’s Helsinki season, weather and time, or you can set your own. Take over a [driver’s shift](docs/interface.md#driver-shifts) and get a score, or stop time in [photo mode](docs/controls.md#photo-mode). Buy a ticket, because the [inspectors](docs/events.md#ticket-inspectors) do check. Listen for bilingual announcements and the [original score](docs/sound.md#music), and look out for [street events](docs/events.md) and the yellow maintenance trams at night.
+Pick a line by colour, choose a stop on the map or search for a place on the [trip page](docs/interface.md#choosing-a-trip), then **Drive**, **Ride** or **Walk**.
 
-<table>
-  <tr>
-    <td><img src="docs/images/bridge.jpg" alt="A line 12 tram crossing Kruunuvuorensilta at sunset"></td>
-    <td><img src="docs/images/tram.jpg" alt="A green and yellow line 4 tram to Munkkiniemi in summer"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/rain.jpg" alt="A tram on a wet street at night, with autumn trees under the street lamps"></td>
-    <td><img src="docs/images/cab.jpg" alt="The view from a tram cab on a rainy evening near Senaatintori"></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/inspectors.jpg" alt="Two ticket inspectors with curling brooms at Urheilupuisto Metro station"></td>
-    <td><img src="docs/images/snow.jpg" alt="A line 12 tram between rough ploughed snowbanks in low winter sun"></td>
-  </tr>
-</table>
+- **Trams:** lines 1 to 13 and 15, plus 1T and 5T at weekends.
+- **Metro:** 30 stations, M1 (Kivenlahti to Vuosaari) and M2 (Tapiola to Mellunmäki). Change at Itäkeskus.
+- **Ring Rail:** 24 stations, I via Tikkurila and P via Myyrmäki to the airport. At Helsinki Central waits the 106-metre green Sm7, where walking to the front counts as exercise.
 
-## Controls
+New trips follow [today’s Helsinki](docs/interface.md#now-in-helsinki) season, weather and time, or you can set your own. While the game follows Helsinki, other I and P trains run with real delays, and station boards show tracks, delays and cancellations. Winter brings ploughed snowbanks and slippery rails.
+
+![A line 12 tram beside ploughed snowbanks in winter sun](docs/images/snow.jpg)
+
+Press **L** for a free ticket, because two [ticket inspectors](docs/events.md#ticket-inspectors) sometimes board. Caught outdoors, you fly into a hedge or snowbank. Underground, they curl you along the platform with curling brooms.
+
+![Two ticket inspectors with curling brooms at Urheilupuisto Metro station](docs/images/inspectors.jpg)
+
+Look for [street scenes](docs/events.md), yellow [maintenance trams](docs/events.md#maintenance-cars-at-night) at night, bilingual announcements and an [original score](docs/sound.md#music).
+
+![A green and yellow line 4 tram on a wet autumn street at night](docs/images/rain.jpg)
+
+## Driving and controls
+
+Take a [driver’s shift](docs/interface.md#driver-shifts) for a score on timekeeping, smoothness, doors and speed. Press **N** for [photo mode](docs/controls.md#photo-mode) or **G** for [Bird mode](docs/controls.md#bird-mode). Both pause your journey until you return.
+
+![The view from a tram cab on a rainy evening near Senaatintori](docs/images/cab.jpg)
 
 | Action | Keyboard and mouse |
 | --- | --- |
-| Drive | Hold **W** for power or **S** to brake. Release to coast. **F** applies the emergency brake. **Space** operates the doors at a platform. See the [tram desk](docs/controls.md#x54-drivers-desk) for cab controls. |
-| Walk or ride | Move with **WASD** and drag to look around. Press **E** when prompted to board, sit, stand or step off. See [walking controls](docs/controls.md). |
-| Check your route | Press **M** for the map. Press **P** to pause or resume. |
-| Explore from above | Press **G** for [Bird mode](docs/controls.md#bird-mode). The journey clock pauses until you return. |
+| Drive | **W** for power, **S** to brake, **F** for emergency brake. **Space** for doors, **B** for the bell, **R** to change ends, **E** to sand rails. See the [X54 desk](docs/controls.md#x54-drivers-desk). |
+| Walk or ride | **WASD** to move, drag to look. **E** to board, sit, stand or step off, **L** for a ticket, **T** to wait. See [all controls](docs/controls.md). |
+| Map and pause | **M** opens the map, **P** pauses or resumes. |
 
-On touchscreens use the movement pad and drag elsewhere to look around. If a trip fails to load, see the [open issues](https://github.com/emiliarepo/ratikka/issues) or [report it](https://github.com/emiliarepo/ratikka/issues/new/choose).
+On touchscreens, use the movement pad and drag to look. Offline desktop previews for macOS, Windows and Linux are on the [releases page](https://github.com/emiliarepo/ratikka/releases). They are unsigned, so your system asks you to confirm on first launch, and the menu flags updates; see [install notes](desktop/INSTALL.md).
 
 ## Run locally
 
-Install Node.js 20 or newer with npm and Python 3.11 or newer. From the repository root, run
+Install Node.js 20+ with npm and Python 3.11+:
 
 ```sh
 export RATIKKA_LINES=12,13,11
@@ -58,16 +60,14 @@ python3 scripts/setup.py
 npm start
 ```
 
-Open [the local game](http://127.0.0.1:8123). Setup creates a Python environment, installs dependencies, downloads source data and compiles a local city. Allow several GB of disk space. This three-line build avoids the additional pinned surveys required by the default central build. Keep the same line profile for later rebuilds. Read [rebuilding](docs/rebuilding.md) and [expanded terrain](docs/surveys.md#line-15-and-the-metro-corridor) before choosing a larger build. Keep experiments in a separate output directory to avoid overwriting a working city.
-
-For client changes, run `npm run build && npm run typecheck`. With a prepared city you can also build the [macOS, Windows and Linux previews](docs/desktop.md).
+Open [the local game](http://127.0.0.1:8123). Setup creates `.venv`, downloads open data and compiles a city (allow several GB). This profile avoids the extra pinned surveys of the default build. Keep `RATIKKA_LINES` for rebuilds, read [rebuilding](docs/rebuilding.md) and [expanded terrain](docs/surveys.md#line-15-and-the-metro-corridor) before building more, and put experiments in a separate directory so a partial build cannot overwrite a working city. For client changes, run `npm run build && npm run typecheck`; with a prepared city, see [desktop previews](docs/desktop.md).
 
 ## Project guide
 
-- [Guides](docs/README.md) lists every page in `docs/` and when to read it.
-- [Architecture](docs/architecture.md) explains how the Python compiler produces [city tiles](docs/city.md) for the TypeScript and Three.js client.
-- [Sources and licences](docs/sources.md) documents the data. The [web edition guide](docs/web-edition.md) covers Cloudflare Pages and the city files stored in R2.
-- [Contributor instructions](AGENTS.md) cover building and checking. Plans and known defects are in the [issues](https://github.com/emiliarepo/ratikka/issues).
+- [Guides](docs/README.md) lists every page in `docs/`.
+- [Architecture](docs/architecture.md) and [city tiles](docs/city.md) explain the Python compiler and Three.js client.
+- [Sources and licences](docs/sources.md) documents the data; [web edition](docs/web-edition.md) covers Cloudflare Pages and R2.
+- [Contributor instructions](AGENTS.md) cover building and checks; plans and defects are in [issues](https://github.com/emiliarepo/ratikka/issues).
 
 ---
 
