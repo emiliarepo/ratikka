@@ -5,6 +5,7 @@ import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
+import {HALL,LIFTS,OPEN,WELL,landingGlass,streetHall,wellWalls} from './aviapolis-access.js'
 import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
@@ -13,7 +14,7 @@ const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<13
 const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 
-function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:ReturnType<typeof paint>){
+function escalator(root:Group,m:Batch,p:Run,width:number,material:ReturnType<typeof paint>){
   const count=Math.ceil(p.length/.39),depth=p.length/count,height=p.rise/count
   const bands=[-1,1].map(side=>{
     const treads=new Batch(),r=side*width/2
@@ -31,8 +32,22 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
   const [x,y,z]=end(p),top={...p,x,y,z}
   for(const r of [-width,0,width]){
     m.stripe(p,top,r,r,-.12,steel,.92)
+    // Close the gap beside the steps.
+    if(r)m.stripe(p,top,r,r-Math.sign(r)*.12,-.04,0x33383a)
     for(const h of [.08,.95])m.beam(xyz(p,r,h),xyz(p,r,p.rise+h,p.length),.14,.1,h>.5?ink:light)
   }
+  for(const s of [0,p.length]){
+    const h=s?p.rise:0
+    for(const side of [-1,1]){
+      m.axis(p,side*.12,h+.82,s,.095,.095,.4,side*(s?-1:1)>0?0x5bea80:0xed3a32)
+    }
+  }
+  return (time:number)=>{for(const move of bands)move(time)}
+}
+
+/** Walls, a roof and lights around a bank at Lentoasema. */
+function shaft(m:Batch,p:Run,accent:number,width:number){
+  const [x,y,z]=end(p),top={...p,x,y,z}
   for(const side of [-1,1]){
     const r=side*(width+.08)
     m.stripe(p,top,r,r,-.42,accent,3.8)
@@ -48,28 +63,24 @@ function escalator(root:Group,m:Batch,p:Run,accent:number,width:number,material:
   for(const s of [0,p.length]){
     const h=s?p.rise:0
     m.axis(p,0,h+3.6,s,width*2+.31,.22,.33,steel)
-    for(const side of [-1,1]){
-      m.axis(p,side*(width+.08),h+1.76,s,.22,3.63,.37,accent)
-      m.axis(p,side*.12,h+.82,s,.095,.095,.4,side*(s?-1:1)>0?0x5bea80:0xed3a32)
-    }
+    for(const side of [-1,1])m.axis(p,side*(width+.08),h+1.76,s,.22,3.63,.37,accent)
   }
-  return (time:number)=>{for(const move of bands)move(time)}
 }
 
 export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
-  const lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],openings:Walk[]=[]
+  const lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   const animate:{p:Run,move:(time:number)=>void}[]=[]
   yield
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     if((station==='Lentoasema')!==terminal)continue
-    const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0xb04532:0x287a8a
+    const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0x8b5543:0x287a8a
     const start=walks.length
     structures.push(m)
-    if(name!=='Lentoasema'){
-      const panes=new Batch()
+    const panes=new Batch()
+    if(avi)streetHall(root,m,panes,flights[0],name)
+    else if(name!=='Lentoasema'){
       pavilion(root,m,panes,flights.at(-1)!,name,street)
-      panes.add(root,glass,name)
     }
     function deck(axis:Run,left:number,right:number,colour=0xc4c3b9){
       const w={axis,left,right,steps:false}
@@ -88,7 +99,9 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       const width=name==='Tietotie'&&i>0?1.64:2.32
       const w={axis:p,left:-width,right:width,steps:true}
       walks.push(w)
-      animate.push({p,move:escalator(root,m,p,accent,width,material)})
+      animate.push({p,move:escalator(root,m,p,width,material)})
+      if(avi)wellWalls(m,p,i>0)
+      else shaft(m,p,accent,width)
       if(i===0){
         openings.push(w,landing(p,0,7.6,-4,4,true))
         platformBoard(root,m,p,0,2.95,-.35,'↑',name,sv)
@@ -107,6 +120,15 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       if(i===flights.length){
         cuts.push({...w,axis:run(xyz(p,0,p.rise-14*p.rise/p.length,p.length-14),end(p)),right:avi?7:width})
         cuts.push(landing(p,0,9,-7,7,true))
+        if(avi){
+          // The floor of the street hall around the well, and all that stops people there.
+          const {back,front,left,right}=HALL,round=back-2.7
+          cuts.push(landing(p,round,0,left,-WELL,true),landing(p,round,0,LIFTS,right,true),landing(p,round,-OPEN,-WELL,LIFTS,true),
+            landing(p,0,front,LIFTS,right,true),landing(p,9,front,left,LIFTS,true))
+          for(const [from,to,l,r] of [[-OPEN,-1,-WELL,LIFTS],[round,front,left-.2,left+.2],[round,front,right-.2,right+.2],
+            [round-.2,round+.4,left,right],[front-.2,front+.2,left,-2.65],[front-.2,front+.2,2.65,right]])
+            walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:r,steps:false})
+        }
         if(name==='Tietotie')cuts.push(landing(p,-1,2,6,11,true))
         if(name==='Lentoasema'){
           const q=run(street[1],street[2])
@@ -150,13 +172,14 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
         if(outside&&(i===points.length-1||name!=='Lentoasema'))continue
         const h=outside?5:3.57
         m.beam(xyz(p,0,h),xyz(p,0,p.rise+h,len),half*2+.44,.22,outside?0xdbd6c6:0xd9dad5)
+        if(avi)m.glow.quad(xyz(p,-half,p.rise+h-.12,len),xyz(p,half,p.rise+h-.12,len),xyz(p,half,h-.12),xyz(p,-half,h-.12),0xe4e0d4)
         for(const side of [-1,1]){
           const r=side*half
           m.beam(xyz(p,r*.63,h-.15),xyz(p,r*.63,p.rise+h-.15,len),.14,.08,light)
           if(len<7)continue
           const a=i===1?3:2.5,b=len-2.5
           if(outside)m.beam(xyz(p,r,h/2,a),xyz(p,r,p.rise+h/2,b),.15,h,0x73949e)
-          m.beam(xyz(p,r-side*.1,1,a),xyz(p,r-side*.1,p.rise+1,b),.1,.18,accent)
+          m.beam(xyz(p,r-side*.1,avi?1.14:1,a),xyz(p,r-side*.1,p.rise+(avi?1.14:1),b),.1,avi?.08:.18,avi?0x55595a:accent)
           for(let s=a;s<=b;s+=1.75){
             m.axis(p,r,h/2+p.rise*s/len,s,.24,h,.095,outside?ink:steel)
             if(!avi&&!outside)for(let k=0;k<8;k++)
@@ -168,7 +191,16 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
     }
     const rooms=walks.slice(start)
     if(avi)rooms.push({axis:flights[0],left:2.4,right:6.9,steps:true})
-    enclose(m,rooms,accent)
+    if(avi){
+      // The bank and its landing come first in the list.
+      const landing=rooms[1],rest=rooms.filter(w=>w!==landing)
+      landingGlass(m,panes,platform,(x,z)=>rest.some(({axis:q,left,right})=>{
+        const s=along(q,x,z),r=across(q,x,z)
+        return s>=-.05&&s<=q.length+.05&&r>left-.05&&r<right+.05
+      }))
+    }
+    enclose(m,rooms,accent,avi)
+    panes.add(root,glass,name)
   }
   function find(x:number,z:number,y:number){
     if(!near(x,z)||!Number.isFinite(y))return
@@ -182,6 +214,11 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       return {x,y:h,z,blocked:steps&&(Math.abs(r)<.14||Math.abs(r)>right-.14),kind:steps?'escalator':'hall',object:w}
     }
   }
+  /** Glass, parapets and the open well of a street hall. The steps and the lifts come first. */
+  const stopped=(x:number,z:number,y:number)=>walls.some(({axis:p,left,right})=>{
+    const r=across(p,x,z),s=along(p,x,z)
+    return Math.abs(y-p.y)<2&&r>left&&r<right&&s>0&&s<p.length
+  })
   function clip(list:Walk[]){
     let code=''
     for(const {axis:p,left,right} of list){
@@ -206,7 +243,9 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
       const h=lifts.contact(from,x,z)
       if(h!==undefined)return h
       const hit=find(x,z,from[1])
-      if(hit)return hit.blocked?false:hit.y
+      if(hit?.object.steps)return hit.blocked?false:hit.y
+      if(stopped(x,z,from[1]))return false
+      if(hit)return hit.y
     },
     lift:(p:Walker,apply=false)=>near(p.x,p.z)?lifts.lift(p,apply):undefined,
     canSave:(p:Walker)=>!near(p.x,p.z)||lifts.canSave(p),
