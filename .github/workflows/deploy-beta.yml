@@ -45,6 +45,31 @@ jobs:
           python3 qa/check_tree.py HEAD
           python3 scripts/package_site.py --no-city --out .local/cloudflare
 
+      # TEMPORARY, removed before merging: give previews the city bucket that production has.
+      - name: Add the city binding to previews once
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CF_ACCT']}/pages/projects/{os.environ['CF_PAGES_PROJECT']}"
+          def call(method, body=None):
+              data = json.dumps(body).encode() if body else None
+              request = urllib.request.Request(url, data=data, method=method, headers={
+                  'Authorization': 'Bearer ' + os.environ['CF_TOKEN'], 'Content-Type': 'application/json'})
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  return json.load(response)['result']['deployment_configs']
+          before = call('GET')
+          city = before['production']['r2_buckets']['CITY_BUCKET']
+          print('preview had a binding:', bool((before['preview'].get('r2_buckets') or {}).get('CITY_BUCKET')))
+          if (before['preview'].get('r2_buckets') or {}).get('CITY_BUCKET') != city:
+              call('PATCH', {'deployment_configs': {'preview': {'r2_buckets': {'CITY_BUCKET': city}}}})
+          after = call('GET')
+          strip = lambda c: {k: v for k, v in c.items() if k != 'r2_buckets'}
+          assert after['production'] == before['production'], 'production settings changed'
+          assert strip(after['preview']) == strip(before['preview']), 'other preview settings changed'
+          assert after['preview']['r2_buckets']['CITY_BUCKET'] == city
+          print('preview binding matches production; production unchanged')
+          PY
+
       - name: Check that the pinned city is uploaded and the beta cannot reach players
         run: |
           python3 scripts/city_release.py "$LIVE_URL"
