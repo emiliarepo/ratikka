@@ -17,6 +17,7 @@ const scale = {sharp: 1.05, plain: .91, soft: .7}
 
 export function createCadence() {
   let level: keyof typeof scale = 'plain'
+  let long = 0
   let elapsed = 0, frames = 0, late = 0, stable = 0, required = 2
   let slow = 0, slowRate = 0, trial = 0, trialRate = 0, helpless = false
   function clearWindow() {
@@ -35,9 +36,11 @@ export function createCadence() {
       clearWindow()
     },
     // Seconds between callbacks. A loading gap or suspension is not evidence
-    // of GPU pressure. Count repeated misses as well as mean cadence.
+    // of GPU pressure, but a row of long frames is. Count repeated misses as
+    // well as mean cadence.
     sample(dt: number): number | undefined {
-      if (!(dt > 0 && dt < .25)) {
+      long = dt >= .25 ? long + 1 : 0
+      if (!(dt > 0) || long > 0 && long < 4) {
         stable = slow = slowRate = 0
         clearWindow()
         return
