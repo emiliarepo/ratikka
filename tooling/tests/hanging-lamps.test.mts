@@ -28,6 +28,20 @@ test('a lamp hangs from both walls and lights the street below it',()=>{
   assert.equal(streetScene(tile({lamps:[span]}),2),null)
 })
 
+test('a mast lamp joins the top of its tram mast to a head over the street',()=>{
+  const near=streetScene(tile({lamps:[['estimated-mast:500:600','mast',50,8.7,61.7,[50,7.4,60]]]}),0)
+  assert.ok(near)
+  assert.equal(near.userData.lamps.length,1)
+  const [furniture,heads]=near.children
+  assert.ok(furniture instanceof Mesh&&heads instanceof Mesh)
+  furniture.geometry.computeBoundingBox()
+  heads.geometry.computeBoundingBox()
+  const box=furniture.geometry.boundingBox,head=heads.geometry.boundingBox
+  assert.ok(Math.abs(box.min.y-7.3)<.01,'starts inside the mast, not at the ground')
+  assert.ok(Math.abs(box.max.z-61.7-.739/2)<.01,'the head points along its arm')
+  assert.ok(head.max.x-head.min.x<head.max.z-head.min.z)
+})
+
 test('older city bundles have no lamp rows and malformed rows are rejected',()=>{
   assert.deepEqual(streetScene(tile(),0)?.userData.lamps,[])
   for(const bad of [{},[span.slice(0,6)],[['x','pole',...span.slice(2)]],[[...wall.slice(0,5),[80,null,50]]]])

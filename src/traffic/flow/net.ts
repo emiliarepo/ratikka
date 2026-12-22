@@ -176,7 +176,8 @@ export function exits(net:Net,e:number,against:boolean){
   return result
 }
 
-export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds):Net{
+// The street map does not name roundabouts, so estimated ones can lack an arc.
+export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,rings=true):Net{
   const rows=join(sections(ways))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
@@ -191,12 +192,17 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds)
   const span=new Float64Array(parent.length)
   // Wide junctions of divided main roads leave longer stretches in the middle.
   const inner:boolean[]=new Array(rows.length).fill(false)
+  // The arms of a roundabout stay apart, however short its arcs and islands are.
+  const ringed=new Uint8Array(parent.length)
+  if(rings)rows.forEach(({way},i)=>{if(way.ring)for(const v of ends[i])ringed[v]=1})
   for(const i of rows.map((_,i)=>i).sort((a,b)=>lengths[a]-lengths[b]||a-b))inner[i]=(({way})=>{
-    if(way.ring||lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
-    const a=find(ends[i][0]),b=find(ends[i][1])
+    const a=find(ends[i][0]),b=find(ends[i][1]),short=lengths[i]<7
+    if(way.ring?!rings||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
+    if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
     if(a===b)return true
     if(span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
     parent[a]=b
+    ringed[b]|=ringed[a]
     span[b]+=span[a]+lengths[i]
     return true
   })(rows[i])
