@@ -18,7 +18,7 @@ function aim(out:Matrix4,a:Vector3,b:Vector3,size:number){
  * Bend one arm so that the palm meets a point in metres in the person's own frame:
  * right, up, and forward along negative z. A point out of reach gets a straight arm.
  */
-export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [number,number,number],size:number,width:number,upper:Matrix4,fore:Matrix4){
+export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [number,number,number],size:number,width:number,upper:Matrix4,fore:Matrix4,out=.6){
   const e=base.elements
   right.set(e[0],e[1],e[2]).normalize()
   from.set(side*.189/width,.414,0).applyMatrix4(torso)
@@ -27,7 +27,7 @@ export function reachArm(base:Matrix4,torso:Matrix4,side:number,at:readonly [num
   const a=UPPER*size,b=FORE*size,d=Math.min(along.length(),(a+b)*.998)
   along.normalize()
   goal.copy(from).addScaledVector(along,d)
-  pole.set(side*.6,-1,.35).transformDirection(base)
+  pole.set(side*out,-1,.35).transformDirection(base)
   pole.addScaledVector(along,-pole.dot(along)).normalize()
   const f=(a*a-b*b+d*d)/(2*d)
   elbow.copy(from).addScaledVector(along,f).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-f*f)))
