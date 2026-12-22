@@ -37,6 +37,7 @@ import {canSharpen,createCadence} from './cadence.js'
 import {createSignals} from '../opastin/index.js'
 import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
+import {createWinter} from '../talvi/index.js'
 import {createHetki} from '../hetki/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
@@ -543,9 +544,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }catch(error){console.warn('Region traffic unavailable',error)}
   }
   const marine=createMarine(boats)
+  const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const hetki=createHetki({paths,routes,ground:city.ground})
   scene.add(marine.group)
-  life.group.add(hetki.group)
+  life.group.add(hetki.group,winter.puffs.mesh)
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
@@ -632,6 +634,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     signals.reset()
     calls.reset()
+    winter.reset()
     sound.resetSpeech()
     const gameMode=options.mode
     let pos
@@ -672,6 +675,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function emerge(options:StartOptions){
     signals.reset()
     calls.reset()
+    winter.reset()
     sound.resetSpeech()
     game.start(options)
     lens.free=null
@@ -817,6 +821,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     details.update(ctx)
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
+    if(!menu)winter.update(step,ctx,camera)
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -930,7 +935,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,winter,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

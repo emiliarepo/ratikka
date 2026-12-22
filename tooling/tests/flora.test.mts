@@ -82,7 +82,7 @@ function snapshot(plants:readonly Plant[]){
       assert.match(shader.fragmentShader,kind===0?/threshold < floraFade/:/threshold >= floraFade/)
       // The lamp pass finds foliage by its zero alpha.
       if(brush instanceof MeshLambertMaterial)
-        assert.match(shader.fragmentShader,/#include <opaque_fragment>\s+gl_FragColor\.a = 0\.;/)
+        assert.match(shader.fragmentShader,/#include <opaque_fragment>\s+#ifndef TONE_MAPPING\s+gl_FragColor\.a = 0\.;\s+#endif/)
       const eyes=shader.uniforms as {floraEye?:{value:{toArray():number[]}}}
       assert.deepEqual(eyes.floraEye?.value.toArray(),[10,40,30])
       flora.eye(10,29,40)

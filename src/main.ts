@@ -28,6 +28,8 @@ import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
 import {Tickets} from './tarkastus/index.js'
+import {lines as winterLines} from './talvi/index.js'
+import {caption} from './ui/caption.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
@@ -200,6 +202,11 @@ export class Player{
     this.input=new Controls(this)
     this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
     this.hud=new HUD(this)
+    stage.winter.on=cue=>{
+      if(cue==='seen')tell('A car is parked too close to the track. Slow down.',4200)
+      else if(cue==='stopped')tell('The car blocks the track. Ring the bell, then report it.',4200)
+      else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
+    }
     this.title=new Title(this)
     this.pages=new Pages(this)
     this.menu()
@@ -581,6 +588,7 @@ export class Player{
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
     if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
+    if(this.playing&&!this.metro&&!this.stage.lens.bird&&!this.stage.lens.free&&this.stage.winter.action(a))return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro

@@ -1,0 +1,170 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,BufferAttribute} from 'three'
+import {Cab,railAdhesion,SANDING,STEP} from '../web/core/drive.js'
+import {Route,type Point} from '../web/core/route.js'
+import {CELL,layBanks,railMap} from '../web/talvi/banks.js'
+import {roofLip} from '../web/talvi/roofs.js'
+import {exhales} from '../web/talvi/breath.js'
+import {clearsSnow} from '../web/talvi/plough.js'
+import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/talvi/parked.js'
+import {createPuffs} from '../web/talvi/puffs.js'
+
+const line=(stops=[10,1490])=>new Route('test-0',{line:'12',destination:'Test',length:1500,first:10,last:1490,
+  points:Array.from({length:1501},(_,x):Point=>[x,0,0]),speed:Array(1501).fill(50),
+  stops:stops.map((s,i)=>({s,side:1,code:'H'+i,name:'Stop '+i})),serviceCount:stops.length})
+
+// One tile: tracks along z=60, a street from z=64 to 76, lawns on both sides
+// and a platform between x=100 and 130. A zebra crosses at x=40.
+function tile(){
+  const factor=1,dim=196,ground=new Uint8Array(dim*dim)
+  for(let k=0;k<192;k++)for(let i=0;i<192;i++){
+    const id=k>=58&&k<62?13:k>=64&&k<76?7:i>=100&&i<130&&k>=62&&k<64?16:0
+    ground[(k+1)*dim+i+1]=id
+  }
+  return {key:'0_0',x:0,z:0,dim,factor,h:new Int16Array(193*193),ground,blocked:new Uint8Array(Math.ceil(193**2/8)),
+    props:[['zebra',40,0,70,0,12,1]]} as unknown as Parameters<typeof layBanks>[0]
+}
+
+test('a plough leaves banks beside the street and never on the rails, a crossing or a platform',()=>{
+  const t=tile(),rails=railMap({'12-0':{points:Array.from({length:193},(_,x)=>[x,0,60])}}),heaps=[]
+  for(let i=0;i<8;i++)for(let k=0;k<8;k++)heaps.push(...layBanks(t,i,k,rails))
+  assert(heaps.length>150,String(heaps.length))
+  for(const h of heaps){
+    assert(Math.abs(h.z-60)-h.wide>=1.2,'too close to the rails')
+    assert(h.z<64||h.z>76,'in the carriageway')
+    assert(Math.hypot(h.x-40,h.z-70)>8,'on the crossing')
+    assert(h.x<100||h.x>=130||h.z<61||h.z>64,'on the platform')
+    assert(heaps.some(o=>o!==h&&Math.hypot(o.x-h.x,o.z-h.z)<3),'a mound on its own')
+  }
+  assert.deepEqual(layBanks(t,2,3,rails),layBanks(t,2,3,rails),'the same snow on every visit')
+  assert(CELL*8===192)
+})
+
+test('snow hangs over the open edges of a roof and nowhere else',()=>{
+  const roof=new BoxGeometry(10,4,8),n=roof.getAttribute('position').count
+  roof.setAttribute('houseInfo',new BufferAttribute(new Float32Array(n*4).fill(-1),4))
+  const {position,index}=roofLip(roof,0,0)
+  assert(index.length>0)
+  let out=0
+  for(let i=0;i<position.length;i+=3){
+    assert(position[i+1]>1.9&&position[i+1]<2.5,'at roof height')
+    assert(Math.abs(position[i])<5.2&&Math.abs(position[i+2])<4.2,'close to the wall')
+    if(Math.abs(position[i])>5.01||Math.abs(position[i+2])>4.01)out++
+  }
+  assert(out>0,'overhangs the wall')
+  for(const i of index)assert(i<position.length/3)
+  roof.getAttribute('houseInfo').array.fill(1)
+  assert.equal(roofLip(roof,0,0).index.length,0,'walls stay bare')
+})
+
+test('sand stops the wheels slipping for a while and only where it helps',()=>{
+  const run=(sand:boolean)=>{
+    const cab=new Cab(line(),50,{holding:false})
+    cab.adhesion=railAdhesion('winter','snow')
+    for(let i=0;i<120*2;i++)cab.step(STEP,{power:1})
+    assert(cab.slip>.35)
+    if(sand)assert.equal(cab.dropSand(),true)
+    for(let i=0;i<120*5;i++)cab.step(STEP,{power:1})
+    return cab
+  }
+  const bare=run(false),sanded=run(true)
+  assert.equal(sanded.slip,0)
+  assert(sanded.speed>bare.speed+1,`${sanded.speed} after ${bare.speed}`)
+  assert.equal(sanded.dropSand(),true,'more sand while it runs out')
+  assert.equal(sanded.dropSand(),false,'not twice at once')
+  for(let i=0;i<120*(SANDING+1);i++)sanded.step(STEP,{power:1})
+  assert.equal(sanded.sand,0)
+  const dry=new Cab(line(),50,{speed:5,holding:false})
+  assert.equal(dry.dropSand(),false,'dry rails need none')
+  assert.equal('sand' in bare.save(),false,'saves keep their shape')
+})
+
+test('everyone breathes at a steady pace, and faster when they run',()=>{
+  const count=(speed:number)=>{let n=0;for(let t=0;t<60;t+=.05)n+=Number(exhales(7,speed,t,t+.05));return n}
+  assert(count(0)>=11&&count(0)<=17,String(count(0)))
+  assert(count(4)>count(0)*1.6)
+  const puffs=createPuffs()
+  puffs.add('breath',500000,0,0,0,0,0,0,1,.1,.3,.5)
+  puffs.update(500000.5,0);assert.equal(puffs.mesh.visible,true)
+  puffs.update(500002,0);assert.equal(puffs.mesh.visible,false,'no draw call without anything to draw')
+  puffs.dispose()
+})
+
+test('about one car in forty clears snow',()=>{
+  let n=0
+  for(let id=0;id<8000;id++)n+=Number(clearsSnow({id,type:'car'}))
+  assert(n>130&&n<270,String(n))
+  assert.equal(clearsSnow({id:1,type:'cycle'}),false)
+})
+
+// A street with a house wall 11 m to the right of the track.
+const street:Street={surface:(_x,z)=>({y:0,id:z>5?6:7,blocked:z>11}),crossing:()=>Infinity}
+
+test('a parked car stands beside a straight street, clear of stops and crossings',()=>{
+  const route=line([10,400,1490]),site=findSite(route,street,300,700)
+  assert(site)
+  assert(Math.abs(site.s-400)>=44)
+  assert(site.way[0][1]>9&&site.way[0][1]<11,'the owner lives by the wall')
+  assert.equal(findSite(route,{...street,crossing:()=>3},300,700),null)
+  assert.equal(findSite(route,{...street,surface:()=>({y:0,id:0})},300,700),null,'not on a lawn')
+  assert.equal(findSite(route,{...street,surface:(_x,z)=>({y:0,id:7,blocked:z>2.5})},300,700),null,'no room')
+})
+
+function approach(hz:number,act:(car:ParkedCar,time:number)=>void,tram={s:500,speed:0}){
+  const route=line(),site=findSite(route,street,700,900)
+  assert(site)
+  const cues:Cue[]=[],car=new ParkedCar(route,site,c=>cues.push(c)),cab=new Cab(route,tram.s,{holding:false})
+  let time=0
+  for(;time<400&&car.phase!=='gone';time+=1/hz){
+    const room=car.room(cab.s,17),v=cab.speed
+    for(let i=0;i<120/hz;i++)cab.step(STEP,room<v*v/1.8+v*1.6+2?{brake:1}:{power:cab.speed<9?.6:0})
+    act(car,time)
+    car.update(1/hz,cab)
+    if(car.phase!=='leaving')assert(cab.s+17<=car.s-2.25,'the tram stops short of the car')
+  }
+  return {time,cues,car,cab}
+}
+
+for(const hz of [15,60])test(`a reported car is gone within a minute at ${hz} Hz`,()=>{
+  let stopped=NaN
+  const {time,cues,car}=approach(hz,(c,t)=>{if(c.waiting&&!c.rings){stopped=t;c.ring();assert.equal(c.report(),true)}})
+  assert.equal(car.phase,'gone')
+  assert(time-stopped<60,String(time-stopped))
+  assert.deepEqual(cues,['seen','stopped','window','report','sauna','engine','away'])
+  assert.equal(car.room(0,17),Infinity)
+})
+test('the car also goes when the driver only rings, does nothing or never arrives',()=>{
+  assert(approach(15,c=>{if(c.waiting)c.ring()}).time<200)
+  assert.equal(approach(15,()=>{}).car.phase,'gone')
+  const route=line(),site=findSite(route,street,700,900)
+  assert(site)
+  const car=new ParkedCar(route,site)
+  let t=0
+  for(;t<400&&car.phase!=='gone';t+=.1)car.update(.1,{s:500,speed:0})
+  assert(t<320,String(t))
+  const other=new ParkedCar(route,site)
+  other.hurry()
+  for(t=0;t<60&&other.phase!=='gone';t+=.1)other.update(.1,{s:500,speed:0})
+  assert(t<35,'makes way at once for another line')
+})
+test('the car blocks the track and its owner walks from the wall to the door',()=>{
+  const route=line(),site=findSite(route,street,700,900)
+  assert(site)
+  assert(LATERAL-.93<1.2,'reaches into the tram’s path')
+  const car=new ParkedCar(route,site)
+  car.report()
+  let last:{x:number;z:number}|null=null,steps=0
+  for(let t=0;t<14;t+=1/30){
+    car.update(1/30,{s:site.s-25,speed:0})
+    const o=car.owner()
+    if(o&&last){
+      const dx=o.x-last.x,dz=o.z-last.z,d=Math.hypot(dx,dz)
+      assert(d<.2,'no jumps')
+      if(d>.05&&steps++>0)assert((dx*-Math.sin(o.yaw)+dz*-Math.cos(o.yaw))/d>.6,'faces the way')
+    }
+    if(o)last=o
+  }
+  assert(steps>20&&last)
+  assert(Math.hypot(last.x-site.s,last.z)<1.6)
+})
