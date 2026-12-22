@@ -311,7 +311,7 @@ export function createKamppiEastStreet(quality:'high'|'light',station:Station,wi
   flat(structural,lip+.045-.18,lip+.71,v0-rim,v0+rim,E-.009,stone)
   flat(structural,eastToe-3.4,eastToe+.018,v0-rim,v0+rim,M-.013,stone)
   const passageTop=M+3.45
-  flat(structural,eastToe-3.4,eastToe,v0-rim,v0+rim,passageTop,0x33373a)
+  flat(structural,eastToe-3.67,eastToe,v0-rim,v0+rim,passageTop,0x33373a)
   for(const v of [v0-rim,v0+rim]){
     face(structural,[eastToe,v],[eastToe-3.4,v],M-.079,passageTop,0x303438)
     const side=v<v0?1:-1

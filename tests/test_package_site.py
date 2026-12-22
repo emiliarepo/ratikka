@@ -147,7 +147,7 @@ class PublicSitePackage(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(b'vendor')
                 stage = STAGE_IMPORT + b'await Promise.all([loadOperatorMark().catch(() => false)]);'
-                tracked = {'web/index.html': b'<!doctype html>', 'web/old-qa/test.js': b'test',
+                tracked = {'package.json': b'{}', 'web/index.html': b'<!doctype html>', 'web/old-qa/test.js': b'test',
                            'web/identity/ratikka-helsinki.png': b'illustration'}
                 modules = [('view/scene.js', b'export {};'), ('quays/test.js', b'test')]
                 if generated:
@@ -159,7 +159,7 @@ class PublicSitePackage(unittest.TestCase):
                     if args[0] == 'rev-parse':
                         return b'fixture\n'
                     if args[0] == 'ls-tree':
-                        return '\n'.join(tracked).encode()
+                        return '\n'.join(k for k in tracked if k.startswith('web/')).encode()
                     if args[0] == 'show':
                         return tracked[args[1].split(':', 1)[1]]
                     raise AssertionError(args)

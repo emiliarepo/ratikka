@@ -10,11 +10,11 @@ export interface Departure {
   cancelled:boolean
 }
 /** The next trains from a berth, soonest first. Every station board reads its trains here. */
-export type Departures=(berth:Berth,clock:number)=>readonly Departure[]
+export type Departures=(berth:Berth,clock:number,count?:number)=>readonly Departure[]
 
 /** Trains as the stored timetable runs them. */
-export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({key,index,line,to,track},clock)=>
-  table.next(key,index,clock,2).map(({scheduled,departure})=>({line,to,scheduled,expected:departure,track,cancelled:false}))
+export const timetabled=(table:Pick<Timetable,'next'>):Departures=>({key,index,line,to,track},clock,count=1)=>
+  table.next(key,index,clock,count).map(({scheduled,departure})=>({line,to,scheduled,expected:departure,track,cancelled:false}))
 
 export const ROW=128,WIDTH=512
 const navy='#132758',amber='#ffd25a',red='#ff9a86'
@@ -27,6 +27,24 @@ export function status({scheduled,expected,cancelled}:Departure){
   const time=timeOf(scheduled)
   if(cancelled)return {time,struck:true,notes:['Peruttu','Inställt']}
   return expected-scheduled<60?{time,struck:false,notes:[]}:{time,struck:true,notes:[timeOf(expected)]}
+}
+
+/** Draw a clock face, with hands when the time is given. */
+export function drawDial(c:CanvasRenderingContext2D,x:number,y:number,clock?:number){
+  c.fillStyle='#22282c';c.fillRect(x,y,ROW,ROW)
+  c.translate(x+ROW/2,y+ROW/2)
+  c.fillStyle='#f7f6ef';c.beginPath();c.arc(0,0,58,0,7);c.fill()
+  c.fillStyle='#16191b'
+  const hand=(turn:number,half:number,from:number,length:number)=>{
+    c.save();c.rotate(turn*Math.PI*2);c.fillRect(-half,-from-length,half*2,length);c.restore()
+  }
+  for(let i=0;i<12;i++)hand(i/12,3,i%3?43:37,i%3?11:17)
+  if(clock!==undefined){
+    const minute=Math.floor(clock/60)
+    hand(minute/720,4,-8,42)
+    hand(minute/60,2.6,-8,58)
+  }
+  c.setTransform(1,0,0,1,0,0)
 }
 
 /** Draw a berth's next train in a row of the station's picture. */

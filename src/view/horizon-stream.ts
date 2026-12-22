@@ -22,7 +22,8 @@ const prefixes:Readonly<Record<string,Prefix>>={
 export async function openHorizon(file:HorizonFile,skyline:Promise<unknown>,get:typeof fetch=fetch){
   const {prefix}=file
   async function load(range?:string){
-    const response=await get(file.url,{redirect:'error',...(range&&{headers:{Range:'bytes='+range}})})
+    // Station building needs the smaller files first.
+    const response=await get(file.url,{redirect:'error',priority:'low',...(range&&{headers:{Range:'bytes='+range}})})
     if(!response.ok||!response.body)throw Error('Missing released city role horizon.rc')
     return {partial:response.status===206,body:response.body}
   }

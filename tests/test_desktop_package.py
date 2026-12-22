@@ -58,8 +58,7 @@ def staged(tmp_path, monkeypatch):
     contents = {name: b'notice' for name in DESKTOP['NOTICES']}
     contents['_headers'] = b'web only'
     contents['index.html'] = (f'<head><meta name="ratikka-app" content="{"a" * 40}">'
-                              f'<meta name="ratikka-city" content="{sha(release)}">'
-                              '<script type="importmap">{}</script>').encode()
+                              f'<meta name="ratikka-city" content="{sha(release)}">').encode()
     for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
                           (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'update.cjs': b'update', 'icon.png': b'png'})):
         for name, data in entries.items():
