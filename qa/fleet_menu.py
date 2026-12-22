@@ -5,22 +5,22 @@ from datetime import datetime, timezone
 from playwright.sync_api import Page, sync_playwright
 
 from browser import ROOT, chromium, serve
+from trip import chosen
 
 LABELS = {'x54': 'Artic X54', 'x34': 'Artic X34', 'valmet': 'Valmet MLNRV II'}
 LINES = '1 1T 2 3 4 5 5T 6 7 8 9 10 11 12 13'.split()
 
 
-def choose(page: Page, line: str, query: str = '') -> None:
-    page.locator('#route-dir').click()
-    page.get_by_role('searchbox', name='Find a line or stop').fill(query or line)
-    page.locator(f'dialog[open] [data-line="{line}"]').click()
-    assert page.locator('#route-dir').evaluate('e=>e.value').split('-')[0] == line
-    assert page.locator('[data-do=launch]').is_visible(), line
+def choose(page: Page, line: str) -> None:
+    page.get_by_role('searchbox', name='Find a line, stop or place').fill(line)
+    page.locator(f'.trip-found [data-line="{line}"]').click()
+    assert chosen(page).split('-')[0] == line
+    assert page.locator('[data-main]').is_visible(), line
 
 
 def layout(page: Page) -> None:
     page.evaluate('document.fonts.ready.then(() => true)')
-    bad = page.locator('.select-stock, .fleet-choice, .car-choice, .car-choice span').evaluate_all("""
+    bad = page.locator('#page.deep .trip-row, #page.deep .trip-row span, #page.deep .stepper').evaluate_all("""
         nodes => nodes.filter(e => {
             const r = e.getBoundingClientRect(), parent = e.parentElement.getBoundingClientRect()
             return !r.width || !r.height || r.left < 0 || r.right > innerWidth ||
@@ -32,14 +32,15 @@ def layout(page: Page) -> None:
 
 
 def select(page: Page, model: str) -> None:
-    button = page.locator(f'.car-choice[data-stock={model}]')
-    button.click()
-    assert page.locator('.car-choice[aria-pressed=true]').get_attribute('data-stock') == model
+    if not page.locator('#page.deep').count():
+        page.locator('[data-sub=vehicle]').click()
+    page.locator(f'[data-do=model][data-value={model}]').click()
+    assert page.locator('[data-do=model][aria-pressed=true]').get_attribute('data-value') == model
     layout(page)
 
 
 def directory(page: Page, small: bool, directions: int | None, long: str) -> None:
-    routes = page.evaluate('Object.fromEntries(Object.entries(ratikka.stage.routes).map(([k,r])=>[k,r.longTram===true]))')
+    routes = page.evaluate('Object.fromEntries(Object.entries(ratikka.stage.routes).filter(([k])=>/^\\d+T?-/.test(k)).map(([k,r])=>[k,r.longTram===true]))')
     lines = LINES + (['15'] if '15-0' in routes else [])
     assert set(routes) == {f'{line}-{i}' for line in lines for i in range(2)}, routes
     assert directions is None or len(routes) == directions, len(routes)
@@ -47,9 +48,7 @@ def directory(page: Page, small: bool, directions: int | None, long: str) -> Non
     for line in lines:
         if small and line not in ('4', '5', '5T', '11', '12', '15'):
             continue
-        choose(page, line, 'Itäkeskus' if line == '15' else '')
-        if line == '15':
-            choose(page, line, 'Keilaniemi')
+        choose(page, line)
         extended = all(routes[f'{line}-{i}'] for i in range(2))
         if line in ('4', '5') and long != 'auto':
             assert extended == (long == 'yes'), line
@@ -58,25 +57,23 @@ def directory(page: Page, small: bool, directions: int | None, long: str) -> Non
             models.insert(0, 'x54')
         keys = set()
         for i in range(2):
-            if i:
-                page.locator('[data-do=swap]').click()
-            field = page.locator('#route-dir')
-            key = field.evaluate('e=>e.value')
+            page.locator('[data-do=way]').nth(i).click()
+            key = chosen(page)
             keys.add(key)
             if line == '15':
                 destination = 'Keilaniemi' if key == '15-0' else 'Itäkeskus'
-                assert destination in field.locator('strong').inner_text()
-                assert ('Itäkeskus' if key == '15-0' else 'Keilaniemi') in field.locator('small').inner_text()
-            actual = page.locator('.car-choice span').all_inner_texts()
-            assert actual == [LABELS[m] for m in models], (key, actual)
+                assert destination in page.locator('[data-do=way][aria-pressed=true]').inner_text()
+                assert ('Itäkeskus' if key == '15-0' else 'Keilaniemi') in page.locator('[data-sub=from]').inner_text()
+            page.locator('[data-sub=vehicle]').click()
+            actual = page.locator('[data-do=model] span').all_inner_texts()
+            assert actual == [LABELS[m] for m in models or ['x54']], (key, actual)
             if models:
                 select(page, 'x34')
                 assert page.locator('#number').input_value() == '441'
                 if 'x54' in models:
                     select(page, 'x54')
                     assert page.locator('#number').input_value() == '638'
-            else:
-                assert 'Artic X54' in page.locator('.stock').inner_text()
+            page.keyboard.press('Escape')
         assert keys == {line+'-0', line+'-1'}, keys
 
 
@@ -105,18 +102,22 @@ def check(page: Page, url: str, small: bool, args: argparse.Namespace) -> None:
     find('#journeys [data-do=drive]').click()
     directory(page, small, args.directions, args.long)
     choose(page, '11')
-    key = find('#route-dir').evaluate('e=>e.value')
+    key = chosen(page)
     for width, height, theme in [(320, 568, 'light'), (375, 667, 'dark'), (1280, 800, 'dark')]:
         page.set_viewport_size(dict(width=width, height=height))
         page.emulate_media(color_scheme=theme)
-        assert find('.fleet-choice').get_attribute('aria-label') == 'Tram model'
-        assert 'Fleet number' in find('.select-stock').inner_text()
         for model, number in [('x34', '472'), ('valmet', '71'), ('x54', '647')]:
             select(page, model)
             find('#number').select_option(number)
         select(page, 'x34')
         assert find('#number').input_value() == '472'
-    page.get_by_role('button', name='Start driving').click()
+        assert 'Fleet number' in find('#page').inner_text()
+        page.get_by_role('button', name='Fleet number down').click()
+        assert find('#number').input_value() == '471'
+        find('#number').select_option('472')
+        press('Escape')
+        assert find('[data-sub=vehicle] b').inner_text() == 'Artic X34 472'
+    find('[data-mode=drive]').click()
     playing(page, 'drive', key, 472)
     page.reload(wait_until='domcontentloaded')
     ready(page)
@@ -140,15 +141,17 @@ def check(page: Page, url: str, small: bool, args: argparse.Namespace) -> None:
             page.keyboard.up('w')
     press('p')
     page.set_viewport_size(dict(width=320, height=568))
-    find('.options [data-do=ride]').click()
+    find('.options [data-do=trip]').click()
     choose(page, '4')
     select(page, 'valmet')
     select(page, 'x34')
-    key = find('#route-dir').evaluate('e=>e.value')
-    find('#station').select_option('2')
-    assert 'Scheduled tram' in find('.departure').inner_text() and 'Arrival' in find('.departure').inner_text()
-    shown = find('.departure b').first.inner_text()
-    page.get_by_role('button', name='Take a seat').click()
+    press('Escape')
+    key = chosen(page)
+    find('[data-sub=from]').click()
+    find('[data-do=stop][data-value="2"]').click()
+    assert find('#trip-next').inner_text().startswith('Next tram')
+    shown = find('#trip-next b').first.inner_text()
+    find('[data-mode=ride]').click()
     playing(page, 'ride', key, 441)
     departure, start, uid = page.evaluate("""() => {
         const g=ratikka.game

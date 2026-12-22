@@ -34,8 +34,11 @@ if JOKERI:
             bounds[0]>-42 or bounds[1]>-39 or bounds[2]<39 or bounds[3]<13):
         raise ValueError('Extent requires a complete grid through Keilaniemi and Itäkeskus')
     X0, Z0, X1, Z1 = (i*T for i in bounds)
+    # Players stay inside. The strip gets full tiles, and the rest of the margin is seen from far away only.
+    INNER, STRIP = extent.get('inner', bounds), set(map(tuple, extent.get('strip', ())))
 else:
     X0, Z0, X1, Z1 = (-24*T,-29*T,37*T,13*T) if FULL else (-15*T,-21*T,37*T,13*T) if SOUTH else (-10*T, -21*T, 37*T, 5*T) if NORTH else (-5*T, -14*T, 37*T, 5*T)
+    INNER, STRIP = [v//T for v in (X0, Z0, X1, Z1)], set()
 ORIGIN = np.array([25497000.,6673000.])
 BOUND = box(X0, Z0, X1, Z1)
 GRID = (Z1-Z0+1, X1-X0+1)
@@ -168,6 +171,10 @@ def osm():
                 if g.length > 0.02:
                     ways.append(Feature(ident,g,tags))
     return Layer(ways),Layer(nodes)
+
+
+def inside(i,k):
+    return INNER[0]<=i<INNER[2] and INNER[1]<=k<INNER[3]
 
 
 def cells():

@@ -1,5 +1,6 @@
 """Line directory and journey controls on the local Three.js edition."""
 from browser import ROOT, OUT, serve, sync_playwright
+from trip import choose, chosen, go
 import argparse
 
 
@@ -25,71 +26,49 @@ def run(browser, url, profile, width, height, touch):
         assert not errors, errors
 
     def ready():
-        page.wait_for_selector('#load', state='hidden')
+        page.wait_for_selector('#load', state='hidden', timeout=60000)
 
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready()
-    action('drive')
-    shot('drive')
-    key = page.get_attribute('#route-dir','value')
-    action('swap')
-    assert key != page.get_attribute('#route-dir','value')
-    action('swap')
-    assert key == page.get_attribute('#route-dir','value')
-    # Both the text and the expanded affordance are part of the button.
-    for fraction in (.12,.92):
-        field=page.locator('#route-dir')
-        box=field.bounding_box()
-        assert box['height']>=44
-        position={'x':box['width']*fraction,'y':box['height']*.51}
-        field.tap(position=position) if touch else field.click(position=position)
-        page.wait_for_selector('.line-book[open]')
-        if touch:
-            assert page.evaluate("document.activeElement?.type!=='search'")
-        page.fill('.line-book input','13')
-        assert page.locator('.line-list button').count()==1
-        page.fill('.line-book input','nihti')
-        assert page.locator('.line-list [data-key="13-0"]').count()==1
-        page.fill('.line-book input','H0870')
-        assert page.locator('.line-list [data-key="13-0"]').count()==1
-        page.fill('.line-book input','unmatched stop')
-        assert page.locator('.line-book [role="status"]').count()==1
-        click('.line-book header button')
-        assert key==page.get_attribute('#route-dir','value')
-    all_lines = '#route-dir'
-    page.focus(all_lines)
-    page.keyboard.press('Enter')
-    assert page.locator('.line-book [aria-pressed]').count() == page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line).filter(l=>!/H$/.test(l))).size')
-    assert page.locator('.line-strip').count()==0
-    assert page.evaluate('Array.from(document.querySelectorAll(".line-list button")).every(b=>b.scrollWidth<=b.clientWidth+1&&b.clientHeight>=44)')
-    assert page.evaluate('Object.keys(ratikka.stage.network.routes).every(key=>ratikka.pages.finder.directions.some(d=>d.key===key))')
-    print('Distinct line labels', page.evaluate('new Set(ratikka.pages.finder.directions.map(d=>d.line)).size'))
-    shot('directory')
-    page.keyboard.press('Escape')
-    assert page.locator('.line-book:visible').count() == 0
-    click(all_lines)
-    click('.line-network')
-    shot('plan-network')
-    action('return-line')
-    assert page.get_attribute('#route-dir','value') == key
-    click(all_lines)
-    click('.line-list [data-line="13"]')
-    shot('preview')
-    if page.locator('[data-do=return-line]').count():
-        action('return-line')
-    action('back')
-    action('ride')
-    shot('ride')
-    action('back')
     action('walk')
-    shot('walk')
-    action('launch')
+    key = chosen(page)
+    choose(page, '13-0', 'Nihti', touch=touch)
+    choose(page, '13-1', touch=touch)
+    assert page.inner_text('[data-sub=from] b') == 'Maistraatintori', 'Nihti is the last stop this way'
+    choose(page, '13-1', 'Pasilan asema', touch=touch)
+    choose(page, '13-0', touch=touch)
+    assert page.inner_text('[data-sub=from] b') == 'Pasilan asema'
+    choose(page, '13-1', touch=touch)
+    for query, place in [('nihti', 'Nihti'), ('Knekten', 'Nihti'), ('H0870', 'Nihti')]:
+        page.fill('#trip-find', query)
+        assert place in page.locator('[data-do=place]').first.inner_text(), query
+    page.fill('#trip-find', '13')
+    assert page.locator('.trip-found button').count() == 1
+    page.fill('#trip-find', 'unmatched stop')
+    assert page.locator('.trip-found [role=status]').count() == 1
+    shot('search')
+    page.fill('#trip-find', '')
+    choose(page, key, 0, touch=touch)
+    # Any other line's stop on the map opens that place, with its lines.
+    page.evaluate('''()=>{const d=ratikka.pages.directions.find(d=>d.key==='13-1');const i=2,s=d.stops[i]
+      ratikka.pages.map.focus(s.x,s.z,500);window.stop={name:s.name,x:s.x,z:s.z}}''')
+    page.wait_for_timeout(400)
+    x, y = page.evaluate('''()=>{const p=document.querySelector('#page').getBoundingClientRect(),a=document.querySelector('#atlas').getBoundingClientRect()
+      const beside=p.width<innerWidth*.8
+      return [((beside?p.right:0)+a.right)/2,beside?(a.top+a.bottom)/2:(a.top+p.top)/2]}''')
+    (page.touchscreen.tap if touch else page.mouse.click)(x, y)
+    assert page.locator('#heading').inner_text() == page.evaluate('stop.name'), page.locator('#heading').inner_text()
+    shot('place')
+    page.keyboard.press('Escape')
+    assert chosen(page) == key
+    go(page, 'walk', touch=touch)
     ready()
     page.evaluate("ratikka.open('map')")
     shot('live')
     before = page.evaluate('ratikka.game.key')
     assert page.get_attribute('#find-dir','value') == before
     click('#find-dir')
+    assert page.evaluate('Array.from(document.querySelectorAll(".line-list button")).every(b=>b.scrollWidth<=b.clientWidth+1&&b.clientHeight>=44)')
     page.fill('.line-book input','13')
     click('.line-list [data-key="13-0"]')
     shot('other')
@@ -113,7 +92,7 @@ def run(browser, url, profile, width, height, touch):
       const {lineBar}=await import('./linjat/index.js')
       const dirs=ratikka.pages.finder.directions.map(d=>({...d,ride:d.ride||['11','13'].includes(d.line)}))
       const mount=d=>{
-        lineBar(document.querySelector('#route-bar'),dirs,d,mount,true)
+        lineBar(document.querySelector('#route-bar'),dirs,d,mount)
         ratikka.pages.finder.filter=d
         ratikka.pages.finder.list()
         ratikka.pages.map.line(d.line,d.key)

@@ -1,22 +1,68 @@
-import {clamp} from '../core/route.js'
-import {bodySections} from '../core/duties.js'
+import {bodySections,clamp} from '../core/route.js'
 import {createSaloon} from '../interior/index.js'
 
-export const lengths=[20.05,17.55,17.55,20.05]
-export const centres=[-27.575,-8.775,8.775,27.575]
-export const doorCentres=Object.freeze([-27.55,-12.45,-4.95,4.95,12.45,27.55])
-export const sectionAt=(z:number)=>z< -17.55?0:z<0?1:z<17.55?2:3
-export const doors=doorCentres.flatMap(z=>[-1,1].map(side=>({section:sectionAt(z),z,side,width:1.3})))
-export const unit=(number:number)=>number>=1&&number<=81?number:1+Math.abs(number-638)%81
-// Distances from the middle of the unit to the first riser, in metres.
-// The low vestibules remain level across the full width of every door.
-export const stairs=[{at:2.55,up:-1},{at:14.48,up:1},{at:20.62,up:-1},{at:28.85,up:1}]
-export const tread=.295,rise=.52/3
-export function floorAt(z:number){
-  const d=Math.abs(z)
-  const {at,up}=stairs.reduce((a,b)=>Math.abs(a.at-d)<Math.abs(b.at-d)?a:b)
-  return .6+rise*clamp((d-at)*up/tread,0,3)
+/** A window opening, measured from the middle of the train. */
+export interface Window {at:number,width:number}
+interface Plan {
+  /** Cab cars include the nose and coupler. */
+  lengths:readonly number[]
+  /** Door centres from the middle of the train. Every door is 1.3 m clear. */
+  doorCentres:readonly number[]
+  /** Distances from the middle of the train to the first riser, and the way it climbs outwards. */
+  stairs:readonly {at:number,up:number}[]
+  seats:readonly {x:number,z:number,facing:number}[]
+  lane:number
+  bounds:(z:number)=>readonly [number,number]
+  /** Fleet numbers run from 1. */
+  units:number
+  /** From the coupler to the wall behind the driver. */
+  cabDepth:number
+  /** How far the driver's desk stands behind the place it has in the Sm5. */
+  deskBack:number
+  /** How far the accessible toilet of the third car is from its place in the Sm5. */
+  wc:number
+  /** Spacing of evenly spread windows, or every window. */
+  windows:number|readonly Window[]
 }
+
+export const tread=.295,rise=.52/3
+
+/** Everything about the inside of a train type that walking, sitting, drawing and the camera share. */
+export function trainInterior(plan:Plan){
+  const {lengths,doorCentres,stairs,units}=plan,half=lengths.reduce((sum,n)=>sum+n,0)/2
+  const joints:number[]=[]
+  let end=-half
+  for(const length of lengths.slice(0,-1))joints.push(end+=length)
+  // Round away the sums, so that shared faces keep the same coordinates.
+  for(let i=0;i<joints.length;i++)joints[i]=Math.round(joints[i]*1000)/1000
+  const centres=lengths.map((length,i)=>Math.round(((i?joints[i-1]:-half)+length/2)*1000)/1000)
+  const sectionAt=(z:number)=>{
+    const i=joints.findIndex(at=>z<at)
+    return i<0?joints.length:i
+  }
+  const floorAt=(z:number)=>{
+    const d=Math.abs(z)
+    const {at,up}=stairs.reduce((a,b)=>Math.abs(a.at-d)<Math.abs(b.at-d)?a:b)
+    return .6+rise*clamp((d-at)*up/tread,0,3)
+  }
+  const doors=doorCentres.flatMap(z=>[-1,1].map(side=>({section:sectionAt(z),z,side,width:1.3})))
+  const seats=plan.seats.map(({x,z,facing})=>({x,z,section:sectionAt(z),facing}))
+  const unit=(number:number)=>number>=1&&number<=units?number:1+Math.abs(number-638)%units
+  const saloon=createSaloon({
+    lengths,centres,doors,seats,opening:d=>[d.z-.48,d.z+.48] as const,halfWidth:1.6,joint:0,
+    reach:[plan.cabDepth-half+.71,half-plan.cabDepth-.71],lane:plan.lane,sill:.55,
+    bounds:(z,x)=>x&&doorCentres.some(at=>Math.abs(at-z)<=.48)?[-1.27,1.27]:plan.bounds(z),
+    sections:(route,s,flip)=>bodySections(route,s,lengths,flip),
+    floorAt:p=>floorAt(p.z),eyeHeight:p=>floorAt(p.z)+1.62,cushion:s=>floorAt(s.z)+.57,
+    pick:{angle:.24,reaches:(x,z)=>Math.hypot(x,z)<=1.75},
+    desk:{z:half-5.35-(plan.cabDepth-3.89),x:.4},entry:{reach:2,through:1.2,aside:.8,pitch:-.12},
+  })
+  return {...plan,half,joints,centres,doors,seats,sectionAt,floorAt,unit,saloon}
+}
+export type TrainInterior=ReturnType<typeof trainInterior>
+
+const bank=(rows:readonly {z:number,facing:number}[],places:(z:number)=>readonly number[])=>
+  rows.flatMap(({z,facing})=>places(z).map(x=>({x,z,facing})))
 
 // The three-seat bank leaves the through aisle to the right of centre.
 export const lane=.215
@@ -24,16 +70,29 @@ const rows=[-32.82,-31.62,-30.97,-29.77,-25.94,-24.74,-24.09,-22.89,-22.24,-21.0
   -19.28,-18.08,-17.02,-15.82,-10.97,-9.77,-9.17,-7.97,-7.37,-6.17,-1.55,-.35,
   .35,1.55,6.27,7.47,8.07,9.27,9.87,11.07,15.82,17.02,18.08,19.28,
   21.04,22.24,22.89,24.09,24.74,25.94,29.77,30.97,31.62,32.82]
-export const seats=rows.flatMap((z,i)=>{
-  const bank=z>5&&z<12?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]
-  return bank.map(x=>({x,z,section:sectionAt(z),facing:i%2?1:-1}))
+export const sm5Interior=trainInterior({
+  lengths:[20.05,17.55,17.55,20.05],
+  doorCentres:[-27.55,-12.45,-4.95,4.95,12.45,27.55],
+  // The low vestibules remain level across the full width of every door.
+  stairs:[{at:2.55,up:-1},{at:14.48,up:1},{at:20.62,up:-1},{at:28.85,up:1}],
+  seats:bank(rows.map((z,i)=>({z,facing:i%2?1:-1})),z=>z>5&&z<12?[.745,1.195]:[-1.195,-.745,-.295,.745,1.195]),
+  lane,bounds:()=>[lane-.105,lane+.105],units:81,cabDepth:3.89,deskBack:0,wc:0,windows:1.64,
 })
-const opening=(d:{z:number})=>[d.z-.48,d.z+.48] as const
-export const sm5=createSaloon({
-  lengths,centres,doors,seats,opening,halfWidth:1.6,joint:0,reach:[-33,33],lane,sill:.55,
-  bounds:(z,x)=>x&&doorCentres.some(at=>Math.abs(at-z)<=.48)?[-1.27,1.27]:[lane-.105,lane+.105],
-  sections:(route,s,flip)=>bodySections(route,s,lengths,flip),
-  floorAt:p=>floorAt(p.z),eyeHeight:p=>floorAt(p.z)+1.62,cushion:s=>floorAt(s.z)+.57,
-  pick:{angle:.24,reaches:(x,z)=>Math.hypot(x,z)<=1.75},
-  desk:{z:32.25,x:.4},entry:{reach:2,through:1.2,aside:.8,pitch:-.12},
+export const {lengths,centres,doorCentres,doors,seats,sectionAt,floorAt,unit,saloon:sm5}=sm5Interior
+
+// Window centres of the left half, read off the side elevation. The right half turns them round.
+const half7=[-47.02,-45.13,-40.39,-38.59,-36.8,-32.69,-30.87,-29.09,-27.3,
+  -24.15,-22.37,-20.57,-18.78,-14.67,-12.87,-11.07,-6.96,-5.15,-3.37,-1.57]
+// Two pairs of seats meet at every window, except where a stair, a door or a pram needs the room.
+const pairs=half7.flatMap(at=>[{z:at-.6,facing:-1},{z:at+.6,facing:1}])
+  .filter(({z})=>![-33.29,-32.09,-31.47,-19.97,-19.38,-18.18,-7.56,-6.36,-5.75].some(gone=>Math.abs(gone-z)<.01))
+const wc7=[10.4,15.2]
+export const sm7Interior=trainInterior({
+  lengths:[27.46,25.74,25.74,27.46],
+  doorCentres:[-42.56,-34.61,-16.83,-8.91,8.91,16.83,34.61,42.56],
+  stairs:[{at:6.25,up:-1},{at:19.48,up:1},{at:32.02,up:-1},{at:43.56,up:1}],
+  seats:bank([...pairs,...pairs.map(({z,facing})=>({z:-z,facing:-facing})).reverse()],
+    z=>z>wc7[0]&&z<wc7[1]?[.7,1.16]:[-1.16,-.7,.7,1.16]),
+  lane:.1,bounds:z=>z>wc7[0]&&z<wc7[1]?[.12,.22]:[-.2,.2],units:41,cabDepth:4.9,deskBack:.15,wc:3.96,
+  windows:[...half7,...half7.map(at=>-at).reverse()].map(at=>({at,width:1.31})),
 })

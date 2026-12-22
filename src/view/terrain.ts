@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {edgeGLSL} from '../edges/index.js'
-import {SIZE,bytes,type Tile} from '../core/spatial.js'
+import {SIZE,bytes,type Shift,type Tile} from '../core/spatial.js'
 import {facetHead,facetVertex,facets} from '../rock/facets.js'
 import {rockFragment,rockPaint,rockResolve,rockVertex} from '../rock/shader.js'
 
-type HeightField=Pick<Tile,'x'|'z'|'h'>
+type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
 type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8Array<ArrayBuffer>}
@@ -523,6 +523,22 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
       idx+=3
     }
   }
+  // The points beside a wall stand on its line, one row at the top and one at the foot.
+  if(!far)tile.shift?.points.forEach(([sx,sz],n)=>{
+    const x=n%193,z=(n-x)/193,i=x/step-col,k=z/step-row
+    if(!Number.isInteger(i)||!Number.isInteger(k)||i<0||k<0||i>nx||k>nz)return
+    const j=3*(i+k*width)
+    pos[j]+=sx
+    pos[j+2]+=sz
+    // Light them as the ground they belong to: leave the drop of the wall out of the slope.
+    const slope=(stride:number,first:boolean,last:boolean)=>{
+      const rises=[first?null:h[n]-h[n-stride],last?null:h[n+stride]-h[n]]
+      const own=rises.filter(rise=>rise!==null&&Math.abs(rise)<60)
+      return own.reduce<number>((sum,rise)=>sum+rise!,0)*.01/(own.length||1)
+    }
+    const dx=slope(1,x===0,x===192),dz=slope(193,z===0,z===192),inv=1/Math.sqrt(1+dx*dx+dz*dz)
+    norm[j]=-dx*inv;norm[j+1]=inv;norm[j+2]=-dz*inv
+  })
   const key=width+'x'+height+'x'+edges.map(Number).join('')
   const cached=indices.get(key)
   const Index=count+extra>65535?Uint32Array:Uint16Array
@@ -701,7 +717,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
+  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
     const opening=cut?.(tile.x,tile.z,SIZE,tile)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.

@@ -82,6 +82,21 @@ test('a slanted kerb leaves no hole in the bank',()=>{
   }
 })
 
+test('no snow lies on a wall beside the street',()=>{
+  const lay=(t:ReturnType<typeof tile>)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,railMap({})))).flat(2)
+  const wall=tile(),bank=tile(),far=(h:{x:number;z:number})=>h.z>70&&h.x>90&&h.x<150
+  // Beyond the far kerb the ground stands four metres up, or climbs a gentle verge.
+  for(let k=77;k<=192;k++)for(let i=90;i<=150;i++){
+    wall.h[k*193+i]=400
+    bank.h[k*193+i]=Math.min(400,(k-76)*20)
+  }
+  const laid=lay(wall)
+  assert.deepEqual(laid.filter(h=>far(h)||h.y>.7),[])
+  for(const {next,...h} of laid)if(next)assert(Math.abs(next.y-h.y)<=.6*Math.hypot(next.x-h.x,next.z-h.z),'a ridge climbs the wall')
+  assert(laid.some(h=>h.z>70&&h.x>155),'the bank goes on past the wall')
+  assert(lay(bank).filter(far).length>20,'a verge keeps its snow')
+})
+
 test('no snow lies under a stop platform or pokes through it',()=>{
   const t=tile(),track=Array.from({length:193},(_,x)=>[x,0,60,1,0]),rails=railMap({'12-0':{points:track}})
   const lay=(raised?:Raised)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(t,i,k,rails,raised))).flat(2)

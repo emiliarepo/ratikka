@@ -4,7 +4,7 @@ import {Pages} from '../web/ui/pages.js'
 
 type Expected=readonly [action:string,label:string,key?:string]
 const resume=['back','Resume','Esc / P'] as const
-const ride=['ride','Plan a ride'] as const
+const trip=['trip','Change trip'] as const
 const city=['map','City map','M'] as const
 const settings=['settings','Settings'] as const
 const seats=['seats','Choose a seat','K'] as const
@@ -36,13 +36,13 @@ function check(html:string,expected:readonly Expected[],skin:'desktop'|'touch'){
 }
 
 const tramModes=[
-  ['walk',[resume,ride,city,settings,bird,photo,controls,home]],
-  ['ride',[resume,ride,city,settings,seats,take,bird,photo,controls,home]],
-  ['drive',[resume,ride,city,settings,seats,bird,photo,controls,home]]
+  ['walk',[resume,trip,city,settings,bird,photo,controls,home]],
+  ['ride',[resume,trip,city,settings,seats,take,bird,photo,controls,home]],
+  ['drive',[resume,trip,city,settings,seats,bird,photo,controls,home]]
 ] as const
 for(const [mode,expected] of tramModes){
   for(const touch of [false,true])test(`tram ${mode==='walk'?'Explore':mode} pause preserves ${touch?'touch':'desktop'} button order, labels and hints`,()=>{
-    const page={app:{},s:{touch},g:{mode,walking:mode==='walk',clock:43380,route:{line:'15',destination:'Itäkeskus'}}} as unknown as Pages
+    const page={app:{},settings:{touch},g:{mode,walking:mode==='walk',clock:43380,route:{line:'15',destination:'Itäkeskus'}}} as unknown as Pages
     const html=Pages.prototype.pause.call(page)
     assert.match(html,/id="heading">Paused<\/h2>/)
     assert(html.includes(mode==='walk'?'12:03 · Helsinki':'12:03 · 15  Itäkeskus'))
@@ -52,9 +52,9 @@ for(const [mode,expected] of tramModes){
 for(const touch of [false,true])test('City Metro pause shares tram actions and only offers Q at the cab · '+(touch?'touch':'desktop'),()=>{
   for(const canTakeOver of [false,true]){
     const journey={clock:43380,station:{fi:'Keilaniemi'},canTakeOver}
-    const page={app:{metro:{shared:true,journey}},s:{touch}} as unknown as Pages
+    const page={app:{metro:{shared:true,journey}},settings:{touch}} as unknown as Pages
     const html=Pages.prototype.pause.call(page)
     assert(html.includes('12:03 · Keilaniemi'))
-    check(html,[resume,ride,['map','Line diagram','M'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
+    check(html,[resume,trip,['map','Line diagram','M'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
   }
 })

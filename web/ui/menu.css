@@ -46,6 +46,7 @@
  .depart small{display:none}
 }
 @media(orientation:landscape) and (max-width:760px){#tramdle{display:none!important}#menu-bar{gap:0}.depart{font-size:15px;padding:0 9px;gap:7px}}
+@media(orientation:landscape) and (max-width:620px){.brand{width:104px}.brand p:not(#now){display:none}#menu-bar .tool.text{font-size:13px;padding:0 5px}.depart{justify-content:center;font-size:14px;padding:0 6px}.depart .line-icon{display:none}}
 @media(orientation:portrait){
  #menu{--edge:max(var(--safe-l),5.2vw);background:linear-gradient(180deg,#071f27b8,transparent 30%),linear-gradient(0deg,#061c23f2,#061c2399 34%,transparent 56%)}
  .brand{top:max(var(--safe-t),4.4vh);width:min(60vw,360px)}
