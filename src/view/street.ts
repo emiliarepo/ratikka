@@ -24,10 +24,12 @@ import {cityCars,createTraffic,type Foreign} from '../traffic/index.js'
 import {clearsSnow} from '../talvi/plough.js'
 import {createWalkers} from '../walkers/index.js'
 import {Avatar,createLife} from '../life/index.js'
+import {Glide} from '../life/glide.js'
 import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
 import {RegionTraffic} from '../traffic/flow/region.js'
 import type {Net} from '../traffic/flow/net.js'
 import {createVaihto} from '../vaihto/index.js'
+import {createWaiting} from '../rata/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
@@ -180,6 +182,7 @@ export class Neighbours{
   traffic?:ReturnType<typeof createTraffic>|null
   walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
+  readonly waiting:ReturnType<typeof createWaiting>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -198,6 +201,7 @@ export class Neighbours{
   /** The cast of a street scene. */
   guests:readonly StreetPerson[]=[]
   private avatar:Avatar
+  private glide=new Glide()
   private previous=NaN
   private stepTick=0
   private lastClock=NaN
@@ -212,7 +216,8 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
-    this.life=createLife()
+    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
+    this.life=createLife(this.glide)
     this.wildlife=createWildlife(city.ground)
     this.group=this.life.group
     this.group.add(this.wildlife.group)
@@ -229,20 +234,25 @@ export class Neighbours{
   }
   // Every road beyond the tram streets, once the street map has been read.
   installRegion(net:Net,city:ConstructorParameters<typeof RegionTraffic>[1]){
-    this.region=new RegionTraffic(net,city)
+    this.region=new RegionTraffic(net,city,this.glide)
     this.group.add(this.region.fleet.group)
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
     lamp.emissiveIntensity=ctx.night*2.7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
-    // On Light mode or mobile (outside third-person walk), pace pedestrian/car
-    // simulation + 47-buffer GPU instance uploads to 30 Hz.
+    // On Light mode or mobile (outside third-person walk), update pedestrians
+    // and cars in every second frame. The frame between moves what is drawn.
     const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&game.view==='follow')
     const tick=this.stepTick++
-    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock))return
+    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
+      this.life.step()
+      this.region?.fleet.step()
+      return
+    }
     const elapsed=clock-(Number.isFinite(this.lastClock)?this.lastClock:this.previous)
     this.previous=this.lastClock=clock
+    this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
     const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
@@ -299,6 +309,8 @@ export class Neighbours{
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
+      people:this.people,share:[.45,.75,1][this.detail]})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})

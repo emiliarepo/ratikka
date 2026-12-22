@@ -11,34 +11,40 @@ function memory(){
 }
 const date=()=>new Date('2026-12-22T10:00:00Z')
 
+test('a page hidden while it closes still counts as closed',()=>{
+  const a=createTrace(memory())
+  a.end('closed');a.end('background')
+  assert.equal(a.current.ended,'closed')
+})
+
 test('the next visit reads the last step of a page that was cut off',()=>{
   const store=memory(),first=createTrace(store,()=>1200,date)
-  assert.equal(first.previous,undefined)
+  assert.deepEqual(first.past,[])
   first.step('page opened',{version:'2'})
   first.step('city tiles',{'peak pictures MB':90})
   first.step('shaders',{'peak pictures MB':40})
   const next=createTrace(store,()=>0,date)
-  assert.equal(next.previous?.ended,'open')
-  assert.equal(next.previous?.steps.at(-1),'1.2 shaders')
-  assert.equal(next.previous?.facts['peak pictures MB'],90)
-  assert.match(describe(next.previous!),/stopped without warning[^]*version: 2[^]*1\.2 shaders$/)
+  assert.equal(next.past[0].ended,'open')
+  assert.equal(next.past[0].steps.at(-1),'1.2 shaders')
+  assert.equal(next.past[0].facts['peak pictures MB'],90)
+  assert.match(describe(next.past[0]),/stopped without warning[^]*version: 2[^]*1\.2 shaders$/)
   next.step('page opened')
-  assert.equal(createTrace(store).previous?.steps.length,1,'one session is kept')
+  assert.equal(createTrace(store).past[0].steps.length,1,'one session is kept')
 })
 
 test('a goodbye is recorded, but does not hide a failure',()=>{
   const store=memory(),a=createTrace(store)
   a.end('background');a.end('open');a.end('closed')
-  assert.equal(createTrace(store).previous?.ended,'closed')
+  assert.equal(createTrace(store).past[0].ended,'closed')
   const b=createTrace(store)
   b.end('graphics lost');b.end('closed')
-  assert.equal(createTrace(store).previous?.ended,'graphics lost')
+  assert.equal(createTrace(store).past[0].ended,'graphics lost')
 })
 
 test('a long session keeps its beginning and end within a bound',()=>{
   const store=memory(),a=createTrace(store)
   for(let i=0;i<200;i++)a.step('step '+i)
-  const steps=createTrace(store).previous!.steps
+  const steps=createTrace(store).past[0].steps
   assert.equal(steps.length,40)
   assert.match(steps[0],/step 0$/)
   assert.match(steps[39],/step 199$/)
@@ -48,7 +54,7 @@ test('blocked or damaged storage leaves the game alone',()=>{
   const blocked=()=>{throw Error('blocked')}
   createTrace({getItem:blocked,setItem:blocked}).step('page opened')
   for(const text of ['{','[]','{"steps":[1]}'])
-    assert.equal(createTrace({getItem:()=>text,setItem(){}}).previous,undefined)
+    assert.equal(createTrace({getItem:()=>text,setItem(){}}).past.length,0)
 })
 
 test('shared geometry and pictures count once',()=>{
@@ -81,8 +87,20 @@ test('a run of speed changes takes one line, and the last second of play is kept
   const store=memory(),a=createTrace(store,()=>5000,date)
   a.step('speed 1x to 2x at 40 m');a.extend(', 4x');a.extend(', 8x')
   a.latest('9 s into the journey, 8x');a.latest('10 s into the journey, 8x')
-  const {steps,latest}=createTrace(store).previous!
+  const {steps,latest}=createTrace(store).past[0]
   assert.deepEqual(steps,['5.0 speed 1x to 2x at 40 m, 4x, 8x'])
   assert.equal(latest,'5.0 10 s into the journey, 8x')
   assert.match(describe({opened:'',ended:'open',facts:{},steps,latest}),/8x\nLast seen: 5\.0 10 s into the journey, 8x$/)
+})
+
+test('the ride before a crashed reload is still there',()=>{
+  const store=memory()
+  for(const name of ['oldest','older','ride','crashed reload'])createTrace(store,()=>0,date).step(name)
+  const names=()=>createTrace(store,()=>0,date).past.map(r=>r.steps[0]?.slice(4))
+  assert.deepEqual(names(),['crashed reload','ride','older'])
+  // Editions before this one kept a single session.
+  const old=memory()
+  old.setItem('ratikka.v1.trace',JSON.stringify({opened:'2026',ended:'open',steps:['0.0 menu'],facts:{}}))
+  old.setItem('ratikka.v1.trace.past','{"not":"a list"}')
+  assert.deepEqual(createTrace(old).past.map(r=>r.steps),[['0.0 menu']])
 })
