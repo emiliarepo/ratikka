@@ -31,6 +31,7 @@ function command(mode:PadMode,edge:number,swap:boolean){
   if(down(edge,5))return mode==='drive'?'bell':mode==='ride'?'rate':mode==='bird'?'pace':'hud'
   if(down(edge,4))return mode==='drive'?'reverse':mode==='ride'?'take':'hud'
   if(mode==='drive'&&down(edge,10))return 'wait'
+  if(mode==='ride'&&down(edge,1))return 'reverse'
   if(down(edge,14))return 'hud'
   if(down(edge,15))return 'bird'
   return ''
