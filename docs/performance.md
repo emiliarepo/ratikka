@@ -71,7 +71,7 @@ Each ground tile with a Metro or railway opening has its own shader, because the
 
 ## When the graphics context is lost
 
-Three cannot move the picture to a new device, so the game saves the trip, stops the clock, clears input, suspends sound and offers a reload. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
+Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
 
 ## Cab drives on a Mac
 
@@ -92,7 +92,7 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
 | Is any station drawn before it is finished? | `.venv/bin/python -m qa.station_ready STAGE`. Add `--phone` for touch |
 | Do stations still look the same after a rewrite? | `.venv/bin/python -m qa.station_hashes STAGE --against OLD_WEB` |
-| Does the game stop well when the graphics card goes away? | `.venv/bin/python qa/context.py` |
+| Does the game go on after it loses the graphics card? | `.venv/bin/python qa/context.py` |
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |
 | Where does a frame go, by system, picture and garbage? | `.venv/bin/python -m qa.frame_budget STAGE cab`. Scenes: `cab`, `rush`, `rain`, `metro`, `train`. Add `--phone` for touch |

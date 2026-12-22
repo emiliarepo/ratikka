@@ -1,7 +1,8 @@
 """Take the graphics card away on a real title, passenger ride and paused game.
 
-It does not come back, so the game has to stop, keep the journey and offer a reload
-that works. Without arguments it asks both WebGPU and the WebGL 2 fallback.
+It does not come back, so the page has to start again by itself where it was. A
+second loss within a minute has to stop the clock and leave the reload to the
+player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
 """
 import sys
 
@@ -18,34 +19,61 @@ def check(page, url, profile, query):
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not any(word in m.text for word in EXPECTED) else None)
     install(page)
     page.goto(url+'/?qa'+query, wait_until='domcontentloaded')
+
+    def lose():
+        """Returns the renderer and the clock at that moment."""
+        page.wait_for_selector('#load', state='hidden')
+        return page.evaluate("""()=>{
+          window.lostHere=true
+          const {display}=ratikka.stage,clock=ratikka.game.clock
+          graphics.lose(display)
+          return [display.api,clock]
+        }""")
+
+    def started():
+        page.wait_for_function('!window.lostHere&&window.__ratikkaSmoke?.startsWith("PASS")')
+
+    def shot(name):
+        page.screenshot(path=OUT/'context'/f'{profile}-{name}{query.replace("&", "-")}.jpg', scale='css', quality=90)
+
+    started()
     for step in ('title', 'moving', 'paused'):
-        page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
         if step != 'title':
             page.evaluate("ratikka.start({mode:'ride',key:'13-0',time:63115,index:3})")
             page.wait_for_function('ratikka.playing&&ratikka.game.train.s>1068')
         if step == 'paused':
             page.evaluate("ratikka.open('pause')")
-        page.wait_for_selector('#load', state='hidden')
-        api = page.evaluate('()=>{graphics.lose(ratikka.stage.display);return ratikka.stage.display.api}')
-        page.wait_for_selector('#recovery', state='visible')
-        page.wait_for_selector('#retry', state='visible')
-        assert page.evaluate('ratikka.interrupted&&ratikka.stage.gl.isContextLost()')
-        page.wait_for_timeout(120)
-        clock = page.evaluate('ratikka.game.clock')
-        page.wait_for_timeout(350)
-        assert page.evaluate('ratikka.game.clock') == clock
-        path = OUT/'context'/f'{profile}-{step}{query.replace("&", "-")}.jpg'
-        page.screenshot(path=path, scale='css', quality=90)
-        page.evaluate('window.__ratikkaSmoke=undefined')
-        page.click('#retry')
-        page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+        # Each of these is the first loss for a while.
+        page.evaluate("sessionStorage.removeItem('ratikka.v1.comeback')")
+        api, clock = lose()
+        started()
+        if step == 'title':
+            assert page.evaluate("ratikka.game.mode==='menu'&&!ratikka.playing")
+        else:
+            page.wait_for_function("ratikka.game.mode==='ride'&&!ratikka.loading&&" +
+                                   ('ratikka.playing' if step == 'moving' else "ratikka.pages.type==='pause'"))
+            now = page.evaluate('ratikka.game.clock')
+            assert -1 < now-clock < 60, (step, clock, now)
         assert page.is_hidden('#recovery')
         assert page.evaluate('ratikka.stage.gl.getError()') == 0
-        if step != 'title':
-            saved = page.evaluate('({mode:ratikka.saved?.mode,time:ratikka.saved?.time})')
-            assert saved['mode'] == 'ride' and abs(saved['time']-clock) < 1, (saved, clock)
-        print(profile, api, step, clock, errors[:2], flush=True)
+        shot(step)
+        print(profile, api, step, errors[:2], flush=True)
         assert not errors
+
+    # The last loss was a moment ago, so the page must not go in a circle.
+    lose()
+    page.wait_for_selector('#retry', state='visible')
+    assert page.evaluate('ratikka.interrupted&&ratikka.stage.gl.isContextLost()')
+    clock = page.evaluate('ratikka.game.clock')
+    page.wait_for_timeout(350)
+    assert page.evaluate('ratikka.game.clock') == clock
+    shot('asked')
+    page.click('#retry')
+    started()
+    assert page.is_hidden('#recovery')
+    assert page.evaluate("ratikka.saved?.mode") == 'ride'
+    assert not errors, errors[:4]
+    print(profile, api, 'asked', flush=True)
 
 
 if __name__ == '__main__':
