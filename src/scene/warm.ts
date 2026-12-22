@@ -1,3 +1,4 @@
+import {frustumOf} from '../render/depth.js'
 import * as T from 'three'
 import type {CityView} from './city.js'
 import {waiting} from '../render/prime.js'
@@ -20,7 +21,7 @@ function rehearse(display:T.WebGLRenderer,scene:T.Scene,frame:()=>void){
     if(root!==scene)return render.call(display,root,view)
     root.updateMatrixWorld()
     if(!view.parent)view.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(clip.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
+    frustumOf(frustum,clip.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse),view)
     const drawn:Drawn[]=[],seen=new Set<string>()
     const look=(o:T.Object3D)=>{
       if(!o.visible)return

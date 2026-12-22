@@ -142,7 +142,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const {cars,updateCars}=fleet
   const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
     east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
-  const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
+  const floors=settings.quality>0?platformReflections(stage.display,camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,people.group]
     if(settings.quality>1)actors.push(crowd.group)
