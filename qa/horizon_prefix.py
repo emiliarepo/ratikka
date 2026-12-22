@@ -1,4 +1,4 @@
-"""Print the verified prefix for src/view/horizon-stream.ts. Usage: horizon_prefix.py STAGE/city/horizon.rc"""
+"""Print the verified prefix for src/town/ground/horizon-stream.ts. Usage: horizon_prefix.py STAGE/city/horizon.rc"""
 from hashlib import sha256
 from pathlib import Path
 import sys

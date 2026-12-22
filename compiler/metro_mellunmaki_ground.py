@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 
 from scripts.compact_tiles import planes, unpack_heights
-from sources.metro_ground import HASHES, check
+from compiler.sources.metro_ground import HASHES, check
 from .objects import OSM_FINISH, building_data, centimetres, encode, prism, rings
 
 T = 192

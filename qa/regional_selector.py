@@ -103,6 +103,6 @@ if __name__ == '__main__':
     parser.add_argument('--legacy', action='store_true', help='Resume V2 Metro checkpoints in the regional client')
     parser.add_argument('--ring', action='store_true', help='Check all I/P calls alongside the regional Metro')
     parser.add_argument('--missing', metavar='URL_GLOB',
-                        help="Block a Metro file, such as '**/metro/kaitaa/access.js', and check the rest of the game")
+                        help="Block a Metro file, such as '**/stations/metro/kaitaa/access.js', and check the rest of the game")
     args = parser.parse_args()
     check(args.stage.resolve(), args.web.resolve(), args.rooms, args.legacy, args.ring, args.missing)

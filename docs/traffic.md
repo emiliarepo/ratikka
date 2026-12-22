@@ -7,9 +7,9 @@ It covers the controller on streets around tram lines. Every other road uses the
 ## Build
 
 ```sh
-.venv/bin/python sources/traffic/extract.py
-node sources/traffic/compile.mjs
-node sources/traffic/test.mjs
+.venv/bin/python compiler/sources/traffic/extract.py
+node compiler/sources/traffic/compile.mjs
+node compiler/sources/traffic/test.mjs
 ```
 
 The city needs a compiled client in the same `web` folder. The first step reads the pinned [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf) file and the second writes `traffic.rc`. Rebuild when the map, paths, height grid or access rules change. The bundle stores a hash of the city it was made for.
@@ -26,7 +26,7 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 
 ## How a movement gets space
 
-`src/traffic/` runs ten times per simulated second and the view interpolates one tick behind.
+`src/life/traffic/` runs ten times per simulated second and the view interpolates one tick behind.
 
 1. Each driver samples the road ahead and records the first body, tram approach or stopped queue it meets.
 2. For each nearby pair, the planner looks 36 m along both paths and tests which combinations of positions are free. A driver moves only when some order lets both get out.
@@ -37,7 +37,7 @@ The 2 m stopping buffer in the plan must match the one in the speed calculation.
 
 A tram asks for priority explicitly: the duty must be due, with its doors shut and little room left, or the driver must be applying power with the brakes off. The request is renewed while the tram stands still. A tram serving a stop also protects an opposing turn during its door cycle.
 
-**The player on the track.** [`Courtesy`](../src/core/courtesy.ts) shortens the free way of a timetable tram to 2.5 m short of the player. `Separation` does the rest, as for a car on the track, so queues, claims and recovery stay in one place. The tram rings and brakes at 1 m/s², also when that is too late to stop. It waits 10 seconds, or 4 when somebody was helped within the last minute, and then the player is led to free ground. Its claim on the road goes out only when a road user is in the way too. Commuter trains and the Metro cannot stop in time and do not try. A player who drives keeps full control.
+**The player on the track.** [`Courtesy`](../src/travel/courtesy.ts) shortens the free way of a timetable tram to 2.5 m short of the player. `Separation` does the rest, as for a car on the track, so queues, claims and recovery stay in one place. The tram rings and brakes at 1 m/s², also when that is too late to stop. It waits 10 seconds, or 4 when somebody was helped within the last minute, and then the player is led to free ground. Its claim on the road goes out only when a road user is in the way too. Commuter trains and the Metro cannot stop in time and do not try. A player who drives keeps full control.
 
 The planner looks a limited distance ahead and compares pairs. It cannot prove that a larger group always clears. Known long waits are at Arabianranta and Kampintori, see [#702](https://github.com/emiliarepo/ratikka/issues/702).
 
@@ -55,7 +55,7 @@ The sweep replays real departures and reports the duty, the blocker and who wait
 
 The protocol check models reservations only. It does not cover crossing leases, exits or bounded dwell with live traffic.
 
-[`audit_berths.py`](../sources/traffic/audit_berths.py) measures offline where a vehicle's tail clears a junction. It does not show that stopping there is legal. The receiving lanes at Katajanokka (nodes 25413454 and 30556088) and Laajalahti still need a runtime fix, because public layers do not show stop lines or keep-clear areas:
+[`audit_berths.py`](../compiler/sources/traffic/audit_berths.py) measures offline where a vehicle's tail clears a junction. It does not show that stopping there is legal. The receiving lanes at Katajanokka (nodes 25413454 and 30556088) and Laajalahti still need a runtime fix, because public layers do not show stop lines or keep-clear areas:
 
 - The [public areas register](https://avoindata.suomi.fi/data/en_GB/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri1) puts the four candidate stops inside the carriageway of Ankkurikatu (feature 48718) and Kanavakatu (feature 48398), checked 15 December 2026.
 - The [KAMI street network](https://www.hel.fi/fi/paatoksenteko-ja-hallinto/tietoa-helsingista/kartat-ja-paikkatieto/paikkatiedot-tehokayttoon/digitaaliset-kartat) puts the nearest crossing centrelines 2.36–6.23 m away.
@@ -64,7 +64,7 @@ The protocol check models reservations only. It does not cover crossing leases, 
 
 ## Pedestrians and station crowds
 
-`src/walkers/` walks people on the OSM foot network and `src/life/` draws them. Density is an artistic choice, not a footfall estimate. They wait across the whole depth of the platform, clear of every doorway, of the spot where others get off and of the shelter and sign (`src/stops/footprint.ts`). Riders waiting at a stop walk to an open door and board. `src/vaihto/` fills the Pasilansilta entrance and `src/matkustajat/` the platforms at Helsinki Central. Those crowds do not follow the train timetable.
+`src/life/walkers/` walks people on the OSM foot network and `src/life/people/` draws them. Density is an artistic choice, not a footfall estimate. They wait across the whole depth of the platform, clear of every doorway, of the spot where others get off and of the shelter and sign (`src/town/stops/footprint.ts`). Riders waiting at a stop walk to an open door and board. `src/life/tripla/` fills the Pasilansilta entrance and `src/life/central-passengers/` the platforms at Helsinki Central. Those crowds do not follow the train timetable.
 
 Known gaps: groups can line up on narrow platforms, people can clip corners, and islands have few cyclists.
 

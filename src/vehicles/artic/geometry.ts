@@ -1,0 +1,170 @@
+import { panelSteps } from '../../render/panels.js';
+import { complete, type Work } from '../../core/works.js';
+import * as THREE from 'three';
+import type { AtlasRegion, Materials } from './finishes.js';
+
+export type Batch = ReturnType<typeof batch>;
+export type Finish = keyof Materials;
+type Sample = (column: number, row: number) => [x: number, y: number, z: number, shade?: number];
+type Surface = 0 | 1 | 2 | 3 | 4 | 5;
+interface Buffer {
+  p: number[];
+  c: number[];
+  i: number[];
+  uv: number[];
+  color: THREE.Color;
+  hasLivery: boolean;
+}
+
+const Y = new THREE.Vector3(0, 1, 0);
+const vertex = new THREE.Vector3(),
+  start = new THREE.Vector3();
+const rotation = new THREE.Quaternion(),
+  matrix = new THREE.Matrix4();
+const cube = new THREE.BoxGeometry();
+const cylinders = new Map<number, THREE.CylinderGeometry>(),
+  colors = new Map<number, THREE.Color>();
+
+function rgb(hex: number) {
+  let color = colors.get(hex);
+  if (!color) {
+    color = new THREE.Color(hex);
+    colors.set(hex, color);
+  }
+  return color;
+}
+
+// Accumulate indexed triangles by finish, so a whole saloon costs one opaque draw.
+export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THREE.Material>>) {
+  const panels: number[] = [];
+  const buffers = new Map<Finish, Buffer>();
+  const surface: number[] = [];
+  // Paint shader codes: 0 standard, 1 livery, 2 upholstery, 3 desk, 4 metal, 5 lining.
+  let finishId: Surface = 0;
+  function buffer(color: number, type: Finish) {
+    if (finishes.glass === finishes.paint && (type === 'glass' || type === 'glow')) type = 'paint';
+    let b = buffers.get(type);
+    if (!b) {
+      b = { p: [], c: [], i: [], uv: [], color: rgb(color), hasLivery: false };
+      buffers.set(type, b);
+    } else b.color = rgb(color);
+    return b;
+  }
+  function point(b: Buffer, x: number, y: number, z: number, u = 0, v = 0, shade = 1) {
+    b.p.push(x, y, z);
+    const ao = shade * (b === buffers.get('paint') ? Math.min(1, 0.46 + Math.max(0, y - 0.12) * 0.97) : 1);
+    b.c.push(b.color.r * ao, b.color.g * ao, b.color.b * ao);
+    if (b === buffers.get('print')) b.uv.push(u, v);
+    if (b === buffers.get('paint')) surface.push(b.hasLivery ? 1 : finishId);
+  }
+  function solid(g: THREE.BufferGeometry, color: number, type: Finish) {
+    if (!g.index) throw Error('Tram solids require indexed geometry');
+    const b = buffer(color, type),
+      offset = b.p.length / 3;
+    const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      vertex.fromBufferAttribute(pos, k).applyMatrix4(matrix);
+      point(b, vertex.x, vertex.y, vertex.z);
+    }
+    for (const i of g.index.array) b.i.push(offset + i);
+    return b.i.length;
+  }
+  function box(
+    color: number, x: number, y: number, z: number, w: number, h: number, d: number,
+    type: Finish = 'paint', pitch = 0,
+  ) {
+    matrix
+      .makeRotationX(pitch)
+      .scale(vertex.set(w, h, d))
+      .setPosition(x, y, z);
+    const end = solid(cube, color, type);
+    if (type === 'paint' && surface.at(-1) !== 1) {
+      for (let j = end - 36; j < end; j += 6) panels.push(j);
+    }
+  }
+  function rod(color: number, a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, r: number, type: Finish = 'paint', n = 8) {
+    let cylinder = cylinders.get(n);
+    if (!cylinder) {
+      cylinder = new THREE.CylinderGeometry(1, 1, 1, n);
+      cylinders.set(n, cylinder);
+    }
+    start.fromArray(a);
+    vertex.fromArray(b).sub(start);
+    const length = vertex.length();
+    rotation.setFromUnitVectors(Y, vertex.normalize());
+    start.addScaledVector(vertex, length / 2);
+    matrix.compose(start, rotation, vertex.set(r, length, r));
+    solid(cylinder, color, type);
+  }
+  function strip(
+    color: number, lower: THREE.Vector3Tuple[], upper: THREE.Vector3Tuple[],
+    type: Finish = 'paint', uv: AtlasRegion = [0, 0, 1, 1],
+  ) {
+    const b = buffer(color, type),
+      base = b.p.length / 3;
+    for (let i = 0; i < lower.length; i++) {
+      const u = THREE.MathUtils.lerp(uv[0], uv[2], i / (lower.length - 1));
+      point(b, ...lower[i], u, uv[1]);
+      point(b, ...upper[i], u, uv[3]);
+      const j = base + 2 * i;
+      if (i) b.i.push(j - 2, j, j - 1, j - 1, j, j + 1);
+    }
+  }
+  // Shared grid vertices give rounded forms continuous normals within the paint batch.
+  function grid(color: number, columns: number, rows: number, sample: Sample, loop = false) {
+    const b = buffer(color, 'paint'),
+      base = b.p.length / 3;
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < columns; i++) {
+        const [x, y, z, shade] = sample(i, j);
+        point(b, x, y, z, 0, 0, shade);
+        if (!j || (!i && !loop)) continue;
+        const end = base + j * columns + i,
+          start = i ? end - 1 : end + columns - 1;
+        b.i.push(start - columns, end - columns, start, start, end - columns, end);
+      }
+    }
+  }
+  function finish() {
+    complete(finishing());
+  }
+  /** The same meshes, made in steps. */
+  function* finishing(): Work {
+    for (const [type, b] of buffers) {
+      yield;
+      const material = finishes[type];
+      if (!material) throw Error('Missing tram finish ' + type);
+      let g = type === 'paint' ? yield* panelSteps({ ...b, surface }, panels, material) : undefined;
+      if (!g) {
+        g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
+        if (type === 'paint') g.setAttribute('surfaceId', new THREE.Uint8BufferAttribute(surface, 1));
+        if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+        g.setIndex(b.i);
+      }
+      yield;
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, material);
+      mesh.name = type;
+      mesh.castShadow = mesh.receiveShadow = type === 'paint';
+      parent.add(mesh);
+    }
+    buffers.clear();
+    surface.length = panels.length = 0;
+  }
+  return {
+    box,
+    rod,
+    strip,
+    grid,
+    finish,
+    finishing,
+    surface(id: Surface) {
+      finishId = id;
+    },
+    livery(active: boolean) {
+      buffer(0, 'paint').hasLivery = active;
+    },
+  };
+}

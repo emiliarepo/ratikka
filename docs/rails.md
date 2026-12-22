@@ -4,8 +4,8 @@ Read this before changing track positions, grades, pointwork, platforms, overhea
 
 ## From map to rails
 
-1. `sources/rails/extract.py` reads tracks from the pinned OSM file. Only shared node IDs connect tracks. A geometric crossing never adds a link.
-2. `sources/rails/match.py` walks each HSL shape along connected running rail inside a 22 m corridor. A failed match falls back to the smoothed HSL shape for the whole route, and the tests reject any such fallback.
+1. `compiler/sources/rails/extract.py` reads tracks from the pinned OSM file. Only shared node IDs connect tracks. A geometric crossing never adds a link.
+2. `compiler/sources/rails/match.py` walks each HSL shape along connected running rail inside a 22 m corridor. A failed match falls back to the smoothed HSL shape for the whole route, and the tests reject any such fallback.
 3. [`track_joints.py`](../compiler/track_joints.py) smooths isolated bends in the matched path.
 4. [`rail.py`](../compiler/rail.py) fits one horizontal and vertical alignment that every other layer uses.
 5. [`pointwork.py`](../compiler/pointwork.py) builds the switches and the unused branches around the running tracks.
@@ -43,7 +43,7 @@ Every unmatched rail head within 25 m of a line must meet its neighbour within a
 
 ## Speeds
 
-[`speeds.py`](../compiler/speeds.py) keeps the evidence for each limit in [`sources/speeds/review.json`](../sources/speeds/review.json).
+[`speeds.py`](../compiler/speeds.py) keeps the evidence for each limit in [`compiler/sources/speeds/review.json`](../compiler/sources/speeds/review.json).
 
 - [Helsinki's Kruunusillat FAQ](https://kruunusillat.hel.fi/hanketietoa/usein-kysytyt-kysymykset/) gives 60 km/h on Kruunuvuorensilta and an average of 22 along the corridor. The two bridge tracks [576084801](https://www.openstreetmap.org/way/576084801/history) and [1024835263](https://www.openstreetmap.org/way/1024835263/history) carry the same figure from [one July 2026 edit](https://www.openstreetmap.org/changeset/185924418). Use 60 only as an upper bound there.
 - [The trial notice](https://kaupunkiliikenne.fi/uutisartikkelit/raitiotien-koeajot-alkavat-kruunuvuorensillalla/) speaks of 70 km/h in tests. That is not an operating limit.
@@ -71,7 +71,7 @@ The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining t
 
 ## Rail finish
 
-[`src/ura/index.ts`](../src/ura/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
+[`src/town/track/groove/index.ts`](../src/town/track/groove/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
 
 ## Line 15
 

@@ -11,7 +11,7 @@ WALK = """async ([name,key,hz,i])=>{
     offset,index,s:g.routes[key].stops[index].s,view:'aisle'})
   a.stage.frame(1/hz,{})
   if(!g.alight())throw Error('alight')
-  const {stations}=await import('/rata/north-vantaa.js')
+  const {stations}=await import('/stations/rail/north-vantaa.js')
   const p=stations.find(s=>s.name===name).entries[i],{tx,tz,street}=p,w=g.walker
   const origin=[w.x,w.z],top=w.y
   const at=(r,s)=>[p.x-tz*r+tx*s,p.z+tx*r+tz*s]

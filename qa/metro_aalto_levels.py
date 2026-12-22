@@ -80,7 +80,7 @@ def main():
     parser.add_argument('--pbf', type=Path, default=CACHE/'osm/Helsinki.osm.pbf')
     parser.add_argument('--terrain', type=Path, required=True, help='verified 1 m EPSG:3879 N2000 terrain TIFF')
     args = parser.parse_args()
-    digest = json.loads((ROOT/'sources/metro/central.json').read_text())['pbf']
+    digest = json.loads((ROOT/'compiler/sources/metro/central.json').read_text())['pbf']
     with args.pbf.open('rb') as file:
         require(hashlib.file_digest(file,'sha256').hexdigest() == digest, 'pinned PBF')
     with rasterio.open(args.terrain) as elevation:

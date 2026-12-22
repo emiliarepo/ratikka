@@ -103,7 +103,7 @@ def test_ground_moves_both_ways_but_cannot_enter_the_portal():
         import assert from 'node:assert/strict'
         import {readFileSync} from 'node:fs'
         import {gunzipSync} from 'node:zlib'
-        import {Ground,hydrate} from './web/core/spatial.js'
+        import {Ground,hydrate} from './web/town/ground/spatial.js'
         const read=f=>JSON.parse(gunzipSync(readFileSync('web/city/'+f+'.rc')))
         const g=new Ground(JSON.parse(readFileSync('web/city/city.json')),read('paths'))
         for(const key of ['30_-5','28_-3','0_-2','2_-1','3_-1']){

@@ -1,9 +1,9 @@
 import {icon,button,requireNode,write} from './art.js'
-import {helsinkiTime,type SessionSave} from '../core/session.js'
+import {helsinkiTime,type SessionSave} from '../travel/session.js'
 import {clock} from '../core/route.js'
-import type {MetroSave} from '../metro/journey.js'
+import type {MetroSave} from '../travel/metro/journey.js'
 import type {IconName} from './art.js'
-import type {Weather} from '../view/weather.js'
+import type {Weather} from '../render/weather.js'
 
 const prints:readonly (readonly [string,string,string])[]=[
   ['ilta','Ilta','Kruunuvuorensilta'],

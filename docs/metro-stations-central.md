@@ -124,11 +124,11 @@ Heights are N2000 metres. Names such as `n418089230` and `w35744449` are OpenStr
 
 ## Track, stops and doors in the packed data
 
-The fitted section from Ruoholahti to Hakaniemi. The same selection for the other stations is in the JSON files under `sources/metro`.
+The fitted section from Ruoholahti to Hakaniemi. The same selection for the other stations is in the JSON files under `compiler/sources/metro`.
 
 Both M1 and M2 call at Kamppi, Rautatientori and Helsingin yliopisto. The modeled ride covers that section of a through trip. Each direction includes about 350 m of track before the first and after the last call. Keep the actual destination on the train. Neither end is a turnback or a tunnel mouth.
 
-The [source selection](../sources/metro/central.json) includes Ruoholahti and Hakaniemi as control stations for the short comparison. The compiler checks both neighbouring calls on every trip, the order of the five station platforms on both route relations and the stop nodes on each track. The extended section includes both control stations. No commuter rail is included.
+The [source selection](../compiler/sources/metro/central.json) includes Ruoholahti and Hakaniemi as control stations for the short comparison. The compiler checks both neighbouring calls on every trip, the order of the five station platforms on both route relations and the stop nodes on each track. The extended section includes both control stations. No commuter rail is included.
 
 | Station and HSL parent | East stop ID, code, OSM platform way | West stop ID, code, OSM platform way |
 | --- | --- | --- |

@@ -30,11 +30,11 @@ The standard build reads these files under `.local/sources/hri/` when available.
 
 | Cached input | Use | Source and processing |
 | --- | --- | --- |
-| `dem_1m.tif` | Fine terrain detail | [Helsinki 2021 LiDAR](../sources/hri/dem.py), EPSG:3879 and N2000, CC BY 4.0. The [terrain compiler](../compiler/terrain.py) checks the SHA-256 if the sidecar provides one. |
-| `landcover/` | Ground cover and atlas greenery | [HSY 2024 land cover](../sources/hri/fetch.py), CC BY 4.0. The [importer](../compiler/landcover.py) looks under the active survey directory first. The regional bake needs whole layers. The service cuts long answers without an error, so fetch in squares with `--squares 8000 --max-features 60000 --bbox 25477800 6668200 25509672 6692008`. The four tree layers cover the inner city: `--squares 6000 --bbox 25492392 6670504 25504104 6678568`. The fetch compares each layer with the server's own count and fails on a difference. |
-| `volumes/` | Relative traffic demand on OSM roads and cycleways | [Helsinki road and cyclist counts](../sources/hri/volumes.py), CC BY 4.0. The [traffic compiler](../sources/traffic/extract.py) uses road classes where counts are unavailable. |
-| none | Daily volumes and speeds of the named main roads in [region traffic](region-traffic.md) | Medians of the [Digiroad](https://vayla.fi/en/transport-network/data/digiroad) traffic volume layer, Finnish Transport Infrastructure Agency, CC BY 4.0, entered in [map.ts](../src/traffic/flow/map.ts). Itäväylä uses an estimate. |
-| `maritime/` | Buoys, beacons and lights in local waters | [Väylävirasto and Fintraffic](../sources/hri/maritime.py), CC BY 4.0. The [marine compiler](../compiler/marine.py) selects marks within the water geometry. |
+| `dem_1m.tif` | Fine terrain detail | [Helsinki 2021 LiDAR](../compiler/sources/hri/dem.py), EPSG:3879 and N2000, CC BY 4.0. The [terrain compiler](../compiler/terrain.py) checks the SHA-256 if the sidecar provides one. |
+| `landcover/` | Ground cover and atlas greenery | [HSY 2024 land cover](../compiler/sources/hri/fetch.py), CC BY 4.0. The [importer](../compiler/landcover.py) looks under the active survey directory first. The regional bake needs whole layers. The service cuts long answers without an error, so fetch in squares with `--squares 8000 --max-features 60000 --bbox 25477800 6668200 25509672 6692008`. The four tree layers cover the inner city: `--squares 6000 --bbox 25492392 6670504 25504104 6678568`. The fetch compares each layer with the server's own count and fails on a difference. |
+| `volumes/` | Relative traffic demand on OSM roads and cycleways | [Helsinki road and cyclist counts](../compiler/sources/hri/volumes.py), CC BY 4.0. The [traffic compiler](../compiler/sources/traffic/extract.py) uses road classes where counts are unavailable. |
+| none | Daily volumes and speeds of the named main roads in [region traffic](region-traffic.md) | Medians of the [Digiroad](https://vayla.fi/en/transport-network/data/digiroad) traffic volume layer, Finnish Transport Infrastructure Agency, CC BY 4.0, entered in [map.ts](../src/life/traffic/flow/map.ts). Itäväylä uses an estimate. |
+| `maritime/` | Buoys, beacons and lights in local waters | [Väylävirasto and Fintraffic](../compiler/sources/hri/maritime.py), CC BY 4.0. The [marine compiler](../compiler/marine.py) selects marks within the water geometry. |
 
 ## December street survey
 
@@ -50,7 +50,7 @@ Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) a
 
 ## Launch film
 
-[Yli veden](../cinema/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
+[Yli veden](../media/film/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
 
 ## Five city landmarks
 
@@ -70,7 +70,7 @@ The model estimates the bay dimensions, lighting, glass markings and furniture l
 
 ## Street lamps
 
-[`sources/lamps/fetch.py`](../sources/lamps/fetch.py) caches the lamps in the City of Helsinki's [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri) (YLRE). Helsinki Region Infoshare lists the register as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The requests select `alatyyppi='Valaisimet'` from two layers of one WFS in EPSG:3879, `avoindata:YLRE_Katuosat_piste` for streets and `avoindata:YLRE_Viherosat_piste` for parks. The script keeps the ID, mount and position in ID order, so an unchanged register gives the same bytes. The copy of 22 December 2026 has 44,026 street lamps, 27,149 park lamps and SHA-256 `27ce6eda619f9dd080717219a746df7c9095a44c0aae4679c169daa969472149`. A manifest beside it records the URL, licence and retrieval time.
+[`compiler/sources/lamps/fetch.py`](../compiler/sources/lamps/fetch.py) caches the lamps in the City of Helsinki's [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri) (YLRE). Helsinki Region Infoshare lists the register as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The requests select `alatyyppi='Valaisimet'` from two layers of one WFS in EPSG:3879, `avoindata:YLRE_Katuosat_piste` for streets and `avoindata:YLRE_Viherosat_piste` for parks. The script keeps the ID, mount and position in ID order, so an unchanged register gives the same bytes. The copy of 22 December 2026 has 44,026 street lamps, 27,149 park lamps and SHA-256 `27ce6eda619f9dd080717219a746df7c9095a44c0aae4679c169daa969472149`. A manifest beside it records the URL, licence and retrieval time.
 
 The register covers streets and parks that Helsinki maintains. Espoo, Vantaa and Kauniainen are absent and keep their OpenStreetMap and estimated poles. The register gives no lamp height, wire or wall position.
 
@@ -95,9 +95,9 @@ Use `--offline` to check cached files only. Use `--cache PATH` to select
 another source directory. The default build skips this step.
 
 The command checks SHA-256 before sampling the [National Land Survey 2 m model](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/)
-(CC BY 4.0). [Base pins](../sources/extent/base.sha256) cover L4133F.
-[Extent pins](../sources/extent/sheets.sha256) cover L4134E, L4131H and L4131G.
-[Metro acquisition](../sources/metro_ground.py) pins `metro/L4131E.tif` to
+(CC BY 4.0). [Base pins](../compiler/sources/extent/base.sha256) cover L4133F.
+[Extent pins](../compiler/sources/extent/sheets.sha256) cover L4134E, L4131H and L4131G.
+[Metro acquisition](../compiler/sources/metro_ground.py) pins `metro/L4131E.tif` to
 `4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9`.
 
 Each output row gives the station, GTFS stop ID, sheet and N2000 ground
@@ -130,7 +130,7 @@ The [HSL station map of 11 August 2025](https://staticfiles.hsl.fi/globalassets/
 [The reverse view](https://sarcsigge.fi/wp-content/uploads/2024/02/2400px_010_AINOA_Espoo_2025_photo_SarcSigge_Vesa_Loikas-300x300.jpg) shows the light apartment end walls.
 The [architects’ gallery](https://sarcsigge.fi/projects/ainoa-shopping-center/) also shows glazed balconies facing the square. The game approximates these with existing window bays and pale swatches. No photographs are packaged.
 
-The [client](../src/view/buildings.ts) matches the 25 misclassified Geometry 20 shells by OSM way or relation ID. The [extent importer](../sources/extent/build.py) retains historic, heritage and start date tags for future builds. Refresh the normalized extent from the pinned PBF to include those tags.
+The [client](../src/town/buildings/index.ts) matches the 25 misclassified Geometry 20 shells by OSM way or relation ID. The [extent importer](../compiler/sources/extent/build.py) retains historic, heritage and start date tags for future builds. Refresh the normalized extent from the pinned PBF to include those tags.
 
 ## Kivenlahti rail levels
 
@@ -157,7 +157,7 @@ and `metro/L4131E.tif` there first. The following command replaces extent
 outputs in that checkout.
 
 ```sh
-python sources/extent/build.py --offline --kivenlahti --tiles -92 -39 40 17
+python compiler/sources/extent/build.py --offline --kivenlahti --tiles -92 -39 40 17
 ```
 
 The flag checks the Metro pin and overlays L4131E after the 10 m sheets.
@@ -236,7 +236,7 @@ and Huopalahti's [timber supports](https://vaunut.org/kuva/288) and
 ### Regional Metro and Ring Rail bake
 
 For the complete I/P alignment and both Metro branches, use a separate writable
-copy of the Kivenlahti source cache and run `python sources/extent/build.py --regional`.
+copy of the Kivenlahti source cache and run `python compiler/sources/extent/build.py --regional`.
 Use `--offline` once the seven additional sheets are cached. This preset includes
 the western survey. It retains 174 × 124 candidate cells at 192 m per cell,
 from (-108, -99) inclusive to (66, 25) exclusive. The outermost measured track
@@ -278,7 +278,7 @@ Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in th
 
 #### Western strip
 
-The pinned BBBike extract ends at x −20047. This strip, 24.560–24.600° E and 60.120–60.345° N, covers the outer columns from the south edge to the north edge. The `date` gives the state of the pinned extract, so the two agree where they overlap. `merge` in the [extent assembler](../sources/extent/build.py) joins them into `extent/osm/Helsinki.osm.pbf`, which is the file every later step should read. Joined, they hold 4,789,441 nodes, 747,510 ways and 11,689 relations. No way is cut, and 16 railway ways reach past the old edge instead of 2.
+The pinned BBBike extract ends at x −20047. This strip, 24.560–24.600° E and 60.120–60.345° N, covers the outer columns from the south edge to the north edge. The `date` gives the state of the pinned extract, so the two agree where they overlap. `merge` in the [extent assembler](../compiler/sources/extent/build.py) joins them into `extent/osm/Helsinki.osm.pbf`, which is the file every later step should read. Joined, they hold 4,789,441 nodes, 747,510 ways and 11,689 relations. No way is cut, and 16 railway ways reach past the old edge instead of 2.
 
 ```text
 [out:xml][timeout:90][maxsize:536870912][date:"2026-12-12T00:00:00Z"][bbox:60.120,24.560,60.345,24.600];

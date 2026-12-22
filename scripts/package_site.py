@@ -109,9 +109,9 @@ def compiled_modules(commit):
 
 
 def _score_pieces(revision):
-    """Derive soundtrack piece IDs from score/render.py at `revision`."""
+    """Derive soundtrack piece IDs from media/score/render.py at `revision`."""
     try:
-        src = git('show', revision + ':score/render.py').decode()
+        src = git('show', revision + ':media/score/render.py').decode()
     except subprocess.CalledProcessError:
         return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
     block = re.search(r'PIECES\s*=\s*\{(.*?)\n\}', src, re.S)
@@ -140,9 +140,9 @@ def soundtrack(revision):
         return
     take=ROOT/'.local/score/take.json'
     if not take.is_file():
-        raise ValueError('Run score/install.py to prepare the original soundtrack.')
+        raise ValueError('Run media/score/install.py to prepare the original soundtrack.')
     ledger=json.loads(take.read_bytes())
-    source=hashlib.sha256(b''.join(git('show',revision+':score/'+name)
+    source=hashlib.sha256(b''.join(git('show',revision+':media/score/'+name)
         for name in ('studio.py','journeys.py','render.py'))).hexdigest()
     if ledger['composition'] != source:
         raise ValueError('Re-render the score from the matching revision.')
@@ -159,7 +159,7 @@ def soundtrack(revision):
 
 
 def speech(revision):
-    lock = 'score/speech.json'
+    lock = 'media/score/speech.json'
     folder = ROOT/'web/audio/speech'
     if not folder.exists() and not folder.is_symlink():
         return
@@ -169,7 +169,7 @@ def speech(revision):
     for name, expected in reviewed['sources'].items():
         if not re.fullmatch(r'(stops|voices)/[a-z]+\.(py|json|tsv|sha256)', name):
             raise ValueError('Unsafe speech source '+name)
-        if hashlib.sha256(git('show', revision+':score/'+name)).hexdigest() != expected:
+        if hashlib.sha256(git('show', revision+':media/score/'+name)).hexdigest() != expected:
             raise ValueError('Stale speech source '+name)
     outputs = reviewed['output']
     if 'index.json' not in outputs:
@@ -280,7 +280,7 @@ def assemble(destination, revision, include_city=True):
             data = git('show',commit+':'+f)
             if not include_city and f in ('web/index.html', 'web/data.html'):
                 data = pinned_html(data, commit, pin)
-            if f=='web/view/stage.js':
+            if f=='web/scene/stage.js':
                 data=public_stage(data)
             put(f[4:],data)
         for name,data in compiled_modules(commit):
@@ -288,7 +288,7 @@ def assemble(destination, revision, include_city=True):
                 continue
             if (base/name).exists():
                 raise ValueError('Both JavaScript and TypeScript provide '+name)
-            if name=='view/stage.js':
+            if name=='scene/stage.js':
                 data=public_stage(data)
             put(name,data)
         for name,data in soundtrack(commit):
@@ -306,7 +306,7 @@ def assemble(destination, revision, include_city=True):
                 raise ValueError('Prepare a complete city before packaging.')
             meta.pop('models', None)
             # Older revisions only understand the compiler's ordinary Int16 grid.
-            compact_heights = (base/'core/elevations.js').is_file()
+            compact_heights = (base/'town/ground/elevations.js').is_file()
             source_heights = meta.get('tileHeights')
             if source_heights not in (None, 'hPlanes'):
                 raise ValueError('Unrecognized source tile height format.')
@@ -321,7 +321,7 @@ def assemble(destination, revision, include_city=True):
             meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
             if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
                 raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
-            meta['extras'] = city_extras(meta['extras'], (base / 'metro/client.js').is_file())
+            meta['extras'] = city_extras(meta['extras'], (base / 'scene/metro-client.js').is_file())
             for name in (*BUNDLES, *meta['extras']):
                 data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()
                 put('city/'+name,data)

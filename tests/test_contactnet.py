@@ -91,7 +91,7 @@ def test_combined_city():
             assert shared>8400
         if key.startswith('13-'):
             assert shared>60
-    subprocess.run(['node','web/contact/test.js',str(source)],cwd=ROOT,check=True)
+    subprocess.run(['node','tests/contact-network.mjs',str(source)],cwd=ROOT,check=True)
 
 
 def test_compiler_uses_one_joint_for_three_loop_copies():

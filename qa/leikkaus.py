@@ -55,7 +55,7 @@ def check(city):
 
 def capture():
     import stage
-    stage.INIT = stage.INIT.replace('window.hook=()=>{}', """const {createTrack}=await import('./view/track.js')
+    stage.INIT = stage.INIT.replace('window.hook=()=>{}', """const {createTrack}=await import('./town/track/index.js')
     const track=createTrack(routes,paths,{next:()=>[]})
     scene.add(track.railLayer,track.stops,track.wireLayer)
     window.hook=ctx=>track.update(eye,ctx)""")

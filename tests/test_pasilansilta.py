@@ -90,7 +90,7 @@ def test_walk_and_mesh(station):
         import assert from 'node:assert/strict'
         import {readFileSync} from 'node:fs'
         import {Raycaster,Vector3} from 'three'
-        import {createPasilansilta} from './web/pasilansilta/index.js'
+        import {createPasilansilta} from './web/town/bridges/pasila/index.js'
         assert.equal(createPasilansilta({}),null)
         const data=JSON.parse(readFileSync(0,'utf8'))
         const p=createPasilansilta({pasila:data})

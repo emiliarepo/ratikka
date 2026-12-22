@@ -58,7 +58,7 @@ def test_baked_valley_walks():
         import assert from 'node:assert/strict'
         import {readFileSync as read} from 'node:fs'
         import {gunzipSync as unpack} from 'node:zlib'
-        import {Ground,hydrate,cellKey} from './web/core/spatial.js'
+        import {Ground,hydrate,cellKey} from './web/town/ground/spatial.js'
         const load=k=>JSON.parse(unpack(read('web/city/'+k+'.rc')))
         const ground=new Ground(JSON.parse(read('web/city/city.json')),load('paths'))
         for(const [way,offset,row] of JSON.parse(read(0,'utf8'))){

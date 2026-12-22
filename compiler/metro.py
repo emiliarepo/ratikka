@@ -498,7 +498,7 @@ def validate(data):
 
 
 def selection(extended):
-    spec = json.loads((ROOT/'sources/metro/central.json').read_text())
+    spec = json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     if extended:
         spec['tracks'][0]['ways'].insert(0, 384381070)
         spec['tracks'][1]['ways'].append(373890219)
@@ -518,7 +518,7 @@ def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False
     spec = selection(extended)
     if west is not None:
         count = WEST.index(west)+1
-        spec['stations'][:0] = json.loads((ROOT/'sources/metro/west.json').read_text())[-count:]
+        spec['stations'][:0] = json.loads((ROOT/'compiler/sources/metro/west.json').read_text())[-count:]
         if count >= 3:
             spec['tracks'][0]['ways'][:0] = [207528203, 207528202, 207528204]
             spec['tracks'][1]['ways'] += [390049723, 390056616, 390056617]
@@ -526,17 +526,17 @@ def compile_metro(*, extended=False, east=False, daylight=False, kulosaari=False
             spec['tracks'][0]['ways'].insert(0, 207518504)
             spec['tracks'][1]['ways'].append(390061009)
     if east:
-        spec['stations'].append(json.loads((ROOT/'sources/metro/east.json').read_text()))
+        spec['stations'].append(json.loads((ROOT/'compiler/sources/metro/east.json').read_text()))
     if daylight:
         from . import metro_daylight
-        extra = json.loads((ROOT/'sources/metro/daylight.json').read_text())
+        extra = json.loads((ROOT/'compiler/sources/metro/daylight.json').read_text())
         spec['stations'].append(extra['station'])
         for i, track in enumerate(spec['tracks']):
             outside = track['surface'] = extra['ways'][i]
             track['ways'] = outside+track['ways'] if i else track['ways']+outside
     if kulosaari:
         from . import metro_kulosaari
-        island = json.loads((ROOT/'sources/metro/kulosaari.json').read_text())
+        island = json.loads((ROOT/'compiler/sources/metro/kulosaari.json').read_text())
         spec['stations'].append(island['station'])
         for i, track in enumerate(spec['tracks']):
             added = island['ways'][i]

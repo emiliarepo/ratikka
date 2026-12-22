@@ -19,8 +19,8 @@ def run(browser, url, touch):
         return draw.call(this,image,...args)
       }
       const [{file},{routesFrom},{dutyRoutes,DutyTable},{Session},{Ground},{fitBridges,section},{Pages}] =
-        await Promise.all(['core/files','core/route','core/duties','core/session','core/spatial',
-          'bridges/index','ui/pages'].map(p=>import('/'+p+'.js')))
+        await Promise.all(['town/ground/files','core/route','travel/duties','travel/session','town/ground/spatial',
+          'town/bridges/index','ui/pages'].map(p=>import('/'+p+'.js')))
       const [meta,paths,network,timetable]=await Promise.all(
         ['city.json','paths.rc','network.rc','timetable.rc'].map(file))
       paths.bridges=fitBridges(paths.bridges,paths.routes)
@@ -61,8 +61,8 @@ def run(browser, url, touch):
         assert not any(sizes['hidden'])
         # Check the rendered winding rule independently of the lookup used by taps.
         page.evaluate("""async()=>{
-          const {coverage}=await import('/kartta/atlas.js')
-          const {SIZE,cellKey}=await import('/core/spatial.js')
+          const {coverage}=await import('/ui/map/atlas.js')
+          const {SIZE,cellKey}=await import('/town/ground/spatial.js')
           const c=document.createElement('canvas').getContext('2d')
           const screen=(x,z)=>[x*.07+95,z*.07+113]
           for(const keys of [pages.stage.meta.cells,
@@ -79,7 +79,7 @@ def run(browser, url, touch):
         # Tap just inside a missing tile adjacent to installed ground. A raw pin
         # there must not trigger a landing probe or a stale navigation action.
         gap = page.evaluate("""async()=>{
-          const {SIZE}=await import('/core/spatial.js')
+          const {SIZE}=await import('/town/ground/spatial.js')
           const cells=pages.g.ground.keys
           for(const key of cells){
             const [x,z]=key.split('_').map(Number)

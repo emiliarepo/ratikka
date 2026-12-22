@@ -16,7 +16,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from sources.hsl.convert import rows
+from compiler.sources.hsl.convert import rows
 from . import rata, rail_berths, ring_rail
 from .geo import pack
 from .sharing import compile_spans

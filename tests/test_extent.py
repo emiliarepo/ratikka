@@ -6,7 +6,7 @@ import rasterio
 import shapely as sh
 from shapely.geometry import mapping, shape
 
-from sources.extent.build import (CACHE, OUT, bounds, buildings, coverage, digest, terrain, water)
+from compiler.sources.extent.build import (CACHE, OUT, bounds, buildings, coverage, digest, terrain, water)
 
 
 def test_negative_tiles_share_exact_edges():
@@ -64,7 +64,7 @@ def test_terrain_retains_zeroes_and_rejects_uncovered_pixels(tmp_path):
         terrain(sh.box(0,1,3,3),[],city,tmp_path/'gap')
 
 
-@pytest.mark.skipif(not (OUT/'manifest.json').exists(),reason='Run sources/extent/build.py first')
+@pytest.mark.skipif(not (OUT/'manifest.json').exists(),reason='Run compiler/sources/extent/build.py first')
 def test_real_assembly():
     manifest = json.loads((OUT/'manifest.json').read_bytes())
     for name,sha in manifest['outputs'].items():
@@ -90,7 +90,7 @@ def test_real_assembly():
 
 
 def test_preserve_surface_buildings_and_exclude_garages_below_the_street():
-    from sources.extent.build import below_street, osm_properties
+    from compiler.sources.extent.build import below_street, osm_properties
     for key in ('historic','heritage','start_date','min_height','building:min_level','building:part','bridge','tunnel'):
         assert osm_properties({'building':'apartments',key:'1'})[key]=='1'
     for use in ('garage', 'yes'):
@@ -110,7 +110,7 @@ def test_preserve_surface_buildings_and_exclude_garages_below_the_street():
 
 
 def test_verify_required_bytes_independently_of_ground_inventory(tmp_path):
-    from sources.extent.build import verify_base
+    from compiler.sources.extent.build import verify_base
     sheet = tmp_path/'sheet.tif'
     sheet.write_bytes(b'checked terrain')
     pins = {sheet.name:digest(sheet)}
@@ -134,7 +134,7 @@ def test_western_extension_retains_existing_edges_and_includes_terminal_tracks()
 
 
 def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
-    from sources.extent import build
+    from compiler.sources.extent import build
     monkeypatch.setattr(build,'PINS',{'nls/L4131.tif':'unused'})
     monkeypatch.setattr(build,'__file__',str(tmp_path/'build.py'))
     (tmp_path/'sheets.sha256').write_text('')
@@ -154,7 +154,7 @@ def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
 
 
 def test_regional_margin_around_metro_and_ring_rail():
-    from sources.extent.build import REGIONAL_INNER, T
+    from compiler.sources.extent.build import REGIONAL_INNER, T
     left, top, right, bottom = (i*T for i in REGIONAL_INNER)
     # Extremes of both rail walks and the eastern and western Metro supplements.
     # Kauklahti station on the coast line is the furthest west.
@@ -163,7 +163,7 @@ def test_regional_margin_around_metro_and_ring_rail():
 
 
 def test_trains_run_out_of_sight_past_the_edge():
-    from sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES, T
+    from compiler.sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES, T
     # The client draws a train up to 520 m away, and it is gone 38 m before its track ends.
     assert (REGIONAL_INNER[0]-REGIONAL_TILES[0])*T >= 520+38
     assert (REGIONAL_INNER[1]-REGIONAL_TILES[1])*T >= 520+38
@@ -177,7 +177,7 @@ def test_trains_run_out_of_sight_past_the_edge():
 
 
 def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
-    from sources.extent import build
+    from compiler.sources.extent import build
     monkeypatch.setattr(build, 'PINS', {})
     monkeypatch.setattr(build, '__file__', str(tmp_path/'build.py'))
     (tmp_path/'sheets.sha256').write_text('')
@@ -205,7 +205,7 @@ def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
 
 def test_second_extract_completes_ways_cut_at_the_edge(tmp_path):
     import osmium
-    from sources.extent.build import merge
+    from compiler.sources.extent.build import merge
     header = '<osm version="0.6">'
     node = '<node id="{0}" version="1" lat="60.1" lon="24.{0}"/>'
     way = '<way id="7" version="1"><nd ref="1"/><nd ref="2"/><tag k="highway" v="path"/></way>'

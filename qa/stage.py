@@ -67,10 +67,10 @@ CAMERAS={
 }
 INIT="""async()=>{
   const T=await import('three')
-  const {createSky}=await import('./view/weather.js')
-  const {CityView}=await import('./view/city.js')
-  const {fitBridges}=await import('./bridges/index.js')
-  const {file}=await import('./core/files.js')
+  const {createSky}=await import('./render/weather.js')
+  const {CityView}=await import('./scene/city.js')
+  const {fitBridges}=await import('./town/bridges/index.js')
+  const {file}=await import('./town/ground/files.js')
   const {routesFrom}=await import('./core/route.js')
   const [meta,paths,horizon]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')

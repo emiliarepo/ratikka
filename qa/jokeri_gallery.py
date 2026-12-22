@@ -35,7 +35,7 @@ TAKE = """async ([name,site,key,view,hz])=>{
     point={x:px,z:pz}
     target={x,z}
   }else{
-    const {street,onStage}=await import('/hetki/street.js')
+    const {street,onStage}=await import('/life/encounters/street.js')
     const scene=street.find(a=>a.cast[0][0]===name)
     const d=s.paths.platforms.find(k=>k.code===scene.code)
     settings.season=scene.season??'summer'
@@ -105,7 +105,7 @@ def audit():
     skyline = load('horizon')['skyline']
     sites = json.loads(subprocess.check_output([
         'node', '--input-type=module', '-e',
-        "import {sites} from './web/landmarks/jokeri/sites.js'; console.log(JSON.stringify(sites))"
+        "import {sites} from './web/town/landmarks/jokeri/sites.js'; console.log(JSON.stringify(sites))"
     ], cwd=ROOT))
     for name, (cell, _, _) in SITES.items():
         site = sites[name]

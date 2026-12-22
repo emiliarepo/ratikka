@@ -1,5 +1,5 @@
 """Tests for Väylävirasto maritime navigation mark normalization."""
-from sources.hri.maritime import classify_mark, normalize_maritime_collection
+from compiler.sources.hri.maritime import classify_mark, normalize_maritime_collection
 
 
 def test_classify_mark_categories():

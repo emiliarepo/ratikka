@@ -90,7 +90,7 @@ def test_wings_on_both_heads_only_at_grade():
 
 
 def terrain_gap(grid, xy, y, step):
-    """Match the two indexed triangles of web/view/terrain.js at either LOD."""
+    """Match the two indexed triangles of web/town/ground/terrain.js at either LOD."""
     x,z = ((xy-[X0,Z0])/step).T
     i,k = x.astype(int),z.astype(int)
     a,b = x-i,z-k
