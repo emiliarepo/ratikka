@@ -51,4 +51,3 @@ export function bird(part:Part,species:'pigeon'|'seagull',size=1){
     for(const [i,s] of sides.entries())wings[i](hull,undefined,s*wide,root,fore,.1*Math.cos(clock*13),0,s*flap)
   }
 }
-
