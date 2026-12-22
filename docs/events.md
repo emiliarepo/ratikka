@@ -37,6 +37,8 @@ These scenes have a beginning and an ending, and the cast notices you. They star
 | Pukinmäki, by the station | All year, 15–23 | Two strangers in headphones dance a tango, then go back to waiting. |
 | Soukka, on the grass | All year, 08–21 | Two people under a canoe look for the sea. They may ask you the way. |
 | Malminkartano, by the station | All year, 07–18 | A commuter has an orienteering control on their back, and the runners have noticed. |
+| Kontula, by the station | Spring, 10–22 | Students wash, measure and cap their monument for Vappu. Don’t lean on it. |
+| Mellunmäki, by the station | Autumn, 07–19 | Two mushroom pickers have found nothing at all. Walk up and ask. |
 
 ## Ticket inspectors
 
