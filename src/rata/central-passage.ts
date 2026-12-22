@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Batch} from '../view/mesh.js'
 import {accessDeck} from './access.js'
@@ -134,11 +135,6 @@ export function centralPassage(root:Group,m:Batch){
       return {x,z,y:floor,kind:'passage',id:'w16759161',blocked:false,object:yard}
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x> -200||x+size< -325||z> -270||z+size< -370))return ''
-    return `{vec2 d=worldPos.xz+vec2(200.,100.);
-      float u=dot(d,vec2(${c},-${s})),v=dot(d,vec2(${s},${c}));
-      if(${centralWells.map(({l,r,n,b})=>`(u>${l.toFixed(3)}&&u<${r.toFixed(3)}&&v>${n.toFixed(3)}&&v<${b.toFixed(3)})`).join('||')})discard;}`
-  }
-  return {surface,cut,lifts}
+  const cuts=centralWells.map(({l,r,n,b}):Cut=>({p:yard,s:[-b,-n],r:[l,r]}))
+  return {surface,cuts,lifts}
 }
