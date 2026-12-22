@@ -19,7 +19,7 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
   const box=(u:number,v:number,pad=0)=>Math.abs(u-u0)<width+pad&&Math.abs(v-v0)<depth+pad
   const group=new Group(),cab=new Group(),free:(()=>void)[]=[]
   group.name=partner?'Kamppi D · west car · E ↔ K ↔ M':'Kamppi D · KP-030-H H72153 · E ↔ K ↔ M';cab.name=partner?'West cabin':'H72153 actual moving cabin';group.add(cab)
-  const lift=servedLift([eastLevel,eastPlatform],0,18.8,eastLiftK)
+  const lift=servedLift([eastLevel,eastPlatform],0,18.8,{y:eastLiftK,names:['level E','Metro','level K']})
   const local=([u,y,v]:Point)=>narinkkaWorld([u0+u,y,v0+v])
   const C=new Batch(local),D=new Batch(narinkkaWorld)
   C.box(0,-.074,0,2*width,.074,2*depth,0x777b78)
@@ -160,7 +160,7 @@ export function createNarinkkaMetroLift(u0=eastLiftU){
       const old=box(u,v),next=box(w,t)
       if(!old&&!next)return false
       const f=levelAt(y),q=lift.state()
-      const open=f!==undefined&&q.level===f&&q.phase==='ready'&&Math.abs(y-q.y)<.1
+      const open=f!==undefined&&q.level===f&&q.doors[f]===1&&Math.abs(y-q.y)<.1
       if(old&&next){
         if(!cabin(u,y,v)||Math.abs(w-u0)>width-body)return true
         if(Math.abs(t-v0)<=depth-body)return false

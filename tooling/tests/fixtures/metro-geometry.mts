@@ -79,7 +79,7 @@ export function approach({point:[x,,z],outward:a}:StreetThreshold,d:number,v=0):
   return [x+d*Math.sin(a)+v*Math.cos(a),z-d*Math.cos(a)+v*Math.sin(a)]
 }
 
-// Three-stop lifts loop on one key. A ride names both floors, so a reversed
+// Pressed once, a three-stop lift takes the next floor. A ride names both floors, so a reversed
 // path rides back.
 export type Ride={between:readonly [number,number]}
 export const rideLift=(...between:[number,number]):Ride=>({between})
@@ -157,7 +157,7 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
     function rideBetween({between:[a,b]}:Ride){
       const near=(y:number)=>Math.abs(person.y-y)<.05
       assert.ok(near(a)!==near(b),'Lift ride between '+a+' and '+b+' starts at '+person.y)
-      const to=near(a)?b:a,ready=()=>!!j.mappedWalk?.contact?.interaction?.(at())
+      const to=near(a)?b:a,ready=()=>/^(?!Change )/.test(j.mappedWalk?.contact?.interaction?.(at())?.label??'Change ')
       for(let press=0;press<2&&!near(to);press++){
         lift(1)
         let i=0
