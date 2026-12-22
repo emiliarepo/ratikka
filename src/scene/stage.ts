@@ -53,7 +53,7 @@ import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../town/ground/files.js'
 import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../travel/session.js'
-import {timetabled} from '../stations/rail/departures.js'
+import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {routesFrom,mod} from '../core/route.js'
@@ -506,7 +506,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
-  city.rata?.showDepartures(timetabled(table))
+  function showDepartures(source:Departures){
+    city.rata?.showDepartures(source)
+    city.terminus.showDepartures(routes,source)
+  }
+  showDepartures(timetabled(table))
   const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const upright=posts(track.poleMap,track.furniture)
@@ -1017,7 +1021,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,
-    metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    showDepartures,metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

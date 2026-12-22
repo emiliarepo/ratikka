@@ -281,7 +281,7 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 - **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.
 - **Helsinki.** A train comes in 60 to 150 seconds early, when the one before is far enough, and waits. It goes on as the first train with the same vehicles, or stands up to 15 minutes before it goes to the depot. Two trains that leave as one are one train.
 - **Night trains** stand about 35 minutes at the car loading station beside Pasila with their doors shut. They cross the track into Helsinki on the way there, so they leave Pasila between the trains that come in.
-- **Passing.** Nobody can board, and no list or board shows them yet.
+- **Passing.** Nobody can board, and the lists of the game leave them out. The signs at Helsinki, Pasila and Tikkurila show them with their name and town.
 
 ### Compiler
 
