@@ -7,7 +7,9 @@ import type {Part} from '../life/kit.js'
 
 export type {Spot} from '../life/index.js'
 /** A person in the scene's own frame. Metres and radians, facing negative z at yaw 0. */
-export interface Figure extends Pick<StreetPerson,'hands'|'look'|'bow'|'officer'|'robe'|'wears'|'pose'> {x:number;z:number;yaw:number;speed?:number}
+export interface Figure extends Pick<StreetPerson,'hands'|'look'|'bow'|'officer'|'robe'|'wears'|'pose'> {x:number;z:number;yaw:number;speed?:number
+  /** How far above the ground the feet are. */
+  up?:number}
 export interface Take {
   /** Seconds since the player came close enough. Stays at 0 in the opening picture. */
   readonly t:number

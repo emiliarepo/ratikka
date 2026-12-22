@@ -1,5 +1,6 @@
 import {BufferGeometry,Float32BufferAttribute,type Matrix4} from 'three'
 import {sides,transform,V,type Part} from '../life/kit.js'
+import {wildlife} from '../wildlife/models.js'
 
 /** A plain ten-litre bucket that hangs from the middle of its handle. */
 export const bucketPart=(part:Part,count:number)=>part(count,({rod,tube})=>{
@@ -12,36 +13,42 @@ export const bucketPart=(part:Part,count:number)=>part(count,({rod,tube})=>{
   tube(0x2f9e5b,0,-.09,0,.14,.01,14)
 })
 
-export interface Plumage {body:number;back:number;tip:number;beak:number;legs:number;size:number}
-export const pigeon:Plumage={body:0x8992aa,back:0x6f7a92,tip:0x39404f,beak:0xefaa60,legs:0xcb624b,size:1}
-export const gull:Plumage={body:0xf6f7f5,back:0x9caab9,tip:0x23272d,beak:0xf2bd26,legs:0xd99585,size:1.75}
-/** A bird that faces negative z. Wings fold at flap 0 and beat with the clock above it. */
-export function bird(part:Part,{body,back,tip,beak,legs,size}:Plumage){
-  const trunk=part(1,({ball,box})=>{
-    for(const s of sides){
-      box(legs,s*.03,.03,0,.012,.07,.012)
-      box(legs,s*.03,.005,-.02,.03,.01,.05)
-    }
-    ball(body,0,.12,0,.07,.07,.13,.2)
-    ball(back,0,.145,.03,.062,.052,.115,.2)
-    box(tip,0,.105,.17,.07,.014,.1,.15)
-    ball(body,0,.2,-.09,.036,.07,.04,-.25)
-    ball(body,0,.26,-.105,.042,.04,.045)
-    box(beak,0,.252,-.16,.018,.018,.05)
-    for(const s of sides)ball(0x22262c,s*.036,.268,-.12,.007,.008,.007)
-  })
-  const wing=part(2,({box})=>{
-    box(back,.1,0,0,.2,.014,.11)
-    box(tip,.235,0,.015,.1,.012,.08,0,-.25)
-  })
-  return (parent:Matrix4,x:number,y:number,z:number,yaw:number,flap:number,clock:number,pitch=0)=>{
-    const at=transform(transform(parent,x,y,z,0,yaw),0,0,0,pitch,0,0,size,size,size)
-    trunk(at)
-    for(const s of sides){
-      const beat=flap*(.75*Math.sin(clock*22)+.15)
-      if(flap>.02)wing(at,undefined,s*.045,.155,-.02,0,s<0?Math.PI:0,beat,Math.max(.4,flap),1,1)
-      else wing(transform(at,s*.064,.15,-.07,0,-1.5+s*.05),undefined,0,0,0,-s*1.2,0,-.1,.85,1,1)
-    }
+export interface Flight {
+  /** 0 on the ground, 1 in the air. */
+  fly?:number
+  /** 0 to 1: how far the beak has gone down to the ground. */
+  peck?:number
+  /** Seconds of walking, for the legs. Leave out when it stands. */
+  walk?:number
+  clock:number
+}
+/** One of the city's own birds, acting on cue. It faces negative z. */
+export function bird(part:Part,species:'pigeon'|'seagull',size=1){
+  const joints=new Map(wildlife[species].rig().parts.map(p=>[p.name,p]))
+  const joint=(name:string)=>{
+    const p=joints.get(name)
+    if(!p)throw Error(`A ${species} has no ${name}`)
+    return p
+  }
+  const solid=(...names:[string,number,number,number][])=>part(1,({add})=>{for(const [name,...at] of names)add(joint(name).geometry,undefined,...at)})
+  const [,neck,front]=joint('head').pivot,[hip,high,back]=joint('legR').pivot,[wide,root,fore]=joint('flightR').pivot
+  const trunk=solid(['body',0,0,0])
+  const folded=solid(['wingL',...joint('wingL').pivot],['wingR',...joint('wingR').pivot])
+  const head=solid(['head',0,0,0],['face',...joint('face').pivot])
+  const leg=solid(['legR',0,0,0],['footR',...joint('footR').pivot])
+  const wings=[solid(['flightL',0,0,0]),solid(['flightR',0,0,0])]
+  return (parent:Matrix4,x:number,y:number,z:number,yaw:number,{fly=0,peck=0,walk,clock}:Flight)=>{
+    // The models look the other way.
+    const at=transform(transform(parent,x,y,z,0,yaw+Math.PI),0,0,0,0,0,0,size,size,size)
+    const trot=walk===undefined?0:Math.sin(walk*11)
+    // Lean over the feet.
+    const hull=transform(transform(at,0,high,back,.6*peck),0,-high,-back)
+    trunk(hull)
+    head(hull,undefined,0,neck,front+Math.abs(trot)*.012,fly?.3:1.2*peck)
+    for(const s of sides)leg(at,undefined,s*hip,high,back,fly?1.39:.5*s*trot)
+    if(!fly){folded(hull);return}
+    const wave=Math.sin(clock*(species==='seagull'?13:26)),flap=(.11+wave*(species==='seagull'?.54:.87))*fly
+    for(const [i,s] of sides.entries())wings[i](hull,undefined,s*wide,root,fore,.1*Math.cos(clock*13),0,s*flap)
   }
 }
 
@@ -72,6 +79,6 @@ export function canoe(part:Part){
       const a=i/6-1,b=(i+1)/6-1
       rod(0x8a5a34,new V(s*wide(a),top(a),a*2.3),new V(s*wide(b),top(b),b*2.3),.014,.014,5)
     }
-    for(const z of [-1.05,0,1.05])box(0x8a5a34,0,.33,z,2*wide(z/2.3)-.04,.02,z?.16:.05)
+    for(const z of [-.95,0,.95])box(0x8a5a34,0,z?.38:.33,z,2*wide(z/2.3)-.04,.02,z?.16:.05)
   },'paint')
 }

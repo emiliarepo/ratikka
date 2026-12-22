@@ -1,6 +1,6 @@
 import {mix,smooth} from '../core/route.js'
 import {sides,transform,V} from '../life/kit.js'
-import {bird,gull} from './props.js'
+import {bird} from './props.js'
 import {beat,blend,Mover,towards,type Scene,type Spot} from './staging.js'
 
 const COUNTER=-.4,NEXT=1.25
@@ -23,10 +23,10 @@ export const lokki:Scene={
       for(const [i,c] of [0xfff1c9,0x7a4a2f,0xf09ab0].entries())rod(c,new V(-.35+i*.24,1.02,.1),new V(-.35+i*.24,1.05,.1),.09,.09,12)
     })
     const cone=part(1,({rod,ball})=>{
-      rod(0xd69a4e,new V(0,-.13,0),new V(0,.02,0),.006,.036)
-      ball(0xfff4d2,0,.05,0,.045,.045,.045)
+      rod(0xd69a4e,new V(0,-.15,0),new V(0,.02,0),.007,.044)
+      ball(0xfff4d2,0,.055,0,.056,.056,.056)
     })
-    const draw=bird(part,gull)
+    const draw=bird(part,'seagull',1.2)
     const buyer=new Mover(0,COUNTER,0),thief=new Mover(.05,NEXT,0)
     return ({t,dt,clock,base,player,floor,cast,say})=>{
       if(t>2)say('Yksi vanilja, kiitos. · One vanilla, please.')
@@ -61,7 +61,7 @@ export const lokki:Scene={
       cast(1,{x:0,z:-2.35,yaw:Math.PI,pose:'stand',hands:serving?{right:blend([.2,1.1,-.25],[-.08,1.14,-.62],paid)}:undefined,
         look:[0,t>24?-.35*beat(t,24,99):0]})
       cart(base,undefined,0,floor(0,-1.4),-1.45)
-      let x=thief.x,z=thief.z,y=0,yaw=thief.yaw,pitch=0
+      let x=thief.x,z=thief.z,y=0,yaw=thief.yaw,peck=0
       if(flight<=.43&&flight>0){
         const f=smooth(flight/.43)
         x=mix(.05,.62,f);z=mix(NEXT,COUNTER+.12,f);y=1.02*f;yaw=-.1*f
@@ -69,10 +69,10 @@ export const lokki:Scene={
         const f=(flight-.43)/.57
         x=mix(.62,2.5,f);z=mix(COUNTER+.12,1.7,f);y=1.02*(1-f)+.7*Math.sin(Math.PI*f)*(1-f*.4);yaw=towards(.62,COUNTER,2.5,1.7)
         if(!flying&&t<10.4){thief.x=2.5;thief.z=1.7;thief.yaw=yaw}
-      }else pitch=-.12*Math.max(0,Math.sin(clock*1.3))
+      }else if(!took)peck=.3*Math.max(0,Math.sin(clock*1.3)-.6)
       const ground=floor(x,z)
-      draw(base,x,ground+y,z,yaw,flying?1:0,clock,pitch)
-      if(took)cone(transform(base,x,ground+y,z,0,yaw),undefined,0,.44,-.33,0,0,1.2)
+      draw(base,x,ground+y,z,yaw,{fly:flying?1:0,peck,walk:!flying&&thief.speed>.1?clock:undefined,clock})
+      if(took)cone(transform(base,x,ground+y,z,0,yaw),undefined,0,.385,-.32,0,0,1.2)
       else if(t>3.9)cone(transform(base,buyer.x,floor(buyer.x,buyer.z),buyer.z,0,buyer.yaw),undefined,held[0],held[1]+.1,held[2]-.02)
     }
   }

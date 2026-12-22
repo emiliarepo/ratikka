@@ -111,7 +111,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
         }else if(player&&Math.hypot(x-player.x,z-player.z)<.45)return
         const p=world(x,z),hit=ground.surface(p.x,p.z,y)
         if(hit.blocked||now.people?.some(o=>(o.id<FIRST||o.id>FIRST+99)&&Math.abs(o.y-hit.y)<2&&o.id!==98231&&(o.x-p.x)**2+(o.z-p.z)**2<.25))return
-        guests.push({...f,id:FIRST+n,x:p.x,y:hit.y,z:p.z,yaw:scene.yaw+f.yaw,speed:f.speed??0})
+        guests.push({...f,id:FIRST+n,x:p.x,y:hit.y+(f.up??0),z:p.z,yaw:scene.yaw+f.yaw,speed:f.speed??0})
       },
       say(line){
         if(said.has(line))return
