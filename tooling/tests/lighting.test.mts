@@ -209,3 +209,34 @@ test('the sea follows distant cameras on its fixed world grid within one weather
     assert.equal(sky.water.position.y,.2)
   }
 })
+
+test('the glow outlasts sunset by 40 minutes, then full night is as dark as before',()=>{
+  const warmth=()=>u.horizon.value.r-u.horizon.value.b
+  // The autumn sun sets a little before 19:00.
+  let set=17
+  while(sunPosition(set,'autumn').y>0)set+=1/60
+  const at=(minutes:number)=>{sample({...day,season:'autumn',hour:set+minutes/60},post);return [u.amber.value,warmth(),u.night.value]}
+  const [amber,,early]=at(4),[later]=at(25)
+  assert.ok(amber>.9&&later>amber*.6,`${amber} falls to ${later}`)
+  assert.ok(at(40)[0]>.3&&at(40)[1]>.02)
+  assert.ok(at(90)[0]===0&&at(90)[1]<0)
+  // Lamps and windows read night, which keeps its curve.
+  const smooth=(x:number)=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t)}
+  assert.ok(Math.abs(early-(1-smooth((sunPosition(set+4/60,'autumn').y+.16)/.27)))<1e-3)
+  for(const season of ['autumn','winter'] as const){
+    sample({...day,season,hour:23.5},post)
+    assert.equal(u.skyTop.value.getHex(),0x091426)
+  }
+  // The short summer night stays as dark as its lamps ask for.
+  sample({...day,hour:0},post)
+  const midnight=u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b
+  sample({...day,hour:22.7},post)
+  assert.ok(midnight<.7*(u.skyTop.value.r+u.skyTop.value.g+u.skyTop.value.b))
+})
+
+test('dusk adds no glow under rain, cloud or snow',()=>{
+  for(const weather of ['overcast','rain','snow'] as const){
+    sample({...day,season:'autumn',weather,hour:19.3},post)
+    assert.ok(u.amber.value<.05&&u.horizon.value.r<=u.horizon.value.b)
+  }
+})

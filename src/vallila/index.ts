@@ -103,7 +103,7 @@ function paving(root:Object3D,d:SceneDeck){
   const mesh=root.getObjectByName('deck '+d.name)
   if(!(mesh instanceof Mesh))return
   const {lane,color}=mesh.geometry.attributes
-  const swatches=new Map([[1,new Color(0x819353)],[23,new Color(0x92918e)],[24,new Color(0x808183)]])
+  const swatches=new Map([[1,new Color(0x819353)],[23,new Color(0x92918e)],[24,new Color(0x84827f)]])
   for(let i=0;i<lane.count;i++){
     const c=swatches.get(lane.getZ(i))
     if(c)color.setXYZ(i,c.r,c.g,c.b)
