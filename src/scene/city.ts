@@ -44,7 +44,7 @@ import {createAteneum} from '../town/landmarks/ateneum/index.js'
 import {createTori} from '../town/landmarks/tori/index.js'
 import {createYliopisto} from '../town/landmarks/yliopisto/index.js'
 import * as T from 'three'
-import {centralTrains,createTerminus} from './central-station.js'
+import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {terrainKit} from '../town/ground/terrain.js'
@@ -109,7 +109,8 @@ type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
-type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number}
+type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
+  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number}|null}
 type Active={
   tile:Tile
   level:Quality
@@ -303,7 +304,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,parts.has('central-hall'),centralTrains(paths.routes))
+    this.terminus=createTerminus(paths.yard,quality,mobile,parts.has('central-hall'),centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
