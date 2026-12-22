@@ -28,8 +28,9 @@ def test_heal_orphan_specks_dissolves_isolated_curb_and_cycle_but_keeps_strips()
 
 def test_slanting_kerb_keeps_cells_that_lie_apart() -> None:
     g = np.full((20, 20), ROAD, dtype=np.uint8)
-    g[:, 14:] = PAVE
     line = [(2, 2), (3, 3), (3, 4), (5, 6), (7, 9), (9, 12)]
+    for r, c in line:
+        g[:r+1, c:] = PAVE
     for r, c in line:
         g[r, c] = CURB
     g[16, 4] = CURB
@@ -39,6 +40,13 @@ def test_slanting_kerb_keeps_cells_that_lie_apart() -> None:
     assert all(healed[r, c] == CURB for r, c in line)
     assert healed[16, 4] == healed[16, 10] == healed[17, 11] == ROAD
     assert (healed != g).sum() == 3
+
+
+def test_kerb_through_one_material_leaves_no_dots() -> None:
+    g = np.full((20, 20), GRASS, dtype=np.uint8)
+    for r in range(2, 18, 3):
+        g[r, r//2+3] = CURB
+    assert (heal_orphan_specks(g) == GRASS).all()
 
 
 def test_heal_slivers_and_orphan_specks_compose_cleanly() -> None:
