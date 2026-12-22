@@ -177,3 +177,15 @@ def test_a_path_along_a_ragged_edge_never_sinks_below_the_cut(lay):
     cut = np.interp(AXIS, [-1, 1], [14., 24.])[:, None]
     h, _ = lay(np.where(AXIS < -4, cut, climb), way('path', [(-40, 0), (30, 0)], highway='footway'))
     assert h[R, 10:44].min() > 13.6
+
+
+def test_a_street_runs_straight_on_to_its_bridge(lay):
+    # The survey smears the edge of the cut over five metres of the street.
+    ground = np.interp(AXIS, [0, 5], [4., 10.])
+    bridge = way('bridge', [(-30, 0), (0, 0)], highway='residential', bridge='yes', layer='1')
+    h, _ = lay(ground, way('street', [(0, 0), (46, 0)], highway='residential'), bridge)
+    assert at(h, 1, 0) == pytest.approx(10, abs=.3)
+    assert at(h, 20, 0) == pytest.approx(10, abs=.05)
+    # A path that passes below the end of the bridge stays down.
+    h, _ = lay(ground, bridge, way('path', [(-3, -40), (-3, 40)], highway='footway'))
+    assert at(h, -3, 0) == pytest.approx(4, abs=.05)

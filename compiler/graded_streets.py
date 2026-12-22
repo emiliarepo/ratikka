@@ -42,6 +42,7 @@ CLIFF = 1.3   # Rise within VERGE that can be a wall or a rock face
 SHEER = 1.2   # and the rise within one metre that makes it one
 TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
+ABUTMENT = 4.  # Before a bridge the survey can show its smeared edge this far
 TRACK = 2.8   # Ground this close to a railway track never rises
 TRAM = 1.9    # nor over a tram track this close
 WET = .26
@@ -171,9 +172,19 @@ class Sections:
         """The survey shows the bridge, not the street below it. Such a street runs on between the two sides.
 
         A walkway that follows the street overhead for a block is no reason to give up the survey."""
+        self.tip = np.zeros(len(self.p), bool)
         over = [f for f in ways if f.get('bridge') not in (None, 'no') and (f.get('highway') or f.get('railway'))
                 and f.g.geom_type == 'LineString']
         if over:
+            # The survey smears the edge that a bridge rests on. Its street runs straight on to it.
+            tips = [f.g.coords[k] for f in over if f.get('highway') for k in (0, -1)]
+            turn = self.chain[1:] != self.chain[:-1]
+            for loose in (np.flatnonzero(np.r_[True, turn]), np.flatnonzero(np.r_[turn, True])):
+                loose = loose[cKDTree(np.array(tips or [(1e9, 1e9)])).query(self.p[loose])[0] < .02]
+                at = np.full(self.chain[-1]+1, np.inf)
+                at[self.chain[loose]] = self.along[loose]
+                self.tip |= np.abs(self.along-at[self.chain]) < ABUTMENT
+            self.weight[self.tip] = 0
             decks = [f.g.buffer(width(f, f.get('highway') or 'footway')/2+2.5, cap_style='flat') for f in over]
             hit, deck = sh.STRtree(decks).query(sh.points(self.p), predicate='intersects')
             lines = np.array([f.g for f in over])[deck]
@@ -219,7 +230,7 @@ class Sections:
             d, i = r.tree.query(self.p, distance_upper_bound=12)
             near = np.flatnonzero(d < 12)
             y = r.h[i[near]]-.035
-            ok = np.abs(y-self.level[near]) < 1.2
+            ok = (np.abs(y-self.level[near]) < 1.2) & ~self.tip[near]
             near, y = near[ok], y[ok]
             pull = np.clip((12-d[near])/7, 0, 1)
             self.level[near] += (y-self.level[near])*pull

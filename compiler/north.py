@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, minimum_filter1d
-from shapely import LineString, Point
+from shapely import LineString, Point, STRtree
 from shapely.ops import substring
 
 from . import nihti
@@ -250,6 +250,24 @@ def bridge_mask(bridges,route):
     return on
 
 
+def approaches(ways,routes):
+    """Streets that lead onto a bridge over a tram line, as far as the bed beside the track reaches."""
+    from .layout import width
+    lines=STRtree([r.line for r in routes])
+    out=[]
+    for f in ways:
+        if f.get('bridge') in (None,'no') or not f.get('highway') or f.g.geom_type!='LineString':continue
+        if not len(lines.query(f.g,predicate='intersects')):continue
+        for end in (f.g.coords[0],f.g.coords[-1]):
+            p=Point(end)
+            for o in ways.near(p,.02):
+                if (o.get('highway') and o.get('bridge') in (None,'no') and o.get('tunnel') in (None,'no') and
+                        o.g.geom_type=='LineString' and min(p.distance(Point(o.g.coords[k])) for k in (0,-1))<.02):
+                    half=width(o,o.get('highway'))/2+1
+                    out.append(o.g.intersection(p.buffer(45)).buffer(half,cap_style='flat'))
+    return [g for g in out if not g.is_empty]
+
+
 def condition(land):
     """Blend the ground towards a single physical bed instead of stacking edits."""
     if len(land.routes)<3:return
@@ -300,6 +318,10 @@ def condition(land):
         if not b.get('ranges'):continue
         gap|=(sx>=b['s0']-1)&(sx<=b['s1']+1)&(other<19)
     cover[gap|land.water[z,x]]=0
+    # A street that climbs to a bridge over the line keeps its own level beside the track.
+    if getattr(land,'approaches',None):
+        up=stencil(land.approaches)[z,x].astype(bool)
+        cover[up&(dist>4.4)&(np.abs(h-y)>1.5)]=0
     land.h[z,x]=h+(y-.035-h)*cover
 
 

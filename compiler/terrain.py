@@ -206,6 +206,7 @@ class Land:
                 route.finish()
             jokeri_speeds.apply(self.jokeri)
             self.routes = (*self.routes,*self.jokeri.routes.values())
+        self.approaches = north.approaches(ways,self.routes)
         self.adjust()
 
     def height(self,xy):
