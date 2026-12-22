@@ -73,3 +73,20 @@ node --test tests/region-traffic.test.mjs
 node qa/road-ride.mjs web/city 12-0 60 --full --region
 node qa/flow-bench.mjs [scalar.wasm simd.wasm]
 ```
+
+## Cars on tram streets
+
+The interacting controller draws `cityCars`, 1.5 times the surveyed number of cars, on desktop.
+Phones and the Light setting keep the surveyed number. Trams keep their times at 1.5. The cost sets
+the limit, because each car checks its neighbours. Average milliseconds per 60 Hz frame at 17:30:
+
+| Cars | Mannerheimintie | Kallio |
+| --- | --- | --- |
+| 1 | 0.83 | 0.30 |
+| 1.5 | 1.16 | 0.56 |
+| 2 | 2.53 | 1.31 |
+| 2.5 | 4.02 | 1.96 |
+
+Each tick is the fastest of seven identical runs, on a computer busy with other work. The controller
+ticks ten times a second, so the cost falls on one frame in six: 6.3 ms there on Mannerheimintie,
+against 4.9 ms before. Its traffic does not change with the time of day.
