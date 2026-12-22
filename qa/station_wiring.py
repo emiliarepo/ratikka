@@ -77,7 +77,7 @@ RECORD = r"""async()=>{
     doors:s.streetAccess?.doors.map(d=>[d.station,d.entrance,d.label,d.surfaceKey,d.threshold,s.streetAccess.portals.canEnter(d.entrance)]),
     gates:s.sourceEast?.gates.map(d=>[d.station,d.entrance,d.threshold]),
     rooms:data.stations.map(st=>[st.id,j.hasRoom(st.id)]),
-    central:s.centralStreet?.doors.map(d=>d.entrance),tapiola:s.sourceTapiolaHDoor?.entrance,
+    joined:[...s.joinedDoors].map(d=>d.entrance),
     map:a.pages.map.metroApproaches??null}
   for(const station of data.stations){
     const pair=b.service.corridors.findIndex(p=>p[0].stations.some(st=>st.id===station.id))

@@ -66,6 +66,7 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
         const floor=fit.city.ground.surface(x,z,from[1])
         if(floor.kind==='helmakuja'&&!floor.blocked&&!floor.missing&&Math.abs(floor.y-from[1])<=.12)return floor.y
       },obstructed:(from,to)=>inside(to)&&portal.contact.floor(from,to[0],to[2])===undefined},
+      join:(scene:Scene,data:MetroData,city:CityH)=>attachTapiolaHStageOwner(portal,scene,data,city),
       update(){},dispose(){source.fit=undefined;group.removeFromParent()},
     }
     sources.set(portal,source)

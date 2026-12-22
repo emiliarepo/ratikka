@@ -262,6 +262,11 @@ def test_packed_gate_detects_uncut_duplicate_across_two_blocks_and_mirror_drift(
     sky['all'][0][8] = 'invalid'
     with pytest.raises(ValueError,match='Different skyline mesh'):
         measure(tiles,sky)
+    # Only a house from the finest model may look different from afar.
+    owner = next(f for f in (a,b) if f['id']==sky['all'][0][4])
+    owner['refined'] = True
+    del sky['all'][0][11:]
+    assert measure(tiles,sky)['valid']
 
 
 def test_hertsi_doorways_are_detail_only_and_exact():

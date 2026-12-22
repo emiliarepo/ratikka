@@ -87,8 +87,6 @@ type Paths={
 export interface CityFit extends StreetFit {
   /** Map buildings that a station draws itself. */
   shells?:readonly string[]
-  /** Replaces the packed file of a tile. */
-  tileBytes?:(key:string)=>ArrayBuffer|undefined
   /** Opens the walls of a landmark, once each time it is built. */
   fitLandmark?:(landmark:Landmark,group:T.Group)=>void
 }

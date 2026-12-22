@@ -7,7 +7,8 @@ import {TAPIOLA_GROUP} from './native-tapiola.js'
 import {kamppiWestPublic} from './native-kamppi-d.js'
 import {koivusaariPublic} from './native-koivusaari.js'
 import {ownsNativeStreetRenderer,stagedNativeStreetRenderer} from './native-renderer.js'
-import type {NativeStreetDoor} from './native-activation.js'
+import {disposeUnadmittedNativeStreet,type NativeStreetDoor} from './native-activation.js'
+import {KEILA_G,KEILANIEMI} from '../keilaniemi/geometry.js'
 import type {StreetPortals} from '../../parts/access/street-portal.js'
 
 export const westRooms=[
@@ -24,4 +25,11 @@ export function westRoomFit(registry:StreetPortals|undefined,scene:Scene,metro:M
   const check=mounted?ownsNativeStreetRenderer:stagedNativeStreetRenderer
   const exact=(d:NativeStreetDoor)=>d.renderer&&check(registry,scene,metro,leaves.find(p=>p.entrance===d.entrance),d.renderer)
   if(leaves.length===family.doors.length&&family.doors.every(exact))return leaves
+}
+
+/** Keilaniemi G leads through the passage of Line 15, so it cannot open without the other doors. */
+export function checkPassageOwner(reviewed:readonly NativeStreetDoor[],registry:StreetPortals|undefined,scene:Scene,metro:MetroData){
+  if(!reviewed.some(d=>d.entrance===KEILA_G)||westRoomFit(registry,scene,metro,KEILANIEMI,false))return
+  disposeUnadmittedNativeStreet(registry?.doors??[])
+  throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
 }
