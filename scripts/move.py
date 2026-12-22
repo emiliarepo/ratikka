@@ -2,11 +2,11 @@
 
     python3 scripts/move.py apply STAGE      # rename, rewrite, git add
     python3 scripts/move.py prove STAGE --before REV --after REV
+    python3 scripts/move.py carry            # move an open branch and merge main
 
 `apply` starts from the tables each time. A second run changes nothing, and `src` refuses one.
-After a conflict, take fresh main and run it again. For an open branch, run it
-on that branch, commit, then merge. It stops before touching a file when a path
-in code has no known new place. Paths in guides that match nothing are listed.
+After a conflict, take fresh main and run it again. It stops before touching a
+file when a path in code has no known new place. Paths in guides that match nothing are listed.
 
 `prove` builds both revisions apart from the working copy. Outside file names,
 module names and paths, every byte of emitted JavaScript and every node of a
@@ -16,6 +16,7 @@ then looks for old paths that stayed behind.
 import argparse
 import ast
 import bisect
+import contextlib
 import fnmatch
 import hashlib
 import io
@@ -27,9 +28,13 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tokenize
 
-ROOT = Path(__file__).resolve().parents[1]
+# The working copy you run it in, so a branch can use a newer copy of this script.
+ROOT = Path(subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], text=True).strip())
+# The last main before the moves.
+BEFORE = 'd363e795'
 
 # One rule per line: old, new. `x/` is a folder with everything below it, `*`
 # one name or part of one. The longest rule wins. `x/*/` covers folders only,
@@ -98,6 +103,7 @@ src/edges/                      src/town/ground/edges/
 src/finder/                     src/ui/finder/
 src/flora/                      src/town/flora/
 src/gamepad/                    src/ui/gamepad/
+src/gpu/                        src/render/gpu/
 src/haakon/                     src/town/places/haakon/
 src/hetki/                      src/life/encounters/
 src/interior/                   src/vehicles/saloon/
@@ -108,6 +114,7 @@ src/kanava/                     src/town/places/kanava/
 src/kansi/                      src/town/ground/decks/
 src/karhupuisto/                src/town/places/karhupuisto/
 src/kartta/                     src/ui/map/
+src/kaukojuna/                  src/vehicles/long-distance/
 src/kivitalo/                   src/town/buildings/stone/
 src/kohtaukset/                 src/life/sketches/
 src/lahijuna/                   src/vehicles/commuter/
@@ -210,8 +217,10 @@ src/view/clearance.ts           src/scene/clearance.ts
 src/view/decoration.ts          src/town/buildings/decoration.ts
 src/view/distant.ts             src/town/ground/distant.ts
 src/view/drawn.ts               src/render/drawn.ts
+src/view/facade.ts              src/town/buildings/facade.ts
 src/view/fleet.ts               src/scene/fleet.ts
 src/view/glide.ts               src/core/glide.ts
+src/view/ground.ts              src/town/ground/shader.ts
 src/view/halls.ts               src/town/buildings/halls.ts
 src/view/hanging-lamps.ts       src/town/streets/hanging-lamps.ts
 src/view/held.ts                src/render/held.ts
@@ -230,8 +239,10 @@ src/view/prime.ts               src/render/prime.ts
 src/view/recovery.ts            src/render/recovery.ts
 src/view/roof.ts                src/town/buildings/roof.ts
 src/view/scene-data.ts          src/scene/scene-data.ts
+src/view/sea.ts                 src/render/sea.ts
 src/view/shadows.ts             src/render/shadows.ts
 src/view/showers.ts             src/render/showers.ts
+src/view/sky.ts                 src/render/sky.ts
 src/view/snapshot.ts            src/ui/snapshot.ts
 src/view/stage.ts               src/scene/stage.ts
 src/view/street.ts              src/scene/street.ts
@@ -1049,6 +1060,61 @@ def prove(stage, before, after):
     return bool(faults)
 
 
+def settle(root):
+    """Commit every stage in this working copy as one step."""
+    start = git('rev-parse', 'HEAD', cwd=root).decode().strip()
+    for stage in STAGES:
+        print(f'{stage}: ', end='')
+        apply(stage, root)
+        git('commit', '-qm', f'chore: apply {stage}', cwd=root)
+    git('reset', '-q', '--soft', start, cwd=root)
+    git('commit', '-qm', 'chore: move the files of this branch to their new places', cwd=root)
+    return git('rev-parse', 'HEAD', cwd=root).decode().strip()
+
+
+def carry(before, after, root=ROOT):
+    """Move an open branch, then merge the main that has moved.
+
+    A plain merge would compare both moved sides with unmoved files and stop at
+    every import that sits beside a change. So the last main before the moves is
+    moved in the same way first, and serves as the common ancestor.
+    """
+    if git('status', '--porcelain', cwd=root).strip():
+        raise SystemExit('Commit or set aside your changes first.')
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', before, 'HEAD'], cwd=root).returncode:
+        raise SystemExit(f'Merge {before} first. It is the last main before the moves.')
+    if subprocess.run(['git', 'cat-file', '-e', f'{after}:src/scene/stage.ts'], cwd=root, stderr=subprocess.DEVNULL).returncode:
+        raise SystemExit(f'{after} has not moved yet.')
+    theirs = git('rev-parse', f'{after}^{{commit}}', cwd=root).decode().strip()
+    with tempfile.TemporaryDirectory() as folder:
+        place = Path(folder)/'before'
+        git('worktree', 'add', '-q', '--detach', str(place), before, cwd=root)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as known:
+                base = settle(place)
+        finally:
+            git('worktree', 'remove', '--force', str(place), cwd=root)
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        ours = settle(root)
+    # Leave out what main left behind too. Its own pull requests dealt with that.
+    left = set(re.findall('left    (.*?):.* (.*)', known.getvalue()))
+    for path, name in re.findall('left    (.*?):.* (.*)', said.getvalue()):
+        if (path, name) not in left:
+            print(f'Still names an old path: {path}, {name}')
+    done = subprocess.run(['git', 'merge-recursive', base, '--', ours, theirs], cwd=root, stdout=subprocess.PIPE, text=True)
+    if done.returncode > 1:
+        raise SystemExit(done.stdout)
+    inside = lambda name: root/git('rev-parse', '--git-path', name, cwd=root).decode().strip()
+    inside('MERGE_HEAD').write_text(theirs + '\n')
+    inside('MERGE_MSG').write_text(f'Merge {after} after the folder moves\n')
+    clashes = git('diff', '--name-only', '--diff-filter=U', cwd=root).decode().split()
+    if clashes:
+        print('Resolve these, then git add and git commit:', *clashes, sep='\n    ')
+        return True
+    git('commit', '-q', '--no-edit', cwd=root)
+    print(f'Merged {after} without conflicts.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -1058,9 +1124,14 @@ def main():
         if name == 'prove':
             command.add_argument('--before', required=True)
             command.add_argument('--after', required=True)
+    command = commands.add_parser('carry')
+    command.add_argument('--before', default=BEFORE, help='last main before the moves')
+    command.add_argument('--after', default='origin/main', help='main with all four moves')
     args = parser.parse_args()
     if args.command == 'apply':
         return apply(args.stage)
+    if args.command == 'carry':
+        return carry(args.before, args.after)
     return prove(args.stage, args.before, args.after)
 
 
