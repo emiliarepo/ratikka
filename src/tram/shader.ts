@@ -1,8 +1,8 @@
 import {DataTexture,DoubleSide,SRGBColorSpace,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
-import {Fn,If,abs,atan,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
-  normalize,positionGeometry,positionViewDirection,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
-import type {Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
+  normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {GlossMaterial,seen} from '../gpu/lit.js'
+import {glazing} from '../rainlight/shaders.js'
 import {ownNumber,ownTexture,ownTriple} from '../gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
@@ -16,10 +16,6 @@ blank.needsUpdate=true
 const atlas=ownTexture<TramMaterial>(blank,m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
-
-/** The height of the roofs that a pane mirrors, by bearing. Continuous all the way
- * round, so that reflections glide as the tram turns and do not snap. */
-export const roofline=(bearing:Node<'float'>)=>sin(bearing.mul(5)).mul(.032).add(cos(bearing.mul(11).add(1.3)).mul(.022)).add(sin(bearing.mul(19)).mul(.012)).add(.105)
 
 // Directional sky and distant roof silhouettes when the scene has no environment map.
 const glass=(stable:boolean)=>seen(sum=>{
@@ -39,14 +35,12 @@ const glass=(stable:boolean)=>seen(sum=>{
       sum.assign(vec3(.042,.061,.084).add(reflected.mul(daylight).mul(rim.mul(.42).add(.16))))
       return
     }
-    const roof=roofline(atan(ray.x,ray.z).toVar()).toVar()
-    const sky=mix(vec3(.015,.033,.052),vec3(.38,.57,.72),smoothstep(roof.sub(.055),roof.add(.055),ray.y))
-      .mul(one.sub(smoothstep(.15,.64,ray.y).mul(.55)))
-    sum.assign(min(sum,vec3(1.1)).mul(.16).add(sky.mul(daylight).mul(rim.mul(.52).add(.15))))
-    a.assign(min(.91,a.add(rim.mul(.52))))
+    // The street beside the nearest vehicle, or the sky.
+    sum.assign(min(sum,vec3(1.1)).mul(.16).add(glazing(ray,positionWorld).mul(vec3(.78,.89,1)).mul(rim.mul(.45).add(.51))))
+    a.assign(min(.89,rim.mul(.27).add(.65)))
   })
 })
-const glazing=glass(false),stableGlazing=glass(true)
+const liveGlass=glass(false),stableGlass=glass(true)
 
 // Apply the original at its native aspect ratio, before decals receive
 // lighting and shadows. Both sides read left to right from outside.
@@ -114,7 +108,7 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   paint.specular.setHex(0x25292e)
   paint.colorNode=coat
   paint.userData.panels=true
-  const glass=new TramMaterial(own,stable?stableGlazing:glazing)
+  const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,shininess:110,forceSinglePass:true})
   glass.specular.setHex(0x687889)
   return {paint,glass}

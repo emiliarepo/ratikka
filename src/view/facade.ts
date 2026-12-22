@@ -4,6 +4,7 @@ import {Fn,If,abs,atan,attribute,bool,cameraPosition,clamp,cos,dot,exp,float,flo
   normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../gpu/lit.js'
 import {among,ownTexture,steady} from '../gpu/nodes.js'
+import {showing,streetSeen} from '../surroundings/shader.js'
 import {createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -139,7 +140,8 @@ export function createFacade(u:SkyUniforms,grains:Texture){
         }).Else(()=>{
           const shop=bay.w.greaterThan(.5).toVar()
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.7).add(.12)
-          const reflected=mix(vec3(.05,.08,.09),mix(skyMid,skyTop,.27),smoothstep(.08,.16,refl.y))
+          const reflected=mix(vec3(.05,.08,.09),mix(skyMid,skyTop,.27),smoothstep(.08,.16,refl.y)).toVar()
+          If(showing.greaterThan(0).and(inner.greaterThan(.01)).and(dist.lessThan(120)),()=>{reflected.assign(streetSeen(surface.add(n.mul(.2)),refl))})
           const mullion=line(abs(fract(uv.x.mul(4).add(.5)).sub(.5)),.022,dd.x.mul(4)).toVar()
           If(shop,()=>{mullion.assign(max(mullion,line(abs(uv.y.sub(bay.z).add(.13)),.007,dd.y)))})
           mullion.mulAssign(one.sub(smoothstep(.02,.12,dd.x)))
@@ -385,6 +387,11 @@ export function createFacade(u:SkyUniforms,grains:Texture){
           interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
           const skyRise=hash(vec2(floor(atan(refl.x,refl.z).mul(24)),seed)).mul(.14).add(.1).toVar()
           const reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),smoothstep(skyRise.sub(.019),skyRise.add(.019),refl.y)).toVar()
+          If(showing.greaterThan(0).and(inner.mul(pane).mul(one.sub(fade)).greaterThan(.01)),()=>{
+            // Old panes sit a little out of true, so each shows its own slice.
+            const lean=vec3(hash(cell.add(seed).add(71)),hash(cell.add(seed).add(83)),hash(cell.add(seed).add(97))).sub(.5).mul(.03)
+            reflected.assign(streetSeen(surface.add(n.mul(.2)),normalize(refl.add(lean))))
+          })
           reflected.addAssign(sunlight.mul(sunBright).mul(glint(max(0,dot(refl,sunDir)).toVar(),dd.x.add(dd.y))))
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)
           const glass=interior.mul(.40).add(vec3(.007,.027,.039)).toVar()

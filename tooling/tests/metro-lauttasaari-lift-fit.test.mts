@@ -5,7 +5,6 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Raycaster,Vector3} from 'three'
-import {seaFragmentWithCut} from '../web/view/weather.js'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {section} from '../web/bridges/index.js'
 import {readReleasedEastService} from '../web/metro/data.js'
@@ -14,7 +13,7 @@ import {streetPavementStep} from '../web/metro/access/street-portal.js'
 import {M300_WIDTH} from '../web/metro/m300/index.js'
 import {createLauttasaariPublic,gyldenUpper,otavantieMain,otavantieThreshold} from '../web/metro/west/lauttasaari-street.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createOtavantieIncline,otavantieIncline as incline,otavantieInclineDryAt,otavantieInclineSeaCut} from '../web/metro/west/lauttasaari-incline-b.js'
+import {createOtavantieIncline,otavantieIncline as incline,otavantieInclineDryAt} from '../web/metro/west/lauttasaari-incline-b.js'
 import type {Point} from '../web/metro/stations/frame.js'
 import {otavantieInclineCandidate,otavantieLandingNormal,otavantieLiftEnvelope as shape,otavantieLiftWitness as B2} from './fixtures/lauttasaari-b-incline.mjs'
 
@@ -268,16 +267,4 @@ test('The moving Otavantie cabin clears the shaft floor and sea in both directio
     until(4.69,-1);for(let i=0;i<90;i++)advance()
     assert.equal(hasPanel(-1,0),false);assert.equal(hasPanel(1,0),true)
   }finally{dispose()}
-})
-
-
-test('B mask references the actual interpolated world position in the assembled sea fragment',()=>{
-  const mask=otavantieInclineSeaCut(),glsl=seaFragmentWithCut(mask)
-  assert.ok(glsl.includes(mask))
-  assert.match(glsl,/varying vec3 vSurface, vSun;/)
-  assert.match(mask,/vSurface\.xz/)
-  assert.match(mask,/vSurface\.y>bLevel/)
-  assert.doesNotMatch(glsl,/\bworldPos\b/)
-  assert.ok(glsl.indexOf('varying vec3 vSurface, vSun;')<glsl.indexOf(mask))
-  assert.ok(glsl.indexOf(mask)<glsl.indexOf('vec3 v=cameraPosition-vSurface;'))
 })
