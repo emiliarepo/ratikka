@@ -29,7 +29,8 @@ import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
 import {LiveTrains} from './core/live-trains.js'
 import {timetabled} from './rata/departures.js'
-import {liveDepartures} from './rata/live-departures.js'
+import {LiveService} from './core/live-service.js'
+import {liveDepartures,stationCodes} from './rata/live-departures.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -206,6 +207,20 @@ export class Player{
     // Boards draw themselves again when they get a new source.
     trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
+    const service=new LiveService(stage.table,stationCodes,'LEN')
+    const places=()=>[this.game.pose,stage.camera.position]
+    let asked=NaN,near=false
+    this.game.beforeTraffic=clock=>{
+      const g=this.game,present=settings.live&&g.mode!=='menu'&&trains.present(clock)
+      if(present&&!(Math.abs(clock-asked)<5)){
+        asked=clock
+        near=places().some(p=>service.near(p.x,p.z))
+      }
+      service.update(clock,!present?null:near?trains.through('LEN',clock):undefined,{
+        seen:(x,z,reach)=>places().some(p=>Math.hypot(p.x-x,p.z-z)<reach),
+        own:uid=>uid===g.controlled||uid===g.displaced||uid===g.assignment?.uid,
+        local:uid=>g.separation.held.get(uid)?.local})
+    }
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
       try{
