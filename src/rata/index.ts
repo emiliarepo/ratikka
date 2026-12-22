@@ -20,11 +20,11 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
-import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type MagnificationTextureFilter,type Mesh,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
+import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type MagnificationTextureFilter,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {finite,list,numbers,record} from '../core/rc.js'
-import {fitCuts,levelFaces,plainCuts,type HeightTile} from './ground-cuts.js'
+import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
 
 type Line={points:Point[],depot?:boolean,electrified?:boolean}
 type Switch=[x:number,y:number,z:number,tx:number,ty:number,tz:number]
@@ -411,8 +411,11 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     batch.add(root,mat,'Sillat ja laiturit')
     batch.clear()
   }
-  let faces:Float32Array|undefined
-  return {root,surface,cuts,faces:()=>faces??=levelFaces(root),keepPlant:car.keepPlant,
+  let known:Float32Array|undefined
+  function* faces(portals:readonly Cut[]):Work<Float32Array>{
+    return known??=yield* levelFaces(root,[...cuts,...portals])
+  }
+  return {root,surface,cuts,faces,keepPlant:car.keepPlant,
     update:mouths?.update,
     dispose(){
       root.removeFromParent()
@@ -595,25 +598,38 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function nearby(x:number,z:number){
     return sites.filter(s=>distance(s,x,z)<accessMargin).map(load)
   }
-  const fitted=new WeakMap<HeightTile,Pick<ReturnType<typeof fitCuts>,'shader'|'floor'>>(),shaders=new Map<string,string>()
-  function fitGround(tile:HeightTile){
-    const {x,z}=tile,cuts=[...portals??[]],faces:Float32Array[]=[]
-    for(const site of sites){
-      if(distance(site,x,z,192)>accessMargin)continue
-      const station=load(site)
-      cuts.push(...station.cuts)
-      faces.push(station.faces())
-    }
-    return fitCuts(cuts,faces,tile)
+  const fitted=new WeakMap<HeightTile,Pick<Fit,'shader'|'floor'>>(),shaders=new Map<string,string>()
+  function* fitting(tile:HeightTile):Work<Fit>{
+    const {x,z}=tile,stations=sites.filter(site=>distance(site,x,z,192)<=accessMargin).map(load)
+    const cuts=[...portals??[],...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
+    const faces:Float32Array[]=[]
+    if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals??[]))
+    return yield* fitCuts(cuts,faces,tile)
   }
-  function fit(tile:HeightTile){
-    let result=fitted.get(tile)
-    if(result)return result
-    // Keep only what the tile draws, not the station faces it was fitted to.
-    const {shader,floor}=fitGround(tile)
-    fitted.set(tile,result={shader,floor})
+  const fitGround=(tile:HeightTile)=>finish(fitting(tile))
+  // Keep only what the tile draws, not the station faces it was fitted to.
+  function keep(tile:HeightTile,{shader,floor}:Fit){
+    const result={shader,floor}
+    fitted.set(tile,result)
     shaders.set(tile.x+' '+tile.z,shader)
     return result
+  }
+  const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
+  let queue=Promise.resolve()
+  /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
+  function prepareGround(tile:HeightTile,budget:()=>number,rest:()=>Promise<unknown>){
+    const job=queue.then(async()=>{
+      const work=fitting(tile)
+      for(;;){
+        const end=performance.now()+budget()
+        let step=work.next()
+        while(!step.done&&performance.now()<end)step=work.next()
+        if(step.done){keep(tile,step.value);return}
+        await rest()
+      }
+    })
+    queue=job.catch(()=>{})
+    return job
   }
   // Ground without its heights to hand, such as the horizon, loses the whole rectangles.
   function terrainCut(x?:number,z?:number,size=0,tile?:HeightTile){
@@ -629,16 +645,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   /** Gravel and retaining sides that join the station floors to the ground of one tile. */
   function pitFloor(tile:HeightTile){
-    const floor=fit(tile).floor.mesh(fill,'Asemien pohjat')
-    if(!floor)return null
-    const {position:p,normal:up}=floor.geometry.attributes,uv=new Float32Array(p.count*2)
-    for(let i=0;i<p.count;i++){
-      const flat=Math.abs(up.getY(i))>.5
-      uv[2*i]=(flat?p.getX(i):p.getX(i)*up.getZ(i)-p.getZ(i)*up.getX(i))/2
-      uv[2*i+1]=(flat?p.getZ(i):p.getY(i))/2
-    }
-    floor.geometry.setAttribute('uv',new BufferAttribute(uv,2))
-    return floor
+    const {floor}=fit(tile)
+    if(!floor.count)return null
+    const mesh=new Mesh(floor.geometry(),fill)
+    mesh.name='Asemien pohjat'
+    mesh.receiveShadow=true
+    return mesh
   }
   if(!stream)sites.forEach(show)
   function update(_ctx:unknown,eye?:Eye|null){
@@ -712,7 +724,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     mat.dispose()
   }
   return {group:root,update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))

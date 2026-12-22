@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Group,Mesh,Raycaster,Vector3} from 'three'
+import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
 import {hydrate} from '../web/core/spatial.js'
 import {createRata} from '../web/rata/index.js'
-import {cutAround,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
+import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
 import {Batch,paint,xyz} from '../web/view/mesh.js'
 
 const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
@@ -15,7 +15,7 @@ const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
 
 /** Points of every cut where a look straight down meets neither ground, station nor floor. */
 function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[],
-  removed:(x:number,z:number)=>boolean,floor?:Batch){
+  removed:(x:number,z:number)=>boolean,floor?:BufferGeometry){
   const cell=2,buckets=new Map<string,number[][]>()
   function put(t:number[]){
     if(Math.abs((t[3]-t[0])*(t[8]-t[2])-(t[5]-t[2])*(t[6]-t[0]))<1e-6)return
@@ -31,7 +31,9 @@ function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[]
     if(Math.max(t[0],t[3],t[6])>tile.x&&Math.min(t[0],t[3],t[6])<tile.x+192&&
       Math.max(t[2],t[5],t[8])>tile.z&&Math.min(t[2],t[5],t[8])<tile.z+192)put(t)
   }
-  if(floor)for(let i=0;i<floor.i.length;i+=3)put([0,1,2].flatMap(j=>floor.p.slice(floor.i[i+j]*3,floor.i[i+j]*3+3)))
+  const {position,index}={position:floor?.attributes.position,index:floor?.index}
+  if(position&&index)for(let i=0;i<index.count;i+=3)
+    put([0,1,2].flatMap(j=>{const k=index.getX(i+j);return [position.getX(k),position.getY(k),position.getZ(k)]}))
   const found:[number,number][]=[]
   for(const {p,s,r,below} of cuts)for(let a=s[0]+.07;a<s[1];a+=.23)for(let b=r[0]+.05;b<r[1];b+=.21){
     const [x,,z]=xyz(p,b,0,a)
@@ -49,30 +51,30 @@ function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[]
   return found
 }
 
-function model(draw:(m:Batch)=>void){
+function model(cuts:readonly Cut[],draw:(m:Batch)=>void){
   const root=new Group(),m=new Batch()
   draw(m)
   m.add(root,paint(),'station')
-  return [levelFaces(root)]
+  return [finish(levelFaces(root,cuts))]
 }
 const flat:HeightTile={x:0,z:0,h:new Int16Array(193*193).fill(1000)}
 
 test('a cut wider than its passage keeps a floor, sides and the ground beside it',()=>{
   const p={x:96,y:0,z:96,tx:.8,tz:.6}
   const cuts=[cutAround(p,0,0,12,40)]
-  const faces=model(m=>{
+  const faces=model(cuts,m=>{
     // A narrow passage under the left half, a stair above it and a post in the grass.
     m.axis(p,-3,7,0,2.3,.2,40,0xffffff)
     m.axis(p,-3,12,5,2.3,.2,10,0xffffff)
     m.axis(p,4,10,0,.3,3,.3,0xffffff)
   })
   assert.ok(holes(flat,cuts,faces,()=>true).length>100)
-  const fit=fitCuts(cuts,faces,flat)
-  assert.deepEqual(holes(flat,cuts,faces,fit.removed,fit.floor),[])
+  const fit=finish(fitCuts(cuts,faces,flat))
+  assert.deepEqual(holes(flat,cuts,faces,fit.removed,fit.floor.geometry()),[])
   const at=(r:number,s:number)=>{const [x,,z]=xyz(p,r,0,s);return fit.removed(x,z)}
   assert.ok(at(-3,0))
   assert.ok(!at(0,0)&&!at(4,0)&&!at(5.8,19))
-  const heights=fit.floor.p.filter((_,i)=>i%3===1)
+  const heights=[...fit.floor.geometry().attributes.position.array].filter((_,i)=>i%3===1)
   assert.ok(Math.abs(Math.max(...heights)-9.98)<.001&&Math.min(...heights)>6.7)
   assert.match(fit.shader,/uint gone\[/)
 })
@@ -80,16 +82,15 @@ test('a cut wider than its passage keeps a floor, sides and the ground beside it
 test('no look from inside a stepped cut slips past its floor or sides',()=>{
   const p={x:96,y:0,z:96,tx:.8,tz:.6}
   // Steps climb towards an open landing at one side.
-  const [faces]=model(m=>{
+  const cuts=[cutAround(p,0,0,9,15)],[faces]=model(cuts,m=>{
     for(let i=0;i<12;i++)m.axis(p,0,5+i*.35,i-6,2.3,.1,1,0xffffff)
     m.axis(p,2.4,5,-5,2.5,.1,2,0xffffff)
     // Its roof reaches a hand's breadth past the end of the cut.
     m.axis(p,2.4,8,-6.85,2.5,.1,1.5,0xffffff)
     m.axis(p,2.4,5,-6.85,2.5,.1,1.5,0xffffff)
   })
-  const root=new Group(),{removed,floor}=fitCuts([cutAround(p,0,0,9,15)],[faces],flat)
-  const sides=floor.mesh(paint(),'sides')
-  assert.ok(sides instanceof Mesh)
+  const root=new Group(),{removed,floor}=finish(fitCuts(cuts,[faces],flat))
+  const sides=new Mesh(floor.geometry(),new MeshBasicMaterial({side:DoubleSide}))
   root.add(sides)
   root.updateMatrixWorld(true)
   const missed:string[]=[]
@@ -104,20 +105,21 @@ test('no look from inside a stepped cut slips past its floor or sides',()=>{
 
 test('a passage may run on beneath ground outside its cut',()=>{
   const p={x:96,y:0,z:96,tx:1,tz:0}
-  const faces=model(m=>{
+  const cuts=[cutAround(p,0,0,4,20)],faces=model(cuts,m=>{
     // Its walls stand part of the way across the outer cells.
     m.axis(p,0,5.9,0,3.5,.2,60,0xffffff)
     m.axis(p,0,9,0,3.5,.2,60,0xffffff)
   })
-  const {floor}=fitCuts([cutAround(p,0,0,4,20)],faces,flat)
-  for(let i=0;i<floor.p.length;i+=3)
-    if(Math.abs(floor.p[i]-96)>10.2&&Math.abs(floor.p[i+2]-96)<1.9)assert.ok(floor.p[i+1]>8.3)
+  const {floor}=finish(fitCuts(cuts,faces,flat))
+  const {array}=floor.geometry().attributes.position
+  for(let i=0;i<array.length;i+=3)
+    if(Math.abs(array[i]-96)>10.2&&Math.abs(array[i+2]-96)<1.9)assert.ok(array[i+1]>8.3)
 })
 
 test('ground with nothing of the station beneath it is left whole',()=>{
-  const fit=fitCuts([cutAround({x:96,y:0,z:96,tx:1,tz:0},0,0,6,20)],[],flat)
+  const fit=finish(fitCuts([cutAround({x:96,y:0,z:96,tx:1,tz:0},0,0,6,20)],[],flat))
   assert.equal(fit.shader,'')
-  assert.equal(fit.floor.i.length,0)
+  assert.equal(fit.floor.count,0)
 })
 
 const city=process.env.RATIKKA_CITY??'web/city'
@@ -159,8 +161,8 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     slowest=Math.max(slowest,performance.now()-start)
     if(!cuts.length)continue
     cut++
-    quads+=floor.i.length/6
-    const found=holes(tile,cuts,faces,removed,floor)
+    quads+=floor.count
+    const found=holes(tile,cuts,faces,removed,floor.geometry())
     const [first]=found
     if(first)bad.push(key+': '+found.length+' from '+first.map(v=>v.toFixed(1)).join()+' near '+
       berths.toSorted((a,b)=>Math.hypot(a.x-first[0],a.z-first[1])-Math.hypot(b.x-first[0],b.z-first[1]))[0].name)
