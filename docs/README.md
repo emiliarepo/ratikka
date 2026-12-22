@@ -19,7 +19,7 @@ Studies, test runs, review logs and other one-off reports go in the pull request
 | [Architecture](architecture.md) | You are new to the code, or don't know which file owns something. |
 | [Graphics](graphics.md) | You change light, weather, water, trees or materials, or see flicker. |
 | [Performance](performance.md) | The game stutters, loads slowly or runs out of memory, or you change streaming. |
-| [Renderers](renderers.md) | You touch the comparison fixtures or the native studies. |
+| [Renderers](renderers.md) | You want the measured results of the old Godot and Rust studies. |
 | [Engines](engines.md) | You wonder why the game uses Three.js, or plan an engine trial. |
 | [Interface](interface.md) | You change the menu, prompts, map, trip planner or icon. |
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |

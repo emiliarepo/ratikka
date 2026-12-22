@@ -45,7 +45,7 @@ For full-city checks, prefer the [City checks workflow](docs/city-checks.md) ove
 - Write strict TypeScript in `src/`, `tooling/` and `browser-tooling/`. Narrow input types and avoid explicit or implicit `any`. For example, edit `tooling/tests/releases.test.mts`, then build and run the generated test above. Leave emitted JavaScript in the build output. After `npm ci`, run `npm run ignores:sync` when adding, moving or removing TypeScript sources. Commit the updated `.gitignore`. Check with `python3 qa/check_ignores.py`. Sync stages compiler output in a temporary directory and leaves obsolete files visible for inspection.
 - Keep acquisition scripts, licences, source hashes and overrides in [the source inventory](docs/sources.md). Preserve stable feature IDs. Record unavailable data and failed downloads.
 - Ingest EPSG:3879 easting and northing in metres and N2000 heights. Convert to local coordinates before float32 packing. Fix alignment, surfaces, clearances and elevations in `compiler/`. Renderer details must leave compiled features in place.
-- Prefer deterministic fixes that also cover ordinary off-route tiles. Reproduce a defect, test a comparable case that must stay unchanged, then verify the packed result. Preserve the [native comparison fixtures](docs/renderers.md) for a [future engine comparison](docs/engines.md#next-graphics-comparison).
+- Prefer deterministic fixes that also cover ordinary off-route tiles. Reproduce a defect, test a comparable case that must stay unchanged, then verify the packed result.
 - Select [encounters](docs/events.md) directly. Keep the private consultation and local notes out of the game.
 
 ## Verify and ship
