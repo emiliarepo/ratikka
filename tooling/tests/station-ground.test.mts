@@ -41,7 +41,8 @@ function holes(tile:HeightTile,cuts:readonly Cut[],faces:readonly Float32Array[]
     const [x,,z]=xyz(p,b,0,a)
     // A cell across the border has its floor in the tile that holds its middle.
     if(x<tile.x+.8||x>tile.x+191.2||z<tile.z+.8||z>tile.z+191.2||!removed(x,z))continue
-    const top=heightAt(tile,x,z)+.06
+    // A floor may stand a hand's breadth above ground that dips beside it. It still hides what is below.
+    const top=heightAt(tile,x,z)+.1
     if(below!==undefined&&top>below)continue
     const covered=buckets.get(Math.floor(x/cell)+' '+Math.floor(z/cell))?.some(t=>{
       const det=(t[3]-t[0])*(t[8]-t[2])-(t[5]-t[2])*(t[6]-t[0])

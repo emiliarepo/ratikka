@@ -25,7 +25,7 @@ def test_isolated_cli(tmp_path, monkeypatch):
         path.write_text(data)
         return path
 
-    for script in ('scripts/build.py', 'scripts/isolated_extras.py'):
+    for script in ('scripts/build.py', 'scripts/compact_tiles.py', 'scripts/isolated_extras.py'):
         shutil.copyfile(isolated_extras.ROOT/script, write(script, ''))
     protected = [write(name, 'original') for name in (
         'web/city/city.json', '.local/geometry20/kartta.rc', '.local/sources/fronts/fronts.json',
@@ -44,6 +44,7 @@ def read(path):
 """)
     write('compiler/piers.py', 'import sys\nfrom pathlib import Path\nPath(sys.argv[-1]).write_text("pier")')
     write('compiler/signals.py', """from pathlib import Path
+from scripts.compact_tiles import unpack_heights
 root = Path(__file__).resolve().parents[1]
 (root/'web/city/signals.rc').write_bytes((root/'.local/sources/signals/lights.json').read_bytes())
 """)

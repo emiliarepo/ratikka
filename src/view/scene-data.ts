@@ -1,6 +1,8 @@
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
 import {PackedHorizon,skylineRow,slices} from './horizon.js'
+import {readFarHeights} from '../core/elevations.js'
+import {decodeBase64} from '../edges/index.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {assertPaths,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../core/spatial.js'
@@ -32,7 +34,8 @@ function sceneMeta(value:unknown):value is Meta {
 }
 export function horizonData(value:unknown):value is Horizon {
   if(value instanceof PackedHorizon)return true
-  return record(value)&&finite(value.step)&&value.step>0&&text(value.h)&&text(value.ground)&&
+  return record(value)&&finite(value.step)&&value.step>0&&
+    (text(value.h)&&text(value.ground)||value.h instanceof Int16Array&&value.ground instanceof Uint8Array)&&
     record(value.skyline)&&Object.values(value.skyline).every(rows=>list(rows)&&rows.every(skylineRow))&&
     (value.crowns===undefined||record(value.crowns)&&Object.values(value.crowns).every(text))
 }
@@ -100,6 +103,9 @@ export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic
 }
 
 export function readHorizon(horizon:unknown){
+  if(record(horizon)&&text(horizon.planes)&&text(horizon.ground)&&finite(horizon.side)&&finite(horizon.unit)){
+    horizon={...horizon,h:readFarHeights(decodeBase64(horizon.planes),horizon.side,horizon.unit),ground:decodeBase64(horizon.ground)}
+  }
   if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
   return horizon
 }

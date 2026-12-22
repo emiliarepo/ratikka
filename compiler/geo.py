@@ -94,6 +94,14 @@ def area_only(g):
     return sh.union_all([p for p in parts(g) if p.geom_type=='Polygon'])
 
 
+def minus(a, b):
+    """a without b. Dense land cover can defeat the exact overlay, so retry on a millimetre grid."""
+    try:
+        return a.difference(b)
+    except sh.errors.GEOSException:
+        return sh.difference(sh.make_valid(a), sh.make_valid(b), grid_size=.001)
+
+
 @dataclass(slots=True)
 class Feature:
     id: str

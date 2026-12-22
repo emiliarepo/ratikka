@@ -1,7 +1,7 @@
 """OSM street margins outside the original municipal city build."""
 import shapely as sh
 
-from .geo import BOUND, T, Feature, Layer, area_only, parts
+from .geo import BOUND, T, Feature, Layer, area_only, parts, minus
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, GRASS, GRAVEL, SHRUB, WOOD,
                      main_surface, width)
 
@@ -103,7 +103,7 @@ def patch(city, reserves, cell, key):
         for f in layer.near(halo):
             g = f.g.intersection(halo)
             cuts.append(g.buffer(margin, quad_segs=3) if margin else g)
-    free = halo.difference(union(cuts + hard))
+    free = minus(halo, union(cuts + hard))
     if free.is_empty:
         return
     road, path = union(roads), union(paths)
@@ -114,7 +114,7 @@ def patch(city, reserves, cell, key):
     planted = union(green)
     median = between(road, path, 4)
     shoulder = between(road.union(path), planted, 2.2)
-    verge = median.union(shoulder).intersection(free).difference(union([planted, walk, hedge]))
+    verge = minus(median.union(shoulder).intersection(free), union([planted, walk, hedge]))
     for name, g, material, priority, minimum in (
             ('walk', walk, ASPHALT_WALK, 5, 1),
             ('hedge', hedge, SHRUB, 3, 1),
