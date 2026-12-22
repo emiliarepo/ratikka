@@ -439,7 +439,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
   }
   const lens=new Lens(camera,city.ground)
-  const game=new Session(routes,table,city.ground),farTrains=atPlatforms(routes)
+  const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
     city.rata?.showDepartures(source)
     city.terminus.showDepartures(routes,source)
@@ -775,7 +775,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
       weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value,
-      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:farTrains(game.traffic)}
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:farDoors(game.traffic)}
     const preview=lens.bird?.sky
     if(preview)Object.assign(ctx,preview,{wind:seasonalWind(preview.season,preview.weather,time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
