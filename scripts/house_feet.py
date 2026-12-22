@@ -13,6 +13,7 @@ import json
 from multiprocessing import get_context
 import os
 from pathlib import Path
+import re
 import sys
 
 import numpy as np
@@ -48,6 +49,13 @@ def paths_below(source):
     return sh.STRtree(out)
 
 
+@lru_cache(maxsize=1)
+def named():
+    """Houses the client knows by id. Stations check every face of theirs before they cut a doorway."""
+    return {name for path in (ROOT/'src').rglob('*.ts')
+            for name in re.findall(r'\bb[a-z]*\d{5,}\b', path.read_text('utf-8'))}
+
+
 def read(path):
     return json.loads(gzip.decompress(path.read_bytes()))
 
@@ -71,8 +79,8 @@ def convert(job):
                     h[(b+1)*T:(b+2)*T+1, (a+1)*T:(a+2)*T+1] = near
         middle, count = np.array([i*T+T/2, k*T+T/2]), 0
         for house in tile['buildings']:
-            if house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house.get('ratu') in FITTED or \
-                    house.get('landmark') or not house.get('rings'):
+            if house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house['id'] in named() or \
+                    house.get('ratu') in FITTED or house.get('landmark') or not house.get('rings'):
                 continue
             kind = '<i4' if house.get('wide') else '<i2'
             tri = np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3)

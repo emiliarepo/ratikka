@@ -4,6 +4,7 @@ import pytest
 import shapely as sh
 
 from compiler import feet
+from scripts.house_feet import named
 
 H = np.full((41, 41), 1000, '<i2')
 
@@ -88,3 +89,8 @@ def test_a_second_run_finds_nothing_more():
     walls[(walls[:, :, 1] == 1101) & (walls[:, :, 0] == 2000)] -= (0, 1, 0)
     first = feet.build(walls, H, np.zeros(2), PLAN)
     assert feet.build(np.concatenate((walls, first)), H, np.zeros(2), PLAN) is None
+
+
+def test_houses_the_client_knows_by_id_keep_their_faces():
+    # The Metro entrance at Lasipalatsi checks every face of this shell before it opens a doorway.
+    assert 'b832738' in named()
