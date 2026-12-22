@@ -1,6 +1,7 @@
-import type {Part,Row} from './kit.js'
+import type {Instance,Part,Row} from './kit.js'
 import type {StreetPerson} from './index.js'
 import type {Position} from '../interior/index.js'
+import {headphones,studentCap} from './headwear.js'
 import {wardrobe,costumesEnabled} from './costumes.js'
 import {reach,footRise,shoulder as shoulderOffset} from '../walkers/pose.js'
 import {BufferGeometry,Float32BufferAttribute,Matrix4} from 'three'
@@ -73,6 +74,7 @@ function sauna(part:Part){
 }
 
 export function pedestrians(part:Part) {
+  const headwear:Partial<Record<'cap'|'headphones',Instance>>={}
   let bath:ReturnType<typeof sauna>|undefined
   let suits:ReturnType<typeof wardrobe>|undefined
   let papers:ReturnType<typeof inspection>|undefined
@@ -161,10 +163,10 @@ export function pedestrians(part:Part) {
     for(const s of sides) box(ink,s*.044,.273,0,.016,.009,.093)
   })
 
-  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard,footing,officer,checking,fined,robe,hands,look,bow=0}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
+  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard,footing,officer,checking,fined,robe,wears,hands,look,bow=0}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
     const a=seed(id+117), b=seed(id+533), phase=a%71
     const cycling=pose==='cycle', sitting=pose==='sit', walking=pose==='walk'
-    const dress=costumesEnabled()&&!officer&&!robe&&!cycling&&eye!==null&&
+    const dress=costumesEnabled()&&!officer&&!robe&&!wears&&!cycling&&eye!==null&&
       (!eye||(x-eye.x)**2+(z-eye.z)**2+(y-eye.y)**2<32**2)
     const compact=sitting||aboard||!!sill||!!grip
     const cold=season==='winter', jacket=cold||officer||dress&&a%3===0||(!cycling&&season!=='summer'&&(b%4!==0))
@@ -204,12 +206,14 @@ export function pedestrians(part:Part) {
     neck(torso,suit?suit.fur:complexion,0,.423,-.009)
     if(!suit){
       face(head,complexion)
-      haircut(head,locks,0,0,0,0,0,0,1,cold||cycling||officer||robe?.86:1,1)
+      haircut(head,locks,0,0,0,0,0,0,1,cold||cycling||officer||robe||wears==='cap'?.86:1,1)
       if(b%4===0) longHair(head,locks)
       if(b%4===1&&!cycling&&!cold) bun(head,locks)
       if(cycling) helmet(head,tops[b%16])
       else if(robe)(bath??=sauna(part)).towel(head)
+      else if(wears==='cap')(headwear.cap??=part(6,kit=>studentCap(kit,.165)))(head)
       else if(cold||officer) hat(head,officer?0x18202c:tops[(b>>>3)%16])
+      if(wears==='headphones')(headwear.headphones??=part(2,headphones))(head)
       if(!cold&&!officer&&a%5===1) shades(head)
     }
     hips(pelvis,jeans,0,0,0,0,0,0,width)
