@@ -21,10 +21,12 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
-import {BoxGeometry,Color,InstancedMesh,Matrix4,BufferAttribute,DataTexture,RepeatWrapping,LinearMipmapLinearFilter,ShapeUtils,Vector2,type Group,type Mesh,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
+import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type MagnificationTextureFilter,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
+import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../core/rc.js'
+import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
 
 type Line={points:Point[],depot?:boolean,electrified?:boolean}
 type Switch=[x:number,y:number,z:number,tx:number,ty:number,tz:number]
@@ -39,7 +41,7 @@ type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
 type Section={segments:Segment[],switches:Switch[],portals:Portal[],
-  x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,approx?:{center:Eye,radius:number},
+  x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
   bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,sleepers?:ReturnType<typeof sleepers>|null}
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
@@ -97,7 +99,7 @@ function pose(p:Point,a:Point,b:Point):LinePose{
 }
 
 // Local, repeatable granite chips. Mipmaps filter the grain along the track.
-function aggregate(){
+function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
   const n=128,pixels=new Uint8Array(n*n*4)
   let seed=505
   for(let i=0;i<pixels.length;i+=4){
@@ -109,6 +111,7 @@ function aggregate(){
   t.wrapS=t.wrapT=RepeatWrapping
   t.generateMipmaps=true
   t.minFilter=LinearMipmapLinearFilter
+  t.magFilter=magnified
   t.needsUpdate=true
   return t
 }
@@ -389,8 +392,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
   yield
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   barriers.push(vantaa.blocked,...car.barriers)
-  const terrainCut=(x?:number,z?:number,size?:number)=>
-    car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
+  const cuts=[...car.cuts,...cave?.cuts??[],...covers??[],...mouths?.cuts??[],...eastern.cuts,...north.cuts,
+    ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[]]
   if(cave)barriers.push(cave.blocked)
   yield
   const links:ReturnType<typeof accessDeck>[]=[]
@@ -430,7 +433,11 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     if(mesh)root.add(mesh)
     batch.clear()
   }
-  return {root,surface,terrainCut,keepPlant:car.keepPlant,
+  let known:Float32Array|undefined
+  function* faces(portals:readonly Cut[]):Work<Float32Array>{
+    return known??=yield* levelFaces(root,[...cuts,...portals])
+  }
+  return {root,surface,cuts,faces,keepPlant:car.keepPlant,
     update:mouths?.update,
     dispose(){
       root.removeFromParent()
@@ -538,7 +545,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
     register(bounds,m=>span(deck,m))
   }
-  for(const path of data.airportTunnel?.tubes??[])tubeSections(path,register)
+  const bores=data.airportTunnel?.tubes??[],firstBore=sections.length
+  for(const path of bores)tubeSections(path,register)
+  const tubes=new Set(sections.slice(firstBore))
+  // The first pair and the last pair of tubes open to the air at their outer ends.
+  const sight=tunnelSight(bores,bores.length?[0,1,4,5].map(i=>{
+    const path=i<2?bores[i]:bores[i].toReversed()
+    return {at:eyeAt(path[0]),inner:eyeAt(path[Math.min(4,path.length-1)])}
+  }):[],
+    data.airportTunnel?[data.airportTunnel.airport,data.airportTunnel.aviapolis]:[])
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
   const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
@@ -573,7 +588,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
-  const mat=paint(),gravel=paint({map:aggregate()})
+  const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
@@ -633,17 +648,64 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   function nearby(x:number,z:number){
     return sites.filter(s=>distance(s,x,z)<accessMargin).map(load)
   }
-  function terrainCut(x?:number,z?:number,size=0){
-    let code=portals?.(x,z,size)??''
+  const fitted=new WeakMap<HeightTile,Pick<Fit,'shader'|'floor'>>(),shaders=new Map<string,string>()
+  function* fitting(tile:HeightTile):Work<Fit>{
+    const {x,z}=tile,stations=sites.filter(site=>distance(site,x,z,192)<=accessMargin).map(load)
+    const cuts=[...portals??[],...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
+    const faces:Float32Array[]=[]
+    if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals??[]))
+    return yield* fitCuts(cuts,faces,tile)
+  }
+  const fitGround=(tile:HeightTile)=>finish(fitting(tile))
+  // Keep only what the tile draws, not the station faces it was fitted to.
+  function keep(tile:HeightTile,{shader,floor}:Fit){
+    const result={shader,floor}
+    fitted.set(tile,result)
+    shaders.set(tile.x+' '+tile.z,shader)
+    return result
+  }
+  const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
+  let queue=Promise.resolve()
+  /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
+  function prepareGround(tile:HeightTile,budget:()=>number,rest:()=>Promise<unknown>){
+    const job=queue.then(async()=>{
+      const work=fitting(tile)
+      for(;;){
+        const end=performance.now()+budget()
+        let step=work.next()
+        while(!step.done&&performance.now()<end)step=work.next()
+        if(step.done){keep(tile,step.value);return}
+        await rest()
+      }
+    })
+    queue=job.catch(()=>{})
+    return job
+  }
+  // Ground without its heights to hand, such as the horizon, loses the whole rectangles.
+  function terrainCut(x?:number,z?:number,size=0,tile?:HeightTile){
+    if(tile)return fit(tile).shader
+    const known=x!==undefined&&z!==undefined&&size===192?shaders.get(x+' '+z):undefined
+    if(known!==undefined)return known
+    let code=plainCuts(portals??[],x,z,size)
     for(const site of sites){
       if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
-      code+=load(site).terrainCut(x,z,size)
+      code+=plainCuts(load(site).cuts,x,z,size)
     }
     return code
   }
+  /** Gravel and retaining sides that join the station floors to the ground of one tile. */
+  function pitFloor(tile:HeightTile){
+    const {floor}=fit(tile)
+    if(!floor.count)return null
+    const mesh=new Mesh(floor.geometry(),fill)
+    mesh.name='Asemien pohjat'
+    mesh.receiveShadow=true
+    return mesh
+  }
   if(!stream)sites.forEach(show)
-  function update(_ctx:unknown,eye?:Eye|null){
+  function update(_ctx:unknown,eye?:Eye&{y?:number}|null,buried=true){
     if(!eye)return
+    const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
@@ -675,7 +737,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         section.draw(batch)
         section.mesh=batch.add(root,mat,'Sillat ja laiturit')
       }
-      if(section.mesh)section.mesh.visible=d<740
+      if(section.mesh)section.mesh.visible=d<740&&(inside||!tubes.has(section))
     }
     for(const mesh of decks){
       const sphere=mesh.geometry.boundingSphere
@@ -701,11 +763,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         ballast(row,root,gravel,mat)
       }
       if(d<255&&!row.near)closeTracks(row,root,mat,tieShape,tiePaint)
-      if(row.bed)row.bed.visible=d<740
-      if(row.distant)row.distant.visible=d<740&&d>=185
+      const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
+      if(row.bed)row.bed.visible=seen&&d<740
+      if(row.distant)row.distant.visible=seen&&d<740&&d>=185
       if(row.near){
-        row.near.visible=d<185
-        if(row.sleepers)row.sleepers.visible=d<116
+        row.near.visible=seen&&d<185
+        if(row.sleepers)row.sleepers.visible=seen&&d<116
       }
     }
   }
@@ -716,10 +779,12 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     tiePaint.dispose()
     gravel.map?.dispose()
     gravel.dispose()
+    fill.map?.dispose()
+    fill.dispose()
     mat.dispose()
   }
   return {group:root,update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
