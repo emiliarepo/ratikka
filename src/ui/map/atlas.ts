@@ -6,7 +6,15 @@ import {asset,cityResponse,file} from '../../town/ground/files.js'
 
 type Street=[string,number,number,number,number]
 type Bucket={path:Path2D;l:number;r:number;t:number;b:number}
-type Prepared=Awaited<ReturnType<typeof prepare>>
+type Colours=ReturnType<typeof mapColours>
+/** What the drawing needs. A small map leaves out the relief and the paths. */
+export interface Prepared {
+  groups:Record<string,Bucket[]>
+  water:Path2D
+  bounds:Bounds
+  relief?:{image:CanvasImageSource;bounds:Bounds}
+  platforms:AtlasData['platforms']
+}
 interface Frame extends Viewport {dpr:number}
 interface AtlasData {
   bounds:Bounds
@@ -157,14 +165,16 @@ function add(path:Path2D,points:XY[]){
 }
 
 // Group paths by neighbourhood, retaining the actual extents of long ways.
-async function prepare(signal?:AbortSignal){
-  const water=new Path2D(), groups:Record<string,Bucket[]>={}, streets:Street[]=[]
+// `gap` drops points closer than that many metres to the last one kept.
+export function neighbourhoods(gap=0){
+  const groups:Record<string,Bucket[]>={}, streets:Street[]=[]
   const buckets=new Map<number,Bucket>()
   let current=''
   function append(kind:string,ways:Ways){
     if(current!==kind){current=kind;buckets.clear()}
     const group=groups[kind]??=[]
-    for(const [,points,name] of ways){
+    for(const [,whole,name] of ways){
+      const points=gap?thinned(whole,gap):whole
       const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
       let g=buckets.get(id)
       if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g);group.push(g)}
@@ -184,6 +194,24 @@ async function prepare(signal?:AbortSignal){
       if(best>38&&anchor)streets.push(anchor)
     }
   }
+  return {groups,streets,append}
+}
+function thinned(points:XY[],gap:number){
+  let kept=points[0]
+  return points.filter((p,i)=>{
+    if(i&&i<points.length-1&&Math.hypot(p[0]-kept[0],p[1]-kept[1])<gap)return false
+    kept=p
+    return true
+  })
+}
+export function seaPath(rings:readonly XY[][]){
+  const water=new Path2D()
+  for(const ring of rings){add(water,ring);water.closePath()}
+  return water
+}
+
+async function prepare(signal?:AbortSignal){
+  const {groups,streets,append}=neighbourhoods()
   let raw:AtlasData
   if(signal){
     const {body}=await cityResponse(asset('kartta.rc'),signal)
@@ -196,18 +224,16 @@ async function prepare(signal?:AbortSignal){
     for(const [kind,ways] of Object.entries(raw.layers))append(kind,ways)
   }
   const {sea:rings,names,bounds,relief,platforms}=raw
-  for(const ring of rings){add(water,ring);water.closePath()}
   streets.sort((a,b)=>b[4]-a[4])
   const image=new Image()
   image.src='data:image/png;base64,'+relief.png
   await image.decode()
-  return {groups,water,names,streets,bounds,relief:{image,bounds:relief.bounds},platforms}
+  return {groups,water:seaPath(rings),names,streets,bounds,relief:{image,bounds:relief.bounds},platforms}
 }
 
 // Small wavelets on the sea chart stay anchored to the ground during a pan.
 // Batch the two inks on the retained atlas, including its overscan margin.
-function wavelets(c:CanvasRenderingContext2D,x:number,z:number,k:number,w:number,h:number){
-  const {wave,foam}=mapColours()
+function wavelets(c:CanvasRenderingContext2D,x:number,z:number,k:number,w:number,h:number,{wave,foam}:Colours){
   const spacing=2**Math.round(Math.log2(79/k)),u=spacing/80
   const glints=new Path2D(),troughs=new Path2D()
   for(let i=Math.floor((x-w/2/k)/spacing)-1;i<=(x+w/2/k)/spacing+1;i++){
@@ -230,11 +256,10 @@ function wavelets(c:CanvasRenderingContext2D,x:number,z:number,k:number,w:number
   c.strokeStyle=foam;c.stroke(glints)
 }
 
-function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:Prepared,x:number,z:number,k:number,w:number,h:number){
+export function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:Prepared,x:number,z:number,k:number,w:number,h:number,colours:Colours){
   c.save()
   c.translate(w/2-x*k,h/2-z*k)
   c.scale(k,k)
-  const colours=mapColours()
   const {land,sea}=colours
   const [l,t,r,b]=bounds
   c.beginPath();c.rect(l,t,r-l,b-t);c.clip()
@@ -247,10 +272,12 @@ function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:
     if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke(path)}
     else{c.fillStyle=colour;c.fill(path,'evenodd')}
   }
-  function layer(key:string,...args:[string,number?]){for(const {path} of visible[key])ink(path,...args)}
+  function layer(key:string,...args:[string,number?]){for(const {path} of visible[key]??[])ink(path,...args)}
   layer('green',colours.park)
-  const [west,north,east,south]=relief.bounds
-  c.drawImage(relief.image,west,north,east-west,south-north)
+  if(relief){
+    const [west,north,east,south]=relief.bounds
+    c.drawImage(relief.image,west,north,east-west,south-north)
+  }
   if(k>.11){
     layer('street',colours.streetEdge,Math.max(11,2/k))
     layer('main',colours.mainEdge,Math.max(17,2.7/k))
@@ -271,7 +298,7 @@ function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,platforms}:
   ink(water,colours.quay,2/k)
   ink(water,sea)
   c.save();c.clip(water,'evenodd')
-  wavelets(c,x,z,k,w,h)
+  wavelets(c,x,z,k,w,h,colours)
   ink(water,colours.foam,Math.min(70,23/k))
   ink(water,sea,Math.min(66,21/k))
   ink(water,colours.shallow,Math.min(28,9/k))
@@ -307,7 +334,7 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
 
 export function atlas(meta:MapMeta,refresh:()=>void){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let data:Prepared|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
+  let data:Awaited<ReturnType<typeof prepare>>|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
   const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
@@ -350,7 +377,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
       const g=context(buffer)
       g.scale(dpr,dpr)
-      draw(g,data,x,z,k,bw,bh)
+      draw(g,data,x,z,k,bw,bh,palette)
       cache={w:bw,h:bh,x,z,k,dpr,palette}
     }
     const a=cache.w*k/cache.k,b=cache.h*k/cache.k

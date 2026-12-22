@@ -67,6 +67,16 @@ The finder in `src/ui/finder` searches trams, stops and named places. It accepts
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
 
+## The minimap
+
+[`src/ui/map/mini.ts`](../src/ui/map/mini.ts) shows a small part of the map under the tools at the top right. That corner is free in every mode: signs are at the top left, prompts in the middle, and the speed, the cab desk and the touch controls below. The performance monitor moves under the map, and captions wrap beside it.
+
+- **Phones never fetch it.** [`roomy.ts`](../src/ui/map/roomy.ts) needs a window of at least 696 × 531 pixels, where the menus stop using their phone layout, and a touch screen with a short side of at least 600.
+- **A worker draws the ground.** `mini-worker.ts` runs the full map's own drawing code on a picture twice as wide as the map. The page moves that picture five times a second, adds vehicles and stop names, and asks for a new picture before the old one runs out.
+- North is up. The zoom follows the average speed, so one stop does not change it.
+- More than 3 m under the ground for two seconds, the map leaves out the streets and shows only tracks, stations and Metro entrances. It uses the dark colours there and at night.
+- It costs 0.02 to 0.04 ms of script a frame at 60 frames a second, with single updates up to 1.6 ms, about 6 ms once when it starts and about 100 MB of memory. Measured in Chromium on a busy M-series Mac on 22 December 2026.
+
 ## On phones
 
 A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left. The live map has **More map**, which folds the finder into a strip and keeps the selection.
@@ -96,6 +106,7 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | Need | Command |
 | --- | --- |
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
+| The minimap in every mode and window size, its cost and pictures | `.venv/bin/python -m qa.minimap STAGE layout`, then `cost`, `phone`, `pictures` or `tablet` |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
 | A driver shift from the trip page to its result | `.venv/bin/python -m qa.shift STAGE` |
 | Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |

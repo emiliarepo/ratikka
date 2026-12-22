@@ -149,7 +149,7 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     return {trams,rails:rails.map((r,i)=>({...r,spots:badges[i]})).filter(r=>r.line!==active)}
   }
   let bundles:ReturnType<typeof prepare>={trams:[],rails:[]},anchor:string|undefined
-  function overview(c:CanvasRenderingContext2D,{k,screen,w}:Projection,active:string,rows:readonly DrawnLine[]){
+  function overview(c:CanvasRenderingContext2D,{k,screen,w}:Projection,active:string,rows:readonly DrawnLine[],colours=mapColours()){
     const id=active+' '+rows.map(r=>r.key)
     if(anchor!==id){
       anchor=id
@@ -169,7 +169,6 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     })
     const rails=bundles.rails.map(({line,shape,spots})=>
       ({line,points:shape.map(p=>screen(...p)),badges:spots.map(p=>screen(...p))}))
-    const colours=mapColours()
     for(const [group,size] of [[trams,width],[rails,Math.max(2.6,width)]] as const){
       for(const {points} of group){linePath(c,points);stroke(c,colours.paper,size+2.2)}
       for(const {line,points} of group){linePath(c,points);stroke(c,colours.route(line),size)}
