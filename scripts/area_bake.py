@@ -121,13 +121,32 @@ def settle_water(land):
         np.copyto(part, level, where=np.isfinite(level))
 
 
+def upper_level(city):
+    """The hand-built upper level of Pasila shapes the ground around it. True if the area holds the eastern part."""
+    from compiler import geo, kansi, ylitys
+    from compiler.geo import Layer
+    ways, room = city.ways.by_id, geo.BOUND.buffer(-90)
+    east = all(row[1] in ways and room.contains(ways[row[1]].g) for row in kansi.SPANS)
+    if east:
+        kansi.prepare(city)
+    routes = {r.key: r for r in city.routes}
+    models = [ylitys._upper(city, [routes[k] for k in ylitys.ORDER], *row) for row in ylitys.SPANS
+              if all(f'w{k}' in ways and room.contains(ways[f'w{k}'].g) for k in row[2])]
+    owned = {k for m in models for k in [m.id, *m.get('members')]}
+    city.crossings = Layer([d for d in city.crossings if d.id not in owned
+                            and owned.isdisjoint(d.get('members', ()))]+models)
+    for m in models:
+        city.shore.by_way.update(dict.fromkeys(m.get('members'), m))
+    return east
+
+
 def compile_area(area, store, paths, info):
     """Every general rule of compiler.bake over one area, in the bake's order."""
     narrow(area)
     from collections import Counter, defaultdict
     from fnmatch import fnmatch
     import shapely as sh
-    from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, kansi, landcover, layout, outer_streets,
+    from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, landcover, layout, outer_streets,
                           path_gaps, pointwork, raised_streets, secondary, surface_cover, terrain, yard)
     from compiler.geo import Feature, Layer
     from compiler.objects import Buildings
@@ -189,11 +208,7 @@ def compile_area(area, store, paths, info):
     a, b, c, d = geo.BOUND.bounds
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
-    # East Pasila has four bridges of its own, and they shape the ground around them.
-    pasila = all(a <= row[0] <= c and b <= row[1] <= d for f in ('w1082290886', 'w24552448')
-                 for row in (sh.get_coordinates(ways.by_id[f].g) if f in ways.by_id else [(a-1, b)]))
-    if pasila:
-        kansi.prepare(city)
+    pasila = upper_level(city)
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
@@ -213,6 +228,7 @@ def compile_area(area, store, paths, info):
     blocks = Buildings(city)
     blocks.walls = compile_walls(blocks.by_tile, land.height, {})
     if pasila:
+        from compiler import kansi
         kansi.index_walls(blocks.walls, city)
     info('buildings')
     tiles, i0, k0, i1, k1 = {}, *area
