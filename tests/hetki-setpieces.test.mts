@@ -130,9 +130,9 @@ test('set-pieces respect season/weather/hour gating, clearance, culling and disp
 
   // Harbour umbrella: rain or high wind
   const umbEye={x:umbrella.x+5,y:umbrella.y+2,z:umbrella.z+5}
-  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'rain',wind:.85},umbEye,{})
+  h.update({time:6,clock:6,hour:14,season:'summer',weather:'rain',wind:.85},umbEye,{})
   assert.equal(h.group.visible,true)
-  h.update({time:6,clock:6,hour:14,season:'autumn',weather:'clear',wind:.2},umbEye,{})
+  h.update({time:6,clock:6,hour:14,season:'summer',weather:'clear',wind:.2},umbEye,{})
   assert.equal(h.group.visible,false)
 
   // Walker clearance & distance culling
