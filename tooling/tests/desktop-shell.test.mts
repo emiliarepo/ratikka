@@ -4,7 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import {runInNewContext} from 'node:vm'
 
-const cjs=(name:string)=>readFileSync(new URL('../native/desktop/'+name+'.cjs',import.meta.url),'utf8')
+const cjs=(name:string)=>readFileSync(new URL('../desktop/'+name+'.cjs',import.meta.url),'utf8')
 
 test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS',async()=>{
   let sandbox=false,schemes:unknown,requestHandler:unknown,permission:unknown

@@ -9,7 +9,7 @@ description: Write RATIKKA release notes, prepare and publish a version, or make
 
 ## In every pull request players would notice
 
-Add `changes/<slug>.md` with one plain sentence per line, as described in [changes/README.md](../../../changes/README.md). Say what a player can now see or do. Do not edit `src/ui/releases.ts`, `CHANGELOG.md` or the version. Separate files keep parallel pull requests from conflicting.
+Add `docs/changes/<slug>.md` with one plain sentence per line, as described in [docs/changes/README.md](../../../docs/changes/README.md). Say what a player can now see or do. Do not edit `src/ui/releases.ts`, `CHANGELOG.md` or the version. Separate files keep parallel pull requests from conflicting.
 
 ## Publish a version
 

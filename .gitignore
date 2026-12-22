@@ -25,7 +25,7 @@ __pycache__/
 /sources/**/*.mjs
 /sources/**/*.cjs
 /compiler/**/*.mjs
-/cinema/**/*.js
-/native/**/*.js
-/native/**/*.mjs
-/native/**/*.cjs
+/media/film/**/*.js
+/desktop/**/*.js
+/desktop/**/*.mjs
+/desktop/**/*.cjs

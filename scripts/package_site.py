@@ -109,9 +109,9 @@ def compiled_modules(commit):
 
 
 def _score_pieces(revision):
-    """Derive soundtrack piece IDs from score/render.py at `revision`."""
+    """Derive soundtrack piece IDs from media/score/render.py at `revision`."""
     try:
-        src = git('show', revision + ':score/render.py').decode()
+        src = git('show', revision + ':media/score/render.py').decode()
     except subprocess.CalledProcessError:
         return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
     block = re.search(r'PIECES\s*=\s*\{(.*?)\n\}', src, re.S)
@@ -140,9 +140,9 @@ def soundtrack(revision):
         return
     take=ROOT/'.local/score/take.json'
     if not take.is_file():
-        raise ValueError('Run score/install.py to prepare the original soundtrack.')
+        raise ValueError('Run media/score/install.py to prepare the original soundtrack.')
     ledger=json.loads(take.read_bytes())
-    source=hashlib.sha256(b''.join(git('show',revision+':score/'+name)
+    source=hashlib.sha256(b''.join(git('show',revision+':media/score/'+name)
         for name in ('studio.py','journeys.py','render.py'))).hexdigest()
     if ledger['composition'] != source:
         raise ValueError('Re-render the score from the matching revision.')
@@ -159,7 +159,7 @@ def soundtrack(revision):
 
 
 def speech(revision):
-    lock = 'score/speech.json'
+    lock = 'media/score/speech.json'
     folder = ROOT/'web/audio/speech'
     if not folder.exists() and not folder.is_symlink():
         return
@@ -169,7 +169,7 @@ def speech(revision):
     for name, expected in reviewed['sources'].items():
         if not re.fullmatch(r'(stops|voices)/[a-z]+\.(py|json|tsv|sha256)', name):
             raise ValueError('Unsafe speech source '+name)
-        if hashlib.sha256(git('show', revision+':score/'+name)).hexdigest() != expected:
+        if hashlib.sha256(git('show', revision+':media/score/'+name)).hexdigest() != expected:
             raise ValueError('Stale speech source '+name)
     outputs = reviewed['output']
     if 'index.json' not in outputs:

@@ -120,7 +120,7 @@ jobs:
         run: python3 scripts/fetch_city.py .local/desktop/city
 
       - name: Package macOS, Windows and Linux
-        run: python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/city --out .local/out
+        run: python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --out .local/out
 
       - name: Start the packaged macOS app
         run: |
@@ -143,7 +143,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { node scripts/release.mjs --notes; echo; cat native/desktop/INSTALL.md; } > .local/notes.md
+          { node scripts/release.mjs --notes; echo; cat desktop/INSTALL.md; } > .local/notes.md
           (cd .local/out && shasum -a 256 *.zip > SHA256SUMS.txt)
           # gh uploads to a draft first, so a failed upload never shows a partial release.
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \

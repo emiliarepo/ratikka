@@ -98,7 +98,7 @@ If it passes, port the clear-day slice above and repeat with matched images. Ado
 - **Copying.** Wasm works in its own memory. JavaScript objects and strings must be [serialised across](https://rustwasm.github.io/docs/book/reference/js-ffi.html), and results normally copied out before transfer (*inferred*). A worker can transfer finished arrays without copying, as tiles do now.
 - **Phone memory.** Wasm memory can [grow](https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/Memory/grow) but has no shrink call, so its peak stays until the instance is released. Each worker needs its own instance. Touch launches already peaked at 792 MiB of JS heap and backing storage, and phone crashes are still [unverified](https://github.com/emiliarepo/ratikka/issues/639).
 - **Threads.** Shared memory needs [cross-origin isolation headers](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer). None were found in this repository.
-- **Delivery.** The desktop content policy (`native/desktop/package.py:64`) would need to allow Wasm, and `qa/check_tree.py` rejects committed `.wasm` files. The web build would gain a Rust toolchain.
+- **Delivery.** The desktop content policy (`desktop/package.py:64`) would need to allow Wasm, and `qa/check_tree.py` rejects committed `.wasm` files. The web build would gain a Rust toolchain.
 
 ### Experiment B: building meshes off the main thread
 

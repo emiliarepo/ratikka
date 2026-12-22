@@ -18,7 +18,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/rata` | Commuter railway track, stations and lifts | Trains run in the tram session as stock `sm5`. |
 | `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
 | `src/ui`, `src/trip`, `src/kartta` | Input, trip page, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
-| `native/desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
+| `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
 ## Camera and session flow
 
@@ -65,7 +65,7 @@ F2 suspends travel and unlocks the camera. Enter projected easting, northing and
 - Edit TypeScript only. `src/` builds the browser modules, `tooling/` the tests and Node tools, and `browser-tooling/` the code that tests run inside a page. A missing `.mjs` file means you have not run `npm run build`.
 - Write relative imports with the browser's `.js` extension.
 - Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
-- The files in `types/` are compile-only contracts for callers. `npm run typecheck` checks them.
+- The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them.
 - Treat downloaded files and saved games as `unknown` and check them once where they come in. Avoid casts that skip a check, silenced diagnostics and `any`.
 
 What the main readers promise:

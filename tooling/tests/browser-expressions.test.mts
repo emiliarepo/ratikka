@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import {browserExpression} from '../scripts/browser-expressions.mjs'
 
-const name = 'cinema/captions.js'
+const name = 'media/film/captions.js'
 const wrapped = '"use strict";\nasync ({ value }) => {\n    return value;\n};\n'
 
 test('emits an expression that can be read directly by Python Playwright', async () => {
@@ -21,5 +21,5 @@ test('rejects changed wrappers, module tails and non-function output', () => {
 
 test('also accepts the synchronous recorder entry point', () => {
   const source = '"use strict";\n() => {\n    return 24;\n};\n'
-  assert.equal(runInNewContext(browserExpression(source, 'cinema/camera.js'))(), 24)
+  assert.equal(runInNewContext(browserExpression(source, 'media/film/camera.js'))(), 24)
 })

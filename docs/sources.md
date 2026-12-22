@@ -50,7 +50,7 @@ Checked on 22 December 2026. [Facts and links](vehicles.md#maintenance-cars-1) a
 
 ## Launch film
 
-[Yli veden](../cinema/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
+[Yli veden](../media/film/README.md) uses the game’s original tram model, existing city and type assets, and original music, synthesis and animation. The route overlay reads the same compiled map geometry as the game. The [landmark shortlist](landmarks.md) uses horizontal offsets from the existing HSL and OpenStreetMap survey inputs. No new asset downloads are required.
 
 ## Five city landmarks
 

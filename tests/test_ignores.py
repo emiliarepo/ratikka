@@ -28,7 +28,7 @@ class IgnoreRules(unittest.TestCase):
                 shutil.copy(ROOT / name, repo / name)
             rules.write_text(original)
             for name in ("src/main.ts", "src/marine/index.ts", "tooling/scripts/vendor.mts",
-                         "browser-tooling/qa/traverse.ts", "tooling/native/desktop/main.cts"):
+                         "browser-tooling/qa/traverse.ts", "tooling/desktop/main.cts"):
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
@@ -51,7 +51,7 @@ class IgnoreRules(unittest.TestCase):
                 ("!/.venv", ".venv"),
                 ("!/web/main.js", "web/main.js"),
                 ("!/scripts/vendor.mjs", "scripts/vendor.mjs"),
-                ("!/native/desktop/main.cjs", "native/desktop/main.cjs"),
+                ("!/desktop/main.cjs", "desktop/main.cjs"),
                 ("!/qa/traverse.mjs", "qa/traverse.mjs"),
                 ("*.ts", "src/main.ts"),
                 ("**/target/", "src/target/index.ts"),

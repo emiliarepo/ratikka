@@ -39,7 +39,7 @@ Metro trains use their own effects in [`src/metro/sound`](../src/metro/sound/ind
 
 ## Music
 
-[The track list](../src/audio/score.ts) has eleven original pieces. They use no outside compositions, samples or instrument libraries. The note scores are in [render.py](../score/render.py) and [journeys.py](../score/journeys.py), and [studio.py](../score/studio.py) makes all the sound from seeded models.
+[The track list](../src/audio/score.ts) has eleven original pieces. They use no outside compositions, samples or instrument libraries. The note scores are in [render.py](../media/score/render.py) and [journeys.py](../media/score/journeys.py), and [studio.py](../media/score/studio.py) makes all the sound from seeded models.
 
 | Local MP3 | Title | Decoded duration | Integrated loudness | True peak | Loudness range |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -57,14 +57,14 @@ The table covers the first eight. Sateen jälki, Pakkasaamu and Iltasatama came 
 Install or refresh the music with FFmpeg and ffprobe on `PATH`.
 
 ```sh
-nice -n 10 .venv/bin/python score/install.py
+nice -n 10 .venv/bin/python media/score/install.py
 npm run build
 node --test tests/music.test.mjs
 ```
 
-Use `.venv/bin/python score/render.py menu night` to try a subset into `.local/score/`. The last tested tools were Python 3.14.7, NumPy 2.5.5, SciPy 1.18.1 and FFmpeg 7.1.1. The desktop and web packages compare the installed files with the digests in the requested commit.
+Use `.venv/bin/python media/score/render.py menu night` to try a subset into `.local/score/`. The last tested tools were Python 3.14.7, NumPy 2.5.5, SciPy 1.18.1 and FFmpeg 7.1.1. The desktop and web packages compare the installed files with the digests in the requested commit.
 
-Masters are 32 kHz stereo at 160 kb/s. [check.py](../score/check.py) targets −19 LUFS for the menu and −23 LUFS for journeys, within 1 LU.
+Masters are 32 kHz stereo at 160 kb/s. [check.py](../media/score/check.py) targets −19 LUFS for the menu and −23 LUFS for journeys, within 1 LU.
 
 If the browser blocks audio, interact with the title screen. The speaker button remembers mute. The two title pieces alternate, starting with Kesä jää ikkunaan.
 
@@ -80,12 +80,12 @@ Each MP3 contains the Finnish name, a short pause and the Swedish name. Shared n
 
 ### Rebuild and verify
 
-Render with Python 3.12+ (tested on 3.14.7), Supertonic 1.3.1, ONNX Runtime 1.32.0, NumPy 2.5.5 and FFmpeg 7.1.1. Use the independent Supertonic 3 female F1 style in both languages with language selection per phrase. Download the files in [clearassets.json](../score/stops/clearassets.json) from [the pinned model revision](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323) to `.local/clear/model`; the renderer verifies their digests and never downloads weights. Provide the exact release map and matching HSL source. Keep model weights, intermediate inventories and old masters private.
+Render with Python 3.12+ (tested on 3.14.7), Supertonic 1.3.1, ONNX Runtime 1.32.0, NumPy 2.5.5 and FFmpeg 7.1.1. Use the independent Supertonic 3 female F1 style in both languages with language selection per phrase. Download the files in [clearassets.json](../media/score/stops/clearassets.json) from [the pinned model revision](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323) to `.local/clear/model`; the renderer verifies their digests and never downloads weights. Provide the exact release map and matching HSL source. Keep model weights, intermediate inventories and old masters private.
 
 ```sh
 PY=.local/clear/env/bin/python
 set -- .local/sources/hsl/hsl.zip web/city/paths.rc
-"$PY" -B score/stops/clear.py "$@" --metro web/city/metro.rc --out .local/clear-take
+"$PY" -B media/score/stops/clear.py "$@" --metro web/city/metro.rc --out .local/clear-take
 ```
 
 Never overwrite the existing encounter inventory or alter the timing logic for a voice-only refresh. Check the new stop inventory against both route packs, validate all mono MP3s and audition both languages before replacing the packaged stop assets. The game credits disclose that the announcements are synthetic and retain HSL attribution for stop names. Follow the [installation check](#install-the-reviewed-speech-locally) after reviewing the recordings.
@@ -96,25 +96,25 @@ Street encounters use local Piper voices. Stop announcements use the separate sy
 
 ### Make an audition
 
-For playback, [install the reviewed package](#install-the-reviewed-speech-locally). Rebuilding the full audition is currently blocked. Run `python3 score/voices/test_voices.py` to reproduce the first failure. The [renderer](../score/voices/render.py) rejects the underscores in the voice name for `filmreel-en`. The [input ledger](../score/voices/sources.sha256) also lacks pins for `en_GB-northern_english_male-medium`, `en_GB-alba-medium` and `en_US-amy-medium`.
+For playback, [install the reviewed package](#install-the-reviewed-speech-locally). Rebuilding the full audition is currently blocked. Run `python3 media/score/voices/test_voices.py` to reproduce the first failure. The [renderer](../media/score/voices/render.py) rejects the underscores in the voice name for `filmreel-en`. The [input ledger](../media/score/voices/sources.sha256) also lacks pins for `en_GB-northern_english_male-medium`, `en_GB-alba-medium` and `en_US-amy-medium`.
 
-Once the cast checks pass, install FFmpeg and use a Python with wheels for the [locked versions](../score/voices/requirements.txt).
+Once the cast checks pass, install FFmpeg and use a Python with wheels for the [locked versions](../media/score/voices/requirements.txt).
 
 ```sh
 python3 -m venv .local/voices/env
 PY=.local/voices/env/bin/python
-"$PY" -m pip install -r score/voices/requirements.txt
-"$PY" score/voices/render.py fetch
-"$PY" score/voices/render.py verify
-"$PY" score/voices/render.py render
-"$PY" score/voices/test_voices.py
+"$PY" -m pip install -r media/score/voices/requirements.txt
+"$PY" media/score/voices/render.py fetch
+"$PY" media/score/voices/render.py verify
+"$PY" media/score/voices/render.py render
+"$PY" media/score/voices/test_voices.py
 ```
 
-[The cast sheet](../score/voices/lines.tsv) lists each role, language, text, speed and pitch. The renderer writes one line per encounter, with local WAV masters, compressed takes, an audition montage and an inventory. It trims leading and trailing silence with guards around quiet consonants. Check place names, pacing and intelligibility against vehicle noise. Decoder tests verify clip integrity and level, but cannot assess pronunciation. Native-speaker review remains open.
+[The cast sheet](../media/score/voices/lines.tsv) lists each role, language, text, speed and pitch. The renderer writes one line per encounter, with local WAV masters, compressed takes, an audition montage and an inventory. It trims leading and trailing silence with guards around quiet consonants. Check place names, pacing and intelligibility against vehicle noise. Decoder tests verify clip integrity and level, but cannot assess pronunciation. Native-speaker review remains open.
 
 ### Rights and credits
 
-The [input ledger](../score/voices/sources.sha256) pins the model cards, weights and configs at [revision 58a8b94](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d). The build uses the medium variants. The cards describe the source corpora. No character purports to be a particular speaker.
+The [input ledger](../media/score/voices/sources.sha256) pins the model cards, weights and configs at [revision 58a8b94](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d). The build uses the medium variants. The cards describe the source corpora. No character purports to be a particular speaker.
 
 - Finnish uses [Harri](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/fi/fi_FI/harri/medium/MODEL_CARD). Its training data is listed as CC0.
 - Swedish uses [NST](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/sv/sv_SE/nst/medium/MODEL_CARD). The [National Library of Norway](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/) lists the Swedish speech corpus under CC0.
@@ -124,15 +124,15 @@ The [input ledger](../score/voices/sources.sha256) pins the model cards, weights
 
 ### Install the reviewed speech locally
 
-Ordinary builds need no speech inputs. To enable speech, restore the two private inventories and their listed MP3s under `.local/voices` and `.local/stops`. Run `python3 score/speech.py` from the repository root. It uses the Python standard library and never downloads or renders speech. It installs 192 [bilingual announcements](#stop-announcements) and the existing encounter inventory. The game and trailers use the same masters. Keep the HSL credit and the adapted name records with the data release.
+Ordinary builds need no speech inputs. To enable speech, restore the two private inventories and their listed MP3s under `.local/voices` and `.local/stops`. Run `python3 media/score/speech.py` from the repository root. It uses the Python standard library and never downloads or renders speech. It installs 192 [bilingual announcements](#stop-announcements) and the existing encounter inventory. The game and trailers use the same masters. Keep the HSL credit and the adapted name records with the data release.
 
-The installer writes `web/audio/speech/index.json` last. Version 1 has `stops` and `voices` arrays. Look up a stop by platform code in `codes` and check its Finnish and Swedish labels. Use the row ID for the filename under `stops/` or `voices/`. Cue and duration are seconds. The package script checks source files and installed bytes against the [reviewed SHA-256 values](../score/speech.json) in the selected commit. A missing speech directory or a revision before the inventory omits speech. Partial installs fail. Move the entire generated directory outside the web root to disable speech.
+The installer writes `web/audio/speech/index.json` last. Version 1 has `stops` and `voices` arrays. Look up a stop by platform code in `codes` and check its Finnish and Swedish labels. Use the row ID for the filename under `stops/` or `voices/`. Cue and duration are seconds. The package script checks source files and installed bytes against the [reviewed SHA-256 values](../media/score/speech.json) in the selected commit. A missing speech directory or a revision before the inventory omits speech. Partial installs fail. Move the entire generated directory outside the web root to disable speech.
 
 To replace a take, preserve the current private inputs first. Follow the audition and announcement rebuild procedures. Run both decoder checks and listen to changed lines in context. After review, generate a candidate list without changing the approved hashes.
 
 ```sh
 python3 -c 'import json; from score.speech import ROOT, review; print(json.dumps(review(ROOT), indent=2))' > .local/speech-candidate.json
-diff -u score/speech.json .local/speech-candidate.json
+diff -u media/score/speech.json .local/speech-candidate.json
 ```
 
 Check every changed digest against the reviewed audio, labels, cast sheet and source revisions. Update the tracked digest list and exact generated paths in `.gitignore` together. Keep the inventories, models, masters, comparisons and audio outside Git. Run the installer again and test with `python3 -m unittest discover -s tests -p test_speech.py` and `python3 qa/check_ignores.py`.
