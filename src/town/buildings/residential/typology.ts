@@ -151,7 +151,7 @@ export function frontScore(seed:number,dx:number,dz:number){
   return dx*Math.sin(a)-dz*Math.cos(a)
 }
 
-export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false):Look|undefined{
+export function resolveLook(b:Plain,cap:Outline,x:number,z:number):Look|undefined{
   const type=classify(b,cap)
   if(!type)return
   // Attached units share one draw, so a terrace keeps one roof and palette.
@@ -161,8 +161,7 @@ export function resolveLook(b:Plain,cap:Outline,x:number,z:number,economy=false)
   const period=year?STARTS.filter(start=>year>=start).length as Period:prior.period
   const palette=type==='outbuilding'?shed:(tall?blocks:houses)[period]
   const masonry=type!=='outbuilding'&&(b.facade?b.facade==='brick':cladding?cladding==='brick':chance(seed,3)<prior.brick)
-  // Sheds are small and numerous. Light and mobile leave their caps flat.
-  const {shape,body}=(economy&&type==='outbuilding'?undefined:roofShape(type,b,seed,cap,period))??{}
+  const {shape,body}=roofShape(type,b,seed,cap,period)??{}
   const large=type==='shop'||type==='hall'
   const tint:Tint={wall:pick(large?sheeting[type]:masonry?palette.brick:palette.timber,chance(seed,4)),
     roof:pick(!large&&(shape||!tall&&type!=='pavilion')?palette.roof:felt,chance(seed,5)),fascia:chance(seed,6)<(period===6?.35:.72)?0xe4e1d8:0x4a4540}

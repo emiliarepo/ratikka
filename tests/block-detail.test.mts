@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ShapeUtils,Vector2} from 'three'
 import {decorateBlock} from '../web/town/buildings/residential/block.js'
+import {decorateShed} from '../web/town/buildings/residential/shed.js'
 import {dress} from '../web/town/buildings/residential/dress.js'
 import {onCap} from '../web/town/buildings/solid/plant.js'
 import {readCap} from '../web/town/buildings/solid/pitched.js'
@@ -67,13 +68,12 @@ test('the middle distance uses fewer pieces in the same places',()=>{
   }
 })
 
-test('machine rooms stand on the roof with outward faces, except on Light',()=>{
+test('machine rooms stand on the roof with outward faces',()=>{
   // Blocks in Matinkylä are mostly flat, unlike those in the old centre.
   let rooms=0
   for(const seed of seeds){
     const b=block(seed),styled=dress(b,-11700,1000),cap=readCap(b.tri)
     assert.ok(styled&&cap)
-    assert.equal(dress(b,-11700,1000,undefined,undefined,true)?.plant,undefined)
     const plant=styled.plant
     assert.equal(!!plant?.length,!styled.roof)
     if(!plant?.length)continue
@@ -92,4 +92,18 @@ test('machine rooms stand on the roof with outward faces, except on Light',()=>{
   }
   assert.ok(rooms>25)
   assert.equal(dress(block(3,3),-11700,1000)?.plant?.length??0,0)
+})
+
+test('every shed has a way in, and none of it is buried',()=>{
+  const plan:Ring=[[-300,-200],[300,-200],[300,200],[-300,200]]
+  for(const seed of seeds)for(const near of [true,false]){
+    const b={id:'s'+seed,kind:'small',seed,floors:null,base:0,top:3.8,mesh:false,tri:prism(plan,0,380),
+      rings:[[plan.map(([x,z]):[number,number]=>[x/100,z/100])]]}
+    const styled=dress(b,0,0),solids:Parameters<typeof decorateShed>[3]=[]
+    assert.equal(styled?.finish.type,'outbuilding')
+    decorateShed(styled.finish,ground(),near,solids,!!styled.roof)
+    const at=solids.map(([m])=>({y:m.elements[13],h:m.elements[5]}))
+    assert.ok(at.some(p=>p.h>1.8&&p.h<2.2),'no door')
+    assert.ok(at.every(p=>p.y-p.h/2>=0&&p.y+p.h/2<4.1))
+  }
 })
