@@ -22,8 +22,8 @@ CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
 # Reviewed successor from scripts/stage_smooth_ground.py. It keeps CANDIDATE's manifest and Metro archive.
 SMOOTH_GROUND = 'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73'
 
-# The second full bake of the wider city, with cleared railways and road bridges.
-OUTER_CITY = '3b92c7bc57d749c1a0eae8dad8e4ceeb369e956a756dea13c5bddc0917419c9e'
+# The second full bake of the wider city, with cleared railways, and road bridges clear of the trains.
+OUTER_CITY = 'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4'
 
 
 def reviewed(revision):
