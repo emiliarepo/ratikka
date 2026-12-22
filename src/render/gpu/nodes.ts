@@ -1,4 +1,4 @@
-import {Color,Matrix4,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
+import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,UniformNode} from 'three/webgpu'
 import {renderGroup,texture,uniform} from 'three/tsl'
 
@@ -22,6 +22,17 @@ const own=<M>({material,object}:Drawn)=>(material&&'isShadowPassMaterial' in mat
 // The nodes of a material can serve every material of its kind. Three then builds
 // the shader once and shares it, where nodes of their own cost each tile a build.
 // What differs from tile to tile comes from the material, looked up as it is drawn.
+/** Stands in for a drawing until the first real one is known. The shader is built
+ * from it. Three never smooths a texture that asks for the nearest texel, as a
+ * `DataTexture` does by itself, and lettering would be jagged for good. */
+export function blankDrawing(){
+  const map=new DataTexture(new Uint8Array(4),1,1)
+  map.colorSpace=SRGBColorSpace
+  map.magFilter=LinearFilter
+  map.minFilter=LinearMipmapLinearFilter
+  map.needsUpdate=true
+  return map
+}
 /** `stand` only shows the format and filter that the real textures have. */
 export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
   const node=texture(stand).onObjectUpdate(frame=>get(own(frame)))
