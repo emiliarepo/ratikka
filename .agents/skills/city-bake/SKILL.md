@@ -1,11 +1,11 @@
 ---
 name: city-bake
-description: Rebuild RATIKKA city data, compare it with the published city, get the owner's approval and publish it. Use for compiler or source data changes, new map data, and any change to deploy/city.sha256.
+description: Rebuild RATIKKA city data, compare it with the published city and publish it. Use for compiler or source data changes, new map data, and any change to deploy/city.sha256.
 ---
 
 # Rebuild and publish the city
 
-The published city is immutable and players depend on it. **Never upload or change `deploy/*.sha256` until the owner has seen before and after pictures and approved this exact digest.** Approval of an earlier city or of the idea does not count.
+The published city is immutable and players depend on it. The owner has approved publishing finished cities without asking each time, as long as every check passes, the pictures have been looked at and the game stays playable. **Ask first if a check fails, if any place gets worse than the live city, or if something published would be changed or removed.** Agents working for a lead never publish. The lead does.
 
 ## 1. Try a few tiles
 
@@ -30,9 +30,10 @@ Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_O
 
 Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/horizon-stream.ts`. Without it the ground waits for the whole skyline file. The client that understands the new data must be live before or together with the city, and must still load the old one.
 
-## 5. Ask, then publish
+## 5. Publish
 
-1. Show the owner the picture sheets, the size change, known remaining defects and the digest. Wait for a clear yes.
+1. Check line 12, the ring line, every Metro entrance and old saves on the exact digest. Compare its pictures with the live city using the same client.
 2. Upload that digest following the web edition guide. Credentials stay in the Keychain. The upload can be resumed, and never replaces existing files.
 3. Open a pull request that changes both files in `deploy/` together, wait for its checks and merge it.
 4. Check the live site, one late tile and an already open tab. To roll back, revert the pull request. Keep every published city in R2.
+5. Tell the owner what changed, with pictures, the size change and the defects that remain.

@@ -1,6 +1,7 @@
 """Directed OSM lane graph. Run from repository root before compile.mjs."""
 from collections import Counter, defaultdict
 from hashlib import sha256
+from itertools import zip_longest
 import json
 from math import atan2, cos, sin, dist
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 
 import osmium
 from pyproj import Transformer
+from shapely import LineString
 
 ROOT = str(Path(__file__).resolve().parents[2])
 if ROOT not in sys.path:
@@ -25,6 +27,11 @@ ALLOW = {'yes', 'permissive', 'designated', 'official'}
 MODES = {'car': ['motorcar', 'motor_vehicle', 'vehicle', 'access'],
          'bus': ['bus', 'psv', 'motor_vehicle', 'vehicle', 'access'],
          'cycle': ['bicycle', 'vehicle', 'access']}
+
+
+MAIN = {c+link for c in ('motorway', 'trunk', 'primary', 'secondary') for link in ('', '_link')}
+STREET = {'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street'}
+ONEWAY, BRIDGE, RING = 1, 2, 4
 
 
 def first(t, keys, default=None):
@@ -96,6 +103,86 @@ def lanes(t, mode):
         speed = int(speed) if speed.isdigit() else 15 if h=='living_street' else 30
         if speed:
             yield sign, round(offset, 3), turn, round(min(speed/3.6, 4.8 if bike else 12), 2)
+
+
+def through_lanes(t, suffix, single, total):
+    """Lanes that carry cars straight on. Turning and bus lanes do not count."""
+    n = t.get('lanes'+suffix, '')
+    n = int(n) if n.isdigit() else total if single else max(1, total//2)
+
+    def tags(key):
+        return first(t, [key+':lanes'+suffix]+([key+':lanes'] if single else []), '').split('|')
+    turns, bus = tags('turn'), [a or b for a, b in zip_longest(tags('bus'), tags('psv'), fillvalue='')]
+    count = 0
+    for i in range(n):
+        if i < len(bus) and bus[i] == 'designated':
+            continue
+        if any(i < len(tags(k)) and tags(k)[i] in ('private', 'no') for k in MODES['car']):
+            continue
+        count += i >= len(turns) or any(v in ('', 'none', 'through') for v in turns[i].split(';'))
+    # Some roads only give the number of bus lanes.
+    if not any(bus):
+        extra = first(t, ['lanes:'+k+s for k in ('psv', 'bus') for s in ([suffix, ''] if single else [suffix])], '')
+        count -= int(extra) if extra.isdigit() else 0
+    return max(1, count)
+
+
+def road(t):
+    """Class, flags, lanes each way and speed (0 when unknown) for the region's cars.
+
+    The final value tells whether the line must be reversed to run with traffic.
+    """
+    h = t.get('highway')
+    if (h not in MAIN | STREET or t.get('area') == 'yes' or t.get('tunnel', 'no') != 'no' or
+            t.get('construction', 'no') != 'no' or any(k+':conditional' in t for k in MODES['car']) or
+            first(t, MODES['car'], 'yes') not in ALLOW):
+        return
+    ring = t.get('junction') in ('roundabout', 'circular')
+    one = first(t, ['oneway:'+k for k in MODES['car']]+['oneway'],
+                'yes' if ring or h in ('motorway', 'motorway_link') else 'no')
+    open_ = [one in ('no', '0', 'false') or one in marks for marks in (('yes', '1', 'true'), ('-1', 'reverse'))]
+    for i, suffix in enumerate((':forward', ':backward')):
+        open_[i] = open_[i] and first(t, [k+suffix for k in MODES['car']], 'yes') in ALLOW
+    if not any(open_):
+        return
+    single = one not in ('no', '0', 'false')
+    total = t.get('lanes', '')
+    total = int(total) if total.isdigit() else 1 if single else 2
+    forward, back = (through_lanes(t, suffix, single, total) if ok else 0
+                     for ok, suffix in zip(open_, (':forward', ':backward')))
+    speed = first(t, ['maxspeed', 'maxspeed:forward', 'maxspeed:backward'], '')
+    speed = int(speed) if speed.isdigit() else 20 if h == 'living_street' else 0
+    flags = (ONEWAY*(not all(open_)) | BRIDGE*(t.get('bridge', 'no') != 'no') | RING*ring)
+    against = not open_[0]
+    return h, flags, max(forward, back) if against else forward, 0 if against else back, speed, against
+
+
+def region_roads(ways):
+    """Every road cars may use, joined at the exact vertices the map shares.
+
+    Rows hold name, class, flags, lanes each way, km/h and a line in decimetres.
+    """
+    facts = {w: fact for w, (t, _) in ways.items() if (fact := road(t))}
+    uses = Counter(node for w in facts for node in {p[0] for p in ways[w][1]})
+    rows = []
+    for w in sorted(facts):
+        t, points = ways[w]
+        *head, against = facts[w]
+        line, start = [points[0][1:]], 0
+        for j in range(1, len(points)):
+            if j < len(points)-1 and uses[points[j][0]] == 1:
+                continue
+            piece = [p[1:] for p in points[start:j+1]]
+            line += LineString(piece).simplify(.4, preserve_topology=False).coords[1:] if j-start > 1 else piece[1:]
+            start = j
+        line = [(round(x*10), round(z*10)) for x, z in line]
+        line = [p for i, p in enumerate(line) if not i or p != line[i-1]]
+        if len(line) < 2:
+            continue
+        if against:
+            line.reverse()
+        rows.append([t.get('name:fi') or t.get('name'), *head, line])
+    return rows
 
 
 def read(meta):
@@ -235,5 +322,6 @@ if __name__ == '__main__':
     source = read(meta)
     stations = load_hri_stations(meta['origin'])
     result = dict(osm=sha256(PBF.read_bytes()).hexdigest(),origin=meta['origin'],
-                  modes={m:graph(m,*source,stations=stations) for m in MODES})
+                  modes={m:graph(m,*source,stations=stations) for m in MODES},
+                  roads=region_roads(source[0]))
     (OUT/'graph.json').write_text(json.dumps(result,separators=(',',':')))
