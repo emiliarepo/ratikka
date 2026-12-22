@@ -1,4 +1,4 @@
-"""Vallilanlaakso layered crossings. See docs/vallila.md for sources and ties."""
+"""Vallilanlaakso layered crossings. See docs/track-evidence.md for sources and ties."""
 import numpy as np
 import shapely as sh
 from shapely.ops import substring

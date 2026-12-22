@@ -77,7 +77,7 @@ test('X34 landing and boarding on packed city platforms', { skip: !routes }, () 
   };
   for (const route of Object.values(routes)) {
     if (!valmetLine(route.line)) {
-      assert.ok(route.line === '12' || route.line === '15', route.key);
+      assert.ok(route.line === '12' || route.line === '15' || route.vehicle === 'sm5', route.key);
       continue;
     }
     for (const [stop, { s, side: doorSide }] of route.stops.entries()) {

@@ -6,7 +6,7 @@ import {east,south,angle,centre,steps} from './ground.js'
 
 export const replacedIds=['b740009']
 
-// Local +z faces the square, heights are N2000. See docs/teatteri.md.
+// Local +z faces the square, heights are N2000. See docs/landmark-evidence.md.
 export function createTeatteri(){
   const group=new T.Group()
   group.name='Kansallisteatteri'

@@ -1,4 +1,4 @@
-"""Offline Espoonlahti access inventory. See docs/metro-espoonlahti-access.md."""
+"""Offline Espoonlahti access inventory. See docs/metro-stations-west.md."""
 import argparse
 import json
 from pathlib import Path

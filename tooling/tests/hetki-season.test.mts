@@ -78,8 +78,6 @@ test('Each neighbourhood gets active and quiet arrivals across route keys',()=>{
 
 test('Street casts replay by clock at both rates and keep the boarding strip clear',{skip:!city},t=>{
   const {paths,ground,routes,load}=fixture()
-  const h=createHetki({paths,routes,ground})
-  t.after(()=>h.dispose())
   const matrix=new Matrix4(),v=new Vector3()
   for(const scene of street){
     if(jokeriStreet.includes(scene)&&!routes['15-1'])continue
@@ -88,6 +86,9 @@ test('Street casts replay by clock at both rates and keep the boarding strip cle
     assert.ok(d&&d.s!==undefined,code)
     const p=routes[d.track].pose(d.s+along),key=d.track
     load(p.x,p.z)
+    // Only this stop's cast. A neighbouring platform can have its own in view.
+    const h=createHetki({paths:{platforms:[d]},routes,ground})
+    t.after(()=>h.dispose())
     let hour=8
     while(hour<22&&!onStage(code,key,hour))hour+=.5
     const frame={hour,clock:hour*3600,time:0,season}
