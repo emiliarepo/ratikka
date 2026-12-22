@@ -29,6 +29,7 @@ The standard build reads these files under `.local/sources/hri/` when available.
 | `dem_1m.tif` | Fine terrain detail | [Helsinki 2021 LiDAR](../sources/hri/dem.py), EPSG:3879 and N2000, CC BY 4.0. The [terrain compiler](../compiler/terrain.py) checks the SHA-256 if the sidecar provides one. |
 | `landcover/` | Ground cover and atlas greenery | [HSY 2024 land cover](../sources/hri/fetch.py), CC BY 4.0. The [importer](../compiler/landcover.py) looks under the active survey directory first. Open rock needs the whole region: fetch `--layer maanpeite_avokalliot_2024 --bbox 25474000 6660000 25514000 6692000 --max-features 60000`. |
 | `volumes/` | Relative traffic demand on OSM roads and cycleways | [Helsinki road and cyclist counts](../sources/hri/volumes.py), CC BY 4.0. The [traffic compiler](../sources/traffic/extract.py) uses road classes where counts are unavailable. |
+| none | Daily volumes and speeds of the named main roads in [region traffic](region-traffic.md) | Medians of the [Digiroad](https://vayla.fi/en/transport-network/data/digiroad) traffic volume layer, Finnish Transport Infrastructure Agency, CC BY 4.0, entered in [map.ts](../src/traffic/flow/map.ts). Itäväylä uses an estimate. |
 | `maritime/` | Buoys, beacons and lights in local waters | [Väylävirasto and Fintraffic](../sources/hri/maritime.py), CC BY 4.0. The [marine compiler](../compiler/marine.py) selects marks within the water geometry. |
 
 ## December street survey
