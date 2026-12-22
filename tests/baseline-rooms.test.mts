@@ -18,15 +18,8 @@ import {createStations} from '../web/stations/parts/platforms/index.js'
 import {createBores} from '../web/stations/tunnel/index.js'
 import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
 import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
-import {registeredWestHall} from '../web/stations/metro/urheilupuisto/index.js'
-import {matinkylaRoom} from '../web/stations/metro/matinkyla/room.js'
-import {westHall} from '../web/stations/metro/niittykumpu/room.js'
-import {finnooTerrainRoom} from '../web/stations/metro/finnoo/west.js'
-import {kaitaaTerrainRoom} from '../web/stations/metro/kaitaa/access.js'
-import {soukkaTerrainRoom} from '../web/stations/metro/soukka/access.js'
-import {espoonlahtiTerrainRoom} from '../web/stations/metro/espoonlahti/access.js'
-import {kivenlahtiStreet} from '../web/stations/metro/kivenlahti/access.js'
 import {createRata} from '../web/stations/rail/index.js'
+import {stationList} from '../web/stations/list.js'
 import {wholeBore} from './fixtures/metro-bore.mjs'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {buffer,compare,digest,read,readTile,release,shape,skip,TilesOnDemand} from './fixtures/baseline.mjs'
@@ -68,16 +61,10 @@ async function rooms(quality:'light'|'high'){
   add('Kulosaari',createKulosaari(metro.stations.find(s=>s.id==='1000108')!,quality,true).group)
   Object.assign(metro,west,tracks)
 
-  const {stations}=metro,city={ground,reader:{read:async(key:string)=>readTile(key)},suppressed:new Set<string>()}
-  const kaitaa=await kaitaaTerrainRoom(stations,quality,city),espoo=await espoonlahtiTerrainRoom(stations,quality,city)
-  const kiven=await kivenlahtiStreet(stations,quality,readTile('-90_8'))
-  for(const [name,room] of Object.entries({
-    Urheilupuisto:registeredWestHall(stations,quality,ground),Matinkylä:matinkylaRoom(stations,quality),
-    Niittykumpu:westHall(stations,quality,ground),Finnoo:await finnooTerrainRoom(stations,quality,city),
-    Kaitaa:kaitaa.room,Soukka:await soukkaTerrainRoom(stations,quality,city),Espoonlahti:espoo.room,Kivenlahti:kiven.room,
-  })){
-    assert.ok(room?.group,name)
-    add('west '+name,room.group)
+  const {stations}=metro,suppressed=new Set<string>(),reader={read:async(key:string)=>readTile(key)}
+  for(const {id,load} of stationList){
+    const {group}=await (await load()).open({stations,quality,ground,reader,suppressed})
+    add('west '+stations.find(s=>s.id===id)!.fi,group)
   }
 
   const bank=createMappedCentralBank(quality,true,new Set(['A','B'] as const),true)
