@@ -208,11 +208,11 @@ export function createRediRoutes(quality:'high'|'light',defer:boolean,
   const cars=[...banks.map(({z,letter,lift})=>
     createLiftCar({cx:-z,cz:31.3,width:.92,depth:1,door:.61,levels:[upper,street],upperSide:1,
       travel:6,name:'REDI '+lift,cab:'Hissi · Hiss '+lift,
-      intermediate:{y:shops,label:'2  Liikkeet · Butiker'},
+      intermediate:{y:shops,names:['Metro','street','shops']},
       destinations:['3  Metro '+letter,'1  Hermannin rantatie · Hermanstads strandväg']})),
     createLiftCar({cx:-43,cz:135.2,width:.92,depth:1,door:.61,levels:[upper,southStreet],
       upperSide:-1,sameSide:true,travel:6,name:'REDI A',cab:'Hissi · Hiss A',
-      intermediate:{y:shops,label:'2  Metro · Liikkeet',upperSide:true},
+      intermediate:{y:shops,names:['Itäväylä','Kalasatamankatu','Metro'],upperSide:true},
       destinations:['3  Itäväylä · 22','1  Kalasatamankatu · Fiskehamnsgatan']})]
   for(const car of cars){
     car.group.rotation.y=Math.PI/2
