@@ -194,7 +194,6 @@ Both lines were driven through all stops both ways at 15 and 60 Hz steps. The tr
 
 Still wrong on this stretch:
 
-- The ground stands up to 3.2 m above the rails at Koivuhovi. The general rule that clears ground from every track belongs here.
 - At Pasila and Ilmala, boarding from an A stop can put the player on an I or P train, because the berths don't know the new lines yet.
 
 ### Compiler
