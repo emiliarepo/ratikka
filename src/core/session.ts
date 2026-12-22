@@ -5,6 +5,7 @@ import {unit} from '../lahijuna/interior.js'
 import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
+import {StepAside,vehicle,type Vehicle} from './step-aside.js'
 import {Solids,type Bystander,type SolidGround} from './solids.js'
 import {displayService} from './depot.js'
 import {ShiftTracker,handling,type ShiftSummary} from './shift.js'
@@ -269,6 +270,11 @@ export class Session{
   /** Furniture and other people in the way of the player on foot. */
   solids?:Solids
   bystanders:readonly Bystander[]=[]
+  /** Trains outside this timetable, such as the Metro where it runs outdoors. */
+  passing:readonly Vehicle[]=[]
+  readonly aside=new StepAside()
+  /** The player was moved out of the way of a tram or train. */
+  onAside?:(maker:Vehicle)=>void
   controlled:string|null
   displaced:string|null
   ride:Ride|null
@@ -765,10 +771,25 @@ export class Session{
     if(!this.walker||!this.ground)throw Error('Missing walking surface')
     this.ground.passageSurface?.advanceStreetLifts?.(this.walker,dt)
     this.ground.rata?.advanceStreetLifts?.(this.walker,dt)
+    if(this.aside.active){this.velocity=zero();return}
     const {x,y,z}=this.walker
     stepWalker(this.walker,this.velocity,input,dt,this.ground)
     this.solids?.guide(this.walker,{x,y,z},dt,this.bystanders)
     this.meters+=Math.hypot(this.walker.x-x,this.walker.z-z)
+  }
+  private stepAside(walker:Position,previous:Position,dt:number){
+    const {ground,solids}=this
+    if(!ground?.surface)return
+    const near=this.traffic.filter(t=>{
+      const p=this.routes[t.key].pose(t.s)
+      return Math.hypot(p.x-walker.x,p.z-walker.z)<70+Math.abs(t.speed??0)
+    }).map(t=>vehicle(this.routes[t.key],t))
+    const maker=this.aside.update(walker,previous,dt,[...near,...this.passing],ground,
+      ()=>Object.values(this.routes).map(r=>r.points),p=>solids?.free(p,this.bystanders)??true)
+    if(maker){
+      this.velocity=zero()
+      this.onAside?.(maker)
+    }
   }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
@@ -805,15 +826,17 @@ export class Session{
     }
     if(this.mode!=='ride')this.refresh()
     this.advanceRoads(dt)
+    if(!this.walking)this.aside.reset()
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
       const rider=this.rider
       this.fixed.add(real,step=>this.interior.stride(rider,this.velocity,input,step))
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
-    }else if(this.walking&&this.walker&&previous&&this.pace>.05){
-      for(const t of this.traffic)if(!isWork(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
-      const entry=this.boardable()
+    }else if(this.walking&&this.walker&&previous){
+      if(this.pace>.05&&!this.aside.active)for(const t of this.traffic)if(!isWork(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
+      this.stepAside(this.walker,previous,dt)
+      const entry=this.pace>.05&&!this.aside.active?this.boardable():null
       if(entry&&!entry.parked&&!isWork(entry.stock)){
         const room=interior(entry.stock),door=room.entrance(this.routes[entry.key],entry,this.walker)
         if(door&&room.walkingIn(door,this.velocity))this.board(entry)

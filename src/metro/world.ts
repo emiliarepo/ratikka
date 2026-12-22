@@ -22,6 +22,8 @@ import {createStations} from './stations/index.js'
 import {metroCamera} from './camera.js'
 import {createExchange} from './exchange/index.js'
 import {metroFleet} from './fleet.js'
+import {M300_WIDTH} from './m300/geometry.js'
+import {cars as trainCars} from '../core/step-aside.js'
 import {createMetroSound} from './sound/index.js'
 import {MetroJourney} from './journey.js'
 import {callAt,outOfService,type MetroService} from './service.js'
@@ -290,6 +292,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     network.surface=undefined
+    stage.game.passing=[]
   }
   function attachAudio(ctx:AudioContext){mix??=audioMix(ctx,caption)}
   network.surface=(clock,eye,concourseAudio,aboard)=>{
@@ -302,6 +305,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const buried=aboard&&stage.city.ground.surface(eye.x,eye.z).y-eye.y>12
     approach.hide(buried?eye:undefined)
     const near=[...cars.values()].filter(car=>car.near)
+    // The player on foot keeps out of the trains wherever they run outdoors.
+    stage.game.passing=stage.game.walking?near.map(({frame,direction,model})=>{
+      const {centres,length}=model.geometry
+      return trainCars(frame.path??journey.routeFor(direction,frame.run),frame.s,frame.speed,centres,length/centres.length,M300_WIDTH)
+    }):[]
     for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
     exchange.update(clock,eye,near)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
