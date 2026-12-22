@@ -1,4 +1,5 @@
 import {pocketRails} from './bore/alignment.js'
+import {follow} from '../rata/turnouts.js'
 import type {M300Pose} from './m300/index.js'
 import {callAt,dwell,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun} from './service.js'
 export type PocketPoint=[number,number,number,number]
@@ -31,6 +32,23 @@ export function readPocket(value:unknown):TapiolaPocket{
      x.westHold!==263.05||x.eastHold!==140||x.eastRelease!==185||
      west.at(-1)!.some((v,i)=>i>0&&Math.abs(v-east[0][i])>.001))throw Error('Invalid private pocket joins or holds')
   return {west,east,westHold:x.westHold,eastHold:x.eastHold,eastRelease:x.eastRelease}
+}
+type Main={points:PocketPoint[],stops:{station:string,s:number}[]}
+/** Where a pocket track shares its sleepers with a running track, both lie level. The heights part beyond that. */
+export function levelPocket(pocket:TapiolaPocket,[out,into]:readonly Main[]):TapiolaPocket{
+  function level(rows:readonly PocketPoint[],{points,stops}:Main){
+    const s=stops.find(stop=>stop.station==='2000103')?.s
+    if(s===undefined)return rows
+    const near=points.filter(p=>Math.abs(p[0]-s)<500),on=follow({p:near.map(([,x,y,z])=>[x,y,z]),s:near.map(p=>p[0])},s)
+    let apart=false
+    return rows.map((row):PocketPoint=>{
+      if(apart)return row
+      const {y,h}=on(row[1],row[3]),t=Math.max(0,Math.min(1,(Math.abs(y)-2.7)/8))
+      apart=t===1
+      return [row[0],row[1],h+(row[2]-h)*t*t*(3-2*t),row[3]]
+    })
+  }
+  return {...pocket,west:[...level(pocket.west,into)],east:[...level(pocket.east.toReversed(),out)].reverse()}
 }
 type Flight=(length:number,seconds:number,limit:number)=>(t:number)=>{s:number;speed:number}
 function motion(fit:Flight,start:number,end:number){

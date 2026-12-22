@@ -1,21 +1,6 @@
 import {InstancedMesh,Matrix4,Mesh,Ray,Vector3,type Object3D,type Plane} from 'three'
 import type {Point} from '../web/metro/stations/frame.js'
 
-/** Lets station finishes paint without a browser. The pictures stay blank. */
-export function blankCanvas(){
-  const kept=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const context:object=new Proxy({},{
-    get:(_,key)=>key==='createImageData'?(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}):
-      key==='measureText'?()=>({width:1}):()=>context,
-    set:()=>true,
-  })
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  return ()=>{
-    if(kept)Object.defineProperty(globalThis,'document',kept)
-    else Reflect.deleteProperty(globalThis,'document')
-  }
-}
-
 export interface Look {eye:Point;low?:number;high?:number}
 
 const turns=72,step=Math.PI*2/turns

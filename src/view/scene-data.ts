@@ -96,17 +96,21 @@ export function walkerNetwork(value:unknown):value is PedestrianNetwork {
 export interface SceneData {meta:Meta;paths:StagePaths;horizon:Horizon;traffic:RoadNetwork;walkers:PedestrianNetwork}
 
 export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic:unknown,pedestrians:unknown):SceneData {
-  return {...readWorld(meta,paths,horizon),...readStreetLife(traffic,pedestrians)}
+  return {...readWorld(meta,paths),horizon:readHorizon(horizon),...readStreetLife(traffic,pedestrians)}
 }
 
-export function readWorld(meta:unknown,paths:unknown,horizon:unknown){
+export function readHorizon(horizon:unknown){
+  if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
+  return horizon
+}
+
+export function readWorld(meta:unknown,paths:unknown){
   if(!sceneMeta(meta))throw Error('Invalid city.json scene metadata')
   assertPaths(paths)
   if(!localGeometry(paths))throw Error('Invalid compiled track or crossing geometry in paths.rc')
   checkTurns(paths.turns)
   if(paths.sharing!=null)checkSharing(paths.sharing)
-  if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
-  return {meta,paths,horizon}
+  return {meta,paths}
 }
 
 export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneData,'traffic'|'walkers'>{
