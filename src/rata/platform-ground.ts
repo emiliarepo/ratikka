@@ -82,3 +82,29 @@ export function* sinkGround(tile:GroundTile,platforms:readonly Platform[]):Work<
     if(y>level-drop)h[k*ROW+i]=Math.floor(100*(level-drop))
   }
 }
+
+/** Height of the first of these triangles that lies over a point. Built once, for thousands of questions. */
+export function heightOn(points:readonly Point[],faces:readonly (readonly number[])[]){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]),x0=Math.min(...xs),z0=Math.min(...zs)
+  const w=Math.max(...xs)-x0,l=Math.max(...zs)-z0,along=w>l
+  // Each strip across the platform lists the triangles that reach it, in their order.
+  const count=Math.max(1,Math.min(256,faces.length)),wide=Math.max(w,l)/count||1
+  const strips=Array.from({length:count+1},():(readonly number[])[]=>[])
+  for(const face of faces){
+    const at=face.map(i=>along?xs[i]-x0:zs[i]-z0)
+    // A little more than the triangle, for rounding at its edges.
+    const last=Math.floor((Math.max(...at)+.05)/wide)
+    for(let n=Math.max(0,Math.floor((Math.min(...at)-.05)/wide));n<=last&&n<=count;n++)strips[n].push(face)
+  }
+  return (x:number,z:number)=>{
+    const strip=strips[Math.floor((along?x-x0:z-z0)/wide)]
+    if(strip)for(const [i,j,k] of strip){
+      const a=points[i],b=points[j],c=points[k]
+      const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
+      const det=u*s-r*v
+      if(Math.abs(det)<1e-8)continue
+      const t=(dx*s-dz*r)/det,w=(dz*u-dx*v)/det
+      if(t>=0&&w>=0&&t+w<=1)return a[1]+t*(b[1]-a[1])+w*(c[1]-a[1])
+    }
+  }
+}
