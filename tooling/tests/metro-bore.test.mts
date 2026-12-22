@@ -9,16 +9,16 @@ import {createBores} from '../web/metro/bore/index.js'
 import {alignment,type Direction} from '../web/metro/bore/alignment.js'
 import {createM300,M300_LENGTH} from '../web/metro/m300/index.js'
 import type {Station} from '../web/metro/stations/index.js'
+import {wholeBore} from './fixtures/metro-bore.mjs'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
   const station:Station={id:'a',fi:'a',sv:'a',entrances:[],platform:[[10,1.1,-1.68],[130,1.1,-1.68],[130,1.1,-21],[10,1.1,-21]]}
   const route:Direction={id:0,points:[[0,-100,0,0],[400,300,0,0]],stops:[{station:'a',s:170}]}
-  const bore=createBores([route],[station],'light')
-  bore.group.updateMatrixWorld()
+  const bore=createBores([route],[station],'light'),whole=wholeBore(bore)
   const ray=new T.Raycaster()
   function distance(x:number,y:number,z:number,dy:number,dz:number){
     ray.set(new T.Vector3(x,y,z),new T.Vector3(0,dy,dz))
-    return ray.intersectObject(bore.group)[0]?.distance??Infinity
+    return ray.intersectObject(whole)[0]?.distance??Infinity
   }
   for(const x of [0,9.98,10.02,65,129.98,130.02,150]){
     for(const z of [-.762,.762])assert.ok(Math.abs(distance(x,2,z,-1,0)-2)<.005)
@@ -36,13 +36,13 @@ test('both railheads continue through an open island and the bore closes beyond 
   assert.equal(bore.group.children.length,0)
 })
 
-test('a cold camera jump builds both tracks in view, reuses them and releases only built geometry',()=>{
+test('a cold camera jump builds both tracks in view, reuses near ones and releases the rest',()=>{
   const routes:Direction[]=[
     {id:0,points:[[0,0,0,0],[1440,1440,0,0]],stops:[]},
     {id:1,points:[[0,1440,0,8],[1440,0,0,8]],stops:[]},
   ]
   const stations:Station[]=[]
-  const bore=createBores(routes,stations,'light',undefined,'visible')
+  const bore=createBores(routes,stations,'light')
   const move=(x:number,y=2)=>bore.update({x,y,z:0})
   const meshes=()=>{
     const result:T.Mesh[]=[]
@@ -63,19 +63,27 @@ test('a cold camera jump builds both tracks in view, reuses them and releases on
     assert.ok(Math.abs(ray.intersectObject(rail.group)[0].distance-2)<.005)
   }
   assert.equal(compiled(0,200),undefined)
-  move(200)
-  assert.ok(first.every(m=>!m.parent?.visible))
-  assert.ok(compiled(0,200)?.group.visible)
+  // Sections a little behind the train stay built, so a reversal reuses them.
+  move(960)
+  assert.ok(first.some(m=>!m.parent?.visible))
+  assert.ok(first.every(m=>m.parent))
   move(1100)
   assert.deepEqual(meshes().filter(m=>m.parent?.visible),first)
-  const all=meshes()
   let disposed=0
-  for(const mesh of all)mesh.geometry.addEventListener('dispose',()=>disposed++)
+  const count=(list:T.Mesh[])=>{for(const mesh of list)mesh.geometry.addEventListener('dispose',()=>disposed++)}
+  const near=meshes()
+  count(near)
+  move(200)
+  assert.equal(disposed,near.length)
+  assert.ok(first.every(m=>!m.parent))
+  assert.ok(compiled(0,200)?.group.visible)
+  const all=meshes()
+  count(all)
   bore.dispose()
   move(650)
   bore.dispose()
-  assert.equal(disposed,all.length)
-  assert.equal(compiled(0,1100),undefined)
+  assert.equal(disposed,near.length+all.length)
+  assert.equal(compiled(0,200),undefined)
   assert.equal(bore.group.children.length,0)
 })
 
@@ -92,7 +100,7 @@ function checkPack(name:string){
       createMetrosilta(city,JSON.parse(gunzipSync(readFileSync(paths)).toString()).metrosilta,true)
       city.traverse(obj=>{if(obj instanceof T.Mesh)approach.push(obj.geometry)})
     }
-    bore.group.traverse(obj=>{
+    wholeBore(bore).traverse(obj=>{
       if(obj instanceof T.Mesh){
         obj.geometry.computeBoundingSphere()
         geometry.push(obj.geometry)
@@ -141,8 +149,7 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
   const axis=readMetro(data)[0].rows[0]
   createMetrosilta(city,data,true)
   city.updateMatrixWorld()
-  const bore=createBores(directions,stations,'light')
-  bore.group.updateMatrixWorld()
+  const bore=createBores(directions,stations,'light'),whole=wholeBore(bore)
   const ray=new T.Raycaster()
   for(const direction of directions){
     const track=alignment(direction,stations)
@@ -162,14 +169,14 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
           :new T.Vector3(...track.world([s,2,r]))
         ray.set(origin,new T.Vector3(0,-1,0))
         const heads=(group:T.Group)=>ray.intersectObject(group).filter(hit=>Math.abs(hit.distance-2)<.005)
-        assert.equal(heads(bore.group).length,u<0?1:0,`bore ${direction.id} ${u} ${r}`)
+        assert.equal(heads(whole).length,u<0?1:0,`bore ${direction.id} ${u} ${r}`)
         assert.equal(heads(city).length,u>0?1:0,`city ${direction.id} ${u} ${r}`)
       }
       if(u<1.7){
         for(const [dy,dz] of [[1,0],[0,1],[0,-1]]){
           const from=new T.Vector3(...track.world([s,2,0]))
           ray.set(from,new T.Vector3(...track.world([s,2+dy,dz])).sub(from).normalize())
-          const d=ray.intersectObjects([city,bore.group])[0]?.distance
+          const d=ray.intersectObjects([city,whole])[0]?.distance
           assert.ok(d>1.6&&d<4,`lining ${direction.id} ${u} ${dy} ${dz} ${d}`)
         }
       }
@@ -178,7 +185,7 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
     for(const s of [redi.s-50,redi.s,redi.s+50]){
       for(const dy of [-1,1]){
         ray.set(new T.Vector3(...track.world([s,2,0])),new T.Vector3(0,dy,0))
-        assert.equal(ray.intersectObject(bore.group).length,0)
+        assert.equal(ray.intersectObject(whole).length,0)
       }
     }
   }
