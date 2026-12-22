@@ -84,6 +84,7 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
 | A driver shift from planner to result | `.venv/bin/python -m qa.shift STAGE` |
+| Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |
 | Line choice, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
 | Logic without a browser | `node --test tests/{guidance,linjat,finder,kartasto}.test.mjs` |

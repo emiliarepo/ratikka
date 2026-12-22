@@ -219,7 +219,7 @@ export class MetroClient {
       const active=j.routes===j.service.routes?'M2':'M1'
       const line=a.pages.finder.directions.find(d=>d.metro?.id===j.direction&&active===d.line)?.metro
       if(line)a.pages.planMetro(line,j.index(),j.clock)
-    }else if(name==='inspect'||name==='bird')return true
+    }else if(name==='inspect'||name==='bird'||name==='photo')return true
     else if(!a.playing)return false
     else if(name==='camera'||name.startsWith('cam')){
       if(!j.walking)w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')

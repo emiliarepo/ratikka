@@ -88,6 +88,16 @@ Choose **Bird mode** in Pause or press **G** during a journey. Your journey and 
 | V or double-click | Centre on the nearby journey or ease toward the horizon farther away |
 | H | Hide or restore flight controls |
 
+## Photo mode
+
+Choose **Photo mode** in Pause or press **N**. The journey pauses and the camera flies as in Bird mode, starting from your view or, from inside a vehicle, just ahead of it. The sun button opens the time of day, season, weather and lens for the picture. They never touch the journey or your settings.
+
+Press **Space**, **A** on a gamepad or the camera button to save a PNG without the interface. **Share** appears where the browser can share image files. **H** or the crossed eye hides the controls. Press **H** again or tap the picture to bring them back. **N**, **Esc** or **Return to journey** resumes the trip.
+
+Photo mode is not available inside the Metro.
+
+## How the flying camera works
+
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 
 ## How input works
