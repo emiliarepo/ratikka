@@ -242,6 +242,7 @@ export class Batch {
     yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
     yield
+    yield
     if(touch?.matches)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)

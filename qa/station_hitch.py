@@ -138,6 +138,56 @@ TRAIN = """async ({line,direction,index,rate,dt,limit})=>{
 }"""
 
 
+WALK = """async ({name,dt,limit})=>{
+  const a=player,s=a.stage,b=a.subway,j=b.cityJourney,portals=s.streetAccess.portals
+  const st=s.metro.stations.find(v=>v.fi===name),d=portals.doors.find(d=>d.station===st?.id&&portals.canEnter(d.entrance))
+  if(!d)throw Error('No street door at '+name)
+  const {point:[x,y,z],outward:t}=d.threshold
+  const at=(k,r=0)=>[x+k*Math.sin(t)+r*Math.cos(t),y,z-k*Math.cos(t)+r*Math.sin(t)]
+  a.loading=true
+  await s.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
+  const from=at(150)
+  a.game.startOnFoot(36000,{x:from[0],y,z:from[2],bearing:t+Math.PI,pitch:0})
+  a.playing=true
+  a.loading=false
+  const own=a.frame
+  a.frame=()=>{}
+  const middle=[0,1,2].map(i=>st.platform.reduce((sum,v)=>sum+v[i],0)/st.platform.length)
+  // Run to the door, cross it, then go down to the platform as fast as a hurried rider.
+  let k=150,step=0,part='street',hall,refused=0
+  const result=await rideFrames(()=>{
+    if(!b.world){
+      k-=6*dt
+      if(k>.3){
+        const [u,,w]=at(k)
+        Object.assign(a.game.walker,{x:u,z:w})
+        s.frame(dt,{})
+        return
+      }
+      part='door'
+      const r=[0,.15,-.15,.35,-.35,.55,-.55,.8,-.8,1,-1,1.3,-1.3][refused++]
+      if(r===undefined)throw Error('The door did not open')
+      const out=at(.08,r),[u,,w]=at(-.08,r)
+      Object.assign(a.game.walker,{x:u,y,z:w})
+      b.streetApproach=out
+      b.surface()
+      if(!b.world)return
+      hall=[j.person.x,j.person.y,j.person.z]
+      b.frame(performance.now(),dt,{})
+      return
+    }
+    part='down'
+    step=Math.min(1,step+dt/20)
+    const [u,v,w]=hall.map((h,i)=>h+(middle[i]-h)*step)
+    Object.assign(j.person,{x:u,y:v,z:w})
+    b.frame(performance.now(),dt,{})
+    if(step===1)return false
+  },()=>name+' '+part,limit)
+  a.frame=own
+  return {...result,at:j.station.fi}
+}"""
+
+
 def hooked(page, trace=False):
 
     def change(edits):
@@ -202,6 +252,7 @@ if __name__ == '__main__':
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--line', default='M1')
+    parser.add_argument('--walk', help='Walk in from the street at this station instead, by its Finnish name')
     parser.add_argument('--direction', type=int, default=0)
     parser.add_argument('--index', type=int, default=0, help='First stop')
     parser.add_argument('--rate', type=float, default=8)
@@ -215,10 +266,14 @@ if __name__ == '__main__':
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         page = open_city(browser, url, args.slow, args.trace)
         page.evaluate('ms=>{hitch.note=ms}', args.note)
-        ride = page.evaluate(RIDE if args.line.startswith('M') else TRAIN, dict(line=args.line, direction=args.direction, index=args.index, rate=args.rate, dt=args.step, limit=args.limit))
+        if args.walk:
+            ride = page.evaluate(WALK, dict(name=args.walk, dt=args.step, limit=args.limit))
+        else:
+            ride = page.evaluate(RIDE if args.line.startswith('M') else TRAIN,
+                                 dict(line=args.line, direction=args.direction, index=args.index, rate=args.rate, dt=args.step, limit=args.limit))
         for line in ride.pop('slow'):
             print(*line)
         print({k: v for k, v in ride.items() if k != 'rows'}, len(ride['rows']), 'frames')
-        show(f'{args.line} direction {args.direction}, {args.rate:g}x time, CPU slowed {args.slow:g}x', table(ride['rows']))
+        show(f'Walking in, CPU slowed {args.slow:g}x' if args.walk else f'{args.line} direction {args.direction}, {args.rate:g}x time, CPU slowed {args.slow:g}x', table(ride['rows']))
         if args.out:
             args.out.write_text(json.dumps(ride))

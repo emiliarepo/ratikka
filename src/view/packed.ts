@@ -98,6 +98,7 @@ export function* storingPanels(geometry:BufferGeometry):Steps{
   if(!position||position.count*12<8192)return
   // Frustum tests must not wake a distant room.
   geometry.computeBoundingSphere()
+  yield
   geometry.computeBoundingBox()
   for(const attr of [position,geometry.index,geometry.attributes.uv]){
     yield
