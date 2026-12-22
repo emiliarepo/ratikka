@@ -107,6 +107,10 @@ export function interior(room:PlatformInterior){
       for(let j=1;j<=4;j++)mullion([j*1.12,z])
       cladding([x,z],corner,[-.79,.61],[0,1])
       mullion([x,z])
+      // Rock starts behind both lobby walls.
+      for(let q=0;q<x;q+=.5)block(q,z-.5,.5)
+      const run=Math.hypot(end-x,core-z),back:XY=[(core-z)/run*.5,(x-end)/run*.5]
+      for(let q=0;q<run;q+=.5)block(x+(end-x)*q/run+back[0],z+(core-z)*q/run+back[1],.5)
       for(let j=1;j<6;j++)mullion([x+(end-x)*j/6,z+(core-z)*j/6])
       const p=(u:number,d:number):Point=>[u,4.12,d]
       solid.quad([0,2.77,z],[0,2.77,core],p(0,core),p(0,z),0x363834)
