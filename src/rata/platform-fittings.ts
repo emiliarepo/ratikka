@@ -21,7 +21,7 @@ const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 
 // Metres along the platform from the middle of the train, and how far each may move to find room.
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
-const BENCH=.98,REACH=150,POSTS=21,LIT=11
+const BENCH=.98,REACH=150,POSTS=21,LIT=11,WAY=5
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
 function deckOf(berth:Berth,s:number,surface:Surface,back:number){
@@ -158,6 +158,14 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     }
   }
   const existing=yield* survey(root,[...wanted.boards.flat(),...wanted.seats.flat(),...wanted.posts])
+  // Keep the way to every stair, ramp and lift open.
+  const inWay=([x,y,z]:Point)=>{
+    for(let r=1;r<=WAY;r++)for(let i=0;i<16;i++){
+      const hit=surface(x+r*Math.cos(i*Math.PI/8),z+r*Math.sin(i*Math.PI/8),y)
+      if(hit&&hit.kind!=='platform')return true
+    }
+    return false
+  }
   const taken=(p:Point,gap:number)=>solids.some(o=>Math.hypot(o.x-p[0],o.z-p[2])<gap)
   const row=new Map(berths.map((b,i)=>[b,i]))
   function picturePart(centre:Point,right:[number,number],w:number,h:number,u0:number,u1:number,line:number){
@@ -169,7 +177,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   const heads:Point[]=[]
   for(const options of wanted.boards){
-    const place=options.find(o=>!o.crowded&&(o.roof<o.at[1]+6.5||!o.blocked)&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9))
+    const place=options.find(o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9)&&
+      (o.roof<o.at[1]+6.5||!o.blocked&&!inWay(o.at)))
     if(!place)continue
     const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     heads.push(place.at)
@@ -194,7 +203,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   yield
   for(const options of wanted.seats){
-    const place=options.find(o=>!o.blocked&&!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9))
+    const place=options.find(o=>!o.blocked&&!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9)&&!inWay(o.at))
     if(!place)continue
     const {berth,at:[x,y,z]}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post,seat}=styleOf(berth.name)
     const back=berth.side*.2
@@ -213,7 +222,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   yield
   for(const {berth,at,s,blocked,roof} of wanted.posts){
     const [x,y,z]=at
-    if(blocked||roof<Infinity||taken(at,2.4))continue
+    if(blocked||roof<Infinity||taken(at,2.4)||inWay(at))continue
     if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0)))continue
     const pose=berth.at(s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     m.post(at,.085,4.75,post,.055)
