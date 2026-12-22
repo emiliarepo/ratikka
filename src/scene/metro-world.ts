@@ -99,8 +99,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const trains=settings.quality>0?'high':'light'
   // Every station's signs and boards are built at once. Phones take the small ones.
   const quality=matchMedia('(pointer:coarse)').matches?'light':trains
-  const street=stage.streetAccess,{centralStreet:central,eastScenery:branch,westRooms}=stage
-  const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,central?.bank,stage.sourceEast?.room)
+  const street=stage.streetAccess,{halls,eastScenery:branch,westRooms}=stage
+  const {mappedWalks,openings}=stationRooms(data.stations,street?.portals,halls,stage.sourceEast?.room)
   if(branch){
     for(const [id,walk] of branch.walks)mappedWalks.set(id,walk)
     layer.add(branch.group)
@@ -138,7 +138,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,central?.bank.group,...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
+  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
     east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){

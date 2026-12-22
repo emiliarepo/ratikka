@@ -12,6 +12,7 @@ import {wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {bankHall} from '../web/stations/metro/central/hall.js'
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
 import {prepareEast} from '../web/scene/east-extension.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
@@ -63,13 +64,13 @@ async function rooms(quality:'light'|'high'){
 
   const {stations}=metro,suppressed=new Set<string>(),reader={read:async(key:string)=>readTile(key)}
   for(const {id,load} of stationList){
-    const {group}=await (await load()).open({stations,quality,ground,reader,suppressed})
-    add('west '+stations.find(s=>s.id===id)!.fi,group)
+    const room=await (await load()).open?.({stations,quality,ground,reader,suppressed})
+    if(room)add('west '+stations.find(s=>s.id===id)!.fi,room.group)
   }
 
   const bank=createMappedCentralBank(quality,true,new Set(['A','B'] as const),true)
   add('Central bank',bank.group)
-  const {openings}=stationRooms(stations,portals,bank)
+  const {openings}=stationRooms(stations,portals,[bankHall(bank)])
   const halls=createStations(stations.filter(s=>!eastStation(s.id)&&!scenery.walks.has(s.id)),
     quality,!!metro.helmakuja,stations,openings,true,undefined,true)
   for(const hall of halls.group.children)add('platform '+hall.name,hall as Group)
