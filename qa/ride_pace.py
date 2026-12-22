@@ -96,6 +96,16 @@ def main():
 
         saved = page.evaluate("JSON.parse(localStorage['ratikka.v1.preferences'])")
         assert saved['shadows'] and saved['reflections'] and saved['quality'] == 1, saved
+
+        # The report names every change of the speed button, and the last second of play.
+        page.evaluate("load=0;ratikka.start({mode:'ride',key:'12-0',index:3,time:43200})")
+        page.wait_for_function('ratikka.playing&&!ratikka.loading')
+        for _ in range(3):
+            page.locator('#rate').tap()
+        page.wait_for_function("/ 8x at .* on the graphics chip/.test(JSON.parse(localStorage['ratikka.v1.trace']).latest)")
+        steps = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace']).steps")
+        assert any(' speed 1x to 2x at ' in step and step.endswith(', 4x, 8x') for step in steps), steps[-6:]
+        print(page.evaluate("JSON.parse(localStorage['ratikka.v1.trace']).latest"), flush=True)
         assert not errors, errors
         browser.close()
 

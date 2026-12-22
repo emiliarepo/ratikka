@@ -113,15 +113,22 @@ export class Fleet{
   }
   carriages:ReturnType<typeof createLife>
   passengers:Passenger[]=[]
-  constructor(routes:Routes){
+  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
+  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
     this.carriages=createLife()
-    // The street shadow map reuses old poses between updates. Moving riders
-    // would cross their own stale shadows inside the carriage.
+    // Riders inside a carriage are too many draws for the shadow map.
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
+  }
+  private detailed(route:Route,number:number,stock:Stock):Car{
+    const car=makeCar(route,'high',number,stock),release=this.join(car.group),{dispose}=car
+    return Object.assign(car,{dispose(){
+      release()
+      dispose()
+    }})
   }
   setRoute(key:string,number=638,stock:Stock='x54'){
     if(this.current?.stock===stock&&this.player.fleetNumber===number&&(stock!=='sm5'||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
@@ -129,7 +136,7 @@ export class Fleet{
       return
     }
     this.current?.dispose()
-    this.current=makeCar(this.routes[key],'high',number,stock)
+    this.current=this.detailed(this.routes[key],number,stock)
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
@@ -219,7 +226,8 @@ export class Fleet{
       let fresh=false
       if(!train){
         if((deferSpawn||spawned>=1)&&dist>110*110)continue
-        train=Object.assign(makeCar(route,detail,numberFor(entry),stock),{usedAt:ctx.time,posed:false})
+        const car=detail==='high'?this.detailed(route,numberFor(entry),stock):makeCar(route,detail,numberFor(entry),stock)
+        train=Object.assign(car,{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
         fresh=true

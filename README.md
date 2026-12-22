@@ -46,7 +46,7 @@ New trips start in today’s Helsinki season, weather and time, or you can set y
 | Check your route | Press **M** for the map. Press **P** to pause or resume. |
 | Explore from above | Press **G** for [Bird mode](docs/controls.md#bird-mode). The journey clock pauses until you return. |
 
-On touchscreens use the movement pad and drag elsewhere to look around. If a trip fails to load, see [known issues](docs/issues.md).
+On touchscreens use the movement pad and drag elsewhere to look around. If a trip fails to load, see the [open issues](https://github.com/emiliarepo/ratikka/issues) or [report it](https://github.com/emiliarepo/ratikka/issues/new/choose).
 
 ## Run locally
 
@@ -67,7 +67,7 @@ For client changes, run `npm run build && npm run typecheck`. With a prepared ci
 - [Guides](docs/README.md) lists every page in `docs/` and when to read it.
 - [Architecture](docs/architecture.md) explains how the Python compiler produces [city tiles](docs/city.md) for the TypeScript and Three.js client.
 - [Sources and licences](docs/sources.md) documents the data. The [web edition guide](docs/web-edition.md) covers Cloudflare Pages and the city files stored in R2.
-- [Contributor instructions](AGENTS.md), [roadmap](docs/roadmap.md), [known issues](docs/issues.md) and [development log](docs/progress.md) cover current work and verification.
+- [Contributor instructions](AGENTS.md) cover building and checking. Plans and known defects are in the [issues](https://github.com/emiliarepo/ratikka/issues).
 
 ---
 
