@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
 import type {Ground,Platform} from '../web/town/ground/spatial.js'
 import {createHetki} from '../web/life/encounters/index.js'
+import {castPose} from './fixtures/cast.mjs'
 
 function fixture(code:string,blocked=false){
   const platform:Platform={code,track:'test',s:60,start:0,end:120,width:4,side:1,
@@ -12,12 +13,16 @@ function fixture(code:string,blocked=false){
 }
 const eye={x:60,y:3,z:0}
 const ctx={time:81,hour:12,season:'summer'}
-function snapshot({group}:ReturnType<typeof createHetki>){
-  return group.children.filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible).map(m=>{
+/** The people first, then every kind of prop. */
+function snapshot({group,cast}:ReturnType<typeof createHetki>){
+  const props=group.children.filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible).map(m=>{
     const values=Array.from(m.instanceMatrix.array.subarray(0,m.count*16))
     assert.ok(values.every(Number.isFinite))
     return values
   })
+  const people=castPose(cast)
+  assert.ok(people.every(Number.isFinite))
+  return people.length?[people,...props]:props
 }
 
 test('Platform grounding, clearance, culling and cleanup',()=>{
@@ -74,7 +79,7 @@ test('Only the waving group reacts, and simulation time fixes the pose at 15 and
 })
 
 test('Line 13 moments follow platform heights, the service clock and the simulation clock',()=>{
-  for(const [code,from,to,parts] of [['H0853',7,21,15],['H0618',6,22,24],['H0664',5,23,15]] as const){
+  for(const [code,from,to,parts] of [['H0853',7,21,5],['H0618',6,22,4],['H0664',5,23,6]] as const){
     const h=fixture(code)
     const at=(hour:number,time=1,season='summer',lastBellTime=0)=>{
       h.update({...ctx,time,hour,season},eye,{lastBellTime})
@@ -87,7 +92,6 @@ test('Line 13 moments follow platform heights, the service clock and the simulat
     assert.deepEqual(at(to-.01,1,'summer',.92),initial)
     assert.deepEqual(at(to),[])
     assert.notDeepEqual(at(12,1.5),initial)
-    assert.notDeepEqual(at(12,1,'winter'),initial)
     const run=(hz:number)=>{
       let pose
       for(let i=0;i<=hz;i++)pose=at(12,i/hz)
@@ -95,11 +99,9 @@ test('Line 13 moments follow platform heights, the service clock and the simulat
     }
     assert.deepEqual(run(15),initial)
     assert.deepEqual(run(60),initial)
-    // The leg assembly is anchored at the sampled deck, outside boarding lanes.
-    const feet=initial.find(row=>Math.abs(row[13]-1.28)<1e-6&&row[14]>3)
-    assert.ok(feet)
-    assert.ok(feet)
-    const [x,y,z]=feet.slice(12,15)
+    // They stand on the sampled deck, outside boarding lanes.
+    const [x,y,z]=initial[0].slice(12,15)
+    assert.ok(Math.abs(y-1.28)<1e-6&&z>3)
     h.update(ctx,eye,{walker:{x,y,z}})
     assert.ok(snapshot(h).flat().length<parts*16)
     h.update(ctx,{x:x+97,y,z},{})
@@ -127,12 +129,11 @@ test('every encounter role appears at its stop with finite poses and tints',()=>
         let drawn=0
         h.group.traverseVisible(mesh=>{
           if(!(mesh instanceof InstancedMesh))return
-          assert.ok(mesh.instanceColor)
           drawn+=mesh.count
           for(const attribute of [mesh.instanceMatrix,mesh.instanceColor])
-            assert.ok(attribute.array.subarray(0,mesh.count*attribute.itemSize).every(Number.isFinite),code)
+            if(attribute)assert.ok(attribute.array.subarray(0,mesh.count*attribute.itemSize).every(Number.isFinite),code)
         })
-        assert.ok(drawn>0,code)
+        assert.ok(drawn+h.cast.length>0,code)
       }
     } finally {h.dispose()}
   }

@@ -8,6 +8,8 @@ float distanceAt(vec2 uv) {
   float z = texture2D(depthMap,uv).r;
   #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
     return exp2(z * log2(clipRange.y + 1.)) - 1.;
+  #elif defined(USE_REVERSED_DEPTH_BUFFER)
+    return clipRange.x / mix(clipRange.x/clipRange.y,1.,z);
   #else
     return clipRange.x / mix(1.,clipRange.x/clipRange.y,z);
   #endif

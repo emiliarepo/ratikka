@@ -82,7 +82,11 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
     for(const p of flow.people)draw(p.bag,sample(p))
     for(const p of others)if(p.shown)draw(p.bag,still(p))
     people.finish()
-    shadows.instanceMatrix.needsUpdate=true
+    const {instanceMatrix:marks,count}=shadows
+    shadows.visible=count>0
+    marks.clearUpdateRanges()
+    marks.addUpdateRange(0,count*16)
+    marks.needsUpdate=count>0
     pool.flush()
   }
   function dispose(){

@@ -6,6 +6,7 @@ import {InstancedMesh} from 'three'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/life/encounters/index.js'
+import {castPose} from './fixtures/cast.mjs'
 import {street,onStage} from '../web/life/encounters/street.js'
 import {seasonalStreet,seasonalProps} from '../web/life/encounters/seasons.js'
 
@@ -14,8 +15,8 @@ const read=(name:string)=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))).t
 const city=existsSync(url('paths.rc'))
 
 function pose(h:ReturnType<typeof createHetki>){
-  return h.group.children.flatMap(m=>m instanceof InstancedMesh&&m.visible?
-    Array.from(m.instanceMatrix.array.subarray(0,m.count*16)):[])
+  return castPose(h.cast).concat(h.group.children.flatMap(m=>m instanceof InstancedMesh&&m.visible?
+    Array.from<number>(m.instanceMatrix.array.subarray(0,m.count*16)):[]))
 }
 
 test('32 seasonal/time/weather encounters have unique stops, roles and matching voice clips',()=>{
@@ -70,7 +71,7 @@ test('All 32 seasonal encounters place on real platforms, respect gates, and emi
     const frame={hour,clock:hour*3600,time:1.2,season:activeSeason,weather:activeWeather}
     const speaker=h.update(frame,p,{key})
     const active=pose(h)
-    assert.ok(active.length>=scene.cast.length*11*16,'Expected pose for '+scene.code+' ('+scene.cast[0][0]+')')
+    assert.ok(active.length>=scene.cast.length*16,'Expected pose for '+scene.code+' ('+scene.cast[0][0]+')')
     assert.equal(speaker?.role,scene.cast[0][0],'Expected voice speaker for '+scene.cast[0][0])
 
     // Off-season check (if season-gated)

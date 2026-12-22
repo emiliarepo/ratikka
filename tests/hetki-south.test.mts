@@ -7,15 +7,17 @@ import {Ground,cellKey,hydrate,type Platform} from '../web/town/ground/spatial.j
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {createWalkers} from '../web/life/walkers/index.js'
 import {createHetki} from '../web/life/encounters/index.js'
+import {castPose} from './fixtures/cast.mjs'
 import {adultScale,southern} from '../web/life/encounters/sattuma.js'
 import {procession} from '../web/life/encounters/etela.js'
 
-const counts:Record<string,number>={H0435:52,H0255:11,H0614:24}
+/** Persons and kinds of props together. */
+const counts:Record<string,number>={H0435:9,H0255:2,H0614:6}
 const eye={x:32,y:3,z:0}
 const frame={hour:12,time:1.75,season:'summer'}
 type Scene=ReturnType<typeof createHetki>
 const visible=(h:Scene)=>h.group.children.filter((m):m is InstancedMesh=>m instanceof InstancedMesh&&m.visible)
-const pose=(h:Scene)=>visible(h).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16)))
+const pose=(h:Scene)=>castPose(h.cast).concat(visible(h).flatMap(m=>Array.from(m.instanceMatrix.array.subarray(0,m.count*16))))
 
 function fixture(code:string){
   const platform:Platform={code,track:'test',s:32,start:0,end:64,width:3.1,side:1,
@@ -129,8 +131,9 @@ test('Actual 2/3 platforms keep the boarding strip and rush-hour queues clear',
       const time=i/15,people=walkers.update({clock:16*3600+time,focus:p})
       h.update({...frame,hour:16,time,people},p,{})
       const meshes=visible(h)
-      assert.equal(meshes.reduce((n,m)=>n+m.count,0),counts[code],code+' at '+time)
+      assert.equal(meshes.reduce((n,m)=>n+m.count,h.cast.length),counts[code],code+' at '+time)
       if(i%5)continue
+      for(const c of h.cast)inset=Math.min(inset,d.side*((c.z-p.z)*p.tx-(c.x-p.x)*p.tz)-1.35-.3)
       for(const m of meshes)for(let j=0;j<m.count;j++){
         m.getMatrixAt(j,matrix)
         const positions=m.geometry.attributes.position
@@ -148,11 +151,12 @@ test('Actual 2/3 platforms keep the boarding strip and rush-hour queues clear',
 test('Simonkatu keeps the selected cast or quiet visit across the half hour',()=>{
   const {h}=fixture('H0232'),game={key:'9-0'}
   const show=(hour:number,season='summer')=>{
-    h.update({...frame,season,hour},eye,game)
+    // Headgear comes in the order the bodies are made, and after that in the order of the cast.
+    for(let i=0;i<2;i++)h.update({...frame,season,hour},eye,game)
     return pose(h)
   }
   for(const season of ['summer','autumn','winter','spring']){
-    for(const [hour,parts] of [[9,44],[12,23],[15,0],[17,34],[22,0]]){
+    for(const [hour,parts] of [[9,8],[12,5],[15,0],[17,4],[22,0]]){
       const start=show(hour,season)
       assert.equal(start.length,parts*16)
       assert.ok(start.every(Number.isFinite))
@@ -187,14 +191,15 @@ test('Simonkatu performances stay behind the boarding strip on the real island',
   const walkers=createWalkers({version:1,loops:[]},ground,routes,{platforms})
   t.after(()=>walkers.dispose())
   const matrix=new Matrix4(),v=new Vector3()
-  for(const [hour,count] of [[9,44],[12,23],[17,34]]){
+  for(const [hour,count] of [[9,8],[12,5],[17,4]]){
     let inset=Infinity
     for(let j=0;j<=90;j++){
       const time=j/15,people=walkers.update({clock:hour*3600+time,focus:p})
       h.update({...frame,time,hour,people},p,{key:'9-0'})
       const meshes=visible(h)
-      assert.equal(meshes.reduce((n,m)=>n+m.count,0),count,hour+' at '+time)
+      assert.equal(meshes.reduce((n,m)=>n+m.count,h.cast.length),count,hour+' at '+time)
       if(j%3)continue
+      for(const c of h.cast)inset=Math.min(inset,d.side*((c.z-p.z)*p.tx-(c.x-p.x)*p.tz)-1.35-.3)
       for(const m of meshes)for(let i=0;i<m.count;i++){
         m.getMatrixAt(i,matrix)
         const positions=m.geometry.attributes.position
