@@ -1,4 +1,3 @@
-import {InstancedMesh} from 'three'
 import {seed as hash} from '../people/kit.js'
 import {smooth as ramp} from '../../core/route.js'
 import type {Person} from '../metro-crowd/cast.js'
@@ -206,14 +205,6 @@ export function createExchange(service:MetroService,quality:'light'|'high',seed:
       }
     }
     batch.finish()
-    // There is room for a crowd at every door in town. Send only those who are here.
-    for(const mesh of group.children)if(mesh instanceof InstancedMesh){
-      mesh.visible=mesh.count>0
-      for(const a of [mesh.instanceMatrix,mesh.instanceColor])if(a){
-        a.clearUpdateRanges()
-        a.addUpdateRange(0,mesh.count*a.itemSize)
-      }
-    }
   }
   function dispose(){
     group.removeFromParent()
