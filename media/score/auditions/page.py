@@ -12,7 +12,7 @@ SHEET = dict(
            'It is played with complete seriousness, as a missed connection should be.',
            'The title screen, taking turns with number 7.', [(1, 'Intro'), (5, 'Tune'), (21, 'Bridge'), (37, 'Return'), (53, 'End')]),
     city=('Ikkunapaikka merelle', 'Window seat towards the sea', 'City pop', '#0f7f76',
-          'Round bass, glassy electric piano, clean guitar and synth brass on a summer evening with nothing left to do. The chorus is the brightest of the five, and the guitar gets a solo because it asked.',
+          'Round bass, glassy electric piano, clean guitar and synth brass on a summer evening with nothing left to do. The chorus is the brightest of them all, and the guitar gets a solo because it asked.',
           'Clear days by the sea.', [(1, 'Intro'), (5, 'Verse'), (13, 'Climb'), (19, 'Chorus'), (35, 'Guitar'), (43, 'Chorus'), (51, 'End')]),
     metro=('Seuraava asema, sama tunneli', 'Next station, same tunnel', 'Metro', '#c4570a',
            'A sequencer runs the four notes of the shared call while wheels cross rail joints. The high bell is gone and the stop chime is now low and soft. Every station still adds a layer, and the tunnel still takes most of them away.',
@@ -20,9 +20,9 @@ SHEET = dict(
     snow=('Lunta vaihteessa', 'Snow in the points', 'Kantele and snow', '#5b6b78',
           'A kantele walks in five beats like an old rune song, with harmonium, low strings and a few small bells. A violin sings the middle verse to nobody in particular.',
           'Snow and winter, one time in four, so that it stays special.', [(1, 'Intro'), (3, 'Tune'), (11, 'Violin'), (17, 'Return'), (25, 'End')]),
-    escalator=('Haitari liukuportaissa', 'Accordion on the escalator', 'Tango over the Metro sequencer', '#b5431c',
-               'The accordion plays a new tune over the sequencer from number 4, and the last note of the call sinks as it does in the tango. The strings get on in the middle.',
-               'Underground and on trains, sharing with number 4.', [(1, 'Depart'), (9, 'Tune'), (25, 'Strings'), (33, 'Tunnel'), (37, 'Return'), (53, 'End')]),
+    escalator=('Haitari liukuportaissa', 'Accordion on the escalator', 'Accordion and twang guitar', '#b5431c',
+               'A fast train beat on brushes, an upright bass and an echoing guitar carry the accordion, whose call still sinks on the last note. There is no synthesiser, and the guitar answers back.',
+               'Underground and on trains, sharing with number 4.', [(1, 'Wheels'), (5, 'Guitar'), (9, 'Accordion'), (25, 'Guitar'), (41, 'Break'), (53, 'Both'), (69, 'End')]),
     standing=('Merinäköala, seisomapaikka', 'Sea view, standing room', 'City pop by the tango band', '#7a5a12',
               'The verse is the tango, the chorus is the city pop song, and the same accordion has to be serious about both. Strings take the second verse.',
               'The title screen and ordinary daytime rides.', [(1, 'Intro'), (5, 'Tango'), (13, 'Chorus'), (21, 'Tango'), (29, 'Chorus'), (45, 'End')]),
@@ -36,9 +36,8 @@ SHEET = dict(
            'Keys, one guitar, bass and a shaker play the same song a little slower. The chorus tune is still there, only nobody raises their voice.',
            'Ordinary daytime rides.', [(1, 'Intro'), (5, 'Verse'), (13, 'Tune'), (21, 'Climb'), (27, 'Tune')]))
 
-GROUPS = [('Fixed and mixed', ('metro', 'escalator', 'standing', 'empty')),
-          ('Calmer versions for riding', ('solo', 'shade')),
-          ('Heard before, unchanged', ('tango', 'city', 'snow'))]
+GROUPS = [('New', ('escalator',)),
+          ('Going into the game', ('tango', 'solo', 'city', 'metro', 'standing', 'empty', 'snow'))]
 
 STYLE = '''
 :root{--ground:#f4f3ef;--ink:#1d2126;--quiet:#5d656e;--rule:#d3d1c9}
