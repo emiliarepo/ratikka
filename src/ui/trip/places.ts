@@ -56,10 +56,10 @@ export function nearest(all:readonly Place[],{x,z}:Location){
   return best
 }
 
-/** Line numbers match from the start, stop codes and names anywhere, in Finnish or Swedish. */
+/** Line numbers and letters match from the start, stop codes and names anywhere, in Finnish or Swedish. */
 export function find(query:string,lines:readonly string[],all:readonly Place[],entrances:readonly MetroEntrance[]){
   const text=fold(query),words=text.split(/\s+/).filter(Boolean)
-  const number=/^([mip]|m?\d{1,2}[a-z]?)$/.test(text)
+  const number=/^([a-z]|m?\d{1,2}[a-z]?)$/.test(text)
   const rank=(name:string)=>{const n=fold(name);return n===text?0:n.startsWith(text)?1:n.split(/[\s-]/).some(w=>w.startsWith(text))?2:3}
   const byRank=<T extends {name:string}>(rows:T[])=>rows.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name,'fi'))
   return {
