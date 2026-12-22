@@ -1,28 +1,56 @@
 import type {StreetPerson} from '../people/index.js'
+import type {Position} from '../../vehicles/saloon/index.js'
+import {curve,gateFor,gates,towards,wayOut,yieldTo,type Curve,type Spot} from './paths.js'
+import {seed} from '../people/kit.js'
 
 export interface Planar {x:number; z:number}
 export interface Station {
   surface(x:number,z:number):{kind?:string; blocked?:boolean}|null|undefined
   blocks?(x:number,z:number):boolean
-  stock?:readonly {pad:{track:number}}[]
 }
-export interface StationData {pads?:readonly (Planar & {track:number; side:number})[]}
-interface LocalPoint {u:number;v:number}
-type Circuit=ReturnType<typeof circuit>
-interface TravellerState {id:number;speed:number;rank:number;close?:boolean}
-export type Traveller=TravellerState & (
-  {path:Circuit;offset:number;bag?:undefined} |
-  (LocalPoint & {yaw:number;path?:undefined;bag:boolean})
-)
+interface Pad extends Planar {track:number; side:number}
+export interface StationData {pads?:readonly Pad[]}
+/** A train by a platform, with the places of its doors along the platform. */
+export interface Stand {
+  track:number
+  doors:readonly Spot[]
+  /** Whether trains leave from here, end here, or both. */
+  leaves:boolean
+  ends:boolean
+  /** The routes and the place on them where a train of the timetable stands. Without it, the train always stands here. */
+  keys?:readonly string[]
+  stop?:number
+}
+export interface Running {key:string;s:number;doors?:number}
+export interface Moment {clock:number;hour:number;eye:Position;walker?:Planar|null;trains?:readonly Running[];own?:Running|null}
 
-import {seed} from '../people/kit.js'
+export interface Traveller {
+  id:number
+  legs:readonly Curve[]
+  leg:number
+  /** Distance walked on this leg, and in all. */
+  along:number
+  distance:number
+  speed:number
+  /** What ends the wait after the first leg: the clock, or open doors. */
+  until:number
+  stand?:Stand
+  face:number
+  yaw:number
+  /** How far a person steps aside for the player, and to which side. */
+  aside:number
+  way:number
+  moving:boolean
+  bag:boolean
+  close?:boolean
+}
+/** Somebody who only waits, by a platform where no train comes. */
+export interface Loiterer extends Spot {id:number;yaw:number;rank:number;bag:boolean;shown:boolean;close?:boolean}
 
 const c=Math.cos(.052),s=Math.sin(.052)
 const random=(id:number)=>seed(id)/4294967296
-
-function world(u:number,v:number){
-  return {x:u*c+v*s-200,z:v*c-u*s-100}
-}
+export const world=(u:number,v:number)=>({x:u*c+v*s-200,z:v*c-u*s-100})
+export const local=(x:number,z:number):Spot=>({u:(x+200)*c-(z+100)*s,v:(x+200)*s+(z+100)*c})
 
 function clear(station:Station,u:number,v:number){
   const {x,z}=world(u,v)
@@ -36,93 +64,193 @@ export function demand(hour:number){
   return .055+day*(.41+.535*Math.max(0,1-peak/2.5))
 }
 
-// An oval in platform coordinates. The two semicircles turn the walker
-// continuously without teleporting between the concourse and train.
-function circuit(u:number,start:number,end:number,side:number,cross:boolean){
-  const radius=.46,length=start-end,bend=Math.PI*radius,period=2*(length+bend)
-  function point(d:number){
-    const returning=d>=length+bend
-    if(returning)d-=length+bend
-    const sign=returning?-1:1
-    const a=Math.max(0,d-length)/radius
-    const lateral=u-side*sign*radius*Math.cos(a)
-    const along=(returning?end:start)-sign*(Math.min(length,d)+radius*Math.sin(a))
-    const yaw=-side*a+(returning?Math.PI:0)
-    return cross?{u:along,v:-lateral,yaw:yaw+Math.PI/2}:{u:lateral,v:along,yaw}
-  }
-  return {period,point}
-}
+/** From the middle of the track to where people walk, stand by a door and sit in the train. */
+const LANE=3.86,EDGE=1.95,ABOARD=.5
+/** People each second, at the busiest hour, to and from one train. */
+const BOARD=.07,ALIGHT=.06,ARRIVING=26,BROWSE=.05,WAITING=22
+// Trains stop well inside this distance of the mark.
+const STOPPED=4
 
-export function plan(station:Station,data:StationData|null|undefined){
-  const people:Traveller[]=[],waiting:LocalPoint[]=[]
-  const occupied=new Set(station.stock?.map(({pad})=>pad.track))
-  function stream(path:Circuit,key:number,count:number){
-    for(let d=0;d<path.period;d+=.42){
-      const {u,v}=path.point(d)
-      if(!clear(station,u,v))return
-    }
-    const speed=1.09+.51*random(key+84)
-    for(let i=0;i<count;i++){
-      const id=key+i
-      // A few close-following pairs leave wider gaps in the stream.
-      const companion=i%3===1&&random(id+111)<.54
-      const previous=people.at(-1)
-      const offset=companion&&previous?.path?previous.offset+1.65:path.period*(i+.64*random(id+201))/count
-      const rank=companion&&previous?previous.rank:random(id+381)
-      people.push({id,path,offset,speed,rank})
-    }
-  }
-  if(!data?.pads?.length)return people
-  for(const pad of data.pads){
-    const {x,z,track,side}=pad,key=track*1000,busy=occupied.has(track)
-    const start=track<=3?-257:track>=12?-200:-64
-    const end=z-29-random(key)*11
-    stream(circuit(x+side*3.86,start,end,side,false),key,busy?24:11)
-    // Keep companions together as demand varies. Both sides of an island
-    // share the same reservation list around its central row of columns.
-    for(let i=0;i<(busy?9:4);i++){
-      const id=key+100+i*4,rank=random(id+500)
-      const u=x+side*(5.2+.22*random(id)),v=z+50-i*(busy?10:21)+random(id+1)*4
+/** Pairs and lone people who wait where the game has no trains. */
+export function loiterers(station:Station,data:StationData|null|undefined,stands:readonly Stand[]){
+  const people:Loiterer[]=[],used=new Set(stands.map(p=>p.track))
+  for(const {x,z,track,side} of data?.pads??[]){
+    if(used.has(track))continue
+    for(let i=0;i<4;i++){
+      const id=track*1000+100+i*4,rank=random(id+500)
+      const u=x+side*(5.2+.22*random(id)),v=z+50-i*21+random(id+1)*4
       const size=random(id+2)<.55?2:1
       for(let j=0;j<size;j++){
         const w=v+j*1.35
-        if(waiting.some(p=>(p.u-u)**2+(p.v-w)**2<1.6))continue
+        if(people.some(p=>(p.u-u)**2+(p.v-w)**2<1.6))continue
         if(![0,.53,-.53].every(d=>clear(station,u+d,w)&&clear(station,u,w+d)))continue
-        waiting.push({u,v:w})
         const yaw=size===2?(j?0:Math.PI)+side*(j?1:-1)*.36:side*1.57+random(id+8)-.5
-        people.push({id:id+j,u,v:w,yaw,speed:0,rank,bag:!j&&random(id+3)<.52})
+        people.push({id:id+j,u,v:w,yaw,rank,bag:!j&&random(id+3)<.52,shown:false})
       }
     }
   }
-  stream(circuit(60.4,-15,-80,1,true),22000,22)
   return people
 }
 
-export function sample(person:Traveller,time:number):StreetPerson & {distance:number}{
-  const distance=person.speed*time
-  const p=person.path?person.path.point((distance+person.offset)%person.path.period):person
-  return {...world(p.u,p.v),y:4.1,yaw:p.yaw+.052,id:person.id,speed:person.speed,
-    pose:person.speed?'walk':'wait',distance}
-}
+/** Everybody who walks between the station hall and the trains. */
+export function createFlow(station:Station,data:StationData|null|undefined,stands:readonly Stand[],share=1){
+  const pads=new Map((data?.pads??[]).map(p=>[p.track,p])),people:Traveller[]=[]
+  const places=stands.filter(p=>pads.has(p.track)&&p.doors.length).map(stand=>({stand,open:false,board:0,alight:0,spots:undefined as Spot[]|undefined}))
+  let serial=0,last=NaN,browse=0
 
-export function giveWay(actor:Planar & {yaw:number},player:Planar|null|undefined,station:Station){
-  if(!player)return true
-  const dx=actor.x-player.x,dz=actor.z-player.z
-  if(dx*dx+dz*dz>4)return true
-  const c=Math.cos(actor.yaw),s=Math.sin(actor.yaw)
-  const lateral=dx*c-dz*s,along=dx*s+dz*c
-  const shift=Math.max(0,1-Math.abs(lateral))*Math.max(0,1-along*along/3)
-  if(!shift)return true
-  for(const sign of [lateral<0?-1:1,lateral<0?1:-1]){
-    const d=sign*shift,x=actor.x+c*d,z=actor.z-s*d
-    if((x-player.x)**2+(z-player.z)**2<.81)continue
-    const edge=station.surface(x+sign*c*.55,z-sign*s*.55)
-    if(!edge||edge.blocked)continue
-    const q=station.surface(x,z)
-    if(q?.kind==='platform'&&!q.blocked&&!station.blocks?.(x,z)){
-      actor.x=x;actor.z=z
-      return true
+  function person(legs:Curve[],id:number,extra:Partial<Traveller>):Traveller{
+    const {yaw}=legs[0].at(0)
+    const p:Traveller={id,legs,leg:0,along:0,distance:0,speed:1.09+.51*random(id+84),until:0,face:yaw,yaw,aside:0,way:0,moving:true,
+      bag:random(id+3)<.12,...extra}
+    people.push(p)
+    return p
+  }
+  // The same few thousand people come back, so that clothes and gait stay cheap.
+  const next=()=>30_000_000+serial++%4096
+  const spread=(id:number)=>{
+    let k=0
+    return (half:number)=>(random(id+7919*++k)*2-1)*half
+  }
+  const laneOf=({track}:Stand,out:boolean,wide:(half:number)=>number)=>{
+    const {x,side}=pads.get(track)!
+    return x+side*(LANE+(out?.42:-.42)+wide(.2))
+  }
+  /** Places to wait, by the doors and clear of columns and benches. */
+  function spotsOf(stand:Stand){
+    const {x,side}=pads.get(stand.track)!,found:Spot[]=[]
+    for(let i=0;i<WAITING*3&&found.length<WAITING;i++){
+      const n=stand.track*1000+i*7,door=stand.doors[Math.floor(random(n)*stand.doors.length)]
+      const spot={u:x+side*(2.75+1.9*random(n+1)),v:door.v+(random(n+2)<.5?-1:1)*(1.1+2.6*random(n+3))}
+      if(found.some(o=>Math.hypot(o.u-spot.u,o.v-spot.v)<.7))continue
+      if([0,.35,-.35].every(d=>clear(station,spot.u+d,spot.v)&&clear(station,spot.u,spot.v+d)))found.push(spot)
+    }
+    return found
+  }
+  const doorNear=({doors}:Stand,v:number)=>doors.reduce((a,b)=>Math.abs(b.v-v)<Math.abs(a.v-v)?b:a)
+  function into(stand:Stand,from:Spot,door:Spot){
+    const {side,x}=pads.get(stand.track)!
+    return curve([from,{u:x+side*(EDGE+.75),v:door.v},{u:x+side*ABOARD,v:door.v}],.5)
+  }
+  function boarder(place:typeof places[number]){
+    const {stand}=place,id=next(),wide=spread(id)
+    const lane=laneOf(stand,true,wide),way=wayOut(stand.track,lane,gateFor(stand.track,random(id+11)),true,wide)
+    // Trains that always stand here take people straight in.
+    if(!stand.keys){
+      const door=stand.doors[Math.floor(random(id+12)*stand.doors.length)],turn={u:lane,v:door.v+1.2}
+      const {side,x}=pads.get(stand.track)!
+      return person([curve([...way,turn,{u:x+side*(EDGE+.9),v:door.v},{u:x+side*ABOARD,v:door.v}])],id,{})
+    }
+    const spots=place.spots??=spotsOf(stand),taken=new Set(people.filter(p=>p.stand===stand).map(p=>p.legs[1]))
+    const free=spots.filter(spot=>![...taken].some(leg=>{const q=leg.at(0);return Math.hypot(q.u-spot.u,q.v-spot.v)<.1}))
+    if(!free.length)return
+    const spot=free[Math.floor(random(id+13)*free.length)],{side}=pads.get(stand.track)!
+    return person([curve([...way,{u:lane,v:spot.v+1.5},spot]),into(stand,spot,doorNear(stand,spot.v))],id,
+      {stand,until:random(id+14)*7,face:side*1.57+wide(.6),bag:random(id+3)<.3})
+  }
+  function alighter({track,doors}:Stand){
+    const id=next(),wide=spread(id),{x,side}=pads.get(track)!,door=doors[Math.floor(random(id+12)*doors.length)]
+    const lane=laneOf({track} as Stand,false,wide),way=wayOut(track,lane,gateFor(track,random(id+11)),false,wide)
+    return person([curve([{u:x+side*ABOARD,v:door.v},{u:x+side*(EDGE+.9),v:door.v},{u:lane,v:door.v+1.2},...way.reverse()])],id,{})
+  }
+  /** Come out of the hall, read the boards, and go back in through other doors. */
+  function browser(){
+    const id=next(),wide=spread(id),spot={u:-72+random(id+20)*50,v:-64.4+wide(.5)}
+    if(![0,.5,-.5].every(d=>clear(station,spot.u+d,spot.v)&&clear(station,spot.u,spot.v+d)))return
+    const from=Math.floor(random(id+21)*gates),to=(from+1+Math.floor(random(id+22)*(gates-1)))%gates
+    const enter=wayOut(5,spot.u,from,false,wide),leave=wayOut(5,spot.u,to,false,wide)
+    return person([curve([...enter.slice(0,2),spot]),curve([spot,...leave.slice(0,2).reverse()])],id,{until:9+random(id+23)*50,face:wide(.5)})
+  }
+  function skip(p:Traveller|undefined,part:number){
+    if(!p)return
+    const total=p.legs[0].length
+    p.along=p.distance=total*part
+    p.yaw=part<1?p.legs[0].at(p.along).yaw:p.face
+  }
+
+  const openAt=({keys,stop=0}:Stand,{trains=[],own}:Moment)=>{
+    if(!keys)return true
+    const here=(t:Running)=>keys.includes(t.key)&&Math.abs(t.s-stop)<STOPPED&&(t.doors??0)>.6
+    return !!own&&here(own)||trains.some(here)
+  }
+  /** Fill the station as if it had been in use for a while. */
+  function fill(level:number,now:Moment){
+    people.length=0
+    const some=(rate:number,make:()=>Traveller|undefined)=>{
+      const first=make()
+      if(!first)return
+      const n=rate*level*share*first.legs[0].length/first.speed
+      skip(first,random(first.id+31))
+      if(n<1&&random(first.id+32)>n)people.pop()
+      for(let i=1;i<n;i++){const p=make();skip(p,random((p?.id??0)+31))}
+    }
+    for(const place of places){
+      const {stand}=place
+      place.open=openAt(stand,now)
+      if(stand.leaves){
+        some(BOARD,()=>boarder(place))
+        if(stand.keys)for(let i=0;i<WAITING*.7*level*share;i++)skip(boarder(place),1)
+      }
+      if(stand.ends&&!stand.keys)some(ALIGHT,()=>alighter(stand))
+    }
+    some(BROWSE,browser)
+    for(let i=0;i<8*level*share;i++)skip(browser(),1)
+  }
+
+  const fits=(u:number,v:number)=>clear(station,u,v)
+  function update(now:Moment){
+    const {clock}=now,dt=clock-last,level=demand(now.hour)
+    last=clock
+    if(!(dt>=0&&dt<60)){
+      fill(level,now)
+      return
+    }
+    const due=(rate:number)=>rate*level*share*dt
+    for(const place of places){
+      const {stand}=place,open=openAt(stand,now)
+      if(stand.leaves&&(place.board+=due(BOARD))>=1){place.board--;boarder(place)}
+      if(stand.ends){
+        if(!stand.keys)place.alight+=due(ALIGHT)
+        else if(open&&!place.open)place.alight=Math.round(ARRIVING*level*share)
+        else if(!open)place.alight=0
+        // A full train empties through its doors in about half a minute.
+        if(place.alight>=1&&(!stand.keys||random(Math.floor(clock*2)+stand.track)<.5)){place.alight--;alighter(stand)}
+      }
+      place.open=open
+    }
+    if((browse+=due(BROWSE))>=1){browse--;browser()}
+    const player=now.walker?local(now.walker.x,now.walker.z):null
+    for(let i=people.length-1;i>=0;i--){
+      const p=people[i],path=p.legs[p.leg],place=p.stand&&places.find(q=>q.stand===p.stand)
+      if(p.along>=path.length){
+        // Wait at the end of the first leg.
+        p.moving=false
+        p.yaw=towards(p.yaw,p.face,Math.min(1,dt*3))
+        if(!place||place.open)p.until-=dt
+        if(p.until>0||place&&!place.open)continue
+        if(!p.legs[++p.leg]){people.splice(i,1);continue}
+        p.along=0
+        continue
+      }
+      const at=path.at(p.along),near=player&&Math.hypot(at.u-player.u,at.v-player.v)<5?player:null
+      const stop=near||p.aside?yieldTo(p,at,near,dt,fits):false
+      // Doors that close early keep the last ones on the platform.
+      const shut=!!place&&p.leg===1&&!place.open&&path.length-p.along>1.6
+      p.moving=!stop&&!shut
+      if(p.moving){
+        const step=Math.min(p.speed*dt,path.length-p.along)
+        p.along+=step
+        p.distance+=step
+        if(p.along>=path.length&&p.leg===p.legs.length-1){people.splice(i,1);continue}
+      }
+      p.yaw=towards(p.yaw,path.at(p.along).yaw,Math.min(1,dt*8))
     }
   }
-  return false
+  return {people,update}
+}
+
+/** Where a traveller is now, in the world. */
+export function sample(p:Traveller):StreetPerson & {distance:number}{
+  const at=p.legs[Math.min(p.leg,p.legs.length-1)].at(p.along)
+  const u=at.u+Math.cos(at.yaw)*p.aside,v=at.v-Math.sin(at.yaw)*p.aside,{x,z}=world(u,v)
+  return {x,z,y:4.1,yaw:p.yaw+.052,id:p.id,speed:p.moving?p.speed:0,pose:p.moving?'walk':'wait',distance:p.distance}
 }

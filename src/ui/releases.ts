@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.4.2',
+    date:'2026-12-22',
+    notes:[
+      'With real-time trains on, I and P trains no longer go missing, and station boards list every departure in order.',
+      'At Helsinki Central travellers wait by the train doors, step aboard and get off. Pasila’s hall has walkers, benches in use and a queue at the kiosk.',
+      'Houses lost the dark bars and pale strips across their windows, and shops on steep streets no longer sink into the pavement.',
+      'The Kruunuvuori and Merihaka bridges cast their own shadow on the sea.',
+      'Birch trunks stay white in autumn and winter. They had been turning pink.',
+      'Kerbs and stone edges along the tracks are smoother and no longer carry rows of dots.'
+    ]
+  },
+  {
     version:'2.4.1',
     date:'2026-12-22',
     notes:[
