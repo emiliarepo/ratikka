@@ -129,7 +129,19 @@ export function pedestrianIndex(){
     }
     return active.values()
   }
-  return {append,nearby}
+  /** Segments near a point. Leaves the active neighbourhood alone. */
+  function ways(x:number,z:number,reach:number){
+    const spans=new Set<Span>(),found:[number,number,number,number][]=[]
+    const key=bin(x,z)
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const span of cells.get(key+i+j*4096)??[])spans.add(span)
+    for(const {coords,start,end} of spans)for(let i=start;i<end;i++){
+      const a=2*i,b=2*(i+1<end?i+1:start)
+      const ax=coords[a],az=coords[a+1],bx=coords[b],bz=coords[b+1]
+      if(Math.max(ax,bx)>x-reach&&Math.min(ax,bx)<x+reach&&Math.max(az,bz)>z-reach&&Math.min(az,bz)<z+reach)found.push([ax,az,bx,bz])
+    }
+    return found
+  }
+  return {append,nearby,ways}
 }
 
 export interface WalkerBundle {version:number;loops:readonly LoopSource[]}
@@ -252,5 +264,5 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     last=next
     return visible
   }
-  return {update,dispose(){nearby=undefined;last.clear();exchange.reset()}}
+  return {update,ways:index.ways,dispose(){nearby=undefined;last.clear();exchange.reset()}}
 }

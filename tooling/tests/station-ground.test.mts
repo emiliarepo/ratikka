@@ -4,8 +4,10 @@ import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
 import {hydrate} from '../web/core/spatial.js'
+import {footprint} from '../web/metro/access/footprint.js'
 import {createRata} from '../web/rata/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
+import {openPlatform,platformTops,sinkGround} from '../web/rata/platform-ground.js'
 import {Batch,paint,xyz} from '../web/view/mesh.js'
 
 const heightAt=({x,z,h}:HeightTile,u:number,v:number)=>{
@@ -116,10 +118,45 @@ test('a passage may run on beneath ground outside its cut',()=>{
     if(Math.abs(array[i]-96)>10.2&&Math.abs(array[i+2]-96)<1.9)assert.ok(array[i+1]>8.3)
 })
 
+test('ground that dips under a deck stays',()=>{
+  const sloping:HeightTile={x:0,z:0,h:Int16Array.from({length:193*193},(_,i)=>800+i%193*2)}
+  const cuts:Cut[]=[{p:{x:96,y:0,z:96,tx:1,tz:0},s:[-30,30],r:[-3,3],above:9.92}]
+  const faces=model(cuts,m=>m.axis(cuts[0].p,0,7,0,6,.2,60,0xffffff)),fit=finish(fitCuts(cuts,faces,sloping))
+  assert.ok(!fit.removed(85,96)&&fit.removed(110,96))
+  assert.match(fit.shader,/worldPos\.y>9\.9200/)
+})
+
+test('an opening leaves no margin in the ground, only for a body and the water',()=>{
+  const {terrain,water,contains}=footprint([[[0,0],[4,0],[4,4],[0,4]]],0,3)
+  assert.match(terrain(),/>-0\.00100/)
+  assert.match(water(),/>-0\.01400/)
+  assert.ok(contains([-.01,1,2]))
+})
+
 test('ground with nothing of the station beneath it is left whole',()=>{
   const fit=finish(fitCuts([cutAround({x:96,y:0,z:96,tx:1,tz:0},0,0,6,20)],[],flat))
   assert.equal(fit.shader,'')
   assert.equal(fit.floor.count,0)
+})
+
+test('ground stays under a platform and neighbouring tiles agree about it',()=>{
+  // A slanting platform across the border between two tiles, on a slope that rises to a hill.
+  const platform=openPlatform({points:[[150,10,40],[240,10,70],[237,10,79],[147,10,49],[150,10,40]]})
+  const slope=(x:number,z:number)=>9.5+Math.max(0,x-180)*.1+(z-60)*.02
+  const make=(x:number)=>{
+    const dim=194,tile={x,z:0,dim,factor:1,ground:new Uint8Array(dim*dim).map((_,i)=>(i%dim-1+x)%7<4?0:9),
+      h:new Int16Array(193*193).map((_,i)=>Math.round(100*slope(x+i%193,Math.floor(i/193))))}
+    finish(sinkGround(tile,[platform]))
+    return tile
+  }
+  const west=make(0),east=make(192)
+  for(let k=0;k<193;k++)assert.equal(west.h[k*193+192],east.h[k*193])
+  const [first]=platformTops({points:[[150,10,40],[240,10,70],[237,10,79],[150,10,40]]})
+  for(let u=0;u<=1;u+=.01)for(let v=0;u+v<=1;v+=.02){
+    const [a,b,c]=first,x=a[0]+u*(b[0]-a[0])+v*(c[0]-a[0]),z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2])
+    assert.ok(heightAt(x<192?west:east,x,z)<9.99,`ground through the platform at ${x} ${z}`)
+  }
+  assert.equal(east.h[60*193+100],Math.round(100*slope(292,60)))
 })
 
 const city=process.env.RATIKKA_CITY??'web/city'
@@ -150,15 +187,17 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     for(let i=Math.floor((x-420)/192);i<=Math.floor((x+420)/192);i++)
       for(let k=Math.floor((z-420)/192);k<=Math.floor((z+420)/192);k++)tiles.add(i+'_'+k)
   }
-  let cut=0,quads=0,slowest=0
+  let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
   for(const key of tiles){
     if(!existsSync(city+'/tiles/'+key+'.rc'))continue
     const source=read('tiles/'+key)
     const tile=hydrate(source as Parameters<typeof hydrate>[0])
+    const natural=tile.h.slice()
     const start=performance.now()
     const {removed,floor,cuts,faces}=rata.fitGround(tile)
     slowest=Math.max(slowest,performance.now()-start)
+    if(tile.h.some((v,i)=>v!==natural[i]))sunk++
     if(!cuts.length)continue
     cut++
     quads+=floor.count
@@ -167,7 +206,7 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     if(first)bad.push(key+': '+found.length+' from '+first.map(v=>v.toFixed(1)).join()+' near '+
       berths.toSorted((a,b)=>Math.hypot(a.x-first[0],a.z-first[1])-Math.hypot(b.x-first[0],b.z-first[1]))[0].name)
   }
-  t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
-  assert.ok(cut>=24)
+  t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
+  assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
 })
