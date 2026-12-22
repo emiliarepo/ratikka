@@ -29,7 +29,7 @@ These scenes have a beginning and an ending, and the cast notices you. They star
 | Tikkurila, east side | All year, 06–22 | Five strangers wait with exactly two metres between each. Step into the line. |
 | Myyrmäki, west side | Winter, 07–21 | A snowman with a briefcase queues for glögi. Look away for a moment. |
 | Kivistö, by the station | All year, 08–18 | A long, patient queue for free buckets. Watch who gets the last one. |
-| Rastila beach | All year, 08–21 | A swimmer in a bathrobe insists that it isn’t cold. In winter they come from an ice hole. |
+| Rastila beach | All year, 08–21 | A swimmer in a bathrobe insists that it isn’t cold. |
 
 ## Ticket inspectors
 
