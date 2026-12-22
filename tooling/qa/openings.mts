@@ -1,4 +1,5 @@
 // Pipe the actual near material inputs to the independent GEOS audit.
+import {colour,number} from '../web/gpu/nodes.js'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -15,7 +16,7 @@ if(process.argv[2]==='cost'){
     return JSON.parse((name.endsWith('.rc')?gunzipSync(data):data).toString())
   }
   const {horizon}=readSceneData(file('city.json'),file('paths.rc'),file('horizon.rc'),file('traffic.rc'),file('walkers.rc'))
-  const sky=makeHorizon({skyline:horizon.skyline},{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+  const sky=makeHorizon({skyline:horizon.skyline},{u:{skyMid:colour(),night:number(),snow:number()}},
     {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
   let fields=0,textures=0

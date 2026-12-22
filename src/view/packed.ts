@@ -1,7 +1,8 @@
 import {BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
-// linear colour together in one 12-byte stride. Never quantise positions,
+// linear colour together in one 16-byte stride. WebGPU has no format of three
+// 16-bit values, so each has a spare fourth. Never quantise positions,
 // UVs, procedural IDs, HDR tints or data that can be animated in place.
 export function packSurface(geometry:BufferGeometry){
   const {normal,color}=geometry.attributes
@@ -11,18 +12,18 @@ export function packSurface(geometry:BufferGeometry){
       !(a.array instanceof Float32Array))return
   }
   const n=normal.array,c=color.array
-  const values=new Int16Array(n.length*2)
-  for(let i=0,j=0;i<n.length;i+=3,j+=6){
+  const values=new Int16Array(normal.count*8)
+  for(let i=0,j=0;i<n.length;i+=3,j+=8){
     for(let k=0;k<3;k++){
       const v=n[i+k],t=c[i+k]
       if(!(v>=-1&&v<=1&&t>=0&&t<=1))return
       values[j+k]=Math.round(v*32767)
-      values[j+3+k]=Math.round(t*32767)
+      values[j+4+k]=Math.round(t*32767)
     }
   }
-  const buffer=new InterleavedBuffer(values,6)
+  const buffer=new InterleavedBuffer(values,8)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
-  geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,3,true))
+  geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,4,true))
 }
 
 // Share repeated vertices of flat-shaded scenery. Every float of every

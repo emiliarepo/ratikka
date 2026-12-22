@@ -3,7 +3,7 @@ from browser import ROOT, OUT, chromium, serve, hardware
 
 PAGE = """<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <style>body{margin:0}</style>
-<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
 <body></body>"""
 
 with serve(ROOT/'web') as url, chromium() as browser:

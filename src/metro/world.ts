@@ -1,5 +1,6 @@
 import {westRoomFit} from './access/native-west.js'
 import {AALTO} from './aalto/layout.js'
+import type {Display} from '../gpu/display.js'
 import {mountedSourceSornainenA} from './access/source-sorn-a.js'
 import type {JourneyInput} from '../core/session.js'
 import {eastAccess} from './east-access/contract.js'
@@ -123,7 +124,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
   ])
-  if(openings.size)stage.display.localClippingEnabled=true
+  // Three's WebGPU renderer cuts with a ClippingGroup and ignores the planes of
+  // a material. Until the openings are ported they are drawn closed.
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()
@@ -188,7 +190,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     }
     return {daylight,cover}
   }
-  function render(display:T.WebGLRenderer,dt:number,paused:boolean){
+  function render(display:Display,dt:number,paused:boolean){
     const j=journey,step=paused?0:dt
     if(sourceEast&&!sourceEast.live())return
     const {own,nearest}=updateCars()
@@ -229,7 +231,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
-    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors)
+    floors?.update(display,0,reflectedActors)
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
       ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'

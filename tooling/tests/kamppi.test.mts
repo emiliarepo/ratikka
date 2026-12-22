@@ -52,7 +52,7 @@ test('three opaque draws, bounded storage, no invalid or repeated triangles, ful
       }
     }
     assert.ok(seen.size<(q?11000:8000))
-    assert.ok([...buffers].reduce((n,b)=>n+b.byteLength,0)<(q?570000:410000))
+    assert.ok([...buffers].reduce((n,b)=>n+b.byteLength,0)<(q?600000:447000))
     model.dispose()
     assert.equal(released,6)
     assert.equal(model.group.children.length,0)

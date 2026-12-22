@@ -12,7 +12,7 @@ from qa.browser import ROOT, chromium, serve
 from qa.metro_east_dock_art import STUDIES
 
 TAPIOLA='ba06425b4070e213e52fc7480f7cab57cc8a4b04ee9acbc956ce9e8554435612'
-SHELL='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>'
+SHELL='<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>'
 PROBE=r"""async({dirs,quality})=>{
   const T=await import('three')
   const {createEastTracks}=await import('/metro/east/tracks.js')

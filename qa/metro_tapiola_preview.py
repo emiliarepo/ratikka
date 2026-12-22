@@ -35,7 +35,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
  errors=[]
  page.on('pageerror',lambda e: errors.append(str(e)))
  page.route("**/station",lambda r:r.fulfill(content_type="text/html",body="""<body style="margin:0;background:#111">
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script></body>"""))
+<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script></body>"""))
  page.goto(url+'/station')
  print(page.evaluate("""async ({quality,data})=>{
   const T=await import('three')

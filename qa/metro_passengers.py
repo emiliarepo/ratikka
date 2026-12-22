@@ -10,7 +10,7 @@ output.mkdir(parents=True, exist_ok=True)
 with serve(ROOT / "web") as url, chromium() as browser:
     page = browser.new_page()
     page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
-        <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
+        <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""))
     page.goto(url + "/fixture")
     draw = page.evaluate_handle("""async ({directions,stations})=>{
       const T=await import('three')

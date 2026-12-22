@@ -94,7 +94,7 @@ with serve(ROOT / "web") as url, chromium() as browser:
                 assert page.evaluate("window.__ratikkaSmoke").startswith("PASS")
             else:
                 page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
-                    <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
+                    <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""))
                 page.goto(url + "/fixture")
             draw = page.evaluate_handle(setup, [data, quality])
             for station in reversed(stations):

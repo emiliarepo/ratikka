@@ -18,7 +18,8 @@ class PreflightError(ValueError):
     pass
 
 
-BOOT_MODULES = ('main.js', 'vendor/build/three.module.js', 'vendor/build/three.core.js')
+THREE = {'three': 'three.webgpu.js', 'three/webgpu': 'three.webgpu.js', 'three/tsl': 'three.tsl.js'}
+BOOT_MODULES = ('main.js', 'vendor/build/three.webgpu.js', 'vendor/build/three.tsl.js', 'vendor/build/three.core.js')
 
 
 class Stamps(HTMLParser):
@@ -63,11 +64,13 @@ class Stamps(HTMLParser):
         if len(self.importmaps) != 1:
             raise PreflightError('Expected exactly one inline Three.js importmap in stamped HTML')
         try:
-            three = json.loads(self.importmaps[0])['imports']['three']
+            three = json.loads(self.importmaps[0])['imports']
+            sources = {name: three[name] for name in THREE}
         except (ValueError, KeyError, TypeError) as e:
             raise PreflightError('Missing valid Three.js importmap') from e
-        if three not in ('./vendor/build/three.module.js', '/vendor/build/three.module.js'):
-            raise PreflightError('The Three.js importmap must bind the checked local vendor/build/three.module.js')
+        for name, source in sources.items():
+            if source not in ('./vendor/build/'+THREE[name], '/vendor/build/'+THREE[name]):
+                raise PreflightError('The Three.js importmap must bind the checked local vendor/build/'+THREE[name])
 
 
 

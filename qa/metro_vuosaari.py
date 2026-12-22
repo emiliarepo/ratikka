@@ -7,7 +7,7 @@ from pathlib import Path
 PAGE = b"""<!doctype html><meta charset="utf-8"><title>RATIKKA M1</title>
 <style>body{margin:0;overflow:hidden}output{position:fixed;bottom:1rem;left:1rem;
 font:16px system-ui;color:white;background:#162336e6;padding:12px;white-space:pre}</style>
-<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
 <canvas></canvas><output>Loading M1...</output>
 <script type="module">
 import {play} from './metro/vuosaari/local.js'

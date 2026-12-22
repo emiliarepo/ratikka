@@ -4,7 +4,6 @@ import {Bird} from './lento/index.js'
 import {Photo} from './lento/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
-import {releaseGraphics} from './view/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {createPace} from './core/pace.js'
 import {heldBy} from './view/held.js'
@@ -275,40 +274,20 @@ export class Player{
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
     get('retry').addEventListener('click',()=>location.reload())
-    canvas.addEventListener('webglcontextlost',e=>{
-      e.preventDefault()
+    // Three cannot move its renderer to a new device. Keep the journey and
+    // let the player start the page again.
+    stage.display.lost=()=>{
       if(this.interrupted)return
       this.interrupted=true
       trace.step('graphics context lost')
       if(coarse)graphics.ease()
       this.steady?.choose(picture())
       this.metro?.silence()
-      releaseGraphics(stage.scene)
-      stage.optics.release()
-      // Relief may resize this map, and the new context cannot delete the old one.
-      stage.sky.sun.shadow.map?.dispose()
-      stage.sky.sun.shadow.map=null
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
-      get('recovery').hidden=false
-      this.recoveryTimer=setTimeout(()=>{get('retry').hidden=false},12000)
-    })
-    // The renderer registered its restore handler before the player. Keep
-    // the same session and tile buffers, and do not advance a missed frame.
-    canvas.addEventListener('webglcontextrestored',()=>{
-      if(!this.interrupted)return
-      clearTimeout(this.recoveryTimer)
-      get('recovery').hidden=get('retry').hidden=true
-      this.interrupted=false
-      trace.step('graphics context restored')
-      this.last=0
-      this.stale=true
-      stage.resize()
-      if(coarse)tell('Graphics are reduced for now to keep the game running.')
-      if(this.playing&&!document.hidden)stage.sound.resume()?.catch(()=>{})
-      else if(this.game.mode==='menu'&&!document.hidden)stage.sound.menu()?.catch(()=>{})
-    })
+      get('recovery').hidden=get('retry').hidden=false
+    }
   }
   describe(save:SessionSave|MetroSave){
     const shift=DriverShift.restore(save.shift)
@@ -741,7 +720,7 @@ export class Player{
     this.nextSeen=this.riding+1
     const {info}=this.stage.display,{active,pending,loadQueue}=this.stage.city
     trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
-      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.programs?.length??0} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`)
+      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.memory.programs} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`)
   }
   private where(){
     const s=this.metro?this.metro.journey.train?.s:this.game.train?.s
@@ -749,8 +728,8 @@ export class Player{
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {render,programs}=this.stage.display.info,pace=this.pace.read()
-    return pace&&` · ${pace}, ${render.calls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${programs?.length??0} shaders`
+    const {render,memory}=this.stage.display.info,pace=this.pace.read()
+    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders`
   }
   private follow(){
     const at=(s:number)=>Math.round(s)+' s into the journey'
@@ -843,8 +822,7 @@ async function boot(){
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
   let halted=false
-  const lost=(event:Event)=>{
-    event.preventDefault()
+  const lost=()=>{
     halted=true
     trace.step('graphics lost while loading')
     trace.end('graphics lost')
@@ -852,7 +830,6 @@ async function boot(){
     strain.fail()
     location.reload()
   }
-  canvas.addEventListener('webglcontextlost',lost)
   document.documentElement.classList.toggle('reduce',settings.reduced)
   let travelling=()=>false
   loading('Preparing Helsinki',true)
@@ -863,9 +840,8 @@ async function boot(){
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost)
   if(halted)return
-  canvas.removeEventListener('webglcontextlost',lost)
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)

@@ -9,7 +9,7 @@ parser.add_argument('fixture',type=Path)
 args=parser.parse_args()
 with serve(ROOT/'web') as url,chromium() as browser:
  page=browser.new_page(viewport=dict(width=1320,height=820))
- page.route('**/proof',lambda r:r.fulfill(content_type="text/html",body="""<body><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script></body>"""))
+ page.route('**/proof',lambda r:r.fulfill(content_type="text/html",body="""<body><script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script></body>"""))
  page.goto(url+'/proof')
  fixture=json.loads(args.fixture.read_text())['stationFixture']
  result=page.evaluate("""async st=>{

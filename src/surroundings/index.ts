@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Display} from '../gpu/display.js'
 
 // Fog and the size of a pane hide the rest of the city beyond this.
 const SIZE=768,FAR=420
@@ -67,9 +68,9 @@ export const surroundingsShader=`
 `
 
 // Ultra draws the live street all the way round the eye for the windows.
-export function createSurroundings(display:T.WebGLRenderer,scene:T.Scene,city:City,u:Uniforms){
+export function createSurroundings(display:Display,scene:T.Scene,city:City,u:Uniforms){
   // Two views a frame go into the spare grid. It takes over once whole.
-  let grids:T.WebGLRenderTarget[]|undefined
+  let grids:T.RenderTarget[]|undefined
   let next=0,spare=0,changed=-1,on=false
   const here=new T.Vector3(),centre=new T.Vector3()
   const eyes=views.map(({row,axis})=>{
@@ -96,7 +97,7 @@ export function createSurroundings(display:T.WebGLRenderer,scene:T.Scene,city:Ci
   function open(){
     next=spare=0
     return [0,1].map(()=>{
-      const grid=new T.WebGLRenderTarget(SIZE*3,SIZE*2,{
+      const grid=new T.RenderTarget(SIZE*3,SIZE*2,{
         type:T.HalfFloatType,depthTexture:new T.DepthTexture(SIZE*3,SIZE*2,T.UnsignedIntType)
       })
       grid.scissorTest=true

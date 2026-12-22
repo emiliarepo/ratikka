@@ -9,7 +9,7 @@ OUT = Path('.local/traffic')
 HERE = Path(__file__).parent
 ORIGIN = 'https://traffic.invalid/'
 HTML = """<!doctype html><style>body{margin:0}</style>
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/build/three.webgpu.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>
 <script type="module" src="/render.mjs"></script>"""
 
 

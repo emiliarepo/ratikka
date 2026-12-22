@@ -1,3 +1,4 @@
+import {colour,number} from '../web/gpu/nodes.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {crest,wallCoverage,type Triangle} from '../web/solid/openings.js'
@@ -85,7 +86,7 @@ test('garage skyline omits apartment windows on surveyed and extruded walls',()=
   const raw=Buffer.from(new Int16Array(shell(rect(0,0,15,12))).buffer).toString('base64')
   for(const tri of [raw,null]){
     const h=makeHorizon({skyline:{'0_0':[[-1.8,12,'garage',[0,0,15,0,15,10,0,10],block.id,block.seed,null,3,tri]]}},
-      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()})
+      {u:{skyMid:colour(),night:number(),snow:number()}},{makeTile:()=>new Group()})
     h.update(96,96,new Set(),1000)
     const mesh=h.root.children[0]
     assert.ok(mesh instanceof Mesh)
@@ -174,7 +175,7 @@ test('streamed and resident skyline meshes use the same measured openings as the
   for(const kind of ['office','postwar'])for(const stream of [false,true]){
     const near=kind==='postwar'?build(parts,-96,'apartment',true):build(parts)
     const h=makeHorizon({skyline:{'0_0':[[-1.8,12,kind,[],block.id,block.seed,null,3,raw]]}},
-      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},stream)
+      {u:{skyMid:colour(),night:number(),snow:number()}},{makeTile:()=>new Group()},stream)
     h.update(96,96,new Set(),1000)
     const mesh=h.root.children[0]
     assert.ok(mesh instanceof Mesh)
@@ -217,7 +218,7 @@ test('a fractional party-wall cut keeps the survey grid and hides only the cross
   assert.deepEqual(Array.from(openingData(mesh.geometry)!.slice(start,start+expected.length)),expected)
   for(const stream of [false,true]){
     const far=makeHorizon({skyline:{'0_0':[[-1.8,12,'office',[],block.id,block.seed,null,3,raw,null,false,cuts]]}},
-      {u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},stream)
+      {u:{skyMid:colour(),night:number(),snow:number()}},{makeTile:()=>new Group()},stream)
     far.update(96,96,new Set(),1000)
     const proxy=far.root.children[0]
     assert.ok(proxy instanceof Mesh)

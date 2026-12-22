@@ -158,8 +158,8 @@ function palette(atlas:number[]){
   return packed
 }
 
-// Only the streamed, packed layout has a fixed 32-byte vertex. Compare all
-// eight words after computing flat normals so no crease gets smoothed.
+// Only the streamed, packed layout has a fixed 36-byte vertex. Compare all
+// nine words after computing flat normals so no crease gets smoothed.
 function indexPacked(g:T.BufferGeometry){
   const {position,normal,openingField}=g.attributes
   if(!(normal instanceof T.InterleavedBufferAttribute)||position.count>65535)return
@@ -169,21 +169,19 @@ function indexPacked(g:T.BufferGeometry){
   const mask=2**Math.ceil(Math.log2(count*2))-1,table=new Uint16Array(mask+1)
   let used=0
   for(let i=0;i<count;i++){
-    const a=3*i,b=2*i
+    const a=3*i,b=2*i,s=4*i
     let slot=Math.imul(pos[a]^pos[a+1]^pos[a+2]^field[b]^field[b+1],0x9e3779b1)>>>0
     slot=(slot^(slot>>>16))&mask
     while(table[slot]){
-      const j=table[slot]-1,c=3*j,d=2*j
+      const j=table[slot]-1,c=3*j,d=2*j,r=4*j
       if(pos[a]===pos[c]&&pos[a+1]===pos[c+1]&&pos[a+2]===pos[c+2]&&
-        surface[a]===surface[c]&&surface[a+1]===surface[c+1]&&surface[a+2]===surface[c+2]&&
+        surface[s]===surface[r]&&surface[s+1]===surface[r+1]&&surface[s+2]===surface[r+2]&&surface[s+3]===surface[r+3]&&
         field[b]===field[d]&&field[b+1]===field[d+1])break
       slot=(slot+1)&mask
     }
     if(!table[slot]){
-      for(let k=0;k<3;k++){
-        pos[3*used+k]=pos[a+k]
-        surface[3*used+k]=surface[a+k]
-      }
+      for(let k=0;k<3;k++)pos[3*used+k]=pos[a+k]
+      for(let k=0;k<4;k++)surface[4*used+k]=surface[s+k]
       field[2*used]=field[b]
       field[2*used+1]=field[b+1]
       table[slot]=++used
@@ -193,9 +191,9 @@ function indexPacked(g:T.BufferGeometry){
   g.setIndex(new T.BufferAttribute(indices,1))
   g.setAttribute('position',new T.BufferAttribute(position.array.slice(0,3*used),3))
   g.setAttribute('openingField',new T.BufferAttribute(openingField.array.slice(0,4*used),4))
-  const buffer=new T.InterleavedBuffer(normal.array.slice(0,6*used),6)
+  const buffer=new T.InterleavedBuffer(normal.array.slice(0,8*used),8)
   g.setAttribute('normal',new T.InterleavedBufferAttribute(buffer,3,0,true))
-  g.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,3,true))
+  g.setAttribute('color',new T.InterleavedBufferAttribute(buffer,3,4,true))
 }
 
 export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora,

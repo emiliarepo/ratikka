@@ -18,7 +18,7 @@ with serve(ROOT / "web") as url, chromium() as browser:
             path=target / route.request.url.split("/station-qa/")[1], content_type="text/javascript"))
         page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
             <style>body{margin:0}</style>
-            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>"""))
+            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""))
         page.goto(url + "/fixture")
         print(hardware(page)["renderer"])
         render = page.evaluate_handle("""async args =>

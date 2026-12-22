@@ -1,15 +1,6 @@
 import * as T from 'three'
-
-const depthMap=(size:number,name:string)=>{
-  const depth=new T.DepthTexture(size,size,T.UnsignedIntType)
-  depth.name=name
-  depth.compareFunction=T.LessEqualCompare
-  depth.minFilter=depth.magFilter=T.LinearFilter
-  // Only the depth is read. One colour byte is the least a target can have.
-  const map=new T.WebGLRenderTarget(size,size,{format:T.RedFormat,depthTexture:depth})
-  map.texture.name=name
-  return map
-}
+import {ShadowNode,type NodeFrame} from 'three/webgpu'
+import type {Display} from '../gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
  * places, so doors still open. Skips whatever cannot share a depth material. */
@@ -58,65 +49,93 @@ function joinCasters(group:T.Object3D){
   }
 }
 
+/** What Three's node leaves out of its types. */
+interface Drawing extends NodeFrame {renderer:Display;scene:T.Scene;camera:T.Camera}
+declare module 'three/webgpu' {
+  interface ShadowNode {
+    shadow:T.DirectionalLightShadow
+    shadowMap:T.RenderTarget|null
+    updateShadow(frame:NodeFrame):void
+    renderShadow(frame:NodeFrame):void
+  }
+}
+
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
  * Both layers keep the sun camera of the last still drawing. */
-export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
+class LayeredShadow extends ShadowNode {
+  due=true
+  private readonly casters=new T.Scene()
+  private still:T.RenderTarget|undefined
+  private drawnIn:unknown
+  constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
+    /** Roots of all that moves, and the joined casters to draw for them. */
+    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]}){
+    super(sun,sun.shadow)
+    this.casters.matrixWorldAutoUpdate=false
+  }
+  /** Three asks once for every lit material of a pass. */
+  override updateBefore(frame:Drawing){
+    const {shadowMap}=this.display
+    // The map belongs to the light, so the first pass of a frame draws it for all.
+    if(!shadowMap.autoUpdate&&!shadowMap.needsUpdate||frame.frameId===this.drawnIn||!this.shadowMap)return undefined
+    this.drawnIn=frame.frameId
+    this.updateShadow(frame)
+    return undefined
+  }
+  /** Called with the depth material, the map and a clean renderer state set. */
+  override renderShadow({renderer,scene}:Drawing){
+    const {shadow,shadowMap:live}=this,{width,height}=shadow.mapSize
+    if(!live?.depthTexture)return
+    const {roots,joined}=this.actors(),{camera}=shadow
+    let {still}=this
+    if(!still||still.width!==width||live.width!==width){
+      live.setSize(width,height)
+      still?.dispose()
+      this.still=still=live.clone()
+      this.due=true
+    }
+    if(this.due){
+      this.due=false
+      shadow.updateMatrices(this.sun)
+      for(const root of roots)root.visible=false
+      try{
+        renderer.setRenderTarget(still)
+        renderer.render(scene,camera)
+      }finally{for(const root of roots)root.visible=true}
+      // The first pass over a new map also allocates it.
+      renderer.setRenderTarget(live)
+      renderer.render(this.casters,camera)
+    }
+    renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
+    this.casters.children=[...roots,...joined]
+    this.casters.overrideMaterial=scene.overrideMaterial
+    renderer.setRenderTarget(live)
+    renderer.autoClear=false
+    try{if(this.casters.children.length)renderer.render(this.casters,camera)}
+    finally{this.casters.children=[]}
+  }
+  override dispose(){
+    this.still?.dispose()
+    super.dispose()
+  }
+}
+
+export function createShadows(display:Display,sun:T.DirectionalLight){
   /** Roots of everything that can move and cast a shadow. */
   const moving=new Set<T.Object3D>()
-  const still=new T.DirectionalLight(),movers=new T.DirectionalLight(),live=sun.shadow
-  still.shadow.camera.copy(live.camera)
-  movers.shadow=live
   const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
-  const casters=new T.Scene(),map=renderer.shadowMap,render=map.render
-  let due=true
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
-  function prepare(){
-    const {x:size}=live.mapSize
-    if(live.map?.width===size)return
-    still.shadow.map?.dispose()
-    live.map?.dispose()
-    still.shadow.mapSize.copy(live.mapSize)
-    still.shadow.map=depthMap(size,'Still shadows')
-    live.map=depthMap(size,'Sun shadows')
-    due=true
-  }
-  map.render=function(lights,scene,camera){
-    if(!lights.includes(sun)||!map.enabled||!map.autoUpdate&&!map.needsUpdate)return render.call(map,lights,scene,camera)
-    const {autoUpdate}=map,{clear}=renderer,roots=[...moving].filter(shown)
-    map.autoUpdate=true
-    try{
-      prepare()
-      // A restored context starts with empty maps.
-      if(due||!renderer.properties.has(still.shadow.map!)){
-        for(const light of [still,movers]){
-          light.position.copy(sun.position)
-          light.target.position.copy(sun.target.position)
-          light.updateMatrixWorld()
-          light.target.updateMatrixWorld()
-        }
-        for(const root of roots)root.visible=false
-        try{render.call(map,[still],scene,camera)}
-        finally{for(const root of roots)root.visible=true}
-        // The first pass over a new map also allocates it.
-        if(!renderer.properties.has(live.map!))render.call(map,[movers],casters,camera)
-        due=false
-      }
-      renderer.copyTextureToTexture(still.shadow.map!.depthTexture!,live.map!.depthTexture!)
-      casters.children=roots
-      for(const [group,cast] of joined)if(shown(group)){
-        cast.follow()
-        casters.children.push(cast.mesh)
-      }
-      renderer.clear=()=>{}
-      render.call(map,[movers],casters,camera)
-    }finally{
-      renderer.clear=clear
-      casters.children=[]
-      map.autoUpdate=autoUpdate
+  const node=new LayeredShadow(display,sun,()=>{
+    const meshes:T.Object3D[]=[]
+    for(const [group,cast] of joined)if(shown(group)){
+      cast.follow()
+      meshes.push(cast.mesh)
     }
-  }
+    return {roots:[...moving].filter(shown),joined:meshes}
+  })
+  Object.assign(sun.shadow,{shadowNode:node})
   return {
     moving,
     /** Draw the casters of one vehicle together. Returns how to let go of it. */
@@ -129,6 +148,6 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
       }
     },
     /** Draw what stands still again in the next frame that has shadows. */
-    refresh(){due=true},
+    refresh(){node.due=true},
   }
 }

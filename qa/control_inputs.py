@@ -9,7 +9,7 @@ def exercise(browser, url):
     page.on('pageerror', lambda e: errors.append(e.stack))
     page.route(url + '/inputs', lambda route: route.fulfill(content_type='text/html', body="""
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+      <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
       <style>#touch,canvas{touch-action:none} #joystick,#pedals button{width:120px;height:120px}</style>
       <canvas id="world" tabindex="0"></canvas><div id="touch"></div><div hidden id="load"></div>
       <section id="screen"><button>One</button><button disabled>Two</button><button>Three</button></section>

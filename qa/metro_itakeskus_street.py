@@ -182,7 +182,7 @@ def check(city, out):
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.route(base+'/', lambda p: p.fulfill(content_type='text/html', body=
-                '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script><body></body>'))
+                '<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script><body></body>'))
             page.goto(base+'/')
             frames = page.evaluate(KIT, packet)
             print(hardware(page), flush=True)
