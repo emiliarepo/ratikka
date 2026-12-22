@@ -1,5 +1,6 @@
 import type {HallFloor} from '../west/contact.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {createEscalator,escalatorHeight} from '../escalator/index.js'
 import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import {Batch,type Point} from '../stations/frame.js'
@@ -67,29 +68,26 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
   const signs:(()=>void)[]=[]
   function sign(at:Point,yaw:number,width:number,letter?:Exit|'B'|'lift'|'←'|'→'|'mall'|'platform'|'closed'){
     if(typeof document==='undefined')return
-    const canvas=document.createElement('canvas')
-    canvas.width=1024
-    canvas.height=128
-    const paint=canvas.getContext('2d')!
-    if(letter==='lift')liftPair(paint,128,'Niittykumpu','Ängskulla')
-    else if(letter==='closed'){
-      paint.fillStyle='#28313a'
-      paint.fillRect(0,0,1024,128)
-      paint.fillStyle='#fff'
-      paint.font='600 64px Arial'
-      paint.fillText('B   Suljettu • Stängd • Closed',42,87,940)
-    }else if(letter==='←'||letter==='→'||letter==='mall'||letter==='platform'){
-      paint.fillStyle='#fffcf4'
-      paint.fillRect(0,0,1024,128)
-      signSymbol(paint,'M',0,0,128)
-      signSymbol(paint,'lift',128,0,128)
-      signSymbol(paint,'access',256,0,128)
-      paint.fillStyle='#101419'
-      paint.font='600 74px Arial'
-      paint.fillText(letter==='mall'?'A / C   Niitty':letter==='platform'?'−3   Metro':'Hissi • Hiss',420,91,450)
-      signSymbol(paint,letter==='mall'?'→':letter==='platform'?'←':letter,896,0,128)
-    }else hallStrip(paint,0,128,'Niittykumpu','Ängskulla',letter,{lift:true})
-    const map=new CanvasTexture(canvas)
+    const map=drawnPicture(1024,128,paint=>{
+      if(letter==='lift')liftPair(paint,128,'Niittykumpu','Ängskulla')
+      else if(letter==='closed'){
+        paint.fillStyle='#28313a'
+        paint.fillRect(0,0,1024,128)
+        paint.fillStyle='#fff'
+        paint.font='600 64px Arial'
+        paint.fillText('B   Suljettu • Stängd • Closed',42,87,940)
+      }else if(letter==='←'||letter==='→'||letter==='mall'||letter==='platform'){
+        paint.fillStyle='#fffcf4'
+        paint.fillRect(0,0,1024,128)
+        signSymbol(paint,'M',0,0,128)
+        signSymbol(paint,'lift',128,0,128)
+        signSymbol(paint,'access',256,0,128)
+        paint.fillStyle='#101419'
+        paint.font='600 74px Arial'
+        paint.fillText(letter==='mall'?'A / C   Niitty':letter==='platform'?'−3   Metro':'Hissi • Hiss',420,91,450)
+        signSymbol(paint,letter==='mall'?'→':letter==='platform'?'←':letter,896,0,128)
+      }else hallStrip(paint,0,128,'Niittykumpu','Ängskulla',letter,{lift:true})
+    })
     map.colorSpace=SRGBColorSpace
     const mesh=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
     mesh.position.set(...at)

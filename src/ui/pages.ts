@@ -319,8 +319,7 @@ export class Pages{
     const shift=shifts.length?select('shift-trips','Shift',[[0,'Drive freely'],...shifts],trips):''
     const scheduled=trips||mode==='ride'||metro&&mode==='drive'
       ?'<div id="scheduled-departure">'+(this.scheduledHTML=this.scheduled(time))+'</div>':''
-    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:
-      `<p class="hint">${stop.name_sv} · ${stop.code}${stop.platform?' · Platform '+stop.platform:''}</p>`
+    const details=place?`<p class="hint">${live&&!this.picked?'Pick a stop, street or bridge to walk there.':num(25497000+place.x)+' E · '+num(6673000-place.z)+' N'}</p>`:''
     const geography=free?`<p class="explain">${metro&&!place?'Start on the platform or choose a street entrance.':'Choose an open entrance or tap a street, path or bridge on the map.'}</p>`:''
     const current=this.preview&&'overview' in this.preview?null:this.preview??this.finder.directions.find(d=>d.key===f.key)??null
     if(this.preview){
