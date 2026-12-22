@@ -208,7 +208,7 @@ test('road and rail use approach finishes and the sleeper grid continues through
 })
 
 for(const extended of [false,true])test(`REDI ${extended?'with metro access':'landmark'} keeps coincident faces out of separate draws`,()=>{
-  const {group,dispose}=extended?createRedi(true,true,true,true,true):createRedi()
+  const {group,dispose}=extended?createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift','kalasatama-south-lift','redi-hall'])):createRedi()
   try{
     const {overlaps}=audit(group)
     assert.equal(overlaps['coincident/cross/same']?.pairs??0,0)
@@ -217,7 +217,7 @@ for(const extended of [false,true])test(`REDI ${extended?'with metro access':'la
 })
 
 test('mobile tower balconies leave and return with the camera',()=>{
-  const model=createRedi(false,false,false,false,false,true)
+  const model=createRedi(false,new Set(),true)
   function visit(x:number){
     model.update({night:0},{position:{x,z:-1942}})
     return model.group.getObjectByName('Tornit – parvekkeet')

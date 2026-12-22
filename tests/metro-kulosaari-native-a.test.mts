@@ -208,10 +208,10 @@ test('the four old railway skins open only at the real aperture; rail tops and n
   assert.equal(kulosaariFormationOwner(rail.directions.slice().reverse()),false)
   assert.equal(kulosaariFormationOwner(rail.directions.map(d=>({...d,points:d.points.map(p=>p[1]>3370&&p[1]<3372?
     [p[0],p[1],p[2]+.011,p[3]]:p)}))),false,'changed fitted control row')
-  assert.throws(()=>createMetrosilta(new Group(),paths.metrosilta,true,metro.directions,true),/exact fitted track pair/)
+  assert.throws(()=>createMetrosilta(new Group(),paths.metrosilta,true,metro.directions,new Set(['kulosaari-a'])),/exact fitted track pair/)
   const stock=new Group(),cut=new Group()
-  const a=createMetrosilta(stock,paths.metrosilta,true,rail.directions,false)
-  const b=createMetrosilta(cut,paths.metrosilta,true,rail.directions,true)
+  const a=createMetrosilta(stock,paths.metrosilta,true,rail.directions)
+  const b=createMetrosilta(cut,paths.metrosilta,true,rail.directions,new Set(['kulosaari-a']))
   const [mx,mz]=xy(48.6,.72)
   a?.update({x:mx,z:mz});b?.update({x:mx,z:mz})
   stock.updateMatrixWorld(true);cut.updateMatrixWorld(true)

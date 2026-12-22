@@ -6,7 +6,7 @@ import type {WalkPose} from './parts/access/walk-surface.js'
 import type {MetroReleaseFiles,RegionalTerrain} from './metro/admission/release.js'
 import type {StreetMapApproach,StreetPortals} from './parts/access/street-portal.js'
 import type {Obstacle,Point,Station} from './parts/platforms/frame.js'
-import type {StationPart} from '../town/landmarks/station-parts.js'
+import type {StationParts} from '../town/landmarks/station-parts.js'
 
 /** Shader code that opens the ground for one tile, or for all of it when no tile is given. */
 export type GroundCut=(x?:number,z?:number,size?:number,fitted?:boolean)=>string
@@ -89,7 +89,7 @@ export interface Surroundings {
   readonly metro:MetroData
   readonly ground:Ground
   readonly quality:'light'|'high'
-  readonly parts:ReadonlySet<StationPart>
+  readonly parts:StationParts
 }
 
 /** The part of a station that stands in the city itself. */

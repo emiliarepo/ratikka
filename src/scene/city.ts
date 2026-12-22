@@ -13,7 +13,7 @@ import {createPasilansilta} from '../town/bridges/pasila/index.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
-import type {Landmark,StationPart} from '../town/landmarks/station-parts.js'
+import type {Landmark,StationParts} from '../town/landmarks/station-parts.js'
 import {createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
@@ -21,7 +21,7 @@ import {addPassageLights} from '../town/places/jokeri/passages.js'
 import {addKansi} from '../town/ground/decks/index.js'
 import {createHalli,hallContact} from '../town/landmarks/halli/index.js'
 import {anchor as iceHall,createJaahalli} from '../town/landmarks/jaahalli/index.js'
-import {kaisaMesh,vuorikatuLegacyCover} from '../town/landmarks/kaisa/index.js'
+import {kaisaMesh} from '../town/landmarks/kaisa/index.js'
 import {createPiers} from '../town/water/piers/index.js'
 import {createAteneum} from '../town/landmarks/ateneum/index.js'
 import {createTori} from '../town/landmarks/tori/index.js'
@@ -86,7 +86,7 @@ export interface CityParts {
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
   fit?:CityFit
-  parts?:ReadonlySet<StationPart>
+  parts?:StationParts
   /** Builds what the stations add to the city. */
   stations?:readonly NonNullable<StationModule['scenery']>[]
 }
@@ -268,11 +268,8 @@ export class CityView {
     }
     this.ground.halli=this.halli
     this.university=campus(mobile,()=>{
-      const model=createYliopisto(parts.has('university-a'))
-      if(paths.kaisa){
-        const cover=parts.has('university-f')?vuorikatuLegacyCover(paths.kaisa):undefined
-        model.group.add(kaisaMesh(cover?paths.kaisa.filter(part=>!cover.has(part)):paths.kaisa))
-      }
+      const model=createYliopisto(parts)
+      if(paths.kaisa)model.group.add(kaisaMesh(paths.kaisa,parts))
       return model
     })
     if(mobile){
@@ -281,7 +278,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,parts.has('central-hall'),centralTrains(paths.routes),terminusStands(paths.routes))
+    this.terminus=createTerminus(paths.yard,quality,mobile,parts,centralTrains(paths.routes),terminusStands(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
@@ -289,7 +286,7 @@ export class CityView {
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
-    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts.has('kamppi-d'))
+    this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts)
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
         const model=createJokeriSites(true,key)
@@ -334,7 +331,7 @@ export class CityView {
       if(!this.pasila)throw Error('Missing compiled Pasila deck')
       this.ground.pasila=this.pasila
       this.ground.rata=this.rata??undefined
-      this.redi=this.ground.redi=createRedi(daylight,parts.has('kalasatama-street'),parts.has('kalasatama-lifts'),parts.has('kalasatama-lifts'),parts.has('redi-hall'),mobile)
+      this.redi=this.ground.redi=createRedi(daylight,parts,mobile)
       const rows=paths.pasila.rows,open=this.rata?.openPasila
       const build=()=>createTripla(rows,'render',open)
       if(mobile){
@@ -350,7 +347,7 @@ export class CityView {
       addPassageLights(this.crossings.root,paths)
       addKanava(this.crossings.root,paths)
       addKansi(this.crossings.root,paths)
-      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts.has('kulosaari-a'))
+      this.metrosilta=createMetrosilta(this.crossings.root,paths.metrosilta,daylight,metro?.directions,parts)
       if(this.ground.junatie){
         this.junatie=createJunatie(this.ground.junatie)
         this.crossings.root.add(this.junatie.group)

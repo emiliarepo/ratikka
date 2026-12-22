@@ -18,7 +18,7 @@ function room(){
   const data=geometry(['8_-11','9_-11','9_-10'])
   const doors=kalaStreetGroup.build('high',data.service.stations,{vuorikatuCover:false})
   const deck=createKalasatama('high',true,true)
-  const redi=createRedi(true,true,true,true,true)
+  const redi=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift','kalasatama-south-lift','redi-hall']))
   data.ground.redi=redi
   const start=walkingRoom(data,doors,undefined,deck.obstacles)
   return {start,doors,deck,redi,service:data.service,dispose(){doors[0].dispose();deck.dispose();redi.dispose()}}
