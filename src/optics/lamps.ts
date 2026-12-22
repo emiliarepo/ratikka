@@ -49,9 +49,69 @@ const vertexShader=`
     vec2 b=clamp((p+h)/frustum.xy-frustum.zw,-1.,1.);
     gl_Position=vec4(mix(a,b,position.xy),0.,1.);
   }`
-const fragmentShader=viewDepth+`
-  varying vec4 source, emission;
+// Light one settled surface per pixel, not the raw depth. A crown between two
+// detail levels alternates their depths in a screen-door pattern, and a wire
+// thinner than a pixel is hit and missed along its length. Normals and
+// distances taken from either turn lamplight into dots.
+const surfaceShader=viewDepth+`
+  layout(location=1) out highp vec4 colour;
+  varying vec2 vUv;
   uniform sampler2D image;
+  uniform vec2 pixel;
+  uniform vec4 frustum;
+  vec3 at(vec2 uv){
+    return vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*distanceAt(uv);
+  }
+  vec3 slope(vec3 p,vec2 uv,vec2 d){
+    vec3 a=at(uv+d)-p,b=p-at(uv-d);
+    return abs(a.z)<abs(b.z)?a:b;
+  }
+  void main(){
+    vec2 uv=vUv;
+    vec4 base=texture2D(image,uv);
+    float z=distanceAt(uv);
+    // Foliage writes zero alpha. Average its depth and colour over the
+    // pattern and leave out the normal, so a crown is lit as a volume.
+    float leaves=1.-min(base.a,1.);
+    if(leaves>.02){
+      vec4 sum=vec4(0.);
+      float share=0.;
+      for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        vec2 q=uv+vec2(x,y)*pixel;
+        vec4 c=texture2D(image,q);
+        float d=distanceAt(q),w=(1.-min(c.a,1.))*step(abs(d-z),9.)+.0001;
+        sum+=vec4(c.rgb,d)*w;
+        share+=w;
+      }
+      sum/=share;
+      gl_FragColor=vec4(0.,0.,0.,sum.w);
+      colour=vec4(mix(base.rgb,sum.rgb,leaves),1.);
+      return;
+    }
+    // Something under about four pixels wide takes the light of what is behind.
+    float gap=z+.3+.02*z,behind=z;
+    vec2 shift=vec2(0.);
+    for(int i=0;i<4;i++){
+      vec2 d=(i==0?vec2(2.,0.):i==1?vec2(0.,2.):i==2?vec2(2.,2.):vec2(2.,-2.))*pixel;
+      float a=distanceAt(uv+d),b=distanceAt(uv-d);
+      if(min(a,b)>gap&&max(a,b)>behind){
+        behind=max(a,b);
+        shift=a>b?d:-d;
+      }
+    }
+    uv+=shift;
+    colour=vec4(base.rgb,1.);
+    if(shift!=vec2(0.)&&texture2D(image,uv).a<.98){
+      gl_FragColor=vec4(0.,0.,0.,min(behind,6.e4));
+      return;
+    }
+    vec3 p=at(uv);
+    vec3 n=cross(slope(p,uv,vec2(pixel.x,0.)),slope(p,uv,vec2(0.,pixel.y)));
+    gl_FragColor=vec4(n*inversesqrt(max(dot(n,n),1.e-18)),min(-p.z,6.e4));
+  }`
+const fragmentShader=`
+  varying vec4 source, emission;
+  uniform sampler2D surface,surfaceColour;
   uniform vec2 pixel;
   uniform vec4 frustum;
   uniform vec3 up,skyFill;
@@ -59,10 +119,11 @@ const fragmentShader=viewDepth+`
   uniform vec4 carSide,carAhead,pane;
   void main(){
     vec2 uv=gl_FragCoord.xy*pixel;
-    float z=distanceAt(uv);
-    vec3 p=vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*z;
+    vec4 settled=texture2D(surface,uv);
+    vec3 p=vec3((2.*uv-1.+frustum.zw)*frustum.xy,-1.)*settled.w;
     vec3 delta=source.xyz-p;
-    vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
+    vec3 normal=settled.xyz;
+    bool leaves=dot(normal,normal)<.25;
     float d=dot(delta,delta);
     float reach=source.w*source.w;
     // Light scattered by damp air between the eye and the surface. Closed
@@ -87,9 +148,9 @@ const fragmentShader=viewDepth+`
     }
     vec3 l=delta*inversesqrt(max(d,.00001));
     float cone=smoothstep(-.2,.52,dot(l,up));
-    float cosine=max(dot(l,normal),.0);
+    float cosine=leaves?.5:max(dot(l,normal),.0);
     float a=1.-d/(source.w*source.w);
-    vec3 base=texture2D(image,uv).rgb;
+    vec3 base=texture2D(surfaceColour,uv).rgb;
     float fade=a*a*(.1+.90*cone);
     float k=fade*emission.w/(3.5+d);
     vec3 illum=k*(.016+min(base*1.38,vec3(.26)))*(.14+.86*cosine);
@@ -104,7 +165,7 @@ const fragmentShader=viewDepth+`
       // Keep the screen-space light bounded by its compiled position/range.
       illum*=1.+high*(.21+.18*(1.-a))*cone;
     }
-    if(wet>.01){
+    if(wet>.01&&!leaves){
       float flatness=smoothstep(.72,.96,dot(normal,up));
       vec3 halfVector=normalize(l-normalize(p));
       // A long shallow lobe on damp ground and a smaller, brighter centre.
@@ -126,6 +187,14 @@ const COUNT=160,POOL=1024
 export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
   const map=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
+  const surface=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType,count:2,
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+  const screenGeometry=new T.BufferGeometry()
+  screenGeometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+  const settle=new T.ShaderMaterial({uniforms:{...shared},fragmentShader:surfaceShader,depthTest:false,depthWrite:false,
+    blending:T.NoBlending,vertexShader:'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position,1.);}'})
+  const settler=new T.Mesh(screenGeometry,settle)
+  settler.frustumCulled=false
   const g=new T.InstancedBufferGeometry()
   const centres=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
   const colours=new T.InstancedBufferAttribute(new Float32Array(COUNT*4),4).setUsage(T.DynamicDrawUsage)
@@ -134,7 +203,8 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
   g.setAttribute('colour',colours)
   g.setIndex([0,1,2,2,1,3])
   const up=new T.Vector3(),v=new T.Vector3()
-  const params={...shared,up:{value:up},wet:{value:0},air:{value:0},cabin:{value:0}}
+  const params={...shared,up:{value:up},wet:{value:0},air:{value:0},cabin:{value:0},
+    surface:{value:surface.textures[0]},surfaceColour:{value:surface.textures[1]}}
   const shader=new T.ShaderMaterial({uniforms:params,vertexShader,fragmentShader,
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false})
   const mesh=new T.Mesh(g,shader),screen=new T.Camera()
@@ -209,6 +279,9 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     shared.hasSpill.value=count?1:0
     if(!count)return
     map.setSize(w,h)
+    surface.setSize(w,h)
+    renderer.setRenderTarget(surface)
+    renderer.render(settler,screen)
     centres.needsUpdate=colours.needsUpdate=true
     g.instanceCount=count
     up.set(0,1,0).transformDirection(camera.matrixWorldInverse)
@@ -226,6 +299,8 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     }
   }
   const vColor=new T.Color()
-  function dispose(){g.dispose();shader.dispose();map.dispose();empty.dispose()}
+  function dispose(){
+    for(const resource of [g,shader,map,empty,surface,screenGeometry,settle])resource.dispose()
+  }
   return {draw,dispose}
 }
