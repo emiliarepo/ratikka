@@ -1,7 +1,7 @@
-import {Cab} from '../core/drive.js'
+import {Cab} from '../travel/drive.js'
 import {clock} from '../core/route.js'
-import type {Session} from '../core/session.js'
-import type {Underground} from '../metro/world.js'
+import type {Session} from '../travel/session.js'
+import type {Underground} from '../scene/metro-world.js'
 
 type Effect={message?:string;duration?:number;transition?:boolean;cab?:boolean;save?:boolean}
 

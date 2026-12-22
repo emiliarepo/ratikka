@@ -101,7 +101,7 @@ def test_water_crossings(monkeypatch):
                 lower.extend(xy[sh.contains_xy(m.g,*xy.T)].tolist())
 
     probe = """
-    import {Levels} from './web/core/spatial.js'
+    import {Levels} from './web/town/ground/spatial.js'
     import {readFileSync} from 'node:fs'
     import assert from 'node:assert/strict'
     const {crossings,checks,walk,lower}=JSON.parse(readFileSync(0,'utf8'))

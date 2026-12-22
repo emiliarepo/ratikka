@@ -69,7 +69,7 @@ class PublicSitePackage(unittest.TestCase):
             def git(*args):
                 if args[:3] == ('ls-tree','-r','--name-only'):
                     return b''
-                if args[0] == 'show' and args[1].endswith(':score/render.py'):
+                if args[0] == 'show' and args[1].endswith(':media/score/render.py'):
                     return render
                 return b'source'
 
@@ -95,7 +95,7 @@ class PublicSitePackage(unittest.TestCase):
             if args[0] == 'show':
                 revision, track = args[1].split(':', 1)
                 self.assertEqual(revision, 'release')
-                if track == 'score/render.py':
+                if track == 'media/score/render.py':
                     return render
                 self.assertIn(track, names)
                 return b'ID3' + track.encode()
@@ -149,11 +149,11 @@ class PublicSitePackage(unittest.TestCase):
                 stage = STAGE_IMPORT + b'await Promise.all([loadOperatorMark().catch(() => false)]);'
                 tracked = {'package.json': b'{}', 'web/index.html': b'<!doctype html>', 'web/old-qa/test.js': b'test',
                            'web/identity/ratikka-helsinki.png': b'illustration'}
-                modules = [('view/scene.js', b'export {};'), ('quays/test.js', b'test')]
+                modules = [('render/sample.js', b'export {};'), ('quays/test.js', b'test')]
                 if generated:
-                    modules.extend([('view/stage.js', stage), ('metro/client.js', b'export {};')])
+                    modules.extend([('scene/stage.js', stage), ('scene/metro-client.js', b'export {};')])
                 else:
-                    tracked['web/view/stage.js'] = stage
+                    tracked['web/scene/stage.js'] = stage
 
                 def git(*args):
                     if args[0] == 'rev-parse':
@@ -176,8 +176,8 @@ class PublicSitePackage(unittest.TestCase):
                 metadata = json.loads((dist / 'city/city.json').read_bytes())
                 self.assertEqual('metro.rc' in metadata['extras'], generated)
                 self.assertFalse(list(dist.rglob('test.js')))
-                self.assertTrue((dist / 'view' / 'scene.js').is_file())
-                self.assertEqual((dist / 'view' / 'stage.js').read_bytes(), package_site.public_stage(stage))
+                self.assertTrue((dist / 'render' / 'sample.js').is_file())
+                self.assertEqual((dist / 'scene' / 'stage.js').read_bytes(), package_site.public_stage(stage))
                 self.assertEqual((dist / 'identity' / 'ratikka-helsinki.png').read_bytes(), b'illustration')
 
 
@@ -188,7 +188,7 @@ if __name__ == '__main__':
 class ModuleSources(unittest.TestCase):
     def test_committed_tree_is_packagable(self):
         modules = set(package_site.module_sources('HEAD'))
-        self.assertIn('src/view/stage.ts', modules)
+        self.assertIn('src/scene/stage.ts', modules)
         self.assertTrue(all(name.endswith('.ts') for name in modules))
 
     def test_station_notes_are_not_runtime_modules(self):

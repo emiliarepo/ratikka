@@ -4,7 +4,7 @@ Check the sightline from a moving tram before assigning a building. Generated fr
 
 ## Add a landmark
 
-- Name the packed building IDs it replaces in `src/landmarks/replacements.ts`. Each ID has one owner in the street view and one in the skyline.
+- Name the packed building IDs it replaces in `src/town/landmarks/replacements.ts`. Each ID has one owner in the street view and one in the skyline.
 - Fit the model to the mapped footprint and roof survey. Mark a guessed dimension as an estimate.
 - Check supports and clearances with `node qa/anchors.mjs`, then walk past it and ride past it in both directions.
 - Add its links, dates and measurements to [landmark evidence](landmark-evidence.md).

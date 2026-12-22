@@ -1,7 +1,0 @@
-north_cache_file	sha256	upstream
-osm/features.jsonl	4c73bfb8dee37650ed2b30a6abda07d8c868b70f7970e26864666b60c85b7639	https://download.bbbike.org/osm/bbbike/Helsinki/Helsinki.osm.pbf
-helsinki/raw/terrain.tif	435f803bf361a3e695fa83e7e7de3982ee1618fc194f1d1083b541ac44bfacca	helsinki/manifest.json via sources/north/build.py
-helsinki/normalized/buildings.geojson	655f216bd79b86f0758ae43b301e1976493d23fbd99bb4a577616fb9c348a533	helsinki/manifest.json via sources/north/build.py
-helsinki/normalized/buildings_lod2.npz	47fc5fa66f2a7cb87ba3eed1ef5987319461730eb41b0333fa434ac5db406772	helsinki/manifest.json via sources/north/build.py
-helsinki/normalized/streets.geojson	4026571b8ddf6caef40017bc1582edc804f44b084ba8873552a608122b3347b1	helsinki/manifest.json via sources/north/build.py
-helsinki/normalized/trees.geojson	cfdb23bf7df9e20f1523c7739a19f108712f1071c8bd8b0f5a628907e8137a29	helsinki/manifest.json via sources/north/build.py

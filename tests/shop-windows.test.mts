@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {bool,property} from 'three/tsl'
+import {closedLight,dressing,shopFloor} from '../web/town/buildings/facade.js'
+import {closedShops} from '../web/render/weather.js'
+import {valueOf} from './tsl-value.mjs'
+
+const at=(name:string)=>property('float',name),yes=(name:string)=>at(name).greaterThan(.5)
+const dressed=dressing({shop:yes('shop'),office:yes('office'),room:at('room'),glassID:at('glassID'),x:at('x'),y:at('y'),
+  halfW:at('halfW'),night:at('night'),trading:at('trading')})
+function cells(kind:{shop:boolean;office?:boolean},night:number,trading=1){
+  const all:Record<keyof typeof dressed,number>[]=[]
+  for(let room=0;room<1;room+=.05)for(let glassID=0;glassID<1;glassID+=.05)for(const x of [.12,.3,.5,.88])for(const y of [.2,.5,.8]){
+    const given={office:false,...kind,room,glassID,x,y,halfW:.4,night,trading}
+    const look=(name:keyof typeof dressed)=>valueOf(dressed[name],given)[0]
+    all.push({curtain:look('curtain'),blind:look('blind'),lamp:look('lamp'),lit:look('lit')})
+  }
+  return all
+}
+
+test('no shop window gets a curtain or a blind, open or closed',()=>{
+  for(const night of [0,1])for(const trading of [1,closedLight])for(const office of [false,true])for(const c of cells({shop:true,office},night,trading)){
+    assert.equal(c.curtain,0)
+    assert.equal(c.blind,0)
+  }
+})
+
+test('homes and offices keep their curtains, blinds and lit rooms',()=>{
+  for(const [office,threshold] of [[false,.54],[true,.65]] as const){
+    const all=cells({shop:false,office},1)
+    assert.ok(all.some(c=>c.curtain>.5)&&all.some(c=>c.curtain===0))
+    assert.ok(all.some(c=>c.blind>.5)&&all.some(c=>c.blind===0))
+    const share=all.filter(c=>c.lit>0).length/all.length
+    assert.ok(Math.abs(share-(1-threshold))<.06,`${share} of the rooms are lit`)
+    for(const c of cells({shop:false,office},0))assert.equal(c.lit,0)
+  }
+})
+
+test('a closed shop is dim at night but never black',()=>{
+  const lit=(trading:number)=>cells({shop:true},1,trading).map(c=>c.lit)
+  const bright=lit(1),dim=lit(closedLight)
+  assert.ok(Math.min(...dim)>.05)
+  assert.ok(Math.max(...dim)<Math.min(...bright)/2)
+})
+
+test('only a ground floor with several bays in a shop style is a shop',()=>{
+  const shop=(ground:boolean,bays:number,styled:boolean)=>valueOf(shopFloor(bool(ground),at('bays'),bool(styled)),{bays})[0]
+  assert.equal(shop(true,5,true),1)
+  assert.equal(shop(false,5,true),0)
+  assert.equal(shop(true,1,true),0)
+  assert.equal(shop(true,5,false),0)
+})
+
+test('shops close through the evening and open again in the morning',()=>{
+  for(const hour of [9,12,17.9])assert.equal(closedShops(hour),0)
+  for(const hour of [22,23.99,24,26,3,6.9])assert.ok(Math.abs(closedShops(hour)-.8)<1e-9)
+  let last=0
+  for(let hour=18;hour<=22;hour+=.25){const now=closedShops(hour);assert.ok(now>=last);last=now}
+})

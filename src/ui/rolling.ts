@@ -1,7 +1,7 @@
-import {isTrain,trainNames,trains,trainStock} from '../core/train-type.js'
+import {isTrain,trainNames,trains,trainStock} from '../vehicles/train-type.js'
 import type {Routes} from '../core/route.js'
-import type {Turns} from '../core/duties.js'
-import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../core/stock.js'
+import type {Turns} from '../travel/duties.js'
+import {supportsX54,supportsValmet,valmetNumber,x34Number,type Stock as Model} from '../vehicles/stock.js'
 type Stock=Exclude<Model,'sparakoff'>
 
 export const labels:Record<Model,string>={...trainNames,x54:'Artic X54',x34:'Artic X34',valmet:'Valmet MLNRV II',sparakoff:'SpåraKOFF'}

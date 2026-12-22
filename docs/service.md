@@ -13,14 +13,14 @@ The timetable is one HSL GTFS week starting 14 December 2026. See [surveys](surv
 
 ## Duties
 
-[`DutyTable`](../src/core/duties.ts) links each arrival to a later departure. [`turns.py`](../compiler/turns.py) and [`central.py`](../compiler/central.py) supply the turns. A turn has a `to` route and a `reverse` flag. Forward turns need enough common rail for the whole 34 m car.
+[`DutyTable`](../src/travel/duties.ts) links each arrival to a later departure. [`turns.py`](../compiler/turns.py) and [`central.py`](../compiler/central.py) supply the turns. A turn has a `to` route and a `reverse` flag. Forward turns need enough common rail for the whole 34 m car.
 
 - A car boards as soon as it and the platform are ready, and waits with open doors.
 - A following car gets 22 seconds after a departure. Origins keep at least 25 seconds for boarding and intermediate stops 14 seconds.
 - Compatible lines can swap at a shared terminal: 11 and 13 at Maistraatintori, 6 and 8 at Arabianranta, 1T, 5T, 7 and 9 at Länsiterminaali 2.
 - Weekday 1 and 5 have no weekend trips. 1T and 5T run only at weekends, in the order 5T-0, 5T-1, 1T-0, 1T-1.
 - At Yliskylä the arriving car uses crossover w1354191065 and reverses at H0889. The second island stays as scenery. Line 13 turns through the Nihti loop from H0871 to H0870 without passengers.
-- If a car from the depot would appear where an arriving car is already standing, the arriving car stops 78 m short first ([`start_slots.ts`](../src/core/start_slots.ts)). This keeps early Saturday and Sunday departures from being blocked. It costs up to about six minutes behind closed doors.
+- If a car from the depot would appear where an arriving car is already standing, the arriving car stops 78 m short first ([`start_slots.ts`](../src/travel/start-slots.ts)). This keeps early Saturday and Sunday departures from being blocked. It costs up to about six minutes behind closed doors.
 
 Holding positions at Nihti (219, 274 and 345 m before H0870) and Maistraatintori (120, 165 and 228 m before H0606) are estimates and need a check in the field or against an operating plan.
 
@@ -30,7 +30,7 @@ A shift follows one vehicle through its next one, two or four linked trips. The 
 
 HSL publishes no vehicle blocks, so the links are the game's own and a shift never changes vehicle. Commuter trains and the Metro have no linked return trips in the game. Their shifts are single trips.
 
-[`driver-shift.ts`](../src/core/driver-shift.ts) scores every vehicle in the same way:
+[`driver-shift.ts`](../src/travel/driver-shift.ts) scores every vehicle in the same way:
 
 | Part | Points | Measure |
 | --- | ---: | --- |
@@ -43,7 +43,7 @@ The time during which another vehicle or a crossing holds the player back is tak
 
 ## Trams behind trams
 
-[`Separation`](../src/core/separation.ts) keeps 39 m between car centres on the same rail, including shared rail of different lines. A held car keeps its identity and never disappears. At a merge the nearer car goes first, with the route key as a tie break. Trams also yield where two lines cross on the level.
+[`Separation`](../src/travel/separation.ts) keeps 39 m between car centres on the same rail, including shared rail of different lines. A held car keeps its identity and never disappears. At a merge the nearer car goes first, with the route key as a tie break. Trams also yield where two lines cross on the level.
 
 - Only linked berths, equal route keys and the sharing table imply common track. Parallel or nearby rails never do.
 - Late cars recover time from surplus dwell. A long delay moves into the next leg.

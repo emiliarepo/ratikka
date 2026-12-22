@@ -7,7 +7,7 @@ import numpy as np
 import osmium
 import shapely as sh
 
-from sources.hsl.convert import PROJECT
+from compiler.sources.hsl.convert import PROJECT
 from .geo import xz
 
 

@@ -5,7 +5,7 @@ OLD_WEB is the web/ folder of a build of main and STAGE holds city/ and
 release.json. The sheet shows main, this build and their difference, brightened
 four times. The game is paused at the same second in both.
 
-The pictures have lamp light, reflections and the other passes of src/optics.
+The pictures have lamp light, reflections and the other passes of src/render/optics.
 --plain turns them off, --quality 3 is Ultra. Every view also reports how many
 shaders were built while the picture stood still, which has to be none.
 
@@ -125,7 +125,7 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--out', type=Path, default=ROOT / '.local' / 'webgpu')
     parser.add_argument('--quality', type=int, choices=(0, 1, 2, 3), default=2)
-    parser.add_argument('--plain', action='store_true', help='Leave out what src/optics and reflections add')
+    parser.add_argument('--plain', action='store_true', help='Leave out what src/render/optics and reflections add')
     parser.add_argument('--webgl', action='store_true')
     parser.add_argument('--unported', action='store_true')
     parser.add_argument('--shader', metavar='NAME')

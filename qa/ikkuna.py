@@ -15,7 +15,7 @@ def exercise(browser, url, label, keys):
         JSON.stringify({muted:true,quality:1,weather:'clouds',season:'summer',fov:66,reduced:false}))""")
     if label=='before':
         baseline = (ROOT / '.local' / 'original-lens.js').read_text()
-        page.route('**/view/lens.js', lambda route: route.fulfill(body=baseline,content_type='text/javascript'))
+        page.route('**/scene/lens.js', lambda route: route.fulfill(body=baseline,content_type='text/javascript'))
     page.goto(url + '/?qa')
     page.wait_for_function('window.__ratikkaSmoke')
     print(hardware(page), page.evaluate('window.__ratikkaSmoke'), flush=True)

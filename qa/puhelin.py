@@ -41,7 +41,7 @@ with serve(ROOT/version) as url,sync_playwright() as pw:
             shot(f'cab-{w}')
             assert js("""return [...document.querySelectorAll('#hud-tools button,#touch button,#hot-doors')]
               .every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)""")
-            coords=js("""const T=await import('three'),{instruments}=await import('./desk/parts.js')
+            coords=js("""const T=await import('three'),{instruments}=await import('./vehicles/desk/parts.js')
               const section=s.fleet.player.sections[0],parts=instruments(section)
               const body=section.group.children.find(o=>o.children.some(m=>m.name==='paint'))
               const ray=new T.Raycaster(),out=[]

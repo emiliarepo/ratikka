@@ -9,7 +9,7 @@ def main():
     out = OUT / "m300"
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
-        subprocess.run(["node_modules/.bin/tsc", "browser-tooling/metro-m300.mts",
+        subprocess.run(["node_modules/.bin/tsc", "qa/page/metro-m300.mts",
                         "--outDir", temp, "--target", "es2023", "--module", "nodenext",
                         "--strict", "--ignoreConfig"], check=True, cwd=ROOT)
         script = (Path(temp) / "metro-m300.mjs").read_text()

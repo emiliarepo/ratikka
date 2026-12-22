@@ -2,7 +2,7 @@ import json
 
 from compiler.cartography import hsy_atlas_green, in_playable_detail, layer
 from compiler.geo import ORIGIN
-from sources.hri.fetch import normalize_hsy_collection, write_normalized
+from compiler.sources.hri.fetch import normalize_hsy_collection, write_normalized
 
 
 def _epsg3879_poly(x0, z0, x1, z1):

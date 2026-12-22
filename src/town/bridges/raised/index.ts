@@ -1,0 +1,149 @@
+import {opastinsilta} from './opastinsilta.js'
+import {railings} from './railings.js'
+import {deckFinish,studyWeather,type DeckUniforms} from '../finish.js'
+import {BackSide,BufferAttribute,Mesh,type MeshLambertMaterial} from 'three'
+import {Batch,group,paint,xyz,type Point,type Vertex} from '../../../render/mesh.js'
+import {packSurface} from '../../../render/packed.js'
+import {clamp} from '../../../core/route.js'
+import {bridgeLevel} from '../../ground/spatial.js'
+import {finite,list,numbers,record} from '../../../core/rc.js'
+import {crossingRows,deckAxis,optionalNumber,rim,rows,type DeckAxis} from './packed.js'
+
+type Face=[kind:number,id:unknown,positions:number[]]
+type Support=[x:number,y:number,z:number,tx:number,tz:number,flank:boolean|number]
+type Deck=DeckAxis & {name?:string|null,depth?:number|null,faces:Face[],rim:Vertex[],flanks?:Vertex[][],supports?:Support[]}
+
+function face(value:unknown):value is Face{
+  return list(value)&&finite(value[0])&&numbers(value[2])&&value[2].length%9===0
+}
+function support(value:unknown):value is Support{
+  return list(value)&&finite(value[0])&&finite(value[1])&&finite(value[2])&&finite(value[3])&&
+    finite(value[4])&&(typeof value[5]==='boolean'||finite(value[5]))
+}
+function crossing(value:unknown):value is Deck{
+  return record(value)&&deckAxis(value)&&(value.name==null||typeof value.name==='string')&&
+    optionalNumber(value.depth)&&rows(value.faces,face)&&rim(value.rim)&&
+    (value.flanks===undefined||rows(value.flanks,rim))&&(value.supports===undefined||rows(value.supports,support))
+}
+
+const surfaceColors:Record<number,number>={
+  6:0xb7b3aa,7:0x75726d,8:0x995646,10:0xbbafa4,11:0x998e85,
+  12:0xc0b7ad,13:0x888684,19:0xa7a39a,23:0x92918e,24:0x84827f
+}
+const concrete=0xa29d94, fascia=0x9f9e96
+function slabMesh(d:Deck,mat:MeshLambertMaterial){
+  const slab=new Batch(),coords:number[]=[]
+  const [x,z,u,v,L]=d.axis
+  const depth=d.depth??clamp(.05*L,.53,1.35)
+  const base=(a:Vertex,dy:number):Point=>[a[0],a[1]-dy,a[2]]
+  for(const [kind,,pts] of d.faces){
+    const point=(k:number):Point=>[pts[k],pts[k+1],pts[k+2]]
+    const color=surfaceColors[kind]||concrete
+    for(let i=0;i<pts.length;i+=9){
+      const j=slab.p.length/3
+      for(const k of [i,i+3,i+6])slab.vertex(point(k),color)
+      for(const k of [i,i+3,i+6]){
+        const a=pts[k]-x,b=pts[k+2]-z
+        coords.push(b*u-a*v,a*u+b*v,kind===7&&d.name==='Hakaniemensilta'?31:kind)
+      }
+      slab.i.push(j,j+1,j+2)
+      if(kind===12)continue
+      for(const k of [i+6,i+3,i])slab.vertex(base(point(k),depth),0x6a6c68)
+      coords.push(0,0,0,0,0,0,0,0,0)
+      slab.i.push(j+3,j+4,j+5)
+    }
+  }
+  for(const rim of [d.rim,...d.flanks||[]])for(let i=1;i<rim.length;i++){
+    const a=rim[i-1],b=rim[i]
+    if(Math.hypot(a[0]-b[0],a[2]-b[2])<.045)continue
+    slab.quad(base(a,0),base(b,0),base(b,depth),base(a,depth),fascia)
+    if(a[3]){
+      slab.beam(base(a,.08),base(b,.08),.238,.189,concrete)
+      slab.beam(base(a,depth*.84),base(b,depth*.84),.094,.109,0x676863)
+    }
+  }
+  // Estimate the support spacing only for large crossings. Short canal
+  // bridges remain clear of the navigable channel.
+  for(const [x,h,z,tx,tz,flank] of d.supports||[]){
+    const y=h-depth+.012,span=flank?2.36:3.88
+    const point={x,y,z,tx,tz}
+    slab.post([x,-.39,z],flank?.56:.71,y+.39,0x927f71,flank?.68:.92,12)
+    slab.axis(point,0,-.238,0,span*1.9,.525,1.51,0xa8a496)
+    slab.axis(point,0,-.045,0,span*1.82,.122,1.95,0xbfb8ab)
+    slab.post([x,-.41,z],flank?.75:1,1.14,0x71675e,flank?.75:1,12)
+  }
+  const count=d.supports?0:Math.floor(L/(d.way==='w442579249'?30:42))
+  const spread=d.outline.map(([a,b])=>(b-z)*u-(a-x)*v)
+  const width=Math.max(...spread)-Math.min(...spread)
+  for(let k=1;k<=count;k++){
+    const t=k/(count+1),a=x+u*L*t,b=z+v*L*t
+    const h=bridgeLevel(d.axis,a,b)-depth+.031
+    const p={x:a,y:h,z:b,tx:u,tz:v}
+    const span=Math.min(width*.41,6.65)
+    const start=width<7?[0]:[-span*.56,span*.56]
+    for(const side of start){
+      slab.post(xyz(p,side,-h-.33),.625,h+.37,0x96948c,.736,12)
+      slab.post(xyz(p,side,-h-.34),.764,.98,0x696b65,.754,12)
+    }
+    slab.axis(p,0,-.268,0,span*1.94,.571,1.45,0xa8a496)
+  }
+  const main=slab.mesh(mat,'deck '+(d.name||d.way),true)
+  if(main){
+    const attrs=new Float32Array(slab.p.length)
+    attrs.set(coords)
+    main.geometry.setAttribute('lane',new BufferAttribute(attrs,3))
+  }
+  return main
+}
+function details(d:Deck,fittings:MeshLambertMaterial){
+  const well=d.flanks?.[0]
+  return d.way==='w358243282'&&well?opastinsilta(d,well):railings([d.rim,...d.flanks||[]],fittings,d.way)
+}
+export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compact=false){
+  const root=group('Muut sillat'),mat=deckFinish(paint(),'SECONDARY',weather?.u??studyWeather()),fittings=paint({vertexColors:false})
+  // The slab has a reverse-wound soffit. Cast from that skin so the sun
+  // cannot write the receiving carriageway into its own shadow footprint.
+  mat.shadowSide=BackSide
+  // Undefined means unbuilt. A crossing can legitimately have no railing.
+  type Part=NonNullable<ReturnType<typeof slabMesh>|ReturnType<typeof details>>
+  function resident<T extends Part>(make:()=>T|null,range:number){
+    let mesh:T|null|undefined
+    return (distance:number)=>{
+      if(distance>range+280){
+        if(mesh){
+          mesh.removeFromParent()
+          mesh.userData.dispose()
+        }
+        mesh=undefined
+      }else if(mesh===undefined&&distance<range+92){
+        mesh=make()
+        if(mesh){
+          if(compact)mesh.traverse(o=>{if(o instanceof Mesh)packSurface(o.geometry)})
+          root.add(mesh)
+          mesh.updateMatrixWorld(true)
+          mesh.traverse(o=>{o.matrixAutoUpdate=false})
+        }
+      }
+      if(mesh)mesh.visible=distance<range
+      return mesh
+    }
+  }
+  const models=crossingRows(paths).map(deck=>{
+    if(!crossing(deck))throw new Error('Bad RC crossing deck')
+    const [x,z,u,v,L]=deck.axis
+    const slabRange=L>75?1850:L>30?1050:620
+    const fineRange=L>75?420:300
+    return {x:x+u*L*.5,z:z+v*L*.5,L,
+      slab:resident(()=>slabMesh(deck,mat),slabRange),
+      fine:resident(()=>details(deck,fittings),fineRange)}
+  })
+  function update(p:{x:number,z:number}){
+    for(const item of models){
+      const dist=Math.hypot(p.x-item.x,p.z-item.z)-item.L*.53
+      const slab=item.slab(dist)
+      if(slab)slab.castShadow=dist<145
+      item.fine(dist)
+    }
+  }
+  return {root,update,deckMaterial:mat}
+}

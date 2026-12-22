@@ -155,17 +155,17 @@ A train is drawn up to 520 m from the camera. To let it leave out of sight, the 
 - **The strip** is the 10 tiles the open tracks cross, 5 in the north and 5 in the west. They are baked in full, with one wall round each so that nobody walks there. The `blocked` mask alone does not stop a player. A tile near the present edge is 36–49 kB, so expect about 0.4 MB.
 - **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in `horizon.rc`, at most about 2 MB of 57 MB.
 
-`REGIONAL_INNER` and `REGIONAL_STRIP` in `sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
+`REGIONAL_INNER` and `REGIONAL_STRIP` in `compiler/sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
 
 ### Inputs for the next full bake
 
-The bake after version 2.3.0 takes these together. `python sources/extent/build.py --regional` checks the hashes and stops if a file is missing or different.
+The bake after version 2.3.0 takes these together. `python compiler/sources/extent/build.py --regional` checks the hashes and stops if a file is missing or different.
 
 | Input | Copy into the source cache as | Why |
 | --- | --- | --- |
 | L4131D and L4131F, 2 m heights | `extent/raw/L4131D.tif`, `extent/raw/L4131F.tif` | Replace the 10 m model west of x −12206. The assembler can also download them. |
 | OpenStreetMap strip | `coast/osm/west-strip.osm` | The pinned extract ends at x −20047 |
-| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
+| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python compiler/sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
 
 The new columns and the strip raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
 
@@ -195,7 +195,7 @@ A track under a building, like the one through the station hall at Espoo, is an 
 
 The base bake turns every mapped open roof into a solid house. `canopies` turns every such roof over an added platform into a shelter with posts, no wider than the platform, and the client then leaves the house out. The real shapes and materials belong to step 6.
 
-The bake also has the houses over platform stairs as solid blocks. `stairwells` opens a mapped `building=transportation` when it stands on an added platform and holds stairs, or a footway in a tunnel, and the ground drops at least 2.5 m from one end to the other. Each island then lists its `wells`, and [`stairwell.ts`](../src/rata/stairwell.ts) draws the way down, the walls and the glass, and cuts the paving and the ground. There are three flights of stairs and a ramp, two ways down each at Koivukylä and Rekola, and a player can walk all of them to the street. The bottom of each is the bake's own ground, and the step counts are the mapped ones. No open photo shows the houses, so their glass, roof and height are estimates. The white tiles and the blue row follow photos of the stairs at Rekola.
+The bake also has the houses over platform stairs as solid blocks. `stairwells` opens a mapped `building=transportation` when it stands on an added platform and holds stairs, or a footway in a tunnel, and the ground drops at least 2.5 m from one end to the other. Each island then lists its `wells`, and [`stairwell.ts`](../src/stations/rail/stairwell.ts) draws the way down, the walls and the glass, and cuts the paving and the ground. There are three flights of stairs and a ramp, two ways down each at Koivukylä and Rekola, and a player can walk all of them to the street. The bottom of each is the bake's own ground, and the step counts are the mapped ones. No open photo shows the houses, so their glass, roof and height are estimates. The white tiles and the blue row follow photos of the stairs at Rekola.
 
 ### Trying the trains
 
@@ -246,7 +246,7 @@ Trains keep their distance in three ways:
 - `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
 - A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7.
-- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/core/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
+- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
@@ -272,14 +272,14 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 | `ring_tiles` | Adds ground tiles in the north | West |
 | `regional_rail` | Scenery tracks, masts, wires and signals | Leave out tracks that have become passenger track |
 | `rata` | Helsinki to Pasila | Nothing |
-| `sources/extent/build.py` | The regional extent from column −108, with the two sheets and the OSM strip | Nothing |
+| `compiler/sources/extent/build.py` | The regional extent from column −108, with the two sheets and the OSM strip | Nothing |
 
 The height model is older than the building work. In 2025 [34,000 m³ of rock was removed](https://vayla.fi/en/-/massive-amount-of-work-carried-out-in-the-espoo-rail-line-project-in-five-weeks) west of Espoo station, and Kilo to Tuomarila got new embankments. Those places need heights from the design maps or a dated photo.
 
 ### Client
 
-- `src/rata/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
-- `src/rata/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
+- `src/stations/rail/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
+- `src/stations/rail/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
 - Trains need two or three coupled units.
 - Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
 

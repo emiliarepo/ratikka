@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
+import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {calm} from './calm-sky.mjs'
+
+const GRASS=1,WOOD=2,ROCK=4,ROAD=7
+// A bank rising 1.5 m per metre between x 90 and 100, clear of the sea.
+function tile(paint:(x:number,z:number)=>number,walls?:RockTile['walls']){
+  const h=new Int16Array(193*193),ground=new Uint8Array(194*194)
+  for(let z=0;z<193;z++)for(let x=0;x<193;x++)h[z*193+x]=300+150*Math.min(10,Math.max(0,x-90))
+  for(let z=0;z<194;z++)for(let x=0;x<194;x++)ground[z*194+x]=paint(x-1,z-1)
+  return {key:'0_0',x:0,z:0,h,ground,dim:194,factor:1,blocked:new Uint8Array(Math.ceil(193*193/8)),...(walls?{walls}:{})}
+}
+const weight=(map:Uint8Array,x:number,z:number,channel=0)=>map[2*(z*193+x)+channel]
+
+test('a steep grass bank with no rock on the map stays grass',()=>{
+  assert.equal(bedrock(tile(()=>GRASS)),null)
+  assert.equal(bedrock(tile(()=>ROAD)),null)
+})
+
+test('mapped rock climbs the face beside it and stops on level grass',()=>{
+  const rock=bedrock(tile(x=>x>=86&&x<93?ROCK:GRASS))
+  assert.ok(rock)
+  assert.ok(weight(rock.map,90,100)>240)
+  assert.ok(weight(rock.map,97,100)>150,'the unmapped upper face')
+  assert.equal(weight(rock.map,110,100),0,'level grass above')
+  assert.equal(weight(rock.map,60,100),0)
+})
+
+test('trees let ledges through on a steep face only',()=>{
+  const rock=bedrock(tile(()=>WOOD))
+  assert.ok(rock)
+  const face=weight(rock.map,95,100)
+  assert.ok(face>60&&face<128,'patches, not a solid cliff')
+  assert.equal(weight(rock.map,40,100),0)
+  assert.equal(rock.boulders.length,0)
+})
+
+test('a face beside a road is cut and one far from works is natural',()=>{
+  const near=bedrock(tile(x=>x<82?ROAD:x<101?ROCK:GRASS)),far=bedrock(tile(x=>x>85&&x<101?ROCK:GRASS))
+  assert.ok(near&&far)
+  assert.ok(weight(near.map,95,100,1)>200)
+  assert.equal(weight(far.map,95,100,1),0)
+})
+
+test('every boulder blocks its own metre and keeps clear of paving',()=>{
+  const paint=(x:number)=>x<70?ROAD:x>88&&x<101?ROCK:GRASS
+  const open=tile(paint),rock=fitBedrock(open)
+  assert.ok(rock&&rock.boulders.length>4)
+  for(const [x,y,z,r] of rock.boulders){
+    const p=z*193+x
+    assert.ok(open.blocked[p>>3]&1<<(p&7))
+    assert.equal(y,open.h[p]*.01)
+    assert.ok(x-r>72&&r<1.1)
+  }
+  const walled=tile(paint,[]),same=fitBedrock(walled)
+  assert.deepEqual(same?.boulders,rock.boulders)
+  assert.equal(walled.walls?.length,rock.boulders.length)
+})
+
+test('near rock adds one instanced mesh and releases it with the ground',()=>{
+  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+  const source=tile(x=>x>88&&x<101?ROCK:GRASS),bed=fitBedrock(source)
+  const facet=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh&&o.geometry instanceof InstancedBufferGeometry)
+  const near=kit.create({...source,bedrock:bed},0),mesh=facet(near)
+  assert.ok(mesh)
+  let released=0
+  mesh.geometry.addEventListener('dispose',()=>released++)
+  assert.equal(facet(kit.create({...source,bedrock:bed},2)),undefined)
+  assert.equal(facet(kit.create({...source,bedrock:null},0)),undefined)
+  near.userData.dispose()
+  assert.equal(released,1)
+})

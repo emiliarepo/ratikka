@@ -220,7 +220,7 @@ def exercise(page,url,out,baseline,engine):
             # Smaller city bundles omit the yard. Keep the bus terminal and
             # canopy usable and let ordinary ground supply the surface.
             page.evaluate("""async()=>{
-              const {createTerminus}=await import('./landmarks/terminus.js')
+              const {createTerminus}=await import('./scene/central-station.js')
               const ctx={clock:43200,time:0,hour:12,night:0}
               for(const mobile of [false,true]){
                 const t=createTerminus(null,0,mobile)

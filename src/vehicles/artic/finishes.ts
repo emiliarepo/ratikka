@@ -1,0 +1,95 @@
+import {asset} from '../../core/city-url.js'
+import * as THREE from 'three';
+import { finite, record as isRecord } from '../../core/rc.js';
+import type { Palette } from './livery.js';
+import { tramMaterials } from './shader.js';
+
+export type Materials = ReturnType<typeof finishes>['materials'];
+export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
+
+// Only load a supplied original. Neither the mark nor the identity guide is
+// part of the repository. No replacement glyphs are drawn in an unbranded build.
+let operator: { width: number; height: number; outline: Path2D } | null = null;
+export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
+  const request = await fetch(url);
+  if (!request.ok) return false;
+  const record: unknown = await request.json();
+  if (record === null) return false;
+  if (!isRecord(record)) throw Error('Invalid vehicle decal');
+  const { width, height, path } = record;
+  if (!finite(width) || width <= 0 || !finite(height) || height <= 0 ||
+      typeof path !== 'string' || !path.trim())
+    throw Error('Invalid vehicle decal');
+  if (Math.abs(width / height - 2.6834) > 0.002) throw Error('Invalid vehicle decal proportions');
+  operator = { width, height, outline: new Path2D(path) };
+  return true;
+}
+
+// The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
+export function finishes(
+  line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
+  stableGlazing = false,
+) {
+  const canvas = document.createElement('canvas');
+  canvas.width = low ? 512 : 1024;
+  canvas.height = low ? 256 : 512;
+  const context = canvas.getContext('2d');
+  if (!context) throw Error('Cannot draw tram markings without a 2D context');
+  const c = context;
+  if (low) c.scale(0.5, 0.5);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const text = (s: string | number, x: number, y: number, px: number, w: number, color = 'white') => {
+    c.fillStyle = color;
+    c.font = 'bold ' + px + 'px Arial, sans-serif';
+    c.fillText(String(s), x, y, w);
+  };
+  const ink = '#133048';
+  text(fleetNumber, 172, 270, 142, 320, ink);
+  // The ink is a true area mask. Minified mips preserve fractional coverage,
+  // even where a loop or the thin HRT strokes occupy less than one pixel.
+  if (operator) {
+    c.save();
+    const scale = 460 / operator.width;
+    c.translate(712 - 230, 279 - (operator.height * scale) / 2);
+    c.scale(scale, scale);
+    c.fillStyle = 'white';
+    c.fill(operator.outline);
+    c.restore();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  function setService(line: string, destination: string) {
+    c.fillStyle = '#080e14';
+    c.fillRect(0, 0, 1024, 176);
+    text(line, 133, 91, 157, 225, '#fff5d9');
+    text(destination, 633, 92, 124, 740, '#fff8e6');
+    c.fillStyle = '#070c12';
+    for (let x = 0; x < 1024; x += 6) c.fillRect(x, 0, 1, 176);
+    for (let y = 0; y < 176; y += 6) c.fillRect(0, y, 1024, 1);
+    c.fillStyle = '#0c2437';
+    c.fillRect(0, 384, 1024, 128);
+    text(line + '   ' + destination, 512, 447, 94, 966, '#e1fbff');
+    map.needsUpdate = true;
+  }
+  setService(line, destination);
+  const opts = { side: THREE.DoubleSide, vertexColors: true } satisfies THREE.MaterialParameters;
+  const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
+    new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
+  const daylight = { value: 1 };
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing);
+  const materials = {
+    paint,
+    glass,
+    print: basic({ map, alphaTest: 0.36 }),
+    glow: basic(),
+    head: basic(),
+    tail: basic(),
+  };
+  if (low) materials.glass = paint;
+  return { materials, daylight, map, setService };
+}
+export const sign: AtlasRegion = [0, 0.658, 1, 1],
+  fleet: AtlasRegion = [0.01, 0.31, 0.33, 0.64],
+  inside: AtlasRegion = [0, 0, 1, 0.25];

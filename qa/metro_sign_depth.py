@@ -16,9 +16,9 @@ from stage import PAGE
 
 PROBE = """async data => {
   const T = await import('three')
-  const {createStations} = await import('/metro/stations/index.js')
-  const {kaitaaAccess} = await import('/metro/kaitaa/access.js')
-  const {createFinnooWest} = await import('/metro/finnoo/west.js')
+  const {createStations} = await import('/stations/parts/platforms/index.js')
+  const {kaitaaAccess} = await import('/stations/metro/kaitaa/access.js')
+  const {createFinnooWest} = await import('/stations/metro/finnoo/west.js')
   const renderer = new T.WebGLRenderer({alpha:true})
   const width = 256, height = 64
   renderer.setSize(width, height)

@@ -20,14 +20,14 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 
 | Part | Code |
 | --- | --- |
-| Sky, clouds, water and its mirror | `src/view/weather.ts` |
-| Sun, shade and showers | `src/view/lighting.ts`, `src/view/showers.ts` |
+| Sky, clouds, water and its mirror | `src/render/weather.ts` |
+| Sun, shade and showers | `src/render/lighting.ts`, `src/render/showers.ts` |
 | Lit windows | `src/view/windows.ts` |
-| The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/optics` |
-| Wet streets and tram glass | `src/rainlight` |
-| Trees, seasons and grass | `src/flora` |
-| Street reflections in windows on Ultra | `src/surroundings` |
-| Shading of ordinary walls | `src/view/buildings.ts` |
+| The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/render/optics` |
+| Wet streets and tram glass | `src/render/rainlight` |
+| Trees, seasons and grass | `src/town/flora` |
+| Street reflections in windows on Ultra | `src/town/streets/furniture` |
+| Shading of ordinary walls | `src/town/buildings/index.ts` |
 
 ## How the light works
 
@@ -40,7 +40,7 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 
 ## Lens effects on High
 
-`src/optics/cinema.ts` owns glare, rain beads and motion blur.
+`src/render/optics/cinema.ts` owns glare, rain beads and motion blur.
 
 - Motion blur uses a fixed 1/80 s shutter, so 15 and 60 Hz look the same. It is off on foot, in follow cameras and with reduced motion.
 - Rain beads are placed in metres on the glass and stay put when you turn your head. Each wiper clears what its own mesh sweeps. A new wiper needs its kind in both `unwiped()` and `follow()`.
@@ -77,9 +77,9 @@ A tie in these reports can be hidden or intended. Confirm it in motion before yo
 
 ## Sun shadows
 
-The sun map has two layers, in `src/view/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
+The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
-Light and phones update cars and people in every second frame. `src/life/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
+Light and phones update cars and people in every second frame. `src/life/people/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
 
 ## Checks
 

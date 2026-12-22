@@ -36,7 +36,7 @@ Click the scene to capture the mouse or drag to look without capture. Switching 
 
 In **Settings → Controls**, adjust **Field of view**, **Look sensitivity** or **Invert vertical look**. The gamepad has separate speed and inversion settings. Turn on **High contrast instruments** to make prompts easier to read.
 
-Boarding, sitting down and taking the controls move the view in at most 0.7 seconds in trams, trains and the Metro. The controls answer at once, and looking around stops the turn. The same length is set for all of them in `src/view/glide.ts`.
+Boarding, sitting down and taking the controls move the view in at most 0.7 seconds in trams, trains and the Metro. The controls answer at once, and looking around stops the turn. The same length is set for all of them in `src/core/glide.ts`.
 
 **Reduce camera motion** removes the walking bob and skips passenger camera transitions. For bilingual stop names and street dialogue, enable **Show speech captions** in **Settings → Sound**. Captions appear only while speech plays. See [sound settings](sound.md) for volume and mute controls.
 
@@ -103,11 +103,11 @@ Photo mode is not available inside the Metro.
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 
-All outside cameras ask `view/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
+All outside cameras ask `scene/clearance.ts` what is in the way. Walls, roofs and trams shorten the arm. Poles, signs, masts and trees never do: the camera drifts to a line with fewer of them, and Bird mode slides round them and passes over or under the contact wires. Span wires and small building details are not checked.
 
 ## How input works
 
-`src/ui/controls.ts` reads the keyboard, mouse and touch, and `src/gamepad` reads a pad once per frame. Trams and the Metro take the same axes. [`src/core/driver-controls.ts`](../src/core/driver-controls.ts) owns the door and brake rules for both, while each vehicle keeps its own acceleration, speed limit and door motor. The axes object is reused each frame, so copy it before keeping a history.
+`src/ui/controls.ts` reads the keyboard, mouse and touch, and `src/ui/gamepad` reads a pad once per frame. Trams and the Metro take the same axes. [`src/travel/driver-controls.ts`](../src/travel/driver-controls.ts) owns the door and brake rules for both, while each vehicle keeps its own acceleration, speed limit and door motor. The axes object is reused each frame, so copy it before keeping a history.
 
 The canvas requests pointer lock on primary mouse release after a click within four CSS pixels. Only a fresh gesture can capture the mouse. Relative movement applies directly to the lens at 0.0024 radians per reported unit at default sensitivity. The browser and OS can affect the units. Keep the eligibility predicate in Controls and the camera mapping in Lens when extending this to another walking mode. Keep release and key clearing on each role transition.
 
@@ -117,11 +117,11 @@ A turn uses the midpoint heading for travel. Forward and sideways input share on
 
 **Gamepad.** The stick dead zone is 16% and triggers start at 5%. The stronger pedal input wins across devices. After blur, disconnect or a switch between play and menus, a held input must return to neutral before it acts again, so a stuck accelerator cannot block a fresh brake press. The gamepad never makes keyboard events or asks for pointer lock.
 
-**Desk.** [`createDesk`](../src/desk/index.ts) turns a pointer into a ray in the cab's own coordinates and picks triangles in the existing meshes. The nearest moving part wins, and the moulding blocks hidden keys. Changing the cab geometry or finish IDs means rechecking the envelopes in [parts.ts](../src/desk/parts.ts). The simulator still decides whether the tram may move, change ends or open doors.
+**Desk.** [`createDesk`](../src/vehicles/desk/index.ts) turns a pointer into a ray in the cab's own coordinates and picks triangles in the existing meshes. The nearest moving part wins, and the moulding blocks hidden keys. Changing the cab geometry or finish IDs means rechecking the envelopes in [parts.ts](../src/vehicles/desk/parts.ts). The simulator still decides whether the tram may move, change ends or open doors.
 
-**Things in the way.** [`Solids`](../src/core/solids.ts) leads the player round benches, bins, racks, poles, trunks, parked cars and other people. It only refuses steps that go deeper into something, so a player who starts inside can always leave, and people let the player through after 0.6 s of pushing. Pedestrians bend their fixed paths round the same furniture. The body of a tram stops the player at its side and nose, moving or not. Station platforms hand over their own benches, bins and posts.
+**Things in the way.** [`Solids`](../src/town/ground/solids.ts) leads the player round benches, bins, racks, poles, trunks, parked cars and other people. It only refuses steps that go deeper into something, so a player who starts inside can always leave, and people let the player through after 0.6 s of pushing. Pedestrians bend their fixed paths round the same furniture. The body of a tram stops the player at its side and nose, moving or not. Station platforms hand over their own benches, bins and posts.
 
-**On the track.** [`StepAside`](../src/core/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
+**On the track.** [`StepAside`](../src/travel/step-aside.ts) keeps the player out of trams, commuter trains and the Metro outdoors. Up to a second before contact the player stumbles to the nearest free, walkable place, for preference off the rails and off the road. Nobody can step in front of a vehicle that arrives within a second. The search avoids everything the vehicles sweep in the next seconds, walls, furniture, water and drops. Only a vehicle that appears on top of the player moves them at once. Trams ring, brake and wait first, see [street traffic](traffic.md). The city adds a dry [remark](../src/core/remarks.ts), at most every 12 seconds and never the same twice in a row. Reduced motion keeps the camera level.
 
 **Follow camera.** The figure moves by the distance left after collision, so turning in place keeps the feet planted. On stairs each shoe samples its own ground and takes a moment to reach the next tread.
 

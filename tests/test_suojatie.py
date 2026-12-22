@@ -144,8 +144,8 @@ def test_paint_follows_both_terrain_diagonals():
     from compiler.geo import ROOT
     subprocess.run(['node','--input-type=module','-e',"""
         import assert from 'node:assert/strict'
-        import {crosswalks} from './web/suojatie/index.js'
-        import {elevation} from './web/core/spatial.js'
+        import {crosswalks} from './web/town/streets/crosswalks/index.js'
+        import {elevation} from './web/town/ground/spatial.js'
         const h=Int16Array.from({length:193**2},(_,i)=>500+(i*61)%87)
         const tile={x:192,z:-192,h,crosswalks:{n1:['w2','w1',true,[[0,0,320,0,320,50,0,50]]]}}
         for(const level of [0,1]){

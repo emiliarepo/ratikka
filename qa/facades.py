@@ -18,8 +18,8 @@ VIEWS = {
     'kaisa': CAMERAS['street'][:3],
 }
 SETUP = """async()=>{
-  const {decorate}=await import('./view/decoration.js')
-  const {file}=await import('./core/files.js')
+  const {decorate}=await import('./town/buildings/decoration.js')
+  const {file}=await import('./town/ground/files.js')
   const {city,display,eye,scene}=r
   const kit=decorate(city,await file('fronts.json'))
   window.hook=ctx=>kit.update(ctx)

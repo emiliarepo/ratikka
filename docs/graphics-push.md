@@ -7,7 +7,7 @@ Nothing here has been built or timed. **Costs marked "est." are estimates to tes
 ## The short version
 
 - **The first reading was mostly right.** Eye-height street level is where we lose most. But most of the gain comes from light, lit rooms and full kerbs. Modelled cornices and sills come late.
-- **We already have distance haze and bounced light** on High ([src/optics/steps.ts](../src/optics/steps.ts)), so they need tuning, not building.
+- **We already have distance haze and bounced light** on High ([src/render/optics/steps.ts](../src/render/optics/steps.ts)), so they need tuning, not building.
 - **High has no spare GPU time.** The moving cab took 16.5 ms on an M1 Max, and 60 fps allows 16.7 ms. Each part must be nearly free, replace something or go to Ultra.
 - **Test corner:** Kaisaniemenkatu and Vuorikatu, on line 12.
 
@@ -54,16 +54,16 @@ The 40.5 s still is the target. Very little of it is fine geometry. Light and co
 
 ### 1. Light and colour
 
-- **Balance.** Adjust the sun, sky and ground colours in [src/view/weather.ts](../src/view/weather.ts) and the greens in [src/flora/seasons.ts](../src/flora/seasons.ts). In our stills, leaves are about twice as saturated as in the reference.
+- **Balance.** Adjust the sun, sky and ground colours in [src/render/weather.ts](../src/render/weather.ts) and the greens in [src/town/flora/seasons.ts](../src/town/flora/seasons.ts). In our stills, leaves are about twice as saturated as in the reference.
 - **Lamp map.** For each active tile, add all lamps into a small map (96×96, one pixel for 2 m) and let the terrain shader read it. It fades in where the screen lamp pass fades out. It works at any height and with any number of lamps.
 - **Not now:** baked light for the whole city. Sky openness alone would need about 165 MB raw for all 18,298 tiles.
 
 ### 2. Shop rooms and façades
 
 - **Rooms.** One shared shader function finds where the view ray meets the walls of an imagined room. This is [interior mapping](https://joostdevblog.blogspot.com/2018/09/interior-mapping-real-rooms-without.html), which already ran on 2007 hardware. Add two flat layers inside, for goods and for people. Use it in generated shops, fitted fronts and stone fronts.
-- **The curtain fault.** The curtain and blind lines in [src/view/buildings.ts](../src/view/buildings.ts) don't leave out shops. About two thirds of generated shop windows get curtains. Fix this first, it is tiny.
+- **The curtain fault.** The curtain and blind lines in [src/town/buildings/index.ts](../src/town/buildings/index.ts) don't leave out shops. About two thirds of generated shop windows get curtains. Fix this first, it is tiny.
 - **Window depth.** Work out the frame's shadow on the glass from the sun direction. No triangles.
-- **Cornices, sills and door steps.** Instanced boxes within 45 m, as `src/kivitalo/` already does. Est. 10,000 triangles and 2 draw calls per near tile.
+- **Cornices, sills and door steps.** Instanced boxes within 45 m, as `src/town/buildings/stone/` already does. Est. 10,000 triangles and 2 draw calls per near tile.
 
 ### 3. Ground
 
@@ -103,8 +103,8 @@ Budget for everything together, est.: **High at most +1.0 ms after savings, Ultr
 | Item | Cause today | Plan | Est. cost |
 | --- | --- | --- | --- |
 | **Dusk fades too fast** | In autumn, 21 minutes take the glow from about 0.75 to 0.3. A dark palette also comes in early. | Stretch the glow until the sun is 8° down, and give the sky its own slower darkness curve. Leave lamp and window times alone. | 0 |
-| **Squares dim from above** | Not proven. Likely the limits in `src/optics/lamps.ts`: nearest 160 lamps, 150 m, fading from 57% of that. | Check that first, then the lamp map | 0.1 ms |
-| **Streets dry at once** | "Wet" means "raining now" in `src/rainlight/index.ts` and `src/optics/lamps.ts` | Keep a wetness from 0 to 1, saved with the trip. Wets in about 2 minutes, then the film dries before the puddles, faster in sun and wind. [Wet surfaces](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/) get darker and smoother. | As rain now, about 2 ms on High while wet |
+| **Squares dim from above** | Not proven. Likely the limits in `src/render/optics/lamps.ts`: nearest 160 lamps, 150 m, fading from 57% of that. | Check that first, then the lamp map | 0.1 ms |
+| **Streets dry at once** | "Wet" means "raining now" in `src/render/rainlight/index.ts` and `src/render/optics/lamps.ts` | Keep a wetness from 0 to 1, saved with the trip. Wets in about 2 minutes, then the film dries before the puddles, faster in sun and wind. [Wet surfaces](https://seblagarde.wordpress.com/2013/03/19/water-drop-3a-physically-based-wet-surfaces/) get darker and smoother. | As rain now, about 2 ms on High while wet |
 | **Flat clouds** | 6 samples per pixel | Draw a sky map with 24–32 samples plus light samples, spread over 16 frames, and cross-fade two maps. The [Horizon clouds](https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf) also spread work over 16 frames. | 0.2–0.4 ms, 8.4 MB. High and Ultra only |
 | **Sparse winter twigs** | The bare spray is only 5 branches with 3 lines each | Paint 2–3 finer orders of twigs, and [keep their coverage in small mipmaps](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) | 0, no new triangles |
 
@@ -177,15 +177,15 @@ Each is one pull request. The order puts free gains first and keeps packages tha
 | # | Package | Main files | High budget | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Views, GPU timings and memory before any change | `qa/immersion.py` | None | Three repeated timings agree |
-| 1 | Colour balance and dusk | `src/view/weather.ts`, `src/flora/seasons.ts` | 0 | Glow still visible 40 minutes after sunset. Noon is warm in sun and cool in shade. |
-| 2 | Shop rooms, no curtains | `src/streetfront/`, `src/kivitalo/display.ts`, `src/view/buildings.ts`, `src/view/windows.ts` | 0.4 ms | You can tell a café from a clothes shop at 8 m |
-| 3 | Ground detail | `src/view/terrain.ts`, `src/suojatie/` | 0.6 ms | Setts read as raised at dusk, and moving views don't shimmer more |
-| 4 | Lamp map | `src/view/city.ts`, `src/view/terrain.ts`, `src/optics/lamps.ts` | 0.1 ms | The square glows in `above`, with no visible join at the fade |
-| 5 | Parked cars, bystanders, bins and gullies | `compiler/space.py`, `src/view/street.ts`, `src/walkers/` | 0.5 ms | Both kerbs are in use, and stops and doors stay clear |
-| 6 | Window shadows, near cornices and sills | `src/view/buildings.ts`, `src/kivitalo/` | 0.3 ms | The wall reads as deep from the side, without popping |
-| 7 | Slow drying and clearing rain | `src/rainlight/`, `src/view/weather.ts`, `src/optics/lamps.ts` | 0 when dry | A wet street reflects a sunset, then dries |
-| 8 | Clouds and twigs, after the flicker fix | `src/view/weather.ts`, `src/flora/atlas.ts` | 0.4 ms | Clouds have a lit and a dark side, and twigs don't flicker |
-| 9 | Near people and car paint | `src/life/`, `src/walkers/` | Saves draws | No visible joints at 5 m |
+| 1 | Colour balance and dusk | `src/render/weather.ts`, `src/town/flora/seasons.ts` | 0 | Glow still visible 40 minutes after sunset. Noon is warm in sun and cool in shade. |
+| 2 | Shop rooms, no curtains | `src/town/buildings/shopfronts/`, `src/town/buildings/stone/display.ts`, `src/town/buildings/index.ts`, `src/view/windows.ts` | 0.4 ms | You can tell a café from a clothes shop at 8 m |
+| 3 | Ground detail | `src/town/ground/terrain.ts`, `src/town/streets/crosswalks/` | 0.6 ms | Setts read as raised at dusk, and moving views don't shimmer more |
+| 4 | Lamp map | `src/scene/city.ts`, `src/town/ground/terrain.ts`, `src/render/optics/lamps.ts` | 0.1 ms | The square glows in `above`, with no visible join at the fade |
+| 5 | Parked cars, bystanders, bins and gullies | `compiler/space.py`, `src/scene/street.ts`, `src/life/walkers/` | 0.5 ms | Both kerbs are in use, and stops and doors stay clear |
+| 6 | Window shadows, near cornices and sills | `src/town/buildings/index.ts`, `src/town/buildings/stone/` | 0.3 ms | The wall reads as deep from the side, without popping |
+| 7 | Slow drying and clearing rain | `src/render/rainlight/`, `src/render/weather.ts`, `src/render/optics/lamps.ts` | 0 when dry | A wet street reflects a sunset, then dries |
+| 8 | Clouds and twigs, after the flicker fix | `src/render/weather.ts`, `src/town/flora/atlas.ts` | 0.4 ms | Clouds have a lit and a dark side, and twigs don't flicker |
+| 9 | Near people and car paint | `src/life/people/`, `src/life/walkers/` | Saves draws | No visible joints at 5 m |
 
 These budgets add up to 2.3 ms, more than the 1.0 ms allowed. That is deliberate: they are ceilings, and the savings have to come from somewhere. If they don't, parts move to Ultra in this order: cornices, sett edges, clouds.
 

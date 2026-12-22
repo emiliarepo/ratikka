@@ -80,7 +80,7 @@ def test_kiasma_shell_cannot_own_generic_coverage_after_render_replacement():
 def test_ground_bay_reservation_is_local():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
-      import {occupiedBays} from './web/solid/fronts.js'
+      import {occupiedBays} from './web/town/buildings/solid/fronts.js'
       const p={x:0,z:0,dx:1,dz:0,lo:0,hi:15,spans:5}
       const rows=[{wall:[96,96,111,96],shops:[{x:4.5,width:2}],doors:[{x:10.5}]}]
       assert.equal(occupiedBays(p,rows,96,96),0b01010)
@@ -92,8 +92,8 @@ def test_ground_bay_reservation_is_local():
 def test_horizon_cold_load_visibility_and_fallback():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
-      import {makeHorizon} from './web/view/buildings.js'
-      import {replacements} from './web/landmarks/replacements.js'
+      import {makeHorizon} from './web/town/buildings/index.js'
+      import {replacements} from './web/town/landmarks/replacements.js'
       const items=['b740009','b739621','b881279','b881280','ordinary'].map(id=>
         [0,20,'office',[0,0,10,0,10,10,0,10],id,5])
       const h=makeHorizon({skyline:{'0_0':items}},{u:{}},{},false,replacements)
@@ -142,7 +142,7 @@ def test_render_registry_matches_independent_runtime_replacements():
     import json
     from compiler.facades import RENDER_EXCLUDED
     ids=subprocess.check_output(['node','--input-type=module','-e',"""
-      import {cityReplacements} from './web/landmarks/replacements.js'
+      import {cityReplacements} from './web/town/landmarks/replacements.js'
       console.log(JSON.stringify([...cityReplacements(true)]))
     """],cwd=Path(__file__).resolve().parents[1])
     assert RENDER_EXCLUDED==set(json.loads(ids))|{'b881279','b881280','b831889'}
@@ -200,8 +200,8 @@ def test_same_plane_fractional_cuts_leave_hole_and_recess():
 def test_cut_reader_preserves_source_and_distant_geometry():
     subprocess.run(['node','--input-type=module','-e',"""
       import assert from 'node:assert/strict'
-      import {hydrate,renderTriangles} from './web/core/spatial.js'
-      import {makeHorizon} from './web/view/buildings.js'
+      import {hydrate,renderTriangles} from './web/town/ground/spatial.js'
+      import {makeHorizon} from './web/town/buildings/index.js'
       const bytes=n=>Buffer.alloc(n).toString('base64')
       const a=[0,0,0,400,0,0,0,600,0],b=[0,0,0,400,0,0,0,600,1]
       const tri=new Int32Array([...a,...b,...a])

@@ -416,7 +416,8 @@ def tree(rev, work):
     folder = work/f'compiler-{sha[:12]}'
     if not folder.exists():
         part = folder.with_suffix('.part')
-        data = subprocess.check_output(['git', 'archive', sha, 'compiler', 'scripts', 'sources'], cwd=ROOT)
+        old = subprocess.check_output(['git', 'ls-tree', '--name-only', sha, 'sources'], cwd=ROOT, text=True).split()
+        data = subprocess.check_output(['git', 'archive', sha, 'compiler', 'scripts', *old], cwd=ROOT)
         tarfile.open(fileobj=io.BytesIO(data)).extractall(part, filter='data')
         (part/'.local').mkdir()
         (part/'.local/sources').symlink_to((ROOT/'.local/sources').resolve())

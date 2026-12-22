@@ -21,7 +21,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
   page.goto(url+'/duties.html')
   print(hardware(page),flush=True)
   page.evaluate("""async quality=>{
-   const {makeStage}=await import('./view/stage.js')
+   const {makeStage}=await import('./scene/stage.js')
    window.s=await makeStage(document.querySelector('canvas'),{quality,shadows:false,resolution:1,reduced:true,fov:57,volume:0,muted:true,season:'summer',weather:'clear'},()=>{})
    window.g=s.game
   }""",quality)

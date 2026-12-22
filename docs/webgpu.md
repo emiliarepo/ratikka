@@ -6,14 +6,14 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 
 | File | Holds |
 | --- | --- |
-| [display.ts](../src/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
-| [nodes.ts](../src/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `four`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
-| [lit.ts](../src/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
-| [openings.ts](../src/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
-| [drawn.ts](../src/view/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
-| [warm.ts](../src/view/warm.ts) | Builds the shaders of what the first picture shows. |
-| [passes.ts](../src/gpu/passes.ts) | `Pass` draws one node over a whole picture. `scenePicture` is a target for the city, `passPicture` and `numberPicture` are for passes. `look`, `pick` and `place` count from the lower left corner, as GLSL did. |
-| [unported.ts](../src/gpu/unported.ts) | The list of what still holds GLSL. |
+| [display.ts](../src/render/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
+| [nodes.ts](../src/render/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `four`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
+| [lit.ts](../src/render/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
+| [openings.ts](../src/render/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
+| [drawn.ts](../src/render/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
+| [warm.ts](../src/scene/warm.ts) | Builds the shaders of what the first picture shows. |
+| [passes.ts](../src/render/gpu/passes.ts) | `Pass` draws one node over a whole picture. `scenePicture` is a target for the city, `passPicture` and `numberPicture` are for passes. `look`, `pick` and `place` count from the lower left corner, as GLSL did. |
+| [unported.ts](../src/render/gpu/unported.ts) | The list of what still holds GLSL. |
 
 ## Port a material
 
@@ -21,13 +21,13 @@ Pick the ported file closest to yours and copy its shape.
 
 | Your material | Copy |
 | --- | --- |
-| Swaying in the wind, moved in the vertex shader | [flora/blades.ts](../src/flora/blades.ts) |
-| Unlit, own colour | [kivitalo/display.ts](../src/kivitalo/display.ts), and [sky.ts](../src/view/sky.ts) for a former `ShaderMaterial` |
-| Lit, with its own paint and shine | [ura/index.ts](../src/ura/index.ts) |
-| Changes the finished light, such as glass or a glowing saloon | [tram/shader.ts](../src/tram/shader.ts) |
-| One texture for each tile or vehicle | [streetfront/index.ts](../src/streetfront/index.ts) and [flora/shader.ts](../src/flora/shader.ts) |
-| A pass over the whole picture | [optics/steps.ts](../src/optics/steps.ts) |
-| Codes in instance colours, or a moved instance | [kivitalo/display.ts](../src/kivitalo/display.ts) and [view/distant.ts](../src/view/distant.ts) |
+| Swaying in the wind, moved in the vertex shader | [town/flora/blades.ts](../src/town/flora/blades.ts) |
+| Unlit, own colour | [town/buildings/stone/display.ts](../src/town/buildings/stone/display.ts), and [sky.ts](../src/render/sky.ts) for a former `ShaderMaterial` |
+| Lit, with its own paint and shine | [town/track/groove/index.ts](../src/town/track/groove/index.ts) |
+| Changes the finished light, such as glass or a glowing saloon | [vehicles/artic/shader.ts](../src/vehicles/artic/shader.ts) |
+| One texture for each tile or vehicle | [town/buildings/shopfronts/index.ts](../src/town/buildings/shopfronts/index.ts) and [town/flora/shader.ts](../src/town/flora/shader.ts) |
+| A pass over the whole picture | [render/optics/steps.ts](../src/render/optics/steps.ts) |
+| Codes in instance colours, or a moved instance | [town/buildings/stone/display.ts](../src/town/buildings/stone/display.ts) and [town/ground/distant.ts](../src/town/ground/distant.ts) |
 
 The rails show the usual case. Before, a hook replaced two chunks of Three's shader:
 
@@ -74,7 +74,7 @@ Rules that keep it fast and small:
 - **Return `steady(material)`** when what the material holds of its own never changes after the first picture, as for ground, houses and rails. Three otherwise prepares each of its objects in every frame. Name textures that are painted again in place: `steady(material,atlas)`. Do not use it for lamps, screens or a vehicle's own daylight.
 - Send only the used part of an instance buffer (`addUpdateRange`) and hide a mesh without instances.
 - Only move the shader. Leave geometry, attributes and the code that sets values alone.
-- Remove the GLSL when the port is done. A test that only looks for its text goes too. Keep one that guards a behaviour: put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tooling/tests/tsl-value.mts). See [shop-windows.test.mts](../tooling/tests/shop-windows.test.mts). The list of unported materials gets shorter by itself.
+- Remove the GLSL when the port is done. A test that only looks for its text goes too. Keep one that guards a behaviour: put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tests/tsl-value.mts). See [shop-windows.test.mts](../tests/shop-windows.test.mts). The list of unported materials gets shorter by itself.
 
 ## Check it
 
@@ -104,7 +104,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - **`vertexColors` multiplies after `colorNode`.** Read `attribute('color','vec3')` in the node and leave `vertexColors` off. Instance colours multiply too. Assign white to `instanceColor` in `positionNode` when they hold codes.
 - **Constants fold.** `0/0` in a branch that never runs is still an error in WGSL: `cannot be represented as 'f32'`.
 - **Colour runs before light.** Pass a value on with `property('float','name')`.
-- **`instanceof MeshPhongMaterial`** is false for a node material. Code that groups materials by class then skips it. See `userData.panels` in [panels.ts](../src/view/panels.ts).
+- **`instanceof MeshPhongMaterial`** is false for a node material. Code that groups materials by class then skips it. See `userData.panels` in [panels.ts](../src/render/panels.ts).
 - **`normalNode`** must build on `normalViewGeometry`. `normalView` would refer to itself.
 - **`smoothstep(a,b,x)` with a above b** has no defined result. Write `1-smoothstep(b,a,x)`.
 - **`customProgramCacheKey`** does not see a shape or a value baked into a class. `lit.ts` adds a number for the shape.
@@ -113,7 +113,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 **Shadows**
 
-- `shadowMap.render`, `customDepthMaterial` and global `clippingPlanes` are gone. Shadows go through the node in [shadows.ts](../src/view/shadows.ts), and cuts need a `ClippingGroup`.
+- `shadowMap.render`, `customDepthMaterial` and global `clippingPlanes` are gone. Shadows go through the node in [shadows.ts](../src/render/shadows.ts), and cuts need a `ClippingGroup`.
 - The shadow uses the `positionNode`, `maskNode` and colour alpha of the material itself. `frame.material` is then the shadow's own material, so `nodes.ts` looks at the object instead.
 - Three paints the whole colour of a material into the shadow to learn its alpha. `Display` skips that without `alphaTest` or a mask.
 - After a change to a texture that all materials share, call `display.rebind()`. Three otherwise keeps the destroyed one: `Destroyed texture used in a submit`.
@@ -167,14 +167,14 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 ## What is left
 
-Four packages that touch separate files, for four agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/gpu/` goes in a pull request of its own, since everybody uses it.
+Four packages that touch separate files, for four agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
-| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `world.ts` ask for the reflection again. |
-| 4 | Railway | `rata/airport.ts`, `rata/hall-light.ts`, `rata/puistola.ts`, `lahijuna/`, `pasilansilta/finish.ts`, `bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `rainlight/shaders.ts`, as `view/ground.ts` does. |
+| 3 | Metro finishes | `stations/parts/platforms/finishes.ts`, `stations/parts/platforms/reflection.ts`, `stations/metro/kamppi/materials.ts`, `metro/keilaniemi/`, `vehicles/m300/finishes.ts`, `metro/west/harbour-*.ts`, `stations/metro/university/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `world.ts` ask for the reflection again. |
+| 4 | Railway | `stations/rail/airport.ts`, `stations/rail/hall-light.ts`, `stations/rail/puistola.ts`, `lahijuna/`, `town/bridges/pasila/finish.ts`, `town/bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `render/rainlight/shaders.ts`, as `town/ground/shader.ts` does. |
 | 5 | Landmarks | the rest of `landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
-| 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
+| 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `life/traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
 
 Start with 6 if not all can run. Then 4, 3 and 5.
 
@@ -185,7 +185,7 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Idea | What it needs | First estimate |
 | --- | --- | --- |
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
-| Many real lamps, sorted into screen tiles | The lamp list of `optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
+| Many real lamps, sorted into screen tiles | The lamp list of `render/optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
 | Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
@@ -195,7 +195,7 @@ Lamps come first, since dusk and wet streets gain most.
 
 ## Recorded draws
 
-`src/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
+`src/render/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
 
 - Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.

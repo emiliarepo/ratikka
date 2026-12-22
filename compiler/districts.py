@@ -1,4 +1,4 @@
-"""Data-driven Helsinki architectural district profiles matching src/residential/districts.ts."""
+"""Data-driven Helsinki architectural district profiles matching src/town/buildings/residential/districts.ts."""
 from dataclasses import dataclass
 
 

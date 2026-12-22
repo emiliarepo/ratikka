@@ -12,7 +12,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.ops import substring
 
-from sources.hsl.convert import PROJECT
+from compiler.sources.hsl.convert import PROJECT
 from scripts.compact_tiles import planes, unpack_heights
 from .geo import T, pack, xz
 from .rail_profile import fit

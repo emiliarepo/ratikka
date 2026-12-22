@@ -89,4 +89,4 @@ def test_directed_traffic(paths):
 
 
 def test_driving_envelope_and_mesh(paths):
-    subprocess.run(['node', 'web/contact/test.js'], cwd=ROOT, check=True)
+    subprocess.run(['node', 'tests/contact-network.mjs'], cwd=ROOT, check=True)

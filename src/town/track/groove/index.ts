@@ -1,0 +1,126 @@
+import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {GlossMaterial} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
+import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
+
+// Absolute lateral distances from the track axis, then the two edge heights.
+// The legacy linear colours are still used on bridge spans.
+const bridgeSection = [
+  [.413, .468, -.013, -.013, 0x64564c],
+  [.468, .500, -.011, -.011, 0x211d1e],
+  [.500, .510, -.008,  .001, 0x7e736d],
+  [.510, .559,  .001,  .001, 0xb7bdbe],
+  [.559, .567,  .001, -.008, 0x8c9393],
+  [.567, .612, -.011, -.011, 0x473e38],
+  [.413, .413, -.014, -.086, 0x5e4d44],
+  [.612, .612, -.086, -.011, 0x5b4b42]
+] as const
+
+// Filter the groove and bevels in the shader on a continuous surface.
+// Separate millimetre-wide faces leave gaps and change normals within a
+// single pixel at grazing angles. Keep the running crown and seam heights.
+const section = [
+  [.413, .510, -.013,  .001],
+  [.510, .559,  .001,  .001],
+  [.559, .612,  .001, -.011],
+  [.413, .413, -.013, -.086],
+  [.612, .612, -.086, -.011]
+] as const
+
+// Batch has one independent vertex per face corner. Reuse its RGB slot for
+// transverse mm, chainage and a negative tag. Leave indices and normals alone.
+export function railPair(batch:Batch, a:LinePose, b:LinePose, from:number, to:number, bridge:boolean){
+  for(const sign of [-1,1]){
+    if(bridge){
+      for(const [l,r,y,h,ink] of bridgeSection)batch.stripe(a,b,sign*l,sign*r,y,ink,h)
+      continue
+    }
+    const phase=sign<0?37:0
+    for(const [l,r,y,h] of section){
+      const wall=l===r, tag=wall?-2:-1
+      const u=1000*(wall?-y:l), v=1000*(wall?-h:r)
+      const i=batch.p.length/3
+      batch.vertex(xyz(a,sign*l,y),{r:u,g:from+phase,b:tag})
+      batch.vertex(xyz(a,sign*r,h),{r:v,g:from+phase,b:tag})
+      batch.vertex(xyz(b,sign*r,h),{r:v,g:to+phase,b:tag})
+      batch.vertex(xyz(b,sign*l,y),{r:u,g:to+phase,b:tag})
+      batch.i.push(i,i+1,i+2,i,i+2,i+3)
+    }
+  }
+}
+
+function grain(){
+  let seed=8731
+  const pixels=new Uint8Array(128*128)
+  for(let i=0;i<pixels.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)|0
+    pixels[i]=seed>>>24
+  }
+  const map=new T.DataTexture(pixels,128,128,T.RedFormat)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+
+type F=Node<'float'>
+const one=float(1)
+
+export function railFinish(){
+  const noise=grain(),wet=number(),snowCover=number(),seen=texture(noise)
+  const gloss=property('float','railGloss')
+  const paint=Fn(()=>{
+    const ink=varying(attribute<'vec3'>('color','vec3')),x=ink.r.toVar(),s=ink.g,colour=vec3(ink).toVar()
+    const width=max(1.6,fwidth(x)).toVar()
+    // Convolve each long band with a pixel footprint, including across
+    // separate bevel triangles. Fade fine scratches through the mip chain.
+    const strip=(left:number,right:number)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
+    const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
+    gloss.assign(1)
+    If(ink.b.lessThan(-1.5),()=>{
+      // Bitumen seam below the shoulder, darkening into the pavement.
+      colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
+      gloss.assign(.02)
+    }).ElseIf(ink.b.lessThan(0),()=>{
+      const rust=seen.sample(vec2(x.mul(.036),s.mul(1.7)).div(128)).r.toVar()
+      const score=seen.sample(vec2(x.mul(.42),s.mul(2.7)).div(128)).r
+      const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
+      const seal=strip(413,425).add(strip(599,612)).toVar(),contact=strip(425,446).add(strip(567,599)).toVar()
+      const facing=abs(dot(positionViewDirection,normalView)).toVar()
+      const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
+      const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
+      const steel=mix(vec3(.135,.145,.151),vec3(.426,.453,.467),wear)
+        .mul(detail.mul(score.sub(.5).mul(.12).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1))
+      const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
+      const seam=vec3(.042,.036,.034).mul(grit.mul(.74).add(.63))
+      const part=(tone:Node<'vec3'>,share:F)=>{colour.addAssign(tone.mul(share))}
+      colour.assign(vec3(0))
+      part(seam,seal)
+      part(oxide,contact)
+      part(mix(oxide,vec3(.134,.13,.119),.64),lip)
+      part(vec3(.126,.133,.137),strip(459,466))
+      part(vec3(.003,.002,.002),strip(468,500))
+      part(vec3(.005,.004,.003),strip(477,493))
+      part(vec3(.115,.111,.105),bevel)
+      part(steel,crown)
+      colour.mulAssign(one.sub(wet.mul(float(.28).sub(crown.mul(.22)))))
+      part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
+      colour.assign(mix(colour,vec3(.108,.105,.1),smoothstep(14,52,width)))
+      gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(.018).mul(detail))
+    })
+    return colour
+  })()
+  const material=new GlossMaterial(light=>{light.directSpecular.mulAssign(gloss)})
+  // The steel of porcelain(), whose vertex colours hold millimetres here.
+  Object.assign(material,{side:T.DoubleSide,shininess:39,specular:new T.Color(0x343737),colorNode:paint})
+  steady(material)
+  material.addEventListener('dispose',()=>noise.dispose())
+  return {material,update(ctx:{weather:string,season:string}){
+    wet.value=ctx.weather==='rain'?1:0
+    snowCover.value=ctx.season==='winter'?1:0
+  }}
+}

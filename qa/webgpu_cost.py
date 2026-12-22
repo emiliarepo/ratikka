@@ -76,7 +76,7 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--view', default='line12-outside')
     parser.add_argument('--quality', type=int, default=2)
-    parser.add_argument('--plain', action='store_true', help='Leave out what src/optics and reflections add')
+    parser.add_argument('--plain', action='store_true', help='Leave out what src/render/optics and reflections add')
     parser.add_argument('--direct', action='store_true', help='Also weigh WebGPU without recorded draws')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--frames', type=int, default=150)

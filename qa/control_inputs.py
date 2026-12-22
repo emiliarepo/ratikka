@@ -17,10 +17,10 @@ def exercise(browser, url):
     page.goto(url + '/inputs')
     page.evaluate("""async()=>{
       const {Controls}=await import('./ui/controls.js')
-      const {Session}=await import('./core/session.js')
-      const {Timetable}=await import('./core/service.js')
+      const {Session}=await import('./travel/session.js')
+      const {Timetable}=await import('./travel/service.js')
       const {PerspectiveCamera}=await import('three')
-      const {createTram}=await import('./tram/index.js')
+      const {createTram}=await import('./vehicles/artic/index.js')
       const game=new Session({},new Timetable({},{week:'2026-07-06',routes:{}}))
       const lens={bird:null,free:null,look:(g,x,y)=>looks.push([x,y]),zoom:n=>zooms.push(n)}
       const stage={game,lens,camera:new PerspectiveCamera(),display:{domElement:world},fleet:{player:createTram()}}
@@ -107,7 +107,7 @@ def exercise(browser, url):
     evaluate('document.exitPointerLock()')
     page.wait_for_function("actions.join() === 'pause'")
     evaluate("""async()=>{
-      const {instruments}=await import('./desk/parts.js')
+      const {instruments}=await import('./vehicles/desk/parts.js')
       const {sections}=app.stage.fleet.player
       for(const section of [sections[0],sections.at(-1)]){
         const model=instruments(section)

@@ -83,7 +83,7 @@ def occupation(routes, network, walks):
     for route in routes:
         walk = walks[route.key]
         # The incoming edge owns each walk record. The first point belongs
-        # to both groups at a change of way. See sources/rails/match.py.
+        # to both groups at a change of way. See compiler/sources/rails/match.py.
         for key, group in groupby(range(1, len(walk)), lambda i: walk[i][1]):
             indices = list(group)
             w = ways[key]
@@ -364,7 +364,7 @@ def local_lines(city, shared=None):
     network = read(CACHE/'rails/network.json')
     diagnostics = read(CACHE/'rails/diagnostics.json')
     if diagnostics['osm_sha256'] != network['sha256']:
-        raise ValueError('Run sources/rails/match.py after refreshing the rail network')
+        raise ValueError('Run compiler/sources/rails/match.py after refreshing the rail network')
     used = occupation(city.routes,network,read(CACHE/'rails/walks.json'))
     from .sharing import compile_routes
     secondary = defaultdict(list)

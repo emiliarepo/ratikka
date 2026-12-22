@@ -131,7 +131,7 @@ def main():
     parser.add_argument('--pbf',type=Path,default=CACHE/'osm/Helsinki.osm.pbf')
     parser.add_argument('--feed',type=Path,default=CACHE/'hsl/hsl.zip')
     args=parser.parse_args()
-    pin=json.loads((ROOT/'sources/metro/central.json').read_text())
+    pin=json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     for k,path in [('pbf',args.pbf),('gtfs',args.feed)]:
         with path.open('rb') as f:
             require(hashlib.file_digest(f,'sha256').hexdigest()==pin[k],'pinned '+k)

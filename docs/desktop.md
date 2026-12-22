@@ -2,7 +2,7 @@
 
 The macOS, Windows and Linux downloads run the web game from local files in a sandboxed [Electron](https://www.electronjs.org/) window. They use the same client, renderer and pinned city as the web edition, so there is one game to maintain. The downloads are unsigned. They target Apple silicon, Windows x64 and Linux x64, need a WebGL 2 GPU and do not update themselves, but the menu offers a newer release.
 
-[The release workflow](../.github/workflows/release.yml) builds and publishes them. The [release skill](../.agents/skills/release/SKILL.md) covers the whole process. [INSTALL.md](../native/desktop/INSTALL.md) holds the steps shown to players.
+[The release workflow](../.github/workflows/release.yml) builds and publishes them. The [release skill](../.agents/skills/release/SKILL.md) covers the whole process. [INSTALL.md](../desktop/INSTALL.md) holds the steps shown to players.
 
 ## Build locally
 
@@ -12,7 +12,7 @@ macOS packaging needs a Mac with Xcode 26 or newer. Commit first, because the si
 npm ci
 python3 scripts/package_site.py --no-city --out .local/site
 python3 scripts/fetch_city.py .local/desktop/city
-python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/city --smoke
+python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --smoke
 ```
 
 `fetch_city.py` downloads the city named in `deploy/city.sha256` from the public site, about 18,000 files and 814 MB, and checks each file against the signed-off inventory. Repeating it fetches only what is missing. The packager checks the inventory again. ZIPs go to `.local/desktop/out`. Use `--target` to build one platform.
@@ -26,6 +26,6 @@ python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/
 - The renderer keeps Chromium’s sandbox and has no Node access. Never disable the sandbox.
 - Pointer lock and fullscreen are allowed in the game window. F11, or Control-Command-F on a Mac, toggles fullscreen.
 - Saves live in the app’s own profile and are separate from browser saves.
-- Electron is pinned by SHA-256 in [package.py](../native/desktop/package.py). Update all three digests from the official release together.
+- Electron is pinned by SHA-256 in [package.py](../desktop/package.py). Update all three digests from the official release together.
 - Electron and Chromium notices ship with each download. Map attribution, the database offer, Three.js and font licences ship in the game.
-- The launcher, shell and smoke sources are strict TypeScript in `tooling/native/desktop`.
+- The launcher, shell and smoke sources are strict TypeScript in `desktop`.

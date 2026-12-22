@@ -37,7 +37,7 @@ LINKS = [
 
 def sources():
     path = CACHE/'osm/Helsinki.osm.pbf'
-    spec = json.loads((ROOT/'sources/metro/central.json').read_text())
+    spec = json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     with path.open('rb') as file:
         if hashlib.file_digest(file, 'sha256').hexdigest() != spec['pbf']:
             raise ValueError('Check Helsinki extract')
