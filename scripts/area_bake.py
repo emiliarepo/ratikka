@@ -121,6 +121,25 @@ def settle_water(land):
         np.copyto(part, level, where=np.isfinite(level))
 
 
+def upper_level(city):
+    """The hand-built upper level of Pasila shapes the ground around it. True if the area holds the eastern part."""
+    from compiler import geo, kansi, ylitys
+    from compiler.geo import Layer
+    ways, room = city.ways.by_id, geo.BOUND.buffer(-90)
+    east = all(row[1] in ways and room.contains(ways[row[1]].g) for row in kansi.SPANS)
+    if east:
+        kansi.prepare(city)
+    routes = {r.key: r for r in city.routes}
+    models = [ylitys._upper(city, [routes[k] for k in ylitys.ORDER], *row) for row in ylitys.SPANS
+              if all(f'w{k}' in ways and room.contains(ways[f'w{k}'].g) for k in row[2])]
+    owned = {k for m in models for k in [m.id, *m.get('members')]}
+    city.crossings = Layer([d for d in city.crossings if d.id not in owned
+                            and owned.isdisjoint(d.get('members', ()))]+models)
+    for m in models:
+        city.shore.by_way.update(dict.fromkeys(m.get('members'), m))
+    return east
+
+
 def compile_area(area, store, paths, info):
     """Every general rule of compiler.bake over one area, in the bake's order."""
     narrow(area)
@@ -128,7 +147,7 @@ def compile_area(area, store, paths, info):
     from fnmatch import fnmatch
     import shapely as sh
     from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, landcover, layout, outer_streets,
-                          path_gaps, pointwork, raised_streets, secondary, streets, surface_cover, terrain, yard)
+                          path_gaps, pointwork, raised_streets, secondary, surface_cover, terrain, yard)
     from compiler.geo import Feature, Layer
     from compiler.objects import Buildings
     from compiler.space import Space
@@ -169,7 +188,11 @@ def compile_area(area, store, paths, info):
     city.platforms = Layer(f for f in rows.values() if f.g.intersects(near))
     city.streets = layout.registry('streets')
     city.buildings = city.collect_buildings()
-    streets.road_bed(city)
+    try:
+        from compiler.graded_streets import apply as road_bed
+    except ImportError:  # Revisions before the graded streets
+        from compiler.streets import road_bed
+    road_bed(city)
     land.adjust()
     raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
     info('streets on the ground')
@@ -185,6 +208,7 @@ def compile_area(area, store, paths, info):
     a, b, c, d = geo.BOUND.bounds
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
+    pasila = upper_level(city)
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
@@ -203,6 +227,9 @@ def compile_area(area, store, paths, info):
     info('ground and planting')
     blocks = Buildings(city)
     blocks.walls = compile_walls(blocks.by_tile, land.height, {})
+    if pasila:
+        from compiler import kansi
+        kansi.index_walls(blocks.walls, city)
     info('buildings')
     tiles, i0, k0, i1, k1 = {}, *area
 
@@ -282,6 +309,14 @@ def untouched(before, h0):
     return np.minimum(distance_transform_edt(~later)/4, 1) if later.any() else np.ones(later.shape)
 
 
+def rebuilt(house, old, new):
+    """A house with what changed in it, unless a later pass of the full bake gave it a shape of its own."""
+    if any(house.get(f) != old.get(f) for f in ('tri', 'base', 'top', 'cuts')):
+        return house
+    return {**{f: v for f, v in house.items() if f in new or f not in old},
+            **{f: v for f, v in new.items() if v != old.get(f)}}
+
+
 def merge(staged, old, new, fade):
     """Put what the compiler change did to a tile on the finished tile. fade is 1 inside the area, 0 on its rim."""
     from compiler.edges import _runs, _unpack
@@ -333,8 +368,8 @@ def merge(staged, old, new, fade):
     staged['blocked'] = encode(g ^ (a ^ b))
     known = {b['id']: b for b in old['buildings']}
     fresh = {b['id']: b for b in new['buildings']}
-    staged['buildings'] = [fresh[b['id']] if b['id'] in fresh and fresh[b['id']] != known.get(b['id'], fresh[b['id']])
-                           else b for b in staged['buildings']]
+    staged['buildings'] = [rebuilt(b, known[b['id']], fresh[b['id']]) if b['id'] in known and b['id'] in fresh else b
+                           for b in staged['buildings']]
     for field in ('walls', 'paths', 'roads'):
         gone, come = changed(old[field], new[field])
         if gone or come:
@@ -391,7 +426,11 @@ def finish(stage, output, results):
         deck_changes.append({n: new['decks'].get(n) for n in ids})
     if any(deck_changes):
         paths = json.loads(gzip.decompress((stage/'city/paths.rc').read_bytes()))
-        for change in deck_changes:
+        standing = {c.get('way') for c in paths['crossings']}
+        for change, (_, old, _) in zip(deck_changes, results):
+            # A later pass of the full bake drew this one by itself.
+            for n in [n for n in change if n in old['decks'] and n not in standing]:
+                del change[n]
             paths['crossings'] = [c for c in paths['crossings'] if c.get('way') not in change]
             paths['crossings'] += [c for c in change.values() if c]
         put('paths.rc', packed(paths))
@@ -431,6 +470,8 @@ def areas(specs):
         *at, radius = where.split(',')
         i, k = map(int, at[0].split('_')) if len(at) == 1 else (math.floor(float(v)/T) for v in at)
         r = int(radius)
+        if r > 4:
+            raise SystemExit(f'{spec}: the radius is in tiles of 192 m')
         yield name or f'{i}_{k}', (i-r, k-r, i+r+1, k+r+1)
 
 
@@ -445,7 +486,7 @@ def bake(name, area, stage, store, work, base, jobs):
         job = dict(name=f'{name}/{key}', tree=str(folder), area=area, stage=str(stage), store=str(store), out=str(out))
         env = dict(os.environ, RATIKKA_LINES=LINES, OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1',
                    VECLIB_MAXIMUM_THREADS='1', GDAL_CACHEMAX='64', PROJ_NETWORK='OFF', PYTHONDONTWRITEBYTECODE='1')
-        jobs.append(subprocess.Popen(['nice', '-n', '15', sys.executable, str(Path(__file__).resolve()), '--job',
+        jobs.append(subprocess.Popen(['nice', '-n', '5', sys.executable, str(Path(__file__).resolve()), '--job',
                                       json.dumps(job)], cwd=folder, env=env))
     return out
 
@@ -468,8 +509,10 @@ def main():
     for name, area in areas(args.at):
         runs.append((area, *(bake(name, area, stage, store, args.work.resolve(), b, jobs) for b in (base, None))))
         # Two at a time leaves room for the rest of the machine.
-        while sum(j.poll() is None for j in jobs) >= 2:
+        while sum(j.poll() is None for j in jobs) >= 2 and not any(j.poll() for j in jobs):
             time.sleep(.2)
+        if any(j.poll() for j in jobs):
+            break
     if any(j.wait() for j in jobs):
         raise SystemExit('A run failed')
     results = [(area, pickle.loads(old.read_bytes()), pickle.loads(new.read_bytes())) for area, old, new in runs]

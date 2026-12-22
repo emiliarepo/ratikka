@@ -56,6 +56,27 @@ def test_bridge_over_a_cutting_meets_both_banks_and_leaves_the_street_below():
     assert not build(*APPROACH, way('bridge', [(0, 0), (30, 0)], highway='primary'), LOWER)
 
 
+def test_what_a_survey_left_of_a_deck_between_two_streets_goes_and_banks_stay():
+    land = Land()
+    # The survey shows the deck over the middle of the cutting, a little wider than the slab.
+    land.h[60-6:60+7, 60+12:60+19] = 9.7
+    # The bank on the west side runs in under the slab.
+    land.h[60-6:60+7, 60+1:60+5] = 9.6
+    decks = build(*APPROACH, BRIDGE, land=land)
+    for deck in decks:
+        road_decks.settle(land, deck)
+    bank = land.h[:, :60+7].copy()
+    road_decks.empty(land, decks)
+    assert land.h[60-2:60+3, 60+9:60+22].max() < 4.6
+    assert np.array_equal(land.h[:, :60+7], bank)
+    # A ridge that goes on past the slab is real ground.
+    ridge = Land()
+    ridge.h[:, 60+12:60+19] = 9.7
+    before = ridge.h.copy()
+    road_decks.empty(ridge, decks)
+    assert np.array_equal(ridge.h, before)
+
+
 def test_slab_rises_when_the_street_below_needs_headroom():
     land = Land()
     land.h[:, 62:89] = 9.
@@ -173,6 +194,29 @@ def test_a_bridge_over_a_railway_leaves_room_for_the_train():
     assert not decks or road_decks.run(decks, [[15, 0]])[0] > 5+4.4
 
 
+def test_a_low_approach_becomes_a_ramp_when_trains_need_the_room():
+    land = Land()
+    land.h[:] = 5.
+    rail = way('rail', [(15, -50), (15, 50)], railway='rail')
+    paths = [way(n, p, highway='cycleway', **t) for n, p, t in (
+        ('west', [(-40, 0), (0, 0)], {}), ('east', [(30, 0), (100, 0)], {}),
+        ('bridge', [(0, 0), (30, 0)], dict(bridge='yes', layer='1')))]
+    road_decks.RAMPS.clear()
+    decks = build(*paths, rail, land=land)
+    assert not decks and not road_decks.RAMPS  # Three metres and more is no survey gap
+    land.h[:] = 5.
+    land.h[52:69, 70:81] = 3.6  # The railway in a shallow cutting
+    decks = build(*paths, rail, land=land)
+    assert road_decks.run(decks, [[15, 0]])[0] > 3.6+4.9
+    assert len(road_decks.RAMPS) == 2
+    for ramp in road_decks.RAMPS:
+        road_decks.climb(land, *ramp)
+    top = road_decks.run(decks, [[1, 0]])[0]
+    assert land.at(-1, 0) == pytest.approx(top, abs=.3) and land.at(-35, 0) == 5
+    assert abs(land.at(-10, 0)-land.at(-11, 0)) < .1 and land.at(-10, 6) == 5
+    road_decks.RAMPS.clear()
+
+
 def test_the_track_below_is_read_beside_the_bridge():
     land = Land()
     land.h[:, 62:89] = 5.
@@ -205,3 +249,31 @@ def test_a_path_beside_tracks_on_one_bridge_leaves_the_tracks_free():
     decks = build(*APPROACH, square, path, rail)
     assert decks and max(d.g.bounds[3] for d in decks) < 6
     assert max(d.g.bounds[3] for d in build(*APPROACH, square, path)) > 15
+
+
+@pytest.mark.parametrize('lower_name', ['a', 'z'])
+def test_a_bridge_end_where_two_levels_meet_takes_the_level_of_the_other_end(lower_name):
+    land = Land()
+    # A path down into the cutting starts at the same point as the street above.
+    land.h[60+1:60+12, 60-14:60+1] = 6.
+    down = way(lower_name, [(0, 0), (-10, 8)], highway='footway')
+    decks = build(*APPROACH, BRIDGE, LOWER, down, land=land)
+    assert road_decks.run(decks, [[0, 0], [30, 0]]) == pytest.approx(10, abs=.05)
+
+
+@pytest.mark.parametrize('stairs', [False, True])
+def test_a_footbridge_to_a_door_or_a_stair_is_level(stairs):
+    # The bridge leaves the bank at 10 m and ends over the cutting, where the ground is at 4 m.
+    path = way('path', [(-40, 0), (0, 0)], highway='footway')
+    bridge = way('bridge', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    down = [way('stairs', [(15, 0), (24, 0)], highway='steps')] if stairs else []
+    decks = build(path, bridge, *down)
+    assert np.allclose(road_decks.run(decks, [[0, 0], [14, 0]]), 10, atol=.05)
+
+
+def test_a_stair_in_the_middle_of_a_footbridge_does_not_pull_it_down():
+    a = way('a', [(0, 0), (15, 0)], highway='footway', bridge='yes', layer='1')
+    b = way('b', [(15, 0), (30, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
+    decks = build(*ends, a, b, way('stairs', [(15, 0), (15, 9)], highway='steps'))
+    assert np.allclose(road_decks.run(decks, [[1, 0], [15, 0], [29, 0]]), 10, atol=.05)
