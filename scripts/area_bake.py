@@ -101,7 +101,8 @@ def ground(ways, store, paths, box):
         land.water &= ~stencil(land.culverts).astype(bool)
     land.inland = land.lakes()
     near = sh.box(*box)
-    land.routes = [Route(k, r) for k, r in paths['routes'].items() if r.get('vehicle') != 'sm5']
+    land.routes = [Route(k, r) for k, r in paths['routes'].items()
+                   if r.get('vehicle') != 'sm5' and 'of' not in r]
     land.bridges = [b for b in paths['bridges'] if near.intersects(sh.LineString(np.asarray(b['points'])[:, [0, 2]]))]
     north.condition = lambda land: None
     corridor = land.routes[:2]
