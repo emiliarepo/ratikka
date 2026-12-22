@@ -7,7 +7,8 @@ import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,passes,pictureNode,place} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
-import {speckle,type Space} from './space.js'
+import {FAR,NEAR,contactShadow,shaded,skySeen} from './shade.js'
+import {speckle,speckleToo,type Space} from './space.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
@@ -18,7 +19,11 @@ export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
   distantClip:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
-  towardsSun:number(),distantTexel:number()})
+  towardsSun:number(),
+  /** Does the sun shine on what is in view, and is the eye in a hall under the ground? */
+  sunny:number(),below:number(),
+  /** How much the roofs around count. */
+  open:number(),distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
 export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode}
 /** Sizes in pixels of the small pictures. */
@@ -32,70 +37,25 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,maps:Pictures,grains:Texture){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,skyOpen:(p:V3,n:V3)=>F,maps:Pictures,grains:Texture){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
-  /** Contact shade in X, sunbeams in Y, metres in Z and shopfront light in W. */
-  function field(taps:number,steps:number,windows:boolean,far:number){
-    const contact=(uv:V2,p:V3,seed:F)=>{
-      const occlusion=float(0).toVar(),bounce=float(0).toVar(),depth=p.z.negate().toVar()
-      If(depth.lessThanEqual(105),()=>{
-        const n=normalAt(p,uv).toVar(),metres=depth.mul(2).mul(pixel.y).mul(frustum.y).toVar(),radius=min(1.45,metres.mul(78)).toVar()
-        const angle=seed.mul(TURN).toVar(),dir=vec2(cos(angle),sin(angle)).toVar(),sum=float(0).toVar()
-        Loop(taps,({i})=>{
-          const f=float(i).add(.55).div(taps).toVar()
-          const d=round(dir.mul(radius.div(metres).mul(f).mul(f).add(1))).mul(pixel)
-          const delta=eyeAt(clamp(uv.add(d),pixel.mul(.5),one.sub(pixel.mul(.5)))).sub(p).toVar()
-          const r2=dot(delta,delta).toVar(),facing=dot(n,delta).mul(inverseSqrt(max(r2,1e-10)))
-          const range=max(0,one.sub(r2.div(radius.mul(radius)))).toVar()
-          sum.addAssign(max(0,facing.sub(.085)).mul(range).mul(range))
-          dir.assign(turned(dir))
+  /** Hidden sky in X, sunbeams in Y, metres in Z and the shadows of small things in W. */
+  function field(slices:number,taps:number,small:number,steps:number,far:number){
+    const seen=skySeen(space,slices,taps),sunless=contactShadow(space,u.sunEye,small)
+    const surroundings=(uv:V2,p:V3,seed:F)=>{
+      const hidden=float(0).toVar(),shadow=float(0).toVar(),depth=p.z.negate().toVar()
+      If(depth.lessThan(FAR),()=>{
+        const n=normalAt(p,uv).toVar()
+        hidden.assign(one.sub(seen(uv,p,n,seed,speckleToo())).mul(one.sub(smoothstep(NEAR,FAR,depth))))
+        If(u.sunny.greaterThan(0).and(depth.lessThan(60)).and(dot(n,u.sunEye).greaterThan(.04)),()=>{
+          shadow.assign(sunless(p,n,seed).mul(one.sub(smoothstep(35,60,depth))))
         })
-        occlusion.assign(min(.46,sum.mul(2.55/taps)))
-        if(windows){
-          // Short-range screen-space contact shadows toward the sun ground tram
-          // bogies, tires, kerbs, bollards and pedestrians where the 152 m shadow
-          // map texels are too coarse.
-          If(high.greaterThan(0).and(night.lessThan(.85)).and(depth.lessThan(50)).and(dot(n,u.sunEye).greaterThan(.05)),()=>{
-            const cs=float(0).toVar()
-            Loop(4,({i})=>{
-              const q=p.add(u.sunEye.mul(float(i).add(seed).mul(.25).add(.11))).toVar()
-              If(q.z.greaterThan(-.1),()=>{Break()})
-              const at=q.xy.div(q.z.negate().mul(frustum.xy)).sub(frustum.zw).mul(.5).add(.5).toVar()
-              If(inwards(at).lessThan(.005),()=>{Break()})
-              const dz=q.z.negate().sub(rangeAt(at)).toVar()
-              If(dz.greaterThan(.022).and(dz.lessThan(.48)),()=>{
-                cs.assign(max(cs,one.sub(smoothstep(.24,.48,dz)).mul(one.sub(float(i).mul(.17)))))
-              })
-            })
-            occlusion.assign(min(.64,occlusion.add(cs.mul(.34).mul(one.sub(night)).mul(one.sub(smoothstep(32,50,depth))))))
-          })
-          // On upward-facing surfaces, look just above the receiver for visible
-          // shopfronts. Use depth to bound the light to the first few metres of
-          // pavement. A distant window above a roof cannot light the parapet.
-          const upward=smoothstep(.22,.85,dot(n,u.vertical)).toVar()
-          If(high.mul(night).greaterThan(.005).and(upward.greaterThan(0)).and(depth.greaterThan(2)),()=>{
-            // A stratified arc on the image plane, rotated with the camera.
-            const axis=u.vertical.xy.add(u.vertical.z.mul(p.xy).div(depth)).toVar()
-            axis.mulAssign(inverseSqrt(max(dot(axis,axis),.0001)))
-            const side=vec2(axis.y,axis.x.negate()).toVar()
-            Loop(6,({i})=>{
-              const f=float(i).add(seed).div(6).toVar(),height=fract(f.mul(3).add(seed.mul(.62))).mul(1.93).add(.42)
-              const shift=side.mul(f.sub(.5).mul(3.1)).add(axis.mul(height))
-              const q=uv.add(shift.div(frustum.xy.mul(2).mul(max(depth,6)))).toVar(),valid=smoothstep(0,.018,inwards(q))
-              const delta=eyeAt(q).sub(p).toVar(),r2=dot(delta,delta).toVar()
-              const facing=max(0,dot(n,delta).mul(inverseSqrt(max(.01,r2)))),falloff=max(0,one.sub(r2.div(21))).toVar()
-              const flux=clamp(dot(look(image,q).rgb,vec3(.55,.41,.04)).sub(.11),0,.86)
-              bounce.addAssign(valid.mul(flux).mul(facing).mul(falloff).mul(falloff))
-            })
-            bounce.mulAssign(upward.div(6))
-          })
-        }
       })
-      return vec2(occlusion,bounce).mul(one.sub(smoothstep(42,105,depth)))
+      return vec2(hidden,shadow)
     }
     // Integrate the illuminated part of the viewing ray in the existing
     // directional shadow volume. This also sees casters outside the viewport.
@@ -136,7 +96,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       return beam
     }
     return Fn(()=>{
-      const uv=snapped(),p=eyeAt(uv).toVar(),seed=speckle().toVar(),surface=contact(uv,p,seed).toVar()
+      const uv=snapped(),p=eyeAt(uv).toVar(),seed=speckle().toVar(),surface=surroundings(uv,p,seed).toVar()
       return vec4(surface.x,shafts(p,seed),p.z.negate(),surface.y)
     })()
   }
@@ -181,11 +141,11 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   // B-spline at display resolution. Never accumulate history across camera cuts.
   const smooth=Fn(()=>{
     const raw=picture('raw'),centre=look(raw,place).toVar(),out=vec4(0,0,centre.z,0).toVar()
-    If(centre.z.lessThanEqual(106).or(centre.y.greaterThanEqual(.0005)),()=>{
+    If(centre.z.lessThanEqual(FAR).or(centre.y.greaterThanEqual(.0005)),()=>{
       const sum=vec4(0).toVar()
-      for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
         const s=look(raw,place.add(vec2(x,y).div(sizes.lighting))).toVar(),dz=s.z.sub(centre.z).div(centre.z.mul(.044).add(.018)).toVar()
-        const w=one.div(dz.mul(dz).add(1+.45*(x*x+y*y)))
+        const w=one.div(dz.mul(dz).add(1+.16*(x*x+y*y)))
         sum.addAssign(vec4(s.xyw,1).mul(w))
       }
       out.assign(vec4(sum.xy.div(sum.w),centre.z,sum.z.div(sum.w)))
@@ -258,6 +218,24 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     return share
   })
+  /** How much of the light on a surface comes from the sky, and not from the sun. Same diffuse terms as the materials. */
+  const skyShare=Fn(([p,n,z]:[V3,V3,F])=>{
+    const share=float(1).toVar()
+    If(u.sunny.greaterThan(0),()=>{
+      const facing=max(0,dot(n,u.sunEye)).toVar()
+      If(facing.greaterThan(.005),()=>{
+        const off=p.add(n.mul(z.mul(.001).add(.03))).toVar(),q=u.sunClip.mul(vec4(off,1)).xyz.toVar(),rim=min(q,one.sub(q)).toVar(),lit=float(1).toVar()
+        If(min(rim.x,rim.y,rim.z).greaterThan(0),()=>{lit.assign(passes(maps.sun,q))})
+          .ElseIf(u.distant.greaterThan(0),()=>{
+            const s=u.distantClip.mul(vec4(off,1)).xyz.toVar()
+            lit.assign(select(inwards(s.xy).lessThan(0),1,passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun)))))
+          })
+        const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar()
+        share.assign(luminance(fill.div(fill.add(u.beam.mul(facing).mul(lit)))))
+      })
+    })
+    return share
+  })
   const composite=(smear:number)=>Fn(()=>{
     const z=rangeAt(place).toVar(),uv=place.toVar(),drop=vec3(0).toVar(),glass=float(0).toVar(),aboard=cinema.carSide.w.lessThan(50)
     const p=ray(place).mul(z).toVar()
@@ -273,7 +251,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       })
     })
     const fx=vec3(0).toVar()
-    If(z.lessThanEqual(112).or(u.scattering.greaterThan(.001)),()=>{
+    If(z.lessThanEqual(FAR).or(u.scattering.greaterThan(.001)),()=>{
       const lighting=picture('lighting'),size=sizes.lighting,at=place.mul(size).sub(.5).toVar(),base=floor(at.add(.5)).toVar(),sum=vec4(0).toVar()
       for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
         const q=base.add(vec2(x,y)).toVar(),s=look(lighting,q.add(.5).div(size)).toVar()
@@ -284,7 +262,14 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
       fx.assign(sum.xyz.div(max(sum.w,.09)))
     })
     const c=exposed(smear)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
-    c.mulAssign(one.sub(fx.x.mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
+    If(z.lessThan(FAR),()=>{
+      const n=normalAt(p,place).toVar(),sky=skyShare(p,n,z).toVar(),bright=luminance(c).toVar()
+      c.mulAssign(one.sub(fx.z.mul(one.sub(sky))))
+      // Lamps, lit windows and screens have light of their own.
+      sky.mulAssign(one.sub(smoothstep(.25,.9,bright).mul(max(dusk,u.below))))
+      c.mulAssign(mix(vec3(1),shaded(one.sub(fx.x),c.div(max(bright,.02)).mul(.24)),sky))
+      If(u.open.greaterThan(0),()=>{c.mulAssign(mix(1,skyOpen(p,n),sky.mul(u.open).mul(one.sub(night.mul(.35)))))})
+    })
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
@@ -296,14 +281,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
         total.addAssign(w)
       }
       near.divAssign(total)
-      // Sky light is what the surroundings block. Direct sun stays bright.
-      const direct=smoothstep(.22,.75,luminance(c)).toVar()
-      c.mulAssign(one.sub(min(.62,near.a.mul(2.3)).mul(one.sub(direct.mul(.62)))))
       c.addAssign(near.rgb.mul(1.7).mul(c).div(c.add(.24)))
     })
     If(high.greaterThan(0),()=>{
-      const albedo=min(vec3(1),c.mul(12).add(.37))
-      c.addAssign(high.mul(dusk).mul(min(.20,fx.z.mul(1.44))).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
       atmosphere(c,z)
     })
     c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))))

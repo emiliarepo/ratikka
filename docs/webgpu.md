@@ -138,6 +138,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats.
 - At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
+- Normals taken from depth: a line painted on the road is drawn a pixel's worth nearer, and the flatter side is then the wrong one. `normalAt` takes the side whose next two pixels lie in one plane.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
 - Two `compileAsync` at once mix up their state inside Three. Call it through `display.alone` or `display.ahead`.
@@ -199,7 +200,6 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Idea | What it needs | First estimate |
 | --- | --- | --- |
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
-| Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
 | Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
 | Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
@@ -213,7 +213,7 @@ What the ported materials already make cheap:
 | Effect | Ready | Still to do |
 | --- | --- | --- |
 | Mist and light shafts | `steps.ts` has depth in metres, the sun map and the lamp positions in one place. | The 3D grid |
-| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
+| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them. `optics/roofs.ts` holds the height map. |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 

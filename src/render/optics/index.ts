@@ -5,16 +5,17 @@ import {pair} from '../gpu/nodes.js'
 import {vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
-import {createDistantSun,type CasterCity} from './distance.js'
+import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {createRoofs} from './roofs.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
 
 /** Taps and sizes for each of the three grades of light. */
 const GRADES=[
-  {scale:3,taps:5,steps:8,windows:false,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
-  {scale:2.5,taps:6,steps:9,windows:true,far:0,gather:14,reach:5.2,near:4,smear:6},
-  {scale:1.6,taps:16,steps:24,windows:true,far:16,gather:34,reach:9,near:2,smear:16}] as const
+  {scale:3,slices:1,taps:4,small:4,steps:8,far:0,gather:14,reach:5.2,near:Infinity,smear:6},
+  {scale:2,slices:1,taps:6,small:6,steps:9,far:0,gather:14,reach:5.2,near:4,smear:6},
+  {scale:1.6,slices:2,taps:8,small:10,steps:24,far:16,gather:34,reach:9,near:2,smear:16}] as const
 
 /** Can this browser draw in light brighter than white? */
 function drawsLight(display:Display){
@@ -40,10 +41,10 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}
   const cinema=createCinema(sky,glass)
-  const distance=createDistantSun(display,sky,city),sun=pictureNode(noSun)
+  const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),roofs=createRoofs(display,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,car:glass})
-  const steps=createSteps(space,sky.u,u,glass,sizes,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
+  const steps=createSteps(space,sky.u,u,glass,sizes,roofs.skyOpen,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
     sun,distantSun:pictureNode(distance.depth)},sky.u.grains.value)
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
@@ -56,7 +57,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     let own=graded.get(tier)
     if(!own){
       const g=GRADES[tier-1]
-      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.taps,g.steps,g.windows,g.far)),
+      graded.set(tier,own={field:new Pass('Shade and beams',steps.field(g.slices,g.taps,g.small,g.steps,g.far)),
         gather:new Pass('Bounce',steps.gather(g.gather,g.reach)),finish:new Pass('Film',steps.composite(g.smear))})
     }
     return own
@@ -88,6 +89,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     tier=0
     for(const target of targets)target.dispose()
     distance.release()
+    roofs.release()
     lights.release()
   }
 
@@ -136,6 +138,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
     try{
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
+      u.open.value=roofs.update(camera,quality>=2&&(ctx.below??0)<1)?1-(ctx.below??0):0
       lights.light(ctx)
       display.setRenderTarget(hdr)
       display.render(scene,camera)
@@ -153,13 +156,15 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       const fade=T.MathUtils.smoothstep(-sunEye.z,.12,.58)
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
+      u.below.value=ctx.below??0
+      u.sunny.value=active&&u.below.value<.5?1:0
       u.distant.value=active?reach:0
       if(u.distant.value){
         u.distantTexel.value=1/(quality>=3?4096:2048)
         u.towardsSun.value=display.reversedDepthBuffer?.0004:-.0004
         u.distantClip.value.multiplyMatrices(distance.matrix,camera.matrixWorld)
-        u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       }
+      u.beam.value.copy(sky.sun.color).multiplyScalar(sky.sun.intensity)
       u.skyFill.value.copy(sky.fill.color).multiplyScalar(sky.fill.intensity)
       u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
@@ -190,6 +195,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   function dispose(){
     lights.dispose()
     distance.dispose()
+    roofs.dispose()
+    casters.dispose()
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
