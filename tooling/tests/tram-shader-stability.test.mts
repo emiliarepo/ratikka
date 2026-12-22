@@ -3,14 +3,21 @@ import {readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
+import {property} from 'three/tsl'
+import {roofline} from '../web/tram/shader.js'
+import {valueOf} from './tsl-value.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 test('tram glazing uses continuous skyline profile without discontinuous azimuth floor snaps', () => {
-  const src = readFileSync(join(root, 'src/tram/finishes.ts'), 'utf8')
-  assert.doesNotMatch(src, /floor\s*\(\s*az\s*\*/, 'discontinuous floor(az*) causes window flicker when trams move/turn')
-  assert.match(src, /float az = atan\(ray\.x,ray\.z\);/, 'must preserve rainlight glazing hook anchor')
-  assert.match(src, /sin\(az\*5\.\)/, 'continuous skyline harmonics should be present')
+  const line = roofline(property('float', 'bearing')), at = (bearing: number) => valueOf(line, {bearing})[0], step = .001
+  const heights: number[] = []
+  for (let bearing = -Math.PI; bearing < Math.PI; bearing += step) {
+    heights.push(at(bearing))
+    assert.ok(Math.abs(at(bearing + step) - at(bearing)) < step, `the roofs jump at ${bearing}`)
+  }
+  assert.ok(Math.abs(at(Math.PI) - at(-Math.PI)) < 1e-6, 'the roofs jump behind the tram')
+  assert.ok(Math.max(...heights) - Math.min(...heights) > .08, 'the skyline is flat')
 })
 
 test('rainlight tram glass probe uses prefiltered mip LOD and centerline side hysteresis', () => {

@@ -63,10 +63,8 @@ test('optics smooth and composite skip distant/sky 3x3 taps when shafts are inac
 })
 
 test('buildings glazing shader applies screen-space specular anti-aliasing',async()=>{
-  const {readFileSync}=await import('node:fs')
-  const src=readFileSync(new URL('../src/view/buildings.ts',import.meta.url),'utf8')
-  assert.match(src,/float specAA=1\.-smoothstep/)
-  assert.match(src,/float specExp=mix\(18\.,56\.,specAA\)/)
-  const terrain=readFileSync(new URL('../src/view/terrain.ts',import.meta.url),'utf8')
-  assert.match(terrain,/vec2 rcRipple\(vec2 p,float time\)/)
+  const [{property},{glint},{valueOf}]=await Promise.all([import('three/tsl'),import('../web/view/facade.js'),import('./tsl-value.mjs')])
+  const sun=glint(property('float','toSun'),property('float','pixel')),at=(toSun:number,pixel:number)=>valueOf(sun,{toSun,pixel})[0]
+  assert.ok(at(1,0)>4*at(1,1),'the glint of a far window is weak')
+  assert.ok(at(.95,1)/at(1,1)>5*at(.95,0)/at(1,0),'and wide')
 })

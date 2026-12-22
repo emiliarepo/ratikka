@@ -1,6 +1,7 @@
 import {DataTexture,DoubleSide,SRGBColorSpace,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
 import {Fn,If,abs,atan,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
   normalize,positionGeometry,positionViewDirection,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import type {Node} from 'three/webgpu'
 import {GlossMaterial,seen} from '../gpu/lit.js'
 import {ownNumber,ownTexture,ownTriple} from '../gpu/nodes.js'
 
@@ -15,6 +16,10 @@ blank.needsUpdate=true
 const atlas=ownTexture<TramMaterial>(blank,m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
+
+/** The height of the roofs that a pane mirrors, by bearing. Continuous all the way
+ * round, so that reflections glide as the tram turns and do not snap. */
+export const roofline=(bearing:Node<'float'>)=>sin(bearing.mul(5)).mul(.032).add(cos(bearing.mul(11).add(1.3)).mul(.022)).add(sin(bearing.mul(19)).mul(.012)).add(.105)
 
 // Directional sky and distant roof silhouettes when the scene has no environment map.
 const glass=(stable:boolean)=>seen(sum=>{
@@ -34,10 +39,7 @@ const glass=(stable:boolean)=>seen(sum=>{
       sum.assign(vec3(.042,.061,.084).add(reflected.mul(daylight).mul(rim.mul(.42).add(.16))))
       return
     }
-    // Continuous multi-harmonic skyline profile so reflections glide smoothly
-    // as the tram moves and turns instead of snapping on discrete azimuth steps.
-    const az=atan(ray.x,ray.z).toVar()
-    const roof=sin(az.mul(5)).mul(.032).add(cos(az.mul(11).add(1.3)).mul(.022)).add(sin(az.mul(19)).mul(.012)).add(.105).toVar()
+    const roof=roofline(atan(ray.x,ray.z).toVar()).toVar()
     const sky=mix(vec3(.015,.033,.052),vec3(.38,.57,.72),smoothstep(roof.sub(.055),roof.add(.055),ray.y))
       .mul(one.sub(smoothstep(.15,.64,ray.y).mul(.55)))
     sum.assign(min(sum,vec3(1.1)).mul(.16).add(sky.mul(daylight).mul(rim.mul(.52).add(.15))))
