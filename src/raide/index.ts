@@ -3,6 +3,8 @@ import {drawnPicture} from '../view/drawn.js'
 import {batch} from '../landmarks/laiturikatos/frame.js'
 import {finite,list,record} from '../core/rc.js'
 
+/** The line, destination and Swedish destination for the sign of each track that trains use, and all their lines. */
+export type CentralTrains=ReadonlyMap<number,readonly [line:string,fi:string,sv:string]|null>&{readonly lines:ReadonlySet<string>}
 type Pad={track:number,side:number,ref:string}
 type BoardData={pads:Pad[]}
 type ParkedSet={pad:{track:number},sm5:{group:{name:string}}}
@@ -31,7 +33,7 @@ const ink=0x18202b,rail=0x485661,cap=0x909a9c
 const width=2048,height=1024
 const slot=(i:number):[number,number]=>[i%5*408+8,Math.floor(i/5)*204+8]
 
-function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
+function paint(data:BoardData,stock:readonly ParkedSet[],trains:CentralTrains|null){
   const map=drawnPicture(width,height,p=>{
     p.fillStyle='#10172a'
     p.fillRect(0,0,width,height)
@@ -68,10 +70,10 @@ function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
       p.restore()
       panel(136,256,'#172f79','#0c1a4c')
       const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
-      const departure=ring&&(pad.track===1?'I':pad.track===17?'P':null)
-      const service=departure?['',departure,'Pasila']:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
+      const leaving=trains?.get(pad.track)
+      const service=leaving?.[0]?['',...leaving]:/^Sm\d \d+ · ([A-Z]) (.+)$/.exec(name||'')
       if(service){
-        const [,line,fi]=service,sv=swedish.get(fi)
+        const [,line,fi,name]=service,sv=name??swedish.get(fi)
         p.fillStyle='#922074'
         p.fillRect(146,10,64,60)
         label(line,178,61,57,58)
@@ -115,12 +117,12 @@ function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
   return map
 }
 
-export function createRaide(data:unknown,stock:readonly ParkedSet[],ring=false){
+export function createRaide(data:unknown,stock:readonly ParkedSet[],trains:CentralTrains|null=null){
   if(!boards(data))throw new Error('Bad RC station sign pads')
   const group=new T.Group(),posts:Post[]=[],dials:Dial[]=[]
   group.name='Raiteet · Spår'
   const metal=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
-  const map=paint(data,stock,ring)
+  const map=paint(data,stock,trains)
   const light=new T.MeshBasicMaterial({map,toneMapped:false})
   const signs=batch(group,light)
   const {box}=metal

@@ -5,7 +5,9 @@ import {assignRestaurants} from './restaurant.js'
 import {protectStarts} from './start_slots.js'
 import {Route,angle,mix,smooth,berth} from './route.js'
 import {Timetable} from './service.js'
+import {checkMeets,crossingsFrom,settleTrains,type Crossings} from './trains.js'
 import type {WorkCars} from './workcars.js'
+export {bodySections} from './route.js'
 
 import type {Point,Routes} from './route.js'
 import type {Run,ActiveRun} from './service.js'
@@ -28,6 +30,8 @@ export interface DutyRun extends Run {
   priorDeparture?: string
   previousId?: string
   next?: DutyRun
+  /** The player's trip ends here, because the train goes on as one that nobody can board. */
+  ends?: boolean
   reverses?: boolean
   vehicle?: string
   number?: number
@@ -146,13 +150,6 @@ function approach(incoming: Route,outgoing: Route,turn: Turn,pairedStubs: boolea
       curvature:mix(q.curvature,p.curvature,f)}
   }
   return Object.assign(route,{turn,turnbackLength})
-}
-
-// Solve the chords from the same physical end on both services. Simply
-// reversing an already solved array loses the chord corrections on curves.
-export function bodySections(route: Route,s: number,lengths: readonly number[],flip?: boolean){
-  if(!flip)return route.sections(s,lengths)
-  return Route.prototype.sections.call({pose:d=>route.pose(s-d)},0,lengths)
 }
 
 // Clipped commuter runs end at the coverage boundary without a tram turn.
@@ -378,10 +375,11 @@ export class DutyTable extends Timetable{
   turns: Turns
   readonly sharedTurns=new Map<string,Set<string>>()
   sharing?: RailSharing
+  readonly crossings: Crossings
   declare runs: Record<string,DutyRun[][]>
   declare byId: Map<string,DutyRun>
 
-  constructor(routes: Routes,source: unknown,turns?: unknown){
+  constructor(routes: Routes,source: unknown,turns?: unknown,meets: unknown=[]){
     super(routes,source)
     if(turns==null){
       const defaults: Record<string,unknown>={}
@@ -392,10 +390,12 @@ export class DutyTable extends Timetable{
       turns=defaults
     }
     checkTurns(turns)
+    checkMeets(meets)
+    this.crossings=crossingsFrom(meets)
     this.turns=turns
     for(let day=0;day<7;day++){
       const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
-      for(const route of Object.values(routes))if(this.runs[route.key][day].length)for(const stop of route.stops){
+      for(const route of Object.values(routes))if(route.vehicle!=='sm5'&&this.runs[route.key][day].length)for(const stop of route.stops){
         const code=berth(route,stop)
         if(!code)continue
         visits.set(code,(visits.get(code)??0)+1)
@@ -404,6 +404,8 @@ export class DutyTable extends Timetable{
       }
       const runs=Object.values(this.runs).flatMap(week=>week[day]).sort((a,b)=>a.start-b.start||a.uid.localeCompare(b.uid))
       pairLoops(this,day)
+      const [trains,trams]=[true,false].map(rail=>runs.filter(run=>(routes[run.key].vehicle==='sm5')===rail))
+      settleTrains(this,trains,meets)
       let number=638
       for(const first of runs){
         if(first.previousId)continue
@@ -433,8 +435,8 @@ export class DutyTable extends Timetable{
           run.depart[last]=run.next.start
         }else run.depart[last]=arrival+38
       }
-      if(shared.size)reservePlatforms(this,runs,shared,visits)
-      protectStarts(this,runs)
+      if(shared.size)reservePlatforms(this,trams,shared,visits)
+      protectStarts(this,trams)
       assignRestaurants(runs,routes)
     }
   }

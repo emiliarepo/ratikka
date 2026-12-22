@@ -20,8 +20,8 @@ BANK = 12
 def fit(lines, fixed=None):
     """Return the points of every line with fitted heights.
 
-    lines hold x, height, z in points, depot for yard track and bridge where
-    the ground is not the track's own. fixed(xz, ground) gives heights that must
+    lines hold x, height, z in points, depot for yard track, and bridge or tunnel
+    where the ground is not the track's own. fixed(xz, ground) gives heights that must
     stay, or NaN. Ends that share a position share a height."""
     points = np.vstack([line['points'] for line in lines])
     size = [len(line['points']) for line in lines]
@@ -71,11 +71,11 @@ def fit(lines, fixed=None):
 
 
 def clear(lines, points, ids, n):
-    """How far the ground at each node can be trusted, from 0 on a bridge to 1."""
+    """How far the ground at each node can be trusted, from 0 on a bridge or in a tunnel to 1."""
     from scipy.spatial import cKDTree
     from shapely import LineString
     ends = [np.array(LineString(line['points'][:, ::2]).segmentize(3).coords)
-            for line in lines if line.get('bridge')]
+            for line in lines if line.get('bridge') or line.get('tunnel')]
     trust = np.ones(n)
     if ends:
         near = cKDTree(np.vstack(ends)).query(points[:, ::2], distance_upper_bound=BANK)[0]
