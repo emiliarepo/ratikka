@@ -195,6 +195,8 @@ A track under a building, like the one through the station hall at Espoo, is an 
 
 The base bake turns every mapped open roof into a solid house. `canopies` turns every such roof over an added platform into a shelter with posts, no wider than the platform, and the client then leaves the house out. The real shapes and materials belong to step 6.
 
+The bake also has the houses over platform stairs as solid blocks. `stairwells` opens a mapped `building=transportation` when it stands on an added platform and holds stairs, or a footway in a tunnel, and the ground drops at least 2.5 m from one end to the other. Each island then lists its `wells`, and [`stairwell.ts`](../src/rata/stairwell.ts) draws the way down, the walls and the glass, and cuts the paving and the ground. There are three flights of stairs and a ramp, two ways down each at Koivukylä and Rekola, and a player can walk all of them to the street. The bottom of each is the bake's own ground, and the step counts are the mapped ones. No open photo shows the houses, so their glass, roof and height are estimates. The white tiles and the blue row follow photos of the stairs at Rekola.
+
 ### Trying the trains
 
 `python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the A and E trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. The bake doesn't run it yet.
@@ -220,7 +222,6 @@ Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m f
 Still wrong:
 
 - R, Z, T and D trains are drawn as an Sm5, because the game has no other commuter train.
-- Koivukylä and Rekola have a solid block on the platform where the stairs come up. That belongs to step 6.
 
 ### Tracks at Helsinki
 

@@ -22,8 +22,9 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
+import {stairwell,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
-import {shelter,type Canopy} from './canopy.js'
+import {shelter,underCanopy,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {roomLight} from './hall-light.js'
@@ -41,7 +42,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],seams?:number[],faces?:number[][]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
 type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
@@ -80,6 +81,7 @@ function canopy(roof:unknown):roof is Canopy{
 function island(value:unknown):value is Island{
   if(!record(value))return false
   if(value.canopy!==undefined&&!canopy(value.canopy)||value.roofs!==undefined&&!rows(value.roofs,canopy))return false
+  if(value.wells!==undefined&&!rows(value.wells,wellData))return false
   if(!rows(value.points,point,4))return false
   const n=value.points.length-1
   if(value.faces!==undefined&&!rows(value.faces,(face):face is number[]=>numbers(face)&&face.length===3&&
@@ -315,13 +317,15 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
+function platform({points,ids,seams,wells,faces:packed}:Island,m:Batch,deck=m){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
   const faces=packed??ShapeUtils.triangulateShape(rim.map(([x,,z])=>new Vector2(x,z)),[])
   const north=northPlatform(ids,points)
-  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)
+  const stairs=wells?.map(wellHole)
+  const ramp=pasilaOpening(ids),openings=ramp??north??islandOpenings(ids)??northOpenings(ids)??haagaOpenings(ids)??
+    (stairs&&{pose:stairs[0].pose,holes:stairs,colour:0xb4afa4})
   if(openings){
     for(const [a,b,c] of faces)islandPaving(m,[rim[a],rim[c],rim[b]],openings)
   }else{
@@ -378,8 +382,14 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     throw Error('Station fixture outside platform')
   }
   yield
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy))]:[])
-  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(shelter(roof,root,station,level))
+  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
+  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(shelter(roof,root,station,level,true,i.wells))
+  yield
+  const panes=new Batch()
+  const wells=data.islands.flatMap(i=>i.wells?.map(well=>
+    stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]])))??[])
+  const windows=wells.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
+  if(windows)panes.add(root,windows,'Portaikkojen lasit')
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
@@ -411,7 +421,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   barriers.push(vantaa.blocked,...car.barriers)
   const cuts=[...car.cuts,...cave?.cuts??[],...covers??[],...mouths?.cuts??[],...eastern.cuts,...north.cuts,
-    ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[]]
+    ...vantaa.cuts,...western.cuts,...bole?.cuts??[],...central?.cuts??[],...wells.map(w=>w.cut)]
   if(cave)barriers.push(cave.blocked)
   yield
   const links=data.access.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
@@ -425,6 +435,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     if(hall)return hall
     for(const link of links){
       const hit=link(x,z,y)
+      if(hit)return hit
+    }
+    for(const well of wells){
+      const hit=well.surface(x,z,y)
       if(hit)return hit
     }
     for(const sample of islands){
@@ -490,6 +504,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       mouths?.dispose()
       car.dispose()
       indoor?.dispose()
+      windows?.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
@@ -618,7 +633,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     data.airportTunnel?[data.airportTunnel.airport,data.airportTunnel.aviapolis]:[])
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
-  const roofs=new Set(data.islands.flatMap(i=>[...i.canopy?[i.canopy]:[],...i.roofs??[]].map(c=>'b'+c.id)))
+  const roofs=new Set(data.islands.flatMap(i=>[...i.canopy?[i.canopy]:[],...i.roofs??[]].map(c=>'b'+c.id).concat(i.wells?.map(w=>'b'+w.house)??[])))
   const shells=new Set(roofs)
   if(data.dixi){
     for(const id of ['bw395613727','bw395613728','bw395613730']){

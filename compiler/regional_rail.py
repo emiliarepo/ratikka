@@ -29,6 +29,8 @@ EDGE=1.8
 BORE=4
 # From the rails to the underside of a building over them, above the wires.
 HALL=6.2
+# The walls of a stair house, on both sides together.
+WALLS=.4
 
 
 def survey(pbf):
@@ -321,8 +323,8 @@ def extend(rata, ways, switches, platforms, height, natural=None):
 
 
 def shelters(pbf):
-    """The mapped open roofs, and the stations by name."""
-    roofs, stations = {}, []
+    """The mapped open roofs, the stations by name, and what can be a stair house with the way in it."""
+    roofs, stations, blocks, flights = {}, [], {}, {}
 
     class Shelters(osmium.SimpleHandler):
         def node(self, n):
@@ -334,9 +336,18 @@ def shelters(pbf):
                 poly=sh.Polygon(xz([PROJECT.transform(n.lon,n.lat) for n in w.nodes]))
                 if poly.is_valid and poly.area>=80:
                     roofs[f'w{w.id}']=poly
+            elif w.tags.get('building')=='transportation' and w.is_closed() and len(w.nodes)>3:
+                poly=sh.Polygon(xz([PROJECT.transform(n.lon,n.lat) for n in w.nodes]))
+                if poly.is_valid:
+                    blocks[f'w{w.id}']=poly
+            steps=w.tags.get('highway')=='steps'
+            if (steps or w.tags.get('highway')=='footway' and w.tags.get('tunnel')=='yes') and 'conveying' not in w.tags:
+                line=sh.LineString(xz([PROJECT.transform(n.lon,n.lat) for n in w.nodes]))
+                count=w.tags.get('step_count','')
+                flights[f'w{w.id}']=(line,int(count) if count.isdecimal() else None,steps)
 
     Shelters().apply_file(pbf,locations=True)
-    return roofs,stations
+    return roofs,stations,blocks,flights
 
 
 def canopies(rata, roofs, stations, house):
@@ -373,6 +384,38 @@ def canopies(rata, roofs, stations, house):
                 deck.setdefault('roofs',[]).append(canopy)
             else:
                 deck['canopy']=canopy
+
+
+def stairwells(rata, blocks, flights, house, height):
+    """Open the houses over the stairs and ramps that lead down from the added platforms. The city has these as
+    solid blocks. The way ends at the street under the tracks, where the ground is low."""
+    for deck in rata['islands']:
+        if not deck.get('scenic'):
+            continue
+        rim=np.array(deck['points'])
+        platform=sh.Polygon(rim[:,::2])
+        for ref,block in sorted(blocks.items()):
+            if not platform.intersects(block) or platform.intersection(block).area<.8*block.area:
+                continue
+            a,b,c,_=np.array(sh.oriented_envelope(block).exterior.coords[:4])
+            wide,deep=sorted((np.linalg.norm(b-a),np.linalg.norm(c-b)))
+            inside=[(line.intersection(block).length,uid) for uid,(line,*_) in flights.items() if line.intersects(block)]
+            if wide<1.6 or not inside or max(inside)[0]<.7*deep:
+                continue
+            uid=max(inside)[1]
+            line,count,steps=flights[uid]
+            ends=np.array(line.coords)[[0,-1]]
+            top,bottom=sorted(ends,key=lambda p:-height(*p))
+            level=float(rim[np.argsort(np.linalg.norm(rim[:,::2]-top,axis=1))[:4],1].mean())
+            floor,length=height(*bottom),float(np.linalg.norm(bottom-top))
+            if min(level,height(*top))-floor<2.5 or line.length>1.02*length:
+                continue
+            axis=(bottom-top)/length
+            count=(count or round((level-floor)/.16)) if steps else 0
+            deck.setdefault('wells',[]).append(dict(
+                id=uid,house=house(block) or ref,width=round(float(wide)-WALLS,3),steps=count,
+                open=round(float(min(length,((np.array(block.exterior.coords)-top)@axis).max())),3),
+                points=[[round(float(x),3),round(float(y),3),round(float(z),3)] for (x,z),y in ((top,level),(bottom,floor))]))
 
 
 def houses(city):
@@ -521,7 +564,9 @@ def main():
     ways,switches,platforms=survey(args.pbf)
     count=extend(data,ways,switches,platforms,ground(args.city),
                  ground(args.ground,args.city) if args.ground else None)
-    canopies(data,*shelters(args.pbf),houses(args.city))
+    roofs,stations,blocks,flights=shelters(args.pbf)
+    canopies(data,roofs,stations,houses(args.city))
+    stairwells(data,blocks,flights,houses(args.city),ground(args.city))
     print(count,'scenic sections',len(data['points']),'switches')
     from .rail_equipment import build_equipment
     from .rail_depot import build_depot
