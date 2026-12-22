@@ -13,7 +13,7 @@ type Uniforms=Record<string,T.IUniform<unknown>>
 type TerrainLevel=0|1|2
 type NearTileOptics=Readonly<{fragment:string;activeIn:(scene:T.Scene)=>boolean}>
 type TerrainMesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
-type Patch={submerged?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
+type Patch={submerged?:boolean; surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -112,6 +112,8 @@ const head=`
   }
 `
 const transition=4
+// Ask about distant ground this much before it is laid, in metres past its limit.
+const SURVEY=350
 const fragment=`
   vec2 rawUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
   vec2 dim=vec2(textureSize(rcLand,0));
@@ -577,7 +579,9 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
 }
 
 export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
-  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1){
+  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1,
+  /** Told of distant ground some time before its cuts are asked for. */
+  survey?:(x:number,z:number,size:number)=>void){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -673,6 +677,10 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
         patch.mesh=null
+      }
+      if(survey&&!patch.surveyed&&d2<(limit+SURVEY)**2){
+        patch.surveyed=true
+        survey(x+col*step,z+row*step,step*Math.max(dx,dz))
       }
       if(!patch.mesh&&!patch.submerged&&d2<(limit+48)**2){
         let sample=patch.sample
