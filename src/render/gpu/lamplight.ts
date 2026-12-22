@@ -138,7 +138,9 @@ export class Lamplight {
             // A beam is wide to the sides, and cut off a little above the lamp.
             If(light.w.greaterThan(0),()=>{
               const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
-              shape.assign(select(pane,smoothstep(.02,.7,ahead),smoothstep(.72,.98,ahead).mul(smoothstep(-.16,-.02,l.y))))
+              // It stays near the road, and does not reach a station below.
+              const level=smoothstep(-.16,-.02,l.y).mul(smoothstep(6,3,delta.y))
+              shape.assign(select(pane,smoothstep(.02,.7,ahead),smoothstep(.72,.98,ahead).mul(level)))
               // A dipped beam is spread evenly over the road, and not brightest by the nose.
               near.assign(select(pane,3.5,65))
             })

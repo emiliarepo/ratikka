@@ -132,7 +132,7 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     return sum.rgb.div(sum.a)
   }
   material.fragmentNode=Fn(()=>{
-    const spot=vec2(screenCoordinate.x,size.y.sub(screenCoordinate.y)),uv=spot.mul(pixel).toVar()
+    const scale=plain.add(1),uv=vec2(screenCoordinate.x,size.y.div(scale).sub(screenCoordinate.y)).mul(pixel).mul(scale).toVar()
     const b=uvec4(pick(surface,uv,size).mul(255).add(.5)).toVar()
     const packed=b.x.shiftLeft(uint(24)).bitOr(b.y.shiftLeft(uint(16))).bitOr(b.z.shiftLeft(uint(8))).bitOr(b.w).toVar()
     const east=packed.shiftRight(uint(9)).bitAnd(uint(511)).toVar(),leaves=east.equal(uint(511)).toVar()
@@ -335,10 +335,10 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(!count)return
     used=performance.now()
     timer??=setTimeout(rest,REST)
-    map.setSize(w,h)
-    // Without light on surfaces, the glow in the air only needs to know how far it reaches.
+    // Without light on surfaces, the soft glow in the air is left. Half the size is enough for it.
     const plain=!!display.lamps?.lit.value
     params.plain.value=plain?1:0
+    map.setSize(plain?w>>1:w,plain?h>>1:h)
     if(!plain){
       surface.setSize(w,h)
       settle.draw(display,surface)
