@@ -9,7 +9,7 @@ import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
 import {hydrate} from '../web/core/spatial.js'
 import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/metro/access/street-portal.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createRuoholahtiStreet,harbourA,harbourB,harbourFlight as F,harbourHallPoint as H,
   harbourLaneCenters,harbourTravel as R,foot,upper} from '../web/metro/west/ruoholahti-street.js'
 import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'

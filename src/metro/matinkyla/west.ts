@@ -1,5 +1,5 @@
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 import type {Entrance,Point,Station} from '../stations/frame.js'
 
 export type WestExit='D'|'E'

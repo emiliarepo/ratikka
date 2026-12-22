@@ -6,7 +6,7 @@ import {accessPoints} from '../web/metro/entrances/index.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {centralPlatform} from '../web/metro/central/platform.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {passage} from '../web/metro/passage/layout.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 

@@ -15,7 +15,8 @@ import {eastApron,eastDeckJoin,eastHallPath,eastHead,eastLane,eastLevel,eastPlat
   kamppiKStair,kamppiStation,narinkkaDoor,narinkkaLocal,narinkkaOwner,narinkkaStart,narinkkaWorld,oldEastToe,
   photographEastLower} from '../web/metro/kamppi/east-fit.js'
 import {crossedStreetPortal,joinStationContact,StreetPortals} from '../web/metro/access/street-portal.js'
-import {stationStep,StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import {createStations} from '../web/metro/stations/index.js'
