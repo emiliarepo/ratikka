@@ -22,6 +22,28 @@ The branch must contain the workflow, so merge `main` into older branches first.
 
 Each browser job records its WebGL renderer in the log and run summary. Ubuntu reports SwiftShader, a software renderer. macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance, flicker and depth ties on a Mac.
 
+## Recorded behaviour
+
+Two client tests compare the build with recorded results in `tests/baselines/`. They are for clean-ups that must not change the game.
+
+| Test | Records |
+| --- | --- |
+| `baseline-rooms.test.mjs` | A hash of the meshes of every Metro room, street door, platform and tunnel at light and high quality, and of the commuter railway |
+| `baseline-rides.test.mjs` | Fixed walks, rides and drives by tram, commuter train and Metro at 15 and 60 Hz. Each second gives one row with position, speed, doors, passenger, other traffic and the prompt on offer. Each minute is one hash |
+
+They leave out the street traffic, the picture and anything drawn by the page. Both need the pinned city and skip for any other. Locally, `RATIKKA_STAGE` can name the folder that holds `release.json` and `city/`.
+
+When a ride differs, write its rows with both builds and compare them:
+
+```sh
+TRACE_BASELINES=/tmp/before node --test tests/baseline-rides.test.mjs   # then /tmp/after with the other build
+diff -r /tmp/before /tmp/after
+```
+
+If the change is wanted, or the pinned city is new, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
+
+## Runners and fixtures
+
 Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them.
 
 Standard runners are free for this public repository. Larger runners are always billed, so never use a `-large`, `-xlarge` or GPU label. The account can run 20 jobs at once, at most five on macOS, for up to six hours each. This workflow uses at most two macOS jobs so that a release can still build. GitHub sometimes drops a macOS job after a long queue with “not acquired by Runner”. Rerun it with `gh run rerun RUN_ID --failed`. The repository has 10 GB of cache and 500 MB of artifact storage. Only runs on `main` save the city, once per digest. Street views are kept for one day.
