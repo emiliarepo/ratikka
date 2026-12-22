@@ -209,7 +209,7 @@ Ten folders and `main.ts`. A folder may import from the ones above it in this ta
 | Old | New |
 | --- | --- |
 | `browser-tooling/cinema/` | `media/film/` |
-| `browser-tooling/qa/`, `browser-tooling/*.mts` | `qa/` |
+| `browser-tooling/qa/`, `browser-tooling/*.mts` | `qa/page/`. Code for the page is compiled with other settings than the tools in `qa/`, so it needs its own folder |
 | `changes/` | `docs/changes/` |
 | `cinema/` | `media/film/` |
 | `native/desktop/`, `tooling/native/desktop/` | `desktop/` |
@@ -220,7 +220,7 @@ Ten folders and `main.ts`. A folder may import from the ones above it in this ta
 | `tooling/qa/` | `qa/` |
 | `tooling/scripts/` | `scripts/` |
 | `tooling/tests/` | `tests/` |
-| `tooling/web/contact/test.ts` | `tests/contact-network.mts`. Two Python tests run it as `web/contact/test.js`, so change them too |
+| `tooling/web/contact/test.ts` | `tests/contact-network.mts`. The script changes the two Python tests that run it as `web/contact/test.js` |
 | `types/` | `tests/types/` |
 | `src/quays/test.ts` | Delete. Nothing uses it |
 | `.agents/`, `.github/`, `compiler/`, `deploy/`, `docs/`, `functions/`, `qa/`, `scripts/`, `tests/`, `web/`, root files | Unchanged |
@@ -407,8 +407,8 @@ The longest matching old path wins, so a named file beats its folder. File names
 | --- | --- | --- |
 | Imports in `src/` | 3,746 imports. Script rewrites them | Low, the compiler catches misses |
 | Tests and tools importing `web/…js` | 2,184 mentions in 437 `tooling/` files, 31 in `tests/`, 16 in `scripts/` | Low |
-| Python checks importing `/metro/…js` in the page | 298 mentions in 80 `qa/` files, a few in film scripts | **High.** Plain text, fails only in a browser. The script must fail on any `/x/y.js` text it cannot map |
-| `package.json`, five `tsconfig*.json` | Tools config: `rootDir` becomes `.`, include `tests`, `qa`, `scripts`, `compiler`, `desktop`. **Not tried yet**, so do this first in P2c | Medium |
+| Python checks importing `/metro/…js` in the page | 298 mentions in 80 `qa/` files, a few in film scripts | **High.** Plain text, fails only in a browser. The script stops at any `/x/y.js` text it cannot map |
+| `package.json`, five `tsconfig*.json` | Tools config: `rootDir` becomes `.`, include `tests`, `qa`, `scripts`, `compiler`, `desktop`. [Tried](#the-move-script), and the script does it | Low |
 | `.gitignore`, `qa/check_ignores.py` | Folder patterns, three probe names, then `npm run ignores:sync` | Low |
 | `qa/check_tree.py` | Allows audio only under `web/audio/`, which stays | None |
 | `qa/check_links.py` | Finds broken guide links. No change | None |
@@ -437,15 +437,37 @@ About 890 script files load before the menu. Bundling them comes after this clea
 
 ### The move script
 
-`scripts/move.py` holds the path tables and does everything again from scratch each time it runs:
+`scripts/move.py` holds the path tables. If this plan and the script differ, the script counts. It has four stages, each a pull request of its own: `small` (P2a), `sources` (P2b), `mirrors` (P2c) and `src` (P3).
 
-1. `git mv` every tracked file by the longest matching rule.
-2. Rewrite relative imports, `new URL('./…')`, `../web/…` imports, `/x/y.js` text, Python module names, guide links and path mentions.
-3. Stop on any old path it cannot explain.
+```sh
+python3 scripts/move.py apply sources                               # rename, rewrite, git add
+python3 scripts/move.py prove sources --before main --after HEAD    # then compare both builds
+```
 
-A branch that conflicts is not merged by hand. Take fresh `main`, run the script, commit. For another agent's open branch: run the script on that branch, then merge.
+It starts from the tables each time. A branch that conflicts is not merged by hand: take fresh `main`, run the stage and commit. For another agent's open branch, run the stage on that branch, commit, then merge.
 
-**Proof for a move:** build before and after. Apply the path table to the old output. Every `.js` file must then match byte for byte, and the file count must be equal. For Python, compare syntax trees after renaming modules. Then run client tests, `check_layers`, and the City checks workflow.
+It changes nothing if a new file has no place in the tables, or if code names an old path it cannot place. That includes paths in parts, like `join(root,'web','core')`, and modules named without `web/`, like `'core/spatial.js'`. The few edits no rule can make, mostly settings, are listed in `PATCHES`. Each must match exactly once.
+
+**Proof for a move.** `prove` builds both revisions in folders of their own and compares every file and every compiled module.
+
+- Outside paths, each byte must be equal. A changed path must be the one the tables give.
+- Python files must keep the same syntax tree.
+- A separate search, which does not use the rewriting rules, looks for any old path left behind.
+
+Then run the client tests, the Python tests, `check_layers` and the City checks workflow. In the trial the tests found old names that the first version of the proof missed.
+
+**Trial, 22 December 2026.** All four stages ran on a throwaway branch.
+
+| Stage | Files moved | Files rewritten | Differences |
+| --- | ---: | ---: | ---: |
+| `small` | 130 | 76 | 0 |
+| `sources` | 85 | 100 | 0 |
+| `mirrors` | 477 | 20 | 0 |
+| `src` | 854 | 1,239 | 0 |
+
+The proof compared 2,446 files and 1,354 compiled files in each stage. The finished tree builds and passes the type check. Python tests give the same result before and after: 966 pass, 185 skip and 3 need data this machine lacks. The client tests that need no city pass (1,161, with 154 skipped). Tests with a city, the browser checks, a desktop build and a bake were not run on it.
+
+**Tools settings.** With sources and output in one tree, TypeScript finds `web/x.js` before it looks through `rootDirs`, and the tools lose their types. So `types:browser` writes the declarations beside the modules in `web/`, where Git ignores them. `tsconfig.tools.json` then needs no `rootDirs`. This was tried and works.
 
 ### Shared code
 
