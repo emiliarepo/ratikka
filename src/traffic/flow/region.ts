@@ -14,6 +14,8 @@ interface Frame {
   clock:number;night:number;detail:number;mobile:boolean
   eye:{x:number;y:number;z:number};forward:Planar
   actors:readonly Mover[];trams:readonly Rail[];people:readonly Mover[];walker?:{x:number;y:number;z:number}|null
+  /** Lorries that clear snow have a detailed body nearby. */
+  clears?(a:{id:number;type?:string}):boolean
 }
 interface City {
   ground:Ground;horizon:{step:number;h:ArrayLike<number>};bounds:readonly [number,number,number,number]
@@ -68,7 +70,7 @@ export class RegionTraffic {
     b.x=x;b.y=y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=w;b.speed=speed
     this.bodies.push(b)
   }
-  advance({clock,detail,mobile,eye,forward,actors,trams,people,walker}:Frame){
+  advance({clock,detail,mobile,eye,forward,actors,trams,people,walker,clears}:Frame){
     this.scale(detail,mobile)
     this.bodies.length=0
     for(const a of actors){
@@ -91,7 +93,8 @@ export class RegionTraffic {
       }
       // Skip what lies behind the camera, as for everyone else on the street.
       if((a.x-eye.x)*forward.x+(a.z-eye.z)*forward.z<-.25*Math.sqrt(a.d)-12)continue
-      if(a.d<110*110&&a.type!=='lorry'&&a.type!=='artic')this.near.push(a)
+      a.plough=!!clears?.(a)
+      if(a.d<110*110&&(a.plough||a.type!=='lorry'&&a.type!=='artic'))this.near.push(a)
       else this.rest.push(a)
     }
   }

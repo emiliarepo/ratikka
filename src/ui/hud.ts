@@ -9,7 +9,7 @@ interface Host {
   streetPrompt?():Prompt|null
   /** Tickets. An urgent prompt replaces the usual one, and null hides both. */
   readonly tickets?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined}
-  stage:{game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
+  stage:{winter?:{prompt():{urgent:boolean;prompt:Prompt|null}|undefined},game:Session,lens:{free:unknown,bird:unknown},display:{info:{render:{calls:number}}}}
   settings:{touch:boolean,contrast:boolean,fps:boolean}
   input:{draw():void,keyFor(action:Prompt['action']):string|undefined,readonly axes:{power:number}}
   playing:boolean
@@ -138,7 +138,7 @@ export class HUD{
       if(!trip.doorOpen)duty.departing=false
       else if(drive&&this.app.input.axes.power>.1)duty.departing=true
     }
-    const ticket=this.app.tickets?.prompt()
+    const ticket=this.app.tickets?.prompt()??(m?undefined:this.app.stage.winter?.prompt())
     this.offer(ticket?.urgent?ticket.prompt:(m?metroPrompt(m,duty):surfacePrompt(g,duty,walk?this.app.streetPrompt?.():null))??ticket?.prompt??null)
     present(get('aim'),standing&&!m?.crossing)
 
