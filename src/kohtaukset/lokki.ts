@@ -28,6 +28,7 @@ export const lokki:Scene={
     })
     const draw=bird(part,'seagull',1.2)
     const buyer=new Mover(0,COUNTER,0),thief=new Mover(.05,NEXT,0)
+    let landed=false
     return ({t,dt,clock,base,player,floor,cast,say})=>{
       if(t>2)say('Yksi vanilja, kiitos. · One vanilla, please.')
       const near=player?Math.hypot(player.x-thief.x,player.z-thief.z):9
@@ -37,7 +38,7 @@ export const lokki:Scene={
       // Hop, take, land. Nobody hurries.
       const flight=t<8?0:Math.min(1,(t-8)/2.3),took=t>9
       const flying=flight>0&&flight<1
-      if(t>10.4&&!flying){
+      if(landed){
         const back=t>17.5,x=back?0:2.5,z=back?COUNTER:1.7
         if(near<2.1&&player){
           const u=thief.x-player.x,v=thief.z-player.z,d=Math.hypot(u,v)||1
@@ -65,10 +66,10 @@ export const lokki:Scene={
       if(flight<=.43&&flight>0){
         const f=smooth(flight/.43)
         x=mix(.05,.62,f);z=mix(NEXT,COUNTER+.12,f);y=1.02*f;yaw=-.1*f
-      }else if(flight>.43){
+      }else if(flight>.43&&!landed){
         const f=(flight-.43)/.57
         x=mix(.62,2.5,f);z=mix(COUNTER+.12,1.7,f);y=1.02*(1-f)+.7*Math.sin(Math.PI*f)*(1-f*.4);yaw=towards(.62,COUNTER,2.5,1.7)
-        if(!flying&&t<10.4){thief.x=2.5;thief.z=1.7;thief.yaw=yaw}
+        if(!flying){landed=true;thief.x=2.5;thief.z=1.7;thief.yaw=yaw}
       }else if(!took)peck=.3*Math.max(0,Math.sin(clock*1.3)-.6)
       const ground=floor(x,z)
       draw(base,x,ground+y,z,yaw,{fly:flying?1:0,peck,walk:!flying&&thief.speed>.1?clock:undefined,clock})

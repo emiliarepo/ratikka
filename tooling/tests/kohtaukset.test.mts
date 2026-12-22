@@ -174,6 +174,12 @@ test('the mower goes home on its own, and sooner when somebody stops it',()=>{
 test('the gull is back in the queue ahead of the customer',()=>{
   const {lines}=play(find('lokki'),15,find('lokki').length)
   assert.deepEqual(lines.map(l=>l.split(/[,.! ]/)[0]),['Yksi','Kevyttä','Seuraava','Yksi'])
+  // The bird itself, with its cone, not only its lines.
+  const g=find('lokki'),{show}=play(g,15,g.length),post=at(g,0,-.4)
+  assert.ok(shapes(show.group).some(m=>Array.from({length:m.count},(_,k)=>k*16).some(k=>{
+    const a=m.instanceMatrix.array
+    return Math.hypot(a[k+12]-post.x,a[k+14]-post.z)<.1
+  })),'the gull is not at the counter')
   // Following it around does not spoil the ending.
   const s=find('lokki'),chased=play(s,15,s.length,t=>t<20?at(s,2.4,1.6):null)
   assert.ok(chased.lines.at(-1)!.startsWith('Yksi vanilja, kiitos. Vahva'))
