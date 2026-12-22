@@ -2,7 +2,7 @@ import {openAtRest,sideOf,cabEnd} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isWork,type Stock,type WorkStock} from './stock.js'
 import {isTrain,trainLength,trains,trainStock} from './train-type.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
-import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
+import {Separation,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {Courtesy,type Courteous} from './courtesy.js'
@@ -365,7 +365,7 @@ export class Session{
   }
   get atEnd(){
     const s=this.train.s
-    return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
+    return !this.walking&&(!this.ride?.run.next||!!this.ride.run.ends)&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
   start(options:StartOptions){
     this.begin(options)
@@ -425,9 +425,10 @@ export class Session{
         const next=this.table.turns?.[key]?.to
         const cab={key,s:this.train.s}
         const adjacent=this.table.at(this.clock).find(entry=>{
-          if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry))return true
+          if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry)||
+            sameBerth(this.routes,entry,cab))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
-          if(at!=null&&Math.abs(at-this.train.s)<(route.vehicle==='sm5'?trainSpacing:spacing))return true
+          if(at!=null&&Math.abs(at-this.train.s)<spacingTo(this.routes,cab,entry))return true
           return entry.stop===0&&route.last-this.train.s<6.5&&
             (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
@@ -522,7 +523,7 @@ export class Session{
     const {offset}=this.ride
     const held=this.separation.held.get(this.controlled)
     const local=held?.local??this.clock-offset
-    const run=this.table.current?.(this.ride.run,local)??this.ride.run
+    const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
       this.key=run.key
       this.ride={key:run.key,uid:run.uid,run,offset}
@@ -571,8 +572,8 @@ export class Session{
   refresh(){
     this.beforeTraffic?.(this.clock)
     this.separation.stockFor=this.stockFor
-    const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
-      this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
+    const own=this.mode==='drive'?{uid:'own',key:this.key,s:this.train.s,speed:this.train.speed}:
+      this.parked?{uid:'own',key:this.parked.key,s:this.parked.cab.s}:null
     const traffic=this.separation.at(this.clock,own,this.displaced,this.tramRoom())
     this.traffic=traffic.map(t=>{
       const vehicle=this.scheduledVehicle(t)
@@ -654,6 +655,7 @@ export class Session{
     for(const entry of this.traffic){
       if(isWork(entry.stock)||!openAtRest(entry))continue
       const route=this.routes[entry.key]
+      if(route.passing)continue
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
@@ -672,6 +674,7 @@ export class Session{
     const p=this.pose
     let closest:Nearby|null=null
     for(const [key,route] of Object.entries(this.routes)){
+      if(route.passing)continue
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
@@ -706,7 +709,7 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||!openAtRest(entry))return false
+    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
     if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const portal=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false
@@ -849,7 +852,8 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock)
+          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
+            (car,other)=>spacingTo(this.routes,car,other))
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)

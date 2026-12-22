@@ -10,7 +10,7 @@ import {metroDirection} from '../finder/model.js'
 import type {MetroLine} from '../kartta/index.js'
 import {tracks} from '../audio/score.js'
 import {el,button,icon,write,fields,requireNode,type IconName} from './art.js'
-import {clock,clamp,mod,type Pose} from '../core/route.js'
+import {clock,clamp,lineKey,mod,type Pose} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
 import {Ground} from '../core/spatial.js'
 import {createMap} from '../kartta/index.js'
@@ -118,7 +118,7 @@ export class Pages{
     this.s=app.settings
     this.page=requireNode('page')
     this.screen=requireNode('screen')
-    this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?this.g.key:Object.keys(this.stage.routes)[0]
+    this.initialKey=Object.hasOwn(this.stage.routes,this.g.key)?lineKey(this.stage.routes,this.g.key):Object.keys(this.stage.routes)[0]
     this.form={mode:'drive',key:this.initialKey,index:0,point:null,real:true,trips:0}
     this.stock=new RollingStock(this.stage.routes,this.stage.table.turns)
     const {meta,routes,network}=this.stage
@@ -165,7 +165,7 @@ export class Pages{
     requireNode('atlas').hidden=true
     this.page.scrollTop=0
     if(type==='map'){
-      this.form.key=this.g.key
+      this.form.key=lineKey(this.stage.routes,this.g.key)
       this.finder.open(top('City map','On the move'))
     }else if(travel(type)){
       const f=this.form
@@ -181,14 +181,14 @@ export class Pages{
       }
       if(type==='ride'&&from==='pause'){
         const g=this.g,p=g.pose
-        f.key=g.key
+        f.key=lineKey(this.stage.routes,g.key)
         f.real=false
         f.time=g.clock
         const platform=g.walking?g.nearby():null
-        if(platform){f.key=platform.key;f.index=platform.index}
+        if(platform){f.key=lineKey(this.stage.routes,platform.key);f.index=platform.index}
         let distance=Infinity
         if(!platform)for(const [key,route] of Object.entries(this.stage.routes)){
-          if(!g.walking&&key!==g.key)continue
+          if(route.of||!g.walking&&key!==f.key||route.passing)continue
           for(let index=0;index<route.serviceCount-1;index++){
             const stop=route.stops[index]
             checkStop(stop)
@@ -197,7 +197,7 @@ export class Pages{
           }
         }
         if(!g.walking&&Math.abs(g.train.s-g.route.last)<distance){
-          const dirs=this.finder.directions,dir=dirs.find(d=>d.key===g.key)
+          const dirs=this.finder.directions,dir=dirs.find(d=>d.key===f.key)
           const opposite=dir&&reverse(dirs,dir)
           if(opposite){f.key=opposite.key;f.index=0}
         }
@@ -672,7 +672,7 @@ export class Pages{
       const g=this.g,m=this.app.metro?.journey
       const key=m?this.finder.directions.find(d=>d.metro?.id===m.direction&&d.line===m.train?.run.trip.line)?.key:undefined
       const line=this.finder.directions.find(d=>d.key===key)
-      Object.assign(this.form,{key:line?reverse(this.finder.directions,line)?.key??line.key:g.continuation()?.key??g.key,
+      Object.assign(this.form,{key:line?reverse(this.finder.directions,line)?.key??line.key:lineKey(this.stage.routes,g.continuation()?.key??g.key),
         index:0,point:null,real:false,
         time:m?.clock??g.clock,trips:this.finished?.shift.legs.length??0})
       this.previous='drive'
