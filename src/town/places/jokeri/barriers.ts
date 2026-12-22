@@ -11,6 +11,10 @@ function panel(value:unknown):value is Panel{
 
 const cell=(x:number)=>Math.floor(x/8)
 const key=(i:number,k:number)=>i+4096*k
+function hits(e:Edge,s:number,across:number,feet:number){
+  const q=Math.max(0,Math.min(e.length,s))
+  return feet+1.8>e.base&&feet<e.y+q*e.slope-.001&&(s-q)**2+across**2<radius**2
+}
 const halo=radius+maxStep+.001
 
 // Index the actual quads in Vallila's panels, including portal returns.
@@ -46,18 +50,12 @@ export function tunnelBarriers(paths:unknown){
       const a=x-e.x,b=z-e.z
       const along=a*e.u+b*e.v,across=a*e.v-b*e.u
       const du=dx*e.u+dz*e.v,dv=dx*e.v-dz*e.u
-      function hits(t:number){
-        const s=along+t*du,q=Math.max(0,Math.min(e.length,s))
-        const feet=y+t*dy
-        return feet+1.8>e.base&&feet<e.y+q*e.slope-.001&&
-          (s-q)**2+(across+t*dv)**2<radius**2
-      }
-      if(hits(1))return true
+      if(hits(e,along+du,across+dv,y+dy))return true
       const length2=dx*dx+dz*dz
       if(!length2)continue
-      for(const end of [0,e.length]){
-        const t=((end-along)*du-across*dv)/length2
-        if(t>0&&t<1&&hits(t))return true
+      for(let end=0;end<2;end++){
+        const t=((end*e.length-along)*du-across*dv)/length2
+        if(t>0&&t<1&&hits(e,along+t*du,across+t*dv,y+t*dy))return true
       }
     }
     return false
