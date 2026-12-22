@@ -587,7 +587,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const forward=new T.Vector3(),gl=display.getContext()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
-  const tramLamps:[number,number,number,number,number,number,number,number][]=[]
+  const tramLamps:Lamp[]=[]
   function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean){
     // Warm-white headlight pool ~19 m ahead of tram centre (~5 m past nose)
     tramLamps.push([x+tx*19,y+1.45,z+tz*19,17,beam*6.5,1,.96,.84])
@@ -956,6 +956,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
       }
       yard.lamps(tramLamps,beam,game.clock)
+      if(!menu)tramLamps.push(...scenes.lamps)
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird

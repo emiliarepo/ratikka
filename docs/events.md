@@ -30,6 +30,10 @@ These scenes have a beginning and an ending, and the cast notices you. They star
 | Myyrmäki, west side | Winter, 07–21 | A snowman with a briefcase queues for glögi. Look away for a moment. |
 | Kivistö, by the station | All year, 08–18 | A long, patient queue for free buckets. Watch who gets the last one. |
 | Rastila beach | All year, 08–21 | A swimmer in a bathrobe insists that it isn’t cold. |
+| Aviapolis, on the grass | All year, 08–21 | Three judges score a pigeon’s landings. Walk across the grass and they score you too. |
+| Leinelä, near the station | Spring to autumn, 09–19 | A robot mower with a pennant goes for a walk along the path, and its owner follows. Stand in its way to send it home. |
+| Vuosaari, by the station | Summer, 11–20 | A gull waits its turn at the ice cream cart. |
+| Rastila, on the sand | Summer, 22–01 | A Midsummer bonfire during a forest fire warning. Mind the safety distance. |
 
 ## Ticket inspectors
 
