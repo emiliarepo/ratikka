@@ -1,10 +1,15 @@
 import * as T from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalLocal,normalViewGeometry,normalize,positionGeometry,positionWorld,
+  select,sin,smoothstep,step,texture,varyingProperty,vec2,vec3} from 'three/tsl'
 import {localSurface,type Tile} from '../core/spatial.js'
+import {LitMaterial,type Light} from '../gpu/lit.js'
+import {number,steady} from '../gpu/nodes.js'
+import {openings} from '../gpu/openings.js'
 import {rockAt} from '../rock/field.js'
 import type {Season} from './atlas.js'
 
 const TUFT=6,CELL=12,REACH=46,DENSITY=120
-type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[]}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
@@ -13,16 +18,62 @@ interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;co
 const growth:Record<number,readonly [height:number,share:number]>={
   0:[.21,.62],1:[.135,1],2:[.27,.42],3:[.17,.95]
 }
-const tints=`
-  uniform sampler2D grains,rcTint;
-  uniform float t,wind,autumn,snow,rain;
-  float grain(vec2 p){return textureLod(grains,p/256.,0.).x;}
-`
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+interface Shared {grains:{value:T.Texture};rcTint:{value:T.Texture};t:F;wind:F;autumn:F;rain:F;sunDir:V3}
+/** Written by the vertex shader and read for each pixel: the colour, and the height along the blade. */
+const colour=varyingProperty('vec3','bladeColour'),tip=varyingProperty('float','bladeTip')
+
+function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
+  const at=(map:T.Texture,uv:V2)=>(texture(map,uv) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
+  const grain=(p:V2)=>at(grains.value,p.div(256)).x,one=float(1)
+  return Fn(()=>{
+    const root=attribute<'vec4'>('root','vec4'),kind=attribute<'vec2'>('kind','vec2'),shape=positionGeometry
+    const strand=shape.z,up=shape.y
+    const own=fract(root.w.mul(13.7).add(strand.mul(.618))).toVar(),pick=fract(own.mul(7.31)).toVar(),turn=own.mul(39.7).toVar()
+    const across=vec2(cos(turn),sin(turn)).toVar(),away=distance(root.xyz,cameraPosition).toVar()
+    const calm=smoothstep(5,24,away).toVar(),level=one.sub(calm.mul(.8)).mul(.42).toVar()
+    normalLocal.assign(normalize(vec3(across.y.negate().mul(level),1,across.x.mul(level))))
+    const swirl=strand.mul(2.4).add(root.w.mul(50)).toVar()
+    const p=root.xz.add(vec2(cos(swirl),sin(swirl)).mul(strand).mul(.024)).toVar()
+    // Lose the outer strands of a tuft first.
+    const last=select(strand.lessThan(.5),1e4,select(strand.lessThan(2.5),26,13)).toVar()
+    const spare=one.sub(smoothstep(last.mul(.62),last,away.add(pick.mul(2))))
+    const kept=one.sub(smoothstep(REACH*.42,REACH-4,away.add(pick.mul(9)))).mul(spare).toVar()
+    const lush=smoothstep(.3,.72,grain(p.mul(1.7)).mul(.6).add(grain(p.mul(.43)).mul(.4)))
+    const tall=kind.x.mul(fract(own.mul(3.17)).mul(.75).add(.45)).mul(lush.mul(.95).add(.62)).mul(kept).toVar()
+    // A blade never gets thinner than its pixel. Far rows stay calm.
+    const breadth=max(pick.mul(.0045).add(.0045),away.mul(pixel).mul(.7)).mul(step(.001,kept))
+    const gust=vec2(t.mul(1.15).mul(max(.3,wind)),t.mul(.42)).toVar()
+    const sway=grain(p.mul(.55).sub(gust.mul(1.9))).sub(.5).mul(1.3).add(grain(p.mul(2.6).sub(gust.mul(4.6))).sub(.5).mul(.6))
+    const lean=vec2(across.y.negate(),across.x).mul(fract(own.mul(11.3)).mul(.5).add(.18)).add(vec2(.85,.5).mul(sway).mul(wind).mul(1.25))
+    const bend=up.mul(up).toVar(),out=across.mul(shape.x).mul(breadth).add(lean.mul(bend).mul(tall)).toVar()
+
+    const base=at(rcTint.value,vec2(kind.y.add(.5).div(32),.5)).rgb.toVar()
+    const patina=grain(p.mul(.293)).toVar(),stain=grain(p.mul(.049)).mul(.5).add(patina.mul(.5)).toVar(),m=grain(p.mul(.71)).toVar()
+    base.assign(select(kind.y.lessThan(.5),base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)),
+      mix(base.mul(vec3(.77,.84,.71)),base.mul(vec3(1.33,1.15,.88)),stain).mul(mix(.80,1.17,m))))
+    const beyond=smoothstep(6,20,away).toVar()
+    const dry=smoothstep(.35,.76,m.mul(.48).add(patina.mul(.32)).add(mix(pick,.5,beyond).mul(.20)))
+    base.mulAssign(mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry))
+    // Some straw, and fresher tips.
+    base.assign(mix(base,vec3(.36,.31,.15),step(.93,fract(own.mul(23.9))).mul(.55).mul(one.sub(beyond))))
+    base.assign(mix(base,base.mul(vec3(1.55,.88,.68)),autumn))
+    const top=smoothstep(0,1,up).toVar()
+    // Far blades are finer than a pixel. Bring them to one shade so
+    // they do not sparkle as the tram moves.
+    const shade=mix(mix(.42,1.45,top).mul(fract(own.mul(17.7)).mul(.42).add(.80)),1.02,calm.mul(.85))
+    colour.assign(base.mul(shade).mul(one.sub(rain.mul(.18))))
+    tip.assign(top)
+    return vec3(p.x.add(out.x),root.y.add(up.mul(tall).mul(one.sub(bend.mul(.22)))).sub(.012),p.y.add(out.y))
+  })()
+}
 
 // Short grass around the eye on Ultra. Every blade stands on the compiled
 // ground. Cells are filled a few at a time as the eye moves and take their
 // colour from the same swatches and noise as the turf below them.
-export function createBlades(shared:Uniforms,routes:Record<string,unknown>,opening:(x:number,z:number)=>string){
+export function createBlades(shared:Shared,routes:Record<string,unknown>,opening:(x:number,z:number)=>string){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -33,74 +84,27 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
     index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
   }
-  const materials=new Map<string,T.MeshLambertMaterial>()
-  const pixel={value:.001}
+  const materials=new Map<string,LitMaterial>()
+  const pixel=number(.001),position=bladePosition(shared,pixel),mask=openings()
+  // Thin leaves glow when the sun is behind them.
+  const glow=({directDiffuse}:Light)=>{
+    const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
+    directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
+  }
   let rails:Map<string,number[]>|undefined
 
   function material(cut:string){
     let mat=materials.get(cut)
     if(mat)return mat
-    mat=new T.MeshLambertMaterial({side:T.DoubleSide})
-    mat.customProgramCacheKey=()=>'grass-blades-2'+cut
-    mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,shared,{bladePixel:pixel})
-      shader.vertexShader=`
-        attribute vec4 root; attribute vec2 kind;
-        varying vec3 worldPos; varying vec4 bladeColour;
-        uniform float bladePixel;
-      `+tints+shader.vertexShader.replace('#include <beginnormal_vertex>',`
-        float strand=position.z,own=fract(root.w*13.7+strand*.618);
-        float pick=fract(own*7.31),turnBy=own*39.7;
-        vec2 across=vec2(cos(turnBy),sin(turnBy));
-        float level=.42*(1.-.8*smoothstep(5.,24.,distance(root.xyz,cameraPosition)));
-        vec3 objectNormal=normalize(vec3(-across.y*level,1.,across.x*level));
-      `).replace('#include <begin_vertex>',`
-        vec3 foot=root.xyz;
-        float away=distance(foot,cameraPosition);
-        foot.xz+=strand*.024*vec2(cos(strand*2.4+root.w*50.),sin(strand*2.4+root.w*50.));
-        // Lose the outer strands of a tuft first.
-        float last=strand<.5?1.e4:strand<2.5?26.:13.;
-        float spare=1.-smoothstep(last*.62,last,away+pick*2.);
-        float keep=1.-smoothstep(${REACH*.42},${REACH-4}.,away+pick*9.);
-        float tall=kind.x*(.45+.75*fract(own*3.17))*(.62+.95*smoothstep(.3,.72,grain(foot.xz*1.7)*.6+grain(foot.xz*.43)*.4))*keep*spare;
-        float up=position.y;
-        // A blade never gets thinner than its pixel. Far rows stay calm.
-        float breadth=max(.0045+.0045*pick,away*bladePixel*.7)*step(.001,keep*spare);
-        vec2 gust=vec2(t*1.15*max(.3,wind),t*.42);
-        float sway=(grain(foot.xz*.55-gust*1.9)-.5)*1.3+(grain(foot.xz*2.6-gust*4.6)-.5)*.6;
-        vec2 lean=vec2(-across.y,across.x)*(.18+.5*fract(own*11.3))+vec2(.85,.5)*sway*wind*1.25;
-        float bend=up*up;
-        vec3 transformed=foot+vec3(across.x*position.x*breadth+lean.x*bend*tall,up*tall*(1.-.22*bend)-.012,across.y*position.x*breadth+lean.y*bend*tall);
-        worldPos=transformed;
-        vec2 p=foot.xz;
-        vec3 base=texture2D(rcTint,vec2((kind.y+.5)/32.,.5)).rgb;
-        float patina=grain(p*.293),scatter=grain(p*.049),m=grain(p*.71);
-        float stain=scatter*.5+patina*.5;
-        base=kind.y<.5?base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain):
-          mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain)*mix(.80,1.17,m);
-        float dry=smoothstep(.35,.76,m*.48+patina*.32+mix(pick,.5,smoothstep(6.,20.,away))*.20);
-        base*=mix(vec3(.80,.95,.92),vec3(1.12,1.04,.80),dry);
-        // Some straw, and fresher tips.
-        base=mix(base,vec3(.36,.31,.15),step(.93,fract(own*23.9))*.55*(1.-smoothstep(6.,20.,away)));
-        base=mix(base,base*vec3(1.55,.88,.68),autumn);
-        float tip=smoothstep(0.,1.,up);
-        // Far blades are finer than a pixel. Bring them to one shade so
-        // they do not sparkle as the tram moves.
-        float calm=smoothstep(5.,24.,away);
-        float shade=mix(mix(.42,1.45,tip)*(.80+.42*fract(own*17.7)),1.02,calm*.85);
-        bladeColour=vec4(base*shade*(1.-.18*rain),tip);
-      `)
-      shader.fragmentShader='varying vec3 worldPos; varying vec4 bladeColour; uniform vec3 sunDir;\n'+
-        shader.fragmentShader.replace('#include <color_fragment>',cut+'diffuseColor.rgb=bladeColour.rgb;')
-          // Both faces of a leaf see the same light, and thin leaves glow
-          // when the sun is behind them.
-          .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;')
-          .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-            float behind=max(0.,dot(normalize(worldPos-cameraPosition),sunDir));
-            reflectedLight.directDiffuse*=1.+bladeColour.w*vec3(1.1,1.25,.45)*behind*behind*1.5;`)
-    }
+    mat=new LitMaterial(glow)
+    mat.side=T.DoubleSide
+    mat.positionNode=position
+    // Both faces of a leaf see the same light.
+    mat.normalNode=normalViewGeometry
+    mat.colorNode=colour
+    mat.maskNode=mask(cut)
     materials.set(cut,mat)
-    return mat
+    return steady(mat)
   }
 
   // Track centres in coarse buckets. Mown turf stays below the railheads.
@@ -153,7 +157,7 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
-    // The shader makes its own normals. Without this attribute Three shades flat.
+    // The shader makes its own normals. Three still asks for this attribute.
     g.setAttribute('normal',new T.BufferAttribute(new Float32Array(shape.length),3))
     g.setIndex(index)
     g.setAttribute('root',new T.InstancedBufferAttribute(root.slice(0,n*4),4))
