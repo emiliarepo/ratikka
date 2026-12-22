@@ -25,7 +25,7 @@ const PLAYER=98231,HOLD=1.6,PORTRAIT=2.6
 const tints:Record<Softness,number>={sea:0xcfe6ee,hedge:0x4d7038,snow:0xf4f8fb,leaves:0xc9772c,grass:0x7f9a45}
 const quarter=Math.PI/2
 
-function art(part:ReturnType<typeof batches>['part']){
+export function art(part:ReturnType<typeof batches>['part']){
   const heap=part(1,({ball})=>{
     ball(0xffffff,0,.12,0,1.7,.5,1.55)
     for(let i=0;i<9;i++){
