@@ -184,12 +184,13 @@ def horizon(raw, city, cells, live, kept):
 
 
 def rails(raw, work, ring, pbf, terrain):
-    """Run the two railway compilers. Returns the city and the folder with newer files."""
+    """Run the railway compilers. Returns the city and the folder with newer files."""
     def run(module, *args):
         subprocess.run([sys.executable, '-m', 'compiler.'+module, *map(str, args)], cwd=ROOT, check=True)
     run('ring_city', raw, work/'ring', ring, pbf, '--terrain', terrain, '--loop')
     run('regional_rail', pbf, work/'ring', work/'rail/paths.rc', '--beds', '--ground', raw)
     run('under_tracks', work/'rail/paths.rc')
+    run('over_tracks', pbf, work/'ring', work/'rail')
     return work/'ring', work/'rail'
 
 
