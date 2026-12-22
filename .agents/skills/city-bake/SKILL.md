@@ -1,0 +1,38 @@
+---
+name: city-bake
+description: Rebuild RATIKKA city data, compare it with the published city, get the owner's approval and publish it. Use for compiler or source data changes, new map data, and any change to deploy/city.sha256.
+---
+
+# Rebuild and publish the city
+
+The published city is immutable and players depend on it. **Never upload or change `deploy/*.sha256` until the owner has seen before and after pictures and approved this exact digest.** Approval of an earlier city or of the idea does not count.
+
+## 1. Try a few tiles
+
+Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_OUT` to a new folder in your worktree. Never write into `web/city`, a stage folder or another agent's bake. Prefer a rule that fixes the whole city over a patch for one place, and include ordinary tiles that must stay the same.
+
+## 2. Bake everything
+
+1. Merge every compiler change that should ship. A second full bake costs more than waiting for one.
+2. Refresh sources only when needed. Check for silently cut downloads and record hashes in [the source inventory](../../../docs/sources.md).
+3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, single-threaded BLAS and one bake at a time. Watch memory.
+4. Build the extras with `scripts/isolated_extras.py`, then run `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`.
+
+## 3. Compare
+
+- Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
+- Compare file count, total size and the largest tiles. A bigger city slows phones.
+- Take [matching pictures](../visual-check/SKILL.md) of the places you meant to fix, every Metro entrance, line 12 both ways and a few untouched streets.
+
+## 4. Package
+
+`scripts/city_release_v3.py` accepts one known city. For a new one, update its `CANDIDATE`, and its cell and supplement counts or producer if they changed, in a reviewed commit. Then package and check without uploading, as [the web edition guide](../../../docs/web-edition.md) describes. Run the flicker checks there and the [combined check](../check-changes/SKILL.md) on the new stage.
+
+Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/horizon-stream.ts`. Without it the ground waits for the whole skyline file. The client that understands the new data must be live before or together with the city, and must still load the old one.
+
+## 5. Ask, then publish
+
+1. Show the owner the picture sheets, the size change, known remaining defects and the digest. Wait for a clear yes.
+2. Upload that digest following the web edition guide. Credentials stay in the Keychain. The upload can be resumed, and never replaces existing files.
+3. Open a pull request that changes both files in `deploy/` together, wait for its checks and merge it.
+4. Check the live site, one late tile and an already open tab. To roll back, revert the pull request. Keep every published city in R2.
