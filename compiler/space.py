@@ -13,6 +13,7 @@ from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, 
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
                      CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
                      DECKING,main_surface,width)
+from .paving import fill_grates
 from .terrain import VERTICES, stencil
 
 
@@ -242,6 +243,7 @@ class Space:
         from .yard import exclude
         exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
+        city.counts['empty_grates'] = fill_grates(city.surfaces, self.greens)
         self.place_furniture()
         self.traffic()
 
