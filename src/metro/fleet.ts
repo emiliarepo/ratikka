@@ -29,8 +29,9 @@ interface Making {
 // Trains are on screen within SHOWN metres, and are made from SOON metres. A train this side of ABRUPT that has
 // no model at all is made on the spot, and so is the detail of one that has come within CLOSE.
 const SHOWN=310,SOON=450,ABRUPT=200,CLOSE=25
-// Detailed within DETAIL metres until DETAIL_END, and made from DETAIL_SOON.
-const DETAIL=86,DETAIL_END=96,DETAIL_SOON=130
+// Detailed within DETAIL metres until DETAIL_END. The making starts LEAD metres before, or as far off as the train
+// comes in FRAMES frames when time runs fast.
+const DETAIL=86,DETAIL_END=96,LEAD=44,FRAMES=25
 
 /** `pace` is how many milliseconds of a frame may go to making trains that are still on their way. */
 export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=3){
@@ -88,7 +89,9 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const prior=cars.get(id)
         const near=player||span<(prior?.near?DETAIL_END:DETAIL)
         const right=prior?.near===near&&prior.model.geometry.stock===stock
-        const soon=right&&!near&&span<DETAIL_SOON&&(makings.has(id)||span<prior.span)
+        const closing=prior?prior.span-span:0
+        const soon=right&&!near&&(makings.has(id)?closing>=0||span<DETAIL+LEAD:
+          closing>0&&span<DETAIL+Math.max(LEAD,FRAMES*closing))
         let car=prior
         if(!right||soon){
           const detail=near||soon
