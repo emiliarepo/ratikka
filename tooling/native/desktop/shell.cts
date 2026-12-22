@@ -21,6 +21,8 @@ const root = 'ratikka://app/'
 const index = root + 'index.html'
 const credits = root + 'data.html'
 const links = ['https://github.com/emiliarepo/ratikka', 'https://tramdle.emiliarepo.dev/']
+// The only outside address the game may ask: today's weather in Helsinki.
+const weather = 'https://opendata.fmi.fi/wfs?'
 const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
@@ -63,7 +65,7 @@ export async function start(test = false) {
   const ses = session.defaultSession
   ses.protocol.handle('ratikka', serve)
   ses.webRequest.onBeforeRequest(({url}, done) => {
-    done({cancel: !local(url) && url !== root + 'update.json' && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
+    done({cancel: (test || !url.startsWith(weather)) && !local(url) && url !== root + 'update.json' && !url.startsWith('blob:' + root) && !url.startsWith('data:')})
   })
   const permit = (wc:WebContents|null, permission:string) => (permission === 'pointerLock' || permission === 'fullscreen') && !!wc &&
     [index, index + '?qa'].includes(wc.getURL())

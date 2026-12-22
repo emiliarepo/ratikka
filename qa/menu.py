@@ -48,7 +48,7 @@ def check(browser, engine, url):
             assert opener.evaluate('el=>el===document.activeElement')
     find('#journeys [data-do=ride]').tap()
     assert find('#route-dir').evaluate('el=>el.value')=='12-0'
-    assert find('[data-setting=real]').is_checked()
+    assert not find('[data-setting=real]').is_checked()
     assert find('#day').input_value() == '0'
     find('#station').select_option('2')
     departure=find('.departure').inner_text()

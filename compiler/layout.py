@@ -8,7 +8,7 @@ import shapely as sh
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring
 
-from .geo import (BOUND, CACHE, T, Feature, Layer, area_only, digest, osm, parts,
+from .geo import (BOUND, CACHE, T, X0, Z0, Feature, Layer, area_only, digest, osm, parts,
                   points_at, read, registry, xz)
 from .building_heights import building_height, estimates
 from .rail import SETTING

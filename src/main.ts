@@ -4,6 +4,9 @@ import {Bird} from './lento/index.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './view/stage.js'
 import {other,isSessionSave,type Session,type SessionSave} from './core/session.js'
 import {releaseGraphics} from './view/recovery.js'
+import {createTrace,describe} from './core/trace.js'
+import {heldBy} from './view/held.js'
+import {releases} from './ui/releases.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
@@ -16,6 +19,7 @@ import {HUD} from './ui/hud.js'
 import {Score,type ScoreSettings} from './audio/score.js'
 import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
+import {Today} from './core/helsinki.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -26,16 +30,19 @@ type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
   effects:number; contrast:boolean; fps:boolean; appearance:Appearance
+  /** Season and weather follow Helsinki until the player picks their own. */
+  live:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
   if(typeof value==='boolean')for(const key of flags)if(name===key){out[key]=value;return true}
   if(finite(value))for(const key of sizes)if(name===key){out[key]=value;return true}
+  if(name==='time'&&(value===null||finite(value)&&value>=0&&value<7*86400)){out.time=value;return true}
   if(name==='quality'&&(value===0||value===1||value===2)){out.quality=value;return true}
   if(name==='season'&&(value==='spring'||value==='summer'||value==='autumn'||value==='winter')){out.season=value;return true}
   if(name==='weather'&&(value==='clear'||value==='clouds'||value==='overcast'||value==='mist'||value==='rain'||value==='snow')){out.weather=value;return true}
@@ -47,21 +54,33 @@ declare global {
 }
 const message=(error:unknown)=>error instanceof Error?error.message:String(error)
 
+const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+// Checks need the same sky on every run.
+const qa=(local||desktop)&&new URLSearchParams(location.search).has('qa')
 const coarse=matchMedia('(pointer:coarse)').matches
 const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system'
+  touch:coarse,fps:false,season:'summer',weather:'clouds',time:null,live:!qa,appearance:'system'
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
 const settings={...defaults}
 const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
+const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
 if(coarse&&strain.crashes)graphics.ease()
 const savedPreferences=getItem('preferences')
-if(record(savedPreferences))for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+if(record(savedPreferences)){
+  for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
+  // Older editions saved every setting together. Anything but their defaults
+  // was picked by the player, so it stays.
+  if(!('live' in savedPreferences)&&(settings.season!==defaults.season||settings.weather!==defaults.weather))settings.live=false
+}
+const today=new Today()
+const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
+followToday()
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
@@ -69,6 +88,8 @@ const fallbackTramSlot='session-rail-unavailable-tram'
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
+  trace.step('error: '+message(e).slice(0,160))
+  trace.end('error')
   failure(e)
 }
 
@@ -77,6 +98,7 @@ export class Player{
   stage:Stage
   game:Session
   settings:Settings
+  readonly lastSession=trace.previous&&describe(trace.previous)
   score:Score
   unlockAudio:()=>void
   input:Controls
@@ -92,6 +114,8 @@ export class Player{
   motionPaused:boolean
   last:number
   nextSave:number
+  private marks:number[]=[]
+  private riding=0
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -101,6 +125,7 @@ export class Player{
   private subway?:MetroClient
   private connecting?:Promise<void>
   private metroFailed:boolean
+  readonly today=today
   get metro(){return this.subway?.world}
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
@@ -201,6 +226,7 @@ export class Player{
       e.preventDefault()
       if(this.interrupted)return
       this.interrupted=true
+      trace.step('graphics context lost')
       if(coarse)graphics.ease()
       this.metro?.silence()
       releaseGraphics(stage.scene)
@@ -217,6 +243,7 @@ export class Player{
       clearTimeout(this.recoveryTimer)
       get('recovery').hidden=get('retry').hidden=true
       this.interrupted=false
+      trace.step('graphics context restored')
       this.last=0
       this.stale=true
       stage.resize()
@@ -293,6 +320,12 @@ export class Player{
     // Ultra draws High's city and spends more on light, shadows and reflections.
     if(name==='quality'){settings.ultra=value===3;if(settings.ultra)value=2}
     if(!preference(settings,name,value))return
+    if(name==='season'||name==='weather')settings.live=false
+    if(name==='live'&&settings.live){
+      settings.time=null
+      followToday()
+      void this.askWeather()
+    }
     graphics.choose(name)
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
@@ -302,6 +335,15 @@ export class Player{
     }
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
+    this.stale=true
+    this.title.update()
+  }
+  /** A new sky appears on the title or while a trip loads, never in the middle of one. */
+  async askWeather(){
+    if(!settings.live)return
+    await today.refresh()
+    if(this.playing)return
+    followToday()
     this.stale=true
     this.title.update()
   }
@@ -319,6 +361,7 @@ export class Player{
     this.hud.refresh()
     this.last=0
     this.stale=true
+    void this.askWeather()
   }
   play(keepWalking=false){
     if(!keepWalking)this.input.clear()
@@ -376,6 +419,7 @@ export class Player{
   }
   async start(options:Start){
     if(this.loading)return
+    void this.askWeather()
     const former=this.game.mode
     const home=options.mode==='menu'
     this.save()
@@ -390,6 +434,7 @@ export class Player{
     // Block further checkpoints until the destination is ready.
     const label=({drive:options.mode==='drive'&&this.stage.routes[options.key]?.vehicle==='sm5'?'Preparing train':'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
     let started=false
+    this.note(home?'menu asked for':'start '+options.mode+' '+options.key+' stop '+(options.index??'-'),false)
     await this.loadJourney(label,async()=>{
       if(this.metro)this.subway?.end()
       this.playing=false
@@ -406,12 +451,12 @@ export class Player{
           tell('This save uses a different Metro timetable. Your save is unchanged.',4800)
           return
         }
-        await this.stage.prepare(options,n=>progress(.1+.78*n))
+        await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
         await nextPaint()
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true}
+        else {this.play();started=true;this.note('under way');this.riding=0;this.marks=[2,5,15,30,60,180,600]}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -545,6 +590,16 @@ export class Player{
     this.hud.refresh()
     this.save()
   }
+  /** Record what is about to happen, and with `weigh` what the scene now holds. */
+  note(step:string,weigh=true){
+    const {display,scene,city}=this.stage,size=display.domElement
+    if(!weigh)return trace.step(step)
+    const {mesh,picture}=heldBy(scene),{geometries,textures}=display.info.memory
+    trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
+      'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
+      scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,scale:settings.resolution,
+      shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics})
+  }
   private checkpoint(now:number){
     if(now<=this.nextSave)return
     this.save()
@@ -574,6 +629,7 @@ export class Player{
     }
     if(!this.loading){
       if(this.playing){
+        if(this.marks.length&&(this.riding+=dt)>=this.marks[0])this.note(this.marks.shift()+' s into the journey')
         const input=this.input.sample(dt),m=this.metro?.journey
         if(m)this.subway?.frame(now,dt,input)
         else{
@@ -599,8 +655,13 @@ export class Player{
 
 async function boot(){
   strain.foreground(!document.hidden)
-  document.addEventListener('visibilitychange',()=>strain.foreground(!document.hidden))
-  window.addEventListener('pagehide',()=>strain.foreground(false))
+  document.addEventListener('visibilitychange',()=>{
+    strain.foreground(!document.hidden)
+    trace.end(document.hidden?'background':'open')
+  })
+  window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
+  trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+    'starts cut short':strain.crashes})
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -608,22 +669,34 @@ async function boot(){
   const lost=(event:Event)=>{
     event.preventDefault()
     halted=true
+    trace.step('graphics lost while loading')
+    trace.end('graphics lost')
     if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
     strain.fail()
     location.reload()
   }
   canvas.addEventListener('webglcontextlost',lost)
   document.documentElement.classList.toggle('reduce',settings.reduced)
+  let travelling=()=>false
   loading('Preparing Helsinki',true)
-  const stage=await makeStage(canvas,graphics.view,progress,wholeMapNativeStreetRelease)
+  if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
+  // Every tenth of the bar is enough to tell the loading stages apart.
+  let tenth=-1
+  const load=(share:number)=>{
+    if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
+    progress(share)
+  }
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
   const player=new Player(stage)
-  if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
+  travelling=()=>player.playing
+  if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
   reveal()
+  player.note('menu')
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
