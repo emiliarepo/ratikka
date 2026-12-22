@@ -75,7 +75,7 @@ function abrupt(plan:Plan){
     else cells.set(k,[{track,i}])
   }
   for(const track of plan.tracks)for(const head of [true,false]){
-    if(plan.joints.some(j=>j.toe&&j.branch===track&&j.turn>0===head))continue
+    if(plan.joints.some(j=>j.toe&&j.branch===track&&j.shape.turn>0===head))continue
     const length=track.s.at(-1)!,p=track.p.at(head?0:-1)!,back=poseAt(track,head?Math.min(6,length):Math.max(0,length-6))
     const n=Math.hypot(p[0]-back.x,p[2]-back.z)||1,dx=(p[0]-back.x)/n,dz=(p[2]-back.z)/n
     for(const ox of [-32,0,32])for(const oz of [-32,0,32])for(const {track:other,i} of cells.get(cell(p[0]+ox,p[2]+oz))??[]){
@@ -97,22 +97,22 @@ for(const hand of [-1,1])for(const way of [-1,1])test(`a branch to the ${hand*wa
   assert.deepEqual(abrupt(plan),[])
   const [joint]=plan.joints
   assert.equal(joint.main.p.length<25,true)
-  assert.ok(joint.toe&&joint.samples.every((row,i)=>!i||Math.abs(row.y)>=Math.abs(joint.samples[i-1].y)-1e-6))
+  assert.ok(joint.toe&&joint.shape.samples.every((row,i)=>!i||Math.abs(row.y)>=Math.abs(joint.shape.samples[i-1].y)-1e-6))
   // The curve leaves the straight track without a kink and no sharper than a yard switch.
-  const s=(u:number)=>joint.turn>0?u:joint.branch.s.at(-1)!-u
+  const s=(u:number)=>joint.shape.turn>0?u:joint.branch.s.at(-1)!-u
   const angle=(u:number)=>{const p=poseAt(joint.branch,s(u));return Math.asin(Math.min(1,Math.abs(p.tx)/Math.hypot(p.tx,p.tz)))}
   assert.ok(angle(.5)<.01,String(angle(.5)))
   for(let u=4;u<40;u+=2)assert.ok(Math.abs(angle(u+2)-angle(u-2))/4<1/180,'radius at '+u)
   // Both ways through are open, apart from the blade that is set for the main track.
-  const quads=heads(plan,0,0,400),toe=joint.samples[0].main
+  const quads=heads(plan,0,0,400),toe=joint.shape.samples[0].main
   assert.deepEqual(blocked(quads,joint.main,1,joint.main.s.at(-1)!-1),[])
   const length=joint.branch.s.at(-1)!
-  assert.deepEqual(joint.turn>0?blocked(quads,joint.branch,9,length-1):blocked(quads,joint.branch,1,length-9),[])
+  assert.deepEqual(joint.shape.turn>0?blocked(quads,joint.branch,9,length-1):blocked(quads,joint.branch,1,length-9),[])
   assert.ok(gap(quads,joint.main,1,joint.main.s.at(-1)!-1)<1.2)
   assert.ok(gap(quads,joint.branch,1,length-1)<1.2)
   assert.ok(toe>0)
   // One set of long sleepers carries both tracks until they part.
-  const middle=joint.samples.find(row=>Math.abs(row.y)>1.4)!
+  const middle=joint.shape.samples.find(row=>Math.abs(row.y)>1.4)!
   assert.equal(sleeperAt(joint.branch,middle.branch),null)
   const tie=sleeperAt(joint.main,middle.main)!
   assert.ok(tie.long&&tie.hi-tie.lo>3.9&&tie.hi-tie.lo<4.2)
@@ -144,7 +144,7 @@ test('a double crossover has four switches and a crossing between them',()=>{
   for(const main of new Set(plan.joints.filter(j=>j.toe).map(j=>j.main)))assert.deepEqual(blocked(quads,main,1,239),[])
   const cross=plan.joints.find(j=>!j.toe)!
   for(const [track,on] of [[cross.main,'main'],[cross.branch,'branch']] as const){
-    const s=cross.samples.find(row=>Math.abs(row.y)<.2)![on]
+    const s=cross.shape.samples.find(row=>Math.abs(row.y)<.2)![on]
     assert.deepEqual(blocked(quads,track,s-6,s+6),[])
     assert.ok(gap(quads,track,s-6,s+6)<1.3)
   }

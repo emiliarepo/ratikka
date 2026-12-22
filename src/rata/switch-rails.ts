@@ -12,7 +12,7 @@ export function drawJoint(joint:Joint,m:Batch){
     // Blades and points lie against another rail, so only their running side shows.
     for(const [u,v] of dull?[[l,l1],[r,r1]]:[[l,l1]])m.quad(xyz(a,u),xyz(a,u,FOOT),xyz(b,v,FOOT),xyz(b,v),iron)
   }
-  const p=joint.machine
+  const p=joint.shape.machine
   if(!p)return
   m.beam(xyz(p,-1.75,-.11,.3),xyz(p,.7,-.11,.3),.05,.04,iron)
   m.axis(p,-1.95,-.05,.3,.42,.25,.68,0x3e4543)
