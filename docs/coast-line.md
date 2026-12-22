@@ -176,7 +176,7 @@ In the whole city the steepest main track goes from 3.52% to 1.28%. The decks ag
 
 ### Tunnels
 
-`regional_rail` lays a track through a tunnel when a train route in OpenStreetMap uses it. Freight tunnels stay out. Tracks side by side share one bore: `rata.tunnels` holds its middle line and half its width, 4 m past the outer track. The client draws it with the airport tunnel's lining, opens the ground at both mouths and hides the hill for a camera inside. The first is the tunnel west of Espoo, 105 m long.
+`regional_rail` lays a track through a tunnel when a train route in OpenStreetMap uses it. Freight tunnels stay out. Tracks side by side share one bore: `rata.tunnels` holds its middle line and half its width, 4 m past the outer track. The client draws it with the airport tunnel's lining, opens the ground at both mouths and hides the hill for a camera inside. The first is the tunnel west of Espoo, 105 m long. `rail_tunnels` adds those on the I and P route that have no station model, such as the 76 m tunnel under the coast tracks at Huopalahti. It keeps the hill over them when the railway corridor is cut.
 
 A track under a building, like the one through the station hall at Espoo, is an ordinary track. `raise_halls` lifts every building a passenger track runs through to 6.2 m above the rails and removes its walls below. The bake only guesses such a building's height from its storeys. Ten buildings change, among them the hall at Espoo.
 

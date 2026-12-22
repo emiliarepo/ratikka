@@ -6,7 +6,7 @@ from shapely.ops import substring
 
 from .regional_rail import bores
 
-EARTH = 7.6  # Ground above the railhead over a tunnel, just clear of its vault
+EARTH = 8  # Ground above the railhead over a tunnel. A sloping track must stay clear of the mouth's cut
 FACE = 1.5  # The raised ground starts this far behind the mouth
 
 
