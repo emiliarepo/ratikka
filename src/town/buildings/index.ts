@@ -14,6 +14,7 @@ import type {Ring} from './solid/outline.js'
 import type {PitchedRoof} from './solid/pitched.js'
 import {createFacade,FacadeMaterial} from './facade.js'
 import type {Sky,SkyUniforms} from '../../render/weather.js'
+import {window,type ShopLight} from '../../render/optics/lamps.js'
 
 interface Building extends BuildingFinish,Finish {
   rings?:unknown
@@ -575,6 +576,29 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
   return {walls,storey,levels}
 }
 
+/** The light of each shop on the pavement in front. A shop has three bays, as the
+ * shader draws them, and shuts at the hour that `chance` gives it there. */
+function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:ReturnType<typeof layout>,atlas:readonly number[],chance:(x:number,y:number)=>number,out:ShopLight[]){
+  if(![5,6,7,9,11].includes(typ))return
+  const seed=b.seed%251
+  for(const p of new Set(faces.map(f=>f.plane))){
+    if(!p||p.finish!==0||p.spans<2||!p.offset||Math.abs(p.ny)>.05)continue
+    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx,pitch=(p.hi-p.lo)/p.spans
+    for(let shop=0;shop*3<p.spans;shop++){
+      let panes=0,middle=0
+      for(let i=shop*3;i<Math.min(p.spans,shop*3+3);i++){
+        const cell=(p.offset+i*levels)*4
+        if(!atlas[cell]||atlas[cell+3]===85)continue
+        panes++
+        middle+=p.lo+(i+.5)*pitch
+      }
+      if(!panes)continue
+      const y=b.base+storey*.76,u=middle/panes,d=p.distance*.01-y*p.ny
+      out.push([window(cx+(u*p.nz-d*p.dz)/det,y,cz+(d*p.dx-u*p.nx)/det,p.nx/run,p.nz/run,panes*pitch,chance(shop+seed,93)),chance(shop+seed,91)])
+    }
+  }
+}
+
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
@@ -665,6 +689,35 @@ function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Buil
   })
 }
 
+/** How high the houses of a tile stand, in 48 by 48 squares of 4 m. */
+function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,north:number){
+  const heights=new Float32Array(48*48).fill(-99),row=[0,0,0],col=[0,0,0]
+  for(let i=0;i<count;i+=3){
+    if(norm[i*3+1]<.3)continue
+    let top=-Infinity
+    for(let k=0;k<3;k++){
+      const o=(i+k)*3
+      col[k]=(pos[o]-west)/4-.5
+      row[k]=(pos[o+2]-north)/4-.5
+      top=Math.max(top,pos[o+1])
+    }
+    const [ax,bx,cx]=col,[az,bz,cz]=row,area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)
+    if(!area)continue
+    for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)));z<=Math.min(47,Math.max(az,bz,cz));z++)
+      for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=Math.min(47,Math.max(ax,bx,cx));x++){
+        const u=((x-ax)*(cz-az)-(cx-ax)*(z-az))/area,v=((bx-ax)*(z-az)-(x-ax)*(bz-az))/area
+        if(u>=0&&v>=0&&u+v<=1)heights[z*48+x]=Math.max(heights[z*48+x],top)
+      }
+  }
+  return heights
+}
+
+// Reads the same grains as the hash of the facade shader.
+const chanceOf=(grains:T.Texture|undefined)=>{
+  const data=(grains?.image as {data?:ArrayLike<number>}|undefined)?.data
+  return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
+}
+
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,
   economy:()=>boolean=()=>false):BuildingKit{
   const {u}=weather,material:(map?:T.Texture)=>FacadeMaterial=u?createFacade(u,u.grains.value):()=>new FacadeMaterial(),plaster=material()
@@ -681,7 +734,12 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const atlas=[0,0,0,0]
     recent.clear()
     let i=0
-    for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+    const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
+    for(const {b,roof,plant} of dressed){
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+      const known=recent.get(b)
+      if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
+    }
     const g=new T.BufferGeometry()
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
@@ -693,6 +751,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.renderOrder=-1
     mesh.castShadow=mesh.receiveShadow=true
     mesh.name='talot '+tile.key
+    mesh.userData.shops=shops
+    mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

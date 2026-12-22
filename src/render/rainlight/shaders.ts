@@ -3,6 +3,7 @@ import type {Node,UniformNode,TextureNode} from 'three/webgpu'
 import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,fwidth,length,log2,max,min,mix,normalView,pow,smoothstep,
   step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
+import {underLamps} from '../gpu/lamplight.js'
 import {pictureNode,scenePicture} from '../gpu/passes.js'
 import type {SkyUniforms} from '../weather.js'
 
@@ -99,7 +100,9 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,world,ray,moistu
   shine.mulAssign(mix(.36,.98,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
   shine.mulAssign(high.mul(live).mul(night.mul(.22).add(.11)).mul(film).add(1))
   const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
-  const wet=mix(dry.mul(mix(.99,.78,film)),env.mul(vec3(.87,.95,1)),shine)
+  const wet=mix(dry.mul(mix(.99,.78,film)),env.mul(vec3(.87,.95,1)),shine).toVar()
+  // The old lamp pass brightened mirrored windows along with the ground.
+  wet.addAssign(max(env.sub(.16),vec3(0)).mul(shine).mul(underLamps.wet).mul(3))
   // Only glint where the reflected sky or a window carries light.
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }

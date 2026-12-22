@@ -1,3 +1,4 @@
+import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
@@ -78,6 +79,8 @@ export class Display extends WebGPURenderer {
   readonly faults:string[]=[]
   /** Called once when the graphics device is gone. It does not come back. */
   lost:((why:string)=>void)|undefined
+  /** Lights the street with its lamps. */
+  lamps:Lamplight|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
@@ -259,6 +262,11 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
+  // `?lamps=old` brings back the pass that this replaces, to compare.
+  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches&&asked.get('lamps')!=='old'){
+    display.lamps=new Lamplight()
+    display.lighting=new LampLighting(display.lamps)
+  }
   display.adjust()
   if(display.recorder)display.recorder.on=!asked.has('direct')
   return display

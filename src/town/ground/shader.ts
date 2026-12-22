@@ -7,6 +7,7 @@ import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
+import {underLamps} from '../../render/gpu/lamplight.js'
 import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {createAir} from '../../render/sky.js'
@@ -395,13 +396,14 @@ export function createGround(u:GroundUniforms){
       added.addAssign(sun.mul(lit).mul(shine).mul(sheen).mul(fresnel.mul(.26).add(.14)))
       added.addAssign(above.mul(fresnel).mul(sheen).mul(one.sub(night).mul(.16).add(.12)))
     })
-    If(lies.greaterThan(.2).and(sunBright.greaterThan(.1)).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
+    If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
       // flashes only from its own direction, so they twinkle as the eye moves.
       const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=fwidth(crystal)
       const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
       const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.962,.99,seed)).mul(smoothstep(.86,1,facet))
-      added.addAssign(sun.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))).mul(.5))
+      const shine=sun.mul(.5).add(light.directDiffuse.mul(underLamps.snow).mul(5))
+      added.addAssign(shine.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))))
     })
     light.directSpecular.addAssign(added)
     If(look.soaked.greaterThan(0),()=>{

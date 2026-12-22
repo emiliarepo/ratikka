@@ -136,6 +136,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     }
     try{
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
+      lights.light(ctx)
       display.setRenderTarget(hdr)
       display.render(scene,camera)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0
