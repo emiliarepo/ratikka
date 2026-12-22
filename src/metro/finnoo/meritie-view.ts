@@ -1,6 +1,6 @@
 import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../escalator/index.js'
-import {Batch,bindArtwork,type Point} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {batchArtwork,paint} from '../stations/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {floorGuide,guideBend,type GuideBand} from '../stations/floor-guide.js'
@@ -64,7 +64,6 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
         }else exitBoard(c,64,64,label==='C'?['C','Finnoonsilta','Finnobron']:[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
       })
       const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-      bindArtwork(face,map)
       face.rotation.y=angle*Math.PI/2
       face.position.set(u,y+width/16,v)
       node.add(face)
