@@ -1,5 +1,8 @@
 # Street traffic
 
+This covers the controller on streets around tram lines. Every other road uses the
+[region-wide flow layer](region-traffic.md).
+
 For current checks, start with the [controller](traffic-controller.md),
 [city replays](#release-city-replays) and [traffic sweep](flow-sweep.md).
 Earlier runs below used different city profiles and some allowed a tram to
