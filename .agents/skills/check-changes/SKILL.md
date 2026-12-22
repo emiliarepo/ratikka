@@ -29,6 +29,6 @@ It must end with `failed []` and list all stations, gates, western rooms and `12
 6. Merge with `gh pr merge N --merge`, or add `--auto` while checks are pending. `--auto` fails with "clean status" once checks are green, so drop it then. For a stack, merge the base, run `gh pr edit N --base main`, then merge the next.
 7. Confirm that each pull request reports `MERGED` and that `git diff HEAD origin/main` is empty. If it is not, `main` differs from what you tested.
 
-Merging deploys the web client. Later merges cancel earlier runs, so only the last deploy needs to finish. Changes to `compiler/` stay invisible until a [new city](../city-bake/SKILL.md) is published. Say so when you report.
+Merging publishes nothing. Players get the change with the next [release](../release/SKILL.md). Changes to `compiler/` stay invisible until a [new city](../city-bake/SKILL.md) is published. Say so when you report.
 
 Never merge with a failing check, force-push `main`, or change `deploy/` as part of ordinary work.
