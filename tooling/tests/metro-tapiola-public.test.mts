@@ -8,6 +8,7 @@ import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {add,sample,type Plan} from '../web/metro/access/passage.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
+import {galleryCells} from '../web/metro/tapiola/cells.js'
 import {bankWidth,islandLift} from '../web/metro/tapiola/layout.js'
 import {publicWalk} from '../web/metro/tapiola/public-walk.js'
 import {createTapiola} from '../web/metro/tapiola/index.js'
@@ -39,6 +40,20 @@ test('The two through lifts at A and the east lift face down the north aisle beh
       assert.deepEqual(car.stops.map(r=>r.y).sort((a,b)=>a-b),count===2?[platform,hall,terminal]:[platform,hall])
     }
   }
+})
+
+test('Every underground wall at Tapiola keeps a walker clear of its face',()=>{
+  const {rooms,openings}=publicPlan(),{contact,dispose}=publicWalk()
+  const walls=galleryCells(rooms,openings).boundary.filter(({a,b})=>a[1]<0&&Math.hypot(b[0]-a[0],b[2]-a[2])>1)
+  assert.ok(walls.length>20)
+  for(const {room,a,b} of walls){
+    const length=Math.hypot(b[0]-a[0],b[2]-a[2]),u=(b[0]-a[0])/length,v=(b[2]-a[2])/length
+    for(const t of [.2,.5,.8]){
+      const at=(d:number):Point=>[a[0]+u*length*t-v*d,a[1],a[2]+v*length*t+u*d]
+      assert.ok(contact.obstructed(at(.4),at(.1)),room.id+' '+at(0))
+    }
+  }
+  dispose()
 })
 
 test('Tapiola lift headers have one exposed face and the west shaft frames meet',{skip:!geometryDir},()=>{
