@@ -75,6 +75,17 @@ test('a cut keeps the lines out of a junction',()=>{
   assert.ok(paint.length&&paint.every(([,,z])=>z<=60.1||z>=79.9))
 })
 
+test('a kerb follows the street but never climbs a wall beside it',()=>{
+  const value=tile({streets:[row(5,LIT,2,1,50,370,370)]})
+  for(let i=0;i<value.ground.length;i++)if(Math.abs(i%194-90.5)>4)value.ground[i]=1
+  const both=points(value,0,'street furniture')
+  assert.ok(both.some(([x])=>x<87)&&both.some(([x])=>x>93))
+  // Three metres up, right beyond the east edge.
+  for(let i=0;i<value.h.length;i++)if(i%193>93)value.h[i]=620
+  const left=points(value,0,'street furniture')
+  assert.ok(left.length&&left.every(([x,y])=>x<87&&y<3.5))
+})
+
 test('guard rails and noise walls stand on the ground or the deck',()=>{
   const line=[1000,1000,0,2000]
   const rail=points(tile({barriers:[[0,75,line]]}),0,'street furniture')
