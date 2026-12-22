@@ -76,6 +76,8 @@ At [platform H0232](#simonkatu-timing), you can see one of three performances or
 
 **The wrong queue** runs separately on Simonkatu from 08:00 to 22:00. Three people line up behind someone tying a shoelace. When the person walks away, the others look around in confusion. A quiet visit at the platform leaves this scene running.
 
+**Places of the staged scenes.** The 23 scenes in `setpieces.ts` have fixed coordinates. `node qa/scene_places.mjs CITY` plays each one, measures the room it needs and fails when a scene would touch a house, stand higher or lower than the ground, or block a walking route, a tree, street furniture or a track. Boats need open water. When all pass, it saves the ground to `tests/fixtures/scene-places.json`, and `scene-places.test` checks against that without a city. Run it after moving a scene or publishing a city. It does not know what code in `src/town/places` and `landmarks` adds, such as planters and building-site fences, so look at a picture too.
+
 ## Winter lights outside the centre
 
 From Puistola’s south underpass, head towards Tapulikaupunki and follow the road north to the circular grass island. The spruce stands all winter. Its warm bulbs shine from 16:00 until 08:00.

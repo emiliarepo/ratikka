@@ -63,6 +63,12 @@ export function createCarriage(quality: 'light' | 'high', seed: number, stock:Me
   /** Where people sit, in the frame the walking rider uses. */
   const people = cars.flatMap((cast, car) => cast.map((p) => ({ x: p.x, z: p.z - doors[car * 3 + 1] })));
   const actors = cars.map((cast) => cast.map((p) => ({ ...p })));
+  const carriage = {
+    people,
+    /** In the sauna everybody sits in a towel. */
+    towel: false,
+    update,
+  };
   function update(train: Train, clock: number, bodies: Bodies, eye: Position, season = 'autumn') {
     for (const [i, cast] of cars.entries()) {
       const centre = train.door(i * 3 + 1, 'right'),
@@ -76,9 +82,10 @@ export function createCarriage(quality: 'light' | 'high', seed: number, stock:Me
         actor.y = centre.y + dy * along;
         actor.z = centre.z + centre.tx * across + dz * along;
         actor.yaw = turn + p.yaw;
+        actor.towel = carriage.towel;
         bodies.draw(actor, clock, season, 0, eye);
       }
     }
   }
-  return { people, update };
+  return carriage;
 }

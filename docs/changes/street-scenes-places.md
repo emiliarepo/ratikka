@@ -1,0 +1,1 @@
+Many street scenes that never appeared now play in the city, among them wedding couples and a Lucia procession on Senate Square, market stalls at Hakaniemi, a brass band on Aleksanterinkatu and an ice rink at Rautatientori.

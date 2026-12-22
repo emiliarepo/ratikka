@@ -373,15 +373,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streets=joinStreets(()=>[doorStreets,eastPrep?.street??{},
     ...halls.map(hall=>hall.street??{}),...westRooms.map(room=>room.street)])
   const fit:CityFit={...streets,
-    shells:[...new Set([...modules.flatMap(station=>station.shells??[]),...doors.flatMap(d=>d.replaces??[])])],
+    shells:[...new Set([...metro?modules.flatMap(station=>station.shells??[]):[],...doors.flatMap(d=>d.replaces??[])])],
     fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
   const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,
-    metro,regional:installed?metro:undefined,fit,parts})
-  // Tapiola draws its lower rooms apart from its street doors.
-  const rooms=city.tapiolaRoom?[city.tapiolaRoom.group]:[]
-  for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,[door.group,...rooms])
+    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])})
+  for(const door of components)if(door.groundCuts)
+    city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
   for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
@@ -430,8 +429,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return []
   })
   for(const room of westRooms)scene.add(room.group)
+  const rooms=city.scenery.flatMap(({room})=>room??[])
   if(mobileBoot){
-    for(const root of [metroNetwork?.root,city.east?.group,city.tapiolaRoom?.group,
+    for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(root)packStationLighting(root)
     }
@@ -514,7 +514,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
-    bridges,...landmarks.children.filter(o=>o!==city.tapiolaRoom?.group)]
+    bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees]
   const forward=new T.Vector3(),gl=display.getContext()
@@ -732,7 +732,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     portals?.animateNearby(camera.position,game.clock)
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
-  const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
+  const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void
+    /** Set only while one of the antics is on. */
+    also?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
   const spent={trams:0,city:0,picture:0}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     if(adaptive){
@@ -779,7 +781,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Place the eye before the environment, then submit actors with current light.
     if(!game.walking)fleet.player.pose(game.train.s,game.train,ctx)
     if(!metroEye)lens.update(game,fleet,dt,settings,inputs,titleTime)
-    if(!menu)act.play?.(step,ctx)
+    if(!menu){act.play?.(step,ctx);act.also?.(step,ctx)}
     if(!tramView)updatePortals()
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){

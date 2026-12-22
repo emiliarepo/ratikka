@@ -50,7 +50,8 @@ RECORD = r"""async()=>{
   const sphere=new T.Sphere(),lines=async(x,z)=>{
     const work=[]
     const visit=o=>{
-      if(moving.has(o))return
+      // People walk about, so no two runs find them in the same place.
+      if(moving.has(o)||o.name==='Metro people')return
       if((o.isMesh||o.isLine||o.isPoints)&&o.geometry.getAttribute('position')){
         if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
         sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld)
@@ -94,7 +95,7 @@ RECORD = r"""async()=>{
       network.render(s.display,0,true)
       // The skyline is built a few blocks at a time, more slowly on a phone.
       const skyline=city.horizon.pump(20,24)
-      city.horizon.flush(false)
+      city.horizon.flush(city.mobile)
       if(!skyline&&works.idle&&!city.renderQueue.length&&!city.loadQueue.length&&!city.pending.size&&!city.unready.size)break
       await new Promise(done=>setTimeout(done,4))
     }

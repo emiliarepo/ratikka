@@ -35,7 +35,7 @@ export function checkSharing(data: unknown): asserts data is Sharing {
   }
 }
 
-function interpolate(knots: Knot[], s: number) {
+export function interpolate(knots: Knot[], s: number) {
   let lo = 0, hi = knots.length - 1
   if (s < knots[lo][0] || s > knots[hi][0]) return null
   while (hi - lo > 1) {

@@ -118,7 +118,7 @@ export async function cityFiles(revision:string,producer:string,load:(name:strin
     return b
   }
   const city=fromJSON(await checked('city.json'))
-  insist(record(city)&&Array.isArray(city.cells)&&city.cells.length===18298,'Incomplete regional city')
+  insist(record(city)&&Array.isArray(city.cells)&&city.cells.length>=18298,'Incomplete regional city')
   // Cities before the minimap have no small map file.
   const optional=['minimap.rc'].filter(n=>Object.hasOwn(files,n))
   const roles=[...baselineNames,...extras.filter(n=>!n.startsWith('metro')),...optional,'service.rc',

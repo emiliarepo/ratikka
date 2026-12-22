@@ -31,3 +31,15 @@ test('the matcher restarts on a shared prefix without consuming unrelated keys',
   assert.deepEqual(results,[1,2,3])
   assert.throws(()=>keySequence({bad_word:()=>{}}))
 })
+
+test('a word leaves its first keys to driving and to the ticket',()=>{
+  const seen:string[]=[]
+  const {press}=keySequence({sauna:()=>seen.push('sauna'),lokki:()=>seen.push('lokki'),curling:()=>seen.push('curling')})
+  const type=(text:string)=>[...text].map(press)
+  assert.deepEqual(type('sa'),[false,false])
+  assert.deepEqual(type('sasa'),[false,false,false,false])
+  assert.deepEqual(type('una'),[true,true,true])
+  assert.deepEqual(type('lokki'),[false,false,true,true,true])
+  assert.deepEqual(type('curling'),[false,true,true,true,true,true,true])
+  assert.deepEqual(seen,['sauna','lokki','curling'])
+})

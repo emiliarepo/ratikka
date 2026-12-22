@@ -68,7 +68,7 @@ test('Vilhonkatu and Kaisaniemenkatu east clear the archived wall, pavement and 
 })
 
 test('The campus buildings clear both turns off the shared Vuorikatu landing',()=>{
-  const campus=withStationCanvas(()=>createYliopisto(true))
+  const campus=withStationCanvas(()=>createYliopisto(new Set(['university-a'])))
   try{
     const probe=eastMeshProbe(campus.group)
     for(const route of [A.slice(0,8),F.slice(0,9)]){
