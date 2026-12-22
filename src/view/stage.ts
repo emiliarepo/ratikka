@@ -662,7 +662,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
     note('shaders')
-    await warm(gameMode==='menu')
+    await warm(gameMode==='menu',()=>frame(0,{}))
+    // A rehearsed frame draws neither the reflection nor the shadows.
+    lastMirror=false
+    lastShadowChanged=-1
     note('first picture')
     frame(0,{})
     await nextPaint()
