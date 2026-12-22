@@ -97,8 +97,8 @@ def main():
         blocks.append(f'<h2 class="group">{heading}</h2><ol>{"".join(item(key) for key in keys)}</ol>')
     page = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RATIKKA auditions</title><style>{STYLE}</style></head>
-<body><main><h1>Second round: more accordions than strictly necessary</h1>
-<p>Four pieces to judge first, then two calmer versions, then the three you have already heard. Say yes or no to each one. Everything still grows from the same four notes.</p>
+<body><main><h1>One new song, seven settled ones</h1>
+<p>Number 6 is new and needs a yes or no. The rest are chosen. Everything still grows from the same four notes.</p>
 {"".join(blocks)}
 <footer><p>Composed and performed by code. Strings, double bass, piano, cymbals and small percussion are CC0 recordings, which also add an edge to the accordion and kantele. They come from VSCO 2 Community Edition and the Versilian Community Sample Library. Everything else is synthesised.</p></footer></main>
 <script>const all=[...document.querySelectorAll('audio')];all.forEach(a=>a.addEventListener('play',()=>all.forEach(b=>b!==a&&b.pause())))</script></body></html>
