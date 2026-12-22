@@ -305,7 +305,7 @@ export class Neighbours{
       const p=game.walker
       const pose=this.avatar.sample(p,elapsed)
       if(game.view==='follow'&&game.showAvatar!==false)
-        this.people.push({id:98231,x:p.x,y:p.y,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
+        this.people.push({id:98231,x:p.x,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0})
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
