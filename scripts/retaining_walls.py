@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
 from compiler.layout import ROCK, ROADSETTS, SETT  # noqa: E402
-from compiler.retaining import HALO, PAVED, build, clear_houses, straighten, trim, within  # noqa: E402
+from compiler.retaining import HALO, PAVED, build, clear_houses, flatten_specks, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
@@ -147,6 +147,8 @@ class Stage:
                               dtype='f4')
             fresh = clear_houses(h/100, floor)*100
             h = np.where(burn(kept), h, fresh) if kept else fresh
+        fresh = flatten_specks(h/100, paint)*100
+        h = np.where(burn(kept), h, fresh) if kept else fresh
         solid += [*kept, *(self.rails.geometries[n] for n in self.rails.query(area, predicate='intersects'))]
         free = (h != WET) & ~(maximum_filter(paint == ROCK, 5))
         if solid:

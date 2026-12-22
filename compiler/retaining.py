@@ -7,7 +7,8 @@ and the client draws one wall with a straight top in front of the face. A step i
 soil or rock is a bank or a cliff and stays as it was measured.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_opening, maximum_filter, minimum_filter
+from scipy.ndimage import (distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_opening, label, maximum,
+                           maximum_filter, minimum_filter)
 from scipy.spatial import cKDTree
 
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
@@ -27,6 +28,7 @@ GAP = .04     # Half the width of the finished face
 SOFT = 1.3    # Smoothing of the line, in metres
 SHORT = 4.    # A shorter piece is no wall
 MOUND = 20.   # Nor is a shorter ring
+SPECK = 3     # Points in a speck of ground that is no ground
 STRIP = 1.6   # A ledge no wider than this between a house and a drop is part of the house
 INNER = 2.5   # Metres inside a house where its ground can show through a wall
 LEVEL = 3.    # Smoothing of the top along the wall, in metres
@@ -169,6 +171,24 @@ def trim(h, near, paint):
     # The foot of a fin goes with it.
     fin = near & (maximum_filter(fin.astype('u1'), 5) > 0) & (h > level)
     return np.where(fin, level, h)
+
+
+def flatten_specks(h, paint):
+    """Take away single high points in paved ground, where the survey caught a sign, a pillar or a van."""
+    paved = maximum_filter(np.isin(paint, PAVED).astype('u1'), 3) > 0
+    level = grey_opening(h, size=(3, 3))
+    high = h-level > STEP
+    spots, count = label(high, np.ones((3, 3)))
+    if not count:
+        return h
+    index = np.arange(1, count+1)
+    small = np.bincount(spots.ravel(), minlength=count+1)[1:] <= SPECK
+    tall = maximum(h-level, spots, index) > FIN*.6
+    # Every neighbour lies lower, so it is no corner of a terrace.
+    ring = maximum_filter(np.where(high, -np.inf, h), 3)
+    alone = maximum(ring-h, spots, index) < -STEP
+    gone = np.r_[False, small & tall & alone][spots] & paved
+    return np.where(gone, level, h)
 
 
 def clear_houses(h, floor):

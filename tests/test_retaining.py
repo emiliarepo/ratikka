@@ -6,7 +6,7 @@ import pytest
 import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD
-from compiler.retaining import FAR, HALO, LIP, STEP, SUNK, build, clear_houses, straighten, trim, turned, within
+from compiler.retaining import FAR, HALO, LIP, STEP, SUNK, build, clear_houses, flatten_specks, straighten, trim, turned, within
 from scripts.retaining_walls import BACK, FRONT, PARAPET, RAILING, SIZE, encode, guards, outline
 
 z, x = np.mgrid[:64, :64].astype(float)
@@ -165,3 +165,12 @@ def test_a_bank_and_a_walkway_beside_a_house_stay():
     assert np.array_equal(clear_houses(bank, floor)[:, :15], bank[:, :15])
     walkway = np.where(np.tile(x, (30, 1)) < 11, 5., 8.)
     assert np.array_equal(clear_houses(walkway, floor), walkway)
+
+
+def test_a_speck_in_paving_goes_and_a_terrace_corner_stays():
+    h, paint = np.full((30, 30), 5.), np.full((30, 30), PAVE)
+    h[10, 10:12] = 7.
+    h[20:, 20:] = 7.
+    out = flatten_specks(h, paint)
+    assert (out[8:13, 8:14] == 5).all() and np.array_equal(out[15:], h[15:])
+    assert np.array_equal(flatten_specks(h, np.full((30, 30), GRASS)), h)
