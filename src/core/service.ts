@@ -33,6 +33,8 @@ export interface Run extends BoundRun<Trip> {
   key: string
   day: number
   uid: string
+  /** The real train does not run today. */
+  absent?: boolean
 }
 export interface Sample {
   s: number
@@ -222,6 +224,28 @@ export class RunningChart {
     return ready
   }
 
+  /** Add a train's next call. An arrival that is already settled stays. */
+  private call(trip: Timings,end: number,arrive: number[],depart: number[]){
+    const last=end===this.route.serviceCount-1,dwell=last?38:14
+    // HSL often gives the same minute for arrival and departure.
+    // Leave time for boarding at Pasila and keep the published departure.
+    const goal=last?trip.arrivals[end]:Math.min(trip.arrivals[end],trip.departures[end]-dwell)
+    if(arrive.length<=end)arrive.push(Math.max(depart[end-1]+this.legs[end-1].minimum,goal))
+    depart.push(Math.max(arrive[end]+dwell,trip.departures[end]))
+  }
+
+  /** New times for a train under way. It finishes the leg it is on, or the doors it is closing, as it began. */
+  retime(run: BoundRun,trip: Timings,t: number): Pick<BoundRun,'arrive'|'depart'>{
+    const i=upperBound(run.arrive,t)-1
+    if(i<0)return this.bind(trip)
+    if(i>=this.legs.length)return run
+    const arrive=run.arrive.slice(0,i+1),depart=run.depart.slice(0,i+1)
+    if(depart[i]-t<4)arrive.push(run.arrive[i+1])
+    else depart[i]=Math.max(t+4,arrive[i]+(i?14:29),trip.departures[i])
+    for(let end=i+1;end<=this.legs.length;end++)this.call(trip,end,arrive,depart)
+    return {arrive,depart}
+  }
+
   bind<T extends Timings>(trip: T): BoundRun<T>{
     const count=this.route.serviceCount
     checkTimes(trip,this.route.key,count)
@@ -239,12 +263,7 @@ export class RunningChart {
       }
       const dwell=end===count-1?38:14
       if(this.route.vehicle==='sm5'){
-        // HSL often gives the same minute for arrival and departure.
-        // Leave time for boarding at Pasila and keep the published departure.
-        const goal=end===count-1?trip.arrivals[end]:Math.min(trip.arrivals[end],trip.departures[end]-dwell)
-        const at=Math.max(depart[j]+leg.minimum,goal)
-        arrive.push(at)
-        depart.push(Math.max(at+dwell,trip.departures[end]))
+        this.call(trip,end,arrive,depart)
         return
       }
       const goal=trip.arrivals[end]-(end===count-1?0:6)
@@ -329,6 +348,12 @@ export class Timetable {
     }
   }
 
+  /** Call this after changing the times of a run. */
+  changed(run: Run){
+    this.activeWindows.delete(this.runs[run.key][run.day])
+    this.routes[run.key].stops.forEach((_,index)=>this.boards.delete(run.key+'/'+index))
+  }
+
   at(time: number): ActiveRun[]{
     const current=Math.floor(time/DAY),all: ActiveRun[]=[]
     for(const key of Object.keys(this.routes)){
@@ -336,7 +361,7 @@ export class Timetable {
         const offset=d*DAY,t=time-offset
         if(t < -60 || t>DAY+21600)continue
         for(const run of this.candidates(this.runs[key][mod(d,7)],t)){
-          if(t<run.arrive[0]||t>lastDeparture(run))continue
+          if(run.absent||t<run.arrive[0]||t>lastDeparture(run))continue
           const {s,speed,acceleration,doors,doorSide,stop,until,active}=this.charts[key].sample(run,t)
           all.push({s,speed,acceleration,doors,doorSide,stop,until,active,key,run,offset,uid:run.uid})
         }
@@ -363,7 +388,7 @@ export class Timetable {
       let added=0
       for(const run of days[mod(d,7)]){
         const departure=run.depart[index]+offset
-        if(departure<time-1)continue
+        if(run.absent||departure<time-1)continue
         out.push({key,index,line:route.line,destination:route.destination,departure,
           scheduled:run.trip.departures[index]+offset,run,offset,minutes:Math.max(0,Math.ceil((departure-time)/60))})
         if(++added>=count)break

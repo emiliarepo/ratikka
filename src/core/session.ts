@@ -238,7 +238,7 @@ const still=():Train=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,tr
 const zero=()=>({x:0,z:0})
 export class Session{
   stock:Stock='x54'
-  private assignment?:Assignment
+  assignment?:Assignment
   routes:Routes
   table:JourneyTable
   ground?:JourneyGround
@@ -561,7 +561,10 @@ export class Session{
     }
   }
   private stockFor=(t:TrafficEntry)=>this.scheduledVehicle(t)?.stock??'x54'
+  /** Runs before trains are placed, so that the timetable can follow the real ones. */
+  beforeTraffic?:(clock:number)=>void
   refresh(){
+    this.beforeTraffic?.(this.clock)
     this.separation.stockFor=this.stockFor
     const own=this.mode==='drive'?{key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{key:this.parked.key,s:this.parked.cab.s}:null
