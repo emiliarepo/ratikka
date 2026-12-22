@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {canvasOf,drawnPicture,paintAhead} from '../web/view/drawn.js'
+import {complete} from '../web/view/works.js'
 import {heldBy} from '../web/view/held.js'
 
 function page(run:()=>Promise<void>){
@@ -35,15 +36,21 @@ test('weighing the scene does not paint',page(async()=>{
   await Promise.resolve()
 }))
 
-test('painting ahead keeps the picture for one upload',page(async()=>{
-  let painted=0
-  const map=drawnPicture(1024,512,()=>{painted++}),canvas=canvasOf(map.source)!
-  assert.equal(paintAhead(map.source),true)
+test('a picture painted ahead in parts is painted once, also when it is read half way',page(async()=>{
+  const done:number[]=[]
+  const map=drawnPicture(64,64,function*(){for(let i=0;i<3;i++){done.push(i);yield}}),canvas=canvasOf(map.source)!
+  const steps=paintAhead(map)
+  steps.next()
+  assert.deepEqual(done,[0])
+  assert.equal((map.image as HTMLCanvasElement).width,64)
+  assert.deepEqual(done,[0,1,2])
   await Promise.resolve()
-  assert.deepEqual([canvas.width,painted],[1024,1])
-  assert.equal(paintAhead(map.source),false,'already painted')
-  assert.equal((map.image as HTMLCanvasElement).width,1024)
+  complete(steps)
+  assert.deepEqual([done.length,canvas.width],[3,0],'the reader finished it and it is gone')
+  complete(paintAhead(map))
   await Promise.resolve()
-  assert.deepEqual([canvas.width,painted],[0,1])
-  assert.equal(paintAhead(new T.Texture().source),false)
+  assert.deepEqual([done.length,canvas.width],[6,64],'it stays until its upload')
+  assert.equal((map.image as HTMLCanvasElement).width,64)
+  await Promise.resolve()
+  assert.deepEqual([done.length,canvas.width],[6,0])
 }))

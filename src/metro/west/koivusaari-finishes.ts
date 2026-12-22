@@ -97,12 +97,13 @@ function notices(world:(q:Point)=>Point){
 function pattern(surface:'water'|'gneiss'|'floor'){
   if(typeof document==='undefined')return
   const size=512,water=surface==='water',wall=surface==='gneiss'
-  return batchArtwork(size,size,c=>{
+  return batchArtwork(size,size,function*(c){
     let seed=341
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
     const cells=Array.from({length:64},rand)
     const im=c.createImageData(size,size)
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      if(!x&&y%8===0)yield
       const i=4*(y*size+x),u=2*Math.PI*x/size,v=2*Math.PI*y/size
       const curl=Math.sin(4*u-2*v)+Math.cos(5*v-3*u)+Math.sin(7*u+v)*.6
       const vein=Math.sin(3*u+6*v+curl)+Math.cos(6*u-8*v+curl)

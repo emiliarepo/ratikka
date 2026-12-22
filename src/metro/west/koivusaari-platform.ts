@@ -1,7 +1,7 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
 import {signSymbol} from '../stations/symbols.js'
-import {paint,polished} from '../stations/finishes.js'
+import {batchArtwork,paint,polished} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
@@ -9,11 +9,12 @@ const sides=[-1,1],crown=8.05,ink=0x1b1c22,steel=0xc4c6cb
 const plinths=[9,23,37,54,68,82],directories=[12.3,33.9,45.5,57.1,78.7]
 const seated=(x:number)=>x<37||x>54
 
-function paving({frame:{world,length,half},dots}:PlatformInterior){
-  const map=paint(512,512,c=>{
+function* paving({frame:{world,length,half},dots}:PlatformInterior){
+  const map=batchArtwork(512,512,function*(c){
     c.fillStyle='#f9f8f7';c.fillRect(0,0,512,512)
     let seed=5
     for(let i=0;i<32000;i++){
+      if(i%4000===0)yield
       seed=Math.imul(seed,1664525)+1013904223>>>0
       c.fillStyle=i%6?'#61575513':'#796e6b35'
       c.fillRect(seed%512,(seed>>>16)%512,1+i%2,1.3)
@@ -37,9 +38,11 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
   const xs=[...new Set([...marks.flatMap(x=>[x-1,x+1]),...Array.from({length:193},(_,i)=>length*i/192)])].sort((a,b)=>a-b)
   const bands=[0,.32,.916,1.027,1.35,1.96,2.52,3.8,4.93,5.86,6.51]
   for(const s of sides)for(let i=1;i<xs.length;i++){
+    yield
     const a=xs[i-1],b=xs[i],door=marks.some(x=>Math.abs(x-(a+b)/2)<1)
     const z=(x:number,j:number)=>j<bands.length?half(x)-bands[j]:[1.54,1.18,.82,.39,0][j-bands.length]
     for(let j=0;j<bands.length+4;j++){
+      yield
       const p=(x:number,k:number):Point=>[x,0,s*z(x,k)]
       const pts=[p(a,j),p(b,j),p(b,j+1),p(a,j+1)] as const
       const color=j===1&&door?0x605e5a:j>=bands.length&&plinths.some(x=>seated(x)&&Math.abs(x-a)<1.63)?0x8e8d91:j===2?0xffdd66:0xdedbd6
@@ -52,6 +55,7 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
       floor.quad(p(a,-3.39),p(end,-3.39),p(end,-2.99),p(a,-2.99),0x39383f,[.81,.94,.87,.96])
     }
     for(const z of [1.73,2.91,2.955]){
+      yield
       const p=(x:number,d:number):Point=>[x,.004,s*(z+d)]
       floor.quad(p(a,0),p(b,0),p(b,.017),p(a,.017),0x726f67)
     }
@@ -61,7 +65,7 @@ function paving({frame:{world,length,half},dots}:PlatformInterior){
   return {floor,map,axis}
 }
 
-function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInterior,s:number){
+function* relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInterior,s:number){
   const edge=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
   function band(d:number,y:number,h:number,color:number,tint=color){
     solid.quad(edge(0,y,d),edge(length,y,d),edge(length,h,d),edge(0,h,d),[color,color,tint,tint])
@@ -84,6 +88,7 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
   soffit(3.13,-.018,.47,0x242431)
   band(.47,3.13,3.22,0x171b26)
   for(let i=0;i<8;i++){
+    yield
     const x=(i+.5)*length/8
     sign(edge(x+s*2.99,2.37,.352),edge(x-s*2.99,2.37,.352),.64,boards.ribbon(s,x,length))
   }
@@ -93,12 +98,14 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
   const back=(t:number)=>3.13+(crown-3.13)*t
   for(let k=0;k<4;k++)band(.018,back(k/4),back((k+1)/4),cool[k],cool[k+1])
   for(let i=0;i<count;i++){
+    yield
     const x=(i+.5)*length/count
     const bend=.34+.21*Math.cos(x*.24)+.055*Math.sin(x*.72)
     const skin=(t:number)=>.47+.45*Math.exp(-((t-bend)**2)/.078)+.12*Math.sin(.32*x-4*t)
     const p=(t:number,u:number,d=skin(t))=>edge(x+u,back(t),d)
     const shade=(t:number)=>.17+1.02*Math.exp(-((t-.09)**2)/.081)+.05*Math.sin(.57*x+t*3)
     for(let j=0;j<steps;j++){
+      yield
       const a=j/steps,b=(j+1)/steps
       for(const k of sides){
         const d=k*.042
@@ -112,7 +119,7 @@ function relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInteri
   }
 }
 
-function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
+function* ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
   const box=solid.box.bind(solid)
   const p=(x:number,z:number):Point=>[x,crown,z*(half(x)-.015)]
   rock.quad(p(0,-1),p(length,-1),p(length,1),p(0,1),0x172343,undefined,length/4,4)
@@ -128,8 +135,10 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
   }
   for(const x of plinths)drum(x,4.54,0,.98)
   for(const s of sides){
+    yield
     for(const z of [1.77,4.49])box(length/2,crown-.11,s*z,length,.11,.083,0x606075)
     for(let i=0;i<24;i++){
+      yield
       const x=(i+.5)*length/24
       drum(x,crown-.82,s*3.13,.14)
       drum(x,crown-.82,s*5.87,.14)
@@ -139,6 +148,7 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
     for(const d of [2.28,4.72])box(x,3.84,s*(half(x)-d),.048,crown-3.84,.048,0x343542)
   }
   for(const x of [0,length]){
+    yield
     const f=x===0?1:-1,w=half(x)
     const panel=(a:number,b:number,y:number,h:number,c:number,d=0)=>{
       const at=(z:number,u:number):Point=>[x+d*f,u,z]
@@ -148,6 +158,7 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
     panel(-w,w,0,inset?crown:4.24,0x262834)
     panel(-w,w,4.24,crown,0x5c595a,inset)
     for(const z of [-5.59,-3.56,-1.53,1.53,3.56,5.59]){
+      yield
       for(let j=0;j<20;j++){
         const at=(k:number,r:number,d:number):Point=>[x+f*(inset+d),5.57+r*Math.cos(k*Math.PI/10),z+r*Math.sin(k*Math.PI/10)]
         solid.quad(at(j,.43,.031),at(j+1,.43,.031),at(j+1,.33,.13),at(j,.33,.13),0x90928d,[.65,.69,1.37,1.14])
@@ -187,7 +198,7 @@ function ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
   }
 }
 
-function furniture({frame:{world},block,solid,station,line,group}:PlatformInterior){
+function* furniture({frame:{world},block,solid,station,line,group}:PlatformInterior){
   const grid=paint(128,128,c=>{
     c.fillStyle='#eeeef1';c.fillRect(0,0,128,128)
     c.fillStyle='#717278'
@@ -211,6 +222,7 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
   })
   const escape=new Batch(world,exits)
   for(const z of [-3.21,3.21]){
+    yield
     escape.quad([.401,2.48,z-.29],[.401,2.48,z+.29],[.401,2.77,z+.29],[.401,2.77,z-.29],0xffffff)
   }
   function bin(x:number,s:number){
@@ -224,6 +236,7 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
     }
   }
   for(const x of plinths){
+    yield
     const seats=seated(x)
     for(let i=-2;i<=2;i++)for(const s of sides)block(x+i*.58,s*(seats?.56:.35),seats?.73:.51)
     box(x,0,0,2.77,.12,1.43,0x948f8e)
@@ -231,6 +244,7 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
     box(x,2.44,0,2.93,.11,1.582,0x838388)
     box(x,2.46,0,2.946,.069,1.6,0xfffcf6)
     for(const s of sides){
+      yield
       const cross=(u:number,y:number,d=.763):Point=>[x+u,y,s*d]
       const end=(u:number,y:number,d=1.43):Point=>[x+s*d,y,u]
       for(const [a,b,l,h] of [[.12,.84,.63,.89],[.86,1.63,.88,.94],[1.65,2.43,.88,1.58],[2.57,2.93,1.35,.67]]){
@@ -286,17 +300,18 @@ function furniture({frame:{world},block,solid,station,line,group}:PlatformInteri
     }
   }
   for(const x of directories){
+    yield
     block(x,0,.56)
     box(x,0,0,.27,.11,1.09,0x535363)
     box(x,.11,0,.21,2.18,1.045,ink)
     box(x,2.289,0,.238,.031,1.07,0x576378)
   }
-  const free=steelMesh.finish(group),labels=emergency.finish(group),green=escape.finish(group),release=islandDirectory(group,world,station,line,directories)
+  const free=yield* steelMesh.finishing(group),labels=yield* emergency.finishing(group),green=yield* escape.finishing(group),release=islandDirectory(group,world,station,line,directories)
   return ()=>{free();release();labels();green();exits.dispose();plate.dispose();grid.dispose()}
 }
 
-export function interior(room:PlatformInterior){
-  const {floor,map,axis}=paving(room)
+export function* interior(room:PlatformInterior){
+  const {floor,map,axis}=yield* paving(room)
   const nearest=(s:string)=>plinths.map(x=>`abs(${s}-${x}.)`).reduce((a,b)=>`min(${a},${b})`)
   const release=polished(floor,room.group,axis,`
     vec2 p = vMapUv*3.;
@@ -319,8 +334,8 @@ export function interior(room:PlatformInterior){
     outgoingLight *= mix(vec3(1.),vec3(1.15,1.08,.82),lampBeam);
     outgoingLight += sheen*(.25+.46*pow(1.-abs(normalize(eyeRay).y),2.))*outgoingLight.r;
   `)
-  for(const s of sides)relief(room,s)
-  ceiling(room)
-  const free=furniture(room)
+  for(const s of sides)yield* relief(room,s)
+  yield* ceiling(room)
+  const free=yield* furniture(room)
   return ()=>{free();release();map.dispose()}
 }

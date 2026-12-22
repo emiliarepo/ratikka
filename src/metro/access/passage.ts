@@ -1,3 +1,4 @@
+import {complete} from '../../view/works.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../escalator/index.js'
 import type {Group} from 'three'
 import type {Point} from '../stations/frame.js'
@@ -83,14 +84,20 @@ export function passageCarry(s:Passage,p:Plan){
 }
 
 export function passageEscalators(group:Group,sections:readonly Passage[],quality:'light'|'high'){
-  const ramps=sections.flatMap(s=>s.lanes.flatMap((direction,i)=>{
-    if(!direction)return []
+  return complete(passageEscalatorSteps(group,sections,quality))
+}
+/** The same, one escalator at a time. */
+export function* passageEscalatorSteps(group:Group,sections:readonly Passage[],quality:'light'|'high'){
+  const ramps:ReturnType<typeof createEscalator>[]=[]
+  for(const s of sections)for(const [i,direction] of s.lanes.entries()){
+    if(!direction)continue
     const ramp=createEscalator({run:s.len,rise:-s.rise,width:s.laneWidth,quality,lanes:1,skirt:s.skirt,singleDirection:direction>0?-1:1})
     const bottom=add(add(s.start,s.axis,s.len),normal(s.axis),s.laneWidth*(i+.5-s.lanes.length/2))
     ramp.group.position.set(...point(bottom,s.y+s.rise))
     ramp.group.rotation.y=Math.atan2(s.axis[1],-s.axis[0])
     group.add(ramp.group)
-    return [ramp]
-  }))
+    ramps.push(ramp)
+    yield
+  }
   return {update(clock:number){for(const r of ramps)r.update(clock)},dispose(){for(const r of ramps)r.dispose()}}
 }
