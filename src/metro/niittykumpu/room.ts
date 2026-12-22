@@ -4,6 +4,7 @@ import type {Ground} from '../../core/spatial.js'
 import {orientedLift} from '../access/lift-car.js'
 import {crossedStreetPortal} from '../access/street-portal.js'
 import {escalatorHeight,escalatorSpeed} from '../escalator/index.js'
+import {flightCuts} from '../escalator/passage-cut.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Point,Station} from '../stations/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
@@ -32,7 +33,7 @@ function belt(p:Plan,y:number){
 
 // The turn crosses above the island. Remove the suspended ceiling inside
 // the passage and shafts, keeping the deck below the turn and both tracks.
-function opening(plan:Plan[]){
+function opening(plan:Plan[],walled:readonly boolean[]=[]){
   const points=plan.map(p=>new Vector3(...world(p,turn)))
   const centre=points.reduce((a,b)=>a.add(b),new Vector3()).divideScalar(points.length)
   return [new Plane(new Vector3(0,-1,0),turn),...points.map((a,i)=>{
@@ -40,7 +41,8 @@ function opening(plan:Plan[]){
     const plane=new Plane().setFromNormalAndCoplanarPoint(new Vector3(b.z-a.z,0,a.x-b.x).normalize(),a)
     if(plane.distanceToPoint(centre)>0)plane.negate()
     // Overlap neighbours so no sliver of ceiling survives on a shared edge.
-    plane.constant-=.03
+    // Stop at a wall, or the ceiling outside it opens.
+    if(!walled[i])plane.constant-=.03
     return plane
   })]
 }
@@ -48,9 +50,17 @@ function opening(plan:Plan[]){
 export function westHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
   const station=registerHallDoors(stations,'2000105',niittykumpuDoors.map(d=>d.entrance))
   const view=createNiittykumpuAccess(quality,true),group=new Group()
-  const plan=view.floors.find(f=>f.y===turn)!.plan
-  const openings=ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]).map(t=>opening(t.map(i=>plan[i])))
-  for(const {at,run} of banks.slice(0,2))openings.push(opening([at(0,-2.8),at(run,-2.8),at(run,2.8),at(0,2.8)]))
+  const {plan,open}=view.floors.find(f=>f.y===turn)!
+  const openings=ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]).map(t=>
+    opening(t.map(i=>plan[i]),t.map((a,k)=>{
+      const b=t[(k+1)%3],edge=(a+1)%plan.length===b?a:(b+1)%plan.length===a?b:-1
+      return edge>=0&&!open.includes(edge)
+    })))
+  for(const {at,run,low,high} of banks.slice(0,2)){
+    const foot=world(at(0),low),head=world(at(run),low)
+    openings.push(...flightCuts({foot,uphill:[(head[0]-foot[0])/run,(head[2]-foot[2])/run],run,rise:high-low,
+      half:2.79,below:.22,above:roof}))
+  }
   const cars=lifts.flatMap((pair,i)=>pair.map(([u,v])=>{
     const [x,,z]=world([u,v],0),yaw=i?0:.96
     if(!i)openings.push(opening([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
