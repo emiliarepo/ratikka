@@ -17,7 +17,7 @@ type People=Parameters<ReturnType<typeof createWaiting>['update']>[0]['people']
 function scene(){
   const waiting=createWaiting(paths,surface),camera=new PerspectiveCamera(70,1.6,.1,400)
   let clock=8*3600
-  return {jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
+  return {join:waiting.join,jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
     camera.position.set(x,12,z);camera.lookAt(tx,11,tz);camera.updateMatrixWorld(true)
   },step(seconds:number,train?:{s:number,doors:number}){
     let people:People=[]
@@ -80,4 +80,25 @@ test('every I and P stop of the city has a berth with a track to stand beside',t
   if(!berths.length)return t.skip('No ring line')
   assert.equal(new Set(berths.map(b=>b.name)).size,24)
   for(const b of berths)assert.ok(Math.abs(b.side)===1&&Math.abs(Math.hypot(b.at(0).tx,b.at(0).tz)-1)<1e-6)
+})
+
+test('somebody who comes down the stairs walks to a place, waits and boards',()=>{
+  const s=scene()
+  s.look(sign*5,-140,sign*4,-200)
+  const others=new Set(s.step(3).map(p=>p.id)),id=13_800_007
+  assert.equal(s.join(id,sign*5,-165,30),false)
+  assert.equal(s.join(id,sign*40,-165,10.5),false)
+  assert.ok(s.join(id,sign*5,-165,10.5))
+  const mine=(people:People)=>people.find(p=>p.id===id)
+  let last=mine(s.step(.1))
+  assert.ok(last&&Math.hypot(last.x-sign*5,last.z+165)<.3)
+  for(let i=0;i<600&&last?.pose==='walk';i++){
+    const now=mine(s.step(.1))
+    assert.ok(now&&Math.hypot(now.x-last.x,now.z-last.z)<.15&&!column(now.x,now.z))
+    last=now
+  }
+  assert.equal(last?.pose,'stand')
+  assert.ok(others.size>=6)
+  assert.equal(s.step(9,{s:200,doors:1}).length,0)
+  assert.equal(mine(s.step(60)),undefined)
 })

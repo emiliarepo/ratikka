@@ -13,13 +13,15 @@ interface Frame {
 }
 interface Waiter {
   id:number,home:Point,yaw:number,door:number
-  state:'waiting'|'boarding'|'aboard'
+  state:'coming'|'waiting'|'boarding'|'aboard'
   /** Distance walked towards the door, and how long until the next step of the wait. */
   walked:number,rest:number,length:number,towards:number
+  /** Where somebody comes from who walks up to wait here. */
+  from?:Point
 }
-interface Platform {berth:Berth,centre:Point,seed:number,crowd:Waiter[],next:number,loaded:boolean,visit:number,edge:number,served:boolean,wanted:number}
+interface Platform {berth:Berth,centre:Point,seed:number,crowd:Waiter[],guests:Waiter[],next:number,loaded:boolean,visit:number,edge:number,served:boolean,wanted:number}
 
-const NEAR=170,DRAWN=120,PLACES=14,PACE=1.35
+const NEAR=170,DRAWN=120,PLACES=14,GUESTS=12,PACE=1.35
 // Trains stop well inside this distance of the mark.
 const STOPPED=4
 const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Myyrmäki','Oulunkylä'])
@@ -40,7 +42,7 @@ export function demand(clock:number){
 /** People who wait for I and P trains, step in through the open doors and are replaced out of sight. */
 export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit){
   const platforms=ringBerths(paths).filter(b=>b.name!=='Helsinki').map((berth,i):Platform=>
-    ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
+    ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],guests:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
   let last=NaN
   const frustum=new Frustum(),matrix=new Matrix4(),at=new Vector3()
 
@@ -60,21 +62,50 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
     for(const s of [0,12,-12])for(let r=1.4;r<3.2;r+=.1)if(room(p,r,s,0))return r
     return 0
   }
-  function place(p:Platform){
-    const n=p.seed+p.next*17+p.visit*331,id=p.seed+p.next
+  /** A free place to wait, with a clear way to a door. */
+  function waiter(p:Platform,n:number,id:number):Waiter|undefined{
     // People gather beside the doors. A few stand well back.
     const door=Math.floor(random(n)*doorCentres.length),back=random(n+1)>.7
     const s=doorCentres[door]+(random(n+2)<.5?-1:1)*(1+random(n+3)*(back?3.4:1.9))
     const r=p.edge+(back?2.4+1.7*random(n+4):1.05+1.3*random(n+4))
-    p.next++
     const home=room(p,r,s)
-    if(!home||p.crowd.some(o=>Math.hypot(o.home[0]-home[0],o.home[2]-home[2])<.62))return
+    if(!home||[...p.crowd,...p.guests].some(o=>Math.hypot(o.home[0]-home[0],o.home[2]-home[2])<.62))return
     // Keep the way to the door clear of columns and benches.
     for(const t of [.35,.7])if(!room(p,r+(p.edge+.35-r)*t,s+(doorCentres[door]-s)*t,.2))return
     const pose=p.berth.at(s),yaw=Math.atan2(-pose.tz*p.berth.side,pose.tx*p.berth.side)
     const [x,,z]=xyz(p.berth.at(doorCentres[door]),p.berth.side*(p.edge-.35))
-    p.crowd.push({id,home,yaw:yaw+(random(n+5)-.5)*1.5,door,state:'waiting',walked:0,rest:0,
-      length:Math.hypot(x-home[0],z-home[2]),towards:Math.atan2(home[0]-x,home[2]-z)})
+    return {id,home,yaw:yaw+(random(n+5)-.5)*1.5,door,state:'waiting',walked:0,rest:0,
+      length:Math.hypot(x-home[0],z-home[2]),towards:Math.atan2(home[0]-x,home[2]-z)}
+  }
+  function place(p:Platform){
+    const w=waiter(p,p.seed+p.next*17+p.visit*331,p.seed+p.next)
+    p.next++
+    if(w)p.crowd.push(w)
+  }
+
+  /** Somebody who has come to a platform joins the people who wait there. */
+  function join(id:number,x:number,z:number,y:number){
+    const near=platforms.flatMap(p=>{
+      if(!p.loaded||p.guests.length>=GUESTS||Math.abs(p.centre[1]-y)>2)return []
+      const {x:u,z:v,tx,tz}=p.berth.at(0),s=(x-u)*tx+(z-v)*tz,r=((z-v)*tx-(x-u)*tz)*p.berth.side
+      return Math.abs(s)<60&&r>p.edge&&r<11?[p]:[]
+    })
+    if(!near.length)return false
+    const p=near[Math.floor(random(id)*near.length)]
+    // Try a few places, and take the first that can be reached in a straight line.
+    for(let i=0;i<6;i++){
+      const w=waiter(p,id*31+i*97,id)
+      if(!w)continue
+      const [u,,v]=w.home,n=Math.ceil(Math.hypot(u-x,v-z)/.5)
+      const clear=Array.from({length:n},(_,k)=>{
+        const hit=surface(x+(u-x)*k/n,z+(v-z)*k/n,y+.5)
+        return hit.kind==='platform'&&!hit.blocked
+      }).every(Boolean)
+      if(!clear)continue
+      p.guests.push({...w,state:'coming',from:[x,w.home[1],z]})
+      return true
+    }
+    return false
   }
 
   function update({dt,clock,camera,trains,people,share}:Frame){
@@ -84,12 +115,12 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
     let looks=2
     const reach=DRAWN*(.4+.6*share)
     // After a jump in time the platforms start afresh.
-    if(!(Math.abs(clock-last)<60))for(const p of platforms){p.wanted=NaN;for(const w of p.crowd)Object.assign(w,{state:'waiting',walked:0})}
+    if(!(Math.abs(clock-last)<60))for(const p of platforms){p.wanted=NaN;p.guests=[];for(const w of p.crowd)Object.assign(w,{state:'waiting',walked:0})}
     last=clock
     for(const p of platforms){
       const {berth,crowd,centre}=p
       if(Math.hypot(centre[0]-eye.x,centre[2]-eye.z)>NEAR||Math.abs(centre[1]-eye.y)>40){
-        if(p.loaded){p.crowd=[];p.loaded=false;p.next=0;p.visit++}
+        if(p.loaded){p.crowd=[];p.guests=[];p.loaded=false;p.next=0;p.visit++}
         continue
       }
       if(!p.loaded){
@@ -106,15 +137,30 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
       const {wanted}=p,now=Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))
       // Nobody appears or vanishes in plain sight as the hours pass.
       if(!(wanted===now)&&(Number.isNaN(wanted)||!crowd.slice(Math.min(wanted,now),Math.max(wanted,now)).some(w=>seen(w.home))))p.wanted=now
-      for(const [i,w] of crowd.entries()){
+      p.guests=p.guests.filter(w=>w.state!=='aboard')
+      // Guests always count. Of the others, only as many as the hour wants.
+      for(const [i,w] of [...crowd,...p.guests].entries()){
+        const guest=i>=crowd.length
         let speed=0
+        if(w.state==='coming'&&w.from){
+          const [x,y,z]=w.from,[u,,v]=w.home,length=Math.hypot(u-x,v-z)
+          w.walked+=dt*PACE
+          if(w.walked<length){
+            const t=w.walked/length,a=x+(u-x)*t,b=z+(v-z)*t,d=(a-eye.x)**2+(b-eye.z)**2
+            if(d<=reach**2&&seen([a,y,b]))people.push({id:w.id,x:a,y,z:b,yaw:Math.atan2(x-u,z-v),speed:PACE,pose:'walk',d})
+            continue
+          }
+          w.state='waiting'
+          w.walked=0
+        }
         if(w.state==='aboard'){
+          if(guest)continue
           if(train)continue
           w.rest-=dt
           if(w.rest>0||seen(w.home))continue
           w.state='waiting';w.walked=0
         }
-        if(w.state==='waiting'&&open&&!p.served&&i<p.wanted){
+        if(w.state==='waiting'&&open&&!p.served&&(guest||i<p.wanted)){
           w.state='boarding'
           w.rest=.4+random(w.id+Math.floor(clock))*3
         }
@@ -133,7 +179,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
             if(w.walked<=0){w.walked=0;w.state='waiting';speed=0}
           }
         }
-        if(i>=p.wanted)continue
+        if(!guest&&i>=p.wanted)continue
         const [x,y,z]=w.home,t=w.walked/w.length,u=x-Math.sin(w.towards)*w.walked,v=z-Math.cos(w.towards)*w.walked
         const d=(u-eye.x)**2+(v-eye.z)**2
         if(d>reach**2||!seen([u,y,v]))continue
@@ -143,5 +189,5 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
       p.served=open
     }
   }
-  return {update}
+  return {update,join}
 }

@@ -1,6 +1,6 @@
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
 
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
@@ -14,7 +14,7 @@ export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   })
 }
 
-export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
+export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
   const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
   const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
   const iron=0x32383c,edge=0x595c5d,navy=0x112658
@@ -67,6 +67,7 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:
     if([-1.7,0,1.7].some(d=>inHouse(centre+d,1)))continue
     const h=height(centre)
     benches.push(centre)
+    m.seats.push(xyz(p,0,h,centre))
     for(const d of [-1,0,1])box(0,h+1.12,centre+d*1.56,.075,2.24,.076,iron)
     box(0,h+2.25,centre,.1,.085,3.2,iron)
     glass.axis(p,0,h+1.2,centre,.018,2,3.12,0x91bbc7)

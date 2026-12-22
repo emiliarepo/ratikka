@@ -20,6 +20,8 @@ const styles:Partial<Record<string,Partial<Style>>>={
 }
 const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 
+// Metres along a platform within which its own seats count.
+const OWN=160
 // Metres along the platform from the middle of the train, and how far each may move to find room.
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
 const BENCH=.98,REACH=150,POSTS=21,LIT=11,WAY=5
@@ -152,7 +154,7 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps']){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[]){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
   const clocks:{centre:Point,right:[number,number],out:[number,number]}[]=[]
@@ -240,14 +242,18 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     const place=yield* choose(options,o=>!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9),()=>true)
     if(!place)continue
     const {berth,at:[x,y,z]}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post,seat}=styleOf(berth.name)
-    const back=berth.side*.2
-    for(let i=0;i<4;i++)m.axis(q,back-Math.sign(back)*.115*(i+.5),.45,0,.095,.04,1.84,seat)
-    for(const h of [.66,.8])m.axis(q,back+Math.sign(back)*.03,h,0,.035,.105,1.84,seat)
-    for(const s of [-.7,.7]){
-      m.axis(q,0,.215,s,.36,.43,.05,post)
-      m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
+    // A station with seats of its own on this platform only gets the bin.
+    const seated=own.some(([u,h,v])=>Math.abs(h-y)<1.5&&Math.abs((v-z)*pose.tx-(u-x)*pose.tz)<9&&Math.abs((u-x)*pose.tx+(v-z)*pose.tz)<OWN)
+    if(!seated){
+      const back=berth.side*.2
+      for(let i=0;i<4;i++)m.axis(q,back-Math.sign(back)*.115*(i+.5),.45,0,.095,.04,1.84,seat)
+      for(const h of [.66,.8])m.axis(q,back+Math.sign(back)*.03,h,0,.035,.105,1.84,seat)
+      for(const s of [-.7,.7]){
+        m.axis(q,0,.215,s,.36,.43,.05,post)
+        m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
+      }
+      solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     }
-    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     const [u,,v]=xyz(q,0,0,1.32)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
