@@ -235,14 +235,18 @@ and Huopalahti's [timber supports](https://vaunut.org/kuva/288) and
 
 For the complete I/P alignment and both Metro branches, use a separate writable
 copy of the Kivenlahti source cache and run `python sources/extent/build.py --regional`.
-Use `--offline` once the five additional sheets are cached. This preset includes
-the western survey. It retains 166 × 124 candidate cells at 192 m per cell,
-from (-100, -99) inclusive to (66, 25) exclusive. The outermost measured track
+Use `--offline` once the seven additional sheets are cached. This preset includes
+the western survey. It retains 174 × 124 candidate cells at 192 m per cell,
+from (-108, -99) inclusive to (66, 25) exclusive. The outermost measured track
 points have at least 1.5 km to the boundary. The source raster includes another
 192 m on each side. Water-only cells can be omitted from the packed city.
 
+The published city still starts at column -100. The [next full bake](coast-line.md#inputs-for-the-next-full-bake)
+takes the eight new columns.
+
 The [MML 2 m survey](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/)
-adds L4134B, D and F for the northern loop. The [10 m survey](https://www.nic.funet.fi/index/geodata/mml/dem10m/2019/L4/L41/)
+adds L4134B, D and F for the northern loop, and L4131D and F for the coast line west of
+x −12206. The [10 m survey](https://www.nic.funet.fi/index/geodata/mml/dem10m/2019/L4/L41/)
 adds L4141 and L4143 along the northern border. The assembler checks SHA-256
 pins in `REGIONAL_SHEETS` and applies coarse data before finer surveys.
 This changes terrain coverage only. Service and public release selection remain separate.
@@ -259,15 +263,27 @@ The compiler estimates gantries at 48 m intervals with a 2.55 m minimum post off
 
 ## Coast line snapshots
 
-Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in the local cache under `coast/`. The game doesn't use them yet. The HSL station maps and the agency's design maps, with hashes, are in that guide.
+Fetched on 22 December 2026 for the [coast line](coast-line.md). They stay in the local cache under `coast/`. The regional extent uses `osm/west-strip.osm` and the two height sheets. The rest is evidence. The HSL station maps and the agency's design maps, with hashes, are in that guide.
 
 | File | Source and terms | SHA-256 |
 | --- | --- | --- |
 | `hsl_lahiljuna_06_2026.pdf` | HSL commuter train map. All rights with HSL. | `a6051f2028174f87354bef3cc94b2b1b1100859338195c94a847faa9285f7c88` |
 | `Helsinki-2026-12-19.osm.pbf` | [BBBike](https://download.bbbike.org/osm/bbbike/Helsinki/), modified 19 December 2026 16:27 UTC. © OpenStreetMap contributors, ODbL 1.0. Compared only. The build keeps the pinned extract. | `482ceecd60604fb277dcac2a228c3194b72230f86b6dee9ffb4266c51391b2b7` |
 | `kauklahti-west.osm` | [OSM API](https://api.openstreetmap.org/api/0.6/map?bbox=24.555,60.172,24.600,60.190), same terms | `d97729f1e23cf0b3dbe2f4cd8604f729c93b42be1d0a8956d59ca5e521860425` |
+| `west-strip.osm` | [Overpass API](https://overpass-api.de/), same terms. See the [query](#western-strip). | `ccc0c2d1637db0f13f7ca2b91a64e81bc582a864d8d407dc4b4ea2b16f03da2a` |
 | `L4131D.tif` | [National Land Survey 2 m model](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/), CC BY 4.0 | `b24fe31eeb761f50fcd7a595f478965c4ccbd021d6bf5711343d5d1e5523c34a` |
 | `L4131F.tif` | Same | `0820e0fd17eecda16239f395e01a9edd5132bcdcd5592e6620ee34a41b3aa808` |
+
+#### Western strip
+
+The pinned BBBike extract ends at x −20047. This strip, 24.560–24.600° E and 60.120–60.345° N, covers the outer columns from the south edge to the north edge. The `date` gives the state of the pinned extract, so the two agree where they overlap. `merge` in the [extent assembler](../sources/extent/build.py) joins them into `extent/osm/Helsinki.osm.pbf`, which is the file every later step should read. Joined, they hold 4,789,441 nodes, 747,510 ways and 11,689 relations. No way is cut, and 16 railway ways reach past the old edge instead of 2.
+
+```text
+[out:xml][timeout:90][maxsize:536870912][date:"2026-12-12T00:00:00Z"][bbox:60.120,24.560,60.345,24.600];
+(node;way;relation[type=multipolygon];)->.a;way(r.a)->.w;node(w.a)->.n;node(w.w)->.m;(.a;.w;.n;.m;);out meta;
+```
+
+The answer carries the time of the server's data, so a new download has another hash.
 
 Fintraffic's [infra-api](https://rata.digitraffic.fi/infra-api/) 0.8 is open under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit it as `Source: Fintraffic / digitraffic.fi, license CC 4.0 BY`. Coordinates are EPSG:3067. The list of all tracks timed out, so the 93 tracks on these two stretches were fetched one by one and saved in one file.
 
