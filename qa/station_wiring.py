@@ -38,7 +38,9 @@ RECORD = r"""async()=>{
         vertexShader:m.vertexShader??base?.vertexShader??'',fragmentShader:m.fragmentShader??base?.fragmentShader??''}
       try{m.onBeforeCompile(code,s.display)}catch(error){code.error=String(error)}
       const planes=(m.clippingPlanes??[]).map(p=>[...p.normal,p.constant])
-      shaders.set(m,words([m.type,code.vertexShader,code.fragmentShader,code.defines,code.error,m.customProgramCacheKey(),
+      // The order in which the stations open the ground does not matter.
+      const pieces=code.fragmentShader.split(/(?<=discard;)|(?=if ?\()/).map(piece=>piece.trim()).sort()
+      shaders.set(m,words([m.type,code.vertexShader,pieces,code.defines,code.error,m.customProgramCacheKey(),
         m.color?.getHex(),m.side,m.transparent,m.opacity,m.depthWrite,m.polygonOffsetFactor,planes]))
     }
     return shaders.get(m)
@@ -71,7 +73,7 @@ RECORD = r"""async()=>{
   const data=s.metro,out={}
   out.city={stations:data.stations.map(st=>st.id),
     replaced:[...city.replacements].sort(),suppressed:[...city.suppressed].sort(),
-    failed:[...s.nativeRoomFailures],west:s.westRooms.map(r=>r.station),points:s.westRooms.map(r=>r.points),
+    failed:[...s.nativeRoomFailures],west:s.westRooms.map(r=>[r.station,r.points]).sort((p,q)=>p[0]-q[0]),
     doors:s.streetAccess?.doors.map(d=>[d.station,d.entrance,d.label,d.surfaceKey,d.threshold,s.streetAccess.portals.canEnter(d.entrance)]),
     gates:s.sourceEast?.gates.map(d=>[d.station,d.entrance,d.threshold]),
     rooms:data.stations.map(st=>[st.id,j.hasRoom(st.id)]),
@@ -90,7 +92,10 @@ RECORD = r"""async()=>{
     a.loading=true
     for(let i=0;i<400;i++){
       network.render(s.display,0,true)
-      if(works.idle&&!city.renderQueue.length&&!city.loadQueue.length&&!city.pending.size&&!city.unready.size)break
+      // The skyline is built a few blocks at a time, more slowly on a phone.
+      const skyline=city.horizon.pump(20,24)
+      city.horizon.flush(false)
+      if(!skyline&&works.idle&&!city.renderQueue.length&&!city.loadQueue.length&&!city.pending.size&&!city.unready.size)break
       await new Promise(done=>setTimeout(done,4))
     }
     // Streets, stairs and platforms around the station, and who may step on them.

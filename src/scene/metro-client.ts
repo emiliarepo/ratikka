@@ -45,7 +45,7 @@ export class MetroClient {
     this.service=metroService(data)
     const portals=stage.streetAccess?.portals,west=new Set(stage.westRooms.map(room=>room.station))
     const points:StreetMapApproach[]=accessPoints(data.stations.filter(s=>!eastStation(s.id)&&!stage.eastScenery?.walks.has(s.id)&&!west.has(s.id)))
-    for(const room of stage.westRooms)if('points' in room)points.push(...room.points)
+    for(const room of stage.westRooms)points.push(...room.points)
     for(const route of atlas.routes){
       if(points.some(p=>p.entrance===route.id))continue
       const gate=stage.sourceEast?.gates.find(g=>g.entrance===route.id)

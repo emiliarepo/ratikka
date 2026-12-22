@@ -126,7 +126,7 @@ def test_known_track_goes_on_where_the_passenger_model_ends():
 
 
 def test_platform_over_a_crest_does_not_sag_and_gets_its_open_roof():
-    from shapely import LineString, Polygon
+    from shapely import LineString, Point, Polygon
     from compiler.regional_rail import canopies
     z=np.arange(-5000,-5401,-5.)
     crest=11-((z+5200)/100)**2/2
@@ -193,3 +193,29 @@ def test_stair_house_on_a_platform_becomes_a_way_down_to_the_street():
     stairwells(dict(islands=decks),blocks,{'w4':(flights['w4'][0],None,False)},lambda block:None,lambda x,z:21 if z>-45 else 27)
     ramp,=decks[0]['wells']
     assert (ramp['steps'],ramp['house'])==(0,'w1')
+
+
+def test_a_passenger_platform_keeps_the_same_gap_along_its_whole_length():
+    from shapely import LineString, Point, Polygon
+    from compiler.regional_rail import EDGE, fit_edges
+    s = np.arange(0,241.,8)
+    # The track bends and rises. The mapped edge is straight, so it cuts into the bend.
+    track = np.column_stack((.00003*(s-120)**2,10+.004*s,s))
+    def deck(x,X,**extra):
+        rim = np.array([[x,20],[x,220],[X,220],[X,20],[x,20]],float)
+        return dict(ids=['w1'],points=np.column_stack((rim[:,0],10.55+.004*rim[:,1],rim[:,1])).tolist(),**extra)
+    data = dict(lines=[dict(points=track.tolist())],islands=[
+        deck(1.4,5,faces=[[0,1,2],[0,2,3]],seams=[2]),deck(5,9),deck(-9,-5),deck(1.4,5,scenic=True)])
+    before = deepcopy(data['islands'])
+    fit_edges(data)
+    near,half,away,scenic = data['islands']
+    assert [half,away,scenic]==before[1:]
+    p = np.array(near['points'])
+    rail = LineString(track[:,::2])
+    gaps = np.array([rail.distance(Point(x,z)) for x,_,z in p if x<4 and 25<z<215])
+    assert abs(gaps-EDGE).max()<.02
+    # Heights stay on the grade, and both halves still meet on one line.
+    assert abs(p[:,1]-10.55-.004*p[:,2]).max()<.005
+    assert near['seams'] and all(abs(p[k:k+2,0]-5).max()<.002 for k in near['seams'])
+    area = sum(Polygon(p[f][:,::2]).area for f in near['faces'])
+    assert area==pytest.approx(Polygon(p[:,::2]).area,rel=1e-3)

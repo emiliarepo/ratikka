@@ -367,7 +367,7 @@ test('Kaitaa A crosses the packed pavement and opens only the doorway',{skip:!ci
 })
 
 test('Kaitaa shows its own front only while the packed box is hidden',{skip:!process.env.KIVEN_CITY},async()=>{
-  const {kaitaaTerrainRoom}=await import('../web/stations/metro/kaitaa/access.js')
+  const {open}=await import('../web/stations/metro/kaitaa/access.js')
   const {Ground,hydrate}=await import('../web/town/ground/spatial.js')
   const {readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib')
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(process.env.KIVEN_CITY+'/tiles/-74_11.rc')).toString()))
@@ -375,8 +375,8 @@ test('Kaitaa shows its own front only while the packed box is hidden',{skip:!pro
   const stop:import('../web/stations/parts/platforms/frame.js').Station={id:'2000108',fi:'Kaitaa',sv:'Kaitans',entrances:[],platform:[
     [-14215.1875,-14.7,2270.9795],[-14151.8951,-14.7,2206.9946],[-14162.704,-14.7,2196.3905],[-14225.9411,-14.7,2260.43]]}
   const suppressed=new Set(['other'])
-  const {room,door}=await kaitaaTerrainRoom([stop],'light',{ground,suppressed,reader:{read:async()=>tile}})
-  assert.ok(door)
+  const room=await open({stations:[stop],quality:'light',ground,suppressed,reader:{read:async()=>tile}})
+  assert.equal(room.points.length,1)
   assert.deepEqual([...suppressed],['other','bw989146920'])
   room.dispose()
   assert.deepEqual([...suppressed],['other'])

@@ -84,6 +84,12 @@ type Paths={
   vanhahalli?:unknown
   metrosilta?:unknown
 }
+export interface CityFit extends StreetFit {
+  /** Map buildings that a station draws itself. */
+  shells?:readonly string[]
+  /** Replaces the packed file of a tile. */
+  tileBytes?:(key:string)=>ArrayBuffer|undefined
+}
 /** Everything the city is built from. */
 export interface CityParts {
   scene:T.Scene
@@ -96,7 +102,7 @@ export interface CityParts {
   metro?:{directions:readonly Direction[];stations:readonly Station[]}
   /** The Metro of the regional city, whose tiles already hold the station grounds. */
   regional?:MetroData
-  fit?:StreetFit
+  fit?:CityFit
   parts?:ReadonlySet<StationPart>
 }
 type Selection={key:string; distance:number; level:Quality; score:number}
@@ -220,7 +226,7 @@ export class CityView {
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   private readonly weather:Sky
-  private readonly fit:StreetFit
+  private readonly fit:CityFit
   private readonly parts:ReadonlySet<StationPart>
   private readonly regional?:MetroData
 
