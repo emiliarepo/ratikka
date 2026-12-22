@@ -29,6 +29,7 @@ import {createWildlife,type WildlifeThreat} from '../wildlife/index.js'
 import {RegionTraffic} from '../traffic/flow/region.js'
 import type {Net} from '../traffic/flow/net.js'
 import {createVaihto} from '../vaihto/index.js'
+import {createWaiting} from '../rata/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=paint()
 const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
@@ -181,6 +182,7 @@ export class Neighbours{
   traffic?:ReturnType<typeof createTraffic>|null
   walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
+  readonly waiting:ReturnType<typeof createWaiting>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -212,6 +214,7 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
+    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
     this.life=createLife(this.glide)
     this.wildlife=createWildlife(city.ground)
     this.group=this.life.group
@@ -304,6 +307,8 @@ export class Neighbours{
     }
     this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
+      people:this.people,share:[.45,.75,1][this.detail]})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     // On board, the fleet draws the riders, in step with the tram.

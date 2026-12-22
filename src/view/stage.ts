@@ -137,6 +137,14 @@ export function drawEnclosedMetro(scene:T.Scene,root:T.Group,sky:Pick<Sky,'sun'|
   }
 }
 
+/** Draw without the outdoors, which would show through any gap in a deep station. */
+export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:()=>void){
+  const seen=outdoors.filter(o=>o.visible)
+  for(const o of seen)o.visible=false
+  try{draw()}
+  finally{for(const o of seen)o.visible=true}
+}
+
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:()=>void){
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -558,6 +566,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
   // in the 544x312 planar sea reflection; active near/mid trees remain reflected.
+  const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
+  const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
+    fleet.group,yard.group,life.group,signals.group,marine.group,
+    bridges,...landmarks.children.filter(o=>o!==city.tapiolaRoom?.group)]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
   const forward=new T.Vector3()
   const lastMirrorPos=new T.Vector3(),lastMirrorQuat=new T.Quaternion()
@@ -729,13 +741,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   // A connected station carries the same on-foot camera and scene across
   // its street crossing. The Metro tick already integrated the character.
-  function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera){
+  function frameSharedWalk(dt:number,clock:number,point:NonNullable<Session['walker']>,velocity:Session['velocity'],doorEye?:T.PerspectiveCamera,sealed=false){
     if(!game.shareWalk(clock,point,velocity))return false
     if(doorEye){
       if(camera!==doorEye)camera.copy(doorEye,false)
       lens.adoptSharedWalkFloor(point)
     }
-    frame(dt,{},true,!!doorEye)
+    frame(dt,{},true,!!doorEye,undefined,sealed)
     return true
   }
   function frameSharedMetroRide(dt:number,clock:number,eye:T.PerspectiveCamera,surface:RideSurface='full'){
@@ -762,7 +774,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
   const act:{play?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
-  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface){
+  function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     if(adaptive){
       const ratio=cadence.sample(dt)
       if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)
@@ -932,7 +944,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram)
+    drawSealed(sealed?outdoors():[],()=>
+      stationsNear(p,()=>optics.render(ctx,quality,!settings.reduced&&!lens.bird&&!game.walking),metroEye,onTram))
     tick++
     if(!menu&&!lens.bird)updateSound(step,wet,true,silent?undefined:hetki.rave)
   }

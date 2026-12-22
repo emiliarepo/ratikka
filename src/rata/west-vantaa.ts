@@ -8,10 +8,11 @@ import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import type {railLift} from './lift.js'
 import {myyrmakiExit,type Myyrmaki} from './myyrmaki.js'
+import {glowing} from './station-batch.js'
 
 type Position={x:number,y:number,z:number}
 type Walk=ReturnType<typeof accessDeck>
-const steel=0x46525b,blue=0x1f447c,light=0xfff3ce
+const steel=0x46525b,blue=0x1f447c,light=glowing
 // Local north points up the island. The head of the stairs is beyond the
 // shared deck so neither a solid platform nor a train bed crosses the flight.
 export const islands=[

@@ -2,6 +2,7 @@ import {finite,list,numbers,record} from '../core/rc.js'
 import type {Lift} from './lift.js'
 import {clamp} from '../core/route.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
+import {glowing} from './station-batch.js'
 
 export interface Access {id:string,points:Point[],width:number,steps:number,covered:boolean}
 
@@ -65,7 +66,7 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
         const end=side===1&&id==='w28867947'?len-2:len
         if(end>start)m.beam(xyz(p,r,1.64+at(start),start),xyz(p,r,1.64+at(end),end),.2,3.45,0xc0c3c0)
       }
-      for(let s=1;s<len;s+=4)m.axis(p,0,3.29+at(s),s,.22,.07,1.65,0xfff9d7)
+      for(let s=1;s<len;s+=4)m.axis(p,0,3.29+at(s),s,.22,.07,1.65,glowing)
     }
     return {p,len,at}
   })
