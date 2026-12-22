@@ -13,6 +13,10 @@ def tunnel():
                 lining=[[[x, 23., 0.] for x in range(0, 27, 3)], [[x, 23., -8.] for x in range(0, 27, 3)]])
 
 
+STOP = [dict(points=[[2., 17., -3., 1., 0.], [20., 17., -3., 1., 0.]])]
+TRACK = Layer([Feature('t', sh.LineString([(0, -5), (24, -5)]), {})])
+
+
 def path(ident, *points, **tags):
     return Feature(ident, sh.LineString(points), {'highway': 'footway', **tags})
 
@@ -29,7 +33,7 @@ def gap(deck, z, y=17.5):
 
 def test_path_at_floor_level_gets_a_door_with_a_lintel():
     deck = tunnel()
-    assert open_walls(deck, Layer([path('w2', (10.5, -3), (10.5, 9))]), flat) == 2
+    assert open_walls(deck, Layer([path('w2', (10.5, -3), (10.5, 9))]), flat, STOP, TRACK) == 2
     for z in (0., 5.):
         assert gap(deck, z).length == pytest.approx(2*REACH, abs=.02)
         assert gap(deck, z).centroid.x == pytest.approx(10.5, abs=.01)
@@ -49,5 +53,19 @@ def test_path_at_floor_level_gets_a_door_with_a_lintel():
 def test_other_walls_stay_closed(ways, height):
     deck = tunnel()
     walls = [list(w) for w in deck['walls']]
-    done = open_walls(deck, Layer(ways), height)
+    done = open_walls(deck, Layer(ways), height, STOP, TRACK)
     assert deck['walls'][:8] == walls[:8] and (done == 0 or gap(deck, 0.).is_empty)
+
+
+def test_tunnel_without_a_stop_stays_closed():
+    deck = tunnel()
+    far = [dict(points=[[200., 17., -3., 1., 0.], [240., 17., -3., 1., 0.]])]
+    assert open_walls(deck, Layer([path('w2', (10, -3), (10, 9))]), flat, far, TRACK) == 0
+    assert deck == tunnel()
+
+
+def test_no_door_opens_beside_the_track():
+    deck = tunnel()
+    close = Layer([Feature('t', sh.LineString([(0, -3), (24, -3)]), {})])
+    assert open_walls(deck, Layer([path('w2', (10, -3), (10, 9))]), flat, STOP, close) == 1
+    assert gap(deck, 0.).is_empty and not gap(deck, 5.).is_empty
