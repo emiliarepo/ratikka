@@ -1,7 +1,7 @@
 """Cache the street lamps in Helsinki's register of public areas (YLRE).
 
-The register covers streets the City of Helsinki maintains. Park lamps are a
-separate layer. Espoo, Vantaa and Kauniainen are absent. CC BY 4.0, see
+The register covers the streets and parks the City of Helsinki maintains, as
+two layers of one service. Espoo, Vantaa and Kauniainen are absent. CC BY 4.0, see
 https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri
 """
 from datetime import datetime, timezone
@@ -13,10 +13,11 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]/'.local/sources/lamps'
 SERVICE = 'https://kartta.hel.fi/ws/geoserver/avoindata/wfs'
-URL = SERVICE+'?'+urlencode(dict(
-    service='WFS', version='2.0.0', request='GetFeature', typeNames='avoindata:YLRE_Katuosat_piste',
+URLS = {name: SERVICE+'?'+urlencode(dict(
+    service='WFS', version='2.0.0', request='GetFeature', typeNames='avoindata:'+layer,
     CQL_FILTER="alatyyppi='Valaisimet'", propertyName='osan_id,materiaali,geom',
     srsName='EPSG:3879', outputFormat='application/json'))
+    for name, layer in (('lamps', 'YLRE_Katuosat_piste'), ('parks', 'YLRE_Viherosat_piste'))}
 CREDIT = dict(licence='CC BY 4.0', licenceUrl='https://creativecommons.org/licenses/by/4.0/',
               attribution='City of Helsinki, Urban Environment Division, register of public areas (YLRE)')
 
@@ -34,11 +35,13 @@ def normalize(register):
 
 
 def main():
-    with urlopen(URL, timeout=180) as response:
-        rows = normalize(json.load(response))
-    data = json.dumps(dict(crs='EPSG:3879', lamps=rows), ensure_ascii=False, separators=(',', ':')).encode()
-    manifest = dict(CREDIT, url=URL, retrieved=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                    count=len(rows), sha256=hashlib.sha256(data).hexdigest())
+    layers = {}
+    for name, url in URLS.items():
+        with urlopen(url, timeout=180) as response:
+            layers[name] = normalize(json.load(response))
+    data = json.dumps(dict(crs='EPSG:3879', **layers), ensure_ascii=False, separators=(',', ':')).encode()
+    manifest = dict(CREDIT, urls=URLS, retrieved=datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                    count={name: len(rows) for name, rows in layers.items()}, sha256=hashlib.sha256(data).hexdigest())
     ROOT.mkdir(parents=True, exist_ok=True)
     for name, content in [('lamps.json', data), ('manifest.json', json.dumps(manifest, indent=2).encode())]:
         (ROOT/'part.tmp').write_bytes(content)

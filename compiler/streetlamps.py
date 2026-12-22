@@ -4,6 +4,7 @@ Runs after the tiles, tracks and overhead supports are final, so every wire is
 checked against the packed walls, trees and contact line. Poles join the props
 as ordinary lights. Lamps on span wires and wall brackets go in the tile's
 `lamps` rows: [id, mount, x, y, z, anchor...], with y at the top of the lantern.
+Main streets too wide for a wire get estimated lamps on tram masts and kerbs.
 """
 import argparse
 from base64 import b64decode
@@ -24,11 +25,21 @@ SOURCE = CACHE/'lamps/lamps.json'
 MOUNTS = {'Valaisinpylväs': 'pole', 'Valaisintolppa': 'pole', 'Yhteiskäyttöpylväs': 'pole',
           'Valaisin, yhteiskäyttöpylväs': 'pole', 'Elektroskandia, Victor 7401b': 'pole',
           'Valaisin, riippuva': 'span', 'Valaisin, seinäkiinnitys': 'wall',
-          'Ei tiedossa': 'unknown', 'Muu valaisin': 'unknown'}
+          'Led-valaisin': 'unknown', 'Ei tiedossa': 'unknown', 'Muu valaisin': 'unknown'}
 CARRIAGEWAY = (ROAD, ROADSETTS, CAST_ROAD, CYCLE, ASPHALT_CYCLE, STOP, TRAM)
 PLANTED = (GRASS, WOOD, SHRUB, FLOWERS, SOIL)
 STREETS = (*(k for k in ROAD_WIDTH if k not in ('service', 'motorway')), 'pedestrian')
 ESTIMATE = 'estimated-hanging:'
+MAST = 'estimated-mast:'
+KERB = 'estimated-pole:'
+MAIN = ('primary', 'secondary', 'tertiary')
+ENCLOSED = 1/3        # Share of the horizon closed by buildings around a dense main street.
+AVENUE_LIT = 24.      # A lamp on either side of a main street serves this far along it.
+AVENUE_PITCH = 28.
+PARK_SIZE = .62       # A 5 m pole beside a path.
+KERB_SIZE = 1.15      # A 9 m pole, where an ordinary street has 8 m.
+MAST_RISE = 1.2       # Lantern above the tram mast, clear of its stay wires.
+MAST_ARM = 1.7
 SAME = 8.             # Metres between two surveys of one lamp.
 UNLIT = 22.           # An estimated lamp needs this much dark street around it.
 PITCH = 26.
@@ -75,7 +86,7 @@ def sampled(a, b, step=.4):
 
 
 def overhead(paths):
-    """Sample the drawn tram span wires and list the mast positions."""
+    """Sample the drawn tram span wires and list the masts: foot, top and whether it has lamp heads."""
     routes = paths['routes']
     tracks = {key: np.asarray(r['points']) for key, r in routes.items()}
     wires, masts = [], []
@@ -89,13 +100,14 @@ def overhead(paths):
         return p, d/max(np.linalg.norm(d), 1e-9)
 
     rows = [([(key, r[field]) for field, key in (('s', '12-0'), ('reverse', '12-1'))
-              if r.get(field) is not None], r['bases']) for r in paths.get('contact', ())]
-    rows += [(r['contacts'], r['bases']) for r in paths.get('contactNetwork', {}).get('rows', ())]
-    for contacts, bases in rows:
+              if r.get(field) is not None], r) for r in paths.get('contact', ())]
+    rows += [(r['contacts'], r) for r in paths.get('contactNetwork', {}).get('rows', ())]
+    for contacts, row in rows:
+        bases = row['bases']
         poses = [pose(*c) for c in contacts]
         y = max(p[1] for p, _ in poses)+6.38
         rails = [np.array([p[0], y, p[2]]) for p, _ in poses]
-        masts.extend(bases)
+        masts.extend([*b, y+1.08, bool(row.get('median'))] for b in bases)
         level = [np.array([b[0], y, b[2]]) for b in bases]
         if len(bases) == 2:
             wires.append(sampled(*level))
@@ -106,7 +118,7 @@ def overhead(paths):
             p, (tx, tz) = poses[0]
             wires.extend(sampled(rails[0], p+[-tz*side, 8.05, tx*side]) for side in (-24, 24))
     return (np.concatenate(wires) if wires else np.empty((0, 3)),
-            np.array(masts, dtype=float).reshape(-1, 3))
+            np.array(masts, dtype=float).reshape(-1, 5))
 
 
 class Block:
@@ -133,6 +145,8 @@ class Block:
         self.lights = [p for p in tile['props'] if p[0] == 'light']
         self.other = np.array([[p[1], p[3]] for p in tile['props']
                                if p[0] not in ('light', 'zebra')]).reshape(-1, 2)
+        self.zebras = [sh.LineString([(x-np.sin(yaw)*t, z+np.cos(yaw)*t) for t in (-size/2-2, size/2+2)])
+                       for kind, x, _, z, yaw, size, *_ in tile['props'] if kind == 'zebra']
 
     def at(self, x, z):
         a, b = x-self.key[0]*T, z-self.key[1]*T
@@ -152,6 +166,7 @@ class Around:
             setattr(self, name, np.concatenate([getattr(b, name) for b in blocks]))
         self.low, self.high = self.tri[:, :, [0, 2]].min(axis=1), self.tri[:, :, [0, 2]].max(axis=1)
         self.walls = sh.STRtree([w for b in blocks for w in b.walls])
+        self.zebras = sh.STRtree([z for b in blocks for z in b.zebras])
 
     def shell(self, p, reach):
         return self.tri[(self.low < p+reach).all(axis=1) & (self.high > p-reach).all(axis=1)]
@@ -315,6 +330,60 @@ class City:
         return None
 
 
+    def enclosed(self, p):
+        """Whether buildings at least 8 m high close off enough of the horizon for a city street."""
+        key = floor(p[0]/T), floor(p[1]/T)
+        block = self.block(key)
+        if not block:
+            return False
+        walls = section(self.around(key).shell(p, 90), block.at(*p)[0]+8)
+        return (first_hits(p, COMPASS[::2], walls)[0] < 90).mean() >= ENCLOSED
+
+    def mast_lamp(self, mast):
+        """Raise a lamp above a tram mast on an arm over the wider part of the carriageway."""
+        x, _, z, top = mast[:4]
+        key = floor(x/T), floor(z/T)
+        block, p = self.block(key), np.array([x, z])
+        if not block or self.covered(p):
+            return None
+        near, y = self.around(key), top+MAST_RISE
+        shell = section(near.shell(p, 6), y-.4)
+        best = None
+        for heading in COMPASS[::6]:
+            road = 0
+            for reach in np.arange(2., 13., 1.):
+                q = p+heading*reach
+                other = self.block((floor(q[0]/T), floor(q[1]/T)))
+                road += bool(other and other.at(*q)[2] in (*CARRIAGEWAY[:3], ASPHALT_CYCLE))
+            head = p+heading*MAST_ARM
+            lantern = np.array([head[0], y-.4, head[1]])
+            if (best and road <= best[0] or road < 3 or first_hits(p, heading[None], shell)[0][0] < MAST_ARM+1 or
+                    self.wires.query(lantern)[0] < .6 or
+                    np.sort(np.linalg.norm(self.masts[:, [0, 2]]-head, axis=1))[0] < 1 or
+                    closer(near.trees[near.trees[:, 2] > y-1.4][:, :2], head, 2.5)):
+                continue
+            best = road, (np.array([head[0], y, head[1]]), [np.array([x, top-.1, z])])
+        return best and best[1]
+
+    def kerb(self, p, across):
+        """First clear footway or median beyond the carriageway, away from crossings."""
+        for reach in np.arange(2., 16., .5):
+            q = p+across*reach
+            block = self.block((floor(q[0]/T), floor(q[1]/T)))
+            if not block:
+                return None
+            if block.at(*q)[2] in CARRIAGEWAY:
+                continue
+            # Stand clear of doors and mirrors, half a metre behind the kerb.
+            q = q+across*.5
+            spot = self.pole(*q)
+            if spot and not self.around((floor(q[0]/T), floor(q[1]/T))).zebras.query(
+                    sh.Point(spot[0]), predicate='dwithin', distance=2.6).size:
+                return spot
+            return None
+        return None
+
+
 def closer(points, p, distance):
     return len(points) and ((points-p)**2).sum(axis=1).min() < distance**2
 
@@ -438,6 +507,72 @@ def estimate(city, ways, streets, lit, report):
     return rows
 
 
+def avenues(city, ways, streets, lit, report):
+    """Light dark main streets between tall buildings from tram masts, then from poles at the kerb."""
+    paved = Layer(f for f in streets if f.get('paatyyppi') == 'Ajorata')
+    chosen = [f for f in ways if f.get('highway') in MAIN and f.get('tunnel', 'no') == 'no' and
+              f.get('covered', 'no') == 'no' and f.get('indoor', 'no') == 'no' and main_surface(f) and f.g.length > 10]
+    chosen.sort(key=lambda f: (floor(f.g.centroid.x/T/4), floor(f.g.centroid.y/T), f.id))
+    dark = []
+    for way in chosen:
+        dense = {}
+        for s in np.arange(2.5, way.g.length, 5.):
+            a, p, b = points_at(way.g, [s-1, s, s+1])
+            if lit.within(*p, AVENUE_LIT) or not paved.touches(sh.Point(p), .5) or city.covered(p):
+                continue
+            part = int(s//25)
+            if part not in dense:
+                dense[part] = city.enclosed(p)
+            if dense[part]:
+                d = (b-a)/max(np.linalg.norm(b-a), 1e-9)
+                dark.append((way, s, p, np.array([-d[1], d[0]])))
+    rows, poles, used = [], {}, set()
+    for _, _, p, _ in dark:
+        if city.mast is None:
+            break
+        for j in city.mast.query_ball_point(p, 15):
+            mast = city.masts[j]
+            if j in used or mast[4] or lit.within(mast[0], mast[2], AVENUE_PITCH*.7):
+                continue
+            used.add(j)
+            found = city.mast_lamp(mast)
+            if found:
+                rows.append((f'{MAST}{round(mast[0]*10)}:{round(mast[2]*10)}', 'mast', *found))
+                lit.add(mast[0], mast[2])
+                report['estimated on a tram mast'] += 1
+    for way, s, p, across in dark:
+        # Two-way streets get both kerbs in turn. A carriageway of a pair gets its nearer one.
+        if lit.within(*p, AVENUE_PITCH*.75):
+            continue
+        sides = (1, -1) if int(s//AVENUE_PITCH) % 2 else (-1, 1)
+        for side in sides:
+            spot = city.kerb(p, across*side)
+            if spot and not lit.within(*spot[0], AVENUE_PITCH*.6):
+                poles[f'{KERB}{way.id}:{round(s)}'] = spot
+                lit.add(*spot[0])
+                report['estimated kerb pole'] += 1
+                break
+    return rows, poles
+
+
+def parks(city, register, lit, report):
+    """Stand registered park lamps on clear ground. Paths without a registered lamp stay dark."""
+    poles = {}
+    register = sorted(register, key=lambda r: (floor(r[2]/T/4), floor(r[3]/T), floor(r[2]/T), r[0]))
+    for ident, mount, x, z in register:
+        if mount not in ('pole', 'unknown') or not city.block((floor(x/T), floor(z/T))):
+            report['park lamp outside the baked tiles or on a wire'] += 1
+        elif lit.within(x, z, SAME):
+            report['park lamp already mapped'] += 1
+        elif spot := city.pole(x, z):
+            poles[f'ylre:{ident}'] = spot
+            lit.add(*spot[0])
+            report['park lamp as pole'] += 1
+        else:
+            report['park lamp without a clear mount'] += 1
+    return poles
+
+
 def runs(options):
     """Index ranges of consecutive usable stations."""
     usable = np.array([False, *(o is not None for o in options), False]).astype(int)
@@ -481,41 +616,56 @@ def pole_yaw(route, x, z):
 def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
     """Rewrite the affected tiles in place and return what was placed or left out."""
     report = Counter()
-    register = []
-    for ident, material, e, n in read(source)['lamps']:
-        mount = MOUNTS.get(material)
-        if mount:
-            register.append((ident, mount, *map(float, xz([e, n]))))
-        else:
-            report['skipped '+material] += 1
-    area = sh.box(*np.min([r[2:] for r in register], axis=0)-T, *np.max([r[2:] for r in register], axis=0)+T)
+    layers = read(source)
+    register, green = [], []
+    for name, rows in (('lamps', register), ('parks', green)):
+        for ident, material, e, n in layers.get(name, ()):
+            mount = MOUNTS.get(material)
+            if mount:
+                rows.append((ident, mount, *map(float, xz([e, n]))))
+            else:
+                report['skipped '+material] += 1
+    spots = [r[2:] for r in (*register, *green)]
+    area = sh.box(*np.min(spots, axis=0)-T, *np.max(spots, axis=0)+T)
     x0, z0, x1, z1 = area.bounds
     inside = [key for key in cells
               if x0 <= (int(key.split('_')[0])+.5)*T <= x1 and z0 <= (int(key.split('_')[1])+.5)*T <= z1]
     lights = []
     for key in inside:
         lights.extend(p for p in read_tile(root, key)['props'] if p[0] == 'light' and
-                      not p[6].startswith(('offroute-light:', 'ylre:')))
+                      not p[6].startswith(('offroute-light:', 'ylre:', KERB)))
     # Lit masts and bridge lamps stay where the bridge compiler put them.
     lamps = [f for f in nodes.near(area) if f.get('highway') == 'street_lamp' and
              f.get('indoor', 'no') == 'no' and main_surface(f)]
     city = City(root, cells, paths)
     poles, rows, replaced, lit = merge(city, lights, register, lamps, report)
     rows += estimate(city, ways, streets, lit, report)
+    placed = Spots()
+    for x, z in [*((p[0][0], p[0][1]) for p in poles.values()), *((r[2][0], r[2][2]) for r in rows)]:
+        placed.add(x, z)
+    # The estimated poles that stay already light their streets.
+    for key in inside:
+        for p in read_tile(root, key)['props']:
+            if p[0] == 'light' and p[6].startswith('offroute-light:') and not placed.within(p[1], p[3], 24):
+                lit.add(p[1], p[3])
+    masts, kerbs = avenues(city, ways, streets, lit, report)
+    rows += masts
+    poles.update(kerbs)
+    # Last, so that a lamp on a park path never stands in for a street lamp.
+    paths_lit = parks(city, green, lit, report)
+    poles.update(paths_lit)
     roads = Layer(f for f in ways.near(area) if f.get('highway') in ROAD_WIDTH and main_surface(f))
     report['placed'] = len(poles)+len(rows)
     props, hung = {}, {}
     for ident, ((x, z), y) in poles.items():
         yaw = pole_yaw(roads.nearest(sh.Point(x, z)), x, z)
         props.setdefault(f'{floor(x/T)}_{floor(z/T)}', []).append(
-            ['light', round(x, 2), round(y, 2), round(z, 2), round(yaw, 3), 1., ident])
+            ['light', round(x, 2), round(y, 2), round(z, 2), round(yaw, 3),
+             KERB_SIZE if ident.startswith(KERB) else PARK_SIZE if ident in paths_lit else 1., ident])
     for ident, kind, lamp, anchors in rows:
         hung.setdefault(f'{floor(lamp[0]/T)}_{floor(lamp[2]/T)}', []).append(
             [ident, kind, *(round(float(v), 2) for v in lamp),
              *([round(float(v), 2) for v in a] for a in anchors)])
-    placed = Spots()
-    for x, z in [*((p[0][0], p[0][1]) for p in poles.values()), *((r[2][0], r[2][2]) for r in rows)]:
-        placed.add(x, z)
     for key in inside:
         tile = read_tile(root, key)
         before = len(tile['props'])
@@ -525,7 +675,7 @@ def install(paths, cells, root, ways, streets, nodes, source=SOURCE):
                 return True
             if p[6].startswith('offroute-light:'):
                 return not placed.within(p[1], p[3], 24)
-            return p[6] not in replaced and not p[6].startswith('ylre:')
+            return p[6] not in replaced and not p[6].startswith(('ylre:', KERB))
         kept = [p for p in tile['props'] if keep(p)]
         report['estimated pole replaced'] += sum(p[6].startswith('offroute-light:') for p in tile['props']) - \
             sum(p[6].startswith('offroute-light:') for p in kept)
