@@ -406,7 +406,7 @@ const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
   kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
-  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0,sunk=0
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
@@ -446,12 +446,21 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
         if(!a[i])continue
         openings++
         if(a[i+1]===c[i+1])continue
-        assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
+        // A shop front below the street becomes a cellar window or plain wall.
+        const below=!c[i]||c[i+3]===85&&a[i+3]!==85
+        if(!below)assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
         count++
         for(let j=0;j<q.count;j+=3){
           const start=Math.floor(Math.abs(q.getW(j))/4)*4
           if(!start||i<start||i>=start+4*f.getZ(j)*f.getW(j))continue
           const row=((i-start)/4)%f.getZ(j)
+          if(below){
+            assert.equal(row,0,key+' '+b.id+' loses an opening above the ground floor')
+            assert.ok([3,26,41].includes(a[i+1]),key+' '+b.id+' loses an opening that is no shop front')
+            assert.ok(!c[i]||c[i+1]<c[i+2])
+            sunk++
+            break
+          }
           if(a[i+1]===3){
             assert.equal(row,0)
             assert.equal(a[i],c[i])
@@ -472,7 +481,7 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
   }
   kit.plaster.dispose()
   assert.ok(dressed&&clear&&entries)
-  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear})
+  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear,sunk})
 })
 
 test('a foundation can bring an existing door into the vertical threshold survey',()=>{
