@@ -16,6 +16,7 @@ from sources.hsl.convert import PROJECT
 from scripts.compact_tiles import planes, unpack_heights
 from .geo import T, pack, xz
 from .rail_profile import fit
+from .rata import LIMIT
 from .yard import AREA
 
 
@@ -24,10 +25,14 @@ LEVEL=3
 SPAN=60
 # From the middle of the track to the platform edge, as at the I and P stations.
 EDGE=1.8
+# From the middle of the outer track to the tunnel wall, as in the airport tunnel.
+BORE=4
+# From the rails to the underside of a building over them, above the wires.
+HALL=6.2
 
 
 def survey(pbf):
-    ways, switches, platforms = [], set(), []
+    ways, switches, platforms, routes = [], set(), [], set()
 
     class Survey(osmium.SimpleHandler):
         def node(self, n):
@@ -38,10 +43,14 @@ def survey(pbf):
             kind = w.tags.get('railway')
             if kind != 'rail' or len(w.nodes)<2:
                 return
-            coords = xz([PROJECT.transform(n.lon, n.lat) for n in w.nodes])
-            if w.tags.get('tunnel','no') != 'no' or w.tags.get('location')=='underground':
+            if w.tags.get('location')=='underground':
                 return
+            coords = xz([PROJECT.transform(n.lon, n.lat) for n in w.nodes])
             ways.append((f'w{w.id}',dict(w.tags),[n.ref for n in w.nodes],coords))
+
+        def relation(self, r):
+            if r.tags.get('route') == 'train':
+                routes.update(f'w{m.ref}' for m in r.members if m.type=='w')
 
         def area(self, a):
             # Some platforms are relations, with holes for their stairs.
@@ -52,7 +61,16 @@ def survey(pbf):
                 platforms.append((uid,sh.Polygon(xz([PROJECT.transform(n.lon,n.lat) for n in ring]))))
 
     Survey().apply_file(pbf,locations=True)
+    for uid,tags,_,_ in ways:
+        tags['train']=uid in routes
+    # Only passengers see a tunnel from inside. Freight tunnels stay closed.
+    ways=[way for way in ways if way[1]['train'] or not bored(way[1])]
     return ways,switches,platforms
+
+
+def bored(tags):
+    """Whether a track runs through the ground. A passage under a building has none above it."""
+    return tags.get('tunnel','no') not in ('no','building_passage')
 
 
 def ground(city,index=None):
@@ -130,7 +148,15 @@ def station_decks(rata,platforms):
         rim=np.array(sh.Polygon(fitted.exterior).simplify(.02).segmentize(5).exterior.coords)
         _,idx=tree.query(rim)
         points=np.column_stack((rim[:,0],rail[idx,1]+.55,rim[:,1]))
-        rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),scenic=True))
+        rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),faces=paving(rim),scenic=True))
+
+
+def paving(rim):
+    """Triangles between near corners. Long slivers would sag where the track curves up or down."""
+    tree=cKDTree(rim[:-1])
+    faces=[tree.query(np.array(t.exterior.coords[:3]))[1].tolist()
+           for t in sh.constrained_delaunay_triangles(sh.Polygon(rim)).geoms]
+    return [face for face in faces if len(set(face))==3]
 
 
 def decks(lines, height):
@@ -157,7 +183,7 @@ def decks(lines, height):
             else:
                 joined.append([a,b])
         for a,b in joined:
-            if b-a>SPAN and not line['bridge']:
+            if line.get('tunnel') or b-a>SPAN and not line['bridge']:
                 continue
             section=substring(axis,max(0,s[a]-2),min(axis.length,s[min(b,len(s)-1)]+2))
             rim=np.array(section.simplify(.05).buffer(2.16,cap_style='flat').exterior.coords)
@@ -187,6 +213,26 @@ def settle(rata):
             deck['points']=rim.round(3).tolist()
 
 
+def bores(lines):
+    """One bore for the tracks that run side by side through a hill, on their middle line."""
+    left=[np.asarray(line['points'],float) for line in lines if line.get('tunnel')]
+    while left:
+        group=[left.pop(0)]
+        axis=sh.LineString(group[0][:,::2])
+        beside=[p for p in left if sh.LineString(p[:,::2]).hausdorff_distance(axis)<12]
+        left=[p for p in left if not any(p is q for q in beside)]
+        n=max(2,int(np.ceil(axis.length/7))+1)
+        rows=[]
+        for p in group+beside:
+            if (p[-1]-p[0])[::2]@(group[0][-1]-group[0][0])[::2]<0:
+                p=p[::-1]
+            along=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p[:,::2],axis=0),axis=1))]
+            rows.append(np.column_stack([np.interp(np.linspace(0,along[-1],n),along,v) for v in p.T]))
+        middle=np.mean(rows,axis=0)
+        reach=max(np.linalg.norm((row-middle)[:,::2],axis=1).max() for row in rows)
+        yield dict(points=middle.round(3).tolist(),width=round(float(reach)+BORE,2))
+
+
 def extend(rata, ways, switches, platforms, height, natural=None):
     """Add the mapped tracks. height reads the city, natural the ground before
     the passenger railway was cut into it."""
@@ -200,7 +246,19 @@ def extend(rata, ways, switches, platforms, height, natural=None):
     additions=[]
     blades={}
     for uid,tags,ids,coords in sorted(ways):
-        if uid in known or len(coords)<2 or np.all(coords==coords[0]):
+        if len(coords)<2 or np.all(coords==coords[0]):
+            continue
+        if uid in known:
+            # The passenger model ends at Pasila. Go on where its track stops.
+            if not coords[:,1].min()<LIMIT<coords[:,1].max():
+                continue
+            beyond=sh.LineString(coords).intersection(sh.box(-1e6,-1e6,1e6,LIMIT))
+            if beyond.geom_type!='LineString':
+                continue
+            coords=np.array(beyond.coords)
+            ids=[None]*len(coords)
+        # The hall at Pasila has its own model.
+        if bored(tags) and coords[:,1].max()>LIMIT and coords[:,0].max()>-2000:
             continue
         path=sh.LineString(coords).segmentize(6)
         xy=np.asarray(path.coords)
@@ -213,18 +271,23 @@ def extend(rata, ways, switches, platforms, height, natural=None):
         if not valid.any():
             continue
         weight=np.clip((distance-12)/24,0,1)
-        if tags.get('bridge','no')!='no':
+        if tags.get('bridge','no')!='no' or bored(tags):
             weight=np.where(distance<35,0,weight)
         else:
             # A line that crosses well above or below has its own formation.
             weight=np.where(abs(h-nearby)>LEVEL,1,weight)
         h=nearby+(h-nearby)*weight
         keep=valid[1:]&valid[:-1]&((distance[1:]>1.15)|(distance[:-1]>1.15))
+        # A track that passes over another one shares only a few metres of the map with it.
+        apart=abs(h-nearby)>LEVEL
+        for start,end in np.flatnonzero(np.diff(np.r_[True,keep,True])).reshape(-1,2):
+            if 0<start and end<len(keep) and end-start<3 and apart[start:end+1].all() and valid[start:end+1].all():
+                keep[start:end]=True
         keep &= np.linalg.norm(np.diff(xy,axis=0),axis=1)>.001
         if not keep.any():
             continue
         marks={tuple(q):node for q,node in zip(coords,ids)}
-        yard=tags.get('service') in ('yard','siding','spur','crossover')
+        yard=tags.get('service') in ('yard','siding','spur','crossover') and not tags.get('train')
         electric=tags.get('electrified','no' if yard else 'contact_line')=='contact_line'
         for start,end in np.flatnonzero(np.diff(np.r_[False,keep,False])).reshape(-1,2):
             pts=np.column_stack((xy[start:end+1,0],h[start:end+1],xy[start:end+1,1]))
@@ -235,6 +298,8 @@ def extend(rata, ways, switches, platforms, height, natural=None):
                 if node in switches and node not in blades:
                     blades[node]=(pts,i)
             additions.append(dict(id=uid,scenic=True,bridge=tags.get('bridge','no')!='no',points=pts,depot=yard,electrified=electric))
+            if bored(tags):
+                additions[-1]['tunnel']=True
     smooth_grade(additions,tree,reference)
     old=np.array([p[:3:2] for p in rata['points']]).reshape(-1,2)
     for pts,i in blades.values():
@@ -248,8 +313,82 @@ def extend(rata, ways, switches, platforms, height, natural=None):
         line['points']=line['points'].round(3).tolist()
     rata['lines'].extend(additions)
     rata['spans'].extend(decks(additions,height))
+    found=list(bores(additions))
+    if found:
+        rata['tunnels']=found
     station_decks(rata,platforms)
     return len(additions)
+
+
+def shelters(pbf):
+    """The mapped open roofs, and the stations by name."""
+    roofs, stations = {}, []
+
+    class Shelters(osmium.SimpleHandler):
+        def node(self, n):
+            if n.tags.get('railway') in ('station','halt') and n.tags.get('train')=='yes' and 'name' in n.tags:
+                stations.append((n.tags['name'],xz([PROJECT.transform(n.location.lon,n.location.lat)])[0]))
+
+        def way(self, w):
+            if w.tags.get('building')=='roof' and w.is_closed() and len(w.nodes)>3:
+                poly=sh.Polygon(xz([PROJECT.transform(n.lon,n.lat) for n in w.nodes]))
+                if poly.is_valid and poly.area>=80:
+                    roofs[f'w{w.id}']=poly
+
+    Shelters().apply_file(pbf,locations=True)
+    return roofs,stations
+
+
+def canopies(rata, roofs, stations, house):
+    """Give each added platform its longest mapped roof. The city has these as solid houses,
+    and house names the one that stands there."""
+    for deck in rata['islands']:
+        if not deck.get('scenic'):
+            continue
+        rim=np.array(deck['points'])
+        platform=sh.Polygon(rim[:,::2])
+        for ref,roof in sorted(roofs.items(),key=lambda item:-item[1].area):
+            rect=sh.oriented_envelope(roof)
+            if not platform.intersects(roof) or roof.area<.8*rect.area or platform.intersection(roof).area<.5*roof.area:
+                continue
+            a,b,c,d=np.array(rect.exterior.coords[:4])
+            if np.linalg.norm(b-a)>np.linalg.norm(c-b):
+                a,b,c,d=b,c,d,a
+            axis=sh.LineString([(a+b)/2,(c+d)/2])
+            # Trains pass close to the edge and stairs cut into the deck. Take the largest part with room for both.
+            wide=np.linalg.norm(a-b)
+            parts=[(part,min(wide,2*room)) for room in (1,1.5,2,3,wide/2)
+                   for part in sh.get_parts(axis.intersection(platform.buffer(-room,join_style='mitre')))
+                   if part.geom_type=='LineString' and part.length>=24]
+            if not parts:
+                continue
+            axis,width=max(parts,key=lambda p:p[0].length*p[1])
+            near=sh.distance(axis,sh.points(rim[:,::2]))
+            y=round(float(np.median(rim[near<width,1])),3)
+            middle=np.array(axis.centroid.coords[0])
+            name=min(stations,key=lambda s:np.linalg.norm(s[1]-middle))[0]
+            deck['canopy']=dict(id=house(roof) or ref,name=name,width=round(float(width),3),
+                                axis=[[round(x,3),y,round(z,3)] for x,z in axis.coords])
+            break
+
+
+def houses(city):
+    """Find the city building with the outline of a mapped roof. It can have a register number."""
+    def find(roof):
+        x,z=roof.centroid.coords[0]
+        # A tile owns some buildings that reach over its edge.
+        for i,k in sorted({(int((x+dx)//T),int((z+dz)//T)) for dx in (-60,0,60) for dz in (-60,0,60)}):
+            path=city/'tiles'/f'{i}_{k}.rc'
+            if not path.exists():
+                continue
+            with gzip.open(path) as stream:
+                tile=json.load(stream)
+            for b in tile['buildings']:
+                shape=sh.Polygon(b['rings'][0][0]).buffer(0)
+                if shape.intersection(roof).area>.9*max(shape.area,roof.area):
+                    return b['id'][1:]
+        return None
+    return find
 
 
 def fit_beds(city, output, rata):
@@ -265,7 +404,7 @@ def fit_beds(city, output, rata):
         return hall is not None and all(np.hypot(x-hall[0],z-hall[2])<400
                                         for x,_,z in line['points'])
 
-    lines=[line for line in rata['lines'] if line.get('scenic') and not line['bridge']]
+    lines=[line for line in rata['lines'] if line.get('scenic') and not line['bridge'] and not line.get('tunnel')]
     existing=[line for line in rata['lines'] if auxiliary(line)]
     if not lines and not existing:
         return
@@ -315,6 +454,54 @@ def fit_beds(city, output, rata):
         pack(output/name,tile)
 
 
+def raise_halls(city, output, rata, trains):
+    """Put a building that passenger tracks run through above them, with no walls at the platforms."""
+    # A roof with its own model is left out of the city.
+    own={'b'+i['canopy']['id'] for i in rata['islands'] if 'canopy' in i}
+    lines=[np.asarray(line['points'],float) for line in rata['lines'] if line.get('id') in trains and not line.get('tunnel')]
+    if not lines:
+        return []
+    axes=[sh.LineString(p[:,::2]) for p in lines]
+    near=sh.STRtree(axes)
+    raised=[]
+    for i,k in sorted({tuple(c) for a in axes for c in np.floor(sh.get_coordinates(a.segmentize(20))/T).astype(int)}):
+        name=f'tiles/{i}_{k}.rc'
+        source=output/name if (output/name).exists() else city/name
+        if not source.exists():
+            continue
+        with gzip.open(source) as src:
+            tile=json.load(src)
+        found={}
+        for b in tile['buildings']:
+            ring=sh.Polygon(b['rings'][0][0]).buffer(0)
+            under=[n for n in near.query(ring,predicate='intersects') if axes[n].intersection(ring).length>2]
+            if b['id'] in own or b['mesh'] or not under:
+                continue
+            rail=max(np.interp(axes[n].project(ring.centroid),np.r_[0,np.cumsum(np.hypot(*np.diff(lines[n][:,::2],axis=0).T))],
+                               lines[n][:,1]) for n in under)
+            if b['base']>rail+HALL-1:
+                continue
+            low=round(float(rail)+HALL,2)
+            # The city guesses the height of an unmeasured building from its storeys. Keep one above the wires.
+            top=max(b['top'],low+4)
+            kind='<i4' if b.get('wide') else '<i2'
+            tri=np.frombuffer(b64decode(b['tri']),kind).reshape(-1,3).copy()
+            tri[tri[:,1]==tri[:,1].max(),1]=round(top*100)
+            tri[:,1]=np.maximum(tri[:,1],round(low*100))
+            # Players see it from below. Corners count from the middle of the tile.
+            floor=[np.array(t.exterior.coords[:3]) for t in sh.constrained_delaunay_triangles(ring).geoms]
+            floor=[t if np.cross(np.append(t[1]-t[0],0),np.append(t[2]-t[0],0))[2]>0 else t[::-1] for t in floor]
+            floor=np.array([[round((x-(i+.5)*T)*100),round(low*100),round((z-(k+.5)*T)*100)] for t in floor for x,z in t])
+            b.update(base=low,top=round(top,2),tri=b64encode(np.vstack((tri,floor)).astype(kind).tobytes()).decode())
+            found[b['id']]=low
+        if not found:
+            continue
+        tile['walls']=[w for w in tile['walls'] if w[0] not in found]
+        pack(output/name,tile)
+        raised.extend(found)
+    return raised
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('pbf',type=Path)
@@ -328,8 +515,10 @@ def main():
     with gzip.open(args.city/'paths.rc') as src:
         paths=json.load(src)
     data=paths['rata']
-    count=extend(data,*survey(args.pbf),ground(args.city),
+    ways,switches,platforms=survey(args.pbf)
+    count=extend(data,ways,switches,platforms,ground(args.city),
                  ground(args.ground,args.city) if args.ground else None)
+    canopies(data,*shelters(args.pbf),houses(args.city))
     print(count,'scenic sections',len(data['points']),'switches')
     from .rail_equipment import build_equipment
     from .rail_depot import build_depot
@@ -337,6 +526,7 @@ def main():
     data["depotScene"]=build_depot(args.pbf,args.city,data["lines"])
     if args.beds:
         fit_beds(args.city,args.output.parent,data)
+        print('Raised',raise_halls(args.city,args.output.parent,data,{uid for uid,tags,*_ in ways if tags['train']}))
     pack(args.output,paths)
 
 

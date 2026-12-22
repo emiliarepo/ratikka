@@ -1,4 +1,4 @@
-"""Add the A trains between Helsinki and Leppävaara to a city that has the railway.
+"""Add the A and E trains to a city that has the railway, as far as its map reaches.
 
     python -m compiler.coast CITY OUTPUT HSL_ZIP PBF
 
@@ -16,29 +16,31 @@ import numpy as np
 from scipy.spatial import cKDTree
 import shapely as sh
 
+from sources.hsl.convert import rows
 from . import rata, ring_rail
 from .geo import pack
 
-RELATIONS = {357190: 'A-0', 7440363: 'A-1'}
+RELATIONS = {357190: 'A-0', 7440363: 'A-1', 357220: 'E-0', 7442188: 'E-1'}
 # The relations stop at the first metres of the Leppävaara platform.
 PLATFORM = 512385249
 REPAIRS = {'A-0': lambda ids: ids if PLATFORM in ids else [*ids, PLATFORM],
            'A-1': lambda ids: ids if PLATFORM in ids else [PLATFORM, *ids]}
-ROUTES = {'3002A': 'A'}
-SWEDISH = {'Helsinki': 'Helsingfors', 'Pasila': 'Böle', 'Ilmala': 'Ilmala', 'Huopalahti': 'Hoplax',
-           'Valimo': 'Gjuteriet', 'Pitäjänmäki': 'Sockenbacka', 'Mäkkylä': 'Mäkkylä', 'Leppävaara': 'Alberga'}
+ROUTES = {'3002A': 'A', '3002E': 'E'}
+# Helsinki to Pasila lies east of this. The coast line comes back south beyond Espoo.
+WEST = -2000
 # Room behind the last stop for the rest of the train.
 TAIL = 42
+HALF = 38
 # Trimmed branches stop this close to the line they join.
 REACH = 1.3
 
 
 def heights(points, lines):
-    """Rail heights along a walk, from the tracks it runs on."""
+    """Rail heights along a walk, from the tracks it runs on. NaN past the end of the last track."""
     x, z = points.T
     y = rata.height(x, z)
     # The station hall and the Pasila deck have no lines of their own.
-    beyond = points[:, 1] < rata.LIMIT
+    beyond = (z < rata.LIMIT) | (x < WEST)
     rails = []
     walk = sh.LineString(points)
     for line in lines:
@@ -50,9 +52,13 @@ def heights(points, lines):
             rails.append(a+(b-a)*np.arange(n+1)[:, None]/n)
     rails = np.vstack(rails)
     distance, index = cKDTree(rails[:, ::2]).query(points, k=64)
+    y[beyond & (distance[:, 0] >= REACH)] = np.nan
+    known = np.flatnonzero(np.isfinite(y))
+    if not len(known) or np.isnan(y[known[0]:known[-1]]).any():
+        raise ValueError(f'No track under the walk at {points[np.isnan(y)][0]}')
     # Another railway can cross above or below. Stay near the level of the last step.
-    level = rails[index[0][0], 1] if beyond[0] else y[0]
-    for i in range(len(points)):
+    level = rails[index[known[0]][0], 1] if beyond[known[0]] else y[known[0]]
+    for i in known:
         if beyond[i]:
             choice = rails[index[i][distance[i] < REACH], 1]
             choice = choice[abs(choice-level) < 1]
@@ -63,7 +69,7 @@ def heights(points, lines):
     return y
 
 
-def route(key, track, paths):
+def route(key, track, paths, swedish):
     axis = sh.LineString(track['points'])
     inbound = key.endswith('-1')
     stops = track['stops']
@@ -77,6 +83,14 @@ def route(key, track, paths):
     samples = np.linspace(start, end, int(np.ceil(length/2))+1)
     points = sh.get_coordinates(sh.line_interpolate_point(axis, samples))
     level = heights(points, paths['rata']['lines'])
+    # The map can end before the line does.
+    on = np.flatnonzero(np.isfinite(level))
+    start, end = samples[on[[0, -1]]]
+    length = end-start
+    points, level, samples = points[on], level[on], samples[on]
+    stops = [s for s in stops if start+HALF <= s['s'] <= end-HALF or s['name'] == 'Helsinki']
+    if len(stops) < 2:
+        raise ValueError(f'{key} has no track to run on')
     along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(track['points'], axis=0), axis=1))]
     starts = along[[s['start'] for s in track['segments']]]
     posted = [s['speed'] for s in track['segments']]
@@ -99,7 +113,7 @@ def route(key, track, paths):
             if reach[side] > .3:
                 raise ValueError(f"No platform beside {call['name']} on {key}")
         calls.append(dict(call, s=round(at, 3), side=side, offset=3, x=round(here[0]-3*side*dz, 3),
-                          z=round(here[1]+3*side*dx, 3), name_sv=SWEDISH[call['name']],
+                          z=round(here[1]+3*side*dx, 3), name_sv=swedish.get(call['name'], call['name']),
                           platform=pad['ref'] if terminal else call['platform']))
     return dict(line=key[0], vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
                 destination=calls[-1]['name'], destinationSV=calls[-1]['name_sv'], stops=calls,
@@ -114,13 +128,19 @@ def build(city, output, hsl, pbf):
     tracks = ring_rail.railway(pbf, RELATIONS, REPAIRS)
     with ZipFile(hsl) as feed:
         ring_rail.timetable(feed, date.fromisoformat(timetable['week']), tracks, ROUTES)
+        swedish = {r['field_value']: r['translation'] for r in rows(feed, 'translations')
+                   if (r['table_name'], r['field_name'], r['language']) == ('stops', 'stop_name', 'sv')}
     for key, track in tracks.items():
-        line = paths['routes'][key] = route(key, track, paths)
+        line = paths['routes'][key] = route(key, track, paths, swedish)
         shape = sh.LineString(np.array(line['points'])[:, ::2]).simplify(.5)
         network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
             headsign_sv=line['destinationSV'],
             stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in line['stops']])
-        timetable['routes'][key] = service['routes'][key] = track['runs']
+        # A run calls only where the map has the station.
+        first = next(i for i, s in enumerate(track['stops']) if s['id'] == line['stops'][0]['id'])
+        part = slice(first, first+len(line['stops']))
+        timetable['routes'][key] = service['routes'][key] = [
+            dict(run, arrivals=run['arrivals'][part], departures=run['departures'][part]) for run in track['runs']]
     output.mkdir(parents=True, exist_ok=True)
     for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):
         pack(output/f'{name}.rc', data)
