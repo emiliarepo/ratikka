@@ -1,6 +1,6 @@
+import {placing} from './coast-frame.js'
 import type {CoastStation} from './coast-plan.js'
 import type {Finish} from './passages.js'
-import {planFrame} from './plan-frame.js'
 
 // The stairs, the lift, the passage and the roofs follow OpenStreetMap and HSL's station map. Heights
 // come from the height survey. The vault, the clock arch, the roofs and the paving follow photographs.
@@ -9,7 +9,7 @@ const FLOOR=15.6
 const DECK=20.67,RIM=20.5,CEILING=18.3
 
 /** From the foot of the stairs: metres along them to the west, and to the north along the passage. */
-const {place,corner:point,spot,block,letters}=planFrame([-9210.3,-5349.1],[-.9757,.2191])
+const {at,corner:point,spot,block,letters}=placing([-9210.3,-5349.1],[-.9757,.2191])
 const corner=(west:number,north:number,y=FLOOR)=>point(west,north,y)
 
 const finish:Finish={floor:{size:[.6,.3],joint:'#8b877f',rows:['#b3aea4'],grain:12},ceiling:0xc6c4bd,
@@ -30,25 +30,25 @@ const street=[-8831.1,-5429.4,13.2] as const
 export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380921'],tracks:['3','4'],ownRoofs:true,
   edges:['south','north'],
   ways:[{id:'w1417983366',top:[-9191.6,-5353.3],foot:[-9210.3,-5349.1,FLOOR],width:2.6,steps:33,vault:true,to:['Kilontori','Kilotorget']}],
-  vaults:[{from:spot([-18.9,-1.05],DECK),to:spot([15,-1.05],DECK),width:6.2,arch:place([-.05,LIFT])}],
-  walks:[{id:'w1545484286',line:[place([-1.35,LIFT]),[-9190.6,-5350.6]],width:2.4},
+  vaults:[{from:spot(-18.9,-1.05,DECK),to:spot(15,-1.05,DECK),width:6.2,arch:at(-.05,LIFT)}],
+  walks:[{id:'w1545484286',line:[at(-1.35,LIFT),[-9190.6,-5350.6]],width:2.4},
     {id:'w1417983365',line:path,width:2.5},
     {id:'w1421675957',line:[path[4],street],width:2.6,steps:40,dug:true,glass:true},
     {id:'w771056481',line:[[-8966.7,-5385.2],[-8958.5,-5384.8,20.2]],width:2.4}],
-  shafts:[{id:'n13111739204',at:place([-.05,LIFT]),lower:FLOOR,door:place([-1.8,LIFT]),to:['Raide 3','Kilontori']}],
+  shafts:[{id:'n13111739204',at:at(-.05,LIFT),lower:FLOOR,door:at(-1.8,LIFT),to:['Raide 3','Kilontori']}],
   roofs:[{id:'w1419903489',width:4.4,from:[-9093.8,-5371.7],to:[-9189.8,-5350.9],wood:{lean:'left',post:'slab'}},
     {id:'w1419903490',width:4,from:[-9093.1,-5357.5],to:[-9189.2,-5336.5],wood:{lean:'right',post:'slab'}}],
   rooms:[
     {id:'w1311219557',height:CEILING-FLOOR,finish,
       rim:[corner(EAST,HALL),corner(WEST,HALL),corner(WEST,SOUTH,15.5),corner(EAST,SOUTH,15.5)],
-      open:{0:true,2:true},lamps:[[place([MIDDLE-1.7,HALL]),place([MIDDLE-1.7,SOUTH])],[place([MIDDLE+1.7,HALL]),place([MIDDLE+1.7,SOUTH])]]},
+      open:{0:true,2:true},lamps:[[at(MIDDLE-1.7,HALL),at(MIDDLE-1.7,SOUTH)],[at(MIDDLE+1.7,HALL),at(MIDDLE+1.7,SOUTH)]]},
     {id:'hall',height:{walls:RIM},finish,
       rim:[corner(EAST,HALL),corner(WEST,HALL),corner(WEST,BACK),corner(EAST,BACK),corner(EAST,1.3),corner(0,1.3),
         corner(0,-1.3),corner(0,-1.6),corner(-1.5,-1.6),corner(-1.5,HALL)],
       open:{0:CEILING,2:CEILING,5:true}},
     {id:'north',height:CEILING-FLOOR,finish,
       rim:[corner(EAST,BACK),corner(WEST,BACK),corner(WEST,NORTH,15.5),corner(EAST,NORTH,15.5)],
-      open:{0:true,2:true},lamps:[[place([MIDDLE-1.7,BACK]),place([MIDDLE-1.7,NORTH])],[place([MIDDLE+1.7,BACK]),place([MIDDLE+1.7,NORTH])]]},
+      open:{0:true,2:true},lamps:[[at(MIDDLE-1.7,BACK),at(MIDDLE-1.7,NORTH)],[at(MIDDLE+1.7,BACK),at(MIDDLE+1.7,NORTH)]]},
     {id:'lansanpurontie',height:{walls:17.2},finish,
       rim:[corner(EAST,SOUTH,15.5),corner(WEST,SOUTH,15.5),corner(9,-24.5,15.6),corner(.6,-24.5,15.6)],open:{0:true,2:true}},
     {id:'kilontori',height:{walls:17.4},finish,
@@ -75,17 +75,17 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
     })],
   fences:[[[-8968,-5389.8,19.75],[-9190,-5341.4,19.95]]],
   signs:[
-    {at:spot([MIDDLE,NORTH+.12],19.2),towards:place([MIDDLE,40]),width:3.6,text:'Kilo',flat:true},
-    {at:spot([MIDDLE,SOUTH-.12],19.2),towards:place([MIDDLE,-40]),width:3.6,text:'Kilo',flat:true},
-    {at:spot([MIDDLE,HALL-1],hang),towards:place([MIDDLE,-40]),width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'right',
+    {at:spot(MIDDLE,NORTH+.12,19.2),towards:at(MIDDLE,40),width:3.6,text:'Kilo',flat:true},
+    {at:spot(MIDDLE,SOUTH-.12,19.2),towards:at(MIDDLE,-40),width:3.6,text:'Kilo',flat:true},
+    {at:spot(MIDDLE,HALL-1,hang),towards:at(MIDDLE,-40),width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'right',
       back:{text:'Lansanpurontie',sv:'Lansabäcksvägen',arrow:'up'}},
-    {at:spot([MIDDLE,BACK+1],hang),towards:place([MIDDLE,40]),width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'left',
+    {at:spot(MIDDLE,BACK+1,hang),towards:at(MIDDLE,40),width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'left',
       back:{text:'Kilontori',sv:'Kilotorget',arrow:'up'}},
-    {at:spot([MIDDLE,SOUTH+1.5],hang),towards:place([MIDDLE,40]),width:2.3,text:'Raide 4',sv:'Spår 4',arrow:'left',
+    {at:spot(MIDDLE,SOUTH+1.5,hang),towards:at(MIDDLE,40),width:2.3,text:'Raide 4',sv:'Spår 4',arrow:'left',
       back:{text:'Raide 3',sv:'Spår 3',arrow:'up'}},
     {at:[-8849.9,-5425.5,22.4],towards:[-8900,-5414],width:2.3,text:'Kilonkartanontie',sv:'Kilogårdsvägen',arrow:'down',flat:true},
     {at:[-8831,-5429.4,16.35],towards:[-8800,-5436],width:2.3,text:'Raide 3',sv:'Spår 3',arrow:'up',flat:true},
     // Posts stand at the back of the platforms.
     ...([[-1.6,-2],[-18.9,-19.4]] as const).flatMap(([roof,lamp])=>letters([
-      ['A',[-206,lamp],DECK+2.6,DECK-.2],['B',[-106,roof],DECK+2.6],['C',[-73,roof],DECK+2.6],['D',[-40,roof],DECK+2.6]]))],
+      ['A',-206,lamp,DECK+2.6,DECK-.2],['B',-106,roof,DECK+2.6],['C',-73,roof,DECK+2.6],['D',-40,roof,DECK+2.6]]))],
   houses:['w1419903489','w1419903490']}

@@ -46,10 +46,10 @@ const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.l
 
 const station=(name:string)=>coastPlan.find(s=>s.name===name)!
 /** Every place that someone can reach on foot in the rooms of a station, on a grid. */
-function reached(name:string,[x0,z0]:readonly [number,number]){
-  const plan=station(name),step=.25,seen=new Map<string,Point>()
+function reached(name:string,[x0,z0]:readonly [number,number],height=station(name).rooms![0].rim[0][1]){
+  const step=.25,seen=new Map<string,Point>()
   const near=(x:number,z:number,y:number)=>{const hit=built.surface(x,z,y);return hit&&!hit.blocked?hit.y:undefined}
-  const start=near(x0,z0,plan.rooms![0].rim[0][1])
+  const start=near(x0,z0,height)
   assert(start!==undefined,name)
   const queue:[number,number,number][]=[[0,0,start]]
   seen.set('0,0',[x0,start,z0])
@@ -63,7 +63,7 @@ function reached(name:string,[x0,z0]:readonly [number,number]){
   }
   return [...seen.values()]
 }
-/** The sides of rooms that lead outside: to the street, or to stairs. */
+/** The sides of rooms that lead outside: to the street, or to stairs, a lift or a bridge. */
 function mouths(name:string){
   const rooms=station(name).rooms??[]
   return rooms.flatMap(room=>Object.entries(room.open??{}).flatMap(([k,side])=>{
@@ -72,10 +72,11 @@ function mouths(name:string){
     const shared=rooms.some(o=>o!==room&&[a,b].every(p=>beside(o.rim,p)))
     const at:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]
     const {ways=[],walks=[],shafts=[]}=station(name)
-    const ends=[...ways.map(w=>w.foot),...walks.flatMap(w=>w.steps?[w.line[0],w.line[w.line.length-1]]:[]),
-      ...shafts.flatMap(({at:[x,z],door:[u,v],upper})=>{const d=Math.hypot(u-x,v-z);return upper===undefined?[]:[[x+1.4*(u-x)/d,z+1.4*(v-z)/d,upper] as const]})]
-    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)||
-      !!station(name).walks?.some(({steps,line:[[x,z,y]]})=>steps&&y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
+    const ends=[...ways.map(w=>w.foot),...walks.flatMap(w=>[w.line[0],w.line[w.line.length-1]]),
+      ...shafts.flatMap(({at:[x,z],door:[u,v],upper,lower,sameSide})=>{
+        const d=Math.hypot(u-x,v-z),door=(e:number,y?:number)=>y===undefined?[]:[[x+e*1.4*(u-x)/d,z+e*1.4*(v-z)/d,y] as const]
+        return [...door(1,upper),...door(sameSide?1:-1,lower)]})]
+    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
     return shared?[]:[{room,a,b,at,stairs}]
   }))
 }
@@ -219,6 +220,31 @@ test('Espoo: the hall joins the stairs and lifts of both platforms, and railings
     const middle=[from[0]+(to[0]-from[0])*.7,from[1]+(to[1]-from[1])*.7]
     assert(!places.some(p=>Math.hypot(p[0]-middle[0],p[2]-middle[1])<1),id)
   }
+})
+
+/** Everything at the foot of the ways, and the streets, from the middle of a room. */
+function walkAll(name:string,[x,z,y]:readonly [number,number,number],ids:readonly string[]){
+  const places=reached(name,[x,z],y)
+  const reach=(what:string,[u,v]:readonly [number,number,number?],within:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-u,p[2]-v)<within),`${name} ${what}`)
+  for(const {room,at} of mouths(name))if(ids.includes(room.id))reach(room.id,[at[0],at[2]],.6)
+  return reach
+}
+test('Valimo: the underpass joins both streets, the stairs and the lift',()=>{
+  const plan=station('Valimo'),reach=walkAll(plan.name,[-3876.7,-5817.3,16.85],['w5230769','north','south'])
+  reach('stairs',[plan.ways![0].foot[0],plan.ways![0].foot[1]],.6)
+  reach('lift',plan.shafts![0].door,.5)
+})
+test('Pitäjänmäki: both pavements lead to their stairs, and the hall joins the bridge, the stairs and the lift',()=>{
+  const plan=station('Pitäjänmäki')
+  walkAll(plan.name,[-4612.5,-5919.5,16.1],['w47037476','west-north','west-south'])
+  walkAll(plan.name,[-4586.5,-5913.2,15.95],['w125828489','east-north','east-south'])
+  walkAll(plan.name,[-4882.7,-5991.4,29.6],['w36812847'])('lift',plan.shafts![0].door,.5)
+})
+test('Mäkkylä: both underpasses lead from street to street, and to the stairs, the lift and the ramp',()=>{
+  const plan=station('Mäkkylä')
+  walkAll(plan.name,[-5821.9,-5626.1,9.45],['w5369194','west-north','west-south'])
+  walkAll(plan.name,[-5545.1,-5854.7,13.1],['w30728486','east-north','east-south'])
 })
 
 test('rooms are high enough for people, and their ramps are gentle',()=>{

@@ -6,7 +6,7 @@ import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {cutAround,type Cut} from './ground-cuts.js'
-import {passages,windows} from './passages.js'
+import {passages,railing,windows} from './passages.js'
 import {platformBoard} from './platform-boards.js'
 import {edgeBands,trackFence} from './platform-edge.js'
 import {heightOn} from './platform-ground.js'
@@ -158,7 +158,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
           done=upTo
         }
       }else links.push({id,points,width,steps:0,covered:false})
-      if(covered)glassStairs([points[0],points[points.length-1]],width,m,glass)
+      if(covered)glassStairs([points[0],points[points.length-1]],width,m,glass,covered===true?undefined:covered)
       if(dug)for(let i=1;i<points.length;i++){
         const {pose,length}=wellPose({points:[points[i-1],points[i]]})
         cuts.push(cutAround(pose,0,length/2,width,length))
@@ -187,6 +187,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
+    for(const [a,b] of station.rails??[])railing(spot(a),spot(b),m,glass)
     for(const [a,b] of station.frames??[]){
       const from=spot(a),to=spot(b)
       trackFrame(from,to,m)

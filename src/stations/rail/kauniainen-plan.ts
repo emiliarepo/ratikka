@@ -1,6 +1,6 @@
+import {placing} from './coast-frame.js'
 import type {CoastStation} from './coast-plan.js'
 import type {Finish} from './passages.js'
-import {planFrame} from './plan-frame.js'
 
 // Tunnelitie runs under the platforms. The paths, stairs, lifts and platforms follow OpenStreetMap, the
 // roofs HSL's station map, and their looks photographs. Heights come from the height survey.
@@ -9,7 +9,7 @@ const FLOOR=21.5,DECK=27.33,CEILING=24.4
 /** Under the bridges. */
 const SLAB=25.3
 /** From the middle of the street, on the line between platforms 2 and 3: to the west, and to the north. */
-const {place,spot,corner,block,letters,beside}=planFrame([-12026,-4703.35],[-.98232,.18721])
+const {at,spot,corner,block,letters,beside}=placing([-12026,-4703.35],[-.98232,.18721])
 
 /** Concrete that was cast against boards. */
 const boards=['#a7a196','#9c968b','#aea89d','#a19b90','#989287','#aba59a']
@@ -24,40 +24,40 @@ const middle=[[EAST,-46.6],[-30.5,-28.4],[-23.6,33.2],[49.3,WEST]] as const
 
 export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w27443519','w1310745967'],tracks:['2–3','4'],
   ownRoofs:true,edges:['south','north'],
-  ways:[{id:'w1310469495',top:place([-46.2,0]),foot:spot([-29.8,0],FLOOR),width:2.6,steps:38,to:tunnelitie},
-    {id:'w1545216873',top:place([48.9,0]),foot:spot([32.6,0],FLOOR),width:2.6,steps:38,to:tunnelitie}],
+  ways:[{id:'w1310469495',top:at(-46.2,0),foot:spot(-29.8,0,FLOOR),width:2.6,steps:38,to:tunnelitie},
+    {id:'w1545216873',top:at(48.9,0),foot:spot(32.6,0,FLOOR),width:2.6,steps:38,to:tunnelitie}],
   walks:[
     // Stairs in the open air on the south side of platform 4, and their landings.
-    {id:'w1545216862',line:[spot([-23.4,-19.9],FLOOR),place([-39.7,-19.9])],width:2.2,steps:38,dug:true},
-    {id:'w1310469494',line:[place([-39.6,-19.9]),place([-45.2,-19.9])],width:2.4},
-    {id:'w1547024945',line:[place([-45,-19.9]),spot([-57.5,-21.4],26.4)],width:2.4},
-    {id:'w1545216872',line:[spot([23.9,-19.9],FLOOR),place([40.3,-19.9])],width:2.2,steps:38,dug:true},
-    {id:'landing-4',line:[place([40.2,-19.9]),place([45.2,-19.9])],width:2.4},
-    {id:'ramp-4',line:[place([45,-19.9]),spot([56.5,-22],26.3)],width:2.4},
-    {id:'east-4',line:[place([-44.3,-19]),place([-44.3,-17.3])],width:2.4},
-    {id:'west-4',line:[place([43.8,-19]),place([43.8,-17.2])],width:2.4},
-    {id:'w1545216861',line:[place([-18.8,-18.7]),place([-18.8,-17.3])],width:1.8},
+    {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'w1310469494',line:[at(-39.6,-19.9),at(-45.2,-19.9)],width:2.4},
+    {id:'w1547024945',line:[at(-45,-19.9),spot(-57.5,-21.4,26.4)],width:2.4},
+    {id:'w1545216872',line:[spot(23.9,-19.9,FLOOR),at(40.3,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'landing-4',line:[at(40.2,-19.9),at(45.2,-19.9)],width:2.4},
+    {id:'ramp-4',line:[at(45,-19.9),spot(56.5,-22,26.3)],width:2.4},
+    {id:'east-4',line:[at(-44.3,-19),at(-44.3,-17.3)],width:2.4},
+    {id:'west-4',line:[at(43.8,-19),at(43.8,-17.2)],width:2.4},
+    {id:'w1545216861',line:[at(-18.8,-18.7),at(-18.8,-17.3)],width:1.8},
     // Platform 2 has no trains yet, but one can walk on it.
     ...beside(EAST,WEST,3.2).map(line=>({id:'platform-2',line,width:3.2})),
     ...middle.flatMap(([from,to])=>beside(from,to,from===EAST?.68:.8).map(line=>({id:'platform-2',line,width:1.64})))],
-  shafts:[{id:'n301316615',at:place([-26,0]),lower:FLOOR,door:place([-28.1,0]),to:['Raide 3','Tunnelitie']},
-    {id:'n301316612',at:place([-18.8,-20.1]),lower:FLOOR,door:place([-18.8,-17.7]),sameSide:true,to:['Raide 4','Tunnelitie']}],
-  roofs:[{id:'roof-3',width:8.6,from:place([-50,0]),to:place([56,0]),wood:{post:'round',strip:true}},
-    {id:'roof-4',width:4,from:place([-50,-16.1]),to:place([48,-15.7]),wood:{lean:'right',post:'round',strip:true}}],
+  shafts:[{id:'n301316615',at:at(-26,0),lower:FLOOR,door:at(-28.1,0),to:['Raide 3','Tunnelitie']},
+    {id:'n301316612',at:at(-18.8,-20.1),lower:FLOOR,door:at(-18.8,-17.7),sameSide:true,to:['Raide 4','Tunnelitie']}],
+  roofs:[{id:'roof-3',width:8.6,from:at(-50,0),to:at(56,0),wood:{post:'round',strip:true}},
+    {id:'roof-4',width:4,from:at(-50,-16.1),to:at(48,-15.7),wood:{lean:'right',post:'round',strip:true}}],
   rooms:[
     {id:'w1545216864',height:CEILING-FLOOR,finish,
       rim:[corner(-11.5,-3.4,FLOOR),corner(-11.5,2.4,FLOOR),corner(-29.8,2.4,FLOOR),corner(-29.8,1.4,FLOOR),corner(-29.8,-1.4,FLOOR),corner(-29.8,-3.4,FLOOR)],
-      open:{0:true,3:DECK-.1},lamps:[[place([-12.5,-2.2]),place([-28.5,-2.2])]]},
+      open:{0:true,3:DECK-.1},lamps:[[at(-12.5,-2.2),at(-28.5,-2.2)]]},
     {id:'street-3',height:{walls:25.2},finish,
       rim:[corner(-6,-3.4,21.6),corner(-6,2.4,21.6),corner(-11.5,2.4,FLOOR),corner(-11.5,-3.4,FLOOR)],open:{0:true,2:true}},
     {id:'w1545216854',height:CEILING-FLOOR,finish,
       rim:[corner(14.5,-2.4,21.8),corner(14.5,3.8,21.8),corner(32.6,3.8,FLOOR),corner(32.6,1.4,FLOOR),corner(32.6,-1.4,FLOOR),corner(32.6,-2.4,FLOOR)],
-      open:{0:true,3:DECK-.1},lamps:[[place([15.5,.7]),place([31.5,.7])]]},
+      open:{0:true,3:DECK-.1},lamps:[[at(15.5,.7),at(31.5,.7)]]},
     {id:'street-3-west',height:{walls:25.2},finish,
       rim:[corner(10,-2.4,21.9),corner(10,3.8,21.9),corner(14.5,3.8,21.8),corner(14.5,-2.4,21.8)],open:{0:true,2:true}},
     {id:'w1545216860',height:CEILING-FLOOR,finish,
       rim:[corner(-11.5,-17.8,FLOOR),corner(-11.5,-14.4,FLOOR),corner(-23.4,-14.4,FLOOR),corner(-23.4,-17.8,FLOOR),corner(-17,-17.8,FLOOR)],
-      open:{0:true,3:true},lamps:[[place([-12.5,-16.1]),place([-22.5,-16.1])]]},
+      open:{0:true,3:true},lamps:[[at(-12.5,-16.1),at(-22.5,-16.1)]]},
     {id:'street-4',height:{walls:25.2},finish,
       rim:[corner(-6,-17.8,21.6),corner(-6,-14.4,21.6),corner(-11.5,-14.4,FLOOR),corner(-11.5,-17.8,FLOOR)],open:{0:true,2:true}},
     {id:'yard-4',height:{walls:DECK-.2},finish,
@@ -81,11 +81,11 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
   fences:[...beside(EAST+1,105,-9.7,60).map(([[x,z],[u,v]])=>[[x,z,26.55],[u,v,26.45]] as const),
     ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5))],
   signs:[
-    {at:spot([-11.4,-.5],24.85),towards:place([20,-.5]),...three,arrow:'up',flat:true},
-    {at:spot([14.4,.7],24.85),towards:place([-20,.7]),...three,arrow:'up',flat:true},
-    {at:spot([-11.4,-16.1],24.85),towards:place([20,-16.1]),...four,arrow:'up',flat:true},
-    {at:spot([8.2,-17],24.65),towards:place([-20,-17]),...four,arrow:'up',back:{text:tunnelitie[0],sv:tunnelitie[1],arrow:'up'},ground:22},
-    {at:spot([0,-17.75],26.2),towards:place([0,-60]),width:4.4,text:'Kauniainen',sv:'Grankulla',flat:true},
-    {at:spot([0,4.75],26.1),towards:place([0,60]),width:4.4,text:'Kauniainen',sv:'Grankulla',flat:true},
-    ...letters([['A',[-88,-2.6],DECK+2.5,DECK-.2],['B',[-36,-2.6],DECK+2.6],['C',[8,-2.6],DECK+2.6],['D',[40,-2.6],DECK+2.6],
-      ['A',[-88,-16.9],DECK+2.5,DECK-.2],['B',[-36,-16.9],DECK+2.6],['C',[8,-16.9],DECK+2.6],['D',[36,-16.9],DECK+2.6]])]}
+    {at:spot(-11.4,-.5,24.85),towards:at(20,-.5),...three,arrow:'up',flat:true},
+    {at:spot(14.4,.7,24.85),towards:at(-20,.7),...three,arrow:'up',flat:true},
+    {at:spot(-11.4,-16.1,24.85),towards:at(20,-16.1),...four,arrow:'up',flat:true},
+    {at:spot(8.2,-17,24.65),towards:at(-20,-17),...four,arrow:'up',back:{text:tunnelitie[0],sv:tunnelitie[1],arrow:'up'},ground:22},
+    {at:spot(0,-17.75,26.2),towards:at(0,-60),width:4.4,text:'Kauniainen',sv:'Grankulla',flat:true},
+    {at:spot(0,4.75,26.1),towards:at(0,60),width:4.4,text:'Kauniainen',sv:'Grankulla',flat:true},
+    ...letters([['A',-88,-2.6,DECK+2.5,DECK-.2],['B',-36,-2.6,DECK+2.6],['C',8,-2.6,DECK+2.6],['D',40,-2.6,DECK+2.6],
+      ['A',-88,-16.9,DECK+2.5,DECK-.2],['B',-36,-16.9,DECK+2.6],['C',8,-16.9,DECK+2.6],['D',36,-16.9,DECK+2.6]])]}

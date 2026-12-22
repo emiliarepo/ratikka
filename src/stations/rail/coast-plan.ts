@@ -7,8 +7,11 @@ import {espoo} from './espoo-plan.js'
 import {kauniainen} from './kauniainen-plan.js'
 import {kilo} from './kilo-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
+import {makkyla} from './makkyla-plan.js'
 import type {Room} from './passages.js'
+import {pitajanmaki} from './pitajanmaki-plan.js'
 import type {Side} from './platform-edge.js'
+import {valimo} from './valimo-plan.js'
 
 /** East and south, and a height in N2000. Without a height the point is level with the platform beside it. */
 export type Spot=readonly [x:number,z:number,y?:number]
@@ -27,8 +30,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
 export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
   /** Below ground, so the ground gives way. */
   dug?:true
-  /** Under a glass roof. */
-  glass?:true}
+  /** Under a glass roof, on white steel or on steel of this colour. */
+  glass?:true|number}
 
 export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
@@ -51,6 +54,8 @@ export interface CoastStation {
   rooms?:readonly Room[]
   /** Glass walls that belong to no room, such as one beside stairs. */
   windows?:readonly {line:readonly [from:Spot,to:Spot],height:number}[]
+  /** Railings, such as those of a bridge. */
+  rails?:readonly (readonly [from:Spot,to:Spot])[]
   /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
   walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
@@ -70,29 +75,12 @@ export interface CoastStation {
   houses?:readonly string[]
 }
 
-const valimopolku=['Valimopolku','Gjuteristigen'] as const
-const pitajanmaentie=['Pitäjänmäentie','Sockenbackavägen'] as const
-const turuntie=['Turuntie','Åbovägen'] as const
 const hansatie=['Hansatie','Hansavägen'] as const
 
 export const coastPlan:readonly CoastStation[]=[
-  {name:'Valimo',sv:'Gjuteriet',decks:['w125828512'],tracks:['3–4'],
-    ways:[{id:'w84075895',top:[-3849.7,-5819.6],foot:[-3873.1,-5817.6,17],width:3,steps:30,to:valimopolku}],
-    shafts:[{id:'n4600044862',at:[-3875.3,-5817.4],lower:17,door:[-3877.3,-5817.2],to:['Raiteet 3–4','Valimopolku']}],
-    roofs:[{id:'w1556189193',width:4.5,from:[-3909.9,-5815.2],to:[-3878.5,-5818.3]},
-      {id:'w1556189194',width:5.3,from:[-3846.9,-5820],to:[-3804.4,-5823.4]}]},
-  {name:'Pitäjänmäki',sv:'Sockenbacka',decks:['w125828479'],tracks:['3–4'],
-    ways:[{id:'w125828492',top:[-4566.5,-5907.7],foot:[-4584.2,-5912.6,16.3],width:2.4,steps:29,to:pitajanmaentie},
-      {id:'w125828521',top:[-4631.1,-5925.6],foot:[-4614.3,-5920.9,16.6],width:2.4,steps:27,to:pitajanmaentie}],
-    walks:[{id:'w4236258',line:[[-4916.9,-5878.2,23],[-4885.1,-5992.5,29.6],[-4873.9,-6032.9,27.3]],width:3.5},
-      {id:'w36812915',line:[[-4859.7,-5986.1],[-4885.1,-5992.5,29.6]],width:2.6,steps:54}],
-    shafts:[{id:'n3264278029',at:[-4887.3,-5993],upper:29.6,door:[-4885.1,-5992.5],to:['Takkatie','Raiteet 3–4']}],
-    houses:['w36812847','w125828536']},
-  {name:'Mäkkylä',sv:'Mäkkylä',decks:['w461400195'],tracks:['3–4'],
-    ways:[{id:'w38977933',top:[-5805,-5639.8],foot:[-5820.4,-5627.3,9.8],width:2.4,steps:35,to:turuntie},
-      {id:'w58672226',top:[-5598,-5812.9],foot:[-5545.1,-5854.7,13.2],width:3,steps:0,to:turuntie}],
-    walks:[{id:'w461391616',line:[[-5819.2,-5630.2],[-5805.9,-5640.9]],width:1.8}],
-    shafts:[{id:'n3264278025',at:[-5820.3,-5629.3],lower:9.9,door:[-5805.9,-5640.9],to:['Raiteet 3–4','Turuntie']}]},
+  valimo,
+  pitajanmaki,
+  makkyla,
   leppavaara,
   kilo,
   {name:'Kera',sv:'Kera',decks:['w36842337'],tracks:['3–4'],
