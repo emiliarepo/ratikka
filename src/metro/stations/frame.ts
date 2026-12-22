@@ -94,25 +94,6 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
-const pendingPaint=new WeakMap<Texture,()=>void>()
-
-export function paintPending(map:Texture){
-  const paint=pendingPaint.get(map)
-  if(!paint)return
-  paint()
-  map.needsUpdate=true
-  pendingPaint.delete(map)
-}
-
-export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
-  if(!(map&&pendingPaint.has(map))&&!(reflection&&pendingPaint.has(reflection)))return
-  mesh.onBeforeRender=function(){
-    if(map)paintPending(map)
-    if(reflection)paintPending(reflection)
-    this.onBeforeRender=Mesh.prototype.onBeforeRender
-  }
-}
-
 const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
 // Reuse a few pairs per capacity during synchronous station construction. A
@@ -130,10 +111,6 @@ function recycle(buffers:typeof empty){
 
 export class Batch {
   private tint=new Color()
-  static paintOnFirstDraw(map:Texture,paint:()=>void){
-    pendingPaint.set(map,paint)
-  }
-
   private quads=0
   private buffers=empty
   private polished=false
@@ -221,7 +198,6 @@ export class Batch {
     this.buffers=empty
     this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
-    bindArtwork(mesh,this.map,reflection)
     group.add(mesh)
     return ()=>{geometry.dispose();material.dispose()}
   }

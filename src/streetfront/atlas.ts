@@ -1,23 +1,18 @@
 import * as T from 'three'
+import {drawnPicture} from '../view/drawn.js'
 
 export type AtlasUV=[number,number,number,number]
 type Label={uv:AtlasUV;aspect:number;page:number}
 type Paint=string|CanvasGradient|CanvasPattern
 
-function sheet(width:number,height:number){
-  const canvas=document.createElement('canvas')
-  canvas.width=width
-  canvas.height=height
-  const context=canvas.getContext('2d')
-  if(!context)throw new Error('Missing streetfront Canvas2D')
-  const texture=new T.CanvasTexture(canvas)
+function sheet(width:number,height:number,draw:(c:CanvasRenderingContext2D)=>void){
+  const texture=drawnPicture(width,height,draw)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
-  return {c:context,texture}
+  return texture
 }
 
-export function makeAtlas(){
-  const {c,texture}=sheet(2048,1024)
+function paint(c:CanvasRenderingContext2D){
   const rect=(x:number,y:number,w:number,h:number,paint:Paint)=>{
     c.fillStyle=paint
     c.fillRect(x,y,w,h)
@@ -28,8 +23,6 @@ export function makeAtlas(){
     c.arc(x,y,r,0,Math.PI*2)
     c.fill()
   }
-  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/1024,(x+w)/2048,1-y/1024]
-  const panes=[]
   for(let i=0;i<16;i++){
     const x=i%4*512,y=Math.floor(i/4)*256
     c.save()
@@ -171,9 +164,16 @@ export function makeAtlas(){
     rect(15,0,80,512,'#c7e7ee13')
     rect(108,0,17,512,'#c7e7ee10')
     c.restore()
-    panes.push(uv(x+5,y+3,502,250))
   }
-  return {texture,panes,measure:c}
+}
+
+export function makeAtlas(){
+  const texture=sheet(2048,1024,paint)
+  const uv=(x:number,y:number,w:number,h:number):AtlasUV=>[x/2048,1-(y+h)/1024,(x+w)/2048,1-y/1024]
+  const panes=Array.from({length:16},(_,i)=>uv(i%4*512+5,Math.floor(i/4)*256+3,502,250))
+  const measure=document.createElement('canvas').getContext('2d')
+  if(!measure)throw new Error('Missing streetfront Canvas2D')
+  return {texture,panes,measure}
 }
 
 // One tile owns each sheet. Store V in rows until the final height is known.
@@ -197,18 +197,19 @@ export function tileLabels(measure:CanvasRenderingContext2D){
   }
   function draw(page:number){
     const names=rows.slice(page*capacity,(page+1)*capacity)
-    const {c,texture}=sheet(512,names.length*64)
+    const texture=sheet(512,names.length*64,c=>{
+      c.textAlign='center'
+      c.textBaseline='middle'
+      for(const [i,{name,bg,font}] of names.entries()){
+        const y=(names.length-i-1)*64
+        c.fillStyle='#'+bg.toString(16).padStart(6,'0')
+        c.fillRect(0,y,512,64)
+        c.fillStyle=bg===0xf6f3df?'#141c20':'#fff4d7'
+        c.font=font
+        c.fillText(name,256,y+34,480)
+      }
+    })
     texture.repeat.y=1/names.length
-    c.textAlign='center'
-    c.textBaseline='middle'
-    for(const [i,{name,bg,font}] of names.entries()){
-      const y=(names.length-i-1)*64
-      c.fillStyle='#'+bg.toString(16).padStart(6,'0')
-      c.fillRect(0,y,512,64)
-      c.fillStyle=bg===0xf6f3df?'#141c20':'#fff4d7'
-      c.font=font
-      c.fillText(name,256,y+34,480)
-    }
     return texture
   }
   return {label,draw}

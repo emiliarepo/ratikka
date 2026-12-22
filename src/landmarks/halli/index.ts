@@ -1,5 +1,6 @@
 import {pavilionId,addToriha,furnitureHit} from '../toriha/index.js'
 import * as T from 'three'
+import {drawnPicture} from '../../view/drawn.js'
 import {Batch,group,paint,type Vertex} from '../../view/mesh.js'
 import {tents,trading,occupied} from './market.js'
 
@@ -7,12 +8,7 @@ export const replacedIds=['b741097',pavilionId]
 const stone=0xb1a296,edge=0xd1c2a9,shadow=0x59423a,roof=0x53695e,cap=0x809180
 const pi=Math.PI
 function texture(w: number,h: number,draw: (ctx: CanvasRenderingContext2D)=>void){
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const ctx=canvas.getContext('2d')
-  if(!ctx)throw new TypeError('Canvas 2D context unavailable')
-  draw(ctx)
-  const map=new T.CanvasTexture(canvas)
+  const map=drawnPicture(w,h,draw)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   return map
