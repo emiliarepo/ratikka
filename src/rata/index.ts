@@ -17,7 +17,7 @@ import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
 import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
-import {airportPortals,airportTunnel,mouthCut,mouthFace,tubeSections,type AirportTunnel} from './airport.js'
+import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
@@ -703,7 +703,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const a of westIslands)if(ids.has(a.id)&&ids.has(a.other))replacements.push(a.roof)
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
-  const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>mouthCut(s.path,s.width))]
+  const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
     ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
