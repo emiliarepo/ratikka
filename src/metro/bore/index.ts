@@ -47,6 +47,7 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
   const box=solid.box.bind(solid)
   const branch=track===junction?.approach||track===junction?.departure
   const fork=(s:number)=>branch||junction?.inJunction(track,s)
+  const points=junction?.switches?.get(track)
   const count=Math.ceil((end-start)/2)
   function portalDistance(s:number){
     let distance=Infinity
@@ -93,10 +94,12 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
   for(let i=0;i<count;i++){
     const a=start+(end-start)*i/count,b=i+1===count?end:start+(end-start)*(i+1)/count
     const la=light(a,0),lb=light(b,0)
+    let from=a,to=b
     function strip(r:number,h:number,u:number,v:number,tint:number,gain=1){
-      solid.quad([a,h,r],[b,h,r],[b,v,u],[a,v,u],tint,[la*gain,lb*gain,lb*gain,la*gain])
+      solid.quad([from,h,r],[to,h,r],[to,v,u],[from,v,u],tint,[la*gain,lb*gain,lb*gain,la*gain])
     }
     const edge=(s:number,side:number)=>{
+      if(points)return world([s,-.37,points.bed(s)[side<0?0:1]])
       // Lift the bed away from the flat liner floor on the graded approach.
       if(track.daylight(s)<10)return world([s,-.37+.13*(1-track.daylight(s)/10),side*2.82])
       if(!hall||s===start&&entry||s===end&&exit)return profile(s,-.37,side*2.82)
@@ -105,7 +108,8 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
     rock.quad(edge(a,-1),edge(b,-1),edge(b,1),edge(a,1),0x72695e,[la,lb,lb,la],1,2.7)
     const p=track.pose(a-2),q=track.pose(b+2),m=track.pose((a+b)/2)
     const turn=(m.x-p.x)*(q.z-p.z)-(m.z-p.z)*(q.x-p.x)
-    for(const k of sides){
+    for(const k of sides)for(const [u,v] of points?.rail(a,b,k)??[[0,1]]){
+      from=a+(b-a)*u;to=a+(b-a)*v
       const r=k*.762
       strip(r-.08,-.16,r+.08,-.16,0x4c3a31)
       strip(r-.025,-.16,r-.025,-.018,0x905e42)
@@ -116,9 +120,12 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
       strip(wear,0,r-k*.04,0,0xe3eef4,2.5)
       if(high)for(const side of sides)strip(r+side*.04,-.023,r+side*.04,0,0xc0ad98)
     }
-    strip(1.31,.16,1.49,.16,0xe2bb77)
-    strip(1.31,.16,1.31,.05,0x81725f)
-    strip(1.31,.05,1.49,.05,0x413e39)
+    from=a;to=b
+    if(!points||points.third(a)&&points.third(b)){
+      strip(1.31,.16,1.49,.16,0xe2bb77)
+      strip(1.31,.16,1.31,.05,0x81725f)
+      strip(1.31,.05,1.49,.05,0x413e39)
+    }
     if(hall||fork((a+b)/2))continue
     for(let j=1;j<arch.length;j++){
       const [u,,r]=arch[j-1],[v,,t]=arch[j]
@@ -140,16 +147,19 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
   for(let i=Math.ceil(start/.65);i*.65<end;i++){
     const s=i*.65
     if(!branch&&(s<track.start+.2||s>track.limit-.2))continue
+    const reach=points?.sleeper(s)
+    if(reach===null)continue
+    const [lo,hi]=reach?.long?[reach.lo,reach.hi]:[-1.23,1.23]
     const l=light(s,0)
     const tint=new Color(0x756d68).multiplyScalar(l).getHex()
     const shade=(color:number)=>new Color(color).multiplyScalar(fade(s)).getHex()
-    solid.quad([s-.11,-.165,-1.23],[s+.11,-.165,-1.23],[s+.11,-.165,1.23],[s-.11,-.165,1.23],tint)
+    solid.quad([s-.11,-.165,lo],[s+.11,-.165,lo],[s+.11,-.165,hi],[s-.11,-.165,hi],tint)
     for(const k of sides){
       const x=s+k*.11
-      solid.quad([x,-.165,-1.23],[x,-.165,1.23],[x,-.37,1.23],[x,-.37,-1.23],shade(0x19191b))
-      if(high)box(s,-.164,k*.89,.13,.048,.095,shade(0x443930))
+      solid.quad([x,-.165,lo],[x,-.165,hi],[x,-.37,hi],[x,-.37,lo],shade(0x19191b))
+      if(high&&!reach?.long)box(s,-.164,k*.89,.13,.048,.095,shade(0x443930))
     }
-    if(i%4===0)box(s,-.35,1.4,.15,.4,.15,shade(0x494345))
+    if(i%4===0&&(!points||points.third(s)))box(s,-.35,1.4,.15,.4,.15,shade(0x494345))
   }
   if(!hall){
     for(let i=Math.ceil(start/bay);i*bay<end;i++){

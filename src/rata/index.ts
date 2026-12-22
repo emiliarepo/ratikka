@@ -15,17 +15,19 @@ import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
-import {openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
+import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
 import {airportPortals,airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
-import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
+import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {StationBatch} from './station-batch.js'
+import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
+import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import {furnish} from './platform-fittings.js'
 import {ringBerths,type Berth} from './berths.js'
@@ -43,13 +45,12 @@ type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
 type RataData={equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
-type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
-type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
+type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
-type Section={segments:Segment[],switches:Switch[],portals:Portal[],
+type Section={segments:Segment[],joints:Joint[],portals:Portal[],
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
-  bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,sleepers?:ReturnType<typeof sleepers>|null}
+  bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,work?:Work<void>,sleepers?:ReturnType<typeof sleepers>|null}
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
   if(!list(value)||value.length<min)return false
@@ -97,6 +98,14 @@ function rataData(value:unknown):value is RataData{
     rows(value.spans,deck)&&rows(value.islands,island)&&rows(value.footbridge,point,2)
 }
 
+/** The paths of the timetable trains. */
+function trainPaths(routes:unknown){
+  const found:Point[][]=[]
+  if(record(routes))for(const route of Object.values(routes))
+    if(record(route)&&route.vehicle==='sm5'&&rows(route.points,point))found.push(route.points)
+  return found
+}
+
 const iron=0x59483f,head=0xc6c4bd,steel=0x40585c,stone=0x99958c
 const lift=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
 const length=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
@@ -123,15 +132,18 @@ function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
   return t
 }
 
-function track(line:Line,section:(x:number,z:number)=>Section){
-  const {points:p,depot}=line
-  const frames=p.map((q,i)=>pose(q,p[Math.max(0,i-1)],p[Math.min(i+1,p.length-1)]))
+function* lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section):Work<void>{
+  const {p,s,source}=track
+  const frames=p.map((q,i):LinePose=>{
+    const [tx,tz]=tangent(p,i)
+    return {x:q[0],y:q[1],z:q[2],tx,tz}
+  })
   let next=.31
   for(let i=1;i<p.length;i++){
-    const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
+    const a=frames[i-1],b=frames[i],n=s[i]-s[i-1]
     if(n<.001)continue
-    const row=section((a.x+b.x)/2,(a.z+b.z)/2)
-    row.segments.push({a,b,n,depot,next,electrified:line.electrified})
+    const row=section((a.x+b.x)/2,(a.z+b.z)/2),{depot,electrified}=lines[source[i-1]]
+    row.segments.push({a,b,n,track,s:s[i-1],depot,next,electrified})
     row.x0=Math.min(row.x0,a.x,b.x)
     row.x1=Math.max(row.x1,a.x,b.x)
     row.z0=Math.min(row.z0,a.z,b.z)
@@ -139,6 +151,7 @@ function track(line:Line,section:(x:number,z:number)=>Section){
     // Keep sleeper spacing continuous across the 144 m section boundaries.
     while(next<n)next+=.65
     next-=n
+    if(!(i&63))yield
   }
 }
 
@@ -165,34 +178,36 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
   return {bed,distant}
 }
 
-function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial){
+function* closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial):Work<void>{
   const detail=new Batch(),ties:Tie[]=[]
-  for(const {a,b,n,depot,next,electrified} of row.segments){
+  for(const {a,b,n,track,s:from,depot,next,electrified} of row.segments){
+    const joints=jointsAlong(track,from,n)
     for(const s of [-1,1]){
       const r=s*.762
       detail.stripe(a,b,r-.088,r+.088,-.142,iron)
-      for(const edge of [r-.037,r+.037])detail.stripe(a,b,edge,edge,0,iron,-.143)
-      detail.stripe(a,b,r-.038,r+.038,0,head)
+      for(const [u,v] of plainRail(track,joints,from,n,s)){
+        const p=u>0?poseAt(track,from+u*n):a,q=v<1?poseAt(track,from+v*n):b
+        for(const edge of [r-.037,r+.037])detail.stripe(p,q,edge,edge,0,iron,-.143)
+        detail.stripe(p,q,r-.038,r+.038,0,head)
+      }
     }
     for(let i=next;i<n;i+=.65){
-      const u=i/n
-      ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
-        Math.atan2(a.x-b.x,a.z-b.z),depot])
+      const u=i/n,row=tie(track,joints,from+i,{x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,
+        tx:(b.x-a.x)/n,tz:(b.z-a.z)/n},depot)
+      if(row)ties.push(row)
     }
     if(electrified??(!depot||a.z> -2400)){
       const contact=(q:LinePose)=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
+    yield
   }
-  for(const [x,y,z,tx,ty,tz] of row.switches){
-    const p={x,y,z,tx,tz}
-    for(const s of [-1,1]){
-      detail.beam(xyz(p,s*.68,-.052,.15),xyz(p,s*.57,ty*4.8-.052,4.8),.064,.09,iron)
-    }
-    detail.axis(p,1.52,-.088,1.3,.42,.25,.68,0x3e4543)
-    detail.axis(p,1.52,.045,1.3,.45,.04,.68,0xc2a039)
+  for(const joint of row.joints){
+    drawJoint(joint,detail)
+    yield
   }
   for(const data of row.portals)portal(data,detail)
+  yield
   row.near=detail.add(root,mat,'Raiteet ja vaihteet')
   row.sleepers=sleepers(ties,tieShape,tiePaint)
   root.add(row.sleepers)
@@ -208,12 +223,13 @@ function release(row:Section,key:'bed'|'distant'|'near'|'sleepers'){
 
 function sleepers(ties:readonly Tie[],geometry:BoxGeometry,mat:MeshLambertMaterial){
   const mesh=new InstancedMesh(geometry,mat,ties.length)
-  const matrix=new Matrix4(),timber=new Color(0x73635a),cement=new Color(0xa69b8c)
+  const matrix=new Matrix4(),size=new Vector3(),timber=new Color(0x73635a),cement=new Color(0xa69b8c)
   mesh.name='Ratapölkyt'
   for(let i=0;i<ties.length;i++){
-    const [x,y,z,yaw,depot]=ties[i]
-    mesh.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,y,z))
-    mesh.setColorAt(i,depot?timber:cement)
+    const [x,y,z,yaw,wood,length]=ties[i]
+    matrix.makeRotationY(yaw).scale(size.set(length/2.6,1,1)).setPosition(x,y,z)
+    mesh.setMatrixAt(i,matrix)
+    mesh.setColorAt(i,wood?timber:cement)
   }
   const userData:Record<string,unknown> & {dispose:()=>void}=Object.assign(mesh.userData,{dispose:()=>mesh.dispose()})
   return Object.assign(mesh,{userData})
@@ -331,20 +347,12 @@ function platform({points,ids,seams,faces:packed}:Island,m:Batch,deck=m){
     m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
+  const top=heightOn(rim,faces)
   return (x:number,z:number,y:number)=>{
     if(x<x0||x>x1||z<z0||z>z1||ramp&&insidePasilaRamp([x,y,z]))return null
-    for(const [i,j,k] of faces){
-      const a=rim[i],b=rim[j],c=rim[k]
-      const dx=x-a[0],dz=z-a[2],u=b[0]-a[0],v=b[2]-a[2],r=c[0]-a[0],s=c[2]-a[2]
-      const det=u*s-r*v
-      if(Math.abs(det)<1e-8)continue
-      const t=(dx*s-dz*r)/det,w=(dz*u-dx*v)/det
-      if(t<0||w<0||t+w>1)continue
-      const h=a[1]+t*(b[1]-a[1])+w*(c[1]-a[1])
-      if(Math.abs(h-y)>1.65)return null
-      return {x,z,y:h,blocked:false,kind:'platform',id:ids[0]}
-    }
-    return null
+    const h=top(x,z)
+    if(h===undefined||Math.abs(h-y)>1.65)return null
+    return {x,z,y:h,blocked:false,kind:'platform',id:ids[0]}
   }
 }
 
@@ -396,7 +404,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
   yield
-  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level):null
+  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole)barriers.push(...bole.barriers)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
@@ -468,10 +476,11 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
-  return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
+  return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
     update:mouths?.update,
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
+      if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
@@ -479,6 +488,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     dispose(){
       root.removeFromParent()
       fittings?.dispose()
+      bole?.dispose()
       vantaa.dispose()
       mouths?.dispose()
       car.dispose()
@@ -505,7 +515,9 @@ const FURNITURE=260
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
 const STEP=1.5
-type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,shown?:boolean
+// The same for planning the switches, once after loading.
+const PLAN=3
+type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Station,job?:Work<Station>,cuts?:readonly Cut[],shown?:boolean
   /** Compiles its shaders and uploads it. */
   priming?:ReturnType<typeof works.add>,primed?:boolean}
 
@@ -560,15 +572,43 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const key=Math.floor(z/144)*65536+Math.floor(x/192)
     let row=parts.get(key)
     if(!row){
-      row={segments:[],switches:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+      row={segments:[],joints:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
       parts.set(key,row)
     }
     return row
   }
-  for(const line of data.lines)track(line,section)
-  for(const sw of data.points)portalOrSwitch(sw[0],sw[2]).switches.push(sw)
-  for(const row of data.portals)portalOrSwitch(row.tracks[0]??row.posts[0],row.z).portals.push(row)
-  function portalOrSwitch(x:number,z:number){
+  const {lines,portals:masts}=data,{routes}=paths
+  let plan:Plan|undefined
+  function* layTracks():Work<void>{
+    const found=yield* turnoutPlan(lines,trainPaths(routes))
+    for(const track of found.tracks)yield* lay(track,found.lines,section)
+    for(const joint of found.joints){
+      nearest(joint.at[0],joint.at[2]).joints.push(joint)
+      yield
+    }
+    for(const row of masts){
+      nearest(row.tracks[0]??row.posts[0],row.z).portals.push({...row,tracks:row.tracks.map(x=>found.shift(x,row.z)[0])})
+      yield
+    }
+    for(const row of parts.values()){
+      const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
+      row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
+    }
+    plan=found
+  }
+  /** Plans the switches while the title or a ride goes on. No track is drawn before that is done. */
+  const laying=layTracks()
+  function layFor(ms:number){
+    const end=performance.now()+ms
+    while(!plan&&performance.now()<end&&!laying.next().done);
+    return !!plan
+  }
+  const railNear=({x,z}:Eye)=>lines.some(line=>line.points.some(p=>Math.abs(p[0]-x)<SEEN&&Math.abs(p[2]-z)<SEEN))
+  /** Have the tracks ready before a journey that begins beside them. The loading screen must be up. */
+  async function prepareTracks(eye:Eye,rest:()=>Promise<unknown>){
+    if(!plan&&railNear(eye))while(!layFor(8))await rest()
+  }
+  function nearest(x:number,z:number){
     let best:Section|undefined,d=Infinity
     for(const row of parts.values()){
       const distance=Math.hypot(Math.max(row.x0-x,0,x-row.x1),Math.max(row.z0-z,0,z-row.z1))
@@ -626,7 +666,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
-  const updateEquipment=equipment(data.equipment,root)
+  const updateEquipment=equipment(data.equipment,root,(x,z)=>plan?.shift(x,z)??[x,z])
   const yard=depot(data.depotScene,register)
   for(const id of yard.shells)shells.add(id)
   for(const id of yard.roofs)roofs.add(id)
@@ -649,17 +689,17 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
-  for(const row of parts.values()){
-    const x=(row.x0+row.x1)/2,z=(row.z0+row.z1)/2
-    row.approx={center:{x,z},radius:Math.hypot(x-row.x0,z-row.z0)+5}
-    if(stream)continue
+  if(!stream)layFor(Infinity)
+  if(!stream)for(const row of parts.values()){
     const {distant}=ballast(row,root,gravel,mat)
-    closeTracks(row,root,mat,tieShape,tiePaint)
+    finish(closeTracks(row,root,mat,tieShape,tiePaint))
     distant.visible=false
   }
   // Terrain and walking queries can precede the camera (including on restore).
   // Allow one pending site each for a walker and a terrain patch.
   const pending=new Set<Site>()
+  // Stations out of sight whose cuts the distant ground will need soon.
+  const surveys=new Set<Site>()
   function releaseStation(site:Site){
     pending.delete(site)
     site.live?.dispose()
@@ -673,6 +713,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const step=(site.job??=buildStation(site.data,mat,lit,sky)).next()
       if(step.done){
         site.live=step.value
+        site.cuts=step.value.cuts
         site.job=undefined
       }else yield
     }
@@ -782,9 +823,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     let code=plainCuts(portals??[],x,z,size)
     for(const site of sites){
       if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
-      code+=plainCuts(load(site).cuts,x,z,size)
+      code+=plainCuts(site.cuts??load(site).cuts,x,z,size)
     }
     return code
+  }
+  /** Learn the cuts of distant ground a little at a time, before it is laid. */
+  function surveyGround(x:number,z:number,size:number){
+    for(const site of sites)if(!site.cuts&&distance(site,x,z,size)<=accessMargin)surveys.add(site)
+  }
+  function survey(until:number){
+    for(const site of surveys){
+      const work=prepare(site)
+      while(!site.cuts&&!work.next().done)if(performance.now()>=until)return
+      surveys.delete(site)
+    }
   }
   /** Gravel and retaining sides that join the station floors to the ground of one tile. */
   function pitFloor(tile:HeightTile){
@@ -808,7 +860,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
-      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site))releaseStation(site)
+      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site))releaseStation(site)
       if(d<START)show(site,jumped&&d<SEEN?0:d,until)
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
@@ -816,9 +868,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         site.live.furniture(d,clock,departures)
       }
     }
+    survey(until)
     lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
     if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
-    updateEquipment(eye.x,eye.z)
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.
     const end=performance.now()+STEP
     const waits=(d:number)=>d>DRAWN&&!jumped&&performance.now()>end
@@ -842,6 +894,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       const {center,radius}=sphere
       mesh.visible=Math.hypot(center.x-eye.x,center.z-eye.z)<DRAWN+radius
     }
+    // A journey that begins here has its tracks already. Anyone else who lands beside them waits.
+    if(!plan&&!layFor(jumped&&railNear(eye)?Infinity:PLAN))return
+    updateEquipment(eye.x,eye.z)
     for(const row of parts.values()){
       const bounds=row.sphere??row.approx
       if(!bounds)continue
@@ -859,7 +914,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(d>SEEN||waits(d))continue
         ballast(row,root,gravel,mat)
       }
-      if(d<255&&!row.near)closeTracks(row,root,mat,tieShape,tiePaint)
+      if(d<255&&!row.near){
+        // Drawn from 185 m, so there is time to build it over several frames.
+        const work=row.work??=closeTracks(row,root,mat,tieShape,tiePaint)
+        while(row.work&&(d<195||performance.now()<end))if(work.next().done)row.work=undefined
+      }else if(d>408)row.work=undefined
       const seen=inside||!(row.deep??=row.segments.every(({a})=>sight.within(a)))
       if(row.bed)row.bed.visible=seen&&d<DRAWN
       if(row.distant)row.distant.visible=seen&&d<DRAWN&&d>=185
@@ -882,7 +941,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lit.dispose()
   }
   return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
@@ -894,6 +953,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       return walk(x,z,y)
     },
+    /** Benches, bins and posts on the platforms near a place. */
+    standing:(x:number,z:number)=>nearby(x,z).flatMap(station=>station.standing),
     lift(p:Eye & {y:number},apply=false){
       for(const station of nearby(p.x,p.z)){
         const hit=station.lift(p,apply)

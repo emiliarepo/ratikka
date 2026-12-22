@@ -6,7 +6,7 @@ import {cabPartition,doorMotion} from '../m300/model.js'
 import {sides,orange,rubber,chrome,face,underframe,windowPane,markings} from './body.js'
 import {saloon,cab} from './interior.js'
 
-function slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[]){
+function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:ClassicStock,doors:number[]){
   const moving=new T.Group()
   group.add(moving)
   const kit=batch(moving,materials),{box}=kit
@@ -30,7 +30,7 @@ function slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Class
       hub(.048,.009,0xffd66c)
     }
   }
-  kit.finish()
+  yield* kit.finishing()
   return doorMotion(moving,doors,leafTravel,modern?.085:0)
 }
 
@@ -108,7 +108,7 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
   }
 }
 
-export function buildClassicCar(stock:ClassicStock,materials:Materials,near:boolean,i:number,doors:number[]){
+export function* buildClassicCar(stock:ClassicStock,materials:Materials,near:boolean,i:number,doors:number[]){
   const body=new T.Group()
   const mirrored=i%2===0,car=mirrored?new T.Group():body
   if(mirrored){
@@ -120,14 +120,18 @@ export function buildClassicCar(stock:ClassicStock,materials:Materials,near:bool
   const front=modern?-10.85:-10.7,end=modern?10.55:10.70
   const kit=batch(car,materials)
   sidesAndRoof(kit,local,i,near,modern,front+(modern?.48:.35),end)
+  yield
   face(kit,modern,near,i,front)
   underframe(kit,geometry.bogie,near,front,modern?11:11.05,geometry.centres[3]-geometry.length/2)
   if(near){
+    yield
     saloon(kit,stock,local,end-.11)
+    yield
     cab(kit,stock,front)
   }
-  kit.finish()
+  yield* kit.finishing()
   const partition=near?cabPartition(car,materials,-1,geometry.cab,stock):undefined
-  const open=slidingDoors(car,materials,near,stock,local)
+  yield
+  const open=yield* slidingDoors(car,materials,near,stock,local)
   return {body,partition,open:mirrored?(left:number,right:number)=>open(right,left):open}
 }
