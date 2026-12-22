@@ -5,12 +5,14 @@ type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[];vehicle?:string}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
+/** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a low deck. */
+export type Raised=(x:number,z:number,y:number)=>unknown
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
 export interface Heap {x:number;y:number;z:number;yaw:number;wide:number;high:number;next?:Heap}
 
 export const CELL=24
-/** The longest step along a ridge. Cells must agree on the snow two steps past their edge, and thinning looks a little further. */
-const STEP=2.7,REST=STEP*2+2.4
+/** The longest step along a ridge. Cells must agree on the snow three steps past their edge, and thinning looks a little further. */
+const STEP=2.7,REST=STEP*3+2.4
 const road=new Set([7,22,25]),soft=new Set([0,1,2,3,14,15]),paved=new Set([6,10,11,12,19,23])
 const ways=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
 const TRAM=2.45,TRAIN=2.95
@@ -42,7 +44,7 @@ export function railMap(routes:Record<string,unknown>){
  * Lay the banks a plough leaves in one cell. They follow the kerb and both
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  */
-export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>):Heap[]{
+export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised):Heap[]{
   const x0=i*CELL,z0=k*CELL,laid:Heap[]=[],near:number[]=[]
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
   const zebras=tile.props.filter(p=>p[0]==='zebra'&&Math.abs(Number(p[1])-x0-CELL/2)<CELL&&Math.abs(Number(p[3])-z0-CELL/2)<CELL)
@@ -59,9 +61,12 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     // A platform edge stays swept.
     return !ways.some(([u,v])=>id(x+u*1.1,z+v*1.1)===16)
   }
+  // Stop platforms are slabs over the ground, so snow below one would poke through.
+  const covered=(x:number,z:number,wide:number)=>!!raised&&[[0,0],[wide,0],[-wide,0],[0,wide],[0,-wide]].some(([u,v])=>
+    raised(x+u,z+v,localSurface(tile,x+u,z+v).y))
   function add(x:number,z:number,yaw:number,high:number,wide:number){
     const at=localSurface(tile,x,z)
-    if(!at.blocked&&clear(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
+    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
   }
   // Half metres are exact, so two cells find the very same points.
   const edge=Math.ceil(REST)+.5
@@ -105,23 +110,29 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
   const rank=(h:Heap)=>drift(h.x*97,h.z*97)
   const ranked=laid.map(h=>({h,rank:rank(h)})).sort((a,b)=>b.rank-a.rank),crest:Heap[]=[]
   for(const {h} of ranked)if(!crest.some(o=>(o.x-h.x)**2+(o.z-h.z)**2<.49&&same(h,o)))crest.push(h)
-  // Two rows can run side by side, so a heap may have snow ahead without a link to it.
-  const ahead=new Set<Heap>(),after=new Set<Heap>()
   const behind=new Map<Heap,Heap>(),within=(h:Heap,reach:number)=>
     h.x>=x0-reach&&h.x<x0+CELL+reach&&h.z>=z0-reach&&h.z<z0+CELL+reach
-  for(const h of crest)if(within(h,STEP*2)){
-    const c=Math.cos(h.yaw),s=Math.sin(h.yaw)
-    let best=Infinity
+  // Every heap the ridge could run on to, nearest first.
+  const onward=new Map<Heap,Heap[]>(),after=new Set<Heap>()
+  for(const h of crest)if(within(h,STEP*3)){
+    const c=Math.cos(h.yaw),s=Math.sin(h.yaw),found:{o:Heap;cost:number}[]=[]
     for(const o of crest){
       const dx=o.x-h.x,dz=o.z-h.z
       if(Math.abs(dx)>STEP||Math.abs(dz)>STEP||!same(h,o))continue
-      const along=dx*c-dz*s,across=Math.abs(dx*s+dz*c),cost=along+2*across
-      if(along<.3||Math.hypot(dx,dz)>STEP||across>along)continue
-      ahead.add(h);after.add(o)
-      if(cost>=best)continue
-      if(road.has(id(h.x+dx/2,h.z+dz/2))||!clear(h.x+dx/2,h.z+dz/2,h.wide))continue
-      best=cost;h.next=o
+      const along=dx*c-dz*s,across=Math.abs(dx*s+dz*c),long=Math.hypot(dx,dz)
+      if(along<.3||long>STEP||across>along)continue
+      // Between two good places the line may cut a little into a curve or the jagged edge of a kerb.
+      const x=h.x+dx/2,z=h.z+dz/2
+      if(long>1.8&&road.has(id(x,z))||!clear(x,z,Math.min(h.wide,o.wide)-.15))continue
+      found.push({o,cost:along+2*across})
     }
+    onward.set(h,found.sort((a,b)=>a.cost-b.cost).map(({o})=>o))
+  }
+  for(const h of crest)if(within(h,STEP*2)){
+    const ways=onward.get(h)??[]
+    for(const o of ways)after.add(o)
+    // A corner can hold a heap that leads nowhere.
+    h.next=ways.find(o=>onward.get(o)?.length)??ways[0]
     if(h.next)behind.set(h.next,h)
   }
   // The ridge follows its neighbours and runs out into the ground at its ends.
@@ -132,7 +143,7 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     const a=behind.get(h)??h,b=h.next??h,dx=b.x-a.x,dz=b.z-a.z
     // The next tile carries on from its edge.
     const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+192-h.x,tile.z+192-h.z)<1.3
-    const end=!edge&&!(ahead.has(h)&&after.has(h))
+    const end=!edge&&!(onward.get(h)?.length&&after.has(h))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,high:end?0:h.high,wide:end?h.wide*.45:h.wide}
     set.set(h,out)
     return out
@@ -181,10 +192,12 @@ export function snowMaterial(shared:Uniforms,heaped:boolean){
         // Noise comes from the place, so neighbouring steps meet without a seam.
         vec3 transformed=ridgeCrest.xyz+vec3(ridgeSide.x,0.,ridgeSide.y)*position.z*ridgeWide;
         vec3 slab=clods(transformed.xz,.8),chunk=clods(floor(transformed.xz/.27)+.5,1.);
+        // A cross-section shifts as one, or a low bank would fold into spikes.
+        float shift=clods(floor(ridgeCrest.xz/.27)+.5,1.).y;
         float crust=min(1.,ridgeCrest.w*4.),upper=smoothstep(.1,.7,position.y);
         // The foot sinks in, so no edge floats over a slope or a kerb.
-        transformed.y+=position.y*ridgeHigh*(1.+crust*(.8*slab.x+upper*.95*chunk.x))-.12;
-        transformed.xz+=ridgeSide*crust*(.34*slab.y+.26*chunk.y*upper);
+        transformed.y+=position.y*ridgeHigh*(1.+crust*(.8*slab.x+upper*.75*chunk.x))-.12;
+        transformed.xz+=ridgeSide*crust*(.3*slab.y+.3*shift*upper);
         snowAt=transformed;snowRise=position.y;
       `:'#include <begin_vertex>\nsnowAt=transformed;snowRise=rise;')
     shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -206,14 +219,14 @@ export function snowMaterial(shared:Uniforms,heaped:boolean){
 }
 
 /** Ploughed snow around the eye. A few cells are filled per frame, like the grass. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>){
+export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised){
   const group=new T.Group(),cells=new Map<string,Cell>()
   group.name='Lumivallit'
   const shapes=[ridge(5,nearby),ridge(2,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
   let rails:Map<string,number[]>|undefined,material:T.MeshLambertMaterial|undefined,plain=-1
   function fill(i:number,k:number,tile:Tile):Cell{
     rails??=railMap(routes)
-    const steps=layBanks(tile,i,k,rails).flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
+    const steps=layBanks(tile,i,k,rails,raised).flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
     const cell:Cell={mesh:null,x:(i+.5)*CELL,z:(k+.5)*CELL,count:steps.length}
     if(!steps.length)return cell
     const from=new Float32Array(steps.length*4),to=new Float32Array(steps.length*4),form=new Float32Array(steps.length*4)
