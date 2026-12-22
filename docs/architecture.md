@@ -4,21 +4,27 @@ Use this to find which part of the code owns something, or before you share code
 
 The working game has a single implementation for desktop browsers, touch browsers and the desktop apps. On Mac, Windows and Linux the same files run in an [Electron window](desktop.md). [The engine assessment](engines.md) compares alternatives. Earlier native trials were removed. [Their measurements](renderers.md#the-native-studies) remain.
 
-The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests and tools in `tooling/`, and browser test expressions in `browser-tooling/`. Run `npm run build` to regenerate the runnable files.
+The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests in `tests/`, tools beside the code they serve, and code for checks inside the page in `qa/page/`. Run `npm run build` to regenerate the runnable files.
 
 ## Boundaries
 
 | Module | Owns | Dependency boundary |
 | --- | --- | --- |
-| `sources` | Acquisition, hashes, transformations and measured identifiers | No game, old build or renderer required |
+| `compiler/sources` | Acquisition, hashes, transformations and measured identifiers | No game, old build or renderer required |
 | `compiler` | Ground, land use, bridge and track profiles, placements and deterministic tile packing | EPSG:3879 and N2000 metres converted to local coordinates. [RC v1](city.md) is the exchange contract. |
-| `src/core` | Route math, traction, scheduled trips, movement, surfaces and save records | Plain numbers, typed arrays and portable state. Test with Node. The optional edge decoder runs in the tile worker. |
-| `src/vehicles/saloon`, `src/vehicles/commuter`, `src/vehicles/valmet`, `src/vehicles/x34`, `src/vehicles/sparakoff`, `src/vehicles/artic` | One folder per tram or commuter train type: body, cab, seats, doors and walkable floor | `vehicles/stock.ts` picks the interior for a vehicle. |
-| `src/metro` | Metro timetable, journey, trains, tunnels, stations and access | Loaded by `src/main.ts` on demand through `scene/metro-client.ts`, and by `scene/stage.ts` for street entrances. |
-| `src/stations/rail` | Commuter railway track, stations and lifts | Trains run in the tram session as stock `sm5`. |
-| `src/view` | City streaming, draw budgets, vehicle transforms, lighting and cameras | Draw using metres, +X east, +Y up, +Z south. Stage owns the frame and camera. |
-| `src/ui`, `src/ui/trip`, `src/ui/map` | Input, trip page, instrument overlays, map and camera inspection | Browser DOM and Canvas. No network service required. |
+| `src/core` | Route maths, file records and frame timing | Plain numbers, typed arrays and portable state. Test with Node. |
+| `src/render` | Materials, light, weather, packed meshes | Draw using metres, +X east, +Y up, +Z south. |
+| `src/vehicles` | One folder per tram, train or Metro type: body, cab, seats, doors and walkable floor | `vehicles/stock.ts` picks the interior for a vehicle. |
+| `src/travel` | Timetables, duties, driving, boarding, movement and saves. The Metro has its own in `travel/metro` | Portable state. Test with Node. |
+| `src/town` | Ground, buildings, streets, track, bridges, water, landmarks and places | The optional edge decoder runs in the tile worker. |
+| `src/stations` | Metro and railway stations, shared station parts, tunnels | `src/main.ts` loads the Metro on demand through `scene/metro-client.ts`, and `scene/stage.ts` loads the street entrances. |
+| `src/life` | People, crowds, traffic, encounters, wildlife, winter | |
+| `src/audio` | Music, speech and effects | |
+| `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
+| `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
+
+A folder of `src/` imports only from the ones above it in this table. `python3 qa/check_layers.py` checks that, and holds the exceptions that are left. Put new code where the thing it describes belongs, not with the mode that uses it first. What two stations need goes in `stations/parts/`. A new folder directly under `src/` needs the owner's yes. Folder names are English, except place names.
 
 ## Camera and session flow
 
@@ -38,9 +44,9 @@ There are two simulations. `travel/session.ts` runs trams and commuter trains, p
 | Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
 | Timetable and dispatch | `travel/service.ts`, `duties.ts`, `separation.ts` | `travel/metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
 | Cameras | `scene/lens.ts`, `scene/passenger.ts`, `scene/clearance.ts` | `scene/metro-camera.ts` | `scene/bob.ts` | Cab geometry. |
-| Sound | `audio/index.ts` | `metro/sound/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
-| Displays | `vehicles/commuter/passenger-displays.ts`, vehicle modules | `metro/displays/` | Clock formatting | Screen artwork. |
-| Passengers | `scene/passenger.ts`, `matkustajat/`, `walkers/` | `metro/passengers/`, `metro/crowd/` | `life/` figures | Standing room and platform layout. |
+| Sound | `audio/index.ts` | `audio/metro/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
+| Displays | `vehicles/commuter/passenger-displays.ts`, vehicle modules | `stations/parts/displays/` | Clock formatting | Screen artwork. |
+| Passengers | `scene/passenger.ts`, `life/central-passengers/`, `life/walkers/` | `life/metro-passengers/`, `life/metro-crowd/` | `life/people/` figures | Standing room and platform layout. |
 | Lifts | `stations/rail/lift.ts`, `stations/rail/station-lifts.ts` | `stations/parts/access/vertical-lift.ts`, `inclined-lift.ts` | `stations/parts/access/lift-car.ts` | Shaft geometry. |
 | Saves | `SessionSave` | `MetroSave` | Number checks in `core/rc.ts` | Metro saves carry signal holds and the station floor. |
 
@@ -62,7 +68,7 @@ F2 suspends travel and unlocks the camera. Enter projected easting, northing and
 
 ## Types and the build
 
-- Edit TypeScript only. `src/` builds the browser modules, `tooling/` the tests and Node tools, and `browser-tooling/` the code that tests run inside a page. A missing `.mjs` file means you have not run `npm run build`.
+- Edit TypeScript only. `src/` builds the browser modules into `web/`. The tests and Node tools compile beside their sources. `qa/page/` and `media/film/` hold code that runs inside a page, compiled with settings of its own. A missing `.mjs` file means you have not run `npm run build`.
 - Write relative imports with the browser's `.js` extension.
 - Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
 - The files in `tests/types/` are compile-only contracts for callers. `npm run typecheck` checks them.

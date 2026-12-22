@@ -202,7 +202,7 @@ Ten folders and `main.ts`. A folder may import from the ones above it in this ta
 5. Station names, IDs and coordinates stay in that station's folder.
 6. Folder names are English, except place names.
 
-`qa/check_layers.py`, new and run in CI, enforces the import order. It starts with the 57 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (17, the Metro journey naming stations), `vehicles` → `travel` (11, mostly types) and `ui` → `scene` (9, camera types).
+`qa/check_layers.py` runs in CI and enforces the import order. It starts with the 58 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (17, the Metro journey naming stations), `vehicles` → `travel` (11, mostly types) and `ui` → `scene` (10, camera types).
 
 ### Old path to new path, top level
 
@@ -289,7 +289,7 @@ python3 scripts/move.py apply sources                               # rename, re
 python3 scripts/move.py prove sources --before main --after HEAD    # then compare both builds
 ```
 
-It starts from the tables each time. A branch that conflicts is not merged by hand: take fresh `main`, run the stage and commit. For another agent's open branch, run the stage on that branch, commit, then merge.
+It starts from the tables each time. A branch that conflicts is not merged by hand: take fresh `main`, run the stage and commit. An open branch [follows with one command](open-branches.md).
 
 It changes nothing if a new file has no place in the tables, or if code names an old path it cannot place. That includes paths in parts, like `join(root,'web','core')`, and modules named without `web/`, like `'core/spatial.js'`. The few edits no rule can make, mostly settings, are listed in `PATCHES`. Each must match exactly once.
 
@@ -443,7 +443,7 @@ Moves and behaviour changes never share a pull request. The Mac runs one browser
 - **Page addresses hidden in text.** Python checks load game files by name. A missed one fails only in a browser. The move script refuses unknown names.
 - **Continue.** P5 changes how trips are saved. It needs a check for the same version and for a save the game cannot read. Older saves may be lost.
 - **Stations that differ for a reason.** The shared builder must take measurements as data. If a station needs a special case, leave it out of the builder.
-- **Parallel work.** Any `src/` branch left open during P3 needs the script run on it.
+- **Parallel work.** Any branch left open during the moves [needs the script run on it](open-branches.md).
 - **Small tests on CI.** Most station tests need a city, so each package needs a City checks run, not only green CI.
 
 ## Appendix: check scripts kept without a guide
