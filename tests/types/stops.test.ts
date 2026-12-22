@@ -1,5 +1,5 @@
 import type {Object3D} from 'three'
-import {createStop,type StopOptions} from '../../src/stops/index.js'
+import {createStop,type StopOptions} from '../../src/town/stops/index.js'
 import type {Route,Stop} from '../../src/core/route.js'
 
 declare const layer:Object3D, route:Route, stop:Stop

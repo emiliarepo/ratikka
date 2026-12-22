@@ -3,15 +3,15 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
+import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
-import {fitKaitaaStreet,kaitaaAccess,kaitaaRoom} from '../web/metro/kaitaa/access.js'
-import {cars,hall,platform} from '../web/metro/kaitaa/plan.js'
-import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
-import {pesInterior} from '../web/metro/stations/finnoo-kaitaa.js'
-import {signs} from '../web/metro/stations/finishes.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {advanceWalkSupport,stationStep} from '../web/stations/parts/access/walk-surface.js'
+import {fitKaitaaStreet,kaitaaAccess,kaitaaRoom} from '../web/stations/metro/kaitaa/access.js'
+import {cars,hall,platform} from '../web/stations/metro/kaitaa/plan.js'
+import {Batch,stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
+import {pesInterior} from '../web/stations/parts/platforms/finnoo-kaitaa.js'
+import {signs} from '../web/stations/parts/platforms/finishes.js'
 
 // Packed Kivenlahti service-week fixture, northeast edge at indices 1 and 2.
 const station:Station={id:'2000108',fi:'Kaitaa',sv:'Kaitans',entrances:[],platform:[
@@ -367,12 +367,12 @@ test('Kaitaa A crosses the packed pavement and opens only the doorway',{skip:!ci
 })
 
 test('Kaitaa shows its own front only while the packed box is hidden',{skip:!process.env.KIVEN_CITY},async()=>{
-  const {kaitaaTerrainRoom}=await import('../web/metro/kaitaa/access.js')
-  const {Ground,hydrate}=await import('../web/core/spatial.js')
+  const {kaitaaTerrainRoom}=await import('../web/stations/metro/kaitaa/access.js')
+  const {Ground,hydrate}=await import('../web/town/ground/spatial.js')
   const {readFileSync}=await import('node:fs'),{gunzipSync}=await import('node:zlib')
   const tile=hydrate(JSON.parse(gunzipSync(readFileSync(process.env.KIVEN_CITY+'/tiles/-74_11.rc')).toString()))
   const ground=new Ground({cells:['-74_11'],sea:0,materials:[]},{bridges:[],platforms:[]})
-  const stop:import('../web/metro/stations/frame.js').Station={id:'2000108',fi:'Kaitaa',sv:'Kaitans',entrances:[],platform:[
+  const stop:import('../web/stations/parts/platforms/frame.js').Station={id:'2000108',fi:'Kaitaa',sv:'Kaitans',entrances:[],platform:[
     [-14215.1875,-14.7,2270.9795],[-14151.8951,-14.7,2206.9946],[-14162.704,-14.7,2196.3905],[-14225.9411,-14.7,2260.43]]}
   const suppressed=new Set(['other'])
   const {room,door}=await kaitaaTerrainRoom([stop],'light',{ground,suppressed,reader:{read:async()=>tile}})

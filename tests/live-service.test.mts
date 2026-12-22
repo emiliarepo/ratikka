@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Route,type Point,type Routes} from '../web/core/route.js'
-import {Timetable,type Run,type Timings} from '../web/core/service.js'
-import {LiveService} from '../web/core/live-service.js'
-import {helsinkiTime} from '../web/core/session.js'
-import type {LiveTrip} from '../web/core/live-trains.js'
+import {Timetable,type Run,type Timings} from '../web/travel/service.js'
+import {LiveService} from '../web/travel/live-service.js'
+import {helsinkiTime} from '../web/travel/session.js'
+import type {LiveTrip} from '../web/travel/live-trains.js'
 
 // A loop with the airport in the middle, on a Tuesday afternoon.
 const now=Date.parse('2026-12-22T14:40:00Z'),clock=helsinkiTime(new Date(now)),HOUR=3600

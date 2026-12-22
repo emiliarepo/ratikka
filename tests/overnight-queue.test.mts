@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {load} from '../qa/flow_sweep.mjs'
-import {Cab,type DriveInput} from '../web/core/drive.js'
-import {Session} from '../web/core/session.js'
+import {Cab,type DriveInput} from '../web/travel/drive.js'
+import {Session} from '../web/travel/session.js'
 
 const dir=process.env.RATIKKA_OVERNIGHT_FIXTURE
 test('a cab released after reversing does not hold its own road queue on Line 8', {skip:!dir},()=>{

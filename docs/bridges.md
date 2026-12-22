@@ -6,8 +6,8 @@ Read this before changing a deck, pier, approach, railing or landing. The first 
 
 | What | Where |
 | --- | --- |
-| The six line 12 spans, drawn | [`src/bridges/`](../src/bridges/index.ts) |
-| Other road, foot and cycle bridges over water | [`compiler/crossings.py`](../compiler/crossings.py), [`src/decks/`](../src/decks/index.ts) |
+| The six line 12 spans, drawn | [`src/town/bridges/`](../src/town/bridges/index.ts) |
+| Other road, foot and cycle bridges over water | [`compiler/crossings.py`](../compiler/crossings.py), [`src/town/bridges/raised/`](../src/town/bridges/raised/index.ts) |
 | Line 12 deck profiles and approaches | [`compiler/decks.py`](../compiler/decks.py) |
 | Overlapping and stacked secondary bridges | [`compiler/secondary.py`](../compiler/secondary.py) |
 | Ferry and small piers | [`compiler/piers.py`](../compiler/piers.py) |

@@ -1,4 +1,4 @@
-// The vehicle step of src/traffic/flow/kernel.ts, for comparison only. The game
+// The vehicle step of src/life/traffic/flow/kernel.ts, for comparison only. The game
 // does not use it and no build needs it. See qa/flow-bench.mjs.
 #![no_std]
 use core::slice::{from_raw_parts as view, from_raw_parts_mut as edit};

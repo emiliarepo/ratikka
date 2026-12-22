@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Box3,Group,Raycaster,Vector3} from 'three'
-import type {Tile} from '../web/core/spatial.js'
-import {ainoaResidences} from '../web/metro/tapiola/residences.js'
-import {fitTile} from '../web/metro/tapiola/street.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import {ainoaResidences} from '../web/stations/metro/tapiola/residences.js'
+import {fitTile} from '../web/stations/metro/tapiola/street.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 function block(id:string):Tile{

@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as THREE from 'three'
-import {profile,type DeckProfile} from '../web/bridges/profile.js'
-import {deckFinish,studyWeather} from '../web/bridges/finish.js'
-import {streetScene} from '../web/view/street.js'
-import type {Tile} from '../web/core/spatial.js'
+import {profile,type DeckProfile} from '../web/town/bridges/profile.js'
+import {deckFinish,studyWeather} from '../web/town/bridges/finish.js'
+import {streetScene} from '../web/scene/street.js'
+import type {Tile} from '../web/town/ground/spatial.js'
 
 const src = (rel:string) => readFileSync(new URL('../src/' + rel, import.meta.url), 'utf8')
 
@@ -23,7 +23,7 @@ function parsePalette(terrainSource:string):number[]{
 }
 
 test('bridge deckFinish shader maintains terrain parity and rainlight reflected contract', () => {
-  const finishSrc = src('bridges/finish.ts')
+  const finishSrc = src('town/bridges/finish.ts')
   // Rainlight injects reflections that read `reflected`; dropping it breaks WebGL compilation.
   assert.match(finishSrc, /vec3\s+reflected\s*=\s*reflect\(/, 'deckFinish must declare vec3 reflected for rainlight')
   // Winter snow coverage must be applied so bridge decks do not look bare next to snowy streets.
@@ -43,7 +43,7 @@ test('bridge deckFinish shader maintains terrain parity and rainlight reflected 
 })
 
 test('bridge profile and secondary deck swatches match terrain palette', () => {
-  const palette = parsePalette(src('view/terrain.ts'))
+  const palette = parsePalette(src('town/ground/terrain.ts'))
   const terrainCycle = palette[8]
   const terrainAsphaltWalk = palette[23]
 
@@ -82,9 +82,9 @@ test('bridge profile and secondary deck swatches match terrain palette', () => {
   assert.equal(road.strips[0].color, palette[7], 'deck road follows the street')
 
   // Secondary bridge deck surfaceColors must exactly match terrain palette IDs.
-  const decksSrc = src('decks/index.ts')
+  const decksSrc = src('town/bridges/raised/index.ts')
   const mapMatch = decksSrc.match(/const\s+surfaceColors\s*:[^=]+=\s*\{([\s\S]*?)\}/)
-  assert.ok(mapMatch, 'decks/index.ts must declare surfaceColors')
+  assert.ok(mapMatch, 'town/bridges/raised/index.ts must declare surfaceColors')
   for (const [, idStr, hexStr] of mapMatch[1].matchAll(/(\d+)\s*:\s*(0x[0-9a-fA-F]+)/g)) {
     const id = Number(idStr), color = Number(hexStr)
     assert.equal(color, palette[id], `decks surfaceColors[${id}] (0x${color.toString(16)}) must match terrain palette[${id}] (0x${palette[id].toString(16)})`)
@@ -137,13 +137,13 @@ test('fallback zebra stripes stay on carriageway surfaces and never twist over k
 })
 
 test('off-route terrain and distant skyline shaders retain kerb AO, shoreline, and cornice polish', () => {
-  const terrainSrc = src('view/terrain.ts')
+  const terrainSrc = src('town/ground/terrain.ts')
   assert.match(terrainSrc, /coarseAO\s*=\s*edgeBlend/, 'off-route streets should apply coarse kerb AO')
   assert.match(terrainSrc, /coarseBevel\s*=\s*1\.\+edgeBlend/, 'off-route sidewalks should apply coarse kerb bevel')
   assert.match(terrainSrc, /#ifndef RC_EDGES[\s\S]*swatch\(4\.\)/, 'off-route shorelines should blend turf toward coastal granite')
   assert.match(terrainSrc, /farFragment[\s\S]*autumn/, 'distant horizon terrain should tint vegetation in autumn')
 
-  const distantSrc = src('view/distant.ts')
+  const distantSrc = src('town/ground/distant.ts')
   assert.match(distantSrc, /float\s+cornice\s*=/, 'distant skyline walls should include roof-cornice AO')
   assert.match(distantSrc, /float\s+plinth\s*=/, 'distant skyline walls should include ground-level plinth grounding')
 })

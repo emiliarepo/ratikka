@@ -1,6 +1,6 @@
-import {m300DoorFrame} from '../../web/metro/m300/geometry.js'
-import {stockGeometry} from '../../web/metro/stock.js'
-import type {DirectionId,MetroJourney} from '../../web/metro/journey.js'
+import {m300DoorFrame} from '../../web/vehicles/m300/geometry.js'
+import {stockGeometry} from '../../web/vehicles/metro-stock.js'
+import type {DirectionId,MetroJourney} from '../../web/travel/metro/journey.js'
 
 /** Walk the passenger's crossing of a door sill, cab door or aisle to its end. */
 export function settle(j:MetroJourney){

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh} from 'three'
-import {hydrate} from '../web/core/spatial.js'
-import {streetScene} from '../web/view/street.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {streetScene} from '../web/scene/street.js'
 
 const zeros=(bytes:number)=>Buffer.alloc(bytes).toString('base64')
 function tile(extra:object={}){

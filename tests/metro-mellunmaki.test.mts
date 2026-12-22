@@ -2,16 +2,16 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {hydrate,localSurface} from '../web/core/spatial.js'
-import {m300DoorFrame} from '../web/metro/m300/geometry.js'
-import {stockGeometry} from '../web/metro/stock.js'
-import type {MetroData} from '../web/metro/data.js'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {MetroJourney} from '../web/metro/journey.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
 import {board} from './fixtures/metro-doors.mjs'
-import {metroService} from '../web/metro/service.js'
-import {createMellunmakiStations,createMellunmakiStructures,mellunmakiSurroundings} from '../web/metro/mellunmaki/index.js'
-import {stationPlan} from '../web/metro/mellunmaki/plan.js'
+import {metroService} from '../web/travel/metro/service.js'
+import {createMellunmakiStations,createMellunmakiStructures,mellunmakiSurroundings} from '../web/stations/metro/mellunmaki/index.js'
+import {stationPlan} from '../web/stations/metro/mellunmaki/plan.js'
 
 const path='.local/mellunmaki.json'
 for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains at '+hz+' Hz',{skip:!existsSync(path)},()=>{
@@ -252,7 +252,7 @@ test('Eviction preserves the moving lift and a cold walking checkpoint',{skip:!e
 
 test('eastern track spans release distant buffers and rebuild rails, bridge piers and covered ways',async()=>{
   const {Group,Mesh}=await import('three')
-  const {branchTracks}=await import('../web/metro/vuosaari/scene.js')
+  const {branchTracks}=await import('../web/stations/metro/vuosaari/scene.js')
   const layer=new Group()
   const update=branchTracks([{id:0,points:[[0,0,10,0],[6000,6000,10,0]],stops:[],corridorSections:[
     {fromS:0,toS:600,kind:'bridge'},{fromS:600,toS:960,kind:'covered'},{fromS:960,toS:6000,kind:'open'},

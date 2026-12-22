@@ -1,11 +1,11 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
-import {Ground,hydrate} from '../../../web/core/spatial.js'
-import {fitBridges,section} from '../../../web/bridges/index.js'
+import {Ground,hydrate} from '../../../web/town/ground/spatial.js'
+import {fitBridges,section} from '../../../web/town/bridges/index.js'
 import {routesFrom} from '../../../web/core/route.js'
-import type {GroundMeta,Platform} from '../../../web/core/spatial.js'
-import type {DeckProfile} from '../../../web/bridges/profile.js'
+import type {GroundMeta,Platform} from '../../../web/town/ground/spatial.js'
+import type {DeckProfile} from '../../../web/town/bridges/profile.js'
 
 type Bridge = DeckProfile & {s0: number; s1: number; r0: number; r1: number}
 type CityPaths = {

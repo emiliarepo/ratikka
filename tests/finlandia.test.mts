@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,BufferAttribute,BufferGeometry,Group,Material,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
-import {hydrate,localSurface} from '../web/core/spatial.js'
-import {occupied} from '../web/core/walls.js'
-import {createFinlandia,replacedIds} from '../web/landmarks/finlandia/index.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {occupied} from '../web/town/buildings/walls.js'
+import {createFinlandia,replacedIds} from '../web/town/landmarks/finlandia/index.js'
 
 for(const quality of [0,1])test('Finlandia Hall, preset '+quality+' has one roof, two batches and reversible lighting',()=>{
   const {group,update,dispose}=createFinlandia(quality)

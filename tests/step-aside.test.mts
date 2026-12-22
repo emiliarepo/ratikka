@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {StepAside,cars,refuge,touches,vehicle,type AsideGround,type Vehicle} from '../web/core/step-aside.js'
+import {StepAside,cars,refuge,touches,vehicle,type AsideGround,type Vehicle} from '../web/travel/step-aside.js'
 import {Remarks,asideLines,byTrain} from '../web/core/remarks.js'
 import {Route,type Point} from '../web/core/route.js'
-import {Session} from '../web/core/session.js'
-import {Timetable} from '../web/core/service.js'
-import {interior,type Stock,type WorkStock} from '../web/core/stock.js'
+import {Session} from '../web/travel/session.js'
+import {Timetable} from '../web/travel/service.js'
+import {interior,type Stock,type WorkStock} from '../web/vehicles/stock.js'
 
 type Place={x:number;y:number;z:number}
 const length=600

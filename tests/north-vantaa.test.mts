@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {northIsland,northOpenings,stations} from '../web/rata/north-vantaa.js'
-import {islandPaving} from '../web/rata/main-line.js'
-import {Batch,xyz,type Point} from '../web/view/mesh.js'
+import {northIsland,northOpenings,stations} from '../web/stations/rail/north-vantaa.js'
+import {islandPaving} from '../web/stations/rail/main-line.js'
+import {Batch,xyz,type Point} from '../web/render/mesh.js'
 
 test('Only common island edges lose their warning stripe',()=>{
   const a:Point=[0,37,0],b:Point=[0,37,10],c:Point=[-5,37,10],d:Point=[5,37,10]

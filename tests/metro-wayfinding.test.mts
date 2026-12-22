@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {CanvasTexture,Group} from 'three'
 import {test} from 'node:test'
-import {Batch,type Point,type Station} from '../web/metro/stations/frame.js'
+import {Batch,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {batchArtwork,paint,polished,signPanels,signs} from '../web/metro/stations/finishes.js'
-import {hallMaterials} from '../web/metro/kamppi/materials.js'
-import {printSigns} from '../web/metro/tapiola/boards.js'
-import {arrivalBoards} from '../web/metro/stations/wayfinding.js'
+import {batchArtwork,paint,polished,signPanels,signs} from '../web/stations/parts/platforms/finishes.js'
+import {hallMaterials} from '../web/stations/metro/kamppi/materials.js'
+import {printSigns} from '../web/stations/metro/tapiola/boards.js'
+import {arrivalBoards} from '../web/stations/parts/platforms/wayfinding.js'
 
 test('opposite island approaches have legible, correctly sided service boards',()=>{
   const diagram=9

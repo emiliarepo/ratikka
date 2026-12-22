@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fleetFor,finishesByFleet as colors} from '../web/tram/livery.js'
+import {fleetFor,finishesByFleet as colors} from '../web/vehicles/artic/livery.js'
 
 test('city and Jokeri X54s share a car type, with different liveries',()=>{
   for(const line of [11,'12',13,'12-1'])assert.equal(fleetFor(line),'city')

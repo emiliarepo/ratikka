@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, InstancedMesh } from 'three';
-import { places, type Place } from '../web/metro/crowd/places.js';
-import { approach, encounter, programme, type Act } from '../web/metro/crowd/encounters.js';
-import type { CrowdFrame } from '../web/metro/crowd/cast.js';
+import { places, type Place } from '../web/life/metro-crowd/places.js';
+import { approach, encounter, programme, type Act } from '../web/life/metro-crowd/encounters.js';
+import type { CrowdFrame } from '../web/life/metro-crowd/cast.js';
 
 function view(place: Place, clock: number, distance = 4): CrowdFrame {
   const [x, y, z] = place.at;

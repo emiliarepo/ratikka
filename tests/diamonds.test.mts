@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {readRC} from '../qa/ajot.mjs'
-import {createSharing} from '../web/sharing/index.js'
-import {DutyTable,dutyRoutes} from '../web/core/duties.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
 import {routesFrom} from '../web/core/route.js'
-import {Separation,dutyDistance,spacing,type TrafficEntry,type SavedCar} from '../web/core/separation.js'
+import {Separation,dutyDistance,spacing,type TrafficEntry,type SavedCar} from '../web/travel/separation.js'
 import {finite,list,record} from '../web/core/rc.js'
 
 function example(){

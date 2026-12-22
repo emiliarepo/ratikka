@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {OrthographicCamera} from 'three'
-import {Ground} from '../web/core/spatial.js'
-import {createPasilansilta} from '../web/pasilansilta/index.js'
-import {createTripla} from '../web/landmarks/tripla/index.js'
-import {createVaihto} from '../web/vaihto/index.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {createPasilansilta} from '../web/town/bridges/pasila/index.js'
+import {createTripla} from '../web/town/landmarks/tripla/index.js'
+import {createVaihto} from '../web/life/tripla/index.js'
 
 const url=new URL('../web/city/paths.rc',import.meta.url)
 const paths:unknown=existsSync(url)?JSON.parse(gunzipSync(readFileSync(url)).toString()):{}

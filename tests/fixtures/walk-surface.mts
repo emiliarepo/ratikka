@@ -1,5 +1,5 @@
 import {stepWalker,type Horizontal,type WalkInput} from '../../web/core/stride.js'
-import {advanceWalkSupport,stationStep,type StationContact,type WalkPose} from '../../web/metro/access/walk-surface.js'
+import {advanceWalkSupport,stationStep,type StationContact,type WalkPose} from '../../web/stations/parts/access/walk-surface.js'
 
 /** Walk on a station's own floors and walls, without a journey. */
 export class StationWalkSurface {

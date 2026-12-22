@@ -2,7 +2,7 @@
 import numpy as np
 import shapely as sh
 
-# src/interior/layout.ts and src/valmet/spec.ts. Positive along = towards cab.
+# src/vehicles/saloon/layout.ts and src/vehicles/valmet/spec.ts. Positive along = towards cab.
 X54 = (8.8, 5.15, 6.1, 5.15, 8.8)
 VALMET = (6.4, 6.4, 6.4)
 DOORS = {
@@ -52,7 +52,7 @@ def profile(lengths, i):
     if lengths == VALMET:
         return [(-sign*3.2, width), (4.18 if i == 0 else -4.33, width),
                 (sign*4.861, width-(.355 if i == 0 else .326))]
-    # src/tram/cab.ts at maximum width and minimum rake.
+    # src/vehicles/artic/cab.ts at maximum width and minimum rake.
     edge = [(-sign*half, width), (sign*(half-1.84), width)]
     for t in np.linspace(1, 0, 9):
         edge.append((sign*(half-.221-1.619*t*(.12+.88*t)), 1.062+.145*t*(2-t)))

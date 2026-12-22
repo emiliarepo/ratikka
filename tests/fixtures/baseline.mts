@@ -4,7 +4,7 @@ import {existsSync,mkdirSync,readFileSync,realpathSync,writeFileSync} from 'node
 import {dirname,join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Mesh,type BufferGeometry,type Material,type Object3D} from 'three'
-import {hydrate,type Tile} from '../../web/core/spatial.js'
+import {hydrate,type Tile} from '../../web/town/ground/spatial.js'
 
 // qa.ci_city links web/city to the folder beside release.json.
 const root=process.env.RATIKKA_STAGE??(existsSync('web/city/city.json')?dirname(realpathSync('web/city')):'')

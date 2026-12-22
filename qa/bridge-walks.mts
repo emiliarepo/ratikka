@@ -100,11 +100,11 @@ interface SpatialModule {
 
 export async function audit(web:string,{width=false}={}){
   const [{Ground,hydrate},{fitBridges},{frame},{length,profile,section},walls]=await Promise.all([
-    loadWeb<SpatialModule>(web,'core/spatial.js','Ground','hydrate'),
-    loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Deck[]}>(web,'bridges/fit.js','fitBridges'),
-    loadWeb<{frame:(bridge:Deck,distance:number)=>(lateral:number,height?:number)=>[number,number,number]}>(web,'bridges/frame.js','frame'),
-    loadWeb<{length:(bridge:Deck)=>number;profile:(bridge:Deck,distance:number)=>{strips:{kind:string;a:number;b:number}[]};section:Section}>(web,'bridges/profile.js','length','profile','section'),
-    import(pathToFileURL(resolve(web,'core/walls.js')).href).then((value:unknown)=>asRecord(value,'wall module'))
+    loadWeb<SpatialModule>(web,'town/ground/spatial.js','Ground','hydrate'),
+    loadWeb<{fitBridges:(bridges:unknown,routes:unknown)=>Deck[]}>(web,'town/bridges/fit.js','fitBridges'),
+    loadWeb<{frame:(bridge:Deck,distance:number)=>(lateral:number,height?:number)=>[number,number,number]}>(web,'town/bridges/frame.js','frame'),
+    loadWeb<{length:(bridge:Deck)=>number;profile:(bridge:Deck,distance:number)=>{strips:{kind:string;a:number;b:number}[]};section:Section}>(web,'town/bridges/profile.js','length','profile','section'),
+    import(pathToFileURL(resolve(web,'town/buildings/walls.js')).href).then((value:unknown)=>asRecord(value,'wall module'))
   ])
   const radius=walls.radius
   if(typeof radius!=='number')throw new Error('Invalid wall radius')

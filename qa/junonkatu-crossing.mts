@@ -44,8 +44,8 @@ export function spanWalk(ground:WalkGround,start:Point,end:Point,owner:object){
 export async function audit(web:string){
   const packed=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(resolve(web,'city',name+'.rc'))).toString())
   const [{Ground,hydrate},{section},{indexMesh}]=await Promise.all([
-    loadWeb<{Ground:new(meta:unknown,paths:unknown,section:Section)=>AuditGround;hydrate:(tile:unknown)=>unknown}>(web,'core/spatial.js','Ground','hydrate'),
-    loadWeb<{section:Section}>(web,'bridges/profile.js','section'),
+    loadWeb<{Ground:new(meta:unknown,paths:unknown,section:Section)=>AuditGround;hydrate:(tile:unknown)=>unknown}>(web,'town/ground/spatial.js','Ground','hydrate'),
+    loadWeb<{section:Section}>(web,'town/bridges/profile.js','section'),
     loadWeb<{indexMesh:(mesh:unknown)=>(x:number,z:number,y:number)=>{y:number}|null|undefined}>(web,'core/triangles.js','indexMesh')
   ])
   const meta=asRecord(JSON.parse(readFileSync(resolve(web,'city/city.json'),'utf8')),'city metadata')

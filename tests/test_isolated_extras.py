@@ -66,7 +66,7 @@ out = Path(__file__).resolve().parents[3] / '.local/walkers'
 out.mkdir(parents=True, exist_ok=True)
 (out/'walkers.rc').write_bytes(Path('web/city/paths.rc').read_bytes())
 """)
-    for name in ('web/core/spatial.js', 'web/bridges/profile.js', 'web/traffic/flow/map.js', 'compiler/sources/walkers/routes.mjs',
+    for name in ('web/town/ground/spatial.js', 'web/town/bridges/profile.js', 'web/life/traffic/flow/map.js', 'compiler/sources/walkers/routes.mjs',
                  'compiler/sources/walkers/city.mjs', 'compiler/sources/traffic/city.mjs'):
         write(name, '')
     city = tmp_path/'trial'

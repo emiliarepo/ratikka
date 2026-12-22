@@ -27,7 +27,7 @@ async () => {
   const {director}=window as Window & typeof globalThis & {
     director:{start(shot:FilmShot):Promise<unknown>;render(progress:number,dt:number):string}
   }
-  const streetModule:string='/hetki/street.js',interiorModule:string='/interior/index.js'
+  const streetModule:string='/life/encounters/street.js',interiorModule:string='/vehicles/saloon/index.js'
   const {street,onStage}:{street:EspooShow[];onStage(code:string,key:string,hour:number):boolean}=await import(streetModule)
   const {portals}:{portals(route:EspooPose,train:{stock:string}):EspooDoor[]}=await import(interiorModule)
   let sh:EspooShot, last:number, sound:EspooFrame={}

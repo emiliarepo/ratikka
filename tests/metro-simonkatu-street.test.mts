@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
-import {hydrate} from '../web/core/spatial.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 
 const exact=process.env.METRO_SIMONKATU_TILE
 test('D requires its true F junction, shares one contact model and does not remove the neighboring canopy',{skip:!exact},async()=>{

@@ -6,7 +6,7 @@ import {BufferAttribute, BufferGeometry, Group, Material, Mesh} from 'three'
 test('Eliel shelter keeps the original faces, lighting flags and working clock', () => testGeometry())
 
 async function testGeometry() {
-  const module: unknown = await import(new URL('../web/landmarks/bussikatos/index.js',import.meta.url).href)
+  const module: unknown = await import(new URL('../web/town/landmarks/bussikatos/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createBussikatos' in module)
   assert.ok(typeof module.createBussikatos==='function')
   const shelter: unknown = module.createBussikatos()

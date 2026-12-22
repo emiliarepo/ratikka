@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {geometry,geometryDir,walkingRoom} from './fixtures/metro-geometry.mjs'
-import {createKulosaari} from '../web/metro/kulosaari/index.js'
-import {createKulosaariNativeA,fitKulosaariShell,kuloTiles,kulosaariTerrainWouldCut} from '../web/metro/kulosaari/native-a.js'
-import {lobbyWorld,plan} from '../web/metro/kulosaari/native-lobby.js'
-import {doorway,gradePrototype,xy} from '../web/metro/kulosaari/native-underpass.js'
-import {stationStep} from '../web/metro/access/walk-surface.js'
-import {metroService} from '../web/metro/service.js'
-import {m300DoorFrame} from '../web/metro/m300/geometry.js'
-import type {Plan} from '../web/metro/access/passage.js'
+import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
+import {createKulosaariNativeA,fitKulosaariShell,kuloTiles,kulosaariTerrainWouldCut} from '../web/stations/metro/kulosaari/native-a.js'
+import {lobbyWorld,plan} from '../web/stations/metro/kulosaari/native-lobby.js'
+import {doorway,gradePrototype,xy} from '../web/stations/metro/kulosaari/native-underpass.js'
+import {stationStep} from '../web/stations/parts/access/walk-surface.js'
+import {metroService} from '../web/travel/metro/service.js'
+import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
+import type {Plan} from '../web/stations/parts/access/passage.js'
 
 const room=(s:number,d:number):Plan=>{
   const [x,,z]=lobbyWorld([s,0,d])

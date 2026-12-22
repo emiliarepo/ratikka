@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Point} from '../web/core/route.js'
-import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 function track(x:number,slope=0){
   const points=Array.from({length:201},(_,i):Point=>[x+slope*(i-100),0,i-100])

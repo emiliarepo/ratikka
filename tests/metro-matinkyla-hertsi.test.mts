@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {section} from '../web/bridges/index.js'
-import {Ground} from '../web/core/spatial.js'
-import {hertsiRoute,type HertsiEntrance} from '../web/metro/hertsi/access.js'
+import {section} from '../web/town/bridges/index.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {hertsiRoute,type HertsiEntrance} from '../web/stations/metro/hertsi/access.js'
 import {changedFields,decodeTile} from '../qa/metro-matinkyla-guards.mjs'
 
 const root=process.env.MATINKYLA_CANDIDATE

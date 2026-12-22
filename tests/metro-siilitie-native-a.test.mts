@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {publishedEastDock} from '../web/metro/east-access/dock-study.js'
-import {siiliWorld,siiliLocal,siiliStudyLevels as levels} from '../web/metro/siilitie/survey.js'
-import {siiliApronY,siiliSillY,siiliTerrainTile} from '../web/metro/siilitie/surface.js'
-import {siiliAThreshold} from '../web/metro/siilitie/a-dispatch.js'
-import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import {publishedEastDock} from '../web/stations/metro/admission/dock-study.js'
+import {siiliWorld,siiliLocal,siiliStudyLevels as levels} from '../web/stations/metro/siilitie/survey.js'
+import {siiliApronY,siiliSillY,siiliTerrainTile} from '../web/stations/metro/siilitie/surface.js'
+import {siiliAThreshold} from '../web/stations/metro/siilitie/a-dispatch.js'
+import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {createSiilitieStudy} from '../web/metro/siilitie/model.js'
+import {createSiilitieStudy} from '../web/stations/metro/siilitie/model.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {siiliBThreshold} from '../web/metro/siilitie/b-dispatch.js'
+import {siiliBThreshold} from '../web/stations/metro/siilitie/b-dispatch.js'
 
 function canvas(){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document'),noop=()=>{},create=()=>({addColorStop:noop})

@@ -1,0 +1,153 @@
+import {trains,trainStock,type TrainStock} from '../vehicles/train-type.js'
+import type {Group} from 'three'
+import type {Deck} from '../town/ground/spatial.js'
+import type {YardData} from '../town/landmarks/yard/data.js'
+import {centralStation,withinYard,withinTerminal} from '../town/buildings/central.js'
+import {createAsema} from '../town/landmarks/asema/index.js'
+import {createTeatteri} from '../town/landmarks/teatteri/index.js'
+import {createEliel} from '../town/landmarks/eliel/index.js'
+import {createBussikatos} from '../town/landmarks/bussikatos/index.js'
+import {createYard} from '../town/landmarks/yard/index.js'
+import {at,traction} from '../town/landmarks/yard/line.js'
+import {createLaiturikatos} from '../town/landmarks/laiturikatos/index.js'
+import {createTravellers} from '../life/central-passengers/index.js'
+import {createRaide} from '../town/landmarks/central-tracks/index.js'
+import {createTrain} from '../vehicles/commuter/index.js'
+import type {RouteData} from '../core/route.js'
+import type {CentralTrains} from '../town/landmarks/central-tracks/index.js'
+
+const c=Math.cos(.052),s=Math.sin(.052)
+interface RailPad {
+  track: number
+  side: number
+  x: number
+  y: number
+  z: number
+  yaw: number
+  ref: string
+  bufferZ: number
+  platformX: number
+}
+export interface TerminusData extends YardData {
+  pads: readonly RailPad[]
+}
+type StationFrame = Parameters<ReturnType<typeof centralStation>['update']>[0]
+type StationPoint = Parameters<ReturnType<typeof centralStation>['update']>[1]
+type Model = ReturnType<typeof centralStation>['models'][number]
+const services: [track: number,line: string,destination: string,number: number][]=[
+  [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',7],
+  [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
+]
+/** The tracks that trains of the timetable use. A track has no sign when trains of several lines leave from it. */
+export function centralTrains(routes:Readonly<Record<string,Pick<RouteData,'line'|'stops'|'destination'|'destinationSV'>>>={}):CentralTrains|null{
+  if(!routes['I-0']||!routes['P-0'])return null
+  const tracks=new Map<number,CentralTrains extends ReadonlyMap<number,infer T>?T:never>(),lines=new Set<string>()
+  for(const {line='',stops,destination,destinationSV} of Object.values(routes)){
+    for(const [leaves,stop] of [[false,stops[stops.length-1]],[true,stops[0]]] as const){
+      const track=Number(stop.platform)
+      if(stop.name!=='Helsinki'||!Number.isInteger(track))continue
+      lines.add(line)
+      const known=tracks.get(track)
+      if(!leaves)tracks.set(track,known??null)
+      // The Ring Rail trains come back to Helsinki, so their signs name the first big station.
+      else if(!known)tracks.set(track,destination==='Helsinki'?[line,'Pasila','Böle']:[line,destination??'',destinationSV??''])
+      else if(known[0]!==line)tracks.set(track,['','',''])
+    }
+  }
+  return Object.assign(tracks,{lines})
+}
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,trains:CentralTrains|null=null): ReturnType<typeof centralStation>{
+  return centralStation(mobile,()=>{
+    const front=createEliel(data?.supports||[])
+    return {models:[createAsema(openPublicHall),createTeatteri(),front],
+      platforms:group=>createPlatforms(group,data,quality,front,trains)}
+  })
+}
+
+function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,central:CentralTrains|null){
+  const yard=data?createYard(data,!!central):null,roof=createLaiturikatos()
+  const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
+  const models: Model[]=[bus,roof]
+  if(data&&yard){
+    models.push(yard)
+    for(const [index,line,destination,number] of services){
+      // Real trains come here, or run on this line.
+      if(central?.has(index)||central?.lines.has(line))continue
+      const pad=data.pads[index-1],type=trainStock(line),sm5=createTrain({stock:type,line,destination,number,detail:quality>0?1:0})
+      yard.group.add(sm5.group)
+      const {x,z,yaw}=standing(pad,type)
+      sm5.group.position.set(x,pad.y,z)
+      sm5.group.rotation.y=yaw
+      stock.push({sm5,pad})
+    }
+  }
+  // The compiled pad is the middle of an Sm5. A longer train stops as close to the
+  // buffer, so its middle is further out along the same rails.
+  function standing(pad:RailPad,type:TrainStock){
+    const extra=trains[type].half-trains.sm5.half,points=data?.tracks.find(t=>t.track===pad.track)?.points
+    if(!extra||!points)return pad
+    const {half}=trains[type],z=pad.z-extra
+    return {x:at(points,z),z,yaw:Math.atan2(at(points,z+half)-at(points,z-half),2*half)}
+  }
+  for(const item of models){item.group.visible=false;group.add(item.group)}
+  const wires=data&&yard?traction(yard.group,data):null
+  const boards=data&&yard?createRaide(data,stock,central):null
+  if(boards&&yard)yard.group.add(boards.group)
+  const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
+  const travellers=yard?createTravellers({stock,surface,blocks},data):null
+  if(travellers){travellers.group.visible=false;group.add(travellers.group)}
+  function update(ctx: StationFrame,p: StationPoint){
+    const dist=Math.hypot(p.x+270,p.z+226)
+    bus.group.visible=dist<850
+    if(bus.group.visible)bus.update(ctx)
+    roof.group.visible=dist<1250
+    if(roof.group.visible)roof.update(ctx)
+    if(yard&&wires&&boards&&travellers){
+      yard.group.visible=dist<1040
+      wires.mesh.visible=dist<620
+      boards.group.visible=dist<620
+      if(boards.group.visible)boards.update(ctx)
+      travellers.update(ctx,p)
+      for(const {pad,sm5} of stock){
+        sm5.group.visible=dist<740
+        if(sm5.group.visible)sm5.update({night:ctx.night,doors:1,side:pad.side,leading:true})
+      }
+    }
+  }
+  function surface(x: number,z: number,y?: number): Deck | null{
+    if(!data||!yard||!withinYard(x,z))return null
+    const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
+    const q: Deck | null=yard.surface(x,z,y)
+    if(!q||q.blocked)return q
+    q.object=data
+    // Leave the walker radius in front of the projecting station wings.
+    // A precise tolerance is essential across the rotated platform edge.
+    if(v> -167.04&&u< -81.66 || v> -182.64&&u< -89.66 ||
+       v> -231.84&&u> -13.34 || v> -53.66){
+      q.blocked=true;q.kind='wall'
+    }
+    if(u< -104.18 && v> -199.17 || u< -146.78 && v> -231.57){
+      q.blocked=true;q.kind='wall'
+    }
+    for(const [a,b,r] of posts){
+      if((u-a)**2+(v-b)**2<(r+.29)**2){
+        q.blocked=true;q.kind='support'
+        break
+      }
+    }
+    return q
+  }
+  function blocks(x: number,z: number){
+    if(!withinTerminal(x,z))return false
+    return bus.blocks(x,z)||front.blocks((x+200)*c-(z+100)*s,(x+200)*s+(z+100)*c)
+  }
+  function dispose(){
+    travellers?.group.removeFromParent()
+    travellers?.dispose()
+    boards?.group.removeFromParent()
+    boards?.dispose()
+    for(const {sm5} of stock)sm5.dispose()
+    for(const item of models){item.group.removeFromParent();item.dispose()}
+  }
+  return {group,models,update,blocks,stock,surface,dispose}
+}

@@ -1,6 +1,6 @@
 // Compile with the application sources into a temporary directory, see docs/rails.md.
-import {Batch, linePose} from '../src/view/mesh.js'
-import {railFinish, railPair} from '../src/ura/index.js'
+import {Batch, linePose} from '../src/render/mesh.js'
+import {railFinish, railPair} from '../src/town/track/groove/index.js'
 import {ShaderLib} from 'three'
 
 function check(condition:boolean, message:string){

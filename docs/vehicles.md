@@ -17,11 +17,11 @@ Use this when you change a train or tram model, its cab, its seats or which line
 | Brush cars 2122 and 2123 | Every city line on winter nights | 7.6 m, 2.04 m wide (estimate) | Not drivable |
 | Ananas, 2282 | Line 15 on winter nights | 20.12 m, two bodies, 2.30 m wide (length is an estimate) | Rebuilt from a Valmet. Not drivable |
 
-X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/core/stock.ts`](../src/core/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
+X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/vehicles/stock.ts`](../src/vehicles/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
 
 ## Where the code is
 
-Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/sparakoff`, `src/lahijuna` (Sm5 and Sm7), `src/metro/m300` and `src/metro/classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/interior` uses it for walking, sitting and the camera.
+Each vehicle has a folder: `src/vehicles/artic` (X54), `src/vehicles/x34`, `src/vehicles/valmet`, `src/vehicles/sparakoff`, `src/vehicles/commuter` (Sm5 and Sm7), `src/vehicles/m300` and `src/vehicles/metro-classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/vehicles/saloon` uses it for walking, sitting and the camera.
 
 - **One list of seats.** The mesh, occupancy, camera, seat plan and aiming all read the same list. A second list drifts.
 - **Axes.** Metres, +X right, +Y up, −Z forward, with the origin on the rail head at the middle of the vehicle. Door side +1 is the right.
@@ -33,11 +33,11 @@ Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/spara
 
 ## Maintenance cars
 
-[`src/core/workcars.ts`](../src/core/workcars.ts) plans one night at a time, from noon to noon. The week's night, the season and the car number seed the plan, so the same night always has the same cars. A run goes from end to end without calling anywhere, and keeps 100 seconds clear of every scheduled tram on its track, at crossings and at the terminus. `Separation` then moves the cars with the other trams. The plan is made a little at a time in the hour before 20:00, so it never holds up a frame. A car joins and leaves out of sight, at least 560 m away. One that is held up behind the player gives up its run when nobody is looking.
+[`src/travel/workcars.ts`](../src/travel/workcars.ts) plans one night at a time, from noon to noon. The week's night, the season and the car number seed the plan, so the same night always has the same cars. A run goes from end to end without calling anywhere, and keeps 100 seconds clear of every scheduled tram on its track, at crossings and at the terminus. `Separation` then moves the cars with the other trams. The plan is made a little at a time in the hour before 20:00, so it never holds up a frame. A car joins and leaves out of sight, at least 560 m away. One that is held up behind the player gives up its run when nobody is looking.
 
 - **Seasons.** Winter has the brushes and the Ananas. The rest of the year the two Banaanis grind. The real cars swap the brush and grinding bogies twice a year.
 - **Turning.** Only the Ananas has two working cabs in the game, so only it goes straight back from a stub end. The others turn on loops.
-- **Models.** [`src/tyovaunut`](../src/tyovaunut/index.ts) loads its models the first time a car comes within drawing distance and drops each car when it leaves. The Ananas takes its walls, bellows, bogies and roof from `src/valmet`.
+- **Models.** [`src/vehicles/workcars`](../src/vehicles/workcars/index.ts) loads its models the first time a car comes within drawing distance and drops each car when it leaves. The Ananas takes its walls, bellows, bogies and roof from `src/vehicles/valmet`.
 - **Driving one.** `Stock` leaves these cars out. It would need a cab view and desk, an entry in `interior()`, a player vehicle in `Fleet` and a way to start a run without a timetable.
 
 Estimated: the length of the Ananas, which is two Valmet end sections, its tank and spray nozzles, the width and height of the brush cars, every working speed, all routes and times, and the roof equipment, brush drive and grinding stones in detail. Which lines a car visits on a night is a game choice.

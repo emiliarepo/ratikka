@@ -87,7 +87,7 @@ def main():
     output = args.output.resolve()
     if args.first == 'bake' and output.exists():
         parser.error('Choose a new folder')
-    if not (ROOT/'web/core/spatial.js').is_file() or not (ROOT/'compiler/sources/walkers/routes.mjs').is_file():
+    if not (ROOT/'web/town/ground/spatial.js').is_file() or not (ROOT/'compiler/sources/walkers/routes.mjs').is_file():
         parser.error('Run npm ci first. The extras and checks use the compiled client')
     if not healthy(output.parent):
         parser.error('Too little disk or memory')

@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,PerspectiveCamera,Quaternion,Raycaster,Vector3,DoubleSide,Group,type Object3D} from 'three'
-import {Lens,type CameraGame} from '../web/view/lens.js'
-import {glide} from '../web/view/glide.js'
-import {Session} from '../web/core/session.js'
-import {DutyTable} from '../web/core/duties.js'
+import {Lens,type CameraGame} from '../web/scene/lens.js'
+import {glide} from '../web/core/glide.js'
+import {Session} from '../web/travel/session.js'
+import {DutyTable} from '../web/travel/duties.js'
 import {Route} from '../web/core/route.js'
-import {interior,type Stock} from '../web/core/stock.js'
-import {makeCar,loadValmet} from '../web/view/fleet.js'
-import {saloonFor} from '../web/metro/m300/saloon.js'
-import {createMetroTrain} from '../web/metro/m300/index.js'
+import {interior,type Stock} from '../web/vehicles/stock.js'
+import {makeCar,loadValmet} from '../web/scene/fleet.js'
+import {saloonFor} from '../web/vehicles/m300/saloon.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
 
 const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>
   key==='data'?new Uint8ClampedArray(4*2048*2048):target[key]??(()=>drawing)})

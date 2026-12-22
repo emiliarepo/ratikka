@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {BoxGeometry,Group,Mesh,Raycaster,Vector3} from 'three'
 import {checkAnchors,triplaAnchors,type Anchor} from '../qa/anchors.mjs'
-import {createTripla} from '../web/landmarks/tripla/index.js'
+import {createTripla} from '../web/town/landmarks/tripla/index.js'
 
 const bearing:Anchor={feature:'station',u:0,v:0,level:25,inside:30.5,role:'bearing'}
 function box(bottom:number,top:number){

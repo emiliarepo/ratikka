@@ -1,12 +1,12 @@
 import {button,badge,requireNode as get,write,present} from './art.js'
-import type {DriverShift} from '../core/driver-shift.js'
+import type {DriverShift} from '../travel/driver-shift.js'
 import {shiftStatus} from './shift-page.js'
-import type {Session} from '../core/session.js'
+import type {Session} from '../travel/session.js'
 import {surfaceTrip,metroTrip,type Trip} from './guidance.js'
 import {surfacePrompt,metroPrompt,type DoorDuty,type Prompt} from './prompt.js'
 
 interface Host {
-  readonly metro?:import('../metro/world.js').Underground
+  readonly metro?:import('../scene/metro-world.js').Underground
   /** A public lift within reach of the pavement. */
   streetPrompt?():Prompt|null
   readonly shift?:DriverShift|null

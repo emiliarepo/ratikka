@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import {Batch,xyz} from '../web/view/mesh.js'
-import type {Myyrmaki} from '../web/rata/myyrmaki.js'
-import {westVantaa,islands} from '../web/rata/west-vantaa.js'
+import {Batch,xyz} from '../web/render/mesh.js'
+import type {Myyrmaki} from '../web/stations/rail/myyrmaki.js'
+import {westVantaa,islands} from '../web/stations/rail/west-vantaa.js'
 
 // Sign labels need a canvas in the browser. The walking fixture only exercises geometry.
 Object.defineProperty(globalThis,'document',{configurable:true,value:{

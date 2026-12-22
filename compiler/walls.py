@@ -80,7 +80,7 @@ def building_walls(blocks, city):
 
 def ympyra():
     # Match the 144-bay shop front, central drum and two open arcades in
-    # web/landmarks/ympyra. The source mesh contains only an upper storey.
+    # web/town/landmarks/ympyra. The source mesh contains only an upper storey.
     def point(bay, radius):
         angle = bay * np.pi/72
         return [163.54 + radius*np.cos(angle), -1166.22 + radius*np.sin(angle)]

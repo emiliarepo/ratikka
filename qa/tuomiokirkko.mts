@@ -2,9 +2,9 @@ import {strict as assert} from 'node:assert'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {InterleavedBufferAttribute,Mesh,type BufferGeometry} from 'three'
-import {createTuomiokirkko,replacedIds,blocks} from '../web/landmarks/tuomiokirkko/index.js'
-import {east,south,yaw,foot,lip,going,tread,count} from '../web/landmarks/tuomiokirkko/ground.js'
-import {Ground,hydrate} from '../web/core/spatial.js'
+import {createTuomiokirkko,replacedIds,blocks} from '../web/town/landmarks/tuomiokirkko/index.js'
+import {east,south,yaw,foot,lip,going,tread,count} from '../web/town/landmarks/tuomiokirkko/ground.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync('web/city/'+name+'.rc')).toString())
 const paths=read('paths')
 const meta:unknown=JSON.parse(readFileSync('web/city/city.json','utf8'))

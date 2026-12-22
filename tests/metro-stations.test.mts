@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Texture,Vector3} from 'three'
-import {Batch,stationFrame,type Station,type Point} from '../web/metro/stations/frame.js'
+import {Batch,stationFrame,type Station,type Point} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={
   id:'1000104',fi:'Helsingin yliopisto',sv:'H:fors universitet',entrances:[],

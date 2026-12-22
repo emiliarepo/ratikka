@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,BufferAttribute} from 'three'
-import {Cab,railAdhesion,SANDING,STEP} from '../web/core/drive.js'
+import {Cab,railAdhesion,SANDING,STEP} from '../web/travel/drive.js'
 import {Route,type Point} from '../web/core/route.js'
-import {CELL,layBanks,railMap,type Raised} from '../web/talvi/banks.js'
-import {Levels} from '../web/core/spatial.js'
-import {roofLip} from '../web/talvi/roofs.js'
-import {exhales} from '../web/talvi/breath.js'
-import {clearsSnow} from '../web/talvi/plough.js'
-import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/talvi/parked.js'
-import {createPuffs} from '../web/talvi/puffs.js'
+import {CELL,layBanks,railMap,type Raised} from '../web/life/winter/banks.js'
+import {Levels} from '../web/town/ground/spatial.js'
+import {roofLip} from '../web/life/winter/roofs.js'
+import {exhales} from '../web/life/winter/breath.js'
+import {clearsSnow} from '../web/life/winter/plough.js'
+import {findSite,LATERAL,ParkedCar,type Cue,type Street} from '../web/life/winter/parked.js'
+import {createPuffs} from '../web/life/winter/puffs.js'
 
 const line=(stops=[10,1490])=>new Route('test-0',{line:'12',destination:'Test',length:1500,first:10,last:1490,
   points:Array.from({length:1501},(_,x):Point=>[x,0,0]),speed:Array(1501).fill(50),

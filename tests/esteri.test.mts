@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Color,Mesh} from 'three'
-import {section} from '../web/bridges/index.js'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {createTripla} from '../web/landmarks/tripla/index.js'
-import {createPasilansilta} from '../web/pasilansilta/index.js'
+import {section} from '../web/town/bridges/index.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {createTripla} from '../web/town/landmarks/tripla/index.js'
+import {createPasilansilta} from '../web/town/bridges/pasila/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
 const read=(name: string)=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))).toString())

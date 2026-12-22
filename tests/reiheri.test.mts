@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Mesh,Raycaster,Vector3} from 'three'
-import {createReiheri} from '../web/landmarks/reiheri/index.js'
+import {createReiheri} from '../web/town/landmarks/reiheri/index.js'
 
 const walls=[
   {x:4808.4,z:-247.6,u:4847.63,v:-287.9,top:32,doors:[[13.612,12.682],[46.072,12.692]]},

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Today,readObservation,seasonNow} from '../web/core/helsinki.js'
+import {Today,readObservation,seasonNow} from '../web/render/helsinki.js'
 
 const now=Date.parse('2026-12-22T12:32:00Z')
 const row=(name:string,value:number|string,at='2026-12-22T12:30:00Z')=>

@@ -1,5 +1,5 @@
 import {InstancedMesh,Matrix4,Mesh,Ray,Vector3,type Object3D,type Plane} from 'three'
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 export interface Look {eye:Point;low?:number;high?:number}
 

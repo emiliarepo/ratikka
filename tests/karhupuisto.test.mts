@@ -4,9 +4,9 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Mesh,MeshLambertMaterial} from 'three'
 import {list,numbers,record} from '../web/core/rc.js'
-import {createKarhupuisto} from '../web/karhupuisto/index.js'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
-import {occupied} from '../web/core/walls.js'
+import {createKarhupuisto} from '../web/town/places/karhupuisto/index.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {occupied} from '../web/town/buildings/walls.js'
 import {routesFrom} from '../web/core/route.js'
 
 test('Karhupuisto is optional, bounded and rejects broken features',()=>{

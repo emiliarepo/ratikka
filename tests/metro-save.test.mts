@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {MetroJourney,isMetroSave,isMetroSaveLike} from '../web/metro/journey.js'
-import type {MetroService} from '../web/metro/service.js'
-import type {Station} from '../web/metro/stations/frame.js'
+import {MetroJourney,isMetroSave,isMetroSaveLike} from '../web/travel/metro/journey.js'
+import type {MetroService} from '../web/travel/metro/service.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
 
 function mockStation(id:string,s:number):Station{
   return {

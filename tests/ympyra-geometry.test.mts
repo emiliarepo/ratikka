@@ -5,7 +5,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshStandard
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('Ympyrätalo keeps its graded arcades, glass panels and original cylindrical signs',async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/ympyra/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/ympyra/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createYmpyra' in module && typeof module.createYmpyra==='function')
   const words:string[]=[]
   const doc=Object.getOwnPropertyDescriptor(globalThis,'document')

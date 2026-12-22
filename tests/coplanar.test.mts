@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferGeometry,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PlaneGeometry,Vector3} from 'three'
 import {coplanar,sceneOverlaps} from '../qa/coplanar.mjs'
-import {createEscalator} from '../web/metro/escalator/index.js'
+import {createEscalator} from '../web/stations/parts/escalator/index.js'
 
 type Point=readonly [number,number,number?]
 

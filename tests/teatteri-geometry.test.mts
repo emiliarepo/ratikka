@@ -6,7 +6,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertM
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('National Theatre retains its masonry, statue, signs and night colors', async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/teatteri/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/teatteri/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createTeatteri' in module && typeof module.createTeatteri==='function')
   const words:string[]=[]
   const doc=Object.getOwnPropertyDescriptor(globalThis,'document')

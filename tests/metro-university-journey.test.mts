@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Ray,Vector3} from 'three'
-import {createYliopisto} from '../web/landmarks/yliopisto/index.js'
-import {localSurface} from '../web/core/spatial.js'
-import {M300_DOORS,m300DoorFrame} from '../web/metro/m300/geometry.js'
-import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
+import {createYliopisto} from '../web/town/landmarks/yliopisto/index.js'
+import {localSurface} from '../web/town/ground/spatial.js'
+import {M300_DOORS,m300DoorFrame} from '../web/vehicles/m300/geometry.js'
+import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
 import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
+import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
 import {universityAWalk as A,universityBWalk as B,universityCWalk as C,universityDWalk as D,
-  universityEWalk as E,universityFWalk as F,universityGWalk as G,vilhonkatuCut} from '../web/metro/central/university-public-geometry.js'
-import {universityBank as bank} from '../web/metro/central/university-public-fit.js'
-import {stationFrame,type Point} from '../web/metro/stations/frame.js'
-import {add,dist,normal,point,unit,type Plan} from '../web/metro/access/passage.js'
+  universityEWalk as E,universityFWalk as F,universityGWalk as G,vilhonkatuCut} from '../web/stations/metro/university/public-geometry.js'
+import {universityBank as bank} from '../web/stations/metro/university/public-fit.js'
+import {stationFrame,type Point} from '../web/stations/parts/platforms/frame.js'
+import {add,dist,normal,point,unit,type Plan} from '../web/stations/parts/access/passage.js'
 
 const xy=([x,,z]:Point):Plan=>[x,z]
 const axis=unit(xy(bank.from),xy(bank.to)),run=dist(xy(bank.from),xy(bank.to))

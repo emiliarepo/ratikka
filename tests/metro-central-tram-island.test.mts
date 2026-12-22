@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {StreetPortals,crossedStreetPortal,joinStationContact} from '../web/metro/access/street-portal.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
-import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
+import {StreetPortals,crossedStreetPortal,joinStationContact} from '../web/stations/parts/access/street-portal.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {createCentralUpperAccess} from '../web/stations/metro/central/upper-access.js'
+import {createCentralKaivotaloAccess} from '../web/stations/metro/central/kaivotalo-access.js'
 import {centralOApron,centralOContains,centralOId,centralOLocal,centralOTerrainCut,
-  centralOThreshold,centralOWorld,createCentralTramIslandAccess,westBalcony} from '../web/metro/central/tram-island-access.js'
+  centralOThreshold,centralOWorld,createCentralTramIslandAccess,westBalcony} from '../web/stations/metro/central/tram-island-access.js'
 
 for(const hz of [15,60])test(`normal walk from the actual O tram island to its lower arcade and back at ${hz} Hz`,()=>{
   const geometry=createCentralTramIslandAccess()

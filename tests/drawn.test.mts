@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {canvasOf,drawnPicture,paintAhead} from '../web/view/drawn.js'
-import {complete} from '../web/view/works.js'
-import {heldBy} from '../web/view/held.js'
+import {canvasOf,drawnPicture,paintAhead} from '../web/render/drawn.js'
+import {complete} from '../web/core/works.js'
+import {heldBy} from '../web/render/held.js'
 
 function page(run:()=>Promise<void>){
   return async()=>{

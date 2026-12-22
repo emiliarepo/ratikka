@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh} from 'three'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {fitTile} from '../web/metro/tapiola/street.js'
-import {squareFront,squareShells} from '../web/metro/tapiola/merituulentori.js'
+import {fitTile} from '../web/stations/metro/tapiola/street.js'
+import {squareFront,squareShells} from '../web/stations/metro/tapiola/merituulentori.js'
 
 test('Merituulentori keeps every fitted opening and releases its material on eviction',{skip:!geometryDir},async()=>{
   const key='-42_-3'

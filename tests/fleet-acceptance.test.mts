@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route,type Routes} from '../web/core/route.js'
-import {supportsX54,supportsValmet} from '../web/core/stock.js'
+import {supportsX54,supportsValmet} from '../web/vehicles/stock.js'
 import {replay} from '../qa/fleet_acceptance.mjs'
 
 function pair(line:string){

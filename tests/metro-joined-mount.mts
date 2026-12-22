@@ -1,11 +1,11 @@
-import type {Station} from '../web/metro/stations/frame.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {createUniversityPublicPortals} from '../web/metro/central/university-public-portal.js'
-import {createHakaniemiNorthPortals} from '../web/metro/east/hakaniemi-north-portal.js'
-import {createKoivusaariStreet} from '../web/metro/west/koivusaari-street.js'
-import {createLauttasaariPublic} from '../web/metro/west/lauttasaari-street.js'
-import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
-import {createKalasatamaStreetA} from '../web/metro/kalasatama/street-a.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
+import {createHakaniemiNorthPortals} from '../web/stations/metro/hakaniemi/north-portal.js'
+import {createKoivusaariStreet} from '../web/stations/metro/koivusaari/street.js'
+import {createLauttasaariPublic} from '../web/stations/metro/lauttasaari/street.js'
+import {createRuoholahtiStreet} from '../web/stations/metro/ruoholahti/street.js'
+import {createKalasatamaStreetA} from '../web/stations/metro/kalasatama/street-a.js'
 
 /** The same pre-Kamppi registered pilots in the fixed 16-station archive.
  * Does not claim Itäkeskus and Keilaniemi's separate route-owned adapters. */

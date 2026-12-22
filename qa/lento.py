@@ -24,7 +24,7 @@ def check(browser, url):
         assert not errors, errors
 
     # Integrate the same inputs over real route tangents at two presentation rates.
-    assert js("""const {Flight}=await import('./lento/flight.js')
+    assert js("""const {Flight}=await import('./ui/photo/flight.js')
       return ['12-0','12-1'].every(key=>{
         const run=hz=>{
           const f=new Flight(s.routes[key].pose(4306),s.city.ground,60)

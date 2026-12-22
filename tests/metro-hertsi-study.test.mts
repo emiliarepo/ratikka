@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import {
   HERTSI_BANKS,HERTSI_HALLS,HERTSI_LEVELS,HERTSI_PORTALS,hertsiArtEdge,hertsiFloorTiles,hertsiLocal,hertsiWorld,
-} from '../web/metro/hertsi/survey.js'
+} from '../web/stations/metro/hertsi/survey.js'
 
 test('survey model keeps A and B on opposite street faces and both C doors in a separate volume',()=>{
   const local=(k:keyof typeof HERTSI_PORTALS)=>hertsiLocal(HERTSI_PORTALS[k].position)
@@ -52,7 +52,7 @@ test('private boarding surface meets both distinct alignment planes without a sy
   }
 })
 
-import {hertsiRoute,hertsiWalkingPlan,HERTTONIEMI} from '../web/metro/hertsi/access.js'
+import {hertsiRoute,hertsiWalkingPlan,HERTTONIEMI} from '../web/stations/metro/hertsi/access.js'
 test('each physical threshold has a single continuous signed path to the fitted island',()=>{
   for(const name of ['A','B','C1','C2'] as const){
     const routes=([0,1] as const).map(d=>hertsiRoute(name,d))

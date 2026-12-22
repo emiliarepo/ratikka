@@ -7,7 +7,7 @@ import {
   M300_LENGTH,
   M300_WIDTH,
   M300_FLOOR,
-  M300_DOOR_WIDTH} from '../web/metro/m300/index.js';
+  M300_DOOR_WIDTH} from '../web/vehicles/m300/index.js';
 
 const straight = { pose: (s: number) => ({ x: s, y: 0, z: 0, tx: 1, tz: 0 }) };
 function close(a: number, b: number) {

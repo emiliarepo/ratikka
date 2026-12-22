@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Raycaster,Vector3} from 'three'
-import {Ground,cellKey,hydrate} from '../web/core/spatial.js'
-import {readJunatie,frame,section} from '../web/junatie/surface.js'
-import {createJunatie} from '../web/junatie/index.js'
+import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
+import {readJunatie,frame,section} from '../web/town/places/junatie/surface.js'
+import {createJunatie} from '../web/town/places/junatie/index.js'
 import {list,record} from '../web/core/rc.js'
 type XZ=[number,number]
 

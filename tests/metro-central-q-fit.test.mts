@@ -5,14 +5,14 @@ import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Scene} from 'three'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {centralQNativeOrigin} from '../web/metro/central/railway-native-depth.js'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {hydrate,localSurface} from '../web/core/spatial.js'
-import type {WalkPose} from '../web/metro/access/walk-surface.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {centralQNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {hydrate,localSurface} from '../web/town/ground/spatial.js'
+import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
-import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/metro/central/asematunneli-q-fit.js'
+import {createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
+import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/stations/metro/central/asematunneli-q-fit.js'
 
 const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true,true)
 const closed=()=>createEastAsematunneli('light',true,true,true,true)
@@ -136,7 +136,7 @@ test('the new private, exact-only Q mount must share real K1 ownership and the i
 })
 
 test('reference-led Q gate details leave accepted treads and all sampled contact identical',async()=>{
-  const {createCentralQFit}=await import('../web/metro/central/asematunneli-q-fit.js')
+  const {createCentralQFit}=await import('../web/stations/metro/central/asematunneli-q-fit.js')
   const {Box3,Mesh}=await import('three')
   const plain=createCentralQFit(false),dressed=createCentralQFit(true)
   try{

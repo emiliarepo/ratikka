@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PATIENCE,type Courteous} from '../web/core/courtesy.js'
-import {touches,vehicle} from '../web/core/step-aside.js'
+import {PATIENCE,type Courteous} from '../web/travel/courtesy.js'
+import {touches,vehicle} from '../web/travel/step-aside.js'
 import {helpLines,waitLines} from '../web/core/remarks.js'
 import {Route,type Point} from '../web/core/route.js'
-import {Session} from '../web/core/session.js'
-import {Timetable} from '../web/core/service.js'
-import {spacing} from '../web/core/separation.js'
+import {Session} from '../web/travel/session.js'
+import {Timetable} from '../web/travel/service.js'
+import {spacing} from '../web/travel/separation.js'
 
 const key='12-0',week='2026-12-07',length=1500
 const route=new Route(key,{length,first:60,last:1440,points:Array.from({length:length+1},(_,i):Point=>[i,0,0]),

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4,Vector3} from 'three'
-import {reachArm} from '../web/life/arms.js'
-import {transform} from '../web/life/kit.js'
+import {reachArm} from '../web/life/people/arms.js'
+import {transform} from '../web/life/people/kit.js'
 
 test('a palm meets its point and the elbow stays joined',()=>{
   for(const size of [.93,1.08])for(const side of [-1,1])for(const at of [[.1,1.3,-.3],[-.2,1,-.35],[.5*side,1.5,-.1],[side*.7,1.4,0]] as const){

@@ -1,6 +1,6 @@
 import type {Player} from '../../../src/main.js'
-import type {underground} from '../../../src/metro/world.js'
-import type {MetroSoundFrame} from '../../../src/metro/sound/cues.js'
+import type {underground} from '../../../src/scene/metro-world.js'
+import type {MetroSoundFrame} from '../../../src/audio/metro/cues.js'
 
 interface Take {
   name:string
@@ -20,11 +20,11 @@ export async function setup(){
   const app:Player|undefined=window.ratikka
   if(!app?.stage.metro)throw Error('Missing metro pack')
   app.loading=true
-  const path:string='/metro/world.js'
+  const path:string='/scene/metro-world.js'
   const game:{underground:typeof underground}=await import(path)
   const {stage,settings}=app
-  const servicePath:string="/metro/service.js"
-  const api:typeof import("../../../src/metro/service.js")=await import(servicePath)
+  const servicePath:string="/travel/metro/service.js"
+  const api:typeof import("../../../src/travel/metro/service.js")=await import(servicePath)
   const subway={data:stage.metro!,service:api.metroService(stage.metro!)}
   const {display,city}=stage
   const world=game.underground(subway.data,subway.service,settings,undefined,()=>{},42,stage)

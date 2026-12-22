@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {Cab} from '../web/core/drive.js'
+import {Cab} from '../web/travel/drive.js'
 import {Route} from '../web/core/route.js'
-import {driverReadout} from '../web/core/driver-controls.js'
-import {MetroJourney} from '../web/metro/journey.js'
-import type {MetroService} from '../web/metro/service.js'
-import type {Station} from '../web/metro/stations/frame.js'
+import {driverReadout} from '../web/travel/driver-controls.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import type {MetroService} from '../web/travel/metro/service.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
 
 function mockStation(id:string,s:number):Station{
   return {

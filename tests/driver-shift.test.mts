@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DriverShift,dutyLegs,nextDuty,type DrivenCar,type ShiftLeg} from '../web/core/driver-shift.js'
+import {DriverShift,dutyLegs,nextDuty,type DrivenCar,type ShiftLeg} from '../web/travel/driver-shift.js'
 import {passengerRemark,shiftStatus,tripsLabel} from '../web/ui/shift-page.js'
-import type {DutyRun} from '../web/core/duties.js'
+import type {DutyRun} from '../web/travel/duties.js'
 
 const leg=(key:string,start:number,line='12'):ShiftLeg=>({key,line,arrive:[start-30,start+90,start+200],depart:[start,start+110,start+240]})
 const car=(over:Partial<DrivenCar>={}):DrivenCar=>({stop:-1,speed:0,doorsOpen:false,harsh:false,fast:false,slipping:false,held:false,...over})

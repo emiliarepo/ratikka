@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import {routesFrom} from '../web/core/route.js'
 import {finite,list,record} from '../web/core/rc.js'
-import {dutyRoutes,bodySections} from '../web/core/duties.js'
-import {buildSupports,networkWires,type ContactEmit} from '../web/contact/index.js'
+import {dutyRoutes,bodySections} from '../web/travel/duties.js'
+import {buildSupports,networkWires,type ContactEmit} from '../web/town/track/wires/index.js'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 

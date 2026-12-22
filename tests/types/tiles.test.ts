@@ -1,6 +1,6 @@
-import type {file, fetchCity, TileReader} from '../../src/core/files.js'
-import type {Tile, Ground, hydrate} from '../../src/core/spatial.js'
-import type {occupied} from '../../src/core/walls.js'
+import type {file, fetchCity, TileReader} from '../../src/town/ground/files.js'
+import type {Tile, Ground, hydrate} from '../../src/town/ground/spatial.js'
+import type {occupied} from '../../src/town/buildings/walls.js'
 import type {indexMesh} from '../../src/core/triangles.js'
 
 type Check<T extends true> = T

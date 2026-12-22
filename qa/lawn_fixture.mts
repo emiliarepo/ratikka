@@ -4,10 +4,10 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {openCity} from './landings.mjs'
-import {cellKey} from '../web/core/spatial.js'
-import {reach} from '../web/hetki/clearing.js'
-import {lawns} from '../web/hetki/popups.js'
-import {pedestrianIndex} from '../web/walkers/index.js'
+import {cellKey} from '../web/town/ground/spatial.js'
+import {reach} from '../web/life/encounters/clearing.js'
+import {lawns} from '../web/life/encounters/popups.js'
+import {pedestrianIndex} from '../web/life/walkers/index.js'
 
 const folder=process.argv[2]
 if(!folder)throw Error('Usage: node qa/lawn_fixture.mjs CITY')

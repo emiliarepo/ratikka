@@ -1,20 +1,20 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {geometry,geometryDir,platformModels,walkingRoom,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {koivusaariPublic} from '../web/metro/access/native-koivusaari.js'
-import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
+import {koivusaariPublic} from '../web/stations/metro/admission/native-koivusaari.js'
+import {bindNativeStreetDoors} from '../web/stations/metro/admission/native-activation.js'
 import {Raycaster,Vector3} from 'three'
-import {berthTolerance} from '../web/metro/journey.js'
-import {stockGeometry} from '../web/metro/stock.js'
-import {m300DoorFrame,M300_DOORS} from '../web/metro/m300/geometry.js'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {berthTolerance} from '../web/travel/metro/journey.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
+import {m300DoorFrame,M300_DOORS} from '../web/vehicles/m300/geometry.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {crossedStreetPortal,streetPavementStep} from '../web/metro/access/street-portal.js'
+import {crossedStreetPortal,streetPavementStep} from '../web/stations/parts/access/street-portal.js'
 import {createKoivusaariStreet,sotkatieWorld,sotkatieLocal,sotkatieLifts,sotkatieContains,sotkatieLaneCenters,
   sotkatieThreshold,sotkatieShaftRun,sotkatieShaftRise,sotkatiePavement,sotkatiePlatformCut,
-  sotkatieTerrainCut,sotkatieSeaCut} from '../web/metro/west/koivusaari-street.js'
-import {escalatorHeight} from '../web/metro/escalator/index.js'
-import {stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+  sotkatieTerrainCut,sotkatieSeaCut} from '../web/stations/metro/koivusaari/street.js'
+import {escalatorHeight} from '../web/stations/parts/escalator/index.js'
+import {stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
 
 const pose=([x,y,z]:Point):WalkPose=>({x,y,z,bearing:.71,pitch:.16})
 const foot=(p:WalkPose):Point=>[p.x,p.y,p.z]

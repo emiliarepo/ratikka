@@ -1,5 +1,5 @@
-import type {Rave} from '../hetki/popups.js';
-import type {WorkSound} from '../tyovaunut/index.js';
+import type {Rave} from '../life/encounters/popups.js';
+import type {WorkSound} from '../vehicles/workcars/index.js';
 import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';

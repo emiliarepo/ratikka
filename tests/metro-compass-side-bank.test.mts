@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {compassSideFrame,createCompassSideBank} from '../web/metro/central/compass-side-bank.js'
-import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
-import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
+import {compassSideFrame,createCompassSideBank} from '../web/stations/metro/central/compass-side-bank.js'
+import {createCentralUpperAccess} from '../web/stations/metro/central/upper-access.js'
+import {createCentralKaivotaloAccess} from '../web/stations/metro/central/kaivotalo-access.js'
 
 for(const side of ['A','B'] as const)for(const hz of [15,60])for(const direction of [1,-1]){
   test(`correct ${side} bank goes ${direction} across the real atrium lip at ${hz} Hz`,()=>{

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {readRC} from '../qa/ajot.mjs'
 import {assertPaths,routesFrom,type Point} from '../web/core/route.js'
-import {DutyTable,dutyRoutes} from '../web/core/duties.js'
-import {Separation,dutyDistance,spacing,type TrafficEntry} from '../web/core/separation.js'
-import {createSharing} from '../web/sharing/index.js'
-import {createTraffic} from '../web/traffic/index.js'
+import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
+import {Separation,dutyDistance,spacing,type TrafficEntry} from '../web/travel/separation.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {createTraffic} from '../web/life/traffic/index.js'
 
 // More than 320 actors. Each street returns independently, so the set
 // and order of local neighbours must agree with the all-city simulation.

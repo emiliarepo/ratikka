@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
-import {Cab,FixedClock,STEP} from '../web/core/drive.js'
-import {sideOf} from '../web/interior/index.js'
-import {x54} from '../web/tram/interior.js'
+import {Cab,FixedClock,STEP} from '../web/travel/drive.js'
+import {sideOf} from '../web/vehicles/saloon/index.js'
+import {x54} from '../web/vehicles/artic/interior.js'
 
 const route=new Route('12-0',{length:100,first:20,last:80,
   points:Array.from({length:101},(_,i)=>[i,2,0]),speed:Array(101).fill(40),

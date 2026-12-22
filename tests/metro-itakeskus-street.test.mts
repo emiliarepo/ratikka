@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {doors,itisMallSides,itisWorld,localWalk,platformY,streetY} from '../web/metro/itakeskus/layout.js'
-import {itisProofFoot,itisStreetRoute,itisVestibule} from '../web/metro/itakeskus/street-proof.js'
+import {doors,itisMallSides,itisWorld,localWalk,platformY,streetY} from '../web/stations/metro/itakeskus/layout.js'
+import {itisProofFoot,itisStreetRoute,itisVestibule} from '../web/stations/metro/itakeskus/street-proof.js'
 import {advanceItisProof,streetTie} from './fixtures/itakeskus-walk.mjs'
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const tie:Point=[streetTie.at[0],streetTie.packedY,streetTie.at[1]]
 test('source doorway coordinates distinguish street, corner and hall in the D vestibule',()=>{
@@ -81,8 +81,8 @@ import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
-import {itisProofSurface} from '../web/metro/itakeskus/street-proof.js'
+import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
+import {itisProofSurface} from '../web/stations/metro/itakeskus/street-proof.js'
 
 const dir=process.env.METRO_ITIS_STREET_CITY
 test('native Ground movement across the current exact city joins the raised pedestrian study, not its lower layer',{skip:!dir},()=>{
@@ -132,8 +132,8 @@ test('native Ground movement across the current exact city joins the raised pede
 })
 
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
-import {cutExactItisShell} from '../web/metro/east-access/masks.js'
-import {dStudyCut} from '../web/metro/itakeskus/d-study-cut.js'
+import {cutExactItisShell} from '../web/stations/metro/admission/masks.js'
+import {dStudyCut} from '../web/stations/metro/itakeskus/d-study-cut.js'
 
 test('the D study opens the mapped street aperture while retaining the rest of the exact Itis mesh',{skip:!dir},()=>{
   assert.ok(dir)

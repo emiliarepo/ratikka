@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {hydrate} from '../web/core/spatial.js'
-import {roofFinish,sheet,enclosure,setback} from '../web/view/roof.js'
-import {buildingKit} from '../web/view/buildings.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {roofFinish,sheet,enclosure,setback} from '../web/town/buildings/roof.js'
+import {buildingKit} from '../web/town/buildings/index.js'
 
 const wall=(y:number,h:number,w:number,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
 test('roof strips and plant casings get a solid finish, real upper storeys keep their windows',()=>{

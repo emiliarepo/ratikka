@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {displaceCarrier,type StationContact} from '../web/metro/access/walk-surface.js'
-import {joinStationContact} from '../web/metro/access/street-portal.js'
+import {displaceCarrier,type StationContact} from '../web/stations/parts/access/walk-surface.js'
+import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
 
 
 test('new carrier accepts finite real tick displacement without moving an ordinary or vertical-only contact',()=>{

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import type {Ground} from '../web/core/spatial.js'
-import type {StreetPortal,StreetPortals} from '../web/metro/access/street-portal.js'
+import type {Ground} from '../web/town/ground/spatial.js'
+import type {StreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 type Receipt={
   approachSamples:number

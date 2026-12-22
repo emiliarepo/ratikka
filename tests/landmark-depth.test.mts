@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
-import {createRedi} from '../web/landmarks/redi/index.js'
-import {createAsema} from '../web/landmarks/asema/index.js'
-import {createTuomiokirkko} from '../web/landmarks/tuomiokirkko/index.js'
+import {createRedi} from '../web/town/landmarks/redi/index.js'
+import {createAsema} from '../web/town/landmarks/asema/index.js'
+import {createTuomiokirkko} from '../web/town/landmarks/tuomiokirkko/index.js'
 
 // Probe the exposed patch in model metres, independent of the survey rotation.
 function singleFace(group:Group,point:Vector3,outward:Vector3){

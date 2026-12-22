@@ -1,15 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
-import {Lens,cameras,type CameraGame} from '../web/view/lens.js'
-import {roof} from '../web/lento/roofs.js'
-import {x54} from '../web/tram/interior.js'
-import {Session} from '../web/core/session.js'
-import {DutyTable} from '../web/core/duties.js'
+import {Lens,cameras,type CameraGame} from '../web/scene/lens.js'
+import {roof} from '../web/ui/photo/roofs.js'
+import {x54} from '../web/vehicles/artic/interior.js'
+import {Session} from '../web/travel/session.js'
+import {DutyTable} from '../web/travel/duties.js'
 import {Route} from '../web/core/route.js'
-import {makeCar} from '../web/view/fleet.js'
-import type {RoofTile} from '../web/lento/roofs.js'
-import type {Polygon} from '../web/core/walls.js'
+import {makeCar} from '../web/scene/fleet.js'
+import type {RoofTile} from '../web/ui/photo/roofs.js'
+import type {Polygon} from '../web/town/buildings/walls.js'
 
 const drawing:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>drawing)})
 Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>drawing})},configurable:true})

@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {restaurantCandidate,assignRestaurants} from '../web/core/restaurant.js'
-import {dutyRoutes,DutyTable,type DutyRun} from '../web/core/duties.js'
+import {restaurantCandidate,assignRestaurants} from '../web/travel/restaurant.js'
+import {dutyRoutes,DutyTable,type DutyRun} from '../web/travel/duties.js'
 import {Route,assertPaths,routesFrom} from '../web/core/route.js'
-import {Session,isSessionSave,type JourneyGround} from '../web/core/session.js'
+import {Session,isSessionSave,type JourneyGround} from '../web/travel/session.js'
 
 function sample(){
   return Array.from({length:5000},(_,i)=>'restaurant/'+i).filter(restaurantCandidate)

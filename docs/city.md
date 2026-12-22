@@ -51,7 +51,7 @@ print(heights.shape, heights[0, 0] / 100)
 
 In row-major order, subtract the left neighbour and then the preceding row. Missing neighbours are zero. Use signed 16-bit arithmetic with wraparound. Map each signed difference `d` to `2*d` for nonnegative values or `-2*d-1` for negative values. Store bits 0 through 15 in separate 4,657-byte planes, least significant plane first. Within each byte the earliest sample is bit 0. Seven unused bits at the end of each plane must be zero. Concatenate the planes and Base64 encode once. The decoder recovers the differences and sums first down columns and then across rows.
 
-The [client implementation](../src/core/elevations.ts) restores a single Int16Array. The [packaging check](../qa/packed_elevations.mts) compares every decoded height and every other JSON property to the local city.
+The [client implementation](../src/town/ground/elevations.ts) restores a single Int16Array. The [packaging check](../qa/packed_elevations.mts) compares every decoded height and every other JSON property to the local city.
 
 ## Recheck and extend
 

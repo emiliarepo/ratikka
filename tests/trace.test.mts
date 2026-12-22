@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createTrace,describe} from '../web/core/trace.js'
-import {heldBy} from '../web/view/held.js'
-import {storeStationPanels} from '../web/view/packed.js'
+import {heldBy} from '../web/render/held.js'
+import {storeStationPanels} from '../web/render/packed.js'
 
 function memory(){
   const values=new Map<string,string>()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {createNiemi} from '../web/niemi/index.js'
+import {createNiemi} from '../web/town/places/koirasaaret/index.js'
 import {list,record} from '../web/core/rc.js'
 
 const kit=createNiemi()

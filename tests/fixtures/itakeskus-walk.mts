@@ -1,6 +1,6 @@
-import {derivedStreets} from '../../web/metro/itakeskus/street-faces.js'
-import {itisProofFoot} from '../../web/metro/itakeskus/street-proof.js'
-import type {Point} from '../../web/metro/stations/frame.js'
+import {derivedStreets} from '../../web/stations/metro/itakeskus/street-faces.js'
+import {itisProofFoot} from '../../web/stations/metro/itakeskus/street-proof.js'
+import type {Point} from '../../web/stations/parts/platforms/frame.js'
 
 export const streetTie={at:derivedStreets.A[0],packedY:10.493}
 const step=.075

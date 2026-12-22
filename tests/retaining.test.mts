@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {createQuays} from '../web/quays/index.js'
+import {createQuays} from '../web/town/water/quays/index.js'
 
 // Runs south with the higher ground east of it, then turns.
 const wall=[1,[10,20,3.6,7.12, 10,30,3.6,7.12, 14,36,3.8,7.3]]

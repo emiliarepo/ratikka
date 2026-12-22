@@ -1,6 +1,6 @@
 import type {Object3D,Material} from 'three'
-import {buildSupports,networkWires,type ContactEmit,type ContactDefer} from '../../src/contact/index.js'
-import {kansiWires} from '../../src/kansi/index.js'
+import {buildSupports,networkWires,type ContactEmit,type ContactDefer} from '../../src/town/track/wires/index.js'
+import {kansiWires} from '../../src/town/ground/decks/index.js'
 import type {Routes,Point} from '../../src/core/route.js'
 
 declare const data:unknown, records:unknown, routes:Routes, layer:Object3D, finish:Material

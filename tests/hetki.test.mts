@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import type {Ground,Platform} from '../web/core/spatial.js'
-import {createHetki} from '../web/hetki/index.js'
+import type {Ground,Platform} from '../web/town/ground/spatial.js'
+import {createHetki} from '../web/life/encounters/index.js'
 
 function fixture(code:string,blocked=false){
   const platform:Platform={code,track:'test',s:60,start:0,end:120,width:4,side:1,

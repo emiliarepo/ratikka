@@ -4,13 +4,13 @@ import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
-import type {Station} from '../web/metro/stations/frame.js'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {crossedStreetPortal} from '../web/metro/access/street-portal.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
 import {fitsHApproach,hApproachGeometry,hApproachPavement,hApproachDepth,hApproachRoute,
-  hApproachReviewed,hApproachCell,hApproachThreshold} from '../web/metro/tapiola/h-approach.js'
-import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
-import {H_BEARING,H_POINT,H_DECK_START,H_PLATFORM_LANDING,tapiolaH} from '../web/metro/tapiola/h-route.js'
+  hApproachReviewed,hApproachCell,hApproachThreshold} from '../web/stations/metro/tapiola/h-approach.js'
+import {helmakujaDeck} from '../web/stations/metro/tapiola/h-deck.js'
+import {H_BEARING,H_POINT,H_DECK_START,H_PLATFORM_LANDING,tapiolaH} from '../web/stations/metro/tapiola/h-route.js'
 
 const archive=process.env.RATIKKA_EXACT_H_PACK
 const digest=(bytes:Buffer)=>createHash('sha256').update(bytes).digest('hex')

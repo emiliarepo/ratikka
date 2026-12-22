@@ -1,10 +1,10 @@
 // Compile with the application, never emit into the browser tree.
 import {Session,isSessionSave,numberFor,other,stopPoint,
-  type JourneyGround,type JourneyInput,type SessionSave,type StartOptions} from '../../src/core/session.js'
-import {Cab,type CabSave} from '../../src/core/drive.js'
+  type JourneyGround,type JourneyInput,type SessionSave,type StartOptions} from '../../src/travel/session.js'
+import {Cab,type CabSave} from '../../src/travel/drive.js'
 import type {Routes} from '../../src/core/route.js'
-import type {Timetable} from '../../src/core/service.js'
-import type {DutyTable} from '../../src/core/duties.js'
+import type {Timetable} from '../../src/travel/service.js'
+import type {DutyTable} from '../../src/travel/duties.js'
 
 export function restore(g:Session,raw:unknown){
   if(!isSessionSave(raw,g.routes))return null

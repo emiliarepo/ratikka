@@ -1,7 +1,7 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {localLights} from '../web/optics/lamps.js'
+import {localLights} from '../web/render/optics/lamps.js'
 
 const city={layers:{landmarks:{visible:false},objects:{visible:false}},square:[],active:new Map<string,never>()}
 const PIXELS=482*1046

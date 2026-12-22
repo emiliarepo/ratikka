@@ -280,7 +280,7 @@ def assemble(destination, revision, include_city=True):
             data = git('show',commit+':'+f)
             if not include_city and f in ('web/index.html', 'web/data.html'):
                 data = pinned_html(data, commit, pin)
-            if f=='web/view/stage.js':
+            if f=='web/scene/stage.js':
                 data=public_stage(data)
             put(f[4:],data)
         for name,data in compiled_modules(commit):
@@ -288,7 +288,7 @@ def assemble(destination, revision, include_city=True):
                 continue
             if (base/name).exists():
                 raise ValueError('Both JavaScript and TypeScript provide '+name)
-            if name=='view/stage.js':
+            if name=='scene/stage.js':
                 data=public_stage(data)
             put(name,data)
         for name,data in soundtrack(commit):
@@ -306,7 +306,7 @@ def assemble(destination, revision, include_city=True):
                 raise ValueError('Prepare a complete city before packaging.')
             meta.pop('models', None)
             # Older revisions only understand the compiler's ordinary Int16 grid.
-            compact_heights = (base/'core/elevations.js').is_file()
+            compact_heights = (base/'town/ground/elevations.js').is_file()
             source_heights = meta.get('tileHeights')
             if source_heights not in (None, 'hPlanes'):
                 raise ValueError('Unrecognized source tile height format.')
@@ -321,7 +321,7 @@ def assemble(destination, revision, include_city=True):
             meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
             if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
                 raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
-            meta['extras'] = city_extras(meta['extras'], (base / 'metro/client.js').is_file())
+            meta['extras'] = city_extras(meta['extras'], (base / 'scene/metro-client.js').is_file())
             for name in (*BUNDLES, *meta['extras']):
                 data=json.dumps(meta,separators=(',',':'),ensure_ascii=False).encode() if name=='city.json' else (city/name).read_bytes()
                 put('city/'+name,data)

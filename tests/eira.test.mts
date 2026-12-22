@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,MeshPhongMaterial,Raycaster,Triangle,Vector3} from 'three'
-import {createEira,groundPlan,replacedIds,blocks} from '../web/landmarks/eira/index.js'
-import {occupied,sweep,type WallTile} from '../web/core/walls.js'
+import {createEira,groundPlan,replacedIds,blocks} from '../web/town/landmarks/eira/index.js'
+import {occupied,sweep,type WallTile} from '../web/town/buildings/walls.js'
 
 test('Eira occupies one registered site and keeps the measured turret height',()=>{
   assert.deepEqual(replacedIds,['b744793'])

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {releasePage} from '../web/view/recovery.js'
+import {releasePage} from '../web/render/recovery.js'
 import {askToCollect} from '../web/core/collect.js'
 
 test('a page that closes gives back its arrays and pictures, and only then loses its context',()=>{

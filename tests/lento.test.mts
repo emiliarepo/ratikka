@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Flight,type FlightGround,type FlightInput} from '../web/lento/flight.js'
+import {Flight,type FlightGround,type FlightInput} from '../web/ui/photo/flight.js'
 
 function launch(dir=1){
   const ground:FlightGround={meta:{sea:.2,bounds:[-900,-900,900,900]},tiles:new Map(),surface:()=>({y:-10})}

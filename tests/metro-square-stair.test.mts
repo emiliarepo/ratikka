@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createSquareStair,squareStairFoot,squareStairHead,squareStairLocal,
-  squareStairRun,squareStairWorld} from '../web/metro/central/square-stair.js'
+  squareStairRun,squareStairWorld} from '../web/stations/metro/central/square-stair.js'
 
 const heading=Math.atan2(squareStairHead[0]-squareStairFoot[0],squareStairFoot[2]-squareStairHead[2])
 for(const hz of [15,60])for(const direction of [1,-1])test(`square side stair walks ${direction} at ${hz} Hz`,()=>{

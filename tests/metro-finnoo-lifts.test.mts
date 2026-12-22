@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {advanceWalkSupport} from '../web/metro/access/walk-surface.js'
-import {gradeGround} from '../web/metro/finnoo/ground.js'
-import {liftFan} from '../web/metro/finnoo/lift-fan.js'
-import {createFinnooWest} from '../web/metro/finnoo/west.js'
-import type {Tile} from '../web/core/spatial.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {advanceWalkSupport} from '../web/stations/parts/access/walk-surface.js'
+import {gradeGround} from '../web/stations/metro/finnoo/ground.js'
+import {liftFan} from '../web/stations/metro/finnoo/lift-fan.js'
+import {createFinnooWest} from '../web/stations/metro/finnoo/west.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 
 const station:Station={id:'2000107',fi:'Finnoo',sv:'Finno',entrances:[],platform:[
   [-13041.1799,-35.7,1864.996],[-12958.9599,-35.7,1828.3917],

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial} from 'three'
 import {audit,auditSite,auditedSites} from '../qa/overlaps.mjs'
-import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
-import {createArabiaCentre,createArabiaFactory} from '../web/landmarks/arabianranta/index.js'
+import {createLaajasalo} from '../web/town/landmarks/laajasalo/index.js'
+import {createArabiaCentre,createArabiaFactory} from '../web/town/landmarks/arabianranta/index.js'
 
 test('church and Arabia panels meet without competing faces at every detail level',()=>{
   for(const make of [createLaajasalo,createArabiaCentre,createArabiaFactory]){

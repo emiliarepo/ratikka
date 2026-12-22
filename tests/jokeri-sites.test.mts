@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Mesh,MeshLambertMaterial} from 'three'
-import {createJokeriSites,replacedIds} from '../web/landmarks/jokeri/index.js'
-import {sites} from '../web/landmarks/jokeri/sites.js'
+import {createJokeriSites,replacedIds} from '../web/town/landmarks/jokeri/index.js'
+import {sites} from '../web/town/landmarks/jokeri/sites.js'
 
 test('the smaller network gets no Jokeri geometry',()=>{
   const kit=createJokeriSites(false)

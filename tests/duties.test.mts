@@ -1,15 +1,15 @@
-import {shortPlatforms} from '../web/core/stock.js'
-import {createSharing} from '../web/sharing/index.js'
-import {Cab} from '../web/core/drive.js'
-import {Session,stopPoint} from '../web/core/session.js'
-import {cellKey,Ground,hydrate} from '../web/core/spatial.js'
-import {section} from '../web/bridges/index.js'
+import {shortPlatforms} from '../web/vehicles/stock.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {Cab} from '../web/travel/drive.js'
+import {Session,stopPoint} from '../web/travel/session.js'
+import {cellKey,Ground,hydrate} from '../web/town/ground/spatial.js'
+import {section} from '../web/town/bridges/index.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route,routesFrom,type Routes,type Point,type Pose} from '../web/core/route.js'
-import {bodySections,dutyRoutes,DutyTable,type DutyRun} from '../web/core/duties.js'
+import {bodySections,dutyRoutes,DutyTable,type DutyRun} from '../web/travel/duties.js'
 
 const day=86400
 type Position = Pick<Pose,'x'|'y'|'z'>

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,type Object3D} from 'three'
-import {createTrack,type TrackPaths} from '../web/view/track.js'
-import {networkWires} from '../web/contact/index.js'
-import {lowRoofs} from '../web/contact/low-roof.js'
+import {createTrack,type TrackPaths} from '../web/town/track/index.js'
+import {networkWires} from '../web/town/track/wires/index.js'
+import {lowRoofs} from '../web/town/track/wires/low-roof.js'
 import {Route,type Routes,type Point} from '../web/core/route.js'
 
 test('all compiled directions can support a span, including new lines and chained joins',()=>{

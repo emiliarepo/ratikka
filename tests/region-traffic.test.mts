@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Flow,type Body,type FlowCar} from '../web/traffic/flow/index.js'
-import {share} from '../web/traffic/flow/day.js'
-import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/traffic/flow/map.js'
-import {build,type Net} from '../web/traffic/flow/net.js'
-import {readRoads} from '../web/traffic/flow/roads.js'
-import type {Site} from '../web/traffic/flow/lanes.js'
-import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {Flow,type Body,type FlowCar} from '../web/life/traffic/flow/index.js'
+import {share} from '../web/life/traffic/flow/day.js'
+import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/life/traffic/flow/map.js'
+import {build,type Net} from '../web/life/traffic/flow/net.js'
+import {readRoads} from '../web/life/traffic/flow/roads.js'
+import type {Site} from '../web/life/traffic/flow/lanes.js'
+import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 
 const way=(p:number[],rank:number,more:Partial<Way>={}):Way=>({p,rank,speed:rank===5?22:13,daily:rank===5?50000:9000,
   oneway:false,forward:1,back:1,bridge:false,ring:false,...more})

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {clockAt,LiveTrains,readTrains} from '../web/core/live-trains.js'
-import {helsinkiTime} from '../web/core/session.js'
-import {liveDepartures} from '../web/rata/live-departures.js'
-import type {Berth} from '../web/rata/berths.js'
-import type {Departures} from '../web/rata/departures.js'
+import {clockAt,LiveTrains,readTrains} from '../web/travel/live-trains.js'
+import {helsinkiTime} from '../web/travel/session.js'
+import {liveDepartures} from '../web/stations/rail/live-departures.js'
+import type {Berth} from '../web/stations/rail/berths.js'
+import type {Departures} from '../web/stations/rail/departures.js'
 
 const now=Date.parse('2026-12-22T14:40:00Z'),clock=helsinkiTime(new Date(now))
 const iso=(minutes:number)=>new Date(now+minutes*60e3).toISOString()

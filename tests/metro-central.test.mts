@@ -1,15 +1,15 @@
-import {complete,Works} from '../web/view/works.js'
+import {complete,Works} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
-import {accessPoints} from '../web/metro/entrances/index.js'
-import {createStations} from '../web/metro/stations/index.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
+import {createStations} from '../web/stations/parts/platforms/index.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {centralPlatform} from '../web/metro/central/platform.js'
+import {centralPlatform} from '../web/stations/metro/central/platform.js'
 import {PassageWalk} from './fixtures/passage-walk.mjs'
-import {passage} from '../web/metro/passage/layout.js'
-import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
+import {passage} from '../web/stations/parts/passage/layout.js'
+import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
 
 // The six public entrances and existing berths in docs/metro.md.
 // Keep coverage available to CI without an archived city.

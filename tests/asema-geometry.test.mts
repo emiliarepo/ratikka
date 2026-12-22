@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Group, Material, Mesh, MeshLambertMaterial} from 'three'
 
 test('the station retains its lettering strokes, masonry, clock and glazing layers', async () => {
-  const module: unknown = await import(new URL('../web/landmarks/asema/index.js',import.meta.url).href)
+  const module: unknown = await import(new URL('../web/town/landmarks/asema/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createAsema' in module)
   assert.ok(typeof module.createAsema==='function')
   const station: unknown = module.createAsema()

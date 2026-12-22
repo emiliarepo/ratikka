@@ -1,15 +1,15 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import {HUD} from '../web/ui/hud.js'
-import {createCompassLifts} from '../web/metro/central/compass-side-bank.js'
-import {centralBankRun,centralBankWorld} from '../web/metro/central/mapped-bank.js'
-import {advanceWalkSupport} from '../web/metro/access/walk-surface.js'
-import {kalaStreetGroup} from '../web/metro/access/native-kalasatama.js'
+import {createCompassLifts} from '../web/stations/metro/central/compass-side-bank.js'
+import {centralBankRun,centralBankWorld} from '../web/stations/metro/central/mapped-bank.js'
+import {advanceWalkSupport} from '../web/stations/parts/access/walk-surface.js'
+import {kalaStreetGroup} from '../web/stations/metro/admission/native-kalasatama.js'
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { MetroClient } from '../web/metro/client.js';
-import { MetroJourney, type MappedStationWalk } from '../web/metro/journey.js';
-import { kalaWorld } from '../web/metro/kalasatama/street-a.js';
+import { MetroClient } from '../web/scene/metro-client.js';
+import { MetroJourney, type MappedStationWalk } from '../web/travel/metro/journey.js';
+import { kalaWorld } from '../web/stations/metro/kalasatama/street-a.js';
 const station={central:'1000103',university:'1000104',kala:'1000107'};
 function fakeDOM(t: TestContext){
     const elements=new Map();

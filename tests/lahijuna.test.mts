@@ -2,7 +2,7 @@ import {BufferAttribute,Group,Mesh,MeshPhongMaterial,Vector2} from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createTrain } from '../web/lahijuna/index.js';
+import { createTrain } from '../web/vehicles/commuter/index.js';
 
 function printSheet() {
   const commands:unknown[][] = [];

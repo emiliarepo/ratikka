@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial} from 'three'
 
 test('Tripla keeps the screened east street wall, lighting and clear west returns', async () => {
-  const module:unknown=await import(new URL('../web/landmarks/tripla/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/tripla/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createTripla' in module)
   assert.ok(typeof module.createTripla==='function')
   const station:unknown=module.createTripla()

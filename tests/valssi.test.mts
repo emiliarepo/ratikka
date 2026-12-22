@@ -4,9 +4,9 @@ import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { Route, routesFrom } from '../web/core/route.js';
-import { createValmet } from '../web/valmet/index.js';
-import {saloonCamera} from '../web/interior/camera.js';
-import {valmet as V} from '../web/valmet/interior.js';
+import { createValmet } from '../web/vehicles/valmet/index.js';
+import {saloonCamera} from '../web/vehicles/saloon/camera.js';
+import {valmet as V} from '../web/vehicles/valmet/interior.js';
 
 const context = new Proxy({}, { get: (o, k) => Reflect.get(o,k) ?? (() => {}) });
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});

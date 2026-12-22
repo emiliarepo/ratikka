@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute, BufferGeometry, Material, Mesh, Group, MeshBasicMaterial, MeshPhongMaterial} from 'three'
 // Load the generated browser module, not a tooling-only copy of its source.
-const module: unknown = await import(new URL('../web/landmarks/laiturikatos/index.js', import.meta.url).href)
+const module: unknown = await import(new URL('../web/town/landmarks/laiturikatos/index.js', import.meta.url).href)
 assert.ok(module && typeof module === 'object' && 'createLaiturikatos' in module)
 assert.equal(typeof module.createLaiturikatos, 'function')
 const createLaiturikatos = module.createLaiturikatos

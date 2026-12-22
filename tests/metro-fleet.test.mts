@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Vector3} from 'three'
-import {metroFleet} from '../web/metro/fleet.js'
-import {MetroJourney} from '../web/metro/journey.js'
+import {metroFleet} from '../web/scene/metro-fleet.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 /** An eye that can stand any distance from one train on its open-air stretch. One step is made a frame. */

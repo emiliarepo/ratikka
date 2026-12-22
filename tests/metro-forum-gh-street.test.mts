@@ -3,11 +3,11 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {hydrate} from '../web/core/spatial.js'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
-import {createForumCrossingStreetPortals,cutForumGroundFrontage} from '../web/metro/central/forum-crossing-street-portals.js'
-import {centralStreetStation} from '../web/metro/central/street-runtime.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {createForumCrossingStreetPortals,cutForumGroundFrontage} from '../web/stations/metro/central/forum-crossing-street-portals.js'
+import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
 
 test('G/H loopback controls and D/F gating preserve one physical owner and stable independent labels',()=>{
   const a=createCentralStreetPortals('light',true,true,true,true,false,false,true)

@@ -3,11 +3,11 @@ import {existsSync, readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3,type Intersection} from 'three'
-import {linePose,xyz} from '../web/view/mesh.js'
-import {Ground, hydrate, localSurface, cellKey} from '../web/core/spatial.js'
+import {linePose,xyz} from '../web/render/mesh.js'
+import {Ground, hydrate, localSurface, cellKey} from '../web/town/ground/spatial.js'
 import {list,record,finite} from '../web/core/rc.js'
-import {section} from '../web/bridges/index.js'
-import {createSompa} from '../web/sompa/index.js'
+import {section} from '../web/town/bridges/index.js'
+import {createSompa} from '../web/town/places/sompa/index.js'
 
 const dir=new URL('../web/city/',import.meta.url)
 const rc=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())

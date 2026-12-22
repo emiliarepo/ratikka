@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route,routesFrom,type Routes,type Point} from '../web/core/route.js'
-import {Cab} from '../web/core/drive.js'
-import {Timetable} from '../web/core/service.js'
-import {dutyRoutes,DutyTable} from '../web/core/duties.js'
-import {Session,type JourneyGround} from '../web/core/session.js'
-import {drive,Separation,spacing,type Car,type RoadRoom} from '../web/core/separation.js'
+import {Cab} from '../web/travel/drive.js'
+import {Timetable} from '../web/travel/service.js'
+import {dutyRoutes,DutyTable} from '../web/travel/duties.js'
+import {Session,type JourneyGround} from '../web/travel/session.js'
+import {drive,Separation,spacing,type Car,type RoadRoom} from '../web/travel/separation.js'
 
 // The straight test railway has a platform along the entire boarding area.
 type SeenCar = ReturnType<Separation['at']>[number]

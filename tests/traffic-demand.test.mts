@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cityCars, createTraffic } from '../web/traffic/index.js'
+import { cityCars, createTraffic } from '../web/life/traffic/index.js'
 
 const ground = {
   surface(_x: number, _z: number, y: number) {

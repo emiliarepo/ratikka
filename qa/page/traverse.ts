@@ -47,7 +47,7 @@ async ({speed,views,distance}:TraverseInput) => {
   function isSpatial(value:unknown):value is {cellKey(x:number,z:number):string}{
     return record(value)&&typeof value.cellKey==='function'
   }
-  const spatialPath='/core/spatial.js'
+  const spatialPath='/town/ground/spatial.js'
   const spatial:unknown=await import(spatialPath)
   if(!isSpatial(spatial))throw Error('Missing spatial cell key')
   const {cellKey}=spatial

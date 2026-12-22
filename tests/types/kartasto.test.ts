@@ -1,10 +1,10 @@
 // Compile the calls shared by Pages, the map and live service lookup.
-import {createMap,type MapSelection} from '../../src/kartta/index.js'
-import {networkFrom,type MapMeta} from '../../src/kartta/data.js'
-import {Finder,type FinderPages} from '../../src/finder/index.js'
-import {landing,rideOptions,search,vehicles} from '../../src/finder/model.js'
-import {connections,lineBar} from '../../src/linjat/index.js'
-import {reverse} from '../../src/linjat/model.js'
+import {createMap,type MapSelection} from '../../src/ui/map/index.js'
+import {networkFrom,type MapMeta} from '../../src/ui/map/data.js'
+import {Finder,type FinderPages} from '../../src/ui/finder/index.js'
+import {landing,rideOptions,search,vehicles} from '../../src/ui/finder/model.js'
+import {connections,lineBar} from '../../src/ui/lines/index.js'
+import {reverse} from '../../src/ui/lines/model.js'
 
 export function mapPage(pages:FinderPages,meta:MapMeta,container:HTMLElement,network:unknown){
   const finder=new Finder(pages),g=pages.g

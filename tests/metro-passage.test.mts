@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
-import { readMetro } from '../web/metro/data.js'
-import { accessPoints } from '../web/metro/entrances/index.js'
-import { passage } from '../web/metro/passage/layout.js'
-import { platformFor, stationFrame } from '../web/metro/stations/frame.js'
+import { readMetro } from '../web/travel/metro/data.js'
+import { accessPoints } from '../web/stations/parts/entrances/index.js'
+import { passage } from '../web/stations/parts/passage/layout.js'
+import { platformFor, stationFrame } from '../web/stations/parts/platforms/frame.js'
 
 type Location = {x:number; z:number}
 const side = (a:Location,b:Location,c:Location) => (b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)

@@ -5,7 +5,7 @@ import {BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertM
 const bytes=(array:ArrayBufferView)=>Buffer.from(array.buffer,array.byteOffset,array.byteLength)
 
 test('Rautatientori retains pavilion, waiting-shelter, pavement and sign buffers',async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/tori/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/tori/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createTori' in module && typeof module.createTori==='function')
   const words:string[]=[]
   const context={fillText(text: string){words.push(String(text))},beginPath(){},arc(){},fill(){},roundRect(){},fillRect(){}}

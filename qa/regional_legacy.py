@@ -6,11 +6,11 @@ def check_legacy(page, url):
     result = page.evaluate("""async()=>{
       const a=window.player,j=a.subway.cityJourney
       a.loading=true
-      const {releasedEast,releaseHash}=await import('/metro/east-access/release.js')
-      const {decodeEastAsset}=await import('/metro/east-access/contract.js')
-      const {readReleasedEastService}=await import('/metro/data.js')
-      const {metroService}=await import('/metro/service.js')
-      const {MetroJourney}=await import('/metro/journey.js')
+      const {releasedEast,releaseHash}=await import('/stations/metro/admission/release.js')
+      const {decodeEastAsset}=await import('/stations/metro/admission/contract.js')
+      const {readReleasedEastService}=await import('/travel/metro/data.js')
+      const {metroService}=await import('/travel/metro/service.js')
+      const {MetroJourney}=await import('/travel/metro/journey.js')
       const revision=document.querySelector('meta[name="ratikka-city"]').content
       const read=async name=>(await fetch('/city/r/'+revision+'/trunk/'+name)).arrayBuffer()
       const bytes=await read('metro.rc')
@@ -73,10 +73,10 @@ def check_legacy(page, url):
     assert saved[1]['train']['origin'] != saved[0]['train']['origin']
     print(page.evaluate("""async()=>{
      const a=window.player,s=a.stage,b=a.subway,j=b.cityJourney,g=a.game
-     const {plan,lobbyWorld}=await import('/metro/kulosaari/native-lobby.js')
+     const {plan,lobbyWorld}=await import('/stations/metro/kulosaari/native-lobby.js')
      const {stepWalker}=await import('/core/stride.js')
-     const {m300DoorFrame}=await import('/metro/m300/geometry.js')
-     const {stockGeometry}=await import('/metro/stock.js')
+     const {m300DoorFrame}=await import('/vehicles/m300/geometry.js')
+     const {stockGeometry}=await import('/vehicles/metro-stock.js')
      const room=(u,v)=>{const [x,,z]=lobbyWorld([u,0,v]);return [x,z]}
      const p=()=>b.world?j.person:g.walker
      const dt=1/60

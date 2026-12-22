@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createSimonkatuDAccess,simonkatuDApron,simonkatuDContains,simonkatuDEntrances,
-  simonkatuDLift,simonkatuDRoute,simonkatuDTerrainCut} from '../web/metro/central/forum-simonkatu-access.js'
-import {createLasipalatsiFAccess,lasipalatsiDSeam,lasipalatsiFSpine} from '../web/metro/central/lasipalatsi-access.js'
-import {createSokosWestAccess,sokosWestSpine} from '../web/metro/central/sokos-access.js'
-import {createCentralTramIslandAccess} from '../web/metro/central/tram-island-access.js'
-import type {Point} from '../web/metro/stations/frame.js'
+  simonkatuDLift,simonkatuDRoute,simonkatuDTerrainCut} from '../web/stations/metro/central/forum-simonkatu-access.js'
+import {createLasipalatsiFAccess,lasipalatsiDSeam,lasipalatsiFSpine} from '../web/stations/metro/central/lasipalatsi-access.js'
+import {createSokosWestAccess,sokosWestSpine} from '../web/stations/metro/central/sokos-access.js'
+import {createCentralTramIslandAccess} from '../web/stations/metro/central/tram-island-access.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const pose=([x,y,z]:Point):WalkPose=>({x,y,z,bearing:.7,pitch:.124})
 const at=(p:WalkPose,q:Point)=>Math.hypot(p.x-q[0],p.z-q[2])

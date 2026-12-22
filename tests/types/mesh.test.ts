@@ -1,13 +1,13 @@
 import {MeshStandardMaterial,type MeshLambertMaterial,type MeshPhongMaterial} from 'three'
-import {Batch,group,xyz,linePose,paint,porcelain,lerp3,type Vertex} from '../../src/view/mesh.js'
+import {Batch,group,xyz,linePose,paint,porcelain,lerp3,type Vertex} from '../../src/render/mesh.js'
 import type {Point,Pose,RouteData} from '../../src/core/route.js'
-import {deck} from '../../src/bridges/deck.js'
-import type {BridgeBatch} from '../../src/bridges/mesh.js'
-import {Levels} from '../../src/core/spatial.js'
-import {deckFinish,studyWeather} from '../../src/bridges/finish.js'
-import {createBridges,fitBridges,section} from '../../src/bridges/index.js'
-import type {RenderBridge} from '../../src/bridges/profile.js'
-import {railings} from '../../src/decks/railings.js'
+import {deck} from '../../src/town/bridges/deck.js'
+import type {BridgeBatch} from '../../src/town/bridges/mesh.js'
+import {Levels} from '../../src/town/ground/spatial.js'
+import {deckFinish,studyWeather} from '../../src/town/bridges/finish.js'
+import {createBridges,fitBridges,section} from '../../src/town/bridges/index.js'
+import type {RenderBridge} from '../../src/town/bridges/profile.js'
+import {railings} from '../../src/town/bridges/raised/railings.js'
 
 type Check<T extends true>=T
 type Typed<T>=0 extends (1 & T)?false:true

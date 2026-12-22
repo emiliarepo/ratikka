@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {readMetro} from '../web/metro/data.js'
-import {MetroJourney} from '../web/metro/journey.js'
-import {metroService,type MetroService} from '../web/metro/service.js'
+import {readMetro} from '../web/travel/metro/data.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import {metroService,type MetroService} from '../web/travel/metro/service.js'
 
 const previous='.local/metro-koivusaari/metro.rc'
 const load=(file:string)=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString())))

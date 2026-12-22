@@ -14,7 +14,7 @@ function sources(dir:string):string[]{
 }
 
 test('the terrain module compiles and loads',async()=>{
-  const terrain=await import('../web/view/terrain.js')
+  const terrain=await import('../web/town/ground/terrain.js')
   assert.ok(Object.keys(terrain).length>0)
 })
 
@@ -25,7 +25,7 @@ test('no source calls 2D canvas getImageData, which throws InvalidStateError in 
 })
 
 test('coarse tiles reconstruct smooth edges from four neighbouring ground cells',()=>{
-  const source=readFileSync(join(root,'src/view/terrain.ts'),'utf8')
+  const source=readFileSync(join(root,'src/town/ground/terrain.ts'),'utf8')
   const [,coarse='']=source.split('#else')
   const branch=coarse.split('#endif')[0]
   for(const texel of ['i0,0','i0+ivec2(1,0),0','i0+ivec2(0,1),0','i0+ivec2(1,1),0'])
@@ -37,13 +37,13 @@ test('coarse tiles reconstruct smooth edges from four neighbouring ground cells'
 })
 
 test('detailed RC_EDGES chord edges apply screen-space fwidth anti-aliasing',()=>{
-  const edges=readFileSync(join(root,'src/edges/index.ts'),'utf8')
+  const edges=readFileSync(join(root,'src/town/ground/edges/index.ts'),'utf8')
   assert.match(edges,/float rcChordDist\(vec4 t, vec2 f\)/)
   assert.match(edges,/float aa = max\(fwidth\(cd\)/)
 })
 
 test('far terrain preserves shared strip edges and the last partial row after eviction',async()=>{
-  const {terrainKit}=await import('../web/view/terrain.js')
+  const {terrainKit}=await import('../web/town/ground/terrain.js')
   const {Mesh}=await import('three')
   const heights=Int16Array.from({length:97*97},(_,i)=>100+i)
   const kit=terrainKit({bounds:[0,0,768,768]},

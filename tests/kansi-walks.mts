@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate,localSurface,cellKey} from '../web/core/spatial.js'
+import {Ground,hydrate,localSurface,cellKey} from '../web/town/ground/spatial.js'
 import {finite,list,numbers,record} from '../web/core/rc.js'
 import type {Point} from '../web/core/route.js'
 

@@ -4,16 +4,16 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test} from 'node:test'
 import {DataTexture,Mesh,MeshLambertMaterial,PerspectiveCamera,Raycaster,Scene,ShaderLib,Vector2,Vector3} from 'three'
-import {Ground,hydrate,localSurface,SIZE,type Tile} from '../web/core/spatial.js'
-import {section} from '../web/bridges/index.js'
-import {terrainKit} from '../web/view/terrain.js'
-import {alignment} from '../web/metro/bore/alignment.js'
-import {decodeEastAsset} from '../web/metro/east-access/contract.js'
-import type {MetroData} from '../web/metro/data.js'
-import {stationFrame} from '../web/metro/stations/frame.js'
-import {createKulosaari} from '../web/metro/kulosaari/index.js'
-import {gradePrototype} from '../web/metro/kulosaari/native-underpass.js'
-import {kulosaariPavedIslandTerrain} from '../web/metro/kulosaari/island-ground-render.js'
+import {Ground,hydrate,localSurface,SIZE,type Tile} from '../web/town/ground/spatial.js'
+import {section} from '../web/town/bridges/index.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {alignment} from '../web/stations/tunnel/alignment.js'
+import {decodeEastAsset} from '../web/stations/metro/admission/contract.js'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {stationFrame} from '../web/stations/parts/platforms/frame.js'
+import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
+import {gradePrototype} from '../web/stations/metro/kulosaari/native-underpass.js'
+import {kulosaariPavedIslandTerrain} from '../web/stations/metro/kulosaari/island-ground-render.js'
 
 const archive=process.env.RATIKKA_SIGNED_MANUAL_PACKAGE
 const photo=process.env.RATIKKA_KULO_ORDINARY_RECEIPT
@@ -146,7 +146,7 @@ test('only the original Kulosaari paved island owns its shallow competing near g
       const row=rows.find(r=>r.tile.key===key(pos.x,pos.z))
       if(!row)continue
       // CPU triangle elevation follows the exact diagonal and LOD emitted
-      // by view/terrain; only contender area needs an actual upward eye ray.
+      // by ground/terrain; only contender area needs an actual upward eye ray.
       const step=2**level,tx=(pos.x-row.tile.x)/step,tz=(pos.z-row.tile.z)/step
       const ix=Math.floor(tx),iz=Math.floor(tz),k=(ix+193*iz)*step
       const a=tx-ix,b=tz-iz,H=row.tile.h

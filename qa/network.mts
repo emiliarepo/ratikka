@@ -5,14 +5,14 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {alignment,deckIndex,measurements,stations,terrain} from './headways.mjs'
 
-import {readElevations} from '../web/core/elevations.js'
+import {readElevations} from '../web/town/ground/elevations.js'
 import {loadWeb} from './bridge-walks.mjs'
 import {fittings,isPair,list,numbers,record,type AuditCrossing} from './waychecks/paths.mjs'
 import type {Route,Routes,Stop} from '../web/core/route.js'
-import type {Levels,contains as containsFn} from '../web/core/spatial.js'
-import type {x54} from '../web/tram/interior.js'
-import type {fitBridges as fitBridgesFn} from '../web/bridges/fit.js'
-import type {deck as deckFn} from '../web/bridges/deck.js'
+import type {Levels,contains as containsFn} from '../web/town/ground/spatial.js'
+import type {x54} from '../web/vehicles/artic/interior.js'
+import type {fitBridges as fitBridgesFn} from '../web/town/bridges/fit.js'
+import type {deck as deckFn} from '../web/town/bridges/deck.js'
 
 type Point2=[number,number]
 type Rings=Point2[][]
@@ -313,10 +313,10 @@ export async function inspect(city:string){
     three:existsSync(vendor)?pathToFileURL(vendor).href:import.meta.resolve('three')}})
   const [{routesFrom,angle},{fitBridges},{deck},{contains,Levels},{x54:{portals}}]=await Promise.all([
     loadWeb<typeof import('../web/core/route.js')>(root,'core/route.js','routesFrom','angle'),
-    loadWeb<typeof import('../web/bridges/fit.js')>(root,'bridges/fit.js','fitBridges'),
-    loadWeb<typeof import('../web/bridges/deck.js')>(root,'bridges/deck.js','deck'),
-    loadWeb<typeof import('../web/core/spatial.js')>(root,'core/spatial.js','contains','Levels'),
-    loadWeb<typeof import('../web/tram/interior.js')>(root,'tram/interior.js','x54')
+    loadWeb<typeof import('../web/town/bridges/fit.js')>(root,'town/bridges/fit.js','fitBridges'),
+    loadWeb<typeof import('../web/town/bridges/deck.js')>(root,'town/bridges/deck.js','deck'),
+    loadWeb<typeof import('../web/town/ground/spatial.js')>(root,'town/ground/spatial.js','contains','Levels'),
+    loadWeb<typeof import('../web/vehicles/artic/interior.js')>(root,'vehicles/artic/interior.js','x54')
   ])
   const read=(name:string):unknown=>{
     const data=readFileSync(resolve(city,name))

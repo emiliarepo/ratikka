@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {nearbyStations,updateVisibleOnly} from '../web/view/nearby.js'
+import {nearbyStations,updateVisibleOnly} from '../web/scene/nearby.js'
 
 function station(){
   const root=new T.Group(),box=new T.BoxGeometry(2,2,2)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,Material,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
-import {createTripla,replacedIds} from '../web/landmarks/tripla/index.js'
+import {createTripla,replacedIds} from '../web/town/landmarks/tripla/index.js'
 
 test('Pasila has five finite batches and no daytime state left over after dusk',()=>{
   const {group,update,dispose}=createTripla()

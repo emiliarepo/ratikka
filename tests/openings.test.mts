@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {crest,wallCoverage,type Triangle} from '../web/solid/openings.js'
-import {buildingKit,inspectEntries,makeHorizon} from '../web/view/buildings.js'
-import {openingData} from '../web/solid/openings.js'
+import {crest,wallCoverage,type Triangle} from '../web/town/buildings/solid/openings.js'
+import {buildingKit,inspectEntries,makeHorizon} from '../web/town/buildings/index.js'
+import {openingData} from '../web/town/buildings/solid/openings.js'
 import {Color,Group,Mesh} from 'three'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {hydrate,renderTriangles} from '../web/core/spatial.js'
+import {hydrate,renderTriangles} from '../web/town/ground/spatial.js'
 
 function rect(x:number,y:number,u:number,v:number):Triangle[]{
   return [[[x,y],[u,y],[u,v]],[[x,y],[u,v],[x,v]]]

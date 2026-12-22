@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createTraffic,overlaps,type RoadStart} from '../web/traffic/index.js'
+import {createTraffic,overlaps,type RoadStart} from '../web/life/traffic/index.js'
 
 // Two approaches to the same lane, translated by (2060, -1140).
 // The first car wakes at the edge of the simulation while the second turns.

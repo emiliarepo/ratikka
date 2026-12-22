@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route,routesFrom,clock,type Point} from '../web/core/route.js'
-import {Timetable,RunningChart} from '../web/core/service.js'
-import {Cab,FixedClock,type DriveInput} from '../web/core/drive.js'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
+import {Timetable,RunningChart} from '../web/travel/service.js'
+import {Cab,FixedClock,type DriveInput} from '../web/travel/drive.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 
 const synthetic=new Route('12-0',{length:160,first:18,last:142,
   points:Array.from({length:161},(_,i): Point=>[i,2,12]),speed:new Array(161).fill(40),

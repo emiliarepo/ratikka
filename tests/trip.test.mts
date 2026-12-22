@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {boarding,find,lineGroups,nearest,places} from '../web/trip/places.js'
-import {neighbour} from '../web/trip/spatial.js'
-import type {FinderDirection} from '../web/finder/model.js'
-import type {MetroEntrance} from '../web/kartta/index.js'
+import {boarding,find,lineGroups,nearest,places} from '../web/ui/trip/places.js'
+import {neighbour} from '../web/ui/trip/spatial.js'
+import type {FinderDirection} from '../web/ui/finder/model.js'
+import type {MetroEntrance} from '../web/ui/map/index.js'
 
 type Extra=Partial<Pick<FinderDirection,'metro'|'vehicle'|'ride'|'serviceCount'>>
 function direction(key:string,stops:readonly (readonly [string,number,number])[],extra:Extra={}){

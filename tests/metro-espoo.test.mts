@@ -1,11 +1,11 @@
-import {complete} from '../web/view/works.js'
+import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Group,Raycaster,Vector3} from 'three'
-import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
-import {getStationProfile} from '../web/metro/stations/profiles.js'
-import {signs} from '../web/metro/stations/finishes.js'
-import {espooHall} from '../web/metro/stations/espoo.js'
+import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
+import {getStationProfile} from '../web/stations/parts/platforms/profiles.js'
+import {signs} from '../web/stations/parts/platforms/finishes.js'
+import {espooHall} from '../web/stations/parts/platforms/espoo.js'
 
 // Deliberately taper through the full range of the three 90 m islands.
 for(const [id,theme] of [['2000104','rings'],['2000105','meadow'],['2000106','clouds']] as const){

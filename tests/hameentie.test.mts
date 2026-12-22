@@ -1,12 +1,12 @@
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {hydrate} from '../web/core/spatial.js'
-import {occupied} from '../web/core/walls.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {occupied} from '../web/town/buildings/walls.js'
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Mesh,MeshLambertMaterial} from 'three'
-import {createHameentie,walls} from '../web/landmarks/hameentie/index.js'
+import {createHameentie,walls} from '../web/town/landmarks/hameentie/index.js'
 
 test('Hämeentie details stay on their own surveyed faces and clear the pavement',()=>{
   const kit=createHameentie()

@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Group,InstancedMesh,Material} from 'three'
 import {createHash} from 'node:crypto'
-import {Avatar,createLife} from '../web/life/index.js'
-import {setCostumes} from '../web/life/costumes.js'
+import {Avatar,createLife} from '../web/life/people/index.js'
+import {setCostumes} from '../web/life/people/costumes.js'
 
-// Golden frames captured with the original web/life JavaScript and pinned Three.js.
+// Golden frames captured with the original web/life/people JavaScript and pinned Three.js.
 function digest(group:Group) {
   const sha=createHash('sha256')
   for(const item of group.children){

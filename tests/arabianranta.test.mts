@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3, Raycaster, Vector3} from 'three'
-import {createArabiaCentre,createArabiaFactory} from '../web/landmarks/arabianranta/index.js'
+import {createArabiaCentre,createArabiaFactory} from '../web/town/landmarks/arabianranta/index.js'
 
 for(const quality of [0,2])test(`Arabia tier ${quality} keeps the surveyed stack and clear entrances`,()=>{
   const works=createArabiaFactory(quality),shops=createArabiaCentre(quality)

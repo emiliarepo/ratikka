@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,Group,Mesh,MeshLambertMaterial} from 'three'
-import {createLaajasalo} from '../web/landmarks/laajasalo/index.js'
+import {createLaajasalo} from '../web/town/landmarks/laajasalo/index.js'
 
 test('Laajasalo retains the civic shell and lights its glazing at dusk',()=>{
   for(const quality of [0,1]){

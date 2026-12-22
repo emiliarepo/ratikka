@@ -5,12 +5,12 @@ import {createHash} from 'node:crypto'
 import {gunzipSync} from 'node:zlib'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
-import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
-import {itisWorld,itisLocal} from '../web/metro/itakeskus/layout.js'
-import {itisStreetRoute} from '../web/metro/itakeskus/street-proof.js'
+import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
+import {itisAReviewed} from '../web/stations/metro/itakeskus/a-approach-study.js'
+import {itisWorld,itisLocal} from '../web/stations/metro/itakeskus/layout.js'
+import {itisStreetRoute} from '../web/stations/metro/itakeskus/street-proof.js'
 import {streetTie} from './fixtures/itakeskus-walk.mjs'
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const dir=process.env.METRO_ITIS_A_CITY
 const sha=(data:Buffer)=>createHash('sha256').update(data).digest('hex')
@@ -20,10 +20,10 @@ const tie=itisWorld([streetTie.at[0],streetTie.packedY,streetTie.at[1]])
 const w=(x:number,y:number,z:number):Point=>itisWorld([x,y,z])
 
 import {Group} from 'three'
-import {buildItisInterchange} from '../web/metro/itakeskus/surface.js'
-import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
+import {buildItisInterchange} from '../web/stations/metro/itakeskus/surface.js'
+import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
 
-import {easternAccessScene} from '../web/metro/east-access/scene.js'
+import {easternAccessScene} from '../web/stations/metro/admission/scene.js'
 
 test('exact original Ground supports the public raised forecourt route to B and back at 15/60 Hz',{skip:!dir},()=>{
   assert.ok(dir)

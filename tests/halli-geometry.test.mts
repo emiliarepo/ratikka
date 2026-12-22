@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial} from 'three'
 
 test('Hakaniemi preserves the market hall, square pavilion and scheduled stalls as rendered',async()=>{
-  const module:unknown=await import(new URL('../web/landmarks/halli/index.js',import.meta.url).href)
+  const module:unknown=await import(new URL('../web/town/landmarks/halli/index.js',import.meta.url).href)
   assert.ok(module && typeof module==='object' && 'createHalli' in module && typeof module.createHalli==='function')
   const words:string[]=[]
   const gradient=()=>({addColorStop(){}})

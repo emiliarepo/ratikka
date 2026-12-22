@@ -3,10 +3,10 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {join,dirname} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {hydrate} from '../web/core/spatial.js'
+import {hydrate} from '../web/town/ground/spatial.js'
 import {hakaniemiNorthAnchors as anchors,hakaniemiNorthBank as banks,hakaniemiNorthFlightFit as profile,
   hakaniemiNorthHall as hall,hakaniemiNorthCrossHall as cross,
-  hakaniemiNorthHallLevel as y,hakaniemiNorthLowerFit as lower,fitHakaniemiNorthShell} from '../web/metro/east/hakaniemi-north-fit.js'
+  hakaniemiNorthHallLevel as y,hakaniemiNorthLowerFit as lower,fitHakaniemiNorthShell} from '../web/stations/metro/hakaniemi/north-fit.js'
 
 const between=(n:number,lo:number,hi:number)=>n>=lo&&n<=hi
 const contains=(poly:readonly (readonly [number,number])[],x:number,z:number)=>poly.reduce((inside,[a,b],i)=>{

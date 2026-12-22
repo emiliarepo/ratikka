@@ -36,13 +36,13 @@ function speedSpans(value:unknown,key:string):Span[]{
 
 // These are the already-compiled game modules relative to the emitted CLI.
 async function core<T>(file:string,entry:string):Promise<T>{
-  const module=record(await import(new URL('../../../web/core/'+file,import.meta.url).href),file)
+  const module=record(await import(new URL('../../../web/'+file,import.meta.url).href),file)
   if(typeof module[entry]!=='function')throw Error('Missing '+entry+' in '+file)
   return module as T
 }
 
-const {Route}=await core<RouteModule>('route.js','Route')
-const {RunningChart}=await core<ServiceModule>('service.js','RunningChart')
+const {Route}=await core<RouteModule>('core/route.js','Route')
+const {RunningChart}=await core<ServiceModule>('travel/service.js','RunningChart')
 const load=(name:string)=>record(JSON.parse(gunzipSync(readFileSync(new URL('../../../web/city/'+name+'.rc',import.meta.url))).toString('utf8')),name+'.rc')
 const paths=record(load('paths').routes,'paths routes')
 const service=load('service'), services=record(service.routes,'service routes')

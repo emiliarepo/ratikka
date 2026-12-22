@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {createTraffic} from '../web/traffic/index.js'
+import {createTraffic} from '../web/life/traffic/index.js'
 import {Route,type Point} from '../web/core/route.js'
 
 test('road traffic matches original seeding, tram clearance, stepping and reset',()=>{

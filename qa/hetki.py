@@ -29,9 +29,9 @@ SHOTS = {
 }
 
 TAKE = """async ([code,key,view,at,seat,hour=12,hz=15,phase=0])=>{
-  const {stage:s,game:g,settings}=ratikka, {southern}=await import('/hetki/sattuma.js')
+  const {stage:s,game:g,settings}=ratikka, {southern}=await import('/life/encounters/sattuma.js')
   const d=s.paths.platforms.find(k=>k.code===code), r=s.routes[d.track], route=s.routes[key]
-  const along=code==='H0232'?(await import('/hetki/kamppi.js')).simonkatu.along:southern.find(k=>k.code===code).along
+  const along=code==='H0232'?(await import('/life/encounters/kamppi.js')).simonkatu.along:southern.find(k=>k.code===code).along
   const p=r.pose(d.s+along,code==='H0435'?5.4:3.85)
   const stop=route.stops.find(k=>k.name===d.name)
   const walk=view==='walk', time=hour*3600+phase

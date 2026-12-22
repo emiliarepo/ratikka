@@ -5,11 +5,11 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {DoubleSide,FrontSide,Group,Mesh,MeshLambertMaterial,Scene} from 'three'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {hertsiFormationDraftContract as study,prepareHertsiFormationDraft,prepareHertsiFormationFit} from '../web/metro/hertsi/formation-draft.js'
-import {prepareHertsiArt} from '../web/metro/access/local-hertsi-art.js'
-import {herttaMeshes} from '../web/metro/hertsi/formation-data/csg.js'
-import {backedDryTail} from '../web/metro/hertsi/formation-data/dry.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {hertsiFormationDraftContract as study,prepareHertsiFormationDraft,prepareHertsiFormationFit} from '../web/stations/metro/hertsi/formation-draft.js'
+import {prepareHertsiArt} from '../web/stations/metro/admission/local-hertsi-art.js'
+import {herttaMeshes} from '../web/stations/metro/hertsi/formation-data/csg.js'
+import {backedDryTail} from '../web/stations/metro/hertsi/formation-data/dry.js'
 import {reproduceHertsiFormationCSG} from '../qa/hertsi-formation-reproduce.mjs'
 
 const archive=process.env.HERTSI_FORMATION_ARCHIVE
@@ -33,7 +33,7 @@ const pinned=[
 test('formation data preserves all four independent source payloads, not a local preflight or runtime hook',()=>{
   assert.equal(study.kind,'detached-render-only')
   for(const [name,sha] of pinned)
-    assert.equal(digest(readFileSync('src/metro/hertsi/formation-data/'+name+'.ts')),sha,name)
+    assert.equal(digest(readFileSync('src/stations/metro/hertsi/formation-data/'+name+'.ts')),sha,name)
   const config=JSON.parse(readFileSync(plan,'utf8'))
   assert.deepEqual(Object.keys(config.owners),['b740114','b743328','b743764'])
   assert.equal(config.retainedLips.length,8)

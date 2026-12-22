@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial,Raycaster,Vector3} from 'three'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
-import {createEduskunta,eduskuntaSurface,replacedIds} from '../web/landmarks/eduskunta/index.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {createEduskunta,eduskuntaSurface,replacedIds} from '../web/town/landmarks/eduskunta/index.js'
 
 const angle=Math.atan2(.955,-.296),sin=Math.sin(angle),cos=Math.cos(angle)
 function point(u:number,v:number){

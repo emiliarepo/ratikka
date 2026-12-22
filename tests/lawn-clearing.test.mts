@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import type {Surface} from '../web/core/spatial.js'
-import {clearing,crosses,crown,plot,reach,type Land,type Way} from '../web/hetki/clearing.js'
-import {createHetki} from '../web/hetki/index.js'
-import {lawns,programme} from '../web/hetki/popups.js'
+import type {Surface} from '../web/town/ground/spatial.js'
+import {clearing,crosses,crown,plot,reach,type Land,type Way} from '../web/life/encounters/clearing.js'
+import {createHetki} from '../web/life/encounters/index.js'
+import {lawns,programme} from '../web/life/encounters/popups.js'
 
 type Pair=[number,number]
 interface Site {x:number;z:number;base:number;kinds:string;heights:number[];plants:[number,number,number][];props:Pair[];ways:Way[];buildings:Pair[][]}

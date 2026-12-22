@@ -3,9 +3,9 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {record,list,numbers,finite} from '../web/core/rc.js'
 import assert from 'node:assert/strict'
-import {Ground} from '../web/core/spatial.js'
+import {Ground} from '../web/town/ground/spatial.js'
 import {stepWalker} from '../web/core/stride.js'
-import {tunnelBarriers} from '../web/jokeri/barriers.js'
+import {tunnelBarriers} from '../web/town/places/jokeri/barriers.js'
 
 const walls=[[[8,7,1],[8,9,7],1],[[8,9,9],[8,9,14],1]]
 const crossing={way:'bore',axis:[0,0,1,0,16,12,12,0],outline:[[0,0],[16,0],[16,16],[0,16]],

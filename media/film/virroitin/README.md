@@ -43,7 +43,7 @@ The five stems share one limiter curve. Moving a cue leaves the other parts' not
 
 - [score.py](score.py) holds every note and drum hit.
 - [band.py](band.py) has the players. Bowed strings and kantele come from the game's [instrument studio](../../score/studio.py).
-- [tram.py](tram.py) follows the bell, door chime, rail joint, motor and inspector sounds in the game's [tram](../../../src/audio/index.ts) and [Metro](../../../src/metro/sound/index.ts) engines.
+- [tram.py](tram.py) follows the bell, door chime, rail joint, motor and inspector sounds in the game's [tram](../../../src/audio/index.ts) and [Metro](../../../src/audio/metro/index.ts) engines.
 - [mix.py](mix.py) balances, limits and exports. [check.py](check.py) measures.
 
 The checks cover timing, level, spectrum, mono folding and clicks. They cannot tell whether it grooves. Listen before release.

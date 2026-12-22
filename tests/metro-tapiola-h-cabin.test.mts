@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Raycaster,Vector3} from 'three'
-import {helmakujaLift} from '../web/metro/tapiola/h-architecture.js'
-import {H_HALL_Y,H_POINT} from '../web/metro/tapiola/h-route.js'
+import {helmakujaLift} from '../web/stations/metro/tapiola/h-architecture.js'
+import {H_HALL_Y,H_POINT} from '../web/stations/metro/tapiola/h-route.js'
 
 test('the moving cabin blocks oblique shaft views at both ends and its own landing doors stay open',()=>{
   // Geometry only: the lift signs' canvas text is not used by the ray test.
@@ -35,9 +35,9 @@ test('the moving cabin blocks oblique shaft views at both ends and its own landi
   }
 })
 
-import {tapiolaEndLining} from '../web/metro/tapiola/platform.js'
-import {tapiolaPlan} from '../web/metro/tapiola/layout.js'
-import {stationFrame,type Station} from '../web/metro/stations/frame.js'
+import {tapiolaEndLining} from '../web/stations/metro/tapiola/platform.js'
+import {tapiolaPlan} from '../web/stations/metro/tapiola/layout.js'
+import {stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
 
 test('native undercroft end shells leave both real train bores and both moving stairs open',()=>{
   const station:Station={id:'2000103',fi:'Tapiola',sv:'Hagalund',entrances:[],platform:[
@@ -61,7 +61,7 @@ test('native undercroft end shells leave both real train bores and both moving s
   }
 })
 
-import {hShaftOpticsAt,hShaftSeaCut,hShaftTerrainFragment,hShaftWorld} from '../web/metro/tapiola/h-shaft-optics.js'
+import {hShaftOpticsAt,hShaftSeaCut,hShaftTerrainFragment,hShaftWorld} from '../web/stations/metro/tapiola/h-shaft-optics.js'
 
 test('the H moving shaft exclusion is the exact car aperture and two rendered height bands only',()=>{
   assert.equal(hShaftOpticsAt('water',hShaftWorld(0,.20,0)),true)

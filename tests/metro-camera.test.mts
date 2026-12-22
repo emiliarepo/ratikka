@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {PerspectiveCamera} from 'three'
-import {metroCamera} from '../web/metro/camera.js'
+import {metroCamera} from '../web/scene/metro-camera.js'
 
 test('The metro view shows what is close, whatever the view before it cut away',()=>{
   const journey={walking:true,person:{x:0,y:0,z:0,bearing:0,pitch:0}}

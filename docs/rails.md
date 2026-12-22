@@ -71,7 +71,7 @@ The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining t
 
 ## Rail finish
 
-[`src/ura/index.ts`](../src/ura/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
+[`src/town/track/groove/index.ts`](../src/town/track/groove/index.ts) shades the rails inside a 199 mm footprint, with the inner faces 1,000 mm apart. It changes no geometry. Slivers of paving can show between the strips at a very low angle, and branch rails look flatter than the worn main rail at Kaivokatu and Hakaniemi.
 
 ## Line 15
 

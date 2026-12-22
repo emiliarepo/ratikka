@@ -1,7 +1,7 @@
 import {clamp} from '../../web/core/route.js'
 import {runSpeed,walkSpeed,type WalkInput} from '../../web/core/stride.js'
-import type {MetroWalker} from '../../web/metro/journey.js'
-import type {PassageLayout} from '../../web/metro/passage/layout.js'
+import type {MetroWalker} from '../../web/travel/metro/journey.js'
+import type {PassageLayout} from '../../web/stations/parts/passage/layout.js'
 
 export const kompassStation='1000103'
 export const kompassDoors=['n189437356','n1369465775'] as const

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,
-  type NativeStreetContract,type NativeStreetDoor,type NativeStreetPair} from '../web/metro/access/native-activation.js'
-import type {Station} from '../web/metro/stations/frame.js'
-import type {StreetPortal} from '../web/metro/access/street-portal.js'
+  type NativeStreetContract,type NativeStreetDoor,type NativeStreetPair} from '../web/stations/metro/admission/native-activation.js'
+import type {Station} from '../web/stations/parts/platforms/frame.js'
+import type {StreetPortal} from '../web/stations/parts/access/street-portal.js'
 
 const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64),d='d'.repeat(64)
 const world={manifest:'1'.repeat(64),inventory:'2'.repeat(64),metro:'3'.repeat(64),fit:'4'.repeat(64)}

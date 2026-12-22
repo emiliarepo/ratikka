@@ -1,6 +1,6 @@
-import { createMetroSound, type MetroSoundFrame } from '../../src/metro/sound/index.js';
-import { metroService } from '../../src/metro/service.js';
-import { readMetro } from '../../src/metro/data.js';
+import { createMetroSound, type MetroSoundFrame } from '../../src/audio/metro/index.js';
+import { metroService } from '../../src/travel/metro/service.js';
+import { readMetro } from '../../src/travel/metro/data.js';
 import { createSoundscape } from '../../src/audio/index.js';
 
 export async function speechCheck(next: string) {

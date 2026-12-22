@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,CircleGeometry,Vector3} from 'three'
-import {createSignals} from '../web/opastin/index.js'
-import {Priority,request,validData,type Snapshot} from '../web/opastin/priority.js'
+import {createSignals} from '../web/town/streets/signals/index.js'
+import {Priority,request,validData,type Snapshot} from '../web/town/streets/signals/priority.js'
 import {routesFrom} from '../web/core/route.js'
 
 const head={id:'west',x:0,y:0,z:0,yaw:0}

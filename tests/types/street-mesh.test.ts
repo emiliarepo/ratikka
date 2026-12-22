@@ -1,8 +1,8 @@
 import type {Mesh,BufferGeometry,MeshPhongMaterial} from 'three'
-import {sideRails} from '../../src/pointwork/index.js'
-import {crosswalks} from '../../src/suojatie/index.js'
-import type {Tile} from '../../src/core/spatial.js'
-import type {Vertex,Ink} from '../../src/view/mesh.js'
+import {sideRails} from '../../src/town/track/points/index.js'
+import {crosswalks} from '../../src/town/streets/crosswalks/index.js'
+import type {Tile} from '../../src/town/ground/spatial.js'
+import type {Vertex,Ink} from '../../src/render/mesh.js'
 
 declare const tile:Tile
 const junctions:Mesh<BufferGeometry,MeshPhongMaterial>|null=sideRails({rails:tile.rails},0)

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group} from 'three'
-import type {Tile} from '../web/core/spatial.js'
-import {Batch,linePose} from '../web/view/mesh.js'
-import {leonkatu,parkedBike} from '../web/leonkatu/index.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import {Batch,linePose} from '../web/render/mesh.js'
+import {leonkatu,parkedBike} from '../web/town/places/leonkatu/index.js'
 
 test('Leonkatu street details reuse the near street batches',()=>{
   let count=0

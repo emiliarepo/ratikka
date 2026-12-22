@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,Mesh} from 'three'
-import type {Tile} from '../web/core/spatial.js'
-import {readBarriers,readStreets} from '../web/roads/record.js'
-import {dashes,edgeLines,kerbed,lanes,marked} from '../web/roads/layout.js'
-import {streetScene} from '../web/view/street.js'
+import type {Tile} from '../web/town/ground/spatial.js'
+import {readBarriers,readStreets} from '../web/town/streets/roads/record.js'
+import {dashes,edgeLines,kerbed,lanes,marked} from '../web/town/streets/roads/layout.js'
+import {streetScene} from '../web/scene/street.js'
 
 const LINK=1,ONEWAY=2,FAST=4,LIT=8,UNMARKED=16
 // A straight 100 m street running south, x and z in centimetres.

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {HeadBob} from '../web/view/bob.js'
-import {Avatar} from '../web/life/index.js'
+import {HeadBob} from '../web/scene/bob.js'
+import {Avatar} from '../web/life/people/index.js'
 import {runSpeed,walkSpeed} from '../web/core/stride.js'
 
 test('HeadBob produces stride-synced bobbing, strafe roll, and sprint FOV',()=>{

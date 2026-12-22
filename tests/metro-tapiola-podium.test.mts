@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Group,Mesh,Raycaster,Vector3} from 'three'
-import {hydrate,type Building} from '../web/core/spatial.js'
-import {subtractShellVolumes} from '../web/metro/access/shell-opening.js'
-import {ainoaPodium,ainoaPodiumIds} from '../web/metro/tapiola/podium.js'
-import {fitTile} from '../web/metro/tapiola/street.js'
+import {hydrate,type Building} from '../web/town/ground/spatial.js'
+import {subtractShellVolumes} from '../web/stations/parts/access/shell-opening.js'
+import {ainoaPodium,ainoaPodiumIds} from '../web/stations/metro/tapiola/podium.js'
+import {fitTile} from '../web/stations/metro/tapiola/street.js'
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('AINOA keeps cut glass and projecting piers clear of the same doorway',()=>{

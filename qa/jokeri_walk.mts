@@ -6,9 +6,9 @@ import {readRC} from './ajot.mjs'
 import {fittings} from './waychecks/paths.mjs'
 import {assertPaths,routesFrom} from '../web/core/route.js'
 import {numbers,list} from '../web/core/rc.js'
-import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
+import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
 import {stepWalker} from '../web/core/stride.js'
-import {fitBridges,section} from '../web/bridges/index.js'
+import {fitBridges,section} from '../web/town/bridges/index.js'
 
 const dir=process.argv[2]
 const paths=readRC(dir,'paths')

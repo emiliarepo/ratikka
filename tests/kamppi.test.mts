@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,MeshBasicMaterial,MeshLambertMaterial,Raycaster,Triangle,Vector3} from 'three'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {createKamppi,replacedIds} from '../web/landmarks/kamppi/index.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {createKamppi,replacedIds} from '../web/town/landmarks/kamppi/index.js'
 
 test('both Kamppi wings belong to one shell, with separate surveyed roof levels',()=>{
   assert.deepEqual(replacedIds,['b739782'])

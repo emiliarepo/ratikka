@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {accessPoints} from '../web/metro/entrances/index.js'
-import {passage} from '../web/metro/passage/layout.js'
-import {aaltoBThreshold,aaltoTietotieBuilding,fitAaltoBWallTile} from '../web/metro/aalto/b-approach.js'
-import {aaltoBTerrainCut,aaltoBWaterCut} from '../web/metro/aalto/b-native-clearance.js'
-import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../web/metro/aalto/layout.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {accessPoints} from '../web/stations/parts/entrances/index.js'
+import {passage} from '../web/stations/parts/passage/layout.js'
+import {aaltoBThreshold,aaltoTietotieBuilding,fitAaltoBWallTile} from '../web/stations/metro/aalto/b-approach.js'
+import {aaltoBTerrainCut,aaltoBWaterCut} from '../web/stations/metro/aalto/b-native-clearance.js'
+import {AALTO,AALTO_CAMPUS,AALTO_TIETOTIE} from '../web/stations/metro/aalto/layout.js'
+import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 
 const root=process.env.METRO_AALTO_B_CITY
 const read=(path:string)=>{
@@ -74,8 +74,8 @@ test('exact B contact only clips the reviewed four halo facade copies, retaining
 
 test('the actual B portal frame and original island end expose a clear eye-level opening without mutating A contacts',{skip:!root},async()=>{
   const {CanvasTexture,Group,Raycaster,Vector3}=await import('three')
-  const {aaltoPortal}=await import('../web/metro/aalto/entrances.js')
-  const {createStations}=await import('../web/metro/stations/index.js')
+  const {aaltoPortal}=await import('../web/stations/metro/aalto/entrances.js')
+  const {createStations}=await import('../web/stations/parts/platforms/index.js')
   const stations:Station[]=read('metro.rc').stations,s=stations.find(o=>o.id===AALTO)!
   const points=withTietotie(accessPoints([s],false,true))
   const prev=globalThis.document
@@ -109,7 +109,7 @@ test('the actual B portal frame and original island end expose a clear eye-level
     shell.dispose();map.dispose()
     const original=createStations([s],'light',false,[s],new Map(),true,undefined,false)
     const fit=createStations([s],'light',false,[s],new Map(),true,undefined,true)
-    const {stationFrame}=await import('../web/metro/stations/frame.js')
+    const {stationFrame}=await import('../web/stations/parts/platforms/frame.js')
     const frame=stationFrame(s)
     const pane=fit.obstacles.filter(o=>frame.local([o.x,0,o.z])[0]<.2)
     assert.deepEqual(original.obstacles,fit.obstacles.filter(o=>!pane.includes(o)))

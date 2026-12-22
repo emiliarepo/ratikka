@@ -14,10 +14,10 @@ from stage import PAGE
 
 PROBE = """async ([stations,quality])=>{
   const T=await import('three')
-  const {createStations}=await import('/metro/stations/index.js')
-  const {stationFrame,platformFor}=await import('/metro/stations/frame.js')
-  const {createKalasatama}=await import('/metro/kalasatama/index.js')
-  const {createKulosaari}=await import('/metro/kulosaari/index.js')
+  const {createStations}=await import('/stations/parts/platforms/index.js')
+  const {stationFrame,platformFor}=await import('/stations/parts/platforms/frame.js')
+  const {createKalasatama}=await import('/stations/metro/kalasatama/index.js')
+  const {createKulosaari}=await import('/stations/metro/kulosaari/index.js')
   const renderer=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,preserveDrawingBuffer:true})
   renderer.toneMapping=T.NeutralToneMapping
   renderer.setSize(960,540)

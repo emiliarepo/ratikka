@@ -1,7 +1,7 @@
 """Summarise the HSY register as a 384 m grid of usual building ages and cladding.
 
 Run .venv/bin/python compiler/sources/buildings/priors.py after fetch.py. It rewrites
-src/residential/priors.ts. The client uses the grid for buildings whose packed
+src/town/buildings/residential/priors.ts. The client uses the grid for buildings whose packed
 record has no year or facade. A cell holds one character for houses and one for
 blocks of three or more storeys. Empty cells copy the nearest cell with data.
 """
@@ -16,7 +16,7 @@ from shapely.geometry import shape
 
 ROOT = Path(__file__).resolve().parents[3]
 PAGES = ROOT/'.local/sources/buildings'
-OUT = ROOT/'src/residential/priors.ts'
+OUT = ROOT/'src/town/buildings/residential/priors.ts'
 SIDE = 384
 WEST, NORTH, COLUMNS, ROWS = -50, -50, 84, 63
 # First years of the periods after the first.

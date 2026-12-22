@@ -7,8 +7,8 @@ import {pathToFileURL} from 'node:url'
 import {Box3,Mesh,Triangle,Vector3} from 'three'
 import type {Object3D} from 'three'
 import {asRecord,loadWeb} from './bridge-walks.mjs'
-import type {hydrate as hydrateFn} from '../web/core/spatial.js'
-import type {createRata as createFn} from '../web/rata/index.js'
+import type {hydrate as hydrateFn} from '../web/town/ground/spatial.js'
+import type {createRata as createFn} from '../web/stations/rail/index.js'
 
 export type Point=readonly [number,number,number]
 export interface Obstacle {what:string;triangle:readonly number[]}
@@ -88,10 +88,10 @@ async function audit(web:string,city:string){
   const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>pen})}})
-  const {hydrate}=await loadWeb<{hydrate:typeof hydrateFn}>(web,'core/spatial.js','hydrate')
-  const {createRata}=await loadWeb<{createRata:typeof createFn}>(web,'rata/index.js','createRata')
-  const {cityReplacements}=await loadWeb<{cityReplacements:(jokeri:boolean)=>Iterable<string>}>(web,'landmarks/replacements.js','cityReplacements')
-  const {replacedWays}=await loadWeb<{replacedWays:readonly string[]}>(web,'landmarks/redi/index.js','replacedWays')
+  const {hydrate}=await loadWeb<{hydrate:typeof hydrateFn}>(web,'town/ground/spatial.js','hydrate')
+  const {createRata}=await loadWeb<{createRata:typeof createFn}>(web,'stations/rail/index.js','createRata')
+  const {cityReplacements}=await loadWeb<{cityReplacements:(jokeri:boolean)=>Iterable<string>}>(web,'town/landmarks/replacements.js','cityReplacements')
+  const {replacedWays}=await loadWeb<{replacedWays:readonly string[]}>(web,'town/landmarks/redi/index.js','replacedWays')
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(join(city,name+'.rc'))).toString())
   const paths=asRecord(read('paths'),'paths.rc'),data=asRecord(paths.rata,'railway'),obstacles=new Obstacles()
   const rata=createRata(paths)

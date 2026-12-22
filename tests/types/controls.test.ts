@@ -1,8 +1,8 @@
 // Compile-only contracts for the input boundary and its consumers.
-import type {Session,JourneyInput} from '../../src/core/session.js'
+import type {Session,JourneyInput} from '../../src/travel/session.js'
 import {Controls,type ControlPlayer,type ControlCommand,type ControlAxes} from '../../src/ui/controls.js'
-import {Controller,type PadAction,type PadNavigation,type PadMode} from '../../src/gamepad/input.js'
-import {createDesk,type DeskCommand} from '../../src/desk/index.js'
+import {Controller,type PadAction,type PadNavigation,type PadMode} from '../../src/ui/gamepad/input.js'
+import {createDesk,type DeskCommand} from '../../src/vehicles/desk/index.js'
 
 export function frame(app:ControlPlayer,now:number,dt:number){
   const input=new Controls(app)

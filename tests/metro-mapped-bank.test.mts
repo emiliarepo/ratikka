@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh,PerspectiveCamera} from 'three'
-import {createEscalator,escalatorHeight,createEscalatorView} from '../web/metro/escalator/index.js'
+import {createEscalator,escalatorHeight,createEscalatorView} from '../web/stations/parts/escalator/index.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {centralBankFoot,centralBankHead,centralBankLocal,centralBankRun,
-  centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+  centralBankWorld,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
 const heading=Math.atan2(centralBankHead[0]-centralBankFoot[0],centralBankFoot[2]-centralBankHead[2])
 for(const quality of ['light','high'] as const)for(const hz of [15,60])test(`straight Central bank walks both ways at ${hz} Hz, ${quality}`,()=>{
   const geometry=createMappedCentralBank(quality)

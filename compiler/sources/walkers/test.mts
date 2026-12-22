@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {load,unpack} from './city.mjs'
-import {createWalkers} from '../../../web/walkers/index.js'
-import {cellKey} from '../../../web/core/spatial.js'
+import {createWalkers} from '../../../web/life/walkers/index.js'
+import {cellKey} from '../../../web/town/ground/spatial.js'
 
 type Walker=ReturnType<ReturnType<typeof createWalkers>['update']>[number]
 type CameraFocus=Parameters<ReturnType<typeof createWalkers>['update']>[0]['focus']

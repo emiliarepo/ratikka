@@ -3,12 +3,12 @@ import {test} from 'node:test'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferGeometry,Group,Material,Mesh} from 'three'
-import {Ground,hydrate} from '../web/core/spatial.js'
-import {section} from '../web/bridges/index.js'
-import {atelier} from '../web/landmarks/asema/atelier.js'
-import {packSurface} from '../web/view/packed.js'
-import {createTripla,replacedIds} from '../web/landmarks/tripla/index.js'
-import {construction,forecourtDetails,nodeId} from '../web/torni/index.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {section} from '../web/town/bridges/index.js'
+import {atelier} from '../web/town/landmarks/asema/atelier.js'
+import {packSurface} from '../web/render/packed.js'
+import {createTripla,replacedIds} from '../web/town/landmarks/tripla/index.js'
+import {construction,forecourtDetails,nodeId} from '../web/town/landmarks/pasila-tower/index.js'
 
 const root=new URL('../web/city/',import.meta.url)
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',root))).toString())

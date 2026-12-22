@@ -83,8 +83,8 @@ def test_clearance_and_walks(district):
     subprocess.run(['node','--input-type=module','-e',"""
         import assert from 'node:assert/strict'
         import {readFileSync} from 'node:fs'
-        import {kansiWires} from './web/kansi/index.js'
-        import {Ground} from './web/core/spatial.js'
+        import {kansiWires} from './web/town/ground/decks/index.js'
+        import {Ground} from './web/town/ground/spatial.js'
         const data=JSON.parse(readFileSync(0,'utf8'))
         const g=new Ground({cells:[],materials:['pavement'],sea:.2},data)
         for(const [key,h] of Object.entries(data.cells)){

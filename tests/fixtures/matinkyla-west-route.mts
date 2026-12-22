@@ -1,7 +1,7 @@
-import {escalatorHeight,escalatorSpeed} from '../../web/metro/escalator/index.js'
-import type {PassageLayout as Layout} from '../../web/metro/passage/layout.js'
-import type {Point,Station} from '../../web/metro/stations/frame.js'
-import {westBanks,westDoors,westLevels,westLifts,westWorld,type WestExit} from '../../web/metro/matinkyla/west.js'
+import {escalatorHeight,escalatorSpeed} from '../../web/stations/parts/escalator/index.js'
+import type {PassageLayout as Layout} from '../../web/stations/parts/passage/layout.js'
+import type {Point,Station} from '../../web/stations/parts/platforms/frame.js'
+import {westBanks,westDoors,westLevels,westLifts,westWorld,type WestExit} from '../../web/stations/metro/matinkyla/west.js'
 
 const [platform,turn,hall,street]=westLevels
 const doorOf=(label:WestExit)=>westDoors.find(d=>d.entrance.label===label)!

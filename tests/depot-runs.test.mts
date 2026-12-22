@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync, readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Route, routesFrom, type Point} from '../web/core/route.js'
-import {dutyRoutes, DutyTable, type DutyRun} from '../web/core/duties.js'
-import {Session} from '../web/core/session.js'
-import {depotApproachLine, depotFor, displayService, isNonRevenueLine} from '../web/core/depot.js'
+import {dutyRoutes, DutyTable, type DutyRun} from '../web/travel/duties.js'
+import {Session} from '../web/travel/session.js'
+import {depotApproachLine, depotFor, displayService, isNonRevenueLine} from '../web/travel/depot.js'
 import {surfaceTrip} from '../web/ui/guidance.js'
 
 const makeLine = (key: string, line: string, destination: string, stopsCount: number, serviceCount = stopsCount) =>

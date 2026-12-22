@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ShiftTracker} from '../web/core/shift.js'
-import {Cab, STEP} from '../web/core/drive.js'
+import {ShiftTracker} from '../web/travel/shift.js'
+import {Cab, STEP} from '../web/travel/drive.js'
 import {Route, type Point} from '../web/core/route.js'
 
 const route = new Route('12-0', {

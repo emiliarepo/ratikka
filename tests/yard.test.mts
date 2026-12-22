@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Box3,BufferAttribute,BufferGeometry,Mesh,Raycaster,Vector3} from 'three'
-import {createYard,replacedIds} from '../web/landmarks/yard/index.js'
-import type {YardData,YardPoint} from '../web/landmarks/yard/data.js'
+import {createYard,replacedIds} from '../web/town/landmarks/yard/index.js'
+import type {YardData,YardPoint} from '../web/town/landmarks/yard/data.js'
 
 type TestPad={x:number; z:number; platformX:number; bufferZ:number}
 interface Fixture extends YardData {pads: readonly TestPad[]}

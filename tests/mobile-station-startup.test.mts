@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Mesh,MeshBasicMaterial,Object3D,PerspectiveCamera,Scene} from 'three'
-import {createWarmup} from '../web/view/warm.js'
+import {createWarmup} from '../web/scene/warm.js'
 
 function observedWarmup(onTouchDevice:boolean){
   const events:string[]=[]

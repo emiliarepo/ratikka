@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import * as T from 'three'
-import type {Direction} from '../web/metro/bore/alignment.js'
-import {metroRideSurface} from '../web/metro/world.js'
-import {drawEnclosedMetro,drawSealed} from '../web/view/stage.js'
+import type {Direction} from '../web/stations/tunnel/alignment.js'
+import {metroRideSurface} from '../web/scene/metro-world.js'
+import {drawEnclosedMetro,drawSealed} from '../web/scene/stage.js'
 
 const pose=(s:number)=>({x:s,y:-24,z:0,tx:1,tz:0})
 const track:Direction={

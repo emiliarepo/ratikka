@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Mesh} from 'three'
-import {equipment} from '../web/rata/equipment.js'
-import {group} from '../web/view/mesh.js'
+import {equipment} from '../web/stations/rail/equipment.js'
+import {group} from '../web/render/mesh.js'
 
 const root=group('test')
 equipment(undefined,root)(0,0)

@@ -17,8 +17,8 @@ MOVING = {'east 90 Mesh ', 'east 120 Mesh Siilitie · Igelkottsvägen', 'east 18
 HASH = """async sliced=>{
   const a=player,s=a.stage,j=a.subway.cityJourney,out={}
   a.loading=true
-  const {works}=await import('/view/works.js').catch(()=>({}))
-  const {paintPending}=await import('/metro/stations/frame.js')
+  const {works}=await import('/core/works.js').catch(()=>({}))
+  const {paintPending}=await import('/stations/parts/platforms/frame.js')
   const digest=async parts=>{
     const all=await new Blob(parts).arrayBuffer()
     return [...new Uint8Array(await crypto.subtle.digest('SHA-256',all))].slice(0,8).map(v=>v.toString(16).padStart(2,'0')).join('')

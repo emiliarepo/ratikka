@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,CanvasTexture,Group,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial} from 'three'
-import {createRaide} from '../web/raide/index.js'
+import {createRaide} from '../web/town/landmarks/central-tracks/index.js'
 import {finite,list,numbers,record} from '../web/core/rc.js'
 
 const paths=new URL('../web/city/paths.rc',import.meta.url)

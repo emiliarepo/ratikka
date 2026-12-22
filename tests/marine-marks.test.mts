@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createMarine} from '../web/marine/index.js'
+import {createMarine} from '../web/town/water/boats/index.js'
 
 test('createMarine renders instanced maritime buoys and night lanterns while staying backward-compatible', () => {
   // Backward-compatible without marks

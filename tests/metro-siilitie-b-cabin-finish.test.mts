@@ -5,15 +5,15 @@ import {join} from 'node:path'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {Mesh,MeshLambertMaterial,Raycaster,Vector3,type Intersection} from 'three'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
-import {terrainKit} from '../web/view/terrain.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
 import {siiliBCabinFloorPrism as q,siiliBCabinHidesTerrain as hidden,
-  siiliBCabinTerrainFragment as fragment} from '../web/metro/siilitie/b-floor-cut.js'
-import {createSiiliLiftView,siiliLiftViewFootprint} from '../web/metro/siilitie/lift-view.js'
-import {siiliLiftCar} from '../web/metro/siilitie/lift.js'
-import {siiliMainBank,siiliStudyLevels as levels,siiliThresholds,siiliWorld} from '../web/metro/siilitie/survey.js'
-import {siiliTerrainTile} from '../web/metro/siilitie/surface.js'
-import type {Point} from '../web/metro/stations/frame.js'
+  siiliBCabinTerrainFragment as fragment} from '../web/stations/metro/siilitie/b-floor-cut.js'
+import {createSiiliLiftView,siiliLiftViewFootprint} from '../web/stations/metro/siilitie/lift-view.js'
+import {siiliLiftCar} from '../web/stations/metro/siilitie/lift.js'
+import {siiliMainBank,siiliStudyLevels as levels,siiliThresholds,siiliWorld} from '../web/stations/metro/siilitie/survey.js'
+import {siiliTerrainTile} from '../web/stations/metro/siilitie/surface.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const dir=process.env.SIILI_CITY,sha=(a:Buffer)=>createHash('sha256').update(a).digest('hex'),pool={
   release:'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7',

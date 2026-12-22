@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {RepeatWrapping, SRGBColorSpace} from 'three'
-import {texture} from '../web/bridges/mesh.js'
+import {texture} from '../web/town/bridges/mesh.js'
 
 test('bridge procedural textures build DataTextures without DOM canvas or getImageData', () => {
   for (const kind of ['glow', 'wash', 'fins', 'grain', 'pave', 'stone'] as const) {

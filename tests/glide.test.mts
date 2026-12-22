@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {InstancedMesh,type Group} from 'three'
-import {Glide} from '../web/life/glide.js'
-import {createLife} from '../web/life/index.js'
+import {Glide} from '../web/life/people/glide.js'
+import {createLife} from '../web/life/people/index.js'
 
 const actor=(id:number,x:number,z=0,yaw=0,speed=12,more={})=>({id,x,y:0,z,yaw,speed,...more})
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} is not ${b}`)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Mesh,Raycaster,Vector3} from 'three'
-import {createMetroTrain} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
 
 test('the near M300 cab partition blocks the aisle when shut and clears it when open',t=>{
   // Original destination textures need a canvas object, not a browser or a renderer.

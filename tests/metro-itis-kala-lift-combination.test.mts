@@ -5,12 +5,12 @@ import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
-import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {createKalasatamaStreetA,kalaGround,kalaMiddle,kalaWorld} from '../web/metro/kalasatama/street-a.js'
-import {kalaNorthLift} from '../web/metro/kalasatama/north-lift.js'
-import {createRuoholahtiStreet,harbourHallPoint} from '../web/metro/west/ruoholahti-street.js'
-import {harbourLiftDoors} from '../web/metro/west/ruoholahti-lifts.js'
-import type {Point,Station} from '../web/metro/stations/frame.js'
+import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {createKalasatamaStreetA,kalaGround,kalaMiddle,kalaWorld} from '../web/stations/metro/kalasatama/street-a.js'
+import {kalaNorthLift} from '../web/stations/metro/kalasatama/north-lift.js'
+import {createRuoholahtiStreet,harbourHallPoint} from '../web/stations/metro/ruoholahti/street.js'
+import {harbourLiftDoors} from '../web/stations/metro/ruoholahti/lifts.js'
+import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 
 const root=process.env.RATIKKA_METRO_PRIVATE_PACK
 

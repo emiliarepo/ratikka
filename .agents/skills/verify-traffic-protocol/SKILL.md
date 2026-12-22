@@ -20,7 +20,7 @@ Check for skipped fixtures. The Leppävaara replay needs `RATIKKA_PERKKAA_FIXTUR
 
 A stationary queue can block a tram even if the tram eventually serves every stop. Require empty `current_failures` and a witness for each deliberate mutation.
 
-- In `src/traffic/index.ts`, follow `planPair`, `reserve`, `admit`, then `breakExitCycles` inside `arbitrate`. Only a lone cyclist pair can use `src/traffic/receiving.ts`’s `receivingPrefix`. A capacity wait pointing back to a courtesy exit can still release the occupant. Skipping that last step produces seven false ring alarms.
+- In `src/life/traffic/index.ts`, follow `planPair`, `reserve`, `admit`, then `breakExitCycles` inside `arbitrate`. Only a lone cyclist pair can use `src/life/traffic/receiving.ts`’s `receivingPrefix`. A capacity wait pointing back to a courtesy exit can still release the occupant. Skipping that last step produces seven false ring alarms.
 - Compare the compiled `breakExitCycles` result with the model for every two-, three-, and four-actor cycle over six wait variants. Only the first eligible exit in movement order may regain its independent limit. At or below the stopping buffer or crossing exit, it must stay held. The probe checks one arbitration decision, including cycles with no eligible exit.
 - In `arbitrate`, check the off-track approach after `queueExits`. While a stopped driver on shared track yields to an opposing tram, reserve the first positive overlap with the on-rail portion of its turn. Keep `independentLimit` intact. The model checks contacts 1 through 8 m ahead with a 10 m body limit and a 2 m buffer. The tram, turn and approach must clear in three moves.
 - The compiled probe supplies the body limit and samples perpendicular paths. It checks contacts from 0 through 11 m, a tighter limit, moving and off-track leaders, other holds, off-rail overlaps and approaches already crossing or requesting an exit. After the tram clears, a conflicting grant or the body limit must still protect the turn. Once the driver leaves, the approach can proceed. The West Harbour test in `tests/road-clearance.test.mts` checks both cars for contact over 18 seconds and removes the tram after six seconds.
@@ -30,7 +30,7 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 
 ## Investigate a failure
 
-Compare against controller sync commit `c714e4591122062f33f92d9ea44081ad24831766` with `git log -p c714e459..HEAD -- src/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
+Compare against controller sync commit `c714e4591122062f33f92d9ea44081ad24831766` with `git log -p c714e459..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
 
 With a prepared city, run the Monday outbound replay from [the Line 9 review](../../../docs/line-9-review.md). Inspect `stalledLoop` separately from arrival. A local fixture pass cannot establish route readiness.
 

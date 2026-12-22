@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { createSoundscape } from '../web/audio/index.js';
-import { metroCues, type MetroSoundFrame } from '../web/metro/sound/cues.js';
-import { readMetro } from '../web/metro/data.js';
-import { metroService, week } from '../web/metro/service.js';
+import { metroCues, type MetroSoundFrame } from '../web/audio/metro/cues.js';
+import { readMetro } from '../web/travel/metro/data.js';
+import { metroService, week } from '../web/travel/metro/service.js';
 import { geometry, geometryDir } from './fixtures/metro-geometry.mjs';
 
 test('Metro entry and market frames can keep running after audio startup fails', async t => {

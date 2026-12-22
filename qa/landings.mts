@@ -6,9 +6,9 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {fittings} from './waychecks/paths.mjs'
 import {assertPaths,routesFrom} from '../web/core/route.js'
-import {cellKey,contains,Ground,hydrate} from '../web/core/spatial.js'
-import {fitBridges,section} from '../web/bridges/index.js'
-import {findLanding,flight,type Landing} from '../web/tarkastus/landing.js'
+import {cellKey,contains,Ground,hydrate} from '../web/town/ground/spatial.js'
+import {fitBridges,section} from '../web/town/bridges/index.js'
+import {findLanding,flight,type Landing} from '../web/scene/inspectors/landing.js'
 
 export const seasons=['summer','autumn','winter','spring'] as const
 export interface Catch {route:string;stop:string;season:string;ms:number;landing:Landing|null}

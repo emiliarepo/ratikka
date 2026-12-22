@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BufferAttribute, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, SRGBColorSpace, Vector3 } from 'three';
 import { Route } from '../web/core/route.js';
-import { createTrack, type TrackPaths } from '../web/view/track.js';
-import { centres, seats } from '../web/interior/layout.js';
-import { createTram } from '../web/tram/index.js';
-import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/view/fleet.js';
+import { createTrack, type TrackPaths } from '../web/town/track/index.js';
+import { centres, seats } from '../web/vehicles/saloon/layout.js';
+import { createTram } from '../web/vehicles/artic/index.js';
+import { cameraInCar, loadOperatorMark, loadValmet, makeCar } from '../web/scene/fleet.js';
 
 // Only stub the canvas drawing surface. Exercise the emitted kits, Three geometry and fleet loader.
 const noop = () => {};

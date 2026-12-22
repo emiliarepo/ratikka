@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {queueMobileStartup} from '../web/view/mobile-startup.js'
+import {queueMobileStartup} from '../web/render/mobile-startup.js'
 
 test('mobile bulk startup serializes fetch/decode and yields a paint between assets',async()=>{
   const events:string[]=[]

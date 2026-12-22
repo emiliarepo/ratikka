@@ -1,18 +1,18 @@
-import {hertsiCheckpointSeam} from '../web/metro/east-access/hertsi-ground.js'
+import {hertsiCheckpointSeam} from '../web/stations/metro/admission/hertsi-ground.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {BoxGeometry,Group,Mesh,PlaneGeometry} from 'three'
-import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
-import {eastAccess,eastAsset,activateReleasedEast,nativeStreetPair} from '../web/metro/east-access/contract.js'
-import {releasedMetroFiles,releaseHash} from '../web/metro/east-access/release.js'
-import {eastRoutes} from '../web/metro/east-access/routes.js'
+import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
+import {eastAccess,eastAsset,activateReleasedEast,nativeStreetPair} from '../web/stations/metro/admission/contract.js'
+import {releasedMetroFiles,releaseHash} from '../web/stations/metro/admission/release.js'
+import {eastRoutes} from '../web/stations/metro/admission/routes.js'
 import {approachCrossed,EastWalk,readEastCheckpoint} from './fixtures/east-walk.mjs'
-import {itisWorld} from '../web/metro/itakeskus/layout.js'
-import {fitEastTile} from '../web/metro/east-access/masks.js'
-import {readEastService} from '../web/metro/data.js'
+import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
+import {fitEastTile} from '../web/stations/metro/admission/masks.js'
+import {readEastService} from '../web/travel/metro/data.js'
 
 const asset='a'.repeat(64)
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 const issuedAgainst={floor:([,y]:Point)=>y,obstructed:()=>false}
 const poses=(q:Point)=>({x:q[0],y:q[1],z:q[2],bearing:1.04,pitch:-.11})
 test('unverified pack, loose source and neighboring immutable role cannot issue east access',async()=>{
@@ -108,7 +108,7 @@ test('new connector saves require stable footing, the original deck, and authori
 })
 
 test('actual east and west boarding rectangles expose only their side-specific physical doors',async()=>{
-  const {platformFor}=await import('../web/metro/stations/frame.js')
+  const {platformFor}=await import('../web/stations/parts/platforms/frame.js')
   const rows=eastRoutes().filter(x=>x.station==='1000111')
   const landing=(id:string)=>[0,1].map(deck=>rows.find(r=>r.id===id&&r.deck===deck)?.landing??null) as [Point|null,Point|null]
   const entrances=[...new Set(rows.map(r=>r.id))].map(id=>{
@@ -122,7 +122,7 @@ test('actual east and west boarding rectangles expose only their side-specific p
 })
 
 test('new track and old bridge share one exact scenery seam in either direction',async()=>{
-  const {eastTrackOwnership}=await import('../web/metro/east/track-bounds.js')
+  const {eastTrackOwnership}=await import('../web/stations/metro/east/track-bounds.js')
   const corridorSections=[{fromS:10,toS:500,kind:'open' as const}]
   assert.deepEqual(eastTrackOwnership({id:0,bridge:[65,90],corridorSections}),{a:90,b:500,joining:90})
   assert.deepEqual(eastTrackOwnership({id:1,bridge:[420,444],corridorSections}),{a:10,b:420,joining:420})

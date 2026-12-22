@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ShapeUtils,Vector2} from 'three'
-import {decorateBlock} from '../web/residential/block.js'
-import {dress} from '../web/residential/dress.js'
-import {onCap} from '../web/solid/plant.js'
-import {readCap} from '../web/solid/pitched.js'
-import type {Tile} from '../web/core/spatial.js'
+import {decorateBlock} from '../web/town/buildings/residential/block.js'
+import {dress} from '../web/town/buildings/residential/dress.js'
+import {onCap} from '../web/town/buildings/solid/plant.js'
+import {readCap} from '../web/town/buildings/solid/pitched.js'
+import type {Tile} from '../web/town/ground/spatial.js'
 
 type Ring=[number,number][]
 function prism(ring:Ring,low:number,top:number){

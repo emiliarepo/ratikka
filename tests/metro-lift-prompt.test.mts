@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {orientedLift} from '../web/metro/access/lift-car.js'
-import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
+import {orientedLift} from '../web/stations/parts/access/lift-car.js'
+import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import type {Point} from '../web/metro/stations/frame.js'
+import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 test('A lift only prompts for a key that works now',t=>{
   const car=orientedLift({cx:0,cz:0,width:1,depth:1.1,door:.69,levels:[10,0],upperSide:1,travel:6,

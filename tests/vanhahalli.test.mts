@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Vector3,Box3,BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,MeshLambertMaterial} from 'three'
-import {createVanhaHalli,replacedIds} from '../web/landmarks/vanhahalli/index.js'
-import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
+import {createVanhaHalli,replacedIds} from '../web/town/landmarks/vanhahalli/index.js'
+import {Ground,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {routesFrom} from '../web/core/route.js'
-import {packSurface} from '../web/view/packed.js'
+import {packSurface} from '../web/render/packed.js'
 
 const base=new URL('../.local/captures/vanhahalli/',import.meta.url)
 const file=new URL('site.json',base)

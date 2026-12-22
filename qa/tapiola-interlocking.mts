@@ -1,7 +1,7 @@
 // Plan-view simulation test double: no installed track, live signalling,
 // passengers, public portals, or persisted player save is changed by this.
 import assert from 'node:assert/strict'
-import {dwell as departureDwell,week} from '../web/metro/service.js'
+import {dwell as departureDwell,week} from '../web/travel/metro/service.js'
 import {cabChange,type Duty,type Plan} from './metro-tapiola-turnback.mjs'
 
 type Side='west'|'east'

@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {createHaakon} from '../web/haakon/index.js'
-import {Ground,hydrate,type Tile} from '../web/core/spatial.js'
+import {createHaakon} from '../web/town/places/haakon/index.js'
+import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
 import {Route} from '../web/core/route.js'
 
 test('Haakoninlahti details are optional, finite and bounded',()=>{

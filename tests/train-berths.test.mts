@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
-import {DutyTable} from '../web/core/duties.js'
-import {Separation,spacingTo} from '../web/core/separation.js'
-import {Session} from '../web/core/session.js'
-import {createSharing} from '../web/sharing/index.js'
-import {reverse} from '../web/linjat/model.js'
+import {DutyTable} from '../web/travel/duties.js'
+import {Separation,spacingTo} from '../web/travel/separation.js'
+import {Session} from '../web/travel/session.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {reverse} from '../web/ui/lines/model.js'
 
 const date='2026-12-14',count=2001
 const straight=(x:number,from:number,step:number,n=count)=>Array.from({length:n},(_,i):Point=>[x,0,from+i*step])
