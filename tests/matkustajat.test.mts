@@ -1,59 +1,115 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {plan,sample,demand,giveWay} from '../web/life/central-passengers/flow.js'
+import {createFlow,demand,local,loiterers,sample,type Stand} from '../web/life/central-passengers/flow.js'
+import {curve} from '../web/life/central-passengers/paths.js'
 import {createTravellers} from '../web/life/central-passengers/index.js'
 
+// The platforms of Helsinki, without its columns and stairs.
 const data={pads:Array.from({length:19},(_,i)=>({
-  track:i+1,x:-7*i,side:i%2?1:-1,z:i<3?-317:i<11?-142:-271
+  track:i+1,x:[6,-5,-10,-21,-26,-37,-42,-53,-58,-69,-74,-85,-90,-101,-106,-117,-122,-133,-138][i],side:i%2?1:-1,z:i<3?-317:i<11?-142:-271
 }))}
-const station={stock:[2,5,7,10,13,15,18].map(i=>({pad:data.pads[i-1]})),
-  surface:()=>({kind:'platform',blocked:false,y:4.1})}
+const open={surface:()=>({kind:'platform',blocked:false}),blocks:()=>false}
+const doors=(track:number)=>[-20,0,20].map(d=>({u:data.pads[track-1].x,v:data.pads[track-1].z+d}))
+const standing:Stand={track:7,leaves:true,ends:true,doors:doors(7)}
+const leaving:Stand={track:1,leaves:true,ends:false,keys:['I-0'],stop:42,doors:doors(1)}
+const ending:Stand={track:18,leaves:false,ends:true,keys:['I-0'],stop:900,doors:doors(18)}
+const eye={x:-240,y:0,z:-195}
+const inTrain=(u:number)=>data.pads.some(p=>Math.abs(p.x-u)<1)
+const inHall=(v:number)=>v>-59
 
-test('peak demand, late service, waiting groups and occupied tracks',()=>{
-  const people=plan(station,data)
-  const count=(h:number)=>people.filter(p=>p.rank<demand(h)).length
-  assert.ok(count(8)>count(12)&&count(16.5)>count(6)&&count(6)>count(2))
-  assert.ok(count(2)>0)
-  assert.ok(people.some(p=>p.bag&&people.some(q=>q.id===p.id+1&&q.rank===p.rank)))
-  const moving=(track:number)=>people.filter(p=>p.speed&&Math.floor(p.id/1000)===track).length
-  assert.ok(moving(5)>moving(6))
-  assert.equal(new Set(people.map(p=>p.id)).size,people.length)
-  assert.equal(plan(station,null).length,0)
-  assert.equal(plan({...station,surface:()=>({kind:'track',blocked:true})},data).length,0)
-})
-
-test('15 and 60 Hz agree through turns and loop boundaries',()=>{
-  const people=plan(station,data)
-  for(const p of people.filter(p=>p.speed&&p.id%1000===0)){
-    let a=sample(p,0)
-    assert.ok(p.path)
-    const duration=Math.ceil(p.path.period/p.speed)
-    for(let i=1;i<=duration*60;i++){
-      const b=sample(p,i/60)
-      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<=p.speed/60+1e-10)
-      assert.ok(Math.cos(a.yaw-b.yaw)>.99)
-      if(i%4===0){
-        const slow=sample(p,(i/4)/15)
-        assert.equal(slow.x,b.x)
-        assert.equal(slow.z,b.z)
+test('people only appear and disappear inside trains and the station hall, and never jump',()=>{
+  for(const hz of [15,60]){
+    const flow=createFlow(open,data,[standing,leaving,ending])
+    let before=new Map<number,ReturnType<typeof sample>>(),came=0,went=0
+    for(let i=0;i<240*hz;i++){
+      const clock=28800+i/hz,doorsOpen=clock%120<50?1:0
+      flow.update({clock,hour:8,eye,trains:[{key:'I-0',s:42,doors:doorsOpen},{key:'I-0',s:900,doors:doorsOpen}]})
+      const now=new Map(flow.people.map(p=>[p.id,sample(p)]))
+      if(i)for(const [id,a] of now){
+        const b=before.get(id)
+        if(b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<=1.7/hz+1e-6)
+        else{came++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||inHall(v),`appeared at ${u} ${v}`)}
       }
-      a=b
+      for(const [id,a] of before)if(!now.has(id)){went++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||inHall(v),`left at ${u} ${v}`)}
+      before=now
     }
+    assert.ok(came>20&&went>20)
   }
 })
 
-test('player clearance checks walkability, and cannot displace onto a track',()=>{
-  const player={x:1,z:1}
-  const a={...player,yaw:0}
-  assert.ok(giveWay(a,player,station))
-  assert.ok(Math.hypot(a.x-player.x,a.z-player.z)>=.9)
-  assert.equal(giveWay({...player,yaw:0},player,{surface:()=>null}),false)
-  assert.equal(giveWay({...player,yaw:0},player,{...station,blocks:()=>true}),false)
+test('travellers gather before a departure and board while the doors are open',()=>{
+  const flow=createFlow(open,data,[leaving]),waiting=()=>flow.people.filter(p=>p.stand===leaving&&!p.moving).length
+  const run=(from:number,seconds:number,doorsOpen:number)=>{
+    for(let i=0;i<seconds*15;i++)flow.update({clock:from+i/15,hour:8,eye,trains:[{key:'I-0',s:42,doors:doorsOpen}]})
+  }
+  run(28800,300,0)
+  const gathered=waiting()
+  assert.ok(gathered>8)
+  run(29100,40,1)
+  assert.ok(waiting()<gathered/3)
+  // Doors that close early keep the last ones on the platform.
+  for(const p of flow.people)if(p.stand)assert.ok(p.leg<2)
+})
+
+test('others get off after an arrival, and nobody does before it',()=>{
+  const flow=createFlow(open,data,[ending]),at=(clock:number,doorsOpen:number)=>flow.update({clock,hour:8,eye,trains:[{key:'I-0',s:900,doors:doorsOpen}]})
+  const fromTrain=()=>flow.people.filter(p=>p.legs.length===1).length
+  for(let i=0;i<600;i++)at(28800+i/15,0)
+  assert.equal(fromTrain(),0)
+  for(let i=0;i<900;i++)at(28840+i/15,1)
+  assert.ok(fromTrain()>15)
+  // A train in another place opens its doors for nobody here.
+  const other=createFlow(open,data,[ending])
+  for(let i=0;i<900;i++)other.update({clock:28800+i/15,hour:8,eye,trains:[{key:'I-0',s:950,doors:1}]})
+  assert.equal(other.people.filter(p=>p.legs.length===1).length,0)
+})
+
+test('more people come in the rush hours, and few at night',()=>{
+  assert.ok(demand(8)>demand(12)&&demand(16.5)>demand(6)&&demand(6)>demand(2)&&demand(2)>0)
+  const count=(hour:number,share=1)=>{
+    const flow=createFlow(open,data,[standing,leaving],share)
+    flow.update({clock:hour*3600,hour,eye})
+    return flow.people.length
+  }
+  assert.ok(count(8)>count(12)&&count(12)>count(2))
+  assert.ok(count(8,.45)<count(8)*.7)
+  assert.equal(createFlow(open,null,[standing]).people.length,0)
+})
+
+test('a walker goes round the player smoothly, or stops, and never disappears',()=>{
+  const flow=createFlow(open,data,[standing])
+  flow.update({clock:28800,hour:8,eye})
+  const p=flow.people.find(q=>q.legs[0].length-q.along>60&&local(sample(q).x,sample(q).z).v<-75)
+  assert.ok(p)
+  const path=p.legs[0].at(p.along+8),spot={x:Math.cos(.052)*path.u+Math.sin(.052)*path.v-200,z:Math.cos(.052)*path.v-Math.sin(.052)*path.u-100}
+  let last=sample(p),nearest=9
+  for(let i=1;i<60*12;i++){
+    flow.update({clock:28800+i/60,hour:8,eye,walker:spot})
+    const a=sample(p)
+    assert.ok(flow.people.includes(p))
+    assert.ok(Math.hypot(a.x-last.x,a.z-last.z)<.06)
+    nearest=Math.min(nearest,Math.hypot(a.x-spot.x,a.z-spot.z))
+    last=a
+  }
+  assert.ok(nearest>.55,`passed at ${nearest}`)
+})
+
+test('corners are round',()=>{
+  const path=curve([{u:0,v:0},{u:0,v:-10},{u:8,v:-10}])
+  assert.ok(path.length>16&&path.length<18)
+  for(let d=.05;d<path.length;d+=.05)assert.ok(Math.cos(path.at(d).yaw-path.at(d-.05).yaw)>.85)
+})
+
+test('waiting pairs keep to tracks without trains and stay together',()=>{
+  const people=loiterers(open,data,[standing])
+  assert.ok(people.length&&people.every(p=>Math.floor(p.id/1000)!==7))
+  assert.ok(people.some(p=>p.bag&&people.some(q=>q.id===p.id+1&&q.rank===p.rank)))
+  assert.equal(loiterers({surface:()=>({kind:'track',blocked:true})},data,[]).length,0)
 })
 
 test('station-only rendering, camera culling and disposal',()=>{
-  const t=createTravellers(station,data),eye={x:-240,y:0,z:-195}
+  const t=createTravellers(open,data,[standing])
   for(const hz of [15,60]){
     for(let i=0;i<8;i++)t.update({hour:8,clock:28800+i/hz,season:'winter',walker:eye},eye)
     let instances=0
@@ -64,7 +120,7 @@ test('station-only rendering, camera culling and disposal',()=>{
     })
     assert.ok(instances>0)
   }
-  t.update({time:80,hour:14},{x:0,y:0,z:0})
+  t.update({time:80,hour:14},{x:200,y:0,z:0})
   assert.equal(t.group.visible,false)
   t.dispose()
   assert.equal(t.group.children.length,0)
