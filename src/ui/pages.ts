@@ -46,6 +46,7 @@ interface PagesStage extends FinderStage {
   lens:Pick<Lens,'choose'>
 }
 interface PagesPlayer {
+  readonly lastSession?:string
   hasMetro?:boolean
   readonly metro?:MetroClient['world']
   stage:PagesStage
@@ -202,6 +203,7 @@ export class Pages{
       this.page.innerHTML=type==='pause'?this.pause():type==='settings'?this.preferences():
         type==='seats'?this.seating():type==='about'?credits(!!this.app.hasMetro):type==='changes'?historyPage():help(!!this.s.padSwap,!!this.transit)
     }
+    this.sessionText()
     if(type==='pause')this.page.querySelector<HTMLButtonElement>('.options button')?.focus({preventScroll:true})
     else this.focus()
     if(type==='seats'){
@@ -491,7 +493,8 @@ export class Pages{
         toggle('shadows','Sun shadows',s.shadows)+toggle('reflections','Scene reflections',s.reflections)+
         toggle('optics','Sun shafts and contact shadows',s.optics)+
         toggle('fps','Performance monitor',s.fps)+
-        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>',
+        '<p class="explain">Light skips atmospheric effects. Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
+        (this.app.lastSession?`<details class="trace"><summary>Last session</summary><p class="explain">If the game stopped by itself, copy this into your report. It stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+
         slider('sensitivity','Look sensitivity',20,200,5,Math.round(s.sensitivity*100))+
         toggle('invert','Invert vertical look',s.invert)+toggle('touch','Touch controls',s.touch)+
@@ -515,6 +518,18 @@ export class Pages{
     }
     return top('Settings')+`<div class="tabs">${tab}</div><div class="scroll"><div class="prefs">${body[this.tab]}</div></div>
       <footer>${pill('back','Done','check')}</footer>`
+  }
+  private sessionText(){
+    const text=this.page.querySelector('#last-session')
+    if(text)text.textContent=this.app.lastSession??''
+  }
+  private copySession(){
+    const box=this.page.querySelector('#last-session'),text=this.app.lastSession
+    if(!box||!text)return
+    // Without clipboard access, leave the text selected for the system's own copy.
+    const byHand=()=>{getSelection()?.selectAllChildren(box);tell('Hold the selected text to copy it.')}
+    if(!navigator.clipboard)return byHand()
+    navigator.clipboard.writeText(text).then(()=>tell('Copied.'),byHand)
   }
   input(n:HTMLInputElement){
     if(n.id==='time'||n.id==='set-time'||n.id==='metro-time'){
@@ -600,10 +615,12 @@ export class Pages{
     else if(action==='locate'){const p=this.g.pose;this.map.focus(p.x,p.z,730)}
     else if(action==='now'){
       const t=helsinkiTime();requireNode('set-time',HTMLInputElement).value=clock(t);this.app.adjustClock(t)
-    }else if(node.dataset.tab&&tabName(node.dataset.tab)){
+    }else if(action==='copy-session')this.copySession()
+    else if(node.dataset.tab&&tabName(node.dataset.tab)){
       this.tab=node.dataset.tab
       this.page.innerHTML=this.preferences()
       if(this.tab==='sound')this.scoreButtons()
+      this.sessionText()
       this.page.querySelector<HTMLButtonElement>('[data-tab="'+this.tab+'"]')?.focus()
     }else if(node.dataset.seat!=null||action==='cab'||action==='stand'){
       if(node.dataset.seat!=null)this.g.seat=Number(node.dataset.seat)
