@@ -56,6 +56,7 @@ test('search finds lines by number, and stops and entrances by name without acce
   assert.deepEqual(names('1'),[['10','13'],[],0])
   assert.deepEqual(names('10'),[['10'],[],0])
   assert.deepEqual(names('m1'),[['M1'],[],0])
+  assert.deepEqual(find('h',['3','H','I'],all,doors).lines,['H'])
   assert.deepEqual(names('toolo'),[[],['Töölö'],0])
   assert.deepEqual(names('Kamppi'),[[],['Kamppi'],1])
   assert.deepEqual(names('kampen'),[[],[],1])
