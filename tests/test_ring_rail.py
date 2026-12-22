@@ -13,7 +13,7 @@ def test_reverse_segment_and_reject_broken_rail():
     assert track['points'] == [[0, 0], [0, -10], [0, -20]]
     assert track['segments'][1] == dict(way=8, start=1, speed=None, tunnel='yes')
     with pytest.raises(ValueError, match='Disconnected'):
-        join([7, 8], ways | {8: ([(3, 25497000, 6673020), (4, 25497000, 6673030)], None, 'yes')})
+        join([8, 7], ways)
 
 
 def test_december_walks():

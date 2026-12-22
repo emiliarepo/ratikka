@@ -122,7 +122,7 @@ The published city already draws these tracks as scenery. `compiler/regional_rai
 
 In the published city the scenery isn't good enough to drive on:
 
-- About a quarter of the coast line is steeper than 1.2%, and some of it reaches the 3.5% limit in the code. It follows bumps in the ground. The [new profile](#the-profile) fixes this from the next city that is built with it.
+- About a quarter of the coast line is steeper than 1.2%, and some of it reaches the 3.5% limit in the code. It follows bumps in the ground. The [new profile](#the-profile) fixes this in the first city that is built with it.
 - The coast line tracks drop 8 m onto the Ring Rail where they should cross over it, west of Huopalahti.
 - `survey` skips every way with a `tunnel` tag. That leaves a gap of 25 m under the station hall at Espoo and of 105 m in the tunnel east of it, about 500 m further west.
 - West of x −12206 and north of z 466 the ground comes from the 10 m height model. Under the rails it differs from the 2 m model by −0.8 to +0.6 m for 90% of points, and by more than 1 m for 5%.
@@ -146,19 +146,7 @@ So take the wider map and the 2 m heights into the next bake that happens anyway
 | West | Last column −100, x −19200. Kauklahti's centre is at x −19173, so about half of its platforms lie outside. | Eight more columns, −108 to −101, to x −20736. That is the same 1.5 km margin the Ring Rail has. |
 | North | Last row −99, z −19008. Rekola is 900 m inside. | Keep it. The track goes on to the edge and trains fade out there. If that looks bad, add eight rows along the line as a ground strip. `ring_tiles.strip` already does this. |
 
-The BBBike extract ends at x −20047, so the outer four columns come from a [second OpenStreetMap file](sources.md#western-strip). The height sheets L4131D and L4131F cover the west to x −24203.
-
-### Inputs for the next full bake
-
-The bake after version 2.3.0 takes these together. `python sources/extent/build.py --regional` checks the hashes and stops if a file is missing or different.
-
-| Input | Copy into the source cache as | Why |
-| --- | --- | --- |
-| L4131D and L4131F, 2 m heights | `extent/raw/L4131D.tif`, `extent/raw/L4131F.tif` | Replace the 10 m model west of x −12206. The assembler can also download them. |
-| OpenStreetMap strip | `coast/osm/west-strip.osm` | The pinned extract ends at x −20047 |
-| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python sources/hri/fetch.py` with `--bbox 25476072 6668008 25509864 6692200`. |
-
-The new columns raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
+The BBBike extract ends at x −20047, so the outer four columns need another OpenStreetMap source. The saved strip covers x −21702 to −19192 and z −2309 to −319. It stops just north of the station, so fetch a taller one for the bake. The height sheets L4131D and L4131F cover the west to x −24203.
 
 ### The profile
 
@@ -174,23 +162,17 @@ Give `regional_rail` the tiles from before `ring_city` with `--ground`. The pass
 
 In the whole city the steepest main track goes from 3.52% to 1.28%. The decks agree with Fintraffic's bridge list, except the bridges at Angervotie and Mätäjoki, where the ground model is less than 1.25 m below the track bed.
 
-### Trying the A train
-
-`python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the A train to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. The bake doesn't run it, because A trains would share tracks and berths with the I and P trains without keeping their distance. That comes in step 5. Driven through all stops both ways at 15 and 60 Hz steps, the train reached every platform within 0.4 m and never climbed more than 1.3%.
-
-Leppävaara's platform roofs still look like houses beside the track. They belong to the station in step 6.
-
 ### Compiler
 
 | Part | Takes the new lines now | Must change |
 | --- | --- | --- |
-| `ring_rail` | Walks a train relation through OSM ways and finds its stops, in any direction. `coast` uses it for A. | Relations and stop patterns for E, U and L. Several patterns on one track. |
+| `ring_rail` | Walks a train relation through OSM ways and finds its stops | Relations and stop patterns for A, E, U and L. Several patterns on one track. `join` expects lines that start northwards, and the coast line runs west. |
 | `ring_city` | Writes routes, islands, network and timetable | Platform sides, Swedish names and platform lengths are lists for I and P. `extend_horizon` only grows north. |
 | `ring_north` | Fits ballast, banks and platforms into tiles | Its height profiles are measured by hand for the Ring Rail, and it only touches ground north of z −3480. The coast line takes its heights from `rail_profile`. |
 | `ring_tiles` | Adds ground tiles in the north | West |
 | `regional_rail` | Scenery tracks, masts, wires and signals | Leave out tracks that have become passenger track. Keep ways in tunnels and under buildings. |
 | `rata` | Helsinki to Pasila | Nothing |
-| `sources/extent/build.py` | The regional extent from column −108, with the two sheets and the OSM strip | Nothing |
+| `sources/extent/build.py` | The regional extent | First column −108, sheets L4131D and L4131F with their hashes, the extra OSM strip |
 
 The height model is older than the building work. In 2025 [34,000 m³ of rock was removed](https://vayla.fi/en/-/massive-amount-of-work-carried-out-in-the-espoo-rail-line-project-in-five-weeks) west of Espoo station, and Kilo to Tuomarila got new embankments. Those places need heights from the design maps or a dated photo.
 
@@ -204,8 +186,8 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Steps
 
-1. Sources: pin the sheets and the OSM strip, and widen the extent for the next bake. **Done.** The bake itself comes after version 2.3.0.
-2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. **Done in the compiler**, and tried with an A train in both directions. Players see it with the next city.
+1. Sources: pin the sheets and the OSM strip, and widen the extent for the next bake.
+2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. **Done in the compiler** as scenery. Players see it with the first city built with it.
 3. Track, Leppävaara to Kauklahti, with the tunnel and the hall at Espoo.
 4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge.
 5. Timetable for A, E, U and L, then trains that only pass.
