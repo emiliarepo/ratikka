@@ -70,3 +70,19 @@ def test_a_kept_tile_stays_as_it_is(stage):
     ends = np.concatenate([np.reshape(r[1], (-1, 4))[:, 1] for r in tile['retaining']])
     assert 180 < ends.max() < 190
     assert np.array_equal(unpack_heights(tile['hPlanes'])[-1], old[-1])
+
+
+def test_the_ground_of_a_stair_stays(stage):
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    # A stair climbs through a gap in the wall.
+    tile['steps'] = [dict(source=['s1', 'w1'], axis=[107., 60., 97., 60., 3., 6., 10., 24.], bed=[])]
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[58:63, 97:108] = np.linspace(1000, 600, 11)
+    tile['hPlanes'] = fold(h)
+    path.write_bytes(rw.packed(tile))
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = rw.read(path)
+    assert np.array_equal(unpack_heights(tile['hPlanes'])[57:64, 95:110], h[57:64, 95:110])
+    ends = sorted(z for r in tile['retaining'] for z in np.reshape(r[1], (-1, 4))[[0, -1], 1])
+    assert ends[1] < 60 < ends[2] and ends[2]-ends[1] < 14

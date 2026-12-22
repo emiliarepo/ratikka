@@ -39,6 +39,7 @@ CUT = 25.     # A railway cutting can leave fins of ground this far from a track
 RAIL = 2.6    # Beside a track the cutting or the platform has a face of its own
 FRONT, BACK = .3, .3  # The body of a wall, from its line
 WET = -160
+STAIR = 2.5   # Ground beside a stair that belongs to it
 DROP = .7     # A walkway above a drop of this much has a guard
 TRENCH = 2.4  # and a concrete parapet where a street runs in a trench below it
 RAILING, PARAPET, PAINTED = 1, 2, 3
@@ -91,6 +92,9 @@ class Stage:
                  if len(poly[0]) > 2]
         # Quays draw their own masonry.
         solid += [sh.LineString([(a[0], a[2]), (b[0], b[2])]).buffer(2.5) for _, _, a, b, *_ in tile.get('quays') or ()]
+        # A stair is drawn on the ground it was fitted to.
+        solid += [sh.LineString([s['axis'][:2], s['axis'][2:4]]).buffer(s['axis'][4]/2, cap_style='flat').buffer(STAIR)
+                  for s in tile.get('steps') or ()]
         return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid
 
     def crossed(self, wall):
