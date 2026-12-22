@@ -24,7 +24,7 @@ function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30){
   for(let i=0;i<=(open+8)*fps;i++){
     const t=i/fps,seen:Seen[]=[]
     const submit:Parameters<typeof exchange.platform>[0]=(id,q,yaw,speed,aboard,_hand,_grip,_sill,rolling)=>{
-      if(rolling)seen.push({id,...q,yaw,speed,aboard,rolling})
+      if(rolling)seen.push({...q,id,yaw,speed,aboard,rolling})
     }
     exchange.vehicle('tram',{s,key:p.track,doors:t>1&&t<1+open?1:0,doorSide:1,speed:0,until:Math.max(0,1+open-t)},parts,layout,i?1/fps:0,submit)
     exchange.platform(submit,i?1/fps:0)

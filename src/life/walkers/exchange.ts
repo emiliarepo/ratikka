@@ -146,6 +146,8 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const keep=accessible&&lot<.2?wheelsWaiting(bay,queueLayout,parts,accessible,lot<.14?'pram':'chair',700000+i*200+bay.visit%20*9):[]
       const way=accessible?wayAway(bay,queueLayout,parts,accessible):[]
       for(const [j,d] of queueLayout.doors.filter(d=>d.side===p.side).entries()){
+        // One person gets on at each door in a visit.
+        if(d===accessible&&keep.length)continue
         const id=510000+i*100+j+bay.visit%20*5
         if(random(id+983)>density&&!(density>.5&&(j===1||j===3)))continue
         const home=waitingSpot(bay,queueLayout,parts,d,id,j+i,keep,way)
@@ -256,10 +258,11 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const stand=ride.stand(),reach=reachOf(stand,d.side,m.exit)
       if(!m.back&&(m.exit?reach>1.2:reach<1.26))m.committed=true
       const done=m.back?ride.at<=0:ride.at>=ride.length
+      a.yaw=part.yaw+stand.person.yaw
       if(done)a.speed=0
       const home=m.exit===m.back
-      // The place in the tram is empty for a frame if nobody is drawn here.
-      if(!done||home||m.exit)roll(a,stand,part,layout,d,bay,submit)
+      // `platform` draws whoever ends up there.
+      if(!done||home)roll(a,stand,part,layout,d,bay,submit)
       if(!done)return {}
       if(home)return {done,rider:{...person(a.id,a.yaw),wheels:a.wheels,door:d,from:m.back?m.previous?.from:bay}}
       if(m.exit){
@@ -362,8 +365,11 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
         // Wheels take a little longer than feet.
         const time=t.until===undefined||t.until>8
         if(place&&rider?.wheels){
-          const ride=rider.door===d?new Ride(wayOut(rider.wheels,place,side,z)):undefined
-          if(time&&ride&&clear(ride,part,side,bay)){
+          const {wheels}=rider
+          // Away along the platform on the side with room, and not far when others wait there.
+          const ride=time&&rider.door===d?[-1,1].flatMap(way=>[2.4,1.8].map(far=>new Ride(wayOut(wheels,place,side,z,way,far))))
+            .find(ride=>clear(ride,part,side,bay)):undefined
+          if(ride){
             lane.motion={frame:part,actor:rider,previous:rider,exit:true,path:[],bay,door:d,pos:{x:0,z},leg:0,committed:false,back:false,ride}
             lane.rider=undefined
           }else lane.served=bay
