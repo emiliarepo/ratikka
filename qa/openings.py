@@ -2,7 +2,8 @@
 import base64
 import sys
 from browser import ROOT, OUT, chromium, serve, hardware
-from stage import INIT, PAGE
+from graphics import kit
+from stage import INIT
 from facades import SETUP
 
 VIEWS = {
@@ -90,8 +91,7 @@ elif __name__ == '__main__':
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type=='error' else None)
-        p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p, url)
         print(hardware(p),flush=True)
         p.evaluate(INIT)
         p.evaluate(SETUP)
@@ -105,7 +105,7 @@ elif __name__ == '__main__':
                       for(let i=0;i<=hz/3;i++){
                         eye.position.copy(start)
                         eye.translateZ(-direction*(9*i/hz-1.5))
-                        display.render(scene,eye)
+                        graphics.draw(display,scene,eye)
                       }
                       eye.position.copy(start)
                       return display.domElement.toDataURL().split(',')[1]

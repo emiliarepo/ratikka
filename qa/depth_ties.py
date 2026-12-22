@@ -8,8 +8,18 @@ from PIL import Image
 from scipy.ndimage import label
 
 from browser import ROOT, OUT, chromium, serve, hardware
-from building_depth import VIEWS
-from stage import INIT, PAGE
+from graphics import kit
+from stage import INIT
+
+VIEWS = {
+    'clock': ([-104, 7, -69], [-202, 25, -108], 48),
+    'cathedral': ([315, 7.5, 50], [345, 32, -56], 49),
+    'city': ([-57, 57, 235], [-190, 31, -116], 41),
+    'square': ([457, 47, 314], [345, 43, -56], 24),
+    'mikonkatu': ([109, 55, 59], [2, 22, -58], 51),
+    'redi': ([2032, 43, -1856], [1765, 58, -1915], 61),
+    'harbour': ([400, 18, 445], [268, 14, 110], 48),
+}
 
 # Probe more than the default heading. A tie can vanish from a single frame
 # when the rasteriser rounds two nearly identical depth values differently.
@@ -39,7 +49,6 @@ CITY = {
 # draws. Only opaque, depth-writing materials change how equal depths resolve.
 PROBE = """async ([name, view, look, vehicle]) => {
   const {T, display, eye} = r
-  eye.near = .065
   let scene, car
   if (view) {
     scene = r.scene
@@ -105,13 +114,10 @@ PROBE = """async ([name, view, look, vehicle]) => {
       if (!m.transparent && m.depthTest && m.depthWrite && m.depthFunc === T.LessEqualDepth)
         materials.add(m)
   })
-  // Building surfaces copy this value in onBeforeRender.
-  const plaster = view && r.city.buildings?.plaster
-  if (plaster && plaster.depthFunc === T.LessEqualDepth) materials.add(plaster)
+  // A recording would keep the depth test that it was made with.
+  if (display.recorder) display.recorder.on = false
   function draw() {
-    display.render(scene,eye)
-    const gl = display.getContext()
-    if (gl.isContextLost() || gl.getError()) throw Error('WebGL draw failed')
+    graphics.draw(display,scene,eye)
     return display.domElement.toDataURL().split(',')[1]
   }
   try {
@@ -136,20 +142,15 @@ def measure(names, limit=None, cluster_limit=None):
         page = browser.new_page(viewport={'width': 880, 'height': 510})
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.route(url+'/kit', lambda route: route.fulfill(body=PAGE, content_type='text/html'))
-        page.goto(url+'/kit')
+        kit(page, url)
         print(hardware(page), flush=True)
         if any(name in CITY for name in names):
-            page.evaluate(INIT.replace('antialias:true', 'antialias:true,logarithmicDepthBuffer:true'))
+            page.evaluate(INIT)
         else:
             page.evaluate("""async()=>{
-              const T=await import('three')
-              const display=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,preserveDrawingBuffer:true})
-              display.setSize(innerWidth,innerHeight)
-              display.toneMapping=T.NeutralToneMapping
+              const T=await import('three'),display=await graphics.stand()
               window.r={T,display,eye:new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)}
             }""")
-        assert page.evaluate('r.display.capabilities.logarithmicDepthBuffer')
         for name in ['control', *names]:
             images = page.evaluate(PROBE, [name, CITY.get(name), CABS.get(name), FLEET.get(name)])
             normal, strict, repeat = [np.asarray(Image.open(BytesIO(base64.b64decode(data)))

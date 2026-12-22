@@ -2,6 +2,7 @@
 import gzip
 import json
 from browser import ROOT,serve,chromium,hardware
+from graphics import IMPORTS
 out=ROOT/'.local/captures/steps'
 out.mkdir(exist_ok=True,parents=True)
 city=ROOT/'web/city'
@@ -17,7 +18,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
   page=browser.new_page(viewport={'width':960,'height':540})
   errors=[]
   page.on('pageerror',lambda e: errors.append(str(e)))
-  page.route('**/duties.html',lambda r:r.fulfill(content_type='text/html',body='<style>body{margin:0}</style><script type=importmap>{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script><canvas></canvas>'))
+  page.route('**/duties.html',lambda r:r.fulfill(content_type='text/html',body='<style>body{margin:0}</style>'+IMPORTS+'<canvas></canvas>'))
   page.goto(url+'/duties.html')
   print(hardware(page),flush=True)
   page.evaluate("""async quality=>{
@@ -52,6 +53,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
      page.evaluate("""([eye,aim])=>{
       const {camera,display,scene}=s
       camera.position.fromArray(eye);camera.lookAt(...aim)
+      display.beginFrame()
       display.render(scene,camera)
      }""",[eye,aim])
      page.screenshot(path=out/f'{quality}-{name}.png')

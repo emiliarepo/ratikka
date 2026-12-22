@@ -50,8 +50,7 @@ def check(browser, url, branch, mode):
               const index=line==='M2'&&!direction?route.tapiola:0
               const end=line==='M2'&&direction?route.tapiola:route.stops.length-1
               j.start({mode,direction,index,time:36000,line})
-              const run=j.train.run,calls=[],gl=stage.display.getContext()
-              if(!(gl instanceof WebGL2RenderingContext))throw Error('WebGL 2 required')
+              const run=j.train.run,calls=[],gl=stage.gl
               function render(){
                 metro.render(stage.display,dt,false)
                 if(gl.isContextLost()||gl.getError())throw Error('WebGL error')
@@ -210,7 +209,7 @@ def audit(browser, url, output, candidate):
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){
         await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
         for(let i=0;i<5;i++)s.frame(1/hz,{})
-        if(a.game.key!==key||s.display.getContext().getError()||city.failed.size)throw Error('Line 12 '+key)
+        if(a.game.key!==key||s.gl.getError()||city.failed.size)throw Error('Line 12 '+key)
         controls.push([key,hz])
       }
       a.loading=false
@@ -244,7 +243,7 @@ def audit(browser, url, output, candidate):
                   }
                   metro.choose(view)
                   metro.render(stage.display,1/60,false)
-                  if(Math.abs(j.train.s-s)>.01||stage.city.failed.size||stage.display.getContext().getError())
+                  if(Math.abs(j.train.s-s)>.01||stage.city.failed.size||stage.gl.getError())
                     throw Error('Bridge '+mark+' '+[...stage.city.failed])
                   return stage.display.domElement.toDataURL('image/jpeg',.9)
                 }""", dict(direction=direction, view=view, mark=mark))

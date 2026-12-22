@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from qa.browser import ROOT, chromium
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
@@ -35,8 +36,7 @@ HASH = """async sliced=>{
       for(const k of Object.keys(attributes).sort())parts.push(k,attributes[k].array)
       if(index)parts.push('index',index.array)
       for(const m of [o.material].flat()){
-        parts.push([m.type,m.color?.getHex(),m.opacity,m.transparent,m.side,m.depthWrite,m.clipIntersection,m.customProgramCacheKey().slice(0,4000),
-          JSON.stringify(m.clippingPlanes)].join())
+        parts.push([m.type,m.color?.getHex(),m.opacity,m.transparent,m.side,m.depthWrite,await graphics.shader(s.display,s.scene,s.camera,o,m)].join())
         if(!m.map)continue
         paintPending?.(m.map)
         const image=m.map.image
@@ -118,6 +118,7 @@ def hashes(stage, web, sliced=False):
             return own.call(this,kind,kind==='2d'?{...options,willReadFrequently:true}:options)
           }''')
         expose_player(page)
+        install(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         page.locator('#load').wait_for(state='hidden')

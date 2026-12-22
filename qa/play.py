@@ -35,7 +35,7 @@ def exercise(browser, url, profile, seconds=0):
     def shot(name):
         page.wait_for_timeout(290)
         stats = state('''({mode:g.mode,key:g.key,view:g.view,seconds:g.clock,
-          calls:s.display.info.render.calls,triangles:s.display.info.render.triangles,
+          calls:s.display.info.render.drawCalls,triangles:s.display.info.render.triangles,
           position:g.pose,seat:g.seat,tiles:s.city.active.size,failed:s.city.failed.size,
           gl:s.gl.getError(),fonts:document.fonts.check('16px Manrope')&&document.fonts.check('16px Finlandica')})''')
         page.screenshot(path=out / (name+'.png'))

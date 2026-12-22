@@ -46,7 +46,7 @@ COLLECT = """()=>{
     domMiB:mib(pixels(document.querySelectorAll('canvas'))*4),
     meshMiB:mib(buffers),layers:Object.fromEntries(Object.entries(groups).filter(([,n])=>n>1e6)
        .sort((a,b)=>b[1]-a[1]).map(([k,b])=>[k,mib(b)])),
-    textures:n.textures,geometries:n.geometries,gl:s.gl.getError(),lost:s.gl.isContextLost()||window.loseCount>0}
+    textures:n.textures,geometries:n.geometries,gl:s.gl.getError(),lost:s.gl.isContextLost()}
 }"""
 
 
@@ -63,8 +63,7 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate, relo
     page.on('pageerror',lambda e: errors.append(str(e)))
     page.on('console',lambda msg: errors.append(msg.text) if msg.type=='error' else None)
     page.add_init_script("""
-       window.loseCount=0; window.documentKey=Math.random()
-       addEventListener('webglcontextlost',()=>window.loseCount++,true)
+       window.documentKey=Math.random()
     """)
     dev=page.context.new_cdp_session(page) if engine=='chromium' else None
     if reload_title:
@@ -148,7 +147,7 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate, relo
         # A real page reload runs the init script again, even if it ends up
         # on the very same URL. Keep the document identity outside the page.
         assert page.evaluate('window.documentKey')==first
-        assert page.evaluate('loseCount')==0
+        assert not page.evaluate('ratikka.stage.gl.isContextLost()')
         assert not errors,errors[:5]
     finally:
         (out/'stats.json').write_text(json.dumps({'samples':samples,'errors':errors},indent=2))

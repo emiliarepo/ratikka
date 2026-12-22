@@ -1,6 +1,7 @@
 """Repeatable X34 views in the streaming city. No frame timing."""
 from browser import ROOT, OUT, chromium, serve, hardware
-from stage import INIT, PAGE
+from graphics import kit
+from stage import INIT
 import sys
 
 # Route, centre station or stop name, camera, hour, traffic tier, simulation Hz.
@@ -119,7 +120,6 @@ SETUP = """async()=>{
       else cast(0)
     }
     await capture([eye.position.toArray(),target.toArray(),fov,hour,'summer','clear'])
-    if(display.getContext().getError())throw Error('WebGL error')
     const result={s,boarded,left,seated:fleet.passengers.length,night:r.ctx.night,bend:route.pose(s).curvature}
     if(tier==='high'&&stop){
       if(!boarded||!left)throw Error('Missing exchange '+JSON.stringify(result))
@@ -146,12 +146,9 @@ SETUP = """async()=>{
         if(!(camera.position.distanceTo(target.position)<.001))throw Error('Aisle')
       }
     }
-    const gl=display.getContext()
     const sample=()=>{
-      display.render(scene,eye)
-      const pixels=new Uint8Array(innerWidth*innerHeight*4)
-      gl.readPixels(0,0,innerWidth,innerHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-      return pixels
+      graphics.draw(display,scene,eye)
+      return graphics.pixels(display)
     }
     function changed(a,b){
       let count=0
@@ -194,7 +191,7 @@ SETUP = """async()=>{
         for(let j=1;j<=rate;j++){
           pose(s+speed*j/rate,1+j/rate,r.ctx.night)
           cast(j/rate)
-          display.render(scene,eye)
+          graphics.draw(display,scene,eye)
         }
         last.push(sample())
       }
@@ -215,8 +212,7 @@ def main():
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        p.route(url+'/kit', lambda route: route.fulfill(body=PAGE, content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p, url)
         print(hardware(p), flush=True)
         p.evaluate(INIT)
         p.evaluate(SETUP)

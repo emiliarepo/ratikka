@@ -1,10 +1,7 @@
 """Render authored scene components together on an otherwise empty test stage."""
 from browser import ROOT, OUT, chromium, serve, hardware
+from graphics import kit
 
-PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
-<style>body{margin:0}</style>
-<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
-<body></body>"""
 with serve(ROOT/'web') as url,chromium() as browser:
     out=OUT/'kit'
     out.mkdir(exist_ok=True,parents=True)
@@ -12,8 +9,7 @@ with serve(ROOT/'web') as url,chromium() as browser:
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     p.on('console',lambda m: errors.append(m.text) if m.type=='error' else None)
-    p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-    p.goto(url+'/kit')
+    kit(p, url)
     print(hardware(p))
     print(p.evaluate("""async()=>{
         const T=await import('three')
@@ -22,10 +18,8 @@ with serve(ROOT/'web') as url,chromium() as browser:
         const {createFlora}=await import('./town/flora/index.js')
         const {createZoo}=await import('./town/landmarks/zoo/index.js')
         const scene=new T.Scene(),eye=new T.PerspectiveCamera(49,innerWidth/innerHeight,.03,800)
-        const display=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
-        display.setSize(innerWidth,innerHeight)
-        document.body.append(display.domElement)
-        display.shadowMap.enabled=true
+        const display=await graphics.stand()
+        display.adopt(eye)
         scene.background=new T.Color(0xbddce9)
         scene.fog=new T.FogExp2(0xe1e7eb,.009)
         const sun=new T.DirectionalLight(0xffe6c6,2.4)
@@ -82,10 +76,10 @@ with serve(ROOT/'web') as url,chromium() as browser:
           eye.lookAt(...b)
           eye.fov=fov;eye.updateProjectionMatrix()
           t.update({doors:1,doorSide:-1})
-          display.render(scene,eye)
+          graphics.draw(display,scene,eye)
         }
         window.pose([-6,2.25,-22],[-1.4,1.65,-9],46)
-        return {doors:leaves.map(x=>x.length),calls:display.info.render.calls,triangles:display.info.render.triangles}
+        return {doors:leaves.map(x=>x.length),...graphics.counts(display)}
     }"""))
     p.screenshot(path=out/'vehicle.png')
     p.evaluate('pose([-4.9,1.92,-10.4],[.4,1.52,-10.0],54)')

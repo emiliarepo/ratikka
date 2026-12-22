@@ -3,36 +3,11 @@ import argparse
 import json
 from pathlib import Path
 from browser import ROOT, OUT, serve, sync_playwright
+from graphics import COUNT_BYTES
 from memory import COLLECT
 from stage import station
 
-# Count actual GL buffer storage requested and explicitly deleted. Weak keys
-# avoid retaining objects. A GC-only release cannot be distinguished from a leak.
-METER = """()=>{
-  window.documentKey=Math.random()
-  window.loseCount=0
-  addEventListener('webglcontextlost',()=>loseCount++,true)
-  const sizes=new WeakMap(),p=WebGL2RenderingContext.prototype
-  const allocate=p.bufferData,remove=p.deleteBuffer
-  const totals=window.bufferTotals={bytes:0,count:0}
-  p.bufferData=function(target,...args){
-    allocate.call(this,target,...args)
-    if(target!==this.ARRAY_BUFFER&&target!==this.ELEMENT_ARRAY_BUFFER)return
-    const handle=this.getParameter(target===this.ARRAY_BUFFER?this.ARRAY_BUFFER_BINDING:this.ELEMENT_ARRAY_BUFFER_BINDING)
-    const bytes=this.getBufferParameter(target,this.BUFFER_SIZE)
-    totals.bytes+=bytes-(sizes.get(handle)??0)
-    if(!sizes.has(handle))totals.count++
-    sizes.set(handle,bytes)
-  }
-  p.deleteBuffer=function(handle){
-    if(sizes.has(handle)){
-      totals.count--
-      totals.bytes-=sizes.get(handle)
-      sizes.delete(handle)
-    }
-    remove.call(this,handle)
-  }
-}"""
+METER = '()=>{window.documentKey=Math.random()}'
 
 # Only observe resources privately owned by these models. The seven Sm5s
 # share geometry, and some material maps have many users.
@@ -73,7 +48,7 @@ INSPECT = """({watch,weak})=>{
   return {centralBuffers:[...buffers].reduce((n,b)=>n+b.byteLength,0),
     centralPixels:maps.reduce((n,[x,y])=>n+x*y,0),maps,faces,
     trains:t.stock.map(({pad,sm5})=>[pad.track,sm5.group.name]),detail:groups.length,
-    glBuffers:{...bufferTotals},pending:window.pendingDisposal,
+    graphicsBytes:{total:graphicsBytes.log.total,held:graphicsBytes.held.size},pending:window.pendingDisposal,
     stock:s.fleet.player.stock,number:s.fleet.player.fleetNumber,
     fleet:s.fleet.group.children.length,pooled:[...s.fleet.pool.values()].flat().length,
     controlled:g.controlled,documentKey}
@@ -86,6 +61,7 @@ def exercise(page,url,out,baseline,engine):
     page.on('console',lambda msg: errors.append(msg.text) if msg.type=='error' else None)
     page.on('crash',lambda _: errors.append('crash'))
     page.add_init_script('('+METER+')()')
+    page.add_init_script('('+COUNT_BYTES+')()')
     page.goto(url+'/?qa',wait_until='domcontentloaded')
     page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
     document=page.evaluate('documentKey')
@@ -96,7 +72,7 @@ def exercise(page,url,out,baseline,engine):
         data=page.evaluate(COLLECT)
         data.update(page.evaluate(INSPECT,dict(watch=near,weak=near and collector is not None)),event=label)
         samples.append(data)
-        print(label,data['s'],data['canvasMiB'],data['meshMiB'],data['glBuffers'],data['pending'],flush=True)
+        print(label,data['s'],data['canvasMiB'],data['meshMiB'],data['graphicsBytes'],data['pending'],flush=True)
         assert not errors and not data['failed'] and not data['gl'] and not data['lost'], errors[:3]
         assert data['documentKey']==document
         assert data['fleet']==data['pooled']+2

@@ -3,6 +3,7 @@ import json
 import sys
 
 from qa.browser import chromium, serve
+from qa.graphics import install
 
 
 # Compare packed RGBA pixels in the browser so only counts cross Playwright.
@@ -17,17 +18,12 @@ COMPARE = """async () => {
 
 SHADOWS = COMPARE + """
   const app = window.ratikka, stage = app.stage
-  const {display, optics, game} = stage, gl = display.getContext()
+  const {display, optics, game} = stage
   app.loading = true
   Object.assign(app.settings, {quality:2, shadows:true, resolution:1, reduced:false,
     optics:true, reflections:false, season:'summer', weather:'clear'})
   stage.resize()
-  function capture() {
-    const w=gl.drawingBufferWidth, h=gl.drawingBufferHeight
-    const pixels=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-    return new Uint32Array(pixels.buffer)
-  }
+  const capture=()=>new Uint32Array(graphics.pixels(display).buffer)
   const results=[]
   async function sample(key,view,hz) {
     const rear=key==='rear'
@@ -42,10 +38,10 @@ SHADOWS = COMPARE + """
     for(let i=0;i<8;i++) stage.frame(1/hz,{})
     function compare() {
       const actual=capture()
-      shadow.autoUpdate=true
-      optics.render(stage.ctx,2)
+      const draw=()=>{display.beginFrame();shadow.autoUpdate=true;optics.render(stage.ctx,2)}
+      draw()
       const fresh=capture()
-      optics.render(stage.ctx,2)
+      draw()
       return {delta:changed(actual,fresh), repeat:changed(fresh,capture())}
     }
     const frames=[]
@@ -54,9 +50,9 @@ SHADOWS = COMPARE + """
       frames.push(compare())
     }
     // Hold the previous caster pose for one frame to reproduce stale shadows.
-    const render=shadow.render
-    shadow.render=()=>{}
-    try { stage.frame(1/hz,{}) } finally { shadow.render=render }
+    const pace=rest=>Object.defineProperty(shadow,'autoUpdate',{configurable:true,enumerable:true,...rest})
+    pace({get:()=>false,set(){}})
+    try { stage.frame(1/hz,{}) } finally { pace({value:true,writable:true}) }
     const stale=compare()
     results.push({key,view,hz,moved:game.train.s-start,stale:stale.delta,
       repeat:Math.max(stale.repeat,...frames.map(f=>f.repeat)),
@@ -127,6 +123,7 @@ def run(web):
         page = browser.new_page(viewport={"width": 960, "height": 540})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        install(page)
         page.goto(url + "/?qa&line=12", wait_until="domcontentloaded")
         page.wait_for_function("window.ratikka?.stage && !ratikka.loading")
         atlas = check_map(page)

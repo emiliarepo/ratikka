@@ -9,6 +9,7 @@ import numpy as np
 
 from PIL import Image, ImageDraw
 from browser import ROOT, OUT, chromium, serve
+from graphics import install
 
 CAST = 'regatta studio reeds cello harvest yarn podium dragon heifer'.split()
 SITES = {
@@ -69,19 +70,15 @@ TAKE = """async ([name,site,key,view,hz])=>{
     }
   }
   for(let i=0;i<hz/15;i++)s.frame(1/hz,{})
-  const gl=s.gl
-  const read=()=>{
-    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,b=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b)
-    return b
-  }
   const pixels=s.display.domElement.toDataURL().split(',')[1]
   function difference(group){
-    const a=read()
+    const a=graphics.pixels(s.display)
     group.visible=false
+    s.display.beginFrame()
     s.optics.render(s.ctx,settings.quality)
     group.visible=true
-    const b=read()
+    const b=graphics.pixels(s.display)
+    s.display.beginFrame()
     s.optics.render(s.ctx,settings.quality)
     let count=0
     for(let i=0;i<a.length;i+=4)
@@ -89,7 +86,7 @@ TAKE = """async ([name,site,key,view,hz])=>{
     return count
   }
   const landmark=difference(s.city.jokeri.group),cast=difference(s.hetki.group)
-  if(gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
+  if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
   return {pixels,landmark,cast,eye:s.camera.position.toArray()}
 }"""
 
@@ -155,6 +152,7 @@ def main():
     with serve(ROOT/'web') as url, chromium() as client:
         for quality in (0, 2):
             page = client.new_page(viewport=dict(width=640, height=360), is_mobile=not quality, has_touch=not quality)
+            install(page)
             page.goto(url+'/?qa')
             page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
             assert page.evaluate('window.__ratikkaSmoke').startswith('PASS')

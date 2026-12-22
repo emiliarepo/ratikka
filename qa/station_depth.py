@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from browser import ROOT, OUT, chromium, hardware, serve
-from stage import PAGE
+from graphics import kit
 
 
 PROBE = """async ([stations,quality])=>{
@@ -18,11 +18,10 @@ PROBE = """async ([stations,quality])=>{
   const {stationFrame,platformFor}=await import('/stations/parts/platforms/frame.js')
   const {createKalasatama}=await import('/stations/metro/kalasatama/index.js')
   const {createKulosaari}=await import('/stations/metro/kulosaari/index.js')
-  const renderer=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,preserveDrawingBuffer:true})
-  renderer.toneMapping=T.NeutralToneMapping
-  renderer.setSize(960,540)
-  renderer.setClearColor(0x101217)
-  document.body.replaceChildren(renderer.domElement)
+  document.body.replaceChildren()
+  const display=await graphics.stand(960,540)
+  // A recording would keep the depth test that it was made with.
+  if(display.recorder)display.recorder.on=false
   const camera=new T.PerspectiveCamera(60,16/9,.065,8000)
   const halls=createStations(stations,quality)
   // The tiled floor and the island roof each cover the entire hall.
@@ -43,6 +42,7 @@ PROBE = """async ([stations,quality])=>{
     }
   }
   const scene=new T.Scene()
+  scene.background=new T.Color(0x101217)
   scene.add(halls.group)
   for(const s of stations){
     if(s.platforms)scene.add(createKalasatama(quality).group)
@@ -55,10 +55,8 @@ PROBE = """async ([stations,quality])=>{
   })
   function draw(depth){
     for(const material of opaque)material.depthFunc=depth
-    renderer.render(scene,camera)
-    const gl=renderer.getContext()
-    if(gl.isContextLost() || gl.getError())throw Error('WebGL draw failed')
-    return renderer.domElement.toDataURL().split(',')[1]
+    graphics.draw(display,scene,camera)
+    return display.domElement.toDataURL().split(',')[1]
   }
   return ([i,side,view,hz,time=1])=>{
     const station=platformFor(stations[i],side===1?0:1)
@@ -89,8 +87,7 @@ def measure(out, only, moving, oblique, limit):
     with serve(ROOT/'web') as url, chromium() as client:
         for quality in ('light', 'high'):
             page = client.new_page(viewport=dict(width=960, height=540))
-            page.route(url+'/kit', lambda route: route.fulfill(content_type='text/html', body=PAGE))
-            page.goto(url+'/kit')
+            kit(page, url)
             print(hardware(page)['renderer'], flush=True)
             probe = page.evaluate_handle(PROBE, [data['stations'], quality])
             for i, station in enumerate(data['stations']):

@@ -1,5 +1,6 @@
-"""Render the production M300 module in an isolated WebGL 2 scene."""
+"""Render the production M300 module alone, with the renderer of the game."""
 from browser import ROOT, OUT, chromium, serve
+from graphics import kit
 from pathlib import Path
 import subprocess
 import tempfile
@@ -18,10 +19,7 @@ def main():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        page.route(url + "/fixture", lambda route: route.fulfill(content_type="text/html", body="""
-            <style>body{margin:0}</style><link rel="icon" href="data:,">
-            <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/webgpu":"/vendor/build/three.webgpu.js","three/tsl":"/vendor/build/three.tsl.js"}}</script>"""))
-        page.goto(url + "/fixture")
+        kit(page, url)
         page.add_script_tag(type="module", content=script)
         page.wait_for_function("typeof window.renderM300 === 'function'")
         for scene in ["day", "tunnel"]:
