@@ -57,7 +57,7 @@ export const kokko:Scene={
       hearth(base,undefined,0,y,0)
       if(lit){const f=1+.18*Math.sin(clock*13)+.1*Math.sin(clock*29);flame(base,undefined,0,y+.05,0,0,0,0,1,f,1)
         // From above the stones, or they would keep it all to themselves.
-        light(0,y+1.8,0,7.5,(17+11*(f-1))*(1-.55*beat(s,18.4,99,1.2)),[1,.62,.24])}
+        light(0,y+2.5,0,8,(27+18*(f-1))*(1-.55*beat(s,18.4,99,1.2)),[1,.62,.24])}
       else if(s<24)for(let i=0;i<5;i++){
         const f=mod(clock*.5+i/5,1),k=(.4+f)*(1-Math.max(0,s-21)/3)
         if(k>0)puff(base,undefined,.06*Math.sin(clock*2+i),y+.1+f*.9,0,0,0,0,k,k,k)
