@@ -105,9 +105,12 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
         #endif
       `)
       // Zero alpha marks foliage for the lamp pass. Nothing blends with it.
+      // Drawn straight to the canvas, it would let the page show through.
       .replace('#include <opaque_fragment>',`
         #include <opaque_fragment>
-        gl_FragColor.a = 0.;
+        #ifndef TONE_MAPPING
+          gl_FragColor.a = 0.;
+        #endif
       `)
       .replace('#include <normal_fragment_begin>',
         ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;',''))

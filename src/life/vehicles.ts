@@ -164,7 +164,77 @@ function vehicle(part:Part,index:number) {
   }
 }
 
+// A municipal snow tractor, about as long as a car: a tall glass cab on small
+// wheels, an angled blade in front, a brush behind and a beacon on top.
+function snowplough(part:Part){
+  const orange=0xf08a24,r=.43,axles=[-1.0,1.05]
+  const body=part(2,({box,rod,ball})=>{
+    box(charcoal,0,.6,.05,.95,.3,3.3)
+    box(orange,0,.98,1.02,1.32,.62,1.35)
+    box(0xc96f16,0,1.31,1.02,1.16,.08,1.2)
+    for(let i=0;i<4;i++)box(charcoal,0,.8+i*.12,1.71,.9,.05,.03)
+    box(orange,0,.82,-.72,1.36,.36,1.3)
+    box(orange,0,2.27,-.42,1.4,.13,1.5)
+    for(const s of sides){
+      for(const [z,Z] of [[-1.28,-1.02],[.3,.28]])rod(charcoal,new V(s*.63,.98,z),new V(s*.61,2.22,Z),.035)
+      box(charcoal,s*.78,1.75,-1.12,.12,.3,.06)
+      for(const axle of axles)box(charcoal,s*.76,.93,axle,.3,.06,.98)
+    }
+    // The driver, wrapped up well, and a flask on the dashboard.
+    ball(0x2f5fa8,0,1.33,-.1,.25,.33,.19)
+    ball(0xb98a6c,0,1.77,-.12,.1,.13,.11)
+    ball(0xc23b32,0,1.87,-.1,.115,.08,.125)
+    box(silver,.38,1.13,-.95,.07,.19,.07)
+  },'paint')
+  const glass=part(2,({box})=>{
+    box(white,0,1.6,-1.16,1.2,1.1,.03,.2)
+    for(const s of sides)box(white,s*.63,1.6,-.4,.03,1.1,1.4)
+    box(white,0,1.6,.29,1.2,1.1,.03)
+  },'glass')
+  const blade=part(2,({box,rod})=>{
+    for(const [y,z,a] of [[.17,-.1,.5],[.4,.02,.1],[.64,-.03,-.4]] as const)box(0xf4c21f,0,y,z,2,.27,.05,a)
+    box(charcoal,0,.05,-.16,2,.09,.05,.4)
+    for(const s of sides){
+      rod(0xe5482d,new V(s*.95,.68,-.1),new V(s*.95,1.3,-.06),.018)
+      rod(charcoal,new V(s*.3,.42,.04),new V(s*.3,.5,.55),.045)
+    }
+  },'paint')
+  const brush=part(2,({rod,tube})=>{
+    rod(0x2f5fa8,new V(-.95,0,0),new V(.95,0,0),.25,.25,12)
+    for(let i=0;i<8;i++)tube(0x9bb7dd,-.88+i*.25,0,0,.25,.025,10)
+  })
+  const lamp=part(10,({box})=>box(white,0,0,0,1,1,1),'lamp')
+  return (base:THREE.Matrix4,angle:number,braking:boolean|undefined,night:number,time:number,wheel:Instance)=>{
+    body(base)
+    glass(base,0x577483)
+    blade(base,white,0,.02,-1.98,0,.4)
+    brush(base,white,0,.27,2.02,-angle*3,.25)
+    lamp(base,Math.sin(time*7.5)>.1?0xffb02a:0x7a4a10,0,2.43,-.3,0,0,0,.2,.2,.2)
+    for(const s of sides){
+      lamp(base,night>.34?0xfff6d5:0xe3edf1,s*.5,1.05,-1.39,0,0,0,.2,.13,.03)
+      lamp(base,braking?0xff301e:night>.34?0xd92018:0x8f171b,s*.56,1.15,1.71,0,0,0,.14,.12,.03)
+      for(const axle of axles)wheel(base,white,s*.74,r,axle,-angle/r,s<0?pi:0,0,r,r,r)
+    }
+  }
+}
+
+/** A night's snow over a parked car, with only the smallest hole scraped to see through. */
+function blanket(part:Part){
+  const [w,l,,,,belt,roof,f,F,b,B]=specs[0],top=w-.189
+  return part(1,({add,ball,box})=>{
+    add(shell([[belt-.09,w-.01,f-.13,b+.1],[belt+.09,w-.04,f-.08,b+.09],[roof-.06,top+.09,F-.09,B+.12],[roof+.1,top+.03,F-.02,B+.05],[roof+.17,top-.2,F+.25,B-.25]],.2))
+    ball(white,0,belt-.03,(f-l)/2+.03,w*.86,.11,(l+f)/2+.16)
+    ball(0xf6f8fb,-.25,roof+.15,.5,.42,.09,.6)
+    ball(white,.2,roof+.14,.1,.4,.1,.5)
+    ball(white,0,belt-.02,(b+l)/2-.02,w*.8,.1,(l-b)/2+.1)
+    // Left, where the driver sits.
+    box(0x27323b,-w*.42,(belt+roof)/2+.02,(f+F)/2-.115,.3,.17,.02,-.98)
+  })
+}
+
 export function vehicles(part:Part) {
+  let snow:ReturnType<typeof blanket>|undefined
+  let plough:ReturnType<typeof snowplough>|undefined
   const wheel=part(240,({rod,tube,box})=>{
     const disk=(color:number,x:number,r:number)=>rod(color,new V(x-.057,0,0),new V(x,0,0),r,r,14)
     tube(rubber,0,0,0,.823,.177,18)
@@ -179,10 +249,13 @@ export function vehicles(part:Part) {
     disk(charcoal,.275,.093)
   },'paint')
   const models=specs.map((_,i)=>vehicle(part,i))
-  return ({id,x,y,z,yaw,pitch,braking,type}:StreetVehicle,distance:number,night:number)=>{
+  return ({id,x,y,z,yaw,pitch,braking,type,plough:clears,snowed}:StreetVehicle,distance:number,night:number,time=0)=>{
     const a=seed(id+311)
     const model=models[type==='bus'?4:type==='van'?3:(a>>>9)%3]
-    const flat=transform(null,x,y,z,0,yaw)
-    model(pitch?transform(flat,0,0,0,pitch):flat,a,distance,braking,night,wheel)
+    const flat=transform(null,x,y,z,0,yaw),base=pitch?transform(flat,0,0,0,pitch):flat
+    if(clears)return (plough??=snowplough(part))(base,distance,braking,night,time,wheel)
+    // The blanket is cut for the hatchback.
+    if(snowed)(snow??=blanket(part))(base)
+    model(base,a,distance,braking,night,wheel)
   }
 }
