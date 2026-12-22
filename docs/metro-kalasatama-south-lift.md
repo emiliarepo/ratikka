@@ -1,9 +1,6 @@
 # Kalasatama A: separate south lift to H0027
 
-Private loopback only. The exact existing 16-station archive and
-`?qa&kalasatama-street-a&kalasatama-south-lift` are required. The north
-lift still uses its own switch. Neither car adds an entrance or authorizes
-exterior B, REDI C/D, or the old raised gallery.
+Neither car adds an entrance or authorizes exterior B, REDI C/D, or the old raised gallery.
 
 The [HSL indoor routing edit](https://www.openstreetmap.org/changeset/192127616)
 and 12 December frozen OSM extract identify a distinct south lift

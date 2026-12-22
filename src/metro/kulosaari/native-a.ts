@@ -20,15 +20,6 @@ export const kuloTiles={
 } as const
 const pathsHash='4d35b6e8b6aa869c3782c155f6db3dbb1e8dc3012f0245c6add3669900feb9e1'
 const trafficHash='69341ed468368c7f9f218dbb855dbd7b8e763c19931611a18a04bc5b5da9ced0'
-export function kulosaariStudyRequested({hostname,search}:Pick<Location,'hostname'|'search'>){
-  const names=new URLSearchParams(search)
-  return ['localhost','127.0.0.1','[::1]'].includes(hostname)&&names.has('qa')&&names.has('kulosaari-native-a')
-}
-export function fitKulosaariPrivate(data:MetroData|undefined,release:MetroReleaseFiles|undefined,
-                                    location:Pick<Location,'hostname'|'search'>){
-  if(!data||!release||!kulosaariStudyRequested(location))return
-  return hasExactKulosaariSource(data,release)?gradePrototype(data):undefined
-}
 function hasExactKulosaariSource(data:MetroData,release:MetroReleaseFiles){
   const pair=nativeStreetPair(data)
   return !!pair&&pair.appSource===release.appSource&&pair.revision===release.revision&&

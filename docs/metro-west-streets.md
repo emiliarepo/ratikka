@@ -25,9 +25,6 @@ npm run build
 for pack in kulosaari lauttasaari koivusaari; do
   METRO_FILE=.local/metro-$pack/metro.rc node --test tests/metro-entrances.test.mjs tests/metro-map.test.mjs
 done
-.venv/bin/python qa/metro_west_streets.py
 ```
-
-The [headless replay](../qa/metro_west_streets.py) starts the street client with each exit point, checks the entry prompt, walks six seconds, turns and walks back. Each step must land on open paving. The nine- and ten-stop packs passed at both quality settings. The 15 Hz run starts at noon and the 60 Hz run at 22:30. Each walk covered 10.49 m outward and returned within 4 cm. The rates are simulation steps. The replay excludes underground travel.
 
 The 960 × 540 captures under `.local/captures/metro-west-streets/<pack>/<quality>/` show the exit, the view back and a frontal view seven metres from each sign. Line 12 cab captures use the 100 m mark at noon in both directions. Each camera pose matched across rates.

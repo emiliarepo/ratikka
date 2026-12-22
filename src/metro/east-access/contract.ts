@@ -33,11 +33,6 @@ const expected=[
 ] as const
 const pos=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.025
 export function eastAccess(data:object|undefined){return data&&issued.get(data)}
-export function eastSessionSlot(data:MetroData|undefined){
-  const east=eastAccess(data)
-  return east?'session-east-trunk':data?.tapiolaCabPractice?'session-tapiola-cab-practice':
-    data?.experimental?'session-tapiola-preview':'session'
-}
 export function verifyEastInventory(data:MetroData,routes:readonly AccessRoute[]):readonly AccessRoute[]{
   if(data.stations.map(s=>s.id).join()!==ordinal.join()||data.directions.length!==2)
     throw Error('Wrong eastern corridor inventory')

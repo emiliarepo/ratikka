@@ -7,8 +7,7 @@ import {gunzipSync} from 'node:zlib'
 import {Mesh,MeshLambertMaterial,Raycaster,Vector3,type Intersection} from 'three'
 import {Ground,hydrate,localSurface} from '../web/core/spatial.js'
 import {terrainKit} from '../web/view/terrain.js'
-import {siiliAReviewed} from '../web/metro/siilitie/a-dispatch.js'
-import {privateSiiliBCabinTerrain,siiliBCabinFloorPrism as q,siiliBCabinHidesTerrain as hidden,
+import {siiliBCabinFloorPrism as q,siiliBCabinHidesTerrain as hidden,
   siiliBCabinTerrainFragment as fragment} from '../web/metro/siilitie/b-floor-cut.js'
 import {createSiiliLiftView,siiliLiftViewFootprint} from '../web/metro/siilitie/lift-view.js'
 import {siiliLiftCar} from '../web/metro/siilitie/lift.js'
@@ -16,8 +15,9 @@ import {siiliMainBank,siiliStudyLevels as levels,siiliThresholds,siiliWorld} fro
 import {siiliTerrainTile} from '../web/metro/siilitie/surface.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
-const dir=process.env.SIILI_CITY,sha=(a:Buffer)=>createHash('sha256').update(a).digest('hex'),pool=siiliAReviewed
-const query='?qa&siilitie-b-same-world'
+const dir=process.env.SIILI_CITY,sha=(a:Buffer)=>createHash('sha256').update(a).digest('hex'),pool={
+  release:'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7',
+  metro:'abf4c2ba56e5ff651af7ebf65b68fa2bc95e5d7afa034bb98fe7b467d196fafa'}
 const locate=(x:number,z:number,y:number=levels.b):Point=>siiliWorld([x,y,z])
 const c=siiliLiftCar
 const bounds={start:q.start,end:q.end,left:q.left,right:q.right}
@@ -25,12 +25,6 @@ const bounds={start:q.start,end:q.end,left:q.left,right:q.right}
 test('A strict private B-only fragment follows the physical shaft on one near tile, outside no terrain changes',()=>{
   assert.deepEqual(bounds,{start:siiliLiftViewFootprint.start,end:siiliLiftViewFootprint.end,
     left:siiliLiftViewFootprint.left,right:siiliLiftViewFootprint.right})
-  assert.equal(privateSiiliBCabinTerrain(pool.release,pool.metro,'127.0.0.1',query),fragment)
-  assert.equal(privateSiiliBCabinTerrain(pool.release,pool.metro,'localhost','?qa&siilitie-a-same-world'),undefined)
-  assert.equal(privateSiiliBCabinTerrain(pool.release,pool.metro,'localhost',query+'&siilitie-a-same-world'),undefined)
-  assert.equal(privateSiiliBCabinTerrain(pool.release,pool.metro,'ratikka.emiliarepo.dev',query),undefined)
-  assert.equal(privateSiiliBCabinTerrain(pool.metro,pool.metro,'localhost',query),undefined)
-  assert.equal(privateSiiliBCabinTerrain(pool.release,pool.release,'localhost',query),undefined)
   assert.ok(hidden(locate(c.x,c.z,6.18)))
   assert.match(fragment(28*192,-21*192,192),/if\(worldPos\.y>5\.970000000&&worldPos\.y<6\.240000000.*\)discard/)
   for(const [x,z] of [[28,-22],[28,-20],[27,-21],[29,-21]])assert.equal(fragment(x*192,z*192,192),'')

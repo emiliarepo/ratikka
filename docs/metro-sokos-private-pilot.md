@@ -30,22 +30,6 @@ No city archive or live bucket has been updated.
 
 ## Reproduce
 
-Use the exact 16-station private city fixture plus locally built JS.
-Its release digest is
-`94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7`.
-Open on loopback with `?qa&central-street&central-kaivotalo&central-tram-island&central-sokos&koivusaari-street`.
-The underlying fixture is explicitly not publishable.
-
-```sh
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --sokos --joint \
-  --door n1110731829 --waypoints qa/central-sokos-e-waypoints.json \
-  --require-depth --require-state --width 1320
-python qa/metro_street_threshold.py "$LOCAL_ORIGIN" --preview --sokos --joint \
-  --door n664317439 --waypoints qa/central-sokos-s-waypoints.json \
-  --require-depth --require-state --width 1320 --width 390
-python qa/metro_shared_station_scope.py "$LOCAL_ORIGIN" --sokos
-```
-
 Chromium keyboard checks completed 35 milestones per full round trip
 from each measured street plane to the −22 m platform and out. Maximum
 position step crossing a street seam was under 3.67 cm, with no change

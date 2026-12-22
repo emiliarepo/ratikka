@@ -209,7 +209,7 @@ node --test --test-name-pattern="M1 passenger" tests/metro-finnoo-west.test.mjs
 
 ## Kivenlahti loopback ride
 
-Run `python -m qa.metro_matinkyla --local PATH_TO_LOCAL --matinkyla /tmp/matinkyla21.json --kivenlahti /tmp/kivenlahti21.json` against the archived geometry20 directory under PATH_TO_LOCAL. Only the verified Kivenlahti extension on loopback with `?qa&west=kivenlahti` mounts the west room. A, B and C stop at closed doors. The archive has no Finnoo street continuation.
+Run `python -m qa.metro_matinkyla --local PATH_TO_LOCAL --matinkyla /tmp/matinkyla21.json --kivenlahti /tmp/kivenlahti21.json` against the archived geometry20 directory under PATH_TO_LOCAL. A, B and C stop at closed doors. The archive has no Finnoo street continuation.
 
 Choose Monday at noon, M1 from Matinkylä toward Kivenlahti. Step off at Finnoo and use the north opening in the west screen. Ride the first common lift from M to V, turn north and follow the floor stripe to the four C lifts. Ride to C and check the closed entrance hint. Call a different car to C, descend to V, walk back and call the other common lift to V. Ride to M and return to an open westbound train door.
 

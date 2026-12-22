@@ -1,8 +1,5 @@
-import type {Scene} from 'three'
-import type {MetroData} from '../data.js'
 import {createRuoholahtiStreet,ruoholahtiStreetStation} from '../west/ruoholahti-street.js'
 import {centralAreaFamily,centralAreaLeaf} from './native-central-area.js'
-import type {StreetPortals} from './street-portal.js'
 
 const role='ruoholahti-depth',station=ruoholahtiStreetStation
 // A and B are the two genuine leaves of the existing western ticket hall.
@@ -21,9 +18,3 @@ export const ruoholahtiWestPublic=centralAreaFamily('ruoholahti-west-a-b',role,[
     if(a&&b&&a.group===b.group&&a.contact===b.contact&&a.contact.interaction&&
       a.contact.advanceSupport&&a.additionalStationRoomCuts)return a
   })
-
-export function nativeRuoholahtiFrame(registry:StreetPortals|undefined,scene:Scene,data:MetroData,walking:boolean,stationId:string){
-  if(!registry||!walking||stationId!==station)return false
-  const doors=registry.componentsAt(station)
-  return doors.length===1&&ruoholahtiWestPublic.mounted(registry,scene,data,doors[0])
-}

@@ -123,16 +123,7 @@ not the total number of rendered portals.
 
 ## Recheck
 
-After building, run `node --test tests/metro-west.test.mjs tests/metro-save.test.mjs`.
-This includes mesh rays and collision checks for both detail levels with a
-minimal packed fixture. Set `METRO_FILE` for the packed passage and journey tests.
-For Ruoholahti also run `python qa/metro_harbour.py` with the full city fixture.
-It enters from both streets, crosses the shared hall in both directions and
-checks both approaches to the platform at 15/60 Hz and two graphics tiers.
-Check the station list in that file first: an eight-stop pack beginning at
-Ruoholahti cannot serve Koivusaari or Lauttasaari. The full five-door visual
-pass uses the ten-stop Koivusaari–Kulosaari fixture. A client change alone
-does not replace the deployed pack.
+After building, run `node --test tests/metro-west.test.mjs tests/metro-save.test.mjs`. This includes mesh rays and collision checks for both detail levels with a minimal packed fixture. Set `METRO_FILE` for the packed passage and journey tests. It enters from both streets, crosses the shared hall in both directions and checks both approaches to the platform at 15/60 Hz and two graphics tiers. Check the station list in that file first: an eight-stop pack beginning at Ruoholahti cannot serve Koivusaari or Lauttasaari. The full five-door visual pass uses the ten-stop Koivusaari–Kulosaari fixture. A client change alone does not replace the deployed pack.
 
 For matched captures use a 1280 × 720 game viewport, midday, summer, clouds,
 66° field of view. Walk in from the street; compare from the first metre of

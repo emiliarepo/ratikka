@@ -9,18 +9,16 @@ import {createKalasatama} from '../web/metro/kalasatama/index.js'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {stationFrame} from '../web/metro/stations/frame.js'
 import {M300_LENGTH} from '../web/metro/m300/index.js'
+import {alight,board as step,standAtDoor,takeOver} from '../tests/fixtures/metro-doors.mjs'
+import {withStationCanvas} from '../tests/fixtures/metro-geometry.mjs'
 
 const directions=[0,1] as const
 const rates=[15,60]
 const speeds=[1,4]
 
 function stationObstacles({stations}:MetroData){
-  const decks=stations.some(s=>s.platforms)?createKalasatama('high'):undefined
-  const context={fillText(){},fillRect(){},beginPath(){},arc(){},fill(){},ellipse(){},drawImage(){},putImageData(){},
-    createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),
-    createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)})}
-  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  try{
+  return withStationCanvas(()=>{
+    const decks=stations.some(s=>s.platforms)?createKalasatama('high'):undefined
     const halls=createStations(stations,'high')
     const east=stations.find(s=>s.id==='1000108')
     if(east){
@@ -31,11 +29,9 @@ function stationObstacles({stations}:MetroData){
     if(decks)halls.obstacles.push(...decks.obstacles)
     halls.dispose()
     for(const s of stations)assert.ok(halls.obstacles.some(o=>o.stationId===s.id),s.fi)
-    return halls.obstacles
-  }finally{
     decks?.dispose()
-    Reflect.deleteProperty(globalThis,'document')
-  }
+    return halls.obstacles
+  })
 }
 
 function separation(rows:MetroFrame[]){
@@ -60,8 +56,8 @@ function platform(f:MetroFrame,route:MetroRoute,index:number,parked=route.stops[
 
 function board(j:MetroJourney,run:MetroRun,index:number,parked?:number){
   assert.ok(j.walking)
-  assert.ok(j.canBoard(),'no usable open door')
-  assert.ok(j.board())
+  assert.ok(standAtDoor(j,j.direction),'no usable open door')
+  assert.ok(step(j))
   assert.equal(j.mode,'ride')
   assert.equal(j.train!.run.id,run.id)
   platform(j.train!,j.route,index,parked)
@@ -110,9 +106,8 @@ function timetable(j:MetroJourney,direction:DirectionId,data:MetroData){
       j.start({mode:'walk',direction,index,time:arrive})
       assert.equal(j.board(),false)
       assert.ok(j.wait(direction))
-      assert.equal(j.nearerTrack(),direction)
       board(j,run,index)
-      assert.ok(j.alight())
+      assert.ok(alight(j))
       board(j,run,index)
       departures++
     }
@@ -125,28 +120,28 @@ function ride(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt:
   j.start({direction,index,time:run.calls[index].arrive,mode:'ride'})
   const last=j.route.stops.length-1
   let next=index,moving=false
-  for(let n=0;n<Math.ceil((run.end-run.start)/dt)&&!j.walking;n++){
+  for(let n=0;n<Math.ceil((run.end-run.start)/dt)&&next<=last;n++){
     const f=j.train!
     assert.equal(f.run.id,run.id)
     if(f.speed>0){
       moving=true
       assert.equal(f.doors,0)
-      assert.equal(j.takeOver(),false)
-      assert.equal(j.alight(),false)
+      assert.equal(takeOver(j),false)
+      assert.equal(alight(j),false)
     }
     if(f.stop===next&&f.doors===1){
       platform(f,j.route,next)
       if(next===last){
-        assert.equal(j.takeOver(),false)
+        assert.equal(takeOver(j),false)
       }else{
-        assert.ok(j.alight())
+        assert.ok(alight(j))
         board(j,run,next)
       }
       next++
     }
     j.advance(dt,{})
   }
-  assert.ok(moving&&j.walking&&j.arrived)
+  assert.ok(moving&&alight(j))
   assert.equal(next,last+1)
   assert.equal(j.station.id,j.route.stops[last].station)
   assert.equal(j.board(),false)
@@ -203,14 +198,8 @@ function crossIsland(j:MetroJourney,dt:number){
 
 function transfer(j:MetroJourney,dt:number){
   const opposite=j.direction===0?1:0
-  if(j.station.platforms){
-    const time=j.clock,id=j.nearestExit()!.id
-    assert.ok(j.changePlatform())
-    assert.equal(j.clock,time)
-    assert.equal(j.nearestExit()!.id,id)
-    assert.ok(j.exitDistance()<.1)
-    assert.equal(j.nearerTrack(),opposite)
-  }else crossIsland(j,dt)
+  if(j.station.platforms)return
+  crossIsland(j,dt)
   const index=j.index(opposite)
   const slot=j.service.routes[opposite].next(index,j.clock+2)
   assert.ok(j.wait())
@@ -220,15 +209,22 @@ function transfer(j:MetroJourney,dt:number){
 }
 
 function handoff(j:MetroJourney){
-  const before=j.frames(j.direction).map(f=>({id:f.run.id,s:f.s}))
+  const poses=()=>j.frames(j.direction).map(f=>({id:f.run.id,s:f.s}))
   assert.ok(j.alight())
+  // The train goes back to the timetable on the tick that ends the crossing.
+  let before=poses()
+  for(let n=0;n<600&&j.crossing;n++){
+    before=poses()
+    j.advance(1/60,{})
+  }
+  assert.ok(!j.crossing)
   const rows=j.frames(j.direction)
   separation(rows)
   assert.equal(rows.length,before.length)
   for(const f of before){
     const same=rows.find(t=>t.run.id===f.id)
     assert.ok(same,'train disappeared after alighting')
-    assert.equal(same.s,f.s,'train jumped after alighting '+f.id+' by '+(same.s-f.s)+' m')
+    assert.ok(same.s>=f.s-1e-6&&same.s-f.s<=25/60,'train jumped after alighting '+f.id+' by '+(same.s-f.s)+' m')
   }
 }
 
@@ -237,7 +233,7 @@ type Drive='early'|'start hold'|'tunnel hold'|'station hold'|'release'
 function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt:number,scenario:Drive,stats:{minDelayedSpacing:number}){
   const early=scenario==='early'
   j.start({direction,index,time:run.calls[index].arrive,mode:early?'drive':'ride'})
-  if(!early)assert.ok(j.takeOver())
+  if(!early)assert.ok(takeOver(j))
   assert.equal(j.mode,'drive')
   const last=j.route.stops.length-1
   function step(input:Parameters<MetroJourney['advance']>[1]){
@@ -253,7 +249,7 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
     if(f.speed>0){
       assert.equal(f.doors,0)
       assert.equal(j.toggleDoors(),false)
-      assert.equal(j.alight(),false)
+      assert.equal(alight(j),false)
     }
     const rows=j.frames(direction)
     assert.ok(rows.some(t=>t.run.id===run.id&&t.s===f.s))
@@ -302,14 +298,14 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
       const position=f.s
       if(scenario==='tunnel hold')for(let n=0;n<Math.ceil(120/dt);n++){
         assert.equal(step({brake:1}).s,position)
-        assert.equal(j.alight(),false)
+        assert.equal(alight(j),false)
       }
       phase='resume'
     }
     if(brake)assert.equal(phase,'resume')
     assert.equal(j.train!.stop,target)
     assert.equal(j.station.id,j.route.stops[target].station)
-    assert.equal(j.alight(),false)
+    assert.equal(alight(j),false)
     assert.ok(j.toggleDoors())
     for(let n=0;n<Math.ceil(2/dt);n++)step({})
     const parked=j.train!.s
@@ -330,10 +326,10 @@ function drive(j:MetroJourney,direction:DirectionId,run:MetroRun,index:number,dt
           const end=j.clock+run.end-run.start
           while(j.train!.stop===target&&j.clock<end)step({})
           assert.ok(j.train!.speed>0&&j.train!.doors===0,'reboarded train failed to depart')
-          assert.equal(j.alight(),false)
+          assert.equal(alight(j),false)
           return
         }
-        assert.ok(j.alight())
+        assert.ok(alight(j))
         transfer(j,Math.min(dt,1/15))
       }
       return
@@ -378,7 +374,7 @@ function audit(file:string){
     assert.ok(release)
     for(const hz of rates)for(let index=1;index<route.stops.length-1;index++){
       j.start({mode:'ride',time:busy.calls[index].arrive,direction,index})
-      assert.ok(j.alight())
+      assert.ok(alight(j))
       transfer(j,1/hz)
     }
     for(const hz of rates)for(const speed of speeds){

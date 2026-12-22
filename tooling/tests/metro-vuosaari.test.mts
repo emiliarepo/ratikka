@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import type {MetroData} from '../web/metro/data.js'
 import {metroService} from '../web/metro/service.js'
+import {alight,board} from './fixtures/metro-doors.mjs'
 
 const file=process.env.VUOSAARI_FILE
 const data:MetroData|undefined=file&&JSON.parse(readFileSync(file,'utf8'))
@@ -74,10 +75,10 @@ for(const hz of [15,60]){
         const {journey:j}=branchGame(data!)
         j.start({mode:'walk',direction,index,time:30000})
         assert.ok(j.wait(direction))
-        assert.ok(j.board(true),route.stations[index].fi)
+        assert.ok(board(j),route.stations[index].fi)
         const arrival=j.train!.run.calls[index+1].arrive+j.train!.offset
         while(j.clock<arrival+3)j.advance(1/hz,{})
-        if(!j.walking)assert.ok(j.alight(),route.stations[index+1].fi)
+        if(!j.walking)assert.ok(alight(j),route.stations[index+1].fi)
         assert.equal(j.station.id,route.stations[index+1].id)
         assert.ok(j.walking)
       }
@@ -92,10 +93,10 @@ for(const hz of [15,60]){
       for(const e of model.ends){
         function start(z:number){
           j.start({mode:'walk',direction:0,index:index-1,time:30000})
-          assert.ok(j.wait(0)&&j.board(true))
+          assert.ok(j.wait(0)&&board(j))
           const arrival=j.train!.run.calls[index].arrive+j.train!.offset
           while(j.clock<arrival+3)j.advance(1/hz,{})
-          assert.ok(j.alight())
+          assert.ok(alight(j))
           const [x]=model.local([j.person.x,j.person.y,j.person.z])
           go(x,2)
           go(e.toe-e.sign,2)
@@ -173,7 +174,7 @@ for(const hz of [15,60]){
           go(e.toe-e.sign,lift.z)
           go(e.toe-e.sign,-2)
           go(model.length/2,-2)
-          assert.ok(j.wait(1)&&j.board(true),station.fi+' return')
+          assert.ok(j.wait(1)&&board(j),station.fi+' return')
         }
       }
     }

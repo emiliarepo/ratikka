@@ -22,19 +22,18 @@ const staged=new WeakMap<StreetPortals,StreetRendererOwners>()
  * geometry in a loopback test. No use is allowed before the real mount. */
 export function registerNativeStreetRenderers(
   portals:StreetPortals,scene:Scene,data:MetroData,
-  location:Pick<Location,'hostname'|'search'>,
-  stamped:Parameters<typeof nativeStreetAdmission>[1],contract:NativeStreetContract|undefined,
+  stamped:Parameters<typeof nativeStreetAdmission>[0],contract:NativeStreetContract|undefined,
   unavailable:ReadonlyMap<string,string>=new Map(),
   branch:readonly StreetPortal[]=[],
 ){
   if(staged.has(portals))throw Error('A native Metro registry cannot be rebound')
-  const admission=nativeStreetAdmission(location,stamped,nativeStreetPair(data),contract,data.stations)
-  if(admission.mode!=='public')return 0
-  const declared=new Set(admission.doors.map(d=>d.entrance))
+  const admitted=nativeStreetAdmission(stamped,nativeStreetPair(data),contract,data.stations)
+  if(!admitted)return 0
+  const declared=new Set(admitted.map(d=>d.entrance))
   if([...unavailable].some(([id,why])=>!declared.has(id)||!why))throw Error('Unknown held native Metro owner')
   const native=portals.doors.filter(d=>!branch.includes(d))
-  const doors=bindNativeStreetDoors(admission.doors.filter(d=>!unavailable.has(d.entrance)),native)
-  const reviewed=new Map(admission.doors.map(d=>[d.entrance,d.renderer]))
+  const doors=bindNativeStreetDoors(admitted.filter(d=>!unavailable.has(d.entrance)),native)
+  const reviewed=new Map(admitted.map(d=>[d.entrance,d.renderer]))
   const assigned=new WeakMap<StreetPortal,Assignment>()
   let count=0
   for(const door of doors){
