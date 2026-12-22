@@ -146,6 +146,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Three keeps one node for `map` for all materials and fills it in as it builds. A shader is therefore built without a pause, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
+- `src/render/gpu` replaces and calls private parts of Three, so its version is pinned. `tests/gpu-three.test.mts` names each of them and fails when one is missing or the version changes.
 
 **Fallback on WebGL 2**
 
