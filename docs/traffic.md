@@ -1,6 +1,8 @@
 # Street traffic
 
 Read this before changing cars, buses, cyclists, pedestrians, boats or how they share space with trams.
+It covers the controller on streets around tram lines. Every other road uses the
+[region-wide flow layer](region-traffic.md).
 
 ## Build
 
