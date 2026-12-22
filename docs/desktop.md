@@ -21,7 +21,7 @@ python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --
 
 ## How it runs
 
-- The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the game’s network access, except for the [weather](interface.md#now-in-helsinki) request to `opendata.fmi.fi`. Only the project, Tramdle and download links open a browser.
+- The shell serves only files listed in `resources/app/assets.json` from `ratikka://app/`. A content security policy and a request filter block the game’s network access, except for today’s [weather](interface.md#now-in-helsinki) from `opendata.fmi.fi` and the real trains from `rata.digitraffic.fi`. Only the project, Tramdle and download links open a browser.
 - At startup the shell asks GitHub for the latest release and the menu shows an **Update to** link for this system’s download. Nothing about the player is sent.
 - The renderer keeps Chromium’s sandbox and has no Node access. Never disable the sandbox.
 - Pointer lock and fullscreen are allowed in the game window. F11, or Control-Command-F on a Mac, toggles fullscreen.

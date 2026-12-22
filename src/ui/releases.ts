@@ -10,7 +10,8 @@ export const releases:readonly [Release,...Release[]]=[
     date:'2026-12-22',
     notes:[
       'Trams on line 15 and trains to the airport no longer lose the whole picture for a moment when they enter a tunnel.',
-      'Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.'
+      'Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.',
+      'The desktop previews also follow the real I and P trains.'
     ]
   },
   {
