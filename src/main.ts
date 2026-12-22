@@ -9,6 +9,7 @@ import {createTrace,describe} from './core/trace.js'
 import {createPace} from './core/pace.js'
 import {heldBy} from './view/held.js'
 import {releases} from './ui/releases.js'
+import {createSteady,settled} from './core/steady.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
@@ -79,8 +80,11 @@ const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JS
 const settings={...defaults}
 const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
-const graphics=relievable(settings,{quality:0,resolution:.75,shadows:false,reflections:false,optics:false})
-if(coarse&&strain.crashes)graphics.ease()
+const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
+const graphics=relievable<Settings>(settings,[
+  s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:least(),
+  least,
+])
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences)){
   for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
@@ -91,10 +95,16 @@ if(record(savedPreferences)){
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
+if(coarse&&strain.crashes)graphics.ease(strain.crashes)
 const theme=appearance(settings.appearance,matchMedia('(prefers-color-scheme: dark)'))
 // The slot in use, then the ones older editions wrote.
 const journeySlots=['session-east-both','session-east-trunk','session']
 const fallbackTramSlot='session-rail-unavailable-tram'
+/** The settings that decide what a picture costs. */
+const picture=()=>{
+  const {quality,ultra,resolution,shadows,reflections,optics}=graphics.view
+  return [quality,ultra,resolution,shadows,reflections,optics].join(' ')
+}
 const hideMenu=()=>{get('menu').hidden=true;get('wash').style.opacity='0'}
 const fatal=(e:unknown)=>{
   window.__ratikkaSmoke='FAIL '+message(e)
@@ -130,6 +140,12 @@ export class Player{
   private nextPace=15
   private readonly pace=createPace()
   private changed=''
+  // Phones slow down under load and heat, so only they trade detail for pace.
+  private readonly steady=coarse?createSteady(()=>{
+    const parts=this.stage.costly()
+    if(this.metro&&graphics.view.reflections)parts.add('reflections')
+    return parts
+  },line=>this.note(line,false),state=>putItem('steady',state)):undefined
   nextMap:number
   stale:boolean
   interrupted:boolean
@@ -169,6 +185,8 @@ export class Player{
 
   constructor(stage:Stage){
     this.stage=stage
+    // The stage reads this set on every frame, and the guard keeps it current.
+    if(this.steady)stage.relief.out=this.steady.out
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
@@ -260,8 +278,13 @@ export class Player{
       this.interrupted=true
       trace.step('graphics context lost')
       if(coarse)graphics.ease()
+      this.steady?.choose(picture())
       this.metro?.silence()
       releaseGraphics(stage.scene)
+      stage.optics.release()
+      // Relief may resize this map, and the new context cannot delete the old one.
+      stage.sky.sun.shadow.map?.dispose()
+      stage.sky.sun.shadow.map=null
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
@@ -372,6 +395,7 @@ export class Player{
       void this.askWeather()
     }
     graphics.choose(name)
+    if(name==='quality')graphics.choose('ultra')
     putItem('preferences',settings)
     if(name==='appearance')theme.set(settings.appearance)
     if(['volume','muted','journeys','music'].includes(name)){
@@ -379,6 +403,10 @@ export class Player{
       this.score.configure()
     }
     if(name==='reduced')document.documentElement.classList.toggle('reduce',settings.reduced)
+    if(['quality','resolution','shadows','reflections','optics'].includes(name)&&this.steady){
+      putItem('steady',null)
+      this.steady.choose(picture())
+    }
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
     this.stale=true
     this.title.update()
@@ -503,7 +531,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,15,30,60,180,600]}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,15,30,60,180,600]}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -687,7 +715,7 @@ export class Player{
     const {mesh,picture}=heldBy(scene),{geometries,textures}=display.info.memory
     trace.step(`${step} · ${mesh} MB shapes, ${picture} MB pictures, ${geometries}/${textures} on the graphics chip, ${city.active.size} tiles`,{
       'peak shapes MB':mesh,'peak pictures MB':picture,screen:innerWidth+'×'+innerHeight+' at '+devicePixelRatio,picture:size.width+'×'+size.height,
-      scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,scale:settings.resolution,
+      scenery:settings.ultra?'ultra':['light','balanced','high'][settings.quality],reduced:graphics.eased,'left out':[...this.stage.relief.out].join(', ')||'nothing',scale:settings.resolution,
       shadows:settings.shadows,reflections:settings.reflections,'sun shafts':settings.optics,
       sky:settings.season+', '+settings.weather+', '+Math.floor(this.game.clock/3600%24)+' h'})
   }
@@ -715,7 +743,11 @@ export class Player{
     try{
       const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)
-      if(riding&&this.playing)this.pace.frame(gap,performance.now()-began)
+      const work=performance.now()-began
+      if(riding&&this.playing)this.pace.frame(gap,work)
+      const {free,bird}=this.stage.lens
+      if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)
+      else this.steady?.pause()
       this.guard.passed()
     }catch(error){
       const over=this.guard.failed()
@@ -817,6 +849,11 @@ async function boot(){
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
   if(graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
+  const ride=getItem('steady')
+  if(settled(ride)&&ride.poor){
+    putItem('steady',{...ride,poor:false})
+    if(!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
+  }
   if(stage.metroUnavailable)tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }
 
