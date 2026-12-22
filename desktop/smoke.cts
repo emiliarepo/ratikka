@@ -43,7 +43,7 @@ async function run() {
   await wait('window.__ratikkaSmoke?.startsWith("PASS")')
   console.log(await js('window.__ratikkaSmoke'), app.getGPUFeatureStatus().webgl)
   assert(await js('isSecureContext && typeof require==="undefined" && typeof process==="undefined"'))
-  assert(await js(`fetch('./city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
+  assert(await js(`fetch('../city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
     .then(async r=>r.ok && new Uint8Array(await r.arrayBuffer())[0]===31)`))
 
   for (const direction of [0, 1]) {
