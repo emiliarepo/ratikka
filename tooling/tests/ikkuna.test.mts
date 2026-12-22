@@ -122,10 +122,11 @@ for(const stock of ['x54','valmet'] as const){
     g.seat=stock==='x54'?67:48
     lens.choose(g,'saloon')
     step(.2)
-    assert.ok(Math.abs(cam.position.z-initial.z)<.01)
+    const moving=cam.position.clone()
     g.fixed=new FixedClock()
     step()
     assert.ok(cam.position.z>8)
+    assert.ok(cam.position.distanceTo(moving)>.3,'a restore ends the move')
     g.stand()
     step(.08,true)
     const expected=cam.clone()
@@ -134,22 +135,31 @@ for(const stock of ['x54','valmet'] as const){
     close(cam.position.distanceTo(expected.position),0)
     close(cam.quaternion.angleTo(expected.quaternion),0)
   })
-  test(stock+' • seat plan from one end to the other stays in the articulated aisle',t=>{
+  test(stock+' • seat plan from one end to the other comes up the nearby aisle within a second',t=>{
     const {g,car,cam,lens,step}=setup(t,stock)
-    g.seat=car.seats.length-1
-    lens.choose(g,'saloon')
-    let previous=cam.position.clone(),centre=false
-    for(let i=0;i<15*15;i++){
-      step(1/15)
-      const p=cam.position
-      assert.ok(p.distanceTo(previous)<.36)
-      if(Math.abs(p.z)<7){
-        centre=true
-        close(p.x,stock==='x54'?0:.19)
+    const seat=g.seat=car.seats.length-1
+    const {x,z}=g.interior.seats[seat]
+    for(const hz of [15,60]){
+      g.seat=0
+      step(0,true)
+      g.seat=seat
+      lens.choose(g,'saloon')
+      step(1/hz)
+      const previous=cam.position.clone()
+      close(previous.x,stock==='x54'?0:.19,.05)
+      assert.ok(Math.abs(previous.z-z)<2.6)
+      let settled=0
+      for(let i=1;i<2*hz;i++){
+        step(1/hz)
+        const moved=cam.position.distanceTo(previous)
+        assert.ok(moved<9/hz,'moves '+moved)
+        if(Math.abs(cam.position.z-z)>.6)close(cam.position.x,stock==='x54'?0:.19,.05)
+        if(moved>1e-6)settled=(i+1)/hz
+        previous.copy(cam.position)
       }
-      previous.copy(p)
+      assert.ok(settled<=.7+1/hz,'settles after '+settled)
+      close(cam.position.x,x)
     }
-    assert.ok(centre)
     const last=g.interior.seats.at(-1)
     assert.ok(last)
     close(cam.position.x,last.x)

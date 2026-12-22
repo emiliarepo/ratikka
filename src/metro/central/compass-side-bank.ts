@@ -57,7 +57,7 @@ export function litBalustrades(batch:Batch,run:number,rise:number,edges:number[]
 
 export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   const frame=compassSideFrame(side)
-  const {foot,run,rise,tx,tz,world,local}=frame
+  const {foot,head,run,rise,tx,tz,world,local}=frame
   const group=new Group(),batch=new Batch(world)
   group.name='Rautatientori · west compass bank '+side
   const belt=createEscalator({run,rise,width:2*half,quality,lanes:2})
@@ -67,7 +67,8 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
   const apron=(a:number,b:number,y:number)=>
     batch.quad([a,y,-half],[b,y,-half],[b,y,half],[a,y,half],stone)
   apron(-pad,.008,0)
-  apron(run-.008,run+pad,rise)
+  // The mezzanine tiles lie on this landing. At the same height the two would flicker.
+  apron(run-.008,run+pad,rise-.008)
   // Low stone kerbs flank both narrow public banks. The centre divider and
   // handrails belong to the moving escalator assembly.
   const n=Math.ceil(run/.35)
@@ -94,7 +95,8 @@ export function createCompassSideBank(side:CompassSide,quality:'light'|'high'){
         const y=foot[1]+escalatorHeight(s,run,rise)
         return Math.abs(y-from[1])<=.204?y:undefined
       }
-      return probe.contact(from,x,z)
+      const y=probe.contact(from,x,z)
+      return y!==undefined&&s>=run?head[1]:y
     },
     obstructed(from,to){return probe.body(from,to,false)},
     carry(p){
