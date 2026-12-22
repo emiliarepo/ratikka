@@ -2,7 +2,7 @@ import {stationInterior} from '../access/street-portal.js'
 import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
-import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalators,passageFloor,point,section,sub,unit,
+import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalatorSteps,passageFloor,point,section,sub,unit,
   type Passage,type Plan,type Section} from '../access/passage.js'
 import {footprint} from '../access/footprint.js'
 import {concourseSigns} from '../access/concourse-signs.js'
@@ -929,7 +929,7 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   }
   release.push(mountKeilaDirectory(group,directory,([u,h,v])=>m.world([mapS+v,hall+h,mapCentre-m.sign*u]),mapWidth))
   const belts=stationInterior(main.point,defer,function*(flights){
-    const ramps=passageEscalators(flights,paths,quality)
+    const ramps=yield* passageEscalatorSteps(flights,paths,quality)
     yield
     flights.traverse(part=>{
       if(!(part instanceof Mesh))return
