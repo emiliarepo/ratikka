@@ -1,8 +1,8 @@
 """Join the filmed shots on the beat, with titles, the score and a sheet of one frame a second.
 
-.venv/bin/python cinema/trailer/cut.py [--web web] [--width 960] [--music MIX.wav] [--notes]
+.venv/bin/python cinema/trailer/cut.py [--web web] [--width 960] [--music MIX.wav]
 
-Without music it keeps time with a click track. --notes marks the slots that wait for new features.
+Without a mix it keeps time with a click track.
 """
 import argparse
 import json
@@ -15,6 +15,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT/'qa'), str(HERE)]
 from browser import serve, chromium  # noqa: E402
 import shots as board  # noqa: E402
+from shoot import TAGS  # noqa: E402
 
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
@@ -44,12 +45,9 @@ TITLES = [
     (bar(41, 3), 4*BEAT-6, 'season', 'syksy', 'autumn'),
     (bar(42, 3), BEAT, 'season', 'talvi', 'winter'),
     (bar(44, 3), 2*BEAT, 'line', 'Tickets are also sold in advance', ''),
+    (bar(46), 4*BEAT-6, 'line', 'Anteeksi! Olin saunassa.', 'sorry, I was in the sauna'),
     (bar(39)-BEAT//2, BEAT//2, 'black', '', ''),
     (bar(47), 8*BEAT, 'end', '', ''),
-]
-NOTES = [
-    (bar(45), 4*BEAT, 'note', 'SLOT: snowplough', ''),
-    (bar(46), 4*BEAT, 'note', 'SLOT: badly parked car', ''),
 ]
 PAGE = '''<!doctype html><style>
 @font-face{font-family:Manrope;src:url(identity/fonts/Manrope.ttf);font-weight:100 900}
@@ -66,7 +64,6 @@ body>div{position:absolute;inset:0;opacity:0}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
 .photo em{position:absolute;inset:0;background:#fff}
-.note p{position:absolute;right:18px;top:16px;margin:0;padding:6px 11px;background:#ffcd4c;color:#03292f;font-size:14px;font-weight:700}
 .end{background:#01121866;text-align:center}
 .end img{position:absolute;left:50%;top:168px;width:500px;margin-left:-250px}
 .end h1{position:absolute;inset:322px 0 auto;margin:0;font-size:25px;font-weight:700}
@@ -76,8 +73,7 @@ DRAW = '''async titles=>{
   const make=([from,length,kind,text,small])=>{
     const at=document.createElement('div'),add=(tag,into,words)=>{const e=document.createElement(tag);if(words)e.textContent=words;into.append(e);return e}
     at.className=kind
-    if(kind==='note')add('p',at,text)
-    else if(kind==='end'){
+    if(kind==='end'){
       add('img',at).src='identity/ratikka.svg'
       add('h1',at,ADDRESS)
       const p=add('p',at,'Map data © OpenStreetMap contributors · HSL · City of Helsinki · National Land Survey of Finland')
@@ -104,7 +100,7 @@ DRAW = '''async titles=>{
   window.draw=frame=>{
     for(const {at,from,length,kind} of rows){
       const t=frame-from,on=t>=0&&t<length
-      at.style.opacity=!on?0:kind==='black'||kind==='note'||kind==='photo'?1:kind==='end'?Math.min(1,t/14):Math.min(1,(t+1)/5,(length-t)/7)
+      at.style.opacity=!on?0:kind==='black'||kind==='photo'?1:kind==='end'?Math.min(1,t/14):Math.min(1,(t+1)/5,(length-t)/7)
       if(!on)continue
       if(at.words)at.words.style.transform='translateY('+(1-out(t/16))*34+'px)'
       if(at.rule)at.rule.style.transform='scaleX('+out((t-3)/22)+')'
@@ -177,8 +173,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--width', type=int, default=960)
-    parser.add_argument('--music', type=Path)
-    parser.add_argument('--notes', action='store_true')
+    parser.add_argument('--music', type=Path, help='defaults to the mix from cinema/virroitin')
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     folder = OUT/str(args.width)
@@ -197,24 +192,24 @@ def main():
     sizes = [board.SHOTS[n]['frames'] for n in WIPES]
     whole = sum(sizes)-BEAT*3
     # xfade joins at its offset, so each later clip skips the part before the wipe.
-    trims = [f'[{i}:v]settb=1/{FPS},trim=start_frame={0 if i == 0 else BEAT//4},setpts=PTS-STARTPTS[c{i}]' for i in range(4)]
+    trims = [f'[{i}:v]settb=1/{FPS},trim=start_frame={0 if i == 0 else BEAT//4},setpts=PTS-STARTPTS,fps={FPS}[c{i}]' for i in range(4)]
     fades = [f.replace('[0:v]', '[c0]').replace(f'[{i}:v]', f'[c{i}]') for i, f in enumerate(fades, 1)]
     subprocess.run(['ffmpeg', '-y', '-v', 'error', *[x for n in WIPES for x in ('-i', clips[n])], '-filter_complex', ';'.join(trims+fades),
-                    '-map', f'[{last}]', '-frames:v', str(whole), '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', '-pix_fmt', 'yuv420p',
+                    '-map', f'[{last}]', '-frames:v', str(whole), '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', '-pix_fmt', 'yuv420p', *TAGS,
                     '-g', '30', '-bf', '0', '-r', str(FPS), year], check=True)
     order = [year if n == WIPES[0] else clips[n] for n, *_ in rows if n not in WIPES[1:]]
     listing = folder/'cut.txt'
     listing.write_text(''.join(f"file '{p.resolve()}'\n" for p in order))
     words = folder/'titles.mov'
-    titles(args.web.resolve(), args.width, TITLES+(NOTES if args.notes else []), words)
-    music = args.music
-    if not music:
+    titles(args.web.resolve(), args.width, TITLES, words)
+    music = args.music or ROOT/'.local/trailer-score/virroitin-mix.wav'
+    if not music.exists():
         music = folder/'clicks.wav'
         clicks(music)
     out = args.out or folder/'trailer.mp4'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listing, '-i', words, '-i', music, '-filter_complex',
-                    '[0:v][1:v]overlay=format=auto,format=yuv420p[v]', '-map', '[v]', '-map', '2:a', '-frames:v', str(TOTAL), '-t', str(TOTAL/FPS),
-                    '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-c:a', 'aac', '-b:a', '256k',
+                    '[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p[t];[0:v][t]overlay,format=yuv420p[v]', '-map', '[v]', '-map', '2:a', '-frames:v', str(TOTAL), '-t', str(TOTAL/FPS),
+                    '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', *TAGS, '-c:a', 'aac', '-b:a', '256k',
                     '-movflags', '+faststart', out], check=True)
     sheet = out.with_name(out.stem+'-sheet.jpg')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-vf', f"select='not(mod(n,{FPS}))',scale=320:-2,tile=6x15:padding=3",

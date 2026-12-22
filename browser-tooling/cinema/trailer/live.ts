@@ -1,7 +1,7 @@
 // The trailer's own operator: a keyframed crane on the shared director, a
 // player who walks and rides by script, and the sets that build and light up.
 type TrailerKey=[beat:number,...value:number[]]
-type TrailerFrame='tram'|'track'|'world'|'metro'
+type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'
 type TrailerSky={season?:string;weather?:string;hour?:TrailerKey[]}
 type TrailerShot=FilmShot & {
   frames:number; fps:number; seed:number
@@ -20,6 +20,9 @@ type TrailerShot=FilmShot & {
   meet?:{direction:0|1;s?:number;station?:string;lead?:number}
   /** Whole layers left out, such as the sea in a tunnel below it. */
   hide?:string[]
+  /** Wait for something the game does in winter. `parked` starts the shot with the owner already running,
+      and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor. */
+  scene?:'parked'|'plough'
   effect?:string
   effectArgs?:Record<string,number|number[]>
 }
@@ -39,13 +42,15 @@ type TrailerPose={x:number;y:number;z:number;tx:number;tz:number}
 type TrailerTrain={s:number;speed:number;stop?:number;doors:number;run:object;path?:{pose(s:number):TrailerPose}}
 type TrailerMetro={clock:number;frames(direction:0|1):TrailerTrain[]
   routes:Record<0|1,{pose(s:number):TrailerPose;stations:{fi:string}[]}>}
+type TrailerCar={id:number;x:number;y:number;z:number;yaw:number;speed:number;plough?:boolean}
 type TrailerApp=RecorderApp & {
   subway?:{cityJourney:TrailerMetro}
   game:{clock:number}
   settings:Record<string,unknown>
   stage:{
     act:{play?(dt:number,ctx:TrailerContext):void}
-    camera:TrailerCamera; city:TrailerCity; life:{region?:unknown}
+    camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[]}
+    winter:{summoned:boolean;car?:{phase:string;time:number;s:number}}
     layers:Record<string,{visible:boolean}>
     routes:Record<string,{first:number;pose(s:number,lateral?:number):TrailerPose}>
   }
@@ -62,6 +67,7 @@ async () => {
   if(!ink)throw Error('Missing canvas')
   const canvas=stage.display.domElement
   let shot:TrailerShot|undefined,beat=0,sims:number[]=[],travel:number[]=[],met:object|undefined,opened=0
+  let tractor:TrailerCar|undefined,follow={x:0,y:0,z:0,yaw:0}
 
   // Smooth through unevenly spaced keys without swinging past them.
   function at(keys:TrailerKey[]|undefined,t:number,rest:number[]):number[]{
@@ -97,6 +103,10 @@ async () => {
   }
   function place(v:number[],frame:TrailerFrame,station:number,t:number):[number,number,number]{
     if(!shot||frame==='world')return [v[0],v[1],v[2]]
+    if(frame==='plough'){
+      const {x,y,z,yaw}=follow,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
+      return [x+fx*v[0]-fz*v[1],y+v[2],z+fz*v[0]+fx*v[1]]
+    }
     if(frame==='metro'){
       const train=aboard(t),p=train.pose(train.s+v[0])
       return [p.x-p.tz*v[1],p.y+v[2],p.z+p.tx*v[1]]
@@ -162,8 +172,50 @@ async () => {
     }
     return {eye,look}
   }
+  /** The nearest working snow tractor, with a steady hand on the camera. */
+  function track(ease:number){
+    const {cars}=stage.life
+    tractor=cars.find(c=>c.id===tractor?.id&&c.plough)
+    if(!tractor)return false
+    let turn=tractor.yaw-follow.yaw
+    turn=Math.atan2(Math.sin(turn),Math.cos(turn))
+    follow={x:tractor.x,y:tractor.y,z:tractor.z,yaw:follow.yaw+turn*ease}
+    return true
+  }
+  async function stageWinter(next:TrailerShot,along:(u:number)=>number){
+    const {winter,life}=stage,wait=async(ready:()=>boolean,seconds:number,place:(second:number)=>number)=>{
+      for(let i=0;i<seconds*15;i++){
+        if(ready())return
+        // The street wakes up around the tram, so the tram waits there for its cue.
+        const s=place(i/15);next.station=()=>s;next.rig=undefined
+        director.frame(0,1/15)
+        if(i%10===9)await new Promise(resolve=>setTimeout(resolve))
+      }
+      throw Error('Nothing came along for '+next.name)
+    }
+    if(next.scene==='parked'){
+      winter.summoned=true
+      const short=travel[0]
+      // Try along the line until there is a house to come out of.
+      await wait(()=>!!winter.car,120,second=>300+100*Math.floor(second/2))
+      const {car}=winter
+      if(!car)return
+      car.phase='running';car.time=0
+      next.s=car.s-short
+      travel=travel.map(s=>s-short+next.s)
+    }else{
+      await wait(()=>{
+        const c=stage.camera.position
+        tractor=life.cars.filter(a=>a.plough&&a.speed>4).sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0]
+        return !!tractor
+      },240,()=>next.s)
+      if(tractor)follow={...tractor}
+    }
+    next.station=along;next.rig=(u:number)=>pose(u*next.frames/BEAT,along(u))
+  }
   function expose(t:number,dt:number){
     if(!shot)return
+    if(tractor)track(1-Math.exp(-6*dt))
     beat=t
     director.frame(t*BEAT/shot.frames,dt)
   }
@@ -202,6 +254,8 @@ async () => {
       if(next.meet)next.hour=(meeting(next.meet,next.hour)-(next.warm??0))/3600
       const found=await director.start(next)
       stage.display.setPixelRatio(1)
+      tractor=undefined
+      if(next.scene)await stageWinter(next,along)
       const p=pose(0,next.s)
       if(p){
         await city.prepare({x:p.eye[0],z:p.eye[2]},undefined,true)
