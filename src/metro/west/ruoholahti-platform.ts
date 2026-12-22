@@ -2,7 +2,7 @@ import {Batch,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {core,galleries} from './harbour-gallery.js'
 import {harbourVault} from './harbour-vault.js'
-import {foot,harbourHallPoint} from './ruoholahti-street.js'
+import {foot,harbourFlight,harbourHallPoint,harbourTravel} from './ruoholahti-street.js'
 import {harbourLiftFlare} from './ruoholahti-lifts.js'
 import {square} from './harbour-square.js'
 
@@ -21,7 +21,7 @@ export function interior(room:PlatformInterior){
   const bay=room.opening?.[1]?flare[1][0]:0
   const gallery=galleries(room,west,east,bay)
   const paving=square(room,centre,axis,bay)
-  const vault=harbourVault(room,centre,west,east)
+  const vault=harbourVault(room,centre,west,east,bay)
   const box=solid.box.bind(solid)
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
@@ -96,6 +96,9 @@ export function interior(room:PlatformInterior){
     }
   }
   for(const s of [-1,1]){
+    // Rock fills the narrow slot between the escalator mouth and the rounded wall.
+    const [x,,z]=room.frame.local(harbourFlight(harbourTravel+1.2,s<0?-3.77:2.12))
+    rock.quad([x,0,z],[west+.02,0,s*2.99],[west+.02,6.7,s*2.99],[x,6.7,z],0x5c5e65,[.4,.4,.5,.5],.1,2)
     let startX=0
     if(s>0&&bay){
       const [[x,z],[end]]=flare
@@ -156,6 +159,11 @@ export function interior(room:PlatformInterior){
       if(k>0&&s>0)for(let i=0;i<4;i++){
         const theta=(i+.5)*Math.PI/4,d=r-.38
         gallery.exhibit(base+d*Math.sin(theta),mid+d*Math.cos(theta),theta,i)
+      }
+      // Behind the glass, the recess ends where the straight wall begins.
+      for(const i of [0,count]){
+        const [x,z]=at(i),[,n]=normal(i)
+        rock.quad([x,.01,z],[x,.01,z-n*.65],[x,2.31,z-n*.65],[x,2.31,z],0x5c5e65,[.4,.3,.6,.8],.2,.7)
       }
       mullion(at(count))
       block(base,mid,r)

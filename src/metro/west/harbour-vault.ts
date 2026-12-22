@@ -31,7 +31,7 @@ export function shotcrete(n:number){
   })
 }
 
-export function harbourVault({frame:{length,half,world},group,high,solid}:PlatformInterior,centre:number,west:number,east:number){
+export function harbourVault({frame:{length,half,world},group,high,solid}:PlatformInterior,centre:number,west:number,east:number,bay:number){
   const texture=shotcrete(high?512:256)
   const springUV=new WeakMap<Point,[number,number]>()
   const roof=new Batch(world,texture,undefined,p=>springUV.get(p)??[p[0]/8,(p[2]+Math.sign(p[2])*Math.max(0,5.7-p[1]))/8])
@@ -59,12 +59,25 @@ export function harbourVault({frame:{length,half,world},group,high,solid}:Platfo
       for(let j=0;j<cols;j++){
         const p=crown(a,j,s),q=crown(b,j,s),r=crown(b,j+1,s),t=crown(a,j+1,s)
         if((b<=west||a>=east)&&Math.abs(t[2])<core)continue
+        if(s>0&&a<bay&&p[2]<core){
+          // The lift lobby has a lower ceiling. Rock closes the step up to the vault.
+          const foot=([x,,z]:Point):Point=>[x,4.13,z]
+          roof.quad(p,q,foot(q),foot(p),[tint(p),tint(q),tint(q),tint(p)],[shade(p),shade(q),.2,.2])
+        }
         roof.quad(p,q,r,t,[tint(p),tint(q),tint(r),tint(t)],[p,q,r,t].map(shade))
       }
     }
     for(const x of [0,length])for(let j=0;j<cols;j++){
       const p=crown(x,j,s),q=crown(x,j+1,s)
       const sill=(z:number)=>2.87+.85*Math.sqrt(Math.max(0,1-((Math.abs(z)-half(x)-1.78)/2.69)**2))
+      // The end wall stops below the arch beside the track.
+      if(j<6){
+        const fill=(i:number,up:boolean):Point=>{
+          const z=s*(half(x)-.9+i*.15)
+          return [x,up?Math.max(3.05,sill(z)):3.05,z]
+        }
+        end.quad(fill(j,true),fill(j+1,true),fill(j+1,false),fill(j,false),0x64666c,[.5,.5,.6,.6])
+      }
       const a:Point=[x,sill(p[2]),p[2]],b:Point=[x,sill(q[2]),q[2]]
       end.quad(p,q,b,a,0x64666c,[.28,.28,.66,.66])
       const inside=([,y,z]:Point):Point=>[x+(x===0?.34:-.34),y-.1,z]
