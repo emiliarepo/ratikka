@@ -44,7 +44,7 @@ interface LifeFrame {
 import * as THREE from 'three'
 import {batches} from './kit.js'
 import type {Glide} from './glide.js'
-import {pedestrians} from './people.js'
+import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
 
 // Preserve gait and wheel phase when speed changes. Drop entries as actors leave.
@@ -73,24 +73,38 @@ export function createLife(glide?:Glide) {
   const group=new THREE.Group()
   group.name='Street life'
   const pool=batches(group,glide)
-  const person=pedestrians(pool.part), car=vehicles(pool.part)
+  const people=createPeople(group,pool.part,glide), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people=[],cars=[],eye}:LifeFrame) {
+    update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
       pool.reset()
-      for(const actor of people) person(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      people.begin()
+      for(const actor of actors) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()
+      people.finish()
       pool.flush()
     },
     /** The second half of a step, in the frame after an update. */
-    step:pool.step,
-    setShadows:pool.setShadows,
+    step(){
+      pool.step()
+      people.step()
+    },
+    setShadows(on:boolean){
+      pool.setShadows(on)
+      people.setShadows(on)
+    },
     /** Light from lamps close by, from 0 to 1, for people in a lit room. */
-    setLamps(level:number){pool.materials.cloth.emissive.setScalar(level)},
-    dispose:pool.dispose
+    setLamps(level:number){
+      pool.materials.cloth.emissive.setScalar(level)
+      people.material.emissive.setScalar(level)
+    },
+    dispose(){
+      people.dispose()
+      pool.dispose()
+    }
   }
 }
 
