@@ -14,7 +14,7 @@ Press **P** to pause or resume. In Pause, use the up and down arrows to move bet
 | In the aisle | Use **W A S D** to move. Look down at a free seat and press **E** to sit, or press **K** to choose a seat. |
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
 | Riding | Press **X** to cycle through 1×, 2×, 4× and 8× speed. Press **Q** to take the controls at normal speed. |
-| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. |
+| Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
 
 See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](#gamepad) for controller bindings.
@@ -63,7 +63,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 | --- | --- |
 | Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. A activates a button or toggle. B, Menu or View goes back. |
 | Journey | Menu pauses. View opens the map. A uses the current interaction, such as boarding, standing, sitting or stepping out. |
-| Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. |
+| Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. Click the left stick to skip a long wait on a shift. |
 | Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. Use the left stick in the aisle. |
 | Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
 | Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
@@ -87,6 +87,16 @@ Choose **Bird mode** in Pause or press **G** during a journey. Your journey and 
 | O or Orbit | Circle the tram when framed, otherwise the ground ahead. Move forward to close in, sideways to steer and vertically to change the angle |
 | V or double-click | Centre on the nearby journey or ease toward the horizon farther away |
 | H | Hide or restore flight controls |
+
+## Photo mode
+
+Choose **Photo mode** in Pause or press **N**. The journey pauses and the camera flies as in Bird mode, starting from your view or, from inside a vehicle, just ahead of it. The sun button opens the time of day, season, weather and lens for the picture. They never touch the journey or your settings.
+
+Press **Space**, **A** on a gamepad or the camera button to save a PNG without the interface. **Share** appears where the browser can share image files. **H** or the crossed eye hides the controls. Press **H** again or tap the picture to bring them back. **N**, **Esc** or **Return to journey** resumes the trip.
+
+Photo mode is not available inside the Metro.
+
+## How the flying camera works
 
 The camera uses the existing streaming budget and leaves the original session, cab, timetable and lens controls in memory. The save remains a journey. A distant return holds the last image while the original area streams back in. Orbital targets are fixed while simulation time is paused.
 

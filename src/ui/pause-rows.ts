@@ -20,7 +20,7 @@ export function pauseNavigation({display,planRide,choices,map,home}:PauseRows){
     row('map',map==='diagram'?'Line diagram':'City map','map','M')+row('settings','Settings','settings')+
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
-    (choices?.bird?row('bird','Bird mode','bird','G'):'')+
+    (choices?.bird?row('bird','Bird mode','bird','G')+row('photo','Photo mode','lens','N'):'')+
     row('help','Controls','key')+
     row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
     '</nav></div>'
