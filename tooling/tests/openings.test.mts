@@ -374,7 +374,7 @@ const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
   kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
-  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
@@ -386,6 +386,29 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
       const a=openingData(original.geometry),c=openingData(current.geometry)
       assert.ok(a&&c)
       const {houseInfo:q,fieldInfo:f}=original.geometry.attributes
+      // Dressed buildings choose bays from the soil line stored after their
+      // cells, so only that line can say where an opening may start.
+      const walls=new Set<number>(),{houseInfo:g,fieldInfo:n}=current.geometry.attributes
+      for(let j=0;j<g.count;j+=3){
+        const start=Math.floor(Math.abs(g.getW(j))/4)*4,levels=n.getZ(j),bays=n.getW(j)
+        if(g.getY(j)<256||!bays||walls.has(start))continue
+        walls.add(start)
+        for(let i=0;i<bays;i++){
+          const at=start+4*(levels*bays+i),soil=(c[at+1]+c[at+2])/2/255*2.5-1.25
+          for(let level=0;level<levels;level++){
+            const cell=start+4*(i*levels+level)
+            if(!c[cell])continue
+            clear++
+            assert.ok(c[cell+2]>c[cell+1]&&level+c[cell+1]/255>soil-.02,key+' '+b.id+' opening below the soil')
+          }
+        }
+      }
+      if(walls.size){
+        dressed++
+        original.geometry.dispose()
+        current.geometry.dispose()
+        continue
+      }
       let count=0
       for(let i=4;i<a.length;i+=4){
         if(!a[i])continue
@@ -416,7 +439,8 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
     }
   }
   kit.plaster.dispose()
-  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries})
+  assert.ok(dressed&&clear&&entries)
+  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear})
 })
 
 test('a foundation can bring an existing door into the vertical threshold survey',()=>{

@@ -18,7 +18,10 @@ type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
   {kind:'car'|'bus';type:'car'|'bus';pose?:undefined}
 )
-interface TrafficFrame {dt:number;focus:Planar;trams?:readonly TramInput[];limit?:number}
+interface TrafficFrame {dt:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
+// A vehicle of the region-wide flow layer. It keeps off tram streets, so this
+// controller only has to queue behind it.
+export interface Foreign extends Box {speed:number}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'grant'
 interface Inspection extends Planar {
@@ -35,6 +38,8 @@ interface RoadTraffic {
     claim(train:Claimant,dir:number):void
   }
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null):void
+  around(vehicles:readonly Foreign[]):void
+  /** Road users within `range` metres, nearest first. */
   update(frame:TrafficFrame):RoadUser[]
 }
 type Kind='car'|'bus'|'cycle'
@@ -268,7 +273,7 @@ function replay(roads:ReturnType<typeof roadNetwork>,starts:readonly RoadStart[]
   return actors.sort((a,b)=>a.id-b.id)
 }
 
-function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean){
+function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly Tram[],clearance:Clearance,conflict:(a:Actor,b:Actor)=>boolean,cars:number){
   const actors:Actor[]=[],grid:Grid<Actor>=new Map(),rng={seed:121212}
   const rail=Object.values(routes||{}).flatMap(r=>(r.points||[]).filter((_,i)=>i%20===0))
   // Index the same 20 m samples once. The spacing and random stream must
@@ -293,7 +298,7 @@ function spawn(roads:ReturnType<typeof roadNetwork>,routes:Routes,trams:readonly
     for(const road of roads(kind)){
       const x=road.points[road.start],z=road.points[road.start+2]
       const remote=rail.length&&!nearLine(x,z)
-      const density=(remote?.19:1)*road.demand
+      const density=(remote?.19:kind==='car'?cars:1)*road.demand
       for(;gap<road.length*density;gap+=spacing*(.55+.9*random(rng))){
         const s=gap/density
         const seed={id:id++,kind,h,w,s,path:[road],recent:[road],remaining:road.length-s,
@@ -1209,7 +1214,24 @@ function reservations(trams:readonly Tram[],clearance:Clearance,draining?:Draini
   })
 }
 
-function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work){
+// Hold short of flow vehicles on the path. Oncoming ones keep to their own
+// side, and two drivers waiting for each other across a junction give way in turn.
+function besides(p:RoadSample,b:Foreign,wait:number){
+  const dot=p.tx*b.tx+p.tz*b.tz
+  return Math.abs(p.y-b.y)<2.6&&dot>-.7&&(dot>.7||wait<20)
+}
+function yieldTo(a:Request,others:readonly Foreign[]){
+  const {p,wait}=a.actor,last=a.path.length-1
+  for(const b of others){
+    if((b.x-p.x)**2+(b.z-p.z)**2>(last+p.h+b.h+2)**2||!besides(p,b,wait))continue
+    for(let d=1;d<=last&&d<a.limit;d++)if(overlaps(a.path[d],b,.35)){
+      a.limit=d<=a.exit?0:d
+      break
+    }
+  }
+}
+
+function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance,work:Work,others:readonly Foreign[]){
   const grid:Grid<Actor>=new Map()
   // A tram cannot take the exit of the vehicle it is waiting for.
   // Propagate that right through the queue towards its head. Other
@@ -1231,6 +1253,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   work.requests+=requests.length
   work.ticks++
   arbitrate(requests,work)
+  if(others.length)for(const a of requests)yieldTo(a,others)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
     for(let d=1;d<=horizon;d++)target=Math.min(target,Math.sqrt((path[d].v*a.factor)**2+5*d))
@@ -1250,6 +1273,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
         a.grant=0
         speed=0
       }
+      for(const b of others)if((b.x-p.x)**2+(b.z-p.z)**2<18**2&&besides(p,b,a.wait)&&overlaps(p,b,.15)&&!overlaps(a.p,b,.15))speed=0
       for(const {test,train} of rails)if(test(p,.1)&&
         (!test(a.p,.1)||timed(train)&&train.stock&&clearance.contactAtRest(train,p))){
         a.blockedBy=train
@@ -1280,13 +1304,18 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   }
 }
 
-export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[]):RoadTraffic{
+// Cars on the streets that trams use, against the surveyed density. Trams lose
+// no time at this strength, but at 2 a tick on Mannerheimintie costs twice as
+// much. Phones and the Light setting use 1.
+export const cityCars=1.5
+export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,starts?:readonly RoadStart[],cars=1):RoadTraffic{
   if(data.version!==1)throw Error('Unsupported traffic network')
   const counters=()=>({ticks:0,requests:0,pairs:0,conflicts:0,cached:0,cells:0,peakCells:0})
   let work=counters()
   const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
+  let others:readonly Foreign[]=[]
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -1394,7 +1423,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     let locks:Reservation[]|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
-      if(near.some(b=>conflict(a,b,true))||
+      if(near.some(b=>conflict(a,b,true))||others.some(b=>(b.x-a.p.x)**2+(b.z-a.p.z)**2<20**2&&overlaps(a.p,b,2))||
         trains.some(t=>intersectsTrain(a.p,t,clearance)))continue
       a.prev=a.p
       a.lease=0
@@ -1458,7 +1487,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     claims.clear()
     departing=moving
     if(!actors){
-      actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict)
+      actors=starts?replay(roads,starts):spawn(roads,routes,trains,clearance,conflict,cars)
     }
     if(!active||jumped){
       active=nearby(actors,focus,trains)
@@ -1468,7 +1497,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       active=nearby(actors,focus,trains,true)
       const close=active===actors||!focus?trains:trains.filter(t=>
         (focus.x-t.x)**2+(focus.z-t.z)**2<820**2)
-      tick(active,close,rail,clearance,work)
+      tick(active,close,rail,clearance,work,others)
       clearance.refresh(active)
       elapsed-=step
     }
@@ -1490,6 +1519,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // service. The new journey must start with its actual berths reserved.
     begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
+    around(vehicles){others=vehicles},
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
       return (active??[]).filter(({p})=>(p.x-focus.x)**2+(p.z-focus.z)**2<=radius**2)
@@ -1499,13 +1529,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
           blockedBy:blockedBy&&('id' in blockedBy?blockedBy.id:blockedBy.key??'tram'),
           blockerTramUid:blockedBy&&!('id' in blockedBy)?blockedBy.uid:undefined}))
     },
-    update({dt,focus,trams=[],limit=32}:TrafficFrame){
+    update({dt,focus,trams=[],limit=32,range=215}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
       for(const {id,kind,prev,p,speed,braking} of active??[]){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
-        if(d>215**2)continue
+        if(d>range**2)continue
         const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
         if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))

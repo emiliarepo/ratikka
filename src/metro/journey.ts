@@ -19,6 +19,9 @@ import {callAt,doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRout
 const metroDoors={openSeconds:doorSeconds,closeSeconds:doorSeconds}
 // The least time before departure at which doorsAt() still has the doors fully open.
 const doorsOpenHold=doorSeconds+.5
+// How long a passenger can stay aboard at the last stop before walking out.
+// The trains behind wait until then.
+const terminusStay=180
 
 export type MetroRole='walk'|'ride'|'drive'
 export type DirectionId=0|1
@@ -558,17 +561,17 @@ export class MetroJourney {
     this.mode='drive'
     return true
   }
-  private platformLanding(){
+  private platformLanding(nearest=false){
     const f=this.train
     if(this.transit||f?.stop===undefined||f.speed!==0||f.doors<.94)return
     const {stop}=f,station=this.route.stations[stop],rider=this.rider
-    const door=rider?this.saloon.besideDoor(rider):this.saloon.leadingDoor
+    const door=!rider?this.saloon.leadingDoor:nearest?this.saloon.nearestDoor(rider):this.saloon.besideDoor(rider)
     if(door===undefined)return
     const side=this.route.stops[stop].side
     const geometry=stockGeometry(this.stock)
     const axis=m300DoorFrame(f.path??this.route,f.s,geometry.doors.indexOf(door),side,f.doors,geometry)
     if(!axis)return
-    const along=rider?-rider.z-door:0
+    const along=rider&&!nearest?-rider.z-door:0
     if(Math.abs(along)+.21>axis.clearHalf)return
     const centre=axis.sill.addScaledVector(axis.forward,along),y=station.platform[0][1]
     if(Math.abs(centre.y-y)>.195)return
@@ -576,16 +579,16 @@ export class MetroJourney {
       const x=centre.x+axis.out.x*out,z=centre.z+axis.out.z*out
       if(!this.nativePlatformFoot(this.direction,stop,[x,y,z]))continue
       const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
-      return {out,side,station,foot:{x,y,z,bearing,pitch:0}}
+      return {out,side,station,door:nearest?door:undefined,foot:{x,y,z,bearing,pitch:0}}
     }
   }
   canAlight(){return !!this.platformLanding()}
-  alight(bearing=0,pitch=-.12){
-    const landing=this.platformLanding()
+  alight(bearing=0,pitch=-.12,nearest=false){
+    const landing=this.platformLanding(nearest)
     if(!landing)return false
     this.rate=1
     this.rider??=this.saloon.leaveControls(bearing,pitch)
-    const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out)
+    const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out,landing.door)
     this.transit={movement,to:'walk',foot:landing.foot}
     this.velocity={x:0,z:0}
     return true
@@ -829,8 +832,11 @@ export class MetroJourney {
         const t=this.train
         if(t.stop!==undefined){
           this.station=this.route.stations[t.stop]
-          if(!this.rider&&t.stop===t.run.last&&this.seconds(t,t.stop)<3.7)
-            this.alight()
+          if(t.stop===t.run.last&&!this.transit){
+            const {run,offset,stop}=t
+            const arrived=callAt(run,stop).arrive+offset+shift(run,offset,stop-1,this.changes)
+            if(this.rider?this.clock>arrived+terminusStay:this.seconds(t,stop)<3.7)this.alight(0,-.12,!!this.rider)
+          }
         }
       }
     }

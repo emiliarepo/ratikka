@@ -66,7 +66,8 @@ export function sculptures(part:Part){
       const {x,y,z,yaw,name,depth,colors}=site
       if(Math.abs(eye.y-y)>22||(eye.x-x)**2+(eye.z-z)**2>96**2)continue
       const hit=ground.surface(x,z,y)
-      if(hit.blocked||!plaza.has(hit.kind)||!Number.isFinite(hit.y)||Math.abs(hit.y-y)>.5)continue
+      // A mast can stand in bare soil. Its spectators need a paved or grass spot.
+      if(hit.blocked||!plaza.has(hit.kind)&&hit.kind!=='soil'||!Number.isFinite(hit.y)||Math.abs(hit.y-y)>.5)continue
       visible=true
       const base=transform(null,x,hit.y,z,0,yaw)
       mast(base)

@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs'
-import {approach,geometry,geometryDir,platformModels,walkingRoom} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,type Ride} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCut,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {joinStationContact} from '../web/metro/access/street-portal.js'
@@ -310,7 +310,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
     city.ground.tiles.set(fitted.key,fitted)
     assert.ok(fitted.buildings.find(b=>b.id==='b740372')?.renderTri)
     for(const offset of [-.15,.15]){
-      function roundTrip(letter:string,height:number,path:(Plan|number)[],distance=1.6){
+      function roundTrip(letter:string,height:number,path:(Plan|number|Ride)[],distance=1.6){
         const door=get(letter),w=start(door,offset,offset<0?0:1,distance)
         w.walk(path)
         assert.ok(Math.abs(w.person.y-height)<.05,letter+' reached '+w.person.y)
@@ -338,15 +338,15 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       roundTrip('P',-.8,[[-190,-39.55+offset],[-191.05+offset,-38.65],[-191.05+offset,-36.9],7,
         [-191.05+offset,-36.9],[-191.05+offset,-34.53],[-202.4,-35.55],[-202.5,-39.6],[-206,-39.2+offset]])
       roundTrip('P',-.8,[[-190,-39.55+offset],[-191.85,-38.75+offset],[-201.97,-38.75+offset],[-206,-39.2+offset]])
-      roundTrip('A',-.8,[[-317+offset,-91.5],[-319.65,-89],[-319.65,-86.35],[-320.12,-86.35],7,
+      roundTrip('A',-.8,[[-317+offset,-91.5],[-319.65,-89],[-319.65,-86.35],[-320.12,-86.35],rideLift(4.14,-.8),
         [-319.65,-86.35],[-319.65,-74],[-316,-74]])
       const d=(s:number,v=2.19):Plan=>[-445.63+(-9.37*s-7.18*(v+offset))/11.804,4.56+(7.18*s-9.37*(v+offset))/11.804]
       roundTrip('D',2.56,[d(12),d(8.15),d(6.12),8,d(6.12),d(4),d(1.3,2.34),[-446.77,2.17],[-445.52,2.65],[-444,3.8]])
-      roundTrip('A',-22,[[-317+offset,-91.5],[-319.65+offset,-89],[-319.65+offset,-86.35],10,
+      roundTrip('A',-22,[[-317+offset,-91.5],[-319.65+offset,-89],[-319.65+offset,-86.35],rideLift(4.14,-4.2),
         [-319.65+offset,-86.35],[-319.65+offset,-79],[-303.7+offset,-79],[-303.7+offset,-72],
         [-302,-66.2],[-302.3+offset,-54],[-308.6,-55.5],[-312.18+offset,-55.45],[-312.18+offset,-53.7],18,
         [-312.18+offset,-53.7],[-312.18+offset,-51.4]])
-      const liftToPlatform:(Plan|number)[]=[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],18,
+      const liftToPlatform:(Plan|number|Ride)[]=[[-308.5+offset,-26.91],[-315.7+offset,-26.91],[-315.7+offset,-28.75],rideLift(4.2,-4.2),
         [-315.7+offset,-41.15],[-315.7+offset,-44.45],[-302.4+offset,-44.45],[-302.4+offset,-51],
         [-302.3+offset,-54],[-308.6,-55.5],[-310+offset,-55.3],[-310+offset,-53.7],18,[-310+offset,-53.7],[-310+offset,-51.4]]
       roundTrip('B',-22,liftToPlatform,.92)
@@ -354,11 +354,11 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       const arcade={...b,threshold:{...b.threshold,point:b.streetStart!,outward:b.streetStartBearing!-Math.PI}}
       const direction=offset<0?0:1
       const stationIndex=city.service.routes[direction].stations.findIndex(s=>s.id===station.id)
-      function fromStreet(door:typeof b,path:(Plan|number)[],turn:number,side=offset){
+      function fromStreet(door:typeof b,path:(Plan|number|Ride)[],turn:number,side=offset){
         const distance=door===arcade?1.1:5
         const pavement=approach(door.threshold,distance,side)
         const w=start(door,side,direction,distance)
-        const back=(route:(Plan|number)[])=>w.walk([...route.slice(0,-1).reverse(),pavement])
+        const back=(route:(Plan|number|Ride)[])=>w.walk([...route.slice(0,-1).reverse(),pavement])
         const approachOnly=path.slice(0,turn)
         w.walk(approachOnly)
         back(approachOnly)
@@ -382,7 +382,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
       fromStreet(arcade,[arcadeTurn,[-307.76+offset,-24.57],[-307.65+offset,-27.13],
         [-308.11+offset,-38.36],[-312.29+offset,-39.09],...south],4)
       fromStreet(arcade,[...toLift,[-308.5+offset,-26.91],[-315.34,-26.91],
-        [-315.34,-28.75],18,[-315.34,-35.88],[-313.9,-36.13],[-312.29+offset,-36.13],...south],4)
+        [-315.34,-28.75],rideLift(4.2,-.8),[-315.34,-35.88],[-313.9,-36.13],[-312.29+offset,-36.13],...south],4)
       fromStreet(arcade,[...toLift,...liftToPlatform,deck(82,11)],4)
     }
   }finally{
