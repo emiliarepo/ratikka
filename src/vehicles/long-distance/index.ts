@@ -28,7 +28,7 @@ export function createFarTrains(){
   return {
     group,
     update(game:Game,night:number,camera:T.Camera,quality:number,mobile:boolean){
-      const eye=camera.position,range=quality===0?450:900,near=mobile?40:quality===0?60:110
+      const eye=camera.position,range=quality===0?450:900,near=mobile?40:quality===0?50:75
       const using=new Set<string>()
       ends.length=0
       heard=undefined
