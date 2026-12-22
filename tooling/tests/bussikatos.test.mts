@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,Material,Mesh,MeshBasicMaterial} from 'three'
-import {createBussikatos,replacedIds} from '../web/landmarks/bussikatos/index.js'
+import {createBussikatos} from '../web/landmarks/bussikatos/index.js'
 import {services} from '../web/landmarks/bussikatos/signs.js'
 import {hydrate,localSurface} from '../web/core/spatial.js'
 
@@ -13,7 +13,6 @@ const world=(x:number,z:number): [number,number]=>[x*c+z*s-200,z*c-x*s-100]
 test('Eliel keeps the restaurant and both walking lanes open',()=>{
   const terminal=createBussikatos()
   const hit=(x:number,z:number)=>terminal.blocks(...world(x,z))
-  assert.deepEqual(replacedIds,[])
   for(const [x,z] of [[-148.61,-163.2],[-148.2,-153.45],[-148.6,-153.45],
     [-147.16,-150.2],[-151.26,-56.2],[-178.61,-79.75]])assert.ok(hit(x,z))
   for(let i=0;i<9;i++){
