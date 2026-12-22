@@ -290,7 +290,7 @@ export function createShow(){
     // Two inspectors sweep the platform in front, as in curling.
     for(const i of [0,1]){
       // They step out of the lane before the passenger comes past.
-      const stop=smooth((f-.76)/.12),lead=mix(1.45+i*.35,i?.55:-.35,smooth((f-.84)/.16)),aside=mix(i?.62:-.22,1.15+i*.1,stop),
+      const stop=smooth((f-.62)/.14),lead=mix(1.45+i*.35,i?.55:-.35,smooth((f-.84)/.16)),aside=mix(i?.62:-.22,1.15+i*.1,stop),
         stroke=speed>.2?.13*(1-stop)*Math.sin(clock*17+i*2):0
       const x=p.x+u*lead+run.inward.x*aside,z=p.z+v*lead+run.inward.z*aside,
         turn=mix(yaw,Math.atan2(run.inward.x,run.inward.z),stop)
