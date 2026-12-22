@@ -31,9 +31,9 @@ These scenes have a beginning and an ending, and the cast notices you. They star
 | Kivistö, by the station | All year, 08–18 | A long, patient queue for free buckets. Watch who gets the last one. |
 | Rastila beach | All year, 08–21 | A swimmer in a bathrobe insists that it isn’t cold. |
 | Aviapolis, on the grass | All year, 08–21 | Three judges score a pigeon’s landings. Walk across the grass and they score you too. |
-| Leinelä, near the station | Spring to autumn, 09–19 | A robot mower goes for a walk with its owner. Stand in its way to send it home. |
+| Leinelä, near the station | Spring to autumn, 09–19 | A robot mower with a pennant goes for a walk along the path, and its owner follows. Stand in its way to send it home. |
 | Vuosaari, by the station | Summer, 11–20 | A gull waits its turn at the ice cream cart. |
-| Rastila, on the sand | Summer, 18–24 | A Midsummer bonfire during a forest fire warning. Mind the safety distance. |
+| Rastila, on the sand | Summer, 22–01 | A Midsummer bonfire during a forest fire warning. Mind the safety distance. |
 | Pukinmäki, by the station | All year, 15–23 | Two strangers in headphones dance a tango, then go back to waiting. |
 | Soukka, on the grass | All year, 08–21 | Two people under a canoe look for the sea. They may ask you the way. |
 | Malminkartano, by the station | All year, 07–18 | A commuter has an orienteering control on their back, and the runners have noticed. |

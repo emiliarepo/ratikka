@@ -26,6 +26,8 @@ export interface Take {
   /** Ground height at a point, relative to the middle of the scene. */
   floor(x:number,z:number):number
   cast(n:number,figure:Figure):void
+  /** A lamp for this frame, in metres and watts of the night's own lamps. It shines downwards. */
+  light(x:number,y:number,z:number,reach:number,power:number,colour:readonly [number,number,number]):void
   /** A caption, once per visit. */
   say(line:string):void
   /** A sound, once per label and visit. */

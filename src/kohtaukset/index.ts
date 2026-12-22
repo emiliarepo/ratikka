@@ -6,6 +6,7 @@ import {isGateOpen,type GateContext} from '../hetki/choreography.js'
 import {pickMoment,visitChoice} from '../hetki/kamppi.js'
 import type {StreetPerson} from '../life/index.js'
 import {batches,transform} from '../life/kit.js'
+import type {Lamp} from '../optics/lamps.js'
 import {scenes} from './scenes.js'
 import type {Play,Scene} from './staging.js'
 
@@ -44,7 +45,7 @@ export function fits(scene:Scene,ground:Surfaces){
  * street people. Props live only while a scene does.
  */
 export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:number):void},visitSeed=1+Math.floor(Math.random()*1e9)){
-  const group=new Group()
+  const group=new Group(),lamps:Lamp[]=[]
   group.name='Kohtaukset'
   let run:Run|undefined,arrivals=0,last=NaN,looked=NaN,was:Point|undefined,wanted:string|undefined,waiting=''
   const visit=visitChoice((id,hour)=>pickMoment([true,true,false],id+'/'+visitSeed+'/'+arrivals++,hour))
@@ -52,6 +53,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
   function close(){
     run?.pool.dispose()
     if(run)group.clear()
+    lamps.length=0
     run=was=undefined
   }
   function start(scene:Scene,y:number):Run{
@@ -94,6 +96,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
       return clamp(ground.surface(p.x,p.z,y).y-y,-1,1)
     }
     pool.reset()
+    lamps.length=0
     play({
       t:run!.t,dt,clock:now.clock,base,player,floor,season:now.season,crowd:now.crowd??2,
       seen(x,z){
@@ -113,6 +116,10 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
         if(hit.blocked||now.people?.some(o=>(o.id<FIRST||o.id>FIRST+99)&&Math.abs(o.y-hit.y)<2&&o.id!==98231&&(o.x-p.x)**2+(o.z-p.z)**2<.25))return
         guests.push({...f,id:FIRST+n,x:p.x,y:hit.y+(f.up??0),z:p.z,yaw:scene.yaw+f.yaw,speed:f.speed??0})
       },
+      light(x,up,z,reach,power,colour){
+        const p=world(x,z)
+        lamps.push([p.x,y+up,p.z,reach,power,...colour])
+      },
       say(line){
         if(said.has(line))return
         said.add(line)
@@ -129,6 +136,8 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
   }
   const api={
     group,
+    /** What the scene lit in the last frame. */
+    lamps:lamps as readonly Lamp[],
     /** Told about every line that is spoken nearby. */
     on:undefined as ((line:string)=>void)|undefined,
     /** Stage this scene on the next visit, whatever the dice say. Its season and hours still apply. */
