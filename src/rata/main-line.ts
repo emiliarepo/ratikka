@@ -117,7 +117,8 @@ function trim({axis:[a,b],name,width}:Canopy,m:Batch,root:Group){
   }
 }
 
-const mainCanopy=(c:Canopy)=>['w1458289084','w1458289085','w1029012030'].includes(c.id)
+/** Canopies whose name signs are drawn here. */
+export const mainCanopy=(c:Canopy)=>['w1458289084','w1458289085','w1029012030'].includes(c.id)
 
 export function mainLineRoofs(canopies:Canopy[]){
   const roofs:string[]=[]
