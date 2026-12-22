@@ -28,14 +28,13 @@ test('events stand on clear ground in a whole city, and animals keep off roads, 
     for(let n=0;n<200&&!step.done;n++)step=steps.next()
     assert.ok(step.done)
     const spot=step.value
-    if(spot){
-      placed++
-      for(let i=-plot.side;i<=plot.side;i++)for(let k=-plot.back;k<=plot.front;k++){
-        const p=ground.surface(spot.x+i,spot.z+k)
-        assert.ok(p.kind==='meadow'&&!p.blocked&&!indoors(p.x,p.z),`${x} ${z}: ${p.kind}`)
-      }
-      assert.ok(!index.ways(x,z,60).some(way=>crosses(way,spot.x,spot.z)),`${x} ${z}: walking route`)
+    assert.ok(spot,`${x} ${z} has no clear ground`)
+    placed++
+    for(let i=-plot.side;i<=plot.side;i++)for(let k=-plot.back;k<=plot.front;k++){
+      const p=ground.surface(spot.x+i,spot.z+k)
+      assert.ok(p.kind==='meadow'&&!p.blocked&&!indoors(p.x,p.z),`${x} ${z}: ${p.kind}`)
     }
+    assert.ok(!index.ways(x,z,60).some(way=>crosses(way,spot.x,spot.z)),`${x} ${z}: walking route`)
     for(const [season,clock] of [['summer',12],['summer',22],['winter',12]] as const)
       for(const a of sampleTileHabitats(ground,Math.floor(x/SIZE),Math.floor(z/SIZE),season,clock*3600)){
         animals++

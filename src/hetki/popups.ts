@@ -4,7 +4,7 @@ import {clearing,type Land,type Spot,type Ways} from './clearing.js'
 
 // Meadows in the regional city. Each event takes the nearest clear ground around one of these.
 export const lawns=[
-  [-306,-1332],[624,-1680],[1842,-3114],[-2100,-2472],
+  [-306,-1332],[210,-1980],[1842,-3114],[-2100,-2472],
   [-7596,-834],[-9432,-744],[7134,-4572],[4674,-11496],
   [5616,-13236],[-4752,-10674],[-534,-2658],[3108,-7668],
   [3492,-1434],[-3954,-6600],[-552,-498],[624,-1170]

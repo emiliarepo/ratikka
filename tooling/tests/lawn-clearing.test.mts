@@ -60,22 +60,20 @@ function faults(site:Site,{ground,tile,ways}:ReturnType<typeof land>,x:number,z:
   return [...found]
 }
 
-test('every event lawn puts its event on clear ground, or skips it',t=>{
+test('every event lawn has clear ground for its event',t=>{
   assert.deepEqual(sites.map(s=>[s.x,s.z]),lawns.map(l=>[...l]),'run qa/lawn_fixture.mjs after changing a lawn')
-  const before:string[]=[],skipped:string[]=[]
+  const before:string[]=[]
   for(const site of sites){
     const here=land(site),name=`${site.x} ${site.z}`
     if(faults(site,here,site.x,site.z).length)before.push(name)
     const spot=settle(here.ground,here.ways,site.x,site.z)
-    if(!spot){skipped.push(name);continue}
+    assert.ok(spot,name+' has no clear ground, so its turn in the programme would be empty')
     assert.deepEqual(faults(site,here,spot.x,spot.z),[],name)
     assert.ok(Math.hypot(spot.x-site.x,spot.z-site.z)<=reach)
     assert.equal(spot.y,here.ground.surface(spot.x,spot.z).y)
   }
   // Trees or a walking route used to stand in the middle of these.
-  for(const name of ['-306 -1332','624 -1680','1842 -3114','7134 -4572','3492 -1434'])assert.ok(before.includes(name),name)
-  // Woodland, with no gap wide enough.
-  assert.deepEqual(skipped,['624 -1680'])
+  for(const name of ['-306 -1332','1842 -3114','7134 -4572','3492 -1434'])assert.ok(before.includes(name),name)
   t.diagnostic('not clear in the middle: '+before.join(', '))
 })
 
