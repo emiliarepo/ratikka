@@ -1,5 +1,6 @@
+import {stationRoom,type Site} from '../../room.js'
 import {Group} from 'three'
-import {cellKey,type Ground,type Tile} from '../../../town/ground/spatial.js'
+import {cellKey,type Tile} from '../../../town/ground/spatial.js'
 import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../../parts/access/inclined-lift.js'
@@ -52,24 +53,24 @@ function localRoom(station:Station,room:ReturnType<typeof soukkaAccess>){
     }}
 }
 
-export async function soukkaTerrainRoom(stations:readonly Station[],quality:'light'|'high',
-  city?:{ground:Ground;reader:{read(key:string):Promise<Tile>}},defer=false){
+export async function open({stations,quality,ground,reader,onApproach}:Site){
   const station=stations.find(s=>s.id==='2000109')
   if(!station)throw Error('Missing Soukka platform')
-  if(!city||!soukkaTileKeys.every(k=>city.ground.keys.has(k)))return soukkaRoom(stations,quality)
-  const tiles=await Promise.all(soukkaTileKeys.map(k=>city.reader.read(k))).catch(()=>undefined)
-  if(!tiles)return soukkaRoom(stations,quality)
-  const room=await prepareSoukka(station,quality,tiles,soukkaShells,defer)
+  const closed=()=>stationRoom(soukkaRoom(stations,quality))
+  if(!soukkaTileKeys.every(k=>ground.keys.has(k)))return closed()
+  const tiles=await Promise.all(soukkaTileKeys.map(k=>reader.read(k))).catch(()=>undefined)
+  if(!tiles)return closed()
+  const room=await prepareSoukka(station,quality,tiles,soukkaShells,onApproach)
   const local=localRoom(station,room)
-  if(!room.fit)return local
+  if(!room.fit)return stationRoom(local)
   const {walk,fit,plan:{east,west,M,C,pavement:apron}}=room
   // A fast approach can reach the sill before the outdoor tile has streamed in.
   const obstructed=walk.contact.obstructed
   walk.contact.obstructed=(from,to)=>obstructed(from,to)||
-    apron(to[0],to[2],to[1])!==undefined&&!city.ground.tiles.has(cellKey(to[0],to[2]))
-  return {...local,fit,streetSight:([,y]:Point)=>y>C-2,
-    ...connectHall(station,city.ground,room.portals('15-0'),room.dispose,
-      label=>label==='C'?west.world(-2,M,2.9):east.world(-2,M,3))}
+    apron(to[0],to[2],to[1])!==undefined&&!ground.tiles.has(cellKey(to[0],to[2]))
+  return stationRoom({...local,street:{cut:fit.terrainCut,fitTile:fit.fitTile},streetSight:([,y])=>y>C-2,
+    ...connectHall(station,ground,room.portals('15-0'),room.dispose,
+      label=>label==='C'?west.world(-2,M,2.9):east.world(-2,M,3))})
 }
 
 function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:ReturnType<typeof soukkaFit>,defer=false){

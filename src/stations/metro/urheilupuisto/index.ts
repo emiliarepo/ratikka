@@ -1,3 +1,4 @@
+import {stationRoom,type Site} from '../../room.js'
 import {crossedStreetPortal} from '../../parts/access/street-portal.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import {Group} from 'three'
@@ -11,8 +12,8 @@ import {registerHallDoors} from '../west/registration.js'
 import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
 
 const urheilupuisto='2000104'
-export const shell='bw396699873'
-export const seaCut='if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface.z > -547.5 && vSurface.z < -534.4)discard;'+
+export const shells=['bw396699873']
+export const sea=()=>'if(vSurface.x > -9226.0 && vSurface.x < -9209.0 && vSurface.z > -547.5 && vSurface.z < -534.4)discard;'+
   'if(vSurface.x > -9075.2 && vSurface.x < -9073.3 && vSurface.z > -540.1 && vSurface.z < -536.48)discard;'
 const hall=3.74,deck=-20,top=-9225.58,bottom=-9187.58
 const exits=[
@@ -42,6 +43,10 @@ export function urheiluCut(x?:number,z?:number,size=0){
 export function registeredWestHall(stations:readonly Station[],quality:'light'|'high',ground:Ground){
   registerHallDoors(stations,urheilupuisto,exits.map(({id,letter,x,z})=>({id,label:letter,x,y:hall,z,landing})))
   return {...westHall(ground,quality),points:exits.map(approach)}
+}
+
+export async function open({stations,quality,ground}:Site){
+  return stationRoom({...registeredWestHall(stations,quality,ground),street:{cut:urheiluCut}})
 }
 
 export function westHall(ground:Ground,quality:'light'|'high'){

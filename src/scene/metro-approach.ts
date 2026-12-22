@@ -53,8 +53,9 @@ export function createApproach(display:Display,scene:Scene,layer:Object3D,
       })
       works.run()
     },
-    /** Call before drawing, with the eye when it is below the ground. Other levels and the streets may wait then. */
-    hide(eye?:Eye){primer.hide(eye&&{eye,height:HIGH+1,reach:REACH})},
+    /** Call before drawing, with the eye when it is below the ground. Other levels may wait then, and the streets
+     * too, unless the eye is in a street vehicle. */
+    hide(eye?:Eye,streets=true){primer.hide(eye&&{eye,height:HIGH+1,reach:REACH,streets})},
     dispose(){
       forget()
       works.prepare=undefined

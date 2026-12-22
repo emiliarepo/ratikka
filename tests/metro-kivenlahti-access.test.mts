@@ -11,7 +11,7 @@ import {escalatorHeight} from '../web/stations/parts/escalator/index.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {alight} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/travel/metro/service.js'
-import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,kivenlahtiStreet} from '../web/stations/metro/kivenlahti/access.js'
+import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,open,sea} from '../web/stations/metro/kivenlahti/access.js'
 import {back,banks,cars,front,hall,middle,platform,readers,readerV} from '../web/stations/metro/kivenlahti/plan.js'
 import {createBores} from '../web/stations/tunnel/index.js'
 import {espoonlahtiRoom} from '../web/stations/metro/espoonlahti/access.js'
@@ -480,31 +480,34 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
 
 test('Kivenlahti registers A only after the local street fits',async()=>{
   const terminal=structuredClone(station)
-  const closed=await kivenlahtiStreet([terminal],'light')
-  assert.equal(closed.door,undefined)
+  const tile=city?packedTile():streetFixture(),suppressed=new Set<string>()
+  const ground=new Ground({cells:[tile.key],sea:0,materials:['ground']},{bridges:[],platforms:[],crossings:[]})
+  const site={stations:[terminal],quality:'light' as const,ground,suppressed}
+  const closed=await open({...site,reader:{read:async()=>{throw Error('Missing tile')}}})
+  assert.equal(closed.points.length,0)
   assert.equal(terminal.entrances.length,0)
-  closed.room.dispose()
-  const mounted=await kivenlahtiStreet([terminal],'light',city?packedTile():streetFixture())
-  assert.ok(mounted.door)
-  const {door,streets,room}=mounted
+  assert.equal(suppressed.size,0)
+  closed.dispose()
+  const room=await open({...site,reader:{read:async()=>tile}})
   if(city){
     for(let i=-91;i<=-89;i++)for(let k=7;k<=9;k++){
       if(i===-90&&k===8)continue
       const tile=packedTile(i+'_'+k)
-      assert.equal(await door.fitTile(tile),tile)
+      assert.equal(await room.street.fitTile!(tile),tile)
       assert.ok(!tile.walls?.some(([id])=>id==='bw1125017139'))
     }
   }
-  assert.ok(door.seaCut().includes('vSurface'))
-  assert.equal(room.points[0].entrance,door.entrance)
-  assert.deepEqual(terminal.entrances.map(d=>d.id),[door.entrance])
-  const {point:[x,y,z],outward}=door.threshold
+  assert.ok(sea([terminal]).includes('vSurface'))
+  assert.deepEqual([...suppressed],['bw925828083'])
+  assert.deepEqual(terminal.entrances.map(d=>d.id),[room.points[0].entrance])
+  const {point:[x,y,z],outward}=(await fitKivenlahtiStreet(station,'light','15-0',tile)).door!.threshold
   for(const inward of [true,false]){
     const d=inward?.08:-.08,dx=d*Math.sin(outward),dz=-d*Math.cos(outward)
-    const from:Point=[x+dx,y,z+dz],to={x:x-dx,y,z:z-dz}
-    assert.equal(room.crossing(from,to,inward)?.id,door.entrance)
+    const from:Point=[x+dx,y,z+dz],to={x:x-dx,y,z:z-dz,bearing:0,pitch:0}
+    assert.equal(room.crossing(from,to,inward)?.id,room.points[0].entrance)
     assert.equal(room.crossing(from,to,!inward),undefined)
-    assert.ok(typeof streets.pavement(from,to.x,to.z)==='number')
+    assert.ok(typeof ground.passageContact?.(from,to.x,to.z)==='number')
   }
   room.dispose()
+  assert.equal(suppressed.size,0)
 })

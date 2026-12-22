@@ -5,7 +5,7 @@ import {canvasOf,paintAhead} from './drawn.js'
 import type {Steps} from '../core/works.js'
 
 type Drawn=Mesh|Line|Points
-interface Sight {eye:{x:number;y:number;z:number};height:number;reach:number}
+interface Sight {eye:{x:number;y:number;z:number};height:number;reach:number;streets:boolean}
 interface Pass {view:Camera;target:RenderTarget|null;seen:number}
 
 /** Shapes that differ in this need shaders of their own. */
@@ -28,6 +28,7 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   let passes:Pass[]=[],turn=0
   // Underground, the streets above are drawn for their uploads only. Leave out what is not ready:
   // streets without their shaders, and station rooms on other levels or far away.
+  // A tram or train in a tunnel is itself a part of the streets, with its rails and lining. There only rooms wait.
   let unseen:Sight|undefined
   // A changed material counts its version up, and needs another look.
   const ready=new WeakMap<Drawn['material'],Map<string,number>>(),held:[Object3D,number][]=[]
@@ -35,7 +36,7 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   const version=(o:Drawn)=>[o.material].flat().reduce((sum,m)=>sum+m.version,0)
   const compiled=(o:Drawn)=>ready.get(o.material)?.get(kind(o))===version(o)
   function late(o:Drawn,room:boolean){
-    if(!room)return !compiled(o)||drawnHere(o)&&known.get(o.geometry)!==o.material&&![...pictures(o)].every(display.holds,display)
+    if(!room)return !!unseen?.streets&&(!compiled(o)||drawnHere(o)&&known.get(o.geometry)!==o.material&&![...pictures(o)].every(display.holds,display))
     if(!unseen||o instanceof InstancedMesh||known.get(o.geometry)===o.material)return false
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     if(!o.geometry.boundingSphere)return false
@@ -158,7 +159,7 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   }
   return {prepare:all,inside,
     turn(){turn++},
-    /** What can be seen when the streets are out of sight. */
+    /** What can be seen from below the ground, and whether the streets are out of sight. */
     hide(sight?:Sight){unseen=sight},
     /** Whether shapes that were left out wait for their turn. */
     get waiting(){return streets.size+rooms.size>0},

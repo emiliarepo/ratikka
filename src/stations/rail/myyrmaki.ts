@@ -60,8 +60,10 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
     m.axis(exit,side*1.74,.47,26.8,.24,.94,.29,yellow)
   }
 
-  for(const [side,wing,roof,number] of [[-1,d.west,d.one,1],[1,d.east,d.two,2]] as const){
-    const p=frame(wing),q=frame(roof),r=wing.width/2,l=wing.length/2
+  // The mapped roof of track 2 reaches over the train. Trim that eave back to the platform edge.
+  for(const [side,wing,roof,number,trim] of [[-1,d.west,d.one,1,0],[1,d.east,d.two,2,.4]] as const){
+    const p=frame(wing),plan=frame(roof),[cx,,cz]=xyz(plan,side*trim/2,0,0),q={...plan,x:cx,z:cz}
+    const r=wing.width/2,l=wing.length/2,width=roof.width-trim
     const platform=wing.deck-p.y,h=platform+3.38
     // OSM heights are relative to the surrounding ground. Keep the
     // upper clear height above the fitted platform at both entrances.
@@ -105,7 +107,7 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
       for(let k=0;k<4;k++)m.axis(p,-side*(r+.07),platform+.16+k*.26,s,.055,.25,wing.length/28-.01,
         [0x205070,0x12a6ad,0xd18c52,0x27477a,0x86b99b][(j+Math.floor(2*Math.sin(j*.6+k)) + 5)%5])
     }
-    const span=roof.length/2,w=roof.width/2
+    const span=roof.length/2,w=width/2
     for(const end of [-1,1]){
       const start=l+end*((p.x-q.x)*q.tx+(p.z-q.z)*q.tz)
       const length=span-start
@@ -121,14 +123,14 @@ export function myyrmaki(d:Myyrmaki,m:Batch,root:Group){
         m.axis(q,edge,level(s)+.55,s,.03,1,.028,0x44685d)
       }
     }
-    m.axis(q,0,h,0,roof.width,.2,roof.length,0x666d70)
+    m.axis(q,0,h,0,width,.2,roof.length,0x666d70)
     for(const edge of [-1,1]){
       m.axis(q,edge*w,h-.04,0,.09,.26,roof.length,steel)
       m.axis(q,edge*w*.78,h-.14,0,.1,.06,roof.length,light)
     }
     for(let i=0;i<=12;i++){
       const s=(span-2)*(i/6-1),x=side*.92
-      m.axis(q,0,h-.23,s,roof.width,.22,.21,steel)
+      m.axis(q,0,h-.23,s,width,.22,.21,steel)
       if(Math.abs(s)<20)continue
       const floor=platform+.0021*s
       m.axis(q,x,(h+floor)/2-.09,s,.24,h-floor+.18,.31,steel)
