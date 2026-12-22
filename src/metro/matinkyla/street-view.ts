@@ -27,7 +27,7 @@ const frontage:readonly XZ[]=[
   [-11671.63,1133.6],[-11667.75,1131.98],
 ]
 
-/** Station fronts at Iso Omena and under the hotel. See docs/metro-matinkyla-street.md. */
+/** Station fronts at Iso Omena and under the hotel. See docs/metro-stations-west.md. */
 export function createMatinkylaStreet(group:Group){
   const art=new Batch(p=>p),glass=new Batch(p=>p),signs=concourseSigns(art,'Matinkylä','Mattby')
   const front=(ring:readonly XZ[],i:number)=>streetFront(art,glass,ring[i],ring[i+1])

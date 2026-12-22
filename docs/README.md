@@ -1,0 +1,71 @@
+# Guides
+
+Read the guide for your task before you start. Each one describes the game as it is now. If a guide disagrees with the code, trust the code and fix the guide in the same pull request.
+
+Studies, test runs, review logs and other one-off reports go in the pull request, not in this folder. When a change lands, add only what the next person needs to the matching guide: rules, sources, the reason behind an odd number. Git keeps the older notes that used to be here. To read one, run `git log --diff-filter=D --name-only -- docs`.
+
+## Plans and status
+
+| Guide | Read it when |
+| --- | --- |
+| [Roadmap](roadmap.md) | You choose what to do next, or record an owner request. |
+| [Known issues](issues.md) | You look for an open defect, or find one you won't fix now. |
+| [Development log](progress.md) | You want to know what landed recently, or your work lands. |
+
+## Code
+
+| Guide | Read it when |
+| --- | --- |
+| [Architecture](architecture.md) | You are new to the code, or don't know which file owns something. |
+| [Graphics](graphics.md) | You change light, weather, water, trees or materials, or see flicker. |
+| [Performance](performance.md) | The game stutters, loads slowly or runs out of memory, or you change streaming. |
+| [Renderers](renderers.md) | You touch the comparison fixtures or the native studies. |
+| [Engines](engines.md) | You wonder why the game uses Three.js, or plan an engine trial. |
+| [Interface](interface.md) | You change the menu, prompts, map, trip planner or icon. |
+| [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
+| [Sound](sound.md) | You change music, announcements or effects. |
+| [Encounters](events.md) | You add or change a street scene or seasonal event. |
+
+## Transport
+
+| Guide | Read it when |
+| --- | --- |
+| [Tram service](service.md) | You change timetables, vehicle duties or terminals. |
+| [Traffic](traffic.md) | You change cars, cyclists, signals or who goes first. |
+| [Vehicles](vehicles.md) | You change a tram or train model, its cab or its seats. |
+| [Rails](rails.md) | You change tracks, stops, grades or overhead wires. |
+| [Track and street evidence](track-evidence.md) | You need the source of a stop, junction or grade on one line. |
+| [Line 9 review](line-9-review.md) | You work around Ilmala or on Line 9 traffic. |
+| [Metro](metro.md) | You change Metro stations, trains, timetable or street access. |
+| [Metro stations, west](metro-stations-west.md) | You need the facts and sources for Kivenlahti to Lauttasaari. |
+| [Metro stations, central](metro-stations-central.md) | The same for Ruoholahti to Sörnäinen. |
+| [Metro stations, east](metro-stations-east.md) | The same for Kalasatama to Vuosaari and Mellunmäki. |
+| [Metro station references](metro-station-references.md) | You need the current HSL diagram and photographs of a station. |
+| [Commuter rail](commuter-rail.md) | You change the I and P trains, their railway or Helsinki Central. |
+| [Ring Rail stations](ring-stations.md) | You need the diagram, layout or walks of a Ring Rail station. |
+
+## City
+
+| Guide | Read it when |
+| --- | --- |
+| [Rebuilding](rebuilding.md) | You build the city from its sources. |
+| [Compiler and city format](city.md) | You read or write packed city files, or change the order of compiler steps. |
+| [Source inventory](sources.md) | You add or refresh data, or need a licence, credit or hash. |
+| [Survey downloads](surveys.md) | You run or repair one of the download scripts. |
+| [Terrain, streets and paths](terrain.md) | You change ground, pavements, crossings, stairs or shores. |
+| [Regional ground](regional-ground.md) | You change ground away from the tram lines, or smooth a finished city. |
+| [Buildings](buildings.md) | You change walls, windows, roofs, doors or collision. |
+| [Bridges](bridges.md) | You change a deck, its supports or what passes below. |
+| [Landmarks](landmarks.md) | You add a landmark or choose the next one. |
+| [Landmark evidence](landmark-evidence.md) | You change a landmark that exists. |
+| [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
+| [City checks](city-checks.md) | You run the full-city tests on GitHub. |
+
+## Publishing
+
+| Guide | Read it when |
+| --- | --- |
+| [Web edition](web-edition.md) | You package, publish or roll back the public game. |
+| [Desktop](desktop.md) | You build or test the Mac, Windows and Linux versions. |
+
+Station work, picture checks, bakes, reviews and releases have step-by-step [skills](../.agents/skills).

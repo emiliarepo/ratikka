@@ -4,7 +4,7 @@ A 58-second film for [RATIKKA](https://ratikka.emialis.chatgpt.site/). The cut i
 
 ## Make the film
 
-Use a working [central build](../docs/central.md), including the compiled city, client, typefaces and the vendored Three.js modules. The recording uses the project’s Python environment, NumPy, SciPy, Pillow, Playwright Chromium with WebGL 2, Blender with Cycles, and FFmpeg and ffprobe with libx264 and AAC. The release was recorded with Blender 5.3.1 on Apple Silicon. No remote footage or music is fetched. Run from the repository root.
+Use a working [central build](../docs/rebuilding.md), including the compiled city, client, typefaces and the vendored Three.js modules. The recording uses the project’s Python environment, NumPy, SciPy, Pillow, Playwright Chromium with WebGL 2, Blender with Cycles, and FFmpeg and ffprobe with libx264 and AAC. The release was recorded with Blender 5.3.1 on Apple Silicon. No remote footage or music is fetched. Run from the repository root.
 
 ```sh
 .venv/bin/python cinema/shoot.py

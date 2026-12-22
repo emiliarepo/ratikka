@@ -1,6 +1,6 @@
 import type {WalkPoint} from '../../core/vuorikatu.js'
 
-// City of Helsinki, CC BY 4.0. Rotated survey frame in docs/tuomiokirkko.md.
+// City of Helsinki, CC BY 4.0. Rotated survey frame in docs/landmark-evidence.md.
 export const east=345.16,south=-56.18,yaw=.054
 const c=Math.cos(yaw),s=Math.sin(yaw)
 export const landing=17.26,lip=39.95,foot=58,half=29.2,count=46
