@@ -170,11 +170,19 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 
 | Idea | What it needs | First estimate |
 | --- | --- | --- |
-| Static tiles in one go: recorded bundles, then culling in a compute shader and indirect draws | Ground, houses, bridges, landmarks, wires, trees and platforms are about 260 of the draws. `BundleGroup` records the draws of a tile and replays them until the tile changes. The compute shader needs merged materials. | About 2 ms less script in each frame, and streets can be seen from further away |
+| Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
 | Many real lamps, sorted into screen tiles | The lamp list of `optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
 | Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
 | Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
-Do bundles first, because they pay for the rest. Lamps come next, since dusk and wet streets gain most.
+Lamps come first, since dusk and wet streets gain most.
+
+## Recorded draws
+
+`src/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
+
+- Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
+- Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
+- Nobody has measured the gain yet. The profile above gives the 260 or so static draws about 1 ms of script, not the 2 ms estimated before. The other 300 belong to trams and street life, which Three prepares in full in every frame, and those cost more.

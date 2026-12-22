@@ -2,6 +2,7 @@ import {Color,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Ca
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {editionOf} from './nodes.js'
+import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../view/drawn.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
@@ -76,6 +77,8 @@ export class Display extends WebGPURenderer {
   readonly faults:string[]=[]
   /** Called once when the graphics device is gone. It does not come back. */
   lost:(()=>void)|undefined
+  /** Repeats the draws of what stands still. Only WebGPU can. */
+  recorder:Recorder|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -126,6 +129,12 @@ export class Display extends WebGPURenderer {
     const nodes=(super['_getShadowNodes' as never] as (m:Material)=>ShadowNodes).call(this,material)
     const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
     return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
+  }
+  /** Three draws one sorted list here, opaque or not. */
+  _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
+    const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
+    if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
+    else direct(list)
   }
   /** Give a camera the clip space of this renderer before its first picture, for
    * code that reads its projection earlier. */
@@ -197,6 +206,15 @@ export class Display extends WebGPURenderer {
       seen.set(drawn,now)
       return all
     }
+    if(!backend.gl){
+      this.recorder=new Recorder(this as unknown as Host)
+      const look=_nodes.needsRefresh
+      _nodes.needsRefresh=drawn=>{
+        const need=look(drawn)
+        if(need===all)this.recorder?.changed(drawn as unknown as Draw,(drawn as unknown as {scene:Scene}).scene)
+        return need
+      }
+    }
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async(...args)=>{
       const own=this.target()
@@ -223,17 +241,20 @@ export class Display extends WebGPURenderer {
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
-    this.info.reset();
+    this.info.reset()
+    if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
 }
 
-/** Add `?webgl` to the address to try the WebGL 2 fallback. */
+/** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
+ * everything anew in every frame. */
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
-  const display=new Display(canvas,new URLSearchParams(location.search).has('webgl'))
+  const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
   display.adjust()
+  if(display.recorder)display.recorder.on=!asked.has('direct')
   return display
 }
 

@@ -1,0 +1,140 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene} from 'three'
+import {Recorder,type Drawn,type Host,type Item} from '../web/gpu/record.js'
+
+/** A renderer that notes what reaches the graphics card, in order. */
+function setup(){
+  const scene=new Scene(),camera=new PerspectiveCamera(),context={},lights={},log:string[]=[]
+  const kept=new WeakMap<object,Record<string,unknown>>(),drawn=new Map<object,Drawn>(),moved=new Set<object>(),unready=new Set<object>()
+  const get=(of:object)=>{let own=kept.get(of);if(!own)kept.set(of,own={});return own}
+  let into=log,prepared=0,counted=0
+  const tapes=new WeakMap<object,string[]>()
+  const renderObject=()=>{},renderObjectDirect=()=>{}
+  const host={
+    _currentRenderContext:context,_currentRenderBundle:null as object|null,
+    _currentRenderObjectFunction:renderObject,renderObject,_handleObjectFunction:renderObjectDirect,_renderObjectDirect:renderObjectDirect,
+    _nodes:{needsRefresh(d:Drawn){
+      if(!moved.delete(d.object))return 0
+      recorder.changed(d,scene)
+      return 2
+    },updateBefore(){},updateForRender(){prepared++},updateAfter(){}},
+    _geometries:{updateForRender(){}},_bindings:{updateForRender(){},updateSharedForRender(){}},
+    info:{update(){counted++}},
+    backend:{get,
+      beginBundle(){into=[]},
+      finishBundle(_context:object,bundle:object){const tape={};tapes.set(tape,into);get(bundle).bundleGPU=tape;into=log}},
+  } satisfies Host
+  const recorder=new Recorder(host)
+  get(context).currentPass={executeBundles(ready:object[]){for(const tape of ready)log.push('['+tapes.get(tape)!.join(' ')+']')}}
+  function direct(items:readonly Item[]){
+    for(const {object,geometry,material} of items){
+      let d=drawn.get(object)
+      if(!d){
+        const bindings=[{}]
+        get(bindings[0]).group={}
+        drawn.set(object,d={object,geometry,material,context,camera,version:material.version,clippingContext:null,clippingContextCacheKey:'',
+          initialNodesCacheKey:1,getDynamicCacheKey:()=>1,needsGeometryUpdate:false,getBindings:()=>bindings,
+          getDrawParameters:()=>({vertexCount:3,instanceCount:1})})
+      }
+      host._nodes.needsRefresh(d)
+      const bundle=host._currentRenderBundle&&get(host._currentRenderBundle)
+      if(bundle)(bundle.renderObjects as Drawn[]).push(d)
+      if(unready.has(object)){if(bundle)bundle.version=-1}
+      else into.push(object.name)
+    }
+  }
+  function item(name:string,x=0,renderOrder=0):Item{
+    const object=new Mesh(new BoxGeometry(),new MeshBasicMaterial())
+    object.name=name
+    object.position.x=x
+    object.updateMatrixWorld()
+    return {object,geometry:object.geometry,material:object.material,group:null,groupOrder:0,renderOrder,z:0,clippingContext:null}
+  }
+  return {recorder,scene,moved,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
+    /** Draw these once and tell what the card was asked for. */
+    frame(items:readonly Item[]){
+      log.length=0
+      recorder.repeated=0
+      recorder.draw(items,camera,scene,lights,direct)
+      return log.join(' ')
+    }}
+}
+const street=(s:ReturnType<typeof setup>)=>['ground','house','kerb','lamp'].map(name=>s.item(name))
+function settle(s:ReturnType<typeof setup>,items:readonly Item[]){for(let i=0;i<20;i++)s.frame(items)}
+
+test('what stands still is recorded and repeated, and what moves is drawn before it',()=>{
+  const s=setup(),still=street(s),tram=s.item('tram'),decal=s.item('decal',0,1)
+  const items=[still[0],tram,...still.slice(1),decal]
+  assert.equal(s.frame(items),'ground tram house kerb lamp decal')
+  for(let i=0;i<20;i++){s.moved.add(tram.object);s.frame(items)}
+  s.moved.add(tram.object)
+  assert.equal(s.frame(items),'tram [ground house kerb lamp] decal')
+  assert.equal(s.recorder.repeated,4)
+})
+
+test('a square is recorded again when a shape comes or goes, and far squares are kept apart',()=>{
+  const s=setup(),still=street(s),far=street(s).map(({object})=>s.item('far '+object.name,900))
+  settle(s,[...still,...far])
+  assert.equal(s.frame([...still,...far]),'[ground house kerb lamp] [far ground far house far kerb far lamp]')
+  // The first look without the lamp draws the rest as usual. The other square goes on.
+  const fewer=[...still.slice(0,3),s.item('sign'),...far]
+  settle(s,fewer)
+  assert.equal(s.frame(fewer),'[ground house kerb sign] [far ground far house far kerb far lamp]')
+  assert.equal(s.frame([...still.slice(0,3),...far]),'ground house kerb [far ground far house far kerb far lamp]')
+})
+
+test('sorting anew keeps a recording',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  assert.equal(s.frame([...still].reverse()),'[ground house kerb lamp]')
+})
+
+test('a change to a recorded shape reaches the card in the same picture',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  s.moved.add(still[1].object)
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  assert.equal(s.prepared,1)
+  // Too few are left without it.
+  assert.equal(s.frame(still),'house ground kerb lamp')
+  settle(s,still);settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+})
+
+test('a recording is dropped when its resources are gone or a shader is another',()=>{
+  const s=setup(),still=street(s)
+  settle(s,still)
+  s.get(s.drawn.get(still[2].object)!.getBindings()[0]).group={}
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  still[0].material.needsUpdate=true
+  assert.equal(s.frame(still),'ground house kerb lamp')
+})
+
+test('a shape whose shader is not ready is asked for again in every picture',()=>{
+  const s=setup(),still=street(s)
+  s.unready.add(still[3].object)
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb]')
+  s.unready.clear()
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.recorder.repeated,4)
+})
+
+test('glass, hooks and shadow passes are left to Three',()=>{
+  const s=setup(),still=street(s)
+  still[3].object.onBeforeRender=()=>{}
+  settle(s,still)
+  assert.equal(s.frame(still),'lamp ground house kerb')
+  const glass=street(s)
+  for(const {material} of glass)material.transparent=true
+  settle(s,glass)
+  assert.equal(s.frame(glass),'ground house kerb lamp')
+  const walls=street(s)
+  settle(s,walls)
+  s.scene.overrideMaterial=new MeshBasicMaterial()
+  assert.equal(s.frame(walls),'ground house kerb lamp')
+})

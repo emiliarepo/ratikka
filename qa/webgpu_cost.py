@@ -39,7 +39,7 @@ RUN = """async ([v,quality,frames,lights])=>{
   }
   const mid=l=>l.sort((x,y)=>x-y)[l.length>>1],late=l=>l[Math.floor(l.length*.95)]
   const {info}=d
-  return {script:mid(script),whole:mid(whole),whole95:late(whole),stall,draws:info.render.drawCalls??info.render.calls,
+  return {script:mid(script),whole:mid(whole),whole95:late(whole),stall,draws:info.render.drawCalls??info.render.calls,repeated:d.recorder?.repeated??0,
     triangles:info.render.triangles,shaders:info.programs?.length??info.memory.programs,
     geometries:info.memory.geometries,textures:info.memory.textures,heap:performance.memory.usedJSHeapSize/1e6}
 }"""
@@ -77,10 +77,13 @@ if __name__ == '__main__':
     parser.add_argument('--view', default='line12-outside')
     parser.add_argument('--quality', type=int, default=2)
     parser.add_argument('--plain', action='store_true', help='Leave out what src/optics and reflections add')
+    parser.add_argument('--direct', action='store_true', help='Also weigh WebGPU without recorded draws')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--frames', type=int, default=150)
     args = parser.parse_args()
     builds = [('main', args.before, ''), ('WebGPU', args.web, ''), ('fallback', args.web, '?webgl')]
+    if args.direct:
+        builds.insert(2, ('unrecorded', args.web, '?direct'))
     rows = {name: [] for name, _, _ in builds}
     for i in range(args.rounds):
         for name, web, query in builds if i % 2 == 0 else reversed(builds):
