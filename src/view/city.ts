@@ -367,7 +367,7 @@ export class CityView {
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallast&&!!atlas
     const railCut=this.rata?.terrainCut
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
-      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
+      (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
@@ -562,6 +562,12 @@ export class CityView {
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
+    }
+    const pits=this.rata?.pitFloor(tile)
+    if(pits){
+      const release=field.userData.dispose
+      field.add(pits)
+      field.userData.dispose=(keep?:boolean)=>{pits.userData.dispose();release(keep)}
     }
     this.layers.terrain.add(field)
     freezeStatic(field)

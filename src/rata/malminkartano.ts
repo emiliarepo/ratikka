@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import {group,xyz,type Batch,type Point} from '../view/mesh.js'
 
@@ -71,20 +72,12 @@ export function malminkartano([a,b]:[Point,Point],m:Batch,root:Group){
     }
   }
   m.quad(at(-wall,-.45,0),at(wall,-.45,0),at(wall,-.45,len),at(-wall,-.45,len),0x494544)
-  const n=(v:number)=>v.toFixed(6)
   function blocked(east:number,south:number){
     const r=Math.abs((south-z)*p.tx-(east-x)*p.tz)
     if(Math.abs(r-9.15)>.32)return false
     const s=(east-x)*p.tx+(south-z)*p.tz
     return s>-.32&&s<len-.32&&Math.abs(s-Math.round(s/spacing)*spacing)<.32
   }
-  function cut(east?:number,south?:number,size=0){
-    if(east!==undefined&&south!==undefined&&
-      (east>Math.max(x,b[0])+20||east+size<Math.min(x,b[0])-20||
-        south>Math.max(z,b[2])+20||south+size<Math.min(z,b[2])-20))return ''
-    return `{vec2 rel=worldPos.xz-vec2(${n(x)},${n(z)}),axis=vec2(${n(p.tx)},${n(p.tz)});
-      float s=dot(rel,axis),r=abs(dot(rel,vec2(-axis.y,axis.x)));
-      if(s> -3.0 && s<${n(len+3)} && r<${n(wall)} && worldPos.y<${n(y+8.45)})discard;}`
-  }
-  return {cut,blocked}
+  const cuts:Cut[]=[{p,s:[-3,len+3],r:[-wall,wall],below:y+8.45,floor:y-.5}]
+  return {cuts,blocked}
 }
