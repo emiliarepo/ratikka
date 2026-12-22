@@ -35,6 +35,8 @@ ffmpeg -i build/RATIKKA-trailer.mp4 -vf scale=1280:720:flags=lanczos \
   -tag:v avc1 -c:a copy -movflags +faststart build/RATIKKA-trailer-720p.mp4
 ```
 
+The later fast trailer has its own [score and effects table](virroitin/README.md).
+
 ## Picture and sound
 
 - **0–4 s** · A moving close-up in a purpose-built depot. [Export](export.py) takes the same Artic X54 geometry as the game. [Cycles](macro.py) lights the headlamps, glass and rail-side details. This is the only ray-traced shot.
