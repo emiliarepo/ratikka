@@ -195,7 +195,8 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     let drewStreet=false
     if(wet){
       const floor=city.ground.surface(p.x,p.z).y
-      const strength=1-T.MathUtils.smoothstep(p.y-floor,13,35)
+      // Below the ground nobody sees the street, and drawing it would compile its shaders again.
+      const strength=p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
       street.uniforms.rlLive.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998

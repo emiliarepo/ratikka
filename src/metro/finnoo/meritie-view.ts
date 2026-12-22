@@ -1,3 +1,4 @@
+import {type Steps} from '../../view/works.js'
 import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../escalator/index.js'
 import {Batch,bindArtwork,type Point} from '../stations/frame.js'
@@ -108,24 +109,25 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
       })
     }
     const pylon=(...at:Point)=>{release.push(metroPylon(node,mesh,at))}
-    return {node,mesh,box:mesh.box.bind(mesh),board,shell,pylon,finish:()=>release.push(mesh.finish(node))}
+    return {node,mesh,box:mesh.box.bind(mesh),board,shell,pylon,*finishing():Steps{release.push(yield* mesh.finishing(node))}}
   }
 }
 
-export function finishMeritie(group:Group,west:West,plan:Meritie){
+export function* finishMeritie(group:Group,west:West,plan:Meritie){
   const {long,hall,V,B,A,run,foot,head,centre,depth,shaft,passage,lower,upper}=plan
   const release:(()=>void)[]=[]
   const room=finnooRooms(group,release)
   const corridor=room(west)
   corridor.shell(passage,V+west.roof,[])
   for(let i=0;i<22;i++){
+    yield
     const u=i<10?22.6:22.6+(i-10)*.47
     corridor.box(u,V+4.12,-6.45-i,3.8,.046,.048,i%3===0?light:steel)
   }
   corridor.board(22.7,V+2.6,-7,0,'A, B',4.4)
   corridor.board(22.7,V+2.6,-7.08,2,'right',4.4)
   for(const z of [-7,-7.08])for(const x of [21.1,24.3])corridor.box(x,V+3.16,z,.032,1.03,.032,steel)
-  corridor.finish()
+  yield* corridor.finishing()
 
   const shaftRoom=room(long)
   const {mesh,box,board}=shaftRoom
@@ -166,10 +168,12 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   const walls=new Batch(q=>q,concrete)
   const bays=16,panels=6,n=bays*panels
   for(let i=0;i<n;i++){
+    yield
     const a=run*i/n,b=run*(i+1)/n
     mesh.quad(p(a,-.24,-3.1),p(a,-.24,3.1),p(b,-.24,3.1),p(b,-.24,-3.1),dark)
     mesh.quad(p(a,4.19,-3.1),p(a,4.19,3.1),p(b,4.19,3.1),p(b,4.19,-3.1),0x16161a)
     for(const s of [-1,1]){
+      yield
       const z=s*3.1
       walls.quad(p(a,-.24,z),p(b,-.24,z),p(b,4.19,z),p(a,4.19,z),
         concrete?0xffffff:stone,undefined,(i+1)/panels,1,0,i/panels)
@@ -182,6 +186,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       }
     }
     for(const v of [-1.8,0,1.8]){
+      yield
       const l=v-.9,r=v+.9
       mesh.quad(p(a,4.05,l),p(b,4.05,l),p(b,4.05,r),p(a,4.05,r),0x444449,[.84,.93,1,.95])
       mesh.quad(p(a,4.04,l),p(b,4.04,l),p(b,4.04,l+.02),p(a,4.04,l+.02),0x77777b)
@@ -199,13 +204,15 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
       }
     }
   }
-  release.push(walls.finish(shaftRoom.node),()=>concrete?.dispose())
+  release.push(yield* walls.finishing(shaftRoom.node),()=>concrete?.dispose())
   for(const [u,y,s,roof] of [[0,V,-1,V+4.19],[run,B,1,A+4.19]]){
+    yield
     box(u,y+4.05,0,.045,.14,5.4,dark)
     for(const [l,r] of [[3.1,3.49],[5.51,5.7]])box(u+s*.025,y,(l+r)/2,.14,roof-y,r-l,steel)
     box(u+s*.012,y+2.92,4.5,.135,roof-y-2.92,2.02,dark)
     if(s>0)box(u,y+4.19,0,.14,roof-y-4.19,6.2,0x667882)
     for(const v of [-2.7,-.9,.9,2.7]){
+      yield
       box(u+s*.14,y,v,.105,1.16,.11,steel)
       box(u+s*.2,y+1,v,.036,.095,.086,0xc43228)
     }
@@ -214,17 +221,20 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
     board(u+s*.64,y+2.51,0,-s,s>0?'A, B':'M')
     board(u+s*.19,y+2.56,4.5,s,s>0?'M':'A, B',2.1)
   }
-  shaftRoom.finish()
+  yield* shaftRoom.finishing()
 
   const street=room(hall),slab=street.box,roof=A+4.19
   street.shell(lower,roof,[7,8,10])
   street.shell(upper,roof,[4,5,7,8],[1])
   for(const [u,v,y,angle] of [[0,0,B,0],[29.25,8.82,A,-1]]){
+    yield
     for(const s of [-1,1]){
+      yield
       slab(u+(angle?0:s*2.35),y,v+(angle?s*2.35:0),angle?.42:.15,2.65,angle?.15:.42,steel)
       slab(u+(angle?0:s*1.35),y,v+(angle?s*1.35:0),.08,2.65,.08,dark)
     }
     for(const side of [-1,1]){
+      yield
       const x=u+(angle?0:side*1.83),z=v+(angle?side*1.83:0)
       slab(x,y,z,angle?.052:.92,2.61,angle?.92:.052,0x80969e)
       for(const h of [.94,1.03,1.51])slab(x,y+h,z,angle?.067:.92,.029,angle?.92:.067,light)
@@ -235,6 +245,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
     street.board(u-angle*.25,y+2.62,v-(angle?0:.25),angle?1:2,angle?'portalA':'portalB')
   }
   for(let i=0;i<3;i++){
+    yield
     const u=4.02+1.53*i
     slab(u,B,.09,1.5,2.66,.18,steel)
     slab(u-.56,B+1,.196,.05,.27,.055,dark)
@@ -242,14 +253,17 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   street.board(5.55,B+2.68,.22,0,'WC',4.6)
   for(const [u,y,s] of [[shaft-depth,B,-1],[shaft+depth,A,1]]){
+    yield
     slab(u,y+2.72,5.45,.18,roof-y-2.72,4.2,0x47535d)
     for(const v of [3.4,5.53,7.53])slab(u,y,v,.13,roof-y,.16,steel)
     street.board(u+s*.2,y+2.56,5.45,s,s<0?'A':'B',4.1)
   }
 
   for(const z of [7.53,11.13]){
+    yield
     const p=(u:number,h:number):Point=>[u,B+escalatorHeight(u-foot,head-foot,A-B)+h,z]
     for(let i=0;i<24;i++){
+      yield
       const a=foot+(head-foot)*i/24,b=foot+(head-foot)*(i+1)/24
       street.mesh.quad(p(a,-.22),p(b,-.22),p(b,1),p(a,1),steel)
     }
@@ -263,10 +277,12 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   // Both cars pass the upper floor in one glazed shaft with a dividing frame.
   for(const [v,w] of [[3.39,.08],[5.535,.05],[7.52,.08]])slab(shaft,B,v,2*depth,roof-B,w,0x47535d)
   for(const z of [7.4,11.31]){
+    yield
     for(const u of [foot+.15,head-.15])slab(u,u<head?B:A,z,.18,roof-(u<head?B:A),.18,steel)
   }
   for(let i=0;i<19;i++)slab(foot+.35+i*.66,roof-.09,centre,.034,.07,4.1,i%5===1?light:steel)
   for(const [u,y,s] of [[foot,B,-1],[head,A,1]]){
+    yield
     for(const v of [7.85,10.85])slab(u+s*.63,y+3.02,v,.046,roof-y-3.02,.046,steel)
     street.board(u+s*.63,y+2.53,centre,s,s<0?'A':'B',3.7)
     street.board(u+s*.52,y+2.53,centre,-s,s<0?'M':'A',3.7)
@@ -287,46 +303,55 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   hallClock(group,release,hall.world(23.1,A+2.75,6),Math.atan2(-hall.dz,hall.dx)-Math.PI/2)
   slab(24.19,A-.23,8.6,10.12,.21,17.2,0x65696c)
   for(const {plan:edge,y} of plan.approaches){
+    yield
     const underside=y===A?A-1.1:B-.22
     const points=edge.map(([x,z])=>new Vector2(x,z))
     const at=(i:number,h:number):Point=>[edge[i][0],h,edge[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(points,[])){
+      yield
       street.mesh.quad(at(a,y),at(b,y),at(c,y),at(c,y),0xaca9a3)
       street.mesh.quad(at(a,underside),at(b,underside),at(c,underside),at(c,underside),steel)
     }
     for(const swap of [true,false])for(let x=-4;x<51;x+=2)for(const [a,b] of spans([edge],x,swap))
       if(b-a>.1)slab(swap?(a+b)/2:x,y+.001,swap?x:(a+b)/2,swap?b-a:.016,.001,swap?.016:b-a,0x86837d)
     for(let i=0;i<edge.length;i++){
+      yield
       const j=(i+1)%edge.length
       street.mesh.quad(at(i,y),at(j,y),at(j,underside),at(i,underside),steel)
     }
   }
   for(const x of plan.racks){
+    yield
     for(const z of [-1.46,-.54])slab(x,B,z,.055,.83,.055,steel)
     slab(x,B+.83,-1,.055,.055,.98,steel)
   }
   for(const [x,z] of plan.piers)slab(x,B,z,.7,A-B-1.1,.7,0xaaa79f)
   for(const x of [30.1,37,44,50.4]){
+    yield
     const from=x<40?5.7:x<48?12.23:10.4
     slab(x,A-1.87,(from+17)/2,.9,.77,17-from,stone)
   }
   for(const {x,z,w,d,y} of plan.stair){
+    yield
     const landing=w===2&&d===2
     if(landing)slab(x,B,z,.7,y-B-.32,.7,stone)
     if(y>B)slab(x,y-.32,z,w,.32,d,0xbab7b0)
     if(landing)continue
     for(const side of [-1,1]){
+      yield
       const a=x+(w===2?side*.96:0),b=z+(d===2?side*.96:0)
       slab(a,y,b,.045,1.04,.045,steel)
       slab(a,y+1,b,w===2?.07:w,.055,d===2?.07:d,steel)
     }
   }
   for(const [x,z,w,d] of [[41,7.58,.06,2],[42,6.58,2,.06],[47.6,8.58,2,.06],[48.6,7.58,.06,2]]){
+    yield
     const h=x<45?A-(A-B)/3:B+(A-B)/3
     slab(x,h,z,w,1.07,d,steel)
   }
   const {rail}=plan
   for(let i=1;i<rail.length;i++){
+    yield
     if(i===7)continue
     const [x,z]=rail[i-1],[u,v]=rail[i],n=Math.ceil(Math.hypot(u-x,v-z)/.125)
     for(const [lo,hi] of [[0,.21],[1.05,1.115]])
@@ -335,6 +360,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   }
   // The packed Meritie has no bridge at this height, so the deck ends at a rail.
   for(const [x,z,u,v] of [[49.86,10.16,50.9,10.16],[50.9,10.16,50.9,17.12]]){
+    yield
     const n=Math.ceil(Math.hypot(u-x,v-z)/.16)
     for(const h of [.12,1.08])street.mesh.quad([x,A+h,z],[u,A+h,v],[u,A+h+.07,v],[x,A+h+.07,z],steel)
     for(let i=0;i<=n;i++)slab(x+(u-x)*i/n,A,z+(v-z)*i/n,.032,1.1,.032,steel)
@@ -344,6 +370,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   for(let x=29.4;x<51;x+=.16)slab(x,A+.16,17.12,.032,.89,.032,steel)
   // Narrow roof lights continue past the forked supports above the stair.
   for(let i=0;i<5;i++){
+    yield
     const z=5.98+i*1.52
     slab(39.25,A+3.55,z,20,.14,1.26,0x928a80)
     for(const x of [31,36,41,46])slab(x,A+3.53,z,.13,.025,.13,light)
@@ -352,6 +379,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   const [mx,mz]=plan.mast
   slab(mx,B,mz,.36,A-B+3.43,.36,steel)
   for(const x of [41,48.4])for(const z of [6,12]){
+    yield
     street.mesh.quad([mx-.1,A+2.3,mz],[mx+.1,A+2.3,mz],[x+.1,A+3.55,z],[x-.1,A+3.55,z],steel)
   }
   for(let z=-4.95;z<0;z+=.36)slab(0,B+3.55,z,12,.06,.12,steel)
@@ -360,9 +388,11 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   for(let x=-5.4;x<6;x+=1.2)slab(x,B+3.39,-2.55,.09,.16,4.9,dark)
   slab(0,B+3.32,-.28,11,.07,.08,light)
   for(const [x,y,z] of plan.posts){
+    yield
     slab(x,y,z,.16,y===B?3.39:3.55,.16,steel)
     if(y===B)continue
     for(const direction of [-1,1]){
+      yield
       const a=x+direction*2
       street.mesh.quad([x-.09,y+2.3,z],[x+.09,y+2.3,z],[a+.09,y+3.55,z],[a-.09,y+3.55,z],steel)
     }
@@ -370,7 +400,7 @@ export function finishMeritie(group:Group,west:West,plan:Meritie){
   const [px,pz]=plan.pylon
   street.pylon(px,B,pz)
   exterior(street,A,B)
-  street.finish()
+  yield* street.finishing()
   return ()=>release.forEach(f=>f())
 }
 

@@ -1,3 +1,4 @@
+import {type Steps} from '../../view/works.js'
 import {signPanels} from '../stations/finishes.js'
 import {fitText,signSymbol} from '../stations/wayfinding.js'
 import type {SignSymbol} from '../stations/symbols.js'
@@ -193,7 +194,7 @@ function retail(c:CanvasRenderingContext2D,plate:Plate,h:number){
 }
 
 export function createRediRoutes(quality:'high'|'light',defer:boolean,
-  surfaces:()=>{tile:Batch;masonry:Batch;finish:(host:Group)=>(()=>void)[]}){
+  surfaces:()=>{tile:Batch;masonry:Batch;finishing:(host:Group)=>Steps<(()=>void)[]>}){
   const group=new Group()
   group.name='Kalasatama B · REDI Sköne C · Stadi D'
   group.position.set(1742,0,-1942)
@@ -218,15 +219,16 @@ export function createRediRoutes(quality:'high'|'light',defer:boolean,
     car.group.rotation.y=Math.PI/2
     group.add(car.group)
   }
-  const interior=stationInterior([1742,0,-1942],defer,host=>{
+  const interior=stationInterior([1742,0,-1942],defer,function*(host){
     const gallery=new Group()
     gallery.position.copy(group.position)
     gallery.rotation.copy(group.rotation)
     host.add(gallery)
     const moving=passageEscalators(gallery,ramps,quality)
-    const {tile,masonry,finish}=surfaces()
-    const frees=drawRedi(gallery,quality,tile,masonry)
-    frees.push(...finish(host))
+    const {tile,masonry,finishing}=surfaces()
+    const frees=yield* drawRedi(gallery,quality,tile,masonry)
+    yield
+    frees.push(...yield* finishing(host))
     return {update:moving.update,dispose(){moving.dispose();for(const f of frees)f()}}
   })
   function floor(p:Point){
@@ -312,7 +314,7 @@ export function createRediRoutes(quality:'high'|'light',defer:boolean,
   }
 }
 
-function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
+function* drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   const art=new Batch(p=>p),windows=new Batch(p=>p)
   const signs=concourseSigns(art,'Kalasatama','Fiskehamnen')
   const box=art.box.bind(art)
@@ -563,6 +565,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   signs.face([19.774,-8.63],[1,0],street+2.416,3.25,.514,{letter:'C/D',fascia:true})
   signs.face([20.23,-8.63],[-1,0],street+2.448,2.52,.434,['C/D','Hermannin rantatie','Hermanstads strandväg','↑'])
   for(const d of [-1,1]){
+    yield
     box(20,street,-8.63+d*1.405,.22,2.38,.185,metal)
     box(19.92,street,-8.63+d*1.258,.21,2.38,.067,black)
     box(19.931,street+1.05,-8.63+d*1.235,.137,.49,.052,metal)
@@ -571,6 +574,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     signs.face([19.877,-8.63+d*1.773],[1,0],street+1.51,.59,.58,'metro')
   }
   for(const [a,b,l,r] of [[-34.87,-31.53,-24.12,-18.95],[-34.87,-28.44,-18.95,-15.75]]){
+    yield
     tile.quad([a,grade(l),l],[b,grade(l),l],[b,grade(r),r],[a,grade(r),r],0xc2b7aa,[.67,.76,1,1])
     ceiling(a,b,l,r,7.19)
   }
@@ -578,11 +582,13 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     [-34.87,-28.44,-15.75,-15.75],[-31.53,-28.44,-18.95,-18.95]])
     masonry.quad([a,3.72,l],[b,3.72,r],[b,7.19,r],[a,7.19,l],0x987265,[.63,.67,.95,1])
   for(const [z,d] of [[-18.95,1],[-15.75,-1]]){
+    yield
     const u=-29.98
     box(u,3.748,z+d*.053,3.08,.177,.087,metal)
     box(u,4.633,z+d*.116,3.042,.059,.058,0xcac6b9)
     box(u,6.78,z+d*.09,3.075,.066,.132,white)
     for(const x of [-31.42,-29.95,-28.58]){
+      yield
       box(x,4.533,z+d*.058,.033,.104,.108,metal)
       box(x,3.78,z+d*.041,.052,3.365,.044,metal)
     }
@@ -601,17 +607,21 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   }
   signs.hanging([-30,-17.35],[1,0],3.741,2.48,'platform',['B','Hermannin rantatie','Hermanstads strandväg','↑'],3.45)
   for(const x of [-34.08,-32.32]){
+    yield
     box(x,6.73,-17.35,.032,.46,.033,metal)
     box(x,7.078,-21.12,.061,.061,5.68,white)
   }
   for(const z of [-21.39,-20.56]){
+    yield
     box(-34.802,4.59,z,.067,1.42,.77,black)
     box(-34.762,4.62,z,.03,1.36,.71,0xf2eee6)
     for(let i=0;i<11;i++)box(-34.743,4.74+i*.103,z,.012,.034,.592-.11*(i%3),i%4?0x364459:0x016799)
     box(-34.743,5.92,z,.012,.098,.69,0xb32c24)
   }
   for(const z of [-17.2,-19.8,-22.3]){
+    yield
     for(const x of [-34.81,-31.58]){
+      yield
       if(z===-17.2&&x> -32)continue
       box(x,3.8,z,.055,3.35,.116,metal)
       box(x,6.61,z,.123,.064,2.38,white)
@@ -623,6 +633,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   box(-33.2,6.31,-17.35,2.47,.43,.09,black)
   panel(-33.2,6.34,-17.406,-2.39,0,.369,'metro')
   for(const sign of [-1,1]){
+    yield
     box(-33.2+sign*1.52,3.93,-23.9,.45,2.62,.084,black)
     box(-33.2+sign*1.22,3.96,-23.81,.105,2.53,.125,metal)
     box(-33.2+sign*1.19,4.64,-23.7,.04,.63,.048,white)
@@ -631,6 +642,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   panel(19.757,street+2.435,-8.928,0,2.52,.207,'cd')
   panel(-32.928,3.97+2.435,-24.289,-2.36,0,.207,'b')
   for(const sign of [-1,1]){
+    yield
     const z=-8.63+sign*2.08
     box(20.3,street,z,.09,4.13,1.41,black)
     panel(20.248,street+.55,z,0,1.23,1.62,'gallery')
@@ -649,6 +661,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   panel(23.19,street+1.14,-12.94,0,-2.77,1.24,'directory')
   for(const z of [-2.26,-28.21])box(61.5,street+4.08,z,5,10,.08,0x826f65)
   for(const [x,w] of [[26.64,7.28],[61.5,5]]){
+    yield
     for(const z of [-3.86,-24.2])box(x,street+4.08,z,w,.16,3.68,0x737a7d)
   }
   for(const z of [-17.2,-22.46])showcase(23.241,street,z,0,-5.26,4.08,.16)
@@ -658,8 +671,10 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   tiles(30.29,59,-28.2,-26,street)
   tiles(59,64,-28.2,-2.27,street)
   for(const [l,r] of [[-11.3,-5.96],[-28.2,-26]]){
+    yield
     ceiling(l===-11.3?20:23,64,l,r,7.27)
     for(const z of [l,r]){
+      yield
       const s=z===l?-1:1
       for(let i=0;i<8;i++){
         const w=3.5875,x=30.3+(i+.5)*w
@@ -668,6 +683,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     }
   }
   for(const x of [23,59]){
+    yield
     ceiling(x,x===23?30.29:64,-26,-11.3,7.27)
     const outside=x===23?23:64,inside=x===23?30.29:59
     if(x===23)box(outside,street,-19.75,.11,4.08,16.9,0x827875)
@@ -678,6 +694,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
       panel(59.132,street+.49,-16.3,0,-3.02,2.77,'directory')
     }
     for(let i=0;i<8;i++){
+      yield
       if(x===23?i>=2:i<6)continue
       const u=outside+(x===23?.11:-.11)
       box(u,street+.14,-12.33-i*1.82,.095,3.8,1.79,i%2?0xa38d72:0xaa9279)
@@ -692,9 +709,11 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   ceiling(23,30.29,-5.96,-2.27,7.27)
   ceiling(59,64,-5.96,-2.27,7.27)
   for(const z of [-2.26,-28.21]){
+    yield
     const s=z< -20?1:-1
     box(43.5,street,z,41,4.08,.073,0x8e8380)
     for(const [x,w] of [[26.59,7.16],[61.48,4.94]]){
+      yield
       for(const d of [-1,1])showcase(x+d*w/4,street,z+s*.156,s*w/2,0,4.08,.11)
     }
   }
@@ -703,6 +722,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
   boardAtLevel(57,street+2.55,-8.63,3.38,'toD')
   boardAtLevel(57,street+2.55,-27.1,2.03,'toC')
   for(const bank of banks){
+    yield
     const {z,side,edge,letter,lift}=bank
     gallery(bank)
     const l=z-half,r=z+half
@@ -710,12 +730,14 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     ceiling(30.29,59,l,r,17.29,true)
     const inner=z-side*half
     for(const x of [30.29,59]){
+      yield
       for(const d of [-1,1])box(x,street,z+d*1.394,.135,4.08,.159,0x686563)
     }
     const backdrop=z+side*(half+.26)
     box(44.65,street,backdrop,28.7,side>0?upper-street:shops-street-.14,.08,0x30414a)
     if(side>0)for(const [a,b] of [[30.3,33.48],[36.52,59]])box((a+b)/2,upper,backdrop,b-a,4.01,.08,0x30414a)
     for(let i=0;i<14;i++){
+      yield
       const x=31.315+i*2.05
       for(const y of side>0?(i===1||i===2?[4.1,8.8]:[4.1,8.8,13.4]):[4.1])box(x,y,backdrop-side*.07,1.95,3.59,.061,
         [0x6a8b8b,0x89a6a7,0x486573,0x95afb2][i%4])
@@ -736,6 +758,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     box(33.05,upper+2.071,z+side*1.442,.035,.029,.016,white)
     signs.face([33.05,z+side*1.28],[0,side],upper+1.93,.89,.147,'tickets')
     for(let i=0;i<8;i++){
+      yield
       const y=upper+.4+i*.18
       box(33.05,y,z+side*1.275,.8,.168,.025,i===7?0x0278b2:0xe9eff0)
       for(let j=0;j<3;j++)box(32.76+j*.24,y+.095,z+side*1.257,.16,.022,.018,0x335570)
@@ -745,20 +768,24 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     signs.face([35,z+side*.06],[0,-side],upper+2.885,2.95,.34,{letter,fascia:true})
     for(const x of [33.8,36.2])box(x,upper+3.26,z,.027,.73,.027,black)
     for(const x of [33.42,36.58]){
+      yield
       windows.quad([x,upper,inner],[x+(35-x)*.15,upper,inner],[x+(35-x)*.15,upper+2.36,inner],[x,upper+2.36,inner],glass)
       box(x+(35-x)*.15,upper,inner,.047,2.36,.092,metal)
       box(x,upper,inner,.097,2.38,.155,metal)
       box(x,upper+.92,inner+side*.215,.05,.05,.36,metal)
     }
     for(const x of [33.57,36.43]){
+      yield
       box(x,upper+.08,inner,.22,.141,.15,metal)
       box(x,upper+1.36,inner,.08,.08,.11,x<35?0xc84338:0x43996d)
     }
     for(const x of [34.35,35.65]){
+      yield
       box(x,upper+.008,inner+side*.4,1.17,.012,.728,0x383c3e)
       box(x,upper+.012,inner+side*.79,1.2,.009,.054,0xf5bd4a)
     }
     for(const [a,b] of [[32.3,33.42],[36.58,38]]){
+      yield
       screen(a,b,inner,upper,3.99)
       box((a+b)/2,upper,inner,b-a,.16,.13,metal)
     }
@@ -766,6 +793,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     box(35,upper-.132,(p+q)/2,3.16,.128,q-p,0xb9b8af)
     box(35,upper+2.36,inner,3.2,.39,.18,0x494e4e)
     for(const d of [-1,1]){
+      yield
       box(35+d*.791,upper+2.386,inner+side*.096,1.54,.246,.033,0x919999)
       box(35+d*.791,upper+2.642,inner+side*.109,1.54,.034,.048,0xc0caca)
       box(35+d*.798,upper+2.352,inner+side*.09,1.4,.039,.063,white)
@@ -776,6 +804,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     signs.face([35,inner-side*.1],[0,side],upper+2.39,3.08,.333,[letter,'REDI',side>0?'Stadi':'Sköne','↑'])
     box(48.5,street+.02,inner-side*.067,21,side<0?7.19:shops-street-.034,.053,0x303e48)
     for(const y of side>0?[street+4.16]:[street+4.16,street+6.84]){
+      yield
       box(48.5,y,inner-side*.031,21,.14,.05,metal)
       for(let j=0;j<7;j++){
         const x=39.48+j*3
@@ -785,6 +814,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     for(const y of [street+.47,street+1.26,street+3.46])
       box(48.5,y,inner-side*.033,21,.072,.052,metal)
     for(let j=0;j<7;j++){
+      yield
       const x=39.5+3*j
       box(x,street+.095,inner-side*.031,.086,3.84,.045,black)
       box(x,street+3.39,inner-side*.03,2.76,.054,.041,white)
@@ -793,6 +823,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     box(63.842,street+3.08,z,.178,11.02,3.48,0x38434a)
     ceiling(59,end,l,r,17.29,true)
     for(const v of [l,r]){
+      yield
       box((59+end)/2,7.27,v,end-59,10.02,.054,0x333e42)
       for(const x of [59.43,60.93,62.43]){
         box(x,7.27,v,.068,10.02,.109,metal)
@@ -802,11 +833,13 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     panel(63.925,street+.62,z,0,2.74,2.24,'directory')
     for(const v of [z-1.41,z+1.41])box(63.883,street+.12,v,.122,2.91,.082,black)
     for(const [y,display] of [[7.67,'directory'],[10.71,'gallery'],[13.83,'floor']] as const){
+      yield
       panel(end,y,z,0,2.83,2.68,display)
       box(end-.14,y-.217,z,.278,.194,2.98,black)
       box(end-.29,y-.165,z,.036,.083,2.86,white)
     }
     for(const [x,y,s] of [[30.3,street,-1],[32.3,upper,1]]){
+      yield
       const throat=x+s*.15
       box(x,y+2.73,z,.118,1.253,2.91,0x343b3e)
       box(throat-s*.02,y+2.31,z,.031,.437,1.305,black)
@@ -827,6 +860,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     panel(header+.082,upper+2.65,z,0,-2.88,.342,side>0?'upD':'upC')
     for(const dz of [-1,1])box(header,upper+3.01,z+dz,.032,.98,.032,black)
     for(const dz of [-1.34,1.34]){
+      yield
       box(37.8,upper,z+dz,.059,.91,.064,metal)
       box(37.8,upper+.91,z+dz,.092,.084,.093,dz>0?0x60dbb2:0xe04834)
     }
@@ -838,12 +872,14 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
       ['','Kalasatamankatu','Fiskehamnsgatan',toStreet])
     for(const d of [-1,1])box(base,street+2.863,z+d*1.05,.026,1.22,.026,black)
     for(const x of [33.66,36.34]){
+      yield
       box(x,upper,inner+side*.24,.12,.94,.13,metal)
       box(x,upper+.87,inner+side*.24,.21,.32,.165,black)
       box(x,upper+1,inner+side*.33,.164,.135,.023,0x1386bc)
       box(x,upper+.9,inner+side*.33,.095,.052,.025,0x9deea7)
     }
     for(const x of [firstComb-.14,secondComb+.14]){
+      yield
       const v=x<firstComb?firstComb+.17:secondComb-.17
       box(v,shops+.004,z,.328,.009,2.36,metal)
       for(let j=0;j<8;j++)box(v-.14+j*.04,shops+.013,z,.017,.005,2.36,0x555453)
@@ -856,6 +892,7 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     for(let j=0;j<19;j++)box(36.84+j*.053,upper+.015,z,.011,.002,1.9,0x555753)
     inlay(32.91,36.69,z,upper)
     for(const v of [l,r]){
+      yield
       if(v===l){
         screen(38,59,v,street,shops-street)
         if(side>0)screen(38,59,v,10.43,17.29-10.43)
@@ -868,6 +905,6 @@ function drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     if(side>0)screen(36.52,38,z+half,upper,3.99)
   }
   rediTransfers({art,windows,tile,tiles,ceiling,panel,inlay,showcase})
-  return [art.finish(group),windows.finish(group,.22),signs.finish(group),
-    ...[panels,posters].map(sheet=>sheet.finish(group,undefined,[1.12,1.12,1.22,1.22]))]
+  return [yield* art.finishing(group),yield* windows.finishing(group,.22),yield* signs.finishing(group),
+    yield* panels.finishing(group,undefined,[1.12,1.12,1.22,1.22]),yield* posters.finishing(group,undefined,[1.12,1.12,1.22,1.22])]
 }

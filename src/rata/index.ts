@@ -1,3 +1,4 @@
+import {complete,NEED,works,type Steps} from '../view/works.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
@@ -341,12 +342,13 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|
   access:Access[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
-function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
+function* buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
   const root=group('Rautatieasema'),station=new Batch(),structures=[station]
   const central=data.central?centralPassage(root,station):null
   if(central)helsinki(root,station)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
+  yield
   const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
     coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
   function level(x:number,z:number,y:number){
@@ -356,29 +358,46 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     }
     throw Error('Station fixture outside platform')
   }
+  yield
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level)]:[])
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
+  yield
   const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
+  yield
   const western=haaga(platformIds,station,root)
   barriers.push(...western.barriers)
+  yield
   const vantaa=northVantaa(platformIds,station,root)
+  yield
   const north=northMain(platformIds,station,root)
   barriers.push(...north.barriers)
+  yield
   const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
   if(concourse)barriers.push(concourse.blocked)
+  yield
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
+  yield
   const covers=data.kivisto&&kivisto(data.kivisto,station,root)
-  const mouths=data.airport&&airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal)
+  yield
+  const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
+  yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?pasila(root,station,level):null
   if(bole)barriers.push(...bole.barriers)
+  yield
   const original=stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
+  yield
   const car=westVantaa(platformIds,data.myyrmaki,station,root,level,original)
   barriers.push(vantaa.blocked,...car.barriers)
   const terrainCut=(x?:number,z?:number,size?:number)=>
     car.cut(x,z,size)+(cave?.cut(x,z,size)??'')+(covers?.(x,z,size)??'')+(mouths?.cut(x,z,size)??'')+eastern.cut(x,z,size)+north.cut(x,z,size)+vantaa.cut(x,z,size)+western.cut(x,z,size)+(bole?.cut(x,z,size)??'')+(central?.cut(x,z,size)??'')
   if(cave)barriers.push(cave.blocked)
-  const links=data.access.slice().sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
+  yield
+  const links:ReturnType<typeof accessDeck>[]=[]
+  for(const path of data.access.slice().sort((a,b)=>b.steps-a.steps)){
+    yield
+    links.push(accessDeck(path,station,data.lift))
+  }
   const hallBelow=data.myyrmaki?.hall
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
@@ -406,7 +425,9 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     return null
   }
   for(const batch of structures){
-    batch.add(root,mat,'Sillat ja laiturit')
+    yield
+    const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
+    if(mesh)root.add(mesh)
     batch.clear()
   }
   return {root,surface,terrainCut,keepPlant:car.keepPlant,
@@ -429,7 +450,8 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }
 
-type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:ReturnType<typeof buildStation>}
+type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:LiveStation,job?:ReturnType<typeof works.add>}
+type LiveStation=ReturnType<typeof buildStation> extends Steps<infer T>?T:never
 
 function stationSites(data:RataData,central:boolean){
   const sites:Site[]=[]
@@ -563,25 +585,42 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     closeTracks(row,root,mat,tieShape,tiePaint)
     distant.visible=false
   }
+  // Close to where stations are dropped again, to have the most time.
+  const AHEAD=980
   // Terrain and walking queries can precede the camera (including on restore).
   // Allow one pending site each for a walker and a terrain patch.
   const pending=new Set<Site>()
   function releaseStation(site:Site){
     pending.delete(site)
+    if(site.job)works.cancel(site.job)
+    site.job=undefined
     site.live?.dispose()
     site.live=undefined
+  }
+  /** Build the station a little at a time, before it is asked for or seen. */
+  function*raise(site:Site):Steps{
+    const live=site.live=yield* buildStation(site.data,mat,sky)
+    yield
+    if(works.prepare)yield* works.prepare(live.root)
+    site.job=undefined
+  }
+  /** All of it now, or the rest of it when it is under way. */
+  function whole(site:Site){
+    if(site.job)works.force(site.job,()=>!!site.live)
+    site.job=undefined
+    return site.live??=complete(buildStation(site.data,mat,sky))
   }
   function load(site:Site){
     if(site.live)return site.live
     const [oldest]=pending
     if(pending.size>=2)releaseStation(oldest)
     pending.add(site)
-    return site.live=buildStation(site.data,mat,sky)
+    return whole(site)
   }
   function show(site:Site){
-    if(site.live&&!pending.delete(site))return
-    site.live??=buildStation(site.data,mat,sky)
-    root.add(site.live.root)
+    pending.delete(site)
+    const station=whole(site).root
+    if(station.parent!==root)root.add(station)
   }
   function distance(s:Site,x:number,z:number,size=0){
     return Math.hypot(Math.max(s.x0-x-size,0,x-s.x1),Math.max(s.z0-z-size,0,z-s.z1))
@@ -607,7 +646,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
       if(stream&&d>1000&&site.live)releaseStation(site)
-      if(d<832)show(site)
+      if(d<740||!stream)show(site)
+      else if(d<AHEAD&&!site.live){
+        site.job??=works.add(()=>raise(site))
+        site.job.left=works.secondsTo(d-740+NEED)
+      }
       if(site.live){
         site.live.root.visible=d<740
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)

@@ -9,7 +9,7 @@ import {square} from './harbour-square.js'
 const navy=0x182c50,silver=0xb3b4b1,pale=0xe6e6db,red=0xd91f20
 type XY=[number,number]
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const {frame:{length,world},solid,rock,block,sign,boards,high}=room
   const glazing=new Batch(world)
   const [u]=room.frame.local(foot),west=u+1.23,east=u+26
@@ -19,9 +19,9 @@ export function interior(room:PlatformInterior){
     return [x,z] as XY
   })
   const bay=room.opening?.[1]?flare[1][0]:0
-  const gallery=galleries(room,west,east,bay)
-  const paving=square(room,centre,axis,bay)
-  const vault=harbourVault(room,centre,west,east)
+  const gallery=yield* galleries(room,west,east,bay)
+  const paving=yield* square(room,centre,axis,bay)
+  const vault=yield* harbourVault(room,centre,west,east)
   const box=solid.box.bind(solid)
   function cladding(a:XY,b:XY,normal:XY,next=normal,lit=false){
     const p=(u:XY,y:number):Point=>[u[0],y,u[1]]
@@ -96,6 +96,7 @@ export function interior(room:PlatformInterior){
     }
   }
   for(const s of [-1,1]){
+    yield
     let startX=0
     if(s>0&&bay){
       const [[x,z],[end]]=flare
@@ -127,6 +128,7 @@ export function interior(room:PlatformInterior){
       }
     }
     for(const [a,b,base,k] of [[startX,west,west,1],[east,length,east,-1]]){
+      yield
       const n=Math.ceil((b-a)/1.31),pitch=(b-a)/n
       for(let i=0;i<n;i++){
         const start:XY=[a+i*pitch,s*core],end:XY=[a+(i+1)*pitch,s*core]
@@ -192,6 +194,6 @@ export function interior(room:PlatformInterior){
       }
     }
   }
-  const ceiling=vault.finish(),glass=glazing.finish(room.group,.28),cases=gallery.finish()
+  const ceiling=yield* vault.finishing(),glass=yield* glazing.finishing(room.group,.28),cases=yield* gallery.finishing()
   return ()=>{ceiling();cases();paving();glass()}
 }

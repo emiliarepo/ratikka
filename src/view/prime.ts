@@ -1,0 +1,206 @@
+import {InstancedMesh,Line,LineSegments,Mesh,Object3D,Points,Texture,Group,
+  Sphere,type BufferGeometry,type Camera,type Plane,type Scene,type WebGLRenderer,type WebGLRenderTarget} from 'three'
+import type {Steps} from './works.js'
+
+type Drawn=Mesh|Line|Points
+interface Sight {eye:{x:number;y:number;z:number};height:number;reach:number}
+interface Pass {view:Camera;target:WebGLRenderTarget|null;planes:Plane[];seen:number}
+type Program=NonNullable<WebGLRenderer['info']['programs']>[number]
+
+export function waiting(program:Program){
+  return 'isReady' in program&&typeof program.isReady==='function'&&program.isReady()===false
+}
+
+/** Shapes that differ in this need shaders of their own. */
+const kind=(o:Drawn)=>[o.type,o instanceof InstancedMesh?o.instanceColor?2:1:0,o.receiveShadow,...Object.keys(o.geometry.attributes)].join()
+
+const drawn=(o:Object3D):o is Drawn=>o instanceof Mesh||o instanceof Line||o instanceof Points
+
+/** A shape of no size. Drawing it makes the browser do everything the real one needs, and shows nothing. */
+function speck(o:Drawn){
+  const {geometry,material}=o
+  let copy:Drawn
+  if(o instanceof InstancedMesh){
+    const many=new InstancedMesh(geometry,material,0)
+    many.instanceMatrix=o.instanceMatrix
+    many.instanceColor=o.instanceColor
+    many.count=Math.min(1,o.count)
+    copy=many
+  }else copy=o instanceof Mesh?new Mesh(geometry,material):o instanceof Points?new Points(geometry,material):
+    o instanceof LineSegments?new LineSegments(geometry,material):new Line(geometry,material)
+  copy.receiveShadow=o.receiveShadow
+  copy.renderOrder=o.renderOrder
+  copy.frustumCulled=copy.matrixAutoUpdate=copy.matrixWorldAutoUpdate=false
+  copy.matrixWorld.makeScale(0,0,0)
+  return copy
+}
+
+function bytes({attributes,index}:BufferGeometry){
+  let sum=index?.array.byteLength??0
+  for(const a of Object.values(attributes))if('array' in a)sum+=a.array.byteLength
+  return sum
+}
+
+/**
+ * Compiles, paints and uploads what a scene is about to draw, before it is on screen. It learns from each
+ * frame how the scene is drawn, because the same material needs another shader for another target.
+ */
+export function createPrimer(display:WebGLRenderer,scene:Scene,root:Object3D,paint:(o:Object3D)=>Steps){
+  const specks=new Group(),known=new WeakMap<BufferGeometry,Drawn['material']>()
+  specks.name='Station preparation'
+  specks.matrixAutoUpdate=false
+  root.add(specks)
+  let passes:Pass[]=[],turn=0
+  // Underground, the streets above are drawn for their uploads only. Leave out what is not ready:
+  // streets without their shaders, and station rooms on other levels or far away.
+  let unseen:Sight|undefined
+  const ready=new WeakMap<Drawn['material'],Set<string>>(),held:[Object3D,number][]=[]
+  const streets=new Set<Drawn>(),rooms=new Set<Drawn>(),ball=new Sphere()
+  function late(o:Drawn,room:boolean){
+    if(!room)return !ready.get(o.material)?.has(kind(o))
+    if(!unseen||o instanceof InstancedMesh||known.get(o.geometry)===o.material)return false
+    if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+    if(!o.geometry.boundingSphere)return false
+    const {center:{x,y,z},radius}=ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld),{eye,height,reach}=unseen
+    if(Math.abs(y-eye.y)-radius>height||Math.hypot(x-eye.x,z-eye.z)-radius>reach)return true
+    known.set(o.geometry,o.material)
+    return false
+  }
+  function hold(o:Object3D,room:boolean){
+    if(!o.visible||o===specks)return
+    if(drawn(o)&&late(o,room)){
+      (room?rooms:streets).add(o)
+      held.push([o,o.layers.mask])
+      o.layers.mask=0
+    }
+    for(const child of o.children)hold(child,room||child===root)
+  }
+  function show(){
+    for(const [o,mask] of held)o.layers.mask=mask
+    held.length=0
+  }
+  function attached(o:Object3D){
+    for(let up:Object3D|null=o;up;up=up.parent)if(up===scene)return true
+    return false
+  }
+  const before=scene.onBeforeRender,after=scene.onAfterRender
+  scene.onAfterRender=(...args)=>{
+    show()
+    after.apply(scene,args)
+  }
+  scene.onBeforeRender=(_display,_scene,view)=>{
+    show()
+    if(unseen)for(const o of scene.children)hold(o,o===root)
+    if(scene.overrideMaterial)return
+    const target=display.getRenderTarget(),planes=display.clippingPlanes
+    const pass=passes.find(p=>p.target===target&&p.planes===planes)
+    if(pass){pass.view=view;pass.seen=turn}
+    else passes.push({view,target,planes,seen:turn})
+  }
+  const programs=()=>display.info.programs??[]
+  function compile(shapes:readonly Drawn[],{view,target,planes}:Pass){
+    const one=new Group(),was=display.getRenderTarget(),cuts=display.clippingPlanes
+    // Offer these shapes and not what hangs below them, without taking them out of the scene.
+    one.traverse=visit=>shapes.forEach(visit)
+    one.traverseVisible=()=>{}
+    try{
+      if(target!==was)display.setRenderTarget(target)
+      display.clippingPlanes=planes
+      display.compile(one,view,scene)
+    }finally{
+      display.clippingPlanes=cuts
+      if(target!==was)display.setRenderTarget(was)
+    }
+  }
+  /** Compile what these shapes need in every pass of late, and wait for it. */
+  function* shade(shapes:readonly Drawn[]):Steps{
+    const kinds=new Map<string,Drawn>()
+    for(const o of shapes)if(!ready.get(o.material)?.has(kind(o)))
+      kinds.set([kind(o),...[o.material].flat().map(m=>m.uuid)].join(),o)
+    if(!kinds.size)return
+    yield
+    // Water reflections are not drawn every frame.
+    passes=passes.filter(p=>turn-p.seen<30)
+    const old=new Set(programs()),rows=[...kinds.values()]
+    for(const pass of [...passes])for(let i=0;i<rows.length;i+=2){
+      compile(rows.slice(i,i+2),pass)
+      yield
+      while(programs().filter(waiting).length>5)yield 'wait'
+    }
+    while(programs().some(waiting))yield 'wait'
+    // The first use reads a shader's inputs back.
+    for(const p of [...programs()])if(!old.has(p)){p.getUniforms();yield}
+    for(const o of rows){
+      let set=ready.get(o.material)
+      if(!set)ready.set(o.material,set=new Set())
+      set.add(kind(o))
+    }
+  }
+  function* prepare(shapes:readonly Drawn[]):Steps{
+    const fresh=shapes.filter(o=>known.get(o.geometry)!==o.material)
+    if(!fresh.length)return
+    yield* shade(fresh)
+    const maps=new Set<Texture>()
+    for(const o of fresh){
+      yield* paint(o)
+      for(const m of [o.material].flat())if('map' in m&&m.map instanceof Texture)maps.add(m.map)
+    }
+    // One large upload a frame.
+    let load=0
+    try{
+      for(const o of fresh){
+        known.set(o.geometry,o.material)
+        specks.add(speck(o))
+        load+=bytes(o.geometry)
+        for(const m of [o.material].flat())if('map' in m&&m.map instanceof Texture&&maps.delete(m.map)){
+          const image:unknown=m.map.image
+          if(image&&typeof image==='object'&&'width' in image&&'height' in image)load+=4*Number(image.width)*Number(image.height)
+        }
+        if(load<700_000)continue
+        load=0
+        yield 'wait'
+        specks.clear()
+      }
+      yield 'wait'
+    }finally{specks.clear()}
+  }
+  function* all(group:Object3D):Steps{
+    const shapes:Drawn[]=[]
+    group.traverse(o=>{if(drawn(o))shapes.push(o)})
+    yield* prepare(shapes)
+  }
+  /** The parts of these roots that lie inside a box, whether or not they are shown at the moment. */
+  function* inside(roots:readonly Object3D[],holds:(x:number,y:number,z:number,radius:number)=>boolean):Steps{
+    const shapes:Drawn[]=[],open=[...roots]
+    for(let n=1;open.length;n++){
+      const o=open.pop()!
+      for(const child of o.children)open.push(child)
+      if(n%200===0)yield
+      if(o===specks||!drawn(o)||known.get(o.geometry)===o.material||o instanceof InstancedMesh)continue
+      if(!o.geometry.boundingSphere){o.geometry.computeBoundingSphere();yield}
+      const ball=o.geometry.boundingSphere?.clone().applyMatrix4(o.matrixWorld)
+      if(ball&&holds(ball.center.x,ball.center.y,ball.center.z,ball.radius))shapes.push(o)
+    }
+    yield* prepare(shapes)
+  }
+  return {prepare:all,inside,
+    turn(){turn++},
+    /** What can be seen when the streets are out of sight. */
+    hide(sight?:Sight){unseen=sight},
+    /** Whether shapes that were left out wait for their turn. */
+    get waiting(){return streets.size+rooms.size>0},
+    *catchUp():Steps{
+      while(streets.size+rooms.size){
+        const queue=rooms.size?rooms:streets,next=[...queue].slice(0,8)
+        for(const o of next)queue.delete(o)
+        yield* queue===rooms?prepare(next.filter(attached)):shade(next.filter(attached))
+        yield
+      }
+    },
+    dispose(){
+      show()
+      scene.onBeforeRender=before
+      scene.onAfterRender=after
+      specks.removeFromParent()
+    }}
+}

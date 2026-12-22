@@ -6,6 +6,7 @@ import {hakaniemiAccess} from './east/hakaniemi-access.js'
 import type {StreetMapApproach} from './access/street-portal.js'
 import {ownsNativeStreetRenderer} from './access/native-renderer.js'
 import {mountedNativeStreetEntry} from './access/native-room-owners.js'
+import {works} from '../view/works.js'
 import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from './east-access/contract.js'
 import {eastStation} from './east-access/geometry.js'
@@ -177,7 +178,13 @@ export class MetroClient {
       throw error
     }
     this.occupy(false,surface)
+    this.frame(performance.now(),0)
+    await this.settle()
     return true
+  }
+  /** Finish the station around the player. The loading cover must be up. */
+  private settle(){
+    return works.settle(()=>this.world?.render(this.app.stage.display,0,true))
   }
   launch(start:MetroStart&{shift?:boolean}){
     const a=this.app
@@ -190,6 +197,7 @@ export class MetroClient {
       await this.preparePosition()
       this.occupy(false)
       this.frame(performance.now(),0)
+      await this.settle()
     })
   }
   end(){
@@ -289,7 +297,8 @@ export class MetroClient {
         a.save()
       }
     }
-    w.render(a.stage.display,dt,!a.playing)
+    if(!w.render(a.stage.display,dt,!a.playing)&&!a.loading)
+      void a.loadJourney('Preparing the station',()=>this.settle())
   }
   dispose(){
     this.network.dispose()

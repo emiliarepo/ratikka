@@ -2,6 +2,7 @@ import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColor
 import {HAKANIEMI} from '../east/hakaniemi-access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
 import {Batch,type Point,type Station} from './frame.js'
+import {complete,type Steps} from '../../view/works.js'
 
 export function ticketMachine(b:Batch,s:number,z:number){
   const box=b.box.bind(b)
@@ -26,13 +27,13 @@ export function paint(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>voi
 
 // Batch binds maps and reflections automatically. Standalone meshes need
 // bindArtwork. Call paintPending before sampling a deferred map in another canvas or shader.
-export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>void){
-  if(typeof matchMedia!=='function')return paint(w,h,draw)
+export function batchArtwork(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>Steps|void){
+  if(typeof matchMedia!=='function')return paint(w,h,ctx=>{const steps=draw(ctx);if(steps)complete(steps)})
   const canvas=document.createElement('canvas'),map=stationTexture(canvas)
   Batch.paintOnFirstDraw(map,()=>{
     canvas.width=w
     canvas.height=h
-    draw(canvas.getContext('2d')!)
+    return draw(canvas.getContext('2d')!)
   })
   return map
 }
@@ -62,23 +63,26 @@ export function nameplate(fi:string,sv:string){
 export function terrazzoPainter(){
   let seed=43
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  function draw(c:CanvasRenderingContext2D){
+  const draw=(c:CanvasRenderingContext2D)=>complete(drawing(c))
+  function* drawing(c:CanvasRenderingContext2D):Steps{
     const pixels=c.createImageData(512,512)
     const luminance=new Float32Array(512*512).fill(192)
     for(let size=64;size>=1;size/=2){
       for(let x=0;x<512;x+=size)for(let y=0;y<512;y+=size){
+        if(!y&&x%64===0)yield
         const shade=(noise()-.5)*(size===1?68:20)
         for(let i=y;i<y+size;i++)for(let j=x;j<x+size;j++)luminance[i*512+j]+=shade
       }
     }
     for(let i=0;i<luminance.length;i++){
+      if(i%32768===0)yield
       const p=i*4
       pixels.data[p]=pixels.data[p+1]=pixels.data[p+2]=luminance[i]
       pixels.data[p+3]=255
     }
     c.putImageData(pixels,0,0)
   }
-  return {draw,noise}
+  return {draw,drawing,noise}
 }
 
 export function terrazzo(){
@@ -143,7 +147,8 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
   const entries:{plate:T;edge:Point[];h:number}[]=[]
   function strip(edge:Point[],h:number,plate:T){entries.push({plate,edge,h})}
   function face(a:Point,b:Point,h:number,plate:T){strip([a,b],h,plate)}
-  function finish(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]){
+  const finish=(group:Group,world?:(p:Point)=>Point,light?:number[])=>complete(finishing(group,world,light))
+  function* finishing(group:Group,world:(p:Point)=>Point=p=>p,light?:number[]):Steps<()=>void>{
     if(!entries.length||typeof document==='undefined')return ()=>{}
     const rows=new Map<string,{plate:T;index:number;height:number}>()
     const dist=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
@@ -157,7 +162,7 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
     })
     const n=rows.size
     const band=Math.min(192,Math.floor(4096/n))
-    const map=batchArtwork(1024,band*n,c=>{
+    const map=batchArtwork(1024,band*n,function*(c){
       for(const {plate,index,height} of rows.values()){
         c.save()
         c.translate(0,(n-index-1)*band)
@@ -167,6 +172,7 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
         c.clip()
         draw(c,plate,height)
         c.restore()
+        yield
       }
     })
     const panels=new Batch(p=>p,map)
@@ -179,10 +185,10 @@ export function signPanels<T>(draw:(c:CanvasRenderingContext2D,plate:T,h:number)
         u=end
       }
     }
-    const dispose=panels.finish(group)
+    const dispose=yield* panels.finishing(group)
     return ()=>{dispose();map.dispose()}
   }
-  return {strip,face,finish}
+  return {strip,face,finish,finishing}
 }
 
 function serviceBoard(c:CanvasRenderingContext2D,h:number,direction:number){

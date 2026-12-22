@@ -1,3 +1,4 @@
+import {type Steps} from '../../view/works.js'
 import type {Ground,StreetSurface} from '../../core/spatial.js'
 import {stationInterior,StreetPortals,type StreetPortal} from '../access/street-portal.js'
 import type {WalkPose} from '../access/walk-surface.js'
@@ -55,9 +56,9 @@ export function connectHall(station:Station,ground:Ground,doors:StreetPortal[],d
 
 // Keep lift state and walk surfaces independent of the decorative station model.
 // Its host also owns the transform, so evicting artwork never moves a lift.
-export function hallView(station:Station,defer:boolean,build:()=>{group:import('three').Group;update(t:number):void;dispose():void}){
-  return stationInterior(station.platform[0],defer,host=>{
-    const model=build()
+export function hallView(station:Station,defer:boolean,build:()=>Steps<{group:import('three').Group;update(t:number):void;dispose():void}>){
+  return stationInterior(station.platform[0],defer,function*(host){
+    const model=yield* build()
     host.add(model.group)
     return model
   })

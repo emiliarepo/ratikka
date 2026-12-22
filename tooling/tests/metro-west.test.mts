@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import { islandCanopy } from '../web/metro/stations/islands.js';
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -219,7 +220,7 @@ for(const high of [false,true])test('Ruoholahti has enclosed galleries and a rea
   const kit=new Group(),map=new Texture()
   const solids=new Batch(f.world,undefined,{floor:0}),rock=new Batch(f.world,map)
   const discs:{x:number;z:number;r:number}[]=[]
-  harbourPlatform(f,landing,solids,rock,(x,z,r)=>discs.push({x,z,r}),()=>{},high)
+  complete(harbourPlatform(f,landing,solids,rock,(x,z,r)=>discs.push({x,z,r}),()=>{},high))
   const dispose=[solids.finish(kit),rock.finish(kit)]
   try{
     function free(x:number,z:number){

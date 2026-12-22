@@ -1,4 +1,5 @@
 import { Group } from 'three';
+import { complete, NEED, works, type Steps } from '../../view/works.js';
 import type { Station, Obstacle } from '../stations/index.js';
 import { smooth as ramp } from '../../core/route.js';
 import { cast, pose, type CrowdFrame } from './cast.js';
@@ -22,23 +23,49 @@ export function createCrowd(
     high = quality === 'high';
   const local = places.filter(place => stations.some(station => station.id === place.station));
   const encounters = local.map(place => encounter(place, group, high));
-  const populate = (station: Station, fixtures: readonly Obstacle[]) => cast(station, fixtures, high, seed, local)
-    .map((platform) => {
-      const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4));
-      batch.group.visible = false;
-      group.add(batch.group);
-      return { ...platform, batch };
-    });
-  const pending = new Set(stations.filter(station => deferred?.has(station.id)));
-  const platforms = stations.flatMap(station => pending.has(station) ? [] : populate(station, obstacles));
+  const dress = (platform: ReturnType<typeof cast>[number]) => {
+    const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4));
+    batch.group.visible = false;
+    group.add(batch.group);
+    return { ...platform, batch };
+  };
+  const pending = new Map<Station, ReturnType<typeof works.add> | undefined>();
+  for (const station of stations) if (deferred?.has(station.id)) pending.set(station, undefined);
+  const platforms: ReturnType<typeof dress>[] = [];
+  function* populate(station: Station, fixtures: readonly Obstacle[], ahead = false): Steps {
+    const people = cast(station, fixtures, high, seed, local);
+    yield;
+    const ready: typeof platforms = [];
+    let done = false;
+    try {
+      for (const platform of people) {
+        ready.push(dress(platform));
+        yield;
+      }
+      if (ahead && works.prepare) for (const { batch } of ready) yield* works.prepare(batch.group);
+      platforms.push(...ready);
+      pending.delete(station);
+      done = true;
+    } finally {
+      if (!done) for (const { batch } of ready) {
+        batch.group.removeFromParent();
+        batch.dispose();
+      }
+    }
+  }
+  for (const station of stations) if (!pending.has(station)) complete(populate(station, obstacles));
   function update(frame: CrowdFrame) {
-    for (const station of pending) {
+    const { clock, eye, inside, stops, audio } = frame;
+    for (const [station, job] of pending) {
       const fixtures = deferred?.get(station.id)?.fixtures;
       if (!fixtures) continue;
-      platforms.push(...populate(station, [...obstacles, ...fixtures]));
-      pending.delete(station);
+      const [x, y, z] = station.platform[0];
+      if (Math.abs(eye.y - y) < 14 && Math.hypot(eye.x - x, eye.z - z) < NEED) {
+        // An empty platform must not fill up in view.
+        if (job) works.cancel(job);
+        complete(populate(station, [...obstacles, ...fixtures]));
+      } else if (!job) pending.set(station, works.add(() => populate(station, [...obstacles, ...fixtures], true), 0));
     }
-    const { clock, eye, inside, stops, audio } = frame;
     let performance: Solo | undefined;
     for (const scene of encounters) {
       const solo = scene.update(frame);
@@ -76,6 +103,7 @@ export function createCrowd(
       sound.silence();
       group.removeFromParent();
       group.clear();
+      for (const job of pending.values()) if (job) works.cancel(job);
       for (const scene of encounters) scene.dispose();
       for (const { batch } of platforms) batch.dispose();
     },

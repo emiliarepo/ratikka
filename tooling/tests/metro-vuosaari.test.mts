@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import {room} from '../web/metro/vuosaari/room.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {branchGame} from '../web/metro/vuosaari/game.js'
@@ -22,7 +23,7 @@ for(const coarse of [true,false])test(`either side of a Vuosaari sign paints onc
     const {layouts}=branchGame(data!)
     for(const layout of layouts){
       words.length=0
-      const {group}=room(layout)
+      const {group}=complete(room(layout))
       assert.equal(words.length,0)
       for(const mesh of group.children.slice().reverse())Reflect.apply(mesh.onBeforeRender,mesh,[])
       const {fi,sv}=layout.station
