@@ -275,6 +275,8 @@ def build(city, output, hsl, pbf, others=None):
         for ways, commuters in (('NM', 'RZDT'), ('W', 'EULYh')):
             long_distance.come_early(timetable['routes'], [key for key in lines if key[0] in ways and key.endswith('-1')],
                                      [f'{name}-1' for name in commuters])
+        long_distance.cross_over(timetable['routes'], [key for key in lines if key[0] == 'M' and key.endswith('-0')],
+                                 [*(key for key in lines if key[0] == 'N' and key.endswith('-1')), 'R-1', 'Z-1', 'D-1', 'T-1'])
     berths(paths, timetable, service, pbf)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):

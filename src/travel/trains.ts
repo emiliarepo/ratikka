@@ -78,7 +78,9 @@ function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
     later=false
     for(const [,into,from,to,theirFrom,theirTo] of meets){
       const {legs}=table.charts[into],found=legs.findIndex(leg=>leg.start+leg.length>=(theirFrom+theirTo)/2)
-      const end=found<0?legs.length:found+1,last=legs[end-1],duration=run.arrive[1]-run.depart[0]
+      const end=found<0?legs.length:found+1,last=legs[end-1]
+      // It makes up time on the first leg, so it comes to the switches sooner after a later start.
+      const duration=Math.max(first.minimum,run.arrive[1]-start)
       const enters=first.timeAt(from-front,duration),leaves=first.timeAt(to+rear,duration)
       for(const other of table.runs[into][run.day]){
         const off=other.depart[end-1],time=other.arrive[end]-off

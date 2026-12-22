@@ -52,6 +52,8 @@ AFTER, BEFORE = (900, 600, 300), (1800, 1200, 900, 600, 300)
 # Seconds that a train can be early at Helsinki, and those it needs behind the one before.
 EARLY = (60, 90, 120, 150)
 BEHIND = 150
+# Seconds after a night train leaves Pasila when another one that comes to Pasila would meet it in the switches.
+CROSSING = 60, 270
 # These trains wait for others more often than commuter trains, so leave more time between two on a track.
 CLEAR = 270
 
@@ -119,6 +121,17 @@ class Tracks:
         starts = [i for i, way in enumerate(ways) if not i or way != ways[i-1]]
         return dict(points=np.array([self.at[n] for n in nodes]).round(3).tolist(),
                     segments=[dict(way=ways[i], start=i, speed=self.ways[ways[i]][1]) for i in starts])
+
+
+def coupled(trains):
+    """Two trains that leave or arrive as one, and part further away, are one train here."""
+    out = {}
+    for train in trains:
+        home = train['calls']['HKI']
+        first = out.setdefault((train['date'], train['inbound'], home['track'], home.get('arrival', home.get('departure'))), train)
+        if first is not train:
+            first.update(cars=f"{first['cars']} {train['cars']}", length=round(first['length']+train['length'], 1))
+    return list(out.values())
 
 
 def patterns(trains):
@@ -217,6 +230,23 @@ def come_early(timetable, keys, others):
             run['arrivals'][-1] -= max(0, min(wish, at-before-BEHIND))
 
 
+def cross_over(timetable, keys, others):
+    """Let night trains leave Pasila between the trains that come in, because their way crosses that track."""
+    into = defaultdict(list)
+    for key in others:
+        for run in timetable[key]:
+            into[run['date']].append(run['arrivals'][-2])
+    for key in keys:
+        for run in timetable[key]:
+            leaves = run['departures'][1]
+            for at in sorted(into[run['date']]):
+                if leaves+CROSSING[0] < at < leaves+CROSSING[1]:
+                    leaves = at-CROSSING[0]
+            late = leaves-run['departures'][1]
+            run['departures'][1] += late
+            run['arrivals'][2] += late
+
+
 def turned(cars):
     return ' '.join(reversed(cars.split()))
 
@@ -268,4 +298,4 @@ def load(path, week):
     data = json.loads(path.read_text())
     if data['week'] != week:
         raise ValueError(f"The long-distance trains are for {data['week']}, not {week}")
-    return data['trains']
+    return coupled(data['trains'])
