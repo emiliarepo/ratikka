@@ -1,5 +1,7 @@
 // Body construction and passenger interaction share these dimensions (metres).
 export const lengths = [8.8, 5.15, 6.1, 5.15, 8.8]
+/** How strongly the saloon lamps light the seats and the people on them. */
+export const lampLevel = (night = 0) => 0.19 + 0.55 * night;
 export interface Opening {
   z: number
   width: number
