@@ -21,10 +21,12 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
-import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
+import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
 import {StationBatch} from './station-batch.js'
+import {jointsAlong,planTurnouts,poseAt,tangent,type Joint,type Track} from './turnouts.js'
+import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
 import type {Lamp} from '../optics/lamps.js'
 import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
@@ -39,11 +41,10 @@ type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
 type RataData={equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
-type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
-type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
+type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
 type Eye={x:number,z:number}
 type RailMesh=Mesh<BufferGeometry,MeshLambertMaterial> & {userData:{dispose:()=>void}}
-type Section={segments:Segment[],switches:Switch[],portals:Portal[],
+type Section={segments:Segment[],joints:Joint[],portals:Portal[],
   x0:number,x1:number,z0:number,z1:number,sphere?:Sphere|null,deep?:boolean,approx?:{center:Eye,radius:number},
   bed?:RailMesh|null,distant?:RailMesh|null,near?:RailMesh|null,sleepers?:ReturnType<typeof sleepers>|null}
 
@@ -93,6 +94,14 @@ function rataData(value:unknown):value is RataData{
     rows(value.spans,deck)&&rows(value.islands,island)&&rows(value.footbridge,point,2)
 }
 
+/** The paths of the timetable trains. */
+function trainPaths(routes:unknown){
+  const found:Point[][]=[]
+  if(record(routes))for(const route of Object.values(routes))
+    if(record(route)&&route.vehicle==='sm5'&&rows(route.points,point))found.push(route.points)
+  return found
+}
+
 const iron=0x59483f,head=0xc6c4bd,steel=0x40585c,stone=0x99958c
 const lift=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
 const length=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
@@ -119,15 +128,18 @@ function aggregate(magnified:MagnificationTextureFilter=NearestFilter){
   return t
 }
 
-function track(line:Line,section:(x:number,z:number)=>Section){
-  const {points:p,depot}=line
-  const frames=p.map((q,i)=>pose(q,p[Math.max(0,i-1)],p[Math.min(i+1,p.length-1)]))
+function lay(track:Track,lines:readonly Line[],section:(x:number,z:number)=>Section){
+  const {p,s,source}=track
+  const frames=p.map((q,i):LinePose=>{
+    const [tx,tz]=tangent(p,i)
+    return {x:q[0],y:q[1],z:q[2],tx,tz}
+  })
   let next=.31
   for(let i=1;i<p.length;i++){
-    const a=frames[i-1],b=frames[i],n=length(p[i-1],p[i])
+    const a=frames[i-1],b=frames[i],n=s[i]-s[i-1]
     if(n<.001)continue
-    const row=section((a.x+b.x)/2,(a.z+b.z)/2)
-    row.segments.push({a,b,n,depot,next,electrified:line.electrified})
+    const row=section((a.x+b.x)/2,(a.z+b.z)/2),{depot,electrified}=lines[source[i-1]]
+    row.segments.push({a,b,n,track,s:s[i-1],depot,next,electrified})
     row.x0=Math.min(row.x0,a.x,b.x)
     row.x1=Math.max(row.x1,a.x,b.x)
     row.z0=Math.min(row.z0,a.z,b.z)
@@ -163,31 +175,28 @@ function ballast(row:Section,root:Group,gravel:MeshLambertMaterial,mat:MeshLambe
 
 function closeTracks(row:Section,root:Group,mat:MeshLambertMaterial,tieShape:BoxGeometry,tiePaint:MeshLambertMaterial){
   const detail=new Batch(),ties:Tie[]=[]
-  for(const {a,b,n,depot,next,electrified} of row.segments){
+  for(const {a,b,n,track,s:from,depot,next,electrified} of row.segments){
+    const joints=jointsAlong(track,from,n)
     for(const s of [-1,1]){
       const r=s*.762
       detail.stripe(a,b,r-.088,r+.088,-.142,iron)
-      for(const edge of [r-.037,r+.037])detail.stripe(a,b,edge,edge,0,iron,-.143)
-      detail.stripe(a,b,r-.038,r+.038,0,head)
+      for(const [u,v] of plainRail(track,joints,from,n,s)){
+        const p=u>0?poseAt(track,from+u*n):a,q=v<1?poseAt(track,from+v*n):b
+        for(const edge of [r-.037,r+.037])detail.stripe(p,q,edge,edge,0,iron,-.143)
+        detail.stripe(p,q,r-.038,r+.038,0,head)
+      }
     }
     for(let i=next;i<n;i+=.65){
-      const u=i/n
-      ties.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-.22,a.z+(b.z-a.z)*u,
-        Math.atan2(a.x-b.x,a.z-b.z),depot])
+      const u=i/n,row=tie(track,joints,from+i,{x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,
+        tx:(b.x-a.x)/n,tz:(b.z-a.z)/n},depot)
+      if(row)ties.push(row)
     }
     if(electrified??(!depot||a.z> -2400)){
       const contact=(q:LinePose)=>xyz(q,0,q.z< -3020?5.518:5.98)
       detail.wire(contact(a),contact(b),.019,0x373c3b)
     }
   }
-  for(const [x,y,z,tx,ty,tz] of row.switches){
-    const p={x,y,z,tx,tz}
-    for(const s of [-1,1]){
-      detail.beam(xyz(p,s*.68,-.052,.15),xyz(p,s*.57,ty*4.8-.052,4.8),.064,.09,iron)
-    }
-    detail.axis(p,1.52,-.088,1.3,.42,.25,.68,0x3e4543)
-    detail.axis(p,1.52,.045,1.3,.45,.04,.68,0xc2a039)
-  }
+  for(const joint of row.joints)drawJoint(joint,detail)
   for(const data of row.portals)portal(data,detail)
   row.near=detail.add(root,mat,'Raiteet ja vaihteet')
   row.sleepers=sleepers(ties,tieShape,tiePaint)
@@ -204,12 +213,13 @@ function release(row:Section,key:'bed'|'distant'|'near'|'sleepers'){
 
 function sleepers(ties:readonly Tie[],geometry:BoxGeometry,mat:MeshLambertMaterial){
   const mesh=new InstancedMesh(geometry,mat,ties.length)
-  const matrix=new Matrix4(),timber=new Color(0x73635a),cement=new Color(0xa69b8c)
+  const matrix=new Matrix4(),size=new Vector3(),timber=new Color(0x73635a),cement=new Color(0xa69b8c)
   mesh.name='Ratapölkyt'
   for(let i=0;i<ties.length;i++){
-    const [x,y,z,yaw,depot]=ties[i]
-    mesh.setMatrixAt(i,matrix.makeRotationY(yaw).setPosition(x,y,z))
-    mesh.setColorAt(i,depot?timber:cement)
+    const [x,y,z,yaw,wood,length]=ties[i]
+    matrix.makeRotationY(yaw).scale(size.set(length/2.6,1,1)).setPosition(x,y,z)
+    mesh.setMatrixAt(i,matrix)
+    mesh.setColorAt(i,wood?timber:cement)
   }
   const userData:Record<string,unknown> & {dispose:()=>void}=Object.assign(mesh.userData,{dispose:()=>mesh.dispose()})
   return Object.assign(mesh,{userData})
@@ -531,15 +541,16 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const key=Math.floor(z/144)*65536+Math.floor(x/192)
     let row=parts.get(key)
     if(!row){
-      row={segments:[],switches:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+      row={segments:[],joints:[],portals:[],x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
       parts.set(key,row)
     }
     return row
   }
-  for(const line of data.lines)track(line,section)
-  for(const sw of data.points)portalOrSwitch(sw[0],sw[2]).switches.push(sw)
-  for(const row of data.portals)portalOrSwitch(row.tracks[0]??row.posts[0],row.z).portals.push(row)
-  function portalOrSwitch(x:number,z:number){
+  const plan=planTurnouts(data.lines,trainPaths(paths.routes))
+  for(const track of plan.tracks)lay(track,plan.lines,section)
+  for(const joint of plan.joints)nearest(joint.at[0],joint.at[2]).joints.push(joint)
+  for(const row of data.portals)nearest(row.tracks[0]??row.posts[0],row.z).portals.push({...row,tracks:row.tracks.map(x=>plan.shift(x,row.z)[0])})
+  function nearest(x:number,z:number){
     let best:Section|undefined,d=Infinity
     for(const row of parts.values()){
       const distance=Math.hypot(Math.max(row.x0-x,0,x-row.x1),Math.max(row.z0-z,0,z-row.z1))
@@ -597,7 +608,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of Object.values(data.myyrmaki))shells.add('b'+f.id)
     for(const f of [data.myyrmaki.one,data.myyrmaki.two])roofs.add('b'+f.id)
   }
-  const updateEquipment=equipment(data.equipment,root)
+  const updateEquipment=equipment(data.equipment,root,plan.shift)
   const yard=depot(data.depotScene,register)
   for(const id of yard.shells)shells.add(id)
   for(const id of yard.roofs)roofs.add(id)
