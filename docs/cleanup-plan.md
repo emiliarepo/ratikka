@@ -425,7 +425,7 @@ The longest matching old path wins, so a named file beats its folder. File names
 | Guides | 258 mentions of `qa/`, 184 of `src/`, 102 of `sources/` | Low |
 | Players' browsers | No service worker. Pages are always rechecked. Only `/audio/`, `/vendor/` and `/city/tiles/` are kept for long, and those addresses do not change | See below |
 
-**Open tabs.** Someone playing during the deploy may later ask for a file by its old address, for example when first entering the Metro. That fails until they reload. So ship the `src/` move as one deploy, and first add a "game was updated, reload" message when a late load fails. Do not leave forwarding files: they could load the game twice.
+**Open tabs.** Someone playing while a version is released may later ask for a file by its old address, for example when first entering the Metro. That fails until they reload. So ship the `src/` move in one version, and first add a "game was updated, reload" message when a late load fails. Do not leave forwarding files: they could load the game twice.
 
 **Relative addresses.** `core/city-url.ts` and `audio/` load files relative to themselves. Keep both one level deep.
 
