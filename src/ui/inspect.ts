@@ -2,6 +2,7 @@
 import * as T from 'three'
 import {requireNode,write,button,fields} from './art.js'
 import {tell} from './title.js'
+import {download,snapshot} from '../view/snapshot.js'
 import {clamp,type Routes} from '../core/route.js'
 import {finite,list,record} from '../core/rc.js'
 import type {Ground} from '../core/spatial.js'
@@ -112,17 +113,7 @@ export class Inspector{
       const i=Number(e.target.value)
       if(i>=0)this.go(this.shots[i])
     }
-    requireNode('capture').onclick=()=>{
-      this.stage.frame(0,{})
-      const link=document.createElement('a')
-      link.download='ratikka-'+Date.now()+'.png'
-      requireNode('world',HTMLCanvasElement).toBlob(blob=>{
-        if(!blob)return
-        link.href=URL.createObjectURL(blob)
-        link.click()
-        setTimeout(()=>URL.revokeObjectURL(link.href),3000)
-      })
-    }
+    requireNode('capture').onclick=()=>{void snapshot(this.stage).then(file=>{if(file)download(file)})}
   }
   list(){
     requireNode('bookmarks').innerHTML=fields([[-1,'Recall camera'],...this.shots.map<[number,string]>(({x,z},i)=>[i,(i+1)+' · '+fixed(x,0)+', '+fixed(z,0)])],-1)
