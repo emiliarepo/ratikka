@@ -35,7 +35,13 @@ export interface RouteData {
   serviceCount?: number
   /** Trains that only pass and call. Nobody can board them, and no list or board shows them. */
   passing?: boolean
+  /** The route that this one only leaves near Helsinki, to use other tracks. Lists and boards show that one. */
+  of?: string
+  /** What it has in common with that route: from and to on the other one, and how much further along this one it is. */
+  common?: {from:number,to:number,shift:number}
 }
+/** The key that lists, boards and choices know a route by. */
+export const lineKey=(routes:Record<string,Pick<RouteData,'of'>>,key:string)=>routes[key]?.of??key
 
 export interface Bridge {
   name?: string
@@ -218,6 +224,29 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
     throw Error(label+'text line and destination')
 }
 
+interface Lead {at:number,points:Point[],speed:number[]}
+function lead(value:unknown):value is Lead {
+  return record(value)&&Number.isInteger(value.at)&&list(value.points)&&numbers(value.speed)&&value.points.length===value.speed.length
+}
+
+/** Fill in the routes that only store where they differ from another one. Does nothing the second time. */
+export function wholeRoutes(data:unknown):unknown {
+  if(!record(data)||!record(data.routes))return data
+  const {routes}=data
+  if(!Object.values(routes).some(r=>record(r)&&r.of!==undefined&&!r.points))return data
+  return {...data,routes:Object.fromEntries(Object.entries(routes).map(([key,r])=>{
+    if(!record(r)||r.of===undefined||r.points)return [key,r]
+    const base=typeof r.of==='string'?routes[r.of]:undefined,{start,end,...rest}=r
+    checkRoute(String(r.of),base)
+    if(start!==undefined&&!lead(start)||end!==undefined&&!lead(end))throw Error('paths.rc '+key+' needs whole track ends')
+    const first=start?.at??0,last=end?.at??base.points.length-1,step=base.length/(base.points.length-1)
+    const join=<T>(of:(part:{points:Point[],speed:number[]})=>T[])=>
+      [...start?of(start):[],...of(base).slice(first,last+1),...end?of(end):[]]
+    return [key,{...base,...rest,points:join(p=>p.points),speed:join(p=>p.speed),
+      common:{from:first*step,to:last*step,shift:((start?.points.length??0)-first)*step}}]
+  }))}
+}
+
 function range(a: unknown, b: unknown) {
   return (a === undefined && b === undefined) || (finite(a) && finite(b) && a <= b)
 }
@@ -240,7 +269,8 @@ export function assertPaths(data: unknown): asserts data is Paths {
     throw Error('paths.rc needs a turn map')
 }
 
-export function routesFrom(data: unknown): Routes {
+export function routesFrom(source: unknown): Routes {
+  const data=wholeRoutes(source)
   assertPaths(data)
   const routes: Routes = {}
   for (const [key,r] of Object.entries(data.routes)) {

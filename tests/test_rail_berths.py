@@ -1,0 +1,84 @@
+import numpy as np
+import pytest
+
+from compiler.rail_berths import Yard, joined, lead, meets, plan, variants
+
+DAY = '2026-12-15'
+
+
+def run(trip, arrives, leaves):
+    return dict(date=DAY, trip_id=trip, arrivals=[leaves, arrives], departures=[leaves, arrives])
+
+
+def test_trains_turn_into_the_next_run_they_can_make():
+    answer = plan({'K-1': [run('a', 30000, 28000), run('b', 30600, 28600)],
+                   'I-0': [run('c', 33000, 30200), run('d', 33600, 30780), run('e', 34000, 31380)]})
+    # 200 s is too short, so the first departure has a train of its own.
+    assert answer[f'{DAY}/I-0/c']['ready'] == 300
+    assert answer[f'{DAY}/K-1/a']['next'] == f'{DAY}/I-0/d'
+    assert answer[f'{DAY}/K-1/b']['next'] == f'{DAY}/I-0/e'
+    assert {answer[f'{DAY}/K-1/{t}']['end'] for t in 'ab'} == {3, 4}
+    assert answer[f'{DAY}/I-0/d']['start'] == answer[f'{DAY}/K-1/a']['end']
+
+
+def test_lines_that_need_more_tracks_than_they_have_are_an_error():
+    with pytest.raises(ValueError, match='No free track'):
+        plan({'K-1': [run(str(i), 30000+i*10, 28000) for i in range(3)]})
+
+
+def yard():
+    # Track 2 is 5 m beside the line and joins it 200 m out. Buffers stand at z 0.
+    made = Yard.__new__(Yard)
+    made.nodes = {1: np.array([5., 0]), 2: np.array([5., -100]), 3: np.array([0., -200]), 4: np.array([0., -300])}
+    made.links = {1: [2], 2: [1, 3], 3: [2, 4], 4: [3]}
+    return made
+
+
+def line(key):
+    out = key.endswith('0')
+    z = np.linspace(0, -1000, 501)[::1 if out else -1]
+    stops = [dict(name='Helsinki', platform='1', s=42, side=1), dict(name='Pasila', platform='1', s=900, side=1)]
+    if not out:
+        stops = [dict(s, s=1000-s['s']) for s in stops[::-1]]
+    return dict(points=[[0, 3, v] for v in z], speed=[80]*501, length=1000, first=stops[0]['s'], last=stops[-1]['s'], stops=stops)
+
+
+TRACK, PAD = dict(buffer='n1'), dict(side=1, ref='2')
+
+
+@pytest.mark.parametrize('key', ['I-0', 'K-1'])
+def test_another_track_leaves_the_rest_of_the_line_in_place(key):
+    base, inbound = line(key), key == 'K-1'
+    part = lead(base, yard(), TRACK, PAD, 58, inbound)
+    whole, parts = joined(base, *((None, part) if inbound else (part, None)), mark=58)
+    points = np.array(whole['points'])
+    assert len(points) == len(whole['speed'])
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    assert np.allclose(steps, whole['length']/(len(points)-1), atol=.02)
+    end = -1 if inbound else 0
+    assert np.allclose(points[end], [5, 3, 0])
+    helsinki, pasila = whole['stops'][::-1 if inbound else 1]
+    assert helsinki['platform'] == '2'
+    assert abs(helsinki['s']-(whole['length'] if inbound else 0)) == pytest.approx(58)
+    assert np.allclose(points[round(pasila['s']/2)], [0, 3, -900], atol=1.1)
+    assert ('end' if inbound else 'start') in parts and 'points' not in parts
+
+
+def test_the_most_common_tracks_keep_the_key():
+    base = line('I-0')
+    runs = [run(t, 40000, 30000) for t in 'abc']
+    # Track 1 is the one that the line itself uses.
+    answer = {f'{DAY}/I-0/{t}': dict(start=n) for t, n in zip('abc', (1, 2, 1))}
+    (one, whole, _, many), (two, _, parts, few) = variants(
+        'I-0', base, runs, answer, yard(), {2: TRACK}, {2: PAD}, 42)
+    assert (one, len(many)) == ('I-0', 2) and whole['points'] == base['points']
+    assert (two, len(few)) == ('I-0b', 1) and parts['of'] == 'I-0'
+
+
+def test_ways_out_and_in_meet_only_where_they_are_close():
+    routes = {'I-0': line('I-0'), 'K-1': line('K-1')}
+    routes['K-1']['points'] = [[x if z > -400 else 0, y, z] for (x, y, z), x in zip(routes['K-1']['points'], [6]*501)]
+    (out, into, start, end, theirs, last), = meets(routes)
+    assert (out, into) == ('I-0', 'K-1')
+    assert (start, end) == (398, 1000)
+    assert (theirs, last) == (0, 600)

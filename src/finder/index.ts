@@ -6,7 +6,7 @@ import type {CityMap,MapSelection,MetroLine} from '../kartta/index.js'
 import type {FinderDirection,FinderStage,Selection,SearchRow,StopRow,VehicleRow,Pin} from './model.js'
 import {lineBar,connections} from '../linjat/index.js'
 import {catalogue,vehicles,search,landing,rideOptions,fold} from './model.js'
-import {clock} from '../core/route.js'
+import {clock,lineKey} from '../core/route.js'
 import {icon,requireNode} from '../ui/art.js'
 import {colour} from '../kartta/network.js'
 
@@ -87,7 +87,7 @@ export class Finder{
       requireNode('find-kind',HTMLSelectElement).add(new Option('Metro','metro'))
     }
     this.filter=null
-    this.bar(this.directions.find(d=>d.key===g.key))
+    this.bar(this.directions.find(d=>d.key===lineKey(g.routes,g.key)))
     input.oninput=()=>this.list()
     input.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing)requireNode('find-list').querySelector('button')?.click()
@@ -95,13 +95,13 @@ export class Finder{
     requireNode('find-kind',HTMLSelectElement).onchange=()=>this.list()
     requireNode('find-me').onclick=()=>{
       this.filter=null
-      this.bar(this.directions.find(d=>d.key===g.key))
-      map.show({key:g.key,frame:'local',point:g.pose})
+      this.bar(this.directions.find(d=>d.key===lineKey(g.routes,g.key)))
+      map.show({key:lineKey(g.routes,g.key),frame:'local',point:g.pose})
       this.list()
     }
     const previous=this.previous
     if(previous)requireNode('find-return').onclick=()=>this.pick(previous)
-    map.show({key:g.key,frame:'local',point:g.pose})
+    map.show({key:lineKey(g.routes,g.key),frame:'local',point:g.pose})
     this.list()
     this.pages.update()
   }

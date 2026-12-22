@@ -2,7 +2,7 @@ import {openAtRest,sideOf,cabEnd} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isWork,type Stock,type WorkStock} from './stock.js'
 import {unit} from '../lahijuna/interior.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
-import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
+import {Separation,trainSpacing,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
 import {stepWalker} from './stride.js'
 import {displayService} from './depot.js'
@@ -349,7 +349,7 @@ export class Session{
   }
   get atEnd(){
     const s=this.train.s
-    return !this.walking&&!this.ride?.run.next&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
+    return !this.walking&&(!this.ride?.run.next||!!this.ride.run.ends)&&Math.abs(this.train.speed)<.1&&Math.abs(s-this.route.last)<6.5
   }
   start(options:StartOptions){
     this.begin(options)
@@ -409,7 +409,8 @@ export class Session{
         const next=this.table.turns?.[key]?.to
         const cab={key,s:this.train.s}
         const adjacent=this.table.at(this.clock).find(entry=>{
-          if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry))return true
+          if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry)||
+            sameBerth(this.routes,entry,cab))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
           if(at!=null&&Math.abs(at-this.train.s)<(route.vehicle==='sm5'?trainSpacing:spacing))return true
           return entry.stop===0&&route.last-this.train.s<6.5&&
@@ -495,7 +496,7 @@ export class Session{
     const {offset}=this.ride
     const held=this.separation.held.get(this.controlled)
     const local=held?.local??this.clock-offset
-    const run=this.table.current?.(this.ride.run,local)??this.ride.run
+    const run=this.ride.run.ends?this.ride.run:this.table.current?.(this.ride.run,local)??this.ride.run
     if(run!==this.ride.run){
       this.key=run.key
       this.ride={key:run.key,uid:run.uid,run,offset}

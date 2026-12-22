@@ -215,6 +215,7 @@ export class Inspector{
     if(this.flags.clearance){
       const env=[],inside=[]
       for(const r of Object.values(routes)){
+        if(r.of)continue
         const at=r.nearest(p.x,p.z)
         if(at.distance>120)continue
         const safe=(s:number,lateral:number,height:number)=>{

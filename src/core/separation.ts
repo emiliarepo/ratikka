@@ -3,6 +3,7 @@ export type {DriveInput} from './driver-controls.js'
 import type {Stock,WorkStock} from './stock.js'
 import type {WorkCars,WorkRun} from './workcars.js'
 import type {ActiveRun,Timetable} from './service.js'
+import type {Route,Routes} from './route.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from '../sharing/index.js'
 
@@ -61,6 +62,32 @@ export interface DrivingCab {
 // Vehicle centres on a directed route, in metres.
 export const spacing=39
 export const trainSpacing=80
+const spacingOn=(route?: Route)=>route?.vehicle==='sm5'?trainSpacing:spacing
+
+// Trains come in and leave on the same track at Helsinki, over switches that the
+// lines don't share. One that comes in waits outside until the last one is well away.
+const LEFT=150
+const terminal=(route: Route,end: 0|-1)=>{
+  const stop=route.stops.at(end)
+  return route.vehicle==='sm5'&&stop&&!stop.edge&&stop.platform?stop.name+'/'+stop.platform:''
+}
+/** The way from an incoming train to the one that stands or leaves on the track where its route ends. */
+function berthDistance(routes: Routes,a: Car,b: Car){
+  const from=routes[a.key],to=routes[b.key]
+  if(from?.vehicle!=='sm5'||to?.vehicle!=='sm5')return Infinity
+  const berth=terminal(from,-1),gone=b.s-to.first
+  if(!berth||berth!==terminal(to,0)||gone>LEFT)return Infinity
+  return from.last-a.s+Math.max(0,gone)
+}
+/** Two trains that stand on one track at the end of the line, whichever way they go. */
+export function sameBerth(routes: Routes,a: Car,b: Car){
+  const at=(car: Car)=>{
+    const route=routes[car.key]
+    return car.s-route.first<trainSpacing?terminal(route,0):route.last-car.s<trainSpacing?terminal(route,-1):''
+  }
+  const berth=at(a)
+  return !!berth&&berth===at(b)
+}
 export function distance(a: Car,b: Car){
   return a.key===b.key?b.s-a.s:Infinity
 }
@@ -71,19 +98,19 @@ export function distance(a: Car,b: Car){
 // Keep the rear protected past a split, including on very short overlaps.
 const diamondClearance=29,turnClearance=70,brakingRange=256
 const endClearance=22 // half a car plus the working margin
-function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number){
+function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spacing){
   let nearest=Infinity
   for(const knots of sharing.ranges(a.key,b.key)){
     const [entry,join]=dir>0?knots[0]:knots[knots.length-1]
     const [exit,split]=dir>0?knots[knots.length-1]:knots[0]
     const approach=dir*(entry-a.s),other=dir*(join-b.s)
     const beyond=dir*(b.s-split)
-    if(dir*(a.s-exit)>0||beyond>spacing)continue
+    if(dir*(a.s-exit)>0||beyond>space)continue
     let gap
     if(other>0){
       if(approach<=0||other>approach+1e-6)continue
       if(Math.abs(other-approach)<=1e-6&&a.key<b.key)continue
-      if(other>endClearance&&!b.speed)continue
+      if(other>endClearance+(space-spacing)/2&&!b.speed)continue
       // The stop line is on our own approach. The branches do not share
       // chainage before contact and waiting trams must not block both arms.
       gap=approach
@@ -101,7 +128,8 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number){
 
 export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharedTurns'|'sharing'>>,a: Car,b: Car,direction=1){
   if(a.key===b.key)return distance(a,b)
-  let room=table.sharing?sharedDistance(table.sharing,a,b,direction):Infinity
+  let room=table.sharing?sharedDistance(table.sharing,a,b,direction,spacingOn(table.routes?.[a.key])):Infinity
+  if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b))
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
   if(diamonds)for(const [s,t] of diamonds){
     const approach=direction*(s-a.s),other=t-b.s
@@ -229,9 +257,9 @@ export function turnbackOccupied(table:TrafficTable,incoming:Car,outgoing:Car){
 function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
-    if(turnbackOccupied(table,other,e))return true
+    if(turnbackOccupied(table,other,e)||sameBerth(table.routes,e,other))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
-    if(s!=null)return Math.abs(e.s-s)<(table.routes[e.key].vehicle==='sm5'?trainSpacing:spacing)
+    if(s!=null)return Math.abs(e.s-s)<spacingOn(table.routes[e.key])
     if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
       const incoming=table.routes[other.key]
       return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
@@ -296,11 +324,16 @@ export class Separation{
         const shared=this.table.routes[key].turnbackLength??0
         max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
       }
+      const own=this.table.routes[key],theirs=this.table.routes[other],berth=terminal(own,-1)
+      if(berth&&berth===terminal(theirs,0)&&own.last<hi){
+        min=-Infinity
+        max=theirs.first+LEFT
+      }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
         if(entry>hi||exit<lo)continue
         min=Math.min(min,join-Math.max(0,entry-lo)-1e-5)
-        max=Math.max(max,split+spacing)
+        max=Math.max(max,split+spacingOn(own))
       }
       for(const [at,join] of sharing.diamonds?.get(key)?.get(other)??[]){
         if(at<lo||at>hi)continue
@@ -419,7 +452,7 @@ export class Separation{
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
-        const gap=this.table.routes[e.key].vehicle==='sm5'?trainSpacing:spacing
+        const gap=spacingOn(this.table.routes[e.key])
         let rail=Infinity
         if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<brakingRange){
           for(const {group,min,max} of this.approaches(e.key,e.s)){

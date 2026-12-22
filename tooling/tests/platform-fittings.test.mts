@@ -10,7 +10,7 @@ const context=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>context})}})
 
 // A straight track beside a platform from r 1.8 to 10.8, 200 m long.
-const berth:Berth={key:'I-0',index:3,line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,to:['Lentoasema','Flygplatsen'],
+const berth:Berth={key:'I-0',keys:['I-0'],index:3,line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,to:['Lentoasema','Flygplatsen'],
   at:s=>({x:0,y:0,z:-s,tx:0,tz:-1})}
 const deck=(x:number,z:number)=>x>=1.8&&x<=10.8&&Math.abs(z)<100?{y:.55,blocked:false,kind:'platform'}:null
 function box(root:Group,x:number,y:number,z:number,w:number,h:number,d:number){

@@ -17,8 +17,9 @@ from scipy.spatial import cKDTree
 import shapely as sh
 
 from sources.hsl.convert import rows
-from . import rata, ring_rail
+from . import rata, rail_berths, ring_rail
 from .geo import pack
+from .sharing import compile_spans
 
 RELATIONS = {357190: 'A-0', 7440363: 'A-1', 357220: 'E-0', 7442188: 'E-1'}
 # These go on past the map. Players see them but can't board.
@@ -34,6 +35,9 @@ WEST = -2000
 # Room behind the last stop for the rest of the train.
 TAIL = 42
 HALF = 38
+# From the buffers to the middle of the train, and half a train. R, Z and D get the longer Sm7.
+MARKS = dict.fromkeys('RZD', 58)
+HALVES = dict.fromkeys('RZD', 54)
 # An Sm5 goes no faster, also where the track allows more.
 FASTEST = 160
 # Trimmed branches stop this close to the line they join.
@@ -81,7 +85,8 @@ def route(key, track, paths, swedish):
     segment = track['segments'][-1 if inbound else 0]
     road, = [t for t in paths['yard']['tracks'] if f"w{segment['way']}" in t['ids']]
     pad = paths['yard']['pads'][road['track']-1]
-    berth = pad['bufferZ']-pad['z']
+    berth = MARKS.get(key[0], pad['bufferZ']-pad['z'])
+    half = HALVES.get(key[0], HALF)
     passing = key in PASSING.values()
     start = max(0, stops[0]['s']-TAIL) if inbound and not passing else 0
     end = axis.length if inbound or passing else min(axis.length, stops[-1]['s']+TAIL)
@@ -94,14 +99,14 @@ def route(key, track, paths, swedish):
     start, end = samples[on[[0, -1]]]
     length = end-start
     points, level, samples = points[on], level[on], samples[on]
-    stops = [s for s in stops if start+HALF <= s['s'] <= end-HALF or s['name'] == 'Helsinki']
+    stops = [s for s in stops if start+half <= s['s'] <= end-half or s['name'] == 'Helsinki']
     if passing:
         # The whole train stays on the last metres of track when it leaves the map.
-        edge = start+HALF if inbound else end-HALF
+        edge = start+half if inbound else end-half
         # The signs in the train name the next station, also when it is outside the map.
         after = next((s['name'] for s in track['stops'] if s['s'] > end), track['after'])
         mark = dict(id='', code='', platform='', offset=0, edge=True, s=edge, name=track['ends'][0] if inbound else after)
-        stops = [s for s in stops if abs(s['s']-edge) > HALF]
+        stops = [s for s in stops if abs(s['s']-edge) > half]
         stops = [mark, *stops] if inbound else [*stops, mark]
     if len(stops) < 2:
         raise ValueError(f'{key} has no track to run on')
@@ -155,6 +160,43 @@ def times(line, track, run):
     return dict(arrivals=arrivals, departures=departures)
 
 
+class Rails:
+    """A finished route as the shared track compiler reads it."""
+
+    def __init__(self, key, line):
+        points = np.asarray(line['points'])
+        self.key, self.stops = key, line['stops']
+        self.station = np.linspace(0, line['length'], len(points))
+        self.xy, self.h = points[:, ::2], points[:, 1]
+
+
+def berths(paths, timetable, service, pbf):
+    """Give the trains their tracks at Helsinki, and each one the run it makes next."""
+    trains = {key: line for key, line in paths['routes'].items() if line.get('vehicle') == 'sm5'}
+    answer = rail_berths.plan({key: timetable['routes'][key] for key in trains})
+    yard = rail_berths.Yard(pbf)
+    tracks, pads = ({t['track']: t for t in paths['yard'][name]} for name in ('tracks', 'pads'))
+    whole, names, rows = {}, {}, {}
+    for key, line in trains.items():
+        for name, route, parts, runs in rail_berths.variants(
+                key, line, timetable['routes'][key], answer, yard, tracks, pads, MARKS.get(key[0], TAIL)):
+            paths['routes'][name], rows[name] = parts, []
+            whole[name] = route
+            for run in runs:
+                uid = f"{run['date']}/{key}/{run['trip_id']}"
+                names[uid] = f"{run['date']}/{name}/{run['trip_id']}"
+                rows[name].append((run, answer.get(uid, {})))
+    for name, runs in rows.items():
+        timetable['routes'][name] = service['routes'][name] = [
+            dict(run, **{k: turn[k] for k in ('ready', 'stay') if k in turn},
+                 **(dict(next=names[turn['next']]) if 'next' in turn else {})) for run, turn in runs]
+    paths['sharing']['meets'] = list(rail_berths.meets(whole))
+    # The client works out the shared track of the other routes from these.
+    # Only the Ring Rail trains go both out and back. Trains keep so far apart that 5 cm is exact enough.
+    paths['sharing']['spans'] += compile_spans(
+        [Rails(key, whole[key]) for key in trains], lambda a, b: a[-1] == b[-1] or a[0] in 'IP' or b[0] in 'IP', .05)[1]
+
+
 def build(city, output, hsl, pbf):
     def read(name):
         with gzip.open(city/name) as stream:
@@ -176,6 +218,7 @@ def build(city, output, hsl, pbf):
         network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
             headsign_sv=line['destinationSV'],
             stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in line['stops']])
+    berths(paths, timetable, service, pbf)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):
         pack(output/f'{name}.rc', data)

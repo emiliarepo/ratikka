@@ -177,7 +177,7 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
 export function createMap(container:HTMLElement,{meta,routes:all,network:raw,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
   const network=networkFrom(raw)
   // Trains that only pass have no stops to choose.
-  const compiled=Object.fromEntries(Object.entries(all).filter(([,r])=>!r.passing))
+  const compiled=Object.fromEntries(Object.entries(all).filter(([,r])=>!r.passing&&!r.of))
   checkRoutes(compiled)
   const routes:Record<string,MapRoute>=compiled
   const root=document.createElement('div')
