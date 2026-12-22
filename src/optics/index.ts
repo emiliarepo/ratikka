@@ -126,7 +126,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       resize()
     }
     try {
-      const reach = distance.update(camera,quality>=2&&u.film.value>0,quality>=3?4096:2048)
+      const reach = distance.update(camera,quality>=2&&u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
       renderer.setRenderTarget(hdr)
       renderer.render(scene,camera)
       const p = camera.projectionMatrix.elements
@@ -138,7 +138,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       const sun = u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
       const shadow = sky.sun.shadow
       const depth = shadow.map?.depthTexture
-      const active = renderer.shadowMap.enabled && depth?.compareFunction != null
+      const active = renderer.shadowMap.enabled && shadow.intensity > 0 && depth?.compareFunction != null
       u.visibility.value = active ? depth : null
       const fade = T.MathUtils.smoothstep(-sun.z,.12,.58)
       u.scattering.value = active ? fade * sky.u.sunBright.value * (1-sky.u.mist.value*.75) * (1+.56*sky.u.lowSun.value) : 0

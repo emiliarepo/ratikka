@@ -377,7 +377,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   // Three creates the comparison texture during the first shadow pass.
   water.onBeforeRender=()=>{
     const depth=sun.shadow.map?.depthTexture
-    seaShadow.value=renderer.shadowMap.enabled&&depth?.compareFunction!=null?depth:null
+    seaShadow.value=renderer.shadowMap.enabled&&sun.shadow.intensity>0&&depth?.compareFunction!=null?depth:null
     seaUniforms.sunVisibility.value=seaShadow.value?u.sunBright.value*u.high.value:0
   }
   water.name='Itämeri'
