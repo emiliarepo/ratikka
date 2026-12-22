@@ -1,6 +1,6 @@
 # Traffic across the region
 
-Two layers share the roads. The [interacting controller](traffic-controller.md) keeps the
+Two layers share the roads. The [interacting controller](traffic.md) keeps the
 streets around tram lines, where cars meet trams, stops and signals. The flow layer in
 `src/traffic/flow/` drives every other road near the player.
 

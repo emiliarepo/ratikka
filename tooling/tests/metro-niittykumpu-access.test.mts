@@ -360,22 +360,18 @@ test('both scheduled M1 sides allow alighting and physical reboarding at Niittyk
   const island=platformModels([stop],'light',false,data.stations,new Map([[room.station,room.openings]]))
   t.after(()=>island.dispose())
   const service=metroService(data)
-  assert.ok(service.throughService)
   for(const route of service.routes)for(const hz of [15,60]){
     const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
     const index=route.stations.findIndex(s=>s.id===room.station)
     j.start({mode:'ride',direction:route.id,index,time:21*3600+45*60,line:'M1'})
-    const run=j.train!.run.id
     assert.ok(j.alight())
     for(let i=0;i<5*hz&&!j.walking;i++)j.advance(1/hz,{})
     assert.ok(j.walking)
     assert.equal(j.station.id,'2000105')
     assert.equal(j.person.y,-25)
-    assert.ok(j.canBoard(true)&&j.board(true))
+    assert.ok(j.canBoard()&&j.board())
     for(let i=0;i<5*hz&&j.crossing;i++)j.advance(1/hz,{})
     assert.ok(j.rider&&!j.crossing)
-    assert.equal(j.nativeRideDoor?.direction,route.id)
-    assert.equal(j.nativeRideDoor?.runId,run)
   }
 })
 

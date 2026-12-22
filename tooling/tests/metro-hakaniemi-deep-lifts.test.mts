@@ -3,12 +3,11 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Group,Raycaster,Scene,Vector3,type Object3D} from 'three'
+import {Raycaster,Vector3,type Object3D} from 'three'
 import {metroService} from '../web/metro/service.js'
 import {readReleasedEastService,type MetroReleaseWorld} from '../web/metro/data.js'
 import {MetroJourney} from '../web/metro/journey.js'
-import {drawMetroInNativeStage} from '../web/metro/access/native-stage-frame.js'
-import {hakaniemiNativeFrame,hakaniemiNativeSeaContains,hakaniemiNativeSeaCut,localHakaniemiNativeDepth} from '../web/metro/east/hakaniemi-native-frame.js'
+import {hakaniemiNativeSeaContains,hakaniemiNativeSeaCut} from '../web/metro/east/hakaniemi-native-frame.js'
 import {hakaniemiNorthBank,hakaniemiNorthFlightFit} from '../web/metro/east/hakaniemi-north-fit.js'
 import {createHakaniemiNorthGeometry} from '../web/metro/east/hakaniemi-north-geometry.js'
 import {createHakaniemiNorthPortals} from '../web/metro/east/hakaniemi-north-portal.js'
@@ -160,51 +159,6 @@ test('exact ordinary MetroJourney walks both ways to the lifts without boarding 
     assert.equal(j.station,raw)
     assert(!j.aboveMappedPlatform)
     g.dispose()
-})
-
-
-test('native Haka keeps its genuine stage/actors across mouth, cab, hall, gallery and island, without touching other walks',()=>{
-  const city=new Scene(),metro=new Scene(),host=new Group(),room=new Group(),stock=new Group(),sign=new Group(),road=new Group()
-  const portals=createHakaniemiNorthPortals('light',true,true),stair=createHakaniemiNorthPortals('light')
-  const [a,b]=portals,root=a.group
-  city.add(root,road,stair[0].group)
-  metro.add(room,stock,sign)
-  const stage={localClippingEnabled:false},station='1000105',registered=[a]
-  assert.equal(root,b.group)
-  const exact='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
-  const loc={hostname:'127.0.0.1',search:'?qa&hakaniemi-north&hakaniemi-b-street-lift&hakaniemi-north-deep-lifts&hakaniemi-native-depth'}
-  assert(localHakaniemiNativeDepth(exact,loc))
-  assert(!localHakaniemiNativeDepth(exact,{...loc,hostname:'ratikka.emiliarepo.dev'}))
-  assert(!localHakaniemiNativeDepth(exact,{...loc,search:loc.search.replace('&hakaniemi-native-depth','')}))
-  assert(!localHakaniemiNativeDepth('b'.repeat(64),loc))
-  assert(!hakaniemiNativeFrame(true,true,true,station,city,[stair[0]]))
-  assert(!hakaniemiNativeFrame(false,true,true,station,city,registered))
-  assert(!hakaniemiNativeFrame(true,false,true,station,city,registered))
-  assert(!hakaniemiNativeFrame(true,true,false,station,city,registered))
-  assert(!hakaniemiNativeFrame(true,true,true,'1000104',city,registered))
-  assert(!hakaniemiNativeFrame(true,true,true,station,new Scene(),registered))
-  for(const actor of [[217.13,5.92,-1273.20],[220.13,2.5,-1278.94],[222.39,.66,-1281.75],
-      [west.x,-7,west.z],[225,-21,-1274],[225,-21,-1265.96]] as const){
-    assert(hakaniemiNativeFrame(true,true,true,station,city,registered))
-    let calls=0
-    const result=drawMetroInNativeStage(stage,city,host,[sign,room,stock],()=>{
-      calls++
-      assert.equal(host.parent,city)
-      assert.equal(room.parent,host)
-      assert.equal(stock.parent,host)
-      assert.equal(root.parent,city)
-      assert.equal(road.parent,city)
-      assert(road.visible&&stage.localClippingEnabled)
-      return actor[1]!==-7 // rejection must not manufacture a second draw
-    })
-    assert.equal(result,actor[1]!==-7);assert.equal(calls,1)
-    assert.equal(host.parent,null);assert(!stage.localClippingEnabled)
-    assert.deepEqual(metro.children,[room,stock,sign])
-  }
-  assert.throws(()=>drawMetroInNativeStage(stage,city,host,[sign,room,stock],()=>{throw Error('frame interrupted')}),/frame interrupted/)
-  assert.deepEqual(metro.children,[room,stock,sign]);assert(road.visible&&!stage.localClippingEnabled)
-  assert.equal(host.parent,null)
-  a.dispose();stair[0].dispose()
 })
 
 test('native Haka cuts only the two deep footprints and first descending bank segment at the water plane',()=>{

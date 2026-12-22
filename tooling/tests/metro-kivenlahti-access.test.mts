@@ -9,6 +9,7 @@ import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {advanceWalkSupport,stationStep} from '../web/metro/access/walk-surface.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {MetroJourney} from '../web/metro/journey.js'
+import {alight} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/metro/service.js'
 import {fitKivenlahtiStreet,kivenlahtiAccess,kivenlahtiRoom,kivenlahtiStreet} from '../web/metro/kivenlahti/access.js'
 import {back,banks,cars,front,hall,middle,platform,readers,readerV} from '../web/metro/kivenlahti/plan.js'
@@ -260,7 +261,7 @@ for(const hz of [15,60])test('Kivenlahti QA passenger returns from A and boards 
   const island=platformModels([station],'light',false,[station],new Map([[room.station,[]]]))
   const j=new MetroJourney(service,island.obstacles,undefined,new Map([[room.station,room.walk]]))
   j.start({mode:'ride',direction:0,index:0,time:43200})
-  assert.ok(j.alight())
+  assert.ok(alight(j))
   const p=j.person,door={...p}
   room.update(p,j.clock)
   assert.ok(room.group.visible)
@@ -293,7 +294,7 @@ for(const hz of [15,60])test('Kivenlahti QA passenger returns from A and boards 
   approach(-4,6)
   walk(door.x,door.z)
   j.advance(43380-8-j.clock,{})
-  assert.ok(j.board(true))
+  assert.ok(j.board())
   assert.equal(j.train!.run.trip.id,'43380')
   island.dispose()
   room.dispose()
@@ -433,7 +434,6 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
     const walks=new Map([room,origin].map(r=>[r.station,r.walk]))
     const j=new MetroJourney(service,island.obstacles,undefined,walks)
     j.start({mode:'ride',direction:1,index:service.routes[1].stops.length-2,time:43200,line:'M1'})
-    assert.ok(j.through)
     const inbound=j.train!.run
     function advance(seconds:number){
       for(let i=0;i<seconds*hz;i++)j.advance(1/hz,{})
@@ -444,7 +444,7 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
     advance(4)
     assert.ok(j.walking)
     assert.equal(j.nearerTrack(),1)
-    assert.equal(j.canBoard(true),false)
+    assert.equal(j.canBoard(),false)
     const p=j.person
     function walk({x,z}:Vector3){
       for(let i=Math.ceil(Math.hypot(p.x-x,p.z-z)*hz/1.65);i>0;i--){
@@ -467,7 +467,7 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
     const door=m300DoorFrame(route,stop.s,stock.doors.length-1,stop.side,1,stock)!
     walk(door.sill.clone().addScaledVector(door.out,1.12))
     assert.ok(j.wait(0))
-    assert.ok(j.board(true))
+    assert.ok(j.board())
     advance(4)
     assert.equal(j.train!.run,next.run)
     assert.equal(j.direction,0)

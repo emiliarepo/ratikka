@@ -1,4 +1,4 @@
-"""Offline directed SpåraKOFF reconstruction. See docs/pubirata.md."""
+"""Offline directed SpåraKOFF reconstruction. See docs/surveys.md."""
 import gzip
 import heapq
 import itertools

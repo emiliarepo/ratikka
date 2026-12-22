@@ -1,4 +1,4 @@
-"""Compile the offline Kivenlahti supplement. See docs/metro-kivenlahti-track.md."""
+"""Compile the offline Kivenlahti supplement. See docs/metro-stations-west.md."""
 import argparse
 import json
 from pathlib import Path

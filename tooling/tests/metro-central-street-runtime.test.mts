@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {centralPavementStep,crossedCentralStreet,localCentralStreet,streetThresholdSupport} from '../web/metro/central/street-runtime.js'
+import {centralPavementStep,crossedCentralStreet,streetThresholdSupport} from '../web/metro/central/street-runtime.js'
 
 const portal={point:[-317,4.14,-93] as [number,number,number],outward:-.064,halfWidth:1}
 type Point=[number,number,number]
@@ -8,13 +8,6 @@ function at(out:number,lat=0,height=0):Point{
   const [x,y,z]=portal.point,s=Math.sin(portal.outward),c=Math.cos(portal.outward)
   return [x+out*s+lat*c,y+height,z-out*c+lat*s]
 }
-
-test('Central shared block is loopback-only and separate from the bank fixture',()=>{
-  for(const host of ['localhost','127.0.0.1','[::1]'])
-    assert.equal(localCentralStreet(host,'?qa&central-street'),true)
-  assert.equal(localCentralStreet('ratikka.emiliarepo.dev','?qa&central-street'),false)
-  for(const flags of ['?qa','?central-street','?qa&central-bank',''])assert.equal(localCentralStreet('localhost',flags),false)
-})
 
 test('crossing is based on direction and the interpolated aperture, not heading',()=>{
   assert.equal(crossedCentralStreet(portal,at(.2,.28),at(-.12,.42),true),true)

@@ -266,21 +266,21 @@ const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd
 const files=await releasedMetroFiles(revision,appSource,async name=>Uint8Array.from(readFileSync(join(root,name))).buffer)
 assert(files)
 const metro=await activateReleasedEast(files),pair=nativeStreetPair(metro)
-const at={hostname:'localhost',search:''},stamp={revision,appSource}
+const stamp={revision,appSource}
 const {contract,prepare}=wholeMapNativeStreetRelease
-const admission=nativeStreetAdmission(at,stamp,pair,contract,metro.stations)
-assert(admission.mode==='public'&&prepare)
+const admission=nativeStreetAdmission(stamp,pair,contract,metro.stations)
+assert(admission&&prepare)
 const paths=await decodeEastAsset(await files.checked('paths.rc')) as {routes:Record<string,unknown>}
 const meta=await decodeEastAsset(await files.checked('city.json')) as ConstructorParameters<typeof Ground>[0]
 const scene=new Scene(),surfaceKeys=new Set(Object.keys(paths.routes))
 const ready=await prepare({metro,files,scene,footing:new Ground(meta,paths),surfaceKeys})
-const doors=withStationCanvas(()=>ready.build('light',metro.stations,{vuorikatuCover:true},admission.doors))
+const doors=withStationCanvas(()=>ready.build('light',metro.stations,{vuorikatuCover:true},admission))
 try{
   assert.deepEqual([...ready.unavailable??[]],[])
   const registry=new StreetPortals(doors,new Set(metro.stations.map(s=>s.id)),surfaceKeys,
     new Set(contract.doors.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
     new Set(contract.doors.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
-  assert.equal(registerNativeStreetRenderers(registry,scene,metro,at,stamp,contract),doors.length)
+  assert.equal(registerNativeStreetRenderers(registry,scene,metro,stamp,contract),doors.length)
   const east=eastAccess(metro)!
   const atlas=withStationCanvas(()=>east.scene('light'))
   const ground=new Ground(meta,paths)
@@ -307,8 +307,7 @@ try{
   obstacles.push(...kulo.obstacles)
   kulo.dispose()
   const service=metroService(metro)
-  const j=new MetroJourney(service,obstacles,{
-    pack:east.pack,supports:(id,deck)=>east.routes.some(r=>r.station===id&&r.deck===deck),platform:atlas.platform},mappedWalks)
+  const j=new MetroJourney(service,obstacles,atlas.platform,mappedWalks)
   assert.equal(metro.stations.length,16)
   // Detect disappearances, including a renamed mesh that discovery missed.
   const expected:Record<string,number>={

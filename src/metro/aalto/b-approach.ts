@@ -1,8 +1,6 @@
-import {AALTO,AALTO_TIETOTIE} from './layout.js'
-import {aaltoAFits,aaltoATestedCity} from './a-approach.js'
-import {crossedStreetPortal,type StreetThreshold} from '../access/street-portal.js'
+import {type StreetThreshold} from '../access/street-portal.js'
 import type {Tile} from '../../core/spatial.js'
-import type {Point,Station} from '../stations/frame.js'
+import type {Point} from '../stations/frame.js'
 
 type XZ=readonly [number,number]
 export const aaltoTietotieBuilding='bhsy101769295F'
@@ -20,17 +18,11 @@ const yaw=Math.atan2(right[1]-left[1],right[0]-left[0]),sy=Math.sin(yaw),cy=Math
 const lateral=([x,z]:XZ)=>(x-mouth[0])*cy+(z-mouth[2])*sy
 const across=(u:number,s:number):XZ=>[mouth[0]+u*cy+s*sy,mouth[2]+u*sy-s*cy]
 export const aaltoBThreshold:StreetThreshold={point:mouth,outward:yaw,halfWidth:1.25}
-export const aaltoBCrossed=(from:Point,to:Point)=>crossedStreetPortal(aaltoBThreshold,from,to,true)
 // Short first portion of the real long setts footway w489547946. It joins
 // line 15's surrounding normal paths without using w489547948 (four steps).
 const [x,z]=[-6945.8132,-1718.643]
 const elbow=[-6946.852141,-1719.854955] as const
 export const aaltoBPavement={x,z,bearing:Math.atan2(elbow[0]-x,z-elbow[1])}
-export function aaltoBFits(stations:readonly Station[],manifest:string|undefined){
-  if(!aaltoAFits(stations)||manifest!==aaltoATestedCity)return
-  const s=stations.find(s=>s.id===AALTO),b=s?.entrances.find(e=>e.id===AALTO_TIETOTIE)
-  return b?.x===-6947&&b.y===8.89&&b.z===-1720&&b.landing[0]===-6826.526&&b.landing[2]===-1643.607?s:undefined
-}
 export const aaltoBKeys=new Set(['-37_-9','-36_-9','-37_-10','-36_-10'])
 export function tietotiePaving(tile:Tile):Tile{
   if(!aaltoBKeys.has(tile.key))return tile

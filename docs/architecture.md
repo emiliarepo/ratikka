@@ -1,8 +1,10 @@
-# Runtime architecture
+# Architecture
 
-The working game has a single implementation on desktop browsers, touch browsers and macOS. A Swift AppKit window hosts WKWebView and serves the packaged files through a local scheme. [The engine assessment](engines.md) compares alternatives. The [Godot viewer](godot.md) renders the same geographic inputs through a separate native Metal renderer.
+Use this to find which part of the code owns something, or before you share code between trams, trains and the Metro.
 
-The [strict TypeScript build](types.md) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests and tools in `tooling/`, and browser test expressions in `browser-tooling/`. Run `npm run build` to regenerate the runnable files.
+The working game has a single implementation for desktop browsers, touch browsers and the desktop apps. On Mac, Windows and Linux the same files run in an [Electron window](desktop.md). [The engine assessment](engines.md) compares alternatives. The [Godot viewer](renderers.md#godot-city-viewer) renders the same geographic inputs through a separate native Metal renderer.
+
+The [strict TypeScript build](#types-and-the-build) emits modules into the web directory so the same module graph runs in all three clients. Edit application modules in `src/`, tests and tools in `tooling/`, and browser test expressions in `browser-tooling/`. Run `npm run build` to regenerate the runnable files.
 
 ## Boundaries
 
@@ -45,7 +47,7 @@ There are two simulations. `core/session.ts` runs trams and commuter trains, plu
 
 **Target.** One implementation per row. A vehicle or station supplies data such as floor bounds, door positions, motor speeds and berth tolerance. Move one row at a time: migrate every caller and delete the old path in the same change. Old saves must still load.
 
-Metro station rooms in the released city come from `metro/access/whole-map-native-roster.ts`. The street flags read in `boot()` build older variants of those rooms for `?qa` on localhost only.
+Metro station rooms in the released city come from `metro/access/whole-map-native-roster.ts`. The Metro always runs inside the city that `view/stage.ts` draws. A city without those rooms has no playable Metro.
 
 ## Finding unused code
 
@@ -58,3 +60,25 @@ First read the same RC tiles and path files. Use the fixed cameras and compare l
 ## Inspection
 
 F2 suspends travel and unlocks the camera. Enter projected easting, northing and N2000 height or save a view to local storage and recall it. The crosshair reports a ray intersection, nearby source feature, tile and ground classification. The selectable grid shows passable points in green, blocked space in red and water in blue. The rail clearance overlay shows a 2.8 m wide, 4.2 m high reference envelope on the running lines. It is an inspection aid, independent of vehicle dynamics. The height grid uses actual metre-spaced surface queries. The PNG control exports a world frame without the overlay panel. Timings are rolling frame intervals, including any streaming stalls in view.
+
+## Types and the build
+
+- Edit TypeScript only. `src/` builds the browser modules, `tooling/` the tests and Node tools, and `browser-tooling/` the code that tests run inside a page. A missing `.mjs` file means you have not run `npm run build`.
+- Write relative imports with the browser's `.js` extension.
+- Node 20 is the oldest version the tools support, which is why they are compiled instead of run directly.
+- The files in `types/` are compile-only contracts for callers. `npm run typecheck` checks them.
+- Treat downloaded files and saved games as `unknown` and check them once where they come in. Avoid casts that skip a check, silenced diagnostics and `any`.
+
+What the main readers promise:
+
+- `routesFrom` checks the version, route names, distances, finite points, speed limits and ordered stops of the packed paths. Routes keep any extra fields. Check that a key exists before you use one that came from outside.
+- `Timetable` checks only the routes you ask for. Arrivals and departures hold one finite value per stop, and times after midnight or repeated times are valid.
+- A `Trip` holds published times. A `BoundRun` adds the physical ones with any connecting track. `Departure` keeps the scheduled and the simulated time apart.
+
+## Session, clock and saves
+
+The simulation runs in steps of 1/120 s and accepts at most half a second a frame, so 15 and 60 Hz give the same result. Driving and timetables can run without ground. Walking and stepping off need the city's surface queries.
+
+`isSessionSave` in [`session.ts`](../src/core/session.ts) checks a saved game before anything uses it. A walk has a point and perhaps a parked cab, a ride has a rider and a trip, and a drive has the cab. Extra cab fields are rejected. A valid save can still point to a place that is no longer walkable, so keep the spawn check. Saving from the menu returns nothing.
+
+Restoring a save, or jumping on the live map at the same time of day, keeps the queue of delayed trams.

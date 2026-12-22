@@ -1,5 +1,7 @@
 # Line 9 on the expanded city
 
+Use this when you work around Ilmala or on Line 9 traffic. The results are from December 2026 test cities, named matin40 and geometry20. Repeat a check before relying on it for a newer city.
+
 ## Line 9 leaves Beta
 
 On geometry20, Saturday’s 11:13 outbound tram served all 27 calls at
@@ -25,7 +27,7 @@ incorrect end levels. None forms part of the platform exits or tram loop.
 
 ## Local review on matin40
 
-The [Line 6 review](line-6-review.md#local-review-on-matin40) identifies
+The [Line 6 review](service.md) identifies
 the client, city files and shared traffic protocol results. The feed
 matched 724 outbound and 701 inbound trips. All eight origins and eight
 independent transfers passed. Saturday's H0824 change to 7-0 took
@@ -193,7 +195,7 @@ Screenshots remain local. No service label or public build changed.
 
 ## Reproduce the expanded city checks
 
-Set CITY to the absolute path of the prepared bake. The [traffic sweep](flow-sweep.md)
+Set CITY to the absolute path of the prepared bake. The [traffic sweep](traffic.md)
 reads `web/city` relative to its working directory.
 
 ```sh
@@ -219,7 +221,7 @@ node qa/service_acceptance.mjs "$CITY" 9
 )
 ```
 
-With the [shared-track turn fix](traffic-controller.md#shared-track-turns)
+With the [shared-track turn fix](traffic.md)
 merged in #401, the earlier geometry20 replay passed all eight rides.
 The longest hold was 15.48 s and the maximum delay was 24.34 s.
 
@@ -271,7 +273,7 @@ label change. The samples do not cover every departure or Sunday traffic.
 
 Each replay starts eight seconds before departure, boards the assigned
 tram and checks alighting and reboarding at each passenger call. The
-[service procedure](service-acceptance.md#reproduce) requires a hold
+[service procedure](service.md) requires a hold
 under 45 s and a delay under 300 s. Successful rows give peak hold
 and delay in seconds. Failures give the last call reached.
 

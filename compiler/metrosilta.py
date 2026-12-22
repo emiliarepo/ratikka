@@ -1,4 +1,4 @@
-"""Kalasatama metro scenery. Survey ties and estimates in docs/metrosilta.md."""
+"""Kalasatama metro scenery. Survey ties and estimates in docs/bridges.md."""
 import numpy as np
 import shapely as sh
 from scipy.interpolate import CubicSpline, PchipInterpolator

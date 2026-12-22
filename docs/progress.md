@@ -2,11 +2,13 @@
 
 ## 2026-12-22
 
-- High graphics pass merged in #534, #539, #544 and #556: filmic light with bounced colour, long low-sun shadows, sun glare, rain and wipers on the cab glass, motion blur and weathered walls. Ultra followed in #552, #561 and #569 as a fourth scenery setting with sharper shadows and mirrors, real grass and windows that mirror the live street. The owner accepts 15 to 20 fps on an M1 Max for Ultra. Everything is gated to High or Ultra. See [optics](optics.md#ultra).
+- Replaced 424 notes in `docs/` with a small set of current guides, listed in the [index](README.md). Finished studies, pilots and review logs are gone from the tree and remain in Git. Their sources, hashes, open defects and reasons moved into the guides. CI now fails on a dead relative link in any tracked Markdown file (`python3 qa/check_links.py`). No game code changed.
+
+- High graphics pass merged in #534, #539, #544 and #556: filmic light with bounced colour, long low-sun shadows, sun glare, rain and wipers on the cab glass, motion blur and weathered walls. Ultra followed in #552, #561 and #569 as a fourth scenery setting with sharper shadows and mirrors, real grass and windows that mirror the live street. The owner accepts 15 to 20 fps on an M1 Max for Ultra. Everything is gated to High or Ultra. See [optics](graphics.md#how-the-light-works).
 - Ultra GPU time with every effect, M1 Max, Chromium at 2880 × 1800 with other work on the GPU, lower-quartile frames: noon cab 43 ms, rainy night street 54 ms. Repeat with `python3 -m qa.immersion CITY NAMES --quality 3` for pictures and add `--motion` for shimmer. Physical Windows and Linux graphics cards, and Ultra's memory use, remain unmeasured.
 
 - Reworked the 14 Metro stations outside Tapiola–Itäkeskus in the client: lift halls, corridors, floor guides, entrance buildings and their street approaches (among #533–#554). The combined build passes 30 station rooms, 92 gates, 21 western crossings, line 12 in both directions and 90 saved checkpoints with `qa.regional_selector CITY --rooms --legacy` on the pinned city. Ground, bank and road bridge fixes wait for the next bake.
-- One [action prompt](menu.md) now serves trams, Metro, trains and walking (#550), and the pages behind the menu are shorter (#555). Trams and commuter trains share one saloon for seats, doors, walking and cameras (#559). Metro boarding and driving are still separate.
+- One [action prompt](interface.md#title-and-pause) now serves trams, Metro, trains and walking (#550), and the pages behind the menu are shorter (#555). Trams and commuter trains share one saloon for seats, doors, walking and cameras (#559). Metro boarding and driving are still separate.
 - Rebuilt the main menu around a journey dock (#562). Rendered at seven sizes from 320 × 568 to 1920 × 1080 without overlap.
 - Plain suburban buildings have local types, pitched roofs, balconies and stairwells (#560, #564). Register years and cladding (#565) need a bake to show. Detached house areas use 5.03 MB of shells per 25 tiles on Light, up from 3.19 MB.
 - Fixed eight client tests that had gone stale after deliberate changes in December, and removed the CI skip list that hid them (#563).
@@ -77,13 +79,13 @@
 - Replaced three generic or photographed structures in the opening view, restored bus bay furniture and verified the complete static map offer. The web edition uses a dedicated staging checkout. Local vehicle graphics, working datasets and photographic checks are excluded.
 - Preserved the completed creative consultation in private local notes. Future encounters will be developed as discoveries, with broad windows and short scenes. Keep story details out of changelogs.
 - Released the [new web edition](https://ratikka-helsinki.emialis.chatgpt.site/) from the work in PR 8. The anonymous journey check passed. All 699 installed files matched the database offer. The previous deployment remains untouched.
-- Rebuilt Hakaniemi and the [line 12 approaches](landings.md), reconnected the turnout at Kaivokatu, moved three conflicting supports, protected both railheads at the zoo and Pitkäsilta, and brought waterfront piers into the walkable city. All 70 rail contacts and 1,328 primary approach samples passed. The wider city still has 170 high crossfall samples. Switched the local server to persistent loopback connections after dropped imports in a cold launch.
-- Integrated click-to-look, calibrated walking, cab switching and the searchable live map. The turnback compiler preserves the entire Yliskylä diagonal. The timed fleet links 1,646 of 1,691 weekly services. A driver can start the return trip without moving the tram or changing the clock. Fixed the standalone stop prints and desk panel conflicts. Measured full-route [warmup](warm.md) on both directions at 60 m/s.
+- Rebuilt Hakaniemi and the [line 12 approaches](terrain.md), reconnected the turnout at Kaivokatu, moved three conflicting supports, protected both railheads at the zoo and Pitkäsilta, and brought waterfront piers into the walkable city. All 70 rail contacts and 1,328 primary approach samples passed. The wider city still has 170 high crossfall samples. Switched the local server to persistent loopback connections after dropped imports in a cold launch.
+- Integrated click-to-look, calibrated walking, cab switching and the searchable live map. The turnback compiler preserves the entire Yliskylä diagonal. The timed fleet links 1,646 of 1,691 weekly services. A driver can start the return trip without moving the tram or changing the clock. Fixed the standalone stop prints and desk panel conflicts. Measured full-route [warmup](performance.md#shaders) on both directions at 60 m/s.
 
 ## 14 December 2026
 
 - Updated the mock vehicle in the ride-jump regression. Added a silent vehicle change case, reran both directions and verified all 43 Node tests.
-- Integrated [sunset and sea](afterglow.md), more atmospheric shade, leaf transmission, [reflected streets and glass](rainlight.md), [depth effects and local lamps](optics.md). The web game and the Mac build now share the effects.
+- Integrated [sunset and sea](graphics.md), more atmospheric shade, leaf transmission, [reflected streets and glass](graphics.md#reflections), [depth effects and local lamps](graphics.md#how-the-light-works). The web game and the Mac build now share the effects.
 - [Compared](renderers.md) actual moving WebGL, Rust and Godot frames with the same sun, camera and geometry. The owner selected Three.js and WebGL 2 for production. Return to Rust for a concrete future graphics need. Keep separate [Windows and Linux packaging](desktop.md) possible.
 - Composed the 7 min 42 s score and integrated it with real audio-time scheduling, optional in-game music and an interactive title soundtrack. Validated decoding, mixer levels, pause and mute across Chromium, WebKit and simulated touch.
 - Moved line and destination controls out of the map corner and into a persistent selector with a network directory. Checked desktop, portrait and landscape. Pointer release now opens pause. P resumes as well as pauses. WebKit exercised the drag fallback.
@@ -96,15 +98,15 @@
 
 ## 14 December 2026
 
-- Added [line 13](northbound.md) in both directions. The city now covers Nihti, Sompasaari, Kalasatama, Vallilanlaakso, Pasila and Maistraatintori with grade-separated tram and pedestrian crossings.
+- Added [line 13](rails.md) in both directions. The city now covers Nihti, Sompasaari, Kalasatama, Vallilanlaakso, Pasila and Maistraatintori with grade-separated tram and pedestrian crossings.
 - Added shared platforms and rail ownership, protected diamonds, deferred admission at occupied starting platforms and a physical Nihti loop. The boarding and schedule audit checks 2,621 trips across both lines.
 - Extended the railway to Pasila, including the upper platform bridge, station entrance, commuter paths and road traffic. The new views are available in the routebook camera script.
-- Moved the simulation core, city tile loader, movement, seat coordinates, line directory, soundtrack and vehicle sound to [strict TypeScript](types.md). Checked service continuity across 2,621 scheduled trips and all 47 boarding areas on 12 and 13.
-- Open the [line directory](linjat.md) from the destination field, filter by stop or line, and see playable services first. [Touch layout](puhelin.md) keeps the controls clear of the cab and lets the map sheet fold away.
-- [Streamed signs and rail geometry](memory.md), reduced retained memory at boarding, and tested six forced WebGL interruptions during the title, passenger ride and pause. The iPhone Air reload itself remains unconfirmed in desktop testing.
-- Rebuilt Pasila’s [western streets](esteri.md), [station skyline](torni.md) and [East Pasila walking decks](kansi-approaches.md) on line 13. The upper pedestrian bridges now have their own stairs and ramps. Access from the bridge to the west plaza and the two lanes under the construction site both have walking checks.
+- Moved the simulation core, city tile loader, movement, seat coordinates, line directory, soundtrack and vehicle sound to [strict TypeScript](architecture.md#types-and-the-build). Checked service continuity across 2,621 scheduled trips and all 47 boarding areas on 12 and 13.
+- Open the [line directory](interface.md) from the destination field, filter by stop or line, and see playable services first. [Touch layout](interface.md) keeps the controls clear of the cab and lets the map sheet fold away.
+- [Streamed signs and rail geometry](performance.md#when-the-graphics-context-is-lost), reduced retained memory at boarding, and tested six forced WebGL interruptions during the title, passenger ride and pause. The iPhone Air reload itself remains unconfirmed in desktop testing.
+- Rebuilt Pasila’s [western streets](landmark-evidence.md#esterinportti-and-kronqvistinkuja), [station skyline](landmark-evidence.md#the-node-and-pasila-station-forecourt) and [East Pasila walking decks](bridges.md) on line 13. The upper pedestrian bridges now have their own stairs and ramps. Access from the bridge to the west plaza and the two lanes under the construction site both have walking checks.
 
-- Added the [Valmet MLNRV II](valmet.md) to Drive and Ride along on compatible forward loops. Its five doorways, stairs, 49 seats, single cab, sounds and handoffs follow the same vehicle throughout a journey. The illustrated planner keeps a separate number for each car type. Checked the picker in four layouts, cab controls in motion and scheduled services at 15 and 60 Hz. The X54 remains the default.
+- Added the [Valmet MLNRV II](vehicles.md#valmet) to Drive and Ride along on compatible forward loops. Its five doorways, stairs, 49 seats, single cab, sounds and handoffs follow the same vehicle throughout a journey. The illustrated planner keeps a separate number for each car type. Checked the picker in four layouts, cab controls in motion and scheduled services at 15 and 60 Hz. The X54 remains the default.
 
 ## Koirasaaret to Pasila
 
@@ -112,25 +114,25 @@ Line 11 joins 12 at Hopealaakso, crosses the bay and turns north at Nihti to sha
 
 Tested all six directions on desktop, portrait and landscape, including taking control and boarding. The service test covered 80 platform visits. A parked road vehicle from the title scene could prevent a fresh departure at Koirasaaret. Newly started journeys now seed road traffic around the initial tram positions. Returning to a saved position during play preserves active traffic. Run the [street traffic checks](traffic.md) when changing following distance, actor retention or shared junctions.
 
-The three-line build uses one physical set of rail supports at the joins. The [Hopealaakso lights](opastin.md) are an advisory simulation. The [elevated road and metro approaches](roadmap.md) at Kalasatama still need work. Physical phone performance is unverified.
+The three-line build uses one physical set of rail supports at the joins. The [Hopealaakso lights](commuter-rail.md) are an advisory simulation. The [elevated road and metro approaches](roadmap.md) at Kalasatama still need work. Physical phone performance is unverified.
 
 ## Journey HUD
 
-Replaced stacked instructions with a [single stop sign and contextual actions](hud.md) across the playable roles. Both browser engines passed all 87 stop visits at six touch sizes. Verified all six directions in Drive and Ride in desktop, portrait and landscape layouts.
+Replaced stacked instructions with a [single stop sign and contextual actions](interface.md#prompts-and-signs) across the playable roles. Both browser engines passed all 87 stop visits at six touch sizes. Verified all six directions in Drive and Ride in desktop, portrait and landscape layouts.
 
 ## Kalasatama streets
 
-The mall now has a glazed arcade, entrances and a more detailed metro station. [Leonkatu](sornainen.md) passes under the elevated structures at street level. The [Junatie road deck](junatie.md) and [metro viaducts](metrosilta.md) continue across both sides of REDI. These structures remain part of the scenery. The playable vehicles are trams.
+The mall now has a glazed arcade, entrances and a more detailed metro station. [Leonkatu](landmark-evidence.md#kalasatama-street-level-and-leonkatu) passes under the elevated structures at street level. The [Junatie road deck](track-evidence.md#junatie-and-kulosaarensilta) and [metro viaducts](bridges.md) continue across both sides of REDI. These structures remain part of the scenery. The playable vehicles are trams.
 
-On the local [Bryga branch](redi.md#bryga-and-the-eastern-portals), rebuilt the planted deck, separated the two glass portals and aligned retail cladding with the copper below. Kept the improved tower glazing and crowns. Compared the eastern approach from Bird and the Kalasatamankatu return at street level. Both tram directions passed the 15 Hz clearance checks. Publication is pending integration.
+On the local [Bryga branch](landmark-evidence.md#redi-and-kalasatama), rebuilt the planted deck, separated the two glass portals and aligned retail cladding with the copper below. Kept the improved tower glazing and crowns. Compared the eastern approach from Bird and the Kalasatamankatu return at street level. Both tram directions passed the 15 Hz clearance checks. Publication is pending integration.
 
 ## Along lines 11 and 13
 
-Rebuilt the [Sompasaari waterfront](sompa.md), [Verkkosaari streets](verkko.md) and [Vallilanlaakso green corridor](laakso.md). The combined 1,071-tile build passed the rail and service checks, including all 3,413 trips, 3,309 duty handovers, 80 platform visits and 1,994 tile joins. Checked both driving and riding across all six directions on desktop and two phone layouts. Remaining approximations include the construction plots, occasional gaps in pavement detail and the shape of the tunnel banks.
+Rebuilt the [Sompasaari waterfront](landmark-evidence.md#nihti-sompasaari-and-junonkatu), [Verkkosaari streets](track-evidence.md#tukkutorinkuja-to-kyläsaari) and [Vallilanlaakso green corridor](track-evidence.md#vallilanlaakso-from-nylanderinpuisto-to-velodromi). The combined 1,071-tile build passed the rail and service checks, including all 3,413 trips, 3,309 duty handovers, 80 platform visits and 1,994 tile joins. Checked both driving and riding across all six directions on desktop and two phone layouts. Remaining approximations include the construction plots, occasional gaps in pavement detail and the shape of the tunnel banks.
 
 ## 14 December 2026 · Northern encounters and street rails
 
-Added three [encounters](hetki.md) on line 13 and the [street rail finish](ura.md) for the existing corridors. The [route table](roadmap.md#regular-routes-and-scenery) distinguishes completed, locally built and lighter building coverage. The [event library](events.md) keeps the remaining ideas separate from the seven running scenes.
+Added three [encounters](events.md#working-on-encounters) on line 13 and the [street rail finish](rails.md) for the existing corridors. The [route table](roadmap.md#regular-routes-and-scenery) distinguishes completed, locally built and lighter building coverage. The [event library](events.md) keeps the remaining ideas separate from the seven running scenes.
 
 ## 14 December 2026 · Rolling stock in strict TypeScript
 
@@ -142,23 +144,23 @@ The shared build now carries five lines in both directions. The normal data fetc
 
 Replaced six generic or distant façades with Helsinki Cathedral, Kallio Church, Stockmann, Eira Hospital, Olympia Terminal and the Old Market Hall. Added the stepped quay and forecourt, Pasila deck joins, Kallio street cuts, compact boarding furniture and support beneath sloping blocks. [Scenery coverage](roadmap.md#regular-routes-and-scenery) records the remaining lighter streets. Shoulder slopes, some short kerb ends, route traffic and physical phone performance need further review.
 
-A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservations and their crossings, adds the mapped street and platform edges, and grades the transfer path. A 14-cell partial bake passed walking checks on all six islands. The wider grid reproduced the same street details.
+A local [Kuusitie terrain pass](track-evidence.md#kuusitie-to-the-turn-at-nordenskiöldinkatu) restores both grass-paver reservations and their crossings, adds the mapped street and platform edges, and grades the transfer path. A 14-cell partial bake passed walking checks on all six islands. The wider grid reproduced the same street details.
 
 ## 14 December 2026 · Doors and crowds
 
-[Passenger exchange](virta.md) now uses the active car's door positions, step heights and platform side. The boarding area clears before passengers enter. Street, vehicle and station crowds also share a reversible costume setting for the current page. Ordinary clothing is the default.
+[Passenger exchange](traffic.md) now uses the active car's door positions, step heights and platform side. The boarding area clears before passengers enter. Street, vehicle and station crowds also share a reversible costume setting for the current page. Ordinary clothing is the default.
 
 ## Kallio and Mannerheimintie · 14 December
 
-- Integrated the [Karhupuisto park](karhupuisto.md) at H0255 and H0256. The four tiles keep their original tracks, elevations and markings. Both directions use the same seven walking paths.
-- Added [Parliament House](eduskunta.md) to the landmark layer, with all three stair flights available on foot and the generic building suppressed in both street and skyline views.
+- Integrated the [Karhupuisto park](landmark-evidence.md#karhupuisto-from-line-3) at H0255 and H0256. The four tiles keep their original tracks, elevations and markings. Both directions use the same seven walking paths.
+- Added [Parliament House](landmark-evidence.md#eduskuntatalo-on-arkadianmäki) to the landmark layer, with all three stair flights available on foot and the generic building suppressed in both street and skyline views.
 
 ## 14 December 2026 · Central network
 
-- The [central build](central.md) covers 30 directions. The first joint timetable simulation checked 16,987 trips. The Kaari terrain build emitted 2,171 cells. H and N are map references. This build excludes line 15.
-- Integrated [Kamppi shopping centre](kamppi.md), [Finlandia Hall](finlandia.md), the REDI roof, towers and elevated road traffic, the [Olympia](olympiaranta.md) cycleway connections and [Töölö corridor repairs](luode.md). The seven western and northern tiles remove 363 steep paved squares without adding new ones. All 27 neighbouring height and material edges match.
+- The [central build](rebuilding.md) covers 30 directions. The first joint timetable simulation checked 16,987 trips. The Kaari terrain build emitted 2,171 cells. H and N are map references. This build excludes line 15.
+- Integrated [Kamppi shopping centre](landmark-evidence.md#kampin-keskus), [Finlandia Hall](landmark-evidence.md#finlandia-hall-from-the-tram), the REDI roof, towers and elevated road traffic, the [Olympia](track-evidence.md#olympiaranta-the-two-levels-at-m1) cycleway connections and [Töölö corridor repairs](rails.md). The seven western and northern tiles remove 363 steep paved squares without adding new ones. All 27 neighbouring height and material edges match.
 - At Junatie, the surveyed upper deck outline extended beyond both bearings, but the surface triangulation stopped short. The new end strips carry the road and tramway to the ends of the same outline. The lower street keeps its previous grade.
-- [SpåraKOFF](sparakoff.md) can appear on a regular duty. Number 175 has two working doors and a 24-seat saloon. The timetable is a game interpretation.
+- [SpåraKOFF](vehicles.md#spårakoff) can appear on a regular duty. Number 175 has two working doors and a 24-seat saloon. The timetable is a game interpretation.
 
 ## 14 December 2026 · Yli veden
 
@@ -168,13 +170,13 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 ## 14 December 2026 · Loading the expanded city
 
 - Streamed terrain and the touch skyline, overhead lines and platform bases.
-  [Mobile measurements](memory.md#first-load-on-the-30-direction-city) cover
+  [Mobile measurements](performance.md#when-the-graphics-context-is-lost) cover
   the title, lines 10 and 13, a return to the menu and repeat journeys.
   Physical iPhone launch reliability remains open.
 
 ## 14 December 2026 · Paving and camera movement
 
-- Reconnected both ends of the [Kumpulanpuro cycleway](vallila.md#kumpulanpuro-approaches).
+- Reconnected both ends of the [Kumpulanpuro cycleway](track-evidence.md#vallilanlaakso-layered-crossings).
   Checked both directions over the brook in the full city.
 - Improved exterior depth precision, kept the interior near plane, and
   replaced the station clock tower's separate masonry strips with filtered
@@ -183,25 +185,25 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 ## 14 December · City landmarks
 
-- Added [Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko](civic.md). The last two give lines 3, 6, 8 and 9 distinctive buildings outside the central square. Updated the [future list](landmarks.md).
+- Added [Oodi, Musiikkitalo, the Opera, Kallio Library and Paavalinkirkko](landmark-evidence.md#five-landmarks-along-the-inner-network). The last two give lines 3, 6, 8 and 9 distinctive buildings outside the central square. Updated the [future list](landmarks.md).
 - Verified 16 WebGL views and both geometry tiers. Checked the altered collision outlines against eight packed tiles and drove both directions of line 12 at 8×. Some views still pass behind trees or window posts.
 - Next requests are a shared correction for rooftop structures, especially Mikonkatu, and better street and cycleway continuity on the new lines.
 
 ## 14 December · Ordinary roofs
 
-- The five civic landmarks reached main in PR #51. [Mikonkatu](roof.md) now has a shared upper-wall classification and standing-seam finish. Verified 24 matched views, 19 focused tests and both directions of line 12 at 8×. Some angular survey ridges remain.
+- The five civic landmarks reached main in PR #51. [Mikonkatu](buildings.md) now has a shared upper-wall classification and standing-seam finish. Verified 24 matched views, 19 focused tests and both directions of line 12 at 8×. Some angular survey ridges remain.
 
 ## 14 December · Western crossings and Ilmala
 
-- [Four line 4 and 10 crossings](nelonen.md) carry mapped pavement and cycling surfaces. The Paciuksenkatu passage is dry, and the Tilkanvierto road, lanes and footways run beneath both the tram bridge and senior housing link.
-- [Line 9](ysi.md) stays on the raised square at Ilmalantori. Its two brick water towers, walkable stairs and platform guard replace the generic appearance of the works and the exposed drop at H0622.
+- [Four line 4 and 10 crossings](track-evidence.md#lines-4-and-10) carry mapped pavement and cycling surfaces. The Paciuksenkatu passage is dry, and the Tilkanvierto road, lanes and footways run beneath both the tram bridge and senior housing link.
+- [Line 9](rails.md) stays on the raised square at Ilmalantori. Its two brick water towers, walkable stairs and platform guard replace the generic appearance of the works and the exposed drop at H0622.
 - Rebuilt 2,171 cells and the traffic, pedestrian, service and map data. Verified 16,987 trips, 16,303 handoffs and 590 platform visits at 15 and 60 Hz. The network audit retains 21 existing turn, yaw and articulation flags across lines 5T, 7, 8 and 9. The two line 9 peak vertical gaps fell from 121 to 72 mm and 118 to 94 mm. Remaining concerns include narrow kerb seams and angular banks behind the square.
 
 ## 14 December · Olympia dwell, Havis Amanda and building stability
 
-- Restored [the final approaches of lines 2 and 3](kierros.md#through-service-in-the-expanded-city--14-december) and moved recovery time to the platform. Checked 16,987 trips, 16,303 handoffs, 590 boarding visits and 155 focused tests.
+- Restored [the final approaches of lines 2 and 3](service.md) and moved recovery time to the platform. Checked 16,987 trips, 16,303 handoffs, 590 boarding visits and 155 focused tests.
 - Protected the articulated swing at tight bends before cars enter. Both full 17:32 passenger replays from Messukeskus (15 and 60 Hz) reached Olympiaterminaali without a road hold, contact or nearby vehicle loss across 624,836 observations. The line 3 control through Karhupuisto also cleared at 15 Hz.
-- Improved [building depth precision](solid.md#depth-precision-in-the-live-city--14-december). Checked seven moving views and the live renderer on all quality tiers, including rain and snow. Physical iPhone performance remains open.
+- Improved [building depth precision](terrain.md). Checked seven moving views and the live renderer on all quality tiers, including rain and snow. Physical iPhone performance remains open.
 - Added modest custom landmarks, automatic loop and depot runs, and the low-floor city Artic to the [roadmap](roadmap.md).
 
 ## 14 December · Next development priorities
@@ -211,7 +213,7 @@ A local [Kuusitie terrain pass](meilahti.md) restores both grass-paver reservati
 
 ## 14 December · Verification backlog
 
-- Confirmed a visible gap at Koirasaarentie 43 and overlapping colours at the Valmet desk. Ran the [depth diagnostic](solid.md#visible-depth-ties) across 13 views and its synthetic control. The 37 focused Node tests and 14 Python tests passed.
+- Confirmed a visible gap at Koirasaarentie 43 and overlapping colours at the Valmet desk. Ran the [depth diagnostic](terrain.md) across 13 views and its synthetic control. The 37 focused Node tests and 14 Python tests passed.
 - Queued renderer-wide flicker work, building support and diagonal checks, traffic replacement and tests for abrupt street endings in the [roadmap](roadmap.md#priority-defects-and-acceptance-tests). QA and documentation only. No gameplay or site change.
 
 ## RATIKKA 1.0.0
@@ -239,11 +241,11 @@ The close and skyline replacement filters now agree on one owner per packed buil
 
 ### Messukeskus entrance in the street scene
 
-Registered the [southern entrance treatment](messukeskus.md) for nearby views around line 2. It retires with the existing landmark lifecycle, leaves the municipal hall and pedestrian surfaces in place, and selects the lower mesh on mobile. No coverage claim for the other exhibition hall sides, and no deployment.
+Registered the [southern entrance treatment](landmark-evidence.md#messukeskus-southern-front) for nearby views around line 2. It retires with the existing landmark lifecycle, leaves the municipal hall and pedestrian surfaces in place, and selects the lower mesh on mobile. No coverage claim for the other exhibition hall sides, and no deployment.
 
 ### Kiasma in the street scene
 
-Activated the [Kiasma exterior](kiasma.md) with one renderer owner for its existing survey shell. The new zinc and glass treatment keeps the curved silhouette and the packed walking geometry. Future compilations protect shared façade coverage at the same replacement ID. No deployment.
+Activated the [Kiasma exterior](landmark-evidence.md#kiasma) with one renderer owner for its existing survey shell. The new zinc and glass treatment keeps the curved silhouette and the packed walking geometry. Future compilations protect shared façade coverage at the same replacement ID. No deployment.
 
 ### Coastcheck CLI migration
 
@@ -255,13 +257,13 @@ The offline speed-report reader and running-time comparison now build from stric
 
 ### Static panel ownership · local worktree
 
-Repaired the Valmet controller and desk overlap in the shared mesh builders without moving either surface. Added indexed coverage tests and matched cab and Kallio views. The [local results and limits](solid.md#static-panel-ownership--local-branch-14-december) cover selected static batches. Separate draws and other city geometry remain open. No city bake or public release.
+Repaired the Valmet controller and desk overlap in the shared mesh builders without moving either surface. Added indexed coverage tests and matched cab and Kallio views. The [local results and limits](terrain.md) cover selected static batches. Separate draws and other city geometry remain open. No city bake or public release.
 
 ## 2026-12-15
 
-- Main through #205 includes the standalone tooling fix, [1.0.0 release history](../CHANGELOG.md), [asphalt footways](sidewalk-finish.md), [height inference](building-heights.md), [Gunillankallio approaches](bridge-alignment.md), [panel ownership](solid.md), [station and Cathedral details](landmark-depth.md), [Saari](saari.md), the [National Museum](kansallinen.md) and [Koirasaarentie 19 and 21](reiheri.md). Browser and tooling scripts now build from TypeScript. Public deployment is a separate step.
+- Main through #205 includes the standalone tooling fix, [1.0.0 release history](../CHANGELOG.md), [asphalt footways](terrain.md), [height inference](buildings.md), [Gunillankallio approaches](bridges.md), [panel ownership](terrain.md), [station and Cathedral details](graphics.md), [Saari](landmark-evidence.md#saari-at-yliskylän-keskusta), the [National Museum](landmark-evidence.md#national-museum-of-finland-from-mannerheimintie) and [Koirasaarentie 19 and 21](landmark-evidence.md#gunillankallio-apartment-fronts-on-line-12). Browser and tooling scripts now build from TypeScript. Public deployment is a separate step.
 - Local rebuild with the early land-cover and shared-wall passes validated 2,171 tiles and 4,032 joins. The packed tops of all 226 inferred buildings matched the proposed heights. The field checks at Gunillankallio found eight continuous approaches. The other 28 profiles lack independent ownership and remain unjudged.
-- Local [path audit](path-gaps.md) covers the whole city, including 843 candidate or ambiguous interruptions more than 150 m from transit. The [Olympia approach](landings.md) now connects to the mapped cycle lane and sidewalk in a focused replay. Recheck the combined build before release.
+- Local [path audit](terrain.md) covers the whole city, including 843 candidate or ambiguous interruptions more than 150 m from transit. The [Olympia approach](terrain.md) now connects to the mapped cycle lane and sidewalk in a focused replay. Recheck the combined build before release.
 - The initial eastern Tripla pier study missed the continuous street wall visible from Ratapihantie. Replace the study with a screened base, retain the two footpaths and walking levels under Opastinsilta, and compare a matched street view and both tram approaches.
 
 ### 1.1.0 release candidate
@@ -274,61 +276,61 @@ The [release queue](roadmap.md#release-priorities) includes a separate city Arti
 
 Main includes the release history and package metadata for 1.1.0 in #208. The public edition stays separate until the new city has passed packaging and a journey check.
 
-- #209 replaces the open pier study at Tripla with the [Ratapihantie frontage](anchors.md) and glazed [Opastinsilta walks](ylitys.md). The reference view shows a continuous patterned wall, circular openings and the recessed office bay. At street height, the corner remains more open than in the photograph. The tested Tripla and Ateneum lamp faces now have [one visible surface each](overlaps.md).
-- #210 corrects six [diagonal wall fans](wall-faces.md) and fits [complete openings](openings.md) to visible walls across ordinary blocks. A replay of 2,171 cells admitted 1,524,496 openings with zero clipped panes. The [packed audit](facade-cuts.md) now rejects skyline and nearby geometry with incompatible coordinate widths. Subpixel motion and collapsed fragments remain separate checks.
+- #209 replaces the open pier study at Tripla with the [Ratapihantie frontage](landmark-evidence.md#bespoke-building-supports) and glazed [Opastinsilta walks](track-evidence.md#through-crossings-on-lines-2-and-3). The reference view shows a continuous patterned wall, circular openings and the recessed office bay. At street height, the corner remains more open than in the photograph. The tested Tripla and Ateneum lamp faces now have [one visible surface each](terrain.md).
+- #210 corrects six [diagonal wall fans](buildings.md) and fits [complete openings](terrain.md) to visible walls across ordinary blocks. A replay of 2,171 cells admitted 1,524,496 openings with zero clipped panes. The [packed audit](buildings.md) now rejects skyline and nearby geometry with incompatible coordinate widths. Subpixel motion and collapsed fragments remain separate checks.
 - Groups of related work should share one investigation, implementation and set of cameras. For example, take 15–20 related encounters through the same checks as a single batch. Keep a second person available to check the integrated result.
-- The [Kamppi performances and 18 new encounters](events.md), [Laajasalo Church](laajasalo.md) and [Arabia landmarks](arabianranta.md) landed on main in #211. The winter scenes follow the season chosen for the ride. Check them in daylight, in darkness, and after leaving winter. The expanded scene list is separate from the 1.1.0 package.
+- The [Kamppi performances and 18 new encounters](events.md), [Laajasalo Church](landmark-evidence.md#laajasalo-church-from-line-12) and [Arabia landmarks](landmark-evidence.md#arabia-from-lines-6-and-8) landed on main in #211. The winter scenes follow the season chosen for the ride. Check them in daylight, in darkness, and after leaving winter. The expanded scene list is separate from the 1.1.0 package.
 
 - Published **[RATIKKA 1.1.0](https://ratikka.emialis.chatgpt.site)** as Site revision 18. The public city has 2,171 tiles, 30 directions and 16,987 scheduled trips. Its [release notes](../CHANGELOG.md) come from the same data as the title screen. Desktop and portrait packaging checks each started a journey. The network scan reproduced 21 sharp joins already present in 1.0.0.
-- #212 added [two flights of stairs at Messukeskus](steps.md), [island foundations](saari-base.md) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
+- #212 added [two flights of stairs at Messukeskus](terrain.md#crossings-and-stairs), [island foundations](landmark-evidence.md#kruunuvuorensilta-island-landing) and stricter packed bridge and roof checks to main. The release build is in progress. A synthetic stair near protected paving exposed a limit in material sampling. Check all affected terrain triangles before enabling further flights.
 - The owner asked for device-aware dark mode with a manual override. The [appearance check](../qa/appearance.py) follows device changes on a cached map, checks a saved override after reload and changes modes during a line 12 ride.
 - Prioritise traffic deadlocks and clear daytime graphics alongside import quality. Measure the effect on frame time and memory in the existing WebGL client. Keep other engine comparisons for a later session.
 
 ### Local service checks for 5 and 5T
 
-- The [journey replay](service-acceptance.md#local-scheduling-follow-up) passed in both directions at 15 and 60 Hz with live road traffic. Delayed trams can recover surplus dwell while the doors are open. The Saturday inbound 5T peak rose to 234.52 seconds at 60 Hz. Road queues remain variable.
-- The [West Harbour planner](viikonloppu.md#local-west-harbour-dispatch) keeps the 07:51 5T ahead of the 07:57 line 9 on the common approach. The 5T now leaves 25 seconds after its published time. The 7 waits at H0821 before merging. The service calendar also keeps the H0420 and H0285 layovers at the berth.
-- Both [Kampintori curves](service-acceptance.md#kampintori-fixture) passed the turn limit on a local fixture. No new city bake, public release or label change. Recheck the fitted grades, shared paths and remaining street views on the integration build.
+- The [journey replay](service.md) passed in both directions at 15 and 60 Hz with live road traffic. Delayed trams can recover surplus dwell while the doors are open. The Saturday inbound 5T peak rose to 234.52 seconds at 60 Hz. Road queues remain variable.
+- The [West Harbour planner](service.md) keeps the 07:51 5T ahead of the 07:57 line 9 on the common approach. The 5T now leaves 25 seconds after its published time. The 7 waits at H0821 before merging. The service calendar also keeps the H0420 and H0285 layovers at the berth.
+- Both [Kampintori curves](service.md) passed the turn limit on a local fixture. No new city bake, public release or label change. Recheck the fitted grades, shared paths and remaining street views on the integration build.
 
 ### Central city preparation • 15 December
 
 - Main now follows the device theme by default. #213 added Light and Dark overrides and checks for map redraw, live markers and recovery controls.
-- #214 made the [5 and 5T timetable changes](service-acceptance.md) and [bounded curve repairs](track-joints.md) on 7, 8 and 9. Repeat the checks against freshly fitted terrain and before removing any Beta label.
-- #215 extended [mapped stair handling](steps.md) to six more flights. Incremental refresh now removes a tile’s last flight when its source disappears. The [partial floor survey](stock-foundations.md) and #216 [irregular floor repairs](slab-rim.md) preserve entrances and visible passages. Their local replay counts overlap.
-- #217 brought [clear daylight](daylight.md) on High and [layered foliage](flora.md) to the browser. The integrated Low and High bay pairs differed by 1.103 and 1.098 mean RGB levels between simulation cadences. GPU measurements used the same five fixed views and one context at a time.
+- #214 made the [5 and 5T timetable changes](service.md) and [bounded curve repairs](rails.md) on 7, 8 and 9. Repeat the checks against freshly fitted terrain and before removing any Beta label.
+- #215 extended [mapped stair handling](terrain.md#crossings-and-stairs) to six more flights. Incremental refresh now removes a tile’s last flight when its source disappears. The [partial floor survey](buildings.md) and #216 [irregular floor repairs](terrain.md) preserve entrances and visible passages. Their local replay counts overlap.
+- #217 brought [clear daylight](graphics.md) on High and [layered foliage](graphics.md#trees) to the browser. The integrated Low and High bay pairs differed by 1.103 and 1.098 mean RGB levels between simulation cadences. GPU measurements used the same five fixed views and one context at a time.
 - The owner put graphics beyond landmarks near the top of the queue, with traffic first. Keep the [current assignments and priorities](roadmap.md#active-requests) ahead of the metro. Commuter rail stays out of scope. The menu redesign is in progress.
 - The [public edition](https://ratikka.emialis.chatgpt.site) is still 1.1.0. Line 15 is in a separate local import with two full-length HSL service patterns. It has yet to pass stop, bridge and journey checks.
 - Confirmed the owner's [X54 observations on 4 and 5](roadmap.md#release-priorities) in the vehicle register. The cities built so far use the short-platform fleet on both. Testing eligibility requires door, ramp and body checks, including at the shared Kampintori approach.
-- The first [whole-city comparison](city-quality.md) ran on 1.1.0 and the intermediate city rebuilt from 66e780b. It checked 4,032 terrain joins, 21,746 buildings, 396 Tripla samples and the pavement and overlap inventories. It reports hidden edges separately from newly grounded walls.
+- The first [whole-city comparison](testing.md#comparing-two-packed-cities) ran on 1.1.0 and the intermediate city rebuilt from 66e780b. It checked 4,032 terrain joins, 21,746 buildings, 396 Tripla samples and the pavement and overlap inventories. It reports hidden edges separately from newly grounded walls.
 
-- On main, #218 [repaired competing model surfaces](model-surfaces.md) to reduce visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.
+- On main, #218 [repaired competing model surfaces](buildings.md) to reduce visible depth conflicts at the station portal, theatre stage wall, REDI towers and Valmet gangways. Matched 15 and 60 Hz pans include both line 12 directions. The dashboard and theatre square still show sensitive pixels.
 
 ### 1.2.0 release candidate • 15 December
 
-- #219 combined the [city comparisons](city-quality.md). Both regression cases from review now fail on the old check and pass on the revised one. A previously measurable wall cannot lose ground samples silently, and a difference of exactly 1 cm respects packed precision.
-- #220 added [High paving and ground shading](ground-materials.md). #221 added [Pause trip planning, five loading prints and three live title cameras](menu.md). The theme follows the device by default and remains independent of the simulated light.
-- The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](network-gate.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
+- #219 combined the [city comparisons](testing.md#comparing-two-packed-cities). Both regression cases from review now fail on the old check and pass on the revised one. A previously measurable wall cannot lose ground samples silently, and a difference of exactly 1 cm respects packed precision.
+- #220 added [High paving and ground shading](terrain.md). #221 added [Pause trip planning, five loading prints and three live title cameras](interface.md#title-and-pause). The theme follows the device by default and remains independent of the simulated light.
+- The release uses the verified 66e780b central city. Its 2,171 tiles include the first two Messukeskus staircase flights, the island foundations and the revised building surfaces. The complete [network report](rails.md) matches 1.1.0 at all 1,462,848 samples, including the same 21 turn failures on 5T, 7, 8 and 9. They remain in Beta. The later ramp, grade and stock foundation changes are in a separate build.
 - The release combines the [21 additional encounters](events.md), Ratapihantie frontage and Opastinsilta with the Arabia sites, Laajasalo Church, the updated model surfaces, whole windows, brighter clear skies and revised foliage. The title history test passed in six viewports. No line 15, new rolling stock or experimental road controller is included.
 
 ### RATIKKA 1.2.0
 
 - Merged #222 and published [RATIKKA 1.2.0](https://ratikka.emialis.chatgpt.site) as Site revision 19. The [release notes](../CHANGELOG.md) match the title screen. All 2,528 public files matched the tested package. The desktop and portrait runs downloaded and verified the city and finished the trip, boarding, driving, walking, map and Continue checks. No physical phone was used.
 - The release city uses the 2,171 cells described above. All 30 directions produced the same network report as 1.1.0, including 21 outstanding curves. The broader rebuild, X34, X54 eligibility on 4 and 5, new controller and line 15 remain outside this public edition.
-- Refreshed the [Ratapihantie](anchors.md) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
+- Refreshed the [Ratapihantie](landmark-evidence.md#bespoke-building-supports) moving cameras after the shared capture routine changed. The capture now supplies the seat, pace, duration and simulation rate as data. Both line 2 directions travel 4 m over 0.4 seconds at both rates. Four paired cameras agreed to within 0.14 mean colour levels per channel on the 1.2.0 city. From close range the façade perforations remain pronounced and the window pillar partly hides the street.
 - Replayed 26 cab and street cameras at Sompasaari on both desktop and narrow settings. The narrow run now passes the actual Light quality setting. Rechecked the line 12 High paving views with the same shared routine.
 
 ### 1.3.0 public edition • 15 December
 
-- [The public game](https://ratikka.emiliarepo.dev) now has a custom domain on the same ChatGPT Site. Revision 19 shipped 1.2.0. Revision 20 shipped 1.3.0 from #225, including the camera checks in #223 and four new [original pieces](score.md) in #224.
-- The published central build contains 2,171 cells, 4,032 shared borders and 16,987 runs. The unchanged network check passed 1,462,848 samples across all 30 directions. The 21 previous curve failures are clear, including the two [Kampintori joins](track-joints.md). The report still has 189 warnings to review.
-- The [citywide comparison](city-quality.md) against the 1.2.0 city moved 282 buildings into ground-contact tolerance. It reported no new foundation candidates, new path candidates or lost ground samples. There are still 2,133 building candidates, 447 path candidates and 688 unresolved path measurements. The [landing review](landings.md) accepted ten approaches and left 28 unjudged.
-- Six new [stair flights](steps.md) are ready. The smaller city shows eight of the 17 new [encounters](events.md). The other nine need line 15. The candidate passed the six release-history viewports and all 27 appearance checks.
+- [The public game](https://ratikka.emiliarepo.dev) now has a custom domain on the same ChatGPT Site. Revision 19 shipped 1.2.0. Revision 20 shipped 1.3.0 from #225, including the camera checks in #223 and four new [original pieces](sound.md#music) in #224.
+- The published central build contains 2,171 cells, 4,032 shared borders and 16,987 runs. The unchanged network check passed 1,462,848 samples across all 30 directions. The 21 previous curve failures are clear, including the two [Kampintori joins](rails.md). The report still has 189 warnings to review.
+- The [citywide comparison](testing.md#comparing-two-packed-cities) against the 1.2.0 city moved 282 buildings into ground-contact tolerance. It reported no new foundation candidates, new path candidates or lost ground samples. There are still 2,133 building candidates, 447 path candidates and 688 unresolved path measurements. The [landing review](terrain.md) accepted ten approaches and left 28 unjudged.
+- Six new [stair flights](terrain.md#crossings-and-stairs) are ready. The smaller city shows eight of the 17 new [encounters](events.md). The other nine need line 15. The candidate passed the six release-history viewports and all 27 appearance checks.
 - The separate line 15 build has 3,632 cells and 18,827 runs. All 340 door landings passed the first packed check. The initial build still missed the network grade limit and rail clearance on both switches. Hold publication until the corrected city passes.
 - The owner asked to start the [metro](roadmap.md#expansion-after-the-current-tram-network) with one dedicated worker as soon as line 15 is complete. Begin with one train type, central stations and room for platform encounters. Add stations and liveries later. Commuter rail stays out of scope.
 
 ### Phone memory changes on main in #227 • 15 December
 
-- Compared the 30- and 32-direction cities on the extended client. Streamed RC files, compacted the pedestrian index and released hidden map canvases. [Measurements and reproduction](memory.md#local-phone-tests-with-line-15--15-december-2026) include reload, boarding, station restarts and line 12 transfers. Physical iPhone behaviour remains open. This work has not shipped.
+- Compared the 30- and 32-direction cities on the extended client. Streamed RC files, compacted the pedestrian index and released hidden map canvases. [Measurements and reproduction](performance.md#when-the-graphics-context-is-lost) include reload, boarding, station restarts and line 12 transfers. Physical iPhone behaviour remains open. This work has not shipped.
 
 ### Link previews and island inspection • 15 December
 
@@ -336,40 +338,40 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - Investigate the line 13 bend near Vallilan siirtolapuutarha against the measured track and road. Compare both directions before changing either.
 - The owner flagged broken pavement and possible buried surfaces on Korkeasaari. Inspect the island from above, compare the city layer to a complete tram view and check similar surface conflicts across the grid. Preserve intentional underpasses.
 
-- Local [water and sunlight comparison](baltic.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
+- Local [water and sunlight comparison](graphics.md) against 86a855b. Reusing the mirror depth reduced the difference from a fresh reflection by 35–66% across three frozen camera moves. Both line 12 directions matched at 15 and 60 simulation steps per second. The two opaque depth masks match the baseline and median draw counts stayed level in four paired Metal views. This is branch work only.
 
 ### 15 December 2026 · Local speech packaging
 
-- Installed 178 stop announcements and 17 encounter lines from private copies. Added [revision checks and a local install procedure](voices.md#install-the-reviewed-speech-locally). Clean builds can omit speech. No publication or new synthesis in this step.
+- Installed 178 stop announcements and 17 encounter lines from private copies. Added [revision checks and a local install procedure](sound.md#street-voices). Clean builds can omit speech. No publication or new synthesis in this step.
 
 ### Public version and work on main • 15 December
 
 - [1.3.1](../CHANGELOG.md) shipped as Site revision 21. The custom domain and ChatGPT address both returned the expected page metadata and the same 1,200 × 630 postcard. Messaging clients may cache older results.
-- [Shoreline reflections and sunlight](baltic.md) merged in #229. The [X34 and mixed fleet](x34.md) merged in #230. The installed city decides whether 4 and 5 can use the X54. The short ramp at Kauppiaankatu remains steep. [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. A long journey on physical Safari remains unverified.
+- [Shoreline reflections and sunlight](graphics.md) merged in #229. The [X34 and mixed fleet](vehicles.md#x34) merged in #230. The installed city decides whether 4 and 5 can use the X54. The short ramp at Kauppiaankatu remains steep. [Walking controls](controls.md) and [renderer memory](performance.md#when-the-graphics-context-is-lost) merged in #231. A long journey on physical Safari remains unverified.
 - Reconciled the backlog against remote main and its history. The owner asked for more varied return visits, spoken encounters with captions, bilingual stop announcements, a richer Aalto campus and further improvements to ordinary streets. See the [current order](roadmap.md#active-requests) and [known issues](issues.md). Start the metro after line 15’s release checks. Continue graphics and performance work in parallel.
 - Refreshed the repository introduction and [contributor instructions](../AGENTS.md). Checked suggested stops against the 30-direction city and corrected the default profile in the rebuild guide. The public game, repository and work in progress have distinct coverage.
 
 ### Local Vallilanraitio import • 15 December
 
-- Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](laakso.md#vallilanraitio-curve--local-15-december-2026) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.
+- Reproduced the reported line 13 curve mismatch in 1.3.0 and repaired the inferred ground finish. [Measurements and replay](track-evidence.md#vallilanlaakso-from-nylanderinpuisto-to-velodromi) cover both directions of 11 and 13, with paired line 13 WebGL views. Full city regeneration and public release remain pending.
 
-- Local [playable map coverage](kartasto.md#playable-coverage) on the 2,171-cell and 3,632-cell cities. Both rendered contours agreed with Ground at 5,046 sample centres each. Checked the line 15 journey selector, live services, bilingual termini and all four endpoint codes. Desktop and touch Chromium passed the gap and hidden-canvas checks. Line 12 rides in both directions agreed at 15 and 60 simulation steps per second over 30 seconds. The phone overview still crowds live markers near termini. Physical phones and WebKit remain unchecked. No public release.
+- Local [playable map coverage](interface.md#the-map) on the 2,171-cell and 3,632-cell cities. Both rendered contours agreed with Ground at 5,046 sample centres each. Checked the line 15 journey selector, live services, bilingual termini and all four endpoint codes. Desktop and touch Chromium passed the gap and hidden-canvas checks. Line 12 rides in both directions agreed at 15 and 60 simulation steps per second over 30 seconds. The phone overview still crowds live markers near termini. Physical phones and WebKit remain unchecked. No public release.
 
 ### Source changes since 1.3.1 • 15 December
 
-- [Walking controls](walking.md) and [renderer memory](memory.md) merged in #231. The measured savings concern mesh buffers in desktop WebKit. A long journey on a physical phone remains unverified.
-- #232 seats ordinary objects on the rendered [terrain triangles](burial.md) and checks [pedestrian surface ownership](surface-cover.md) before lowering a bridge edge. Three vertices at Santasilta passed the stricter replay. All proposals at Väylänsuu were withheld.
-- #233 corrects the [Vallilanlaakso tram reservation](laakso.md) and bounds stray fallback paving on grass track, including Korkeasaari. The rail alignment is unchanged. The expanded city is rebuilding locally.
+- [Walking controls](controls.md) and [renderer memory](performance.md#when-the-graphics-context-is-lost) merged in #231. The measured savings concern mesh buffers in desktop WebKit. A long journey on a physical phone remains unverified.
+- #232 seats ordinary objects on the rendered [terrain triangles](terrain.md) and checks [pedestrian surface ownership](terrain.md) before lowering a bridge edge. Three vertices at Santasilta passed the stricter replay. All proposals at Väylänsuu were withheld.
+- #233 corrects the [Vallilanlaakso tram reservation](track-evidence.md#vallilanlaakso-from-nylanderinpuisto-to-velodromi) and bounds stray fallback paving on grass track, including Korkeasaari. The rail alignment is unchanged. The expanded city is rebuilding locally.
 - Early work on #226 exposed two issues. The [traffic tests](traffic.md) found road conflicts and separate terminal scheduling problems. Keep the two diagnoses separate. The [film plan](roadmap.md#expanded-city-and-metro-films) keeps the tram journey and the later metro film separate.
-- Local flora work reduces the abrupt change in birch crown width on line 13 and stabilizes distant trees during pans. See the [rolling daylight comparison](flora.md#rolling-daylight-comparison-december-2026) for the matched line 12 and 13 cameras, refresh measurements and remaining branch and shadow changes. No public update.
+- Local flora work reduces the abrupt change in birch crown width on line 13 and stabilizes distant trees during pans. See the [rolling daylight comparison](graphics.md#trees) for the matched line 12 and 13 cameras, refresh measurements and remaining branch and shadow changes. No public update.
 
 ### Expanded tram network • 15 December 2026
 
-- #237 adds [line 15](jokeri.md), 34 stops each way and 1,840 weekly through trips. The expanded source package uses 1 m and 2 m terrain. New [Aalto](aalto.md) buildings and [neighbouring landmarks](jokeri-neighbours.md) share the installed city. The first corrected 3,632-cell build passed 1,756,958 network samples with 185 warnings. A later source check removed two underground garages from the surface inventory and added two fitted stair flights at Huopalahti. Repeat the checks on the final city.
-- #238 changed [platform bookings and start slots](start-slots.md). The weekday line 11 that queued behind 13 at 18:16 now opens at Maistraatintori just after 18:14. Incoming trams can take the next free departure on the shared loop. The working timetable is a simulation based on HSL trips.
+- #237 adds [line 15](rails.md#line-15), 34 stops each way and 1,840 weekly through trips. The expanded source package uses 1 m and 2 m terrain. New [Aalto](landmark-evidence.md#otaniemi-campus-on-line-15) buildings and [neighbouring landmarks](rails.md) share the installed city. The first corrected 3,632-cell build passed 1,756,958 network samples with 185 warnings. A later source check removed two underground garages from the surface inventory and added two fitted stair flights at Huopalahti. Repeat the checks on the final city.
+- #238 changed [platform bookings and start slots](service.md). The weekday line 11 that queued behind 13 at 18:16 now opens at Maistraatintori just after 18:14. Incoming trams can take the next free departure on the shared loop. The working timetable is a simulation based on HSL trips.
 - #239 reuses prepared shore geometry while planting tiles. Six sample tiles retained identical bytes. #240 lifts generated sills clear of uphill ground and improves tree transitions and paving. The matched frame intervals remained near 16.7 ms. Some Light GPU measurements worsened and need further investigation.
-- #241 adds [16 encounters](events.md), a changing selection on return trips and [local speech](speech-playback.md). All 694 calls in the expanded path inventory match bilingual announcement labels. The 17 voiced encounters use fictional dialogue in Finnish, English and Swedish. The recordings are AI-generated with Supertone Supertonic 3. Desktop Chromium, phone emulation and WebKit played samples at both simulation rates. Physical phone and native-speaker checks remain open.
-- [The traffic rewrite](https://github.com/emiliarepo/ratikka/pull/226) landed on main. The 30-second alarm no longer lets a tram creep into a blocked crossing. The [expanded city checks](traffic-controller.md#expanded-city-checks) covered four complete line 15 rides, including the return through Viikki where a stopped bus previously clipped all five sections of the tram.
+- #241 adds [16 encounters](events.md), a changing selection on return trips and [local speech](sound.md#when-speech-plays). All 694 calls in the expanded path inventory match bilingual announcement labels. The 17 voiced encounters use fictional dialogue in Finnish, English and Swedish. The recordings are AI-generated with Supertone Supertonic 3. Desktop Chromium, phone emulation and WebKit played samples at both simulation rates. Physical phone and native-speaker checks remain open.
+- [The traffic rewrite](https://github.com/emiliarepo/ratikka/pull/226) landed on main. The 30-second alarm no longer lets a tram creep into a blocked crossing. The [expanded city checks](traffic.md) covered four complete line 15 rides, including the return through Viikki where a stopped bus previously clipped all five sections of the tram.
 - The final 3,632-tile city passed 1,756,958 network samples with 185 warnings and zero failures. All 68 line 15 calls passed boarding at 15 and 60 Hz. The service audit counted 18,827 trips and 17,986 through movements. The 360 [line 15 gallery](../qa/jokeri_gallery.py) views covered the four district landmarks, nine street encounters and all four map edges. Distant scenery is sparse at the edges. Rebuilt [Korkeasaari and Vallilanlaakso views](../qa/release_views.py) include the rails, lateral paving and an overhead comparison.
 - #242 and #243 shipped as [RATIKKA 1.4.0](https://ratikka.emiliarepo.dev/), Site revision 22. The first upload exceeded 256 MiB. The [lossless web grid](city.md) saved 97,298,272 bytes across 3,632 tiles. The game decoded all 135,288,368 height samples identically. The data download matched all 3,645 city files and the package contained 4,210 files. Desktop and portrait journeys passed. Both public addresses served the release, the preview artwork, the traffic controller, the Aalto landmark and its bilingual announcement after cache renewal.
 - [West to Espoo](../cinema/espoo/README.md) follows line 15 over 84 seconds. Both local film sizes passed frame and sound checks. The films remain outside Git and the Site.
@@ -377,30 +379,30 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### Acceptance after 1.4.0 • 15 December 2026
 
-- #244 records the [West to Espoo cut](../cinema/espoo/README.md). #245 reduces redundant terrain uploads and fits [additional windows](whole-openings.md) on sloping walls. #246 restores the [Olympia](olympia.md) forecourt barriers without closing the path below the elevated deck.
-- The [5, 5T and 7 checks](full-replays.md) and [line 8 review](line-8-review.md) covered 24 rides, 498 calls and 24 transfers. The selector and map remove Beta from those four services in the next build. [Line 9](line-9-review.md) still stopped on four of eight full rides. Its label stays.
-- #248 landed on main. A local F replay of [stock entrance thresholds](stock-entries.md) screened 53,100 synthetic entrances across 3,632 tiles. The detailed atlas lifted 104 shallow sills on 70 measured buildings, including 76 bays over 192 m from every tram route. All 19 opening and roof tests passed. Compared 34 paired Light and High views, including line 12 both ways at 15 and 60 Hz. Deep burial at Korkeasaari and Laajasalo remains for review. No bake or publication.
-- #248 also removes duplicate surfaces at [Nihti](solid.md) and [Tripla](tripla-depth.md). #249 fixes a [shop label crash](street-atlas.md) during long journeys. The headless test covers 97 consecutive shops, including graphics restoration and an unload check.
+- #244 records the [West to Espoo cut](../cinema/espoo/README.md). #245 reduces redundant terrain uploads and fits [additional windows](terrain.md) on sloping walls. #246 restores the [Olympia](landmark-evidence.md#olympiaterminaali-at-the-23-handoff) forecourt barriers without closing the path below the elevated deck.
+- The [5, 5T and 7 checks](service.md) and [line 8 review](service.md) covered 24 rides, 498 calls and 24 transfers. The selector and map remove Beta from those four services in the next build. [Line 9](line-9-review.md) still stopped on four of eight full rides. Its label stays.
+- #248 landed on main. A local F replay of [stock entrance thresholds](buildings.md) screened 53,100 synthetic entrances across 3,632 tiles. The detailed atlas lifted 104 shallow sills on 70 measured buildings, including 76 bays over 192 m from every tram route. All 19 opening and roof tests passed. Compared 34 paired Light and High views, including line 12 both ways at 15 and 60 Hz. Deep burial at Korkeasaari and Laajasalo remains for review. No bake or publication.
+- #248 also removes duplicate surfaces at [Nihti](terrain.md) and [Tripla](graphics.md). #249 fixes a [shop label crash](performance.md) during long journeys. The headless test covers 97 consecutive shops, including graphics restoration and an unload check.
 
 ### First metro journeys • 15 December 2026
 
 - [The five-station client](metro.md) joins Ruoholahti to Hakaniemi, with M1 and M2 services, an M300 cab and saloon, ten street transfers, live boards, passenger movement, platform performances and bilingual calls. The station levels and train details include estimates.
-- [Both timetable builds](metro-service.md) passed 320 sampled drives and 256 passenger rides after the dispatcher correction. Independent delayed handoffs retained at least 91.30 m between sampled train centres. The first implementation let a delayed train fall back onto the next service.
+- [Both timetable builds](metro.md) passed 320 sampled drives and 256 passenger rides after the dispatcher correction. Independent delayed handoffs retained at least 91.30 m between sampled train centres. The first implementation let a delayed train fall back onto the next service.
 - Checked all ten entrance round trips on Chromium and phone-sized WebKit. All 160 camera pairs matched at 15 and 60 Hz. The initial public 1.4.0 edition had trams only.
-- Tested the five real station calls with speech, captions, manual doors and a live mute change at 15 and 60 Hz. Muting now stops an active announcement and its caption. Unmuting skips calls that have already passed. The [sound comparison](metro-sound.md) follows Kamppi to Rautatientori as the playable section grows.
-- Checked the [shop sign fix](street-atlas.md) with 97 successive shops, 81 visible together, a graphics restart and a return to the same street. Tested the [Nihti](solid.md) and [Tripla](tripla-depth.md) surface repairs and the [entrance check](stock-entries.md) against the expanded city. These changes are on main.
+- Tested the five real station calls with speech, captions, manual doors and a live mute change at 15 and 60 Hz. Muting now stops an active announcement and its caption. Unmuting skips calls that have already passed. The [sound comparison](sound.md) follows Kamppi to Rautatientori as the playable section grows.
+- Checked the [shop sign fix](performance.md) with 97 successive shops, 81 visible together, a graphics restart and a return to the same street. Tested the [Nihti](terrain.md) and [Tripla](graphics.md) surface repairs and the [entrance check](buildings.md) against the expanded city. These changes are on main.
 
 - #250 reached main and the public edition as [1.5.0](../CHANGELOG.md). Both public addresses matched the packaged five-station build. Starting a metro journey preserves the previous street save. Returning to the title and choosing Continue restores that journey.
 
 ### East to Kalasatama • 15 December 2026
 
-- The local seven-station build adds [Sörnäinen](metro-east.md), [Kalasatama](metro-daylight.md) and [two detailed Hämeentie façades](hameentie.md). The M300 leaves the tunnel, crosses the viaduct and opens its right-hand doors at REDI. The station has a separate platform for the return train. The scenery beyond the platforms uses the same streamed tiles as the street. Active street traffic stays with the suspended street journey.
-- All 3,838 dated trips loaded. The local service audit passed 264 passenger journeys and 296 driving cases. [Client tests](metro-client-replay.md) covered 17 entrances, transfers, the return camera and seven announcement pairs. The [view checks](metro.md#reproduce-the-checks) compared 232 stop and travel views plus 730 moving views through the tunnel mouths. These are local results. No physical phone timing was taken.
+- The local seven-station build adds [Sörnäinen](metro-stations-east.md), [Kalasatama](metro-stations-east.md) and [two detailed Hämeentie façades](landmark-evidence.md#two-façades-on-hämeentie). The M300 leaves the tunnel, crosses the viaduct and opens its right-hand doors at REDI. The station has a separate platform for the return train. The scenery beyond the platforms uses the same streamed tiles as the street. Active street traffic stays with the suspended street journey.
+- All 3,838 dated trips loaded. The local service audit passed 264 passenger journeys and 296 driving cases. [Client tests](metro.md) covered 17 entrances, transfers, the return camera and seven announcement pairs. The [view checks](metro.md) compared 232 stop and travel views plus 730 moving views through the tunnel mouths. These are local results. No physical phone timing was taken.
 
 ### Entrance and wall checks • 15 December 2026
 
-- #251 reached main. The [foundation replay](approach-foundations.md) added 179 panels on 111 buildings in 89 cells. The nearest parking area or retaining wall remained 97 cm away. Testing the whole interior of a closed parking way left the packed replay unchanged. A full rebuild is separate from the public 1.6.0 package.
-- The [crossing audit](crossing-paths.md) checked 17,432 connected approaches. Municipal cover supported a non-paved surface at 240 of 241 gap midpoints. The 227 leads are for investigation. The importer leaves the surveyed cover in place.
+- #251 reached main. The [foundation replay](terrain.md) added 179 panels on 111 buildings in 89 cells. The nearest parking area or retaining wall remained 97 cm away. Testing the whole interior of a closed parking way left the packed replay unchanged. A full rebuild is separate from the public 1.6.0 package.
+- The [crossing audit](terrain.md) checked 17,432 connected approaches. Municipal cover supported a non-paved surface at 240 of 241 gap midpoints. The 227 leads are for investigation. The importer leaves the surveyed cover in place.
 - #252 reached main. The release rehearsal caught clipped controls on all five Sörnäinen links on a 390 px screen. Grouping the exits separately from the train action kept the full 17-link replay within bounds at 320 × 568.
 - #253 reached main and the [public edition](https://ratikka.emiliarepo.dev/) as 1.6.0. All 17 street links passed on desktop, short and tall phones, landscape and the packaged WebKit phone test. All 38 file comparisons across the two public addresses matched the release package.
 
@@ -413,27 +415,27 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### Across the water to Kulosaari • 15 December 2026
 
-- The local eight-station candidate adds the [eastern crossing](metro-kulosaari.md), a [lined underpass](kulosaari-rail.md) and a [covered island platform](kulosaari-station.md). The [survey east of Kulosaari](metro-herttoniemi.md) found three building floors across the tracks. The eastern terminus stays at Kulosaari until the approaches can be verified.
-- The [service replay](metro-service.md) passed 308 passenger trips and 340 driving cases. The three original downtown departure times stayed fixed on all 3,838 trips. At Kalasatama, T waits on the current side and R transfers to the other platform.
-- The [map replay](metro-map.md) and street transfers passed all 18 entrances. The 268 view pairs, 730 western portal pairs and 830 underpass pairs matched at 15 and 60 Hz. The new AI-generated Kulosaari / Brändö call leaves all 200 earlier recordings intact.
+- The local eight-station candidate adds the [eastern crossing](metro-stations-east.md), a [lined underpass](rails.md) and a [covered island platform](landmark-evidence.md#kulosaari-island-and-station). The [survey east of Kulosaari](metro-stations-east.md) found three building floors across the tracks. The eastern terminus stays at Kulosaari until the approaches can be verified.
+- The [service replay](metro.md) passed 308 passenger trips and 340 driving cases. The three original downtown departure times stayed fixed on all 3,838 trips. At Kalasatama, T waits on the current side and R transfers to the other platform.
+- The [map replay](metro.md) and street transfers passed all 18 entrances. The 268 view pairs, 730 western portal pairs and 830 underpass pairs matched at 15 and 60 Hz. The new AI-generated Kulosaari / Brändö call leaves all 200 earlier recordings intact.
 
 ### Replacement voices and trailer mixes, on main
 
-- Changed 17 encounter lines and all 184 existing announcements to Piper. The western extension adds two bilingual calls. The decoder and packaging checks accepted 383 platform codes and 203 recordings. The older speech pack remains separate. See [voice sources](voices.md) and the [announcement checks](announcements.md).
+- Changed 17 encounter lines and all 184 existing announcements to Piper. The western extension adds two bilingual calls. The decoder and packaging checks accepted 383 platform codes and 203 recordings. The older speech pack remains separate. See [voice sources](sound.md#street-voices) and the [announcement checks](sound.md#stop-announcements).
 - Removed the former introductory notice and the three corresponding sentences in past player changelogs. Rebuilt [West to Espoo](../cinema/espoo/README.md) and [Into daylight](../cinema/metro/README.md) with the replacement calls. Both local resolutions of each cut passed the full decode, frame and audio checks. Native-speaker review remains open. No film files are in the repository.
 
 ### Metro on the normal map, 15 December
 
-- Integrated Koivusaari and Lauttasaari on main. The ten-station fixture passed 396 passenger trips and 428 driving cases. [West extension](metro-west.md) describes the fitted track and the estimated depths.
-- The [shared face rule](panel-ownership.md) now covers station rooms, landmark kits and tram boxes. The street mesh replay covered all 3,632 tiles. The station name occupies the painted band directly. Thin edges can still shimmer in motion.
-- The candidate puts M1 and M2 in the regular line selector. [Map checks](metro-map.md) cover the first and last platforms, walking starts on the bridge, and sea pins. The cab shows speed and limit on the instruments. The line diagram shows the route, your position and the stop times. The desktop, phone, short and landscape layouts have separate replays.
+- Integrated Koivusaari and Lauttasaari on main. The ten-station fixture passed 396 passenger trips and 428 driving cases. [West extension](metro-stations-west.md) describes the fitted track and the estimated depths.
+- The [shared face rule](buildings.md) now covers station rooms, landmark kits and tram boxes. The street mesh replay covered all 3,632 tiles. The station name occupies the painted band directly. Thin edges can still shimmer in motion.
+- The candidate puts M1 and M2 in the regular line selector. [Map checks](metro.md) cover the first and last platforms, walking starts on the bridge, and sea pins. The cab shows speed and limit on the instruments. The line diagram shows the route, your position and the stop times. The desktop, phone, short and landscape layouts have separate replays.
 - At this stage the site served 1.6.0 with seven stations. The replacement audio and UI were awaiting publication. The two remixed trailers remain local.
 
 ### Walkable station approaches and stable map labels, 15 December
 
 - #261 put M1 and M2 in the regular map and the journey selector on main. The labels show the built section. The yellow Beta pills belong in the picker. The shoreline and Kruunuvuorensilta passed the land, deck and open-water checks in both themes.
 - A zoom sweep on line 10 reproduced label motion of up to 534 screen pixels. [The replay](../qa/map_badges.py) measured zero geographic drift over 27 zoom frames for each direction of all 18 selectable lines after anchoring the numbers to the route geometry.
-- The [walks](metro-passage.md) connect 21 doors to ten stations through 23 fitted approaches. Both walking rates passed through the front door and back. The initial preview exposed a black panel at the Rautatientori landing. The updated view clips the station at the doorway. All 23 approaches were inspected at ten distances. Shared halls remain approximate.
+- The [walks](metro.md) connect 21 doors to ten stations through 23 fitted approaches. Both walking rates passed through the front door and back. The initial preview exposed a black panel at the Rautatientori landing. The updated view clips the station at the doorway. All 23 approaches were inspected at ten distances. Shared halls remain approximate.
 - A separate traffic trial reached all 216 calls but failed two of eight road checks. Its controller stays out of the web edition. Line 9 remains in Beta.
 - #262 combined the two earlier trailers. The shorter replacement requires the current station walk, platform geometry and cab. Keep the two original films and all new media local. Publish only the game on the existing Site.
 
@@ -497,7 +499,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 ### RATIKKA 1.12.5 visual fixes, 17 December
 
 - In a matched 1.12 km Line 6 ride, the stable foliage blend eliminated all 104 tree group replacements observed while near tiles stayed at the same detail level. Replayed in Metal WebGL; no iPhone hardware measurement.
-- Replaced the folded [Hämeentie 52 survey shell](kurvi-shell.md) in both near and skyline rendering. Compared the same Line 6 camera against the old shell and verified that the live R2 tile matches the guarded input. Added a compiler regression for the severe fold that escaped the previous footprint threshold, and included it in CI. No city repack is required for this repair.
+- Replaced the folded [Hämeentie 52 survey shell](landmark-evidence.md#kurvi-hämeentie-52) in both near and skyline rendering. Compared the same Line 6 camera against the old shell and verified that the live R2 tile matches the guarded input. Added a compiler regression for the severe fold that escaped the previous footprint threshold, and included it in CI. No city repack is required for this repair.
 - Included the moving-tram glazing, wet-reflection and interior texture stability changes from #356. The existing moving X34 glass replay peaked at 10.58/255 after integration.
 - Gave clouds a continuous phase based on accumulated wind, independent of the wrapping sea timer. The gust replay advances at 15, 30 and 60 Hz without reversing.
 
@@ -515,7 +517,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 - In focused browser runs, walked in, boarded, drove, resumed in motion and walked back outside in both directions between Aalto-yliopisto and Keilaniemi (M100), Ruoholahti and Kamppi (M200), and Helsingin yliopisto and Hakaniemi (M300). Also drove from Aalto-yliopisto to Tapiola, reversed through the pocket siding, walked to the opposite cab and returned to the starting street. The tram regression used an X54 on a short synthetic track.
 - Checked all 48 [Metro encounters](events.md#metro-halls-and-platforms) at both detail levels. Rendered the last ten at Kamppi and Sörnäinen. The wildlife renderer shares one pose calculation with the model previews. At summer noon the same 47 tiles produced 1,625 animals, up from 756. Flight and landing checks ran at 15 and 60 Hz.
 - Before a release, verify startup and Continue with the matching `metro-world.rc` and complete city. Check every street approach with neighbouring buildings loaded and run line 12 both ways at 15 and 60 Hz. The Keilaniemi A and F tests also need `paths.rc` and `tiles/{-35_-5,-35_-4,-35_-3,-35_-2,-34_-2,-33_-4,-33_-3,-33_-2}.rc` for the shared walls and surrounding streets.
-- The [Herttoniemi formation](metro-herttoniemi-formation-draft.md) still needs a publication decision. The existing city pin and release checks are unchanged from the integration branch. No release or city build was made.
+- The [Herttoniemi formation](metro-stations-east.md) still needs a publication decision. The existing city pin and release checks are unchanged from the integration branch. No release or city build was made.
 
 ### City geometry and flicker review, 20 December
 
@@ -528,7 +530,7 @@ Main includes the release history and package metadata for 1.1.0 in #208. The pu
 
 ### Metro extension service patterns, 20 December
 
-The first expansion step covers all eight remaining western stations and both three-station eastern branches. The [service inventory](metro-sources.md#full-service-patterns) reproduced all 3,838 dated trips in the pinned city's existing corridor, including platform order, times and destinations. New track grades, entrances and city tiles still need verification before passengers can use the extensions.
+The first expansion step covers all eight remaining western stations and both three-station eastern branches. The [service inventory](metro.md) reproduced all 3,838 dated trips in the pinned city's existing corridor, including platform order, times and destinations. New track grades, entrances and city tiles still need verification before passengers can use the extensions.
 
 ### Western Metro bore, 20 December
 
@@ -538,7 +540,7 @@ To check the transition, ride Monday's eastbound M2 from Keilaniemi at 08:08 in 
 
 ### Full-city audit after the shared surface repair, 20 December
 
-The merged client at `188d0d44` passed the build, typecheck and [city audit](city-quality.md) against the pinned 3,632-tile city. All 6,812 seams and 396 Tripla support and clearance samples passed. The audit flagged 2,524 wall candidates and 336 path candidates for review. These counts do not establish defects or improvement over an earlier city. There was no comparison report.
+The merged client at `188d0d44` passed the build, typecheck and [city audit](testing.md#comparing-two-packed-cities) against the pinned 3,632-tile city. All 6,812 seams and 396 Tripla support and clearance samples passed. The audit flagged 2,524 wall candidates and 336 path candidates for review. These counts do not establish defects or improvement over an earlier city. There was no comparison report.
 
 ### Aalto roof and startup checks, 20 December
 
@@ -558,7 +560,7 @@ The local [isolated extras command](rebuilding.md#refresh-a-separate-tram-bake) 
 
 ## 2026-12-20 — Western Metro journeys
 
-The owner flagged early and late cross-branch trips. Checked the HSL trip labels and [ran the western selector locally](metro-matinkyla-track.md#ride-locally) with the archived city. Boarded Monday's 22:03 M2 at Matinkylä and started the 21:47 M1 from Tapiola in the cab. The local extension retains Tapiola turnbacks. Street access and release pairing remain open.
+The owner flagged early and late cross-branch trips. Checked the HSL trip labels and [ran the western selector locally](metro-stations-west.md) with the archived city. Boarded Monday's 22:03 M2 at Matinkylä and started the 21:47 M1 from Tapiola in the cab. The local extension retains Tapiola turnbacks. Street access and release pairing remain open.
 
 ## 2026-12-20 — Bake memory on a 32 GB Mac
 
@@ -566,7 +568,7 @@ The Matinkylä run reached a 102.8 GiB peak physical footprint before tile outpu
 
 ## 2026-12-20 — Kivenlahti offline rail
 
-Prepared the [five-stop extension](metro-kivenlahti-track.md) in both directions. Verified the terminal continuations, 240 door jambs and all six HSL patterns locally. The six focused tests passed with the pinned inputs. The Matinkylä rebuild matched the supplied JSON byte for byte. Platform levels come from the 2012 design and still need as-built confirmation. No selector change, city bake or public release.
+Prepared the [five-stop extension](metro-stations-west.md) in both directions. Verified the terminal continuations, 240 door jambs and all six HSL patterns locally. The six focused tests passed with the pinned inputs. The Matinkylä rebuild matched the supplied JSON byte for byte. Platform levels come from the 2012 design and still need as-built confirmation. No selector change, city bake or public release.
 
 ## 2026-12-20 — Automatic client deployments
 
@@ -580,23 +582,23 @@ The retry preserved all three walker file hashes. Network checks passed in 32 di
 
 ### Matinkylä loopback ride
 
-The [local terrain check](metro-matinkyla-track.md#ride-locally) ran on Metal-backed Chromium with the 4,685-tile bake. The 21:47 M1 kept the same run through Tapiola, Urheilupuisto, Niittykumpu and Matinkylä. Tile `-60_5` supplied a terrain mesh with a ground elevation of 8.78 m N2000 at the train’s coordinates. The archive alone still opened with 3,632 tiles. This check covers train service and terrain loading. The western street connections and public release pairing remain open.
+The [local terrain check](metro-stations-west.md) ran on Metal-backed Chromium with the 4,685-tile bake. The 21:47 M1 kept the same run through Tapiola, Urheilupuisto, Niittykumpu and Matinkylä. Tile `-60_5` supplied a terrain mesh with a ground elevation of 8.78 m N2000 at the train’s coordinates. The archive alone still opened with 3,632 tiles. This check covers train service and terrain loading. The western street connections and public release pairing remain open.
 
 The first extras run wrote the pedestrian network to the checkout's scratch cache because the walker compiler followed a directory symlink. Stage a copy of the compiler so its default output stays in the temporary tree. Run `.venv/bin/python -m pytest -q tests/test_isolated_extras.py` to check cache isolation on both failure and success.
 
 ### Comparing foundation gaps
 
-Run `python -m qa.support_delta OLD_CITY OLD_REPORT NEW_CITY NEW_REPORT` with the two [city quality reports](city-quality.md). The replay samples both terrains under each version of the walls. It rejects a report from a different map.
+Run `python -m qa.support_delta OLD_CITY OLD_REPORT NEW_CITY NEW_REPORT` with the two [city quality reports](testing.md#comparing-two-packed-cities). The replay samples both terrains under each version of the walls. It rejects a report from a different map.
 
 Of the 14 new or larger gaps on shared tiles, eight had different surveyed wall edges and four had higher extrusion bases. Terrain alone explained two increases, 0.63 cm at `bw110001929` and 1.88 cm at `bw322040223`. At Urho Kekkosen katu 2 the finer survey exposed an 11 cm gap over unchanged ground. The replay does not establish whether the wall or ground needs correction.
 
 ### Niittykumpu ticket hall
 
-The [A and C routes](metro-niittykumpu-access.md) passed eight standalone tests with the expanded local city. The checks cover both walking directions at 15 and 60 Hz, lift and escalator clearance and the two outside walking points. The mall walls still block the mapped doors. Intermediate heights are estimates. B needs a verified underpass grade before it opens.
+The [A and C routes](metro-stations-west.md) passed eight standalone tests with the expanded local city. The checks cover both walking directions at 15 and 60 Hz, lift and escalator clearance and the two outside walking points. The mall walls still block the mapped doors. Intermediate heights are estimates. B needs a verified underpass grade before it opens.
 
 ### Offline Metro neighbourhoods
 
-Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-west-access.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
+Run `python -m qa.metro_neighbourhoods CITY --supplement /tmp/matinkyla21.json --west-access /tmp/west-access.json --trunk .local/geometry20/metro.rc` after generating the [western door inventory](metro-stations-west.md). Without the inventory, the supplement supplies only platform centres. The audit reads all tiles from CITY. Reference entrances never count as installed. Check `tileCoverageComplete` for the requested rings and `withoutEntrancePoints` for stations checked only at the platform.
 
 The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 tiles. Only Itäkeskus lacked neighbours. Tiles `39_-23`, `39_-24` and `39_-25` fell outside the manifest. Five buildings need review across Keilaniemi, Hakaniemi and Kalasatama. The city also lacked metro.rc, so the installed Metro check failed independently.
 
@@ -604,7 +606,7 @@ The local matin-fixed21 audit checked 19 stations, 49 entrance points and 227 ti
 
 The compiler now checks residential footprints from OpenStreetMap against the terrain triangles along the entire wall. Where the default 1.6 m foundation falls short by 2–160 cm, it extends the bottom of the prism below the lowest sample. The roof and façade datum stay fixed. Protected approaches, water and mapped elevated parts are excluded. Refresh the extent inputs to retain clearance tags from the raw building records.
 
-A local replay used the Matinkylä terrain, source footprints and simplified crossing and water checks. Of 258 repaired homes with byte-matched original meshes and complete audit samples, 161 were over 1 km from a tram route. Software WebGL comparisons covered bw17921248 and bw19832004. The next full bake must confirm the count with all exclusions active. Run `python -m pytest -q tests/test_perustus.py` and compare the [packed city reports](city-quality.md).
+A local replay used the Matinkylä terrain, source footprints and simplified crossing and water checks. Of 258 repaired homes with byte-matched original meshes and complete audit samples, 161 were over 1 km from a tram route. Software WebGL comparisons covered bw17921248 and bw19832004. The next full bake must confirm the count with all exclusions active. Run `python -m pytest -q tests/test_perustus.py` and compare the [packed city reports](testing.md#comparing-two-packed-cities).
 
 ## 2026-12-20 — iPhone startup
 
@@ -614,7 +616,7 @@ On coarse pointers, Metro sign panels now paint at full resolution before their 
 
 ### Matinkylä west ticket hall
 
-The [D and E route module](metro-matinkyla-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. A seventh check verifies the local facade openings, retained walls and upper landing clearances on both packed tiles. Lift controls and an integrated walkthrough remain open.
+The [D and E route module](metro-stations-west.md) passed six checks on the expanded local map, including both walking directions at 15 and 60 Hz and the two outside walking points. The intermediate floor heights are estimates. Both approaches cross a packed building footprint. A seventh check verifies the local facade openings, retained walls and upper landing clearances on both packed tiles. Lift controls and an integrated walkthrough remain open.
 
 ### Isolated terrain repairs beyond tram routes
 
@@ -624,29 +626,29 @@ A local replay applied terrain differences to the packed Matinkylä map using si
 
 ### Urheilupuisto A/B · local only
 
-Connected the western island end to two working lifts, three escalators and the A/B street doors on the pinned expanded terrain. [Replay instructions and measured thresholds](metro-west-access.md#walk-the-local-ab-link). The first keyboard replay exposed a blocked boarding action after re-entering from Explore. The local room now returns to the through timetable while public street receivers retain their own controls.
+Connected the western island end to two working lifts, three escalators and the A/B street doors on the pinned expanded terrain. [Replay instructions and measured thresholds](metro-stations-west.md). The first keyboard replay exposed a blocked boarding action after re-entering from Explore. The local room now returns to the through timetable while public street receivers retain their own controls.
 
 On Metal-backed Chromium, 15 and 60 Hz input replays stepped off westbound, crossed each street threshold both ways, rode one lift down and the other up, and boarded eastbound in the saloon. The separate through-service check retained one M1 from Tapiola to Matinkylä. No bake, public activation or deployment. The model still needs independent landing measurements, plaza and façade work, and reverse cab inspections.
 
 ### Niittykumpu mall openings · local only
 
-Fitted A and C to the [Niitty mall](metro-niittykumpu-access.md#local-mall-openings) in matin-fixed21. The packed checks passed for all four collision copies, both street approaches and the neighbouring wall faces. SwiftShader views exposed a gap at C and sea across the upper bank. Rechecked both after lining the jambs and masking the sea. The shared stage and journeys remain unchanged. B still lacks an underpass grade.
+Fitted A and C to the [Niitty mall](metro-stations-west.md) in matin-fixed21. The packed checks passed for all four collision copies, both street approaches and the neighbouring wall faces. SwiftShader views exposed a gap at C and sea across the upper bank. Rechecked both after lining the jambs and masking the sea. The shared stage and journeys remain unchanged. B still lacks an underpass grade.
 
 ### Matinkylä D/E · expanded loopback only
 
-Connected the western island screen, three banks, both lift pairs and the two fitted street approaches to the local through service. The [D/E replay](metro-matinkyla-west.md#walk-the-local-de-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Each run alighted westbound, crossed both doors into Explore and back, rode all four cars and boarded an eastbound train in the saloon. The Urheilupuisto A/B replay also passed at 60 Hz.
+Connected the western island screen, three banks, both lift pairs and the two fitted street approaches to the local through service. The [D/E replay](metro-stations-west.md) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Each run alighted westbound, crossed both doors into Explore and back, rode all four cars and boarded an eastbound train in the saloon. The Urheilupuisto A/B replay also passed at 60 Hz.
 
 Eight Matinkylä checks passed with matin-fixed21. The grass and trees near the street doors need comparison with exterior references. Landing heights remain estimates. No bake or public activation.
 
 ### Niittykumpu A/C · expanded loopback only
 
-Connected the Niitty mall to the local M1 journey. The [A/C replay](metro-niittykumpu-access.md#walk-the-local-ac-link) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Both runs left a westbound train, crossed A and C into Explore and back, used all four lift cars and all three escalator banks, then boarded eastbound. The return walk uses the crossway in front of the escalator screen.
+Connected the Niitty mall to the local M1 journey. The [A/C replay](metro-stations-west.md) passed at 15 and 60 Hz input steps in Chromium on Apple M1 Max Metal. Both runs left a westbound train, crossed A and C into Explore and back, used all four lift cars and all three escalator banks, then boarded eastbound. The return walk uses the crossway in front of the escalator screen.
 
 The shared stage applies the fitted openings and trim, pavement and sea cuts, and clips the island ceiling around the turn, shafts and banks. B stays closed pending an underpass grade. The mall still has generic exterior finishes. Landing heights and reverse cab clearances need independent checks. No bake or public activation.
 
 ### Expanded tram acceptance
 
-On matin-fixed21, [Line 6](line-6-review.md) served all 176 calls but left two road users blocked on Saturday inbound at both rates. [Line 9](line-9-review.md) passed 216 calls and four connector checks. Both retain Beta status pending the remaining checks.
+On matin-fixed21, [Line 6](service.md) served all 176 calls but left two road users blocked on Saturday inbound at both rates. [Line 9](line-9-review.md) passed 216 calls and four connector checks. Both retain Beta status pending the remaining checks.
 
 ### Line 9 walking and sign review
 
@@ -654,7 +656,7 @@ The [expanded-city walkthrough](line-9-review.md#visual-and-pedestrian-review-on
 
 ### Western cab clearance
 
-The [expanded station sweep](metro-matinkyla-track.md#cab-and-portal-checks) found no cab intersections or uncovered roof samples at 5,046 positions across both tracks at Urheilupuisto, Niittykumpu and Matinkylä. The Niittykumpu escalator turn passed. These CPU checks leave rendered reverse cab inspection open.
+The [expanded station sweep](metro-stations-west.md) found no cab intersections or uncovered roof samples at 5,046 positions across both tracks at Urheilupuisto, Niittykumpu and Matinkylä. The Niittykumpu escalator turn passed. These CPU checks leave rendered reverse cab inspection open.
 
 ### Paired road bridges above Ilmalanrinne
 
@@ -662,7 +664,7 @@ The compiler now fits paired beam decks from the municipal survey before blendin
 
 ### Finnoo M–V vestibule
 
-Checked the [isolated west vestibule](metro-finnoo-access.md#local-vestibule-check) with its three escalators and two lifts in Chromium WebGL. The first uphill view exposed a coincident corridor wall. Moving the backing 5 cm behind the incline removed the bands at the same camera pose. The street links and playable journey remain open work.
+Checked the [isolated west vestibule](metro-stations-west.md) with its three escalators and two lifts in Chromium WebGL. The first uphill view exposed a coincident corridor wall. Moving the backing 5 cm behind the incline removed the bands at the same camera pose. The street links and playable journey remain open work.
 
 ### Kaitaa A access in isolation
 
@@ -700,7 +702,7 @@ attributing the change to terrain.
 
 ### Western journeys on the 4,732-tile bake
 
-The [local replay](metro-matinkyla-track.md#ride-locally) accepts the exact
+The [local replay](metro-stations-west.md) accepts the exact
 matin40 manifest alongside matin-fixed21. A one-byte change was rejected.
 Chromium on Apple M1 Max Metal completed all four M1 calls from Tapiola to
 Matinkylä on one train. The terminal tile `-60_5` loaded at 8.78 m N2000.
@@ -711,7 +713,7 @@ tests passed. The trunk still comes from a separate archive in local QA.
 
 ### Matinkylä candidate checks before publication
 
-Build the [western supplement](metro-matinkyla-track.md#ride-locally) and client first.
+Build the [western supplement](metro-stations-west.md) and client first.
 Choose a new directory outside the source cities and use the inventory digest
 printed by the first command in place of SHA256.
 
@@ -772,7 +774,7 @@ views and activation remain open.
 
 ### Finnoo Meritie approach clearance
 
-Checked the [A and B approaches](metro-finnoo-access.md#isolated-webgl-check-20-december-2026)
+Checked the [A and B approaches](metro-stations-west.md)
 in isolated WebGL and walked both ways at 15 and 60 Hz. Raised A’s canopy
 forks and replaced B’s protruding braces with straight framing. The expanded
 ground raster cannot establish finished plaza heights. Both street joins
@@ -784,7 +786,7 @@ Connected the isolated Finnoonsilta entrance to V with four separately
 callable lifts. Finnish and Swedish signs guide the change to the M pair
 and the return to C. All three street crossings and the eight C round trips
 passed at 15 and 60 Hz. Chromium WebGL 2 rendered 48 call and ride endpoints
-without GL errors. See the [camera checks and inferred levels](metro-finnoo-access.md#isolated-finnoonsilta-c-and-lift-change-at-v).
+without GL errors. See the [camera checks and inferred levels](metro-stations-west.md).
 The public selector, city and shared controls are unchanged.
 
 ### Shared lift threshold flicker
@@ -909,7 +911,7 @@ terminal timetable and the packed plaza still need verification.
 
 ### Finnoo local street checks
 
-The [Finnoo QA ride](metro-finnoo-access.md#local-street-checks-on-20-december-2026)
+The [Finnoo QA ride](metro-stations-west.md)
 keeps the V opening on the guide beside the extra rock recess. A, B and C
 open together after both approach tiles pass the fit checks. Chromium
 returned to M1 in both directions at 15 and 60 Hz from the closed archive
@@ -918,7 +920,7 @@ threshold and from all three entrances with test terrain.
 On kiven92 the C approach fell 18 cm over 3 m, closing all three doors.
 The local fit now follows the falling setts. Two sloping paths reach
 native ground and terrain and water no longer cross the C lobby or
-Meritie escalators. The [packed checks](metro-finnoo-access.md#packed-street-checks-on-20-december-2026)
+Meritie escalators. The [packed checks](metro-stations-west.md)
 cover all nine lifts, both M1 sides, return boarding, street saves and
 line 12 controls. A uses the exterior stair or the indoor lift to B for
 onward travel. Public activation and the city bake are unchanged.
@@ -933,7 +935,7 @@ The extract alone adds no playable territory.
 
 ### Niittykumpu on the local western ride
 
-The [station replay](metro-niittykumpu-access.md#replay-the-local-journey)
+The [station replay](metro-stations-west.md)
 covers A and C, the B passage, three escalator banks, all four lift cars
 and both M1 cabs. The Apple M1 Max Metal client on matin40 completed the
 westbound arrival, both street round trips and eastbound boarding at 15 and
@@ -951,14 +953,14 @@ activated, merged or deployed.
 
 ### Line 6 leaves Beta locally
 
-The [Saturday replays and street checks](line-6-review.md#line-6-leaves-beta)
+The [Saturday replays and street checks](service.md)
 passed on geometry20 at 15 and 60 Hz. The client aligns the old H0807
 berth with 1T. Both cities passed the door and crossing checks. The
 selector and map now list Line 6 without a badge. No city files changed.
 
 ### Matinkylä through journeys on matin40
 
-Connected [Iso Omena and A–C](metro-matinkyla-east.md) to the same local M1 journey as D and E. A follows the covered path beneath Suomenlahdentie. B uses the upper mall landing and C follows the terminal. The facade cuts are tied to the packed Iso Omena owner. The first client views showed tunnel lining across one lift and the outside cladding inside the mall. Moved the cars and bank, added pedestrian clearance checks, lined the door returns and reviewed both cab starts.
+Connected [Iso Omena and A–C](metro-stations-west.md) to the same local M1 journey as D and E. A follows the covered path beneath Suomenlahdentie. B uses the upper mall landing and C follows the terminal. The facade cuts are tied to the packed Iso Omena owner. The first client views showed tunnel lining across one lift and the outside cladding inside the mall. Moved the cars and bank, added pedestrian clearance checks, lined the door returns and reviewed both cab starts.
 
 On matin40 the fixed-step checks and Chromium replay covered all five exits by lifts and escalators in both directions at 15 and 60 Hz. The separate keyboard checks crossed A–E and the western terminus replay boarded an M2. The covered grade at A and the landing heights remain fitted estimates. No public selector, release or packed city changed.
 
@@ -971,13 +973,13 @@ repairs still need a full city check.
 
 ### Line 1 leaves Beta locally
 
-Both [weekday rides](viikonloppu.md#weekday-journeys) passed at 15 and
+Both [weekday rides](service.md) passed at 15 and
 60 Hz on geometry20, including both turns, boarding and transfers.
 The drive selector and Explore map retain the weekday calendar.
 
 ### Line 1T leaves Beta locally
 
-The [Saturday journeys](viikonloppu.md#weekend-journeys) passed at
+The [Saturday journeys](service.md) passed at
 15 and 60 Hz on geometry20. The same vehicle continued between 1T and
 5T in both directions. The selector and map retain the weekend calendar.
 
@@ -990,18 +992,18 @@ of line 12 passed [the WebGL departure check](../qa/ring_rail.py).
 The owner asked for closer Sm5 modelling, particularly the driving desk
 and saloon. Compare both cabs and passenger spaces against photographs.
 
-Rebuilt the Sm5 desk from the two [Leppävaara cab views](lahijuna.md#sm5-driving-desk).
+Rebuilt the Sm5 desk from the two [Leppävaara cab views](commuter-rail.md#sm5).
 The client identified all seven mouse targets. Clicking the doors twice
 opened and closed them. Dragging the right controller moved the train.
 
-The [Sm5 passenger interior](lahijuna.md#passenger-layout) now has offset
+The [Sm5 passenger interior](commuter-rail.md#sm5) now has offset
 2+3 seating, raised floors with three steps, luggage racks, glazed
 partitions, handrails, a curved WC enclosure and working next-stop signs.
 Inspected the low deck, steps, accessible bay, windows and cab partition
 in WebGL. The 81 session, interior and clearance tests include walking the
 length of the train at 15 and 60 Hz and approaching all 12 door openings.
 
-The [optional local extension](lahijuna.md#local-extension-via-pasila)
+The [optional local extension](commuter-rail.md#sm5)
 adds Ilmala and Käpylä. I and P use independent platform slots at shared
 station codes. The 08:06 I reached Käpylä at 08:13 in the chart after
 removing a false 22-second wait for the other track. Three compiler and
@@ -1035,11 +1037,11 @@ need work. The platform wait prompt now identifies a train.
 
 ### Local M1 journeys to Vuosaari
 
-The [eastern M1 branch](metro-vuosaari.md) uses dated trips from Itäkeskus through Puotila and Rastila to Vuosaari. The local client covers eight entrances and return boarding at 15 and 60 Hz. The station notes record the HSL diagrams and transfer bays. Through service in the shared selector, full street connections, surveyed levels and the west lift count at Rastila still need verification.
+The [eastern M1 branch](metro-stations-east.md) uses dated trips from Itäkeskus through Puotila and Rastila to Vuosaari. The local client covers eight entrances and return boarding at 15 and 60 Hz. The station notes record the HSL diagrams and transfer bays. Through service in the shared selector, full street connections, surveyed levels and the west lift count at Rastila still need verification.
 
 ### Eastern M2 station journeys
 
-The [local M2 branch](metro-mellunmaki.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.
+The [local M2 branch](metro-stations-east.md) adds Myllypuro, Kontula and Mellunmäki with seven entrances, six lifts and 1,906 dated trips. The optional scenery adds 48 cells beside the archived city. Myllypuro B stays closed. Through service in the shared selector, terminal reversal and onward street access remain open work.
 
 ### Ring Rail platform departures and tram connections
 
@@ -1072,7 +1074,7 @@ continuous pedestrian route. The lower passages still need modelling.
 
 ### Lines 4 and 10 leave Beta locally
 
-Both [western tram routes](nelonen.md#local-graduation-on-geometry20)
+Both [western tram routes](track-evidence.md#lines-4-and-10)
 passed the geometry20 ride, transfer, road and street checks at 15 and
 60 Hz. The drive selector and Explore map agree. The transfer probe
 allows the doors to finish opening at H0403. Two cyclists approaching
@@ -1170,7 +1172,7 @@ d137f60b. The Kivenlahti fit leaves those doors alone.
 
 ### Soukka local street checks, 20 December 2026
 
-The [Soukka round trip](metro-soukka-access.md#packed-streets-20-december-2026)
+The [Soukka round trip](metro-stations-west.md)
 passed on kiven92 at 15 and 60 Hz in both directions. The local western
 client fits A, B and both C openings, including the covered B plaza.
 Fixed a lost contact at the stair turn. The elevated water feature beyond
@@ -1180,7 +1182,7 @@ A still needs a compiler check. No public activation or city bake.
 
 The local Kivenlahti ride now joins the eight western stations to
 regional terrain. Rechecked the HSL diagrams and photo references for
-[Kaitaa](metro-kaitaa-access.md) and [Espoonlahti](metro-espoonlahti-access.md).
+[Kaitaa](metro-stations-west.md) and [Espoonlahti](metro-stations-west.md).
 The map catalogue loaded only its app shell, so the linked PDF revisions
 could not be confirmed as the latest. Kaitaa A and Espoonlahti B, C and D
 use measured approaches. Espoonlahti A still lacks the raised deck.
@@ -1204,7 +1206,7 @@ The raw regional bake failed four Itäkeskus guards. No public activation.
 
 ### Eastern Metro through journeys on geometry20
 
-The [local browser check](metro-east-through.md) passed 16 complete
+The [local browser check](metro-stations-east.md) passed 16 complete
 19-stop journeys between Tapiola and each eastern terminal. Ride and
 Drive kept the same dated working across Itäkeskus in both directions
 at 15 and 60 Hz. Both roles resumed after reload. At each rate the
@@ -1219,7 +1221,7 @@ No change to the public edition.
 
 Both branches now run in one local selector. The 3,838 dated workings
 include 876 Tapiola returns and 87 westbound M1 trips from Mellunmäki.
-The [regional checks](metro-east-through.md) cover changes in both
+The [regional checks](metro-stations-east.md) cover changes in both
 directions between M1 and M2 at Itäkeskus and restoration on each route.
 The tests passed at 15 and 60 Hz with 19 calls per branch from Tapiola.
 With Kivenlahti attached, M1 made 27 calls and M2 retained 19.
@@ -1458,7 +1460,7 @@ in both directions at 15 and 60 Hz. At Kulosaari the passenger left the
 train, took the lift down, crossed A to the street, returned by lift,
 boarded another train and alighted at Kalasatama. Other stations still
 need complete street walks. See the [10 August 2026 HSL plan](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/kulosaari_865x1180_10.8.2026.pdf)
-and [entrance and hall photos](metro-east-halls.md#kulosaari--brändö).
+and [entrance and hall photos](metro-stations-east.md).
 No station layout changed.
 
 The optional island archive reproduced the terminal landing failure on

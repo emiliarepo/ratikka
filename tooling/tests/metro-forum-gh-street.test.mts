@@ -7,11 +7,9 @@ import {hydrate} from '../web/core/spatial.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {createForumCrossingStreetPortals,cutForumGroundFrontage} from '../web/metro/central/forum-crossing-street-portals.js'
-import {centralStreetStation,localCentralStreet} from '../web/metro/central/street-runtime.js'
+import {centralStreetStation} from '../web/metro/central/street-runtime.js'
 
 test('G/H loopback controls and D/F gating preserve one physical owner and stable independent labels',()=>{
-  assert.equal(localCentralStreet('ratikka.emiliarepo.dev','?qa&central-street&central-forum-gh'),false)
-  assert.equal(localCentralStreet('localhost','?central-street&central-forum-gh'),false)
   const a=createCentralStreetPortals('light',true,true,true,true,false,false,true)
   const b=createForumCrossingStreetPortals('light')
   try{

@@ -1,4 +1,4 @@
-"""Olympia passenger court above the South Harbour service road. See docs/olympiaranta.md."""
+"""Olympia passenger court above the South Harbour service road. See docs/track-evidence.md."""
 import numpy as np
 import shapely as sh
 

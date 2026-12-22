@@ -1,0 +1,76 @@
+name: Prepare the public city
+description: Build the client, fetch the city pinned by this commit and lay it out for the checks.
+
+inputs:
+  browsers:
+    description: Playwright browsers to install, or empty for none
+    default: ''
+  trunk:
+    description: Also fetch the previous release that many Metro tests are pinned to
+    default: 'false'
+
+outputs:
+  stage:
+    description: Folder with release.json beside city/
+    value: ${{ github.workspace }}/.local/ci/stage
+  trunk:
+    description: Folder with the previous release
+    value: ${{ github.workspace }}/.local/geometry20
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+
+    - name: Install dependencies and build the client
+      shell: bash
+      run: |
+        npm ci
+        pip install --quiet -r requirements.txt
+
+    # The release workflow shares this path and key. Only main saves it: a copy
+    # per branch would push everything else out of the repository's cache quota.
+    - name: Reuse the pinned city
+      id: city
+      uses: actions/cache/restore@v4
+      with:
+        path: .local/desktop/city
+        key: city-${{ hashFiles('deploy/city.sha256') }}
+    - name: Download the pinned city
+      if: steps.city.outputs.cache-hit != 'true'
+      shell: bash
+      run: python scripts/fetch_city.py .local/desktop/city
+    - name: Keep the pinned city
+      if: steps.city.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@v4
+      with:
+        path: .local/desktop/city
+        key: city-${{ hashFiles('deploy/city.sha256') }}
+
+    - name: Lay out the city
+      shell: bash
+      env:
+        TRUNK: ${{ inputs.trunk }}
+      run: |
+        args=()
+        [ "$TRUNK" != true ] || args=(--trunk .local/geometry20)
+        python -m qa.ci_city .local/desktop/city .local/ci/stage ${args[@]+"${args[@]}"}
+
+    - name: Install browsers and record the renderer
+      if: inputs.browsers != ''
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        read -ra browsers <<< "$BROWSERS"
+        [ "$RUNNER_OS" != Linux ] || browsers+=(--with-deps)
+        python -m playwright install --no-shell "${browsers[@]}"
+        renderer=$(python -m qa.browser)
+        echo "Renderer on $RUNNER_OS $RUNNER_ARCH: $renderer" | tee -a "$GITHUB_STEP_SUMMARY"

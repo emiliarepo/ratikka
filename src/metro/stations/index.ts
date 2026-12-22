@@ -50,6 +50,8 @@ export function exactCompiledIsland(source:object,station:Station){
   return room?.children.length?room:undefined
 }
 
+// Metres from a platform up to a street that cannot look down on it.
+const DEEP=8
 const steel=0x9ca3a6,black=0x282d33,red=0xd91f20,white=0xfff7e6
 
 function build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
@@ -667,13 +669,19 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
       if(defer)host.clear()
       live=undefined
     }
-    return [{group:host,dispose,update(x:number,y:number,z:number){
+    // True after building, so its caller can leave the next one to another frame.
+    return [{group:host,dispose,update(x:number,y:number,z:number,aboard:boolean,built:boolean){
       const distance=Math.hypot(x-centre[0],z-centre[2])
-      if(defer){
-        if(distance<450)entry.ensure()
-        else if(live&&distance>600)dispose()
-      }
       host.visible=Math.abs(y-centre[1])<range&&distance<245
+      if(!defer)return built
+      if(live){
+        if(distance>600)dispose()
+        return built
+      }
+      // Nobody sees or reaches a deep platform from a tram in the street.
+      if(distance>=450||aboard&&y>centre[1]+DEEP||built&&!host.visible)return built
+      entry.ensure()
+      return true
     }}]
   })
   for(const room of rooms)group.add(room.group)
@@ -681,8 +689,9 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
   const tapiola=tap?externalTapiola??createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
   if(tapiola){if(!externalTapiola)group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
   const result={group,obstacles,tapiola,deferred,
-    update({x,y,z}:{x:number;y:number;z:number}){
-      for(const room of rooms)room.update(x,y,z)
+    update({x,y,z}:{x:number;y:number;z:number},aboard=false){
+      let built=false
+      for(const room of rooms)built=room.update(x,y,z,aboard,built)
       if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16
     },
     dispose(){

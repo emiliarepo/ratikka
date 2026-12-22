@@ -10,10 +10,8 @@ import type {MetroSoundFrame} from './sound/index.js'
 
 type View=MetroSoundFrame['view']
 
-export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,settings:{fov:number;reduced?:boolean},streetCamera=camera){
+export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,settings:{fov:number;reduced?:boolean}){
   let selected:View='saloon',yaw=0,pitch=0,zoom=1
-  let nativeRiderLook:{door:NonNullable<MetroJourney['nativeRideDoor']>;yaw:number;pitch:number}|undefined
-  const enteringEye=new T.Euler(0,0,0,'YXZ')
   const bob=new HeadBob()
   let wasWalking=false,lastWalkX=0,lastWalkZ=0,walkFov=0
   function look(dx:number,dy:number){
@@ -39,11 +37,7 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     camera.position.set(p.x,p.y,p.z)
     camera.rotation.set(startPitch+pitch,Math.atan2(-p.tx,-p.tz)+startYaw-yaw,0,'YXZ')
   }
-  function cab(model:Car['model'],retreat:number){
-    const p=model.cab()
-    cabin({...p,x:p.x-retreat*p.tx,z:p.z-retreat*p.tz},0,-.12)
-  }
-  function compose(retreat:number,own:Car|undefined,dt:number,paused:boolean):View{
+  function compose(own:Car|undefined,dt:number,paused:boolean):View{
     const eye=camera.position
     if(journey.walking){
       const p=journey.person
@@ -70,23 +64,13 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
         camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
         return 'saloon'
       }
-      if(selected==='cab')cab(own.model,retreat)
-      else if(selected==='saloon'){
-        const door=journey.nativeRideDoor,slot=door?own.model.geometry.doors.indexOf(door.door):-1
-        if(door&&slot>=0){
-          const p=own.model.passengerDoorEye(slot)
-          if(nativeRiderLook?.door!==door){
-            enteringEye.setFromQuaternion(streetCamera.quaternion,'YXZ')
-            nativeRiderLook={door,yaw:enteringEye.y-Math.atan2(-p.tx,-p.tz),pitch:enteringEye.x}
-          }
-          cabin(p,nativeRiderLook.yaw,nativeRiderLook.pitch)
-        }else cabin(own.model.seat('left'),.47,-.09)
-      }
+      if(selected==='cab')cabin(own.model.cab(),0,-.12)
+      else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
       else{
         const route=journey.route,f=journey.train
         const stop=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)
         if(!stop){
-          cab(own.model,retreat)
+          cabin(own.model.cab(),0,-.12)
           return 'cab'
         }
         else{
@@ -99,16 +83,13 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     }
     return selected
   }
-  function frame(aspect:number,own:Car|undefined,dt:number,paused:boolean,
-    options:{retreat?:boolean;retainLens?:boolean}={}){
+  function frame(aspect:number,own:Car|undefined,dt:number,paused:boolean){
     const panel=cabPanels[own?.model.geometry.stock??'M300']
     const classic=panel!==cabPanels.M300
     const halfPanel=classic?.65:M300_PANEL_WIDTH*.53
     const distance=classic?panel.distance:1
-    const retreat=options.retreat?clamp(halfPanel/(aspect*Math.tan(38*Math.PI/180))-distance,0,.4):0
-    const view=compose(retreat,own,dt,paused)
-    if(options.retainLens)return view
-    const fit=2*Math.atan(halfPanel/((distance+retreat)*aspect))*180/Math.PI
+    const view=compose(own,dt,paused)
+    const fit=2*Math.atan(halfPanel/(distance*aspect))*180/Math.PI
     const minFov=view==='cab'?Math.max(fit,classic?65:0):0
     const maxFov=view==='cab'?(classic?130:114):105
     const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,maxFov)
@@ -121,7 +102,6 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     stepOff:()=>journey.alight(yaw,pitch-.12),
     reverse:()=>journey.reverse(yaw,pitch-.12),
     seated(rider:{bearing:number;pitch:number}){yaw=rider.bearing;pitch=rider.pitch+.12},
-    leaveDoor(){nativeRiderLook=undefined},
     get view():View{return journey.walking?'platform':journey.changingEnds?'saloon':selected},
     zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
   }

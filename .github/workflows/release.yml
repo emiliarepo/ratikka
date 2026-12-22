@@ -98,7 +98,7 @@ jobs:
           name: RATIKKA-${{ needs.version.outputs.version }}-dry-run
           path: .local/out/*.zip
           compression-level: 0
-          retention-days: 3
+          retention-days: 1
 
       - name: Publish the tag, notes and downloads
         if: needs.version.outputs.publish == 'true'

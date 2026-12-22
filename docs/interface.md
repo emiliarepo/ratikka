@@ -1,0 +1,83 @@
+# Interface
+
+Use this when you change the menu, prompts, the map, the trip planner or the icon. Keys and input are in [controls](controls.md). Take pictures with the [visual check skill](../.agents/skills/visual-check/SKILL.md).
+
+## Prompts and signs
+
+The world shows the trip: cab desks, displays in the saloon and platform signs. The screen repeats it only for outside cameras.
+
+One prompt offers one action, such as **E** Ride lift. [`src/ui/prompt.ts`](../src/ui/prompt.ts) picks it for trams, Metro, trains and walking, in this order: lift, board, wait, drive, sit, stand, doors, step out, continue. It names something that works now, or shows nothing. To add a mode, report what it can offer to `choose`. Do not draw a second hint.
+
+The key follows the player's keyboard layout, or shows the pad button after gamepad input. On touch screens the prompt is the button. At a stop the driver sees Open doors, then Step out, then Close doors when they apply power.
+
+## Title and pause
+
+- The title shows live 3D views, 28 seconds each, starting at the bridge. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
+- The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
+- Pause opens on Resume. **Plan a ride** starts at the current time and nearest stop. Back throws the proposal away.
+- Touch targets are at least 44 CSS pixels.
+
+The prints in `web/prints` are our own vector drawings on a 1600 × 900 canvas, with no linked images or fonts. The bottom 15% sits under the interface. A phone shows only about x 592–1008, so keep the tram and one landmark inside that strip.
+
+## Choosing a line or a place
+
+Drive, Ride along, Explore on foot and the live map share one line list, built in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
+
+The finder in `src/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
+
+- Check the duty, day and actual car again when the player boards. The same displayed number can appear twice.
+- A walking pin must pass the same ground and movement checks as walking there. Water, buildings and areas outside the city give no pin.
+
+## The map
+
+`src/kartta` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
+
+- The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
+- Vehicle positions come from the timetable on the game clock, so pausing stops them.
+- On phones the client streams the atlas and frees it when the map closes.
+
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
+
+## On phones
+
+A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left. The live map has **More map**, which folds the finder into a strip and keeps the selection.
+
+## Icon
+
+The icon is the pantograph from the wordmark, raised to the wire over a tram roof, in front of a low Baltic sun. It has no text or route number. The owner chose this on 22 December 2026.
+
+| File | Used for |
+| --- | --- |
+| [web/identity/icon.svg](../web/identity/icon.svg) | Browser tab, and the source of every raster size |
+| [web/identity/apple-touch-icon.png](../web/identity/apple-touch-icon.png) | Phone home screen, square because the phone rounds it |
+| [native/desktop/RATIKKA.icon](../native/desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer's layered format |
+| `native/desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
+
+On macOS 26 and newer the Mac icon has a dark night style, and its clear and tinted styles use a white pantograph because the dark one disappears there. Keep the pantograph the same shape as in `web/identity/ratikka.svg`. Edit the SVG and the matching layers, then run `PYTHONPATH=qa .venv/bin/python qa/icon.py` and look at the 16, 32 and 48 pixel images at full size. Below 32 pixels the wire is left out.
+
+Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`, `Dark`, `TintedDark`, `ClearLight` and `ClearDark`.
+
+```sh
+"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" native/desktop/RATIKKA.icon \
+  --export-image --output-file .local/icon.png --platform macOS --rendition Default --width 512 --height 512 --scale 2
+```
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
+| Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
+| Line choice, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
+| Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
+| Logic without a browser | `node --test tests/{guidance,linjat,finder,kartasto}.test.mjs` |
+| Dark mode and release notes | `.venv/bin/python qa/appearance.py` and `qa/release_history.py` |
+
+`qa/hud.py` and `qa/menu.py` also run on GitHub in [city checks](city-checks.md).
+
+## Known gaps
+
+- Phone layouts are checked by emulation. Physical reach, memory and WebKit crashes on opening the map need a real iPhone.
+- At phone scale nearby stops merge on the map, and lines bunch at junctions.
+- The atlas leaves out some courtyards, parks and lakes, and shows buildings and minor paths only in the centre.
+- A long Finnish name can wrap when space is tight.

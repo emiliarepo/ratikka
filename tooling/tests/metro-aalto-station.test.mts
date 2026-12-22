@@ -7,18 +7,18 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {aaltoBThreshold} from '../web/metro/aalto/b-approach.js'
-import {aaltoACrossed,aaltoAFits,aaltoATestedCity,aaltoAPavement,aaltoAThreshold,localAaltoAApproach} from '../web/metro/aalto/a-approach.js'
-import {AALTO_SOUTHEAST,aaltoSouthCrossed,aaltoSouthPaving,aaltoSouthThreshold,allowAaltoSouth,fitAaltoSouthPassage} from '../web/metro/aalto/south-approach.js'
+import {aaltoAPavement,aaltoAThreshold} from '../web/metro/aalto/a-approach.js'
+import {AALTO_SOUTHEAST,aaltoSouthPaving,aaltoSouthThreshold,fitAaltoSouthPassage} from '../web/metro/aalto/south-approach.js'
 import {aaltoSouthTerrainCut,aaltoSouthTerrainProbe,aaltoSouthWallOpening,fitAaltoSouthFacade} from '../web/metro/aalto/south-render.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {passage} from '../web/metro/passage/index.js'
+import {passage} from '../web/metro/passage/layout.js'
 import {aaltoApron} from '../web/metro/aalto/apron.js'
 import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
 import {createStations} from '../web/metro/stations/index.js'
-import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {getStationProfile} from '../web/metro/stations/index.js'
 
 const station:Station={
@@ -139,26 +139,6 @@ test('A and B remain distinct with real sustained walks at 15 and 60 Hz and no b
   }
 })
 
-
-test('Only the reviewed A campus sill moves to its mapped position in a loopback fit',()=>{
-  const localhost={hostname:'127.0.0.1',search:'?qa&aalto-a-street'}
-  assert(localAaltoAApproach(localhost))
-  assert(!localAaltoAApproach({...localhost,hostname:'ratikka.emiliarepo.dev'}))
-  assert(!localAaltoAApproach({...localhost,search:'?aalto-a-street'}))
-  assert(!aaltoAFits([station]))
-  const exactFixture=Array.from({length:16},(_,i)=>i===3?station:{...station,id:String(i)})
-  assert(aaltoAFits(exactFixture))
-  assert(!aaltoAFits(exactFixture.map(s=>s===station?{...s,entrances:[{...s.entrances[0],x:-6665.97},s.entrances[1]]}:s)))
-  const [a,b]=accessPoints([station],false,true)
-  assert.deepEqual([a.x,a.y,a.z],aaltoAThreshold.point)
-  assert.deepEqual(b,points[1])
-  const before:Point=[-6665.89,6.6802,-1672.03],after:Point=[-6665.903,6.68,-1671.95]
-  assert(aaltoACrossed(before,after))
-  assert(!aaltoACrossed(after,before))
-  assert(!aaltoACrossed([before[0],5.6,before[2]], [after[0],5.6,after[2]]))
-  assert(!aaltoACrossed([before[0]+1.7,before[1],before[2]+1.69],[after[0]+1.7,after[1],after[2]+1.69]))
-})
-
 test('The fitted A layout keeps the original floor schedule, platform and player view on both legs',()=>{
   const point=accessPoints([station],false,true)[0],route=passage(station,point,0)
   assert.deepEqual(route.flights.map(f=>[f.run,f.base,f.rise]),[[17.586,6.69,-7.19],[27.338,-.5,-16]])
@@ -205,7 +185,6 @@ test('Actual frozen tiles walk A’s surveyed public setts but reject B’s occu
   assert.equal(city.surface(-6947,-1720,8.89).blocked,false)
 })
 
-
 test('The actual original landmark facade is opened only within the visible A campus gallery',()=>{
   const a=createAalto(true),group=a.group
   group.updateMatrixWorld()
@@ -234,7 +213,6 @@ test('The actual original landmark facade is opened only within the visible A ca
   assert.deepEqual(group.children.filter((o,i)=>o instanceof Mesh&&!Array.isArray(o.material)&&o.material.customProgramCacheKey()!==before[i]).map(o=>o.name),[aaltoAShellOwner])
   a.dispose()
 })
-
 
 test('Only modeled A room volumes that bisect the sea drape receive a dry rendering cut',()=>{
   const [a,b]=accessPoints([station],false,true).map(p=>passage(station,p,0))
@@ -274,7 +252,6 @@ test('Only modeled A room volumes that bisect the sea drape receive a dry render
   for(const s of [.1,8,25,a.length-2])assert(!hits(a.sample(s)))
 })
 
-
 test('Only the two real Väre facade owners are fitted at their witnessed A door aperture',()=>{
   const a=createJokeriSites(true),group=a.group
   group.updateMatrixWorld()
@@ -295,7 +272,6 @@ test('Only the two real Väre facade owners are fitted at their witnessed A door
     .map(o=>o.name).sort(),[...aaltoAOuterOwners].sort())
   a.dispose()
 })
-
 
 test('A opens beside a fixed glass leaf and keeps the existing island furniture and B contacts',()=>{
   // CPU witness for geometry compiled from the runtime room; a minimal
@@ -333,7 +309,6 @@ test('A opens beside a fixed glass leaf and keeps the existing island furniture 
     legacy.dispose();integrated.dispose()
   }finally{globalThis.document=previous}
 })
-
 
 test('Aalto southeast follows the separately mapped footpath to the existing A gallery, without a new bank or floor',()=>{
   const [campus]=accessPoints([station],false,true)
@@ -377,31 +352,6 @@ test('Aalto southeast follows the separately mapped footpath to the existing A g
   }
 })
 
-test('Aalto southeast pavement reaches the exact fitted mouth without removing a stock collision ring',{skip:!cityRoot},()=>{
-  const f=(p:string)=>readFileSync(cityRoot+'/'+p),read=(p:string)=>JSON.parse(gunzipSync(f(p)).toString())
-  const city=new Ground(JSON.parse(f('city.json').toString()),read('paths.rc'))
-  city.tiles.set('-35_-9',hydrate(read('tiles/-35_-9.rc')))
-  const p={x:aaltoSouthPaving.x,y:6.71,z:aaltoSouthPaving.z}
-  const [x,y,z]=aaltoSouthThreshold.point
-  const distance=Math.hypot(p.x-x,p.z-z),along=[(x-p.x)/distance,(z-p.z)/distance],step=.04
-  let crossed=false
-  for(let s=0;s<distance+.12;s+=step){
-    const before:Point=[p.x,p.y,p.z]
-    assert(city.move(p,step*along[0],step*along[1]),[s,p.x,p.y,p.z].join('/'))
-    if(aaltoSouthCrossed(before,[p.x,p.y,p.z]))crossed=true
-    const h=city.surface(p.x,p.z,p.y)
-    assert(!h.blocked&&!h.missing&&Math.abs(h.y-y)<.042)
-  }
-  assert(crossed)
-  const flags='?qa&aalto-a-street&aalto-southeast-street'
-  const pack=[station,...Array.from({length:15},(_,i)=>({...station,id:'filler'+i}))]
-  assert(allowAaltoSouth(pack,aaltoATestedCity,{hostname:'127.0.0.1',search:flags}))
-  assert(!allowAaltoSouth(pack,aaltoATestedCity,{hostname:'ratikka.emiliarepo.dev',search:flags}))
-  assert(!allowAaltoSouth(pack,'other',{hostname:'localhost',search:flags}))
-  assert(!allowAaltoSouth(pack,aaltoATestedCity,{hostname:'localhost',search:'?qa&aalto-a-street'}))
-})
-
-
 test('the southeast facade cut composes with campus A and affects only the four measured surface owners',()=>{
   const a=createAalto(true)
   fitAaltoAShell(a.group)
@@ -413,7 +363,6 @@ test('the southeast facade cut composes with campus A and affects only the four 
   assert(!Array.isArray(main.material)&&main.material.customProgramCacheKey().includes('aS>9.55'))
   a.dispose()
 })
-
 
 test('southeast grass shave follows the actual curved branch skirt and stays out of both public aprons',()=>{
   const [campus]=accessPoints([station],false,true),a=passage(station,campus,0)

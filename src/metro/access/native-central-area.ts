@@ -7,7 +7,7 @@ import {centralCompassNativeOrigin,centralQNativeOrigin,centralRailwayNativeOrig
 import {createUniversityPublicPortals} from '../central/university-public-portal.js'
 import {universityNativeOwner} from '../central/university-native-frame.js'
 import {universityBThreshold,universityStation} from '../central/university-public-fit.js'
-import {hakaniemiNativeFrame,hakaniemiNativeStation} from '../east/hakaniemi-native-frame.js'
+import {hakaniemiNativeStation} from '../east/hakaniemi-native-frame.js'
 import {createHakaniemiNorthPortals} from '../east/hakaniemi-north-portal.js'
 import {makeKamppiPublicD} from './native-kamppi-d.js'
 import {ownsNativeStreetRenderer,stagedNativeStreetRenderer} from './native-renderer.js'
@@ -62,14 +62,6 @@ export const hakaniemiNorthPublic=centralAreaFamily('hakaniemi-north-a-b',hakani
     if(a&&b&&a.group===b.group&&a.contact===b.contact&&a.contact.advanceSupport&&
       a.additionalStationRoomCuts&&b.additionalStationRoomCuts)return a
   })
-/** Existing Hakaniemi room renderer, with the exact same scene and owner
- * checked again when a public stage draws after a street crossing. */
-export function nativeHakaniemiFrame(registry:StreetPortals|undefined,scene:Scene,data:MetroData,walking:boolean,station:string){
-  const components=registry?.componentsAt(station)??[]
-  return !!registry&&components.length===1&&
-    hakaniemiNorthPublic.mounted(registry,scene,data,components[0])&&
-    hakaniemiNativeFrame(true,true,walking,station,scene,components)
-}
 
 const universityRole='university-shared-depth'
 const yli=(entrance:string,label:string,p:Point,yaw:number,half:number,packed:boolean)=>({

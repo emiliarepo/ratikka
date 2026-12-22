@@ -18,7 +18,7 @@ from compiler.metro import EDGE, ROOT, TRAIN, compile_patterns, require, run_ord
 from qa.metro_east_branches import read_tracks
 
 # Local eastings and provisional N2000 rail levels. Flat berths, including
-# the staggered Vuosaari platforms. See docs/metro-vuosaari.md for sources.
+# the staggered Vuosaari platforms. See docs/metro-stations-east.md for sources.
 PROFILE = PchipInterpolator(
     [7400, 7430, 8050, 8280, 8876, 9030, 9372, 9620, 9830, 10200, 10470, 10790, 11080],
     [5.205, 5.205, -2, -2, 2.2, 6, 6, 7, 7, 8.6, 6.7, 8.8, 8.8])

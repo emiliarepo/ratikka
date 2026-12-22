@@ -142,6 +142,8 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       u.skyFill.value.copy(sky.fill.color).multiplyScalar(sky.fill.intensity)
       u.groundFill.value.copy(sky.fill.groundColor).multiplyScalar(sky.fill.intensity)
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
+      // The lamp pass reads the car's frame.
+      cinema.update(ctx,camera,u.film.value>0,blur)
       lights.draw(ctx,hdr.width,hdr.height)
       draw(fields[tier-1],raw)
       draw(denoise,lighting)
@@ -157,7 +159,6 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
       u.source.value = wide.texture
       u.stride.value = 1.35
       draw(filter,glow)
-      cinema.update(ctx,camera,u.film.value>0,blur)
       if(u.film.value>0){
         u.source.value = glow.texture
         u.stride.value = 1.5

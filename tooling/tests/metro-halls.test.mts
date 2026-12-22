@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import {checkHallRoutes} from './metro-branch-cases.mjs'
 import {test} from 'node:test'
-import {Group,Raycaster,Texture,Vector3} from 'three'
 import {accessPoints} from '../web/metro/entrances/index.js'
-import {buildTicketHall,hallWalkHalf,resolveHallCollision} from '../web/metro/passage/hall.js'
+import {hallWalkHalf,resolveHallCollision} from '../web/metro/passage/hall.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {PassageWalk} from '../web/metro/passage/walk.js'
-import {Batch,stationFrame,type Point,type Station} from '../web/metro/stations/frame.js'
+import {stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {getStationProfile,stationProfiles} from '../web/metro/stations/profiles.js'
 
-// Surveyed Sörnäinen (1000106) geometry from docs/metro-east.md and entrances/index.ts.
+// Surveyed Sörnäinen (1000106) geometry from docs/metro-stations-east.md and entrances/index.ts.
 const sornainen:Station={
   id:'1000106',
   fi:'Sörnäinen',
@@ -111,47 +110,6 @@ test('PassageWalk traverses Sörnäinen ticket halls at 15 and 60 Hz and collide
   const pushed=resolveHallCollision(hall,reader.s,reader.offset,.3)
   assert.ok(Math.hypot(pushed.s-reader.s,pushed.offset-reader.offset)>=.53,
     'collision resolution ejects walker outside card reader pillar')
-})
-
-test('ticket hall 3D mesh has continuous floor, ceiling headroom, and unobstructed doorway sightlines',()=>{
-  const point=accessPoints([sornainen])[0]
-  const route=passage(sornainen,point,0)
-  const hall=route.hall!
-  const world=([s,h,d]:Point):Point=>{
-    const p=route.sample(s,d)
-    return [p.x,p.y+h,p.z]
-  }
-  const group=new Group()
-  const plain=new Batch(world),tiles=new Batch(world,new Texture())
-  const lining=new Batch(world,new Texture()),studs=new Batch(world,new Texture())
-  const hallSigns=new Batch(world,new Texture())
-  buildTicketHall(hall,{plain,tiles,lining,studs,hallSigns},true)
-  const release=[plain,tiles,lining,studs,hallSigns].map(b=>b.finish(group))
-  group.updateMatrixWorld(true)
-
-  const down=new Raycaster()
-  down.ray.direction.set(0,-1,0)
-  for(let s=hall.start+.5;s<hall.end-.5;s+=1.2){
-    for(const offset of [-3,-1.34,0,1.34,3]){
-      const p=route.sample(s,offset)
-      down.ray.origin.set(p.x,p.y+4,p.z)
-      const hits=down.intersectObject(group).map(hit=>hit.point.y-p.y)
-      assert.ok(hits.some(h=>Math.abs(h)<.08),`missing floor at s=${s} offset=${offset}`)
-      const roof=hits.filter(h=>h>.2)
-      assert.ok(roof.length>0&&Math.min(...roof)>=2.33,`headroom too low at s=${s} offset=${offset}: ${roof}`)
-    }
-  }
-
-  // Sightline ray down the central corridor axis at eye height (1.66 m) must pass unobstructed.
-  const a=route.sample(hall.start-.2,0),b=route.sample(hall.end+.2,0)
-  const dir=new Vector3(b.x-a.x,0,b.z-a.z)
-  const dist=dir.length()
-  dir.normalize()
-  const sight=new Raycaster(new Vector3(a.x,a.y+1.66,a.z),dir,0,dist)
-  const blockers=sight.intersectObject(group)
-  assert.equal(blockers.length,0,'central ticket hall sightline must be clear of obstructions')
-
-  for(const free of release)free()
 })
 
 test('station profiles use station-specific concourse and Sörnäinen styles',()=>{

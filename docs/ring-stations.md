@@ -192,13 +192,13 @@ vertical access and the surrounding streets remain to be built.
 
 The June 2026 Tikkurila sheet places platform 5 on the 4/5 island
 and platform 6 on the east side. Both trains open left. See the
-[track correction](sources.md#tikkurila-track-assignment), [VR view
+[track inputs](sources.md#ring-rail-north-of-pasila), [VR view
 from above](https://www.vr.fi/en/railway-stations-and-routes/tikkurila)
 and [Dixi bridge view](https://www.rakennusfakta.fi/tikkurilan-toimisto-ja-liikekeskus-dixi/project.html).
 The diagram marks bus bays 1–15 closed for construction. Recheck
 temporary stops before adding bus transfers.
 
-The local Dixi exterior follows the [mapped buildings](sources.md#tikkurila-station-buildings).
+The local Dixi exterior follows the mapped OpenStreetMap buildings.
 Compare [YIT’s north view](https://news.cision.com/yit-oyj/r/major-part-of-the-office-properties-of-commercial-centre-dixi-developed-by-yit-leased%2Cc2411244),
 [the trackside view](https://vaunut.org/kuva/96724) and
 [Otto Karikoski’s photograph](https://raidepuolue.fi/uutiset//vyl-tikkurilan-asemasilta-suljettu-muutamana-hiihtolomayn).
@@ -321,7 +321,7 @@ The pavilions replace buildings 275038602 and 275038601. At Lentoasema the
 two upper flights follow 1006424517 and 1006424516. Tietotie has four
 switchback flights within the entrance of building 355761291. The short,
 overlapping OSM step lines there do not give credible runs for the rise, so
-the landing spacing is estimated. The [fitted levels](sources.md#airport-tunnel-and-island-heights)
+the landing spacing is estimated. The fitted levels
 remain provisional. The model uses two moving lanes per bank and one vertical
 car per lift bank. It does not reproduce every parallel machine.
 
@@ -384,7 +384,6 @@ The onward pavement and bus connections still need checking.
 The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Door orientation, the lower landing bypass and stair structures are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
 
 Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends.
-
 
 ### Northern Helsinki passenger checks, 21 December 2026
 
@@ -500,3 +499,11 @@ the stair landings. Line 12 controls cover five cab frames in each
 direction at both rates. Inspect the 15 Hz views in
 `.local/captures/helsinki-pasila` for platform edge clearance, walls
 across doors and water in the passages.
+
+### Photographs and surveys for the Vantaa branch
+
+| Diagram | Observations and photo references |
+| --- | --- |
+| [Myyrmäki](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/myyrmaki_700x1000_07_2026.pdf) | Separate west and east platforms. [Survey pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_20_Myyrm%C3%A4ki.pdf?sequence=21#page=5), [Vantaa platform](https://www.vantaa.fi/fi/hankkeet/hanke/myyrmaen-asemanseudun-turvallisuutta-ja-viihtyisyytta-parannetaan), [painted retaining wall](https://images.squarespace-cdn.com/content/v1/56cc2db0746fb9f440cc1230/640fb348-4152-4c59-aa30-25e71c418de9/20230811_112232.jpg). |
+| [Louhela](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/louhela_700x1000_07_2026.pdf) | Island, southern lift and Uomatie interchange. [Survey pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_15_Louhela.pdf?sequence=16#page=5), [south stairs](https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/9c/57/ba/south-entrance.jpg), [east street frontage](https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/9c/57/cd/east-entrance-and-train.jpg). |
+| [Martinlaakso](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/martinlaakso_700x1000_07_2026.pdf) | Island, southern lift and bus terminal to the east. [Survey pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_18_Martinlaakso.pdf?sequence=19#page=5), [street view](https://www.kirkkojakaupunki.fi/documents/20147/0eb939ea-2cba-4829-6385-0cbf09cbf42e), [glazing and columns](https://www.kirkkojakaupunki.fi/documents/20147/7f61059f-8463-b65b-25e2-5d72d3d0e83d). |
