@@ -42,9 +42,28 @@ class SignMaterial extends MeshBasicNodeMaterial {
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(...args:unknown[]):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
+  backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+    createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
+
+/** Three asks in every frame whether a program is linked. It would never hear about
+ * one that was deleted in between, as when its tile has gone, and wait for ever. */
+export function keepWhileLinking(backend:Pick<Internals['backend'],'createRenderPipeline'|'destroyPipeline'>){
+  const {createRenderPipeline,destroyPipeline}=backend,linking=new WeakMap<object,Promise<unknown>>()
+  backend.createRenderPipeline=(drawn,links)=>{
+    const own:Promise<unknown>[]=[],{pipeline}=drawn
+    createRenderPipeline.call(backend,drawn,links&&own)
+    if(!own.length)return
+    links?.push(...own)
+    linking.set(pipeline,Promise.all(own).finally(()=>linking.delete(pipeline)))
+  }
+  backend.destroyPipeline=pipeline=>{
+    const destroy=()=>destroyPipeline.call(backend,pipeline),link=linking.get(pipeline)
+    if(link)void link.then(destroy)
+    else destroy()
+  }
+}
 
 /** Shapes on their way to the graphics card. */
 export interface Order {readonly done:boolean}
@@ -199,6 +218,7 @@ export class Display extends WebGPURenderer {
         getTypeFromAttribute.call(builder,attribute):builder.getTypeFromLength(attribute.itemSize)
       return builder
     }
+    keepWhileLinking(backend)
   }
   /** Three counts a frame per animation callback and updates per-frame nodes
    * once in it. Films and checks draw several frames in one callback. */

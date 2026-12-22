@@ -134,6 +134,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
 - Two `compileAsync` at once mix up their state inside Three. Call it through `display.alone` or `display.ahead`.
+- The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
