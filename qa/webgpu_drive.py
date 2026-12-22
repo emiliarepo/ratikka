@@ -4,7 +4,7 @@ Run .venv/bin/python -m qa.webgpu_drive STAGE [--webgl] [--points 12] [--out DIR
 Each direction is driven in stretches of three seconds spread over the line, at
 15 and 60 steps a second, in the cab and outside. No stretch may bring up a fault,
 a failed tile or a console error. At the end the graphics process is crashed for
-real, and the game has to say so and offer to go on.
+real. The game has to go on by itself at the same place, and ask the second time.
 """
 import argparse
 from base64 import b64decode
@@ -34,6 +34,16 @@ DRIVE = """async ([key,at,view,hz])=>{
     picture:small.toDataURL('image/jpeg',.85).split(',')[1]}
 }"""
 
+RIDE = """async()=>{
+  const a=window.player
+  a.loading=false
+  await a.start({mode:'drive',key:'12-0',index:6,time:13*3600})
+  if(!a.playing)throw Error('No journey')
+  a.save()
+  window.crashed=true
+  return a.game.train.s
+}"""
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -61,9 +71,17 @@ def main():
                 print(key, view, f"{hz} Hz, {row['s']:.0f} m, slowest frame {row['worst']:.0f} ms", flush=True)
                 if row['faults'] or row['error'] or row['failed']:
                     bad.append(f"{key} {row['s']:.0f} m: {row['error']} {row['failed'][:2]} {row['faults'][:1]}"[:700])
-        browser.new_browser_cdp_session().send('Browser.crashGpuProcess')
-        page.wait_for_function("!document.querySelector('#recovery').hidden", timeout=20000)
-        print('lost card:', page.evaluate("document.querySelector('#recovery').innerText").replace('\n', ' | '))
+        at = page.evaluate(RIDE)
+        crash = lambda: browser.new_browser_cdp_session().send('Browser.crashGpuProcess')
+        crash()
+        page.wait_for_function('!window.crashed&&window.player?.playing&&!player.loading')
+        back = page.evaluate('[player.game.key,player.game.train.s]')
+        print(f'lost card: went on by itself at {back[0]} {back[1]:.0f} m, before {at:.0f} m')
+        if back[0] != '12-0' or abs(back[1] - at) > 60:
+            bad.append('the journey did not go on where it was')
+        crash()
+        page.wait_for_function("!document.querySelector('#retry').hidden", timeout=20000)
+        print('lost again within a minute:', page.evaluate("document.querySelector('#recovery').innerText").replace('\n', ' | '))
     for text, count in said.most_common(12):
         print(f'{count:4} x {text}')
     if bad:
