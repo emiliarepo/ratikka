@@ -1,5 +1,4 @@
-import {clamp} from '../core/route.js'
-import {bodySections} from '../core/duties.js'
+import {bodySections,clamp} from '../core/route.js'
 import {createSaloon} from '../interior/index.js'
 
 /** A window opening, measured from the middle of the train. */

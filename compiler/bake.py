@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND,SOUTH,FULL,JOKERI)
+                  cells,inside,STRIP,xz,BOUND,SOUTH,FULL,JOKERI)
 from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -128,6 +128,11 @@ def filter_paved_plants(plants, surface, i, k, factor):
     return kept
 
 
+def fence(i,k):
+    """One wall round a whole tile past the edge of the map, so that nobody walks there."""
+    return ['edge',[[[(i+a)*T,(k+b)*T] for a,b in ((0,0),(1,0),(1,1),(0,1))]]]
+
+
 def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     x,z=i*T-X0,k*T-Z0
     area=np.s_[z:z+T+1,x:x+T+1]
@@ -167,6 +172,8 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     if trees:
         crowns[cell] = trees
     steps.attach(raw)
+    if not inside(i,k):
+        raw['walls']=[fence(i,k)]
     pack(OUT/'tiles'/f'{cell}.rc',raw)
     return dict(key=cell,buildings=len(built),plants=len(plants),
                 bytes=(OUT/'tiles'/f'{cell}.rc').stat().st_size,factor=factor)
@@ -325,6 +332,11 @@ def build(limit=None):
             continue
         x,z=i*T-X0,k*T-Z0
         if city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
+            continue
+        if not inside(i,k) and (i,k) not in STRIP:
+            trees=distant_trees(i,k,spaces.understory(i,k,b,city.corridor.planting(b,d)))
+            if trees:
+                crowns[f'{i}_{k}']=trees
             continue
         entry=tile(spaces,blocks,rails,i,k,b,d,crowns)
         meta['cells'].append(entry['key'])
