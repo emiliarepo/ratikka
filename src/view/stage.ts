@@ -63,7 +63,8 @@ import {createSky,type Sky,type SkyTime} from './weather.js'
 import {createLighting} from './lighting.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
-import {Lens,titleRear} from './lens.js'
+import {Lens} from './lens.js'
+import {createShadows} from './shadows.js'
 import {showers} from './showers.js'
 import {loadHorizon} from './horizon-stream.js'
 import {Neighbours} from './street.js'
@@ -373,6 +374,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       await file('tiles/-90_8.rc').then(hydrate).catch(error=>{console.warn(error);return undefined}),onApproach):undefined
   const sky=createSky(scene,display,components.map(d=>d.station!==universityStation||d===stagedUniversity?d.seaCut?.()??'':'').join('')+(localWestHall?.seaCut??'')+(matinkyla?.seaCut??'')+(niitty?.niittykumpuWaterCut()??'')+(kiven?.door?.seaCut()??'')+
     (stagedHaka?hakaniemiNativeSeaCut():'')+(market?.seaCut()??'')+(stagedKamppi?kamppiEastNativeSeaCut():'')+(hShaft?hShaftSeaCut():'')+(stagedHarbour?harbourNativeSeaCut():''))
+  const shadows=createShadows(display,sky.sun)
   const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
     bank:(await import('../metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
       new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
@@ -505,7 +507,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
-  const fleet=new Fleet(routes)
+  const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
   const lighting=createLighting(city.ground,settings,optics.supported)
@@ -557,6 +559,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
+  for(const root of [fleet.group,yard.group,life.group,marine.group,signals.group])shadows.moving.add(root)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
     fleet:fleet.group,people:life.group,water:sky.water}
   // Sub-pixel street detail and distant 600-3160 m horizon canopies do not read
@@ -573,7 +576,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
-  let lastShadowTrainS=NaN
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
@@ -901,21 +903,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const shadowStatic=settings.shadows&&game.paused&&lastShadowPaused&&lastShadowChanged===city.changed&&
       lastShadowPos.distanceToSquared(sky.sun.position)<1e-4&&
       lastShadowTarget.distanceToSquared(sky.sun.target.position)<1e-4
-    // Defer routine shadow redraws during heavy traffic ticks and tile builds.
-    const shadowStride=settings.ultra?2:shadowSamePos?(coarse?8:6):(coarse?(settings.quality===0?6:5):(settings.quality===0?5:4))
+    // Buildings, trees and other still things are redrawn every few frames,
+    // later during heavy traffic ticks and tile builds. Whatever moves is
+    // drawn into the map every frame. See shadows.ts.
+    // Phones wait longest, which pays for what they now draw every frame.
+    const shadowStride=coarse?12:shadowSamePos?6:settings.quality===0?5:4,shadowReach=coarse?12:5
     const shadowDefer=(heavyAdvance||tileBuilt)&&shadowSkipped<4&&lastShadowChanged>=0
-    // A close exterior view shows the car receiving its previous pose's shadow.
-    const trackingCar=tramView&&!lens.free&&!lens.bird&&(game.view==='exterior'||game.view==='chase')
-    const liveShadow=settings.shadows&&(trackingCar&&game.train.s!==lastShadowTrainS||
-      menu&&step>0&&!settings.reduced&&titleRear(titleTime))
     const shaded=!relief.out.has('shadows')
     sky.sun.shadow.intensity=shaded?1:0
     if(!shaded)lastShadowChanged=-1
-    const shadowSkip=!shaded||!liveShadow&&(shadowStatic||shadowDefer||(settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
-      lastShadowPos.distanceToSquared(sky.sun.position)<25&&tick%shadowStride!==0))
-    display.shadowMap.autoUpdate=!shadowSkip
-    if(!shadowSkip){
-      lastShadowTrainS=game.train.s
+    const stillSkip=!shaded||shadowStatic||shadowDefer||settings.shadows&&!game.paused&&lastShadowChanged===city.changed&&
+      lastShadowPos.distanceToSquared(sky.sun.position)<shadowReach**2&&tick%shadowStride!==0
+    display.shadowMap.autoUpdate=shaded&&!shadowStatic
+    if(!stillSkip){
+      shadows.refresh()
       lastShadowPos.copy(sky.sun.position)
       lastShadowTarget.copy(sky.sun.target.position)
       lastShadowChanged=city.changed
@@ -939,7 +940,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(tramLamps.length)ctx.dynamicLamps=tramLamps
     }
     const aboard=tramView&&!lens.free&&!lens.bird
-    ctx.tracking=trackingCar||menu
+    ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
     stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
@@ -975,7 +976,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,relief,costly,winter,yard,scenes,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+    scenes,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

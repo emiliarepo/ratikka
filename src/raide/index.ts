@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {drawnPicture} from '../view/drawn.js'
 import {batch} from '../landmarks/laiturikatos/frame.js'
 import {finite,list,record} from '../core/rc.js'
 
@@ -31,88 +32,83 @@ const width=2048,height=1024
 const slot=(i:number):[number,number]=>[i%5*408+8,Math.floor(i/5)*204+8]
 
 function paint(data:BoardData,stock:readonly ParkedSet[],ring:boolean){
-  const canvas=document.createElement('canvas')
-  canvas.width=width
-  canvas.height=height
-  const context=canvas.getContext('2d')
-  if(!context)throw new Error('Station sign requires a 2D canvas context')
-  const p=context
-  p.fillStyle='#10172a'
-  p.fillRect(0,0,width,height)
-  function label(text:string,x:number,y:number,size:number,max:number,color='white',weight=700){
-    p.fillStyle=color
-    p.font=weight+' '+size+'px Arial, sans-serif'
-    p.textAlign='center'
-    p.fillText(text,x,y,max)
-  }
-  function panel(x:number,w:number,top:string,bottom:string){
-    const fill=p.createLinearGradient(0,0,0,188)
-    fill.addColorStop(0,top)
-    fill.addColorStop(1,bottom)
-    p.fillStyle=fill
-    p.fillRect(x,0,w,188)
-  }
-  for(const pad of data.pads){
-    p.save()
-    p.translate(...slot(pad.track-1))
-    panel(0,128,'#17243e','#080e1a')
-    label(pad.ref,64,91,110,115)
-    p.save()
-    p.translate(64,142)
-    p.fillStyle='#f9fff9'
-    p.beginPath()
-    p.arc(0,0,39,0,2*Math.PI)
-    p.fill()
-    p.fillStyle='#18202a'
-    for(let i=0;i<60;i++){
-      const major=i%5===0
-      p.fillRect(major?-1.8:-.6,-37,major?3.6:1.2,major?9:3)
-      p.rotate(Math.PI/30)
+  const map=drawnPicture(width,height,p=>{
+    p.fillStyle='#10172a'
+    p.fillRect(0,0,width,height)
+    function label(text:string,x:number,y:number,size:number,max:number,color='white',weight=700){
+      p.fillStyle=color
+      p.font=weight+' '+size+'px Arial, sans-serif'
+      p.textAlign='center'
+      p.fillText(text,x,y,max)
     }
-    p.restore()
-    panel(136,256,'#172f79','#0c1a4c')
-    const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
-    const departure=ring&&(pad.track===1?'I':pad.track===17?'P':null)
-    const service=departure?['',departure,'Pasila']:/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
-    if(service){
-      const [,line,fi]=service,sv=swedish.get(fi)
-      p.fillStyle='#922074'
-      p.fillRect(146,10,64,60)
-      label(line,178,61,57,58)
-      label('Lähijuna',298,35,24,155)
-      label('Närtåg',298,61,22,155,'#e1edff',400)
-      p.fillStyle='#7084c0'
-      p.fillRect(146,80,236,2)
-      label(fi,264,126,42,238)
-      if(sv&&fi!==sv)label(sv,264,166,35,238,'#e1edff',400)
+    function panel(x:number,w:number,top:string,bottom:string){
+      const fill=p.createLinearGradient(0,0,0,188)
+      fill.addColorStop(0,top)
+      fill.addColorStop(1,bottom)
+      p.fillStyle=fill
+      p.fillRect(x,0,w,188)
     }
-    p.restore()
-  }
-  // Wayfinding is independent of the parked sets. Arrows are drawn here
-  // so font fallback can't rotate, colour or replace them with emoji.
-  for(const [i,fi,sv,range] of [
-    [19,'Raiteet','Spår','1–3'],[20,'Raiteet','Spår','12–19'],
-    [21,'Asematalo','Stationshus',''],[22,'Raiteet','Spår','4–11']
-  ] as const){
-    p.save()
-    p.translate(...slot(i))
-    panel(0,392,'#15377c','#092261')
-    p.fillStyle='white'
-    p.beginPath()
-    p.moveTo(58,46)
-    for(const [x,y] of [[99,88],[86,101],[67,81],[67,143],[49,143],[49,81],[29,101],[16,88]])p.lineTo(x,y)
-    p.fill()
-    if(range){
-      label(fi,175,86,37,132)
-      label(sv,175,129,35,132,'#eef5ff',400)
-      label(range,314,119,67,140)
-    }else{
-      label(fi,247,86,50,268)
-      label(sv,247,143,47,268,'#eef5ff',400)
+    for(const pad of data.pads){
+      p.save()
+      p.translate(...slot(pad.track-1))
+      panel(0,128,'#17243e','#080e1a')
+      label(pad.ref,64,91,110,115)
+      p.save()
+      p.translate(64,142)
+      p.fillStyle='#f9fff9'
+      p.beginPath()
+      p.arc(0,0,39,0,2*Math.PI)
+      p.fill()
+      p.fillStyle='#18202a'
+      for(let i=0;i<60;i++){
+        const major=i%5===0
+        p.fillRect(major?-1.8:-.6,-37,major?3.6:1.2,major?9:3)
+        p.rotate(Math.PI/30)
+      }
+      p.restore()
+      panel(136,256,'#172f79','#0c1a4c')
+      const name=stock.find(s=>s.pad.track===pad.track)?.sm5.group.name
+      const departure=ring&&(pad.track===1?'I':pad.track===17?'P':null)
+      const service=departure?['',departure,'Pasila']:/^Sm5 \d+ · ([A-Z]) (.+)$/.exec(name||'')
+      if(service){
+        const [,line,fi]=service,sv=swedish.get(fi)
+        p.fillStyle='#922074'
+        p.fillRect(146,10,64,60)
+        label(line,178,61,57,58)
+        label('Lähijuna',298,35,24,155)
+        label('Närtåg',298,61,22,155,'#e1edff',400)
+        p.fillStyle='#7084c0'
+        p.fillRect(146,80,236,2)
+        label(fi,264,126,42,238)
+        if(sv&&fi!==sv)label(sv,264,166,35,238,'#e1edff',400)
+      }
+      p.restore()
     }
-    p.restore()
-  }
-  const map=new T.CanvasTexture(canvas)
+    // Wayfinding is independent of the parked sets. Arrows are drawn here
+    // so font fallback can't rotate, colour or replace them with emoji.
+    for(const [i,fi,sv,range] of [
+      [19,'Raiteet','Spår','1–3'],[20,'Raiteet','Spår','12–19'],
+      [21,'Asematalo','Stationshus',''],[22,'Raiteet','Spår','4–11']
+    ] as const){
+      p.save()
+      p.translate(...slot(i))
+      panel(0,392,'#15377c','#092261')
+      p.fillStyle='white'
+      p.beginPath()
+      p.moveTo(58,46)
+      for(const [x,y] of [[99,88],[86,101],[67,81],[67,143],[49,143],[49,81],[29,101],[16,88]])p.lineTo(x,y)
+      p.fill()
+      if(range){
+        label(fi,175,86,37,132)
+        label(sv,175,129,35,132,'#eef5ff',400)
+        label(range,314,119,67,140)
+      }else{
+        label(fi,247,86,50,268)
+        label(sv,247,143,47,268,'#eef5ff',400)
+      }
+      p.restore()
+    }
+  })
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=8
   map.minFilter=T.LinearMipmapLinearFilter

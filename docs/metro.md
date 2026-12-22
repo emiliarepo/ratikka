@@ -113,6 +113,5 @@ Many Metro tests skip when a pack is missing, so read the skip count.
 
 - Most room sizes, finishes and lift details are estimates. The evidence pages say which.
 - Tunnel views from a side window are dark and repeat.
-- The planner shows the last playable station when the displayed service continues past it.
 - M100 and M200 braking, a physical gamepad and a physical phone still need a hands-on check.
-- Open defects are in [known issues](issues.md#metro-section).
+- Open defects are in the [Metro issues](https://github.com/emiliarepo/ratikka/issues?q=is%3Aopen+label%3Ametro).

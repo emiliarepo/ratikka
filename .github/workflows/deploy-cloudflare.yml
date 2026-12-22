@@ -1,8 +1,15 @@
 name: Deploy to Cloudflare Pages
 
+# Players get tagged versions only. The Release workflow calls this one for a new
+# tag. Run it by hand on an existing version tag to deploy that version again or
+# to roll back. A merge to main only updates the beta.
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      tag:
+        description: "Version tag to deploy, such as v2.3.0"
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       release_preview:
@@ -14,7 +21,7 @@ on:
         type: string
         required: false
       exact_preview_url:
-        description: "Optional hash-addressed same-project Pages preview already built from this exact main commit"
+        description: "Optional hash-addressed same-project Pages preview already built from this exact tagged commit"
         type: string
         required: false
       skip_smoke:
@@ -34,7 +41,7 @@ jobs:
   deploy:
     name: Package & Deploy (Cloudflare Pages + R2)
     if: >-
-      (github.ref == 'refs/heads/main' && inputs.release_preview != true) ||
+      (inputs.release_preview != true && (startsWith(inputs.tag, 'v') || startsWith(github.ref, 'refs/tags/v'))) ||
       (github.event_name == 'workflow_dispatch' && inputs.release_preview == true && startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     env:
@@ -42,6 +49,8 @@ jobs:
       LIVE_URL: ${{ vars.CLOUDFLARE_LIVE_URL || 'https://ratikka.emiliarepo.dev' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Check Cloudflare credentials
         id: check
@@ -125,7 +134,7 @@ jobs:
 
       - name: Deploy to Cloudflare Pages (with R2 /city/* Pages Function)
         id: pages
-        if: steps.check.outputs.configured == 'true' && inputs.release_preview != true && github.ref == 'refs/heads/main'
+        if: steps.check.outputs.configured == 'true' && inputs.release_preview != true
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

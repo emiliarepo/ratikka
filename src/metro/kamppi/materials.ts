@@ -1,5 +1,5 @@
 import {Mesh,MeshBasicMaterial,type Group,type Texture} from 'three'
-import {Batch,paintPending,type Point} from '../stations/frame.js'
+import {Batch,type Point} from '../stations/frame.js'
 import {batchArtwork,terrazzoPainter} from '../stations/finishes.js'
 import {gekkoCove} from './east-fit.js'
 import {westBank,westOffset,westToe} from './west-fit.js'
@@ -244,7 +244,6 @@ export function hallMaterials(world:World,hall:Exclude<Surface,'island'>,incline
   })
   const {shadow,finish:contact}=contactShadows(world)
   const grid=stone&&batchArtwork(512,512,c=>{
-    paintPending(stone)
     c.fillStyle=hall==='west'?'#fdfdfa':'#56594f';c.fillRect(0,0,512,512)
     for(let i=0;i<512;i+=256)for(let j=0;j<512;j+=256){
       c.fillStyle='#faf9f7';c.fillRect(i+2,j+2,252,252)
