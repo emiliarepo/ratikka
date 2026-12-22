@@ -36,9 +36,10 @@ The gap between showing and dropping stops a small reversal from rebuilding ever
 
 - **Builders are generators.** Put a `yield` in long loops. `complete()` runs the same code at once, so both ways give the same shapes.
 - **One job runs at a time**, because the scratch arrays of an unfinished room stay alive between its steps.
-- **A room stays hidden until it is whole.** `src/view/prime.ts` first compiles its shaders for the passes in use, paints its signs and uploads its parts, about 700 kB a frame, by drawing them at no size.
+- **A room stays hidden until it is whole.** `src/view/prime.ts` first compiles its shaders for the passes in use, then paints and uploads one picture or shape after another, about 700 kB a frame, by drawing them at no size.
 - **When a ride gets there first**, the last picture stays up and the loading cover comes down until the room is ready. In the street the rest is built on the spot.
 - **`src/metro/approach.ts`** does the same shader work for stations that always exist, such as Tapiola.
+- **Underground, streets and far rooms that are not ready are left out of the picture**, because rock hides them. They get ready in the background.
 
 ## Shaders
 
