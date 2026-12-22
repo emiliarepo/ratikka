@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from compiler.crossings import grade  # noqa: E402
 from compiler.layout import ROCK, ROADSETTS, SETT  # noqa: E402
-from compiler.retaining import HALO, PAVED, build, straighten, trim, within  # noqa: E402
+from compiler.retaining import HALO, PAVED, build, clear_houses, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
@@ -88,14 +88,15 @@ class Stage:
         f = tile['factor']
         n = f*T+2
         paint = np.frombuffer(b64decode(tile['ground']), 'u1').reshape(n, n)[1+f//2:-1:f, 1+f//2:-1:f]
-        solid = [sh.Polygon(poly[0]).buffer(0) for b in tile['buildings'] for poly in b.get('rings') or ()
-                 if len(poly[0]) > 2]
+        houses = [(sh.Polygon(poly[0]).buffer(0), b['base']) for b in tile['buildings'] for poly in b.get('rings') or ()
+                  if len(poly[0]) > 2]
+        solid = [shape for shape, _ in houses]
         # Quays draw their own masonry.
         solid += [sh.LineString([(a[0], a[2]), (b[0], b[2])]).buffer(2.5) for _, _, a, b, *_ in tile.get('quays') or ()]
         # A stair is drawn on the ground it was fitted to.
         solid += [sh.LineString([s['axis'][:2], s['axis'][2:4]]).buffer(s['axis'][4]/2, cap_style='flat').buffer(STAIR)
                   for s in tile.get('steps') or ()]
-        return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid
+        return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid, houses
 
     def crossed(self, wall):
         """Points of a wall where a deck carries on from its top."""
@@ -110,7 +111,7 @@ class Stage:
         """Heights in metres, paint and the points that a wall may use, for a tile with a rim from its neighbours."""
         h = np.full((SIZE, SIZE), WET)
         paint = np.zeros(h.shape, 'u1')
-        solid, kept = [], []
+        solid, kept, houses = [], [], []
         for b in (-1, 0, 1):
             for a in (-1, 0, 1):
                 if (i+a, k+b) in self.keep:
@@ -125,6 +126,7 @@ class Stage:
                 x1, z1 = min(SIZE, x+T), min(SIZE, z+T)
                 paint[z0:z1, x0:x1] = found[1][z0-z:z1-z, x0-x:x1-x]
                 solid += found[2]
+                houses += found[3]
         x, z = i*T-HALO, k*T-HALO
         area = sh.box(x, z, x+SIZE, z+SIZE)
         def burn(shapes):
@@ -138,6 +140,13 @@ class Stage:
             if kept:
                 near &= ~burn(kept)
             h = trim(h/100, near, paint)*100
+        # The lowest floor wins, so the highest is burnt first.
+        houses = [q for q in sorted(houses, key=lambda q: -q[1]) if not q[0].is_empty and q[0].intersects(area)]
+        if houses:
+            floor = rasterize(houses, out_shape=h.shape, transform=Affine.translation(x-.5, z-.5), fill=np.inf,
+                              dtype='f4')
+            fresh = clear_houses(h/100, floor)*100
+            h = np.where(burn(kept), h, fresh) if kept else fresh
         solid += [*kept, *(self.rails.geometries[n] for n in self.rails.query(area, predicate='intersects'))]
         free = (h != WET) & ~(maximum_filter(paint == ROCK, 5))
         if solid:

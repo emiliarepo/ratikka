@@ -7,7 +7,7 @@ and the client draws one wall with a straight top in front of the face. A step i
 soil or rock is a bank or a cliff and stays as it was measured.
 """
 import numpy as np
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, grey_opening, maximum_filter, minimum_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_opening, maximum_filter, minimum_filter
 from scipy.spatial import cKDTree
 
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
@@ -15,6 +15,7 @@ from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING,
 
 PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE,
          STOP, TRAM)
+WET = -1.6    # Height of water
 FIN = 1.2     # Height of a fin beside a cutting that no ground would keep
 STEP = .5     # Metres between neighbours that make an edge
 TALL = 1.2    # A lower smear is a ramp or a kerb
@@ -26,6 +27,8 @@ GAP = .04     # Half the width of the finished face
 SOFT = 1.3    # Smoothing of the line, in metres
 SHORT = 4.    # A shorter piece is no wall
 MOUND = 20.   # Nor is a shorter ring
+STRIP = 1.6   # A ledge no wider than this between a house and a drop is part of the house
+INNER = 2.5   # Metres inside a house where its ground can show through a wall
 LEVEL = 3.    # Smoothing of the top along the wall, in metres
 LIP = .12     # Top above the ground it holds
 SUNK = .4     # Foot below the ground in front
@@ -166,6 +169,26 @@ def trim(h, near, paint):
     # The foot of a fin goes with it.
     fin = near & (maximum_filter(fin.astype('u1'), 5) > 0) & (h > level)
     return np.where(fin, level, h)
+
+
+def clear_houses(h, floor):
+    """Lower the ground that stands inside the walls of a house, and pokes out of them as teeth.
+
+    `floor` is the lowest floor of the house at each point, and infinite outside. Where a street runs along
+    the wall one level down, the ground behind the wall follows the street, and so does a narrow ledge before it."""
+    outside = np.isinf(floor) & (h > WET)
+    if outside.all() or not outside.any():
+        return h
+    h = h.copy()
+    out = distance_transform_edt(outside)
+    low = minimum_filter(np.where(outside, h, np.inf), 3)
+    wide = np.where(outside & (out > STRIP), h, -np.inf)
+    ledge = outside & (out <= STRIP) & (h-low > 2*STEP) & (maximum_filter(wide, 3) < h-STEP)
+    h[ledge] = low[ledge]
+    d, (z, x) = distance_transform_edt(~outside, return_indices=True)
+    level = h[z, x]
+    hidden = ~outside & (d <= INNER) & (h > WET) & (h-floor > .3) & (h-level > STEP)
+    return np.where(hidden, level, h)
 
 
 def build(h, paint, free):

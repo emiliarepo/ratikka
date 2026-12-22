@@ -6,7 +6,7 @@ import pytest
 import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD
-from compiler.retaining import FAR, HALO, LIP, STEP, SUNK, build, straighten, trim, turned, within
+from compiler.retaining import FAR, HALO, LIP, STEP, SUNK, build, clear_houses, straighten, trim, turned, within
 from scripts.retaining_walls import BACK, FRONT, PARAPET, RAILING, SIZE, encode, guards, outline
 
 z, x = np.mgrid[:64, :64].astype(float)
@@ -141,3 +141,27 @@ def test_a_fin_beside_a_cutting_goes_and_a_bank_stays():
     # A hill, a terrace and a gentle knoll are ground.
     for h in (22+6.*(np.hypot(x-30, z-30) < 6), 22+6.*(x > 30), 22+np.maximum(0, 1-np.hypot(x-30, z-30)/5)):
         assert np.abs(trim(h, near, grass)-h).max() < 1.2
+
+
+def test_ground_inside_a_house_follows_the_street_outside():
+    # A house stands on the edge of a terrace, 3 m above the street in the west.
+    h = np.full((30, 30), 8.)
+    h[:, 12:] = 11.
+    floor = np.full(h.shape, np.inf)
+    floor[5:25, 13:23] = 8.
+    out = clear_houses(h, floor)
+    # The ledge of one metre goes with the wall. The terrace beyond the house stays.
+    assert (out[8:22, 12:15] == 8).all() and (out[:, 24:] == 11).all()
+    assert (out[:3] == h[:3]).all() and (out[8:22, 17:] == 11).all()
+    # With its floor above the terrace, the house shows the ground below it.
+    assert (clear_houses(h, np.where(np.isinf(floor), floor, 12.))[8:22, 13:] == 11).all()
+
+
+def test_a_bank_and_a_walkway_beside_a_house_stay():
+    x = np.arange(30.)
+    floor = np.full((30, 30), np.inf)
+    floor[5:25, 15:25] = 5.
+    bank = np.tile(np.clip(x*.6, 0, 9), (30, 1))
+    assert np.array_equal(clear_houses(bank, floor)[:, :15], bank[:, :15])
+    walkway = np.where(np.tile(x, (30, 1)) < 11, 5., 8.)
+    assert np.array_equal(clear_houses(walkway, floor), walkway)
