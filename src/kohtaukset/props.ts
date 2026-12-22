@@ -35,12 +35,12 @@ export function bird(part:Part,{body,back,tip,beak,legs,size}:Plumage){
     box(tip,.235,0,.015,.1,.012,.08,0,-.25)
   })
   return (parent:Matrix4,x:number,y:number,z:number,yaw:number,flap:number,clock:number,pitch=0)=>{
-    const at=transform(parent,x,y,z,pitch,yaw,0,size,size,size)
+    const at=transform(transform(parent,x,y,z,0,yaw),0,0,0,pitch,0,0,size,size,size)
     trunk(at)
     for(const s of sides){
       const beat=flap*(.75*Math.sin(clock*22)+.15)
       if(flap>.02)wing(at,undefined,s*.045,.155,-.02,0,s<0?Math.PI:0,beat,Math.max(.4,flap),1,1)
-      else wing(at,undefined,s*.062,.14,.03,s<0?-1.4:1.4,s*-1.45,0,.55,1,.7)
+      else wing(transform(at,s*.064,.15,-.07,0,-1.5+s*.05),undefined,0,0,0,-s*1.2,0,-.1,.85,1,1)
     }
   }
 }
