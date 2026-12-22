@@ -154,4 +154,3 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
   }
   return api
 }
-export type Scenes=ReturnType<typeof createScenes>

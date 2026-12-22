@@ -1,7 +1,7 @@
 /** Report declarations and modules the game can't reach, resolved by the TypeScript checker.
  *
  *   node qa/unused.mjs             modules no page can load, then unused declarations elsewhere
- *   node qa/unused.mjs src/metro   limit the report to a folder
+ *   node qa/unused.mjs src/stations   limit the report to a folder
  *   node qa/unused.mjs --cut=src/a.ts,src/b.ts:name
  *                                  show what else goes if these modules or declarations go
  *   node qa/unused.mjs --json      full result, including which tools and tests use each item
