@@ -1,4 +1,4 @@
-import {requireNode} from '../ui/art.js'
+import {requireNode} from '../art.js'
 import {colour,painter,type Placed,type Square} from './draw.js'
 import {clamp,last,phase,pictures,sign,stations,steps,type Chart} from './trip.js'
 
@@ -226,7 +226,7 @@ async function start(){
       map.fill(await answer.json() as Square[],drawn=clock())
       wake()
     }).catch(()=>{/* The lines and the shore are enough to find the way. */})
-    void import('../ui/releases.js').then(({releases})=>{requireNode('version').textContent=releases[0].version})
+    void import('../releases.js').then(({releases})=>{requireNode('version').textContent=releases[0].version})
   })
 }
 

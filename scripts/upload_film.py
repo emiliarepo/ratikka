@@ -3,7 +3,7 @@
     .venv/bin/python scripts/upload_film.py trailer-3.mp4 trailer-3-phone.mp4
 
 Needs the R2 variables of sync_city_r2.py. A stored film is never replaced: a new cut gets a new number,
-which src/landing/index.ts then names.
+which src/ui/landing/index.ts then names.
 """
 import argparse
 from pathlib import Path

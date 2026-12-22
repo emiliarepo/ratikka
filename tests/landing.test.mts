@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
-import type {Chart} from '../web/landing/trip.js'
+import type {Chart} from '../web/ui/landing/trip.js'
 
-const {at,last,moment,pictures,sign,stations,steps,track}=await import('../web/landing/trip.js')
+const {at,last,moment,pictures,sign,stations,steps,track}=await import('../web/ui/landing/trip.js')
 const chart=JSON.parse(await readFile(new URL('../web/landing/map.json',import.meta.url),'utf8')) as Chart
 const tracks=chart.rides.map(track)
 

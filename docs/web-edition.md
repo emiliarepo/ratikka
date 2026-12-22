@@ -26,13 +26,13 @@ Players arrive at the front page `/` and the game is at `/play/`. In `web/` the 
 - **Nothing of the game loads before Play.** The page fetches its map, then the houses around the trip, and each picture one stop ahead.
 - The desktop apps ship without the front page and its news.
 
-The trip is in [`src/landing`](../src/landing/trip.ts). `trip.ts` holds the stops, the camera and the changes between lines, and `tests/landing.test.mts` follows it to the end and fails when anything jumps in sight. After a new city moves a line or a stop of the trip, redraw its map and commit the result:
+The trip is in [`src/ui/landing`](../src/ui/landing/trip.ts). `trip.ts` holds the stops, the camera and the changes between lines, and `tests/landing.test.mts` follows it to the end and fails when anything jumps in sight. After a new city moves a line or a stop of the trip, redraw its map and commit the result:
 
 ```sh
 .venv/bin/python scripts/landing_map.py web/city
 ```
 
-The page loads nothing of the trailer before somebody presses it. The film is too large for Pages and Git, so it lives in the same R2 bucket as the city, and `functions/film` serves it. Store a new cut under a new number with the same credentials as a [city](#prepare-a-complete-city-local-only), name it in `src/landing/index.ts`, and make `trailer.webp` and `trailer-small.webp` from a frame of it:
+The page loads nothing of the trailer before somebody presses it. The film is too large for Pages and Git, so it lives in the same R2 bucket as the city, and `functions/film` serves it. Store a new cut under a new number with the same credentials as a [city](#prepare-a-complete-city-local-only), name it in `src/ui/landing/index.ts`, and make `trailer.webp` and `trailer-small.webp` from a frame of it:
 
 ```sh
 .venv/bin/python scripts/upload_film.py trailer-3.mp4 trailer-3-phone.mp4
