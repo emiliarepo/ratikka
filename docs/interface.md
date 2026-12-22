@@ -38,7 +38,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 ## Choosing a line or a place
 
-Drive, Ride along, Explore on foot and the live map share one line list, built in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
+Drive, Ride along, Explore on foot and the live map share one line list, built in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
 
 The finder in `src/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
@@ -49,6 +49,7 @@ The finder in `src/finder` searches trams, stops and named places. It accepts na
 
 `src/kartta` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
 
+- **Whole network** draws exactly the rows of the line list, through `drawnLines` in [`src/kartta/network.ts`](../src/kartta/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
 - On phones the client streams the atlas and frees it when the map closes.
