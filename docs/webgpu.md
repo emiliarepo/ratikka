@@ -6,45 +6,158 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 
 | File | Holds |
 | --- | --- |
-| [display.ts](../src/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. |
-| [nodes.ts](../src/gpu/nodes.ts) | Uniforms of the whole picture. |
+| [display.ts](../src/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
+| [nodes.ts](../src/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. |
+| [lit.ts](../src/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
+| [drawn.ts](../src/view/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
+| [warm.ts](../src/view/warm.ts) | Builds the shaders of what the first picture shows. |
 | [direct.ts](../src/gpu/direct.ts) | Stands in for `src/optics` until its passes are ported. |
 | [unported.ts](../src/gpu/unported.ts) | The list of what still holds GLSL. |
-| [sky.ts](../src/view/sky.ts) | The first ported material, and the model to copy. |
 
 ## Port a material
 
-`sky.ts` was a `ShaderMaterial`. A line of its GLSL and the same line now:
+Pick the ported file closest to yours and copy its shape.
 
-```glsl
-col=mix(col,horizon,min(.91,mist*.93)*exp(-h*2.));
-```
+| Your material | Copy |
+| --- | --- |
+| Unlit, own colour | [kivitalo/display.ts](../src/kivitalo/display.ts), and [sky.ts](../src/view/sky.ts) for a former `ShaderMaterial` |
+| Lit, with its own paint and shine | [ura/index.ts](../src/ura/index.ts) |
+| Changes the finished light, such as glass or a glowing saloon | [tram/shader.ts](../src/tram/shader.ts) |
+| One texture for each tile or vehicle | [streetfront/index.ts](../src/streetfront/index.ts) and [flora/shader.ts](../src/flora/shader.ts) |
+| Codes in instance colours, or a moved instance | [kivitalo/display.ts](../src/kivitalo/display.ts) and [view/distant.ts](../src/view/distant.ts) |
+
+The rails show the usual case. Before, a hook replaced two chunks of Three's shader:
 
 ```ts
-col.assign(mix(col,horizon,min(.91,u.mist.mul(.93)).mul(exp(h.mul(-2)))))
+const material=porcelain(),weather=new T.Vector2()
+material.customProgramCacheKey=()=>'ura-1'
+material.onBeforeCompile=shader=>{
+  shader.uniforms.railWeather={value:weather}
+  shader.fragmentShader=profile+shader.fragmentShader
+    .replace('#include <color_fragment>','')
+    .replace('#include <normal_fragment_maps>',finish+'\nspecularStrength*=gloss;')
+}
 ```
 
-- Values in `sky.u` are nodes with a `.value`. The code that sets them stays as it was, and shaders use them directly.
-- End a node with `.toVar()` when it is used more than once or assigned to. Write branches with `If` and loops with `Loop` inside `Fn`.
-- Remove the GLSL when the port is done. The list of unported materials then gets shorter by itself.
+Now the paint is a node, and the shine is a shape that reads a value the paint has left behind:
 
-## Compare the pictures
-
-Keep the `web/` folder of a build of main, then run
-
-```sh
-.venv/bin/python -m qa.webgpu_views STAGE --before MAIN_WEB line12-cab line12-outside
+```ts
+const wet=number(),gloss=property('float','railGloss')
+const paint=Fn(()=>{
+  const ink=varying(attribute<'vec3'>('color','vec3')),colour=vec3(ink).toVar()
+  If(ink.b.lessThan(-1.5),()=>{gloss.assign(.02)})   // one branch of several
+  return colour
+})()
+const material=new GlossMaterial(light=>{light.directSpecular.mulAssign(gloss)})
+material.colorNode=paint
 ```
 
-The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. `--unported` prints the list, `--webgl` tests the fallback and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about and must stay at zero.
+| GLSL hook | TSL |
+| --- | --- |
+| `color_fragment`, `map_fragment` | `colorNode`. Its alpha counts too. |
+| `discard` | `maskNode`, true where the surface stays |
+| `begin_vertex` | `positionNode` |
+| `lights_fragment_end`, `opaque_fragment` | The shape of a material in `lit.ts`. `seen` changes the sum, as `outgoingLight` did. |
+| `totalEmissiveRadiance+=` after the lights | `light.directSpecular.addAssign` in a shape |
+| `uniform` for the whole picture | `number()` and its kin. They are `{value}` objects, so the code that sets them stays. |
+| `uniform` for one tile or vehicle | A field on a subclass of the material, read with `ownNumber` |
+| `texture2D(t,uv,bias)`, `textureLod`, `textureGrad`, `texelFetch` | `.bias()`, `.level()`, `.grad()`, `.load()` |
+| `flat varying` | `varying(x).setInterpolation('flat','first')` |
+
+Rules that keep it fast and small:
+
+- **Share the nodes.** Make them once at the top of the file and give the same objects to every material of a kind. Three then builds one shader. Nodes made for each tile cost a build for each tile.
+- End a node with `.toVar()` when it is used more than once or assigned to. Write branches with `If` and loops with `Loop` inside `Fn`. An early `return` becomes `If`/`Else`.
+- Only move the shader. Leave geometry, attributes and the code that sets values alone.
+- Remove the GLSL when the port is done, and tests that only look for GLSL text with it. The list of unported materials gets shorter by itself.
+
+## Check it
+
+Keep the `web/` folder of a build of main. STAGE is a folder with `city/` and a reviewed `release.json`. Run one browser at a time.
+
+| Check | Command |
+| --- | --- |
+| Compare pictures with main | `.venv/bin/python -m qa.webgpu_views STAGE --before MAIN_WEB line12-cab line12-outside` |
+| The same on the fallback | add `--webgl` |
+| Flicker on moving bodies | `.venv/bin/python -m qa.moving_flicker STAGE --settings high ultra` |
+| Line 12 both ways, then a crashed graphics process | `.venv/bin/python -m qa.webgpu_drive STAGE`, and again with `--webgl` |
+| Cost against main, in alternating runs | `.venv/bin/python -m qa.webgpu_cost STAGE --before MAIN_WEB` |
+
+The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. Add your own view to `VIEWS` when your material is not in one. `--unported` prints the list and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about and must stay at zero.
+
+Always check the fallback. It has traps of its own, and some give no more than an empty spot.
+
+A mean difference of about 2 of 255 is normal. Blending now happens in linear light and tone mapping at the end, so edges, haze and glass differ a little.
 
 ## Traps
 
-- **Three 16-bit or 8-bit values.** WebGPU has no such vertex format. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself.
+**Silent: nothing complains, but the picture is wrong**
+
+- **`material.onBeforeRender` is never called.** Three calls it for objects only. Use the object's, or `drawnPicture`.
+- **`toneMapped=false`** is ignored by all but `MeshBasicMaterial` and `SignMaterial` in `display.ts`.
+- **`vertexColors` multiplies after `colorNode`.** Read `attribute('color','vec3')` in the node and leave `vertexColors` off. Instance colours multiply too. Assign white to `instanceColor` in `positionNode` when they hold codes.
+- **Colour runs before light.** Pass a value on with `property('float','name')`.
+- **`instanceof MeshPhongMaterial`** is false for a node material. Code that groups materials by class then skips it. See `userData.panels` in [panels.ts](../src/view/panels.ts).
+- **`normalNode`** must build on `normalViewGeometry`. `normalView` would refer to itself.
+- **`smoothstep(a,b,x)` with a above b** has no defined result. Write `1-smoothstep(b,a,x)`.
+- **`customProgramCacheKey`** does not see a shape or a value baked into a class. `lit.ts` adds a number for the shape.
 - **Fog.** Three adds it even to a material with its own `fragmentNode`. Set `fog=false`.
-- **Depth.** The range is reversed: near is 1 and far is 0. A vertex node that places something at the far end must write 0. In the fallback it may be 1, so ask `renderer.reversedDepthBuffer`.
-- **Textures with depth** (`Data3DTexture`) get no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
-- **Several frames in one animation callback.** Three counts them as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()` for this. Code that calls `display.render` by itself must do so too.
-- **Shadow pass.** `shadowMap.render`, `customDepthMaterial` and global `clippingPlanes` are gone. Shadows go through the node in [shadows.ts](../src/view/shadows.ts), alpha in a shadow comes from the material's own nodes, and cuts need a `ClippingGroup`.
-- **Counters.** `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
-- **A lost device.** Three cannot recover. The game saves the journey and offers to reload.
+- **Dithering** is gone.
+
+**Shadows**
+
+- `shadowMap.render`, `customDepthMaterial` and global `clippingPlanes` are gone. Shadows go through the node in [shadows.ts](../src/view/shadows.ts), and cuts need a `ClippingGroup`.
+- The shadow uses the `positionNode`, `maskNode` and colour alpha of the material itself. `frame.material` is then the shadow's own material, so `nodes.ts` looks at the object instead.
+- Three paints the whole colour of a material into the shadow to learn its alpha. `Display` skips that without `alphaTest` or a mask.
+- After a change to a texture that all materials share, call `display.rebind()`. Three otherwise keeps the destroyed one: `Destroyed texture used in a submit`.
+
+**Buffers and textures**
+
+- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself.
+- At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
+- `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
+- A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
+- `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
+- Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
+
+**Fallback on WebGL 2**
+
+- It reads the image of every texture in every frame. `drawnPicture` paints during an upload only.
+- A shader that throws away every pixel fails with `missing fragment shader outputs`.
+- Three declares byte and short attributes as whole numbers but binds them as decimals. `Display` corrects this.
+
+**Frames**
+
+- Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
+- `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
+- Three cannot recover a lost device. The game saves the journey and offers to reload.
+
+## What is left
+
+Six packages that touch separate files, for six agents at once. Take a worktree from `webgpu` and open a pull request to it. Only package 1 edits `src/view/stage.ts` and `src/view/weather.ts`. A change to `src/gpu/` goes in a pull request of its own, since everybody uses it.
+
+| | Package | Files in `src/` | Notes |
+| --- | --- | --- | --- |
+| 1 | Light and weather | `optics/`, `rainlight/`, `surroundings/`, `view/showers.ts`, `view/weather.ts`, `gpu/direct.ts`, the mirror in `view/stage.ts` | The largest one. Order: lamps, wet streets, sea, glare, mirrored streets, vehicle glass. Decides how foliage tells lamp light where a leaf is. |
+| 2 | Openings and grass | `solid/`, `view/terrain.ts`, `view/land.ts`, `flora/blades.ts`, `metro/stations/index.ts`, `metro/aalto/`, new `gpu/openings.ts` | About 60 modules return `if(…)discard;` as text, and tests read it. Translate that small language into one mask in one file instead of editing them. Station clipping planes belong here too. Hands package 1 a node for holes in the sea. |
+| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` | Stations look right only once package 2 is in. |
+| 4 | Railway | `rata/airport.ts`, `rata/hall-light.ts`, `rata/puistola.ts`, `lahijuna/`, `pasilansilta/finish.ts`, `bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. |
+| 5 | Landmarks | the rest of `landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
+| 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
+
+Start 1 and 2 first if not all can run. Then 6, 4, 3 and 5.
+
+## What WebGPU makes possible
+
+The measured share comes from line 12 on 22 December 2026 on a busy M-series Mac, before the packages above. One draw costs 12 to 13 µs of script. A frame outside has about 570 draws and 8.6 ms of rendering. The gains are estimates until somebody measures them.
+
+| Idea | What it needs | First estimate |
+| --- | --- | --- |
+| Static tiles in one go: recorded bundles, then culling in a compute shader and indirect draws | Ground, houses, bridges, landmarks, wires, trees and platforms are about 260 of 570 draws. Merge their materials first. | 2 to 3 ms less script in each frame, and streets can be seen from further away |
+| Many real lamps, sorted into screen tiles | The lamp list of `optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
+| Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
+| Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
+| Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
+| Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
+
+Do bundles first, because they pay for the rest. Lamps come next, since dusk and wet streets gain most.
