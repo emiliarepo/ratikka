@@ -159,8 +159,10 @@ function opened(v:Vehicle,s:1|-1){
   const b=batch(),name=lookOf(v),upper=name==='deck'||name==='driving',face=panel(b,s,true),{shape}=looks[name]
   const y=upper?.61:shape[0][1]+.13,h=(upper?2.05:shape[3][1]-shape[0][1]-.15)-.06,w=upper?1.4:.95
   for(const z of v.doors){
-    face(1.616,z,y,w-.04,h,0xe9dfc8,STRIP)
-    face(1.62,z,y+h*.36,w*.44,h*.52,0x8d9aa0)
+    // Through the vestibule to the door on the other side.
+    face(1.616,z,y,w-.04,h,0x6d675c,STRIP)
+    face(1.618,z,y+.14,w*.56,h*.82,deep)
+    face(1.62,z,y+h*.42,w*.32,h*.4,0x2a373e)
     face(1.618,z,y,w-.04,.07,0xffca53)
     for(const d of upper?[-1,1]:[1]){
       const leaf=upper?w/2:w
