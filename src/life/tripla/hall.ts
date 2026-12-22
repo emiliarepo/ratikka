@@ -35,14 +35,17 @@ const STREET:readonly (readonly Spot[])[]=[
 ]
 const KIOSK={u:24.2,v:-104.05},PLACES=6
 /** People each second at the busiest hour, and how many a train of the timetable brings up. */
-const THROUGH=.24,KIOSKS=.062,ARRIVING=9,MOST=60
+const THROUGH=.5,KIOSKS=.062,ARRIVING=12,MOST=110
 const random=(id:number)=>seed(id)/4294967296
+/** Places on the four long benches, facing out to either side. */
+const SEATS=[10,38].flatMap(u=>[-82,-101].flatMap(v=>[-1,1].flatMap(face=>[-1.75,-.6,.6,1.75].map(d=>({u:u+d,v:v+face*.12,face})))))
 
 /** People who pass through the hall of Pasila between the street and the trains. */
 export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefined){
   const berths=ringBerths(paths).filter(b=>b.name==='Pasila')
   const open=new Set<string>(),coming:number[]=Array(STAIRS.length).fill(0)
   const people:Person[]=[],line:Person[]=[]
+  const sitting=SEATS.map((seat,i)=>({...seat,id:13_799_900+i,rank:.12+2.4*random(13_799_900+i),here:false}))
   let serial=0,through=0,kiosk=0,last=NaN,fresh=true
 
   const height=(u:number,v:number,{world}:Moment)=>{
@@ -56,12 +59,13 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   function hidden({u,v}:Spot,now:Moment){
     const {eye}=now,y=height(u,v,now)
     if(eye.y>29&&v<FOOT||eye.y<28&&y>30)return true
-    // From inside the hall the deck shows only through the two doors.
-    if(eye.v< -64&&v> -50){
-      const through=eye.u+(u-eye.u)*(-62-eye.v)/(v-eye.v)
-      if(DOORS.every(door=>Math.abs(through-door)>2.5))return true
-    }
+    if(eye.v< -64&&v> -60&&!throughDoor({u,v},eye))return true
     return Math.hypot(eye.u-u,eye.v-v)>120||!now.seen(u,v,y)
+  }
+  /** From inside the hall the deck shows only through the two doors. */
+  function throughDoor({u,v}:Spot,eye:Eye){
+    const at=eye.u+(u-eye.u)*(-62-eye.v)/(v-eye.v)
+    return DOORS.some(door=>Math.abs(at-door)<2.8)
   }
   function add(legs:Curve[],rests:Rest[],id:number){
     const p:Person={id,legs,rests,leg:0,along:0,speed:1.1+.45*random(id+1),until:0,yaw:legs[0].at(0).yaw,
@@ -179,7 +183,8 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
 
   function update(now:Moment){
     const {dt,clock,level,hour,trains,eye}=now
-    if(!(dt>=0&&dt<=1)||fresh||!(Math.abs(clock-last)<=2)){
+    const reset=!(dt>=0&&dt<=1)||fresh||!(Math.abs(clock-last)<=2)
+    if(reset){
       fill(now)
       open.clear()
       fresh=false
@@ -211,12 +216,12 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     }
     if(step_>0)for(let i=people.length-1;i>=0;i--)if(!step(people[i],now))people.splice(i,1)
 
-    function show(id:number,u:number,v:number,yaw:number,speed:number,looking=false){
+    function show(id:number,u:number,v:number,yaw:number,speed:number,looking=false,sits=false){
       const y=height(u,v,now),d=(eye.u-u)**2+(eye.v-v)**2
-      // Floors hide each other, except along the stairs.
-      if(d>120**2||eye.y<28&&y>30.5&&v>HEAD+4||eye.y>29&&v<FOOT-3||!now.seen(u,v,y))return
+      // Floors hide each other, except along the stairs, and so do the walls between the hall and the deck.
+      if(eye.v< -64&&v> -60&&!throughDoor({u,v},eye)||d>120**2||eye.y<28&&y>30.5&&v>HEAD+4||eye.y>29&&v<FOOT-3||!now.seen(u,v,y))return
       const {x,z}=now.world(u,v)
-      now.out.push({id,x,y,z,yaw:yaw+now.yaw,speed,d,pose:speed?'walk':'wait',...(looking?{look:[0,.32] as const}:{})})
+      now.out.push({id,x,y,z,yaw:yaw+now.yaw,speed,d,pose:sits?'sit':speed?'walk':'wait',...(looking?{look:[0,.32] as const}:{})})
     }
     for(const p of people){
       if(p.slot>=0&&p.leg===0&&p.along>=p.legs[0].length){
@@ -226,6 +231,10 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       }
       const at=p.legs[p.leg].at(p.along),cos=Math.cos(at.yaw),sin=Math.sin(at.yaw)
       show(p.id,at.u+cos*p.aside,at.v-sin*p.aside,p.yaw,p.moving?p.speed:0,p.looking)
+    }
+    for(const p of sitting){
+      if(p.here!==p.rank<level&&(reset||hidden(p,now)))p.here=!p.here
+      if(p.here)show(p.id,p.u,p.v,p.face>0?Math.PI:0,0,false,true)
     }
     // Somebody sells the coffee.
     if(serves)show(13_799_999,24.2,-105.75,Math.PI,0)
