@@ -82,7 +82,14 @@ export function createShadows(renderer:T.WebGLRenderer,sun:T.DirectionalLight){
     live.map=depthMap(size,'Sun shadows')
     due=true
   }
+  // Shadow maps stay as they are when the city is drawn with reversed depth.
   map.render=function(lights,scene,camera){
+    const {depth}=renderer.state.buffers,back=depth.getReversed()
+    if(back)depth.setReversed(false)
+    try{draw(lights,scene,camera)}
+    finally{if(back)depth.setReversed(true)}
+  }
+  const draw:typeof render=(lights,scene,camera)=>{
     if(!lights.includes(sun)||!map.enabled||!map.autoUpdate&&!map.needsUpdate)return render.call(map,lights,scene,camera)
     const {autoUpdate}=map,{clear}=renderer,roots=[...moving].filter(shown)
     map.autoUpdate=true

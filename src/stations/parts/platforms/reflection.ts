@@ -2,6 +2,7 @@ import {BEGIN,works,type Steps} from '../../../core/works.js'
 import {waiting} from '../../../render/prime.js'
 import {AmbientLight,Color,Group,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,Plane,
   PerspectiveCamera,Quaternion,Scene,Vector3,WebGLRenderTarget,type Object3D,type Texture,type WebGLRenderer} from 'three'
+import {cityDepth,reversed} from '../../../render/depth.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
 import {stationFrame,type Station} from './frame.js'
 import {exactCompiledIsland,type createStations} from './index.js'
@@ -32,8 +33,9 @@ const stone=`
   }
 `
 
-export function platformReflections(camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>){
-  const target=new WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter})
+export function platformReflections(renderer:WebGLRenderer,camera:PerspectiveCamera,stations:readonly Station[],models:ReturnType<typeof createStations>){
+  const target=new WebGLRenderTarget(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter,
+    ...(reversed(renderer)&&{depthTexture:cityDepth(renderer)})})
   const image={value:null as Texture|null},clip={value:new Matrix4()},gloss={value:0},height={value:0}
   const eye=new PerspectiveCamera(),pass=new Scene(),ambient=new AmbientLight(0xfff7f1,3.3)
   pass.background=new Color(0x413b39)

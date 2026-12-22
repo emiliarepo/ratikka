@@ -1,3 +1,4 @@
+import {frustumOf} from '../../render/depth.js'
 import type {Camera} from 'three'
 import type {StreetPerson,StreetVehicle} from '../people/index.js'
 
@@ -10,7 +11,7 @@ interface DeckGround {
   pasila?:{surface(x:number,z:number,y:number):DeckHit|null|undefined}
 }
 interface Frame {
-  dt:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>;
+  dt:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>;
   trams?:readonly Tram[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
 }
@@ -177,7 +178,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
   return {update({dt,camera,trams=[],walker,people:out,cars:vehicles}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2)return
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     for(let t=dt>0&&dt<=1?dt:0;t>0;t-=1/15)step(Math.min(t,1/15),trams,walker)
     function emit(a:Pedestrian|DeckCar,u:number,v:number,yaw:number,car:boolean){
       const {x,z}=world(u,v),d=(focus.x-x)**2+(focus.z-z)**2

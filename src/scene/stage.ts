@@ -1,4 +1,5 @@
 import {packStationLighting} from '../render/packed.js'
+import {canReverse,reverseEye} from '../render/depth.js'
 import {nearbyStations,updateVisibleOnly} from './nearby.js'
 import {queueMobileStartup} from '../render/mobile-startup.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
@@ -159,8 +160,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
+  const back=!mobileBoot&&canReverse()
+  reverseEye(camera,back).updateProjectionMatrix()
   const makeDisplay=()=>{
-    const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
+    // Reversed depth never draws the city on the canvas itself, which then needs no samples.
+    const display=new T.WebGLRenderer({canvas,antialias:!back,reversedDepthBuffer:back,logarithmicDepthBuffer:!back,powerPreference:'high-performance',alpha:false})
     display.info.autoReset=false
     display.toneMapping=T.NeutralToneMapping
     display.shadowMap.enabled=true
