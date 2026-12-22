@@ -1,5 +1,7 @@
 /** Work cut into steps short enough for a frame. A step yields 'wait' when only time or another frame can help. */
 export type Steps<T=void>=Generator<'wait'|void,T,void>
+/** Steps that never wait. */
+export type Work<T=void>=Generator<undefined,T,void>
 
 /** Do all of it now. Only for steps that never wait. */
 export function complete<T>(steps:Steps<T>):T{

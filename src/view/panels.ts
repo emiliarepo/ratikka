@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {complete,type Steps} from './works.js'
+import {complete,type Work} from './works.js'
 
 interface Channels {
   p:number[]
@@ -51,7 +51,7 @@ export function paintedGeometry(source:Channels,offsets:number[],material:T.Mate
   return complete(paintedSteps(source,offsets,material))
 }
 
-export function* paintedSteps(source:Channels,offsets:number[],material:T.Material|T.Material[]):Steps<T.BufferGeometry>{
+export function* paintedSteps(source:Channels,offsets:number[],material:T.Material|T.Material[]):Work<T.BufferGeometry>{
   let geometry=Array.isArray(material)?undefined:yield* panelSteps(source,offsets,material)
   yield
   if(!geometry){
@@ -72,7 +72,7 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
 }
 
 /** The same, a few thousand panels at a time. */
-export function* panelSteps(source:Channels|StationChannels,offsets:number[]|number,material:T.Material):Steps<T.BufferGeometry|undefined>{
+export function* panelSteps(source:Channels|StationChannels,offsets:number[]|number,material:T.Material):Work<T.BufferGeometry|undefined>{
   const panelCount=typeof offsets==='number'?offsets:offsets.length
   if(!panelCount||!panelMaterial(material,!!source.surface))return
   const {p,c,i,surface,project}=source
