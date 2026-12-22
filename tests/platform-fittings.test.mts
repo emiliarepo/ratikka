@@ -13,7 +13,7 @@ const context=new Proxy({},{get:()=>()=>undefined,set:()=>true})
 Object.assign(globalThis,{document:{createElement:()=>({getContext:()=>context})}})
 
 // A straight track beside a platform from r 1.8 to 10.8, 200 m long.
-const berth:Berth={key:'I-0',keys:['I-0'],index:3,line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,to:['Lentoasema','Flygplatsen'],
+const berth:Berth={key:'I-0',keys:['I-0'],index:3,line:'I',name:'Malmi',sv:'Malm',track:'3',stop:0,side:1,calls:[{key:'I-0',index:3,line:'I',to:['Lentoasema','Flygplatsen']}],
   at:s=>({x:0,y:0,z:-s,tx:0,tz:-1})}
 const deck=(x:number,z:number)=>x>=1.8&&x<=10.8&&Math.abs(z)<100?{y:.55,blocked:false,kind:'platform'}:null
 function box(root:Group,x:number,y:number,z:number,w:number,h:number,d:number){
@@ -98,11 +98,11 @@ test('the hands follow the clock',()=>{
 })
 
 test('boards show the timetable, a delay and a cancelled train',()=>{
-  const asked:unknown[]=[],row={scheduled:45240,departure:45250}
+  const asked:unknown[]=[],row={scheduled:45240,departure:45250,run:{trip:{}}}
   const next=(...at:unknown[])=>{asked.push(at);return [row]}
   const source=timetabled({next} as unknown as Parameters<typeof timetabled>[0]),[train]=source(berth,45000)
-  assert.deepEqual(asked,[['I-0',3,45000,1]])
-  assert.deepEqual(train,{line:'I',to:berth.to,scheduled:45240,expected:45250,track:'3',cancelled:false})
+  assert.deepEqual(asked,[['I-0',3,45000,1,undefined]])
+  assert.deepEqual(train,{line:'I',to:berth.calls[0].to,scheduled:45240,expected:45250,track:'3',cancelled:false})
   assert.deepEqual(status(train),{time:'12:34',struck:false,notes:[]})
   assert.deepEqual(status({...train,expected:45600}),{time:'12:34',struck:true,notes:['12:40']})
   assert.deepEqual(status({...train,cancelled:true}).notes,['Peruttu','Inställt'])

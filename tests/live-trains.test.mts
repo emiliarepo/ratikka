@@ -14,8 +14,8 @@ const stop=(station:string,minutes:number,track='1',more={})=>['ARRIVAL','DEPART
 const loop=(line:string,start:number,more={},pasila={})=>({trainNumber:8892,trainType:'HL',commuterLineID:line,cancelled:false,...more,
   timeTableRows:[...stop('HKI',start).slice(1),...stop('PSL',start+5,'2',pasila),...stop('LEN',start+30),...stop('PSL',start+55,'10'),...stop('HKI',start+60).slice(0,1)]})
 const berth=(end:string,line='I'):Berth=>({key:line+'-0',keys:[line+'-0'],index:1,line,name:'Pasila',sv:'Böle',track:'9',stop:0,side:1,
-  to:[end,end],at:()=>({x:0,y:0,z:0,tx:1,tz:0})})
-const stored:Departures=({line,to,track},at)=>[{line,to,track,scheduled:at,expected:at,cancelled:false}]
+  calls:[{key:line+'-0',index:1,line,to:[end,end]}],at:()=>({x:0,y:0,z:0,tx:1,tz:0})})
+const stored:Departures=({calls:[{line,to}],track},at)=>[{line,to,track,scheduled:at,expected:at,cancelled:false}]
 const answer=(value:unknown,status=200)=>()=>Promise.resolve(new Response(JSON.stringify(value),{status}))
 
 test('a loop train leaves a station twice, each time for another place',()=>{
@@ -66,6 +66,19 @@ test('the stored timetable fills the rows after the last train we know',async()=
   source.at('PSL',clock)
   await new Promise(done=>setTimeout(done,5))
   assert.deepEqual(boards(berth('Lentoasema'),clock,2).map(d=>[d.track,d.scheduled-clock]),[['2',12*60],['9',AHEAD]])
+})
+
+test('a sign for a whole track shows long-distance trains from it, and no others',async()=>{
+  const far={trainNumber:47,trainType:'IC',commuterLineID:'',cancelled:false,
+    timeTableRows:[...stop('HKI',4,'8').slice(1),...stop('OL',400).slice(0,1)]}
+  const unknown={...far,trainNumber:99,timeTableRows:[...stop('HKI',3,'8').slice(1),...stop('XX',400).slice(0,1)]}
+  const source=new LiveTrains(answer([far,unknown,loop('I',7)]),()=>now)
+  const boards=liveDepartures(source,()=>[],new Map([['IC 47',['Oulu','Uleåborg']]]))
+  source.at('HKI',clock)
+  await new Promise(done=>setTimeout(done,5))
+  const platform={name:'Helsinki',track:'8',calls:[{key:'N-0',index:0,line:'IC',to:['Rovaniemi','Rovaniemi']}],whole:true} as const
+  assert.deepEqual(boards(platform,clock,3).map(d=>[d.line,d.to[0],d.track,d.scheduled-clock]),[['IC 47','Oulu','8',240]])
+  assert.deepEqual(boards({...platform,track:'1'},clock,3).map(d=>[d.line,d.to[0]]),[['I','Lentoasema']])
 })
 
 test('it asks rarely, sends nothing personal and falls back quietly',async()=>{

@@ -4,6 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4} from 'three'
 import {createExchange,crossing} from '../web/life/metro-exchange/index.js'
+import {metroPeople} from '../web/life/metro-crowd/bodies.js'
 import {createMetroTrain} from '../web/vehicles/m300/index.js'
 import {readMetro} from '../web/travel/metro/data.js'
 import {doorSeconds,metroService} from '../web/travel/metro/service.js'
@@ -30,7 +31,7 @@ test('waiting passengers walk to the stopping train’s actual middle doors',{sk
   const {service}=geometry([]),route=service.routes[0],stop=route.stops[1],eye=route.pose(stop.s)
   for(const stock of ['M100','M200','M300'] as const){
     const run=route.runs.find(r=>r.stock===stock)!
-    const model=createMetroTrain({stock}),cast=createExchange(service,'light',2)
+    const model=createMetroTrain({stock}),cast=createExchange(service,'light',2,metroPeople())
     t.after(()=>{model.dispose();cast.dispose()})
     const mesh=cast.group.children[2]
     assert.ok(mesh instanceof InstancedMesh)
@@ -55,7 +56,7 @@ test('waiting passengers walk to the stopping train’s actual middle doors',{sk
 
 test('The M2 unloads at Tapiola before turning empty and accepting new passengers on track 1',{skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
-  const cast=createExchange(service,'high',2),model=createMetroTrain()
+  const cast=createExchange(service,'high',2,metroPeople()),model=createMetroTrain()
   const mesh=cast.group.children[2],matrix=new Matrix4()
   function aboard(time:number){
     assert(mesh instanceof InstancedMesh)
@@ -89,7 +90,7 @@ for(const folder of ['metro-five','metro','metro-daylight']){
     for(const direction of [0,1] as const){
       const j=new MetroJourney(service,[])
       j.start({mode:'ride',index:1,direction,time:0})
-      const cast=createExchange(service,'high',12)
+      const cast=createExchange(service,'high',12,metroPeople())
       const route=j.route,eye=route.pose(route.stops[1].s)
       const opposite=service.routes[1-direction],i=route.stops.length-2
       const other=opposite.sample(opposite.runs[0],opposite.runs[0].calls[i].depart-7,0)
@@ -146,7 +147,7 @@ for(const folder of ['metro-five','metro','metro-daylight']){
     model.update(route,frame.s,1,'left')
     const eye=model.door(1,'left'),mat=new Matrix4()
     for(const hz of [15,60])for(const close of [.6,1,1.35,1.6,1.9,2.4,3.8,4.35,4.7,5.1,5.8]){
-      const cast=createExchange(service,'light',12)
+      const cast=createExchange(service,'light',12,metroPeople())
       const mesh=cast.group.children[2]
       assert.ok(mesh instanceof InstancedMesh)
       for(let k=0;k<=(close+2)*hz;k++){
@@ -176,7 +177,7 @@ test('Kalasatama exchanges cross all four right sills in both directions',{skip:
   for(const route of service.routes)for(const hz of [15,60]){
     const index=route.stations.findIndex(s=>s.id==='1000107')
     const run=route.runs[0],start=run.calls[index].arrive
-    const cast=createExchange(service,'high',12),mesh=cast.group.children[2]
+    const cast=createExchange(service,'high',12,metroPeople()),mesh=cast.group.children[2]
     assert.ok(mesh instanceof InstancedMesh)
     const eye=route.pose(route.stops[index].s)
     const crossed=new Set<number>(),a=mesh.instanceMatrix.array

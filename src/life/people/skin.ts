@@ -5,9 +5,10 @@ import {boneCount,UNIT,type Form} from './body/clay.js'
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
  * This file has all the shader code of people. */
 
-/** Texels of one person: place, turn, and three rows for each bone. */
+/** Texels of one person: place, turn and lamps, and three rows for each bone. */
 const ROW=2+3*boneCount
-const pose=`uniform highp sampler2D peoplePose;
+const pose=`varying float personLamps;
+uniform highp sampler2D peoplePose;
 attribute vec4 skin;
 vec4 personTexel(int i){return texelFetch(peoplePose,ivec2(i,int(skin.w)),0);}
 void personBones(out vec4 a,out vec4 b,out vec4 c){
@@ -36,7 +37,7 @@ function posed(shader:Shader,texture:{value:T.Texture}){
   shader.vertexShader=pose+shader.vertexShader
     .replace('#include <beginnormal_vertex>','vec3 objectNormal=personNormal(normal);')
     .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=personPlace(position);')
-    .replace('#include <color_vertex>','vColor=color*color;')
+    .replace('#include <color_vertex>','vColor=color*color;\npersonLamps=personTexel(1).z;')
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
@@ -132,11 +133,11 @@ export class Skins {
     this.material.onBeforeCompile=shader=>{
       posed(shader,this.texture)
       // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance *= diffuseColor.rgb;')
+      shader.fragmentShader='varying float personLamps;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance = (totalEmissiveRadiance+personLamps)*diffuseColor.rgb;')
     }
-    this.material.customProgramCacheKey=()=>'people-1'
+    this.material.customProgramCacheKey=()=>'people-2'
     this.depth.onBeforeCompile=shader=>posed(shader,this.texture)
-    this.depth.customProgramCacheKey=()=>'people-depth-1'
+    this.depth.customProgramCacheKey=()=>'people-depth-2'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.depth,this.texture)
       page.mesh.castShadow=this.shadows
@@ -156,10 +157,10 @@ export class Skins {
     this.texture.value=new T.DataTexture(next,ROW,this.rows,T.RGBAFormat,T.FloatType)
     old.dispose()
   }
-  place(row:number,x:number,y:number,z:number,yaw:number){
+  place(row:number,x:number,y:number,z:number,yaw:number,lamps:number){
     const o=row*ROW*4,{data}=this
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=1
-    data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw)
+    data[o+4]=Math.cos(yaw);data[o+5]=Math.sin(yaw);data[o+6]=lamps
   }
   shift(row:number,[x,y,z,c,s]:readonly number[]){
     const o=row*ROW*4,{data}=this,cos=data[o+4],sin=data[o+5]
