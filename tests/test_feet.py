@@ -80,3 +80,11 @@ def test_a_base_faces_the_same_way_as_its_wall():
         return {tuple(row) for row in (n/np.linalg.norm(n, axis=1)[:, None]).round(3)+0.}
     walls = house(*BOX, 1100)
     assert outward(feet.build(walls, H, np.zeros(2), PLAN)) == outward(walls)
+
+
+def test_a_second_run_finds_nothing_more():
+    walls = house(*BOX, 1100)
+    walls[walls[:, :, 1] == 1100] += (0, 1, 0)
+    walls[(walls[:, :, 1] == 1101) & (walls[:, :, 0] == 2000)] -= (0, 1, 0)
+    first = feet.build(walls, H, np.zeros(2), PLAN)
+    assert feet.build(np.concatenate((walls, first)), H, np.zeros(2), PLAN) is None

@@ -7,7 +7,7 @@ people walk or trains run below a house stays open.
 import numpy as np
 import shapely as sh
 
-from .perustus import panels, trace, triangle_height
+from .perustus import trace, triangle_height
 
 LOW = 30      # Centimetres above the lowest wall that still belong to the ground floor
 GAP = 5       # A smaller gap hides in the grass
@@ -15,11 +15,12 @@ STEP = 60     # A gap this small below a path is a doorstep
 WALK = 190    # Room to walk below a house
 ARCH = 150    # Higher than this, the lower edge of an upper wall is an arch or a bay
 WET = 35      # Ground this low is water
+BURIED = 8    # The new face ends this far below the ground
 INSIDE = 3.   # Metres of a path within a house that make it a passage
 
 
 def hanging(tri):
-    """Lower edges of the walls, as (edges in plan, lower height of each). `tri` holds whole centimetres."""
+    """Lower edges of the walls, as (edges in plan, heights of their ends). `tri` holds whole centimetres."""
     n = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]).astype(float)
     upright = np.abs(n[:, 1]) <= .08*np.linalg.norm(n, axis=1)
     below, above = {}, set()
@@ -36,9 +37,9 @@ def hanging(tri):
                 above.add(key)
     rows = [v for key, v in below.items() if key not in above]
     if not rows:
-        return np.empty((0, 2, 2), int), np.empty(0, int)
+        return np.empty((0, 2, 2), int), np.empty((0, 2), int)
     rows = np.array(rows)
-    return rows[:, :, [0, 2]], rows[:, :, 1].min(axis=1)
+    return rows[:, :, [0, 2]], rows[:, :, 1]
 
 
 def elevation(h, points):
@@ -52,15 +53,24 @@ def elevation(h, points):
     return out
 
 
+def faces(edges, ends, bottom):
+    """Two triangles from each edge down to its own level bottom."""
+    top = np.insert(edges, 1, ends, axis=2)
+    low = np.insert(edges, 1, bottom[:, None], axis=2)
+    corners = np.stack((top[:, 0], top[:, 1], low[:, 1], low[:, 0]), axis=1)
+    return corners[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3)
+
+
 def build(tri, h, origin, footprint, ways=(), floor=0):
     """New faces for one house, or None.
 
     `h` is the ground in centimetres, `origin` the place of its first point, `footprint` the house and `ways`
     the paths and tracks near it, all in the metres of `tri`. `floor` is the recorded height of the ground floor
     in centimetres: part of a house can go deeper."""
-    edges, base = hanging(tri)
+    edges, ends = hanging(tri)
     if not len(edges):
         return None
+    base = ends.min(axis=1)
     points, owner = trace(edges*.01-origin)
     ground = elevation(h, points)
     low = np.full(len(edges), np.inf)
@@ -78,4 +88,4 @@ def build(tri, h, origin, footprint, ways=(), floor=0):
         take &= ~(crossed & (gap > STEP))
     if not take.any():
         return None
-    return np.concatenate([panels(edges[n:n+1], int(base[n]), gap[n:n+1]) for n in np.flatnonzero(take)])
+    return faces(edges[take], ends[take], np.floor(low[take]).astype(int)-BURIED)
