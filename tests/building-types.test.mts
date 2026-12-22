@@ -272,3 +272,29 @@ test('surveyed shells without a mapped use draw windows by the size of their roo
   assert.ok(styles(50).includes(15))
   assert.ok(styles(6).every(style=>style<=0))
 })
+
+test('a low house with many wings has windows under its low eaves too',()=>{
+  const ring:Ring=[[-600,-530],[-500,-530],[-500,-760],[-130,-760],[-130,-530],[460,-530],[460,-730],[860,-730],[860,-530],[920,-530],
+    [920,-370],[1040,-370],[1040,-490],[2010,-490],[2010,-40],[2110,440],[1810,440],[1810,670],[1060,670],[1060,120],[920,120],
+    [920,360],[540,360],[540,520],[-250,520],[-250,360],[-590,360]]
+  const h=new Int16Array(193*193)
+  let walls=0,blank=0,pitched=0
+  for(let seed=1;seed<40;seed++){
+    const b={...house(prism(ring,-160,635),seed),kind:'apartment',floors:null,top:6.35,mesh:false,rings:[[metres(ring)]]}
+    if(!dress(b,0,0)?.roof)continue
+    pitched++
+    const mesh=buildingKit({}).build({x:-96,z:-96,h,buildings:[b]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:t,fieldInfo:f}=mesh.geometry.attributes,data=openingData(mesh.geometry),seen=new Set<number>()
+    assert.ok(data)
+    for(let v=0;v<t.count;v++){
+      const start=Math.floor(Math.abs(t.getW(v))/4),cells=f.getW(v)*f.getZ(v)
+      if(t.getX(v)<0||!start||seen.has(start))continue
+      seen.add(start);walls++
+      if(!Array.from({length:cells},(_,i)=>data[(start+i)*4]).some(Boolean))blank++
+    }
+    mesh.userData.dispose()
+  }
+  assert.ok(pitched>5)
+  assert.ok(blank<walls*.2,`${blank} of ${walls} walls are blank`)
+})

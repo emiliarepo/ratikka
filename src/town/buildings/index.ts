@@ -982,7 +982,14 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       const jamb=Math.max(shop?.493:balcony?.46:0,Math.max(width,plainWidth)+(trim?.075:.04))*pitch
       const left=center-jamb,right=center+jamb
       const bottom=y+(entry?0:(line?sill:Math.min(sill,plainSill))-(trim?.085:.03))*step
-      const lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+(trim?.1:.045))*step
+      const above=trim?.1:.045
+      let lintel=y+Math.max(shop?.97:0,Math.max(head,plainHead)+above)*step
+      // Low eaves over a wing leave less wall than a storey. Homes have lower windows there.
+      if(line&&!entry&&(b.type==='house'||b.type==='row')&&!fits(left,right,bottom,lintel))
+        for(let lower=head-.06;(lower-sill)*step>.6;lower-=.06)if(fits(left,right,bottom,y+(lower+above)*step)){
+          head=lower;lintel=y+(lower+above)*step
+          break
+        }
       if(!fits(left,right,bottom,lintel)){
         // Keep the grid and try a single smaller sash under a rake or beside a cut.
         const radius=(.225+(trim?.075:.04))*pitch
