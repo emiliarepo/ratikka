@@ -62,13 +62,16 @@ type Solid=(c:Color,x:number,y:number,z:number,w:number,h:number,d:number,...rot
 type Add=(g:THREE.BufferGeometry,c?:Color,...pose:Pose)=>THREE.BufferGeometry
 export function shape(build:Builder) {
   const parts:THREE.BufferGeometry[]=[]
-  function add(g:THREE.BufferGeometry,c:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
+  // Without a colour, a coloured geometry keeps its own.
+  function add(g:THREE.BufferGeometry,c?:Color,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     if(!g.index) throw new Error('Expected indexed geometry')
     g.deleteAttribute('uv')
     g.applyMatrix4(transform(null,x,y,z,rx,ry,rz))
-    const color=new THREE.Color(c), rgb=new Float32Array(g.attributes.position.count*3)
-    for(let i=0;i<rgb.length;i+=3) color.toArray(rgb,i)
-    g.setAttribute('color',new THREE.BufferAttribute(rgb,3))
+    if(c!==undefined||!g.hasAttribute('color')){
+      const color=new THREE.Color(c??white), rgb=new Float32Array(g.attributes.position.count*3)
+      for(let i=0;i<rgb.length;i+=3) color.toArray(rgb,i)
+      g.setAttribute('color',new THREE.BufferAttribute(rgb,3))
+    }
     parts.push(g)
     return g
   }
