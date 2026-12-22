@@ -9,7 +9,8 @@ class PlainMaterial extends MeshBasicNodeMaterial {
   override setup(builder:NodeBuilder){
     const plain:unknown=this.userData.plain
     if(plain instanceof Color)this.colorNode=color(plain)
-    else this.maskNode=float(0).greaterThan(1)
+    // One point instead of an empty mask: drivers reject a shader that draws nothing.
+    else this.vertexNode=vec4(0,0,0,1)
     super.setup(builder)
   }
 }
@@ -135,5 +136,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
   return display
 }
 
-/** GLSL is left behind in these: a hook is ignored and the plain material drawn. */
+/** GLSL is left behind in these: a hook is ignored and the plain material drawn.
+ * The renderer calls `onBeforeRender` of objects only, never of materials. */
 export const holdsGLSL=(material:Material)=>material.type==='ShaderMaterial'||Object.hasOwn(material,'onBeforeCompile')
+  ||Object.hasOwn(material,'onBeforeRender')
