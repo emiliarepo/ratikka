@@ -12,9 +12,11 @@
 
 - **Make big roads and rock look right.** The owner reported wobbly roads, highways drawn like neighbourhood streets and rock faces drawn as coarse blobs.
 
-- **Release 2.3.0** once the new terrain is in.
+- **Release 2.3.0** once the second new city is in, with street lamps, bridge decks and the remaining shores.
 
-- **Bake the outer Metro terrain.** The client fixes for the 14 outer stations are merged. The next city still has to smooth the banks, meet the entrance foundations and restore missing road bridge decks, about 600 across the region. Show the owner before and after pictures and get approval before uploading. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) first.
+- **Refresh the README with 2.3.0.** Replace the header postcard with just the wordmark. Put a few pictures from the game lower down, taken on the new city, and bring every fact up to date.
+
+- **Bake the second outer terrain city.** The first, with smooth ground around the 14 outer stations, is [live](progress.md). The next one adds bridge decks, shores, station banks, land cover, street lamps and packed roads. Recheck [Finnoo](issues.md#finnoo-street-access-and-river-crossing) on it. Publish when every check passes.
 
 - Lower memory during real journeys on Mac and phones. Measure whole-process memory on hardware and reduce the time spent compressing local scenery at launch.
 
