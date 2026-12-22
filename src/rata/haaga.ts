@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import {boardMaterial} from './platform-boards.js'
 import {Mesh,PlaneGeometry,type Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
@@ -263,23 +264,20 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
       for(const side of [-1,1])sign(p,.31+side*.12,2.72,s,side,side<0?'4   Huopalahti · Hoplax':'3   Huopalahti · Hoplax')
     }
   }
-  function cut(x?:number,z?:number,size=0){
-    if(ids.has('w30727334')&&ids.has('w30727336')&&x!==undefined&&z!==undefined&&
-      x<= -4720&&x+size>= -4815&&z<= -8970&&z+size>= -9120){
-      return `{vec2 d=worldPos.xz-vec2(-4689.79,-8878.56),a=vec2(-.432,${rock.tz.toFixed(7)});
-        float s=dot(d,a),r=abs(dot(d,vec2(-a.y,a.x)));
-        if(s>117.0&&s<225.0&&r>5.85&&r<8.72&&worldPos.y<28.0)discard;}`
+  const cuts:Cut[]=[]
+  if(ids.has('w30727334')&&ids.has('w30727336'))
+    for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
+  if(junction){
+    // The ramp bends where it leaves the underpass.
+    for(const [a,b,left,right] of [[-149,-132,32,28.8125],[-164,-149,38,32]] as const){
+      const [x,,z]=xyz(hoplax,left,0,a),[u,,v]=xyz(hoplax,right,0,b),length=Math.hypot(u-x,v-z)
+      const p={...hoplax,x,z,tx:(u-x)/length,tz:(v-z)/length},half=1.65*(b-a)/length
+      cuts.push({p,s:[0,length],r:[-half,half]})
     }
-    if(!junction||x!==undefined&&z!==undefined&&(x> -2795||x+size< -3110||z> -5320||z+size< -5565))return ''
-    return `{vec2 d=worldPos.xz-vec2(-2965.52,-5436.17),a=vec2(-.812,${hoplax.tz.toFixed(7)});
-      float s=dot(d,a),r=dot(d,vec2(-a.y,a.x));
-      float ramp=s< -149.0?32.0-.4*(s+149.0):29.0-.1875*(s+133.0);
-      if((abs(r-ramp)<1.65&&s> -164.0&&s< -132.0)||(r>28.8&&r<41.0&&abs(s-134.7)<1.52)
-        ||(r> -12.0&&r<29.0&&(abs(s+133.0)<1.86||abs(s-134.7)<1.86))
-        ||(abs(r-.2)<1.54&&s> -136.8&&s< -114.7)||(abs(r-.55)<1.54&&s>115.2&&s<134.7)
-        ||(abs(r+11.56)<1.52&&s> -149.0&&s< -133.0)||(abs(r+10.53)<1.52&&s>134.7&&s<150.5)
-        ||(abs(r-1.6)<1.17&&abs(s)<1.36)||(r> -12.0&&r<2.8&&abs(s+1.8)<1.25)
-        ||(r> -12.0&&r<1.88&&abs(s+12.0)<1.42))discard;}`
+    for(const [r0,r1,s0,s1] of [[28.8,41,133.18,136.22],[-13.08,29,-134.86,-131.14],[-12,29,132.84,136.56],
+      [-1.34,1.74,-136.8,-114.7],[-.99,2.09,115.2,134.7],[-13.08,-10.04,-149,-133],[-12.05,-9.01,134.7,150.5],
+      [.43,2.77,-1.36,1.36],[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
+      cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1]})
   }
   function surface(x:number,z:number,y:number){
     if(x> -2750||z> -5200||z< -9200||!Number.isFinite(y))return null
@@ -297,5 +295,5 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
     const r=(z-hoplax.z)*hoplax.tx-(x-hoplax.x)*hoplax.tz
     return s> -20&&s<7&&r> -4.25&&r<4.9&&(r< -1.35||r>2.2||s> -13)
   }
-  return {surface,lifts,barriers,cut,overTram}
+  return {surface,lifts,barriers,cuts,overTram}
 }

@@ -15,6 +15,8 @@ type FlickerShot={
   /** Ride the Metro out into the daylight from this station. */
   metro?:{station:string;view:string;seconds:number}
   photo?:boolean
+  /** Measure the whole picture, not only what moves. */
+  whole?:boolean
   /** Simulated seconds before the first frame, and the longest wait for somebody to follow. */
   warm?:number; patience?:number
 }
@@ -196,7 +198,7 @@ async () => {
         if(i)stray(strays);else stray(new Set())
         frames.push(grab())
       }
-      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo?new Uint8Array(w*h).fill(1):outline()
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):outline()
       const turns=new Uint8Array(w*h)
       let size=0,patch=0
       const light=(p:Uint8Array,i:number)=>(p[i*4]*54+p[i*4+1]*183+p[i*4+2]*19)>>8
