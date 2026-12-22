@@ -516,7 +516,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lens=new Lens(camera,city.ground)
   const game=new Session(routes,table,city.ground)
   const weatherFX=showers(scene,sky)
-  const track=createTrack(rails,paths,table,{mobile:pointer.matches,stream:true,streamPlatforms:true})
+  const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)

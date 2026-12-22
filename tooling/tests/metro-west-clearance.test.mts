@@ -80,7 +80,7 @@ test('expanded M1 cab clears both approaches and stays under cover',{skip:!file|
     ...outer?[finnooWestRoom(stations,'high'),soukkaRoom(stations,'high')]:[]]
   const openings=new Map(rooms.map(room=>[room.station,'openings' in room?room.openings:[]]))
   const islands=platformModels(stations.filter(s=>openings.has(s.id)),'high',false,stations,openings)
-  const bores=createBores(directions,stations,'high',data.tapiolaPocket,'visible')
+  const bores=createBores(directions,stations,'high',data.tapiolaPocket)
   t.after(()=>{for(const model of [...rooms,islands,bores])model.dispose()})
   const service=metroService(data)
   for(const room of rooms){
