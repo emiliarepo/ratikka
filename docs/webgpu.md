@@ -125,7 +125,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Depth with samples can only be read with `.load()`. `metresOf` gives the two numbers that turn it into metres.
 - Call `display.rebind()` after a resize of a target that `steady` materials read. To change what they show, copy into the same texture.
 - `compileAsync` prepares one view at a time and leaves its target set. `warm.ts` takes care of both.
-- Leaves write an alpha of 0.01, so that lamps light a crown as a volume. Everything solid writes 1.
+- Leaves write an alpha of 0.01, so that lamps light a crown as a volume. Everything solid writes 1. The last step to the screen ignores alpha for that reason: Three would divide by it, and glass in front of a tree would change its colour.
 
 **Buffers and textures**
 
