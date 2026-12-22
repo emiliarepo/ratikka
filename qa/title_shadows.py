@@ -20,6 +20,7 @@ def run(web: str = "web") -> dict:
           app.playing = false;
           app.settings.quality = 2;
           app.settings.shadows = true;
+          app.settings.time = 21.51*3600;
           stage.resize();
           await stage.prepare({mode:'menu'});
           function sample(at, reduced) {

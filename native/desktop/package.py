@@ -60,7 +60,7 @@ def policy(html):
         return "'sha256-" + base64.b64encode(hashlib.sha256(body).digest()).decode() + "'"
     imports = re.search(rb'<script type="importmap">(.*?)</script>', html, re.S)[1]
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
-            "connect-src 'self' blob:; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
+            "connect-src 'self' blob: https://opendata.fmi.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' " +
             hashed(imports) + "; script-src-attr 'unsafe-hashes' " + hashed(b'location.reload()'))
 
