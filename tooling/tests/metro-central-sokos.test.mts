@@ -1,5 +1,5 @@
 import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom} from './fixtures/metro-geometry.mjs'
-import {centralBankContains,centralBankCut,centralLiftCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
+import {centralBankContains,centralBankCuts,centralLiftCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import type {Plan} from '../web/metro/access/passage.js'
 import assert from 'node:assert/strict'
@@ -123,7 +123,7 @@ test('Sokos S to the island and back via the store, Asematunneli and Kompassi li
   const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   const station=city.data.stations.find(s=>s.id==='1000103')!
-  const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[centralBankCut(),...centralLiftCuts()]]]))
+  const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[...centralBankCuts(true),...centralLiftCuts()]]]))
   const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains},island.obstacles)
   const door=doors.find(d=>d.label==='S')!
   try{
