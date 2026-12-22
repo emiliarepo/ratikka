@@ -598,7 +598,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     cadence.reset()
     const ceiling=settings.ultra?8.3e6:[1.17e6,2.1e6,4.4e6][detail]
     const dprCap=settings.ultra?2:coarse?[1,1.15,1.35][detail]:[1,1.15,1.7][detail]
-    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution*(fewer?.77:1))
+    const effective=Math.min(Math.sqrt(ceiling/px),Math.min(devicePixelRatio,dprCap)*settings.resolution)*(fewer?.77:1)
     display.setPixelRatio(effective)
     display.setSize(innerWidth,innerHeight,false)
     optics.resize()
