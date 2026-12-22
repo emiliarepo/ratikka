@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Flow,share,type Body,type FlowCar} from '../web/traffic/flow/index.js'
-import {estimate,packedWays,type Way} from '../web/traffic/flow/map.js'
+import {estimate,flatWays,packRoads,packedWays,type Way} from '../web/traffic/flow/map.js'
 import {build,type Net} from '../web/traffic/flow/net.js'
 import {readRoads} from '../web/traffic/flow/roads.js'
 import type {Site} from '../web/traffic/flow/lanes.js'
@@ -170,9 +170,51 @@ test('surveyed directions and packed rows replace the estimates',()=>{
   assert.equal(estimate([],street,none)[0].oneway,false)
   assert.equal(estimate([],street,none,known(0,200))[0].oneway,true)
   assert.equal(estimate([],street,none,[...known(0,200),...known(200,0)])[0].oneway,false)
-  assert.equal(packedWays({version:1}),undefined)
-  const [w]=packedWays({ways:[[5,3,2,0,80,40000,0,0,1000,0,500,20]]})!
+  assert.equal(flatWays({version:1},true),undefined)
+  const [w]=packedWays(flatWays({ways:[[5,3,2,0,80,40000,0,0,1000,0,500,20]]},true)!)
   assert.deepEqual(w.p,[0,0,100,0,150,2])
   assert.ok(w.bridge&&w.oneway&&!w.ring)
-  assert.throws(()=>packedWays({ways:[[5,3]]}))
+  assert.throws(()=>flatWays({ways:[[5,3]]},true))
+})
+
+test('source roads pack to the rows the client reads',()=>{
+  const line=[[0,0],[1000,5],[1500,25]] as const
+  const roads=[['Kehä I','trunk',1,3,0,80,line],['Kehä I','trunk_link',3,1,0,0,line],['Kehä I','secondary',1,2,0,0,line],
+    ['Kuja','residential',0,2,1,30,line],[null,'tertiary',5,2,0,50,line]] as const
+  const rows=packRoads(roads),ways=packedWays(flatWays({ways:rows},true)!)
+  assert.deepEqual(ways.map(w=>w.rank),[5,3,4,1,2])
+  assert.deepEqual(ways.map(w=>[w.forward,w.back]),[[3,0],[1,0],[2,0],[1,1],[1,0]])
+  assert.deepEqual(ways.map(w=>Math.round(w.speed*3.6)),[80,60,80,30,30])
+  assert.deepEqual(ways.map(w=>w.daily),[63000,7000,63000,1400,4500])
+  assert.deepEqual(ways.map(w=>[w.oneway,w.bridge,w.ring]),[[true,false,false],[true,true,false],[true,false,false],[false,false,false],[true,false,true]])
+  for(const w of ways)assert.deepEqual(w.p,[0,0,100,.5,150,2.5])
+  assert.equal(packedWays(flatWays({ways:rows},false)!).length,3,'phones keep to the main roads')
+})
+
+test('a busy roundabout runs anticlockwise and never locks up',()=>{
+  // Drawn from east to north, since z points south. Wide paving shifts the lane outwards by up to 4 m.
+  const at8=(i:number)=>[11*Math.cos(-i*Math.PI/4),11*Math.sin(-i*Math.PI/4)].map(v=>Math.round(v*10)/10)
+  const roads=[...Array(4).keys()].map(i=>way([...at8(2*i),...at8(2*i+1),...at8(2*i+2)],4,{oneway:true,back:0,ring:true,speed:8,daily:40000}))
+  for(let i=0;i<4;i++){
+    const [x,z]=at8(2*i),[u,v]=[Math.sign(Math.round(x)),Math.sign(Math.round(z))]
+    roads.push(way([1500*u,1500*v,x,z],4,{daily:16000}))
+  }
+  const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>()
+  const seen=new Set<number>()
+  let longest=0
+  for(let i=0;i<=3000;i++){
+    const clock=at+i/10
+    flow.advance(clock,0,20)
+    for(const c of flow.visible(clock,0,20)){
+      if(c.speed>.5)since.delete(c.id)
+      else since.set(c.id,(since.get(c.id)??0)+.1)
+      longest=Math.max(longest,since.get(c.id)??0)
+      const d=Math.hypot(c.x,c.z)
+      if(d>15||c.speed<1)continue
+      seen.add(c.id)
+      assert.ok((c.x*-Math.cos(c.yaw)-c.z*-Math.sin(c.yaw))/d<.35,'clockwise at '+c.x+','+c.z)
+    }
+  }
+  assert.ok(seen.size>40,seen.size+' cars went round')
+  assert.ok(longest<60,'a car stood for '+longest+' s')
 })

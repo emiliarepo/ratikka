@@ -133,14 +133,43 @@ export function estimate(main:readonly Row[],street:readonly Row[],bridges:Reado
 // Rows packed with a newer city: [rank, flags, forward, back, km/h, daily, x, z, ...]
 // with vertices in decimetres, each a difference from the one before.
 const ONEWAY=1,BRIDGE=2,RING=4
-export function packedWays(value:unknown):Way[]|undefined{
-  if(!record(value)||!list(value.ways))return
-  return value.ways.map((row,i)=>{
-    if(!list(row)||row.length<10||row.length%2||!row.every(finite))throw Error('Invalid road row '+i)
-    const [rank,flags,forward,back,speed,daily,...line]=row as number[]
+/** One road of the source map: name, class, flags, lanes each way, km/h or 0, and its line in decimetres. */
+export type Road=readonly [string|null,string,number,number,number,number,readonly (readonly [number,number])[]]
+export function packRoads(roads:readonly Road[]):number[][]{
+  return roads.map(([name,kind,flags,forward,back,posted,line])=>{
+    const ring=!!(flags&RING),link=kind.endsWith('_link'),road=link?kind.slice(0,-5):kind,facts=!link&&name?counted[name]:undefined
+    const wide=road==='motorway'||road==='trunk',large=wide||road==='primary'||road==='secondary'
+    const fast=wide&&!link&&!ring&&(road==='motorway'||!!name&&motorway.test(name))
+    const rank=fast?5:large?link?3:4:road==='tertiary'?2:1
+    // Smaller roads get no extra lanes. Theirs are mostly for parking or turning.
+    const most=ring?1:[1,2,2,3,4][rank-1],speed=posted||facts?.[1]||(large?link?60:50:40)
+    const row=[rank,flags,Math.min(most,forward),Math.min(most,back),ring?Math.min(30,speed):speed,
+      facts?.[0]??[1400,4500,7000,9000,40000][rank-1]]
     let x=0,z=0
-    const p:number[]=[]
-    for(let j=0;j<line.length;j+=2)p.push((x+=line[j])/10,(z+=line[j+1])/10)
-    return {p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING)}
+    for(const p of line){row.push(p[0]-x,p[1]-z);[x,z]=p}
+    return row
   })
+}
+/** The rows of a city behind their lengths, ready to hand to a worker. */
+export function flatWays(traffic:unknown,streets:boolean):Int32Array<ArrayBuffer>|undefined{
+  if(!record(traffic)||!list(traffic.ways))return
+  const out:number[]=[]
+  traffic.ways.forEach((row,i)=>{
+    if(!list(row)||row.length<10||row.length%2||!row.every(finite))throw Error('Invalid road row '+i)
+    if(!streets&&(row as number[])[0]<3)return
+    out.push(row.length)
+    for(const v of row as number[])out.push(v)
+  })
+  return Int32Array.from(out)
+}
+export function packedWays(rows:Int32Array):Way[]{
+  const ways:Way[]=[]
+  for(let i=0,end:number;i<rows.length;i=end){
+    end=i+1+rows[i]
+    const [rank,flags,forward,back,speed,daily]=rows.subarray(i+1,i+7),p:number[]=[]
+    let x=0,z=0
+    for(let j=i+7;j<end;j+=2)p.push((x+=rows[j])/10,(z+=rows[j+1])/10)
+    ways.push({p,rank,speed:speed/3.6,daily,oneway:!!(flags&ONEWAY),forward,back,bridge:!!(flags&BRIDGE),ring:!!(flags&RING)})
+  }
+  return ways
 }

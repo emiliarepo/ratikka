@@ -17,7 +17,7 @@ def stage(root, city, work):
         shutil.copytree(root/name, work/name, ignore=shutil.ignore_patterns('__pycache__'))
     (work/'scripts').mkdir()
     shutil.copyfile(root/'scripts/build.py', work/'scripts/build.py')
-    for name in ('qa', 'sources/traffic', 'web/core', 'web/bridges'):
+    for name in ('qa', 'sources/traffic', 'web/core', 'web/bridges', 'web/traffic'):
         (work/name).parent.mkdir(exist_ok=True)
         (work/name).symlink_to(root/name, target_is_directory=True)
     cache = work/'.local/sources'
@@ -45,7 +45,8 @@ def refresh(root, city):
         raise FileNotFoundError(city/'tiles')
     for path in (city/'paths.rc', city/'horizon.rc', root/'sources/traffic/compile.mjs',
                  root/'sources/traffic/city.mjs', root/'sources/walkers/routes.mjs',
-                 root/'sources/walkers/city.mjs', root/'web/core/spatial.js', root/'web/bridges/profile.js'):
+                 root/'sources/walkers/city.mjs', root/'web/core/spatial.js', root/'web/bridges/profile.js',
+                 root/'web/traffic/flow/map.js'):
         if not path.is_file():
             raise FileNotFoundError(path)
     with tempfile.TemporaryDirectory(dir=city, prefix='.extras-') as tmp:
