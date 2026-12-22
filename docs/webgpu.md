@@ -169,14 +169,11 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 ## What is left
 
-Two packages that touch separate files, for two agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
+One package is left. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
 | 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `scene/metro-world.ts` ask for the reflection again. |
-| 6 | Houses, shore and winter | `town/buildings/residential/`, `town/places/koirasaaret/`, `town/water/piers/` and `quays/`, `vehicles/sparakoff/`, `life/traffic/flow/fleet.ts`, `life/winter/` | On line 12, so the most visible. Unported house glass is pink. |
-
-Start with 6 if not both can run.
 
 ## What WebGPU makes possible
 
@@ -192,6 +189,18 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
 Lamps come first, since dusk and wet streets gain most.
+
+What the ported materials already make cheap:
+
+| Effect | Ready | Still to do |
+| --- | --- | --- |
+| Lamps that light the street at any distance | Every lit material goes through `lit.ts`, so a sum over nearby lamps goes in once, for ground, houses, trams, trees, shore and snow. Pier lamps already loop over a list in the material. | The list in a storage buffer, sorted into screen tiles. Then the pier loop and the depth pass of `lamps.ts` can go. |
+| Mist and light shafts | `steps.ts` has depth in metres, the sun map and the lamp positions in one place. | The 3D grid |
+| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
+| Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
+| Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
+
+`speck` and `grain` in [grain.ts](../src/render/gpu/grain.ts) give the noise that many of the old shaders carry a copy of. Use them in packages 4 and 5.
 
 ## Recorded draws
 

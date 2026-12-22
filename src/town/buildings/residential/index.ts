@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {MeshBasicNodeMaterial,type Node,type UniformNode} from 'three/webgpu'
+import {Fn,abs,cameraPosition,clamp,dot,float,floor,fract,fwidth,instanceColor,length,max,min,mix,mod,positionLocal,pow,referenceAttribute,sin,
+  smoothstep,step,uv,varyingProperty,vec3,vec4} from 'three/tsl'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {layout,slice,inside,fitsWallSpan,type Residence,type ResidenceKind} from './layout.js'
 import {resolveFacadeSpec,type FacadeSpec} from './districts.js'
 import {registerFacts} from './typology.js'
@@ -34,36 +38,33 @@ function house(value:Building):value is House {
 
 // View-dependent sky tint over the real wall and its lit windows. Encode panel
 // count, opening and tint as instance data in the plane's RGB attribute.
-function glazing(night:{value:number}){
-  const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+function glazing(night:UniformNode<'float',number>){
+  const mat=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
   mat.forceSinglePass=true
-  mat.onBeforeCompile=s=>{
-    s.uniforms.dusk=night
-    s.vertexShader='varying vec2 pane; varying vec3 viewRay;\n'+s.vertexShader.replace('#include <project_vertex>',`
-      #include <project_vertex>
-      pane=uv;
-      vec3 axis=mat3(instanceMatrix)*vec3(0.,0.,1.);
-      vec3 eye=cameraPosition-(instanceMatrix*vec4(position,1.)).xyz;
-      viewRay=vec3(dot(eye,axis),eye.y,length(eye));
-    `)
-    s.fragmentShader='uniform float dusk; varying vec2 pane; varying vec3 viewRay;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      float u=pane.x*vColor.r;
-      float aa=max(.001,fwidth(u));
-      float joint=1.-smoothstep(.008-aa*.42,.009+aa*.65,abs(fract(u+.5)-.5));
-      float fres=pow(1.-clamp(abs(viewRay.x)/viewRay.z,0.,1.),3.);
-      float horizon=-viewRay.y/viewRay.z;
-      float tower=.055+.068*fract(sin(floor(u*1.6)+vColor.b)*71.4);
-      float sky=smoothstep(tower-.014,tower+.019,horizon);
-      float haze=smoothstep(.03,.54,horizon);
-      float blind=step(.73,vColor.g)*smoothstep(vColor.g-.29,vColor.g-.28,pane.y);
-      vec3 light=mix(vec3(.054,.095,.11),mix(vec3(.63,.74,.78),vec3(.20,.39,.56),haze),sky);
-      light*=.77+.22*vColor.b+.06*mod(floor(u),2.);
-      light=mix(light,vec3(.61,.57,.49),blind);
-      diffuseColor=vec4(mix(light,vec3(.107,.135,.14),joint)*(1.-.86*dusk),
-        min(.91,.30+.36*fres+.18*sky+.34*joint+.39*blind));
-    `)
-  }
-  return mat
+  const code=varyingProperty('vec3','glassCode'),ray=varyingProperty('vec3','glassRay')
+  mat.positionNode=Fn(()=>{
+    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const eye=cameraPosition.sub(positionLocal).toVar()
+    ray.assign(vec3(dot(eye,matrix.mul(vec4(0,0,1,0)).xyz),eye.y,length(eye)))
+    // Three would tint the glass with the codes.
+    code.assign(instanceColor)
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  mat.colorNode=Fn(()=>{
+    const one=float(1),pane=uv(),u=pane.x.mul(code.r).toVar(),aa=max(.001,fwidth(u)).toVar()
+    const joint=one.sub(smoothstep(float(.008).sub(aa.mul(.42)),aa.mul(.65).add(.009),abs(fract(u.add(.5)).sub(.5)))).toVar()
+    const fres=pow(one.sub(clamp(abs(ray.x).div(ray.z),0,1)),3)
+    const horizon=ray.y.negate().div(ray.z).toVar()
+    const tower=fract(sin(floor(u.mul(1.6)).add(code.b)).mul(71.4)).mul(.068).add(.055).toVar()
+    const sky=smoothstep(tower.sub(.014),tower.add(.019),horizon).toVar(),haze=smoothstep(.03,.54,horizon)
+    const blind=step(.73,code.g).mul(smoothstep(code.g.sub(.29),code.g.sub(.28),pane.y)).toVar()
+    const light=mix(vec3(.054,.095,.11),mix(vec3(.63,.74,.78),vec3(.20,.39,.56),haze),sky)
+      .mul(code.b.mul(.22).add(.77).add(mod(floor(u),2).mul(.06)))
+    return vec4(mix(mix(light,vec3(.61,.57,.49),blind),vec3(.107,.135,.14),joint).mul(one.sub(night.mul(.86))),
+      min(.91,fres.mul(.36).add(.30).add(sky.mul(.18)).add(joint.mul(.34)).add(blind.mul(.39))))
+  })()
+  return steady(mat)
 }
 
 function district(b:House):Area|undefined{
@@ -265,7 +266,7 @@ function decorateDistrict(b:House,tile:Tile,near:boolean,solids:Instance[],spec:
 
 export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
-  const finish=new T.MeshLambertMaterial(),night={value:0},glass=glazing(night)
+  const finish=new T.MeshLambertMaterial(),night=number(),glass=glazing(night)
   const color=new T.Color()
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
