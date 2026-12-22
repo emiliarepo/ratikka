@@ -14,7 +14,8 @@ function finish(kind: Finish){
   const n=512,pixels=new Uint8Array(n*n*4)
   let seed=771
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const chips=Array.from({length:128*128},rand)
+  const chips=new Float64Array(128*128)
+  for(let i=0;i<chips.length;i++)chips[i]=rand()
   for(let i=0;i<n*n;i++){
     const x=i%n,y=i>>9
     let value=219+32*rand()
@@ -30,7 +31,8 @@ function finish(kind: Finish){
       if(d<3)value=y%8<4?255:154
     }
     value=Math.min(value,255)
-    pixels.set([value,value,value,255],i*4)
+    pixels[i*4]=pixels[i*4+1]=pixels[i*4+2]=value
+    pixels[i*4+3]=255
   }
   const map=new T.DataTexture(pixels,n,n)
   map.wrapS=map.wrapT=T.RepeatWrapping

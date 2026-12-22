@@ -21,7 +21,8 @@ function aggregate(){
   for(let i=0;i<n*n;i++){
     const x=i%n,y=Math.floor(i/n)
     const c=128+noise()*85+streak[x]*22+13*Math.cos(x*.17+Math.sin(y*.08))
-    data.set([c,c,c,255],4*i)
+    data[4*i]=data[4*i+1]=data[4*i+2]=c
+    data[4*i+3]=255
   }
   const map=new DataTexture(data,n,n)
   map.wrapS=map.wrapT=RepeatWrapping
