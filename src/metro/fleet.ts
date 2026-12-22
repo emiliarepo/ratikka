@@ -68,7 +68,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
         if(player){
           own=car
-          car.model.leadCab?.partition.setAngle(journey.crossing?.angle??0)
+          car.model.leadCab?.partition.setAngle((journey.crossing??journey.settling?.movement)?.angle??0)
         }
         if(span<distance){nearest=car;distance=span}
       }
