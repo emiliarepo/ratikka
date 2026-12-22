@@ -7,7 +7,13 @@ export function caption(text:string,seconds=4){
   if(!node)return
   clearTimeout(clear)
   if(notice)notice.hidden=true
-  node.textContent=text
+  // Each language keeps to its own line when both do not fit on one.
+  node.replaceChildren(...text.split(' · ').flatMap((part,i,all)=>{
+    const span=document.createElement('span')
+    span.textContent=i<all.length-1?part+'\u00a0·':part
+    return i?[' ',span]:[span]
+  }))
+  const shown=node.textContent
   node.hidden=false
-  clear=setTimeout(()=>{if(node.textContent===text){node.textContent='';node.hidden=true}},seconds*1000)
+  clear=setTimeout(()=>{if(node.textContent===shown){node.textContent='';node.hidden=true}},seconds*1000)
 }

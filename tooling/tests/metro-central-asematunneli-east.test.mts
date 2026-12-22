@@ -7,7 +7,8 @@ import type {Plan} from '../web/metro/access/passage.js'
 
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {StationWalkSurface,stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type StationContact,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {asemaEastApproaches,asemaEastContains,asemaK1Walks,asemaKInteriorWaypoints,asemaKThreshold,asemaJRailSocket,asemaNorthBalconySocket,asemaLApron,asemaLInteriorWaypoints,asemaLThreshold,
   asemaKTerrainCut,asemaPlanWorld,createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
 import {railwayHallFrame,railwayHallJWalk} from '../web/metro/central/railway-hall-j.js'

@@ -35,7 +35,7 @@ function supports({length,banks}:Plan){
   return positions
 }
 
-function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts'],columns:number[]){
+function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts'],columns:number[]){
   const {world,length,half,banks,station}=plan
   const solid=new Batch(world),windows=new Batch(world),box=solid.box.bind(solid)
   const signs=signPanels<string>((c,text,h)=>{
@@ -72,10 +72,12 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
   const upper=banks.filter(b=>b.h>0)
   slab(start,finish,-half-3.85,half+3.85,roof,upper,mylly?0xe0e0d8:0x888d90)
   for(const side of [-1,1]){
+    yield
     const z=side*(half+3.76)
     box(length/2,.002,side*(half-.19),length,.018,.3,0xf5ecd1)
     box(length/2,.002,side*(half-.62),length,.019,.24,0xb6a77a)
     for(let x=start;x<finish;x+=2.5){
+      yield
       const w=Math.min(2.5,finish-x),mid=x+w/2
       const glazed=mylly||terminal&&side<0
       // The B hall floor crosses the platform walls below their usual top.
@@ -95,6 +97,7 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
       if(terminal&&side>0)for(let k=0;k<8;k++)box(x+k*.31,1.1,z-.08,.055,top-1.12,.04,0x704734)
     }
     for(let x=10;x<length-3;x+=24){
+      yield
       const v=side*(half+3.55)
       signs.face([x+3*side,2.35,v],[x-3*side,2.35,v],.62,station.fi+'   '+station.sv)
       const destination=!terminal&&side>0?'Mellunmäki • Mellungsbacka':station.id===kontula?
@@ -114,10 +117,12 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
     }
   }
   for(const x of columns){
+    yield
     box(x,roof-.45,0,.14,.23,half*2+7.5,steel)
     if(x%12!==2)continue
     box(x,0,0,.24,roof-.38,.24,steel)
     for(const side of [-1,1]){
+      yield
       box(x,.42,side*.35,2.6,.12,.43,0xc89657)
       box(x,.5,side*.13,2.6,.44,.07,0xc89657)
       for(const u of [-1,1])box(x+u,0,side*.35,.1,.42,.3,steel)
@@ -141,7 +146,9 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
       signs.face([x+u*s-a*.55,y+.65,z+v*s-b*.55],[x+u*s+a*.55,y+.65,z+v*s+b*.55],1.1,'M')
   }
   drawApproach(plan.approach,solid,windows,z=>Math.abs(z)<half+4.4)
-  const cars=lifts.map(lift=>{
+  const cars:{dispose():void;update(clock:number):void}[]=[]
+  for(const lift of lifts){
+    yield
     const b=lift.bank,{l,r,h,back,front,x,sign,run}=b
     const down=h<0,accent=mylly?0x148362:terminal?0x187096:0xe6c137
     const style=hallStyle(station.id,b.labels),{wall,frame}=style,hall={l,r,back,front}
@@ -303,10 +310,10 @@ function build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lifts
     cab.box(b.lift,-.1,-1.35,2,.1,1.8,steel)
     cab.box(b.lift,2.35,-1.35,2,.1,1.8,white)
     for(const v of [-2.2,-.5])cab.box(b.lift,.92,v,2,.06,.06,aluminium)
-    const dispose=cab.finish(car)
-    return {dispose(){dispose();belt?.dispose()},update(clock:number){car.position.y=lift.y;belt?.update(clock)}}
-  })
-  const clean=[solid.finish(group),windows.finish(group,.32),signs.finish(group,world)]
+    const dispose=yield* cab.finishing(car)
+    cars.push({dispose(){dispose();belt?.dispose()},update(clock:number){car.position.y=lift.y;belt?.update(clock)}})
+  }
+  const clean=[yield* solid.finishing(group),yield* windows.finishing(group,.32),yield* signs.finishing(group,world)]
   let disposed=false
   return {update(clock:number){for(const car of cars)car.update(clock)},dispose(){
     if(disposed)return

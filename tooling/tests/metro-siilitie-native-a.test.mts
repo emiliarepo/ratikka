@@ -9,7 +9,7 @@ import type {Point} from '../web/metro/stations/frame.js'
 
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {createSiilitieStudy} from '../web/metro/siilitie/model.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {siiliBThreshold} from '../web/metro/siilitie/b-dispatch.js'
 
 function canvas(){

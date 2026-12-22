@@ -59,6 +59,9 @@ export function createLiftCar(spec:CarSpec){
     doors[face[r.level]]=r.doors[r.level]
     return {...r,doors}
   }
+  // Glass doors show the bottom of the shaft while the car is upstairs. The pit
+  // lies far below the landing, so that no floor check takes it for a place to stand.
+  const bottom=levels[1]-(spec.glazed?1.2:.18)
   const mesh=new Batch(world),fixed=new Batch(world)
   mesh.box(0,-.045,0,2*width-.01,.045,2*depth+.01,0xa9aaa3)
   mesh.box(0,2.24,0,2*width+.03,.062,2*depth+.03,steel)
@@ -66,7 +69,7 @@ export function createLiftCar(spec:CarSpec){
     mesh.box(s*(width-.019),0,0,.04,2.27,2*depth+.04,steel)
     mesh.box(s*(width-.048),.875,0,.063,.048,2*depth-.47,trim)
     mesh.box(s*(width-.05),1.905,0,.05,.038,2*depth,0xb3b8b3)
-    fixed.box(s*(width+.049),levels[1]-.18,0,.08,levels[0]-levels[1]+2.61,2*depth+.18,bodywork)
+    fixed.box(s*(width+.049),bottom,0,.08,levels[0]-bottom+2.43,2*depth+.18,bodywork)
   }
   for(const z of [-.54,.54])
     mesh.box(0,2.208,z,1.35,.022,.116,0xffefd3)
@@ -105,7 +108,7 @@ export function createLiftCar(spec:CarSpec){
     const backing=(lo:number,hi:number)=>{
       if(hi>lo)fixed.box(0,lo,plane(f),2*width+.005,hi-lo,.059,bodywork)
     }
-    let from=levels[1]-.18
+    let from=bottom
     for(const y of [...landings].sort((a,b)=>a-b)){
       if(sideAt(y)!==f)continue
       backing(from,y-.032)
@@ -113,8 +116,7 @@ export function createLiftCar(spec:CarSpec){
     }
     backing(from,levels[0]+2.46)
   }
-  // Glass doors show the bottom of the shaft while the car is upstairs.
-  if(spec.glazed)fixed.box(0,levels[1]-.18,0,2*width+.03,.06,2*depth,0x26292b)
+  if(spec.glazed)fixed.box(0,bottom,0,2*width+.03,.06,2*depth,0x26292b)
   release.push(fixed.finish(group))
   function leaves(f:LiftFloor,moving:boolean,y=moving?0:levels[f]){
     const z=plane(f)-side(f)*(moving?.058:-.011)

@@ -62,11 +62,6 @@ const landing=(side:number):PlanPoint=>{
 export const hakaniemiNorthCrossHall:readonly PlanPoint[]=[
   landing(1),landing(-1),[229.35,landing(-1)[1]],[229.35,-1233.54],[landing(1)[0],-1233.54],
 ]
-export const hakaniemiNorthLifts=[
-  {id:'n11230259883',x:220.134,z:-1278.938,from:5.93197,to:hakaniemiNorthHallLevel,travel:'street-hall'},
-  {id:'n14384364966',x:222.543,z:-1279.037,from:hakaniemiNorthHallLevel,to:hakaniemiNorthPlatform,travel:'hall-platform'},
-  {id:'n3044136850',x:224.368,z:-1279.102,from:hakaniemiNorthHallLevel,to:hakaniemiNorthPlatform,travel:'hall-platform'},
-] as const
 
 export function hakaniemiNorthFlightFit(flight:HakaniemiNorthFlight){
   const [x,y,z]=flight.from,[b,v,d]=flight.to,run=Math.hypot(b-x,d-z)

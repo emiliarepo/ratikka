@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {StationWalkSurface,stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {stationStep,type WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {compassSideFrame,createCompassSideBank} from '../web/metro/central/compass-side-bank.js'
 import {createCentralUpperAccess} from '../web/metro/central/upper-access.js'
 import {createCentralKaivotaloAccess} from '../web/metro/central/kaivotalo-access.js'
