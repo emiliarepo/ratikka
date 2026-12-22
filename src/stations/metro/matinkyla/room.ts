@@ -1,3 +1,4 @@
+import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
@@ -10,9 +11,10 @@ import type {Point,Station} from '../../parts/platforms/frame.js'
 import {westBanks,westDoors,westEdge,westLevels,westLifts,westMouths,westPlan,westWorld} from './west.js'
 import {createMatinkylaWest} from './west-view.js'
 import {createMatinkylaStreet} from './street-view.js'
+import {fitMatinkylaTile,matinkylaTerrainCut} from './west-openings.js'
 export {fitMatinkylaWestTile,matinkylaWestTerrainCut,fitMatinkylaTile,matinkylaTerrainCut} from './west-openings.js'
 
-export const seaCut='if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'+
+export const sea=()=>'if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'+
   'if(vSurface.x > -11438. && vSurface.x < -11405. && vSurface.z > 1045. && vSurface.z < 1090.)discard;'
 const [platform,,hall,street]=westLevels
 const [x0,,z0]=westWorld([0,0,0]),[x1,,z1]=westWorld([1,0,0])
@@ -35,6 +37,10 @@ export function westHall(stations:readonly Station[],quality:'light'|'high'){
 
 export function matinkylaRoom(stations:readonly Station[],quality:'light'|'high'){
   return build(stations,quality,true)
+}
+
+export async function open({stations,quality}:Site){
+  return stationRoom({...matinkylaRoom(stations,quality),street:{cut:matinkylaTerrainCut,fitTile:fitMatinkylaTile}})
 }
 
 function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boolean){

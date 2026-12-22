@@ -389,9 +389,9 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(moss,'Ylikulku',2.24,0,[1.25,27.15,-88.54],[1.25,27.15,-94])
     path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,26.39,-94])
     path(moss,'w32760503',3.4,0,[-36,26.39,-94],[-41.37,26.22,-94.61])
-    pavilion(moss,0,-94,-62,27.15,5.2)
+    pavilion(moss,0,-94,-62,27.15,4.9)
     for(const side of [-1,1]){
-      const r=side*2.6
+      const r=side*2.45
       for(let j=0;j<=11;j++){
         const s=-94+32*j/11
         m.axis(moss,r,24.34,s,.15,5.65,.15,blue)
