@@ -288,6 +288,8 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
   for(const [u,y,side] of [[foot,platform,-1],[head,hall,1]]){
     yield
     solid.box(u,y+2.84,centre,.14,roof-2.84,5.6,dark)
+    // The flight walls stand 3 cm inside the passage walls.
+    for(const w of [-2.785,2.785])solid.box(u,y,centre+w,.05,roof,.07,steel)
     signs.face([u+side*.08,y+2.93,centre+side*s*2.7],[u+side*.08,y+2.93,centre-side*s*2.7],.78,'bank')
     // A wide pad warns before the flights. Its lead joins the guide across the hall.
     const reach=y===hall?56.14-head:foot
