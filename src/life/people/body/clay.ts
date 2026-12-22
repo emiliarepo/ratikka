@@ -1,0 +1,157 @@
+/** Plain arrays for one person. Nothing here knows about a renderer. */
+
+/** The bones that carry the body. Joints have a bone of their own at half the bend,
+ * so that knees, elbows and hips keep their thickness. */
+export const bones={pelvis:0,torso:1,head:2,waist:3,neck:4} as const
+const perSide=11
+export const limb=(side:number,k:'thigh'|'shin'|'foot'|'hip'|'knee'|'upper'|'fore'|'hand'|'shoulder'|'elbow'|'fingers')=>
+  5+(side>0?perSide:0)+['thigh','shin','foot','hip','knee','upper','fore','hand','shoulder','elbow','fingers'].indexOf(k)
+export const boneCount=5+2*perSide
+
+/** Two bones and how much of the second. */
+export type Skin=readonly [a:number,b:number,blend:number]
+export type XYZ=readonly [x:number,y:number,z:number]
+/** Linear red, green and blue. */
+export type Ink=readonly [r:number,g:number,b:number]
+
+const inks=new Map<number,Ink>()
+export function ink(hex:number):Ink{
+  let c=inks.get(hex)
+  if(!c){
+    const at=(shift:number)=>{const v=(hex>>shift&255)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}
+    inks.set(hex,c=[at(16),at(8),at(0)])
+  }
+  return c
+}
+export const shade=([r,g,b]:Ink,k:number):Ink=>[r*k,g*k,b*k]
+export const blend=(a:Ink,b:Ink,t:number):Ink=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+
+export const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
+export const ease=(t:number)=>{const u=Math.min(1,Math.max(0,t));return u*u*(3-2*u)}
+export const bump=(x:number,at:number,width:number)=>Math.exp(-(((x-at)/width)**2))
+
+/** From one bone to the next through the joint between them. `t` counts from the joint. */
+export function joint(t:number,reach:number,from:number,half:number,to:number):Skin{
+  if(t<=-reach)return [from,half,0]
+  if(t<0)return [from,half,1+t/reach]
+  return [half,to,Math.min(1,t/reach)]
+}
+
+/** A smooth curve through rows that start with their position, in falling order. */
+export function curve(rows:readonly (readonly number[])[]){
+  const last=rows.length-1
+  const out:number[]=[]
+  let kept=NaN
+  // A whole ring asks for the same height. Read the answer before asking again.
+  return (y:number):readonly number[]=>{
+    if(y===kept)return out
+    kept=y
+    let i=0
+    while(i<last-1&&y<rows[i+1][0])i++
+    const a=rows[Math.max(0,i-1)],b=rows[i],c=rows[i+1],d=rows[Math.min(last,i+2)]
+    const span=b[0]-c[0],t=Math.min(1,Math.max(0,(b[0]-y)/span)),u=t*t,v=u*t
+    for(let k=1;k<b.length;k++){
+      // Slopes per unit of height, so that uneven rows do not overshoot.
+      const m=a===b?(c[k]-b[k])/span:(c[k]-a[k])/(a[0]-c[0]),n=d===c?(c[k]-b[k])/span:(d[k]-b[k])/(b[0]-d[0])
+      out[k-1]=(2*v-3*u+1)*b[k]+(v-2*u+t)*span*m+(3*u-2*v)*c[k]+(v-u)*span*n
+    }
+    return out
+  }
+}
+
+/** Steps in a metre. */
+export const UNIT=8192
+
+export interface Form {
+  /** Shares of `UNIT` metres, and one unused value. */
+  position:Int16Array
+  normal:Int8Array
+  /** Roots of linear red, green and blue in eight bits, and one unused value. */
+  color:Uint8Array
+  /** First bone, second bone, blend in sixteen bits, and room for the row of the person. */
+  skin:Uint16Array
+  index:Uint16Array
+  vertices:number
+}
+
+// Room to work in. One body is made at a time, and `form` copies it out.
+const MOST=8192
+const at=new Float32Array(MOST*3),paint=new Float32Array(MOST*3),hold=new Float32Array(MOST*3),sum=new Float32Array(MOST*3)
+const faces=new Uint16Array(MOST*6)
+
+export class Clay {
+  private points=0
+  private corners=0
+  /** Points that share their place and their shading with an earlier one. */
+  private readonly twins:[number,number][]=[]
+
+  vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin){
+    const o=this.points*3
+    at[o]=x;at[o+1]=y;at[o+2]=z
+    paint[o]=r;paint[o+1]=g;paint[o+2]=b
+    hold[o]=a;hold[o+1]=c;hold[o+2]=w
+    return this.points++
+  }
+  place(i:number):XYZ{return [at[i*3],at[i*3+1],at[i*3+2]]}
+  /** The same place again with another colour, for a sharp edge. */
+  copy(i:number,colour:Ink){
+    return this.vertex(this.place(i),colour,[hold[i*3],hold[i*3+1],hold[i*3+2]])
+  }
+  /** The same place with another colour and the same smooth shading. */
+  dye(i:number,colour:Ink){
+    const twin=this.copy(i,colour)
+    this.twins.push([i,twin])
+    return twin
+  }
+  face(a:number,b:number,c:number){
+    faces[this.corners]=a;faces[this.corners+1]=b;faces[this.corners+2]=c
+    this.corners+=3
+  }
+  /** Rows run down and columns run from the front towards +x, seen from outside.
+   * `hole` names the squares to leave open. */
+  sheet(rows:readonly (readonly number[])[],closed:boolean,hole?:(row:number,column:number)=>boolean){
+    for(let r=0;r<rows.length-1;r++){
+      const a=rows[r],b=rows[r+1],n=a.length
+      for(let c=0;c<(closed?n:n-1);c++){
+        if(hole?.(r,c))continue
+        const d=(c+1)%n
+        if(a[c]!==a[d])this.face(a[c],a[d],b[d])
+        if(b[c]!==b[d])this.face(a[c],b[d],b[c])
+      }
+    }
+  }
+  /** Close a ring with a middle point. `up` for a ring at the top of a tube. */
+  lid(ring:readonly number[],middle:XYZ,colour:Ink,skin:Skin,up=false){
+    const m=this.vertex(middle,colour,skin)
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length]
+      if(up)this.face(m,b,a)
+      else this.face(m,a,b)
+    }
+  }
+  form():Form{
+    const {points:n,corners}=this
+    sum.fill(0,0,n*3)
+    for(let i=0;i<corners;i+=3){
+      const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3
+      const ux=at[b]-at[a],uy=at[b+1]-at[a+1],uz=at[b+2]-at[a+2]
+      const vx=at[c]-at[a],vy=at[c+1]-at[a+1],vz=at[c+2]-at[a+2]
+      const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+      sum[a]+=x;sum[a+1]+=y;sum[a+2]+=z
+      sum[b]+=x;sum[b+1]+=y;sum[b+2]+=z
+      sum[c]+=x;sum[c+1]+=y;sum[c+2]+=z
+    }
+    for(const [a,b] of this.twins)for(let k=0;k<3;k++)sum[b*3+k]=sum[a*3+k]+=sum[b*3+k]
+    const position=new Int16Array(n*4),normal=new Int8Array(n*4),color=new Uint8Array(n*4).fill(255),skin=new Uint16Array(n*4)
+    for(let i=0;i<n;i++){
+      const x=sum[i*3],y=sum[i*3+1],z=sum[i*3+2],k=127/(Math.hypot(x,y,z)||1)
+      normal[i*4]=x*k;normal[i*4+1]=y*k;normal[i*4+2]=z*k
+      for(let j=0;j<3;j++){
+        position[i*4+j]=Math.round(at[i*3+j]*UNIT)
+        color[i*4+j]=Math.round(Math.sqrt(Math.min(1,Math.max(0,paint[i*3+j])))*255)
+      }
+      skin[i*4]=hold[i*3];skin[i*4+1]=hold[i*3+1];skin[i*4+2]=hold[i*3+2]*65535
+    }
+    return {position,normal,color,skin,index:faces.slice(0,corners),vertices:n}
+  }
+}

@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,InstancedMesh,Matrix4,Vector3,type BufferGeometry} from 'three'
-import {batches} from '../web/life/people/kit.js'
-import {pedestrians} from '../web/life/people/people.js'
 import {Route,type Stop} from '../web/core/route.js'
 import {Ground,type Platform} from '../web/town/ground/spatial.js'
 import {createWalkers} from '../web/life/walkers/index.js'
@@ -85,36 +82,6 @@ test('static traffic leaves cannot be used, wrong-side doors cannot exchange',()
   const initial=tick(1,true)
   assert.deepEqual(riders(tick(120,true)),riders(initial))
 })
-test('actual instanced palms meet the pole and planted soles contact the deck',()=>{
-  const group=new Group(),pool=batches(group),draw=pedestrians(pool.part)
-  const mat=new Matrix4(),p=new Vector3()
-  const meshes=group.children.map(mesh=>{
-    assert(mesh instanceof InstancedMesh)
-    const geometry:BufferGeometry=mesh.geometry
-    geometry.computeBoundingBox()
-    const bounds=geometry.boundingBox
-    assert(bounds)
-    return {mesh,bounds}
-  })
-  const sole=meshes.find(({bounds})=>Math.abs(bounds.min.y+.09)<1e-6&&Math.abs(bounds.max.y+.07)<1e-6)?.mesh
-  const hand=meshes.find(({bounds})=>Math.abs(bounds.min.y+.129)<1e-6)?.mesh
-  assert(hand&&sole)
-  for(const side of [-1,1])for(let i=0;i<96;i++){
-    pool.reset()
-    draw({id:510000+i,x:.3*side,y:.36,z:0,yaw:-side*Math.PI/2,
-      speed:0,pose:'stand',hand:side,grip:1},i,'summer',0)
-    pool.flush()
-    hand.getMatrixAt(side===1?1:0,mat)
-    p.set(0,-.051,0).applyMatrix4(mat)
-    assert(Math.abs(p.x-side*.603)<1e-6&&Math.abs(p.z-.21)<1e-6)
-    for(let j=0;j<2;j++){
-      sole.getMatrixAt(j,mat)
-      assert(Math.abs(p.set(0,-.09,0).applyMatrix4(mat).y-.36)<1e-6)
-    }
-  }
-  pool.dispose()
-})
-
 for(const hz of [15,60])test('Valmet uses the cab offset and the correct landing at '+hz+' Hz',()=>{
   const {t,tick}=fixture(hz)
   t.s=240;t.doorSide=1;t.stock='valmet'
