@@ -1,4 +1,4 @@
-import type {Stock,WorkStock} from '../core/stock.js'
+import type {Stock,SceneryStock} from '../core/stock.js'
 import type {Routes} from '../core/route.js'
 
 type XYZ=readonly [number,number,number]
@@ -6,7 +6,7 @@ interface Planar {x:number;z:number}
 interface Axis extends Planar {y:number;tx:number;tz:number}
 interface Box extends Axis {h:number;w:number}
 interface RoadSample extends Box {v:number;track?:boolean;transverse?:boolean}
-interface Tram extends Axis {stock?:Stock|WorkStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
+interface Tram extends Axis {stock?:Stock|SceneryStock;uid?:string;claim?:number;speed?:number;doors?:number;key?:string;s?:number;flip?:boolean;parked?:boolean}
 // A Session sends route chainage; camera/title callers can use a placed body.
 type TimedTram=Pick<Tram,'stock'|'uid'|'claim'|'speed'|'flip'|'doors'|'parked'> & {key:string;s:number}
 type TramInput=Tram|TimedTram

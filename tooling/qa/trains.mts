@@ -4,11 +4,12 @@ import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js'
 import {DutyTable,surfaceRoutes} from '../web/core/duties.js'
+import {ahead,behind} from '../web/core/trains.js'
 import {record} from '../web/core/rc.js'
 import {readRC} from './ajot.mjs'
 
 // Half an Sm5, and its width.
-const HALF=38,WIDTH=3.2
+const HALF=38,WIDTH=3.2,LONGEST=360
 interface Meeting {keys:string,place:string,uids:readonly [string,string],from:number,to:number}
 
 export function meetings(table:DutyTable,from:number,to:number,step=2){
@@ -16,15 +17,15 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
   for(let time=from;time<to;time+=step){
     const on=table.at(time).filter(e=>table.routes[e.key].vehicle==='sm5').map(e=>{
       const route=table.routes[e.key]
-      const at=(d:number)=>route.pose(e.s+d)
-      return {e,p:at(0),at}
+      const at=(d:number)=>route.pose(e.s+d),from=-behind(route,e.run,HALF),to=ahead(route,e.run,HALF)
+      return {e,p:at((from+to)/2),half:(to-from)/2,
+        body:()=>Array.from({length:Math.ceil((to-from)/4)+1},(_,k):Pose=>at(Math.min(to,from+k*4)))}
     }).sort((a,b)=>a.p.x-b.p.x)
-    for(const [i,a] of on.entries())for(let j=i+1;j<on.length&&on[j].p.x-a.p.x<2*HALF;j++){
+    for(const [i,a] of on.entries())for(let j=i+1;j<on.length&&on[j].p.x-a.p.x<LONGEST;j++){
       const b=on[j]
-      if(Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z)>2*HALF||Math.abs(b.p.y-a.p.y)>3)continue
-      const body=(t:typeof a)=>Array.from({length:20},(_,k):Pose=>t.at(-HALF+k*4))
-      const theirs=body(b)
-      if(!body(a).some(p=>theirs.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<WIDTH)))continue
+      if(Math.hypot(b.p.x-a.p.x,b.p.z-a.p.z)>a.half+b.half||Math.abs(b.p.y-a.p.y)>3)continue
+      const theirs=b.body()
+      if(!a.body().some(p=>theirs.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<WIDTH)))continue
       const uids=[a.e.uid,b.e.uid].sort() as [string,string],known=found.get(uids.join())
       if(known)known.to=time
       else found.set(uids.join(),{uids,keys:[a.e.key,b.e.key].sort().join(' '),

@@ -1,6 +1,6 @@
 """Add the trains of the coast line, and those north of Tikkurila, to a city that has the railway.
 
-    python -m compiler.coast CITY OUTPUT HSL_ZIP PBF
+    python -m compiler.coast CITY OUTPUT HSL_ZIP PBF [--long-distance TRAINS]
 
 OUTPUT gets new paths, network, timetable and service files. The bake does not
 run this yet: the trains need a place among the I and P trains first.
@@ -17,7 +17,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 
 from sources.hsl.convert import rows
-from . import rata, rail_berths, ring_rail
+from . import long_distance, rata, rail_berths, ring_rail
 from .geo import pack
 from .sharing import compile_spans
 
@@ -41,6 +41,7 @@ HALF = 38
 # From the buffers to the middle of the train, and half a train. R, Z and D get the longer Sm7.
 MARKS = dict.fromkeys('RZD', 58)
 HALVES = dict.fromkeys('RZD', 54)
+LONG_MARK = 58
 # An Sm5 goes no faster, also where the track allows more.
 FASTEST = 160
 # Trimmed branches stop this close to the line they join.
@@ -81,20 +82,24 @@ def heights(points, lines):
     return y
 
 
-def route(key, track, paths, swedish):
+def route(key, track, paths, swedish, far=False):
+    """Lay a line on its track. far is for long-distance trains."""
     axis = sh.LineString(track['points'])
     inbound = key.endswith('-1')
     stops = track['stops']
     segment = track['segments'][-1 if inbound else 0]
     road, = [t for t in paths['yard']['tracks'] if f"w{segment['way']}" in t['ids']]
     pad = paths['yard']['pads'][road['track']-1]
-    berth = MARKS.get(key[0], pad['bufferZ']-pad['z'])
-    half = HALVES.get(key[0], HALF)
-    passing = key in PASSING.values() or key in ONWARD.values()
+    berth = LONG_MARK if far else MARKS.get(key[0], pad['bufferZ']-pad['z'])
+    half = long_distance.HEAD if far else HALVES.get(key[0], HALF)
+    # How much of a train is on the far side of its place on the route when it leaves the map.
+    beyond = long_distance.LONGEST-half if far else half
+    passing = far or key in PASSING.values() or key in ONWARD.values()
     start = max(0, stops[0]['s']-TAIL) if inbound and not passing else 0
     end = axis.length if inbound or passing else min(axis.length, stops[-1]['s']+TAIL)
     length = end-start
-    samples = np.linspace(start, end, int(np.ceil(length/2))+1)
+    # Nobody rides the long-distance trains, so fewer points are enough for them.
+    samples = np.linspace(start, end, int(np.ceil(length/(4 if far else 2)))+1)
     points = sh.get_coordinates(sh.line_interpolate_point(axis, samples))
     level = heights(points, paths['rata']['lines'])
     # The map can end before the line does.
@@ -105,11 +110,11 @@ def route(key, track, paths, swedish):
     stops = [s for s in stops if start+half <= s['s'] <= end-half or s['name'] == 'Helsinki']
     if passing:
         # The whole train stays on the last metres of track when it leaves the map.
-        edge = start+half if inbound else end-half
+        edge = start+beyond if inbound else end-beyond
         # The signs in the train name the next station, also when it is outside the map.
         after = next((s['name'] for s in track['stops'] if s['s'] > end), track['after'])
         mark = dict(id='', code='', platform='', offset=0, edge=True, s=edge, name=track['ends'][0] if inbound else after)
-        stops = [s for s in stops if abs(s['s']-edge) > half]
+        stops = [s for s in stops if abs(s['s']-edge) > beyond]
         stops = [mark, *stops] if inbound else [*stops, mark]
     if len(stops) < 2:
         raise ValueError(f'{key} has no track to run on')
@@ -119,7 +124,7 @@ def route(key, track, paths, swedish):
     speed = []
     for i in np.searchsorted(starts, samples, side='right')-1:
         around = [next((v for v in part if v), None) for part in (posted[i::-1], posted[i:])]
-        speed.append(min(FASTEST, posted[i] or min(v for v in around if v)))
+        speed.append(min(long_distance.FASTEST if far else FASTEST, posted[i] or min(v for v in around if v)))
     islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
     calls = []
     for call in stops:
@@ -127,7 +132,7 @@ def route(key, track, paths, swedish):
         at = (length-berth if inbound else berth) if terminal else call['s']-start
         here, there = (np.array(axis.interpolate(start+at+d).coords[0]) for d in (0, 1))
         dx, dz = there-here
-        if call.get('edge'):
+        if call.get('edge') or call.get('closed'):
             side = 1
         elif terminal:
             side = -pad['side'] if inbound else pad['side']
@@ -137,12 +142,12 @@ def route(key, track, paths, swedish):
             if reach[side] > .3:
                 raise ValueError(f"No platform beside {call['name']} on {key}")
         calls.append(dict(call, s=round(at, 3), side=side, offset=3, x=round(here[0]-3*side*dz, 3),
-                          z=round(here[1]+3*side*dx, 3), name_sv=swedish.get(call['name'], call['name']),
+                          z=round(here[1]+3*side*dx, 3), name_sv=call.get('name_sv') or swedish.get(call['name'], call['name']),
                           platform=pad['ref'] if terminal else call['platform']))
     destination = track['ends'][1] if passing else calls[-1]['name']
-    return dict(line=key[0].upper(), vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
+    return dict(line='IC' if far else key[0].upper(), vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
                 destination=destination, destinationSV=swedish.get(destination, destination), stops=calls,
-                **(dict(passing=True) if passing else {}),
+                **(dict(passing=True) if passing else {}), **(dict(far=True) if far else {}),
                 points=np.column_stack((points[:, 0], level, points[:, 1])).round(3).tolist(), speed=speed)
 
 
@@ -195,8 +200,8 @@ class Rails:
 def berths(paths, timetable, service, pbf):
     """Give the trains their tracks at Helsinki, and each one the run it makes next."""
     trains = {key: line for key, line in paths['routes'].items() if line.get('vehicle') == 'sm5'}
-    runs = {key: timetable['routes'][key] for key in trains}
-    answer = rail_berths.plan(runs, rail_berths.shared_calls(trains, runs))
+    far, runs = ({key: timetable['routes'][key] for key in trains if bool(trains[key].get('far')) == kind} for kind in (True, False))
+    answer = rail_berths.plan(runs, rail_berths.shared_calls(trains, runs)) | long_distance.plan(far)
     for key in ONWARD.values():
         rail_berths.carry_on(answer, *((key, key+'x') if key.endswith('-0') else (key+'x', key)), timetable['routes'][key])
     yard = rail_berths.Yard(pbf)
@@ -204,7 +209,7 @@ def berths(paths, timetable, service, pbf):
     whole, names, rows = {}, {}, {}
     for key, line in trains.items():
         for name, route, parts, runs in rail_berths.variants(
-                key, line, timetable['routes'][key], answer, yard, tracks, pads, MARKS.get(key[0], TAIL)):
+                key, line, timetable['routes'][key], answer, yard, tracks, pads, LONG_MARK if key in far else MARKS.get(key[0], TAIL)):
             paths['routes'][name], rows[name] = parts, []
             whole[name] = route
             for run in runs:
@@ -222,7 +227,7 @@ def berths(paths, timetable, service, pbf):
         [Rails(key, whole[key]) for key in trains], lambda a, b: a[2] == b[2] or a[0] in 'IP' or b[0] in 'IP', .05)[1]
 
 
-def build(city, output, hsl, pbf):
+def build(city, output, hsl, pbf, others=None):
     def read(name):
         with gzip.open(city/name) as stream:
             return json.load(stream)
@@ -257,6 +262,18 @@ def build(city, output, hsl, pbf):
         network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
             headsign_sv=line['destinationSV'],
             stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in line['stops']])
+    if others:
+        far = long_distance.patterns(long_distance.load(others, timetable['week']))
+        lines = long_distance.tracks(long_distance.Tracks(pbf), far, tracks, {t['track']: t for t in paths['yard']['tracks']})
+        for key, track in lines.items():
+            if key in paths['routes'] or key in network['routes']:
+                raise ValueError(f'{key} is taken by another line')
+            line = paths['routes'][key] = route(key, track, paths, swedish, True)
+            weekly = long_distance.runs(far[key])
+            timetable['routes'][key] = service['routes'][key] = [dict(run, **times(line, track, run)) for run in weekly]
+        for ways, commuters in (('NM', 'RZDT'), ('W', 'EULYh')):
+            long_distance.come_early(timetable['routes'], [key for key in lines if key[0] in ways and key.endswith('-1')],
+                                     [f'{name}-1' for name in commuters])
     berths(paths, timetable, service, pbf)
     output.mkdir(parents=True, exist_ok=True)
     for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):
@@ -268,7 +285,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('city', 'output', 'hsl', 'pbf'):
         parser.add_argument(name, type=Path)
+    parser.add_argument('--long-distance', type=Path, help='made by sources/rails/long_distance.py')
     args = parser.parse_args()
     if args.city.resolve() == args.output.resolve():
         parser.error('Choose another output')
-    build(args.city, args.output, args.hsl, args.pbf)
+    build(args.city, args.output, args.hsl, args.pbf, args.long_distance)
