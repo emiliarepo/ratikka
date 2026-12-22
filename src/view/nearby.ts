@@ -8,6 +8,9 @@ export interface StationSite {root:Object3D;doors:readonly Point[]}
 // nothing below the threshold can be seen past the first landing. A train can
 // look along the track to the next platform, even in an open cutting.
 const REACH=900,STREET=200,BELOW=450,REFRESH=45
+// Drawing a buried hall uploads its signs, which a browser then holds several
+// times over. A phone waits until the player is close enough to look in.
+const PHONE={reach:400,street:60,aboard:25}
 
 function top(mesh:Mesh){
   let box=mesh.geometry.boundingBox
@@ -25,7 +28,7 @@ function top(mesh:Mesh){
 
 /** Station models stay mounted for walking, lifts and doors. Submit only the
  * ones that can be seen from this eye, and give every flag back afterwards. */
-export function nearbyStations(sites:readonly StationSite[]){
+export function nearbyStations(sites:readonly StationSite[],phone=false){
   const rows=sites.map(({root,doors},i)=>({root,doors,level:Math.min(...doors.map(d=>d[1])),buried:[] as Mesh[],age:REFRESH+i}))
   const hidden:Object3D[]=[]
   function hide(o:Object3D){
@@ -38,12 +41,13 @@ export function nearbyStations(sites:readonly StationSite[]){
     row.root.updateWorldMatrix(true,true)
     row.root.traverse(o=>{if(o instanceof Mesh&&top(o)<row.level-.5)row.buried.push(o)})
   }
-  return function draw(eye:Eye,render:()=>void,onTrack=false){
+  return function draw(eye:Eye,render:()=>void,onTrack=false,aboard=false){
+    const reach=phone&&!onTrack?PHONE.reach:REACH,street=phone?aboard?PHONE.aboard:PHONE.street:STREET
     for(const row of rows){
       let near=Infinity
       for(const [x,,z] of row.doors)near=Math.min(near,(x-eye.x)**2+(z-eye.z)**2)
-      if(near>REACH**2)hide(row.root)
-      else if(near>(onTrack||eye.y<row.level-1.5?BELOW:STREET)**2){
+      if(near>reach**2)hide(row.root)
+      else if(near>(onTrack||!(phone&&aboard)&&eye.y<row.level-1.5?BELOW:street)**2){
         // Interiors stream in and out, and lifts change floor.
         if(++row.age>=REFRESH){row.age=0;survey(row)}
         row.buried.forEach(hide)
