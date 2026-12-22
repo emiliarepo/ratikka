@@ -1,10 +1,10 @@
 import type {Session} from '../core/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../core/spatial.js'
+import type {Lamp} from '../optics/lamps.js'
 import type {StreetPerson,StreetVehicle} from '../life/index.js'
 
 type Point=Pick<T.Vector3,'x'|'y'|'z'>
-type Lamp=[number,number,number,number,number,number,number,number]
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
 type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
@@ -15,6 +15,7 @@ import {kaarlenkatu} from '../linjat3/index.js'
 import {leonkatu,parkedBike} from '../leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from './mesh.js'
+import {hangingLamps} from './hanging-lamps.js'
 import {crosswalks} from '../suojatie/index.js'
 import {roads} from '../roads/index.js'
 import {sideRails} from '../pointwork/index.js'
@@ -160,6 +161,7 @@ export function streetScene(tile:Tile,level:number){
       if(type==='parked_car')parkedCar(p,props,id)
     }
   }
+  hangingLamps(tile.lamps,level,props,lanterns,lamps)
   leonkatu(tile,level,root,props,paint)
   if(hasCrosswalks(tile))crosswalks(tile,level,paint)
   roads(tile,level,paint,props)
