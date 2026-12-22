@@ -1,1 +1,1 @@
-On steep streets, shop windows and signs no longer sink into the pavement. Where the street climbs past them, houses show small cellar windows or plain wall instead.
+On steep streets, shop windows and signs no longer sink into the pavement. Houses show a small cellar window or plain wall there.

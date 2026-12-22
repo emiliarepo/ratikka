@@ -784,7 +784,8 @@ function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boole
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
   const a=b.tri
   const fitted=sashFlag(b)===2
-  const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
+  const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
+  const grade=rows?.length?undefined:street
   const base=b.base
   const use=hall(b.id)?.kind??tapiolaFinish(b)??b.kind
   const id=kind.indexOf(use),surface=id===-1?8:id
@@ -994,9 +995,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       }
       // Where the street climbs past the ground floor, a shop front would
       // show little more than its sign at pavement height. Leave a cellar
-      // window there, or plain wall.
-      if(shop&&grade&&rhythm!==85&&p.finish===0&&Math.abs(p.ny)<1e-6){
-        const soil=(pavement(grade,p,center,width*pitch)-y)/step
+      // window there, or plain wall. Surveyed walls lean a little.
+      if(shop&&street&&rhythm!==85&&p.finish===0&&Math.abs(p.ny)<.02){
+        const soil=(pavement(street,p,center,width*pitch)-y)/step
         if((head-soil)*step<1.95){
           if((.8-soil)*step<.75){
             atlas.push(0,0,0,0)

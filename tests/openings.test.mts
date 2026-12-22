@@ -324,6 +324,14 @@ test('a shop front the street has climbed past becomes a cellar window, then pla
   }
   for(const bay of buried.street)assert.deepEqual(bay,[0,0,0,0])
   for(const next of [low,cellar,buried])assert.deepEqual(next.upper,open.upper)
+  // The slight lean of a surveyed wall makes no difference.
+  const upright=tri.slice()
+  for(let i=0;i<tri.length;i+=3)if(tri[i+1]===1200)tri[i+2]+=2
+  for(const bay of bays(280).street)assert.deepEqual(bay,[0,0,0,0])
+  tri.set(upright)
+  // A mapped shop on another wall does not spare this one.
+  kit.fronts={[block.id]:[{wall:[0,0,11,0],shops:[],doors:[{x:9.625}]}]}
+  for(const bay of bays(280).street)assert.deepEqual(bay,[0,0,0,0])
   kit.plaster.dispose()
 })
 
