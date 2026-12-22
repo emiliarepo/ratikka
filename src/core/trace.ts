@@ -7,6 +7,7 @@ export interface Report {
   opened:string
   ended:'open'|'closed'|'background'|'graphics lost'|'error'
   steps:string[]        // seconds since the page opened, then what had begun
+  latest?:string        // the last second of play, overwritten as it goes
   facts:Record<string,string|number|boolean>
 }
 
@@ -14,13 +15,14 @@ function report(value:unknown):value is Report{
   if(typeof value!=='object'||value===null)return false
   const r=value as Partial<Report>
   return typeof r.opened==='string'&&typeof r.ended==='string'&&Array.isArray(r.steps)&&
-    r.steps.every(s=>typeof s==='string')&&typeof r.facts==='object'&&r.facts!==null
+    r.steps.every(s=>typeof s==='string')&&(r.latest===undefined||typeof r.latest==='string')&&typeof r.facts==='object'&&r.facts!==null
 }
 
 export function createTrace(store:Store|undefined,now=()=>performance.now(),date=()=>new Date()){
   const attempt=<R>(use:()=>R)=>{try{return use()}catch{return undefined}}
   const saved:unknown=attempt(()=>JSON.parse(store?.getItem(slot)??'null'))
   const current:Report={opened:date().toISOString(),ended:'open',steps:[],facts:{}}
+  const stamp=()=>(now()/1000).toFixed(1)+' '
   const write=()=>attempt(()=>store?.setItem(slot,JSON.stringify(current)))
   return {
     /** The session before this one, if this device has seen one. */
@@ -28,13 +30,24 @@ export function createTrace(store:Store|undefined,now=()=>performance.now(),date
     current,
     /** Call before the work it names, so an abrupt end points at that work. */
     step(name:string,facts:Facts={}){
-      current.steps.push((now()/1000).toFixed(1)+' '+name)
+      current.steps.push(stamp()+name)
       // The start of the page and the most recent steps tell the story.
       if(current.steps.length>40)current.steps.splice(12,1)
       for(const [key,value] of Object.entries(facts)){
         const old=current.facts[key]
         current.facts[key]=key.startsWith('peak ')&&typeof old==='number'&&typeof value==='number'?Math.max(old,value):value
       }
+      write()
+    },
+    /** Add to the last step, so a quick run of changes takes one line. */
+    extend(text:string){
+      if(!current.steps.length)return
+      current.steps[current.steps.length-1]+=text
+      write()
+    },
+    /** Where the game is now. Only the newest line is kept. */
+    latest(line:string){
+      current.latest=stamp()+line
       write()
     },
     end(how:Report['ended']){
@@ -52,5 +65,6 @@ const endings:Readonly<Record<Report['ended'],string>>={
 }
 export function describe(r:Report){
   return ['RATIKKA session '+r.opened,'Ended: '+(endings[r.ended]??r.ended),
-    ...Object.entries(r.facts).map(([k,v])=>k+': '+v),...r.steps].join('\n')
+    ...Object.entries(r.facts).map(([k,v])=>k+': '+v),...r.steps,
+    ...r.latest?['Last seen: '+r.latest]:[]].join('\n')
 }
