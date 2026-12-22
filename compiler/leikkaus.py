@@ -8,6 +8,7 @@ network once and the Draco decoder. The bake itself needs neither.
 """
 from functools import lru_cache
 import hashlib
+from itertools import permutations
 import json
 import re
 import sys
@@ -23,6 +24,10 @@ DETAIL = CACHE/'leikkaus'
 CROOKED = 10
 # Metres within which corners of a distant house fall together. Takes the first that keeps the walls upright.
 FAR = 1.35, 1, .7, .3
+# A round wall: the most it turns at a corner in degrees, the narrowest and the usual piece that holds
+# a window, and how far a piece may leave the curve, in metres.
+BEND, WINDOW, PIECE, SAG = 30, 1.4, 2.6, .25
+FIN = 1.5  # Height of a roof face on edge that would show.
 
 
 def coverage(footprint, mesh):
@@ -73,6 +78,89 @@ def snap(values, weight, reach):
             others = np.array(near[v])
             owner[others[owner[others] < 0]] = v
     return owner
+
+
+def bends(columns, beside, v):
+    """Whether a corner belongs to a round wall, rather than to the house."""
+    if len(beside[v]) != 2:
+        return False
+    a, b = (columns[u]-columns[v] for u in beside[v])
+    size = np.hypot(*a), np.hypot(*b)
+    return min(size) < WINDOW and a @ b < -np.cos(np.radians(BEND))*size[0]*size[1]
+
+
+def pieces(line):
+    """Which points of a round wall stay, so that each piece holds a window and none leaves the curve."""
+    kept = [0]
+    for n in range(1, len(line)-1):
+        a, c = line[kept[-1]], line[n+1]
+        along = (c-a)/max(np.hypot(*(c-a)), 1e-9)
+        off = abs((line[kept[-1]+1:n+1]-a) @ [-along[1], along[0]]).max()
+        if np.hypot(*(line[n]-a)) >= PIECE or off > SAG:
+            kept.append(n)
+    # A short rest joins the piece before it.
+    if len(kept) > 1 and np.hypot(*(line[-1]-line[kept[-1]])) < WINDOW:
+        kept.pop()
+    return np.array([*kept, len(line)-1])
+
+
+def straightened(columns, beside, curve):
+    """For each column of corners, the one that takes it over."""
+    target, seen = np.arange(len(columns)), set()
+    # Start at the corners of the house. Full circles have none.
+    for start in [*sorted(set(beside)-curve), *sorted(curve)]:
+        for step in sorted(beside[start]):
+            if start in seen or step in seen or step not in curve:
+                continue
+            chain = [start, step]
+            while chain[-1] in curve and chain[-1] != start:
+                seen.add(chain[-1])
+                a, b = beside[chain[-1]]
+                chain.append(b if a == chain[-2] else a)
+            line = columns[chain]
+            kept = pieces(line)
+            for n in range(1, len(chain)-1):
+                target[chain[n]] = chain[kept[np.argmin(np.hypot(*(line[kept]-line[n]).T))]]
+    return target
+
+
+def chords(mesh):
+    """Round walls in pieces wide enough for a window.
+
+    The finest model bends a round wall every metre or less. The client puts no window on a
+    piece that narrow, so whole columns of corners move along the curve to their neighbour.
+    """
+    normal = np.cross(mesh[:, 1]-mesh[:, 0], mesh[:, 2]-mesh[:, 0])
+    length = np.linalg.norm(normal, axis=1)
+    walls = mesh[abs(normal[:, 1]) < .05*length][:, :, [0, 2]]
+    if not len(walls):
+        return mesh
+    # Corners of one column differ by a few millimetres.
+    columns, first = np.unique(walls.reshape(-1, 2).round(3), axis=0, return_inverse=True)
+    owner = snap(columns, np.bincount(first.ravel()), .03)
+    beside = {}
+    for face in owner[first.ravel()].reshape(-1, 3).tolist():
+        for a, b in permutations(set(face), 2):
+            beside.setdefault(a, set()).add(b)
+    curve = {v for v in beside if bends(columns, beside, v)}
+    distance, near = cKDTree(columns).query(mesh[:, :, [0, 2]].reshape(-1, 2), distance_upper_bound=.002)
+    found = np.flatnonzero(np.isfinite(distance))
+    ends = owner[near[found]]
+    while curve:
+        target = straightened(columns, beside, curve)
+        moved = target[ends] != ends
+        out = mesh.copy()
+        out.reshape(-1, 3)[np.ix_(found[moved], [0, 2])] = columns[target[ends[moved]]]
+        across = np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0])
+        size = np.linalg.norm(across, axis=1)
+        fins = ((abs(normal[:, 1]) > .3*length) & (abs(across[:, 1]) < .3*size)
+                & (size > .02) & (np.ptp(out[:, :, 1], axis=1) > FIN))
+        # A roof must not stand up as a fin, so its corners stay and the pieces meet there.
+        fixed = set(ends[moved & fins[found//3]].tolist())
+        if not fixed:
+            return out[size > .002]
+        curve -= fixed
+    return mesh
 
 
 def merged(mesh, reach):
@@ -146,7 +234,7 @@ def replacement(f):
     if who != identity(f):
         return None
     mesh = triangles[start:end]/1000
-    return mesh if compatible(f.g, mesh) else None
+    return chords(mesh) if compatible(f.g, mesh) else None
 
 
 def prepare():
