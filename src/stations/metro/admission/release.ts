@@ -119,7 +119,9 @@ export async function cityFiles(revision:string,producer:string,load:(name:strin
   }
   const city=fromJSON(await checked('city.json'))
   insist(record(city)&&Array.isArray(city.cells)&&city.cells.length===18298,'Incomplete regional city')
-  const roles=[...baselineNames,...extras.filter(n=>!n.startsWith('metro')),'service.rc',
+  // Cities before the minimap have no small map file.
+  const optional=['minimap.rc'].filter(n=>Object.hasOwn(files,n))
+  const roles=[...baselineNames,...extras.filter(n=>!n.startsWith('metro')),...optional,'service.rc',
     ...supplements,...archive,...city.cells.map(k=>'tiles/'+k+'.rc')]
   insist(keySet(files,roles),'Unexpected regional file set')
   return {legacy:undefined,regional:{city,checked,roles,hashMap:files}}

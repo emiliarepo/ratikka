@@ -42,6 +42,9 @@ def read(path):
     write('compiler/cartography.py', """from .geo import OUT
 (OUT/'kartta.rc').write_bytes((OUT/'horizon.rc').read_bytes())
 """)
+    write('compiler/minimap.py', """from .geo import OUT
+(OUT/'minimap.rc').write_bytes((OUT/'kartta.rc').read_bytes())
+""")
     write('compiler/piers.py', 'import sys\nfrom pathlib import Path\nPath(sys.argv[-1]).write_text("pier")')
     write('compiler/signals.py', """from pathlib import Path
 from scripts.compact_tiles import unpack_heights
@@ -90,8 +93,8 @@ out.mkdir(parents=True, exist_ok=True)
     subprocess.run(cmd, cwd=tmp_path, check=True)
     assert (city/'traffic.rc').read_bytes() == manifest.read_bytes()
     assert json.loads(manifest.read_bytes())['extras'] == [
-        'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'signals.rc']
-    for name, value in {'kartta.rc': 'terrain', 'fronts.json': 'shop', 'signals.rc': 'register',
+        'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc', 'minimap.rc', 'signals.rc']
+    for name, value in {'kartta.rc': 'terrain', 'minimap.rc': 'terrain', 'fronts.json': 'shop', 'signals.rc': 'register',
                         'walkers.rc': 'walk', 'marine.rc': 'pier', 'vehicle-mark.json': 'custom'}.items():
         assert (city/name).read_text() == value
     assert all(path.read_text() == 'original' for path in protected)
