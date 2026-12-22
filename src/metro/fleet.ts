@@ -1,9 +1,11 @@
 import type {Object3D,Vector3} from 'three'
 import {clamp} from '../core/route.js'
-import {createMetroTrain} from './m300/index.js'
-import {createCarriage} from './passengers/index.js'
+import {complete,type Work} from '../view/works.js'
+import {trainSteps,type createMetroTrain} from './m300/index.js'
+import {carriageSteps,createCarriage} from './passengers/index.js'
 import type {DirectionId,MetroJourney} from './journey.js'
 import {outOfService,type MetroFrame} from './service.js'
+import type {MetroStock} from './stock.js'
 import type {MetroSoundFrame} from './sound/index.js'
 
 export interface Car {
@@ -12,14 +14,59 @@ export interface Car {
   frame:MetroFrame
   near:boolean
   riders?:ReturnType<typeof createCarriage>
+  /** Metres from the eye in the last frame. */
+  span:number
+}
+interface Making {
+  near:boolean
+  stock:MetroStock
+  span:number
+  steps:Work<Car>
+  /** The whole train, while it is not yet on screen. */
+  made?:Car
 }
 
-export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number){
+// Trains are on screen within SHOWN metres, and are made from SOON metres. A train this side of ABRUPT that has
+// no model at all is made on the spot, and so is the detail of one that has come within CLOSE.
+const SHOWN=310,SOON=450,ABRUPT=200,CLOSE=25
+// Detailed within DETAIL metres until DETAIL_END, and made from DETAIL_SOON.
+const DETAIL=86,DETAIL_END=96,DETAIL_SOON=130
+
+/** `pace` is how many milliseconds of a frame may go to making trains that are still on their way. */
+export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'light',seed:number,pace=3){
   const cars=new Map<string,Car>()
+  const makings=new Map<string,Making>()
+  let last:{x:number;z:number}|undefined
+  function* make(near:boolean,stock:MetroStock,frame:MetroFrame,direction:DirectionId,span:number):Work<Car>{
+    const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
+    const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
+    const riders=near&&!nonRevenue?yield* carriageSteps(quality,seed+calls[0].depart+direction,stock):undefined
+    return {model,direction,frame,near,riders,span}
+  }
+  function discard(car:Car|undefined){
+    car?.riders?.dispose()
+    car?.model.dispose()
+  }
+  function forget(id:string){
+    discard(makings.get(id)?.made)
+    makings.delete(id)
+  }
+  /** Carry on with the trains that are on their way, nearest first. */
+  function work(){
+    const start=performance.now()
+    for(const making of [...makings.values()].sort((a,b)=>a.span-b.span))while(!making.made){
+      const step=making.steps.next()
+      if(step.done)making.made=step.value
+      if(performance.now()-start>=pace)return
+    }
+  }
   function updateCars(surfaceEye?:Vector3){
-    const visible=new Set<string>()
+    const visible=new Set<string>(),coming=new Set<string>()
     const {service,train}=journey
     const viewpoint=surfaceEye??(train?(train.path??journey.route).pose(train.s):journey.person)
+    // After a jump nothing may come into view late.
+    const jumped=!last||Math.hypot(viewpoint.x-last.x,viewpoint.z-last.z)>60
+    last={x:viewpoint.x,z:viewpoint.z}
     let nearest:Car|undefined,own:Car|undefined,distance=Infinity
     for(const direction of [0,1] as const){
       for(const row of journey.frames(direction)){
@@ -28,7 +75,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const p=track.pose(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
         const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
-        if(!player&&span>310)continue
+        if(!player&&span>SOON)continue
         // The street camera can pass directly over a train. Keep the whole
         // consist and a sightline beyond each daylight portal in range.
         const bore=route.direction.bore
@@ -37,27 +84,46 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         const {trip}=row.run
         const nonRevenue=outOfService(row)
         const id=service.tapiola?.id(row.run)??row.run.id
-        const prior=cars.get(id)
         const stock=journey.stockFor(row)
-        const near=player||span<(prior?.near?96:86)
-        if(prior&&(prior.near!==near||prior.model.geometry.stock!==stock)){
-          prior.riders?.dispose()
-          prior.model.dispose()
-          cars.delete(id)
+        const prior=cars.get(id)
+        const near=player||span<(prior?.near?DETAIL_END:DETAIL)
+        const right=prior?.near===near&&prior.model.geometry.stock===stock
+        const soon=right&&!near&&span<DETAIL_SOON&&(makings.has(id)||span<prior.span)
+        let car=prior
+        if(!right||soon){
+          const detail=near||soon
+          let making=makings.get(id)
+          if(making&&(making.near!==detail||making.stock!==stock)){forget(id);making=undefined}
+          if(!making)makings.set(id,making={near:detail,stock,span,steps:make(detail,stock,row,direction,span)})
+          making.span=span
+          coming.add(id)
+          const same=prior?.model.geometry.stock===stock
+          if(!right&&(player||jumped&&span<=SHOWN||(same?near&&span<CLOSE:span<=ABRUPT)))making.made??=complete(making.steps)
+          if(!right&&making.made&&span<=SHOWN){
+            discard(prior)
+            car=making.made
+            makings.delete(id)
+            layer.add(car.model.group)
+            if(car.riders)layer.add(car.riders.group)
+            cars.set(id,car)
+          }
         }
-        let car=cars.get(id)
-        if(!car){
-          const model=createMetroTrain({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
-          layer.add(model.group)
-          const riders=near&&!nonRevenue?createCarriage(quality,seed+row.run.calls[0].depart+direction,stock):undefined
-          if(riders)layer.add(riders.group)
-          car={model,direction,frame:row,near,riders}
-          cars.set(id,car)
+        if(!car)continue
+        if(!player&&span>SHOWN){
+          // It may come back, so keep it as one that is on its way.
+          if(right&&!near){
+            cars.delete(id)
+            car.model.group.removeFromParent()
+            makings.set(id,{near,stock,span,steps:make(near,stock,row,direction,span),made:car})
+            coming.add(id)
+          }
+          continue
         }
         visible.add(id)
+        car.span=span
         if(car.frame.run!==row.run||outOfService(car.frame)!==nonRevenue){
           if(car.riders&&nonRevenue){car.riders.dispose();car.riders=undefined}
-          if(!car.riders&&near&&!nonRevenue){
+          if(!car.riders&&car.near&&!nonRevenue){
             car.riders=createCarriage(quality,seed+row.run.calls[0].depart+direction,stock)
             layer.add(car.riders.group)
           }
@@ -74,10 +140,11 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       }
     }
     for(const [id,car] of cars)if(!visible.has(id)){
-      car.riders?.dispose()
-      car.model.dispose()
+      discard(car)
       cars.delete(id)
     }
+    for(const id of makings.keys())if(!coming.has(id))forget(id)
+    work()
     return {own,nearest}
   }
   function desk(own:Car,view:MetroSoundFrame['view'],dt:number,previousSpeed:number){
@@ -96,7 +163,8 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
     return clamp((80-delta)/31,0,1)
   }
   function dispose(){
-    for(const car of cars.values()){car.riders?.dispose();car.model.dispose()}
+    for(const car of cars.values())discard(car)
+    for(const id of makings.keys())forget(id)
     cars.clear()
   }
   return {cars,updateCars,desk,dispose}

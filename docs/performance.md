@@ -53,6 +53,8 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 
 Street views skip other trains that are more than 15 m below the eye and over 310 m inside both tunnel ends. Their timetable goes on. Without this, a tram above a Metro train stalled while the train was built.
 
+Other Metro trains are made in steps of a few milliseconds a frame, from 450 m away, and appear at 310 m. The detailed model starts at 130 m and replaces the coarse one at 86 m. The old model stays until the new one is whole. After a jump, trains in view are made at once.
+
 One run each on the regional city on 21 December 2026 ([#529](https://github.com/emiliarepo/ratikka/pull/529)): memory after collection was 942 MiB on line 12 and 882 MiB on M1, and the longest frame gaps were 22.7 and 22.3 ms. Repeat with `python -m qa.driving_frames PACKAGE --long`.
 
 ## Tools
