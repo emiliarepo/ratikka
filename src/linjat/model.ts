@@ -1,5 +1,5 @@
-import {interchange} from '../lahijuna/transfers.js'
 import {isNonRevenueLine} from '../core/depot.js'
+import {interchange} from '../lahijuna/transfers.js'
 
 // Keys identify services, not array positions or assumptions about a terminus.
 export interface Direction {
@@ -17,10 +17,6 @@ export function directionLabel(d:Direction){
   const airport=d.stops.findIndex(s=>s.name==='Lentoasema')
   const via=d.stops.slice(0,Math.max(0,airport)).find(s=>s.name==='Tikkurila'||s.name==='Myyrmäki')
   return via?via.name+' → Lentoasema → '+d.destination:d.destination
-}
-
-export function playableLines(directions:readonly Direction[]):string[]{
-  return [...new Set(directions.filter(d=>d.ride&&!isNonRevenueLine(d.line)).map(d=>d.line))]
 }
 
 /** Depot runs keep their names in traffic and on displays, but nobody picks one. */
@@ -92,13 +88,4 @@ export function runningDays(line:string){
   if(line==='1T'||line==='5T')return 'Sat–Sun'
   if(line==='1'||line==='5')return 'Mon–Fri'
   return ''
-}
-
-// Keep the clock time when choosing a variant that needs a different day.
-export function serviceTime(line:string,time:number){
-  const day=Math.floor(time/86400),weekday=((day%7)+7)%7
-  const days=runningDays(line)
-  if(days==='Sat–Sun'&&weekday<5)return time+(5-weekday)*86400
-  if(days==='Mon–Fri'&&weekday>4)return time+(7-weekday)*86400
-  return time
 }
