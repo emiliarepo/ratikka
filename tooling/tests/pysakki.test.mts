@@ -7,6 +7,8 @@ import {Ground,platformHeight,stopPostAlong,stopPostInset,type Platform} from '.
 import {valmetSections,boardingPoints} from '../web/valmet/spec.js'
 import {createWalkers,type Tram} from '../web/walkers/index.js'
 import {createStop} from '../web/stops/index.js'
+import {clearOfStop} from '../web/stops/footprint.js'
+import {createExchange,x54,valmet} from '../web/walkers/exchange.js'
 
 const d:Platform & {code:string;s:number;side:1}={track:'3-0',code:'H0813',s:30,width:1.46,side:1,start:17.22,end:42.62,
   points:Array.from({length:17},(_,i)=>[17.22+i*25.4/16,5,0,1,0])}
@@ -36,9 +38,47 @@ test('short kerb queues follow Valmet openings',()=>{
   const walkers=createWalkers({version:1,loops:[]},ground,{[d.track]:route},paths)
   const people=walkers.update({clock:8*3600,focus:route.pose(10)})
   for(const p of boardingPoints(valmetSections(route,d.s))){
-    assert.ok(people.some(a=>Math.abs(p.x-a.x)<1&&a.y===5.27))
+    assert.ok(people.some(a=>Math.abs(p.x-a.x)<2.9&&a.y===5.27))
   }
   walkers.dispose()
+})
+
+test('people at narrow stops spread out, leave the doors free and still get on',()=>{
+  // Length, width and middle of H0861, H0606, H0863, H0611 and H0862 on lines 11 and 13.
+  for(const [length,width,mid] of [[42.31,2.07,-1.16],[61.22,2.2,-10.61],[65.34,2.31,-12.67],[67.76,2.36,-13.88],[68.02,2.45,-14.01]]){
+    const s=70,start=s+mid-length/2
+    const p:Platform&{code:string;s:number;side:1}={...d,track:'13-0',s,width,start,end:start+length,
+      points:Array.from({length:17},(_,i)=>[start+i*length/16,5,0,1,0])}
+    const paths={bridges:[],platforms:[p]},ground=new Ground({cells:[]},paths)
+    const line=new Route(p.track,{length:140,first:0,last:140,line:'13',stops:[p],
+      points:Array.from({length:141},(_,x)=>[x,5,0]),speed:Array(141).fill(25)})
+    for(const layout of [x54,valmet]){
+      const exchange=createExchange({[p.track]:line},[p],ground,n=>Math.abs(Math.sin(n*12.9898)*43758.5453)%1)
+      exchange.begin(line.pose(s),1,layout)
+      const people:{x:number;z:number}[]=[]
+      exchange.platform((_,q)=>people.push(q),0)
+      assert.equal(people.length,5)
+      const depths=people.map(q=>q.z)
+      assert.ok(Math.max(...depths)-Math.min(...depths)>.65,width+' m platform forms a row')
+      const parts=layout===x54?line.sections(s,x54.lengths):valmetSections(line,s)
+      for(const [i,q] of people.entries()){
+        assert.ok(clearOfStop(width,p.code,q.z-1.35,q.x-s))
+        for(const o of people.slice(i+1))assert.ok(Math.hypot(o.x-q.x,o.z-q.z)>1.1)
+        for(const door of layout.doors.filter(o=>o.side===1)){
+          const at=parts[door.section],x=at.x+Math.sin(at.yaw)*(door.z-layout.centres[door.section])
+          assert.ok(Math.abs(q.x-x)>door.width/2+.3,'someone blocks a door')
+        }
+      }
+    }
+    for(const fps of [15,60]){
+      const walkers=createWalkers({version:1,loops:[]},ground,{[p.track]:line},paths),riders=new Set()
+      const trams:Tram[]=[{key:p.track,stock:'valmet',s,doors:1,doorSide:1,speed:0,player:true}]
+      for(let i=0;i<8*fps;i++)
+        for(const q of walkers.update({clock:28800+i/fps,focus:line.pose(s-9),trams}))if(q.aboard&&q.id<600000)riders.add(q.id)
+      assert.equal(riders.size,5,'everyone gets on at '+fps+' Hz')
+      walkers.dispose()
+    }
+  }
 })
 
 test('waiting passengers cross a 12 cm sill gap at low and high frame rates',()=>{
