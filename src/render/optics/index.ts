@@ -41,7 +41,7 @@ export function createOptics(renderer:T.WebGLRenderer, scene:T.Scene, camera:T.P
     frustum: {value:new T.Vector4()}, sunEye: {value:new T.Vector3()},
     sunClip: {value:new T.Matrix4()}, visibility,
     scattering: {value:0}, exposure: {value:1},
-    night: sky.u.night, sunlight: sky.u.sunlight,
+    night: sky.u.night, dusk: sky.u.dusk, sunlight: sky.u.sunlight,
     high:sky.u.high, lowSun:sky.u.lowSun, air:sky.u.air, airTint:sky.u.airTint,
     adaptation:sky.u.adaptation, film:sky.u.film, amber:sky.u.amber, vertical:{value:new T.Vector4()},
     distantSun:{value:null} as T.IUniform<T.DepthTexture|null>, distantClip:{value:new T.Matrix4()}, distant:{value:0}, haze:sky.u.haze,
