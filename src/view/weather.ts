@@ -587,23 +587,20 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(u.high.value>0){
       // Update the direction between whole-second palette samples.
       sunPosition(hour,season,d)
-      if(renderer.shadowMap.enabled){
-        // Match the orthographic light camera's lookAt basis. Quantising
-        // world X/Z instead changes the depth-map sample phase while driving.
-        const {camera:box,mapSize}=sun.shadow
-        const dx=(box.right-box.left)/mapSize.x,dy=(box.top-box.bottom)/mapSize.y
-        // The directional light stops at a shallow angle below the disc.
-        // Use its real axis even when the visible sun is below the horizon.
-        lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
-        right.crossVectors(box.up,lightDir).normalize()
-        up.crossVectors(lightDir,right)
-        const x=aim.dot(right),y=aim.dot(up)
-        aim.addScaledVector(right,Math.round(x/dx)*dx-x)
-        aim.addScaledVector(up,Math.round(y/dy)*dy-y)
-      }
-    }else{
-      aim.x=Math.round(aim.x*2)*.5
-      aim.z=Math.round(aim.z*2)*.5
+    }
+    if(renderer.shadowMap.enabled){
+      // Match the orthographic light camera's lookAt basis. Quantising
+      // world X/Z instead changes the depth-map sample phase while driving.
+      const {camera:box,mapSize}=sun.shadow
+      const dx=(box.right-box.left)/mapSize.x,dy=(box.top-box.bottom)/mapSize.y
+      // The directional light stops at a shallow angle below the disc.
+      // Use its real axis even when the visible sun is below the horizon.
+      lightDir.set(d.x,Math.max(d.y,.09),d.z).normalize()
+      right.crossVectors(box.up,lightDir).normalize()
+      up.crossVectors(lightDir,right)
+      const x=aim.dot(right),y=aim.dot(up)
+      aim.addScaledVector(right,Math.round(x/dx)*dx-x)
+      aim.addScaledVector(up,Math.round(y/dy)*dy-y)
     }
     sun.position.copy(aim).addScaledVector(d,160)
     if(d.y<.09)sun.position.y=aim.y+14.4
