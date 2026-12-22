@@ -159,12 +159,20 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   const existing=yield* survey(root,[...wanted.boards.flat(),...wanted.seats.flat(),...wanted.posts])
   // Keep the way to every stair, ramp and lift open.
-  const inWay=([x,y,z]:Point)=>{
-    for(let r=1;r<=WAY;r++)for(let i=0;i<16;i++){
-      const hit=surface(x+r*Math.cos(i*Math.PI/8),z+r*Math.sin(i*Math.PI/8),y)
-      if(hit&&hit.kind!=='platform')return true
+  function* inWay([x,y,z]:Point):Work<boolean>{
+    for(let r=1;r<=WAY;r++){
+      yield
+      for(let i=0;i<16;i++){
+        const hit=surface(x+r*Math.cos(i*Math.PI/8),z+r*Math.sin(i*Math.PI/8),y)
+        if(hit&&hit.kind!=='platform')return true
+      }
     }
     return false
+  }
+  /** The first spot that suits. What stands on the floor also keeps out of the way. */
+  function* choose(options:readonly Spot[],suits:(o:Spot)=>boolean,floor:(o:Spot)=>boolean):Work<Spot|undefined>{
+    for(const o of options)if(suits(o)&&(!floor(o)||!o.blocked&&!(yield* inWay(o.at))))return o
+    return undefined
   }
   const taken=(p:Point,gap:number)=>solids.some(o=>Math.hypot(o.x-p[0],o.z-p[2])<gap)
   const row=new Map(berths.map((b,i)=>[b,i]))
@@ -177,8 +185,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   const heads:Point[]=[]
   for(const options of wanted.boards){
-    const place=options.find(o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9)&&
-      (o.roof<o.at[1]+6.5||!o.blocked&&!inWay(o.at)))
+    const place=yield* choose(options,
+      o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+6.5)
     if(!place)continue
     const {berth,at:[x,y,z],roof}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     heads.push(place.at)
@@ -203,7 +211,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   yield
   for(const options of wanted.seats){
-    const place=options.find(o=>!o.blocked&&!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9)&&!inWay(o.at))
+    const place=yield* choose(options,o=>!taken(o.at,3.2)&&!existing.some(([x,h,z])=>Math.abs(h-o.at[1])<1&&Math.hypot(x-o.at[0],z-o.at[2])<9),()=>true)
     if(!place)continue
     const {berth,at:[x,y,z]}=place,pose=berth.at(place.s),q={...pose,x,y,z},{post,seat}=styleOf(berth.name)
     const back=berth.side*.2
@@ -222,8 +230,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   yield
   for(const {berth,at,s,blocked,roof} of wanted.posts){
     const [x,y,z]=at
-    if(blocked||roof<Infinity||taken(at,2.4)||inWay(at))continue
-    if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0)))continue
+    if(blocked||roof<Infinity||taken(at,2.4))continue
+    if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0))||(yield* inWay(at)))continue
     const pose=berth.at(s),q={...pose,x,y,z},{post}=styleOf(berth.name)
     m.post(at,.085,4.75,post,.055)
     m.axis(q,0,4.8,0,1.5,.07,.2,post)
