@@ -76,3 +76,11 @@ test('a car waits on the side road until its whole turn is clear',()=>{
   }
   assert.ok(asked>50)
 })
+test('a car that arrives fast at an empty tram street can turn in',()=>{
+  const traffic=createTraffic(data,{surface:()=>({y:10})},{},[{id:1,kind:'car',edge:0,s:5,speed:0}])
+  // Little of the street is left beyond this turn.
+  const z=[60,45,30,14],lane={x:z.map(()=>668),y:z.map(()=>10),z,length:46}
+  traffic.advance(0,[],focus)
+  assert.notEqual(traffic.open(2,lane,true),undefined)
+  assert.ok(traffic.enter(2,{key:2,id:3,type:'car',half:2.25,s:40,v:17}))
+})

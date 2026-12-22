@@ -1583,7 +1583,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       remaining:turn.length+turn.dest.length-s,seed:Math.imul(car.id,0x9e3779b1)>>>0,wait:0,factor:.9,speed:car.v,lease:0,
       p:undefined as unknown as RoadSample,prev:undefined as unknown as RoadSample}
     if(s>turn.length-1)return false
-    plan(a)
+    // It can arrive faster than anyone drives along these streets.
+    plan(a,Math.max(40,brakingRange(car.v)+4))
     a.p=sample(a,0)
     a.prev=sample(a,-Math.min(s,car.v*step))
     // Whoever queues behind on the same road follows, and does not hold the turn up.

@@ -503,7 +503,7 @@ export class Flow{
     const lane=this.owner[link],e=lane>>3,l=this.links,length=l.length[link],{rate:q,part}=this.slots(e)
     if(q<=0||this.dead(lane))return
     const end=length-Math.max(3,this.lap[link]&&this.lap[link]+8)
-    const crossed=this.turns[link].some(t=>this.clash[t].length)
+    const crossed=this.doors.has(lane*2)||this.turns[link].some(t=>this.clash[t].length)
     const v=this.net.speed[e]*.9,t=this.now*tick,last=Math.floor((t+1/q)*q)
     for(let m=last;m>=0;m--){
       const s=v*(t-(m+.42*unit(hash(lane,m,2)))/q)
