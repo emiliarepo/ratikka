@@ -1,3 +1,4 @@
+import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from './kurvi.js'
 import {tunnelBarriers} from '../jokeri/barriers.js'
 import {readElevations} from './elevations.js'
@@ -272,6 +273,7 @@ export interface StreetSurface extends SurfaceProvider {
 export interface RailSurface extends StreetSurface {
   contact?(from:[number,number,number],x:number,z:number):number|false|undefined
   lift?(p:Position,apply?:boolean):{label:string}|undefined
+  standing?(x:number,z:number):readonly Solid[]
 }
 interface FlatBarrier {blocks(x:number,z:number):boolean}
 interface Barrier {blocks(x:number,z:number,y:number):boolean}
