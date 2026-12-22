@@ -1,6 +1,7 @@
 import type {DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
-import type {Stock} from './stock.js'
+import type {Stock,WorkStock} from './stock.js'
+import type {WorkCars,WorkRun} from './workcars.js'
 import type {ActiveRun,Timetable} from './service.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from '../sharing/index.js'
@@ -11,7 +12,7 @@ export interface Car {
   uid?: string
   speed?: number
   parked?: boolean
-  stock?:Stock
+  stock?:Stock|WorkStock
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
@@ -39,6 +40,7 @@ export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'a
   turns?: Turns
   sharedTurns?: ReadonlyMap<string,ReadonlySet<string>>
   current?(run: DutyRun,local: number): DutyRun
+  works?: WorkCars
 }
 export interface DrivingCab {
   route: {key:string}
@@ -244,7 +246,7 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
 interface Approach {group:Car[],min:number,max:number}
 
 export class Separation{
-  stockFor?:(entry:TrafficEntry)=>Stock
+  stockFor?:(entry:TrafficEntry)=>Stock|WorkStock
   table: TrafficTable
   time: number
   project: Projection
@@ -253,6 +255,9 @@ export class Separation{
   private roadWaits=new Map<string,RoadWait>()
   initial: boolean
   previous: TrafficEntry[]=[]
+  /** Maintenance cars now on the network, by uid. */
+  private readonly crews=new Map<string,TrafficEntry>()
+  private fresh=true
 
   private readonly networkProjection: Projection
   // Keep the buckets themselves stable so cached approaches can point
@@ -315,7 +320,7 @@ export class Separation{
     this.project=project??this.networkProjection
     this.initial=!saved.length
     for(const {id,offset,local,speed,staged} of saved){
-      const run: DutyRun|undefined=table.byId.get(id)
+      const run: DutyRun|undefined=table.byId.get(id)??table.works?.find(id)
       if(!run)continue
       const uid=run.vehicle??run.uid
       const storage=staged?this.staged:this.held
@@ -338,6 +343,8 @@ export class Separation{
       this.staged.clear()
       this.initial=true
       this.previous=[]
+      this.crews.clear()
+      this.fresh=true
       this.time=time
     }
     if(this.initial){
@@ -355,10 +362,37 @@ export class Separation{
       this.update(this.time+.5,own,displaced,roadRoom)
     return this.update(time,own,displaced,roadRoom)
   }
+  // A maintenance car joins and leaves the network out of sight. One that is
+  // delayed gives up its run at the first chance, before it meets a tram.
+  private sendCrews(time:number,all:TrafficEntry[],own?:Car|null){
+    const {works,routes}=this.table
+    if(!works?.season){this.crews.clear();return}
+    const fresh=this.fresh,now=works.at(time),home=own&&routes[own.key].pose(own.s)
+    this.fresh=false
+    for(const e of now){
+      const p=routes[e.key].pose(e.s)
+      if(!this.crews.has(e.uid)&&(fresh?!home||Math.hypot(p.x-home.x,p.z-home.z)>spacing+6:!works.seen(e)&&!works.leaving(e)))
+        this.crews.set(e.uid,e)
+    }
+    for(const [uid,known] of this.crews){
+      const held=this.held.get(uid)
+      const e=now.find(n=>n.uid===uid)??works.sample(known.run as WorkRun,known.offset,time)
+      const at=held??e
+      const late=held?time-held.offset-held.local:0
+      if(!at||!works.seen(at)&&(works.leaving(at)||late>45||!now.some(n=>n.uid===uid))){
+        this.crews.delete(uid)
+        this.held.delete(uid)
+      }else if(e){
+        this.crews.set(uid,e)
+        all.push(e)
+      }
+    }
+  }
   update(time: number,own?: Car|null,displaced?: string|null,roadRoom?:RoadRoom): TrafficEntry[]{
     const dt=time-this.time
     this.time=time
     const all=this.table.at(time)
+    this.sendCrews(time,all,own)
     if(!roadRoom)this.roadWaits.clear()
     if(!roadRoom&&!own&&!this.held.size&&!this.table.sharing){
       this.previous=displaced?all.filter(e=>e.uid!==displaced):all
@@ -425,6 +459,9 @@ export class Separation{
             next.until-=saved
           }
         }
+        // A maintenance car makes up time while it waits to go back.
+        if(held&&next.run.through&&next.run.next&&!next.speed&&next.local>=next.run.start+next.run.through.duration)
+          next.local=Math.max(next.local,Math.min(time-next.offset,next.run.arrive[1]))
         // Recover delay inside a closed-door layover. Each interval
         // ends at the next movement, never skip a leg or a platform call.
         if(held&&next.run.layover&&next.stop<0&&!next.speed){

@@ -1,8 +1,8 @@
 import * as T from 'three'
 
-/** Breath, falling sand, sand lying on the rail and snow thrown by a plough. */
-export type Puff='breath'|'grain'|'trail'|'spray'|'dust'
-const kinds:readonly Puff[]=['breath','grain','trail','spray','dust']
+/** Breath, falling sand, sand lying on the rail, snow thrown by a plough and sparks. */
+export type Puff='breath'|'grain'|'trail'|'spray'|'dust'|'spark'
+const kinds:readonly Puff[]=['breath','grain','trail','spray','dust','spark']
 const COUNT=640
 
 /** One draw call for everything small that drifts, falls or fades in winter. */
@@ -29,7 +29,7 @@ export function createPuffs(){
         float age=tm-born.w,life=motion.w;
         kind=look.z;at=position.xy*2.;
         float f=clamp(age/life,0.,1.);
-        bool falls=kind==1.||kind==3.;
+        bool falls=kind==1.||kind==3.||kind==5.;
         // Air stops a puff within half a metre. Sand and snow just fall.
         vec3 p=born.xyz+motion.xyz*(falls?age:(1.-exp(-2.2*age))/2.2);
         if(falls)p.y-=4.9*age*age;
@@ -61,8 +61,13 @@ export function createPuffs(){
         #include <logdepthbuf_fragment>
         float r=dot(at,at);
         // Torn edges keep a puff from reading as a ball.
-        if(kind<.5||kind>2.5)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
+        if(kind<.5||kind>2.5&&kind<4.5)r+=.9*(wisp(at*1.7+own)-.35)+.4*(wisp(at*4.3+own.yx)-.5);
         if(r>1.)discard;
+        if(kind>4.5){
+          gl_FragColor=vec4(mix(vec3(1.,.86,.5),vec3(1.,.36,.05),1.-alpha),smoothstep(0.,.3,alpha));
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 tone=kind>.5&&kind<2.5||kind>3.5?vec3(.52,.38,.21):vec3(.80,.85,.91);
         gl_FragColor=vec4(tone*mix(1.,.34,night),alpha*(kind>.5&&kind<1.5?1.:(1.-max(r,0.))*(1.-max(r,0.))));
         #include <colorspace_fragment>
