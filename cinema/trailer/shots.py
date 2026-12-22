@@ -159,8 +159,9 @@ SEASONS = [
          cam={'in': 'track', 'eye': [[0, 37, -1, 1.9], [4, 33.5, -1.6, 1.6]], 'look': [[0, 25.5, 4, 1.2], [4, 24.5, 2, 1]]}),
 ]
 END = [
+    # The cathedral stays below the address.
     shot('home', 8, '2-0', 1000, 8, 17.2, 46, sky=dict(season='winter', weather='clear'),
-         cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 262, 104, 0], [8, 285, 74, 0]])),
+         cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 262, 196, 0], [8, 285, 141, 0]])),
 ]
 ORDER = dict(opening=OPENING, tour=TOUR, build=BUILD, dive=DIVE, night=NIGHT, seasons=SEASONS, end=END)
 PARTS = list(ORDER)
