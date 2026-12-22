@@ -3,6 +3,8 @@ import { complete, NEED, works, type Steps } from '../../core/works.js';
 import type { Station, Obstacle } from '../../stations/parts/platforms/index.js';
 import { smooth as ramp } from '../../core/route.js';
 import { cast, pose, type CrowdFrame } from './cast.js';
+import { seed as hash } from '../people/kit.js';
+import type { Bodies } from './bodies.js';
 import { rigs } from './rig.js';
 import { music, type Solo } from './music.js';
 import { encounter, approach } from './encounters.js';
@@ -15,6 +17,7 @@ export function createCrowd(
   obstacles: readonly Obstacle[],
   quality: 'light' | 'high',
   seed: number,
+  bodies: Bodies,
   places: readonly Place[] = [],
   deferred?: ReadonlyMap<string, {fixtures?: readonly Obstacle[]}>,
 ) {
@@ -22,12 +25,15 @@ export function createCrowd(
     sound = music(),
     high = quality === 'high';
   const local = places.filter(place => stations.some(station => station.id === place.station));
-  const encounters = local.map(place => encounter(place, group, high));
+  const encounters = local.map(place => encounter(place, group, high, bodies));
   const dress = (platform: ReturnType<typeof cast>[number]) => {
-    const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4));
+    const batch = rigs(platform.people.length, high, platform.at(0, 4), platform.at(platform.length, 4), bodies);
     batch.group.visible = false;
     group.add(batch.group);
-    return { ...platform, batch };
+    // The same people wait here on every visit.
+    const place = stations.findIndex(({ id }) => id === platform.station) * 2 + platform.direction;
+    const people = platform.people.map((p, i) => ({ ...p, id: hash((place * 128 + i) * 65536 + p.style) }));
+    return { ...platform, people, batch };
   };
   const pending = new Map<Station, ReturnType<typeof works.add> | undefined>();
   for (const station of stations) if (deferred?.has(station.id)) pending.set(station, undefined);
@@ -80,7 +86,7 @@ export function createCrowd(
       for (const p of people) {
         const m = pose(p, clock, side, attention);
         const position = at(m.x, p.inset);
-        batch.draw(p, m, clock, heading + m.turn, position, eye);
+        batch.draw(p, m, clock, heading + m.turn, position, eye, undefined, frame.season);
         const role = p.role;
         if (role.kind !== 'scene' || role.guest || !m.gesture || !audio) continue;
         const { act } = role;

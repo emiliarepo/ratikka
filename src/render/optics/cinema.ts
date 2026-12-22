@@ -176,7 +176,11 @@ void main(){
       vec2 edge = min(q,1.-q);
       if(min(edge.x,edge.y)<0.)continue;
       // The sky leaves the depth buffer clear.
-      if(textureLod(depthMap,q,0.).r>.99999)
+      float seen=textureLod(depthMap,q,0.).r;
+      #ifdef USE_REVERSED_DEPTH_BUFFER
+        seen=1.-seen;
+      #endif
+      if(seen>.99999)
         sunSeen += min(1.,dot(textureLod(image,q,0.).rgb,vec3(.3,.6,.1))*.42);
     }
     vec2 edge = min(sunLens.xy,1.-sunLens.xy);

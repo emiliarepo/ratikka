@@ -30,7 +30,7 @@ import {kulosaariPavedIslandTerrain} from '../stations/metro/kulosaari/island-gr
 import type {Station} from '../stations/parts/platforms/index.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
 import type {StreetFit} from '../stations/room.js'
-import type {StationPart} from '../town/landmarks/station-parts.js'
+import type {Landmark,StationPart} from '../town/landmarks/station-parts.js'
 import {createTripla,triplaBlocks} from '../town/landmarks/tripla/index.js'
 import {addKanava} from '../town/places/kanava/index.js'
 import {addVallila} from '../town/places/vallila/index.js'
@@ -87,8 +87,8 @@ type Paths={
 export interface CityFit extends StreetFit {
   /** Map buildings that a station draws itself. */
   shells?:readonly string[]
-  /** Replaces the packed file of a tile. */
-  tileBytes?:(key:string)=>ArrayBuffer|undefined
+  /** Opens the walls of a landmark, once each time it is built. */
+  fitLandmark?:(landmark:Landmark,group:T.Group)=>void
 }
 /** Everything the city is built from. */
 export interface CityParts {
@@ -316,7 +316,7 @@ export class CityView {
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
         const model=createJokeriSites(true,key)
-        if(key==='vare')this.fitVare?.(model.group)
+        if(key==='vare')fit.fitLandmark?.('vare',model.group)
         return model
       }))
       const group=new T.Group()
@@ -325,14 +325,15 @@ export class CityView {
         dispose(){for(const site of sites)site.dispose();group.removeFromParent()}}
       const campus=this.localModel(-6580,-1850,()=>{
         const model=createAalto(true)
-        this.fitOtaniemi?.(model.group)
+        fit.fitLandmark?.('otaniemi',model.group)
         return model
       })
       this.aalto={...campus,update:ctx=>campus.current?.update(ctx)}
-      this.fitCampus=(fit,vare)=>{this.fitOtaniemi=fit;this.fitVare=vare}
     }else{
       this.jokeri=createJokeriSites(expanded)
       this.aalto=createAalto(expanded)
+      fit.fitLandmark?.('otaniemi',this.aalto.group)
+      fit.fitLandmark?.('vare',this.jokeri.group)
     }
     this.neighbours=createJokeriNeighbours(expanded,mobile?0:quality,mobile)
     this.layers.landmarks.add(this.hameentie.group)
@@ -458,12 +459,6 @@ export class CityView {
     this.layers.trees.traverse(obj=>{if(obj instanceof T.Mesh)obj.renderOrder=enabled?2:0})
   }
 
-  private fitVare?:(group:T.Group)=>void
-  private fitOtaniemi?:(group:T.Group)=>void
-  fitCampus=(fit:(group:T.Group)=>void,vare?: (group:T.Group)=>void)=>{
-    fit(this.aalto.group)
-    vare?.(this.jokeri.group)
-  }
   private landmarks:((eye:Position,radius:number)=>void)[]=[]
   private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
     const group=new T.Group()

@@ -31,8 +31,7 @@ const seas:[string,number,number,number][]=[
   ['Suomenlahti',2570,4700,.025]
 ]
 
-export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,obstacles:Bounds[]){
-  const colours=mapColours()
+export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,obstacles:Bounds[],colours=mapColours()){
   const {ink,paper}=colours
   const boxes=[...obstacles],tracks:XY[]=[],printed=new Set<string>(),hits:Hit[]=[]
   const box=(x:number,y:number,a:number,b:number):Bounds=>[x-a/2,y-b/2,x+a/2,y+b/2]

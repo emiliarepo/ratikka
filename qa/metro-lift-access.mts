@@ -28,6 +28,7 @@ import {eastLiftService,eastOtherLiftU,eastLiftU,eastLiftV} from '../web/station
 import {eastLiftEntry} from '../tests/fixtures/kamppi-routes.mjs'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
 import {createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {bankHall} from '../web/stations/metro/central/hall.js'
 import {prepareSourceEastAccess} from '../web/stations/metro/admission/source-east-atlas.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroService} from '../web/travel/metro/service.js'
@@ -286,7 +287,7 @@ try{
   const atlas=withStationCanvas(()=>east.scene('light'))
   const ground=new Ground(meta,paths)
   const central=withStationCanvas(()=>createMappedCentralBank('light',true,new Set(['A','B']),true))
-  const prep=await prepareSourceEastAccess(files,metro,scene,{hertsi:true,siili:true,itis:['AB','C','D']})
+  const prep=await prepareSourceEastAccess(files,metro,scene)
   assert(prep)
   const landmarks=new Group()
   scene.add(landmarks,central.group,...registry.components.map(d=>d.group))
@@ -294,7 +295,7 @@ try{
   const mounted=prep.mount(atlas,ground,landmarks)
   ground.eastAccess=mounted.surface
   assert(mounted.live()&&mounted.itisWest())
-  const {mappedWalks,openings}=stationRooms(metro.stations,registry,central,mounted.room)
+  const {mappedWalks,openings}=stationRooms(metro.stations,registry,[bankHall(central)],mounted.room)
   const models=platformModels(metro.stations.filter(s=>!eastStation(s.id)),'light',!!metro.helmakuja,metro.stations,openings,true,undefined,true,
     mountedSourceSornainenA(registry,scene,metro)?.apron)
   // The collision lists outlive the detached geometry. Keep only the

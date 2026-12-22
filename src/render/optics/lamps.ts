@@ -237,7 +237,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     surface:{value:surface.texture}}
   const shader=new T.ShaderMaterial({uniforms:params,vertexShader,fragmentShader,
     blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false})
-  const mesh=new T.Mesh(g,shader),screen=new T.Camera()
+  const mesh=new T.Mesh(g,shader),screen=new T.OrthographicCamera()
   mesh.frustumCulled=false
   const empty=new T.DataTexture(new Uint8Array(4),1,1)
   empty.needsUpdate=true

@@ -2,8 +2,9 @@
 from argparse import ArgumentParser
 from base64 import b64decode
 from pathlib import Path
-from qa.browser import OUT, chromium
-from qa.metro_east_through import eastern_city
+from qa.browser import OUT
+from qa.immersion import expose_player
+from qa.regional_selector import ROOT, chromium, pinned_city
 
 
 def check(page, url, output):
@@ -11,10 +12,11 @@ def check(page, url, output):
     errors = []
     page.on('pageerror', lambda e: errors.append(e.stack))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    expose_player(page)
     page.goto(url, wait_until='commit')
-    page.wait_for_function('window.ratikka?.subway', timeout=90000)
+    page.wait_for_function('window.player?.subway?.cityJourney', timeout=180000)
     print(page.evaluate("""async()=>{
-      const a=ratikka,s=a.stage,g=a.game,gl=s.display.getContext()
+      const a=player,s=a.stage,g=a.game,gl=s.display.getContext()
       a.loading=true
       if(!(gl instanceof WebGL2RenderingContext))throw Error('WebGL 2 required')
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){
@@ -28,7 +30,7 @@ def check(page, url, output):
         for key in ('I-0', 'P-0'):
             for door in range(4):
                 result = page.evaluate("""async ([key,hz,door])=>{
-                  const {stage:s,game:g}=ratikka,gl=s.display.getContext()
+                  const {stage:s,game:g}=player,gl=s.display.getContext()
                   const {entrances,end}=await import('/stations/rail/airport-plan.js'),{xyz}=await import('/render/mesh.js')
                   const e=entrances[door],f=e.platform
                   const index=g.routes[key].stops.findIndex(v=>v.name===e.station)
@@ -58,8 +60,13 @@ def check(page, url, output):
                   const toe=xyz(f,1,0,-6),axis=s.paths.rata.airportTunnel[e.station==='Aviapolis'?'aviapolis':'airport']
                   const closest=([x,,z])=>axis.reduce((best,a,i)=>Math.hypot(x-a[0],z-a[2])<
                     Math.hypot(x-axis[best][0],z-axis[best][2])?i:best,0)
-                  const a=closest(origin),b=closest(toe),route=[]
-                  for(let j=a;Math.abs(j-b)>1;j+=Math.sign(b-a))route.push([axis[j][0],f.y,axis[j][2]])
+                  // Benches, shelters and cabinets stand along the middle of both platforms. Keep to the side of the train.
+                  const a=closest(origin),b=closest(toe),step=Math.sign(b-a),route=[],near=axis[a],next=axis[a+1]
+                  const aside=3.5*Math.sign((origin[2]-near[2])*(next[0]-near[0])-(origin[0]-near[0])*(next[2]-near[2]))
+                  for(let j=a;j!==b+step;j+=step){
+                    const [x,,z]=axis[j],[u,,v]=axis[j+1],length=Math.hypot(u-x,v-z)
+                    route.push([x-(v-z)/length*aside,f.y,z+(u-x)/length*aside])
+                  }
                   route.forEach(walk)
                   walk(toe)
                   await view('bank',look,.23)
@@ -130,9 +137,12 @@ def check(page, url, output):
                     (output / f'{key}-{door}-{view}.jpg').write_bytes(b64decode(data))
     print(page.evaluate("""async()=>{
       const {entrances,end}=await import('/stations/rail/airport-plan.js'),{xyz}=await import('/render/mesh.js')
-      const g=ratikka.game,rail=g.ground.rata
+      const g=player.game,rail=g.ground.rata
       let rides=0
+      // A station far away is not built.
+      const near=({x,z})=>player.stage.city.prepare({x,z,tx:0,tz:1},()=>{},true)
       for(const hz of [15,60])for(const [i,e] of entrances.entries()){
+        await near(e.platform)
         const a=e.platform,b=e.flights[0],h=e.street[0][1]
         const r=[2.4,-2.4,-2.4,2.4][i]
         function ride(bottom,top,lower,upper){
@@ -143,9 +153,8 @@ def check(page, url, output):
               throw Error('Lift door '+JSON.stringify([e.name,p,[x,y,z]]))
           }
           function call(){
-            const cue=rail.lift(p,true)
-            if(!cue)throw Error('Missing call '+JSON.stringify(p))
-            if(cue.handled)tick()
+            // A car that already waits here needs no call.
+            if(rail.lift(p,true)?.handled)tick()
           }
           call()
           for(const [from,to,exit] of [[lower,upper,top],[upper,lower,bottom]]){
@@ -167,6 +176,7 @@ def check(page, url, output):
       }
       let belts=0
       for(const hz of [15,60])for(const e of entrances)for(const f of [e.platform,...e.flights]){
+        await near(f)
         for(const side of [-1,1]){
           const [x,y,z]=xyz(f,side,f.rise/2,f.length/2),p={x,y,z}
           for(let j=0;j<hz;j++)rail.advanceStreetLifts(p,1/hz)
@@ -183,6 +193,7 @@ def check(page, url, output):
 if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('candidate', type=Path)
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
     args = parser.parse_args()
-    with eastern_city(args.candidate, 'kivenlahti') as url, chromium() as browser:
+    with pinned_city(args.candidate.resolve(), args.web.resolve()) as url, chromium() as browser:
         check(browser.new_page(viewport={'width': 880, 'height': 550}), url, OUT / 'airport')

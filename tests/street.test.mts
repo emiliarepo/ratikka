@@ -59,7 +59,7 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
       assert.ok(footing)
       assert.equal(footing.phase,0)
       assert.equal(footing.effort,0)
-      assert.equal(footing.rise(.1,.12),0)
+      assert.equal(footing.rise?.(.1,.12),0)
       return base
     }))
   }

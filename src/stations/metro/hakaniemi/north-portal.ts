@@ -3,6 +3,7 @@ import type {DepartureScreen,StreetPortal} from '../../parts/access/street-porta
 import type {Point} from '../../parts/platforms/frame.js'
 import {hakaBHead,hakaBSlot} from './b-street-lift.js'
 import {hakaniemiDeepOpening} from './deep-lifts.js'
+import {hakaniemiNativeSeaCut} from './native-frame.js'
 import {createHakaniemiNorthGeometry,hakaniemiStreetCuts} from './north-geometry.js'
 import {fitHakaniemiNorthShell,hakaniemiNorthAnchors as anchors,hakaniemiNorthLowerFit as mezzanine} from './north-fit.js'
 
@@ -43,7 +44,7 @@ export function createHakaniemiNorthPortals(quality:'high'|'light',withStreetLif
       streetName:label==='A'?'Toinen linja':'Porthaninkatu',
       pavementApron:.95,facadeHalfWidth:halfWidth+.09,group:geometry.group,contact:geometry.contact,
       contains:geometry.contains,dispose:geometry.dispose,fitTile,terrainCut,stationRoomCut,streetSight,update,
-      ...(withStreetLift&&withDeepLift?{additionalStationRoomCuts:()=>[hakaniemiDeepOpening()]}:{}),
+      ...(withStreetLift&&withDeepLift?{additionalStationRoomCuts:()=>[hakaniemiDeepOpening()],seaCut:hakaniemiNativeSeaCut}:{}),
     }
   })
 }

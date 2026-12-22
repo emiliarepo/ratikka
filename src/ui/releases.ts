@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.5.0',
+    date:'2026-12-22',
+    notes:[
+      'Everybody in the city has a new body, face and pair of hands. People differ in age, height, build, skin, hair and clothes, and keep the same face all year.',
+      'The new people also wait on Metro platforms, ride the trains and stand around Pasila’s hall, and lamps light them after dark.',
+      'A minimap in the corner shows your line, the stops and the vehicles around you on computers and tablets. Click it for the full map, or turn it off under Graphics in Settings.',
+      'The track signs of Helsinki Central show the time, line and destination of the next train.',
+      'The departure board of Pasila no longer lists the same train three times.',
+      'The inspectors finally hold their curling brooms, and nobody stands in the way of the stone.'
+    ]
+  },
+  {
     version:'2.4.2',
     date:'2026-12-22',
     notes:[
