@@ -4,7 +4,7 @@ import type {Form} from './body/clay.js'
 import {buildFigure,type Detail} from './body/figure.js'
 import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
-import {strike} from './body/pose.js'
+import {pramFrame,strike} from './body/pose.js'
 import {aids} from './aid.js'
 import {bicycles} from './bike.js'
 import {smallCrowd} from './budget.js'
@@ -32,9 +32,11 @@ interface Body {
   owner:number
 }
 
-const ground=new Matrix4()
-/** Where somebody stands, in metres. A pram follows the slope. */
-const standing=({x,y,z,yaw,climb=0}:StreetPerson)=>transform(null,x,y,z,climb,yaw,0,1,1,1,ground)
+const ground=new Matrix4(),frame=new Matrix4()
+/** Where somebody stands, in metres. */
+const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,ground)
+/** A pram follows the slope, and it can stand beside its owner. */
+const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
@@ -142,7 +144,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     const {aid}=person
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)
-    if(aid==='pram')(helps??=aids(part)).pram(standing(person),id,distance,look.skin)
+    if(aid==='pram')(helps??=aids(part)).pram(pushed(person),id,distance,look.skin)
     if(aid==='chair')(helps??=aids(part)).chair(standing(person),id,distance)
     if(at.phone)phone()(at.phone)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)

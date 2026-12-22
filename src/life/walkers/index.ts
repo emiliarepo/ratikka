@@ -26,7 +26,7 @@ import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
-import {createExchange,x54,valmet,x34} from './exchange.js'
+import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
 
@@ -204,7 +204,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Fleet only animates leaves on the player and close walk-mode cars.
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
-    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,aid=grip?undefined:aidOf(id,false),climb?:number){
+    function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
+      const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
       if(d>126**2||d<(riding?.24:.72))return
       // An avatar can run right through a crowd. Suppress spawning inside
@@ -213,7 +214,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const along=forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0
       if(along<-.16*Math.sqrt(d)-8)return
       const priority=forward&&along>.65*Math.sqrt(d)?.47:1
-      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':speed>.04?'walk':'stand',aid,climb,
+      people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
         aboard:riding,hand,grip,sill,rank:d*priority*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)})
     }
     exchange.platform(submit,dt)
@@ -269,7 +270,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
         const front=ground.surface(p.x-Math.sin(yaw),p.z-Math.cos(yaw)),rise=front.y-groundPoint.y
         if(!front.blocked&&Math.abs(rise)<.3)climb=Math.atan(rise)
       }
-      submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid,climb)
+      submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
     const visible:Visible[]=[],next=new Map<number,Visible>()

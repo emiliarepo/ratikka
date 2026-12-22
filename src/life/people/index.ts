@@ -30,6 +30,8 @@ export interface StreetPerson extends MovingActor {
   aid?:Aid
   /** How steeply the ground rises under the pram ahead, as an angle. */
   climb?:number
+  /** Where the pram is, in the frame of its owner, when they do not walk straight behind it. */
+  hold?:{readonly x:number;readonly y:number;readonly z:number;readonly yaw:number}
   /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */
   wears?:'cap'|'headphones'|'helmet'|'hardhat'|'nothing'
   /** Draws something else on the head, in its own frame. Goes with `wears`. */
