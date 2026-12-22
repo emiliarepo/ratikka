@@ -16,8 +16,8 @@ interface Options {
 
 const maxRiser = .217, noseDrop = .006
 export const treadClearance = maxRiser / 2 + noseDrop
-const landing = (run: number) => Math.min(.55, run * .07)
-const transition = (run: number) => Math.min(1.05, run * .09)
+export const landing = (run: number) => Math.min(.55, run * .07)
+export const transition = (run: number) => Math.min(1.05, run * .09)
 const slope = (run: number, rise: number) => rise / (run - 2 * landing(run) - transition(run))
 
 /** Continuous foot level. Both comb plates are inside the run. */
