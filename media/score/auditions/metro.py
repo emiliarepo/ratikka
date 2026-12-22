@@ -133,4 +133,4 @@ def play(window=None):
                        lambda rng, k, hold, v: p.sample(rng, 'glock', k+24, .8, v, 'soft', release=.4), (.45, .5))
     kicks = [n[1]+song.origin for n in song.log if n[0] == 'drums:kick']
     return song, dict(hall=(40, 2.4, 1.3, 4800), wetness=.55, ducks=kicks, drive=1.8, tone=[(300, -2.5, 1.6), (3000, 1.5, 2), (8000, 6, 2)],
-                      ride=[(1, -2), (9, -1.5), (17, 0), (32, .5), (33, -3), (37, -2), (40.9, 0), (41, 1.5), (56, 2), (57, 0), (62, -2)])
+                      ride=[(1, 2), (5, 1), (9, 0), (17, 0), (32, .5), (33, -1.5), (37, -1), (40.9, 0), (41, 1.5), (56, 2), (57, 0), (62, -2)])
