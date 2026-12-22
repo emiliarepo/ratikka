@@ -7,6 +7,7 @@ import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
 import {boneCount,limb,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
+import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {rooms} from '../web/life/people/skin.js'
 
@@ -171,4 +172,30 @@ test('phones and Light keep a full street of people within three and a half mega
     const bytes=bodies(life.group).reduce((sum,{geometry:g})=>sum+[...Object.values(g.attributes),g.index!].reduce((n,a)=>n+a.array.byteLength,0),0)
     assert.ok(bytes<3.5e6,`${bytes} bytes`)
   }finally{setSmallCrowd(false);life.dispose()}
+})
+
+test('bystanders leave the room that a scene asks for, and come back after it',()=>{
+  const life=createLife(),people=[0,1,2].map(i=>({id:900+i,x:i*3,y:0,z:0,yaw:0,speed:0,pose:'stand' as const}))
+  const drawn=()=>{
+    for(let k=0;k<6;k++)life.update({time:k/30,people,eye:{x:3,y:1.6,z:4}})
+    let mesh:Mesh|undefined
+    life.group.traverse(o=>{if(o instanceof Mesh&&o.userData.pose)mesh=o})
+    const {data,width,height}=mesh!.userData.pose.value.image
+    return Array.from({length:height},(_,i)=>data[i*width*4+3]).filter(Boolean).length
+  }
+  assert.equal(drawn(),3)
+  keepClear([{x:3,y:0,z:0,radius:1.5}])
+  assert.equal(drawn(),2)
+  // Another floor is another place.
+  keepClear([{x:3,y:-20,z:0,radius:1.5}])
+  assert.equal(drawn(),3)
+  keepClear([])
+  life.dispose()
+})
+test('a scene decides height and colours, and never the person',()=>{
+  for(let id=1;id<200;id++){
+    const free=lookOf(id,'winter',{tall:1}),asked=lookOf(id,'winter',{tall:1,dress:{top:0x123456,bottom:0x654321,cap:0xffffff,kind:'work'}})
+    assert.ok(asked.age>=18&&asked.height===1&&asked.topInk===0x123456&&asked.bottomInk===0x654321)
+    assert.deepEqual([asked.face,asked.skin,asked.hair,asked.hairInk],[free.face,free.skin,free.hair,free.hairInk])
+  }
 })

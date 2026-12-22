@@ -42,10 +42,11 @@ export interface Traveller {
   way:number
   moving:boolean
   bag:boolean
-  close?:boolean
+  /** How much of a full step the legs take, from 0 to 1. */
+  effort:number
 }
 /** Somebody who only waits, by a platform where no train comes. */
-export interface Loiterer extends Spot {id:number;yaw:number;rank:number;bag:boolean;shown:boolean;close?:boolean}
+export interface Loiterer extends Spot {id:number;yaw:number;rank:number;bag:boolean;shown:boolean}
 
 const c=Math.cos(.052),s=Math.sin(.052)
 const random=(id:number)=>seed(id)/4294967296
@@ -100,7 +101,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
 
   function person(legs:Curve[],id:number,extra:Partial<Traveller>):Traveller{
     const {yaw}=legs[0].at(0)
-    const p:Traveller={id,legs,leg:0,along:0,distance:0,speed:1.09+.51*random(id+84),until:0,face:yaw,yaw,aside:0,way:0,moving:true,
+    const p:Traveller={id,legs,leg:0,along:0,distance:0,speed:1.09+.51*random(id+84),until:0,face:yaw,yaw,aside:0,way:0,moving:true,effort:1,
       bag:random(id+3)<.12,...extra}
     people.push(p)
     return p
@@ -165,6 +166,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     const total=p.legs[0].length
     p.along=p.distance=total*part
     p.yaw=part<1?p.legs[0].at(p.along).yaw:p.face
+    if(part===1){p.moving=false;p.effort=0}
   }
 
   const openAt=({keys,stop=0}:Stand,{trains=[],own}:Moment)=>{
@@ -220,7 +222,8 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     if((browse+=due(BROWSE))>=1){browse--;browser()}
     const player=now.walker?local(now.walker.x,now.walker.z):null
     for(let i=people.length-1;i>=0;i--){
-      const p=people[i],path=p.legs[p.leg],place=p.stand&&places.find(q=>q.stand===p.stand)
+      const p=people[i];p.effort+=(Number(p.moving)-p.effort)*-Math.expm1(-9*dt)
+      const path=p.legs[p.leg],place=p.stand&&places.find(q=>q.stand===p.stand)
       if(p.along>=path.length){
         // Wait at the end of the first leg.
         p.moving=false
@@ -252,5 +255,6 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
 export function sample(p:Traveller):StreetPerson & {distance:number}{
   const at=p.legs[Math.min(p.leg,p.legs.length-1)].at(p.along)
   const u=at.u+Math.cos(at.yaw)*p.aside,v=at.v-Math.sin(at.yaw)*p.aside,{x,z}=world(u,v)
-  return {x,z,y:4.1,yaw:p.yaw+.052,id:p.id,speed:p.moving?p.speed:0,pose:p.moving?'walk':'wait',distance:p.distance}
+  return {x,z,y:4.1,yaw:p.yaw+.052,id:p.id,speed:p.moving?p.speed:0,
+    pose:p.effort>.01?'walk':'wait',footing:{effort:p.effort},distance:p.distance}
 }

@@ -81,7 +81,7 @@ export function fan({ actor, time, arrival, look, box, line, oval }: Performance
   const pitch = 0.11 + 0.47 * Math.sin(time * 8.1) * open;
   const x = 0.219, y = 0.991 + 0.204 * open, z = 0.326;
   if (!actor(0, 0, 0, 0, { coat: 0x835b95, headphones: true, look: 0.38 * look - 0.32 * open,
-    right: [x, y, z], eyesClosed: open > 0.9 && pitch < -0.217 })) return;
+    right: [x, y, z] })) return;
   const a = 0.071 + 1.264 * open;
   for (let i = -6; i <= 6; i++) {
     const turn = i * a / 6;
@@ -100,9 +100,8 @@ export function reflector({ actor, time, look, oval, line, box, arrival, close }
   const y = 0.934 + 0.387 * lift, x = 0.298 - 0.103 * lift;
   const arc = Math.sin(time * 5.2) * (0.24 + lift * 0.47);
   const a = x + 0.217 * Math.sin(arc), h = y - 0.217 * Math.cos(arc);
-  if (!actor(0, 0, 0, 0, { coat: 0x383c5c, cap: 0xe6b65d, scarf: lake,
+  if (!actor(0, 0, 0, 0, { coat: 0x383c5c, cap: 0xe6b65d, scarf: lake, wear: 'backpack',
     nod: 0.4 - 0.18 * lift, look: 0.36 * look + 0.32 * arc, right: [x, y, 0.33] })) return;
-  for (const s of sides) box(0x94b9c9, s * 0.177, 1.139, 0.132, 0.042, 0.47, 0.039, s * 0.105);
   line(cream, [x, y, 0.33], [a, h, 0.352], 0.011);
   const shine = Math.cos(arc * 2.31) ** 8;
   for (let i = 0; i < 6; i++) {

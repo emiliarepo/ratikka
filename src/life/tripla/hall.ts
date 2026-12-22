@@ -230,7 +230,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       // Floors hide each other, except along the stairs, and so do the walls between the hall and the deck.
       if(walled({u,v},eye)||d>120**2||eye.y<28&&y>30.5&&v>HEAD+4||eye.y>29&&v<FOOT-3||!now.seen(u,v,y))return
       const {x,z}=now.world(u,v)
-      now.out.push({id,x,y,z,yaw:yaw+now.yaw,speed,d,pose:sits?'sit':speed?'walk':'wait',...(looking?{look:[0,.32] as const}:{})})
+      now.out.push({id,x,y,z,lamps:.5,yaw:yaw+now.yaw,speed,d,pose:sits?'sit':speed?'walk':'wait',...(looking?{look:[0,.32] as const}:{})})
     }
     for(const p of people){
       if(p.slot>=0&&p.leg===0&&p.along>=p.legs[0].length){

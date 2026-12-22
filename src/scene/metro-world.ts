@@ -11,6 +11,7 @@ import type {Point} from '../stations/parts/platforms/frame.js'
 import type {Direction} from '../stations/tunnel/alignment.js'
 import type {M300Pose} from '../vehicles/m300/index.js'
 import {createBores} from '../stations/tunnel/index.js'
+import {metroPeople} from '../life/metro-crowd/bodies.js'
 import {createCrowd} from '../life/metro-crowd/index.js'
 import {places} from '../life/metro-crowd/places.js'
 import type {SkyTime} from '../render/weather.js'
@@ -119,18 +120,19 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const {east,kalasatama,kulosaari}=stage.city
   for(const place of [branch,east,kalasatama,kulosaari])if(place)stations.obstacles.push(...place.obstacles)
   const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
+  const people=metroPeople()
   const crowd=createCrowd(data.stations,[
     ...stations.obstacles,...(east?.crowdObstacles??[]),...(kalasatama?.crowdObstacles??[]),
-  ],quality,seed,places,stations.deferred)
+  ],quality,seed,people,places,stations.deferred)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
-  const exchange=createExchange(service,quality,seed)
+  const exchange=createExchange(service,quality,seed,people)
   let mix:ReturnType<typeof audioMix>|undefined
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
   ])
   if(openings.size)stage.display.localClippingEnabled=true
-  layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
+  layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,people.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()
   traffic.name='Metro trains'
@@ -142,7 +144,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
-    const actors:T.Object3D[]=[displays.group,exchange.group]
+    const actors:T.Object3D[]=[displays.group,exchange.group,people.group]
     if(settings.quality>1)actors.push(crowd.group)
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
@@ -217,8 +219,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     branch?.update(step)
     for(const west of westRooms)west.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)
-    for(const car of near)car.riders?.update(car.model,j.clock,car.frame.doors,car===own&&view==='saloon')
-    exchange.update(j.clock,eye,near)
+    people.begin()
+    for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
+    exchange.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
     const {daylight,cover,covered}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
@@ -277,6 +280,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.level(settings)
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    people.finish()
     approach.work()
   }
   function silence(){
@@ -289,7 +293,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     approach.dispose()
     if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}
-    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();mix?.dispose()
+    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();people.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     network.surface=undefined
     stage.game.passing=[]
@@ -310,8 +314,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       const {centres,length}=model.geometry
       return trainCars(frame.path??journey.routeFor(direction,frame.run),frame.s,frame.speed,centres,length/centres.length,M300_WIDTH)
     }):[]
-    for(const car of near)car.riders?.update(car.model,clock,car.frame.doors,false)
-    exchange.update(clock,eye,near)
+    people.begin()
+    for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
+    exchange.update(clock,eye,near,settings.season)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
   return {journey,camera,stations,render,reset,silence,dispose,advance,attachAudio,
