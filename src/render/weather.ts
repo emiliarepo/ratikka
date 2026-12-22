@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
 import {createLand,landFragment} from './land.js'
+import {cityDepth,copyEye,reversed} from './depth.js'
 import type {Lighting} from './lighting.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -141,7 +142,11 @@ const skyVertex=`
   void main(){
     ray=position;
     vec4 clip=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
-    gl_Position=clip.xyww;
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      gl_Position=vec4(clip.xy,0.,clip.w);
+    #else
+      gl_Position=clip.xyww;
+    #endif
   }
 `
 // Wind controls speed, not the position reached over the whole scene.
@@ -237,7 +242,8 @@ const seaVertex=seaProjection+`
 const seaFragment=declaration+seaProjection+`
   #include <logdepthbuf_pars_fragment>
   uniform sampler2D reflection;
-  uniform sampler2D mirrorDepth;
+  uniform highp sampler2D mirrorDepth;
+  uniform highp vec4 mirrorView;
   uniform highp sampler2DShadow seaShadow;
   uniform sampler2D land;
   uniform vec2 landFrom;
@@ -279,11 +285,17 @@ const seaFragment=declaration+seaProjection+`
       // The projected surface tangent accounts for camera heading and roll.
       vec4 delta=mirrorClip*vec4(ref-vec3(-v.x,v.y,-v.z),0.);
       float reach=1.;
-      #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+      #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)||defined(USE_REVERSED_DEPTH_BUFFER)
         // At the waterline the reflected object touches the surface, so
         // normal perturbations have no lever arm. Recover axial distance
         // from the existing mirror depth, also on skipped mirror frames.
-        float z=exp2(texture2D(mirrorDepth,m).r*2./logDepthBufFC)-1.;
+        float z=texture2D(mirrorDepth,m).r;
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          // The near end follows the water, so depth also varies over the picture.
+          z=z>0.?mirrorView.w/max(1e-9,z+dot(mirrorView.xyz,vec3(m*2.-1.,1.))):8e3;
+        #else
+          z=exp2(z*2./logDepthBufFC)-1.;
+        #endif
         reach=clamp(1.-proj.w/max(z,.02),0.,1.);
         // Reproject along the current ray toward distant scenery. Close
         // footings stay registered to their world-space water intersection.
@@ -343,6 +355,7 @@ const seaFragment=declaration+seaProjection+`
 `
 
 export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+  capabilities?:{reversedDepthBuffer:boolean}
   shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 export function seaFragmentWithCut(cut:string){
@@ -351,7 +364,7 @@ export function seaFragmentWithCut(cut:string){
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
-  const mirror=new T.WebGLRenderTarget(544,312,{depthTexture:new T.DepthTexture(544,312)})
+  const mirror=new T.WebGLRenderTarget(544,312,{depthTexture:cityDepth(renderer,544,312)})
   const u={
     grains:{value:noiseTexture()},reflection:{value:mirror.texture},
     mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
@@ -371,7 +384,9 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{near:.5,far:333,left:-76,right:76,bottom:-76,top:76})
   sun.shadow.mapSize.set(2048,2048)
-  sun.shadow.bias=-.00022
+  // Three expects the map itself to be reversed as well. Ours never is.
+  const towards=reversed(renderer)?-1:1
+  sun.shadow.bias=-.00022*towards
   sun.shadow.normalBias=.042
   sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
@@ -383,7 +398,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sky.name='Taivas'
   const seaShadow:T.IUniform<T.DepthTexture|null>={value:null}
   const land=createLand(SEA)
-  const seaUniforms={...u,...land.uniforms,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},
+  const seaUniforms={...u,...land.uniforms,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},mirrorView:{value:new T.Vector4()},
     sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
@@ -412,28 +427,25 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       Object.assign(mirror.depthTexture.image,{width,height})
     }
   }
-  const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),mClip=new T.Vector4(),mQ=new T.Vector4()
+  const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane()
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
-    mirrorCamera.copy(camera,false)
-    const p=mirrorCamera.position
-    p.y=.4-camera.position.y
+    copyEye(mirrorCamera,camera)
+    const at=mirrorCamera.position
+    at.y=.4-camera.position.y
     camera.getWorldDirection(mTarget)
     mTarget.y*=-1
     mirrorCamera.up.set(0,1,0).applyQuaternion(camera.quaternion)
     mirrorCamera.up.y*=-1
-    mirrorCamera.lookAt(mTarget.add(p))
+    mirrorCamera.lookAt(mTarget.add(at))
     mirrorCamera.updateMatrixWorld()
     u.mirrorClip.value.multiplyMatrices(mirrorCamera.projectionMatrix,mirrorCamera.matrixWorldInverse)
     // Oblique clipping at the actual water surface keeps submerged ground
     // and pier footings out of the planar reflection.
-    mPlane.set(mUp,-.194).applyMatrix4(mirrorCamera.matrixWorldInverse)
-    mClip.set(mPlane.normal.x,mPlane.normal.y,mPlane.normal.z,mPlane.constant)
-    const pr=mirrorCamera.projectionMatrix.elements
-    mQ.set((Math.sign(mClip.x)+pr[8])/pr[0],(Math.sign(mClip.y)+pr[9])/pr[5],-1,(1+pr[10])/pr[14])
-    mClip.multiplyScalar(2/mClip.dot(mQ))
-    pr[2]=mClip.x;pr[6]=mClip.y;pr[10]=mClip.z+1;pr[14]=mClip.w
+    tiltNear(mirrorCamera,mPlane.set(mUp,-.194).applyMatrix4(mirrorCamera.matrixWorldInverse))
+    const p=mirrorCamera.projectionMatrix.elements
+    seaUniforms.mirrorView.value.set(-p[2]/p[0],-p[6]/p[5],p[10]-p[2]*p[8]/p[0]-p[6]*p[9]/p[5],p[14])
     const rt=renderer.getRenderTarget()
     const shadowUpdate=renderer.shadowMap.needsUpdate
     const auto=renderer.shadowMap.autoUpdate
@@ -521,7 +533,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const daylight=clear?strength*smooth((h-.44)/.19):0
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
-      sun.shadow.bias=-.00022+.000085*clearDay
+      sun.shadow.bias=(-.00022+.000085*clearDay)*towards
       sun.shadow.normalBias=.042-.016*clearDay
       seaUniforms.clearSea.value=clearDay
       const noon=smooth((h-.48)/.31)
@@ -628,6 +640,16 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     return u.night.value
   }
   return {u,update,sky,water,land,sun,fill,reflect,sharpen}
+}
+
+/** Move the near end of a view onto a plane in front of the eye. The far end
+ * tilts with it, and still holds the corner that lies furthest behind the plane. */
+export function tiltNear(eye:T.PerspectiveCamera,{normal:n,constant}:T.Plane){
+  const p=eye.projectionMatrix.elements,back=eye.reversedDepth
+  const corner=n.x*(Math.sign(n.x)+p[8])/p[0]+n.y*(Math.sign(n.y)+p[9])/p[5]-n.z+constant/eye.far
+  // Depth is 1 at the near end when reversed, else -1.
+  const scale=(back?-1:2)/corner,w=back?1:-1
+  p[2]=n.x*scale;p[6]=n.y*scale;p[10]=n.z*scale-w;p[14]=constant*scale
 }
 
 export type Sky=ReturnType<typeof createSky>

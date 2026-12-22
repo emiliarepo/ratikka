@@ -52,6 +52,19 @@ test('Only the shared island edge loses its platform markings',()=>{
   function xyzAt(x:number,z:number):[number,number,number]{return [x,20,z]}
 })
 
+test('Platforms that touch lose their common edge even with different points',()=>{
+  const at=(x:number,z:number,y=7):[number,number,number]=>[x,y,z]
+  const west={ids:['a'],points:[at(0,0),at(5,0),at(5,30),at(0,30),at(0,0)]}
+  const east={ids:['b'],points:[at(5.04,0),at(10,0),at(10,30),at(5.04,30),at(5.04,17),at(5.04,0)]}
+  const [a,b]=joinIslands([west,east])
+  assert.deepEqual(a.seams,[1])
+  assert.deepEqual(b.seams,[3,4])
+  // Across a track, or under a bridge, the edges stay.
+  const far={ids:['c'],points:east.points.map(([x,y,z])=>at(x+4,z,y))},below={ids:['d'],points:east.points.map(([x,,z])=>at(x,z,1))}
+  assert.equal(joinIslands([west,far])[0],west)
+  assert.equal(joinIslands([west,below])[0],west)
+})
+
 test('Puistola has no yellow edge between the seats despite different deck heights',()=>{
   const [a,b]=joinIslands([
     {ids:['w166810743'],points:[[0,19,0],[0,19,5],[4,19,5],[0,19,0]]},

@@ -89,7 +89,7 @@ HASH = """async sliced=>{
     out['west '+st.fi]=await hash(r.group)
   }
   for(const [name,g] of Object.entries({tapiola:s.city.tapiolaRoom?.group,east:s.city.east?.group,kalasatama:s.city.kalasatama?.group,
-    kulosaari:s.city.kulosaari?.group,central:s.centralStreet?.bank.group})){
+    kulosaari:s.city.kulosaari?.group,central:s.halls.find(h=>h.station==='1000103')?.group})){
     if(!g)continue
     if(name!=='east'&&name!=='kalasatama')out[name]=await hash(g)
     // Lifts and escalators move with the clock here, so look at each shape alone.

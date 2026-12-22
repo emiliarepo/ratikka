@@ -1,8 +1,10 @@
-import type {Group,Plane} from 'three'
+import type {Group,Plane,Scene} from 'three'
+import type {MetroData} from '../travel/metro/data.js'
 import type {MappedStationWalk} from '../travel/metro/journey.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
 import type {WalkPose} from './parts/access/walk-surface.js'
-import type {StreetMapApproach} from './parts/access/street-portal.js'
+import type {MetroReleaseFiles,RegionalTerrain} from './metro/admission/release.js'
+import type {StreetMapApproach,StreetPortals} from './parts/access/street-portal.js'
 import type {Point,Station} from './parts/platforms/frame.js'
 
 /** Shader code that opens the ground for one tile, or for all of it when no tile is given. */
@@ -15,6 +17,8 @@ export interface StreetFit {
   /** Runs in the ground shader beside the player only. */
   near?:(x:number,z:number,size:number)=>string
   fitTile?:(tile:Tile)=>Promise<Tile>
+  /** Replaces the packed file of a tile. */
+  tileBytes?:(key:string)=>ArrayBuffer|undefined
 }
 
 type Eye={x:number;y:number;z:number}
@@ -52,13 +56,42 @@ export interface Site {
   readonly suppressed:Set<string>
 }
 
+/** The trunk line when its street doors are fitted, before the city is built. */
+export interface Trunk {
+  readonly portals:StreetPortals
+  readonly metro:MetroData
+  readonly scene:Scene
+  readonly quality:'light'|'high'
+  readonly files:MetroReleaseFiles
+  readonly terrain?:RegionalTerrain
+}
+
+/** What a trunk station adds to its street doors, such as a hall that they share. */
+export interface StationHall {
+  readonly station:string
+  readonly group?:Group
+  /** Where people walk between the doors and the platform. */
+  readonly walk?:Pick<MappedStationWalk,'contact'|'contains'>
+  /** Holes that the hall needs in the ceiling of the platform. */
+  readonly openings?:readonly Plane[][]
+  readonly sea?:string
+  readonly street?:StreetFit
+  /** Adds to the landmarks once the city stands. */
+  mount?(landmarks:Group,replaced:ReadonlySet<string>):void
+  /** Follows the tiles that are loaded. */
+  resident?(tiles:ReadonlyMap<string,Tile>):void
+  update?(clock:number):void
+}
+
 /** The module of one station. */
 export interface StationModule {
   /** Map buildings that the station draws itself. The horizon leaves them out too. */
   readonly shells?:readonly string[]
   /** Shader code that keeps the sea out of the station. */
   sea?(stations:readonly Station[]):string
-  open(site:Site):Promise<StationRoom>
+  hall?(trunk:Trunk):StationHall|undefined|Promise<StationHall|undefined>
+  /** A station whose doors are not part of the trunk opens its whole room. */
+  open?(site:Site):Promise<StationRoom>
 }
 
 type Named='station'|'group'|'walk'|'update'|'dispose'
@@ -72,13 +105,20 @@ export function stationRoom(room:Pick<StationRoom,Named>&Partial<Omit<StationRoo
   }
 }
 
-/** The changes of all rooms as one. Rooms may still open after the city has asked for this. */
-export function joinStreets(rooms:()=>readonly StationRoom[]):Required<Pick<StreetFit,'cut'|'fitTile'>>{
+/** The changes of all stations as one. A station may still open after the city has asked for this. */
+export function joinStreets(streets:()=>readonly StreetFit[]):Required<StreetFit>{
   return {
-    cut:(x,z,size,fitted)=>rooms().map(room=>room.street.cut?.(x,z,size,fitted)??'').join(''),
+    cut:(x,z,size,fitted)=>streets().map(street=>street.cut?.(x,z,size,fitted)??'').join(''),
+    near:(x,z,size)=>streets().map(street=>street.near?.(x,z,size)??'').join(''),
     async fitTile(tile){
-      for(const {street} of rooms())if(street.fitTile)tile=await street.fitTile(tile)
+      for(const street of streets())if(street.fitTile)tile=await street.fitTile(tile)
       return tile
+    },
+    tileBytes(key){
+      for(const street of streets()){
+        const bytes=street.tileBytes?.(key)
+        if(bytes)return bytes
+      }
     },
   }
 }
