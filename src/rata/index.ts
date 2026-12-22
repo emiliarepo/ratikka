@@ -468,7 +468,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
-  return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
+  return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
     update:mouths?.update,
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
@@ -909,6 +909,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       }
       return walk(x,z,y)
     },
+    /** Benches, bins and posts on the platforms near a place. */
+    standing:(x:number,z:number)=>nearby(x,z).flatMap(station=>station.standing),
     lift(p:Eye & {y:number},apply=false){
       for(const station of nearby(p.x,p.z)){
         const hit=station.lift(p,apply)
