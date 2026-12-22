@@ -1,5 +1,5 @@
-import {requireNode} from '../art.js'
-import {releases} from '../releases.js'
+import {requireNode} from '../ui/art.js'
+import {releases} from '../ui/releases.js'
 
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
 requireNode('releases').replaceChildren(...releases.map(({version,date,notes})=>{
