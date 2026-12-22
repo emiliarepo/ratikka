@@ -83,7 +83,7 @@ INIT="""async()=>{
   display.shadowMap.enabled=true
   display.shadowMap.type=T.PCFShadowMap
   const sky=createSky(scene,display)
-  const city=new CityView(scene,meta,paths,horizon,sky,1)
+  const city=new CityView({scene,meta,paths,horizon,weather:sky})
   const routes=routesFrom(paths)
   window.r={T,city,sky,display,scene,eye,paths,routes}
   window.hook=()=>{}

@@ -19,7 +19,7 @@ export interface Car {
   stock?:Stock|SceneryStock
   /** The chart time of a car that is off its timetable. */
   local?: number
-  run?: FarRun
+  run?: FarRun & {live?: boolean}
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
@@ -96,7 +96,7 @@ function berthDistance(routes: Routes,a: Car,b: Car){
   if(!berth||berth!==terminal(to,0)||gone>LEFT)return Infinity
   return from.last-a.s+Math.max(0,gone)
 }
-const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined
+const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined||!!car.run?.live
 /**
  * The way to switches that a train must leave to another one. The timetable keeps trains apart there,
  * so this is only for a late or early train, and those that it meets.
