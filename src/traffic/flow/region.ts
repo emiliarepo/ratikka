@@ -1,3 +1,4 @@
+import type {Glide} from '../../life/glide.js'
 import {asset} from '../../core/city-url.js'
 import type {Ground} from '../../core/spatial.js'
 import {Flow,type Body,type FlowCar,type Reach} from './index.js'
@@ -39,7 +40,7 @@ const lengths:Readonly<Record<string,number>>={car:2.25,bus:6,cycle:.9}
 /** Joins the flow layer to the street: what it sees, and how it is drawn. */
 export class RegionTraffic {
   readonly flow:Flow
-  readonly fleet=createFleet()
+  readonly fleet:ReturnType<typeof createFleet>
   boxes:Loose[]=[]                 // vehicles the interacting layer must stay behind
   near:FlowCar[]=[]                // vehicles close enough for the detailed bodies
   drawn=0
@@ -50,7 +51,8 @@ export class RegionTraffic {
   private boxPool:Loose[]=[]
   private level=-1
 
-  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>){
+  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,glide?:Glide){
+    this.fleet=createFleet(glide)
     reserveMotorway(net,city.ground)
     this.flow=new Flow(net,createSite(city.ground,city.horizon,city.bounds))
   }
