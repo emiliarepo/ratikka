@@ -548,7 +548,8 @@ const head=vary+openingShader+`
     }else if(rhythm>.8){
       // A paired casement with a masonry pier and a common recessed head.
       float pier=line(x,.041,dd.x);
-      wall=mix(wall,trim,pier*.26);
+      // The pier stops at the frame instead of running up the whole storey.
+      wall=mix(wall,trim,pier*.26*outer);
       inner*=1.-pier;
       vertical=line(abs(abs(inset.x-.5)-.194),.011,dd.x);
     }else if(rhythm>.5){
