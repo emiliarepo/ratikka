@@ -1,6 +1,7 @@
 import type {TreeModel} from './trees.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import {drawnPicture} from '../view/drawn.js'
 
 export function random(seed:number) {
   let s = seed >>> 0
@@ -130,11 +131,7 @@ function herbs(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number) 
   }
 }
 
-export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasTexture<HTMLCanvasElement>) {
-  const canvas=texture?.image ?? document.createElement('canvas')
-  canvas.width=canvas.height=size*4
-  const c=canvas.getContext('2d')
-  if(!c)throw Error('Flora atlas requires a 2D canvas')
+function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonly TreeModel[],season:Season) {
   for(let i=0;i<16;i++) {
     c.save()
     c.translate(i%4*size,Math.floor(i/4)*size)
@@ -200,8 +197,11 @@ export function paint(models:readonly TreeModel[],season:Season,texture?:CanvasT
     }
     c.restore()
   }
-  texture ??= new CanvasTexture(canvas)
+}
+
+/** Set `needsUpdate` after the season has changed. */
+export function atlas(models:readonly TreeModel[],season:()=>Season) {
+  const texture=drawnPicture(size*4,size*4,(c,canvas)=>draw(c,canvas,models,season()))
   texture.colorSpace=SRGBColorSpace
-  texture.needsUpdate=true
   return texture
 }

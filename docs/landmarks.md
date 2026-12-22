@@ -1,6 +1,6 @@
-# Helsinki landmark backlog
+# Landmarks
 
-Check the sightline from a moving tram before assigning a building. The [route table](roadmap.md#regular-routes-and-scenery) records the current level of detail on each line. Keep fixing broken streets, passages and foundations before adding decorative work.
+Check the sightline from a moving tram before assigning a building. Generated fronts still carry most of Telakkakatu and Käpylä (1), the west harbour (1T, 5, 7, 9), Alppila and Kuusitie (3), Katajanokka and Munkkiniemi (4), the south waterfront and Hämeentie (6), Meilahti (7), Töölö (8), the station side of Ilmala (9), the outer northwest (10) and everything east of Kruunuvuori (12). Keep fixing broken streets, passages and foundations before adding decorative work.
 
 ## Add a landmark
 
@@ -13,7 +13,7 @@ Check the sightline from a moving tram before assigning a building. The [route t
 
 Expand beyond individual landmarks to recognisable apartment blocks, station entrances, bridge approaches and street frontages. Prioritise long stretches of generic scenery and places visible from several services. Use simple, accurately shaped models where a roofline, façade or entrance carries the view. Reuse shared details and reserve elaborate modelling for the most distinctive sites.
 
-Track the share of the route with custom 3D work in view. Sample the same cab and side-window positions in both directions, record which authored models are visible and map the longest remaining gaps. Report per-line coverage alongside unique model counts so a shared landmark counts once citywide. Keep distant silhouettes distinct from street-level replacements. Run [alignment, support and access checks](roadmap.md#automated-city-checks) on every replacement.
+Track the share of the route with custom 3D work in view. Sample the same cab and side-window positions in both directions, record which authored models are visible and map the longest remaining gaps. Report per-line coverage alongside unique model counts so a shared landmark counts once citywide. Keep distant silhouettes distinct from street-level replacements. Run [alignment, support and access checks](testing.md) on every replacement.
 
 ### Registration checks
 
@@ -50,7 +50,7 @@ The first column after the line lists places to check from a cab or window. The 
 | 9 | Pasila locomotive works, Ilmala station and Yle Mediatalo | Yle Studiotalo and remaining machine-shop halls |
 | 10 | Johanneksenkirkko, Kirurginen sairaala, Kamppi Chapel, Kela headquarters | Meilahti Church and the terraced residential buildings in Pikku Huopalahti |
 | 11 | Kruunuvuorenranta’s Helmi community building, Korkeasaari wildlife hospital, Kalasatama school | Suvilahti gas holders and the shore toward Stansvik |
-| 12 | Yliskylä shopping centre approach and the most visible apartment blocks on the [eastern run](roadmap.md#scenery-review-across-all-lines) | Korkeasaari wildlife hospital, Kaisaniemi glasshouses and the distant Töölönlahti landmarks from the station end |
+| 12 | Yliskylä shopping centre approach and the most visible apartment blocks on the [eastern run](https://github.com/emiliarepo/ratikka/issues/696) | Korkeasaari wildlife hospital, Kaisaniemi glasshouses and the distant Töölönlahti landmarks from the station end |
 | 13 | Kalasatama school, remaining Suvilahti industrial buildings and the Pasila exhibition halls | The two gas holders and the Teurastamo courtyard. Check occlusion from REDI and the elevated roads. |
 
 ## Evidence and scope
