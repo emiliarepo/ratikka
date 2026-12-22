@@ -1,7 +1,9 @@
 import {icon,button,requireNode,write} from './art.js'
-import type {SessionSave} from '../core/session.js'
+import {helsinkiTime,type SessionSave} from '../core/session.js'
+import {clock} from '../core/route.js'
 import type {MetroSave} from '../metro/journey.js'
 import type {IconName} from './art.js'
+import type {Weather} from '../view/weather.js'
 
 const prints:readonly (readonly [string,string,string])[]=[
   ['ilta','Ilta','Kruunuvuorensilta'],
@@ -70,6 +72,7 @@ export function tell(message:string,ms=2400){
   n.textContent=message
   clear=setTimeout(()=>{n.hidden=true},ms)
 }
+export const skyNames:Readonly<Record<Weather,string>>={clear:'Clear',clouds:'Partly cloudy',overcast:'Overcast',mist:'Sea mist',rain:'Rain',snow:'Snowfall'}
 const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
 // The wordmark's pantograph, which follows the selected journey along the wire.
 const pantograph='<svg class="collector" viewBox="200 0 69 28" aria-hidden="true"><path d="M201 28 238 15 216 4H200V0h68v4h-42l22 10 1 4-28 10Z"/></svg>'
@@ -77,12 +80,20 @@ interface TitlePlayer {
   hasMetro?:boolean
   saved:SessionSave|MetroSave|null
   describe(save:SessionSave|MetroSave):string
-  settings:{muted:boolean,reduced:boolean}
+  settings:{muted:boolean,reduced:boolean,live:boolean,time:number|null,season:string,weather:Weather}
+  today:{label:string}
+  askWeather():Promise<void>
   stage:{game:{clock:number,paused:boolean},titleTime:number}
   motionPaused:boolean
 }
 
+/** What a trip started now would meet: the real Helsinki, or the player's own choice. */
+export function conditions({live,time,season,weather}:TitlePlayer['settings'],label:string){
+  const at=clock(time??helsinkiTime())
+  return live?['Now in Helsinki '+at,label].filter(Boolean).join(' · '):[at,season,skyNames[weather].toLowerCase()].join(' · ')
+}
 export class Title{
+  private minute=0
   buttons:HTMLButtonElement[]=[]
   selected=0
   constructor(private readonly app:TitlePlayer){
@@ -122,6 +133,7 @@ export class Title{
     const silent=muted
     b.setAttribute('aria-label',b.title=silent?'Enable audio':'Mute audio')
     b.innerHTML=icon(silent?'mute':'speaker')
+    write('now',conditions(this.app.settings,this.app.today.label))
     const m=requireNode('title-motion')
     m.innerHTML=icon(still?'play':'pause')
     m.setAttribute('aria-label',m.title=still?'Play scene':'Pause scene')
@@ -138,6 +150,11 @@ export class Title{
     return true
   }
   tick(){
+    const minute=Math.floor(Date.now()/60000)
+    if(minute!==this.minute){
+      this.minute=minute
+      void this.app.askWeather()
+    }
     const {titleTime}=this.app.stage
     const elapsed=titleTime%28
     requireNode('wash').style.opacity=this.app.settings.reduced||this.app.motionPaused?'0':String(Math.max(0,1-Math.min(elapsed,28-elapsed)*1.62))

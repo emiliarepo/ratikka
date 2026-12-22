@@ -46,7 +46,7 @@ import {createSurroundings} from '../surroundings/index.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
-import {Session,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
+import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type Pedestrian} from '../core/session.js'
 import {Cab,railAdhesion} from '../core/drive.js'
 import {shortPlatforms} from '../core/stock.js'
 import {routesFrom,mod} from '../core/route.js'
@@ -86,6 +86,8 @@ export interface StageSettings {
   touch:boolean
   season:SkyTime['season']
   weather:SkyTime['weather']
+  /** The player's own starting time in the service week, or null for the time in Helsinki. */
+  time:number|null
 }
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
@@ -563,7 +565,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   let lastShadowTrainS=NaN
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
-  let tick=0,lastMirror=false,titleTime=0,time=0
+  let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
   let adaptive=false
@@ -607,7 +609,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     game.key='12-0'
     game.stock='x54'
     game.number=638
-    game.clock=21.51*3600
+    game.clock=settings.time??(titleNow=helsinkiTime())
     game.train={s:titleStart,speed:9.1,doors:0,doorSide:1,traction:.21,brake:0}
     game.traffic=[]
     game.rate=1
@@ -676,7 +678,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
       contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
     eye.getWorldDirection(forward)
-    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt,false),dt)
+    outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt),dt)
     city.update(eye,forward,outdoor)
     sourceHertsi?.updateResident(city.ground.tiles)
     details.update(outdoor)
@@ -742,7 +744,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         titleTime=mod(titleTime+step,84)
         game.train.s=titleStart+(titleTime%28)*8.15
       }
-      game.clock=21.51*3600+titleTime%28
+      if(time-titleRead>10){titleRead=time;titleNow=helsinkiTime()}
+      game.clock=settings.time??titleNow
     }else{
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
@@ -754,9 +757,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     const elapsed=step*game.rate
     time+=elapsed
-    const activeSeason=menu?'summer':settings.season,activeWeather=menu?'clouds':settings.weather
-    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season:activeSeason,
-      weather:activeWeather,wind:seasonalWind(activeSeason,activeWeather,time),night:sky.u.night.value}
+    const {season,weather}=settings
+    ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
+      weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value}
     if(lens.bird?.sunset)Object.assign(ctx,{hour:21.51,season:'summer',weather:'clouds'})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     // Place the eye before the environment, then submit actors with current light.
@@ -771,7 +774,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
-    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,menu,lens.bird?.sunset),elapsed)
+    ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
     const quality=settings.optics===false||(coarse&&settings.quality<2)?0:settings.ultra?3:settings.quality
     const p=camera.position
