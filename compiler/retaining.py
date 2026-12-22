@@ -1,0 +1,305 @@
+"""Retaining walls where paved ground steps from one level to another.
+
+The height grid can only step between two of its points, so a wall that runs askew
+to the grid shows metre teeth and streaks. This traces the step as one smooth line.
+The two rows of points that carry it move sideways onto the line, at most a metre,
+and the client draws one wall with a straight top in front of the face. A step in
+soil or rock is a bank or a cliff and stays as it was measured.
+"""
+import numpy as np
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, grey_opening, maximum_filter, minimum_filter
+from scipy.spatial import cKDTree
+
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS,
+                     SETT, STONE, STOP, TRAM)
+
+PAVED = (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CROSSING, CURB, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE,
+         STOP, TRAM)
+FIN = 1.2     # Height of a fin beside a cutting that no ground would keep
+STEP = .5     # Metres between neighbours that make an edge
+TALL = 1.2    # A lower smear is a ramp or a kerb
+ROCKY = 10.   # and a higher one is a rock cutting
+SHARE = .7    # of the drop within two metres
+FAR = 1.0     # Furthest move
+FOLD = .4     # Twice the area that a triangle of one level may turn over
+GAP = .04     # Half the width of the finished face
+SOFT = 1.3    # Smoothing of the line, in metres
+SHORT = 4.    # A shorter piece is no wall
+MOUND = 20.   # Nor is a shorter ring
+LEVEL = 3.    # Smoothing of the top along the wall, in metres
+LIP = .12     # Top above the ground it holds
+SUNK = .4     # Foot below the ground in front
+HALO = 16     # Lattice points around a tile that can change something in it
+# Every cell has its north-east to south-west diagonal, as the client draws it.
+TRIANGLES = (((0, 0), (0, 1), (1, 0)), ((1, 1), (1, 0), (0, 1)))
+
+
+def edges(h, free):
+    """Points at the top and at the foot of a step."""
+    top, foot = np.zeros(h.shape, bool), np.zeros(h.shape, bool)
+    drop = maximum_filter(h, 5)-minimum_filter(h, 5)
+    for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:]), (np.s_[:-1, 1:], np.s_[1:, :-1])):
+        for lo, hi in ((a, b), (b, a)):
+            step = h[hi]-h[lo]
+            # A bank spreads its drop over several cells and stays as it is.
+            tall = (step > STEP) & (step > SHARE*np.minimum(drop[lo], drop[hi])) & free[lo] & free[hi]
+            top[hi] |= tall
+            foot[lo] |= tall
+    return top, foot
+
+
+def sharpen(h, paved, free):
+    """Stand a wall upright that the survey smeared over a few metres.
+
+    Only a narrow face with a level stretch on both sides is a wall. A bank goes on rising."""
+    lo, hi = minimum_filter(h, 7), maximum_filter(h, 7)
+    rise = hi-lo
+    slope = np.hypot(*np.gradient(h))
+    # Loose soil lies no steeper than about 35 degrees.
+    spots = (rise > TALL) & (rise < ROCKY) & (slope > .3) & (maximum_filter(slope, 5) > .8) & paved & free
+    if not spots.any():
+        return h
+    more = np.maximum(maximum_filter(h, 11)-hi, lo-minimum_filter(h, 11))
+    t = (h-lo)/np.maximum(rise, .1)
+    out = h.copy()
+    face = spots & (more < .3*rise)
+    for level_ground, mine in ((t > .75, face & (t >= .5)), (t < .25, face & (t < .5))):
+        level_ground &= free & (slope < .6) & (rise > TALL)
+        weight = gaussian_filter(level_ground.astype(float), 1.4, truncate=3)
+        level = gaussian_filter(np.where(level_ground, h, 0.), 1.4, truncate=3)/np.maximum(weight, 1e-9)
+        mine &= weight > .01
+        out[mine] = level[mine]
+    return out
+
+
+def turned(dx, dz, top, foot):
+    """Points of triangles that a move has turned over."""
+    n, m = dx.shape
+    z, x = np.mgrid[:n, :m]
+    x, z = x+dx, z+dz
+    bad = np.zeros(dx.shape, bool)
+    for corners in TRIANGLES:
+        cut = [np.s_[r:n-1+r, c:m-1+c] for r, c in corners]
+        p, q, r = cut
+        area = (x[q]-x[p])*(z[r]-z[p])-(x[r]-x[p])*(z[q]-z[p])
+        level = np.logical_and.reduce([top[c] for c in cut]) | np.logical_and.reduce([foot[c] for c in cut])
+        for c in cut:
+            bad[c] |= area < np.where(level, -FOLD, -FOLD/2)
+    return bad
+
+
+def chains(field, live):
+    """Smooth lines where the field changes sign inside the live cells, higher ground on the left of the way they run."""
+    n, m = field.shape
+    follow = {}
+    for corners in TRIANGLES:
+        v = np.stack([field[r:n-1+r, c:m-1+c] for r, c in corners])
+        up = v > 0
+        for z, x in np.argwhere(live & (up.any(axis=0) & ~up.all(axis=0))):
+            ends = {}
+            for a in range(3):
+                b = (a+1) % 3
+                if up[a, z, x] == up[b, z, x]:
+                    continue
+                p, q = sorted(((z+corners[a][0], x+corners[a][1]), (z+corners[b][0], x+corners[b][1])))
+                t = field[p]/(field[p]-field[q])
+                # Going round the triangle, the line enters where the field rises and leaves where it falls.
+                ends[bool(up[b, z, x])] = (p, q), (p[1]+(q[1]-p[1])*t, p[0]+(q[0]-p[0])*t)
+            follow[ends[True][0]] = ends[False][0], ends[True][1], ends[False][1]
+    heads = set(follow)-{k for k, *_ in follow.values()}
+    while follow:
+        key = min(heads) if heads else min(follow)
+        heads.discard(key)
+        line = [follow[key][1]]
+        while key in follow:
+            key, _, end = follow.pop(key)
+            line.append(end)
+        yield np.array(line, float)
+
+
+def resample(line, step=.5):
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+    t = np.linspace(0, s[-1], max(2, int(np.ceil(s[-1]/step))+1))
+    return np.column_stack([np.interp(t, s, q) for q in line.T])
+
+
+def straighten(rows, tolerance):
+    """Fewest points that keep the line within the tolerance, plan and heights together."""
+    keep, stack = {0, len(rows)-1}, [(0, len(rows)-1)]
+    while stack:
+        a, b = stack.pop()
+        if b-a < 2:
+            continue
+        d = rows[b, :2]-rows[a, :2]
+        t = np.clip((rows[a:b+1, :2]-rows[a, :2])@d/max(d@d, 1e-9), 0, 1)
+        off = np.abs(rows[a:b+1]-rows[a]-t[:, None]*(rows[b]-rows[a])).max(axis=1)
+        k = int(off.argmax())
+        if off[k] > tolerance:
+            keep.add(a+k)
+            stack += [(a, a+k), (a+k, b)]
+    return rows[sorted(keep)]
+
+
+def within(rows, size):
+    """Pieces of a wall inside a tile, each half a metre past its border."""
+    inside = ((rows[:, :2] >= HALO) & (rows[:, :2] <= HALO+size)).all(axis=1)
+    inside = np.convolve(inside, np.ones(3), 'same') > 0
+    cuts = np.flatnonzero(np.diff(np.r_[0, inside, 0]))
+    for a, b in cuts.reshape(-1, 2):
+        if b-a > 2:
+            yield rows[a:b]
+
+
+def trim(h, near, paint):
+    """Take away the fins that a cutting left standing: high ground too narrow to stand by itself.
+
+    `near` marks the points that may change. A paved ridge that runs on is the bank of a path, and stays."""
+    z, x = np.mgrid[-3:4, -3:4]
+    level = grey_opening(h, footprint=x*x+z*z <= 12.5)
+    fin = near & (h-level > FIN)
+    if not fin.any():
+        return h
+    z, x = np.mgrid[-6:7, -6:7]
+    ridge = np.max([grey_opening(h, footprint=np.abs(x*np.sin(a)-z*np.cos(a)) <= .5)
+                    for a in np.linspace(0, np.pi, 8, endpoint=False)], axis=0)
+    level = np.where(np.isin(paint, PAVED), np.maximum(level, ridge), level)
+    # The foot of a fin goes with it.
+    fin = near & (maximum_filter(fin.astype('u1'), 5) > 0) & (h > level)
+    return np.where(fin, level, h)
+
+
+def build(h, paint, free):
+    """Walls and ground for a lattice in metres with its paint.
+
+    Returns the walls as rows of (x, z, foot, top) in lattice units, the moves east and south of every point, and the
+    heights."""
+    paved = maximum_filter(np.isin(paint, PAVED).astype('u1'), 5) > 0
+    survey = np.asarray(h, float)
+    h = sharpen(survey, paved, free)
+    top, foot = edges(h, free)
+    dx, dz = np.zeros(h.shape), np.zeros(h.shape)
+    if not top.any():
+        return [], dx, dz, survey
+    lo, hi = minimum_filter(h, 9), maximum_filter(h, 9)
+    # A step on a slope: judge the side against its own neighbourhood.
+    side = np.where(top & ~foot, 1., np.where(foot & ~top, -1., np.clip((2*h-hi-lo)/np.maximum(hi-lo, .1), -1, 1)))
+    weight = (maximum_filter((top | foot).astype('u1'), 5) > 0).astype(float)
+    field = gaussian_filter(side*weight, SOFT, truncate=3)/np.maximum(gaussian_filter(weight, SOFT, truncate=3), 1e-6)
+    steep = np.hypot(*np.gradient(field))
+    # A face several cells wide is a bank with its own shape.
+    bank = maximum_filter((top & foot).astype('u1'), 3) > 0
+    row = (top ^ foot) & ~bank & (steep > .12) & paved & free
+    n, m = h.shape
+    has = [np.logical_or.reduce([v[r:n-1+r, c:m-1+c] for r in (0, 1) for c in (0, 1)]) for v in (row & top, row & foot)]
+    walls, spots, levels = [], [], []
+    for line in chains(field, has[0] & has[1]):
+        line = resample(line)
+        length = (len(line)-1)*.5
+        if length < SHORT or length < MOUND and np.hypot(*(line[0]-line[-1])) < 2:
+            continue
+        for q in (0, 1):
+            line[:, q] = gaussian_filter1d(line[:, q], 1.5, mode='nearest')
+        found = beside(h, line, foot & ~top, top & ~foot)
+        if found is None or not STEP <= np.median(found[1]-found[0]) < ROCKY:
+            continue
+        level = gaussian_filter1d(found[1], LEVEL/.5, mode='nearest')
+        # Straight, and never lower than the ground it holds.
+        level += np.maximum(0, gaussian_filter1d(np.maximum(0, found[1]-level), 1.5))
+        walls.append(np.column_stack((line, found[0]-SUNK, level+LIP)))
+        spots.append(line)
+        levels.append(found.T)
+    if not walls:
+        return [], dx, dz, survey
+    line = Lines(spots)
+    # Ground that turned out to need no wall keeps its survey.
+    z, x = np.indices(h.shape)
+    far = line.nearest(np.column_stack((x.ravel(), z.ravel())).astype(float))[3].reshape(h.shape) > 4
+    h = np.where(far, survey, h)
+    h, upper, lower = settle(h, field, free, line, np.concatenate(levels))
+    z, x = np.nonzero(upper | lower)
+    p = np.column_stack((x, z)).astype(float)
+    spot, normal, _, _ = line.nearest(p)
+    move = spot+normal*np.where(upper[z, x], GAP, -GAP)[:, None]-p
+    move *= np.minimum(1, FAR/np.maximum(np.hypot(*move.T), 1e-6))[:, None]
+    dx[z, x], dz[z, x] = move.T
+    # Small folds stay hidden inside the wall.
+    for _ in range(12):
+        bad = turned(dx, dz, upper, lower) & ((dx != 0) | (dz != 0))
+        if not bad.any():
+            break
+        dx[bad] *= .7
+        dz[bad] *= .7
+    else:
+        dx[bad] = dz[bad] = 0
+    return walls, dx, dz, h
+
+
+def beside(h, line, *rows):
+    """Level of each row of points along a line, or None where a row is missing altogether."""
+    n, m = h.shape
+    at, s, out = np.rint(line).astype(int), np.arange(len(line)), []
+    for points in rows:
+        total, value = np.zeros(len(line)), np.zeros(len(line))
+        for a in range(-2, 3):
+            for b in range(-2, 3):
+                z, x = np.clip(at[:, 1]+a, 0, n-1), np.clip(at[:, 0]+b, 0, m-1)
+                w = np.exp(-((x-line[:, 0])**2+(z-line[:, 1])**2)/.8)*points[z, x]*(a*a+b*b <= 5)
+                total += w
+                value += w*h[z, x]
+        good = total > 1e-3
+        if not good.any():
+            return None
+        out.append(np.interp(s, s[good], value[good]/total[good]))
+    return np.stack(out)
+
+
+class Lines:
+    """Nearest place on a set of wall lines."""
+    def __init__(self, lines):
+        self.a = np.concatenate([q[:-1] for q in lines])
+        self.along = np.concatenate([np.diff(q, axis=0) for q in lines])
+        self.index = np.concatenate([np.arange(len(q)-1)+n for q, n in zip(
+            lines, np.cumsum([0]+[len(q) for q in lines]))])
+        self.first = np.concatenate([np.arange(len(q)-1) == 0 for q in lines])
+        self.last = np.concatenate([np.arange(len(q)-1) == len(q)-2 for q in lines])
+        self.tree = cKDTree(self.a+self.along/2)
+
+    def nearest(self, p):
+        """Place, unit normal to the higher side, sample number, and distance: infinite past the end of a line."""
+        near = self.tree.query(p, k=min(4, len(self.a)))[1].reshape(len(p), -1)
+        a, u = self.a[near], self.along[near]
+        t = ((p[:, None]-a)*u).sum(axis=2)/(u**2).sum(axis=2)
+        spot = a+np.clip(t, 0, 1)[..., None]*u
+        d = np.hypot(*np.moveaxis(spot-p[:, None], 2, 0))
+        rows, pick = np.arange(len(p)), d.argmin(axis=1)
+        k, t, u = near[rows, pick], t[rows, pick], u[rows, pick]
+        past = self.first[k] & (t < -.2) | self.last[k] & (t > 1.2)
+        normal = np.column_stack((u[:, 1], -u[:, 0]))/np.hypot(*u.T)[:, None]
+        return spot[rows, pick], normal, self.index[k]+(t > .5), np.where(past, np.inf, d[rows, pick])
+
+
+def settle(h, field, free, line, levels):
+    """Give every point beside a wall the level of its own side.
+
+    Returns the heights and the two rows of points next to the line."""
+    z, x = np.nonzero(free & (maximum_filter((np.abs(field) < .97).astype('u1'), 3) > 0))
+    _, _, n, d = line.nearest(np.column_stack((x, z)).astype(float))
+    z, x, n, d = z[d < 2.2], x[d < 2.2], n[d < 2.2], d[d < 2.2]
+    up, (foot, top) = field[z, x] > 0, levels[n].T
+    middle = (foot+top)/2
+    wrong = np.where(up, h[z, x] < top-.25*(top-foot), h[z, x] > foot+.25*(top-foot)) & (top-foot > STEP/2)
+    # Two metres out, only a point on the far side of the middle belongs to the smear.
+    wrong &= (d < 1.5) | (up != (h[z, x] > middle))
+    h = h.copy()
+    h[z[wrong], x[wrong]] = np.where(up, top, foot)[wrong]
+    near, above = np.zeros(h.shape, bool), np.zeros(h.shape, bool)
+    near[z, x] = d < 1.5
+    above[z, x] = up
+    upper, lower = near & above, near & ~above
+    cross = np.zeros((2, *h.shape), bool)
+    for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:]), (np.s_[:-1, 1:], np.s_[1:, :-1])):
+        for p, q in ((a, b), (b, a)):
+            over = upper[p] & lower[q]
+            cross[0][p] |= over
+            cross[1][q] |= over
+    return h, cross[0], cross[1]

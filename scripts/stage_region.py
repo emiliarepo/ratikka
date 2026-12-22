@@ -30,7 +30,7 @@ from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import city_release_v2 as v2, city_release_v3 as v3  # noqa: E402
+from scripts import city_release_v2 as v2, city_release_v3 as v3, retaining_walls  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -255,6 +255,9 @@ def assemble(ring, rail, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
+    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN)
+    print(round(length/1000, 1), 'km of retaining wall', flush=True)
+    raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
 
