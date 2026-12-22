@@ -104,16 +104,21 @@ function finish(batch:Batch,uv:number[],a:Sample,b:Sample,kind:number,level:numb
   strip(-1.62,-.13,-1.62,-Math.max(a[1],b[1])-.2,0x726960)
 }
 
-/** A wall that holds up the ground on its left. Each point has its foot and its top. */
-type Retaining=[kind:number,points:number[]]
+/** A wall that holds up the ground on its left. Each point has its foot and its top. A guard keeps walkers from the drop. */
+type Retaining=[kind:number,points:number[],guard?:number]
+const RAILING=1,PARAPET=2
 function retaining(value:unknown):value is Retaining{
-  return list(value)&&finite(value[0])&&numbers(value[1])&&value[1].length>=8&&value[1].length%4===0
+  return list(value)&&finite(value[0])&&numbers(value[1])&&value[1].length>=8&&value[1].length%4===0&&
+    (value[2]===undefined||finite(value[2]))
 }
 /** Offsets from the line in metres, heights from the top: face, coping and back. */
 const PROFILE=[[.3,-.13],[.36,-.13],[.36,0],[-.3,0],[-.3,-.35]] as const,SLAB=[[.3,0],[-.3,0]] as const
+/** A concrete parapet, from its outer foot over the top to the walkway. */
+const SOLID=[[.24,0],[.24,.84],[.02,.84],[.02,-.02]] as const,CAST=[0xaeaaa1,0xc4c0b6,0xaeaaa1]
+const HANDRAIL=[0x2f6d98,0xc99c2b,0xc3c7c4,0x9c3c34]
 const COPING=[0x857f77,0xbab4aa,0xc6c1b7,0x8a857d]
 
-function retain(batch:Batch,uv:number[],[kind,p]:Retaining,level:number){
+function retain(batch:Batch,details:Batch,uv:number[],[kind,p,guard]:Retaining,level:number){
   const n=p.length/4,stone=kind?0xa19891:0xaaa79f,profile=level<2?PROFILE:SLAB
   const point=(i:number,d:number,y:number):Point=>{
     // Neighbouring panels share a mitred corner.
@@ -138,9 +143,29 @@ function retain(batch:Batch,uv:number[],[kind,p]:Retaining,level:number){
       const [a,u]=profile[k-1],[b,v]=profile[k]
       face(point(i,a,top+u),point(j,a,next+u),point(j,b,next+v),point(i,b,top+v),s,t,2,COPING[level<2?k-1:2])
     }
+    if(guard===PARAPET&&level<2)for(let k=1;k<SOLID.length;k++){
+      const [a,u]=SOLID[k-1],[b,v]=SOLID[k]
+      face(point(i,a,top+u),point(j,a,next+u),point(j,b,next+v),point(i,b,top+v),s,t,2,CAST[k-1])
+    }
+    if(guard&&level<2){
+      // Neighbouring blocks were painted in different colours.
+      const solid=guard===PARAPET,x=solid?.13:.12,foot=solid?.84:0
+      const color=solid?HANDRAIL[Math.abs(Math.floor(p[0]/160)+2*Math.floor(p[1]/160))%4]:0x444c4e
+      const bars=solid?[1.03]:level?[.52,1.05]:[.18,.47,.76,1.05]
+      for(const y of bars)details.beam(point(i,x,top+y),point(j,x,next+y),.05,.05,color)
+      const A=point(i,x,top+foot),B=point(j,x,next+foot),m=level?0:Math.max(1,Math.round((t-s)/2)),h=bars[bars.length-1]-foot
+      for(let q=0;q<m;q++){
+        const at=(c:number):number=>A[c]+(B[c]-A[c])*q/m
+        details.beam([at(0),at(1),at(2)],[at(0),at(1)+h,at(2)],.045,.045,color)
+      }
+    }
     s=t
   }
   if(level<2)for(const i of [0,n-1]){
+    if(guard===PARAPET){
+      const y=p[i*4+3]
+      face(point(i,.24,y),point(i,.02,y),point(i,.02,y+.84),point(i,.24,y+.84),0,.3,2,CAST[0])
+    }
     const foot=p[i*4+2],top=p[i*4+3]
     face(point(i,.3,foot),point(i,-.3,foot),point(i,-.3,top),point(i,.3,top),0,.6,kind,stone)
   }
@@ -202,7 +227,7 @@ export function createQuays(){
     }
     for(const row of held){
       if(!retaining(row))throw new Error('Bad RC retaining wall')
-      retain(body,uv,row,level)
+      retain(body,details,uv,row,level)
     }
     const mesh=body.add(root,wall,'Waterfront masonry')
     if(!mesh)throw new Error('Missing waterfront masonry')
