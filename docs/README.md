@@ -10,6 +10,7 @@ Studies, test runs, review logs and other one-off reports go in the pull request
 | --- | --- |
 | [Roadmap](roadmap.md) | You choose what to do next, or record an owner request. |
 | [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
+| [Cleanup plan](cleanup-plan.md) | You move folders, share code between vehicles or stations, or wonder where new code will go. |
 | [Known issues](issues.md) | You look for an open defect, or find one you won't fix now. |
 | [Development log](progress.md) | You want to know what landed recently, or your work lands. |
 

@@ -1,6 +1,6 @@
 # Cleanup plan
 
-A plan for tidying the folders and sharing more code. It starts after 2.3.0 is out. Nothing here has been done yet.
+A plan for tidying the folders and sharing more code. The moves start after 2.3.0 is out. P0, P1a and the move script are prepared before that. The [decisions](#6-decisions-22-december-2026) are made.
 
 All counts are from `e071ac71` (22 December 2026) and come from scripts over the Git tree. Numbers marked *est.* are estimates.
 
@@ -560,15 +560,15 @@ Moves and behaviour changes never share a pull request. The Mac runs one browser
 
 **P1b rule.** Move test-only routes into `tests/`. Delete the rest of what `qa/unused.mjs` lists. Set the always-on options and remove them.
 
-## 6. Decisions for the owner
+## 6. Decisions, 22 December 2026
 
-| Question | Recommendation |
+| Question | Decision |
 | --- | --- |
-| May old check scripts be deleted? | Yes. Git keeps them, and most answered one question once. |
-| English folder names inside `src/`? | Yes, with place names kept. `kartta` becomes `ui/map`, `hetki` becomes `life/encounters`. |
-| Move all of `src/` in one go? The [backlog](roadmap.md#later-projects) says one move per pull request. | Yes, one go. Players get one interruption, and other work pauses for one day instead of ten times. |
-| May the next city bake write one combined Metro file? | Yes, as part of a bake that happens anyway. It lets about 3,000 lines go. |
-| Should tools run without a build step on a newer Node? | Not now. The mirrors can go without it. Look again later. |
+| May old check scripts be deleted? | Owner: yes. Git keeps them. |
+| English folder names inside `src/`? | Owner: yes, with place names kept. `kartta` becomes `ui/map`, `hetki` becomes `life/encounters`. |
+| Move all of `src/` in one go? | Owner: yes. Players get one interruption, and other work pauses for one day. |
+| May the next city bake write one combined Metro file? | Yes, when a bake happens anyway. No bake only for this. |
+| Should tools run without a build step on a newer Node? | Not now. The mirrors can go without it. |
 
 ## Main risks
 
