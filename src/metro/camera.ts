@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {clamp} from '../core/route.js'
+import {clamp,mix} from '../core/route.js'
 import {HeadBob} from '../view/bob.js'
 import {nativeWalkEyeHeight} from './m300/cab-layout.js'
 import type {M300Pose} from './m300/index.js'
@@ -31,6 +31,8 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
   }
   function reset(){
     choose(journey.mode==='drive'?'cab':'saloon')
+    const seated=journey.settling?.rider
+    if(seated){yaw=seated.bearing;pitch=seated.pitch+.12}
     wasWalking=false;walkFov=0;bob.reset()
   }
   function cabin(p:M300Pose,startYaw:number,startPitch:number){
@@ -64,8 +66,10 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
         camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
         return 'saloon'
       }
-      if(selected==='cab')cabin(own.model.cab(),0,-.12)
-      else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
+      if(selected==='cab'){
+        const at=journey.settling
+        cabin(at?own.model.aisleEye(at.rider.x,at.rider.z,at.movement.eye):own.model.cab(),0,-.12)
+      }else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
       else{
         const route=journey.route,f=journey.train
         const stop=route.stops.find(stop=>Math.abs(stop.s-f.s)<46)
@@ -92,7 +96,9 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     const fit=2*Math.atan(halfPanel/(distance*aspect))*180/Math.PI
     const minFov=view==='cab'?Math.max(fit,classic?65:0):0
     const maxFov=view==='cab'?(classic?130:114):105
-    const fov=clamp(Math.max(minFov,settings.fov+(aspect<.82?10:0)+walkFov)/zoom,32,maxFov)
+    const wide=settings.fov+(aspect<.82?10:0)+walkFov
+    const settled=mix(Math.max(minFov,wide),wide,journey.settling?.movement.left??0)
+    const fov=clamp(settled/zoom,32,maxFov)
     if(camera.aspect!==aspect||camera.fov!==fov){
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix()
     }
@@ -101,7 +107,6 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
   return {frame,choose,reset,look,
     stepOff:()=>journey.alight(yaw,pitch-.12),
     reverse:()=>journey.reverse(yaw,pitch-.12),
-    seated(rider:{bearing:number;pitch:number}){yaw=rider.bearing;pitch=rider.pitch+.12},
     get view():View{return journey.walking?'platform':journey.changingEnds?'saloon':selected},
     zoom(delta:number){zoom=clamp(zoom*Math.exp(-delta*.001),.75,2)}
   }
