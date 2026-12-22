@@ -40,6 +40,7 @@ import {createSharing} from '../sharing/index.js'
 import {createMarine} from '../marine/index.js'
 import {createWinter} from '../talvi/index.js'
 import {createHetki} from '../hetki/index.js'
+import {createScenes} from '../kohtaukset/index.js'
 import {createOptics} from '../optics/index.js'
 import type {Lamp} from '../optics/lamps.js'
 import type {Cabin} from '../optics/cinema.js'
@@ -551,8 +552,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const winter=createWinter({game,life,ground:city.ground,sound,half:()=>fleet.player.sections.reduce((sum,s)=>sum+s.length,0)/2})
   const yard=createYard(winter.puffs)
   const hetki=createHetki({paths,routes,ground:city.ground})
+  const scenes=createScenes(city.ground,sound)
   scene.add(marine.group)
-  life.group.add(hetki.group,winter.puffs.mesh)
+  life.group.add(hetki.group,scenes.group,winter.puffs.mesh)
   works.eye=camera.position
   scene.add(track.railLayer,track.wireLayer,track.stops,fleet.group,yard.group,life.group)
   const layers={...city.layers,rails:track.railLayer,wires:track.wireLayer,stops:track.stops,
@@ -652,6 +654,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -695,6 +698,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    scenes.reset()
     yard.reset()
     works.season=settings.season
     sound.resetSpeech()
@@ -851,7 +855,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!menu){
       yard.update(game,ctx,camera,settings.quality,pointer.matches)
       winter.update(step,ctx,camera)
-    }
+      life.guests=scenes.update({...ctx,forward,walker:game.walking?game.walker:null,people:life.people,
+        crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
+    }else life.guests=[]
     life.update(game,ctx,camera,forward)
     signals.update(ctx,camera.position,game,life.roadUsers)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
@@ -969,7 +975,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,relief,costly,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,relief,costly,winter,yard,scenes,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

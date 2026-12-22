@@ -6,6 +6,7 @@ import {reach,footRise,shoulder as shoulderOffset} from '../walkers/pose.js'
 import {BufferGeometry,Float32BufferAttribute,Matrix4} from 'three'
 import {seed,sides,transform,V} from './kit.js'
 import {bicycles} from './bike.js'
+import {reachArm} from './arms.js'
 
 const mBase=new Matrix4(),mPelvis=new Matrix4(),mTorso=new Matrix4(),mHead=new Matrix4()
 const mLeg=new Matrix4(),mBoot=new Matrix4(),mShoulder=new Matrix4(),mFore=new Matrix4()
@@ -160,7 +161,7 @@ export function pedestrians(part:Part) {
     for(const s of sides) box(ink,s*.044,.273,0,.016,.009,.093)
   })
 
-  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard,footing,officer,checking,fined,robe}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
+  return ({id,x,y,z,yaw,speed,pose,hand:rail=0,grip=0,sill,aboard,footing,officer,checking,fined,robe,hands,look,bow=0}:StreetPerson,time:number,season:string,distance:number,eye?:Position|null)=>{
     const a=seed(id+117), b=seed(id+533), phase=a%71
     const cycling=pose==='cycle', sitting=pose==='sit', walking=pose==='walk'
     const dress=costumesEnabled()&&!officer&&!robe&&!cycling&&eye!==null&&
@@ -191,11 +192,11 @@ export function pedestrians(part:Part) {
       Math.min(.961-.052*swing*swing+bounce,feet?Math.min(feet[0].reach,feet[1].reach):1)
     const hipZ=cycling?.17:0
     const pelvis=transform(base,shift,hipY,hipZ,0,0,0,1,1,1,mPelvis)
-    const torso=transform(pelvis,0,0,0,cycling?-.42:sitting?-.13:-.04-.045*stride-.15*run+.017*sway,.135*swing+(rest?.11*bias:0),.014*sway-shift*1.2,width,1,1,mTorso)
-    const texting=!dress&&!grip&&!walking&&!cycling&&(officer?!!checking:b%3===1)
+    const torso=transform(pelvis,0,0,0,(cycling?-.42:sitting?-.13:-.04-.045*stride-.15*run+.017*sway)-bow,.135*swing+(rest?.11*bias:0),.014*sway-shift*1.2,width,1,1,mTorso)
+    const texting=!hands&&!look&&!dress&&!grip&&!walking&&!cycling&&(officer?!!checking:b%3===1)
     const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+phase))
-    const head=transform(torso,0,.522,-.036,cycling?.32:texting?-.39:.054*Math.cos(time+phase),
-      texting?-.18:(rest?.41:.16)*glance,.043*sway,1/width,1,1,mHead)
+    const head=transform(torso,0,.522,-.036,look?look[1]:cycling?.32:texting?-.39:.054*Math.cos(time+phase),
+      look?look[0]:texting?-.18:(rest?.41:.16)*glance,.043*sway,1/width,1,1,mHead)
     const suit=dress?(suits??=wardrobe(part)).draw(a,b,head,pelvis,compact,sitting,sway,swing):null
     const full=suit?.full ? suit : null
     const complexion=skin[(a>>>9)%8], locks=hair[(b>>>14)%8], shirt=officer?0x1f2937:robe?0xe6aebb:tops[(a>>>17)%16], jeans=full?full.fur:officer?0x20242c:pants[(b>>>6)%8]
@@ -262,11 +263,13 @@ export function pedestrians(part:Part) {
       const target=hold?reach(h):null
       const upper=target?relaxed+hold*(target.upper-relaxed):relaxed
       const elbow=target?bendArm+hold*(target.elbow-bendArm):bendArm
-      const shoulder=hold?transform(base,s*shoulderOffset/h,hipY+.414,0,upper,0,0,1,1,1,mShoulder):
+      const goal=s<0?hands?.left:hands?.right
+      if(goal)reachArm(base,torso,s,goal,h,width,mShoulder,mFore)
+      const shoulder=goal?mShoulder:hold?transform(base,s*shoulderOffset/h,hipY+.414,0,upper,0,0,1,1,1,mShoulder):
         transform(torso,s*(seatedSuit?.163:.189),.414,0,upper,0,s*(cycling?.164:seatedSuit?-.035:.108),1/width,1,1,mShoulder)
       sleeve(shoulder,cloth,0,0,0,0,0,0,1,full||jacket?1:.61,1)
       if(!full&&!jacket) arm(shoulder,complexion,0,-.032,0,0,0,0,1.04,1,1.04)
-      const fore=transform(shoulder,0,-.31,0,elbow,hold?0:seatedSuit?s*.19:check?.43:folded?s*.53:0,hold?0:-s*(folded?.22:.1),1,1,1,mFore)
+      const fore=goal?mFore:transform(shoulder,0,-.31,0,elbow,hold?0:seatedSuit?s*.19:check?.43:folded?s*.53:0,hold?0:-s*(folded?.22:.1),1,1,1,mFore)
       arm(fore,full?full.fur:jacket?cloth:complexion,0,0,0,0,0,0,full?1.29:jacket?1.2:.88,.9,full?1.29:jacket?1.2:.88)
       if(full)suits?.cuff(fore,full.trim)
       if(suit)suits?.paw(fore,suit.trim,0,-.267,0,0,0,0,hold?.81:1,1,hold?.81:1)
