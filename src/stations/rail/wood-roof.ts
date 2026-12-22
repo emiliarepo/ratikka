@@ -65,6 +65,8 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
       face(inner,HIGH,edge,EDGE,.49,.01)
       m.quad(at(back,LOW+.5,0),at(edge,EDGE,0),at(edge,EDGE,length),at(back,LOW+.5,length),sheet)
       for(const s of [0,length])m.quad(at(back,LOW,s),at(inner,HIGH,s),at(edge,EDGE,s),at(back,LOW+.5,s),dark)
+      if(wood.trim!==undefined)for(const [p,q] of [[at(edge,EDGE,0),at(edge,EDGE,length)],
+        [at(back,LOW+.52,.15),at(edge,EDGE,.15)],[at(back,LOW+.52,length-.15),at(edge,EDGE,length-.15)]])m.beam(p,q,.3,.06,wood.trim)
       if(wood.panes)for(let s=PANE/2;s<length;s+=PANE){
         const p=level(s)
         glass.axis(p,(edge+tip)/2,EDGE-.06,s,FASCIA,.02,PANE-.12,0x91bbc7)

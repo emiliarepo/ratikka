@@ -167,13 +167,13 @@ test('Kilo: one can walk from Lansanpurontie to the stairs, the lift and Kilonto
 })
 
 for(const [name,streets,stairs] of [
-  ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1]] as const)
+  ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1],['Tuomarila',['south','north'],1]] as const)
   test(`${name}: one can walk from the street to all stairs and lifts`,()=>{
     const plan=station(name),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
       ...(plan.walks??[]).flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
     const places=streets.flatMap(id=>{
       const {rim:[a,b,,d]}=plan.rooms!.find(r=>r.id===id)!
-      return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1])
+      return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1],a[1])
     })
     assert.equal(up.length,stairs)
     for(const {id,at} of up)assert(places.some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<.6),id)

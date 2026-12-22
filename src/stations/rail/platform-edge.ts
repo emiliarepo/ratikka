@@ -6,6 +6,8 @@ export type Side='north'|'south'|'both'
 const bands=[[0,.8,0xdedad0],[.8,1.15,0x55575a],[1.15,1.27,0xe0ab38],[2.05,2.35,0x8d8f90]] as const
 /** Above the paving, so that the bands do not flicker. */
 const LIFT=.012
+/** Longer pieces than this would sink into a crease of the paving. */
+const PIECE=1
 
 /** Paint the bands of the new platforms along the track. `points` go round the platform and end where they begin. */
 export function edgeBands(points:readonly Point[],side:Side,height:(x:number,z:number)=>number|undefined,m:Batch){
@@ -17,11 +19,11 @@ export function edgeBands(points:readonly Point[],side:Side,height:(x:number,z:n
     // Out of the platform. The ends of a platform look east and west.
     const u=turn*dz/l,v=-turn*dx/l
     if(l<1.5||Math.abs(v)<.8||side!=='both'&&(side==='north')!==(v<0))continue
-    const at=([x,y,z]:Point,d:number):Point=>{
-      const e=x-d*u,s=z-d*v
+    const n=Math.ceil(l/PIECE),at=(i:number,d:number):Point=>{
+      const [x,y,z]=lerp3(a,b,i/n),e=x-d*u,s=z-d*v
       return [e,(height(e,s)??y)+LIFT,s]
     }
-    for(const [near,far,colour] of bands)m.quad(at(a,near),at(b,near),at(b,far),at(a,far),colour)
+    for(let i=0;i<n;i++)for(const [near,far,colour] of bands)m.quad(at(i,near),at(i+1,near),at(i+1,far),at(i,far),colour)
   }
 }
 

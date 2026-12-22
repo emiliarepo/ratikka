@@ -12,6 +12,7 @@ import {makkyla} from './makkyla-plan.js'
 import type {Room} from './passages.js'
 import {pitajanmaki} from './pitajanmaki-plan.js'
 import type {Side} from './platform-edge.js'
+import {tuomarila} from './tuomarila-plan.js'
 import {valimo} from './valimo-plan.js'
 
 /** East and south, and a height in N2000. Without a height the point is level with the platform beside it. */
@@ -95,11 +96,7 @@ export const coastPlan:readonly CoastStation[]=[
     houses:['w1422422083','w1419898048','w1419898050','w1555922920','w1555922924']},
   kauniainen,
   koivuhovi,
-  {name:'Tuomarila',sv:'Domsby',decks:['w34248970'],tracks:['3–4'],
-    ways:[{id:'w1545515736',top:[-14723,-4090.9],foot:[-14710,-4087.3,12.4],width:2.6,steps:34,to:['Tuomarilanportti','Tuomarilanportti']}],
-    walks:[{id:'w1545515737',line:[[-14710,-4087.3,12.4],[-14707.9,-4087.6,12.4],[-14705.6,-4088.7,12.4],[-14692.2,-4085.5,12.4]],width:2.4,dug:true},
-      {id:'w1545515734',line:[[-14702.4,-4085.5,12.4],[-14692.7,-4083.2,12.4]],width:2.2,dug:true}],
-    shafts:[{id:'n14057158492',at:[-14703.7,-4085.7],lower:12.4,door:[-14705.6,-4086.1],to:['Raiteet 3–4','Tuomarilanportti']}]},
+  tuomarila,
   espoo,
   {name:'Kauklahti',sv:'Köklax',decks:['w82662880','w461441829'],tracks:['1','2–3'],
     ways:[{id:'w83530218',top:[-19219.1,-2226.7],foot:[-19235,-2215.5,2.8],width:2.6,steps:30,to:hansatie},

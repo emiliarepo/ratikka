@@ -12,6 +12,8 @@ export interface Wood {
   strip?:true
   /** Glass panes along the edge. */
   panes?:true
+  /** Light metal of this colour around the top. */
+  trim?:number
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
