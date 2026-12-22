@@ -1,6 +1,10 @@
 /** The ways in and out of the coast line stations, from OpenStreetMap, the height survey and HSL's station maps.
  * docs/coast-line.md tells what each part rests on, and what is still missing. */
 
+import type {Sign} from './coast-signs.js'
+import {leppavaara} from './leppavaara-plan.js'
+import type {Room} from './passages.js'
+
 /** East and south, and a height in N2000. Without a height the point is level with the platform beside it. */
 export type Spot=readonly [x:number,z:number,y?:number]
 
@@ -15,7 +19,9 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
 /** A walk outside the platforms. One with steps can wind around corners. */
 export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
   /** Below ground, so the ground gives way. */
-  dug?:true}
+  dug?:true
+  /** Under a glass roof. */
+  glass?:true}
 
 export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
@@ -29,7 +35,22 @@ export interface CoastStation {
   tracks:readonly string[]
   ways?:readonly Way[],walks?:readonly Walk[],shafts?:readonly Shaft[]
   /** Roofs that the map has as houses. */
-  roofs?:readonly {id:string,width:number,from:Spot,to:Spot}[]
+  roofs?:readonly {id:string,width:number,from:Spot,to:Spot
+    /** Glass on one row of posts. */
+    glass?:true}[]
+  /** These roofs replace the ones that the city has at the platforms. */
+  ownRoofs?:true
+  /** Passages with floors, walls, ceilings and lamps. */
+  rooms?:readonly Room[]
+  /** Walls that hold the ground beside an entrance. */
+  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
+  signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
+  /** Lit shop fronts on a wall, seen from the side of `towards`. */
+  fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
+  /** Blue frames over the tracks, each from one platform to the next. */
+  frames?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Glass over a ramp, level along its length. */
+  covers?:readonly {from:Spot,to:Spot,width:number,top:number}[]
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]
 }
@@ -37,7 +58,6 @@ export interface CoastStation {
 const valimopolku=['Valimopolku','Gjuteristigen'] as const
 const pitajanmaentie=['Pitäjänmäentie','Sockenbackavägen'] as const
 const turuntie=['Turuntie','Åbovägen'] as const
-const underpass=['Leppävaarankäytävä','Albergapassagen'] as const
 const espoonportti=['Espoonportti','Esboporten'] as const
 const hansatie=['Hansatie','Hansavägen'] as const
 const tunnelitie=['Tunnelitie','Tunnelvägen'] as const
@@ -60,38 +80,7 @@ export const coastPlan:readonly CoastStation[]=[
       {id:'w58672226',top:[-5598,-5812.9],foot:[-5545.1,-5854.7,13.2],width:3,steps:0,to:turuntie}],
     walks:[{id:'w461391616',line:[[-5819.2,-5630.2],[-5805.9,-5640.9]],width:1.8}],
     shafts:[{id:'n3264278025',at:[-5820.3,-5629.3],lower:9.9,door:[-5805.9,-5640.9],to:['Raiteet 3–4','Turuntie']}]},
-  {name:'Leppävaara',sv:'Alberga',decks:['r21301390','r21301391','w225975280'],tracks:['1','2–3','4'],
-    ways:[{id:'w225975263',top:[-7359.3,-5559.9],foot:[-7345.4,-5557.9,4.5],width:3.2,steps:34,house:'w1043077400',to:underpass},
-      {id:'w225975260',top:[-7367.2,-5531.1],foot:[-7353.4,-5529.2,4.5],width:3,steps:35,to:underpass},
-      {id:'w1121705315',top:[-7370.6,-5510.9],foot:[-7356,-5508.9,4.5],width:3,steps:35,to:underpass}],
-    walks:[{id:'w464784091',line:[[-7341.8,-5560,4.5],[-7341.1,-5527.5,4.5],[-7340.4,-5504.4,4.5],[-7340.5,-5474.2,4.5]],width:8,dug:true},
-      {id:'w225975267',line:[[-7353.4,-5529.2,4.5],[-7341.1,-5527.5,4.5]],width:4.6,dug:true},
-      {id:'w225975271',line:[[-7356,-5508.9,4.5],[-7340.4,-5506.8,4.5]],width:4.6,dug:true},
-      {id:'w225975263',line:[[-7345.4,-5557.9,4.5],[-7341.8,-5557.4,4.5]],width:3.2,dug:true},
-      {id:'w30926835',line:[[-7233.4,-5538.5],[-7211.7,-5535.6,16.35]],width:3,steps:53},
-      {id:'w30926834',line:[[-7233.7,-5516],[-7212.4,-5513.3,16.35]],width:3,steps:53},
-      {id:'w30926833',line:[[-7234.2,-5497.2],[-7212.9,-5494.5,16.35]],width:3,steps:53},
-      {id:'w1136170700',line:[[-7211.7,-5535.6,16.35],[-7200.8,-5533.4,16.35]],width:3},
-      {id:'w1136170699',line:[[-7212.4,-5513.3,16.35],[-7201,-5511.9,16.35]],width:3},
-      {id:'w1136170698',line:[[-7212.9,-5494.5,16.35],[-7201.7,-5493,16.35]],width:3},
-      {id:'w737871691',line:[[-7206.3,-5531.5,16.35],[-7201,-5530.8,16.35]],width:1.8},
-      {id:'w461412340',line:[[-7207,-5508.8,16.35],[-7201,-5508,16.35]],width:1.8},
-      {id:'w1545398488',line:[[-7208.3,-5490.6,16.35],[-7202,-5490,16.35]],width:1.8},
-      {id:'w30926846',line:[[-7152.2,-5525.5],[-7127.9,-5522.1,16.35]],width:2.6,steps:47},
-      {id:'w30926847',line:[[-7153.7,-5504.7],[-7128.5,-5500.7,16.35]],width:2.6,steps:46},
-      {id:'w30926849',line:[[-7155.1,-5487.1],[-7129,-5483.9,16.35]],width:2.6,steps:48},
-      {id:'w30926845',line:[[-7127.9,-5521.2,16.35],[-7146,-5521,16.35]],width:2.4},
-      {id:'w30926848',line:[[-7128.7,-5499.2,16.35],[-7147,-5499,16.35]],width:2.4},
-      {id:'w30926850',line:[[-7129.2,-5482.4,16.35],[-7147,-5482,16.35]],width:2.4}],
-    shafts:[{id:'n2348129169',at:[-7347.4,-5528.8],lower:4.5,door:[-7345.2,-5528.5],sameSide:true,to:['Raiteet 2–3','Leppävaarankäytävä']},
-      {id:'n2348129135',at:[-7348,-5507.9],lower:4.5,door:[-7345.9,-5507.6],sameSide:true,to:['Raide 4','Leppävaarankäytävä']},
-      {id:'n6909017830',at:[-7207.6,-5531.7],upper:16.35,door:[-7201,-5530.8],to:['Kehä I','Raide 1']},
-      {id:'n3820791601',at:[-7208.3,-5509],upper:16.35,door:[-7201,-5508],to:['Kehä I','Raiteet 2–3']},
-      {id:'n3820791598',at:[-7209.6,-5490.8],upper:16.35,door:[-7202,-5490],to:['Kehä I','Raide 4']},
-      {id:'n6909017826',at:[-7126.9,-5520],upper:16.35,door:[-7128.2,-5520.2],sameSide:true,to:['Kehä I','Raide 1']},
-      {id:'n3820791599',at:[-7127.2,-5498.4],upper:16.35,door:[-7129,-5498.6],sameSide:true,to:['Kehä I','Raiteet 2–3']},
-      {id:'n3820791600',at:[-7127.4,-5481.5],upper:16.35,door:[-7129.2,-5481.8],sameSide:true,to:['Kehä I','Raide 4']}],
-    houses:['w466906441','w225975276','w1387163722','w1387163723','w1545398483','w1545398484','w1545398485','w1545398486']},
+  leppavaara,
   {name:'Kilo',sv:'Kilo',decks:['w479462514','w5380921'],tracks:['3','4'],
     ways:[{id:'w1417983366',top:[-9191.6,-5353.3],foot:[-9210.3,-5349.1,15.6],width:2.6,steps:33,to:['Kilontori','Kilotorget']}],
     walks:[{id:'w1545484286',line:[[-9208.5,-5347.5],[-9191.2,-5351.4]],width:1.8},

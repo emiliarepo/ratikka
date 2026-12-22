@@ -3,7 +3,7 @@ import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
 
-export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
+export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true}
 
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){

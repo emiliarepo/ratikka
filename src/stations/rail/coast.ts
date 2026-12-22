@@ -1,16 +1,20 @@
 import {ShapeUtils,Vector2,type Group} from 'three'
-import {lerp3,type Batch,type LinePose,type Point} from '../../render/mesh.js'
+import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Access} from './access.js'
 import type {Canopy} from './canopy.js'
 import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
+import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
+import {coastSigns,type Sign} from './coast-signs.js'
 import {cutAround,type Cut} from './ground-cuts.js'
+import {passages} from './passages.js'
 import {platformBoard} from './platform-boards.js'
 import {heightOn} from './platform-ground.js'
 import {wellPose,type Well} from './stairwell.js'
+import type {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
 
 export interface Hole {pose:LinePose,r:number,s:number,w:number,l:number}
-interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],roofs?:Canopy[],shafts?:Hole[],coast?:true}
+interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],canopy?:Canopy,roofs?:Canopy[],shafts?:Hole[],coast?:true}
 
 /** People need this much between the stairs and the paving above them, and the paving is .4 m thick. */
 const HEADROOM=2.8
@@ -83,16 +87,18 @@ export function coastIslands<T extends Deck>(islands:readonly T[]):T[]{
     }
     for(const shaft of station.shafts??[])if(shaft.upper===undefined)
       parts(beside(...shaft.at)).shafts.push({pose:shaftPose(shaft),r:0,s:0,w:2.2,l:2.6})
-    for(const {id,width,from,to} of station.roofs??[])
-      parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,
+    for(const {id,width,from,to,glass} of station.roofs??[])
+      parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,...glass&&{glass},
         axis:[[from[0],level(decks,from),from[1]],[to[0],level(decks,to),to[1]]]})
   }
   const served=new Set<Deck>(present(islands).flatMap(s=>s.decks))
+  const bare=new Set<Deck>(present(islands).flatMap(s=>s.station.ownRoofs?s.decks:[]))
   return islands.map(island=>{
     const row=more.get(island)
     if(!row)return served.has(island)?{...island,coast:true}:island
-    return {...island,coast:true,shafts:row.shafts,...row.wells.length&&{wells:[...island.wells??[],...row.wells]},
-      ...row.roofs.length&&{roofs:[...island.roofs??[],...row.roofs]}}
+    const own=bare.has(island)
+    return {...island,coast:true,...own&&{canopy:undefined},shafts:row.shafts,...row.wells.length&&{wells:[...island.wells??[],...row.wells]},
+      ...(own||row.roofs.length)&&{roofs:[...own?[]:island.roofs??[],...row.roofs]}}
   })
 }
 
@@ -109,11 +115,32 @@ function climb(decks:readonly Deck[],line:readonly Spot[]){
   return line.map(([x,z,y],i):Point=>[x,y??lerp3(from,to,run[i]/run[last])[1],z])
 }
 
+/** Metres between two name boards on a platform. */
+const NAMES=48
+
+/** Name boards towards the trains, and the track numbers for people who walk along the platform. */
+function platformSigns({axis:[a,b],width,name}:Canopy,sv:string,track:string){
+  const {pose,length}=wellPose({points:[a,b]}),n=Math.max(1,Math.round(length/NAMES)),signs:Sign[]=[]
+  const [first,second]=track.split('–'),sides=second?[-1,1]:[0]
+  for(let i=0;i<n;i++){
+    const s=(i+.5)*length/n,at=(r:number,h:number,s:number)=>xyz(pose,r,lerp3(a,b,s/length)[1]+h,s)
+    const board=at(0,2.72,s),[u,,v]=at(5,0,s)
+    signs.push({at:board,towards:[u,v],width:2.4,text:name,sv})
+    for(const r of sides){
+      const number=at(r*width*.3,2.72,s+4),[x,,z]=at(r*width*.3,0,s+9)
+      // Tracks are numbered from north to south.
+      const north=at(r,0,s)[2]<at(0,0,s)[2]
+      signs.push({at:number,towards:[x,z],width:.6,square:true,text:second&&!north?second:first})
+    }
+  }
+  return signs
+}
+
 /** The walks and lifts of the coast line stations among these platforms. */
-export function coast(islands:readonly Deck[],m:Batch,root:Group){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[]
+export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
-    for(const {id,line,width,steps=0,dug} of station.walks??[]){
+    for(const {id,line,width,steps=0,dug,glass:covered} of station.walks??[]){
       const points=climb(decks,line)
       if(steps){
         const rise=points[points.length-1][1]-points[0][1]
@@ -124,6 +151,7 @@ export function coast(islands:readonly Deck[],m:Batch,root:Group){
           done=upTo
         }
       }else links.push({id,points,width,steps:0,covered:false})
+      if(covered)glassStairs([points[0],points[points.length-1]],width,m,glass)
       if(dug)for(let i=1;i<points.length;i++){
         const {pose,length}=wellPose({points:[points[i-1],points[i]]})
         cuts.push(cutAround(pose,0,length/2,width,length))
@@ -141,6 +169,37 @@ export function coast(islands:readonly Deck[],m:Batch,root:Group){
       const {pose}=wellPose({points:[[top[0],level(decks,top),top[1]],[x,y,z]]})
       platformBoard(root,m,pose,0,level(decks,top)+2.75,-.2,'↓',name,sv)
     }
+    const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
+    if(station.rooms){
+      const own=passages(station.rooms,m,root)
+      rooms.push(own)
+      cuts.push(...own.cuts)
+    }
+    for(const {line:[a,b],low,high,width,colour=0xa7a39a} of station.walls??[]){
+      const y=(low+high)/2
+      m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
+    }
+    for(const [a,b] of station.frames??[]){
+      const from=spot(a),to=spot(b)
+      trackFrame(from,to,m)
+      posts.push(from,to)
+    }
+    for(const {from,to,width,top} of station.covers??[]){
+      const a=spot(from),b=spot(to),{pose,length}=wellPose({points:[a,b]})
+      rampRoof(pose,length,width,s=>lerp3(a,b,s/length)[1],top,m,glass)
+    }
+    for(const {line:[a,b],towards,height} of station.fronts??[])shopFront([spot(a),spot(b)],towards,height,m)
+    coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
+      ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
-  return {links,lifts,cuts}
+  return {links,lifts,cuts,
+    surface(x:number,z:number,y:number){
+      for(const room of rooms){
+        const hit=room.surface(x,z,y)
+        if(hit)return hit
+      }
+      return undefined
+    },
+    blocked:(x:number,z:number)=>posts.some(p=>Math.abs(p[0]-x)<.4&&Math.abs(p[2]-z)<.4),
+    dispose(){for(const room of rooms)room.dispose()}}
 }

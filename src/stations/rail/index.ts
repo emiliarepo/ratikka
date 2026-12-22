@@ -9,6 +9,7 @@ import {equipment} from './equipment.js'
 import type {Sky} from '../../render/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
+import {glassRoof} from './coast-parts.js'
 import {coast,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
@@ -392,13 +393,12 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   yield
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
-  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(shelter(roof,root,station,level,true,i.wells))
-  yield
   const panes=new Batch()
+  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(
+    roof.glass?glassRoof(roof,station,panes,i.wells):shelter(roof,root,station,level,true,i.wells))
+  yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
     stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]])))??[])
-  const windows=wells.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
-  if(windows)panes.add(root,windows,'Portaikkojen lasit')
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
@@ -416,7 +416,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const concourse=data.dixi&&data.dixiFlights&&dixi(data.dixi,data.dixiFlights,station,root)
   if(concourse)barriers.push(concourse.blocked)
   yield
-  const west=coast(data.islands,station,root)
+  const west=coast(data.islands,station,root,panes)
+  barriers.push(west.blocked)
+  const windows=panes.i.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
+  if(windows)panes.add(root,windows,'Portaikkojen lasit')
   yield
   const cave=data.rockStation&&malminkartano(data.rockStation,station,root)
   yield
@@ -441,7 +444,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
-    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)
+    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
@@ -521,6 +524,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       car.dispose()
       indoor?.dispose()
       windows?.dispose()
+      west.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
