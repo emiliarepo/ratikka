@@ -1,4 +1,4 @@
-"""Line 11, Haakoninlahdenpuisto. See docs/haakon.md for sources and assumptions."""
+"""Line 11, Haakoninlahdenpuisto. See docs/landmark-evidence.md for sources and assumptions."""
 from collections import defaultdict
 from math import ceil
 

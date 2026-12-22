@@ -8,7 +8,7 @@ import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Published Kaari receipt values (docs/kaari.md). The first four stage pins
+# Published Kaari receipt values (docs/surveys.md). The first four stage pins
 # below are read from the consumers, without importing their build scripts.
 KAARI = (
     "c4a2c85d8f8f463d4489d309029fa7ae4a6d0f2e42d5f2c92077bce53d06fef0",

@@ -1,4 +1,4 @@
-"""Local exceptions to the single-profile bridge model. See docs/secondary.md."""
+"""Local exceptions to the single-profile bridge model. See docs/bridges.md."""
 import numpy as np
 import shapely as sh
 

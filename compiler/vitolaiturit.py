@@ -1,4 +1,4 @@
-"""Line 5/7 right-hand boarding bands. Evidence and exceptions in docs/vitoset.md."""
+"""Line 5/7 right-hand boarding bands. Evidence and exceptions in docs/track-evidence.md."""
 from . import kolmonen, laiturit
 
 # OSM way, YLRE part, usable rear and front relative to HSL, model width (m).
@@ -12,7 +12,7 @@ _EDGES = {
     'H0215': (28581527, 41742, -51.1, 9.6, 2.45),
     'H0822': (175625225, 499121, -25.5, 10.6, 1.69),
     'H0824': (0, 498612, -31.7, 9.5, 1.67),
-    # Rear continues along YLRE 440013 and pavement 47946 (docs/vitoset.md).
+    # Rear continues along YLRE 440013 and pavement 47946 (docs/track-evidence.md).
     'H0232': (1443867608, 440013, -28.4, 7.6, 3.79),
     'H0424': (166169850, 96411, -23.7, 10.6, 1.58),
     'H0407': (37935429, 459992, -21.8, 17.2, 2.14),

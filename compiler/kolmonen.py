@@ -1,4 +1,4 @@
-"""Line 2/3 usable boarding edges in metres. See docs/kolmonen.md."""
+"""Line 2/3 usable boarding edges in metres. See docs/track-evidence.md."""
 from . import laiturit
 
 # OSM way (0 for a stop node only), Helsinki YLRE part, rear and front

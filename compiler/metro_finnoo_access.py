@@ -1,4 +1,4 @@
-"""Offline plan inventory only. See docs/metro-finnoo-access.md for dated photo evidence.
+"""Offline plan inventory only. See docs/metro-stations-west.md for dated photo evidence.
 
     python -m compiler.metro_finnoo_access .local/sources/extent/osm/Helsinki.osm.pbf /tmp/kivenlahti21.json
 

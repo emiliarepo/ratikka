@@ -39,6 +39,7 @@ jobs:
           node --test tests/city-release.test.mjs
           python3 qa/check_ignores.py
           python3 qa/check_tree.py HEAD
+          python3 qa/check_links.py
           git diff --check
           if grep -rn "getImageData(" src/; then
             echo "ERROR: getImageData( is forbidden in src/."

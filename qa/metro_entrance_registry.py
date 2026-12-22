@@ -1,7 +1,7 @@
 """Reconcile a packaged Metro with the HSL inventory and expand acceptance cases.
 
 This checks the structure and completeness of test receipts. It neither creates
-those receipts nor proves their physical claims. See docs/metro-acceptance-inventory.md.
+those receipts nor proves their physical claims. See docs/metro.md.
 """
 import argparse
 from collections import Counter

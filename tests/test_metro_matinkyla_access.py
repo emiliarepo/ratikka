@@ -40,7 +40,7 @@ def test_matinkyla_plan():
     pbf = Path(os.environ.get('METRO_LOCAL', '.local'))/'sources/extent/osm/Helsinki.osm.pbf'
     supplement = Path(os.environ.get('METRO_SUPPLEMENT', '/tmp/matinkyla21.json'))
     if 'METRO_LOCAL' not in os.environ and not (pbf.exists() and supplement.exists()):
-        pytest.skip('See docs/metro-matinkyla-access.md for local inputs')
+        pytest.skip('See docs/metro-stations-west.md for local inputs')
     plan = layout(pbf, json.loads(supplement.read_text()))
     assert Counter(p['exit'] for p in plan['paths']) == dict(A=3, B=3, C=3, D=5, E=5)
     assert all(len(point) == 2 for point in plan['xz'].values())
