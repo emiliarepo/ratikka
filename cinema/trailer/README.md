@@ -22,14 +22,14 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | Bars | Part | |
 | --- | --- | --- |
 | 1–6 | `opening` | The pantograph rises, then the lights come on ahead of a flight from the harbour to the cathedral at sunset |
-| 7–16 | `tour` | Vehicles, Helsinki Central, cab, bridges, roads, houses, rock and photo mode |
+| 7–16 | `tour` | Vehicles, Helsinki Central, cab, a tram held up by the player, bridges, roads, houses and photo mode |
 | 17–22 | `build` | The city rises from the sea |
 | 23–30 | `dive` | One take from the square to the train, then a few Metro stations and the ticket inspectors |
-| 31–38 | `night` | One hanging lamp a beat in the rain, two eastern Metro stations, two stations of the airport line, Banaani grinding the rails and a silent disco |
+| 31–38 | `night` | One hanging lamp a beat in the rain, two eastern Metro stations, three stations of the airport line and the hall at Pasila, Banaani grinding the rails and a silent disco |
 | 39–46 | `seasons` | A year on one street, a fare dodger, a snow tractor and a sauna robe |
 | 47–48 | `end` | Wordmark, address and map credits |
 
-[effects.ts](../../browser-tooling/cinema/trailer/effects.ts) has the rising city, the power cut and the lamps. [gag.ts](../../browser-tooling/cinema/trailer/gag.ts) rides without a ticket and stretches each stunt to its beats. [live.ts](../../browser-tooling/cinema/trailer/live.ts) is the camera operator.
+[effects.ts](../../browser-tooling/cinema/trailer/effects.ts) has the rising city, the power cut and the lamps. [gag.ts](../../browser-tooling/cinema/trailer/gag.ts) rides without a ticket and stretches each stunt to its beats. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](../../browser-tooling/cinema/trailer/live.ts) is the camera operator.
 
 The rising city, the power cut and the opening are title animation. Everything else is the game, with the camera, time and weather directed.
 
