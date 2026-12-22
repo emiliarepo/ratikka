@@ -1,6 +1,11 @@
-<p align="center">
-  <a href="https://ratikka.emiliarepo.dev/"><img src="web/identity/ratikka-helsinki.png" alt="Play RATIKKA — a Helsinki region transit simulator" width="960"></a>
-</p>
+<h1 align="center">
+  <a href="https://ratikka.emiliarepo.dev/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="web/identity/ratikka.svg">
+      <img src="docs/images/wordmark-light.svg" alt="RATIKKA" width="420">
+    </picture>
+  </a>
+</h1>
 
 <p align="center">
   <strong><a href="https://ratikka.emiliarepo.dev/">Play in your browser</a></strong> ·
@@ -9,15 +14,28 @@
   <a href="https://tramdle.emiliarepo.dev/">Tramdle Daily Puzzle</a>
 </p>
 
-# RATIKKA
-
 Drive a tram, ride the Metro or catch a commuter train across Helsinki, Espoo and Vantaa. You can step off, explore on foot and board the next departure. [Play in your browser](https://ratikka.emiliarepo.dev/) with a keyboard and mouse, touch controls or a [gamepad](docs/controls.md#gamepad). You’ll need WebGL 2.
 
 - **Trams** run on lines 1–13 and 15, with 1T and 5T on weekends. Try line 12 across Kruunuvuorensilta at sunset.
 - **Metro** covers 30 stations. Take M1 from Kivenlahti to Vuosaari or M2 from Tapiola to Mellunmäki. Change branches at Itäkeskus.
 - **Ring Rail** serves 24 stations. From Helsinki Central, take I via Tikkurila or P via Myyrmäki to the airport.
 
-Choose a departure from the simulated HSL timetable and set the weather and season. Look out for [street events](docs/events.md) and listen for bilingual announcements and the [original score](docs/sound.md#music).
+New trips start in today’s Helsinki season, weather and time, or you can set your own. Take over a [driver’s shift](docs/interface.md#driver-shifts) and get a score, or stop time in [photo mode](docs/controls.md#photo-mode). Buy a ticket, because the [inspectors](docs/events.md#ticket-inspectors) do check. Listen for bilingual announcements and the [original score](docs/sound.md#music), and look out for [street events](docs/events.md) and the yellow maintenance trams at night.
+
+<table>
+  <tr>
+    <td><img src="docs/images/bridge.jpg" alt="A line 12 tram crossing Kruunuvuorensilta at sunset"></td>
+    <td><img src="docs/images/tram.jpg" alt="A green and yellow line 4 tram to Munkkiniemi in summer"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/rain.jpg" alt="A tram on a wet street at night, with autumn trees under the street lamps"></td>
+    <td><img src="docs/images/cab.jpg" alt="The view from a tram cab on a rainy evening near Senaatintori"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/inspectors.jpg" alt="Two ticket inspectors with curling brooms at Urheilupuisto Metro station"></td>
+    <td><img src="docs/images/snow.jpg" alt="A small orange snow tractor ploughing a crossing"></td>
+  </tr>
+</table>
 
 ## Controls
 
