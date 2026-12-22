@@ -18,6 +18,12 @@ export const kokko:Scene={
       rod(0xc9ced2,new V(0,.0,0),new V(0,.05,0),.05,.05,12)
     })
     const flame=part(1,({ball})=>ball(0xffc760,0,.03,0,.017,.038,.017),'lamp')
+    // The stones and the sand between them hold the light where lamps cast none, on Light and on phones.
+    const embers=part(1,({ball,rod})=>{
+      rod(0x8a6636,new V(0,0,0),new V(0,.008,0),.37,.37,18)
+      rod(0xb98a4a,new V(0,.008,0),new V(0,.012,0),.2,.2,14)
+      for(let i=0;i<9;i++)ball(0xa87440,.395*Math.cos(i*TAU/9),.06,.395*Math.sin(i*TAU/9),.108,.088,.1,0,i)
+    },'lamp')
     const puff=part(5,({ball})=>ball(0xe4e8ea,0,0,0,.05,.05,.05),'glass')
     const can=part(1,({rod,tube})=>{
       rod(0x3f7d58,new V(0,-.36,0),new V(0,-.12,0),.11,.1,12)
@@ -56,6 +62,7 @@ export const kokko:Scene={
       const y=floor(0,0)
       hearth(base,undefined,0,y,0)
       if(lit){const f=1+.18*Math.sin(clock*13)+.1*Math.sin(clock*29);flame(base,undefined,0,y+.05,0,0,0,0,1,f,1)
+        embers(base,undefined,0,y,0)
         // From above the stones, or they would keep it all to themselves.
         light(0,y+2.5,0,8,(27+18*(f-1))*(1-.55*beat(s,18.4,99,1.2)),[1,.62,.24])}
       else if(s<24)for(let i=0;i<5;i++){
