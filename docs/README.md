@@ -9,6 +9,7 @@ Studies, test runs, review logs and other one-off reports go in the pull request
 | Guide | Read it when |
 | --- | --- |
 | [Roadmap](roadmap.md) | You choose what to do next, or record an owner request. |
+| [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
 | [Known issues](issues.md) | You look for an open defect, or find one you won't fix now. |
 | [Development log](progress.md) | You want to know what landed recently, or your work lands. |
 
