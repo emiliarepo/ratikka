@@ -151,6 +151,20 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
 - Three cannot recover a lost device. The game saves the journey and offers to reload.
 
+## Speed so far
+
+Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-series Mac. Medians of four runs by turns on 22 December 2026, with the lowest and highest run. `whole` ends when the graphics card is done. Repeat with `qa.webgpu_cost`.
+
+| ms a frame | `main` | WebGPU | Fallback |
+| --- | --- | --- | --- |
+| Script, outside | 6.8 (6.5–7.1) | 8.1 (7.8–8.6) | 8.8 (8.4–9.3) |
+| Script, cab | 6.4 (6.3–6.8) | 8.2 (7.4–8.5) | 8.5 (8.3–8.6) |
+| Script, night rain | 5.6 (5.5–5.7) | 7.0 (6.8–7.2) | 7.4 (7.1–7.6) |
+| Whole, outside | 19.5 (18.9–20.0) | 19.6 (18.0–20.6) | 19.3 (19.0–19.8) |
+| Whole, cab | 17.5 (15.4–19.0) | 17.9 (17.3–18.6) | 18.3 (18.1–18.6) |
+| Whole, night rain | 20.9 (18.6–22.3) | 18.1 (17.1–19.3) | 17.5 (16.5–17.9) |
+| Longest script in the first 40 frames, outside | 34 (30–49) | 37 (22–39) | 80 (36–85) |
+
 ## What is left
 
 Four packages that touch separate files, for four agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/gpu/` goes in a pull request of its own, since everybody uses it.
