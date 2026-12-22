@@ -66,7 +66,12 @@ WEST_SHEET = 'metro/L4131E.tif'
 WEST_HASH = '4082e4803efcaa200a1ef31e754d3727c930ad4311de21c2ee9e2bd519c8fab9'
 
 
-REGIONAL_TILES = (-108, -99, 66, 25)
+REGIONAL_TILES = (-111, -102, 66, 25)
+# Players stay in here. Three rows and columns more, because a train is drawn up to 520 m away.
+REGIONAL_INNER = (-108, -99, 66, 25)
+# The tiles past the edge that the open tracks cross, with 12 m on both sides.
+REGIONAL_STRIP = ((-109, -9), (-110, -9), (-110, -8), (-111, -8), (-111, -7),
+                  (36, -100), (36, -101), (37, -101), (36, -102), (37, -102))
 REGIONAL_SHEETS = {
     'nls/L4141.tif': '58f2b6432c7d24320c1b03ae56d6ee56d01f1ddd806707787fb1544589cbd9a7',
     'nls/L4143.tif': 'dbeea6ce4ca9bc08dfe58ff13399f99970fb1999dca3f0bb259977152f4596ec',
@@ -389,7 +394,7 @@ def build(tiles, offline, *, kivenlahti=False, regional=False):
     write(HEL/'manifest.json',dict(bbox=area.bounds,baseline=digest(BASE_HASHES),
         outputs={k.removeprefix('helsinki/'):v for k,v in outputs.items() if k.startswith('helsinki/')}))
     outputs['helsinki/manifest.json'] = digest(HEL/'manifest.json')
-    write(OUT/'manifest.json',dict(tiles=tiles,compile_en=bounds(tiles),bbox=area.bounds,
+    write(OUT/'manifest.json',dict(tiles=tiles,**(dict(inner=REGIONAL_INNER,strip=REGIONAL_STRIP) if regional else {}),compile_en=bounds(tiles),bbox=area.bounds,
           municipal=city.bounds,inputs=PINS | ({STRIP:STRIP_HASH} if strip else {}),
           dem=list(dem),sources=dem,pixels=counts,outputs=outputs))
     print(OUT/'manifest.json')

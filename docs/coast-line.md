@@ -144,9 +144,18 @@ So take the wider map and the 2 m heights into the next bake that happens anyway
 | Side | Now | Proposal |
 | --- | --- | --- |
 | West | Last column −100, x −19200. Kauklahti's centre is at x −19173, so about half of its platforms lie outside. | Eight more columns, −108 to −101, to x −20736. That is the same 1.5 km margin the Ring Rail has. |
-| North | Last row −99, z −19008. Rekola is 900 m inside. | Keep it. The track goes on to the edge and trains fade out there. If that looks bad, add eight rows along the line as a ground strip. `ring_tiles.strip` already does this. |
+| North | Last row −99, z −19008. Rekola is 900 m inside. | Players stay inside the same edge. The track runs on [past it](#past-the-edge). |
 
 The BBBike extract ends at x −20047, so the outer four columns come from a [second OpenStreetMap file](sources.md#western-strip). The height sheets L4131D and L4131F cover the west to x −24203.
+
+#### Past the edge
+
+A train is drawn up to 520 m from the camera. To let it leave out of sight, the regional extent has three more rows in the north and three more columns in the west, 576 m each. Players can't get there.
+
+- **The strip** is the 10 tiles the open tracks cross, 5 in the north and 5 in the west. They are baked in full and blocked for walking. A tile near the present edge is 36–49 kB, so expect about 0.4 MB.
+- **The rest of the margin** has no tiles. The bake only adds its ground, houses and trees to the far view, so the strip doesn't stand alone in the haze. That is 4% more area in `horizon.rc`, at most about 2 MB of 57 MB.
+
+`REGIONAL_INNER` and `REGIONAL_STRIP` in `sources/extent/build.py` hold the numbers, and `inside` in `compiler/geo.py` tells the bake where players can be. The freight tunnel at x 9150 also crosses the northern edge, but nobody sees it.
 
 ### Inputs for the next full bake
 
@@ -156,9 +165,9 @@ The bake after version 2.3.0 takes these together. `python sources/extent/build.
 | --- | --- | --- |
 | L4131D and L4131F, 2 m heights | `extent/raw/L4131D.tif`, `extent/raw/L4131F.tif` | Replace the 10 m model west of x −12206. The assembler can also download them. |
 | OpenStreetMap strip | `coast/osm/west-strip.osm` | The pinned extract ends at x −20047 |
-| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python sources/hri/fetch.py` with `--bbox 25476072 6668008 25509864 6692200`. |
+| HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
 
-The new columns raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
+The new columns and the strip raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
 
 ### The profile
 
@@ -207,7 +216,7 @@ To let players ride on later ([#776](https://github.com/emiliarepo/ratikka/issue
 
 North of Hiekkaharju the steepest main track is 1.25%.
 
-Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m from the edge, so nobody sees a train vanish from a station. From the forest beside the line, and from the air to the side, trees hide the end of the track. Standing on the track, or flying right above it, within about 500 m of the edge, a player can see the train disappear. A strip of ground and track past the edge that players can't reach would hide that. It needs a bake.
+Vehicles are drawn up to 520 m from the camera, and Rekola's platform is 900 m from the edge, so nobody sees a train vanish from a station. From the forest beside the line, and from the air to the side, trees hide the end of the track. In a city without the [strip past the edge](#past-the-edge), a player who stands on the track or flies right above it within about 500 m of the edge can see the train disappear. The next full bake adds the strip.
 
 Still wrong:
 

@@ -154,12 +154,26 @@ def test_kivenlahti_dem_opt_in_and_priority(tmp_path, monkeypatch):
 
 
 def test_regional_margin_around_metro_and_ring_rail():
-    from sources.extent.build import REGIONAL_TILES, T
-    left, top, right, bottom = (i*T for i in REGIONAL_TILES)
+    from sources.extent.build import REGIONAL_INNER, T
+    left, top, right, bottom = (i*T for i in REGIONAL_INNER)
     # Extremes of both rail walks and the eastern and western Metro supplements.
     # Kauklahti station on the coast line is the furthest west.
     assert min(-17521.234-left, -19173-left, -17334.062-top,
                right-11071.087, bottom-3178.864) >= 1500
+
+
+def test_trains_run_out_of_sight_past_the_edge():
+    from sources.extent.build import REGIONAL_INNER, REGIONAL_STRIP, REGIONAL_TILES, T
+    # The client draws a train up to 520 m away, and it is gone 38 m before its track ends.
+    assert (REGIONAL_INNER[0]-REGIONAL_TILES[0])*T >= 520+38
+    assert (REGIONAL_INNER[1]-REGIONAL_TILES[1])*T >= 520+38
+    inner, outer = sh.box(*REGIONAL_INNER), sh.box(*REGIONAL_TILES)
+    strip = [sh.box(i, k, i+1, k+1) for i, k in REGIONAL_STRIP]
+    assert all(outer.covers(t) and not t.intersection(inner).area for t in strip)
+    # One strip in the west and one in the north, each from the edge to the end of the tiles.
+    west, north = sorted(sh.get_parts(sh.union_all(strip)), key=lambda g: g.bounds[0])
+    assert west.bounds[0] == outer.bounds[0] and west.intersection(inner).length == 1
+    assert north.bounds[1] == outer.bounds[1] and north.intersection(inner).length == 1
 
 
 def test_regional_survey_priority_and_integrity(tmp_path, monkeypatch):
