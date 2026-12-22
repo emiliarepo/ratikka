@@ -16,12 +16,15 @@ Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_O
 1. Merge every compiler change that should ship. A second full bake costs more than waiting for one.
 2. Refresh sources only when needed. Check for silently cut downloads and record hashes in [the source inventory](../../../docs/sources.md).
 3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, single-threaded BLAS and one bake at a time. Watch memory.
-4. Build the extras with `scripts/isolated_extras.py`, then run `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`.
+4. Run `scripts/regional_bake.py` from a second checkout with a finished `npm run build`. It bakes, builds the extras and runs `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`. Repeat the later steps with `--from extras`. Check that the log has a "Street lamps" line.
+5. Run `scripts/stage_region.py` with the published stage. It adds the railways, keeps the tiles that Metro rooms were fitted to and writes `release.json`. Then run both QA scripts on the new `city` folder too, because the railway steps change the ground.
+6. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
 
 ## 3. Compare
 
 - Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
 - Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
+- Run every client test with the new city linked as `web/city`. GitHub has no city, so it skips the tests that walk through station doors and over bridges.
 - Compare file count, total size and the largest tiles. A bigger city slows phones.
 - Take [matching pictures](../visual-check/SKILL.md) of the places you meant to fix, every Metro entrance, line 12 both ways and a few untouched streets.
 
@@ -29,7 +32,7 @@ Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_O
 
 `scripts/city_release_v3.py` accepts one known city. For a new one, update its `CANDIDATE`, and its cell and supplement counts or producer if they changed, in a reviewed commit. Then package and check without uploading, as [the web edition guide](../../../docs/web-edition.md) describes. Run the flicker checks there and the [combined check](../check-changes/SKILL.md) on the new stage.
 
-Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/horizon-stream.ts`. Without it the ground waits for the whole skyline file. The client that understands the new data must be live before or together with the city, and must still load the old one.
+Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/view/horizon-stream.ts`. Without it the ground waits for the whole skyline file. `stage_region.py` stores the far heights in 5 cm steps as bit planes, which cut that first part from 20 to 9 MB; the client reads this and the older plain grid. The client that understands the new data must be live before or together with the city, and must still load the old one.
 
 ## 5. Publish
 

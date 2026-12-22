@@ -34,6 +34,31 @@ test('raw and gzipped horizon preserve grids, nested skyline rows and trees acro
   }
 })
 
+// The bit planes of scripts/compact_tiles.py: fold(grid)
+function fold(grid:Int16Array,side:number){
+  const stride=Math.ceil(grid.length/8),out=new Uint8Array(16*stride)
+  const at=(i:number,k:number)=>i<0||k<0?0:grid[i*side+k]
+  for(let n=0;n<grid.length;n++){
+    const i=Math.floor(n/side),k=n%side
+    const delta=(at(i,k)-at(i,k-1)-at(i-1,k)+at(i-1,k-1))<<16>>16
+    const folded=(delta<<1^delta>>15)&65535
+    for(let bit=0;bit<16;bit++)if(folded>>bit&1)out[bit*stride+(n>>3)]|=1<<(n&7)
+  }
+  return out
+}
+
+test('coarse far heights in bit planes read like a plain grid, streamed or whole',async()=>{
+  const steps=heights.map(v=>Math.round(v/5)),{h:_,...rest}=pack
+  const small={version:1,step:8,side:193,unit:5,planes:base64(fold(steps,193)),ground:rest.ground,...city}
+  const data=await decodeHorizon(encode(small))
+  assert.deepEqual(data.h,steps.map(v=>v*5))
+  assert.ok(data.h.every((v,i)=>Math.abs(v-heights[i])<=2))
+  assert.deepEqual(data.ground,ground)
+  await assert.rejects(decodeHorizon(encode({...small,side:192})),/planes|padding/)
+  await assert.rejects(decodeHorizon(encode({...small,unit:0})),/grid/)
+  await assert.rejects(decodeHorizon(encode({version:1,step:8,planes:small.planes,side:193,unit:5,...city})),/grid/)
+})
+
 test('binary terrain, skyline and crowns match ordinary packs after a return trip',async()=>{
   const packed=await decodeHorizon(encode(pack))
   const run=(source:typeof packed|typeof pack)=>{

@@ -17,7 +17,7 @@ export const regionalLights=[
   {name:'frost',x:7403,z:-4612,y:5.84,yaw:.22,colors:[0x60ceff,0xeaffff]}
 ] as const
 
-const plaza=new Set(['granite','setts','ground','gravel','meadow','pavement'])
+const plaza=new Set(['asphalt','granite','setts','ground','gravel','meadow','pavement'])
 export function audience(origin:Pick<Anchor,'x'|'y'|'z'|'yaw'>,depth:number,ground:Pick<Ground,'surface'>,
     watch:(a:Anchor)=>void,turn:number){
   const {x,y,z,yaw}=origin,c=Math.cos(yaw),s=Math.sin(yaw)

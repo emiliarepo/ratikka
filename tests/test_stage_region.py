@@ -1,0 +1,66 @@
+"""Fitting a fresh bake around the tiles that keep the published ground."""
+from base64 import b64decode, b64encode
+
+import numpy as np
+
+from scripts import stage_region as stage
+
+T = 192
+
+
+def test_kept_tiles_share_exact_edges_and_the_rest_fades_out():
+    z, x = np.mgrid[-T:2*T+1, -T:2*T+1]
+    fresh = {(i, k): (500+x+z)[(k+1)*T:(k+2)*T+1, (i+1)*T:(i+2)*T+1] for i in (-1, 0, 1) for k in (-1, 0, 1)}
+    kept = {key: grid+40+(np.arange(T+1)+key[0]*T)//4 for key, grid in fresh.items() if key in ((0, 0), (1, 0))}
+    out = stage.ease(set(kept), kept.get, fresh.get)
+    assert out.keys() == fresh.keys()-kept.keys()
+    np.testing.assert_array_equal(out[-1, 0][:, -1], kept[0, 0][:, 0])
+    np.testing.assert_array_equal(out[0, 1][0], kept[0, 0][-1])
+    np.testing.assert_array_equal(out[-1, -1][:, -1], out[0, -1][:, 0])
+    np.testing.assert_array_equal(out[-1, -1][-1], out[-1, 0][0])
+    np.testing.assert_array_equal(out[-1, 0][:, :T-stage.FADE], fresh[-1, 0][:, :T-stage.FADE])
+    assert np.abs(np.diff(out[-1, 0]-fresh[-1, 0], axis=1)).max() <= 4
+
+
+def test_open_water_and_missing_tiles_stay_as_baked():
+    sea = np.full((T+1, T+1), -160)
+    fresh = {(0, 0): np.full((T+1, T+1), 300), (1, 0): sea}
+    out = stage.ease({(0, 0)}, lambda k: np.full((T+1, T+1), 350), fresh.get)
+    assert out.keys() == {(1, 0)}
+    assert np.all(out[1, 0][:, 0] == 350) and np.all(out[1, 0][:, 1:] == -160)
+
+
+def test_distant_kept_tiles_form_separate_windows():
+    assert sorted(map(sorted, stage.clusters({(0, 0), (2, 0), (9, 9)}))) == [[(0, 0), (2, 0)], [(9, 9)]]
+
+
+def test_far_ground_packs_to_five_centimetres_ahead_of_the_skyline():
+    h = np.random.default_rng(4).integers(-160, 9000, (25, 49), dtype='<i2')
+    out = stage.coarse(dict(version=1, step=8, h='', ground='', skyline={}), h)
+    assert list(out) == ['version', 'step', 'side', 'unit', 'planes', 'ground', 'skyline'] and out['side'] == 49
+    bits = np.frombuffer(b64decode(out['planes']), 'u1').reshape(16, -1)
+    folded = sum(np.unpackbits(row, count=h.size, bitorder='little').astype('u2') << n for n, row in enumerate(bits))
+    grid = ((folded >> 1) ^ -(folded & 1)).astype('i2').reshape(h.shape)
+    grid = grid.cumsum(0, dtype='i2').cumsum(1, dtype='i2')*out['unit']
+    assert np.abs(grid-h).max() <= 2
+
+
+def building(name, x, lift=0):
+    corners = np.array([[x, 0], [x+10, 0], [x+10, 10], [x, 10]])
+    mesh = np.array([[a*100, h+lift, b*100] for a, b in corners for h in (0, 900)], '<i2')
+    return dict(id=name, base=lift/100, rings=[[corners.tolist()]], tri=b64encode(mesh.tobytes()).decode())
+
+
+def test_values_that_barely_changed_and_station_shells_stay_published():
+    def tile(ground, *buildings):
+        return dict(i=0, k=0, hPlanes=stage.fold(ground), plants=[], props=[], buildings=list(buildings))
+    ground = np.full((T+1, T+1), 300)
+    moved = ground.copy()
+    moved[:50], moved[50:] = 302, 330
+    old = tile(ground, building('still', 20), building('far', 40), building('door', 100), building('gone', 150))
+    new = tile(moved, building('still', 20, 8), building('far', 40, 20), building('door', 100, 20), building('new', 150))
+    kept = stage.familiar(new, old, [(135, 5)])
+    assert kept == ['still', 'door']
+    assert [b['base'] for b in new['buildings']] == [0, .2, 0, 0]
+    out = stage.unpack_heights(new['hPlanes'])
+    assert np.all(out[:50] == 300) and np.all(out[50:] == 330)

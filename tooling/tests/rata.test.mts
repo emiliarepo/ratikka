@@ -16,8 +16,11 @@ assert.equal(m.surface(-422,-1319,15)?.kind,'bridge')
 assert.equal(m.surface(-422,-1300,15),null)
 const ties=m.group.children.filter(o=>o instanceof InstancedMesh)
 assert.ok(ties.length)
-for(const obj of m.group.children){
-  assert.ok(obj instanceof Mesh)
+// Station halls add their own groups. Lights and empty holders carry no shape.
+const shapes:Mesh[]=[]
+m.group.traverse(o=>{if(o instanceof Mesh)shapes.push(o)})
+assert.ok(shapes.length>=m.group.children.length-1)
+for(const obj of shapes){
   const geometry:unknown=obj.geometry
   assert.ok(geometry instanceof BufferGeometry)
   const position:unknown=geometry.attributes.position
