@@ -3,7 +3,7 @@
     python3 scripts/move.py apply STAGE      # rename, rewrite, git add
     python3 scripts/move.py prove STAGE --before REV --after REV
 
-`apply` starts from the tables each time and changes nothing on a second run.
+`apply` starts from the tables each time. A second run changes nothing, and `src` refuses one.
 After a conflict, take fresh main and run it again. For an open branch, run it
 on that branch, commit, then merge. It stops before touching a file when a path
 in code has no known new place. Paths in guides that match nothing are listed.
