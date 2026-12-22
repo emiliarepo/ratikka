@@ -75,9 +75,9 @@ export async function soukkaTerrainRoom(stations:readonly Station[],quality:'lig
 function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:ReturnType<typeof soukkaFit>,defer=false){
   const closed=!fit
   const {west,east,long,M,V,A,B,C,run,flights,stairs,floors,doors,pavement}=plan
-  const group=new Group(),view=hallView(station,defer,()=>{
+  const group=new Group(),view=hallView(station,defer,function*(){
     const art=new Group()
-    return {group:art,update(){},dispose:soukkaView(art,plan,closed)}
+    return {group:art,update(){},dispose:yield* soukkaView(art,plan,closed)}
   })
   group.add(view.group)
   const lifts:ReturnType<typeof orientedLift>[]=[]

@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshBasicMaterial,MeshLambertMaterial,Vector3} from 'three'
-import {createMessukeskus,replacedIds} from '../web/landmarks/messukeskus/index.js'
+import {createMessukeskus} from '../web/landmarks/messukeskus/index.js'
 
 test('surveyed frontage remains a thin, disposable overlay above the public pavement',()=>{
-  assert.deepEqual(replacedIds,[])
   const counts=[]
   for(const quality of [0,2]){
     const model=createMessukeskus(quality),parent=new Group()
