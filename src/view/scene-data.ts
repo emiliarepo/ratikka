@@ -93,6 +93,12 @@ export function walkerNetwork(value:unknown):value is PedestrianNetwork {
     record(loop)&&(loop.hot===undefined||typeof loop.hot==='boolean')&&list(loop.points)&&loop.points.every(loopPoint))
 }
 
+export interface SceneData {meta:Meta;paths:StagePaths;horizon:Horizon;traffic:RoadNetwork;walkers:PedestrianNetwork}
+
+export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic:unknown,pedestrians:unknown):SceneData {
+  return {...readWorld(meta,paths,horizon),...readStreetLife(traffic,pedestrians)}
+}
+
 export function readWorld(meta:unknown,paths:unknown,horizon:unknown){
   if(!sceneMeta(meta))throw Error('Invalid city.json scene metadata')
   assertPaths(paths)
@@ -101,6 +107,12 @@ export function readWorld(meta:unknown,paths:unknown,horizon:unknown){
   if(paths.sharing!=null)checkSharing(paths.sharing)
   if(!horizonData(horizon))throw Error('Invalid horizon.rc scene data')
   return {meta,paths,horizon}
+}
+
+export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneData,'traffic'|'walkers'>{
+  if(!roads(traffic))throw Error('Invalid traffic.rc road network')
+  if(!walkerNetwork(pedestrians))throw Error('Invalid walkers.rc pedestrian network')
+  return {traffic,walkers:pedestrians}
 }
 
 // The pinned regional compiler writes loops last, as comma-separated objects.

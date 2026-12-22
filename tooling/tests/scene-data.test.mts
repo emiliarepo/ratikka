@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {readWorld,roads as roadNetwork,walkerNetwork} from '../web/view/scene-data.js'
+import {readSceneData} from '../web/view/scene-data.js'
 
 function bundle(){
   const points=[[0,0,0],[50,0,0]]
@@ -17,18 +17,18 @@ function bundle(){
   return [meta,paths,horizon,roads,people] as const
 }
 test('scene reader preserves original package objects and accepts optional metadata',()=>{
-  const [meta,paths,horizon,roads,people]=bundle(),scene=readWorld(meta,paths,horizon)
-  assert.equal(scene.meta,meta);assert.equal(scene.paths,paths);assert.equal(scene.horizon,horizon)
-  assert.ok(roadNetwork(roads));assert.ok(walkerNetwork(people))
+  const data=bundle(),scene=readSceneData(...data)
+  assert.equal(scene.meta,data[0]);assert.equal(scene.paths,data[1]);assert.equal(scene.horizon,data[2])
+  assert.equal(scene.traffic,data[3]);assert.equal(scene.walkers,data[4])
 })
 test('scene reader rejects malformed render payloads before constructing the stage',()=>{
-  const [meta,paths,horizon,,people]=bundle()
-  assert.throws(()=>readWorld({...meta,bounds:[0,0,192]},paths,horizon),/city.json/)
-  assert.throws(()=>readWorld(meta,{...paths,platforms:[{...paths.platforms[0],s:undefined}]},horizon),/paths.rc/)
-  assert.throws(()=>readWorld(meta,{...paths,yard:{pads:[]}},horizon),/paths.rc/)
-  assert.throws(()=>readWorld(meta,paths,{...horizon,skyline:{'0_0':[[1,8,'apartment',{}]]}}),/horizon.rc/)
-  assert.ok(!roadNetwork({version:1,modes:{car:[{p:[[0,0]],v:5,w:4,next:[]}]}}))
-  assert.ok(!walkerNetwork({...people,loops:[{points:[[1,2,'bad']]}]}))
+  const [meta,paths,horizon,roads,people]=bundle()
+  assert.throws(()=>readSceneData({...meta,bounds:[0,0,192]},paths,horizon,roads,people),/city.json/)
+  assert.throws(()=>readSceneData(meta,{...paths,platforms:[{...paths.platforms[0],s:undefined}]},horizon,roads,people),/paths.rc/)
+  assert.throws(()=>readSceneData(meta,{...paths,yard:{pads:[]}},horizon,roads,people),/paths.rc/)
+  assert.throws(()=>readSceneData(meta,paths,{...horizon,skyline:{'0_0':[[1,8,'apartment',{}]]}},roads,people),/horizon.rc/)
+  assert.throws(()=>readSceneData(meta,paths,horizon,{version:1,modes:{car:[{p:[[0,0]],v:5,w:4,next:[]}]}},people),/traffic.rc/)
+  assert.throws(()=>readSceneData(meta,paths,horizon,roads,{...people,loops:[{points:[[1,2,'bad']]}]}),/walkers.rc/)
 })
 const files=['city.json','paths.rc','horizon.rc','traffic.rc','walkers.rc'].map(name=>new URL('../web/city/'+name,import.meta.url))
 function decoded(url:URL):unknown{
@@ -36,9 +36,8 @@ function decoded(url:URL):unknown{
   return JSON.parse((data[0]===31?gunzipSync(data):data).toString('utf8'))
 }
 test('installed city payload agrees with the renderer input contracts',{skip:!files.every(existsSync)},()=>{
-  const [scene,roads,walkers]=[readWorld(decoded(files[0]),decoded(files[1]),decoded(files[2])),decoded(files[3]),decoded(files[4])]
+  const scene=readSceneData(decoded(files[0]),decoded(files[1]),decoded(files[2]),decoded(files[3]),decoded(files[4]))
   assert.ok(scene.meta.cells.length)
   assert.ok(scene.paths.platforms.length)
-  assert.ok(roadNetwork(roads))
-  assert.ok(walkerNetwork(walkers)&&walkers.loops.length)
+  assert.ok(scene.walkers.loops.length)
 })
