@@ -1,0 +1,92 @@
+# Traffic across the region
+
+Two layers share the roads. The [interacting controller](traffic.md) keeps the
+streets around tram lines, where cars meet trams, stops and signals. The flow layer in
+`src/traffic/flow/` drives every other road near the player.
+
+## Where the roads come from
+
+`roads-worker.js` reads the `main`, `bridge` and `street` layers of the published street map,
+`kartta.rc`, and stops the download there: about 6.5 MB on desktop, 0.6 MB on phones and Light,
+which keep to the main roads. The map has no lanes or directions, so `map.ts` estimates them:
+
+- Motorways, unnamed links, roundabouts and divided roads run one way, in drawing order.
+- Sections already surveyed in `traffic.rc` keep their direction and speed.
+- Daily volumes of the named main roads are medians of the Digiroad traffic counts (Finnish
+  Transport Infrastructure Agency, CC BY 4.0). Itäväylä inside the city and all other roads use
+  estimates by class.
+
+A city can replace the estimates with its own rows in `traffic.rc`, under `ways`:
+`[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in decimetres.
+Flags are 1 one way, 2 bridge, 4 roundabout. Older cities work without them. No city packs them yet.
+
+## How it moves
+
+- Lanes and turns are links with evenly spaced samples. Cars are rows in flat arrays, moved ten
+  times a second by the intelligent driver model in `kernel.ts` and drawn between ticks.
+- The clock decides every departure, so a time has the same traffic after Continue or a jump, and
+  the result is the same at 15 and 60 Hz.
+- Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
+  lower settings. Queues hold new departures back when an area fills up.
+- Junctions grant one movement at a time across each conflict, main roads first. Motorway joins
+  take turns.
+
+## Between the layers
+
+No vehicle changes layer. The flow layer closes every section within 20 m of a tram track at
+street level. A main road that ends there is a gate: cars appear and leave only out of sight.
+Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
+The rebuilt motorway at Kalasatama keeps its own cars.
+
+A bridge without a deck in the city has no height, so its traffic is not drawn over the gap.
+
+## Drawing
+
+The nearest cars use the detailed bodies. All others are instances of seven shapes in two levels,
+without shadows, and one mesh holds every lamp.
+
+## Rust and WebAssembly
+
+`node qa/flow-bench.mjs` compares the vehicle step with the same loop in
+[Rust](../tooling/qa/flow-kernel.rs). Rust passes the speed test but saves far less than the
+0.5 ms a frame that would justify a second language, so the game ships TypeScript.
+
+| Vehicles | TypeScript | Rust, with copies | Rust SIMD, with copies | Worker, page time | Worker, round trip |
+| --- | --- | --- | --- | --- | --- |
+| 1,000 | 0.025 ms | 0.011 ms | 0.011 ms | 0.025 ms | 0.11 ms |
+| 5,000 | 0.159 ms | 0.060 ms | 0.057 ms | 0.063 ms | 0.39 ms |
+| 20,000 | 0.684 ms | 0.243 ms | 0.226 ms | 0.178 ms | 1.14 ms |
+
+Medians in Node 20 on an Apple desktop with other work running (load 15), so read them as ratios.
+The modules are 0.6 and 0.8 kB compressed and start in under 1 ms. The game simulates about 360
+vehicles at Kehä I in the evening rush, where this loop takes 0.01 ms of a 0.19 ms tick, ten ticks a
+second. The rest is following routes and junction rules. Even a free vehicle step could not save
+0.5 ms a frame. Measure again if the count passes 5,000, where a whole tick takes about 2 ms.
+
+Fixed 128-bit SIMD needs Chrome 91, Firefox 89 (90 on Arm) or Safari 16.4. The game already needs Safari 16.4
+for import maps and decompression streams, so support would not have been the obstacle.
+
+## Checks
+
+```sh
+node --test tests/region-traffic.test.mjs
+node qa/road-ride.mjs web/city 12-0 60 --full --region
+node qa/flow-bench.mjs [scalar.wasm simd.wasm]
+```
+
+## Cars on tram streets
+
+The interacting controller draws `cityCars`, 1.5 times the surveyed number of cars, on desktop.
+Phones and the Light setting keep the surveyed number. Trams keep their times at 1.5. The cost sets
+the limit, because each car checks its neighbours. Average milliseconds per 60 Hz frame at 17:30:
+
+| Cars | Mannerheimintie | Kallio |
+| --- | --- | --- |
+| 1 | 0.83 | 0.30 |
+| 1.5 | 1.16 | 0.56 |
+| 2 | 2.53 | 1.31 |
+| 2.5 | 4.02 | 1.96 |
+
+Each tick is the fastest of seven identical runs, on a computer busy with other work. The controller
+ticks ten times a second, so the cost falls on one frame in six: 6.3 ms there on Mannerheimintie,
+against 4.9 ms before. Its traffic does not change with the time of day.

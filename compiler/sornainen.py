@@ -1,4 +1,4 @@
-"""Street level under Junatie and Kalasatama station. See docs/sornainen.md."""
+"""Street level under Junatie and Kalasatama station. See docs/landmark-evidence.md."""
 import numpy as np
 import shapely as sh
 

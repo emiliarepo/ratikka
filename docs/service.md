@@ -1,0 +1,60 @@
+# Tram service
+
+Read this before changing timetables, vehicle duties, terminals, queues between trams, or how a ride starts and ends. Road traffic is in [traffic](traffic.md).
+
+## Data
+
+The timetable is one HSL GTFS week starting 14 December 2026. See [surveys](surveys.md#hsl-timetable). `timetable.rc` keeps the original HSL times, which the game shows as published. `run.arrive` and `run.depart` are a separate chart that a tram can physically follow. Rounded and repeated stop times in the feed need that adjustment.
+
+- Times are service-day seconds and can pass midnight. Use the trip's service date, not the clock.
+- HSL gives no vehicle blocks. Which car takes the next trip, where it waits and for how long are choices made by the simulation.
+- `run.uid` names a dated trip. The entry's `uid` names the physical car and stays the same across a change of line. Use it for takeover and to avoid drawing a car twice. Fleet numbers are illustrative.
+
+## Duties
+
+[`DutyTable`](../src/core/duties.ts) links each arrival to a later departure. [`turns.py`](../compiler/turns.py) and [`central.py`](../compiler/central.py) supply the turns. A turn has a `to` route and a `reverse` flag. Forward turns need enough common rail for the whole 34 m car.
+
+- A car boards as soon as it and the platform are ready, and waits with open doors.
+- A following car gets 22 seconds after a departure. Origins keep at least 25 seconds for boarding and intermediate stops 14 seconds.
+- Compatible lines can swap at a shared terminal: 11 and 13 at Maistraatintori, 6 and 8 at Arabianranta, 1T, 5T, 7 and 9 at Länsiterminaali 2.
+- Weekday 1 and 5 have no weekend trips. 1T and 5T run only at weekends, in the order 5T-0, 5T-1, 1T-0, 1T-1.
+- At Yliskylä the arriving car uses crossover w1354191065 and reverses at H0889. The second island stays as scenery. Line 13 turns through the Nihti loop from H0871 to H0870 without passengers.
+- If a car from the depot would appear where an arriving car is already standing, the arriving car stops 78 m short first ([`start_slots.ts`](../src/core/start_slots.ts)). This keeps early Saturday and Sunday departures from being blocked. It costs up to about six minutes behind closed doors.
+
+Holding positions at Nihti (219, 274 and 345 m before H0870) and Maistraatintori (120, 165 and 228 m before H0606) are estimates and need a check in the field or against an operating plan.
+
+## Trams behind trams
+
+[`Separation`](../src/core/separation.ts) keeps 39 m between car centres on the same rail, including shared rail of different lines. A held car keeps its identity and never disappears. At a merge the nearer car goes first, with the route key as a tie break. Trams also yield where two lines cross on the level.
+
+- Only linked berths, equal route keys and the sharing table imply common track. Parallel or nearby rails never do.
+- Late cars recover time from surplus dwell. A long delay moves into the next leg.
+- After a time jump the last three minutes of traffic are rebuilt. Older disruption is lost.
+- Departure boards still show nominal times, so a blocked tram can be later than its board.
+
+Passengers riding fast (8×) skip road detail far from the route. Trams always keep full track, stop and door logic.
+
+## Accepting a line
+
+A line leaves Beta after whole rides pass in both directions at 15 and 60 Hz, on a weekday and a weekend day where it runs, with boarding at every stop, the turn, a transfer and the side streets. All tram lines have left Beta. The Metro lines still carry it.
+
+```sh
+node qa/service_acceptance.mjs web/city --list
+node qa/service_acceptance.mjs web/city 5 9
+node qa/service_acceptance.mjs web/city 5 9 --transfer
+node qa/service_acceptance.mjs web/city 8 --origin
+node qa/service_acceptance.mjs web/city 8 9 --connector
+```
+
+A full ride boards eight seconds before departure, leaves and reboards at every stop and flags a 45 second freeze or a 300 second delay. `--at 5-0=4850` checks a short stretch of track. Loading a city, starting mid-route and starting on foot all change the traffic around you, so state which one a result used.
+
+`node qa/fleet_acceptance.mjs` checks saves and vehicle choice against an old and a current city. The old one must refuse an X54 where its platforms do not fit.
+
+[Line 9](line-9-review.md) is kept as a worked example of a full review, with the traffic cases the protocol checks use.
+
+## Gaps
+
+- Signals do not control trams, except the advisory heads at Hopealaakso. Their OSM tags do not say what the hardware does, and a tram can still pass a stop signal.
+- Segment timing, acceleration and many limits are approximations.
+- No depot moves or overnight vehicle assignment beyond the reviewed starts.
+- The tight Käpylä loop leaves 0.155–1.006 m at the doors. Do not claim level boarding there.

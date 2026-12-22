@@ -1,4 +1,4 @@
-"""Extract Matinkylä access paths in plan view. See docs/metro-matinkyla-access.md."""
+"""Extract Matinkylä access paths in plan view. See docs/metro-stations-west.md."""
 import argparse
 import json
 from pathlib import Path

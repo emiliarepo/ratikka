@@ -1,0 +1,114 @@
+# Buildings
+
+Read this before changing building shells, walls, windows, doors, roofs or collision. Named buildings are in [landmarks](landmarks.md).
+
+## Where a building comes from
+
+- **Surveyed shell.** Helsinki has municipal LoD2 meshes. The compiler packs them in centimetres and never moves a measured wall, floor or roof to hide a defect.
+- **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
+- **Landmark.** A hand-built model replaces the shell. [`src/landmarks/replacements.ts`](../src/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
+
+An extrusion without a height takes the median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m ([`building_heights.py`](../compiler/building_heights.py)). It is an estimate, not the true height.
+
+[Building colours](surveys.md#building-colours) from the textured city model are estimates from sunlit photos. Do not infer a wall material from colour alone.
+
+## One face per wall
+
+Neighbouring shells often share a wall, which flickers when both are drawn. [`facades.py`](../compiler/facades.py) groups faces by exact integer plane and gives each patch one owner. Measured faces beat fallback prisms, then the stable ID decides. Walls even a centimetre apart stay separate.
+
+Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows.
+
+[`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
+
+`python qa/facades.py --audit` checks ownership, winding and coverage. About 379 tiny slivers collapse when the cuts are rounded to Float32. That is a known precision limit.
+
+## Walls that meet the ground
+
+Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone.
+
+A wall qualifies when the floor is one closed loop, matches surveyed walls edge for edge and follows the register boundary within 35 cm. [`slab_rim.py`](../compiler/slab_rim.py) covers some irregular floors, and exterior paths that end at a recess have their own rule. The pass leaves these for a person to look at:
+
+- a gap over 1.65 m, or ground more than 3.6 m above the floor
+- a jump in the ground of more than 65 cm over one metre outside
+- water, bridges, tunnels, railways, entrances, gates, parking and mapped paths
+- buildings with their own model or fitted shopfronts
+
+These gates are deliberate. A large opening can be a passage, a garage or a yard on another level. Do not fill gaps in bulk, flatten the slope or raise the floor. Two real cases with their own drawings are Koirasaarentie 43 and Kultaveneenkatu 2 ([`saari_base.py`](../compiler/saari_base.py)).
+
+`python qa/perustus.py web/city --limit 5` lists the worst gaps by line, `--building ID` inspects one. Every figure is relative to bare ground, not to a deck or retaining wall.
+
+## Windows and doors
+
+The client plans openings from the visible wall triangles in `src/view/` and stores four bytes per bay: half width, sill, head and sash pattern. Zero width leaves masonry.
+
+- A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
+- An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
+- An uphill pane can be shortened from below when the ground covers it. At least 60 cm of glass must remain.
+- A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
+- Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step.
+
+Packed heights cannot reveal a buried garage, a planted roof or an outside stair. Counts from the audits describe generated openings, never real windows. Distant buildings have no ground heights, so a sill can change as you approach.
+
+`python qa/openings.py audit routes` checks near the lines, `audit all` the whole city.
+
+## Types for plain buildings
+
+[`dress`](../src/residential/dress.ts) gives each plain extrusion a type, colours and a roof. The near tiles and the skyline call the same function on [the same simplified outline](../src/solid/outline.ts), so a building keeps its shape as it changes detail. Surveyed shells, landmarks, mapped shopfronts and buildings with their own finish are left alone, as are the [shells beside station entrances](../src/residential/stations.ts). Add a building there when a new entrance uses it.
+
+[`classify`](../src/residential/typology.ts) reads the packed use, storeys and footprint.
+
+| Type | Rule | Result |
+| --- | --- | --- |
+| Outbuilding | `small`, under 60 m², or under 75 m² without storeys | Low roof, no windows |
+| House | Up to two storeys, under 330 m² | Wood or brick, wider window spacing, some blank bays |
+| Row | Up to two storeys, slender, under 2,200 m², or `apartment` without storeys under 1,100 m² | As a house, with one ridge along the row |
+| Block | Three storeys or more | Period colours, mostly flat |
+| Pavilion | Other `small` buildings, and `campus` up to three storeys | Wide windows and an entrance canopy |
+| Shop | `office` up to two storeys | Glazed front under a canopy and sign |
+| Hall | `works` from 120 m² | Sheet cladding, loading doors, high windows |
+
+Larger `apartment` buildings without a mapped use are mostly retail, public and industrial in the register, so a random draw makes them shops, pavilions or halls. The packed base of a skyline building includes its foundation, so no rule reads the height.
+
+[`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building when the city is next baked. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
+
+```sh
+.venv/bin/python sources/buildings/fetch.py
+.venv/bin/python sources/buildings/priors.py
+```
+
+The first command downloads about 180 MB. The second rewrites `src/residential/priors.ts`.
+
+### Roofs
+
+The compiled top becomes the ridge and the walls drop to the eaves. Footprint, height and collision do not change. Shares and slopes come from 1,429 buildings in the Espoo city model. Helsinki and Vantaa are assumed to follow Espoo.
+
+| Storeys | Before 1960 | 1960–79 | 1980–99 | From 2000 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 88% | 46% | 89% | 63% |
+| 2 | 91% | 32% | 83% | 78% |
+| 4 | | 14% | 45% | 0% |
+
+The figures are the share of buildings with most of the roof pitched at 6° or steeper. L, T and U shapes get a crossing ridge over each wing at least 2.8 m wide and 1.5 m deep. Bodies wider than 17 m and very irregular footprints stay flat.
+
+### Ground line and block detail
+
+Near walls store the ground height at four points per bay. The shader draws a plinth from the soil to the floor. A ground-floor window starts at least 45 cm above the soil and disappears when less than 60 cm of glass would remain. Doors go where the floor meets the ground, within 60 cm.
+
+Within 175 m, or 225 m on High, [`decorateBlock`](../src/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts. Their orientation, spacing and share are judgements from photos. Light and phones only get the blank gables.
+
+## Fitted street fronts
+
+`src/kivitalo/` dresses selected stone buildings on the central street and `src/streetfront/` places mapped shops on real walls. The list uses register IDs, year, façade class and bearing. No street photography was used, so ornament, tenants and displays are interpretations. Recheck the OSM node, wall and width together when a source changes.
+
+## Collision
+
+The tile field `walls` holds `[building ID, polygon]` pairs in metres. [`walls.py`](../compiler/walls.py) takes the ground outline from downward faces up to 1.85 m above grade, which keeps passages open below raised floors. The player has a 0.32 m radius and slides along walls. A landmark with a different ground plan must supply its own polygons before the bake.
+
+The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers.
+
+## Sources
+
+- [Heka, Konttisatamankatu 8](https://www.hekaoy.fi/kohde/konttisatamankatu-8/) shows broad dark glazing between masonry piers, with set-back plant rooms. RC RATU 73235 has seven floors, a 1.40 m base and a 28.80 m maximum. The lower roof is at 24.80 m. Pair adjacent bays on long Nihti walls and leave existing roof volumes intact. A light grey-brown brick swatch would fit this block.
+- [Helsinki, Merihaka](https://www.hel.fi/fi/kaupunkiymparisto-ja-liikenne/kaupunkisuunnittelu-ja-rakentaminen/suunnitelmat-ja-rakennushankkeet/merihaka) describes profiled concrete and coloured aluminium. Use tall concrete cheeks and painted fronts above the lower floors. Haapaniemenkatu 16 includes 1973–74 fourteen-storey towers 2041–43. Keep their wall palette cool grey.
+- [Heka, Koirasaarentie 33](https://www.hekaoy.fi/kohde/koirasaarentie-33/) shows grey opaque returns, glazed uppers and dark brick. RC 64176–78 are six-storey 2018 blocks. Use shallow projecting forms as a visual approximation. Recesses would require changes to the underlying wall. Photographs informed proportions and colour only.
+- [BBBike Helsinki extract](https://download.bbbike.org/osm/bbbike/Helsinki/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The output is a derived database. Retain the OSM credit and [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) notice and provide the database under those terms on public use. Credit City of Helsinki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), for municipal geometry and addresses. Preserve the underlying [city source credits](city.md) for the compiled terrain and buildings.

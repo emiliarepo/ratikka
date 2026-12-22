@@ -1,4 +1,4 @@
-"""Line 11 and 13 boarding positions. See docs/laiturit.md for the source fit."""
+"""Line 11 and 13 boarding positions. See docs/rails.md for the source fit."""
 
 # OSM way, span, equivalent width, midpoint from boarding, boarding from HSL (m).
 # Positive chainage follows service travel. All these platforms are on the right.

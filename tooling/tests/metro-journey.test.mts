@@ -366,6 +366,33 @@ test('Continue keeps the delayed rider and surrounding services in place after a
   }
 })
 
+test('a passenger who never gets off is walked to the platform and the trains behind recover',packed,()=>{
+  const service=source()
+  for(const direction of [0,1] as const)for(const hz of [15,60])for(const z of [0,-31.7,17.3]){
+    let j=new MetroJourney(service,[])
+    j.start({mode:'ride',direction,index:service.routes[direction].stations.length-2,time:43200})
+    assert.ok(alight(j)&&board(j))
+    settle(j)
+    const run=j.train!.run
+    while(j.train!.stop!==run.last||!j.canAlight())j.advance(1,{})
+    j.advance(100,{})
+    Object.assign(j.rider!,{x:0,z})
+    const saved=JSON.parse(JSON.stringify(j.save()))
+    j=new MetroJourney(service,[])
+    assert.ok(j.restore(saved))
+    assert.equal(j.canAlight(),false,'out of reach of the doors')
+    for(let i=0;i<120*hz&&!j.walking;i++){
+      assert.equal(j.train!.doors,1)
+      j.advance(1/hz,{})
+    }
+    assert.equal(j.mode,'walk')
+    assert.equal(j.station.id,service.routes[direction].stations.at(-1)!.id)
+    assert.ok(j.nativePlatformFoot(direction,run.last,[j.person.x,j.person.y,j.person.z]))
+    j.advance(1800,{})
+    assert.equal(j.save()?.holds,undefined,'the trains behind are back on time')
+  }
+})
+
 test('missing every intermediate call cannot drive an M300 through the preceding train',packed,()=>{
   const service=source()
   for(const direction of [0,1] as const)for(const hz of [15,60])for(const line of ['M1','M2'] as const){

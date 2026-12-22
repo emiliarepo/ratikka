@@ -1,16 +1,18 @@
 # The city compiler and RC v1
 
-The game consumes static files. No running spatial server, proprietary map API, geometry library, Python environment or live location is required at play time. The Godot Metal probe and browser share the payloads. Treat the raw data as a versioned external input to a reproducible build.
+Use this when you read or write a packed city file, or change the order of compiler steps. To build a city, see [rebuilding](rebuilding.md).
+
+The game consumes static files. No running spatial server, proprietary map API, geometry library, Python environment or live location is required at play time. The browser and the [native studies](renderers.md#the-native-studies) read the same files. Treat the raw data as a versioned external input to a reproducible build.
 
 ## Rebuild from the repository root
 
 Follow the [setup and line profile instructions](rebuilding.md) before compiling. With a prepared cache and the matching profile, run `.venv/bin/python scripts/build.py`. This builds the client, bakes the city, generates dependent layers, validates the result and writes a local receipt. Running `compiler.bake` alone omits the dependent layers. Use a [separate output directory](rebuilding.md#refresh-a-separate-tram-bake) for experiments.
 
-The [textured model study](textured.md) is offline reference material. The [station district](eliel.md), theatre and Ateneum use site-specific models with no photographic textures. See [ground](ground.md), [municipal sources](helsinki-sources.md), [HSL](hsl.md), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](aerial.md) use reference images only. The [line 15 extension](extent.md) uses five [regional](region.md) HSY building samples. Neither the old game nor personal files participate.
+The [textured model study](surveys.md#textured-buildings) is offline reference material. The [station district](landmark-evidence.md#elielinaukio-5), theatre and Ateneum use site-specific models with no photographic textures. See [ground](surveys.md#ground-and-public-infrastructure), [municipal sources](surveys.md#line-12-municipal-data), [HSL](surveys.md#hsl-timetable), [physical rails](rails.md) and [bridges](bridges.md) for attribution and hash policy. [Aerial checks](surveys.md#orthophotos) use reference images only. The [line 15 extension](surveys.md#line-15-and-the-metro-corridor) uses five [regional](surveys.md#regional-samples) HSY building samples. Neither the old game nor personal files participate.
 
 ## Spatial ownership
 
-The ingested EPSG:3879 easting and northing are double precision until the compiler subtracts (25497000, 6673000). X increases east, Y is N2000 metres, Z increases south. Positive X is right of a vehicle moving north, towards negative Z. Sea level is a nominal +0.20. Both engines consume identical local metre coordinates. Keep those conventions at importer boundaries.
+The ingested EPSG:3879 easting and northing are double precision until the compiler subtracts (25497000, 6673000). X increases east, Y is N2000 metres, Z increases south. Positive X is right of a vehicle moving north, towards negative Z. Sea level is a nominal +0.20. Every reader uses the same local metres. Keep those conventions at importer boundaries.
 
 1. Match the complete ordered journey to connected physical rails. Extend through the H0342 loop and both Yliskylä ends so the whole vehicle, including the rear truck, can stand at the platform. Project the original platform positions again within a local search interval. H0342 is a left-side stop. Both services use one physical island.
 2. Sample the 1 m municipal and 2 m national DEMs onto a common one-metre grid. Weight the newer data higher in Laajasalo. Replace known voids and false underpass readings with engineering profiles. Blend grades smoothly. Derive a common cross-section from both physical running rails. Use the same rail levels for deck landings, the cab, movement and terrain conditioning.
@@ -30,9 +32,9 @@ The [manual corrections](../compiler/overrides/12.json) use a named source, dist
 - `tiles/i_k.rc` covers [192i,192(i+1)] × [192k,192(k+1)] metres. The key uses mathematical floor, including negative values. h stores 193 × 193 signed 16-bit vertex elevations in centimetres, +X first, +Z down. ground is an unsigned byte material texture, (192 × factor + 2) square, with a one-texel guard band. blocked encodes row-major building occupancy bits, least significant bit first. Shared boundary samples are identical.
 - Building tri values are independent CCW triangle lists in XYZ order, signed 16-bit centimetre offsets from the cell centre at elevation zero. Godot reverses winding. Rings are absolute horizontal metre coordinates, outer contour then holes. mesh flags municipal LoD2 rather than a generated extrusion. Heights, year, facade and RATU fields allow renderers to style and replace individual records without changing geometry.
 - Plants use [x,y,z,height,type,seed,optional source id]. Props use [type,x,y,z,yaw,size,id]. Side rails, foot and vehicle lanes store an identifier and xyz polyline. `horizon.rc` includes the coarse elevation, ground and simplified nearby skyline by tile. `audit.json` logs checks and corrections. Pure sea cells can be absent.
-- `map.webp` is a north-up 2 m per pixel overview. `kartta.rc` stores the [atlas](kartta.md) layers, relief and platforms. The `extras` array in `city.json` lists the piers, traffic, walkers, marine fleet and any installed signals or Metro layer. Landmark replacements apply at both near and horizon detail from the first draw. The source buildings retain their IDs for inspection.
+- `map.webp` is a north-up 2 m per pixel overview. `kartta.rc` stores the [atlas](interface.md#the-map) layers, relief and platforms. The `extras` array in `city.json` lists the piers, traffic, walkers, marine fleet and any installed signals or Metro layer. Landmark replacements apply at both near and horizon detail from the first draw. The source buildings retain their IDs for inspection.
 
-For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](landings.md).
+For the road solve, secondary decks, material codes 23–25, pier extension, rail contacts and measured exceptions see [streets and landings](terrain.md).
 
 ### Web tile heights
 
@@ -53,4 +55,4 @@ The [client implementation](../src/core/elevations.ts) restores a single Int16Ar
 
 ## Recheck and extend
 
-Run the [Godot 4.8 viewer](godot.md) to test a second importer and use the [aerial comparison tool](aerial.md) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.
+Run the [Godot 4.8 viewer](renderers.md#godot-city-viewer) to test a second importer and use the [aerial comparison tool](surveys.md#orthophotos) for selected cells. Source-independent unit tests run even without a city. The end-to-end validation runs whenever city.json exists. The dry-ground rail separation is deliberately near 35 mm. Corridor or survey changes require new inspection, including both directions, all landing ramps, both sides of each terminal and all major switches.
