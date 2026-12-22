@@ -1,0 +1,112 @@
+import {DoubleSide,type Texture} from 'three'
+import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
+import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
+  max,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {LitMaterial,type Light} from '../gpu/lit.js'
+import {number,triple} from '../gpu/nodes.js'
+
+type F=Node<'float'>
+type V3=Node<'vec3'>
+/** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
+export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1)})
+export type FloraUniforms=ReturnType<typeof floraUniforms>
+/** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
+export type Fade='out'|'in'|'shrub'
+
+const up=()=>cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
+
+/** Leaves let some of the sun through and take most of the sky from above. */
+class LeafLight extends PhongLightingModel {
+  private sun:V3|undefined
+  constructor(private readonly u:FloraUniforms,private readonly cell:F){super(false)}
+  override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
+    const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
+    this.sun??=toLight
+    const facing=saturate(dot(normalView,toLight)).toVar()
+    // A thin, backlit spray passes some of the shadow-filtered sunlight.
+    // Exclude bark and bare deciduous sprays.
+    const through=saturate(dot(toLight,positionViewDirection).negate()).toVar()
+    // Cells 0..4 are birch, linden, pine, spruce and shrub.
+    const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
+    const scatter=leaf.mul(through).mul(through).mul(facing.mul(.56).add(.19))
+    const {reflectedLight}=builder.context as {reflectedLight:Light}
+    reflectedLight.directDiffuse.addAssign(colour.mul(vec3(facing).add(vec3(1,.79,.37).mul(scatter))).mul(diffuseColor.rgb).div(Math.PI))
+  }
+  override start(builder:NodeBuilder){
+    super.start(builder)
+    if(!this.sun)return
+    // Even in rain the brightest sky is toward the sun. Keep the
+    // directional component broad and let skylight reach the underside.
+    const open=saturate(dot(normalView,this.sun).mul(.56).add(.47).add(dot(normalView,up()).mul(.28))).toVar()
+    const {indirectDiffuse:sky}=(builder.context as {reflectedLight:Light}).reflectedLight
+    const grey=vec3(dot(sky,vec3(.24,.62,.14)))
+    sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.66,.72,.95),this.u.canopyLight,open)))
+  }
+}
+
+export class FloraMaterial extends LitMaterial {
+  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F){super()}
+  override setupLightingModel(){return new LeafLight(this._u,this._cell)}
+}
+
+/** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
+export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
+  const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
+  const facing=varyingProperty('vec3','floraNormal')
+  const place=Fn(()=>{
+    const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
+    const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
+    const phase=dot(origin.xz,vec2(.43,.29)).toVar(),y2=position.y.mul(position.y).toVar()
+    // Seeded rotation and a small lean vary the silhouette while keeping the foot fixed.
+    p.z.addAssign(sin(phase).mul(.035).mul(y2))
+    const bend=sin(phase.add(u.time.mul(1.35))).add(sin(phase.mul(2.7).add(u.time.mul(3.1)).add(position.y.mul(6))).mul(.36))
+    const sway=u.wind.mul(.009).mul(bend).mul(y2)
+    at.assign(uv())
+    if(level){
+      // Red carries the atlas index in addition to the instance tint.
+      const tint=referenceAttribute('instanceColor','vec3') as unknown as V3,cell=floor(tint.x.mul(.5)).toVar()
+      at.assign(uv().add(vec2(mod(cell,4),float(1).sub(floor(cell.mul(.25))))).mul(.25))
+      instanceColor.assign(vec3(tint.x.sub(cell.mul(2)),tint.yz))
+      // Mirror the same atlas projection at both distances.
+      const x=position.x.mul(select(fract(phase).lessThan(.5),-1,1)).add(sway).toVar()
+      // A tree's bearing depends on eye position only. Panning inside
+      // the tram must not spin the crown or move its foot.
+      const eye=cameraPosition.xz.sub(origin.xz).toVar(),front=eye.mul(inverseSqrt(max(.0001,dot(eye,eye)))).toVar()
+      const flat=vec2(front.y,front.x.negate()).mul(x).add(front.mul(p.z))
+      p.assign(vec3(flat.x,p.y,flat.y))
+      // Project all slices onto one rounded envelope.
+      const offset=modelViewMatrix.mul(vec4(matrix.mul(vec4(p,0)).xyz,0)).xyz
+      facing.assign(vec3(offset.xy.div(length(matrix.mul(vec4(0,1,0,0)).xyz)).sub(up().xy.mul(.44)),.32))
+    }else p.x.addAssign(sway)
+    const placed=matrix.mul(vec4(p,1)).xyz
+    if(!fade)return placed
+    const end=fade==='shrub'?u.shrubRadius:u.eye.y
+    shown.assign(smoothstep(max(0,end.sub(20)),end,distance(origin.xz,u.eye.xz)))
+    // Fold fully covered instances into a point before rasterisation.
+    return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
+  })()
+  const paint=Fn(()=>{
+    // Limit mip bleed from neighbouring cells on grazing cards in both passes.
+    const step=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
+    const texel=texture(atlas,at).grad(step(dFdx(at)),step(dFdy(at))).toVar()
+    // Mip filtering mixes the cutout with transparent black.
+    return vec4(attribute<'vec3'>('color','vec3').mul(texel.rgb).div(max(.35,texel.a)),texel.a)
+  })()
+  // Cells count from the top left, and the proxies fill the lower half.
+  const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
+  const m=new FloraMaterial(atlas,u,cell)
+  m.side=DoubleSide
+  m.alphaTest=[.38,.29,.2][level]
+  m.positionNode=place
+  m.colorNode=paint
+  // Both faces of a leaf take the same light.
+  m.normalNode=level?normalize(facing):normalViewGeometry
+  if(fade){
+    // Static screen-door coverage keeps the cutouts opaque/depth-tested
+    // and gives the near crown and its proxy complementary coverage.
+    const threshold=fract(fract(dot(floor(screenCoordinate.xy),vec2(.06711056,.00583715))).mul(52.9829189))
+    m.maskNode=fade==='in'?threshold.lessThan(shown):threshold.greaterThanEqual(shown)
+  }
+  return m
+}

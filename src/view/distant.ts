@@ -1,7 +1,12 @@
 import {readPage,type HorizonPages,type PackedHorizon,type SkylineCell} from './horizon.js'
 import {KURVI_SHELL,legacyKurviShell} from '../core/kurvi.js'
-import {openingMap,openingShader} from '../solid/openings.js'
+import {openingMap} from '../solid/openings.js'
+import {LitMaterial} from '../gpu/lit.js'
+import {ownNumber,ownTexture} from '../gpu/nodes.js'
+import {openingAt} from './facade.js'
 import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,clamp,dot,float,floor,fract,fwidth,int,ivec2,min,mix,normalGeometry,property,select,smoothstep,varying,vec2,vec3} from 'three/tsl'
 import {setback} from './roof.js'
 import {hall,unglazed} from './halls.js'
 import {bytes,renderTriangles,SIZE} from '../core/spatial.js'
@@ -12,7 +17,7 @@ import type {Sky} from './weather.js'
 
 type WeatherUniforms={u:Pick<Sky['u'],'skyMid'|'night'|'snow'>}
 type Proxy='paanu'|'pier'
-type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
+type Mesh=T.Mesh<T.BufferGeometry,LitMaterial>
 export type BuildingColour=readonly [wall:string|number|null,wallConfidence:number,roof:string|number|null,roofConfidence:number]
 export interface BuildingFinish {
   id:string
@@ -70,55 +75,54 @@ type Layout=(building:BuildingFinish & Finish & {mesh:boolean;tri:Int16Array|Int
 const replacements=new Map<string,Proxy>([
   ['b881279','paanu'],['b881280','paanu'],['b831889','pier']])
 
+class SkylineMaterial extends LitMaterial {
+  constructor(readonly openings:T.Texture,readonly paletted:boolean){super()}
+}
+
 // Carry the surveyed roof profile all the way to the fog, and use the same
 // colour choice as the close material. No flattened wall around a landmark.
-function simplified(weather:WeatherUniforms,map:T.DataTexture,paletted:boolean){
-  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.customProgramCacheKey=()=> 'islands-6'
-  mat.onBeforeCompile=shader=>{
-    const v='varying vec3 rcNormal; varying vec2 rcField; flat varying int rcIndex; \n'
-    Object.assign(shader.uniforms,weather.u,{openings:{value:map},paletted:{value:paletted}})
-    shader.vertexShader=v+'attribute vec4 openingField;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      rcNormal=normal;
-      rcField=openingField.xy/128.-32.;
-      rcIndex=int(openingField.z)+65536*int(openingField.w);
-    `)
-    shader.fragmentShader=v+openingShader+'uniform bool paletted; uniform vec3 skyMid; uniform float night,snow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      if(rcIndex>0){
-        vec2 st=rcField;
-        vec2 aa=clamp(fwidth(st)*.55,.001,.48);
-        int levels=rcIndex%64;
-        ivec2 cell=ivec2(floor(st));
-        float w=0.;
-        if(cell.x>=0&&cell.y>=0&&cell.y<levels){
-          int address=rcIndex/64+cell.x*levels+cell.y;
-          if(paletted){
-            vec4 codes=openingAt(256+address/4);
-            address=int(codes[address%4]*255.+.5);
-          }
-          vec3 bay=openingAt(address).xyz;
-          vec2 uv=fract(st);
-          vec2 edge=vec2(bay.x-abs(uv.x-.5),min(uv.y-bay.y,bay.z-uv.y));
-          vec2 lightwell=smoothstep(-aa,aa,edge);
-          if(bay.x>0.)w=lightwell.x*lightwell.y;
-        }
-        vec3 window=mix(vec3(.085,.146,.204),skyMid,.32);
-        // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
-        float cornice=smoothstep(float(levels)-.55,float(levels)-.05,st.y);
-        float plinth=1.-smoothstep(.0,.55,st.y);
-        diffuseColor.rgb*=1.-cornice*.13-plinth*.08;
-        diffuseColor.rgb=mix(diffuseColor.rgb,window,.69*w);
-        float lit=fract(dot(floor(st),vec2(.27123,.318716)));
-        totalEmissiveRadiance+=night*smoothstep(.72,.86,lit)*w*vec3(.69,.406,.19);
-      }else if(rcNormal.y>.29){
-        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,skyMid,.14),1.-snow);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.73,.803,.86),snow*.86);
-      }
-    `)
+function createSkyline({skyMid,night,snow}:WeatherUniforms['u']){
+  const stand=new T.DataTexture(new Uint8Array(4),1,1)
+  stand.needsUpdate=true
+  const table=ownTexture<SkylineMaterial>(stand,m=>m.openings),paletted=ownNumber<SkylineMaterial>(m=>+m.paletted)
+  const field=attribute<'vec4'>('openingField','vec4'),st=varying(field.xy.div(128).sub(32))
+  const index=varying(field.z.add(field.w.mul(65536))).setInterpolation('flat','first')
+  const lit=property('vec3','skylineLit')
+  const paint=Fn(()=>{
+    const paint=attribute<'vec3'>('color','vec3').toVar(),row=int(index.add(.5)).toVar()
+    lit.assign(vec3(0))
+    If(row.greaterThan(int(0)),()=>{
+      const aa=clamp(fwidth(st).mul(.55),.001,.48).toVar(),levels=row.mod(int(64)).toVar(),cell=ivec2(floor(st)).toVar(),glass=float(0).toVar()
+      If(cell.x.greaterThanEqual(int(0)).and(cell.y.greaterThanEqual(int(0))).and(cell.y.lessThan(levels)),()=>{
+        const address=row.div(int(64)).add(cell.x.mul(levels)).add(cell.y).toVar()
+        If(paletted.greaterThan(.5),()=>{
+          const codes=openingAt(table,int(256).add(address.div(int(4)))) as unknown as {element(i:Node<'int'>):Node<'float'>}
+          address.assign(int(codes.element(address.mod(int(4))).mul(255).add(.5)))
+        })
+        const bay=openingAt(table,address).toVar(),at=fract(st).toVar()
+        const edge=vec2(bay.x.sub(abs(at.x.sub(.5))),min(at.y.sub(bay.y),bay.z.sub(at.y)))
+        const well=smoothstep(aa.negate(),aa,edge).toVar()
+        glass.assign(select(bay.x.greaterThan(0),well.x.mul(well.y),0))
+      })
+      // Subtle cornice overhang shadow at roofline and grounded plinth shade at street level.
+      const top=float(levels),cornice=smoothstep(top.sub(.55),top.sub(.05),st.y),plinth=float(1).sub(smoothstep(0,.55,st.y))
+      paint.mulAssign(float(1).sub(cornice.mul(.13)).sub(plinth.mul(.08)))
+      paint.assign(mix(paint,mix(vec3(.085,.146,.204),skyMid,.32),glass.mul(.69)))
+      const home=fract(dot(floor(st),vec2(.27123,.318716)))
+      lit.assign(vec3(.69,.406,.19).mul(night.mul(smoothstep(.72,.86,home)).mul(glass)))
+    }).ElseIf(varying(normalGeometry).y.greaterThan(.29),()=>{
+      paint.assign(mix(paint,mix(paint,skyMid,.14),float(1).sub(snow)))
+      paint.assign(mix(paint,vec3(.73,.803,.86),snow.mul(.86)))
+    })
+    return paint
+  })()
+  return (map:T.Texture,packed:boolean)=>{
+    const m=new SkylineMaterial(map,packed)
+    m.side=T.DoubleSide
+    m.colorNode=paint
+    m.emissiveNode=lit
+    return m
   }
-  return mat
 }
 
 const pairs=(ring:readonly number[])=>Array.from({length:ring.length/2},(_,i):[number,number]=>[ring[i*2],ring[i*2+1]])
@@ -201,9 +205,9 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   builtSites:ReadonlySet<string>=emptyReplacements,layout?:Layout,compact=stream,ordinary?:(b:{id:string})=>boolean){
   const root=new T.Group(),trees=new T.Group(),byKey=new Map<string,Cell>()
   const macros=new Map<string,MacroCanopy>()
-  const color=new T.Color()
+  const color=new T.Color(),skyline=createSkyline(weather.u)
   const proxies=new Set<{row:Cell,model:Proxy,mesh:Mesh}>()
-  let emptySkyline:T.MeshLambertMaterial|null=null
+  let emptySkyline:SkylineMaterial|null=null
   let lastMobile=false,lastX=0,lastZ=0,lastDist=0,lastActive:Active|null=null,pendingHorizon=false
   function record(key:string):Cell{
     const existing=byKey.get(key)
@@ -332,16 +336,16 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
       g.computeVertexNormals();g.computeBoundingSphere()
       if(compact){packSurface(g);indexPacked(g)}
       const pixels=compact?palette(atlas):atlas
-      let material:T.MeshLambertMaterial
+      let material:SkylineMaterial
       if(pixels.length===4&&pixels[0]===0&&pixels[1]===0&&pixels[2]===0&&pixels[3]===0){
         if(!emptySkyline){
           const map=openingMap(g,pixels)
-          emptySkyline=simplified(weather,map,false)
+          emptySkyline=skyline(map,false)
         }
         material=emptySkyline
       }else{
         const map=openingMap(g,pixels)
-        material=simplified(weather,map,pixels!==atlas)
+        material=skyline(map,pixels!==atlas)
         g.addEventListener('dispose',()=>{map.dispose();material.dispose()})
       }
       const mesh=new T.Mesh(g,material)
