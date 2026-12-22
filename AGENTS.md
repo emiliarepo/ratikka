@@ -5,7 +5,7 @@ RATIKKA is a Helsinki transit game. The Python compiler builds the city. The sha
 ## Start here
 
 - Look at the [open issues](https://github.com/emiliarepo/ratikka/issues) first. `gh issue list --label priority` shows what comes next, and milestones group larger work.
-- Record owner requests, defects you won't fix now and corrections as issues. Search first, so nothing is listed twice. Say what a player sees, how to reproduce it and when it is done. Issues are public: no names, private notes or local paths.
+- Record owner requests, defects you won't fix now and corrections as issues. Issues are only for things a player would notice or work the owner asked for, and compatibility with old saves is not a goal. Search first, so nothing is listed twice. Say what a player sees, how to reproduce it and when it is done. Issues are public: no names, private notes or local paths.
 - Put `Fixes #N` at the end of a pull request that solves an issue completely, so that merging closes it. Use `Part of #N` for a step. Keep no task lists or logs in `docs/`.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
 - Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort. Run GPU timings one at a time. Check machine load and memory before starting more agents or builds.
