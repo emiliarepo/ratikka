@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {blocksOf,BLOCK} from '../town/buildings/solid/blocks.js'
+import {blocksOf,BLOCK} from './blocks.js'
 import {frustumOf} from './depth.js'
 
 /** Directions around the eye, about a third of a degree each. */

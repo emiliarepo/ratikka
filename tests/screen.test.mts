@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import {createScreen,Horizon,type Box} from '../web/render/screen.js'
-import {blocksOf} from '../web/town/buildings/solid/blocks.js'
+import {blocksOf} from '../web/render/blocks.js'
 
 const soup=(g:T.BufferGeometry)=>Array.from(g.toNonIndexed().attributes.position.array,v=>v*100)
 const block=(w:number,h:number,d:number,x:number,y:number,z:number)=>new T.BoxGeometry(w,h,d).translate(x,y,z)

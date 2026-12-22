@@ -232,7 +232,7 @@ What the ported materials already make cheap:
 
 `src/render/screen.ts` leaves out of the picture what stands wholly behind the houses. It works this out in the frame being drawn, so nothing appears late and no answer from the graphics card is needed.
 
-- [blocks.ts](../src/town/buildings/solid/blocks.ts) finds a few upright blocks that lie wholly inside each house, from the triangles the house is drawn with. Walls, courtyards, passages and slopes are outside them. A line of sight through a block has to cross the house.
+- [blocks.ts](../src/render/blocks.ts) finds a few upright blocks that lie wholly inside each house, from the triangles the house is drawn with. Walls, courtyards, passages and slopes are outside them. A line of sight through a block has to cross the house.
 - A house counts only once its own mesh has been drawn, which `hold.ts` knows. A tile that still loads, or that a station replaces, hides nothing.
 - Only the main eye leaves things out. Mirrors and reflections draw everything, and `shadows.ts` calls `showAll` before it reads any caster.
 - A shape that its shader places needs a `boundingSphere` of its own, as for Three's culling. Skinned, batched and moving instanced shapes are always drawn.
