@@ -9,6 +9,8 @@ interface Fit {
   floor:number
   half:number
   open:(side:Side)=>Span|undefined
+  /** The upper balconies pass under the backing and close its lower edge. */
+  balconies:boolean
 }
 export const compassBackingRoof=7.30
 export const compassBackingDoorClearance=6.60
@@ -16,7 +18,7 @@ export const compassBackingDoorClearance=6.60
 /** Only the missing above-head faces over the existing dry Compass hall.
  * Use the outer fascia/covered upper level in the current Ark-byroo plan
  * (pp. 76–85). This is not a new floor, perimeter, door or staircase. */
-export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half,open}:Fit){
+export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half,open,balconies}:Fit){
   const group=new Group(),skin=new Batch(world)
   group.name='Rautatientori · dry upper Compass backing'
   const west=end-9,east=end+eastCompassStart,roof=floor+compassBackingRoof
@@ -28,11 +30,13 @@ export function createKompassUpperBacking(world:(p:Point)=>Point,{end,floor,half
     const door=open(k),d=k*half
     if(door){
       const l=Math.max(west,door[0]),r=Math.min(east,door[1])
-      wall(west,l,d,floor+4.71)
+      wall(west,l,d,floor+compassBackingDoorClearance)
       wall(l,r,d,floor+compassBackingDoorClearance)
-      wall(r,east,d,floor+5.83)
-      skin.box((r+east)*.5,floor+5.83,d-k*.033,east-r,.14,.069,0x857863)
-      skin.box((r+east)*.5,floor+5.74,d-k*.033,east-r,.09,.069,0xb29d83)
+      wall(r,east,d,floor+(balconies?compassBackingDoorClearance:5.83))
+      if(!balconies){
+        skin.box((r+east)*.5,floor+5.83,d-k*.033,east-r,.14,.069,0x857863)
+        skin.box((r+east)*.5,floor+5.74,d-k*.033,east-r,.09,.069,0xb29d83)
+      }
     }else wall(west,east,d,floor+4.71)
   }
   // Preserve both fitted western accesses. Only continue the existing
