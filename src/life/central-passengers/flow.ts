@@ -1,6 +1,6 @@
 import type {StreetPerson} from '../people/index.js'
 import type {Position} from '../../vehicles/saloon/index.js'
-import {curve,gateFor,gates,towards,wayOut,type Curve,type Spot} from './paths.js'
+import {curve,gateFor,gates,towards,wayOut,yieldTo,type Curve,type Spot} from './paths.js'
 import {seed} from '../people/kit.js'
 
 export interface Planar {x:number; z:number}
@@ -196,24 +196,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     for(let i=0;i<8*level*share;i++)skip(browser(),1)
   }
 
-  /** Step aside for the player in time, or stop. Nobody jumps. */
-  function yieldTo(p:Traveller,at:Spot,yaw:number,walker:Spot|null,dt:number){
-    let wish=0,stop=false
-    if(walker){
-      const du=walker.u-at.u,dv=walker.v-at.v,cos=Math.cos(yaw),sin=Math.sin(yaw)
-      const ahead=-(du*sin+dv*cos),right=du*cos-dv*sin
-      if(ahead>-.6&&ahead<3.2&&Math.abs(right)<1.05){
-        p.way||=right>0?-1:1
-        const fits=(way:number)=>clear(station,at.u+cos*way*.9,at.v-sin*way*.9)
-        if(!fits(p.way)&&fits(-p.way))p.way*=-1
-        if(fits(p.way))wish=Math.max(-1.1,Math.min(1.1,right+p.way*.95))
-        stop=ahead>0&&ahead<1&&Math.abs(right-p.aside)<.6
-      }else if(!p.aside)p.way=0
-    }
-    p.aside+=Math.max(-1.3*dt,Math.min(1.3*dt,wish-p.aside))
-    return stop
-  }
-
+  const fits=(u:number,v:number)=>clear(station,u,v)
   function update(now:Moment){
     const {clock}=now,dt=clock-last,level=demand(now.hour)
     last=clock
@@ -249,7 +232,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
         continue
       }
       const at=path.at(p.along),near=player&&Math.hypot(at.u-player.u,at.v-player.v)<5?player:null
-      const stop=near||p.aside?yieldTo(p,at,at.yaw,near,dt):false
+      const stop=near||p.aside?yieldTo(p,at,near,dt,fits):false
       // Doors that close early keep the last ones on the platform.
       const shut=!!place&&p.leg===1&&!place.open&&path.length-p.along>1.6
       p.moving=!stop&&!shut
@@ -268,6 +251,6 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
 /** Where a traveller is now, in the world. */
 export function sample(p:Traveller):StreetPerson & {distance:number}{
   const at=p.legs[Math.min(p.leg,p.legs.length-1)].at(p.along)
-  const u=at.u+Math.cos(at.yaw)*p.aside,v=at.v-Math.sin(at.yaw)*p.aside
-  return {...world(u,v),y:4.1,yaw:p.yaw+.052,id:p.id,speed:p.moving?p.speed:0,pose:p.moving?'walk':'wait',distance:p.distance}
+  const u=at.u+Math.cos(at.yaw)*p.aside,v=at.v-Math.sin(at.yaw)*p.aside,{x,z}=world(u,v)
+  return {x,z,y:4.1,yaw:p.yaw+.052,id:p.id,speed:p.moving?p.speed:0,pose:p.moving?'walk':'wait',distance:p.distance}
 }

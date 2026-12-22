@@ -41,6 +41,24 @@ export function curve(points:readonly Spot[],radius=1.1):Curve{
 
 export const towards=(yaw:number,target:number,most:number)=>yaw+turn(target-yaw)*most
 
+/** Step aside for the player in time, or stop. Nobody jumps. */
+export function yieldTo(p:{aside:number;way:number},at:Spot&{yaw:number},walker:Spot|null,dt:number,clear:(u:number,v:number)=>boolean){
+  let wish=0,stop=false
+  if(walker){
+    const du=walker.u-at.u,dv=walker.v-at.v,cos=Math.cos(at.yaw),sin=Math.sin(at.yaw)
+    const ahead=-(du*sin+dv*cos),right=du*cos-dv*sin
+    if(ahead>-.6&&ahead<3.2&&Math.abs(right)<1.05){
+      p.way||=right>0?-1:1
+      const fits=(way:number)=>clear(at.u+cos*way*.9,at.v-sin*way*.9)
+      if(!fits(p.way)&&fits(-p.way))p.way*=-1
+      if(fits(p.way))wish=Math.max(-1.1,Math.min(1.1,right+p.way*.95))
+      stop=ahead>0&&ahead<1&&Math.abs(right-p.aside)<.6
+    }else if(!p.aside)p.way=0
+  }
+  p.aside+=Math.max(-1.3*dt,Math.min(1.3*dt,wish-p.aside))
+  return stop
+}
+
 /** The doors of the station hall at the head of the platforms. */
 const GATES=[{u:-76.3,half:2},{u:-55,half:2.2},{u:-41.2,half:2.2},{u:-20,half:2}]
 const DOORS=-59,INSIDE=-57.3
@@ -60,7 +78,7 @@ export function wayOut(track:number,lane:number,gate:number,out:boolean,wide:(ha
   }
   // The outer tracks end further north. Their platforms join those of tracks 4 and 11.
   const east=track<4
-  const side=east?(out?-17.9:-17.1)+wide(.2):(out?-81.5:-77.9)+wide(.22)
+  const side=east?(out?-17.9:-17.1)+wide(.2):(out?-81.1:-77.9)+wide(.22)
   const far=(east?(out?-250.6:-245.4):(out?-204.8:-202.2))+wide(.35)
   cross(door,side,head)
   if(track!==3)cross(side,lane,far)
