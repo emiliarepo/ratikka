@@ -104,6 +104,73 @@ function finish(batch:Batch,uv:number[],a:Sample,b:Sample,kind:number,level:numb
   strip(-1.62,-.13,-1.62,-Math.max(a[1],b[1])-.2,0x726960)
 }
 
+/** A wall that holds up the ground on its left. Each point has its foot and its top. A guard keeps walkers from the drop. */
+type Retaining=[kind:number,points:number[],guard?:number]
+const PARAPET=2,PAINTED=3
+function retaining(value:unknown):value is Retaining{
+  return list(value)&&finite(value[0])&&numbers(value[1])&&value[1].length>=8&&value[1].length%4===0&&
+    (value[2]===undefined||finite(value[2]))
+}
+/** Offsets from the line in metres, heights from the top: face, coping and back. */
+const PROFILE=[[.3,-.13],[.36,-.13],[.36,0],[-.3,0],[-.3,-.35]] as const,SLAB=[[.3,0],[-.3,0]] as const
+/** A concrete parapet, from its outer foot over the top to the walkway. */
+const SOLID=[[.24,0],[.24,.84],[.02,.84],[.02,-.02]] as const,CAST=[0xaeaaa1,0xc4c0b6,0xaeaaa1]
+// East Pasila painted the handrails of each block in its own colour.
+const HANDRAIL=[0x2f6d98,0xc99c2b,0xc3c7c4,0x9c3c34]
+const COPING=[0x857f77,0xbab4aa,0xc6c1b7,0x8a857d]
+
+function retain(batch:Batch,details:Batch,uv:number[],[kind,p,guard]:Retaining,level:number){
+  const n=p.length/4,stone=kind?0xa19891:0xaaa79f,profile=level<2?PROFILE:SLAB
+  const point=(i:number,d:number,y:number):Point=>{
+    // Neighbouring panels share a mitred corner.
+    const a=Math.max(0,i-1),b=Math.min(n-1,i+1)
+    const side=(j:number,k:number)=>{
+      const x=p[k*4]-p[j*4],z=p[k*4+1]-p[j*4+1],l=Math.hypot(x,z)||1
+      return [-z/l,x/l]
+    }
+    const [ax,az]=side(a,i===a?b:i),[bx,bz]=side(i===b?a:i,b),mx=ax+bx,mz=az+bz
+    const f=2/Math.max(1,mx*mx+mz*mz)
+    return [p[i*4]+mx*f*d,y,p[i*4+1]+mz*f*d]
+  }
+  const face=(A:Point,B:Point,C:Point,D:Point,s:number,t:number,style:number,color:Ink)=>{
+    batch.quad(A,B,C,D,color)
+    uv.push(s,A[1],style,t,B[1],style,t,C[1],style,s,D[1],style)
+  }
+  for(let i=0,s=0;i+1<n;i++){
+    const j=i+1,t=s+Math.hypot(p[j*4]-p[i*4],p[j*4+1]-p[i*4+1]),top=p[i*4+3],next=p[j*4+3]
+    const [d,h]=profile[0]
+    face(point(i,d,p[i*4+2]),point(j,d,p[j*4+2]),point(j,d,next+h),point(i,d,top+h),s,t,kind,stone)
+    for(let k=1;k<profile.length;k++){
+      const [a,u]=profile[k-1],[b,v]=profile[k]
+      face(point(i,a,top+u),point(j,a,next+u),point(j,b,next+v),point(i,b,top+v),s,t,2,COPING[level<2?k-1:2])
+    }
+    if(guard&&guard>=PARAPET&&level<2)for(let k=1;k<SOLID.length;k++){
+      const [a,u]=SOLID[k-1],[b,v]=SOLID[k]
+      face(point(i,a,top+u),point(j,a,next+u),point(j,b,next+v),point(i,b,top+v),s,t,2,CAST[k-1])
+    }
+    if(guard&&level<2){
+      const solid=guard>=PARAPET,x=solid?.13:.12,foot=solid?.84:0
+      const color=guard===PAINTED?HANDRAIL[Math.abs(Math.floor(p[0]/160)+2*Math.floor(p[1]/160))%4]:solid?0x6d7474:0x444c4e
+      const bars=solid?[1.03]:level?[.52,1.05]:[.18,.47,.76,1.05]
+      for(const y of bars)details.beam(point(i,x,top+y),point(j,x,next+y),.05,.05,color)
+      const A=point(i,x,top+foot),B=point(j,x,next+foot),m=level?0:Math.max(1,Math.round((t-s)/2)),h=bars[bars.length-1]-foot
+      for(let q=0;q<m;q++){
+        const at=(c:number):number=>A[c]+(B[c]-A[c])*q/m
+        details.beam([at(0),at(1),at(2)],[at(0),at(1)+h,at(2)],.045,.045,color)
+      }
+    }
+    s=t
+  }
+  if(level<2)for(const i of [0,n-1]){
+    if(guard&&guard>=PARAPET){
+      const y=p[i*4+3]
+      face(point(i,.24,y),point(i,.02,y),point(i,.02,y+.84),point(i,.24,y+.84),0,.3,2,CAST[0])
+    }
+    const foot=p[i*4+2],top=p[i*4+3]
+    face(point(i,.3,foot),point(i,-.3,foot),point(i,-.3,top),point(i,.3,top),0,.6,kind,stone)
+  }
+}
+
 function fixture(batch:Batch,p:LinePose,kind:string){
   const steel=0x9babae, iron=0x383c3c
   if(kind==='rescue_ladder'){
@@ -130,10 +197,10 @@ function fixture(batch:Batch,p:LinePose,kind:string){
 export function createQuays(){
   const snow={value:0},wall=masonry(snow),metal=paint()
   function makeTile(tile:unknown,level:number){
-    if(!record(tile)||tile.quays==null)return null
-    const {quays}=tile
-    if(!list(quays))throw new Error('Bad RC quays list')
-    if(!quays.length)return null
+    if(!record(tile))return null
+    const {quays=[],retaining:held=[]}=tile
+    if(!list(quays)||!list(held))throw new Error('Bad RC quays list')
+    if(!quays.length&&!held.length)return null
     const root=group('Quays'),body=new Batch(),details=new Batch(),uv:number[]=[]
     for(const row of quays){
       if(!quay(row))throw new Error('Bad RC quay segment')
@@ -157,6 +224,10 @@ export function createQuays(){
         const d=Math.hypot(b[0]-a[0],b[2]-a[2])
         fixture(details,{x,y,z,tx:(b[0]-a[0])/d,tz:(b[2]-a[2])/d},type)
       }
+    }
+    for(const row of held){
+      if(!retaining(row))throw new Error('Bad RC retaining wall')
+      retain(body,details,uv,row,level)
     }
     const mesh=body.add(root,wall,'Waterfront masonry')
     if(!mesh)throw new Error('Missing waterfront masonry')
