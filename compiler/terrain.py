@@ -3,12 +3,12 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 import rasterio
-from rasterio.features import rasterize
 from rasterio.transform import Affine
 from rasterio.warp import reproject, Resampling
 import shapely as sh
 from shapely import LineString
 
+from .burn import burn
 from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, Z0, X1, Z1, Layer, Feature, registry, read
 from .rail import alignments, bridge_sections
 
@@ -18,8 +18,7 @@ SEA_LEVEL = .20
 
 
 def stencil(shapes, value=1, **opts):
-    return rasterize([(g,value) for g in shapes],out_shape=GRID,
-                     transform=VERTICES,dtype='uint8',**opts)
+    return burn([(g,value) for g in shapes],np.zeros(GRID,dtype='uint8'),VERTICES,**opts)
 
 
 def smooth(t):

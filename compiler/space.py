@@ -2,13 +2,13 @@
 from collections import defaultdict
 import math
 import numpy as np
-from rasterio.features import rasterize
 from rasterio.transform import Affine
 from scipy.ndimage import binary_dilation, uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import Point, LineString, box
 
+from .burn import burn
 from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
                      CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
@@ -22,12 +22,7 @@ def tile_key(x,z):
 
 
 def burned(entries,shape=GRID,transform=VERTICES):
-    # Rasterio materializes the coordinate tuples and a GDAL copy of every
-    # shape. Keep the same painter order and grid across bounded batches.
-    grid = np.zeros(shape, dtype=np.uint8)
-    for start in range(0, len(entries), 8192):
-        rasterize(entries[start:start+8192], out=grid, transform=transform)
-    return grid
+    return burn(entries, np.zeros(shape, dtype=np.uint8), transform)
 
 
 def street_entries(city):
