@@ -100,6 +100,7 @@ class LayeredShadow extends ShadowNode {
     let {still}=this
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
+      this.display.rebind()
       still?.dispose()
       this.still=still=live.clone()
       this.due=true
@@ -124,10 +125,10 @@ class LayeredShadow extends ShadowNode {
     try{if(this.casters.children.length)renderer.render(this.casters,camera)}
     finally{this.casters.children=[]}
   }
-  override dispose(){
-    this.still?.dispose()
-    super.dispose()
-  }
+  /** Three drops the shadow whenever it builds a shader without one, as at night.
+   * Shaders from before would then read a destroyed map in the morning, so the
+   * map stays for as long as the page does. */
+  override dispose(){}
 }
 
 export function createShadows(display:Display,sun:T.DirectionalLight){

@@ -615,8 +615,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const shadowRes=settings.ultra?4096:coarse&&detail===0?768:detail===0||(coarse&&detail===1)?1024:2048
     if(sky.sun.shadow.mapSize.x!==shadowRes){
       sky.sun.shadow.mapSize.set(shadowRes,shadowRes)
-      sky.sun.shadow.map?.dispose()
-      sky.sun.shadow.map=null
     }
     life.detail=city.quality=detail
     city.ultra=settings.ultra
