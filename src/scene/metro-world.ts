@@ -301,9 +301,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     journey.clock=clock
     updateCars(eye)
     approach.follow(eye,false)
-    // The airport trains run in a tunnel of their own.
+    // Trains to the airport and trams under a hill run in tunnels of their own.
     const buried=aboard&&stage.city.ground.surface(eye.x,eye.z).y-eye.y>12
-    approach.hide(buried?eye:undefined)
+    approach.hide(buried?eye:undefined,false)
     const near=[...cars.values()].filter(car=>car.near)
     // The player on foot keeps out of the trains wherever they run outdoors.
     stage.game.passing=stage.game.walking?near.map(({frame,direction,model})=>{
