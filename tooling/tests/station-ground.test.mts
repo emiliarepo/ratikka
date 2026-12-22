@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {Group} from 'three'
+import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {hydrate} from '../web/core/spatial.js'
 import {createRata} from '../web/rata/index.js'
 import {cutAround,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
@@ -77,15 +77,41 @@ test('a cut wider than its passage keeps a floor, sides and the ground beside it
   assert.match(fit.shader,/uint gone\[/)
 })
 
+test('no look from inside a stepped cut slips past its floor or sides',()=>{
+  const p={x:96,y:0,z:96,tx:.8,tz:.6}
+  // Steps climb towards an open landing at one side.
+  const [faces]=model(m=>{
+    for(let i=0;i<12;i++)m.axis(p,0,5+i*.35,i-6,2.3,.1,1,0xffffff)
+    m.axis(p,2.4,5,-5,2.5,.1,2,0xffffff)
+    // Its roof reaches a hand's breadth past the end of the cut.
+    m.axis(p,2.4,8,-6.85,2.5,.1,1.5,0xffffff)
+    m.axis(p,2.4,5,-6.85,2.5,.1,1.5,0xffffff)
+  })
+  const root=new Group(),{removed,floor}=fitCuts([cutAround(p,0,0,9,15)],[faces],flat)
+  const sides=floor.mesh(paint(),'sides')
+  assert.ok(sides instanceof Mesh)
+  root.add(sides)
+  root.updateMatrixWorld(true)
+  const missed:string[]=[]
+  for(let i=0;i<12;i++)for(const r of [-.9,0,.9])for(let k=0;k<72;k++)for(const slope of [-.8,-.3,0]){
+    const [x,,z]=xyz(p,r,0,i-6),y=5.4+i*.35,turn=k*Math.PI/36+.013
+    const way=new Vector3(Math.cos(turn),slope,Math.sin(turn)).normalize()
+    if(!removed(x,z)||y>9.7)continue
+    if(!new Raycaster(new Vector3(x,y,z),way).intersectObject(root).length)missed.push([i,r,k,slope].join())
+  }
+  assert.deepEqual(missed,[])
+})
+
 test('a passage may run on beneath ground outside its cut',()=>{
   const p={x:96,y:0,z:96,tx:1,tz:0}
   const faces=model(m=>{
-    m.axis(p,0,5.9,0,4,.2,60,0xffffff)
-    m.axis(p,0,9,0,4,.2,60,0xffffff)
+    // Its walls stand part of the way across the outer cells.
+    m.axis(p,0,5.9,0,3.5,.2,60,0xffffff)
+    m.axis(p,0,9,0,3.5,.2,60,0xffffff)
   })
   const {floor}=fitCuts([cutAround(p,0,0,4,20)],faces,flat)
   for(let i=0;i<floor.p.length;i+=3)
-    if(Math.abs(floor.p[i]-96)>10.2&&Math.abs(floor.p[i+2]-96)<1.4)assert.ok(floor.p[i+1]>8.3)
+    if(Math.abs(floor.p[i]-96)>10.2&&Math.abs(floor.p[i+2]-96)<1.9)assert.ok(floor.p[i+1]>8.3)
 })
 
 test('ground with nothing of the station beneath it is left whole',()=>{

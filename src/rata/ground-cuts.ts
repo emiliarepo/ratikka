@@ -84,6 +84,8 @@ interface Grid {
   low:Float32Array,high:Float32Array
   /** Cells whose ground gives way, and cells whose ground lies over a tunnel. */
   open:Uint8Array,over:Uint8Array
+  /** Samples of each cell that have a station face under the ground. */
+  share:Uint8Array
 }
 
 function survey(cut:Cut,models:readonly Float32Array[],ground:(x:number,z:number)=>number):Grid|null{
@@ -121,8 +123,8 @@ function survey(cut:Cut,models:readonly Float32Array[],ground:(x:number,z:number
     }
   }
   const grid:Grid={cut,rows,cols,ds,dr,low:new Float32Array(R*C).fill(Infinity),high:new Float32Array(R*C).fill(-Infinity),
-    open:new Uint8Array(R*C),over:new Uint8Array(R*C)}
-  const share=new Uint8Array(R*C),bed=cut.floor
+    open:new Uint8Array(R*C),over:new Uint8Array(R*C),share:new Uint8Array(R*C)}
+  const {share}=grid,bed=cut.floor
   for(let i=0;i<R;i++)for(let j=0;j<C;j++){
     const cell=i*C+j
     let peak=-Infinity,least=Infinity
@@ -199,11 +201,26 @@ export function fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:H
   let shader=''
   const tops:{i:number,j:number,end:number,y:number}[]=[]
   for(const grid of grids){
-    const {cut,rows,cols,ds,dr,low,high,open,over}=grid,{p,s,r}=cut,C=cols+2
+    const {cut,rows,cols,ds,dr,low,high,open,over,share}=grid,{p,s,r}=cut,C=cols+2
     const bits=new Uint32Array(Math.ceil(rows*cols/32))
     let count=0,seen=0
     const corner=(i:number,j:number)=>xyz(p,r[0]+j*dr,0,s[0]+i*ds)
     const at=([x,,z]:Point,h:number):Point=>[x,h,z]
+    // A lintel, or a roof that ends at the cut, leads nowhere.
+    const roofed=(cell:number)=>open[cell]===1&&high[cell]-low[cell]>PASSAGE
+    const whole=(cell:number)=>roofed(cell)&&share[cell]===FINE*FINE
+    const wide=(cell:number,step:number)=>{
+      let n=whole(cell)?1:0
+      if(n)for(const d of [-step,step])for(let k=cell+d;whole(k);k+=d)n++
+      return n*(step===1?dr:ds)>1.4
+    }
+    // Its walls may stand part of the way across the cells at its edges.
+    const passage=(cell:number,step:number)=>roofed(cell)&&[cell,cell-step,cell+step].some(k=>wide(k,step))
+    const gone=(i:number,j:number)=>{
+      if(i>=0&&i<rows&&j>=0&&j<cols)return open[(i+1)*C+j+1]===1
+      const [x,,z]=xyz(p,r[0]+(j+.5)*dr,0,s[0]+(i+.5)*ds)
+      return removed(x,z)
+    }
     for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
       const cell=(i+1)*C+j+1,[x,,z]=xyz(p,r[0]+(j+.5)*dr,0,s[0]+(i+.5)*ds)
       const own=x>=tile.x&&x<tile.x+SIZE&&z>=tile.z&&z<tile.z+SIZE
@@ -225,18 +242,18 @@ export function fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:H
         const next=cell+di*C+dj,inside=i+di>=0&&i+di<rows&&j+dj>=0&&j+dj<cols
         if(inside&&open[next]){
           const other=low[next]-TOUCH
-          if(other>base+.03)m.quad(at(a,base),at(b,base),at(b,other),at(a,other),concrete)
+          if(other>base+.001)m.quad(at(a,base),at(b,base),at(b,other),at(a,other),concrete)
           continue
         }
         if(!inside&&removed(x+di*ds*p.tx-dj*dr*p.tz,z+di*ds*p.tz+dj*dr*p.tx))continue
         // A passage or a tunnel can run on under ground that stays.
-        const runs=!inside&&open[next]&&high[next]-low[next]>PASSAGE
+        const runs=!inside&&passage(next,di?1:C)
         const foot=over[next]?cut.below??base:runs?high[next]:base
         // Stand back under the ground, behind any wall the station has here.
         const back=inside?.2:.35,x1=back*(di*p.tx-dj*p.tz),z1=back*(di*p.tz+dj*p.tx)
         const length=Math.hypot(b[0]-a[0],b[2]-a[2]),ux=(b[0]-a[0])/length*back,uz=(b[2]-a[2])/length*back
         // Meet the next side round an outer corner.
-        const step=di?1:C,first=open[cell-step]?0:1,last=open[cell+step]?0:1
+        const e=di?0:1,f=1-e,step=e*C+f,first=gone(i-e,j-f)?0:1,last=gone(i+e,j+f)?0:1
         const u:Point=[a[0]-first*ux,0,a[2]-first*uz],v:Point=[b[0]+last*ux,0,b[2]+last*uz]
         // Over a tunnel, stay above its roof however steeply the ground falls.
         const land=([x,,z]:Point)=>over[next]?Math.max(foot,ground(x,z)):ground(x,z)
@@ -246,7 +263,13 @@ export function fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:H
         const above=land(c)-.02,beyond=land(d)-.02
         m.quad(at(c,Math.min(foot,above)),at(d,Math.min(foot,beyond)),at(d,beyond),at(c,above),concrete)
         m.quad(at(u,left-.02),at(v,right-.02),at(d,beyond),at(c,above),concrete)
-        if(foot===base)m.quad(at(u,base),at(v,base),at(d,base),at(c,base),gravel)
+        if(foot!==base)continue
+        m.quad(at(u,base),at(v,base),at(d,base),at(c,base),gravel)
+        // The floor climbs in steps. Close the end of this strip up to the next one.
+        for(const [near,far,beside,edge] of [[u,c,cell-step,first],[v,d,cell+step,last]] as const){
+          const rise=low[beside]-TOUCH
+          if(!edge&&open[beside]&&rise>base+.001)m.quad(at(near,base),at(far,base),at(far,rise),at(near,rise),concrete)
+        }
       }
     }
     for(const {i,j,end,y} of tops){
