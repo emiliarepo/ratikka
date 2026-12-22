@@ -400,7 +400,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.40)
   await nextPaint()
   const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,mobileBoot,
-    metro,westCut||portals?(x,z,size)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>d.terrainCut(x,z,size)).join('')+
+    metro,westCut||portals?(x,z,size,fitted)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??''):undefined,
     localWestHall&&niitty
       ?[localWestHall.shell,...niitty.underpassShells,...doors.flatMap(d=>d.replaces??[])]
@@ -424,6 +424,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     !!kulosaariNative,eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,!!stagedH,
     nativeKalaFit&&expandedKalaFit(kalaDoors),installed?metro:undefined)
   for(const id of kiven?.door?.replaces??[])city.suppressed.add(id)
+  for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,door.group)
   sourceHertsi?.mount(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
