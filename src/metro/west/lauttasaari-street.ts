@@ -1177,7 +1177,7 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
         else{
           signs.face(centre,axis,y+3.095,span,.231,'name')
           signs.face(centre,axis,y+2.86,span,.235,exit)
-          lattice.quad(edge(-1,3.35),edge(1,3.35),edge(1,5.23),edge(-1,5.23),0x6a6b75,undefined,span*2,3.76)
+          lattice.quad(edge(-1,3.31),edge(1,3.31),edge(1,5.23),edge(-1,5.23),0x6a6b75,undefined,span*2,3.76)
           const line=(d:number,s:number)=>add(add(centre,perp(axis),d),axis,-s)
           guidance(line(-1.36,.62),line(1.36,.62),deck)
           guideLine(line(0,.82),lerp([...first.corner],[...second.corner],.5),deck)
@@ -1194,6 +1194,8 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           const panel=(d:number,h:number)=>at(t.plan(u,d),base+h)
           for(const s of [-1,1]){
             skin?.panel('steel',panel(s*.86,.08),panel(s,.08),panel(s,2.44),panel(s*.86,2.44))
+            const shaft=(h:number)=>at(t.plan(t.sill(level),s*inclineHalf),base+h)
+            body.quad(panel(s,0),shaft(0),shaft(2.6),panel(s,2.6),0x67696b)
             detail.quad(panel(s*.87,2.39),panel(s*.9,2.39),panel(s*.9,3.14),panel(s*.87,3.14),0x393435)
           }
           const indicator=(d:number,h:number)=>at(t.plan(u+(level===0?-.073:.073),d),base+h)
@@ -1275,6 +1277,9 @@ function lauttasaariOwners(quality:'light'|'high',station:Station,
           return blend*h+(1-blend)*grade
         }
         for(const v of [l,r]){
+          // Close the slot between the wall and the outer balustrade.
+          const inner=v+(v===l?.27:-.27)
+          body.quad(f.xyz(a,v,-.004),f.xyz(d,v,-.004),f.xyz(d,inner,-.004),f.xyz(a,inner,-.004),0x60676b,[.6,.6,.75,.75])
           const iceSide=v===(f===gyldenUpper?r:l)&&!mall
           const ha=lining(a,v),hd=lining(d,v),k=v===l?1:-1
           const wall=(s:number,y:number,u=0)=>f.xyz(s,v+k*u,y)

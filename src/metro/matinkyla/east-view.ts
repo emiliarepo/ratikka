@@ -48,6 +48,8 @@ export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof
       if(open.includes(i))continue
       stoneEdge(batch,plan,i,y,roof,stone)
     }
+    // Meet the island's end wall at both corners.
+    if(y===platform)for(const [u,v] of [plan[0],plan[6]])batch.box(u,y,v,.06,roof,.06,steel)
   }
   function sign(x:number,y:number,z:number,yaw:number,fi:string,sv:string,width=3.6){
     if(typeof document==='undefined')return
@@ -256,7 +258,7 @@ export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof
     }
     for(let i=0;i<count;i++){
       const colour=index===0?new Color(0xffdf78).lerp(new Color(0x9fe5ca),i/count).getHex():stone
-      for(const side of [-1,1])wall(at(i,side),at(i+1,side),roof,colour)
+      for(const side of [-1,1])wall(at(i,side,-.2),at(i+1,side,-.2),roof+.2,colour)
       for(const h of [-.2,roof])batch.quad(at(i,-1,h),at(i,1,h),at(i+1,1,h),at(i+1,-1,h),
         h<0?steel:index===0?0x686f69:0xe6e5e2)
     }

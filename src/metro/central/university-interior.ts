@@ -693,7 +693,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
       const a=throat+(mouth-throat)*i/8,b=throat+(mouth-throat)*(i+1)/8
       for(const y of [.178,1.27,2.362])art.quad(p(a,y),p(b-.007,y),p(b-.007,y+1.084),p(a,y+1.084),0xc9bfaf,[.41,.46,.91,.86])
     }
-    lower.box(throat-.108,.005,(w+back)/2,.23,3.525,wing,0xdbd1be)
+    lower.box(throat-.108,-.01,(w+back)/2,.23,3.57,wing,0xdbd1be)
     lower.box(throat+.12,.005,w-dir*.89,.21,2.98,1.21,ink)
     const ad=(d:number,y:number)=>lp(throat+.23,w-dir*.89-d,y)
     ads.quad(ad(-.54,.48),ad(.54,.48),ad(.54,2.875),ad(-.54,2.875),white,undefined,1,.331,.668)
