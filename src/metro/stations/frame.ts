@@ -115,14 +115,17 @@ export function bindArtwork(mesh:Mesh,map?:Texture,reflection?:Texture){
 
 const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
-// Reuse at most one pair per capacity during synchronous station construction.
+// Reuse a few pairs per capacity during synchronous station construction. A
+// station draws several materials at once.
 // Finished meshes own separate packed attributes.
 const empty={positions:new Float64Array(0),colors:new Float64Array(0)}
-const spare=new Map<number,typeof empty>()
+const spare=new Map<number,(typeof empty)[]>()
 function recycle(buffers:typeof empty){
   if(buffers===empty)return
   if(!spare.size)queueMicrotask(()=>spare.clear())
-  spare.set(buffers.positions.length,buffers)
+  const size=buffers.positions.length,kept=spare.get(size)
+  if(!kept)spare.set(size,[buffers])
+  else if(kept.length<6)kept.push(buffers)
 }
 
 export class Batch {
@@ -147,8 +150,7 @@ export class Batch {
     if(at===this.buffers.positions.length){
       // Keep local coordinates and corner shades at full precision until clipping is complete.
       const size=Math.max(12*16,at*2)
-      const next=spare.get(size)??{positions:new Float64Array(size),colors:new Float64Array(size)}
-      spare.delete(size)
+      const next=spare.get(size)?.pop()??{positions:new Float64Array(size),colors:new Float64Array(size)}
       next.positions.set(this.buffers.positions)
       next.colors.set(this.buffers.colors)
       recycle(this.buffers)
@@ -202,7 +204,12 @@ export class Batch {
     const geometry=panelGeometry({p,c,i,project:this.world},count,material)??new BufferGeometry()
     if(!geometry.index){
       const position=new Float32Array(p.length)
-      for(let j=0;j<p.length;j+=3)position.set(this.world([p[j],p[j+1],p[j+2]]),j)
+      const from:Point=[0,0,0]
+      for(let j=0;j<p.length;j+=3){
+        from[0]=p[j];from[1]=p[j+1];from[2]=p[j+2]
+        const at=this.world(from)
+        position[j]=at[0];position[j+1]=at[1];position[j+2]=at[2]
+      }
       geometry.setAttribute('position',new BufferAttribute(position,3))
       geometry.setAttribute('color',new Float32BufferAttribute(c,3))
       geometry.setIndex(new BufferAttribute(i,1))
