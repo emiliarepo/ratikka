@@ -7,6 +7,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](hsl.md) CC BY 4.0. Service week and source identifier accompany the build. |
 | OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](ground.md), [tracks](rails.md), [premises](streetfront.md), [atlas](kartta.md). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
 | City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](helsinki-sources.md), [selected LoD2 models](textured.md), [façade estimates](colours.md), [REDI and Kalasatama](redi.md), [Junatie and Kulosaarensilta](junatie.md), [metro viaducts](metrosilta.md). CC BY 4.0. |
+| City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste, CC BY 4.0. Helsinki streets only. Lamps with `estimated-hanging` IDs are not surveyed. |
 | City of Helsinki junction register | [Hopealaakso](opastin.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](ground.md) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](crossings.md). Technical references only. |
@@ -58,6 +59,22 @@ The [Ilmala waterworks inventory](ysi.md#ilmala-water-towers) records the two RA
 [WSP Design Studio's 2026 portfolio, page 72](https://www.wsp.com/-/media/service/finland/documents/portfolio_wsp_design_studio_2026.pdf#page=72) describes glazed steel shelters, green roofs, timber seats and leaning rails, and live departures at Mischan ja Maschan aukio. The [opening photograph of 7 November 2026](https://commons.wikimedia.org/wiki/File:Ensimm%C3%A4inen_raitiovaunu_saapuu_Korkeasaareen.jpg) guided the dark frame, folded roof profile and glazing in preference to the earlier [city rendering](https://kruunusillat.fi/rakentaminen/korkeasaari/).
 
 The model estimates the bay dimensions, lighting, glass markings and furniture layout. Both stops use the existing packed platform coordinates and HSL service data. These are visual references only. The game contains no copies of the images.
+
+## Street lamps
+
+[`sources/lamps/fetch.py`](../sources/lamps/fetch.py) caches the lamps in the City of Helsinki's [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri) (YLRE). Helsinki Region Infoshare lists the register as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The request selects `alatyyppi='Valaisimet'` from the WFS layer `avoindata:YLRE_Katuosat_piste` in EPSG:3879. The script keeps the ID, mount and position in ID order, so an unchanged register gives the same bytes. The copy of 22 December 2026 has 44,026 lamps and SHA-256 `9a96047d49842392cb53e99f538e85776a17643a1123aa8fc21a4d66bf6c4c7c`. A manifest beside it records the URL, licence and retrieval time.
+
+The layer covers streets that Helsinki maintains. Espoo, Vantaa and Kauniainen are absent and keep their OpenStreetMap and estimated poles. Another 27,149 park lamps are in `YLRE_Viherosat_piste`, which the game does not use yet. The register gives no lamp height, wire or wall position.
+
+The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
+
+- An OpenStreetMap pole within 8 m of a registered pole keeps its position and ID. New poles have IDs starting `ylre:`.
+- Registered hanging lamps, and lamps of unknown type over a carriageway, hang between the two nearest facing walls. The lantern is 8 to 11 m above the street, within the 7 to 11 m of the city's lighting guide. A lamp without two walls is left out, since the register does not locate the posts that carry it.
+- Dark streets with facades at least 9 m high on both sides, 8 to 32 m apart, get estimated lamps about 26 m apart. Their IDs start `estimated-hanging:`. Bridges, squares and streets with lamps are left alone.
+- Wires stay 0.6 m from tram span wires, 1 m from masts and 0.8 m from tree trunks. Over tram rails they are at least 7.1 m up.
+- Bollards, floodlights and lights set in the ground are skipped.
+
+To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.streetlamps` with the line profile and geodata of that bake.
 
 ## Metro expansion terrain
 
