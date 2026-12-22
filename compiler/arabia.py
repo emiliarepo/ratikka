@@ -112,7 +112,7 @@ def _loop(incoming, outgoing, ids, tracks):
     if max(line.distance(a), line.distance(b)) > .01:
         raise ValueError('Check Arabia connector cuts')
     raw = substring(line, line.project(a), line.project(b))
-    # Same 2.5 m cubic control spacing and 22 cm cap as sources/rails/match.
+    # Same 2.5 m cubic control spacing and 22 cm cap as compiler/sources/rails/match.
     n = int(np.ceil(raw.length/2.5))
     controls = points_at(raw, np.linspace(0, raw.length, n+1))
     coeff = np.vstack((2*controls[0]-controls[1], controls, 2*controls[-1]-controls[-2]))

@@ -1,6 +1,6 @@
 import pytest
 
-from sources.hri.volumes import (
+from compiler.sources.hri.volumes import (
     DEMAND_BOUNDS,
     METADATA,
     calibrate_edge_demand,

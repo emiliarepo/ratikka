@@ -271,6 +271,12 @@ PATCHES = {
 """, """    shutil.copytree(root/'compiler', work/'compiler', ignore=lambda folder, names:
                     {'__pycache__', *(['traffic'] if Path(folder) == root/'compiler/sources' else [])})
 """)],
+        # It also unpacks compilers from before the move.
+        'scripts/area_bake.py': [
+            ("""        data = subprocess.check_output(['git', 'archive', sha, 'compiler', 'scripts', 'sources'], cwd=ROOT)
+""", """        old = subprocess.check_output(['git', 'ls-tree', '--name-only', sha, 'sources'], cwd=ROOT, text=True).split()
+        data = subprocess.check_output(['git', 'archive', sha, 'compiler', 'scripts', *old], cwd=ROOT)
+""")],
         'tests/test_isolated_extras.py': [
             ("parents[2]/'.local/sources/fronts'", "parents[3]/'.local/sources/fronts'"),
             ("parents[2] / '.local/walkers'", "parents[3] / '.local/walkers'")],

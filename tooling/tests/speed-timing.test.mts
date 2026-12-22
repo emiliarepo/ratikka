@@ -7,13 +7,13 @@ import {join} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {fileURLToPath} from 'node:url'
 
-const cli=fileURLToPath(new URL('../sources/speeds/timing.mjs',import.meta.url))
+const cli=fileURLToPath(new URL('../compiler/sources/speeds/timing.mjs',import.meta.url))
 const core=fileURLToPath(new URL('../web/core/',import.meta.url))
 
 test('speed counterfactual keeps baseline assertions and reports only mapped changes',async()=>{
   const scratch=await mkdtemp(join(tmpdir(),'ratikka-speed-'))
   try{
-    const city=join(scratch,'web','city'),speeds=join(scratch,'sources','speeds')
+    const city=join(scratch,'web','city'),speeds=join(scratch,'compiler','sources','speeds')
     await mkdir(city,{recursive:true})
     await mkdir(speeds,{recursive:true})
     await symlink(core,join(scratch,'web','core'))

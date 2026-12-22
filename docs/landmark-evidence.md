@@ -407,7 +407,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 - [NCC's project photo](https://www.ncc.fi/projektit/laajasalon-ostoskeskus-helsinki/) and the [library photo](https://kirkanta.kirjastot.fi/files/photos/medium/5bfbfbeeabb0e282411154.jpg) show the pale surround, dark mullions, two tiers of glass and warm metal panels. The photos do not establish the exact west elevation.
 - The municipal mesh for 2018 building `b794489`, RATU 65280, remains in the city. The checked tile `30_-6.rc` has SHA-256 `eddf99d7388cbe12979f43809b366ab14a1143d1e6171668c6f1ced4853b3327`. The shell spans 1.89 to 21.20 m N2000.
-- Rechecking the pinned OSM nodes against the tile with `sources/fronts/east12.py` matched all three at 7.582, 10.108 and 8.240 m respectively.
+- Rechecking the pinned OSM nodes against the tile with `compiler/sources/fronts/east12.py` matched all three at 7.582, 10.108 and 8.240 m respectively.
 
 ## Gunillankallio apartment fronts on line 12
 
@@ -437,7 +437,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 ## Esterinportti and Kronqvistinkuja
 
-- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, [survey inventory](../sources/pasila/maps.tsv) 13-0-5160, 5340 and 5520.
+- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, [survey inventory](../compiler/sources/pasila/maps.tsv) 13-0-5160, 5340 and 5520.
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - The upper path level +24.44 m and lower drive +20.05 to +20.19 m in the court are estimates from nearby terrain.
 
@@ -468,7 +468,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 - Wet tint approximates reflected sky.
 - Helsinki [approved street plan 30171/2, §470, pp. 2–3](https://www.hel.fi/static/public/hela/Yleisten_toiden_lautakunta/Suomi/Paatos/2016/HKR_2016-11-29_Ytlk_38_Pk/7C6C0190-BFA9-CEA3-A5B5-58D932B00009/Pasilansilta_Pasilan_asema-aukion_kohta_katusuunni.pdf) gives 6.5 and 9.5 m carriageways, 5.5 m tram reservation, 3.5 m boarding and bus waiting strips, 2.5 m cycleways and 3 m pavements. The separate [boarding models](../compiler/laiturit.py) retain their OSM-derived 79.53 × 3.10 and 78.91 × 3.40 m footprints.
-- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, local 13-0-5000 in the [survey inventory](../sources/pasila/maps.tsv), EPSG:3879 bounds 25496193,6676046 to 25496433,6676226, 6 pixels/m. SHA-256 `0298bd9f7d24db3c2fa2a2b7a2a330c6fcb821ce21873b704bdab8df2cb0cd44`. Positions are raster estimates with roughly half a metre uncertainty. No as-built pole height or paving survey was found.
+- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, local 13-0-5000 in the [survey inventory](../compiler/sources/pasila/maps.tsv), EPSG:3879 bounds 25496193,6676046 to 25496433,6676226, 6 pixels/m. SHA-256 `0298bd9f7d24db3c2fa2a2b7a2a330c6fcb821ce21873b704bdab8df2cb0cd44`. Positions are raster estimates with roughly half a metre uncertainty. No as-built pole height or paving survey was found.
 - [2024 forecourt photograph](https://commons.wikimedia.org/wiki/File:Pasila_railway_station_(Pasila,_Helsinki,_Finland)_Aug_21,_2024.jpg) shows paired heads, blue P signs, stepped paving, linear grates and short bay marks. SHA-256 `7233e455284ce0782529d2dec88a2b48868377d61e43637e30bf3908e433c191`.
 - [Inlook station project, street view](https://www.inlook.fi/wp-content/uploads/2019/11/Tripla-16.jpeg) shows narrow dark poles and swept luminaires, stone bus strip and utility covers. SHA-256 `10c7aa1396a2b85d790f442872b1bca6a983951122c01ee77d4d12fff13a76f7`. [Western approach photograph](https://upload.wikimedia.org/wikipedia/commons/6/64/Tripla_complex_and_Pasilansilta_in_Keski-Pasila%2C_Helsinki%2C_Finland%2C_2022_May_-_2.jpg) shows the lower open railing retained west of the station. SHA-256 `5c740931e1d59bcaa5b427eefe56c966a853d28564822f0610bc62b236643ba5`. All photographs are references only. The paving module, separator ends, bay widths, castings, lamp heights and paint spacing are artistic estimates. No photo data ships.
 - The scratch copy used integrated paths SHA-256 `06279b03e80e9fc72ca7d3bdc4c6d3224ae00d8b75da5f48c1d60eb419b858d7`.

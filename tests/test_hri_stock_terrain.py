@@ -7,7 +7,7 @@ from compiler.geo import GRID, ORIGIN, X0, Z0, Feature, Layer
 from compiler.landcover import HSY_CANOPY_HEIGHT, hsy_canopy_height, hsy_cover, hsy_features
 from compiler.layout import GRASS, WOOD
 from compiler.space import Space
-from sources.hri.fetch import fetch_hri_bundle, normalize_hsy_collection, write_normalized
+from compiler.sources.hri.fetch import fetch_hri_bundle, normalize_hsy_collection, write_normalized
 
 
 def _epsg3879_poly(x0, z0, x1, z1):
@@ -65,7 +65,7 @@ def test_fetch_hri_bundle_writes_manifest(tmp_path, monkeypatch):
         )
         return write_normalized(out_dir / f'{short}.geojson', norm)
 
-    monkeypatch.setattr('sources.hri.fetch.fetch_hsy_layer', fake_fetch)
+    monkeypatch.setattr('compiler.sources.hri.fetch.fetch_hsy_layer', fake_fetch)
     layers = (
         'asuminen_ja_maankaytto:maanpeite_puusto_15_20m_2024',
         'asuminen_ja_maankaytto:maanpeite_avokallio_2024',

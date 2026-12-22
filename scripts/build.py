@@ -23,31 +23,31 @@ def python(*args):
 
 
 def inputs(args):
-    python('sources/acquire.py')
-    python('sources/osm/extract.py')
-    python('sources/hsl/convert.py', *(['--week', args.week] if args.week else []))
-    python('sources/helsinki/normalize.py')
-    python('sources/rails/extract.py')
-    python('sources/rails/match.py')
+    python('compiler/sources/acquire.py')
+    python('compiler/sources/osm/extract.py')
+    python('compiler/sources/hsl/convert.py', *(['--week', args.week] if args.week else []))
+    python('compiler/sources/helsinki/normalize.py')
+    python('compiler/sources/rails/extract.py')
+    python('compiler/sources/rails/match.py')
     active = os.environ.get('RATIKKA_LINES')
     if not active or '13' in active.split(','):
-        python('sources/north/build.py','all')
+        python('compiler/sources/north/build.py','all')
     if not active or '2' in active.split(','):
-        python('sources/etela/build.py','all')
+        python('compiler/sources/etela/build.py','all')
     if not active or '5' in active.split(','):
-        python('sources/kaari/build.py','all')
+        python('compiler/sources/kaari/build.py','all')
     if active and '15' in active.split(','):
-        python('sources/region/normalize.py','--buildings')
-        python('sources/extent/build.py')
-        python('sources/buildings/fetch.py')
+        python('compiler/sources/region/normalize.py','--buildings')
+        python('compiler/sources/extent/build.py')
+        python('compiler/sources/buildings/fetch.py')
     # The active LoD2 index belongs to the extended city when line 13 is
     # enabled. Build both extents before resolving the finer leaf meshes.
     python('-m', 'compiler.leikkaus')
-    python('sources/rails/test_match.py')
+    python('compiler/sources/rails/test_match.py')
     if not (CACHE/'signals/lights.json').is_file():
-        python('sources/signals/fetch.py')
+        python('compiler/sources/signals/fetch.py')
     if not (CACHE/'lamps/lamps.json').is_file():
-        python('sources/lamps/fetch.py')
+        python('compiler/sources/lamps/fetch.py')
 
 
 def decoder():
@@ -95,7 +95,7 @@ def install_metro(meta, section='central'):
 def extras(metro=False):
     python('-m', 'compiler.cartography')
     python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
-    python('sources/fronts/extract.py', '--city', 'web/city')
+    python('compiler/sources/fronts/extract.py', '--city', 'web/city')
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
     source = CITY/'city.json'
     meta = json.loads(source.read_text())
@@ -108,9 +108,9 @@ def extras(metro=False):
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
     if 'signals.rc' in meta['extras']:
         python('-m','compiler.signals')
-    python('sources/traffic/extract.py','web')
-    run('node','sources/traffic/compile.mjs','web')
-    python('sources/walkers/compile.py','--city','web/city')
+    python('compiler/sources/traffic/extract.py','web')
+    run('node','compiler/sources/traffic/compile.mjs','web')
+    python('compiler/sources/walkers/compile.py','--city','web/city')
     for layer in ('traffic','walkers'):
         shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
     python('-m','compiler.marine','--city','web/city')
@@ -139,7 +139,7 @@ def main():
         if args.colours:
             decoder()
             for task in ('acquire', 'sample', 'fit'):
-                python('sources/colours/'+task+'.py')
+                python('compiler/sources/colours/'+task+'.py')
             python('-m', 'compiler.bake')
     extras(args.metro)
     python('-m', 'compiler.validate')

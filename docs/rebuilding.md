@@ -22,7 +22,7 @@ Keep the same environment for acquisition, compilation and route checks. The [co
 | Unset or `12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8` | [Kaari](surveys.md#kaari-the-default-central-network), the default central network |
 | Central list followed by `,15` | [Regional extent](surveys.md#line-15-and-the-metro-corridor) |
 
-For the default build, unset `RATIKKA_LINES`. Etelä checks the North manifest hashes and Kaari checks the Etelä hashes. Both audits read `.local/sources/pubirata/routes.json`. Setup does not generate that file. With matched rails and HSL inputs, run `.venv/bin/python sources/pubirata/build.py` to prepare [PUB-0](surveys.md#spårakoff-circuit). Live downloads can differ from the pinned snapshots. Check the [source cache](#what-to-preserve) before rebuilding. With a complete matching cache, use the cached build below to avoid repeating acquisition.
+For the default build, unset `RATIKKA_LINES`. Etelä checks the North manifest hashes and Kaari checks the Etelä hashes. Both audits read `.local/sources/pubirata/routes.json`. Setup does not generate that file. With matched rails and HSL inputs, run `.venv/bin/python compiler/sources/pubirata/build.py` to prepare [PUB-0](surveys.md#spårakoff-circuit). Live downloads can differ from the pinned snapshots. Check the [source cache](#what-to-preserve) before rebuilding. With a complete matching cache, use the cached build below to avoid repeating acquisition.
 
 ## Individual steps
 
@@ -78,8 +78,8 @@ Some things need a full bake: the far horizon, lamps, traffic and walking routes
 
 The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
 
-1. Assemble the wider map with `python sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
-2. Fetch the [land cover](sources.md) and run `python sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
+1. Assemble the wider map with `python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
+2. Fetch the [land cover](sources.md) and run `python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
 3. Run `python scripts/regional_bake.py .local/region-next`. It sets the line profile, bakes, builds the extras and runs the checks. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
 4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `python -m compiler.ring_rail`.
 

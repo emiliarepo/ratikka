@@ -139,7 +139,7 @@ def test_stops_and_crossings(circuit, tmp_path, monkeypatch):
     streets = CACHE/'etela/helsinki/normalized/streets.geojson'
     if not pbf.exists() or not streets.exists():
         pytest.skip('Needs local Etelä source files')
-    from sources.osm import extract
+    from compiler.sources.osm import extract
     (tmp_path/pbf.name).symlink_to(pbf)
     monkeypatch.setattr(extract, 'ROOT', tmp_path)
     bounds = extract.TO_GK.transform_bounds(25494000, 6670200, 25499000, 6679000, direction='INVERSE')
