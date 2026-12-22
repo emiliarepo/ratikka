@@ -126,7 +126,7 @@ function freezeStatic(obj:T.Object3D|null|undefined){
   obj.updateMatrixWorld(true)
   obj.traverse(o=>{o.matrixAutoUpdate=false})
 }
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
+const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
@@ -367,7 +367,7 @@ export class CityView {
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallast&&!!atlas
     const railCut=this.rata?.terrainCut
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
-      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
+      (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
@@ -452,6 +452,8 @@ export class CityView {
     })
     return {group:Object.assign(group,{userData:{dispose}}),dispose,get current(){return current}}
   }
+  /** A loading screen is up. */
+  private preparing=false
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
@@ -509,6 +511,9 @@ export class CityView {
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
         }
+        // Loading may take most of a frame. Play leaves the frame to the city.
+        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.mobile?1.5:2,
+          ()=>pause(this.preparing?0:16))
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)
@@ -562,6 +567,12 @@ export class CityView {
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
+    }
+    const pits=this.rata?.pitFloor(tile)
+    if(pits){
+      const release=field.userData.dispose
+      field.add(pits)
+      field.userData.dispose=(keep?:boolean)=>{pits.geometry.dispose();release(keep)}
     }
     this.layers.terrain.add(field)
     freezeStatic(field)
@@ -636,14 +647,15 @@ export class CityView {
     this.university.prepare(p)
     const important=[...this.desired.values()].filter(r=>all||r.distance<255)
     const generation=this.generation
-    for(;;){
+    this.preparing=true
+    try{for(;;){
       if(this.generation!==generation)return
       this.process(14)
       const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
       progress(complete/Math.max(1,important.length))
       if(complete===important.length)break
       await pause()
-    }
+    }}finally{this.preparing=false}
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.

@@ -576,7 +576,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
   nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
@@ -694,7 +694,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   }
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
   function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
-    const opening=cut?.(tile.x,tile.z,SIZE)
+    const opening=cut?.(tile.x,tile.z,SIZE,tile)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
     const bed=tile.bedrock
