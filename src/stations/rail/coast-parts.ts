@@ -83,17 +83,17 @@ export function trackFrame(from:Point,to:Point,m:Batch,height=7.6){
   m.beam([from[0],top,from[2]],[to[0],top,to[2]],.28,.42,navy)
 }
 
-/** Posts and glass over a ramp, level along its whole length. */
-export function rampRoof(p:LinePose,length:number,width:number,floor:(s:number)=>number,top:number,m:StationBatch,glass:Batch){
+/** Posts and glass over a ramp, whose top can rise along it. */
+export function rampRoof(p:LinePose,length:number,width:number,floor:(s:number)=>number,top:(s:number)=>number,m:StationBatch,glass:Batch){
   const bays=Math.max(1,Math.round(length/5)),step=length/bays,half=width/2
   for(let i=0;i<=bays;i++){
     const s=i*step
-    for(const e of [-1,1])m.beam(xyz(p,e*half,floor(s),s),xyz(p,e*half,top,s),.16,.2,navy)
-    m.beam(xyz(p,-half,top,s),xyz(p,half,top+.5,s),.14,.2,navy)
-    if(i%2){m.glow.axis(p,0,top+.1,s,.9,.06,.14,glowing);m.lamp(xyz(p,0,top,s),10,46)}
+    for(const e of [-1,1])m.beam(xyz(p,e*half,floor(s),s),xyz(p,e*half,top(s),s),.16,.2,navy)
+    m.beam(xyz(p,-half,top(s),s),xyz(p,half,top(s)+.5,s),.14,.2,navy)
+    if(i%2){m.glow.axis(p,0,top(s)+.1,s,.9,.06,.14,glowing);m.lamp(xyz(p,0,top(s),s),10,46)}
   }
-  for(const [r,h] of [[-half,0],[0,.25],[half,.5]])m.beam(xyz(p,r,top+h+.1,0),xyz(p,r,top+h+.1,length),.08,.1,steel)
-  glass.quad(xyz(p,-half-.3,top+.18,-.3),xyz(p,half+.3,top+.74,-.3),xyz(p,half+.3,top+.74,length+.3),xyz(p,-half-.3,top+.18,length+.3),pane)
+  for(const [r,h] of [[-half,0],[0,.25],[half,.5]])m.beam(xyz(p,r,top(0)+h+.1,0),xyz(p,r,top(length)+h+.1,length),.08,.1,steel)
+  glass.quad(xyz(p,-half-.3,top(0)+.18,-.3),xyz(p,half+.3,top(0)+.74,-.3),xyz(p,half+.3,top(length)+.74,length+.3),xyz(p,-half-.3,top(length)+.18,length+.3),pane)
 }
 
 /** The lit glass front of a shop, on a wall. People stand on the side of `towards`. */

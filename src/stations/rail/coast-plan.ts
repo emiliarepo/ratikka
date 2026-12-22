@@ -4,6 +4,7 @@
 import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
+import {kauklahti} from './kauklahti-plan.js'
 import {kauniainen} from './kauniainen-plan.js'
 import {kera} from './kera-plan.js'
 import {kilo} from './kilo-plan.js'
@@ -38,7 +39,9 @@ export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
 
 export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
-  door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]}
+  door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]
+  /** A landing between the two, on the side of the upper door. */
+  middle?:{y:number,name:string}}
 
 export interface CoastStation {
   name:string,sv:string
@@ -66,8 +69,8 @@ export interface CoastStation {
   fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
   /** Blue frames over the tracks, each from one platform to the next. */
   frames?:readonly (readonly [from:Spot,to:Spot])[]
-  /** Glass over a ramp, level along its length. */
-  covers?:readonly {from:Spot,to:Spot,width:number,top:number}[]
+  /** Glass over a ramp. The top is level, or rises from one end to the other. */
+  covers?:readonly {from:Spot,to:Spot,width:number,top:number|readonly [from:number,to:number]}[]
   /** Round glass roofs over stairs and lifts, open where they begin. The clock stands in an arch at `arch`. */
   vaults?:readonly {from:Spot,to:Spot,width:number,arch?:readonly [x:number,z:number]}[]
   /** New paving with bands along the track, beside the decks. */
@@ -82,8 +85,6 @@ export interface CoastStation {
   houses?:readonly string[]
 }
 
-const hansatie=['Hansatie','Hansavägen'] as const
-
 export const coastPlan:readonly CoastStation[]=[
   valimo,
   pitajanmaki,
@@ -95,10 +96,5 @@ export const coastPlan:readonly CoastStation[]=[
   koivuhovi,
   tuomarila,
   espoo,
-  {name:'Kauklahti',sv:'Köklax',decks:['w82662880','w461441829'],tracks:['1','2–3'],
-    ways:[{id:'w83530218',top:[-19219.1,-2226.7],foot:[-19235,-2215.5,2.8],width:2.6,steps:30,to:hansatie},
-      {id:'w36843485',top:[-19171.1,-2233.8],foot:[-19228.4,-2193.8,2.7],width:3,steps:0,house:'w322097436',to:hansatie}],
-    walks:[{id:'w122563215',line:[[-18867.6,-2449,7.8],[-18855.9,-2457.2,2.6]],width:2.4,steps:35,dug:true},
-      {id:'w679289402',line:[[-18877.9,-2463.2,10.1],[-18866,-2471.6,4.5]],width:2.4,steps:36,dug:true}],
-    houses:['w1100792104','w1100792105']},
+  kauklahti,
 ]

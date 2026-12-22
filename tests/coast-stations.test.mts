@@ -184,11 +184,11 @@ for(const [name,streets,stairs] of [
     }
   })
 
-test('Kera: one can walk from both streets over the bridge to the platform and to every lift',()=>{
-  const plan=station('Kera'),ids=new Set(plan.walks!.map(w=>w.id))
+/** Every place that someone can reach over the walks of a station, on a grid. */
+function strolled(name:string,[x0,y0,z0]:Point){
+  const ids=new Set(station(name).walks!.map(w=>w.id)),step=.15
   const decks=built.links.filter(l=>ids.has(l.id)).map(l=>accessDeck(l,new Batch()))
-  const [x0,z0,y0]=plan.walks!.find(w=>w.id==='w1304130329'&&w.width===2)!.line[0],step=.15
-  const start:Point=[x0,y0!,z0],seen=new Map<string,Point>([[`0,0,${Math.round(y0!)}`,start]]),queue:[number,number,number][]=[[0,0,y0!]]
+  const start:Point=[x0,y0,z0],seen=new Map<string,Point>([[`0,0,${Math.round(y0)}`,start]]),queue:[number,number,number][]=[[0,0,y0]]
   for(const [i,j,y] of queue)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
     const x=x0+(i+a)*step,z=z0+(j+b)*step
     for(const deck of decks){
@@ -200,8 +200,14 @@ test('Kera: one can walk from both streets over the bridge to the platform and t
       queue.push([i+a,j+b,hit.y])
     }
   }
-  const places=[...seen.values()],reach=(what:string,x:number,z:number,y:number)=>
+  const places=[...seen.values()]
+  return (what:string,x:number,z:number,y:number)=>
     assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.5&&Math.abs(p[1]-y)<.4),what)
+}
+
+test('Kera: one can walk from both streets over the bridge to the platform and to every lift',()=>{
+  const plan=station('Kera')
+  const [x0,z0,y0]=plan.walks!.find(w=>w.id==='w1304130329'&&w.width===2)!.line[0],reach=strolled(plan.name,[x0,y0!,z0])
   for(const {id,line} of plan.walks!)for(const [x,z,y] of [line[0],line[line.length-1]])
     if(y!==undefined)reach(id,x,z,y)
   const [x,z]=plan.walks!.find(w=>w.id==='w1296442818')!.line[0]
@@ -211,6 +217,33 @@ test('Kera: one can walk from both streets over the bridge to the platform and t
     reach(id+' up',...out(1),upper!)
     if(lower!==undefined)reach(id+' down',...out(-1),lower)
   }
+})
+
+test('Kauklahti: both underpasses join their streets, the ramp, the stairs and the lifts',()=>{
+  const plan=station('Kauklahti'),room=(id:string)=>plan.rooms!.find(r=>r.id===id)!
+  const middle=(id:string):[number,number]=>[0,2].map(k=>room(id).rim.reduce((a,p)=>a+p[k],0)/room(id).rim.length) as [number,number]
+  const west=reached(plan.name,middle('w814859418'),2.9),east=reached(plan.name,middle('w815627726'),2.4)
+  const reach=(places:readonly Point[],what:string,x:number,z:number)=>assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),what)
+  const [{foot}]=plan.ways!
+  reach(west,'stairs',foot[0],foot[1])
+  for(const {room:{id},at} of mouths(plan.name))
+    if(['west-river','west-yard','w95237023','ramp-2'].includes(id))reach(west,id,at[0],at[2])
+    else if(!id.startsWith('w464696064'))reach(east,id,at[0],at[2])
+  for(const {id,line} of plan.walks!.filter(w=>w.steps&&w.dug))reach(east,id,line[1][0],line[1][1])
+})
+
+test('Kauklahti: the stairs and lifts at Vantinportti join the street, both platforms and the cycle path',()=>{
+  const plan=station('Kauklahti'),line=(id:string)=>plan.walks!.find(w=>w.id===id)!.line
+  for(const [street,stairs] of [['w122563214',['w122563216','w679289402']],['w679289411',['w122563215']]] as const){
+    const [x,z,y]=line(street)[0],reach=strolled(plan.name,[x,y!,z])
+    for(const id of stairs)for(const [u,v,h] of line(id))reach(id,u,v,h!)
+    const {at:[a,b],door:[c,d],upper,middle}=plan.shafts![street==='w122563214'?0:1],l=Math.hypot(c-a,d-b)
+    for(const h of [upper!,...middle?[middle.y]:[]])reach('lift',a+1.5*(c-a)/l,b+1.5*(d-b)/l,h)
+  }
+  // The path to platform 1 begins below the street.
+  const [x,z,y]=line('w679289405')[1],hit=built.surface(x-.2,z+.14,y!)
+  assert(hit&&!hit.blocked&&Math.abs(hit.y-y!)<.05)
+  assert.deepEqual(built.lifts.filter(l=>l.intermediate).map(l=>[l.id,l.intermediate!.y]),[['lift-1',y]])
 })
 
 test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{

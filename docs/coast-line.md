@@ -74,7 +74,7 @@ Links only. The Finnish Transport Infrastructure Agency keeps all rights to the 
 | Koivuhovi | 6 August 2026: [platform end](https://www.flickr.com/photos/vaylafi/55683709528/in/album-72177720315381709), [platform signs](https://www.flickr.com/photos/vaylafi/55683766884/in/album-72177720315381709), [under the roof](https://www.flickr.com/photos/vaylafi/55683766869/in/album-72177720315381709), [from the car park](https://www.flickr.com/photos/vaylafi/55683709508/in/album-72177720315381709). [From the air, 18 November 2026](https://www.flickr.com/photos/vaylafi/55683598236/in/album-72177720315381709) | Underpass, stairs and lift |
 | Tuomarila | [From the air, 18 November 2026](https://www.flickr.com/photos/vaylafi/55683760539/in/album-72177720315381709), [underpass being built, 14 November 2025](https://commons.wikimedia.org/wiki/File:Tuomarila_railway_station_%28Espoo%2C_Finland%29_underpass_under_construction_%28Espoo_Rail_Line_project%29_Nov_14%2C_2025.jpg). Photos from 2024 and before show the old side platforms. | The open station at eye level |
 | Espoo | [From the air, 14 August 2026](https://www.flickr.com/photos/vaylafi/55620072338/in/album-72177720315381709), [10 July 2026](https://www.flickr.com/photos/vaylafi/55412244072/in/album-72177720315381709) | Platforms, hall, lifts and Espoonportti at eye level |
-| Kauklahti | [From the air, 22 November 2026](https://www.flickr.com/photos/vaylafi/55683761164/in/album-72177720315381709), [10 August 2026](https://www.flickr.com/photos/vaylafi/55618925177/in/album-72177720315381709), [summer 2025](https://commons.wikimedia.org/wiki/File:Kauklahden-asema-kesa-2025.png) | Both underpasses, stairs and lifts, platforms at eye level |
+| Kauklahti | [From the air, 22 November 2026](https://www.flickr.com/photos/vaylafi/55683761164/in/album-72177720315381709), [10 August 2026](https://www.flickr.com/photos/vaylafi/55618925177/in/album-72177720315381709), [summer 2025](https://commons.wikimedia.org/wiki/File:Kauklahden-asema-kesa-2025.png). Older ones at eye level: [platforms](https://commons.wikimedia.org/wiki/File:Kauklahti_railway_station_-_Kauklahden_asema_C_IMG_1229.JPG), [the glass over the ramp](https://commons.wikimedia.org/wiki/File:Klh_asema.jpg) | Both underpasses inside, stairs and lifts |
 | Koivukylä | March 2024: [entrance](https://commons.wikimedia.org/wiki/File:Entrance_to_Koivukyl%C3%A4_railway_station_on_a_cloudy_evening_in_March_2024.jpg), [platforms 3 and 4](https://commons.wikimedia.org/wiki/File:View_of_platforms_3_and_4_at_Koivukyl%C3%A4_railway_station_on_an_evening_in_March_2024.jpg). [From the street, 2022](https://commons.wikimedia.org/wiki/File:Koivukyl%C3%A4n_puistotie_%26_Koivukyl%C3%A4_railway_station_in_Vantaa%2C_Finland%2C_2022.jpg) | Enough for a passing train |
 | Rekola | [Underpass, April 2021](https://commons.wikimedia.org/wiki/File:Tunnel_of_Rekola_railway_station_in_Rekola%2C_Vantaa%2C_Finland%2C_2021_April.jpg) | A dated photo of the platform and roof |
 
@@ -310,7 +310,7 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 [`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and the solid houses that give way to them. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
 
-Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that three stairs start on the street or beside the platform, where only the ground carries you.
+Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 
 **These heights are estimates.** Check them first in the finished city:
 
@@ -326,10 +326,10 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 **Still missing from the plan**, because no source gives a position:
 
 - The ramps and stairs beside the underpass at Tuomarila. HSL's map shows them, and OpenStreetMap still has them as building sites.
-- The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
+- The road beside the cycle path under Hansatie at Kauklahti, the 50 steps from that path up to the square, and the path from the western underpass to the north-east. The game has the cycle path as a tunnel of its own.
+- The long roof that HSL's map draws on platforms 2 and 3 at Kauklahti. The photo from the air of 22 November 2026, four months after the map, shows none.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
 - The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
-- Walls, ceilings and lights at Kauklahti. It has only floors and the cut in the ground.
 - The ways past the temporary fences.
 - Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 
@@ -347,7 +347,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
-| `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp, blue frames over the tracks, a lit shop front. |
+| `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |
 
 A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
 
@@ -389,6 +389,21 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 - The mesh around the lower part of the towers is a dark pane.
 - The letters A to D: where they stand.
 
+[`kauklahti-plan.ts`](../src/stations/rail/kauklahti-plan.ts) has two underpasses, 435 m apart, each with its own frame. OpenStreetMap has the paths, stairs and glass roofs. Sheets 8 and 9 of the [design maps](#photos) show both lifts at Vantinportti, the western underpass (8 m wide) and its yard.
+
+The house at Vantinportti for platform 1 has three levels, and the map's step counts agree with the survey. From Hansatie (11.2 m) 19 steps go down to the path to platform 1 (8.25 m), and 36 more to the cycle path (2.5 m). The 35 steps from platforms 2 and 3 (7.75 m) end at the same height. That is 15 to 16 cm a step. An earlier plan had the first stair 2 m too high.
+
+The western underpass is 2.6 m high in the game. No photo shows it inside, so this rests on heights: the rails lie at 6.45 m, and the agency's [plan report](https://www.kauniainen.fi/wp-content/uploads/2021/05/Ratasuunnitelma_A3_Raportti1.pdf) (section 3.3, SHA-256 `b2d7b600a45bf622219b0f3df6be40eccaff0063f8677f9489a5a34a972023eb`) describes a flat slab under the tracks. The city's [terminal study](https://static.espoo.fi/cdn/ff/sA4hFGK2nxO3yXTUEinjFbkWNUVWp57-Mlua-TpQfw8/1681281506/public/2023-04/10%20Kauklahden%20joukkoliikenneterminaalin%20tilavaraussuunnitelma%202020%20saavutettava.pdf) (SHA-256 `790ac1b7c37fdd7b8aa5f444b2d3582f1b4dc89bab76d619d8661a04c41d1c23`) says that it lies below the flood level of 4.4 m and needs a pump. Both reports are evidence only, and nothing from them is in the game.
+
+These are estimates too:
+
+- The floor of the western underpass, 2.7 m. The height survey shows no way down there. The ramp then climbs 8.3 %.
+- The ramps from its ends up to Hansatie and to the path by the river, 7.4 % and 2 %.
+- The glass house over the foot of the ramp and the glass over the stairs, measured on the photo of 22 November 2026.
+- The houses at Vantinportti: glass on dark steel under a flat roof. The photos show them only small and from the air.
+- The cycle path under Hansatie climbs evenly to the street on the far side, 7.9 %.
+- The letters A to D: where they stand.
+
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 
 What gives each place its look, from the [photos](#photos):
@@ -405,7 +420,7 @@ What gives each place its look, from the [photos](#photos):
 | Koivuhovi | One wide roof like a shallow V, with a wooden ceiling, black round posts and glass along the edges. |
 | Tuomarila | One dark roof along the middle of the island, seen only from the air. |
 | Espoo | Grey hall with large windows across the tracks. No photo at eye level. |
-| Kauklahti | Light blue wooden station house from 1903 with white trim. Small shelters, no long roof. |
+| Kauklahti | Light blue wooden station house from 1903 with white trim. Ribbed glass over the ramp, its foot and the western stairs. Flat roofs on glass houses at Vantinportti. A red-framed shelter, no long roof. |
 
 All the new platforms from Kilo to Tuomarila share light paving, a white edge, a dark band, a yellow line and a grey guide strip.
 

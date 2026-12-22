@@ -166,10 +166,11 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       }
     }
     for(const shaft of station.shafts??[]){
-      const {id,at,upper,lower,sameSide,to}=shaft,pose=shaftPose(shaft),beside=level(decks,[at[0],at[1],upper??lower])
+      const {id,at,upper,lower,sameSide,middle,to}=shaft,pose=shaftPose(shaft),beside=level(decks,[at[0],at[1],upper??lower])
       const platform=upper===undefined||lower===undefined?level(decks,at):beside
       lifts.push({id,center:[at[0],at[1]],direction:[pose.tx,pose.tz],levels:[upper??platform,lower??platform],
-        destinations:[to[0],to[1]],...sameSide&&{sameSide}})
+        destinations:[to[0],to[1]],...sameSide&&{sameSide},
+        ...middle&&{intermediate:{y:middle.y,names:[to[0],to[1],middle.name]}}})
       m.axis(pose,0,(upper??platform)+2.7,0,2.6,.2,3,0x455158)
       if(lower!==undefined)cuts.push(cutAround(pose,0,0,2.2,2.6))
     }
@@ -196,7 +197,8 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     for(const {from,to,width,top} of station.covers??[]){
       const a=spot(from),b=spot(to),{pose,length}=wellPose({points:[a,b]})
-      rampRoof(pose,length,width,s=>lerp3(a,b,s/length)[1],top,m,glass)
+      const [low,high]=typeof top==='number'?[top,top]:top
+      rampRoof(pose,length,width,s=>lerp3(a,b,s/length)[1],s=>low+(high-low)*s/length,m,glass)
     }
     for(const {line:[a,b],towards,height} of station.fronts??[])shopFront([spot(a),spot(b)],towards,height,m)
     for(const {from,to,width,arch} of station.vaults??[])clocks.push(...stairVault({axis:[spot(from),spot(to)],width,arch},m,glass))
