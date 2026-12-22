@@ -4,6 +4,7 @@ import {Mesh,PlaneGeometry,type Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 // Along increases towards the airport on P. Across is positive on the I side.
 function frame(x:number,z:number,y:number,tx:number){
@@ -81,7 +82,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
         m.axis(p,edge,3.55,s+bay/2,.08,.2,bay,paint)
       }
       m.axis(p,r,1.05,s+bay/2,.09,2.1,bay,0x82999d)
-      m.axis(p,r-side*1.5,3.28,s+bay/2,.16,.07,2.6,0xfff5dc)
+      m.axis(p,r-side*1.5,3.28,s+bay/2,.16,.07,2.6,glowing)
       if(i%4===1){
         seat(p,r-side*.4,s+bay/2,side)
         sign(p,r-side*.14,2.44,s+bay/2,side,(side<0?'1   ':'2   ')+name)
@@ -117,7 +118,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
         for(let s=a;s<=b;s+=2.2)m.axis(p,side*15.65,h+1.5,s,.15,3,.14,steel)
       }
       m.axis(p,side*11.4,h+3.26,0,9,.31,5.1,0xb3b4ac)
-      for(const s of [-1.8,1.8])m.axis(p,side*11.4,h+3.06,s,8,.08,.15,0xfff0ce)
+      for(const s of [-1.8,1.8])m.axis(p,side*11.4,h+3.06,s,8,.08,.15,glowing)
       sign(p,side*15.8,h+2.64,0,-side,west?'1  P   Lentoasema':'2  I   Helsinki')
       if(!west){
         m.axis(p,8.04,h+1.44,-6,2.2,2.88,4.5,0x948a7b)
@@ -209,7 +210,7 @@ export function haaga(ids:Set<string>,m:Batch,root:Group){
         sign(p,r+side*1.68,2.25,middle,-side,'↓  Alikulku · Undergång')
         for(const [a,b] of [[-9,-1.45],[2,end<0?27.5:29]]){
           m.axis(p,(a+b)/2,-3.15,s+side*1.86,b-a,4.4,.15,0xbdb7a5)
-          m.axis(p,(a+b)/2,-1.18,s+side*1.35,b-a,.08,.13,0xfff4ce)
+          m.axis(p,(a+b)/2,-1.18,s+side*1.35,b-a,.08,.13,glowing)
         }
       }
     }

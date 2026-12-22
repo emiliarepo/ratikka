@@ -260,6 +260,10 @@ export class MetroJourney {
   rider?:Rider
   private transit?:{movement:Crossing;to:MetroRole|'aisle';foot?:MetroWalker}
   get crossing(){return this.transit?.movement}
+  /** The driver's eyes on their way to the seat. The controls already answer. */
+  settling?:{rider:Rider;movement:Crossing}
+  /** Reduced motion places the player at the end of a move at once. */
+  still=false
   private legacy?:{run:MetroRun;offset:number}
   stockFor(frame:MetroFrame):MetroStock{
     return this.legacy?.run===frame.run&&this.legacy.offset===frame.offset?'M300':frame.run.stock??'M300'
@@ -287,7 +291,7 @@ export class MetroJourney {
   leaveControl(){
     this.mode='walk'
     this.rate=1
-    this.rider=this.transit=this.train=this.turn=undefined
+    this.rider=this.transit=this.settling=this.train=this.turn=undefined
     this.velocity={x:0,z:0}
   }
   get walkVelocity(){return {...this.velocity}}
@@ -458,7 +462,7 @@ export class MetroJourney {
     this.dispatch=dispatch
     this.turn=turn?.duty
     this.rider=t?.rider?{...t.rider}:undefined
-    this.transit=undefined
+    this.transit=this.settling=undefined
     this.person=person
     if(save.mode==='walk'||!t||!run){
       this.train=undefined
@@ -562,7 +566,8 @@ export class MetroJourney {
       this.velocity={x:0,z:0}
       this.advanceTurn(this.train!.offset)
     }else this.opening=true
-    if(this.rider)this.transit={movement:this.saloon.reachControls(this.rider),to:'drive'}
+    if(this.rider)this.settling={rider:this.rider,movement:this.saloon.reachControls(this.rider)}
+    this.rider=undefined
     this.mode='drive'
     return true
   }
@@ -603,6 +608,7 @@ export class MetroJourney {
     this.rate=1
     this.rider??=this.saloon.leaveControls(bearing,pitch)
     const movement=this.saloon.stepOutside(this.rider,this.mode==='drive',landing.side,landing.out,landing.door)
+    this.settling=undefined
     this.transit={movement,to:'walk',foot:landing.foot}
     this.velocity={x:0,z:0}
     return true
@@ -812,7 +818,7 @@ export class MetroJourney {
     this.handle.power=0
     this.handle.brake=1
     if(!this.turn)this.dispatch.protect(this.route,f,this.clock+doorsOpenHold)
-    if(!crossing.movement.advance(dt))return
+    if(!crossing.movement.advance(this.still?Infinity:dt))return
     if(crossing.foot){
       const foot=crossing.foot
       Object.assign(this.person,foot,{bearing:foot.bearing+rider.bearing,pitch:rider.pitch})
@@ -842,6 +848,7 @@ export class MetroJourney {
         }
         continue
       }
+      if(this.settling?.movement.advance(this.still?Infinity:tick/rate))this.settling=undefined
       if(this.transit||this.turn){
         if(this.transit)this.stepCrossing(f,tick/rate,input)
         else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.floor)
