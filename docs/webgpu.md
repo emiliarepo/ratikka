@@ -167,6 +167,24 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 | Whole, night rain | 20.9 (18.6–22.3) | 18.1 (17.1–19.3) | 17.5 (16.5–17.9) |
 | Longest script in the first 40 frames, outside | 34 (30–49) | 37 (22–39) | 80 (36–85) |
 
+## Memory
+
+- Three keeps its record of a drawn shape, with all arrays, until the **material** goes. Our materials are shared, so every tile ever visited stayed in memory. `src/render/gpu/forget.ts` lets the record go with the shape and keeps the shader for the next tile.
+- `dispose` of a geometry destroys the buffers of all its attributes, also those that other geometries use. WebGL uploads them again, but a recording still points at the old ones: "used in submit while destroyed". Take shared attributes off first, as `drop` in `life/winter/banks.ts` does.
+- A picture of the scene has four samples of 12 bytes for each pixel. Give it its size when it is first drawn, as the mirror does, so that it costs nothing while its effect is off.
+- `qa.trip_memory` changes trips through the map as a phone and counts every byte on the graphics card. Use at least three rounds: the first fills caches, and the later ones must return to the same count. It does not count the canvas itself, which on `main` holds the four samples.
+
+After three rounds, at 420 × 746 on Light, in MB (graphics card / script arrays):
+
+| | WebGPU | `main` |
+| --- | --- | --- |
+| Walk, Korkeasaari | 172 / 367 | 148 / 349 |
+| Ride, Hakaniemi | 217 / 427 | 185 / 405 |
+| Ride, Kivistö | 191 / 364 | 168 / 345 |
+| Walk, Keilaniemi | 183 / 366 | 160 / 347 |
+
+17 to 19 MB of the difference on the card are the pictures that `main` keeps in its canvas. The rest are shapes near the stop, which WebGPU uploads before they come into view.
+
 ## What is left
 
 One package is left. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.

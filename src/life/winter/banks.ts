@@ -266,7 +266,12 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
   }
   function drop(key:string,cell:Cell){
     cell.mesh?.removeFromParent()
-    cell.mesh?.geometry.dispose()
+    const g=cell.mesh?.geometry
+    if(g){
+      // All banks share one shape. Disposing of it here would take it from the others too.
+      g.deleteAttribute('position').deleteAttribute('normal').setIndex(null)
+      g.dispose()
+    }
     cells.delete(key)
   }
   return {

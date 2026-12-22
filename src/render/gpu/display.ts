@@ -1,6 +1,7 @@
 import {Color,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
+import {forgetWithShape,type Records} from './forget.js'
 import {editionOf} from './nodes.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
@@ -76,7 +77,9 @@ export class Display extends WebGPURenderer {
   /** What the graphics driver has complained about, oldest first. */
   readonly faults:string[]=[]
   /** Called once when the graphics device is gone. It does not come back. */
-  lost:(()=>void)|undefined
+  lost:((why:string)=>void)|undefined
+  /** Told about each complaint of the graphics card. */
+  complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
   private gone=false
@@ -94,7 +97,9 @@ export class Display extends WebGPURenderer {
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
     const complain=this.onError,gone=this.onDeviceLost
     this.onError=fault=>{
-      this.faults.push(typeof fault==='string'?fault:JSON.stringify(fault))
+      const what=typeof fault==='string'?fault:JSON.stringify(fault)
+      this.faults.push(what)
+      this.complained?.(what)
       complain.call(this,fault)
     }
     this.onDeviceLost=info=>{
@@ -102,7 +107,7 @@ export class Display extends WebGPURenderer {
       this.gone=true
       const {lost}=this
       this.lost=undefined
-      lost?.()
+      lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given')
     }
   }
   /** `WebGPU` or `WebGL 2`, known once `init` is done. */
@@ -215,6 +220,7 @@ export class Display extends WebGPURenderer {
         return need
       }
     }
+    forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async(...args)=>{
       const own=this.target()
@@ -249,7 +255,7 @@ export class Display extends WebGPURenderer {
 
 /** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
  * everything anew in every frame. */
-export async function createDisplay(canvas:HTMLCanvasElement,lost?:()=>void){
+export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost']){
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()

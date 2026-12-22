@@ -328,10 +328,13 @@ export class Player{
     get('retry').addEventListener('click',()=>location.reload())
     // Three cannot move its renderer to a new device. Keep the journey and
     // let the player start the page again.
-    stage.display.lost=()=>{
+    let complaints=0
+    // A card that runs out of memory says so here, and can go on complaining in every frame.
+    stage.display.complained=what=>{if(++complaints<4)trace.step('graphics: '+what.slice(0,200))}
+    stage.display.lost=why=>{
       if(this.interrupted)return
       this.interrupted=true
-      trace.step('graphics context lost')
+      trace.step('graphics lost, '+why)
       if(coarse)graphics.ease()
       this.steady?.choose(picture())
       this.metro?.silence()
@@ -457,6 +460,7 @@ export class Player{
   menu(){
     this.loading=this.playing=false
     this.input.clear()
+    this.mapNote()
     this.pages.hide()
     get('menu').inert=false
     this.game.paused=this.motionPaused
@@ -474,6 +478,7 @@ export class Player{
   }
   play(keepWalking=false){
     if(!keepWalking)this.input.clear()
+    this.mapNote()
     hideMenu()
     this.pages.hide()
     this.game.paused=false
@@ -501,6 +506,7 @@ export class Player{
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
     if(mode)this.opened=mode
+    this.mapNote(type)
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -559,10 +565,15 @@ export class Player{
       this.input.clear()
       hideMenu()
       this.hud.refresh()
+      this.mapNote()
       this.pages.hide()
+      this.note('old trip closed',false)
       const prev=this.saved&&!('kind' in this.saved)?this.saved:null
       try{
-        if(this.hasMetro)await this.connectMetro()
+        if(this.hasMetro){
+          await this.connectMetro()
+          this.note('Metro at hand',false)
+        }
         if(this.subway&&!this.subway.cityJourney.loadStreet(options)){
           if(former!=='menu')await this.stage.prepare({mode:'menu'})
           this.menu()
@@ -755,6 +766,12 @@ export class Player{
     this.hud.refresh()
     this.save()
   }
+  /** The map and the trip under it are in memory together. */
+  private mapNote(next?:Page){
+    const {type}=this.pages
+    if(type!=='map'&&next==='map')this.note('map opened')
+    else if(type==='map'&&next!=='map')this.note('map closed',false)
+  }
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weigh=true){
     const {display,scene,city}=this.stage,size=display.domElement
@@ -908,9 +925,9 @@ async function boot(){
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
   let halted=false
-  const lost=()=>{
+  const lost=(why:string)=>{
     halted=true
-    trace.step('graphics lost while loading')
+    trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
     if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
     strain.fail()

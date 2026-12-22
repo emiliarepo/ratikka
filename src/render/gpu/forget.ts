@@ -1,0 +1,59 @@
+import type {BufferGeometry,Material} from 'three'
+
+/** Three's record of one drawn shape, as far as letting go of it needs. */
+interface Kept {
+  geometry:BufferGeometry;material:Material;_sourceMaterial:Material|null;_bindings:object[]|null
+  initialCacheKey:number;onGeometryDispose:()=>void;dispose():void
+}
+interface Counted {usedTimes:number}
+interface Pipeline extends Counted {vertexProgram:Counted;fragmentProgram:Counted}
+export interface Records {
+  _objects:{createRenderObject(...args:unknown[]):Kept}
+  _bindings:{get(of:object):{initialized?:boolean}}
+  _pipelines:{get(of:object):{pipeline?:Pipeline};delete(of:object):void}
+  _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void}
+}
+
+/** Three keeps a record of every shape it has drawn, with all its arrays, until its
+ * material goes. Ours are shared by the whole city, so each tile ever visited would
+ * stay in memory. Let go of the record with the shape, and tell `gone` first. */
+export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,gone:(record:object)=>void){
+  const {createRenderObject}=_objects,saved=new WeakMap<Material,Set<object>>()
+  /** The last shape of a kind would take its shader along, and the next tile would
+   * wait for a new one. Count the material as a user of it instead. */
+  function keepShader(record:Kept){
+    const {pipeline}=_pipelines.get(record),{nodeBuilderState}=_nodes.get(record)
+    if(!pipeline||!nodeBuilderState)return
+    const material=record._sourceMaterial??record.material
+    let own=saved.get(material)
+    if(!own)saved.set(material,own=new Set())
+    if(own.has(pipeline))return
+    own.add(pipeline)
+    const user={isRenderObject:true,initialCacheKey:record.initialCacheKey}
+    _pipelines.get(user).pipeline=pipeline
+    _nodes.get(user).nodeBuilderState=nodeBuilderState
+    for(const used of [pipeline,pipeline.vertexProgram,pipeline.fragmentProgram,nodeBuilderState])used.usedTimes++
+    const release=()=>{
+      material.removeEventListener('dispose',release)
+      saved.delete(material)
+      _pipelines.delete(user)
+      _nodes.delete(user)
+    }
+    material.addEventListener('dispose',release)
+  }
+  _objects.createRenderObject=(...args)=>{
+    const record=createRenderObject.apply(_objects,args)
+    // Three moves this listener along when a shape gets another geometry.
+    record.geometry.removeEventListener('dispose',record.onGeometryDispose)
+    record.onGeometryDispose=()=>{
+      gone(record)
+      keepShader(record)
+      // A shape that was made ready and never drawn is no user of its bindings yet. Three would
+      // count it off all the same, and destroy the lights and the camera that others still use.
+      if(!_bindings.get(record).initialized)record._bindings=[]
+      record.dispose()
+    }
+    record.geometry.addEventListener('dispose',record.onGeometryDispose)
+    return record
+  }
+}

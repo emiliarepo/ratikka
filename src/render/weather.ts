@@ -143,7 +143,7 @@ export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
-  const mirror=scenePicture(544,312,{depthTexture:new T.DepthTexture(544,312,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
+  const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
     grains:{value:noiseTexture()},
     ...skyUniforms()
@@ -170,13 +170,17 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
-  function sharpen(on:boolean){
-    mirror.setSize(on?1632:544,on?936:312)
+  let sharp=false
+  /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
+  function sharpen(on:boolean,reflections:boolean){
+    sharp=on
+    if(!reflections)mirror.setSize(1,1)
   }
   const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),clip=new T.Matrix4()
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
+    mirror.setSize(sharp?1632:544,sharp?936:312)
     copyEye(mirrorCamera,camera)
     const p=mirrorCamera.position
     p.y=.4-camera.position.y
