@@ -1,4 +1,4 @@
-import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace,type Texture} from 'three'
+import {CanvasTexture,type Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
 import {HAKANIEMI} from '../../metro/hakaniemi/access.js'
 import {platformStrip,exitBanks,exitBoard,fitText,stationName} from './wayfinding.js'
 import {drawnPicture} from '../../../render/drawn.js'

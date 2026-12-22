@@ -25,6 +25,7 @@ Pick the ported file closest to yours and copy its shape.
 | Swaying in the wind, moved in the vertex shader | [town/flora/blades.ts](../src/town/flora/blades.ts) |
 | Unlit, own colour | [town/buildings/stone/display.ts](../src/town/buildings/stone/display.ts), and [sky.ts](../src/render/sky.ts) for a former `ShaderMaterial` |
 | Lit, with its own paint and shine | [town/track/groove/index.ts](../src/town/track/groove/index.ts) |
+| A polished floor, wall or ceiling that mirrors lamps and signs | [stations/metro/koivusaari/gleam.ts](../src/stations/metro/koivusaari/gleam.ts), a finish for `polished` or `gleam` in [platforms/gleam.ts](../src/stations/parts/platforms/gleam.ts) |
 | A plain material of a landmark, with a pattern or a glow of its own | [town/landmarks/asema/light.ts](../src/town/landmarks/asema/light.ts) |
 | Changes the finished light, such as glass or a glowing saloon | [vehicles/artic/shader.ts](../src/vehicles/artic/shader.ts) |
 | One texture for each tile or vehicle | [town/buildings/shopfronts/index.ts](../src/town/buildings/shopfronts/index.ts) and [town/flora/shader.ts](../src/town/flora/shader.ts) |
@@ -123,6 +124,8 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Pictures of the city from another eye**
 
 - Draw them into a `scenePicture`. Three builds all shaders again for another format, sample count or kind of depth, or for other lights or another fog.
+- `tiltNear` cuts away what lies behind a mirror. It needs no `ClippingGroup`, so shapes keep their shaders. Hide the surface that shows the picture, as [platforms/reflection.ts](../src/stations/parts/platforms/reflection.ts) does. A target cannot be read while it is drawn.
+- Shaders also depend on the lights in the scene. A scene that `display.ahead` prepares for needs its lights in it at that moment, and not only while it is drawn.
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.
 - Depth with samples can only be read with `.load()`. `metresOf` gives the two numbers that turn it into metres.
 - Call `display.rebind()` after a resize of a target that `steady` materials read. To change what they show, copy into the same texture.
@@ -184,14 +187,6 @@ After three rounds, at 420 × 746 on Light, in MB (graphics card / script arrays
 | Walk, Keilaniemi | 183 / 366 | 160 / 347 |
 
 17 to 19 MB of the difference on the card are the pictures that `main` keeps in its canvas. The rest are shapes near the stop, which WebGPU uploads before they come into view.
-
-## What is left
-
-One package is left. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
-
-| | Package | Files in `src/` | Notes |
-| --- | --- | --- | --- |
-| 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `scene/metro-world.ts` ask for the reflection again. |
 
 ## What WebGPU makes possible
 

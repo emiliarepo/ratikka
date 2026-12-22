@@ -1,7 +1,7 @@
 import {storingPanels} from '../../../render/packed.js'
 import {panelSteps} from '../../../render/panels.js'
 import {complete,type Steps} from '../../../core/works.js'
-import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 

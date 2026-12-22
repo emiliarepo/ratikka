@@ -1,7 +1,7 @@
 import type {Texture} from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,atan,clamp,cos,dot,exp,float,length,max,min,mix,mod,normalize,pow,reflect,select,sign,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
-import {type Finish,type Sight,within} from '../../parts/platforms/gleam.js'
+import {abs,atan,clamp,cos,dot,exp,float,length,max,min,mix,mod,normalize,pow,reflect,select,sin,smoothstep,step,texture,vec2,vec3} from 'three/tsl'
+import {type Finish,type Sight} from '../../parts/platforms/gleam.js'
 import {gekkoCove} from './east-fit.js'
 import {westBank,westOffset,westToe} from './west-fit.js'
 

@@ -1,7 +1,7 @@
 import {Texture,type Group} from 'three'
 import {boardRow} from './boards.js'
 import type {eastPassage} from './public-plan.js'
-import {bankWidth,islandLift,islandLobby} from './layout.js'
+import {islandLobby} from './layout.js'
 import {paint,polished} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type stationFrame} from '../../parts/platforms/frame.js'
 import {concourseGleam,floorGleam,frontGleam,glossGleam,lampPitch,lampSpacing,lobbyGleam,paneGleam,passageGlass,shaftGleam} from './gleam.js'

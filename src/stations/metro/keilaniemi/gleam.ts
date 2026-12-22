@@ -53,7 +53,7 @@ function liftFronts({shaftS,hall,deck:deckY}:Landings,at:Node<'vec3'>,reflected:
   const up=reflected.y.mul(along)
   const centre=select(upper,float(streetLifts.centre),float(platformLifts.centre))
   const lateral=at.z.add(sideways.mul(along)).sub(centre)
-  return {deck,upper,along,up,lateral,centre,facing:smoothstep(2.24,2.29,abs(lateral)).oneMinus().mul(step(0,along))}
+  return {deck,along,up,lateral,centre,facing:smoothstep(2.24,2.29,abs(lateral)).oneMinus().mul(step(0,along))}
 }
 
 /** The place in the axes of the ticket hall, and the ray from the eye to it. Hall A counts across it the other way. */
@@ -144,7 +144,7 @@ function paved({place,map,plain}:Sight,eyeRay:Node<'vec3'>,grille:Texture,high:n
 export const hallStone=(map:Map,lifts:Landings):Finish=>sight=>{
   const {at,eyeRay}=placed(map),{grille,sign:side}=map,{hall,washPlane,directory}=lifts
   const {ray,grain,gloss,...stone}=paved(sight,eyeRay,grille,height)
-  const {deck,upper,along,up,lateral,centre,facing}=liftFronts(lifts,at,vec2(ray.x,1),ray.y)
+  const {deck,along,up,lateral,centre,facing}=liftFronts(lifts,at,vec2(ray.x,1),ray.y)
   let seen:Node<'vec3'>=stone.seen
   const strength=side>0?facing:within(deck.not().and(at.x.greaterThan(corner)).and(along.greaterThan(0)),facing,strength=>{
     const crossing=at.z.add(ray.y.mul(float(corner).sub(at.x)).div(ray.x))

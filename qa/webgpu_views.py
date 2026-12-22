@@ -158,6 +158,8 @@ TAKE = """async ([v,quality,lights])=>{
   const built=()=>(s.display.info.programs?.length??s.display.info.memory.programs)
   let early=0
   for(let i=0;i<40;i++){if(i===20)early=built();v.hall?a.subway.frame(performance.now(),i<20?1/30:0,{}):s.frame(i<20?1/30:0,{});await new Promise(requestAnimationFrame)}
+  // Shapes in view may still wait for their shaders.
+  for(const t=performance.now();v.hall&&performance.now()<t+(s.hold?.busy?9000:2000);){a.subway.frame(performance.now(),0,{});await new Promise(requestAnimationFrame)}
   if(v.hall)a.subway.frame(performance.now(),0,{})
   else s.frame(0,{})
   const {info}=s.display,pixels=s.display.domElement.toDataURL('image/png').split(',')[1]

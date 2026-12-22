@@ -162,7 +162,7 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
   length:number,sign:number){
   const label=typeof document==='undefined'?undefined:paint(1536,160,landingBoard)
   const ceiling=new Batch(([s,h,w])=>at(s,w,h),label,undefined,([s,,w])=>[s,w])
-  const {throat,wing,apronCentre,apronHalf,redEnd}=bank
+  const {throat,wing,apronCentre,apronHalf}=bank
   const l=apronCentre-apronHalf,r=apronCentre+apronHalf,h=3.546
   ceiling.quad([0,h,l],[throat,h,l],[throat,h,r],[0,h,r],0xffffff)
   ceiling.quad([throat,h,l-wing],[length,h,l-wing],[length,h,r+wing],[throat,h,r+wing],0xffffff)
