@@ -36,10 +36,13 @@ test('coarse tiles reconstruct smooth edges from four neighbouring ground cells'
   assert.match(branch,/if\(allNatural\)/)
 })
 
-test('detailed RC_EDGES chord edges apply screen-space fwidth anti-aliasing',()=>{
+test('detailed RC_EDGES chord edges measure a pixel along one chord, never across cells',()=>{
   const edges=readFileSync(join(root,'src/town/ground/edges/index.ts'),'utf8')
   assert.match(edges,/float rcChordDist\(vec4 t, vec2 f\)/)
-  assert.match(edges,/float aa = max\(fwidth\(cd\)/)
+  assert.match(edges,/float aa = max\(abs\(rcChordDist\(t,f\+dx\)-cd\)\+abs\(rcChordDist\(t,f\+dy\)-cd\), \.004\)/)
+  assert.doesNotMatch(edges,/fwidth\(cd\)/)
+  // Derivatives are undefined after the early return, so they come first.
+  assert.ok(edges.indexOf('dFdx(groundUV)')<edges.indexOf('vec2 grid = groundUV+.5'))
 })
 
 test('far terrain preserves shared strip edges and the last partial row after eviction',async()=>{
