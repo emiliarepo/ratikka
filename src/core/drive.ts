@@ -22,6 +22,9 @@ export class FixedClock{
   }
 }
 
+/** Seconds one press of the sander keeps the rails dry under the wheels. */
+export const SANDING=8
+
 /** Rail steel-on-steel adhesion multiplier for Helsinki seasons and weather.
  *  1.0 in dry summer/spring; lower in rain, autumn wet leaves (lehtikeli), and snow. */
 export function railAdhesion(season?: string, weather?: string): number {
@@ -72,6 +75,8 @@ export class Cab implements CabState {
   holding: boolean
   adhesion: number
   slip: number
+  /** Seconds of sand left under the wheels. */
+  sand: number
   // A fresh cab has no own flip property until a turn or restore supplies it.
   declare flip?: boolean
 
@@ -98,6 +103,7 @@ export class Cab implements CabState {
     this.holding=true
     this.adhesion=1
     this.slip=0
+    this.sand=0
     Object.assign(this,initial)
   }
   dockingStop(){
@@ -127,6 +133,12 @@ export class Cab implements CabState {
     this.holding=true
     return true
   }
+  /** Drop sand in front of the wheels. Dry rails and a standing tram need none. */
+  dropSand(){
+    if(this.adhesion>=.99||Math.abs(this.speed)<.3||this.sand>SANDING-1)return false
+    this.sand=SANDING
+    return true
+  }
   step(dt:number,input:DriveInput={}){
     const motion=passengerDoorFrame(this.doors,this.open,this.interlock,dt,tramDoors)
     this.doors=motion.doors
@@ -134,7 +146,8 @@ export class Cab implements CabState {
     const {locked}=motion
     const ground=this.route.pose(this.s)
     const dir=this.direction,v=this.speed*dir
-    const grip=clamp(this.adhesion,.55,1)
+    const grip=this.sand>0?1:clamp(this.adhesion,.55,1)
+    this.sand=Math.max(0,this.sand-dt)
     const {emergency,brake,traction}=driverDemand(input,locked)
     this.emergency=emergency
     this.brake=brake
