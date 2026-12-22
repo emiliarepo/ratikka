@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RATIKKA · Helsinki’s trams, Metro and trains in your browser</title>
+  <script>
+    // Home screen icons and links with settings were made for the game, which used to be here.
+    (()=>{
+      const query=new URLSearchParams(location.search)
+      if(navigator.standalone||matchMedia('(display-mode:standalone)').matches||query.has('qa')||query.has('depth'))
+        location.replace('/play/'+location.search+location.hash)
+      let chosen
+      try{chosen=localStorage.getItem('ratikka.language')}catch{}
+      document.documentElement.lang=chosen==='fi'||chosen==='en'?chosen:/^fi\b/i.test(navigator.language)?'fi':'en'
+    })()
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102e32">
+  <meta name="description" content="Drive Helsinki’s trams, Metro and airport trains in your browser, ride along, or get off and walk. It’s free.">
+  <link rel="canonical" href="https://ratikka.emiliarepo.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RATIKKA">
+  <meta property="og:url" content="https://ratikka.emiliarepo.dev/">
+  <meta property="og:title" content="RATIKKA · Helsinki’s trams, Metro and trains in your browser">
+  <meta property="og:description" content="Drive Helsinki’s trams, Metro and airport trains in your browser, ride along, or get off and walk. It’s free.">
+  <meta property="og:image" content="https://ratikka.emiliarepo.dev/identity/ratikka-helsinki.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RATIKKA · Helsinki’s trams, Metro and trains in your browser">
+  <meta name="twitter:description" content="Drive Helsinki’s trams, Metro and airport trains in your browser, ride along, or get off and walk. It’s free.">
+  <meta name="twitter:image" content="https://ratikka.emiliarepo.dev/identity/ratikka-helsinki.png">
+  <meta name="twitter:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
+  <link rel="icon" href="/identity/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/identity/apple-touch-icon.png">
+  <link rel="preload" href="/identity/fonts/Manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/identity/fonts/Finlandica.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/landing/map.json" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/landing/style.css">
+  <noscript><link rel="stylesheet" href="/landing/plain.css"></noscript>
+</head>
+<body>
+  <canvas id="map" aria-hidden="true"></canvas>
+  <img class="shot" data-src="/landing/snow.webp" style="object-position:12% 50%" alt="">
+  <img class="shot" data-src="/landing/bridge.webp" style="object-position:88% 50%" alt="">
+  <img class="shot" data-src="/landing/cab.webp" style="object-position:46% 50%" alt="">
+  <img class="shot" data-src="/landing/rain.webp" style="object-position:84% 50%" alt="">
+  <img class="shot" data-src="/landing/train.webp" style="object-position:12% 50%" alt="">
+  <img class="shot" data-src="/landing/curling.webp" style="object-position:62% 50%" alt="">
+  <div id="dim"></div>
+  <header>
+    <div id="sign"><b id="sign-line" class="blind"></b><p><small id="sign-kind" class="blind"></small><span id="sign-name" class="blind"></span></p></div>
+    <div class="lang"><button value="fi" lang="fi" aria-label="Suomeksi">FI</button><button value="en" lang="en" aria-label="In English">EN</button></div>
+    <a class="play" href="/play/"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M0 0 16 9 0 18Z"/></svg><span lang="en">Play</span><span lang="fi">Pelaa</span></a>
+  </header>
+  <main>
+    <section class="say" id="hero">
+      <img src="/identity/ratikka-dark.svg" alt="RATIKKA" width="440" height="105">
+      <h1><span lang="en">Helsinki’s trams, Metro and airport trains in your browser</span><span lang="fi">Helsingin ratikat, metro ja lentoaseman junat selaimessa</span></h1>
+      <p><span lang="en">Drive them, ride along, or get off and walk. It’s free.</span><span lang="fi">Aja itse, istu kyytiin tai jää pois ja kävele. Peli on ilmainen.</span></p>
+      <div class="acts">
+        <a class="play" href="/play/"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M0 0 16 9 0 18Z"/></svg><span lang="en">Play</span><span lang="fi">Pelaa</span></a>
+        <button class="next"><span lang="en">Take a trip ↓</span><span lang="fi">Lähde matkalle ↓</span></button>
+      </div>
+      <button class="film" data-film><img src="/landing/trailer-small.webp" alt="" width="104" height="58"><span><b><span lang="en">Watch the trailer</span><span lang="fi">Katso traileri</span></b><small><span lang="en">A minute and a half</span><span lang="fi">Puolitoista minuuttia</span></small></span></button>
+    </section>
+    <section class="say">
+      <h2>Laajasalo</h2>
+      <p><span lang="en">Lines 1 to 13 and 15 all run. Pick a stop and drive, or take a seat. In winter the rails are slippery. Press E for sand.</span><span lang="fi">Kaikki linjat 1–13 ja 15 ajavat. Valitse pysäkki ja aja, tai istu kyytiin. Talvella kiskot ovat liukkaat. E antaa hiekkaa.</span></p>
+      <button class="next"><span lang="en">Next: Kruunuvuorensilta →</span><span lang="fi">Seuraavaksi: Kruunuvuorensilta →</span></button>
+    </section>
+    <section class="say">
+      <h2>Kruunuvuorensilta</h2>
+      <p><span lang="en">The time, season and weather are the same as in Helsinki right now. If it’s dark and wet there, pick a summer evening instead.</span><span lang="fi">Kello, vuodenaika ja sää ovat samat kuin Helsingissä juuri nyt. Jos siellä on pimeää ja märkää, valitse kesäilta.</span></p>
+      <button class="next"><span lang="en">Next: Aleksanterinkatu →</span><span lang="fi">Seuraavaksi: Aleksanterinkatu →</span></button>
+    </section>
+    <section class="say">
+      <h2>Aleksanterinkatu</h2>
+      <p><span lang="en">W to go, S to brake, B for the bell. You get a score for keeping time and not throwing people around. Touch screens and gamepads work too.</span><span lang="fi">W kiihdyttää, S jarruttaa, B soittaa kelloa. Saat pisteet aikataulusta ja siitä, pysyivätkö matkustajat pystyssä. Kosketusnäyttö ja peliohjain käyvät myös.</span></p>
+      <button class="next"><span lang="en">Next: Lasipalatsi →</span><span lang="fi">Seuraavaksi: Lasipalatsi →</span></button>
+    </section>
+    <section class="say">
+      <h2>Lasipalatsi</h2>
+      <p><span lang="en">Get off at any stop, walk around, and take whatever comes next.</span><span lang="fi">Jää pois millä tahansa pysäkillä, kävele ympäriinsä ja nouse siihen, mikä seuraavaksi tulee.</span></p>
+      <button class="next"><span lang="en">Next: Helsinki Central, via the airport →</span><span lang="fi">Seuraavaksi: Helsingin rautatieasema, lentoaseman kautta →</span></button>
+    </section>
+    <section class="say">
+      <h2><span lang="en">Helsinki Central</span><span lang="fi">Helsingin rautatieasema</span></h2>
+      <p><span lang="en">The I and P trains go round by the airport and come back. When the game follows today’s Helsinki, they are late when the real ones are late.</span><span lang="fi">I- ja P-junat kiertävät lentoaseman kautta takaisin. Kun peli seuraa tämän päivän Helsinkiä, ne ovat myöhässä silloin kun oikeatkin.</span></p>
+      <button class="next"><span lang="en">Next: Urheilupuisto →</span><span lang="fi">Seuraavaksi: Urheilupuisto →</span></button>
+    </section>
+    <section class="say">
+      <h2>Urheilupuisto</h2>
+      <p><span lang="en">Two ticket inspectors sometimes get on. Tickets are free: press L. Without one on the Metro, they get out their brooms and curl you along the platform.</span><span lang="fi">Kyytiin nousee joskus kaksi lipuntarkastajaa. Lippu on ilmainen: paina L. Ilman sitä he ottavat metrossa harjat esiin ja curlaavat sinut laituria pitkin.</span></p>
+      <button class="next"><span lang="en">To the last stop →</span><span lang="fi">Pääteasemalle →</span></button>
+    </section>
+    <section class="say" id="end">
+      <h2><span lang="en">Last stop</span><span lang="fi">Pääteasema</span></h2>
+      <a class="play" href="/play/"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M0 0 16 9 0 18Z"/></svg><span lang="en">Play</span><span lang="fi">Pelaa</span></a>
+      <ul>
+        <li><button data-film><span lang="en">Trailer</span><span lang="fi">Traileri</span><i>1:30</i></button></li>
+        <li><a href="/news.html"><span lang="en">What’s new</span><span lang="fi">Uutta pelissä</span><i id="version"></i></a></li>
+        <li><a href="https://github.com/emiliarepo/ratikka/releases/latest"><span lang="en">Play offline</span><span lang="fi">Pelaa ilman nettiä</span><i>Mac, Windows, Linux</i></a></li>
+        <li><a href="/data.html"><span lang="en">Where the map comes from</span><span lang="fi">Mistä kartta on peräisin</span><i><span lang="en">Open data and credits</span><span lang="fi">Avoin data ja tekijät</span></i></a></li>
+        <li><a href="https://github.com/emiliarepo/ratikka"><span lang="en">Source code</span><span lang="fi">Lähdekoodi</span><i>GitHub</i></a></li>
+      </ul>
+      <small><span lang="en">An independent game, not made by the city or its transport companies.</span><span lang="fi">Riippumaton peli, ei kaupungin eikä liikenneyhtiöiden tekemä.</span></small>
+    </section>
+  </main>
+  <nav id="line"></nav>
+  <a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+  <div id="road"></div>
+  <dialog id="film" aria-labelledby="film-name">
+    <video id="film-video" controls playsinline preload="none" poster="/landing/trailer.webp"></video>
+    <form method="dialog"><span id="film-name"><span lang="en">Trailer</span><span lang="fi">Traileri</span></span><button><span lang="en">Close</span><span lang="fi">Sulje</span></button></form>
+  </dialog>
+  <script type="module" src="/landing/index.js"></script>
+</body>
+</html>

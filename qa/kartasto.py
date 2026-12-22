@@ -9,7 +9,7 @@ def run(browser, url, touch):
     errors, fallback = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: fallback.append(r.url) if r.url.endswith('map.webp') else None)
-    html = (ROOT/'web/index.html').read_text().replace('<script type="module" src="./main.js"></script>', '')
+    html = (ROOT/'web/index.html').read_text().replace('<script type="module" src="../main.js"></script>', '')
     page.route(url+'/', lambda r: r.fulfill(content_type='text/html', body=html))
     page.goto(url+'/')
     page.evaluate("""async () => {

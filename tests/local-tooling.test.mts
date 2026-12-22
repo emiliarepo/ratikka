@@ -29,6 +29,8 @@ test('the local CLI serves files, HEAD and missing requests from the chosen root
   await writeFile(join(root,'index.html'),'<title>fixture</title>')
   await writeFile(join(root,'route.json'),'{"name":"12"}')
   await mkdir(join(root,'empty'))
+  await mkdir(join(root,'landing'))
+  await writeFile(join(root,'landing','index.html'),'<title>front page</title>')
   const port=await availablePort()
   const child=spawn(process.execPath,[script('local'),String(port),root],{stdio:['ignore','pipe','inherit']})
   const lines=createInterface({input:child.stdout})
@@ -49,6 +51,9 @@ test('the local CLI serves files, HEAD and missing requests from the chosen root
   assert.equal(await page.text(),'<title>fixture</title>')
   assert.equal(page.headers.get('content-type'),'text/html; charset=utf-8')
   assert.equal(page.headers.get('cache-control'),'no-store')
+
+  assert.equal(await (await fetch(base+'/play/?qa')).text(),'<title>fixture</title>','the game answers at its published address too')
+  assert.equal(await (await fetch(base+'/landing/')).text(),'<title>front page</title>')
 
   const head=await fetch(base+'/route.json',{method:'HEAD'})
   assert.equal(head.status,200)

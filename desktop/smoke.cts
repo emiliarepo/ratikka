@@ -64,7 +64,7 @@ async function run() {
   }
   assert.deepEqual(errors, [])
 
-  await js('void window.open("./data.html")')
+  await js('void window.open("../data.html")')
   const credits = BrowserWindow.getAllWindows().find(other => other !== win)
   assert(credits)
   await delay(1500)
@@ -74,7 +74,7 @@ async function run() {
     assert(await js(`fetch('${url}').then(r=>!r.ok,()=>true)`), url)
   await js('window.open("https://example.invalid/"); location.href="https://example.invalid/"')
   await delay(200)
-  assert.equal(wc.getURL(), 'ratikka://app/index.html?qa')
+  assert.equal(wc.getURL(), 'ratikka://app/play/index.html?qa')
   assert.equal(BrowserWindow.getAllWindows().length, 1)
 }
 run().then(() => {console.log('Desktop smoke passed'); app.exit(0)}, error => {console.error(error); app.exit(1)})
