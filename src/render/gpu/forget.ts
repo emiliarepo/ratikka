@@ -9,6 +9,7 @@ interface Counted {usedTimes:number}
 interface Pipeline extends Counted {vertexProgram:Counted;fragmentProgram:Counted}
 export interface Records {
   _objects:{createRenderObject(...args:unknown[]):Kept}
+  _bindings:{get(of:object):{initialized?:boolean}}
   _pipelines:{get(of:object):{pipeline?:Pipeline};delete(of:object):void}
   _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void}
 }
@@ -16,7 +17,7 @@ export interface Records {
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
  * material goes. Ours are shared by the whole city, so each tile ever visited would
  * stay in memory. Let go of the record with the shape, and tell `gone` first. */
-export function forgetWithShape({_objects,_pipelines,_nodes}:Records,gone:(record:object)=>void){
+export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,gone:(record:object)=>void){
   const {createRenderObject}=_objects,saved=new WeakMap<Material,Set<object>>()
   /** The last shape of a kind would take its shader along, and the next tile would
    * wait for a new one. Count the material as a user of it instead. */
@@ -47,8 +48,9 @@ export function forgetWithShape({_objects,_pipelines,_nodes}:Records,gone:(recor
     record.onGeometryDispose=()=>{
       gone(record)
       keepShader(record)
-      // Three would build the shader of a shape it never drew, only to clean up after it.
-      if(!_nodes.get(record).nodeBuilderState)record._bindings??=[]
+      // A shape that was made ready and never drawn is no user of its bindings yet. Three would
+      // count it off all the same, and destroy the lights and the camera that others still use.
+      if(!_bindings.get(record).initialized)record._bindings=[]
       record.dispose()
     }
     record.geometry.addEventListener('dispose',record.onGeometryDispose)
