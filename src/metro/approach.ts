@@ -12,8 +12,8 @@ const LOW=5,HIGH=9,REACH=245
 /** Prepares the stations ahead: builds deferred rooms in slices, and warms the parts that always exist. */
 export function createApproach(display:WebGLRenderer,scene:Scene,layer:Object3D,
                                roots:readonly (Object3D|undefined)[],stops:readonly Stop[]){
-  const primer=createPrimer(display,scene,layer,paintShape)
-  const always=roots.filter(o=>o!==undefined),done=new Set<string>()
+  const always=roots.filter(o=>o!==undefined),primer=createPrimer(display,scene,layer,paintShape,new Set(always))
+  const done=new Set<string>()
   const jobs=new Map<string,ReturnType<typeof works.add>>()
   works.prepare=primer.prepare
   const places=stops.map(({id,platform})=>({id,centre:[0,1,2].map(i=>platform.reduce((sum,p)=>sum+p[i],0)/platform.length)}))

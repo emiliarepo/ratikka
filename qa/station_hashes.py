@@ -110,7 +110,12 @@ def hashes(stage, web, sliced=False):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 480, 'height': 320})
         page.set_default_timeout(240000)
-        page.add_init_script('Math.random=()=>.4242')
+        # The graphics chip rounds a painted sign differently from one run to the next. The CPU does not.
+        page.add_init_script('''Math.random=()=>.4242
+          const own=HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext=function(kind,options){
+            return own.call(this,kind,kind==='2d'?{...options,willReadFrequently:true}:options)
+          }''')
         expose_player(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')

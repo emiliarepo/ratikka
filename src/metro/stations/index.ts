@@ -692,7 +692,7 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
       host.add(live.group)
       entry.fixtures??=fixtures
       return live
-    },builder)
+    },builder,()=>{host.visible=false})
     const entry:DeferredPlatform={ensure(){
       if(!entry.fixtures)room.finish()
       return entry.fixtures??[]

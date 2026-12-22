@@ -1,4 +1,4 @@
-import {storeStationPanels} from '../../view/packed.js'
+import {storingPanels} from '../../view/packed.js'
 import {panelSteps} from '../../view/panels.js'
 import {complete,type Steps} from '../../view/works.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
@@ -214,7 +214,9 @@ export class Batch {
     const count=this.quads
     const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
     const i=count*4>65535?new Uint32Array(count*6):new Uint16Array(count*6)
+    yield
     for(let j=0,n=0;j<i.length;j+=6,n+=4){
+      if(j%60000===59994)yield
       i[j]=i[j+3]=n
       i[j+1]=n+1
       i[j+2]=i[j+4]=n+2
@@ -232,13 +234,15 @@ export class Batch {
         const at=this.world(from)
         position[j]=at[0];position[j+1]=at[1];position[j+2]=at[2]
       }
+      yield
       geometry.setAttribute('position',new BufferAttribute(position,3))
       geometry.setAttribute('color',new Float32BufferAttribute(c,3))
       geometry.setIndex(new BufferAttribute(i,1))
     }
     yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
-    if(touch?.matches)storeStationPanels(geometry)
+    yield
+    if(touch?.matches)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
@@ -246,6 +250,7 @@ export class Batch {
     const mesh=new Mesh(geometry,material)
     bindArtwork(mesh,this.map,reflection)
     group.add(mesh)
+    yield
     return ()=>{geometry.dispose();material.dispose()}
   }
 }

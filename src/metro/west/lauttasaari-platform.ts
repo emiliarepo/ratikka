@@ -1,6 +1,6 @@
 import {M300_DOORS} from '../m300/geometry.js'
 import {Batch,type Point} from '../stations/frame.js'
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import {islandDirectory} from '../stations/information.js'
 import type {PlatformInterior} from '../stations/interior.js'
 import {iceField} from './platform.js'
@@ -19,10 +19,11 @@ export function grille(){
 }
 
 function* paving({frame:{world,length,half},dots,group}:PlatformInterior){
-  const map=paint(512,512,c=>{
+  const map=batchArtwork(512,512,function*(c){
     c.fillStyle='#faf9f7';c.fillRect(0,0,512,512)
     let seed=162
     for(let i=0;i<54000;i++){
+      if(i%4000===0)yield
       seed=Math.imul(seed,1664525)+1013904223>>>0
       c.fillStyle=i%8?'#76646320':'#483f4245'
       c.fillRect(seed%512,(seed>>>16)%512,1.3,1.4)

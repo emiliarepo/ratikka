@@ -450,7 +450,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }
 
-type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:LiveStation,job?:ReturnType<typeof works.add>}
+type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:LiveStation,ready?:boolean,job?:ReturnType<typeof works.add>}
 type LiveStation=ReturnType<typeof buildStation> extends Steps<infer T>?T:never
 
 function stationSites(data:RataData,central:boolean){
@@ -596,12 +596,14 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     site.job=undefined
     site.live?.dispose()
     site.live=undefined
+    site.ready=false
   }
   /** Build the station a little at a time, before it is asked for or seen. */
   function*raise(site:Site):Steps{
-    const live=site.live=yield* buildStation(site.data,mat,sky)
+    const live=site.live??=yield* buildStation(site.data,mat,sky)
     yield
     if(works.prepare)yield* works.prepare(live.root)
+    site.ready=true
     site.job=undefined
   }
   /** All of it now, or the rest of it when it is under way. */
@@ -646,13 +648,17 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
       if(stream&&d>1000&&site.live)releaseStation(site)
-      if(d<740||!stream)show(site)
-      else if(d<AHEAD&&!site.live){
+      // Without a Metro nobody runs the jobs.
+      const sliced=stream&&!!works.prepare
+      if(sliced&&d<AHEAD&&!site.ready){
         site.job??=works.add(()=>raise(site))
-        site.job.left=works.secondsTo(d-740+NEED)
+        site.job.left=works.secondsTo(d)
       }
+      // Far away it may still wait for its shaders. Up close it may not.
+      const shown=site.ready||!sliced||d<NEED
+      if(d<(sliced?740:832)&&shown)show(site)
       if(site.live){
-        site.live.root.visible=d<740
+        site.live.root.visible=d<740&&shown
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
       }
     }
