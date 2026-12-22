@@ -47,6 +47,15 @@ def test_regional_package(regional):
         verify(regional, producer='a' * 64)
 
 
+def test_a_wider_city_passes_and_a_smaller_one_does_not(regional):
+    meta = v2.strict(regional['city.json'])
+    wider = {**meta, 'cells': [*meta['cells'], '-111_-8', '37_-102']}
+    more = {f'tiles/{k}.rc': b'tile' for k in ('-111_-8', '37_-102')}
+    assert len(verify({**regional, **more, 'city.json': v2.canonical(wider)})) == 18300
+    with pytest.raises(ValueError, match='Invalid regional cells'):
+        v3.names({**meta, 'cells': meta['cells'][:-1]})
+
+
 def test_the_small_map_file_is_optional(regional):
     meta = v2.strict(regional['city.json'])
     meta['extras'] = [*meta['extras'], 'minimap.rc']

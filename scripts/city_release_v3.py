@@ -18,6 +18,7 @@ ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
 # Cities before the minimap have no file for it, and the client then reads the large map.
 OPTIONAL = {'minimap.rc'}
+CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
 CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
 
@@ -35,7 +36,7 @@ def reviewed(revision):
 
 def names(meta):
     cells = meta['cells']
-    v2.require(len(cells) == len(set(cells)) == 18298 and all(v2.CELL.fullmatch(k) for k in cells),
+    v2.require(len(cells) == len(set(cells)) >= CELLS and all(v2.CELL.fullmatch(k) for k in cells),
                'Invalid regional cells')
     return (set(v2.BASE) | EXTRAS | (OPTIONAL & set(meta['extras'])) | {'service.rc'} | set(SUPPLEMENTS) |
             {'trunk/' + n for n in ARCHIVE} | {f'tiles/{k}.rc' for k in cells})
