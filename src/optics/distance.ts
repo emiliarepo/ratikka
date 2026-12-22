@@ -89,9 +89,14 @@ export function createDistantSun(renderer:T.WebGLRenderer,sky:Sky,city:CasterCit
     }
     return ready?strength:0
   }
+  function release(){
+    shadow.map?.dispose()
+    shadow.map=null
+    ready=due=false
+  }
   function dispose(){
     map.render=render
     light.dispose()
   }
-  return {update,dispose,matrix,get map(){return ready?shadow.map?.depthTexture??null:null}}
+  return {update,release,dispose,matrix,get map(){return ready?shadow.map?.depthTexture??null:null}}
 }

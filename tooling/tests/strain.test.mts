@@ -27,15 +27,21 @@ test('only a session that ends in the foreground without goodbye counts as a cra
   assert.equal(none.crashes,0)
 })
 
-test('relief changes what is drawn, not what the player chose',()=>{
-  const settings={quality:2,shadows:true,volume:1},graphics=relievable(settings,{quality:0,shadows:false})
-  assert.equal(graphics.view.quality,2)
+test('relief changes what is drawn, not what the player chose, one step at a time',()=>{
+  const settings={quality:2,shadows:true,volume:1}
+  const graphics=relievable(settings,[s=>({quality:s.quality-1}),()=>({quality:0,shadows:false})])
+  const seen=()=>[graphics.view.quality,graphics.view.shadows,graphics.view.volume]
+  graphics.ease(0)
+  assert.equal(graphics.eased,false)
+  assert.deepEqual(seen(),[2,true,1])
   graphics.ease()
-  assert.deepEqual([graphics.view.quality,graphics.view.shadows,graphics.view.volume],[0,false,1])
+  assert.deepEqual(seen(),[1,true,1])
+  graphics.ease(5)
+  assert.deepEqual(seen(),[0,false,1])
   assert.equal(settings.quality,2)
   settings.quality=1
   graphics.choose('quality')
-  assert.deepEqual([graphics.view.quality,graphics.view.shadows],[1,false])
+  assert.deepEqual(seen(),[1,false,1])
 })
 
 test('one bad frame is forgiven and a broken game is not',()=>{
