@@ -37,7 +37,7 @@ There are two simulations. `core/session.ts` runs trams and commuter trains, plu
 | Boarding and alighting | `Session.board`, `alight`, `boardable` | `MetroJourney.board`, `alight`, `boarding` | `walkingThroughDoor` | Metro checks clear width at the platform edge. |
 | Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `interior/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
 | Timetable and dispatch | `core/service.ts`, `duties.ts`, `separation.ts` | `metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
-| Cameras | `view/lens.ts`, `view/passenger.ts` | `metro/camera.ts` | `view/bob.ts` | Cab geometry. |
+| Cameras | `view/lens.ts`, `view/passenger.ts`, `view/clearance.ts` | `metro/camera.ts` | `view/bob.ts` | Cab geometry. |
 | Sound | `audio/index.ts` | `metro/sound/` | `audio/speech.ts` | Motor and door recordings, tunnel acoustics. |
 | Displays | `lahijuna/passenger-displays.ts`, vehicle modules | `metro/displays/` | Clock formatting | Screen artwork. |
 | Passengers | `view/passenger.ts`, `matkustajat/`, `walkers/` | `metro/passengers/`, `metro/crowd/` | `life/` figures | Standing room and platform layout. |

@@ -4,6 +4,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {cityResponse} from '../web/core/files.js'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {assertAtlas,coverage,streamAtlas} from '../web/kartta/atlas.js'
+import {drawnLines} from '../web/kartta/network.js'
+import {lineRows} from '../web/linjat/model.js'
 import {networkFrom,checkRoutes} from '../web/kartta/data.js'
 import {catalogue,rideOptions,search,vehicles} from '../web/finder/model.js'
 import {routesFrom} from '../web/core/route.js'
@@ -127,6 +129,9 @@ if(['kartta','network','paths'].every(name=>existsSync(new URL(name+'.rc',city))
     const routes=dutyRoutes(routesFrom(paths),paths.turns)
     checkRoutes(routes)
     for(const [key,r] of Object.entries(routes))assert.equal(network.routes[key].line,r.line)
+    const offered=lineRows(catalogue({network,routes,meta:{cells:[]}}),null),drawn=drawnLines(offered,network,[])
+    assert.deepEqual(drawn.map(d=>d.key),offered.map(d=>d.key))
+    for(const [key,r] of Object.entries(routes))assert.ok(drawn.some(d=>d.line===r.line),key)
     const [route]=Object.values(routes)
     route.stops[0].x=NaN
     assert.throws(()=>checkRoutes(routes),/stop/)

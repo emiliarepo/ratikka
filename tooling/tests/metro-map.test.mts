@@ -17,7 +17,7 @@ test('entrance identity survives repeated letters, omitted tiles and future stat
     stops:stations.map(({id},i)=>({station:id,s:i+1,side:'left',code:id,stopId:id}))
   }]}
   const points=stations.map(({id,fi},i)=>({station:id,entrance:fi,label:'A',x:i+.5,y:0,z:0,bearing:1,key:'12-0'}))
-  const {entrances,path}=metroLayer(data,[...points,{...points[0],station:'1'}],x=>x!==1.5)
+  const {entrances,paths:[path]}=metroLayer(data,[...points,{...points[0],station:'1'}],x=>x!==1.5)
   assert.deepEqual(entrances.map(e=>e.name),['M One A','M Three A'])
   assert.deepEqual(path,[[10,-1],[20,-2],[30,-3]])
   assert.equal(entrances[1].x,2.5)
