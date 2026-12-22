@@ -27,13 +27,13 @@ from qa.regional_selector import ROOT, pinned_city
 # The best side to stand on and the moment worth seeing, in each scene's own frame.
 # Eye and aim are right, up and back in metres. The middle is in seconds.
 CAMERAS = {
-    'vali': ([.5, 2, 9], [0, 1, 0], None), 'lumiukko': ([0, 2, 8.5], [-1, 1, 0], None),
-    'avanto': ([2.5, 2, -7], [0, .9, .6], None), 'ampari': ([1.5, 4.2, 10.5], [-1, .5, -.5], 25),
-    'tuomarit': ([1.6, 1.9, -6.5], [0, .9, .8], 12), 'leikkuri': ([0, 3.2, 9.5], [0, .4, 0], None),
-    'lokki': ([6, 1.9, 1.8], [.3, 1, -.6], 9.6), 'kokko': ([0, 3.2, 7.8], [0, .4, 0], 19),
-    'tango': ([0, 1.8, 7.5], [0, 1.1, 0], 20), 'kanootti': ([0, 2.4, 10], [0, 1.1, 1.6], 13),
-    'rasti': ([0, 3.6, 10.5], [0, .8, 0], 32), 'lakitus': ([1.3, 1.9, -5.5], [0, 1, .6], 15.6),
-    'marja': ([0, 2.2, 9], [0, .8, 0], 31),
+    'vali': ([2.5, 1.7, -8], [0, .9, 0], None), 'lumiukko': ([1, 1.8, -8.5], [0, .9, 0], 9),
+    'avanto': ([-7, 1.8, -.6], [0, .8, .9], 33), 'ampari': ([-1.5, 2.4, -9.5], [-3.2, .8, -1.5], 25),
+    'tuomarit': ([1, 1.7, -7.5], [0, 1.1, 1], 12), 'leikkuri': ([-1.5, 2.2, 10], [-1.5, .3, 1], None),
+    'lokki': ([5.5, 1.6, 2.6], [.5, .9, -.3], 9.6), 'kokko': ([0, 1.9, 6], [0, .3, 0], 19),
+    'tango': ([0, 1.6, -7.5], [0, 1, 0], 20), 'kanootti': ([0, 1.7, 10.5], [0, 1, 1.6], 13),
+    'rasti': ([10, 1.9, 2.5], [3.6, .9, 0], 32), 'lakitus': ([1.6, 1.8, -7.5], [0, 1, .3], 15.6),
+    'marja': ([0, 1.9, 9], [0, .8, 0], 31),
 }
 MOMENTS = {'scene': ('start', 'middle', 'end'), 'lawn': ('day', 'night')}
 
@@ -98,7 +98,7 @@ function settle(steps){
 
 SETUP = """
   const load=path=>import(new URL(path,document.baseURI).href)
-  const a=window.player,s=a.stage,g=a.game,fov=58
+  const a=window.player,s=a.stage,g=a.game
   a.loading=true;a.playing=false
   const ready=async(at,hour,season,weather)=>{
     Object.assign(a.settings,{quality,season,weather,resolution:1,shadows:true,optics:true,reflections:true,reduced:false})
@@ -106,7 +106,7 @@ SETUP = """
     await s.prepare({mode:'drive',key:'12-0',time:hour*3600,s:245,view:'exterior'})
     await s.city.prepare({x:at.x,z:at.z,tx:1,tz:0},()=>{})
   }
-  const look=({from,to},away=false)=>s.lens.fly({...from,fov,pitch:Math.atan2(to.y-from.y,Math.hypot(to.x-from.x,to.z-from.z)),
+  const look=({from,to},fov,away=false)=>s.lens.fly({...from,fov,pitch:Math.atan2(to.y-from.y,Math.hypot(to.x-from.x,to.z-from.z)),
     yaw:Math.atan2(from.x-to.x,from.z-to.z)+(away?Math.PI:0)})
   // The free camera stops the clock, so move the game along by hand.
   const step=async seconds=>{
@@ -129,12 +129,12 @@ SCENE = """async ([id,season,eye,aim,middle,hz,quality])=>{
   season??=gate.seasons?.[0]??'summer'
   await ready(scene,(from+span*.4)%24,season,gate.weather?.[0]??'clear')
   const view=camera(s.city.ground,{...scene,y:s.city.ground.surface(scene.x,scene.z,scene.y).y},eye,aim)
-  look(view)
+  look(view,44)
   s.scenes.summon(id)
   const until=async t=>{
     for(let n=0;n<40&&(s.scenes.playing?.t??0)<t;n++){
       // The snowman only moves while nobody looks.
-      if(id==='lumiukko'){await step(1.5);look(view,true);await step(2.5);look(view)}
+      if(id==='lumiukko'){await step(1.5);look(view,44,true);await step(2.5);look(view,44)}
       else await step(Math.min(5,t-(s.scenes.playing?.t??0)+1/hz))
     }
   }
@@ -158,7 +158,7 @@ LAWN = """async ([item,hz,quality])=>{
   if(!spot)throw Error('No clear ground')
   window.showSeed=seed
   const view=camera(s.city.ground,{...spot,yaw:0},[3,3,13],[0,2.3,-1])
-  look(view)
+  look(view,58)
   const shown=()=>s.hetki.group.visible&&s.hetki.group.children.some(m=>{
     const a=m.instanceMatrix.array
     for(let i=0;i<m.count;i++)if(Math.hypot(a[16*i+12]-spot.x,a[16*i+14]-spot.z)<12)return true
