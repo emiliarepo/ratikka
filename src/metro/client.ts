@@ -299,7 +299,7 @@ export class MetroClient {
         a.save()
       }
     }
-    if(!w.render(a.stage.display,dt,!a.playing)&&!a.loading)
+    if(w.render(a.stage.display,dt,!a.playing)===false&&!a.loading)
       void a.loadJourney('Preparing the station',()=>this.settle())
   }
   dispose(){

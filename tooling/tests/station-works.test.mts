@@ -142,3 +142,17 @@ test('a mesh made in steps equals the one made at once',()=>{
   assert.deepEqual(b.index?.array,a.index?.array)
   assert.equal(complete((function*(){yield;return 3})()),3)
 })
+
+test('a listener hears of each complete model once, however it was finished',()=>{
+  const b=bench(),slow=room(b),rushed=room(b),heard:[unknown,number][]=[]
+  b.works.built.add(group=>heard.push([group,group.children.length]))
+  slow.it.visit(BEGIN-1,false)
+  b.works.run(4)
+  assert.equal(heard.length,0)
+  while(!slow.it.live)b.works.run(4)
+  rushed.it.visit(NEED-1,true)
+  assert.deepEqual(heard,[[slow.group,20],[rushed.group,20]])
+  slow.it.drop()
+  slow.it.visit(NEED-1,true)
+  assert.equal(heard.length,3)
+})

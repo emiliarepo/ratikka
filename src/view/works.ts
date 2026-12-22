@@ -33,6 +33,9 @@ export class Works {
   readonly late=new Set<{readonly settled:boolean;hurry():void;finish():void}>()
   /** Whether that caller can show the cover. Otherwise a room that is late finishes on the spot. */
   covered=false
+  /** Told of each room as soon as its model is complete, before it is prepared and shown. A room that was dropped
+   * is built and told of again. */
+  readonly built=new Set<(room:import('three').Object3D)=>void>()
   /** The cover is up, so unfinished rooms do no harm. */
   settling=false
   private readonly jobs=new Set<Job>()
@@ -152,11 +155,13 @@ export class Room<L extends {dispose():void}> {
         // Nothing reached the graphics chip yet, so dropping the parts is enough.
         if(!done)this.group.clear()
       }
+      this.tell()
     }
     yield
     if(this.works.prepare)yield* this.works.prepare(this.group)
     this.open()
   }
+  private tell(){for(const listener of this.works.built)listener(this.group)}
   private open(){
     this.job=undefined
     this.ready=true
@@ -184,7 +189,10 @@ export class Room<L extends {dispose():void}> {
     if(this.ready)return
     const {job}=this
     if(job)this.works.force(job,()=>!!this.built)
-    this.built??=complete(this.build())
+    if(!this.built){
+      this.built=complete(this.build())
+      this.tell()
+    }
     this.open()
   }
   drop(){
