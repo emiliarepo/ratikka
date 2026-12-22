@@ -10,6 +10,7 @@ const settings=['settings','Settings'] as const
 const seats=['seats','Choose a seat','K'] as const
 const take=['take','Take the controls','Q'] as const
 const bird=['bird','Bird mode','G'] as const
+const photo=['photo','Photo mode','N'] as const
 const controls=['help','Controls'] as const
 const home=['home','Save and return to menu'] as const
 
@@ -35,9 +36,9 @@ function check(html:string,expected:readonly Expected[],skin:'desktop'|'touch'){
 }
 
 const tramModes=[
-  ['walk',[resume,ride,city,settings,bird,controls,home]],
-  ['ride',[resume,ride,city,settings,seats,take,bird,controls,home]],
-  ['drive',[resume,ride,city,settings,seats,bird,controls,home]]
+  ['walk',[resume,ride,city,settings,bird,photo,controls,home]],
+  ['ride',[resume,ride,city,settings,seats,take,bird,photo,controls,home]],
+  ['drive',[resume,ride,city,settings,seats,bird,photo,controls,home]]
 ] as const
 for(const [mode,expected] of tramModes){
   for(const touch of [false,true])test(`tram ${mode==='walk'?'Explore':mode} pause preserves ${touch?'touch':'desktop'} button order, labels and hints`,()=>{
