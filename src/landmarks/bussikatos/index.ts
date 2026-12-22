@@ -3,8 +3,6 @@ import {frame, type Point3} from './frame.js'
 import {clock} from './clock.js'
 import {services} from './signs.js'
 
-// The long shelter is absent from the building register. Keep RATU 327.
-export const replacedIds: string[]=[]
 const angle=.052,c=Math.cos(angle),s=Math.sin(angle)
 const steel=0x394744,edge=0x738685,dark=0x263230,alloy=0xadb9b3
 const axis=-148.2, north=-163.2, pitch=71.5/11

@@ -1,7 +1,6 @@
 import {civic,edge,type Fabric} from '../civic/fabric.js'
 
 export const anchor={x:-1313,z:-2215,radius:430}
-export const replacedIds:readonly string[]=[]
 const faces=[
   [-1321.44,-2208.63,26.17],[-1319.83,-2209.96,25.89],
   [-1318.2,-2211.27,25.66],[-1316.54,-2212.54,25.16],
