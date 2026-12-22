@@ -1,3 +1,4 @@
+import {lampLevel} from '../../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {batches,transform} from '../../life/people/kit.js'
 import {roomLight} from '../../stations/rail/hall-light.js'
@@ -166,6 +167,10 @@ export function createShow(){
     draw(dt:number,clock:number,light:Light,actors:readonly Actor[],camera:T.PerspectiveCamera,
       frame:(fov:number)=>void,wearing:boolean){
       const season=light.season??'summer'
+      // On board they stand in the light of the saloon, like the passengers.
+      const lit=exit||roof.value>0?0:lampLevel(light.night)
+      crew.material.emissive.setScalar(lit)
+      cast.materials.cloth.emissive.setScalar(lit)
       root.visible=true
       cast.reset();alone.reset();crew.begin();flyer.begin()
       fine.visible=wearing&&!exit

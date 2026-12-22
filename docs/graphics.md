@@ -81,7 +81,7 @@ People on trams, commuter trains and streets, and the ticket inspectors, come fr
 
 - **Who.** `look.ts` turns the id of a person into age, height, build, skin, face, hair and clothes. The clothes have their own dice and follow the season, so the same id keeps the same face.
 - **Body.** `figure.ts` and `head.ts` make one closed mesh per person in code. `pose.ts` bends it with 27 bones. Knees, elbows, hips, shoulders, waist and neck have a bone at half the bend, which keeps their thickness.
-- **Detail.** The nearest 10 people within 5 m get 6,300 triangles on average, the next 26 within 24 m get 2,300, and everybody else gets 930. A new scene is built at once. After that one body is built per update, the closest first.
+- **Detail.** The nearest 10 people within 5 m get 6,300 triangles on average, the next 26 within 24 m get 2,300, and everybody else gets 930. On phones and Light it is 3 and 10, in smaller meshes. A new scene starts with plain bodies and gets its details in the next updates. After that one body is built per update, the closest first.
 - **Drawing.** `skin.ts` holds all the shader code. People at one level of detail share a mesh, and each has one row of a texture with place and bones. Bicycles, phones and caps are instanced.
 
 `python -m qa.lineup` draws a row of people without a city in a few seconds. `python -m qa.people STAGE` takes pictures in a tram, in an I train and at a stop.

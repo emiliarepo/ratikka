@@ -5,6 +5,7 @@ import {buildFigure,type Detail} from './body/figure.js'
 import {lookOf,type Look} from './body/look.js'
 import {strike} from './body/pose.js'
 import {bicycles} from './bike.js'
+import {smallCrowd} from './budget.js'
 import {suitOf} from './body/suit.js'
 import {costumesEnabled} from './costumes.js'
 import type {Glide} from './glide.js'
@@ -15,9 +16,11 @@ import {Skins,type Slot} from './skin.js'
 
 /** Metres to the edge of the middle and the near level, the most people within each,
  * and how much further a person goes before the level changes back. */
-const EDGES=[24,5] as const,MOST=[36,10] as const,SLACK=1.15
+const EDGES=[24,5] as const,MOST=[36,10] as const,FEW=[10,3] as const,SLACK=1.15
 /** Bodies that nobody shows are kept up to this many bytes, for whoever returns. */
-const KEEP=3e6
+const KEEP=3e6,KEEP_FEW=4e5
+/** Of a new scene, this many people are complete at once, and this many get a plain body in each update. */
+const COMPLETE=3,PLAIN=24
 
 interface Body {
   row:number;level:Detail;slot:Slot;key:string;look:Look;seen:number
@@ -26,11 +29,11 @@ interface Body {
 }
 
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
- * A new scene is made at once. After that one body is made in an update, the closest first,
- * so that a full tram that comes into sight does not hold up a frame. */
+ * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
+ * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
 export function createPeople(group:Group,part:Part,glide?:Glide){
   const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
-  let round=0,rows=0,known=0,last:Position|undefined,moved=false
+  let round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false
   let bike:ReturnType<typeof bicycles>|undefined
   /** Everybody of this update. Without a body they are still to be made. */
   let cast:{away:number;body?:Body;make?:(level:Detail)=>void;id:number}[]=[]
@@ -58,7 +61,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     }
     kept.set(name,made)
     for(const [old,f] of kept){
-      if(bytes<=KEEP)break
+      if(bytes<=(smallCrowd()?KEEP_FEW:KEEP))break
       kept.delete(old)
       bytes-=weight(f)
     }
@@ -135,13 +138,17 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     // Whoever is closer already keeps a small lead, so that two people do not take turns.
     const rank=(c:typeof cast[number])=>c.away/(c.body?.level?SLACK**2:1)
     cast.sort((a,b)=>rank(a)-rank(b))
-    const all=!known||moved
+    const all=!known||moved,most=smallCrowd()?FEW:MOST
+    if(all)opening=true
+    // While a scene opens, everybody gets a body before anybody gets details.
+    let quota=opening?PLAIN:1,waiting=false
     let up:(()=>void)|undefined,down:(()=>void)|undefined,made=false
     for(const [i,{away,body,make,id}] of cast.entries()){
-      const within=(k:0|1)=>i<MOST[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
+      const within=(k:0|1)=>i<most[k]&&away<(EDGES[k]*(body&&body.level>k?SLACK:1))**2
       const level:Detail=within(1)?2:within(0)?1:0
       if(make){
-        if(all||!made)make(level)
+        if(quota-->0)make(opening&&!(all&&i<COMPLETE)?0:level)
+        else waiting=true
         made=true
       }else if(body&&body.level!==level){
         const change=()=>{
@@ -149,12 +156,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
           body.level=level
           body.slot=build(id,body.key,body.row,body.look,level)
         }
-        if(all)change()
-        else if(level>body.level){if(skins.shelves[level].open)up??=change}
+        if(level>body.level){if(skins.shelves[level].open)up??=change}
         else down=change
       }
     }
-    if(!all&&!made)(up??down)?.()
+    if(!made)(up??down)?.()
+    if(!waiting)opening=false
     for(const [id,body] of bodies)if(body.seen!==round){
       skins.hide(body.row)
       if(round-body.seen>600)forget(id,body)

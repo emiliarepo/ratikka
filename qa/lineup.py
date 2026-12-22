@@ -55,6 +55,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=ROOT/'.local/people/lineup.png')
     parser.add_argument('--ids', type=int, default=20)
+    parser.add_argument('--only', type=lambda s: [int(v) for v in s.split(',')], help='These ids')
     parser.add_argument('--first', type=int, default=100)
     parser.add_argument('--season', default='autumn')
     parser.add_argument('--pose', default='stand')
@@ -88,8 +89,8 @@ def main():
         page.goto(url.rstrip('/')+'/lineup.html')
         for args in shots:
             width, height = map(int, args.size.split('x'))
-            options = vars(args) | dict(ids=[args.first+i*37 for i in range(args.ids)], width=width, height=height)
-            for key in ('out', 'web', 'size', 'first'):
+            options = vars(args) | dict(ids=args.only or [args.first+i*37 for i in range(args.ids)], width=width, height=height)
+            for key in ('out', 'web', 'size', 'first', 'only'):
                 options.pop(key)
             data = page.evaluate(DRAW, options)
             args.out.parent.mkdir(parents=True, exist_ok=True)

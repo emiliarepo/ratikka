@@ -7,6 +7,7 @@ import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
 import {boneCount,limb,UNIT} from '../web/life/people/body/clay.js'
 import {lookOf,type Role} from '../web/life/people/body/look.js'
 import {suitOf} from '../web/life/people/body/suit.js'
+import {setSmallCrowd} from '../web/life/people/budget.js'
 import {rooms} from '../web/life/people/skin.js'
 
 const seasons=['spring','summer','autumn','winter']
@@ -103,6 +104,8 @@ test('palms meet the pole and planted soles stand on the deck',()=>{
 
 test('a crowd takes a few draws, and nobody is drawn twice while the detail changes',()=>{
   const life=createLife(),people=Array.from({length:40},(_,i)=>person(700+i*3,{x:i*.8}))
+  // The first updates give everybody a body.
+  for(let i=0;i<2;i++)life.update({time:0,season:'winter',people,eye:{x:0,y:1.6,z:-1}})
   for(let step=0;step<=40;step+=2){
     life.update({time:step/30,season:'winter',people,eye:{x:step*.8,y:1.6,z:-1}})
     assert.ok(bodies(life.group).length<=6)
@@ -127,7 +130,7 @@ test('the same frame gives the same people after others were there',()=>{
   const life=createLife(),people=[person(21,{x:4,pose:'walk',speed:1.5}),person(23,{x:5,pose:'sit'}),person(24,{x:7,pose:'cycle',speed:7}),
     person(25,{officer:true,checking:true}),person(26,{x:-2,robe:true,fined:true})]
   const seen=(all:readonly StreetPerson[],time:number)=>{
-    life.update({time,season:'winter',people:all,eye:{x:4,y:3,z:-2}})
+    for(let i=0;i<8;i++)life.update({time,season:'winter',people:all,eye:{x:4,y:3,z:-2}})
     return corners(life.group).map(p=>p.at.toArray().map(v=>v.toFixed(5)).join()).sort()
   }
   try{
@@ -148,8 +151,24 @@ test('a crowd that comes into sight is made one body at a time, the closest firs
     assert.equal(count(),1+i)
     assert.ok(Math.abs(bounds(corners(life.group)).high.x-(2+i))<.6)
   }
-  // Another place is complete at once.
-  life.update({time:1,people:arrivals.map(p=>({...p,id:p.id+50,x:p.x+500})),eye:{...eye,x:500}})
+  // Another place has everybody at once, and their details in the next updates.
+  const there=arrivals.map(p=>({...p,id:p.id+50,x:p.x+500})),points=()=>corners(life.group).length
+  life.update({time:1,people:there,eye:{...eye,x:500}})
   assert.equal(count(),12)
+  const plain=points()
+  for(let i=1;i<=12;i++)life.update({time:1+i/30,people:there,eye:{...eye,x:500}})
+  assert.equal(count(),12)
+  assert.ok(points()>plain*1.3)
   life.dispose()
+})
+
+test('phones and Light keep a full street of people within three and a half megabytes',()=>{
+  setSmallCrowd(true)
+  const life=createLife(),people=Array.from({length:45},(_,i)=>person(300+i*3,{x:i%9,z:Math.floor(i/9)}))
+  try{
+    for(let i=0;i<60;i++)life.update({time:i/30,season:'winter',people,eye:{x:4,y:1.6,z:2}})
+    assert.equal(new Set(corners(life.group).map(p=>p.row)).size,45)
+    const bytes=bodies(life.group).reduce((sum,{geometry:g})=>sum+[...Object.values(g.attributes),g.index!].reduce((n,a)=>n+a.array.byteLength,0),0)
+    assert.ok(bytes<3.5e6,`${bytes} bytes`)
+  }finally{setSmallCrowd(false);life.dispose()}
 })

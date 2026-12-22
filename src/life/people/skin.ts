@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {smallCrowd} from './budget.js'
 import {boneCount,UNIT,type Form} from './body/clay.js'
 
 /** Everybody in a few draws. Bodies of one level of detail share a mesh, and a texture holds where each person is and how they stand.
@@ -38,9 +39,10 @@ function posed(shader:Shader,texture:{value:T.Texture}){
     .replace('#include <color_vertex>','vColor=color*color;')
 }
 
-interface Room {vertices:number;faces:number;pages:readonly number[]}
-/** Room for one person at each level of detail, and how many people share each mesh in turn. */
-export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,72]},{vertices:2400,faces:3200,pages:[12,28]},{vertices:6100,faces:8400,pages:[4,8]}]
+interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
+/** Room for one person at each level of detail, and how many people share each mesh in turn, on computers and on phones.
+ * No mesh has more points than sixteen bits can name. */
+export const rooms:readonly Room[]=[{vertices:950,faces:1300,pages:[24,68],few:[16,32]},{vertices:2400,faces:3200,pages:[12,27],few:[6,6]},{vertices:6100,faces:8400,pages:[4,8],few:[2,2]}]
 
 /** One mesh with a slot for each of a fixed number of people. */
 class Page {
@@ -54,7 +56,7 @@ class Page {
     add('normal',new Int8Array(size*vertices*4),true)
     add('color',new Uint8Array(size*vertices*4),true)
     add('skin',new Uint16Array(size*vertices*4))
-    geometry.setIndex(new T.BufferAttribute(new Uint32Array(size*faces*3),1).setUsage(T.DynamicDrawUsage))
+    geometry.setIndex(new T.BufferAttribute(new Uint16Array(size*faces*3),1).setUsage(T.DynamicDrawUsage))
     this.mesh=new T.Mesh(geometry,material)
     this.mesh.customDepthMaterial=depth
     this.mesh.frustumCulled=this.mesh.matrixAutoUpdate=this.mesh.visible=false
@@ -66,7 +68,7 @@ class Page {
   clear(slot:number){
     const {faces,vertices}=this.room,index=this.mesh.geometry.index!,at=slot*faces*3
     this.rows[slot]=-1
-    ;(index.array as Uint32Array).fill(slot*vertices,at,at+faces*3)
+    ;(index.array as Uint16Array).fill(slot*vertices,at,at+faces*3)
     index.addUpdateRange(at,faces*3)
     index.needsUpdate=true
   }
@@ -81,7 +83,7 @@ class Page {
       a.needsUpdate=true
     }
     for(let i=0;i<form.vertices;i++)skin.array[(from+i)*4+3]=row
-    const order=index!.array as Uint32Array
+    const order=index!.array as Uint16Array
     order.fill(from,at,at+faces*3)
     for(let i=0;i<form.index.length;i++)order[at+i]=from+form.index[i]
     index!.addUpdateRange(at,faces*3)
@@ -109,7 +111,7 @@ class Shelf {
       if(at>=0)return {page,at}
     }
     if(!more&&this.pages.length)return
-    const {pages}=this.room,page=this.create(this.room,pages[Math.min(this.pages.length,pages.length-1)])
+    const pages=smallCrowd()?this.room.few:this.room.pages,page=this.create(this.room,pages[Math.min(this.pages.length,pages.length-1)])
     this.pages.push(page)
     return {page,at:0}
   }

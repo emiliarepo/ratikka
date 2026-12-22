@@ -84,6 +84,8 @@ export class Clay {
   private corners=0
   /** Points that share their place and their shading with an earlier one. */
   private readonly twins:[number,number][]=[]
+  /** Points with a direction of their own for the light. */
+  private readonly combed:[number,XYZ][]=[]
 
   vertex([x,y,z]:XYZ,[r,g,b]:Ink,[a,c,w]:Skin){
     const o=this.points*3
@@ -91,6 +93,17 @@ export class Clay {
     paint[o]=r;paint[o+1]=g;paint[o+2]=b
     hold[o]=a;hold[o+1]=c;hold[o+2]=w
     return this.points++
+  }
+  /** A lock of fur that lies on a surface and is lit like it. `free` ones stand out and show both sides. */
+  lock(root:XYZ,normal:XYZ,way:XYZ,long:number,wide:number,lift:number,colour:Ink,tip:Ink,skin:Skin,free=false){
+    const [nx,ny,nz]=normal,sx=way[1]*nz-way[2]*ny,sy=way[2]*nx-way[0]*nz,sz=way[0]*ny-way[1]*nx
+    const put=(t:number,s:number,up:number,c:Ink,on:Skin)=>{
+      const i=this.vertex([root[0]+way[0]*long*t+sx*s*wide+nx*up,root[1]+way[1]*long*t+sy*s*wide+ny*up,root[2]+way[2]*long*t+sz*s*wide+nz*up],c,on)
+      this.combed.push([i,[nx+sx*s*.25,ny+sy*s*.25,nz+sz*s*.25]])
+      return i
+    }
+    const a=put(0,-.7,-.003,colour,skin),b=put(0,.7,-.003,colour,skin),c=put(.5,-1,lift*.8,colour,skin),d=put(.5,1,lift*.8,colour,skin),e=put(1,0,lift,tip,skin)
+    for(const [i,j,k] of [[a,b,d],[a,d,c],[c,d,e]]){this.face(i,j,k);if(free)this.face(i,k,j)}
   }
   place(i:number):XYZ{return [at[i*3],at[i*3+1],at[i*3+2]]}
   /** The same place again with another colour, for a sharp edge. */
@@ -142,6 +155,7 @@ export class Clay {
       sum[c]+=x;sum[c+1]+=y;sum[c+2]+=z
     }
     for(const [a,b] of this.twins)for(let k=0;k<3;k++)sum[b*3+k]=sum[a*3+k]+=sum[b*3+k]
+    for(const [i,way] of this.combed)for(let k=0;k<3;k++)sum[i*3+k]=way[k]
     const position=new Int16Array(n*4),normal=new Int8Array(n*4),color=new Uint8Array(n*4).fill(255),skin=new Uint16Array(n*4)
     for(let i=0;i<n;i++){
       const x=sum[i*3],y=sum[i*3+1],z=sum[i*3+2],k=127/(Math.hypot(x,y,z)||1)
