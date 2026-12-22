@@ -255,7 +255,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
     for(const west of westRooms)if('residency' in west)west.residency?.(eye,j.clock)
-    tunnels.update(eye);stations.update(eye,aboard)
+    tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []

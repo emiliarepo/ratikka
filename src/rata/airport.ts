@@ -1,3 +1,4 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {Batch,paint,xyz,type Point,type LinePose} from '../view/mesh.js'
 import type {Steps} from '../view/works.js'
@@ -149,18 +150,7 @@ function* hall(points:Point[],airport:boolean,root:Group,material:ReturnType<typ
 export function airportPortals(data:AirportTunnel){
   const portals=[data.tubes[0],data.tubes[1],data.tubes[4].slice().reverse(),data.tubes[5].slice().reverse()]
   const mouths=portals.map(p=>frames(p)[0])
-  const cut=(east?:number,south?:number,size=0)=>{
-    let code=''
-    for(const {x,y,z,tx,tz} of mouths){
-      if(east!==undefined&&south!==undefined&&
-        (east>x+35||east+size<x-35||south>z+35||south+size<z-35))continue
-      code+=`{vec2 rel=worldPos.xz-vec2(${x.toFixed(3)},${z.toFixed(3)}),axis=vec2(${tx.toFixed(6)},${tz.toFixed(6)});
-        float s=dot(rel,axis),r=abs(dot(rel,vec2(-axis.y,axis.x)));
-        if(s> -5.0 && s<30.0 && r<4.05 && worldPos.y<${(y+7.3).toFixed(3)})discard;}`
-    }
-    return code
-  }
-  return cut
+  return mouths.map((p):Cut=>({p,s:[-5,30],r:[-4.05,4.05],below:p.y+7.3,floor:p.y-.5}))
 }
 
 export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
