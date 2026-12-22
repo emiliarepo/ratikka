@@ -8,6 +8,8 @@ import {westHall} from '../web/metro/niittykumpu/room.js'
 import {createStations} from '../web/metro/stations/index.js'
 import {centralBankCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
+import {createKamppiEastStreet} from '../web/metro/kamppi/east-street.js'
+import {createKamppiWestStreet} from '../web/metro/kamppi/west-street.js'
 import type {Station} from '../web/metro/stations/frame.js'
 import {withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {openings} from './metro-sealed.mjs'
@@ -25,6 +27,10 @@ const keilaniemi:Station={id:'2000101',fi:'Keilaniemi',sv:'Kägeludden',
   entrances:keilaniemiDoors.map(({entrance:id,label,threshold:{point:[x,y,z]}})=>({id,label,x,y,z,
     landing:'AF'.includes(label)?[-6488.611,-20,-591.374]:[-6455.574,-20,-666.42]})),
   platform:[[-6464.6632,-20,-674.7353],[-6499.8509,-20,-591.8992],[-6486.575,-20,-586.1263],[-6449.8517,-20,-668.2932]]}
+const kamppi:Station={id:'1000102',fi:'Kamppi',sv:'Kampen',
+  entrances:[{id:'n14258325022',label:'A',landing:[-826.006,-15,113.847],x:-890,y:16.38,z:140},
+    {id:'n256267084',label:'D',landing:[-746.323,-15,57.921],x:-658,y:10.16,z:32}],
+  platform:[[-817.7186,-15,141.4596],[-718.3872,-15,74.1301],[-737.1104,-15,46.2804],[-836.5954,-15,113.3828]]}
 
 test('Ruoholahti closes above the lift lobby, beside the round glass and around the escalator mouth',()=>{
   withStationCanvas(()=>{
@@ -100,6 +106,31 @@ test('Keilaniemi closes the escalator mouths, trackside walls and lift shafts',(
         for(const d of [4.62,9.14])assert.ok(contact.obstructed(at(6.9),at(d)),`${s} ${d}`)
       }
     }finally{hall.dispose();for(const e of ends)e.dispose()}
+  })
+})
+
+test('Kamppi closes the vault at every corner, the west lift front and the east escalator mouth',()=>{
+  withStationCanvas(()=>{
+    const doors=[createKamppiWestStreet('high',kamppi)[0],createKamppiEastStreet('high',kamppi)[0]]
+    const cuts=doors.flatMap(d=>[...d.stationRoomCut?[d.stationRoomCut()]:[],...d.additionalStationRoomCuts?.()??[]])
+    const hall=createStations([kamppi],'high',false,[kamppi],new Map([[kamppi.id,cuts]]))
+    try{
+      // Lower views reach the running tunnels, which are drawn separately.
+      const open=openings([hall.group,...doors.map(d=>d.group)],[
+        {eye:[-757.92,-13.35,91.6],low:20},
+        {eye:[-805.92,-13.35,102.6],low:20},
+        {eye:[-767.92,-13.35,76.6],low:20},
+        {eye:[-794.92,-13.35,116.6],low:20},
+        {eye:[-751.92,-13.35,76.6],low:20},
+        {eye:[-865.92,-13.35,160.6],low:20},
+        {eye:[-859.92,-13.35,158.6],low:20},
+        {eye:[-817.92,-13.35,118.6],low:20},
+      ],cuts)
+      assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
+      const {ownsFloor}=doors[0].contact
+      assert.ok(!ownsFloor?.([-860.92,-15,168.6]),'behind the west end wall')
+      assert.ok(ownsFloor?.([-859.92,-15,158.6]),'in front of the west lifts')
+    }finally{hall.dispose();for(const d of doors)d.dispose()}
   })
 })
 

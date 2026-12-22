@@ -3,6 +3,7 @@ import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
 export const west=12.18,east=90.91,coreStart=32,coreEnd=77,coreHalf=8.4
+export const cornerRadius=1.04
 const outer=21.55,lip=3.04
 
 function shotcrete(){
@@ -218,6 +219,19 @@ export function cavern(room:PlatformInterior){
           }
         }
       }
+    }
+  }
+  // The core's walls turn inwards at each corner. Carry the vault's edge over the floor outside the curve.
+  const steps=high?8:4
+  for(const [x,s] of [[coreStart,1],[coreEnd,-1]])for(const k of [-1,1]){
+    const corner:Point=[x,lip,k*coreHalf]
+    const p=(i:number):Point=>{
+      const angle=Math.PI/2*i/steps,r=cornerRadius
+      return [x+s*(cornerRadius-r*Math.cos(angle)),lip,k*(coreHalf-cornerRadius+r*Math.sin(angle))]
+    }
+    for(let i=0;i<steps;i++){
+      const q=[p(i),p(i+1),corner,corner] as const
+      roof.quad(...q,0xe4d9c9,q.map(light))
     }
   }
   for(const [x,z] of clusters)roots(room,x,z,x+z)
