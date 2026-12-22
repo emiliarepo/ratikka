@@ -77,14 +77,14 @@ export function profile(b:DeckProfile, s:number) {
     }
   }
   const paving = (to:number,h:number,color=0xb0aba2) => lane(to,'walk',color,h,h,'pave')
-  const road = (to:number) => lane(to,'road',0x68696d)
+  const road = (to:number) => lane(to,'road',0x75726d)
   const cycle = (to:number,h:number,fall=0) => lane(to,'cycle',0x995646,h,h+fall)
   if (b.kind === 'granite') {
     // Separate paved cycle strips continue onto both bridge approaches.
     lane(-9.01,'walk',0x96948f,.128,.145)
-    lane(-6.95,'cycle',0x848588,.145,.143)
-    road(-3.15); track(3.15,0x68696d); road(6.95)
-    lane(9.01,'cycle',0x848588,.143,.145)
+    lane(-6.95,'cycle',0x84827f,.145,.143)
+    road(-3.15); track(3.15,0x75726d); road(6.95)
+    lane(9.01,'cycle',0x84827f,.143,.145)
     lane(right,'walk',0x96948f,.145,.128)
   } else if (b.kind === 'slab') {
     lane(-4.2,'walk',0x92918e,-.055,0)
@@ -106,9 +106,9 @@ export function profile(b:DeckProfile, s:number) {
     const [[li,lo,lw],[ri,ro,rw]]=b.pairedPaths.map(([a,z])=>a.map((x,i)=>x+(z[i]-x)*s/length(b)))
     if(b.pairedPaths[0].every(e=>left-e[2]>.33))lane(-lw,'divider',0x98958e,.14)
     paving(-lo,.14)
-    lane(-li,'cycle',0x848588)
+    lane(-li,'cycle',0x84827f)
     road(-3.65); track(3.65,0x807f78); road(ri)
-    lane(ro,'cycle',0x848588)
+    lane(ro,'cycle',0x84827f)
     if(b.pairedPaths[1].every(e=>right-e[2]>.33)){
       paving(rw,.14); lane(right,'divider',0x98958e,.14)
     }else paving(right,.14)
