@@ -7,8 +7,7 @@ import {number,triple} from '../gpu/nodes.js'
 import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
-import {closedShops,type Weather} from '../weather.js'
-import {closedLight} from '../../town/buildings/facade.js'
+import {closedLight,closedShops,type Weather} from '../weather.js'
 import {underLamps,WINDOW} from '../gpu/lamplight.js'
 
 export interface LightTime {night:number,hour:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
