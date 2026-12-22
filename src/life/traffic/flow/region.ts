@@ -83,6 +83,7 @@ export class RegionTraffic {
     this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
     this.flow.begin()
   }
+  holds(id:number){return this.flow.holds(id)}
   exchange(streets:Streets){exchange(this.flow,streets,this.offers)}
   private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number){
     const n=this.bodies.length,b=this.pool[n]??={x,y,z,tx,tz,h,w,speed}

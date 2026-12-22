@@ -86,9 +86,11 @@ function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters
   for(let x=focus.x-340;x<=focus.x+340;x+=170)for(let z=focus.z-340;z<=focus.z+340;z+=170)surface(x,z,focus.y)
   region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
     actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
+  // Both layers stand at this clock now, as they do at the start of a frame in the game.
+  region.exchange(traffic)
   traffic.around(region.boxes)
 }
-const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
+const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.28],artic:[8.2,1.28]}
 function ride(key:string,hz:number,period:number){
   assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
   const day=table.runs[key].findIndex(runs=>runs.length>0)
@@ -172,7 +174,7 @@ function ride(key:string,hz:number,period:number){
       h:spec.lengths[j]/2,w:spec.width/2}))
     const current=new Map<number,ViewActor & RoadBox>()
     for(const a of traffic.update({dt:0,focus,limit:Infinity})){
-      const [h,w]=sizes[a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
+      const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
       const prev=previous.get(p.id)
       if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=12/hz+.001,here+' jump '+p.id)
       assert.ok(!bodies.some(b=>overlaps(b,p)),here+' tram contact '+p.id)
@@ -181,7 +183,7 @@ function ride(key:string,hz:number,period:number){
       seen.add(p.id)
       observations++
     }
-    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id),here+' lost '+p.id)
+    for(const p of previous.values())if(p.d<85**2)assert.ok(current.has(p.id)||region?.boxes.some(b=>b.id===p.id)||region?.holds(p.id),here+' lost '+p.id)
     previous=current
     const stop=route.stops[next]
     const reversed=reversedCall(run,game.ride?.run.uid,next===route.serviceCount-1,t.stop)

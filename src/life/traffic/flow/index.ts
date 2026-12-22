@@ -601,7 +601,8 @@ export class Flow{
   }
   /** The tram street has the car now. */
   take({i}:Offer){this.remove(i)}
-  has(key:number){return this.doors.has(key)}
+  /** Whether a car is on these roads now. */
+  holds(id:number){return this.id.some((other,i)=>other===id&&this.cars.link[i]>=0)}
   /** Takes over a car that left the tram street, if there is room where it is. */
   accept(key:number,id:number,type:Make,shown:number,v:number){
     const k=this.lanes.get(key>>1),make=makes.indexOf(type)
