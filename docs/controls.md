@@ -15,6 +15,7 @@ Press **P** to pause or resume. In Pause, use the up and down arrows to move bet
 | In a seat | Press **E** to stand. At a stop, face an open door and press **E** again to step out. |
 | Riding | Press **X** to cycle through 1×, 2×, 4× and 8× speed. Press **Q** to take the controls at normal speed. |
 | Driving | Close the doors with **Space**. Once they shut, hold **W** or **↑** for power. Hold **S** or **↓** to brake, or **F** for emergency braking. Ring the bell with **B**. On a [shift](interface.md#driver-shifts), press **T** to skip a long wait. |
+| Ticket | Press **L** at a stop or on board to buy one, or to show it to an [inspector](events.md#ticket-inspectors). **E** and the gamepad’s main button also work while the prompt offers it. |
 | At the platform marker | Stop within 10 m of the marker. Press **Space** to open the doors. To change direction, stop, close the doors and press **R**. |
 
 See the [X54 desk](#x54-drivers-desk) for mouse and touch controls or [gamepad](#gamepad) for controller bindings.

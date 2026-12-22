@@ -117,6 +117,9 @@ function saloons(seed: number, high: boolean, stock:MetroStock) {
 export function createCarriage(quality: 'light' | 'high', seed: number, stock:MetroStock='M300') {
   const group = new T.Group();
   const material = new T.MeshBasicMaterial({ vertexColors: true });
+  const { centres, doors } = stockGeometry(stock);
+  /** Where people sit, in the frame the walking rider uses. */
+  const people = centres.flatMap((_, car) => riders(car, seed, quality === 'high', stock).map((p) => ({ x: p.x, z: p.z - doors[car * 3 + 1] })));
   const cars = saloons(seed, quality === 'high', stock).map((geometry) => new T.Mesh(geometry, material));
   group.add(...cars);
   const right = new T.Vector3(),
@@ -145,5 +148,5 @@ export function createCarriage(quality: 'light' | 'high', seed: number, stock:Me
     for (const car of cars) car.geometry.dispose();
     material.dispose();
   }
-  return { group, update, dispose };
+  return { group, people, update, dispose };
 }

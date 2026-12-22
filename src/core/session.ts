@@ -697,22 +697,26 @@ export class Session{
     const z=this.mode==='drive'?driverZ:this.standing&&this.rider?this.rider.z:this.interior.seats[this.seat].z
     const p=this.interior.landing(this.route,this.train,this.ground,z)
     if(!p)return false
+    if(through&&this.rider){
+      p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
+      p.pitch=this.rider.pitch
+    }
+    this.leaveCar(p)
+    return true
+  }
+  /** Carry on walking from somewhere other than the platform beside the door. */
+  leaveCar(p:Pedestrian){
     if(this.mode==='drive'&&this.train instanceof Cab)this.parked={key:this.key,number:this.number,cab:this.train}
     if((this.stock!=='x54'||shortPlatforms(this.route.line))&&this.ride&&this.controlled)
       this.assignment={uid:this.controlled,offset:this.ride.offset}
     this.mode='walk'
     this.view='walk'
-    if(through&&this.rider){
-      p.bearing+=this.rider.bearing-sideOf(this.train)*Math.PI/2
-      p.pitch=this.rider.pitch
-    }
     this.walker=p
     this.rate=1
     this.velocity=zero()
     this.controlled=null
     this.ride=null
     this.refresh()
-    return true
   }
   // The neighbouring walk owns input and contact. Keep this very surface
   // session (and its parked vehicle, separation and road actors) running
