@@ -76,7 +76,7 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
     h[n]=(off<=0?500:200)+x
     if(off<=-1||off>=1)continue
     const dz=Math.round(-off*100)+(off<=0?-4:4)
-    if(Math.abs(dz)<=85)moved.push(n&255,n>>8,0,dz&255)
+    if(Math.abs(dz)<=100)moved.push(n&255,n>>8,0,dz&255)
   }
   const encoded=(rows:number[])=>Buffer.from(rows).toString('base64')
   const wall=hydrate({...plain,i:0,k:0,plants:[],h:Buffer.from(h.buffer).toString('base64'),shift:encoded(moved)})
@@ -90,7 +90,7 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
     const drawn=ray.intersectObject(mesh)[0].point.y
     assert.ok(Math.abs(localSurface(wall,x,z).y-drawn)<1e-3,`${x} ${z}`)
   }
-  for(const shift of ['',5,encoded([1,2,3]),encoded([255,255,0,0]),encoded([0,0,86,0])])
+  for(const shift of ['',5,encoded([1,2,3]),encoded([255,255,0,0]),encoded([0,0,101,0])])
     assert.throws(()=>hydrate({...plain,shift}),/shift/)
 })
 
