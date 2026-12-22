@@ -2,6 +2,7 @@
  * docs/coast-line.md tells what each part rests on, and what is still missing. */
 
 import type {Sign} from './coast-signs.js'
+import {espoo} from './espoo-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import type {Room} from './passages.js'
 
@@ -42,7 +43,9 @@ export interface CoastStation {
   ownRoofs?:true
   /** Passages with floors, walls, ceilings and lamps. */
   rooms?:readonly Room[]
-  /** Walls that hold the ground beside an entrance. */
+  /** Glass walls that belong to no room, such as one beside stairs. */
+  windows?:readonly {line:readonly [from:Spot,to:Spot],height:number}[]
+  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
   walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
   /** Lit shop fronts on a wall, seen from the side of `towards`. */
@@ -58,7 +61,6 @@ export interface CoastStation {
 const valimopolku=['Valimopolku','Gjuteristigen'] as const
 const pitajanmaentie=['Pitäjänmäentie','Sockenbackavägen'] as const
 const turuntie=['Turuntie','Åbovägen'] as const
-const espoonportti=['Espoonportti','Esboporten'] as const
 const hansatie=['Hansatie','Hansavägen'] as const
 const tunnelitie=['Tunnelitie','Tunnelvägen'] as const
 
@@ -115,14 +117,7 @@ export const coastPlan:readonly CoastStation[]=[
     walks:[{id:'w1545515737',line:[[-14710,-4087.3,12.4],[-14707.9,-4087.6,12.4],[-14705.6,-4088.7,12.4],[-14692.2,-4085.5,12.4]],width:2.4,dug:true},
       {id:'w1545515734',line:[[-14702.4,-4085.5,12.4],[-14692.7,-4083.2,12.4]],width:2.2,dug:true}],
     shafts:[{id:'n14057158492',at:[-14703.7,-4085.7],lower:12.4,door:[-14705.6,-4086.1],to:['Raiteet 3–4','Tuomarilanportti']}]},
-  {name:'Espoo',sv:'Esbo',decks:['w34007202','w34007203'],tracks:['1','2–3'],
-    ways:[{id:'w140769105',top:[-15820.9,-4075.3],foot:[-15805.6,-4081.3,5.3],width:3,steps:30,house:'w1256842432',to:espoonportti},
-      {id:'w34007197',top:[-15867.8,-4038.8],foot:[-15794.5,-4067,3.9],width:3,steps:0,house:'w1256842433',to:espoonportti}],
-    walks:[{id:'w840190038',line:[[-16069.9,-3980],[-16092.7,-3971.3,16.4]],width:2,steps:39},
-      {id:'w34007201',line:[[-16062.7,-3961.1],[-16085.8,-3952.7,16.4]],width:2,steps:39},
-      {id:'w34007200',line:[[-16092.7,-3971.3,16.4],[-16088.9,-3961.1,16.4],[-16084.5,-3949.4,16.4]],width:4}],
-    shafts:[{id:'n13503399939',at:[-16093.5,-3970.4],upper:16.4,door:[-16092.3,-3970.7],to:['Asemahalli','Raide 1']},
-      {id:'n4574558564',at:[-16088.3,-3951.8],upper:16.4,door:[-16085.8,-3952.7],to:['Asemahalli','Raiteet 2–3']}]},
+  espoo,
   {name:'Kauklahti',sv:'Köklax',decks:['w82662880','w461441829'],tracks:['1','2–3'],
     ways:[{id:'w83530218',top:[-19219.1,-2226.7],foot:[-19235,-2215.5,2.8],width:2.6,steps:30,to:hansatie},
       {id:'w36843485',top:[-19171.1,-2233.8],foot:[-19228.4,-2193.8,2.7],width:3,steps:0,house:'w322097436',to:hansatie}],

@@ -325,7 +325,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
 - Valimo's lift is mapped at the foot of the stairs. The plan moves it 1.7 m west, clear of them. A photo shows it beside the stairs.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- Walls, ceilings and lights in the passages of every station except Leppävaara. The others have only floors and the cut in the ground.
+- Walls, ceilings and lights in the passages of every station except Leppävaara and Espoo. The others have only floors and the cut in the ground.
 - The ways to the bus stops at Kauniainen and past the temporary fences.
 
 #### Finish a station with data
@@ -334,13 +334,15 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 
 | Field | What it makes |
 | --- | --- |
-| `rooms` | Floor, walls, ceiling, lamps, pillars and lanes of a passage or ramp, the cut in the ground and where people can walk. Neighbouring rooms share the corners of their opening. A room with `height: {walls}` is open to the sky. A number in `open` hangs a wall over the opening, up to that height. |
+| `rooms` | Floor, walls, ceiling, lamps, pillars and lanes of a passage or ramp, the cut in the ground and where people can walk. Neighbouring rooms share the corners of their opening. A room with `height: {walls}` is open to the sky. A number in `open` hangs a wall over the opening, up to that height, and `'rail'` and `'window'` put a railing or glass there. |
 | `signs` | Blue signs with two faces, arrows and square track numbers. One picture and one draw for the station. |
 | `roofs` with `glass` | A glass roof on one row of posts, with name boards and track numbers. `ownRoofs` drops the roofs of the city. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
-| `walls`, `covers`, `frames`, `fronts` | Walls beside an entrance, glass over a ramp, blue frames over the tracks, a lit shop front. |
+| `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp, blue frames over the tracks, a lit shop front. |
 
 A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
+
+[`espoo-plan.ts`](../src/stations/rail/espoo-plan.ts) shows a hall over the tracks, with stairs that come up through openings in its floor. Its outline, stairs and lifts are mapped. The finishes inside, the ceiling of 3.4 m, the size of the openings and the columns are guesses, because no photo shows them. The closed south side is a plain block.
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 

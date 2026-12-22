@@ -63,11 +63,15 @@ function reached(name:string,[x0,z0]:readonly [number,number]){
 /** The sides of rooms that lead outside: to the street, or to stairs. */
 function mouths(name:string){
   const rooms=station(name).rooms??[]
-  return rooms.flatMap(room=>Object.keys(room.open??{}).flatMap(k=>{
+  return rooms.flatMap(room=>Object.entries(room.open??{}).flatMap(([k,side])=>{
+    if(side==='rail'||side==='window')return []
     const i=Number(k),a=room.rim[i],b=room.rim[(i+1)%room.rim.length]
     const shared=rooms.some(o=>o!==room&&[a,b].every(p=>beside(o.rim,p)))
     const at:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]
-    const stairs=!!station(name).ways?.some(({foot:[x,z,y]})=>Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
+    const {ways=[],walks=[],shafts=[]}=station(name)
+    const ends=[...ways.map(w=>w.foot),...walks.flatMap(w=>w.steps?[w.line[0],w.line[w.line.length-1]]:[]),
+      ...shafts.flatMap(({at:[x,z],door:[u,v],upper})=>{const d=Math.hypot(u-x,v-z);return upper===undefined?[]:[[x+1.4*(u-x)/d,z+1.4*(v-z)/d,upper] as const]})]
+    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
     return shared?[]:[{room,a,b,at,stairs}]
   }))
 }
@@ -145,6 +149,17 @@ test('Leppävaara: one can walk from the north mouth to every stair, lift, shop 
   for(const {id,door,lower} of plan.shafts!)if(lower!==undefined)reach(id,door[0],door[1],.6)
   for(const {line:[a,b]} of plan.fronts!)reach('Sello',(a[0]+b[0])/2,(a[1]+b[1])/2,1)
   for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
+})
+
+test('Espoo: the hall joins the stairs and lifts of both platforms, and railings close the openings in its floor',()=>{
+  const plan=station('Espoo'),[x,,z]=plan.rooms![2].rim[0],places=reached(plan.name,[x+(plan.rooms![2].rim[2][0]-x)/2,z+(plan.rooms![2].rim[2][2]-z)/2])
+  for(const {id,at:[u,v],door} of plan.shafts!)assert(places.some(p=>Math.hypot(p[0]-door[0],p[2]-door[1])<.4),`${id} ${u} ${v}`)
+  for(const {id,line:[from,to]} of plan.walks!){
+    assert(places.some(p=>Math.hypot(p[0]-to[0],p[2]-to[1])<.8),id)
+    // Halfway up, the stairs lie under an opening. Nobody walks on air there.
+    const middle=[from[0]+(to[0]-from[0])*.7,from[1]+(to[1]-from[1])*.7]
+    assert(!places.some(p=>Math.hypot(p[0]-middle[0],p[2]-middle[1])<1),id)
+  }
 })
 
 test('rooms are high enough for people, and their ramps are gentle',()=>{

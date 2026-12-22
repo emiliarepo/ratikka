@@ -6,7 +6,7 @@ import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {cutAround,type Cut} from './ground-cuts.js'
-import {passages} from './passages.js'
+import {passages,windows} from './passages.js'
 import {platformBoard} from './platform-boards.js'
 import {heightOn} from './platform-ground.js'
 import {wellPose,type Well} from './stairwell.js'
@@ -171,7 +171,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
     if(station.rooms){
-      const own=passages(station.rooms,m,root)
+      const own=passages(station.rooms,m,root,glass)
       rooms.push(own)
       cuts.push(...own.cuts)
     }
@@ -179,6 +179,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const y=(low+high)/2
       m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
     }
+    for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
     for(const [a,b] of station.frames??[]){
       const from=spot(a),to=spot(b)
       trackFrame(from,to,m)
