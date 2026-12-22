@@ -5,7 +5,7 @@ import type {Lamp} from '../../render/optics/lamps.js'
 import type {Coach,FarStock} from './models.js'
 import {farSections,vehiclesOf,type FarRun} from './spec.js'
 
-interface Game {routes:Routes;traffic:readonly {key:string;s:number;uid:string;stock?:string;run:FarRun}[]}
+interface Game {routes:Routes;traffic:readonly {key:string;s:number;uid:string;stock?:string;doors?:number;doorSide?:1|-1;run:FarRun}[]}
 interface Shown {group:T.Group;coaches:{coach:Coach;high:boolean;turn:string}[];cars:string}
 
 export function createFarTrains(){
@@ -53,6 +53,7 @@ export function createFarTrains(){
           coach.group.visible=dist<range
           coach.pose(part)
           coach.shadow(dist<(quality===0?80:130))
+          coach.doors(entry.doorSide??1,(entry.doors??0)>.5&&dist<250)
           if(end&&dist<140)ends.push({...part,front:end===1,dist})
         }
       }

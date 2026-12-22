@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {batch,type Batch,type Rect,type Vertex} from '../commuter/batch.js'
 import {rubber,slate,steel} from '../commuter/cab.js'
-import {GLASS,RED,SALOON,WHITE,button,finish,pane,printSm5} from '../commuter/finish.js'
+import {GLASS,RED,SALOON,STRIP,WHITE,button,finish,pane,printSm5} from '../commuter/finish.js'
 import {bogie,pantograph} from '../commuter/gear.js'
 import {panel} from '../commuter/panel.js'
 import type {Vehicle} from './spec.js'
@@ -154,6 +154,23 @@ function build(v:Vehicle,high:boolean){
   return b.build()
 }
 
+/** The entrances on one side while they are open: a lit doorway, and the leaves beside it. */
+function opened(v:Vehicle,s:1|-1){
+  const b=batch(),name=lookOf(v),upper=name==='deck'||name==='driving',face=panel(b,s,true),{shape}=looks[name]
+  const y=upper?.61:shape[0][1]+.13,h=(upper?2.05:shape[3][1]-shape[0][1]-.15)-.06,w=upper?1.4:.95
+  for(const z of v.doors){
+    face(1.616,z,y,w-.04,h,0xe9dfc8,STRIP)
+    face(1.62,z,y+h*.36,w*.44,h*.52,0x8d9aa0)
+    face(1.618,z,y,w-.04,.07,0xffca53)
+    for(const d of upper?[-1,1]:[1]){
+      const leaf=upper?w/2:w
+      face(1.655,z+d*(w+leaf)/2,y,leaf-.03,h,green,0,undefined,.04)
+      face(1.66,z+d*(w+leaf)/2,y+.92,leaf*.6,h-1.12,0x1b2a33,GLASS,undefined,.07)
+    }
+  }
+  return b.build()
+}
+
 function roofs(b:Batch,name:string,v:Vehicle,roof:number,high:boolean){
   if(v.kind==='loco'||name==='Sm3'||name==='Sm6'){
     // One unit or locomotive raises the collector that is further back.
@@ -169,7 +186,7 @@ function roofs(b:Batch,name:string,v:Vehicle,roof:number,high:boolean){
   if(high)for(const z of [-11.8,11.8])b.rod([.9,roof-.12,z],[.9,roof+.08,z],.05,steel)
 }
 
-export interface Coach {group:T.Group;pose(p:{x:number;y:number;z:number;yaw:number;pitch:number}):void;shadow(on:boolean):void}
+export interface Coach {group:T.Group;pose(p:{x:number;y:number;z:number;yaw:number;pitch:number}):void;shadow(on:boolean):void;doors(side:1|-1,open:boolean):void}
 
 /** All trains share these shapes and three paints, for a vehicle whose cab leads, one whose cab trails, and none. */
 export function createStock(){
@@ -192,15 +209,33 @@ export function createStock(){
       const turned=v.cab<0||v.kind==='low'&&!v.cab&&v.doors[0]>0
       const plain:Vehicle=turned?{...v,cab:v.cab<0?1:0,doors:v.doors.map(z=>-z)}:v
       const key=[v.type,plain.cab,plain.doors.join(),v.length,high].join('/')
-      let shape=shapes.get(key)
-      if(!shape)shapes.set(key,shape=build(plain,high))
+      const saved=(id:string,make:()=>T.BufferGeometry)=>{
+        const known=shapes.get(id)??make()
+        shapes.set(id,known)
+        return known
+      }
+      const shape=saved(key,()=>build(plain,high))
       const way=!end?0:v.kind==='loco'?1:v.cab
-      const mesh=new T.Mesh(shape,paint[way===1?0:way===-1?1:2].material),group=new T.Group()
+      const mesh=new T.Mesh(shape,paint[way===1?0:way===-1?1:2].material),group=new T.Group(),open:Partial<Record<1|-1,T.Mesh>>={}
       mesh.receiveShadow=true
       if(turned)mesh.rotation.y=Math.PI
       group.add(mesh)
       group.rotation.order='YXZ'
-      return {group,pose,shadow(on:boolean){mesh.castShadow=on}} as Coach
+      return {group,pose,shadow(on:boolean){mesh.castShadow=on},
+        /** side: right (1) or left (-1) of the way it goes. */
+        doors(side:1|-1,on:boolean){
+          for(const s of [1,-1] as const){
+            const want=on&&s===side&&plain.doors.length>0
+            if(!want&&!open[s])continue
+            const x=turned?-s as 1|-1:s
+            if(!open[s]){
+              open[s]=new T.Mesh(saved(key+'/open'+x,()=>opened(plain,x)),mesh.material)
+              open[s].rotation.y=mesh.rotation.y
+              group.add(open[s])
+            }
+            open[s].visible=want
+          }
+        }} satisfies Coach
       function pose({x,y,z,yaw,pitch}:Parameters<Coach['pose']>[0]){
         group.position.set(x,y,z)
         group.rotation.set(pitch,yaw,0)
