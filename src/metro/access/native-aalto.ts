@@ -11,7 +11,7 @@ import {aaltoPortal} from '../aalto/entrances.js'
 import {aaltoApron,endBarrier} from '../aalto/apron.js'
 import {connectorDoors} from '../aalto/connector.js'
 import {liftBank,nativeBank,tietotieLobby} from '../aalto/native-lifts.js'
-import {createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
+import {tietotieReveal,createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {stationInterior,joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
@@ -76,7 +76,8 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   if(!a){
     barriers.push({...plan.machines[1],halfS:.44,halfOffset:.38})
     for(const door of connectorDoors(route))barriers.push(...door.leaves)
-    const lower=plan.flights[1],{edge,end}=liftBank(plan,lower)
+    const [upper,lower]=plan.flights,{edge,end}=liftBank(plan,lower)
+    barriers.push({s:upper.s+upper.run,offset:liftBank(plan,upper).end+tietotieReveal/2,halfOffset:tietotieReveal/2,halfS:.12})
     barriers.push({s:lower.s-lower.liftLead+tietotieLobby.overlook,offset:(edge+end)/2,halfOffset:(end-edge)/2,halfS:.064})
   }
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{
