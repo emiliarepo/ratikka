@@ -62,7 +62,15 @@ export class Lens{
     this.smoothY=foot.y
     this.bob.reset()
   }
+  /** A player who looks or turns during a move owns the view at once. */
+  private takeGaze(game:Session){
+    const turn=this.passenger.release(),p=game.walking?game.walker:game.standing?game.rider:null
+    if(!turn)return
+    if(p){p.bearing+=turn.bearing;p.pitch+=turn.pitch}
+    else{this.yaw-=turn.bearing;this.pitch+=turn.pitch}
+  }
   look(game:Session,dx:number,dy:number){
+    if(!this.bird&&!this.free)this.takeGaze(game)
     if(this.bird)return this.bird.look(dx,dy)
     if(this.free){
       this.free.yaw-=dx
@@ -183,7 +191,11 @@ export class Lens{
           cam.rotateZ(gait.roll)
           cam.rotateX(gait.pitch)
         }
-      }else cameraInCar(cam,fleet.player,mode,this,rev!==!!train.flip,g.seat,touch,lift)
+      }else{
+        const turn=rev!==!!train.flip
+        cameraInCar(cam,fleet.player,mode,this,turn,g.seat,touch,lift)
+        if(mode==='cab')this.passenger.drive(cam,g,fleet.player,turn&&!('cabView' in fleet.player)?fleet.player.sections.length-1:0,dt,opts.reduced)
+      }
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
       const a=route.pose(train.s+dir*(g.stock==='sm5'?38:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
@@ -237,8 +249,9 @@ export class Lens{
     this.frame((p.fov||60)+this.wheel*24,0,0,.5)
   }
   update(game:CameraGame,fleet:CameraFleet,dt:number,opts:LensSettings,inputs:FlightInput,menuTime=0){
-    if(this.bird||this.free||game.mode==='menu'||!(game.view==='walk'||game.standing||game.view==='saloon'))
+    if(this.bird||this.free||game.mode==='menu'||!(game.view==='walk'||game.standing||game.view==='saloon'||game.view==='cab'))
       this.passenger.clear()
+    else if(inputs.turn)this.takeGaze(game)
     if(this.bird)this.bird.update(this,dt,inputs,opts)
     else if(this.free)this.inspect(dt,inputs)
     else if(game.mode==='menu')this.title(game,menuTime,!opts.reduced)

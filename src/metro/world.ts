@@ -26,6 +26,8 @@ import {callAt,outOfService,type MetroService} from './service.js'
 import type {MetroData} from './data.js'
 import type {Stage} from '../view/stage.js'
 
+// This many metres down, only a door that says so has the street in sight.
+const SEALED=10
 // The western bore ends at the daylight portal. Covered sections farther
 // east still need the street scene for rail, lining and open sightlines.
 export function metroRideSurface({id,bore,surface,stops}:Direction,pose:(s:number)=>M300Pose,
@@ -148,9 +150,15 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.sound.reset()
   }
   function advance(dt:number,input:JourneyInput){
-    const rider=journey.rider
+    journey.still=!!settings.reduced
     journey.advance(dt,input,journey.mode==='ride'?journey.rate:1)
-    if(rider&&!journey.rider&&journey.mode==='drive')eyes.seated(rider)
+  }
+  /** Whether the eye is so far down that anything outdoors could only show through a gap. */
+  function sealed(eye:T.Vector3){
+    if(stage.city.cover(eye)<SEALED)return false
+    const {x,y,z}=journey.person,at:Point=[x,y,z],station=journey.station.id
+    return !street?.portals.componentsAt(station)?.some(d=>d.skylit?.(at)||d.contains(at)&&d.streetSight?.(at))&&
+      !westRooms.some(west=>west.station===station&&(west.streetSight(at)||'skylit' in west&&west.skylit(at)))
   }
   /** Metres of open sky ahead of the eye (negative inside a tunnel), and how much a roof covers it. */
   function openSky(eye:T.Vector3){
@@ -233,7 +241,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
       ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
-    const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera)
+    const presented=j.walking?stage.frameSharedWalk(step,j.clock,j.person,j.walkVelocity,camera,sealed(eye))
       :stage.frameSharedMetroRide(step,j.clock,camera,surfaceMode)
     if(!presented)throw Error('Metro and street clocks diverged')
   }
