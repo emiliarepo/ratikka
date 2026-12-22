@@ -13,7 +13,7 @@ import {DutyTable,dutyRoutes} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {createSharing} from '../web/sharing/index.js'
-import {cityCars,createTraffic} from '../web/traffic/index.js'
+import {createTraffic} from '../web/traffic/index.js'
 
 const dir=process.env.RATIKKA_TOVE_FIXTURE
 test('Katajanokka terminal circulation does not strand scheduled 5T service', {skip:!dir},()=>{
@@ -33,7 +33,7 @@ test('Katajanokka terminal circulation does not strand scheduled 5T service', {s
   const ground=new Ground(meta,paths,section)
   ground.tiles.set('5_1',hydrate(readRC(dir,'tiles/5_1')))
   // This headless test never requests rendered roads or unhydrated tiles.
-  const traffic=createTraffic(trafficData(readRC(dir,'traffic')),ground,routes,undefined,cityCars)
+  const traffic=createTraffic(trafficData(readRC(dir,'traffic')),ground,routes)
   const game=new Session(routes,table,ground)
   game.roads=traffic
   const key=Object.keys(table.runs).find(k=>table.runs[k][6]?.length)
