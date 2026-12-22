@@ -2,6 +2,7 @@
 
     python scripts/regional_bake.py .local/region-next
 
+Fetches the upright walls of the houses first. The first time that is 155 MB.
 Uses the regional line profile, one low-priority process and single-threaded
 BLAS. The bake stops itself when the machine runs short of disk or memory.
 Logs go next to the output folder. --from extras repeats the later steps.
@@ -18,7 +19,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 LINES = '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15'
-STEPS = ('bake', 'extras', 'validate', 'network', 'ajot')
+STEPS = ('houses', 'bake', 'extras', 'validate', 'network', 'ajot')
 
 
 def room(folder):
@@ -52,7 +53,8 @@ def web_folder(output):
 
 def commands(output):
     python = sys.executable
-    return dict(bake=[python, '-Bu', '-m', 'compiler.bake'],
+    return dict(houses=[python, '-m', 'compiler.leikkaus'],
+                bake=[python, '-Bu', '-m', 'compiler.bake'],
                 extras=[python, 'scripts/isolated_extras.py', str(output)],
                 validate=[python, '-m', 'compiler.validate'],
                 network=['node', 'qa/network.mjs', str(web_folder(output)/'city')],
@@ -82,10 +84,10 @@ def run(step, command, env, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--from', dest='first', choices=STEPS, default='bake')
+    parser.add_argument('--from', dest='first', choices=STEPS, default='houses')
     args = parser.parse_args()
     output = args.output.resolve()
-    if args.first == 'bake' and output.exists():
+    if args.first in ('houses', 'bake') and output.exists():
         parser.error('Choose a new folder')
     if not (ROOT/'web/town/ground/spatial.js').is_file() or not (ROOT/'compiler/sources/walkers/routes.mjs').is_file():
         parser.error('Run npm ci first. The extras and checks use the compiled client')
@@ -100,7 +102,7 @@ def main():
         if run(step, command, env, output):
             failed.append(step)
             # Later checks still say something about a finished city.
-            if step in ('bake', 'extras'):
+            if step in ('houses', 'bake', 'extras'):
                 break
     sys.exit(f'Failed: {", ".join(failed)}' if failed else 0)
 

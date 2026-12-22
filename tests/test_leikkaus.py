@@ -10,6 +10,11 @@ from compiler.geo import Feature
 from compiler.objects import Buildings, prism
 
 
+def keep(folder, identity, mesh):
+    leikkaus.save(folder/'shells.npz', [('b0', [9, None, None], mesh[:2]), ('b1', identity, mesh)])
+    leikkaus.shells.cache_clear()
+
+
 def test_diagonal_and_missing_footprint_are_both_required():
     g = box(0, 0, 20, 20)
     diagonal = np.array([[[0, 0, 0], [20, 0, 0], [0, 12, 20]]], float)
@@ -36,7 +41,7 @@ def test_offline_fallback_and_stale_identity(tmp_path, monkeypatch):
     blocks.add(f, tri)
     item = blocks.by_tile[0, 0][0]
     assert (item['mesh'], item['base'], item['top']) == (False, 4, 16)
-    np.savez(tmp_path/'b1.npz', identity='[2,null,null]', mesh=prism(f.g, 4, 16))
+    keep(tmp_path, [2, None, None], prism(f.g, 4, 16))
     assert leikkaus.replacement(f) is None
 
 
@@ -53,7 +58,7 @@ def test_large_fold_cannot_hide_behind_mostly_covered_footprint():
     assert not leikkaus.collapsed(g, fixture[:-1])
 
 
-def test_refine_taper_only_with_matching_survey(tmp_path, monkeypatch):
+def test_replace_leaning_walls_only_with_matching_survey(tmp_path, monkeypatch):
     monkeypatch.setattr(leikkaus, 'DETAIL', tmp_path)
     g = box(0, 0, 20, 20)
     fine = prism(g, 4, 36)
@@ -62,26 +67,58 @@ def test_refine_taper_only_with_matching_survey(tmp_path, monkeypatch):
     coarse[(coarse[:, :, 1] == 4) & (coarse[:, :, 0] == 0), 0] = 3
     f = Feature('b1', g, dict(mesh_start=0, mesh_count=len(coarse), high=32, ratu=1))
 
+    refined = {}
+
     def packed(mesh):
         blocks = Buildings.__new__(Buildings)
         blocks.city = SimpleNamespace(counts=Counter(), issue=lambda *_: None)
         blocks.colour = {}
-        blocks.by_tile, blocks.skyline = {(0, 0): []}, {(0, 0): []}
+        blocks.by_tile, blocks.skyline, blocks.distant = {(0, 0): []}, {(0, 0): []}, {}
         blocks.add(f, mesh)
         item = blocks.by_tile[0, 0][0]
         assert item['mesh'] and item['tri'] == blocks.skyline[0, 0][0][8]
+        refined.update(blocks.distant)
         return item['tri']
 
     original = packed(coarse)
     expected = packed(fine)
     assert original != expected
-    for survey in (coarse[::-1], fine + [0, 1, 0], fine):
-        np.savez(tmp_path/'b1.npz', identity='[1,null,null]', mesh=survey)
+    for survey in (coarse[::-1], fine + [0, 3, 0], fine):
+        keep(tmp_path, [1, None, None], survey)
         assert packed(coarse) == (expected if survey is fine else original)
+        assert bool(refined) == (survey is fine)
+    # A house that stands upright keeps its own mesh.
+    keep(tmp_path, [1, None, None], np.concatenate((fine, fine[:2])))
+    assert packed(fine) == expected
 
-    soffit = np.array([[[0, 10, 0], [3, 10, 0], [0, 10, 20]]])
-    arcade = np.concatenate((coarse, soffit))
-    f.p['mesh_count'] = len(arcade)
-    with_cache = packed(arcade)
-    (tmp_path/'b1.npz').unlink()
-    assert packed(arcade) == with_cache
+
+def test_steep_roofs_and_low_plinths_do_not_lean():
+    roof = np.array([[[0, 10, 0], [20, 10, 0], [0, 16, 3]]], float)
+    plinth = np.array([[[0, 0, 0], [20, 0, 0], [0, 2, .2]]], float)
+    wall = np.array([[[0, 0, 0], [20, 0, 0], [0, 12, 1]]], float)
+    assert leikkaus.leaning(np.concatenate((roof, plinth, prism(box(0, 0, 20, 20), 0, 12)))) == 0
+    assert 120 < leikkaus.leaning(wall) < 121
+
+
+def test_houses_that_the_client_names_keep_their_mesh():
+    # Lasipalatsi's pavilion, which the station cuts a door into face by face.
+    assert 'b832738' in leikkaus.named()
+
+
+def test_distant_house_loses_small_parts_and_stays_upright():
+    house = prism(box(0, 0, 20, 12), 0, 15)
+    chimney, bay = prism(box(5, 5, 5.8, 5.8), 15, 16), prism(box(8, -.6, 10, 0), 3, 12)
+    far = leikkaus.distant(np.concatenate((house, chimney, bay)))
+    assert len(house) <= len(far) < len(house)+len(chimney)+len(bay)
+    assert leikkaus.leaning(far) == 0
+    assert (far.min((0, 1)) == house.min((0, 1))-[0, 0, .6]).all() or (far.min((0, 1)) == house.min((0, 1))).all()
+
+
+def test_skyline_draws_the_simple_shape():
+    blocks = Buildings.__new__(Buildings)
+    row = lambda name: [0, 9, 'modern', [], name, 1, None, None, 'near', None, False, [[0, 1]]]
+    blocks.skyline = {(0, 0): [row('b1'), row('b2')]}
+    blocks.distant = {'b1': dict(tri='far', wide=True)}
+    blocks.simplify_skyline()
+    first, second = blocks.skyline[0, 0]
+    assert first[8:] == ['far', None, True] and second == row('b2')
