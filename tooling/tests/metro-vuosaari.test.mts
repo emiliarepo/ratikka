@@ -1,5 +1,5 @@
 import {room} from '../web/metro/vuosaari/room.js'
-import {withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {branchGame} from '../web/metro/vuosaari/game.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -17,20 +17,20 @@ for(const coarse of [true,false])test(`either side of a Vuosaari sign paints onc
     if(before)Object.defineProperty(globalThis,'matchMedia',before)
     else Reflect.deleteProperty(globalThis,'matchMedia')
   })
-  const words:string[]=[]
+  const words:string[]=[],upload=uploads()
   withStationCanvas(()=>{
     const {layouts}=branchGame(data!)
     for(const layout of layouts){
       words.length=0
       const {group}=room(layout)
       assert.equal(words.length,0)
-      for(const mesh of group.children.slice().reverse())Reflect.apply(mesh.onBeforeRender,mesh,[])
+      for(const mesh of group.children.slice().reverse())upload(mesh)
       const {fi,sv}=layout.station
       assert.ok(words.includes(fi+'  '+sv))
       assert.ok(words.includes('↕  Hissi · Hiss'))
       assert.equal(words.length,new Set(words).size)
       const first=words.slice()
-      for(const mesh of group.children)Reflect.apply(mesh.onBeforeRender,mesh,[])
+      for(const mesh of group.children)upload(mesh)
       assert.deepEqual(words,first)
     }
   },{fillText(text){words.push(text)}})

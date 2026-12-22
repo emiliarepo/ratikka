@@ -1,8 +1,9 @@
 name: Release
 
 # Merging a pull request that changes the version in package.json publishes that
-# version: a tag, release notes and unsigned desktop previews. Everything happens
-# in one run because a tag pushed with GITHUB_TOKEN cannot start another workflow.
+# version: a tag, the web edition, release notes and unsigned desktop previews.
+# Everything happens in one run because a tag pushed with GITHUB_TOKEN cannot start
+# another workflow. The web edition does not wait for the slower desktop build.
 on:
   push:
     branches: [main, 'release/**']
@@ -24,6 +25,7 @@ jobs:
       version: ${{ steps.read.outputs.version }}
       publish: ${{ steps.read.outputs.publish }}
       build: ${{ steps.read.outputs.build }}
+      newest: ${{ steps.read.outputs.newest }}
     steps:
       - uses: actions/checkout@v4
       - id: read
@@ -39,12 +41,48 @@ jobs:
           fi
           # A manual run builds the same downloads as workflow artifacts and publishes nothing.
           [ "$publish" = true ] || [ "$EVENT" = workflow_dispatch ] && build=true || build=false
-          printf 'version=%s\npublish=%s\nbuild=%s\n' "$version" "$publish" "$build" | tee -a "$GITHUB_OUTPUT"
+          # A fix for an older version must not replace a newer one on the web.
+          highest=$({ git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/v||'; echo "$version"; } | sort -V | tail -1)
+          [ "$highest" = "$version" ] && newest=true || newest=false
+          printf 'version=%s\npublish=%s\nbuild=%s\nnewest=%s\n' "$version" "$publish" "$build" "$newest" | tee -a "$GITHUB_OUTPUT"
+
+  tag:
+    name: Tag the version
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          existing=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$TAG" | cut -f1)
+          if [ -z "$existing" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --silent
+          elif [ "$existing" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG already names another commit. Choose a new version."
+            exit 1
+          fi
+
+  web:
+    name: Web edition
+    needs: [version, tag]
+    if: needs.version.outputs.newest == 'true'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-cloudflare.yml
+    with:
+      tag: v${{ needs.version.outputs.version }}
+    secrets: inherit
 
   desktop:
     name: Desktop previews
-    needs: version
-    if: needs.version.outputs.build == 'true'
+    needs: [version, tag]
+    # The tag job is skipped in a manual run, which must still build.
+    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && needs.tag.result != 'failure' }}
     # Xcode 26 or newer compiles the Liquid Glass icon.
     runs-on: macos-26
     timeout-minutes: 60
@@ -100,7 +138,7 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-      - name: Publish the tag, notes and downloads
+      - name: Publish the notes and downloads
         if: needs.version.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,5 +146,5 @@ jobs:
           { node scripts/release.mjs --notes; echo; cat native/desktop/INSTALL.md; } > .local/notes.md
           (cd .local/out && shasum -a 256 *.zip > SHA256SUMS.txt)
           # gh uploads to a draft first, so a failed upload never shows a partial release.
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "RATIKKA $VERSION" --notes-file .local/notes.md .local/out/*
