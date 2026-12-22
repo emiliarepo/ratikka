@@ -145,3 +145,38 @@ test('Light queues shorter, and the last bucket still goes to the one who asked'
     show.dispose()
   }
 })
+test('the judges score the player by how they move, once per visit to the grass',()=>{
+  const s=find('tuomarit')
+  const lines=(walker:(t:number)=>Point|null)=>play(s,15,s.length,walker).lines
+  assert.ok(lines(()=>null).at(-1)!.startsWith('Täydellistä'))
+  assert.ok(!lines(()=>null).some(l=>/suoritusta|askelua|vauhtia/.test(l)))
+  assert.equal(lines(()=>at(s,0,-2)).filter(l=>l.startsWith('Odotamme')).length,1)
+  const pace=(v:number)=>lines(t=>at(s,2*Math.sin(t*v/2),-2))
+  assert.ok(pace(1.4).some(l=>l.startsWith('Siistiä')))
+  assert.ok(pace(6).some(l=>l.startsWith('Tyyli')))
+})
+test('the mower goes home on its own, and sooner when somebody stops it',()=>{
+  const s=find('leikkuri'),alone=play(s,15,s.length)
+  assert.ok(alone.lines.at(-1)!.startsWith('No niin'))
+  assert.ok(!alone.lines.some(l=>l.startsWith('Kiitos')))
+  // On its first leg, until it has turned round.
+  const blocked=play(s,15,s.length,t=>t<9?at(s,-3,1.7):null)
+  assert.ok(blocked.lines.some(l=>l.startsWith('Kiitos')))
+  assert.ok(blocked.lines.at(-1)!.startsWith('No niin'))
+})
+test('the gull is back in the queue ahead of the customer',()=>{
+  const {lines}=play(find('lokki'),15,find('lokki').length)
+  assert.deepEqual(lines.map(l=>l.split(/[,.! ]/)[0]),['Yksi','Kevyttä','Seuraava','Yksi'])
+  // Following it around does not spoil the ending.
+  const s=find('lokki'),chased=play(s,15,s.length,t=>t<20?at(s,2.4,1.6):null)
+  assert.ok(chased.lines.at(-1)!.startsWith('Yksi vanilja, kiitos. Vahva'))
+})
+test('the bonfire waits while somebody stands too close',()=>{
+  const s=find('kokko'),{lines,shots}=play(s,15,s.length,t=>t>5&&t<15?at(s,0,2):null)
+  assert.ok(lines.some(l=>l.startsWith('Turvaväli')))
+  assert.ok(!lines.some(l=>l.startsWith('Kokko on sammutettu')))
+  assert.equal(shots[0].people.length,9)
+  const late=play(s,15,s.length+10,t=>t>5&&t<15?at(s,0,2):null)
+  assert.ok(late.lines.at(-1)!.startsWith('Kokko on sammutettu'))
+  assert.equal(play(s,15,1,undefined,undefined,0).shots[0].people.length,6)
+})
