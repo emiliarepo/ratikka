@@ -67,7 +67,7 @@ def check(page, url, folder):
     page.locator('#changes').click()
     shot('changes')
     close()
-    page.locator('#journeys [data-do=ride]').click()
+    page.locator('#journeys [data-do=trip]').click()
     page.locator('.line-tile').first.wait_for()
     page.locator('#atlas canvas').first.wait_for()
     page.wait_for_timeout(700)

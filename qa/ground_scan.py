@@ -485,7 +485,7 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
                   ('jagged edge', 2, faces[faces[:, 4] == 1])]
         rata = [(q.get('id') or 'main line', q['points']) for q in paths['rata']['lines'] if len(q['points']) > 1]
         covered = buried(lat, [*rata, *((k, r['points']) for k, r in paths['routes'].items()
-                                         if r.get('vehicle') != 'sm5')], decks)
+                                         if r.get('vehicle') != 'sm5' and 'of' not in r)], decks)
         finds.append(('ground over a track', .3, covered))
         gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2 and r[3] not in DRAWN]
         finds.append(('bridge without a deck', 1, gaps))

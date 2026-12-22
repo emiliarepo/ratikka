@@ -244,3 +244,36 @@ test('signs show every train from their track, with the name and town of a long-
   assert.deepEqual(signedBerths(paths).map(b=>b.name),['Pasila','Malmi'])
   assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
 })
+
+test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{
+  const line=(line:string,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,-2),speed:Array<number>(count).fill(80),...more})
+  const calls=(ends:string)=>[stop('Helsinki','3',42,1),stop('Ilmala','4',2000,1,'H7'),stop(ends,'1',3958,1,'H8')]
+  const ring={'P-0':line('P',{destination:'Lentoasema',stops:calls('Lentoasema')})}
+  const all={version:1,routes:{...ring,'A-0':line('A',{destination:'Leppävaara',stops:calls('Leppävaara')}),
+    'K-0':line('K',{destination:'Kerava',passing:true,stops:calls('Kerava')})}}
+  const routes=routesFrom(structuredClone(all)),table=new DutyTable(routes,{week:date,routes:{
+    'P-0':[row('p',[30000,30200,30400])],'A-0':[row('a',[30300,30500,30700])],'K-0':[row('k',[30600,30800,31000])]}},{},[])
+  const ilmala=(paths:unknown)=>signedBerths(paths).filter(b=>b.name==='Ilmala')
+  const [sign,...rest]=ilmala(all)
+  assert.equal(rest.length,0)
+  assert.deepEqual(timetabled(table)(sign,29000,3).filter(d=>d.scheduled<86400).map(d=>d.line+' '+d.to[0]),['P Lentoasema','A Leppävaara'])
+  assert.deepEqual(Object.keys(sign.marks),['P-0','A-0'])
+  assert.equal(sign.whole,true)
+  // With I and P alone the platform is as before: one line, whatever passes.
+  for(const routes of [ring,{...ring,'K-0':all.routes['K-0']}]){
+    const [own]=ilmala({version:1,routes})
+    assert.deepEqual([own.calls.map(c=>c.line),Object.keys(own.marks),own.whole],[['P'],['P-0'],undefined])
+  }
+
+  const game=new Session(routes,table),{x,y,z}=routes['P-0'].pose(2000,2.9),floor=y+.55
+  game.ground={surface:()=>({y:floor,kind:'platform'}),spawn:(x:number,z:number)=>({x,y:floor,z})} as unknown as typeof game.ground
+  // Whichever line somebody came for, they get the train that is there.
+  for(const key of ['P-0','A-0'])for(const [time,there] of [[29900,'P-0'],[30300,'A-0']] as const){
+    game.start({mode:'walk',view:'walk',key,index:1,time,point:{x,y:floor,z,bearing:0,pitch:0}})
+    assert.ok(game.wait())
+    for(let i=0;i<60&&!game.boardable();i++)game.advance(.5)
+    assert.equal(game.boardable()?.key,there)
+    assert.ok(game.board())
+    assert.deepEqual([game.key,game.route.line,game.route.destination],[there,routes[there].line,routes[there].destination])
+  }
+})

@@ -12,6 +12,7 @@ import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
+import {createComeback} from './core/comeback.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
@@ -88,7 +89,8 @@ const defaults:Settings={
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
 const settings={...defaults}
-const strain=createStrain((()=>{try{return sessionStorage}catch{return undefined}})())
+const tab=(()=>{try{return sessionStorage}catch{return undefined}})()
+const strain=createStrain(tab),comeback=createComeback(tab)
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
 const graphics=relievable<Settings>(settings,[
@@ -156,8 +158,6 @@ export class Player{
   playing:boolean
   private opener:HTMLElement|null=null
   private parent:Page|''=''
-  /** The title button that opened the trip page. */
-  private opened:JourneyMode='drive'
   motionPaused:boolean
   last:number
   nextSave:number
@@ -186,7 +186,6 @@ export class Player{
   stale:boolean
   interrupted:boolean
   declare warned?:boolean
-  declare recoveryTimer?:ReturnType<typeof setTimeout>
   declare inspector?:Inspector
   private subway?:MetroClient
   private connecting?:Promise<void>
@@ -355,8 +354,8 @@ export class Player{
     const canvas=get('world',HTMLCanvasElement)
     this.interrupted=false
     get('retry').addEventListener('click',()=>location.reload())
-    // Three cannot move its renderer to a new device. Keep the journey and
-    // let the player start the page again.
+    // Three cannot move its renderer to a new device. A phone may take the old
+    // one in the background. Keep the journey and start the page again.
     let complaints=0
     // A card that runs out of memory says so here, and can go on complaining in every frame.
     stage.display.complained=what=>{if(++complaints<4)trace.step('graphics: '+what.slice(0,200))}
@@ -364,13 +363,23 @@ export class Player{
       if(this.interrupted)return
       this.interrupted=true
       trace.step('graphics lost, '+why)
-      if(coarse)graphics.ease()
+      // Lost in plain view, so it was too much. The next page draws less.
+      if(coarse&&!document.hidden)strain.fail()
+      const to=this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
       this.steady?.choose(picture())
       this.metro?.silence()
       this.save()
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
-      get('recovery').hidden=get('retry').hidden=false
+      get('recovery').hidden=false
+      const again=()=>{
+        // A journey that could not be saved would be gone.
+        if(!this.warned&&comeback.leave(to))location.reload()
+        else get('retry').hidden=false
+      }
+      // A page in the background may not load, so wait for the player.
+      if(document.hidden)document.addEventListener('visibilitychange',again,{once:true})
+      else again()
     }
   }
   describe(save:SessionSave|MetroSave){
@@ -433,6 +442,18 @@ export class Player{
     }catch(error){
       console.warn('Typed word unavailable',error)
     }
+  }
+  /** Go on where the page before this one lost its graphics. */
+  async comeBack(to:ReturnType<typeof comeback.arrive>){
+    if(to!=='journey'&&to!=='paused'||!this.saved)return
+    trace.step('coming back')
+    await this.action('continue')
+    if(!this.playing)return
+    if(to==='paused')return this.open('pause')
+    // Browsers keep a page silent until it is touched.
+    for(const touch of ['pointerup','keydown'])document.addEventListener(touch,()=>{
+      if(this.playing)this.stage.sound.resume()?.catch(()=>{})
+    },{once:true})
   }
   /** Every journey starts without them. */
   calm(){
@@ -553,7 +574,6 @@ export class Player{
     this.hud.refresh()
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
-    if(mode)this.opened=mode
     this.mapNote(type)
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
@@ -587,7 +607,7 @@ export class Player{
   }
   private leaveTrip(){
     this.menu()
-    get('journeys').querySelector<HTMLButtonElement>('[data-do="'+this.opened+'"]')?.focus({preventScroll:true})
+    get('journeys').querySelector<HTMLButtonElement>('[data-do=trip]')?.focus({preventScroll:true})
   }
   async start(options:Start){
     if(this.loading)return
@@ -732,7 +752,6 @@ export class Player{
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
-    if((a==='drive'||a==='ride'||a==='walk')&&this.game.mode==='menu')return this.open('trip',a)
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){
@@ -1016,6 +1035,7 @@ async function boot(){
   // Loading leaves as much behind as it keeps.
   if(coarse)askToCollect()
   player.note('menu')
+  void player.comeBack(comeback.arrive())
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))

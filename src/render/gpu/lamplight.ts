@@ -19,6 +19,11 @@ const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=10
  * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
 /** How strongly the materials take the light, and the wet ground its mirror. */
 const POWER=2.8,STREAK=.36
+/** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
+ * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
+const HEAD=30,EVEN=(64+HEAD)/67.5
+/** How early pale surfaces stop getting brighter. */
+const SHOULDER=.9
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
 const TURN=Math.PI*2,SPREAD=.16,SHINE=130
@@ -134,16 +139,18 @@ export class Lamplight {
   around(p:V3,use:(place:V4,light:V4)=>void){this.where(p,first=>this.each(first,MOST,use))}
   /** Add the light of all lamps in reach to what the material has so far. */
   shine(builder:NodeBuilder,lights:LampsNode){
+    const {directDiffuse:sum}=lightOf(builder)
     const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
     Fn(()=>{
       const off=p.xz.sub(this.car.xz).toVar(),{way}=this
       const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
         .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
       this.where(p,first=>{
+        const before=sum.toVar()
         this.each(first,MOST,(place,light)=>{
           const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
           If(left.greaterThan(0),()=>{
-            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar(),near=float(3.5).toVar()
+            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
             // A beam is wide to the sides, and cut off a little above the lamp.
             If(light.w.greaterThan(0),()=>{
               const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
@@ -157,6 +164,9 @@ export class Lamplight {
             lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
           })
         })
+        // Snow and white paint keep their shape right under a lamp.
+        const more=sum.sub(before).toVar()
+        sum.assign(before.add(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1))))
         this.streaks(dot(normalView,up))
       },inside.not())
     },'void' as never)()

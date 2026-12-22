@@ -139,7 +139,15 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     const packed=b.x.shiftLeft(uint(24)).bitOr(b.y.shiftLeft(uint(16))).bitOr(b.z.shiftLeft(uint(8))).bitOr(b.w).toVar()
     const east=packed.shiftRight(uint(9)).bitAnd(uint(511)).toVar(),leaves=east.equal(uint(511)).toVar()
     const metres=exp2(float(packed.shiftRight(uint(18))).mul(12/16383)).sub(1).toVar()
-    If(plain.greaterThan(.5),()=>{metres.assign(rangeAt(uv))})
+    If(plain.greaterThan(.5),()=>{
+      const z=rangeAt(uv).toVar(),gap=z.mul(1.02).add(.3).toVar()
+      metres.assign(z)
+      // The air glows evenly past a wire, as `surfaceNode` does it for light.
+      for(const [x,y] of [[2,0],[0,2],[0,4]]){
+        const d=vec2(x,y).mul(pixel).toVar(),a=rangeAt(uv.add(d)).toVar(),b=rangeAt(uv.sub(d)).toVar()
+        If(min(a,b).greaterThan(gap),()=>{metres.assign(max(metres,max(a,b)))})
+      }
+    })
     const p=ray(uv).mul(metres).toVar()
     const delta=source.xyz.sub(p).toVar(),o=vec2(float(east),float(packed.bitAnd(uint(511)))).div(255).sub(1).toVar()
     const normal=vec3(o,one.sub(abs(o.x)).sub(abs(o.y))).toVar()

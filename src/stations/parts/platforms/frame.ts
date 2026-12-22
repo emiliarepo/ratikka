@@ -211,6 +211,7 @@ export class Batch {
     this.buffers=empty
     this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
+    mesh.visible=count>0
     group.add(mesh)
     yield
     return ()=>{geometry.dispose();material.dispose()}
