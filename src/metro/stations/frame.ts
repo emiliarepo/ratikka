@@ -1,6 +1,7 @@
-import {storeStationPanels} from '../../view/packed.js'
-import {panelGeometry} from '../../view/panels.js'
-import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
+import {storingPanels} from '../../view/packed.js'
+import {panelSteps} from '../../view/panels.js'
+import {complete,type Steps} from '../../view/works.js'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
 
 const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
@@ -165,40 +166,59 @@ export class Batch {
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,underLight)
   }
   finish(group:Group,opacity=1,reflection?:Texture){
+    return complete(this.finishing(group,opacity,reflection))
+  }
+  /** The same mesh, made in steps. */
+  *finishing(group:Group,opacity=1,reflection?:Texture):Steps<()=>void>{
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
     const count=this.quads
     const p=this.buffers.positions.subarray(0,count*12),c=this.buffers.colors.subarray(0,count*12)
     const i=count*4>65535?new Uint32Array(count*6):new Uint16Array(count*6)
+    yield
     for(let j=0,n=0;j<i.length;j+=6,n+=4){
+      if(j%60000===59994)yield
       i[j]=i[j+3]=n
       i[j+1]=n+1
       i[j+2]=i[j+4]=n+2
       i[j+5]=n+3
     }
     // Resolve shared faces before the island's taper or track curvature separates their vertices.
-    const geometry=panelGeometry({p,c,i,project:this.world},count,material)??new BufferGeometry()
+    yield
+    const geometry=(yield* panelSteps({p,c,i,project:this.world},count,material))??new BufferGeometry()
     if(!geometry.index){
       const position=new Float32Array(p.length)
       const from:Point=[0,0,0]
       for(let j=0;j<p.length;j+=3){
+        if(j%36000===35988)yield
         from[0]=p[j];from[1]=p[j+1];from[2]=p[j+2]
         const at=this.world(from)
         position[j]=at[0];position[j+1]=at[1];position[j+2]=at[2]
       }
+      yield
       geometry.setAttribute('position',new BufferAttribute(position,3))
       geometry.setAttribute('color',new Float32BufferAttribute(c,3))
       geometry.setIndex(new BufferAttribute(i,1))
     }
+    yield
     if(this.map)geometry.setAttribute('uv',new Float32BufferAttribute(this.uv,2))
-    if(touch?.matches)storeStationPanels(geometry)
+    yield
+    yield
+    if(touch?.matches)yield* storingPanels(geometry)
     // Station callbacks can retain the builder after the mesh takes ownership.
     recycle(this.buffers)
     this.buffers=empty
     this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
     group.add(mesh)
+    yield
     return ()=>{geometry.dispose();material.dispose()}
   }
+}
+
+export function* finishEach(batches:readonly Batch[],group:Group):Steps<(()=>void)[]>{
+  const release:(()=>void)[]=[]
+  for(const batch of batches)release.push(yield* batch.finishing(group))
+  return release
 }

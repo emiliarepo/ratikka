@@ -39,7 +39,7 @@ function posters(){
   })
 }
 
-export function galleries({frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number,bay:number){
+export function* galleries({frame:{world,length,half},solid,rock,boards,high,group,sign,block,landings}:PlatformInterior,west:number,east:number,bay:number){
   const box=solid.box.bind(solid)
   const perforated=paint(64,64,c=>{
     c.fillStyle='#deded6';c.fillRect(0,0,64,64)
@@ -48,6 +48,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
   })
   const paper=posters(),prints=new Batch(world,paper),grille=new Batch(world,perforated)
   for(const s of [-1,1]){
+    yield
     const kiosk=west+.89,side=s*2.675
     block(kiosk,side,.303)
     box(kiosk,.004,side,.18,2.29,.715,0x15181e)
@@ -77,6 +78,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
     wall(0,length,-4.57,2.673,2.966,red,.49)
     const panels=Math.round(length/3.6),span=length/panels
     for(let i=0;i<panels;i++){
+      yield
       const a=i*span,b=a+span,m=(a+b)/2
       rock.quad(p(a,-.38,-4.67),p(b,-.38,-4.67),p(b,.49,-4.67),p(a,.49,-4.67),0x6a6869,[.53,.61,1,.97],.77,.25)
       wall(a,b,-4.59,.66,2.27,0x1c2736)
@@ -100,6 +102,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
       if(i%4===1)sign(p(m+s*2.15,2.38,-4.535),p(m-s*2.15,2.38,-4.535),.586,boards.ribbon(s,m,landings[0][0]))
     }
     for(const x of [0,length]){
+      yield
       const k=x===0?1:-1,z=s*(half(x)+core)/2,w=half(x)-core
       box(x,0,z,.1,3.1,w,0x9ca6a6)
       box(x+.065*k,2.56,z,.045,.211,w,red)
@@ -120,6 +123,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
     }
     const bays=Math.round(length/1.49),pitch=length/bays
     for(let i=0;i<bays;i++){
+      yield
       const a=i*pitch,b=(i+1)*pitch,m=(a+b)/2
       const strip=(x:number,end:number,y:number,u:number,v:number,tint:number,l=1)=>
         solid.quad(p(x,y,u),p(end,y,u),p(end,y,v),p(x,y,v),tint,[l,l,l,l])
@@ -177,7 +181,7 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
       }
     }
   }
-  const free=grille.finish(group)
+  const free=yield* grille.finishing(group)
   return {
     exhibit(x:number,z:number,angle:number,i:number){
       const p=(s:number,y:number):Point=>[x+s*Math.cos(angle),y,z-s*Math.sin(angle)]
@@ -185,8 +189,8 @@ export function galleries({frame:{world,length,half},solid,rock,boards,high,grou
       prints.quad(p(-w,.63),p(w,.63),p(w,1.94),p(-w,1.94),0xf8ecda,[.64,.7,.98,1.24],1,.248,.001+.25*i)
       for(const s of [-w,w])box(p(s,0)[0],.46,p(s,0)[2],.023,1.67,.023,silver)
     },
-    finish(){
-      const release=prints.finish(group)
+    *finishing(){
+      const release=yield* prints.finishing(group)
       return ()=>{free();perforated.dispose();release();paper.dispose()}
     },
   }

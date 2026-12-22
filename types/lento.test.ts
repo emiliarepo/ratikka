@@ -3,7 +3,7 @@ import type {Ground} from '../src/core/spatial.js'
 import type {Session,JourneyInput} from '../src/core/session.js'
 import {Flight,type FlightInput} from '../src/lento/flight.js'
 import {Bird,birdPad,type BirdPlayer} from '../src/lento/index.js'
-import {Lens,cameras,names,type CameraFleet,type LensSettings} from '../src/view/lens.js'
+import {Lens,cameras,type CameraFleet,type LensSettings} from '../src/view/lens.js'
 
 export function camerasAndFlight(game:Session,ground:Ground,eye:PerspectiveCamera,fleet:CameraFleet,
   settings:LensSettings,input:JourneyInput,player:BirdPlayer){
@@ -22,5 +22,5 @@ export function camerasAndFlight(game:Session,ground:Ground,eye:PerspectiveCamer
   const bird=new Bird({...player,game,stage:{...player.stage,lens,camera:eye,city:{...player.stage.city,ground}}})
   bird.update(lens,1/60,axes,settings)
   const done:Promise<void>=bird.leave('map')
-  return {pad,label:names[game.view],done}
+  return {pad,done}
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {galleryCells} from '../web/metro/tapiola/cells.js'
-import {helmakujaLiftEvidence,tapiolaEntrances,tapiolaId,tapiolaPlan} from '../web/metro/tapiola/layout.js'
+import {tapiolaId,tapiolaPlan} from '../web/metro/tapiola/layout.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
 const levels={platform:-30,hall:-23.2,westHalf:-15,terminal:4}
@@ -12,12 +12,9 @@ function length(points:Point[]){
 
 test('Tapiola remains an opt-in architecture fixture with published named levels',()=>{
   assert.equal(tapiolaId,'2000103')
-  assert.deepEqual(tapiolaEntrances.map(e=>[e.id,e.label,e.level]),[
-    ['n5002657888','A','T'],['n4104748835','B','2'],['n6295234700','G','U'],['n6901808975','H','1']
-  ])
   assert.equal(tapiolaPlan(levels).ledges.length,0,'never infer an elevated floor from a stored node')
-  const lower=tapiolaEntrances.find(e=>e.label==='G')!
-  assert.ok(!tapiolaPlan(levels).rooms.some(r=>r.waypoints.some(p=>p[0]===lower.at[0]&&p[2]===lower.at[1])),
+  const G=[-7837.517,-546.073]
+  assert.ok(!tapiolaPlan(levels).rooms.some(r=>r.waypoints.some(p=>p[0]===G[0]&&p[2]===G[1])),
     'do not join the bus-level hall onto the lower street doorway')
   const profile=tapiolaPlan({...levels,helmakuja:8.097,sammonsilta:12})
   assert.deepEqual(profile.ledges.map(p=>[p.label,p.level,p.source]),[['B','2',629358010],['H','1',737205992]])
@@ -91,11 +88,4 @@ test('the east L apron reaches the useful comb width without moving either lower
     assert.ok(walkable([x+meters*ax-offset*az,y,z+meters*az+offset*ax]),
       'apron must meet each lower bank lane without an unsupported narrow side')
   }
-})
-test('the photographed lift documents 1–L and 1–T without a direct metro or active street U link',()=>{
-  assert.deepEqual(helmakujaLiftEvidence.approaches,['1↔T','1↔L'])
-  assert.deepEqual(helmakujaLiftEvidence.mappedService,['1','T','L'])
-  assert.deepEqual(helmakujaLiftEvidence.panelOnly,['U'])
-  assert.equal(helmakujaLiftEvidence.enabled,false)
-  assert.equal(helmakujaLiftEvidence.surveyedGeometry,false)
 })

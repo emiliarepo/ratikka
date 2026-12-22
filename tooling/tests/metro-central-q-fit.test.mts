@@ -9,7 +9,8 @@ import {createCentralStreetPortals} from '../web/metro/central/street-portals.js
 import {centralQNativeOrigin} from '../web/metro/central/railway-native-depth.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {hydrate,localSurface} from '../web/core/spatial.js'
-import {StationWalkSurface,type WalkPose} from '../web/metro/access/walk-surface.js'
+import type {WalkPose} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createEastAsematunneli} from '../web/metro/central/asematunneli-east.js'
 import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/metro/central/asematunneli-q-fit.js'
 

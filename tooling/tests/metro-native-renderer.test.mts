@@ -10,7 +10,7 @@ import {StreetPortals} from '../web/metro/access/street-portal.js'
 import {registerNativeStreetRenderers,ownsNativeStreetRenderer} from '../web/metro/access/native-renderer.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {centralRailwayNativeOrigin} from '../web/metro/central/railway-native-depth.js'
-import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
+import {remediationNativeStreetContract} from '../web/metro/access/native-release-config.js'
 import {disposeUnadmittedNativeStreet,type NativeStreetContract,type NativeStreetDoor,
   type NativeStreetRendererRole} from '../web/metro/access/native-activation.js'
 
@@ -49,7 +49,7 @@ test('real J leaves obtain the reviewed native renderer only on original Stage, 
   const {doors,data,pair,contract,scene,portals}=await fixture()
   try{
     const a=doors.find(d=>d.entrance===west)!,b=doors.find(d=>d.entrance===east)!
-    assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===west||d.entrance===east))
+    assert(!remediationNativeStreetContract.doors.some(d=>d.entrance===west||d.entrance===east))
     assert.equal(registerNativeStreetRenderers(portals,scene,data,pair,contract),2)
     assert.equal(ownsNativeStreetRenderer(portals,scene,data,a,role),false)
     for(const d of portals.components)scene.add(d.group)
@@ -78,7 +78,7 @@ test('reused archive identities cannot mint public renderer ownership',{skip:!ar
     assert.equal(registerNativeStreetRenderers(portals,scene,data,{...pair,revision:'f'.repeat(64)},contract),0)
     assert.equal(registerNativeStreetRenderers(portals,scene,{...data},pair,contract),0)
     assert.equal(registerNativeStreetRenderers(portals,scene,data,
-      {...pair,appSource:'f'.repeat(64)},selectedNativeStreetRelease.contract),0)
+      {...pair,appSource:'f'.repeat(64)},remediationNativeStreetContract),0)
     const unknown:NativeStreetContract={...contract,doors:contract.doors.map(d=>d.label==='J'?
       {...d,renderer:'qa' as NativeStreetRendererRole}:d)}
     assert.equal(registerNativeStreetRenderers(portals,scene,data,pair,unknown),0)

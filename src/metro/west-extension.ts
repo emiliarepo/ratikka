@@ -1,5 +1,4 @@
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
-import {activateReleasedEast} from './east-access/contract.js'
 import {releaseHash,releasedMetroFiles} from './east-access/release.js'
 
 // Exact offline outputs of metro_west_extension and metro_kivenlahti for the December feed.
@@ -79,8 +78,4 @@ export async function archivedFiles(load=localSupplement){
     name=>load('trunk/'+name))
   if(!files)throw Error('Missing verified western service baseline')
   return files
-}
-
-export async function archivedTrunk(){
-  return activateReleasedEast(await archivedFiles())
 }

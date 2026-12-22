@@ -11,7 +11,7 @@ const sides=[-1,1]
 const posters=['blue','leaf','dusk','city'] as const
 const bell=(n:number)=>Math.exp(-n*n)
 
-function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
+function* paving({group,frame:{length,world,half},maps,high,solid}:PlatformInterior){
   const stone=paint(512,512,c=>{
     c.fillStyle='#fffcf8';c.fillRect(0,0,512,512)
     c.globalAlpha=.44;c.drawImage(maps.stone.image,0,0)
@@ -34,9 +34,11 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
     return (l+crossing+gleam+landing)*(1-.77*shadow)*(1-shade)
   }
   for(const k of sides){
+    yield
     const cuts=[0,2.4,3.38,4.52,7.94,8.4,8.64,9.23,9.9,10.96,11.67,12,12.16,12.37,12.68,13.85,14.95,15.31,15.46,15.65]
     const n=high?228:114,dx=(length-kamppiWestEnd)/n
     for(let i=0;i<n;i++){
+      yield
       const a=kamppiWestEnd+i*dx,b=a+dx
       const band=(l:number,r:number,c:number,edge=false)=>{
         const p=(x:number,w:number):Point=>[x,0,k*(edge?half(x)-w:w)]
@@ -53,17 +55,18 @@ function paving({group,frame:{length,world,half},maps,high,solid}:PlatformInteri
     }
     solid.box(length/2,.001,k*10.8,length,.003,.012,0x857a70)
     for(let x=6;x<length;x+=12){
+      yield
       solid.box(x,.002,k*11.34,.23,.004,.23,0x625e5a)
       solid.box(x,.002,k*11.34,.206,.006,.205,0x928982)
       solid.box(x,.003,k*12.44,.009,.002,7.14,0x857a70)
     }
   }
-  const free=floor.finish(group)
+  const free=yield* floor.finishing(group)
   polishedFloor(group,world,'island')
   return ()=>{free();stone.dispose()}
 }
 
-function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,k:number,print:PrintPanel){
+function* tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,k:number,print:PrintPanel){
   const p=(x:number,y:number,d=0):Point=>[x,y,k*(21.55-d)]
   const spans=[[kamppiWestEnd,-40],[-40,-30],[-30,-20],[-20,0],[0,length]]
   const band=(y:number,h:number,c:number,d=0,g=.9)=>{
@@ -78,6 +81,7 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
   const edge=(x:number,y:number):Point=>[x,y,k*half(x)]
   for(const [a,r] of spans)b.quad(edge(a,0),edge(r,0),edge(r,-1.58),edge(a,-1.58),0x6a6661,[1,1,.24,.24])
   for(let i=-4;i<10;i++){
+    yield
     const m=i*12+6
     sign(p(m+k*2.4,2.34,.111),p(m-k*2.4,2.34,.111),.48,boards.ribbon(k,m,0))
     if(i===2||i===7)for(const d of [-1.45,0,1.45]){
@@ -92,6 +96,7 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
       b.quad(p(x,.39,.045),p(x+.274,.39,.045),p(x+.274,2.1,.045),p(x,2.1,.045),0x6a6866,[.43,.44,.68,.66])
     }
     for(const s of sides){
+      yield
       const x=m+s*4.3
       for(const d of i%3===1?[]:s<0?[-.71,.71]:[0]){
         const u=x+d
@@ -103,6 +108,7 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
     }
   }
   for(const [x,s] of [[kamppiWestEnd,1],[length,-1]]){
+    yield
     const landing=k>0&&x===kamppiWestEnd
     const inner=landing?7.8:coreHalf,z=half(x)
     if(landing)b.box(x+.04,2.875,5.75,.13,1.3,4.63,iron)
@@ -116,6 +122,7 @@ function tracks({frame:{length,half},solid:b,sign,boards,high}:PlatformInterior,
     b.box(x+s*.08,0,k*(z-.118),.16,3.06,.24,iron)
     b.box(x+s*.08,1.885,k*(z-.118),.174,.135,.158,0xff4733)
     for(let j=0;j<20;j++){
+      yield
       const a=z+4.7*j/20,r=a+4.7/20
       const h=(w:number)=>4.13-.19*(w-z-2.35)**2
       b.quad(face(a,h(a)),face(r,h(r)),face(r,4.18),face(a,4.18),0x343233)
@@ -139,7 +146,7 @@ function occupied({block}:PlatformInterior,l:number,r:number,a:number,b:number){
   }
 }
 
-function casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,print:PrintPanel,maps=false){
+function* casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,print:PrintPanel,maps=false){
   const {solid:b,rock,high,sign,boards}=room
   const run=Math.hypot(dx,dz)
   const p=(u:number,y:number,d=0):Point=>[x+(u*dx-d*dz)/run,y,z+(u*dz+d*dx)/run]
@@ -151,6 +158,7 @@ function casing(room:PlatformInterior,x:number,z:number,dx:number,dz:number,prin
   panel(0,run,.70,.758,iron,.047)
   const n=Math.floor(run/(high?.076:.143))
   for(let i=0;i<n;i++){
+    yield
     const l=run*i/n,r=run*(i+.7)/n
     panel(l,r,.765,2.32,0x9d8160,.031,.41,.76)
     if(high){
@@ -242,45 +250,49 @@ function returnWall({solid:b,rock,high}:PlatformInterior,x:number,s:number,k:num
   }
 }
 
-function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
+function* arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
   const {solid:b,high,block}=room
   const side=(a:number,r:number,d=coreHalf,maps=false)=>casing(room,k>0?a:r,k*d,(r-a)*k,0,print,maps)
-  side(coreStart+radius,43,coreHalf,true)
-  side(66,coreEnd-radius,coreHalf,true)
+  yield* side(coreStart+radius,43,coreHalf,true)
+  yield* side(66,coreEnd-radius,coreHalf,true)
   if(k>0){
     const nose=liftNose(kamppiWestEnd)
-    side(kamppiWestEnd,kamppiWestEnd+4,nose)
-    casing(room,kamppiWestEnd+4,nose,8,coreHalf-nose,print)
+    yield* side(kamppiWestEnd,kamppiWestEnd+4,nose)
+    yield* casing(room,kamppiWestEnd+4,nose,8,coreHalf-nose,print)
     b.box(kamppiWestEnd+6,3.04,(coreHalf+nose)/2,12.02,.16,coreHalf-nose,iron)
     for(let i=0;i<12;i++){
       const x=kamppiWestEnd+i+.5,w=coreHalf-liftNose(x)
       b.box(x,3.021,coreHalf-w/2,.987,.023,w,0xaba9a4)
       if(i%3===0)b.box(x,2.992,coreHalf-w/2,.246,.032,w*.76,white)
     }
-    side(kamppiWestEnd+12,west,coreHalf,true)
-    side(east,97.18)
-    side(102.08,room.frame.length,coreHalf,true)
+    yield* side(kamppiWestEnd+12,west,coreHalf,true)
+    yield* side(east,97.18)
+    yield* side(102.08,room.frame.length,coreHalf,true)
     b.box(99.66,0,coreHalf,.985,2.38,.074,0xd4d0c0)
     b.box(99.63,2.314,coreHalf+.072,4.954,.718,.113,iron)
     b.box(99.63,2.362,coreHalf+.145,4.954,.462,.056,white)
     print('liftPair',[97.17,2.362,coreHalf+.189],[102.1,2.362,coreHalf+.189],.462)
   }else{
-    side(kamppiWestEnd,west,coreHalf,true)
-    side(east,room.frame.length,coreHalf,true)
+    yield* side(kamppiWestEnd,west,coreHalf,true)
+    yield* side(east,room.frame.length,coreHalf,true)
   }
   for(const x of k<0?[38,71]:[39,70,105,6]){
+    yield
     seats(room,x,k*9.02,k,shadow)
   }
   if(k<0)seats(room,90.01,-9.052,-1,shadow,true)
   const at=(x:number,h:number,d=0):Point=>[x,h,k*(coreHalf+d)]
   for(let i=0;i<20;i++){
+    yield
     const x=43+i*1.15,r=x+1.15
     const glass=(u:number,y:number)=>at(u,y,-.021)
     b.quad(glass(x,0),glass(r,0),glass(r,2.83),glass(x,2.83),i%4?0x505c63:0x889291,[.28,.27,.68,.59])
     for(const y of [.39,.432,1.48,2.27,2.43]){
+      yield
       b.quad(at(x,y,.002),at(r,y+.05,.002),at(r,y+.064,.002),at(x,y+.014,.002),0x838783)
     }
     for(const h of [.11,1.96,2.38]){
+      yield
       const d=(u:number,y:number)=>at(u,y,-.012)
       b.quad(d(x,h),d(r,h+.08),d(r,h+.166),d(x,h+.04),0xb9c3c6,[.35,.61,.82,.59])
     }
@@ -288,6 +300,7 @@ function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
     b.box(x,.02,k*coreHalf,.076,2.86,.078,0xc0c1ba)
     const count=high?12:6
     for(let j=0;j<count;j++){
+      yield
       const rib=(u:number,t:number,d:number)=>at(u,2.79+t*2.96,.041+d+.46*Math.sin(t*Math.PI)-.085*t)
       const lo=j/count,hi=(j+1)/count
       const tone=(t:number)=>.36+.32*Math.sin((x+t)*.65)**2+1.12*bell((t-.186)/.029)
@@ -304,11 +317,13 @@ function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
   for(const h of [.09,.93,2.72])b.box(54.5,h,k*(coreHalf+.061),23,.048,.077,steel)
   b.box(54.5,2.79,k*coreHalf,23,.126,.31,0xb0a99b)
   for(let j=0;j<20;j++){
+    yield
     const x=43.575+j*1.15
     b.quad(at(x-.52,2.735,.095),at(x+.52,2.735,.095),at(x+.52,2.735,.269),at(x-.52,2.735,.269),white,[2,2,2,2])
   }
   b.quad(at(43,2.779),at(66,2.779),at(66,2.779,.121),at(43,2.779,.121),0xfff7df,[2,2,2,2])
   for(const x of k>0?[41.87,67.22]:[41.87]){
+    yield
     const z=k*(coreHalf+.51)
     shadow(x,z,.015,1.08,.94)
     block(x,z,.56)
@@ -317,12 +332,13 @@ function arcade(room:PlatformInterior,k:number,print:PrintPanel,shadow:Shadow){
     b.box(x,.62,z+k*.451,.693,1.08,.04,0x241e1d)
     b.box(x,.26,z+k*.447,.61,.17,.036,0x312c29)
     for(let j=0;j<5;j++)for(let l=0;l<6;l++){
+      yield
       b.box(x-.258+l*.103,.68+j*.201,z+k*.474,.074,.15,.031,[0xe55231,0x608384,0xeab142,0xd6c493][(j+l)%4])
     }
   }
 }
 
-function healthEntrance(room:PlatformInterior,print:PrintPanel){
+function* healthEntrance(room:PlatformInterior,print:PrintPanel){
   const {solid:b,block}=room
   const side=3.405,inner=1.38,outer=1.58
   const front=west+outer,cheek=side+inner,shoulder=coreHalf-outer
@@ -333,7 +349,7 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
     block(front-inner,k*cheek,inner)
     block(west,k*shoulder,outer)
     const a=k>0?shoulder:cheek
-    casing(room,front,k*a,0,cheek-shoulder,print)
+    yield* casing(room,front,k*a,0,cheek-shoulder,print)
     if(k>0)print('westExit',[front+.093,2.34,shoulder],[front+.093,2.34,cheek],.48)
     b.box((front+west)/2,3.025,k*(cheek+shoulder)/2,outer,.028,shoulder-cheek,iron)
     b.box(west+.03,3.03,k*(side+6.05)/2,.06,.44,6.05-side,black)
@@ -342,7 +358,7 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
     b.box(west+.85,3.036,k*(cheek+.167),1.324,.425,.296,black)
     b.box(front-.21,3.036,k*cheek,.426,.435,.035,black)
     const lip=front-inner
-    casing(room,k>0?lip:west-.18,k*side,-k*(lip-west+.18),0,print)
+    yield* casing(room,k>0?lip:west-.18,k*side,-k*(lip-west+.18),0,print)
     const start=west-.22
     const z=k*(side-.095)
     b.box(start,.02,z,.47,.69,.085,0x787777)
@@ -381,7 +397,7 @@ function healthEntrance(room:PlatformInterior,print:PrintPanel){
   }
 }
 
-function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
+function* crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
   const {solid:b,frame:{length},block,boards,sign}=room
   const square=(x:number,z0:number,z1:number,y:number,h:number,c:number)=>{
     b.quad([x,y,z0],[x,y,z1],[x,h,z1],[x,h,z0],c,[.56,.64,.97,.86])
@@ -390,19 +406,23 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
   occupied(room,0,west-.86,-coreHalf,coreHalf)
   occupied(room,east+.85,length,-coreHalf,coreHalf)
   for(const [a,r,d] of [[west-.86,west,3.45],[east,east+.85,2.61]]){
+    yield
     occupied(room,a,r,-coreHalf,-d)
     occupied(room,a,r,d,coreHalf)
   }
   for(const [x,k] of [[coreStart,-1],[coreEnd,1]]){
+    yield
     const across=coreHalf-radius
-    casing(room,x,k*across,0,-2*k*across,print,true)
+    yield* casing(room,x,k*across,0,-2*k*across,print,true)
     for(const s of sides)returnWall(room,x,k,s)
     for(const z of [-6.6,-4.4,-2.2,0,2.2,4.4,6.6]){
+      yield
       b.box(x+k*.104,3.019,z,.17,.184,.236,iron)
       b.box(x+k*.182,3.081,z,.079,.102,.136,0xffffff)
       b.quad([x+k*.011,3.208,z-.076],[x+k*.21,3.208,z-.076],[x+k*.21,3.208,z+.076],[x+k*.011,3.208,z+.076],white,[2,2,2,2])
     }
     for(const z of [-5.79,4.39,5.1]){
+      yield
       const u=x+k*.433
       block(u,z,.37)
       b.box(u,0,z,.51,.099,.6,iron)
@@ -424,11 +444,11 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
       print('recycle',[u+k*.267,.17,z+.213*k],[u+k*.267,.17,z-.213*k],.54)
     }
   }
-  healthEntrance(room,print)
+  yield* healthEntrance(room,print)
   {
     const x=east,z=0,r=2.594,u=terminalHalf,l=-u,light=0x343137
-    casing(room,x,-coreHalf,0,coreHalf-u,print,true)
-    casing(room,x,u,0,coreHalf-u,print)
+    yield* casing(room,x,-coreHalf,0,coreHalf-u,print,true)
+    yield* casing(room,x,u,0,coreHalf-u,print)
     for(const k of sides){
       const p=(u:number,y:number):Point=>[x+u,y,k*(r-.006)]
       b.quad(p(0,0),p(.83,0),p(.83,3.49),p(0,3.49),light)
@@ -484,13 +504,16 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
     for(const k of sides)b.box(x-.193,2.316,z+k*1.65,.112,.046,.68,0x514e4a)
   }
   for(const k of sides){
+    yield
     for(const x of [30.5,46.6,64.7]){
+      yield
       const z=k*13.73
       b.box(x,3.303,z,.104,.391,.748,iron)
       b.box(x,3.682,z,.045,.155,.39,steel)
       for(const s of sides)print('exit',[x-s*.06,3.322,z-s*.353],[x-s*.06,3.322,z+s*.353],.353)
     }
     for(const x of [36,72]){
+      yield
       const z=k*12.98
       b.box(x,2.72,z,.116,.52,2.9,iron)
       for(const s of sides){
@@ -500,7 +523,9 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
     }
   }
   for(const [x,d] of [[19,1],[83,-1]]){
+    yield
     for(const k of sides){
+      yield
       const z=k*7.06
       b.box(x,2.58,z,.146,.65,3.97,iron)
       b.box(x,3.23,z,.04,3.35,.04,steel)
@@ -511,14 +536,15 @@ function crossings(room:PlatformInterior,print:PrintPanel,shadow:Shadow){
   }
 }
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const art=graphics(room),shading=contactShadows(room.frame.world)
-  const roof=cavern(room),deck=paving(room)
+  const roof=yield* cavern(room),deck=yield* paving(room)
   for(const k of sides){
-    tracks(room,k,art.print)
-    arcade(room,k,art.print,shading.shadow)
+    yield
+    yield* tracks(room,k,art.print)
+    yield* arcade(room,k,art.print,shading.shadow)
   }
-  crossings(room,art.print,shading.shadow)
-  const prints=art.finish(),shadow=shading.finish(room.group)
+  yield* crossings(room,art.print,shading.shadow)
+  const prints=yield* art.finishing(),shadow=yield* shading.finishing(room.group)
   return ()=>{prints();deck();roof();shadow()}
 }
