@@ -1,8 +1,8 @@
 import {transform,type Part} from '../life/kit.js'
-import type {Ground} from '../core/spatial.js'
 import type {Anchor} from './figures.js'
+import {clearing,type Land,type Spot,type Ways} from './clearing.js'
 
-// Open meadow patches in the regional city. Recheck the streamed ground before drawing.
+// Meadows in the regional city. Each event takes the nearest clear ground around one of these.
 export const lawns=[
   [-306,-1332],[624,-1680],[1842,-3114],[-2100,-2472],
   [-7596,-834],[-9432,-744],[7134,-4572],[4674,-11496],
@@ -160,16 +160,27 @@ function props(part:Part){
   }
 }
 
-export function popups(part:Part,seed:number){
+export function popups(part:Part,seed:number,ways:Ways){
+  const places=new Map<number,Spot|null>()
+  let search:{lawn:number;steps:ReturnType<typeof clearing>}|undefined
   let show:ReturnType<typeof props>|undefined
-  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Pick<Ground,'surface'>,hour:number,t:number,actor:(a:Anchor,time:number)=>void)=>{
+  return (eye:Pick<Anchor,'x'|'y'|'z'>,ground:Land,hour:number,t:number,actor:(a:Anchor,time:number)=>void)=>{
     // The 145 m drawing circles do not overlap.
-    for(const [i,[x,z]] of lawns.entries()){
-      if((eye.x-x)**2+(eye.z-z)**2>145**2)continue
+    for(const [i,[lawnX,lawnZ]] of lawns.entries()){
+      if((eye.x-lawnX)**2+(eye.z-lawnZ)**2>145**2)continue
       const event=booking(i,hour,seed)
       if(!event)continue
       const act=typeof event==='string'?event:'rave'
-      const hit=ground.surface(x,z)
+      let place=places.get(i)
+      if(place===undefined){
+        if(search?.lawn!==i)search={lawn:i,steps:clearing(ground,ways,lawnX,lawnZ)}
+        const {done,value}=search.steps.next()
+        if(!done)return
+        search=undefined
+        places.set(i,place=value??null)
+      }
+      if(!place)continue
+      const {x,z}=place,hit=ground.surface(x,z)
       if(hit.blocked||hit.kind!=='meadow'||Math.abs(eye.y-hit.y)>28)continue
       show??=props(part)
       show(act,x,hit.y,z,t)
@@ -184,5 +195,7 @@ export function popups(part:Part,seed:number){
       }
       return {rave:typeof event==='object'?{...event,x,y:hit.y+1.5,z}:undefined}
     }
+    // Ground can unload once the player has left, so start again next time.
+    search=undefined
   }
 }
