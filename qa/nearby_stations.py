@@ -3,7 +3,8 @@
 Run PYTHONPATH=.:qa python -m qa.nearby_stations STAGE. Both renders share one
 page, camera and scene state, so every differing pixel comes from the culling.
 The eye stands just outside each limit, in front of and beside every entrance
-component, at 1.7 m and 25 m above the ground.
+component, at 1.7 m and 25 m above the ground. With --phone the page is a touch
+page with its shorter limits, including those that hold aboard a tram.
 """
 import argparse
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
-COMPARE = """async ([index,distance,turn,up])=>{
+COMPARE = """async ([index,distance,turn,up,aboard])=>{
   const s=player.stage,p=s.streetAccess.portals,door=p.components[index],gl=s.gl
   player.loading=true
   const [x,y,z]=door.threshold.point,t=door.threshold.outward+turn
@@ -33,7 +34,7 @@ COMPARE = """async ([index,distance,turn,up])=>{
     return [pixels,info.render.calls,info.render.triangles]
   }
   const [all,calls,triangles]=shot(render=>render())
-  const [near,nearCalls,nearTriangles]=shot(render=>stationCulling(s.camera.position,render))
+  const [near,nearCalls,nearTriangles]=shot(render=>stationCulling(s.camera.position,render,false,aboard))
   let changed=0
   for(let i=0;i<all.length;i+=4)
     if(Math.max(Math.abs(all[i]-near[i]),Math.abs(all[i+1]-near[i+1]),Math.abs(all[i+2]-near[i+2]))>8)changed++
@@ -46,9 +47,13 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('--limit', type=int, default=150, help='Largest accepted pixel difference at 960 x 600')
     parser.add_argument('--part', type=int, nargs=2, default=(0, 1), help='Index and total for parallel runs')
+    parser.add_argument('--phone', action='store_true')
     args = parser.parse_args()
+    cases = [(distance, up, False) for distance in (210, 910) for up in (1.7, 25)]
+    if args.phone:
+        cases = [(65, 1.7, False), (410, 1.7, False), (410, 25, False), (28, 3.4, True)]
     with pinned_city(args.stage.resolve(), ROOT/'web') as url, chromium() as browser:
-        page = browser.new_page(viewport={'width': 960, 'height': 600})
+        page = browser.new_page(viewport={'width': 960, 'height': 600}, has_touch=args.phone, is_mobile=args.phone)
         page.set_default_timeout(180000)
 
         def expose(route):
@@ -65,14 +70,13 @@ def main():
         count = page.evaluate('player.stage.streetAccess.portals.components.length')
         worst = 0
         for index in range(args.part[0], count, args.part[1]):
-            for distance in (210, 910):
+            for distance, up, aboard in cases:
                 for turn in (0, 1.6):
-                    for up in (1.7, 25):
-                        row = page.evaluate(COMPARE, [index, distance, turn, up])
-                        assert not row['error'], row
-                        worst = max(worst, row['changed'])
-                        if row['changed'] or up == 25 and not turn:
-                            print(distance, turn, up, row, flush=True)
+                    row = page.evaluate(COMPARE, [index, distance, turn, up, aboard])
+                    assert not row['error'], row
+                    worst = max(worst, row['changed'])
+                    if row['changed'] or up == 25 and not turn:
+                        print(distance, turn, up, row, flush=True)
         print('largest difference', worst, 'pixels')
         assert worst <= args.limit
 

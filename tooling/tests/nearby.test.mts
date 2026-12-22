@@ -34,6 +34,23 @@ test('distant stations are left out of a draw and restored afterwards',()=>{
   assert.equal(s.root.visible,true)
 })
 
+test('on a phone, buried rooms wait until the player is close to a door',()=>{
+  const s=station(),draw=nearbyStations([s],true)
+  const platform=(x:number,y:number,onTrack=false,aboard=false)=>{
+    let shown=false
+    draw({x,y,z:0},()=>{shown=s.platform.visible},onTrack,aboard)
+    return shown
+  }
+  assert.equal(platform(50,11.7),true,'walking towards the stairs')
+  assert.equal(platform(100,11.7),false)
+  assert.equal(platform(50,12,false,true),false,'passing on a tram')
+  assert.equal(platform(20,12,false,true),true,'beside the stairs')
+  assert.equal(platform(100,5,false,true),false,'a tram on lower ground')
+  assert.equal(platform(300,-8),true,'the next platform from a tunnel')
+  assert.equal(platform(300,12,true),true,'the next platform from a train')
+  draw({x:450,y:12,z:0},()=>assert.equal(s.root.visible,false))
+})
+
 test('hidden branches catch up with moved parents when shown',()=>{
   const scene=new T.Scene(),s=station()
   scene.matrixAutoUpdate=false
