@@ -175,6 +175,7 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 ## Memory
 
+- Three sends every `BufferAttribute` marked `DynamicDrawUsage` whole in each picture, even when nothing has changed. `src/render/gpu/uploads.ts` waits for `needsUpdate`, as WebGL does. With 60 people and 40 cars that is 30 KB a frame instead of 4.3 MB, counted in Node on 23 December 2026.
 - Three keeps its record of a drawn shape, with all arrays, until the **material** goes. Our materials are shared, so every tile ever visited stayed in memory. `src/render/gpu/forget.ts` lets the record go with the shape and keeps the shader for the next tile.
 - `dispose` of a geometry destroys the buffers of all its attributes, also those that other geometries use. WebGL uploads them again, but a recording still points at the old ones: "used in submit while destroyed". Take shared attributes off first, as `drop` in `life/winter/banks.ts` does.
 - WebGL 2 may read no more than 16 pictures in a shader, and the program then fails to link. WebGPU does not complain, so run `qa.regional_selector STAGE --rooms` for the ground of the stations: GitHub has no WebGPU and takes the fallback there.
@@ -223,7 +224,7 @@ What the ported materials already make cheap:
 
 `src/render/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
 
-- Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
+- Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
 - Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.
