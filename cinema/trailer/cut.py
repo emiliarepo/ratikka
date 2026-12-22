@@ -64,10 +64,10 @@ body>div{position:absolute;inset:0;opacity:0}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
 .photo em{position:absolute;inset:0;background:#fff}
-.end{background:#01121866;text-align:center}
+.end{background:linear-gradient(#01121866 78%,#011218dd 92%);text-align:center}
 .end img{position:absolute;left:50%;top:168px;width:500px;margin-left:-250px}
 .end h1{position:absolute;inset:322px 0 auto;margin:0;font-size:25px;font-weight:700}
-.end p{position:absolute;inset:auto 0 24px;margin:0;font-size:11.5px;line-height:1.6;font-weight:540}
+.end p{position:absolute;inset:auto 0 24px;margin:0;font-size:11.5px;line-height:1.6;font-weight:540;text-shadow:0 0 5px #011218}
 </style>'''
 DRAW = '''async titles=>{
   const make=([from,length,kind,text,small])=>{
