@@ -27,13 +27,13 @@ from qa.regional_selector import ROOT, pinned_city
 # The best side to stand on and the moment worth seeing, in each scene's own frame.
 # Eye and aim are right, up and back in metres. The middle is in seconds.
 CAMERAS = {
-    'vali': ([2.5, 1.6, -7], [0, 1.2, 0], None), 'lumiukko': ([1, 1.6, -9.5], [.7, 1.2, 0], 9),
+    'vali': ([2, 1.6, -8], [.5, 1.2, 0], None), 'lumiukko': ([1, 1.6, -9.5], [.7, 1.2, 0], 9),
     'avanto': ([-7, 1.6, 0], [0, 1.1, 1.1], 33), 'ampari': ([-4, 2.1, -9.3], [-4.2, 1, -1.5], 25),
-    'tuomarit': ([1.4, 1.3, -6], [0, .9, 1], 12), 'leikkuri': ([-1.2, 1.9, 9], [-.8, .7, .5], None),
-    'lokki': ([5, 1.5, 2.9], [.5, 1, -.1], 9.6), 'kokko': ([0, 1.4, 4.3], [0, .5, 0], 18.9),
-    'tango': ([0, 1.5, -6.3], [0, 1.1, 0], 20), 'kanootti': ([0, 1.6, 11.5], [0, 1.4, 1.6], 13),
+    'tuomarit': ([.6, 1.4, -6.6], [-.5, .9, 1], 12), 'leikkuri': ([-2.2, 1.9, 10], [-1.9, .7, .5], None),
+    'lokki': ([5.6, 1.5, 3.2], [.6, .75, .1], 9.6), 'kokko': ([0, 1.4, 4.3], [0, .5, 0], 18.9),
+    'tango': ([0, 1.5, -6.3], [0, 1.1, 0], 20), 'kanootti': ([-.7, 1.6, 12.2], [-.7, 1.4, 1.6], 13),
     'rasti': ([10, 1.7, 3.5], [3.4, 1.1, 1.1], 32), 'lakitus': ([1.5, 1.6, -6.4], [0, 1.2, .3], 15.6),
-    'marja': ([.6, 1.6, 8.5], [.6, 1.1, 0], 31),
+    'marja': ([.9, 1.6, 9.2], [.9, 1.1, 0], 31),
 }
 MOMENTS = {'scene': ('start', 'middle', 'end'), 'lawn': ('day', 'night')}
 
