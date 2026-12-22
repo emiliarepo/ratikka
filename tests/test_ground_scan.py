@@ -1,6 +1,8 @@
 import numpy as np
+import pytest
 import shapely as sh
 
+from compiler import pasilansilta
 from qa import ground_scan as scan
 
 
@@ -108,3 +110,12 @@ def test_a_bridge_must_meet_its_street_and_clear_what_passes_below():
     # Another deck at the same place says nothing about this bridge.
     other = scan.Decks([dict(deck(59.2, 90.8, 8), members=['w9'])])
     assert scan.loose_ends(lat, bridge, [street], other) == scan.low_decks(lat, bridge, [road], other, 5.2) == []
+
+
+def test_a_bridge_with_its_own_model_counts_as_drawn():
+    row = [0.]*14
+    row[13] = 12.
+    paths = dict(crossings=[], bridges=[], pasila=dict(rows=[[-60., *row[1:]], [60., *row[1:]]]))
+    shape, = scan.deck_shapes(paths)
+    assert shape.area == pytest.approx(121*13, rel=.02)
+    assert shape.contains(sh.Point(*pasilansilta.world([0., 6.])))

@@ -22,6 +22,8 @@ from scipy.ndimage import map_coordinates
 from scipy.spatial import cKDTree
 import shapely as sh
 
+from compiler import junatie, pasilansilta
+
 ROOT = Path(__file__).resolve().parents[1]
 T = 192
 OSM = ROOT/'.local/sources/extent/osm/features.jsonl'
@@ -259,10 +261,14 @@ def deck_shapes(paths):
         p = np.asarray(b['points'])
         n = np.column_stack((-p[:, 4], p[:, 3]))
         out.append(sh.Polygon(np.vstack((p[:, [0, 2]]-n*b['left'], (p[:, [0, 2]]+n*b['right'])[::-1]))).buffer(0))
-    for name in ('pasila', 'junatie', 'yard'):
-        ring = (paths.get(name) or {}).get('outline')
-        if ring:
-            out.append(sh.Polygon([(r[0], r[-1]) for r in ring]).buffer(0))
+    # Three bridges with a model of their own.
+    if ring := (paths.get('yard') or {}).get('outline'):
+        out.append(sh.Polygon([(r[0], r[-1]) for r in ring]).buffer(0))
+    if rows := (paths.get('pasila') or {}).get('rows'):
+        rows = np.asarray(rows)
+        out.append(sh.Polygon(pasilansilta.world(np.vstack((rows[:, [0, 1]], rows[::-1][:, [0, 13]])))).buffer(.5))
+    if model := paths.get('junatie'):
+        out += [junatie.shape(np.asarray(model[k])).buffer(.5) for k in ('road', 'ramp')]
     return out
 
 
