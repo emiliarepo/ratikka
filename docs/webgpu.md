@@ -9,6 +9,7 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 | [display.ts](../src/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
 | [nodes.ts](../src/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
 | [lit.ts](../src/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
+| [openings.ts](../src/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
 | [drawn.ts](../src/view/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
 | [warm.ts](../src/view/warm.ts) | Builds the shaders of what the first picture shows. |
 | [direct.ts](../src/gpu/direct.ts) | Stands in for `src/optics` until its passes are ported. |
@@ -20,6 +21,7 @@ Pick the ported file closest to yours and copy its shape.
 
 | Your material | Copy |
 | --- | --- |
+| Swaying in the wind, moved in the vertex shader | [flora/blades.ts](../src/flora/blades.ts) |
 | Unlit, own colour | [kivitalo/display.ts](../src/kivitalo/display.ts), and [sky.ts](../src/view/sky.ts) for a former `ShaderMaterial` |
 | Lit, with its own paint and shine | [ura/index.ts](../src/ura/index.ts) |
 | Changes the finished light, such as glass or a glowing saloon | [tram/shader.ts](../src/tram/shader.ts) |
@@ -136,18 +138,17 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 ## What is left
 
-Six packages that touch separate files, for six agents at once. Take a worktree from `webgpu` and open a pull request to it. Only package 1 edits `src/view/stage.ts` and `src/view/weather.ts`. A change to `src/gpu/` goes in a pull request of its own, since everybody uses it.
+Five packages that touch separate files, for five agents at once. Take a worktree from `webgpu` and open a pull request to it. Only package 1 edits `src/view/stage.ts` and `src/view/weather.ts`. A change to `src/gpu/` goes in a pull request of its own, since everybody uses it.
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
-| 1 | Light and weather | `optics/`, `rainlight/`, `surroundings/`, `view/showers.ts`, `view/weather.ts`, `gpu/direct.ts`, the mirror in `view/stage.ts` | The largest one. Order: lamps, wet streets, sea, glare, mirrored streets, vehicle glass. Decides how foliage tells lamp light where a leaf is. |
-| 2 | Openings and grass | `solid/`, `view/terrain.ts`, `view/land.ts`, `flora/blades.ts`, `metro/stations/index.ts`, `metro/aalto/`, new `gpu/openings.ts` | About 60 modules return `if(…)discard;` as text, and tests read it. Translate that small language into one mask in one file instead of editing them. Station clipping planes belong here too. Hands package 1 a node for holes in the sea. |
-| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` | Stations look right only once package 2 is in. |
+| 1 | Light and weather | `optics/`, `rainlight/`, `surroundings/`, `view/showers.ts`, `view/weather.ts`, `gpu/direct.ts`, the mirror in `view/stage.ts` | The largest one. `land.sea(cuts)` in `view/land.ts` is the mask for holes in the sea. Order: lamps, wet streets, sea, glare, mirrored streets, vehicle glass. Decides how foliage tells lamp light where a leaf is. |
+| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` |  |
 | 4 | Railway | `rata/airport.ts`, `rata/hall-light.ts`, `rata/puistola.ts`, `lahijuna/`, `pasilansilta/finish.ts`, `bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. |
 | 5 | Landmarks | the rest of `landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
 | 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
 
-Start 1 and 2 first if not all can run. Then 6, 4, 3 and 5.
+Start 1 first if not all can run. Then 6, 4, 3 and 5.
 
 ## What WebGPU makes possible
 
