@@ -52,6 +52,23 @@ The game saves the trip, stops the clock, clears input and suspends sound, then 
 
 In `traverse.py`, **gap** is the time between two frame callbacks, **raf** is the browser's own timestamp and **main** is our work inside the frame. None of them is GPU time. The train position follows the clock, so a stall skips metres.
 
+## What to improve next
+
+Measured on the December 2026 build, mostly with other work on the machine, so compare rather than quote. "Touch" is desktop Chromium with the CPU slowed four times. In rough order of gain:
+
+1. **Startup download.** At 25 Mbit/s the menu takes 23 s, and the main thread is idle for 18 of them. The terrain in `horizon.rc` is about 20 MB, nearly half of what arrives before the menu. Split it out and shrink it in a bake. Startup also makes about 890 script requests. Bundling needs a build dependency and a deploy change.
+2. **Regional traffic map.** Desktop reads 6.5 MB of `kartta.rc` for road lines. Packing them under `ways` in `traffic.rc` removes that download, and the [game already reads them](region-traffic.md).
+3. **Shader compiles on first sight.** One Metro run on touch waited 1.4 s on a single shader. Try compiling ahead in parallel. Turning off `checkShaderErrors` only moves the wait.
+4. **Traffic on tram streets.** The controller runs on one frame in six, and that frame takes 6.3 ms on Mannerheimintie. Check fewer neighbours, or spread a tick over several frames. More cars wait on this.
+5. **Deep platforms build in one frame.** Kamppi takes about 126 ms on desktop. Build it in slices.
+6. **Tile streaming.** Touch frames peak at 82–90 ms on a fast run. `city.process` averages 1.6 ms a frame there.
+7. **Garbage.** Each frame allocates about 1 MB.
+8. **Simulation.** `Separation.update` is the largest part, about 0.4 ms a frame on desktop.
+
+Drawing calls inside Three.js take 34–39% of our work in a frame, simulation 17–25% and street life 9–20%.
+
+**Rust and Wasm** gain little here. The [traffic comparison](region-traffic.md#rust-and-webassembly) ran 2.5 times as fast and saved 0.01 ms a frame. The simulation works on objects and maps, which copy badly. Look again only for typed-array loops on the main thread, such as vertex normals and tile panels.
+
 ## Known gaps
 
 - Nobody has confirmed memory use, heat or a long journey on a physical phone. Startup and map crashes on iPhone are in [known issues](issues.md#visual-and-platform-work).
