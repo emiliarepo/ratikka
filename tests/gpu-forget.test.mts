@@ -16,8 +16,9 @@ function setup(){
     pipelines.delete(of)
   }
   const objects={createRenderObject(geometry:BufferGeometry,material:Material,drawn:boolean,ready=drawn){
-    const record={geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey:1,onGeometryDispose(){},
+    const record={geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey:1,onGeometryDispose(){},onDispose(){},
       dispose(){
+        record.onDispose()
         alive.delete(record)
         for(const group of record._bindings??[shared])group.usedTimes--
         release(record);if(nodes.get(record).nodeBuilderState)state.usedTimes--;nodes.delete(record)}}
@@ -33,10 +34,10 @@ function setup(){
     }
     return record
   }}
-  const books={_objects:objects,_bindings:bindings,_pipelines:{get:pipelines.get,delete:release},
+  const books={_objects:objects,_bindings:{get:bindings.get,getForRender:(_:object):object[]=>[shared]},_pipelines:{get:pipelines.get,getForRender:(_:object):object|undefined=>shader,delete:release},
     _nodes:{get:nodes.get,delete(of:object){if(nodes.get(of).nodeBuilderState)state.usedTimes--;nodes.delete(of)}}}
   forgetWithShape(books as unknown as Records,record=>gone.push(record))
-  return {objects,alive,gone,shader,state,shared}
+  return {books,objects,alive,gone,shader,state,shared}
 }
 
 test('a tile that goes takes its record along, and leaves its shader for the next tile',()=>{
@@ -68,4 +69,13 @@ test('a shape that was only made ready leaves the lights and the camera to the o
   objects.createRenderObject(waiting,material,false,true)
   waiting.dispose()
   assert.equal(shared.usedTimes,1)
+})
+
+test('a shape that goes while it is made ready is left alone from then on',()=>{
+  const {books,objects,shared}=setup(),geometry=new BoxGeometry()
+  const going=objects.createRenderObject(geometry,new MeshBasicMaterial(),false,true),staying=objects.createRenderObject(new BoxGeometry(),new MeshBasicMaterial(),true)
+  geometry.dispose()
+  assert.deepEqual(books._bindings.getForRender(going),[])
+  assert.equal(books._pipelines.getForRender(going),undefined)
+  assert.deepEqual(books._bindings.getForRender(staying),[shared])
 })

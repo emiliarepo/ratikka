@@ -3,14 +3,14 @@ import type {BufferGeometry,Material} from 'three'
 /** Three's record of one drawn shape, as far as letting go of it needs. */
 interface Kept {
   geometry:BufferGeometry;material:Material;_sourceMaterial:Material|null;_bindings:object[]|null
-  initialCacheKey:number;onGeometryDispose:()=>void;dispose():void
+  initialCacheKey:number;onGeometryDispose:()=>void;onDispose:(()=>void)|null;dispose():void
 }
 interface Counted {usedTimes:number}
 interface Pipeline extends Counted {vertexProgram:Counted;fragmentProgram:Counted}
 export interface Records {
   _objects:{createRenderObject(...args:unknown[]):Kept}
-  _bindings:{get(of:object):{initialized?:boolean}}
-  _pipelines:{get(of:object):{pipeline?:Pipeline};delete(of:object):void}
+  _bindings:{get(of:object):{initialized?:boolean};getForRender(of:object):object[]}
+  _pipelines:{getForRender(of:object,links?:unknown):Pipeline|undefined;get(of:object):{pipeline?:Pipeline};delete(of:object):void}
   _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void}
 }
 
@@ -18,7 +18,10 @@ export interface Records {
  * material goes. Ours are shared by the whole city, so each tile ever visited would
  * stay in memory. Let go of the record with the shape, and tell `gone` first. */
 export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,gone:(record:object)=>void){
-  const {createRenderObject}=_objects,saved=new WeakMap<Material,Set<object>>()
+  const {createRenderObject}=_objects,bind=_bindings.getForRender,build=_pipelines.getForRender,saved=new WeakMap<Material,Set<object>>(),left=new WeakSet<object>()
+  // A shape can go while it is made ready. Three would go on with it, and ask for pictures that are gone too.
+  _bindings.getForRender=record=>left.has(record)?[]:bind.call(_bindings,record)
+  _pipelines.getForRender=(record,links)=>left.has(record)?undefined:build.call(_pipelines,record,links)
   /** The last shape of a kind would take its shader along, and the next tile would
    * wait for a new one. Count the material as a user of it instead. */
   function keepShader(record:Kept){
@@ -54,6 +57,11 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,g
       record.dispose()
     }
     record.geometry.addEventListener('dispose',record.onGeometryDispose)
+    const {onDispose}=record
+    record.onDispose=()=>{
+      onDispose?.call(record)
+      left.add(record)
+    }
     return record
   }
 }

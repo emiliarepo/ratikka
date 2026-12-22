@@ -171,6 +171,7 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 - Three keeps its record of a drawn shape, with all arrays, until the **material** goes. Our materials are shared, so every tile ever visited stayed in memory. `src/render/gpu/forget.ts` lets the record go with the shape and keeps the shader for the next tile.
 - `dispose` of a geometry destroys the buffers of all its attributes, also those that other geometries use. WebGL uploads them again, but a recording still points at the old ones: "used in submit while destroyed". Take shared attributes off first, as `drop` in `life/winter/banks.ts` does.
+- WebGL 2 may read no more than 16 pictures in a shader, and the program then fails to link. WebGPU does not complain, so run `qa.regional_selector STAGE --rooms` for the ground of the stations: GitHub has no WebGPU and takes the fallback there.
 - A picture of the scene has four samples of 12 bytes for each pixel. Give it its size when it is first drawn, as the mirror does, so that it costs nothing while its effect is off.
 - `qa.trip_memory` changes trips through the map as a phone and counts every byte on the graphics card. Use at least three rounds: the first fills caches, and the later ones must return to the same count. It does not count the canvas itself, which on `main` holds the four samples.
 

@@ -153,22 +153,24 @@ const operators:Readonly<Record<string,string>>={'||':'or','&&':'and','|':'bitOr
   '+':'add','-':'sub','*':'mul','/':'div','%':'mod'}
 const call=(node:Any,method:string,...args:Any[])=>(node[method] as Build).apply(node,args) as Any
 
-/** A shader copies an array to every pixel before it looks up one entry. A small picture stays put. */
-function bitTable(values:readonly number[]){
+/** A shader copies an array to every pixel before it looks up one entry. A small picture stays put.
+ * All tables of a text share it, since WebGL 2 may read no more than 16 pictures in a shader. */
+function bitTables(tables:readonly (readonly number[])[]){
+  const values=tables.flat(),starts=tables.map((_,n)=>tables.slice(0,n).reduce((sum,t)=>sum+t.length,0))
   const width=Math.min(values.length,256),height=Math.ceil(values.length/width),bytes=new Uint8Array(width*height*4)
   values.forEach((v,i)=>new DataView(bytes.buffer).setUint32(i*4,v,true))
   const map=new DataTexture(bytes,width,height,RGBAFormat)
   map.needsUpdate=true
-  return (at:Any)=>{
-    const i=int(at as unknown as Node<'float'>),texel=vec4(texture(map).load(ivec2(i.mod(int(width)),i.div(int(width)))) as unknown as Node<'vec4'>).mul(255).add(.5).toVar()
+  return starts.map(start=>(at:Any)=>{
+    const i=int(at as unknown as Node<'float'>).add(int(start)),texel=vec4(texture(map).load(ivec2(i.mod(int(width)),i.div(int(width)))) as unknown as Node<'vec4'>).mul(255).add(.5).toVar()
     const byte=(v:Node<'float'>,shift:number)=>uint(v).shiftLeft(uint(shift))
     return byte(texel.x,0).bitOr(byte(texel.y,8)).bitOr(byte(texel.z,16)).bitOr(byte(texel.w,24)) as unknown as Any
-  }
+  })
 }
 
 type Scope=Map<string,Any|((at:Any)=>Any)>
 function write(program:readonly Statement[],known:Known,keep:Any){
-  const tables=new Map(program.length?[...lists(program)].map(l=>[l,bitTable(l.values)] as const):[])
+  const found=[...lists(program)],read=found.length?bitTables(found.map(l=>l.values)):[],tables=new Map(found.map((l,i)=>[l,read[i]]))
   const find=(scopes:readonly Scope[],name:string)=>{
     for(let k=scopes.length-1;k>=0;k--){
       const found=scopes[k].get(name)

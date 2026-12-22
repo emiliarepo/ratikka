@@ -25,6 +25,7 @@ from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
 VIEWS = {**SCENES, 'line12-clouds': fly([160, 60, 10], [60, 90, -250], 64, 14, 'clouds'),
+         'tapiola-openings': fly([-7780, 60, -560], [-7780, 0, -690], 60, 13),
          'line12-cab': ride('cab', '12-0', 300, 13, speed=0),
          'line12-outside': ride('chase', '12-0', 300, 13, speed=0),
          'line12-dusk': ride('chase', '12-0', 300, 19.1, 'clear', 'autumn', speed=0),
