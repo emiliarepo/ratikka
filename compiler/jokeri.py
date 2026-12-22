@@ -6,7 +6,7 @@ import numpy as np
 from shapely import LineString, Point, Polygon
 from shapely.ops import substring
 
-from sources.jokeri.platforms import boundaries
+from compiler.sources.jokeri.platforms import boundaries
 from .geo import CACHE, T, along, points_at, read, xz
 from .rail import Alignment
 

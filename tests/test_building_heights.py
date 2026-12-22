@@ -196,7 +196,7 @@ def test_local_brick_character_crosses_tile_edges_without_overwriting_evidence()
 
 
 def test_regional_material_and_paint_survive_packing():
-    from sources.extent.build import osm_properties
+    from compiler.sources.extent.build import osm_properties
     model = empty_buildings()
     props = osm_properties({'building':'retail','building:material':'brick','building:colour':'#a84032'})
     model.add(Feature('bw128',box(5010,-11700,5040,-11680),dict(high=9,**props)),None)

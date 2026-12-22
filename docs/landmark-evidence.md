@@ -17,7 +17,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 ## Ateneum, Rautatientori
 
-- The [replacement set](../src/landmarks/replacements.ts) excludes `b739940` (RATU 401, tile `-1_-1`) at street and skyline distances.
+- The [replacement set](../src/town/landmarks/replacements.ts) excludes `b739940` (RATU 401, tile `-1_-1`) at street and skyline distances.
 - Helsingin kaupunki, Kaupunkimittauspalvelut, [Helsinki 3D textured LoD2 buildings](https://kartta.hel.fi/3d/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). RATU 401, BID_617da3a9-943e-4292-9a4e-b5c2d46dab25.
 - [Municipal tile](https://kartta.hel.fi/3d/datasource-data/e5e7158a-52df-45a1-9be0-1be8f2828abd/18/149235/75878.glb) SHA-256 `3e091b780f3b0ad5c8ed23ca7a2faffa775adfc6db01199cb1e434f750077f14`.
 - Local 401.glb SHA-256 `db5a1fa0fd2d5b897f1b030e7e9ae66ec73c88ab151acaa0f7b6006738a09be9`. Survey bounds are E 25496855.145–25496934.777, N 6672989.367–6673044.568, N2000 1.967–30.591 m.
@@ -27,7 +27,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 ## Suomen Kansallisteatteri and the Aleksis Kivi memorial
 
 - The request is to replace the photographic theatre with a distinctive model that reads from Rautatientori, the tram and street level.
-- The [replacement set](../src/landmarks/replacements.ts) excludes `b740009` from generic drawing.
+- The [replacement set](../src/town/landmarks/replacements.ts) excludes `b740009` from generic drawing.
 - Helsingin kaupunki, Kaupunkimittauspalvelut, [Helsinki 3D LoD2 buildings](https://kartta.hel.fi/3d/) and [municipal orthophotography](https://kartta.hel.fi/paikkatietohakemisto/pth/?id=690&l=fi), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Used for measurements and interpretation. Neither imagery nor survey triangles are included.
 - [Source tile](https://kartta.hel.fi/3d/datasource-data/e5e7158a-52df-45a1-9be0-1be8f2828abd/18/149235/75874.glb) SHA-256 `886d9074e2e9a5e58123c348537fa1858227b4319ced7af65be21d698519afe9`. [Local extraction](surveys.md#textured-buildings) 310.glb SHA-256 `bd55e78adc625e2f961e1f5cb3a9720c5d22e6d5cd56a1c451605e997d17112a`, BID_4c7b6dbd-b46b-4475-bff0-210cb76b5a42, compiled tile −1_−2. Survey spans EPSG:3879 E 25496860.716–25496903.540, N 6673238.982–6673339.220, N2000 1.848–39.800 m.
 - These are rounded survey levels. The memorial centre and approximate slab dimensions were read on the April 2026 orthophoto, tile −1_−2, 0.1875 m per sampled pixel, SHA-256 `2ac33409297f78d9392a377495c34447a0cd4b25552b69aac53a81c678f2538e`.
@@ -132,7 +132,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 ## Stockmann, Helsinki centre
 
 - City of Helsinki, [3D city model](https://kartta.hel.fi/3d/) and [municipal acquisition notes](surveys.md#line-12-municipal-data), and HSL [service shapes](surveys.md#hsl-timetable), CC BY 4.0. The municipal building register identifies Mannerheimintie 1, RATU 312, VTJ 1030367460, BID_7f0175c2-6ea2-4ae0-95e8-98151cb612f3, 1930. The adjoining southern wing b881414, RATU 313, keeps its own shell.
-- [Survey offsets](../src/landmarks/stocka/site.ts) are metres east and north from EPSG:3879 (25496700, 6672800). The game uses x = E − 25497000, z = 6673000 − N and y = N2000. Pavement heights follow the compiled terrain at the street edge, approximately 4.4–7.0 m.
+- [Survey offsets](../src/town/landmarks/stocka/site.ts) are metres east and north from EPSG:3879 (25496700, 6672800). The game uses x = E − 25497000, z = 6673000 − N and y = N2000. Pavement heights follow the compiled terrain at the street edge, approximately 4.4–7.0 m.
 - [Yle, meeting clock](https://yle.fi/a/74-20074736) and [the store's lit canopy](https://www.lindexgroup.com/en/2025/11/25/stockmann-joins-the-un-orange-days-campaign/) informed the suspended case, grille and bronze drums.
 - [Yle, façade](https://yle.fi/a/3-12043017/64-3-63978), [Jürgen Reichmann, Mannerheimintie](https://www.juergen-reichmann.de/europa/finnland/helsinki/) and [MTV, entrance](https://www.mtvuutiset.fi/artikkeli/stockmannin-maankuulu-kello-havisi-katukuvasta-tassa-syy/8879388) informed the glazing, copper folds, vertical lights, canopy proportion and upper bays.
 - [Stockmann](https://www.stockmann.com/kategoria/joulu?tag=6tile) and the [Helsinki event listing](https://www.stadissa.fi/tapahtumat/102658/stockmannin-jouluikkuna-avautuu) place the window on Aleksanterinkatu at Keskuskatu. The real display's precise span is an estimate.
@@ -194,7 +194,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 ## Olympiaterminaali at the 2/3 handoff
 
 - When the drawing leaves the active view, the obstacle checks continue to work.
-- Coordinates are EPSG:3879 and heights are N2000 metres. [Site axes](../src/landmarks/olympia/site.ts) start at E 25497675.664, N 6672009.572 on [OSM station 327321393](https://www.openstreetmap.org/way/327321393). The long axis follows the southeast façade direction, perpendicular to the way's first 25.411 east, 18.735 north segment. The way marks the station on layer 1. The building outline instead follows Helsinki registry ratu 1794, source 740267, permanent ID 1031327297, Olympiaranta 1.
+- Coordinates are EPSG:3879 and heights are N2000 metres. [Site axes](../src/town/landmarks/olympia/site.ts) start at E 25497675.664, N 6672009.572 on [OSM station 327321393](https://www.openstreetmap.org/way/327321393). The long axis follows the southeast façade direction, perpendicular to the way's first 25.411 east, 18.735 north segment. The way marks the station on layer 1. The building outline instead follows Helsinki registry ratu 1794, source 740267, permanent ID 1031327297, Olympiaranta 1.
 - [Ark-byroo, Olympialaituri survey, 30 September 2021](https://www.hel.fi/static/ksv/2023_kaava/4428_4_RHS_Olympialaituri.pdf#page=92), printed pages 90–93, photos 1–8. SHA-256 `49cc223d109197632cac5dce49503076e1fdcf4ecbb3af2c378b036df3c93821`.
 - [Port of Helsinki entrance photo](https://www.portofhelsinki.fi/wp-content/uploads/2023/11/The-Olympia-1920x600.jpg) for the lit OLYMPIA and stacked Finnish and Swedish words, round underside lamps, posts and parking plaques. SHA-256 `dd2b33a4235bb8f765571c8eb1adc65c1d5c6586079a146761fb7899ac65b8b5`. The [passenger terminal](https://www.portofhelsinki.fi/en/passengers/passenger-terminals/olympia-terminal/) and [Bistro O](https://www.portofhelsinki.fi/en/passengers/passenger-terminals/olympia-terminal/food-and-drinks-olympia-terminal/) pages identify the services.
 - [Helsinki permit LP-091-2024-06126, §2093](https://paatokset.hel.fi/sites/default/files/pdf-minutes/41-lluptk_25.11_29.11-.pdf) replaces the illuminated Port of Helsinki signs on the **two ends of M1**. SHA-256 `b693647cbdbf2587bd335cfdc99e9e6f33d1638a8d8cf70f9b14b0a3ce4e965d`. The exact installed colour, lettering and commercial plaques are approximated with plain text.
@@ -281,7 +281,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 ## Kallion kirkko and the church hill
 
-- The [replacement set](../src/landmarks/replacements.ts) excludes `b740965` from generic drawing.
+- The [replacement set](../src/town/landmarks/replacements.ts) excludes `b740965` from generic drawing.
 - The [Finnish Heritage Agency account](https://www.rky.fi/read/asp/r_kohde_det.aspx?KOHDE_ID=1586) describes Lars Sonck’s grey granite church, the south tower over the choir and the Unioninkatu–Siltasaarenkatu axis. [Helsinki City Museum](https://www.hel.fi/static/liitteet-2019/KuVa/Unioninakseli_Kallion_kirkko_verkkoversio.pdf) documents the 1912 church and carved ornament. [Open House Helsinki](https://openhousehelsinki.fi/portfolio/kallion-kirkko/) gives a cross height of 94 m above sea level.
 - Measurements are adapted from the City of Helsinki, Urban Environment Division, City Survey Services and registers, [Helsinki 3D](https://kartta.hel.fi/3d/), building register, YLRE and Korkeusmalli 2021 at 1 m resolution, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Retain credit and [city data terms](https://www.hel.fi/fi/paatoksenteko-ja-hallinto/tietoa-helsingista/kartat-ja-paikkatieto/paikkatiedot-tehokayttoon/avoimet-paikkatiedot).
 - RATU 2408, VTJ 103170992H, Castréninkatu 15, source 740965, WFS Rakennukset_alue_rekisteritiedot.73459, BID_00e099d2-fc6c-4b2a-887f-6b294c9d2414. Source height range 26.559–94.277 m N2000.
@@ -348,7 +348,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 ## REDI and Kalasatama
 
-- [CityView](../src/view/city.ts) shares [REDI](../src/landmarks/redi/index.ts) with [Ground](../src/core/spatial.ts) so collision remains available outside the drawing range.
+- [CityView](../src/scene/city.ts) shares [REDI](../src/town/landmarks/redi/index.ts) with [Ground](../src/town/ground/spatial.ts) so collision remains available outside the drawing range.
 - Suppress all ten `replacedIds` in generic building drawing **and** occupancy.
 - The Junatie slab covers east −38…222, south −2…35, top +12.8 N2000. Rail head +12.2, platform +13.25 and ceiling +17.8 are artistic estimates.
 - City of Helsinki, Urban Environment Division, City Survey Services and registers, Helsinki 3D via Helsinki Region Infoshare, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
@@ -407,7 +407,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 - [NCC's project photo](https://www.ncc.fi/projektit/laajasalon-ostoskeskus-helsinki/) and the [library photo](https://kirkanta.kirjastot.fi/files/photos/medium/5bfbfbeeabb0e282411154.jpg) show the pale surround, dark mullions, two tiers of glass and warm metal panels. The photos do not establish the exact west elevation.
 - The municipal mesh for 2018 building `b794489`, RATU 65280, remains in the city. The checked tile `30_-6.rc` has SHA-256 `eddf99d7388cbe12979f43809b366ab14a1143d1e6171668c6f1ced4853b3327`. The shell spans 1.89 to 21.20 m N2000.
-- Rechecking the pinned OSM nodes against the tile with `sources/fronts/east12.py` matched all three at 7.582, 10.108 and 8.240 m respectively.
+- Rechecking the pinned OSM nodes against the tile with `compiler/sources/fronts/east12.py` matched all three at 7.582, 10.108 and 8.240 m respectively.
 
 ## Gunillankallio apartment fronts on line 12
 
@@ -437,7 +437,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 ## Esterinportti and Kronqvistinkuja
 
-- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, [survey inventory](../sources/pasila/maps.tsv) 13-0-5160, 5340 and 5520.
+- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, [survey inventory](../compiler/sources/pasila/maps.tsv) 13-0-5160, 5340 and 5520.
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
 - The upper path level +24.44 m and lower drive +20.05 to +20.19 m in the court are estimates from nearby terrain.
 
@@ -462,13 +462,13 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 
 - The [operator's August 2026 reopening notice](https://www.messukeskus.com/en/news/new-entrance/) identifies the southern approach and shows the new door finish; the rest of Solar is due in autumn 2027. No photography, signage artwork or trademarks are bundled.
 - The placement follows four adjacent surveyed corners in municipal shell `b739591` (`ratu 4012`, tile `-3_-20`). The 10.45 m survey base and 53.50 m shell maximum are retained, not used as door heights. Packed pavement probes in the immediate frontage read about 16.18–16.24 m N2000; the glass starts at 16.24 m.
-- The [southern landmark layer](../src/landmarks/south.ts) loads the frontage at its surveyed anchor.
+- The [southern landmark layer](../src/town/landmarks/south.ts) loads the frontage at its surveyed anchor.
 
 ## Pasilansilta streetscape
 
 - Wet tint approximates reflected sky.
 - Helsinki [approved street plan 30171/2, §470, pp. 2–3](https://www.hel.fi/static/public/hela/Yleisten_toiden_lautakunta/Suomi/Paatos/2016/HKR_2016-11-29_Ytlk_38_Pk/7C6C0190-BFA9-CEA3-A5B5-58D932B00009/Pasilansilta_Pasilan_asema-aukion_kohta_katusuunni.pdf) gives 6.5 and 9.5 m carriageways, 5.5 m tram reservation, 3.5 m boarding and bus waiting strips, 2.5 m cycleways and 3 m pavements. The separate [boarding models](../compiler/laiturit.py) retain their OSM-derived 79.53 × 3.10 and 78.91 × 3.40 m footprints.
-- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, local 13-0-5000 in the [survey inventory](../sources/pasila/maps.tsv), EPSG:3879 bounds 25496193,6676046 to 25496433,6676226, 6 pixels/m. SHA-256 `0298bd9f7d24db3c2fa2a2b7a2a330c6fcb821ce21873b704bdab8df2cb0cd44`. Positions are raster estimates with roughly half a metre uncertainty. No as-built pole height or paving survey was found.
+- City of Helsinki [Kantakartta](https://kartta.hel.fi/), CC BY 4.0, local 13-0-5000 in the [survey inventory](../compiler/sources/pasila/maps.tsv), EPSG:3879 bounds 25496193,6676046 to 25496433,6676226, 6 pixels/m. SHA-256 `0298bd9f7d24db3c2fa2a2b7a2a330c6fcb821ce21873b704bdab8df2cb0cd44`. Positions are raster estimates with roughly half a metre uncertainty. No as-built pole height or paving survey was found.
 - [2024 forecourt photograph](https://commons.wikimedia.org/wiki/File:Pasila_railway_station_(Pasila,_Helsinki,_Finland)_Aug_21,_2024.jpg) shows paired heads, blue P signs, stepped paving, linear grates and short bay marks. SHA-256 `7233e455284ce0782529d2dec88a2b48868377d61e43637e30bf3908e433c191`.
 - [Inlook station project, street view](https://www.inlook.fi/wp-content/uploads/2019/11/Tripla-16.jpeg) shows narrow dark poles and swept luminaires, stone bus strip and utility covers. SHA-256 `10c7aa1396a2b85d790f442872b1bca6a983951122c01ee77d4d12fff13a76f7`. [Western approach photograph](https://upload.wikimedia.org/wikipedia/commons/6/64/Tripla_complex_and_Pasilansilta_in_Keski-Pasila%2C_Helsinki%2C_Finland%2C_2022_May_-_2.jpg) shows the lower open railing retained west of the station. SHA-256 `5c740931e1d59bcaa5b427eefe56c966a853d28564822f0610bc62b236643ba5`. All photographs are references only. The paving module, separator ends, bay widths, castings, lamp heights and paint spacing are artistic estimates. No photo data ships.
 - The scratch copy used integrated paths SHA-256 `06279b03e80e9fc72ca7d3bdc4c6d3224ae00d8b75da5f48c1d60eb419b858d7`.
@@ -482,7 +482,7 @@ Heights are N2000 metres and coordinates local metres from EPSG:3879 (25497000, 
 ## Otaniemi campus on line 15
 
 - The [Alvar Aalto Foundation](https://visit.alvaraalto.fi/en/destinations/espoo/) describes the stepped auditorium, dark-red brick, black granite and copper of the former main building and the library’s clerestories and skylights. [Länsimetro](https://www.lansimetro.fi/en/stations/aalto-university-station/) and [ALA Architects](https://scandinavian-architects.com/fi/projects/view/aalto-university-metro-station) document the station entrance and weathering steel. [Aalto University](https://www.aalto.fi/en/locations/maarintie-8) identifies the former TUAS building. No photographs or downloaded artwork ship.
-- The local XZ rings in `src/landmarks/aalto/sites.ts` come from the compiled HSY and OSM footprints.
+- The local XZ rings in `src/town/landmarks/aalto/sites.ts` come from the compiled HSY and OSM footprints.
 - Roof steps, bay spacing, glazing, courses, signs and door positions are estimates.
 
 ## Five landmarks along the inner network

@@ -16,7 +16,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from sources.hsl.convert import rows
+from compiler.sources.hsl.convert import rows
 from . import long_distance, rata, rail_berths, ring_rail
 from .geo import pack
 from .sharing import compile_spans
@@ -285,7 +285,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ('city', 'output', 'hsl', 'pbf'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--long-distance', type=Path, help='made by sources/rails/long_distance.py')
+    parser.add_argument('--long-distance', type=Path, help='made by compiler/sources/rails/long_distance.py')
     args = parser.parse_args()
     if args.city.resolve() == args.output.resolve():
         parser.error('Choose another output')

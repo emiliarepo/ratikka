@@ -1,6 +1,6 @@
 """Long-distance trains between Helsinki and the edges of the map.
 
-Their timetable comes from sources/rails/long_distance.py. No commuter train takes all of their tracks, so
+Their timetable comes from compiler/sources/rails/long_distance.py. No commuter train takes all of their tracks, so
 the way between the platforms is the shortest one through the switches.
 """
 from collections import defaultdict

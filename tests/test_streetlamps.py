@@ -10,7 +10,7 @@ import shapely as sh
 from compiler import streetlamps
 from compiler.geo import ORIGIN, Feature, Layer, T, pack
 from compiler.objects import prism
-from sources.lamps.fetch import normalize
+from compiler.sources.lamps.fetch import normalize
 
 WAY = Feature('w1', sh.LineString([(4, 100), (188, 100)]), dict(highway='residential', name='Katu'))
 STREET = Feature('s1', sh.box(0, 90, T, 110), dict(paatyyppi='Ajorata', alatyyppi='Ajorata'))

@@ -95,7 +95,7 @@ def replacement(f):
 
 def prepare():
     # The acquisition scripts are normally invoked by filename.
-    sys.path.insert(0, str(ROOT/'sources/helsinki'))
+    sys.path.insert(0, str(ROOT/'compiler/sources/helsinki'))
     from tiles import TILES, models, walk
     from fetch import sha
     from pyproj import Transformer

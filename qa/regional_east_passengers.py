@@ -38,10 +38,10 @@ ROUND_TRIP = r"""
 async ({hz,lift,direction,capture})=>{
   const a=player,b=a.subway,w=b.network,j=w.journey,s=a.stage
   a.playing=true
-  const {layout}=await import('/metro/vuosaari/layout.js')
-  const {stationPlan}=await import('/metro/mellunmaki/plan.js')
-  const {m300DoorFrame}=await import('/metro/m300/geometry.js')
-  const {stockGeometry}=await import('/metro/stock.js')
+  const {layout}=await import('/stations/metro/vuosaari/layout.js')
+  const {stationPlan}=await import('/stations/metro/mellunmaki/plan.js')
+  const {m300DoorFrame}=await import('/vehicles/m300/geometry.js')
+  const {stockGeometry}=await import('/vehicles/metro-stock.js')
   const results=[]
   a.loading=true
   for(const line of ['M1','M2'])for(const station of j.service.forLine(line)[0].stations.slice(-3)){

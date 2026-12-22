@@ -1,0 +1,303 @@
+import {isTrain,trains} from '../vehicles/train-type.js'
+import {runningTrain} from '../vehicles/commuter/service.js'
+import {createX34} from '../vehicles/x34/index.js'
+import {saloonCamera} from '../vehicles/saloon/camera.js'
+import {occupied} from '../vehicles/saloon/layout.js'
+import * as T from 'three'
+import {fleetFor} from '../vehicles/artic/livery.js'
+import {createTram} from '../vehicles/artic/index.js'
+import {loadOperatorMark} from '../vehicles/artic/finishes.js'
+import {createLife,type StreetPerson} from '../life/people/index.js'
+import {bodySections,type DutyRun} from '../travel/duties.js'
+import {displayService} from '../travel/depot.js'
+import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
+import type {Pose,Route,Routes} from '../core/route.js'
+import type {Rider,Position} from '../vehicles/saloon/index.js'
+import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
+import type {Service} from '../vehicles/artic/index.js'
+import {sectionPoint} from '../vehicles/valmet/spec.js'
+import {createTram as restaurantCar} from '../vehicles/sparakoff/index.js'
+
+type Look={pitch:number,yaw:number}
+interface Frame {
+  time:number
+  clock:number
+  night:number
+  weather:string
+  season?:string
+  contactHeight?(p:Position):number
+}
+type Car=ReturnType<typeof makeCar>
+type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
+type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
+
+let kit:typeof import('../vehicles/valmet/index.js')|undefined
+export async function loadValmet(){
+  kit??=await import('../vehicles/valmet/index.js')
+}
+
+export {loadOperatorMark}
+const q=new T.Quaternion(),tmp=new T.Vector3()
+export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
+
+export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
+  const destination=route.destination
+  if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
+  const service={line:route.line,destination,number,detail}
+  const tram=isTrain(stock)?runningTrain(service,stock):stock==='x34'?createX34(service):
+    stock==='sparakoff'?restaurantCar({detail,destination}):
+    stock==='valmet'&&kit?kit.createValmet(service):
+    createTram({line:route.line,destination,fleetNumber:number,detail})
+  const lengths=tram.sections.map(s=>s.length)
+  /** The bodies alone, without doors, displays and wipers. */
+  function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
+    const sections='place' in tram?tram.place(route,s):bodySections(route,s,lengths,state.flip)
+    if(!('place' in tram))for(let i=0;i<sections.length;i++){
+      const p=sections[i],o=tram.sections[i].group
+      o.position.set(p.x,p.y,p.z)
+      o.rotation.set(p.pitch,p.yaw,0,'YXZ')
+    }
+    return sections
+  }
+  function pose(s:number,state:Train|SessionTraffic,ctx:Frame,run?:Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>|null){
+    const sections=place(s,state)
+    const direction='direction' in state?state.direction:1
+    const next=route.stops[route.next(s,direction)]
+    const contact='place' in tram?sectionPoint(sections[0],0,tram.spec.collector.z):sections[Math.floor(sections.length/2)]
+    const activeRun=run!==undefined?run:('run' in state?state.run as Partial<Pick<DutyRun,'next'|'arrive'|'depart'>>:null)
+    const shown=displayService(route,activeRun,state)
+    tram.update({...state,night:ctx.night,reverse:(direction===-1)!==!!state.flip,
+      doorSide:state.flip?-state.doorSide:state.doorSide,line:shown.line,destination:shown.destination,time:ctx.time,
+      weather:ctx.weather,clock:ctx.clock,limit:route.pose(s).limit,
+      wireHeight:ctx.contactHeight?.(contact)??5.5,
+      nextStop:next.name,nextStopSV:next.name_sv,nextStopCode:next.code,distance:Math.abs(next.s-s)})
+    tram.group.updateMatrixWorld()
+    return sections
+  }
+  return {...tram,stock,pose,place,get route(){return route},setRoute(next:Route){route=next}}
+}
+export function cameraInCar(eye:T.Camera,tram:Car,view:string,look:Look,turn=false,seatIndex=3,touch=false,lift=0){
+  if('cabView' in tram){
+    const room=interior(tram.stock)
+    if(view==='cab')return tram.cabView(eye,look)
+    if(view==='aisle')return saloonCamera(eye,tram,room,room.aisle(0,Math.PI),-1,look)
+    if(view==='saloon')return saloonCamera(eye,tram,room,null,seatIndex,look)
+  }
+  const cab=view==='cab'
+  const seat=view==='saloon'?tram.seats?.[seatIndex]:null
+  const windowAngle=touch?1.42:1.13
+  const position=seat?{
+    section:seat.section,position:tmp.set(seat.x,1.56,seat.z-.07*seat.facing),
+    yaw:(seat.facing===1?0:Math.PI)-Math.sign(seat.x)*seat.facing*(Math.abs(seat.x)>.7?windowAngle:.325)
+  }:cab?tram.driverEye:tram.passengerEye
+  const idx=turn&&cab?tram.sections.length-1:view==='aisle'?1:position.section
+  const car=tram.sections[idx].group
+  if(view==='aisle')eye.position.set(0,1.941,-.15)
+  else eye.position.copy(position.position)
+  if(cab)eye.position.y+=lift
+  if(turn&&cab)eye.position.z*=-1
+  car.localToWorld(eye.position)
+  const yaw=(view==='aisle'?Math.PI:position.yaw)+(turn&&cab?Math.PI:0)
+  const pitch=view==='aisle'?-.09:cab?(isTrain(tram.stock)?-.187:-.087):-.055
+  eye.rotation.set(pitch+look.pitch-lift*1.35,yaw+look.yaw,0,'YXZ')
+  eye.quaternion.premultiply(car.getWorldQuaternion(q))
+}
+
+export class Fleet{
+  routes:Routes
+  group:T.Group
+  pool=new Map<string,Pooled[]>()
+  visible:Visible[]=[]
+  private using=new Set<Car>()
+  private shadows=new WeakMap<Car,{casters:T.Mesh[];active:boolean}>()
+  private current?:Car
+  private tick=0
+  private hadPassengers=false
+  get player(){
+    if(!this.current)throw Error('Missing player tram')
+    return this.current
+  }
+  carriages:ReturnType<typeof createLife>
+  passengers:StreetPerson[]=[]
+  private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
+  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
+  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
+    this.routes=routes
+    this.group=new T.Group()
+    this.group.name='vaunut'
+    this.carriages=createLife()
+    // Riders inside a carriage are too many draws for the shadow map.
+    this.carriages.setShadows(false)
+    this.group.add(this.carriages.group)
+  }
+  private detailed(route:Route,number:number,stock:Stock):Car{
+    const car=makeCar(route,'high',number,stock),release=this.join(car.group),{dispose}=car
+    return Object.assign(car,{dispose(){
+      release()
+      dispose()
+    }})
+  }
+  setRoute(key:string,number=638,stock:Stock='x54'){
+    if(this.current?.stock===stock&&this.player.fleetNumber===number&&(!isTrain(stock)||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
+      this.player.setRoute(this.routes[key])
+      return
+    }
+    this.current?.dispose()
+    this.riders=[]
+    this.current=this.detailed(this.routes[key],number,stock)
+    this.group.add(this.player.group)
+  }
+  addPassengers(tram:Car,selected?:number|null,showDriver=true){
+    if(tram.stock==='sparakoff')return
+    const people=this.passengers
+    const n=tram.seats.length,seed=tram.fleetNumber*101
+    if(showDriver&&tram.stock==='x34'&&n){
+      const body=tram.sections[0].group
+      tmp.copy(tram.driverEye.position)
+      tmp.y-=1.18
+      body.localToWorld(tmp)
+      people.push({id:seed+314,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y,speed:0,pose:'sit'})
+    }
+    for(let i=0;i<n;++i){
+      const seat=tram.seats[i],body=tram.sections[seat.section].group
+      if(i===selected||!occupied(tram.fleetNumber,i))continue
+      tmp.set(seat.x,seat.floor??.38,seat.z)
+      body.localToWorld(tmp)
+      // Grade adds a tiny world-space vertical correction through localToWorld.
+      people.push({id:i+315+seed,x:tmp.x,y:tmp.y,z:tmp.z,yaw:body.rotation.y+(seat.yaw??(seat.facing===1?0:Math.PI)),speed:0,pose:'sit'})
+    }
+  }
+
+  /** Take over the people who stand in the player's tram, where they are now. */
+  board(people:readonly StreetPerson[]){
+    this.riders=people.map(p=>{
+      const spot=new T.Vector3(p.x,p.y,p.z),far=({group}:{group:T.Object3D})=>group.position.distanceToSquared(spot)
+      const body=this.player.sections.reduce((a,b)=>far(b)<far(a)?b:a).group
+      return {person:p,body,spot:body.worldToLocal(spot),turn:p.yaw-body.rotation.y}
+    })
+  }
+
+  /** Draw everybody inside the trams. Riders keep their place in a moving car,
+   * also in frames where the street stands still. */
+  drawRiders(ctx:Frame,eye:Position){
+    for(const {person,body,spot,turn} of this.riders){
+      const {x,y,z}=body.localToWorld(tmp.copy(spot))
+      this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn})
+    }
+    if(this.passengers.length||this.hadPassengers){
+      this.carriages.update({...ctx,eye,people:this.passengers,cars:[]})
+      this.hadPassengers=this.passengers.length>0
+    }
+  }
+
+  warm(route:Route,stock:Stock='x54',count=2){
+    if(stock==='valmet'||stock==='sparakoff'||isTrain(stock))return
+    const stocks:Stock[]=fleetFor(route.line)==='city'?['x54','x34']:[stock]
+    for(const s of stocks){
+      const key='low/'+s+'/'+fleetFor(route.line)
+      let cars=this.pool.get(key)
+      if(!cars){cars=[];this.pool.set(key,cars)}
+      while(cars.length<count){
+        const num=s==='x34'?403+cars.length:638+cars.length
+        const car=Object.assign(makeCar(route,'low',num,s),{usedAt:0,posed:false})
+        car.group.visible=false
+        cars.push(car)
+        this.group.add(car.group)
+      }
+    }
+  }
+  update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
+    const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
+    this.player.group.visible=inCar
+    if(this.player.livery==='train')this.player.inside(inCar&&['cab','saloon','aisle'].includes(game.view))
+    this.passengers.length=0
+    if(inCar){
+      if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
+      this.addPassengers(this.player,game.view==='saloon'?game.seat:null,game.view!=='cab')
+    }
+    const here=camera.position
+    const using=this.using
+    using.clear()
+    this.visible.length=0
+    const maxDist=quality===0?260:quality===1?420:520
+    const maxDist2=maxDist*maxDist
+    const farPose2=quality===0?75*75:150*150
+    const phase=this.tick++
+    let spawned=0
+    // Traffic owns physical separation. Comparing the centres in a straight
+    // tangent frame loses an entire adjacent tram around tight bends.
+    for(let ti=0;ti<game.traffic.length;ti++){
+      const entry=game.traffic[ti]
+      const stock=entry.stock??'x54'
+      // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
+      if(entry.uid===game.controlled||entry.uid===game.displaced||isScenery(stock))continue
+      const route=this.routes[entry.key]
+      const pos=route.pose(entry.s)
+      const dx=pos.x-here.x,dz=pos.z-here.z
+      const dist=dx*dx+dz*dz
+      if(dist>maxDist2)continue
+      // The end of a long train can be in view when its middle is far behind.
+      const behind=isTrain(stock)?trains[stock].half+5:26
+      if(forward&&!mirror&&dist>(behind+4)**2&&dx*forward.x+dz*forward.z< -behind)continue
+      // Only the specific duty we just left owns the player's car.
+      // Other cars on the same platform need independent articulated bodies.
+      if((isTrain(entry.stock)||entry.stock==='x34'||entry.stock==='valmet'||entry.stock==='sparakoff')&&game.ownsParkedCar(entry)){
+        const train=this.player
+        train.setRoute(route)
+        train.group.visible=true
+        train.pose(entry.s,entry,ctx)
+        this.addPassengers(train)
+        this.visible.push({entry,stock,train,pos,dist})
+        continue
+      }
+      const detail=dist<100*100&&game.mode==='walk'?'high':'low'
+      const key=isTrain(stock)?detail+'/'+stock+'/'+route.key+'/'+numberFor(entry):detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
+      let cars=this.pool.get(key)
+      if(!cars){cars=[];this.pool.set(key,cars)}
+      let train=cars.find(c=>c.uid===entry.uid&&!using.has(c))||cars.find(c=>!using.has(c))
+      let fresh=false
+      if(!train){
+        if((deferSpawn||spawned>=1)&&dist>110*110)continue
+        const car=detail==='high'?this.detailed(route,numberFor(entry),stock):makeCar(route,detail,numberFor(entry),stock)
+        train=Object.assign(car,{usedAt:ctx.time,posed:false})
+        cars.push(train)
+        this.group.add(train.group)
+        fresh=true
+        spawned++
+      }
+      const reassigned=train.uid!==entry.uid||!train.group.visible
+      train.setRoute(route)
+      train.usedAt=ctx.time
+      train.uid=entry.uid
+      using.add(train)
+      train.group.visible=true
+      let shadow=this.shadows.get(train)
+      if(!shadow){
+        const casters:T.Mesh[]=[]
+        train.group.traverse(o=>{if(o instanceof T.Mesh&&o.castShadow)casters.push(o)})
+        shadow={casters,active:true}
+        this.shadows.set(train,shadow)
+      }
+      const wantShadow=dist<(quality===0?95*95:145*145)
+      if(shadow.active!==wantShadow){
+        shadow.active=wantShadow
+        for(const mesh of shadow.casters)mesh.castShadow=wantShadow
+      }
+      if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
+        train.pose(entry.s,entry,ctx)
+        train.posed=true
+      }else train.place(entry.s,entry)
+      if(detail==='high')this.addPassengers(train)
+      this.visible.push({entry,stock,train,pos,dist})
+    }
+    for(const [key,cars] of this.pool){
+      for(let j=cars.length-1;j>=0;j--){
+        const car=cars[j]
+        if(using.has(car))continue
+        car.group.visible=false
+        if(car.usedAt>0&&Math.abs(ctx.time-car.usedAt)>90){car.dispose();cars.splice(j,1)}
+      }
+      if(!cars.length)this.pool.delete(key)
+    }
+  }
+}

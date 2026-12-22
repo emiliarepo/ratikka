@@ -25,7 +25,7 @@ with serve(ROOT/'web') as url, chromium() as browser:
     page.goto(url+'/study')
     print(page.evaluate("""async data=>{
       const T=await import('three')
-      const {makeHelmaSurface}=await import('/metro/tapiola/helma-surface.js')
+      const {makeHelmaSurface}=await import('/stations/metro/tapiola/helma-surface.js')
       const surface=makeHelmaSurface(data.faces)
       const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.1,210)
       const root=new T.Group(), deck=new T.Group()

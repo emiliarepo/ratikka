@@ -1,0 +1,346 @@
+import type {Session} from '../travel/session.js'
+import type {Routes} from '../core/route.js'
+import type {Ground,Tile} from '../town/ground/spatial.js'
+import type {Lamp} from '../render/optics/lamps.js'
+import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
+
+type Point=Pick<T.Vector3,'x'|'y'|'z'>
+type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
+type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+  {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
+interface StreetTime {night:number;season?:string}
+import {createItavayla} from '../town/places/itavayla/index.js'
+import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
+import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
+import * as T from 'three'
+import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
+import {hangingLamps} from '../town/streets/hanging-lamps.js'
+import {crosswalks} from '../town/streets/crosswalks/index.js'
+import {roads} from '../town/streets/roads/index.js'
+import {sideRails} from '../town/track/points/index.js'
+import {localSurface} from '../town/ground/spatial.js'
+import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
+import {clearsSnow} from '../life/winter/plough.js'
+import {createWalkers} from '../life/walkers/index.js'
+import {playerId} from '../town/ground/solids.js'
+import {Avatar,createLife} from '../life/people/index.js'
+import {Glide} from '../life/people/glide.js'
+import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
+import {RegionTraffic} from '../life/traffic/flow/region.js'
+import type {Net} from '../life/traffic/flow/net.js'
+import {createVaihto} from '../life/tripla/index.js'
+import {createWaiting} from '../stations/rail/waiting.js'
+const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
+const pore=paint()
+const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
+
+function seat(p:LinePose,m:Batch){
+  for(const z of [-.691,.691]){
+    m.axis(p,.057,.189,z,.363,.42,.06,dark)
+    m.axis(p,.047,.374,z,.543,.039,.08,trim)
+    m.beam(xyz(p,-.194,.337,z),xyz(p,-.264,.81,z),.045,.055,dark)
+    m.beam(xyz(p,-.204,.591,z),xyz(p,.19,.59,z),.052,.043,steel)
+    m.beam(xyz(p,.19,.591,z),xyz(p,.21,.376,z),.039,.042,dark)
+  }
+  for(let i=0;i<5;i++)m.axis(p,-.17+i*.102,.436,0,.088,.055,1.844,wood)
+  for(let i=0;i<3;i++)m.axis(p,-.184-i*.019,.563+i*.116,0,.061,.101,1.844,wood)
+}
+function rack(p:LinePose,m:Batch){
+  for(const z of [-.8,0,.8]){
+    for(const dir of [-1,1])m.post(xyz(p,dir*.319,-.07,z),.028,.821,steel)
+    m.beam(xyz(p,-.342,.741,z),xyz(p,.347,.741,z),.05,.05,steel)
+  }
+}
+function bin(p:LinePose,m:Batch){
+  m.post(xyz(p,0,-.08),.126,.31,trim)
+  m.post(xyz(p,0,.15),.204,.63,0x334f49,.22)
+  m.post(xyz(p,0,.75),.223,.048,0x889189)
+  m.post(xyz(p,0,.79),.196,.131,trim)
+  m.post(xyz(p,0,.922),.233,.077,0x314b48,.02)
+}
+function bollard(p:LinePose,m:Batch){
+  m.post(xyz(p,0,-.08),.072,.96,dark,.068,8)
+  m.post(xyz(p,0,.68),.074,.11,0xe9e6dc,.074,8)
+  m.post(xyz(p,0,.88),.075,.04,steel,.05,8)
+}
+const parkedColors=[0x3c4b5c,0x7d848a,0xc9c6be,0x2b333a,0x8c3c36,0x3e5c52,0x5a5652]
+function parkedCar(p:LinePose,m:Batch,id:string|number){
+  let h=0
+  const key=String(id)
+  for(let i=0;i<key.length;i++)h=(Math.imul(h,31)+key.charCodeAt(i))>>>0
+  const body=parkedColors[h%parkedColors.length]
+  // Lower chassis + upper cabin + wheels + head/tail accents
+  m.axis(p,0,.46,0,4.22,.56,1.72,body)
+  m.axis(p,-.22,.96,0,2.18,.48,1.46,body)
+  m.axis(p,-.22,.97,0,2.06,.34,1.48,0x3b4d5c)
+  for(const sx of [-1.28,1.28])for(const sz of [-.78,.78]){
+    m.axis(p,sx,.26,sz,.52,.44,.22,trim)
+  }
+  m.axis(p,2.12,.52,0,.04,.16,1.4,0xe8e2cc)
+  m.axis(p,-2.12,.52,0,.04,.16,1.4,0xb83228)
+}
+function signal(p:LinePose,m:Batch,l:Batch){
+  m.post(xyz(p,0,-.124),.067,3.051,steel)
+  m.axis(p,0,2.77,0,.321,.91,.263,0x162529)
+  for(let i=0;i<3;i++){
+    const color=i===0?0xc9482c:0x282e2e
+    m.axis(p,0,3.048-i*.283,.137,.178,.178,.046,color)
+    m.axis(p,0,3.169-i*.283,.17,.228,.027,.169,dark)
+  }
+  m.axis(p,-.054,1.23,0,.123,.179,.124,0xf4c227)
+}
+function light(p:LinePose,m:Batch,l:Batch,classic:boolean,size=1){
+  const h=classic?5.06:7.91*size
+  m.post(xyz(p,0,-.18),.098,h+.19,classic?dark:rural,.046,8)
+  m.post(xyz(p,0,-.09),.13,.53,dark,.124,8)
+  m.post(xyz(p,0,.43),.128,.07,steel)
+  if(classic){
+    m.post(xyz(p,0,h-.097),.115,.194,dark,.297,10)
+    l.post(xyz(p,0,h+.09),.276,.282,0xfffaea,.192,10)
+    m.post(xyz(p,0,h+.369),.328,.173,0x263839,.024,10)
+  }else{
+    m.beam(xyz(p,0,h-.133),xyz(p,.84,h+.078),.08,.087,rural)
+    m.axis(p,1.035,h+.075,0,.739,.146,.323,0x535f5d)
+    l.axis(p,1.035,h+.002,0,.534,.03,.254,0xe6e1d5)
+  }
+}
+const stripeGrounds=new Set([7,8,11,13,18,19,22,24,25])
+function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
+  const gap=.94,n=Math.round(size/gap)
+  // Paint discrete strips in the carriageway, subdivided to lie on the grade.
+  const at=(d:number,k:number):Vertex|null=>{
+    const a=xyz(p,d,0,k)
+    const s=localSurface(tile,a[0],a[2])
+    if(!stripeGrounds.has(s.id)||Math.abs(s.y-p.y)>.32)return null
+    return [a[0],s.y+.025,a[2]]
+  }
+  for(let i=0;i<n;++i){
+    const l=(i-n*.5)*gap+.167,r=l+.46
+    for(let k=-1.52;k<1.516;k+=.76){
+      const [a,b,c,d]=[at(l,k),at(r,k),at(r,k+.76),at(l,k+.76)]
+      if(!a||!b||!c||!d)continue
+      const lo=Math.min(a[1],b[1],c[1],d[1]),hi=Math.max(a[1],b[1],c[1],d[1])
+      if(hi-lo<.14)m.quad(a,b,c,d,0xe2dfd1)
+    }
+  }
+}
+
+function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
+
+export function streetScene(tile:Tile,level:number){
+  const props=new Batch(),lanterns=new Batch(),paint=new Batch()
+  if(level>1){
+    // Distant tiles keep only motorway edge lines and noise walls.
+    if(!tile.streets&&!tile.barriers)return null
+    roads(tile,level,paint,props)
+    if(!paint.i.length&&!props.i.length)return null
+    const far=group('street '+tile.key)
+    props.add(far,pore,'street furniture')
+    paint.add(far,stripe,'road markings')
+    return far
+  }
+  const root=group('street '+tile.key)
+  const lamps:Lamp[]=root.userData.lamps=[]
+  const junctions=sideRails({rails:tile.rails},level)
+  if(junctions)root.add(junctions)
+  for(const [type,x,y,z,yaw,size,id] of tile.props){
+    if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
+    const p=linePose(x,y,z,yaw)
+    if(type==='light'){
+      const classic=size===1&&x<490&&z> -520
+      light(p,props,lanterns,classic,size)
+      lamps.push(classic?[x,y+5.04,z,9.7,64,1,.65,.34]:
+        [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68])
+    }
+    else if(type==='signal')signal(p,props,lanterns)
+    else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)
+    else if(level===0){
+      if(type==='seat')seat(p,props)
+      if(type==='rack'){
+        rack(p,props)
+        parkedBike(p,props,id)
+      }
+      if(type==='bin')bin(p,props)
+      if(type==='bollard')bollard(p,props)
+      if(type==='parked_car')parkedCar(p,props,id)
+    }
+  }
+  hangingLamps(tile.lamps,level,props,lanterns,lamps)
+  leonkatu(tile,level,root,props,paint)
+  if(hasCrosswalks(tile))crosswalks(tile,level,paint)
+  roads(tile,level,paint,props)
+  kaarlenkatu(tile,level,props)
+  props.add(root,pore,'street furniture',level===0)
+  lanterns.add(root,lamp,'lamp heads')
+  paint.add(root,stripe,'crosswalks')
+  return root
+}
+
+export class Neighbours{
+  readonly routes:Routes
+  traffic?:ReturnType<typeof createTraffic>|null
+  walkers:ReturnType<typeof createWalkers>
+  readonly vaihto:ReturnType<typeof createVaihto>
+  readonly waiting:ReturnType<typeof createWaiting>
+  readonly life:ReturnType<typeof createLife>
+  readonly wildlife:ReturnType<typeof createWildlife>
+  readonly group:T.Group
+  readonly motorway:ReturnType<typeof createItavayla>
+  people:(StreetPerson&{d:number})[]=[]
+  cars:(StreetVehicle&{d:number})[]=[]
+  region?:RegionTraffic
+  private yields:(RoadUser|RegionTraffic['near'][number])[]=[]
+  declare roadUsers?:RoadUser[]
+  detail=1
+  mobile=false
+  /** Receives the people who stand in the player's tram. */
+  board:(people:readonly StreetPerson[])=>void=()=>{}
+  /** What the winter adds to the street: a badly parked car and its owner. */
+  extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
+  /** The cast of a street scene. */
+  guests:readonly StreetPerson[]=[]
+  private avatar:Avatar
+  private glide=new Glide()
+  private previous=NaN
+  private stepTick=0
+  private lastClock=NaN
+  private threats:WildlifeThreat[]=[]
+
+  // Standalone stock inspection supplies only paths and still gets stop groups.
+  constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+    traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
+    private carDensity=cityCars){
+    this.avatar=new Avatar(city.ground)
+    this.routes=routes
+    this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
+    this.walkers=createWalkers(walkers,city.ground,routes,paths)
+    this.vaihto=createVaihto(paths,city.ground)
+    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
+    this.life=createLife(this.glide)
+    this.wildlife=createWildlife(city.ground)
+    this.group=this.life.group
+    this.group.add(this.wildlife.group)
+    this.motorway=createItavayla(city.ground.junatie)
+    if(this.motorway)this.group.add(this.motorway.group)
+  }
+  installStreet(ground:Ground,paths:Parameters<typeof createWalkers>[3],
+    roads:Parameters<typeof createTraffic>[0],walkers:Parameters<typeof createWalkers>[0]):ReturnType<typeof createTraffic>{
+    const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
+    this.walkers=createWalkers(walkers,ground,this.routes,paths)
+    this.traffic=traffic
+    this.lastClock=NaN
+    return traffic
+  }
+  // Every road beyond the tram streets, once the street map has been read.
+  installRegion(net:Net,city:ConstructorParameters<typeof RegionTraffic>[1]){
+    this.region=new RegionTraffic(net,city,this.glide)
+    this.group.add(this.region.fleet.group)
+  }
+  update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
+    lamp.emissiveIntensity=ctx.night*2.7
+    const focus=eye.position,clock=game.clock
+    this.motorway?.update(clock,ctx.night,focus)
+    // On Light mode or mobile (outside third-person walk), update pedestrians
+    // and cars in every second frame. The frame between moves what is drawn.
+    const paceLife=(this.detail===0||(this.mobile&&this.detail<=1))&&!(game.mode==='walk'&&game.view==='follow')
+    const tick=this.stepTick++
+    if(paceLife&&(tick&1)===1&&Number.isFinite(this.lastClock)){
+      this.life.step()
+      this.region?.fleet.step()
+      return
+    }
+    const elapsed=clock-(Number.isFinite(this.lastClock)?this.lastClock:this.previous)
+    this.previous=this.lastClock=clock
+    this.glide.begin(elapsed,paceLife&&(tick&1)===0)
+    const trams:WalkingTram[]=[]
+    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number} & ReturnType<Routes[string]['pose']>)[]=[]
+    for(let i=0;i<game.traffic.length;i++){
+      const t=game.traffic[i]
+      if(t.uid===game.controlled||t.uid===game.displaced)continue
+      trams.push(t)
+      const pose=this.routes[t.key].pose(t.s)
+      const dx=pose.x-focus.x,dz=pose.z-focus.z
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors})
+    }
+    if(game.mode!=='walk'){
+      const {s,speed,doors,doorSide,flip,open}=game.train
+      const until='until' in game.train?game.train.until:undefined
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      const pose=this.routes[game.key].pose(s)
+      corridors.push({...pose,key:game.key,s,flip,speed,doors})
+    }
+    // Feed the whole approach to crossing pedestrians before applying draw limits.
+    const actors=this.traffic?.update({dt:game.mode==='menu'&&elapsed>0&&elapsed<=1?elapsed:0,
+      clock,focus,trams:corridors,limit:Infinity,range:this.region?320:215})??[]
+    this.roadUsers=actors
+    const region=this.region
+    region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
+      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
+    const {extra}=this
+    this.traffic?.around(extra.boxes.length?[...region?.boxes??[],...extra.boxes]:region?.boxes??[])
+    const cars:Neighbours['cars']=[],cycles=[]
+    for(const a of actors){
+      const along=(a.x-focus.x)*fwd.x+(a.z-focus.z)*fwd.z
+      if(along<-.25*Math.sqrt(a.d)-12)continue
+      if(a.kind==='cycle')cycles.push(a)
+      else cars.push(ctx.season==='winter'&&clearsSnow(a)?{...a,plough:true}:a)
+    }
+    const most=[12,21,30][this.detail]
+    let yields:Neighbours['yields']=actors
+    if(region){
+      cars.push(...region.near)
+      cars.sort((a,b)=>a.d-b.d||a.id-b.id)
+      yields=this.yields
+      yields.length=0
+      yields.push(...actors)
+      for(const a of region.near)yields.push(a)
+    }
+    this.cars=cars.slice(0,most)
+    region?.draw(cars.slice(most),focus,ctx.night)
+    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
+      aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
+      walker:game.walker,limit:[22,38,50][this.detail]})
+    this.people.push(...cycles.slice(0,4+this.detail*3))
+    if(game.walker&&game.mode==='walk'){
+      const p=game.walker
+      const {y,...pose}=this.avatar.sample(p,elapsed)
+      if(game.view==='follow'&&game.showAvatar!==false)
+        this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
+    }
+    this.vaihto?.update({dt:elapsed,camera:eye,trams:corridors,
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+    this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
+      people:this.people,share:[.45,.75,1][this.detail]})
+    for(const a of extra.cars)this.cars.push({...a,d:0})
+    for(const p of extra.people)this.people.push({...p,d:0})
+    for(const p of this.guests)this.people.push({...p,d:0})
+    game.bystanders=this.people
+    // On board, the fleet draws the riders, in step with the tram.
+    const inside=game.mode==='drive'||game.mode==='ride'
+    this.board(inside?this.people.filter(p=>p.aboard):[])
+    this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,
+      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars})
+    this.threats.length=0
+    for(let i=0;i<corridors.length;i++){
+      const c=corridors[i]
+      this.threats.push({x:c.x,y:c.y,z:c.z,speed:c.speed,radius:5.5})
+    }
+    if(game.walker&&game.mode==='walk'){
+      this.threats.push({x:game.walker.x,y:game.walker.y,z:game.walker.z,speed:game.pace,radius:1.4})
+    }
+    for(const a of this.cars)if(a.speed>1)this.threats.push({x:a.x,y:a.y,z:a.z,speed:a.speed,radius:2.4})
+    for(const p of this.people)if(p.speed>.3&&!p.aboard)this.threats.push({x:p.x,y:p.y,z:p.z,speed:p.speed,radius:.9})
+    this.wildlife.update({
+      dt:elapsed>0&&elapsed<=1?elapsed:0,
+      clock,
+      focus,
+      forward:fwd,
+      season:ctx.season??'summer',
+      detail:this.detail,
+      mobile:this.mobile,
+      threats:this.threats,
+    })
+  }
+}

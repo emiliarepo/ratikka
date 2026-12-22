@@ -13,7 +13,7 @@ from shapely import LineString, Point, Polygon
 
 from .metro import CACHE, ROOT
 
-SOURCES = ROOT/'sources/metro'
+SOURCES = ROOT/'compiler/sources/metro'
 PBF = CACHE/'osm/Helsinki.osm.pbf'
 TAGS = ('highway', 'construction', 'level', 'layer', 'incline', 'conveying',
         'step_count', 'indoor', 'covered', 'tunnel', 'area', 'access', 'foot')

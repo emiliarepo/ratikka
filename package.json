@@ -16,7 +16,7 @@
     "build": "tsc -p tsconfig.json && npm run types:browser && tsc -p tsconfig.tools.json && node scripts/browser-expressions.mjs",
     "typecheck": "tsc -p tsconfig.check.json && npm run types:browser && tsc -p tsconfig.tools.json --noEmit && tsc -p tsconfig.browser-tools.json --noEmit",
     "prestart": "npm run build",
-    "types:browser": "node -e \"require('node:fs').rmSync('.cache/qa/web',{recursive:true,force:true})\" && tsc -p tsconfig.browser-contracts.json"
+    "types:browser": "node -e \"require('node:fs').readdirSync('web',{recursive:true}).filter(f=>f.endsWith('.d.ts')).forEach(f=>require('node:fs').rmSync('web/'+f))\" && tsc -p tsconfig.browser-contracts.json"
   },
   "devDependencies": {
     "@types/node": "20.19.43",

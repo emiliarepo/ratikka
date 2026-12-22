@@ -38,7 +38,7 @@ a playable or accessible journey.
 
 ## Waiting passengers
 
-`src/rata/waiting.ts` puts people beside the doors of a stopped I or P train
+`src/stations/rail/waiting.ts` puts people beside the doors of a stopped I or P train
 at every berth except Helsinki, which has its own crowd. They stand at least
 a metre from the platform edge and clear of columns, benches and the way to
 the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
@@ -47,13 +47,13 @@ vanishes in view.
 
 ## Station lights and building
 
-Light fittings are drawn with the colour `glowing` from `src/rata/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/rata/hall-light.ts`), day and night.
+Light fittings are drawn with the colour `glowing` from `src/stations/rail/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/render/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/stations/rail/hall-light.ts`), day and night.
 
 A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It is finished at once when the player jumps there or comes within 400 m. Builders are generators: put a `yield` between parts that take several milliseconds. Longest single update on approach at a quarter of the CPU speed, 22 December 2026: Lentoasema 230 ms before and 31 ms after, Tikkurila 141 and 51, Aviapolis 123 and 31.
 
 ## Platform furniture
 
-`src/rata/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/rata/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Layout audit of the local routes
 
@@ -338,7 +338,7 @@ dates the new travel centre to December 2021. The HSL diagram takes precedence
 over older photographs of the airport approach. All finishes and wall art are
 procedural. No photographs are in the client.
 
-The [access plan](../src/rata/airport-plan.ts) follows OpenStreetMap in the
+The [access plan](../src/stations/rail/airport-plan.ts) follows OpenStreetMap in the
 local EPSG:3879 frame. At Aviapolis, ways 462123857 and 462128913 trace the
 corridors. The inclined cars follow the banks beside 462123855 and 462128907.
 The pavilions replace buildings 275038602 and 275038601. At Lentoasema the

@@ -6,19 +6,19 @@ Dated counts and hashes describe the snapshot they were measured on. A live down
 
 | Section | Acquired by |
 | --- | --- |
-| [Ground and public infrastructure](#ground-and-public-infrastructure) | `sources/acquire.py`, `sources/osm`, `sources/rails` |
-| [Line 12 municipal data](#line-12-municipal-data) | `sources/helsinki` |
-| [HSL timetable](#hsl-timetable) | `sources/hsl` |
-| [Regional samples](#regional-samples) | `sources/region` |
-| [North: lines 11 and 13](#north-lines-11-and-13) | `sources/north` |
-| [Etelä: southern centre](#etelä-southern-centre) | `sources/etela` |
-| [Kaari: the default central network](#kaari-the-default-central-network) | `sources/kaari` |
-| [Line 15 and the Metro corridor](#line-15-and-the-metro-corridor) | `sources/extent` |
-| [Orthophotos](#orthophotos) | `sources/aerial` |
-| [Textured buildings](#textured-buildings) | `sources/textured` |
-| [Building colours](#building-colours) | `sources/colours` |
+| [Ground and public infrastructure](#ground-and-public-infrastructure) | `compiler/sources/acquire.py`, `compiler/sources/osm`, `compiler/sources/rails` |
+| [Line 12 municipal data](#line-12-municipal-data) | `compiler/sources/helsinki` |
+| [HSL timetable](#hsl-timetable) | `compiler/sources/hsl` |
+| [Regional samples](#regional-samples) | `compiler/sources/region` |
+| [North: lines 11 and 13](#north-lines-11-and-13) | `compiler/sources/north` |
+| [Etelä: southern centre](#etelä-southern-centre) | `compiler/sources/etela` |
+| [Kaari: the default central network](#kaari-the-default-central-network) | `compiler/sources/kaari` |
+| [Line 15 and the Metro corridor](#line-15-and-the-metro-corridor) | `compiler/sources/extent` |
+| [Orthophotos](#orthophotos) | `compiler/sources/aerial` |
+| [Textured buildings](#textured-buildings) | `compiler/sources/textured` |
+| [Building colours](#building-colours) | `compiler/sources/colours` |
 | [Mapped greenery](#mapped-greenery) | the OSM extract, in `compiler/landcover.py` |
-| [SpåraKOFF circuit](#spårakoff-circuit) | `sources/pubirata` |
+| [SpåraKOFF circuit](#spårakoff-circuit) | `compiler/sources/pubirata` |
 
 ## Shared input hashes
 
@@ -57,7 +57,7 @@ Evidence pages refer to these inputs instead of repeating them. Paths are under 
 
 ## Ground and public infrastructure
 
-Run `.venv/bin/python sources/acquire.py` and `.venv/bin/python sources/osm/extract.py` first. The [rail matcher](rails.md) consumes the same PBF. Add `--bridges` for the separately catalogued [engineering references](bridges.md). Use `--verify` to re-hash cached downloads offline. A local `.local/sources/ground.json` records file sizes, source URLs, dates and SHA-256 values. The PBF and the 2 m archive are rolling services. Retain the complete cache for reproducibility.
+Run `.venv/bin/python compiler/sources/acquire.py` and `.venv/bin/python compiler/sources/osm/extract.py` first. The [rail matcher](rails.md) consumes the same PBF. Add `--bridges` for the separately catalogued [engineering references](bridges.md). Use `--verify` to re-hash cached downloads offline. A local `.local/sources/ground.json` records file sizes, source URLs, dates and SHA-256 values. The PBF and the 2 m archive are rolling services. Retain the complete cache for reproducibility.
 
 - [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/) supplies [OpenStreetMap](https://www.openstreetmap.org/copyright) in WGS 84, longitude then latitude. Snapshot modified 12 Dec 2026 16:28 UTC. PBF SHA-256 `46686832838e0abf876d372330a4d1f7749d6ccb5930363a22b33e2009f67b09`. The PBF filter projects coordinates to EPSG:3879 and retains individual way and node IDs. The 8.7 by 4.2 km inspection window yielded 65,482 tagged ways and 30,397 nodes. Completeness, level tags and offsets vary. Relations and ways crossing without any vertex inside the window are excluded from this supplementary layer. The rail graph processes the wider region separately.
 - Credit © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep OSM inputs and any derived databases identifiable. Distributing adapted databases or using them publicly to generate a produced work can require offering the adapted database or alteration files under ODbL. Review the [OSMF guidance](https://osmfoundation.org/wiki/Licence/Community_Guidelines) and publish the necessary offers and attribution before distributing generated city bundles. The local build has no distribution step.
@@ -73,7 +73,7 @@ Downloaded 2026-12-13 UTC. The WFS records sampled report a 2026-12-10 service u
 Install the [project requirements](rebuilding.md#individual-steps), including DracoPy 2.2.0. The normalizer downloads missing inputs, including the 3D hierarchy.
 
 ```sh
-.venv/bin/python -B sources/helsinki/normalize.py
+.venv/bin/python -B compiler/sources/helsinki/normalize.py
 shasum -a 256 .local/sources/helsinki/manifest.json
 ```
 
@@ -164,8 +164,8 @@ the first complete Monday–Sunday week. Rebuilding this specific week requires
 an archive covering it. The live link rolls forward.
 
 ```sh
-.venv/bin/python sources/hsl/convert.py --week 2026-12-14
-.venv/bin/python -B -m unittest discover -s sources/hsl
+.venv/bin/python compiler/sources/hsl/convert.py --week 2026-12-14
+.venv/bin/python -B -m unittest discover -s compiler/sources/hsl
 shasum -a 256 .local/sources/hsl/{hsl.zip,lines.json,schedule.json}
 ```
 
@@ -241,14 +241,14 @@ physical rail alignment, switches, driving clearance or real-time operation.
 
 ## Regional samples
 
-Acquired 2026-12-13 UTC. The 58 anonymous HTTPS WFS requests returned 94,258,527 decoded bytes without payment or registration. See [the snapshot](../sources/region/snapshot.tsv) for exact request URLs, times, SHA-256 hashes and normalized counts. These are sample windows, with gaps between them. They do not cover the whole route.
+Acquired 2026-12-13 UTC. The 58 anonymous HTTPS WFS requests returned 94,258,527 decoded bytes without payment or registration. See [the snapshot](../compiler/sources/region/snapshot.tsv) for exact request URLs, times, SHA-256 hashes and normalized counts. These are sample windows, with gaps between them. They do not cover the whole route.
 
 Run from the root with requests, pyproj and Shapely 2.
 
 ```sh
-.venv/bin/python -B sources/region/fetch.py
-.venv/bin/python -B sources/region/normalize.py
-.venv/bin/python -B sources/region/check.py
+.venv/bin/python -B compiler/sources/region/fetch.py
+.venv/bin/python -B compiler/sources/region/normalize.py
+.venv/bin/python -B compiler/sources/region/check.py
 ```
 
 The cache is under `.local/sources/region/`. Keep raw files and their metadata together for replay. To refresh, move the cache aside. Live services change. The normalizer verifies the raw SHA-256 and URL and fetches missing files. The offline check verifies the current manifest and index, ID consistency, bounds, ring closure and a second coordinate representation for structure points. On this snapshot it found 5,143 distinct IDs. All 167 retained structure points agreed with their own integer EPSG:3067 fields transformed to EPSG:3879 within 0.001 m. This checks axis order and conversion, not survey accuracy. No response reached the requested 5,000-feature limit. There is no paging or guarantee against smaller server limits.
@@ -296,8 +296,8 @@ The 14 December 2026 survey used `777831f`. The [build](rebuilding.md) selects N
 Use the existing [municipal cache and DracoPy installation](#line-12-municipal-data), [ground inventory and OSM extract](#ground-and-public-infrastructure) and [matched routes](rails.md). Keep the original raw bytes, sidecars and manifests. The live services can change.
 
 ```sh
-nice -n 15 .venv/bin/python -B sources/north/build.py all
-nice -n 15 .venv/bin/python -B sources/north/build.py audit
+nice -n 15 .venv/bin/python -B compiler/sources/north/build.py all
+nice -n 15 .venv/bin/python -B compiler/sources/north/build.py audit
 ```
 
 The independent stages are `municipal`, `osm` and `audit`. Each runs from the project root. Use normal Python assertions. The CLI writes under `.local/sources/north/`. Keep its manifests and audit.json alongside the cache. The compiler selects the tile bounds from the line profile. `RATIKKA_GEODATA` overrides the survey directory only. Leave HSL, MML, rails and other sources on their existing paths.
@@ -336,8 +336,8 @@ The 14 December 2026 survey supplies the [five-line build](rebuilding.md#choose-
 Run from the root with the [north snapshot](#north-lines-11-and-13), original [municipal raw data and DracoPy](#line-12-municipal-data), [Helsinki PBF and ground inventory](#ground-and-public-infrastructure), [matched routes](rails.md) and [PUB-0](#spårakoff-circuit) in `.local/sources/pubirata/routes.json`. Use the project Python environment on macOS or Linux. Preserve original bytes and sidecars for repeatability against changing services.
 
 ```sh
-nice -n 15 .venv/bin/python -B sources/etela/build.py all
-nice -n 15 .venv/bin/python -B sources/etela/build.py audit
+nice -n 15 .venv/bin/python -B compiler/sources/etela/build.py all
+nice -n 15 .venv/bin/python -B compiler/sources/etela/build.py audit
 shasum -a 256 .local/sources/etela/{helsinki,osm}/manifest.json
 ```
 
@@ -370,8 +370,8 @@ Local acquisition and coverage checks, 14 December 2026. This adds the northern 
 Run from the repository root in the project Python environment. Prepare the [Etelä snapshot](#etelä-southern-centre) and its upstream caches, including the [municipal decoder](#line-12-municipal-data), [Helsinki PBF](#ground-and-public-infrastructure), [matched routes](rails.md) and local pubirata routes. Keep all caches under ignored `.local/sources/`. The builder verifies the Etelä manifests and reads upstream files in place. Only `.local/sources/kaari/` receives writes.
 
 ```sh
-nice -n 15 .venv/bin/python -B sources/kaari/build.py all
-nice -n 15 .venv/bin/python -B sources/kaari/build.py audit
+nice -n 15 .venv/bin/python -B compiler/sources/kaari/build.py all
+nice -n 15 .venv/bin/python -B compiler/sources/kaari/build.py audit
 shasum -a 256 .local/sources/kaari/{helsinki,osm}/manifest.json .local/sources/kaari/audit.json
 ```
 
@@ -414,8 +414,8 @@ edition and service definitions unchanged.
 For a prepared [Kaari cache](#kaari-the-default-central-network), run these commands from the repository root.
 
 ```sh
-.venv/bin/python sources/region/normalize.py --buildings
-.venv/bin/python sources/extent/build.py
+.venv/bin/python compiler/sources/region/normalize.py --buildings
+.venv/bin/python compiler/sources/extent/build.py
 ```
 
 Add `--offline` to require all six extra elevation sheets in the local cache.
@@ -428,11 +428,11 @@ to contain the entire default grid.
 
 Keep the following paths under `.local/sources`.
 
-- The [base hashes](../sources/extent/base.sha256) cover the ten intersecting NLS rasters, Helsinki OSM extract, Kaari features, terrain and building meshes, and five HSY files. The assembler verifies these bytes directly. Acquisition timestamps and optional bridge reports can vary.
+- The [base hashes](../compiler/sources/extent/base.sha256) cover the ten intersecting NLS rasters, Helsinki OSM extract, Kaari features, terrain and building meshes, and five HSY files. The assembler verifies these bytes directly. Acquisition timestamps and optional bridge reports can vary.
 - `region/normalized` supplies the HSY building sample. The `--buildings` option fetches only the five HSY building windows and leaves any broader regional inventory in place. See
-  [regional source URLs and hashes](../sources/region/snapshot.tsv).
+  [regional source URLs and hashes](../compiler/sources/region/snapshot.tsv).
 - `extent/raw` holds the new [MML 2 m sheets](https://www.nic.funet.fi/index/geodata/mml/dem2m/2008_latest/L4/L41/).
-  The [sheet hashes](../sources/extent/sheets.sha256) pin the six downloads.
+  The [sheet hashes](../compiler/sources/extent/sheets.sha256) pin the six downloads.
   Their combined size is 137,271,748 bytes.
 - `hsl/lines.json` enables both direction checks on the default rectangle.
 
@@ -510,10 +510,10 @@ From the repository root with the matched routes present, use requests,
 Shapely and Pillow (10.1+ for review labels).
 
 ```sh
-.venv/bin/python sources/aerial/acquire.py
-.venv/bin/python sources/aerial/acquire.py --check
-.venv/bin/python sources/aerial/review.py 0 -2 --show
-.venv/bin/python sources/aerial/review.py 10 -5 --crop 0 640 1024 980 --show
+.venv/bin/python compiler/sources/aerial/acquire.py
+.venv/bin/python compiler/sources/aerial/acquire.py --check
+.venv/bin/python compiler/sources/aerial/review.py 0 -2 --show
+.venv/bin/python compiler/sources/aerial/review.py 10 -5 --crop 0 640 1024 980 --show
 ```
 
 The downloader selects every closed cell within 130 m of either direction
@@ -566,7 +566,7 @@ cache=.local/sources/textured
 mkdir -p "$cache"
 .venv/bin/python -m pip install --target "$cache/deps" DracoPy==2.2.0
 npm install --prefix "$cache" --ignore-scripts --no-audit --no-fund three@0.180.0
-.venv/bin/python sources/textured/extract.py
+.venv/bin/python compiler/sources/textured/extract.py
 ```
 
 The Python environment also needs requests, numpy, pyproj and Pillow. No credentials, Cesium ion subscription or running browser are needed. All downloads and results stay in the ignored cache. The test cache including dependencies and investigation files was about 62 MiB.
@@ -580,7 +580,7 @@ The Python environment also needs requests, numpy, pyproj and Pillow. No credent
 For another selection, look up positive RATU values in the city building footprints and provide a search window around the complete buildings. Example for Ateneum alone
 
 ```sh
-.venv/bin/python sources/textured/extract.py --bbox 25496830 6672975 25496950 6673060 --ratu 401 --origin 25496800 6673100
+.venv/bin/python compiler/sources/textured/extract.py --bbox 25496830 6672975 25496950 6673060 --ratu 401 --origin 25496800 6673100
 ```
 
 Use small windows (at most 1 km per side). The script traverses overlapping REPLACE leaves, selects whole records by RATU and fails on duplicate features or missing IDs. Buildings without reliable RATU need separate matching by GML ID or geometry. Reusing an ID overwrites its output. Each adjacent JSON records the origin, ENH bounds, IDs, address, triangle counts, source URLs, cache timestamps, SHA-256 digests and credit. The city updates its model. Keep the downloaded JSON hierarchy and leaf GLBs to reproduce this snapshot. Move those cached tiles aside together before refreshing.
@@ -626,10 +626,10 @@ Credit Helsingin kaupunki, Kaupunkimittauspalvelut, [Helsinki 3D textured LoD2 b
 Use the compiled city and the Python and Three.js dependencies in [textured buildings](#textured-buildings). Only the dependency installation steps are needed there. Also install Shapely and SciPy in the project environment. Tested with Node 20, DracoPy 2.2.0, Three.js 0.180.0, NumPy 2.5.5, pyproj 3.8.0, Pillow 13.0.0, requests 2.34.2, Shapely 2.2.0 and SciPy 1.18.1.
 
 ```sh
-.venv/bin/python -B sources/colours/test_colours.py
-.venv/bin/python -B sources/colours/acquire.py
-.venv/bin/python -B sources/colours/sample.py
-.venv/bin/python -B sources/colours/fit.py
+.venv/bin/python -B compiler/sources/colours/test_colours.py
+.venv/bin/python -B compiler/sources/colours/acquire.py
+.venv/bin/python -B compiler/sources/colours/sample.py
+.venv/bin/python -B compiler/sources/colours/fit.py
 ```
 
 All generated files stay ignored. Acquisition traverses the public Kartta hierarchy over the city bounds plus 80 m, nearest line 12 leaves first. Three workers back off on failures. The raw cache limit is 3 GB. Re-run to resume, keeping a single tileset revision together. For a live refresh move both colour cache directories aside. For a changed target set or sampling code, start with a fresh `.local/colours/` and repeat sampling and fitting. For fit changes alone reuse the samples.
@@ -723,8 +723,8 @@ Extend southern coverage past the Olympic terminal through Eira to Telakkakatu. 
 From the repository root with the usual Python environment and local OSM, HSL and rails caches.
 
 ```sh
-.venv/bin/python sources/pubirata/build.py
-.venv/bin/python -m pytest -q sources/pubirata
+.venv/bin/python compiler/sources/pubirata/build.py
+.venv/bin/python -m pytest -q compiler/sources/pubirata
 ```
 
 All outputs stay in ignored `.local/sources/pubirata`. The builder verifies live source hashes and records provenance in `audit.json`. It reads the optional installed city and northern terrain cache. See [OSM attribution and ODbL](https://www.openstreetmap.org/copyright) and [HSL open data](https://www.hsl.fi/en/hsl/open-data). No publication rights for operator materials are assumed.

@@ -9,7 +9,7 @@ from browser import ROOT, OUT, chromium, serve
 target = ROOT / ".local/metro-sound-qa"
 subprocess.run(["node_modules/.bin/tsc", "--ignoreConfig", "--strict", "--target", "es2023",
                 "--module", "nodenext", "--rootDir", ".", "--outDir", str(target),
-                "browser-tooling/metro-sound.mts"], check=True)
+                "qa/page/metro-sound.mts"], check=True)
 pack = json.loads(gzip.decompress((ROOT / "web/city/metro.rc").read_bytes()))
 OUT.mkdir(parents=True, exist_ok=True)
 with serve(ROOT / "web") as url, chromium() as browser:
@@ -17,12 +17,12 @@ with serve(ROOT / "web") as url, chromium() as browser:
     page.route("**/fixture", lambda route: route.fulfill(content_type="text/html", body="""
         <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>
         <button>Audio</button>"""))
-    page.route("**/browser-tooling/metro-sound.mjs", lambda route: route.fulfill(
-        path=target / "browser-tooling/metro-sound.mjs", content_type="text/javascript"))
+    page.route("**/qa/page/metro-sound.mjs", lambda route: route.fulfill(
+        path=target / "qa/page/metro-sound.mjs", content_type="text/javascript"))
     page.route("**/src/**", lambda route: route.continue_(url=url + "/" + route.request.url.split("/src/")[1]))
     page.goto(url + "/fixture")
     page.evaluate("""async () => {
-        window.qa=await import('/browser-tooling/metro-sound.mjs')
+        window.qa=await import('/qa/page/metro-sound.mjs')
         document.querySelector('button').onclick=()=>window.result=qa.speechCheck(window.nextStop)
     }""")
     stations = {s["id"]: s for s in pack["stations"]}

@@ -13,7 +13,7 @@ from compiler.geo import ORIGIN, Feature, Layer
 from compiler.layout import (CYCLE, GRASS, PAVE, ROAD, ROCK, SHRUB, SOIL, STONE, WOOD)
 from compiler.path_gaps import classify_gap, repair, sections
 from compiler.space import paint, street_entries
-from sources.hri.fetch import (
+from compiler.sources.hri.fetch import (
     METADATA,
     fetch_hsy_layer,
     fetch_hsy_squares,
@@ -215,7 +215,7 @@ def test_hsy_fetch_refuses_a_truncated_answer(tmp_path, monkeypatch):
         def __exit__(self, *_): return False
         def raise_for_status(self): pass
 
-    monkeypatch.setattr('sources.hri.fetch.requests.get', lambda *a, **k: Response())
+    monkeypatch.setattr('compiler.sources.hri.fetch.requests.get', lambda *a, **k: Response())
     bounds = (ORIGIN[0], ORIGIN[1] - 1, ORIGIN[0] + 3, ORIGIN[1])
     layer = 'asuminen_ja_maankaytto:maanpeite_avokalliot_2024'
     with pytest.raises(ValueError, match='reached 3 features'):
@@ -244,7 +244,7 @@ def test_hsy_squares_keep_every_patch_once_and_match_the_service_count(tmp_path,
         west = None if params else float(url.split('bbox=')[1].split('%2C')[0])
         return Response({'west': west})
 
-    monkeypatch.setattr('sources.hri.fetch.requests.get', get)
+    monkeypatch.setattr('compiler.sources.hri.fetch.requests.get', get)
     layer = 'asuminen_ja_maankaytto:maanpeite_paljas_maa_2024'
     bounds = (e, n - 5, e + 10, n)
     records = fetch_hsy_squares(layer, bounds, tmp_path, 5)

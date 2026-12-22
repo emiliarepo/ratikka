@@ -36,7 +36,7 @@ def test_brook_cycle_lane_keeps_its_width_on_both_banks():
 def test_contact_transition():
     subprocess.run(['node','--input-type=module','-e',"""
         import assert from 'node:assert/strict'
-        import {contactHeight,covered} from './web/vallila/index.js'
+        import {contactHeight,covered} from './web/town/places/vallila/index.js'
         for(const [x,z] of [[152,-3436],[185,-3414],[908,-3461],[938,-3452]])
           assert(covered({x,z}))
         assert.equal(contactHeight({x:168,z:-3425}),4.81)
@@ -121,8 +121,8 @@ def test_walk_and_wire_levels(valley):
     subprocess.run(['node','--input-type=module','-e',"""
         import assert from 'node:assert/strict'
         import {readFileSync} from 'node:fs'
-        import {Levels} from './web/core/spatial.js'
-        import {contactHeight,covered} from './web/vallila/index.js'
+        import {Levels} from './web/town/ground/spatial.js'
+        import {contactHeight,covered} from './web/town/places/vallila/index.js'
         const data=JSON.parse(readFileSync(0,'utf8'))
         const levels=new Levels(data)
         for(const [key,pts] of data.probes){

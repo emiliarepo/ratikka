@@ -10,7 +10,7 @@ import numpy as np
 import osmium
 from shapely import LineString, Point
 
-from sources.hsl.convert import PROJECT, locate, rows, service_days, stop_times
+from compiler.sources.hsl.convert import PROJECT, locate, rows, service_days, stop_times
 from .geo import compact, write, xz
 
 RELATIONS = {358139: 'I', 357191: 'P'}

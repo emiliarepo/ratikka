@@ -6,9 +6,9 @@ import stage
 
 EXTRA = """async()=>{
   const {city,routes,paths,eye,scene}=r
-  const {createTrack}=await import('./view/track.js')
-  const {decorate}=await import('./view/decoration.js')
-  const {file}=await import('./core/files.js')
+  const {createTrack}=await import('./town/track/index.js')
+  const {decorate}=await import('./town/buildings/decoration.js')
+  const {file}=await import('./town/ground/files.js')
   const details=decorate(city,await file('fronts.json'))
   const track=createTrack(routes,paths,{nextAt:()=>[]})
   scene.add(track.railLayer,track.stops,track.wireLayer)

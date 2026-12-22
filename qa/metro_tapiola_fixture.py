@@ -144,7 +144,7 @@ def main():
     parser.add_argument('--feed',type=Path,default=CACHE/'hsl/hsl.zip')
     parser.add_argument('--require-runtime',action='store_true',help='fail closed if the source cannot form a safe runtime pack')
     args=parser.parse_args()
-    pin=json.loads((ROOT/'sources/metro/central.json').read_text())
+    pin=json.loads((ROOT/'compiler/sources/metro/central.json').read_text())
     for k,path in [('pbf',args.pbf),('gtfs',args.feed)]:
         with path.open('rb') as f:
             require(hashlib.file_digest(f,'sha256').hexdigest()==pin[k],'pinned '+k)

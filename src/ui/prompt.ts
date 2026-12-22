@@ -1,5 +1,5 @@
-import type {Session} from '../core/session.js'
-import type {MetroJourney} from '../metro/journey.js'
+import type {Session} from '../travel/session.js'
+import type {MetroJourney} from '../travel/metro/journey.js'
 
 /** The one action on offer. The HUD adds the key, pad button or touch target. */
 export interface Prompt {readonly action:'transfer'|'wait'|'doors'|'reverse'|'ticket'|'bell';readonly label:string}

@@ -1,0 +1,127 @@
+import {Group,ShapeUtils,Vector2} from 'three'
+import type {Batch,Point} from '../../parts/platforms/frame.js'
+import {metroPylon} from '../../parts/platforms/pylon.js'
+import {entrance,hall,halfWidth} from './plan.js'
+
+const dark=0x25282c,panel=0x55585a,mesh=0x74787a,light=0xfffaeb
+type Pair=[number,number]
+type Material=(s:number,h:number)=>number
+
+// Mapped shell bw989146920. The street front runs from the glazed corner by A
+// to the far end. Operator photographs 52516395714, 52516606855 and
+// 53408004478 and PES views 04 and 05 set the bands. Heights are estimates
+// scaled from the 2.55 m doors.
+const corner:Pair=[41.68,-15.19],far:Pair=[23.4,29.8]
+const outline:Pair[]=[corner,far,[9.05,23.8],[12.94,16.06],[12.28,10.9],[1.75,11.37],[2.39,-5.47],[20.29,-6.04],[24.94,-14.92]]
+const eaves=5.7,base=-1.6
+/** Height and outward lean of the perforated screen at each corner of the roof. */
+const lip:readonly [height:number,out:number][]=[[8.1,2],[6.9,.7],[6.2,.15],[6.1,.1],[6.1,.1],[6.1,.1],[6.2,.1],[6.5,.2],[7,1]]
+
+export function kaitaaFacade(group:Group,solid:Batch,glass:Batch){
+  const sides=outline.map(([x,z],i)=>{
+    const [u,v]=outline[(i+1)%outline.length],length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length
+    const at=(s:number,h:number,out=.12):Point=>[x+dx*s+dz*out,hall+h,z+dz*s-dx*out]
+    return {length,at,out:[dz,-dx] as Pair}
+  })
+  function face(i:number,from:number,to:number,low:number,high:number,color:number,out=.12,shade=[.72,.72,1.06,1.06]){
+    const {at}=sides[i]
+    solid.quad(at(from,low,out),at(to,low,out),at(to,high,out),at(from,high,out),color,shade)
+  }
+  function cladding(i:number,from:number,to:number,low:number,high:number,tint:Material=()=>panel){
+    const n=Math.max(1,Math.round((to-from)/1.2)),width=(to-from)/n
+    for(let j=0;j<n;j++){
+      const a=from+j*width
+      face(i,a,a+width,low,high,tint(j,0))
+      face(i,a,a+.025,low,high,dark,.135)
+    }
+    for(let h=low+1.3;h<high-.2;h+=1.3)face(i,from,to,h,h+.02,dark,.135)
+  }
+  function glazing(i:number,from:number,to:number,low:number,high:number,opaque=true){
+    if(opaque)face(i,from,to,low,high,0x35434b,.1,[.75,.8,1.5,1.35])
+    const n=Math.max(1,Math.round((to-from)/1.7))
+    for(let j=0;j<=n;j++){
+      const s=from+(to-from)*j/n
+      face(i,s-.04,s+.04,low,high,dark,.15)
+    }
+    for(const h of [low,high-.08])face(i,from,to,h,h+.08,dark,.15)
+  }
+  const [street,...rest]=sides,end=sides.length-1,front=street.length
+  // Upper glass above the canopy. The hall's own glazing shows below it.
+  glazing(0,0,27.5,4.15,eaves)
+  glazing(0,19.4,27.5,0,3.4)
+  face(0,19.4,27.5,3.4,4.15,dark)
+  face(0,19.4,front,base,0,dark)
+  cladding(0,27.5,front,0,3.45)
+  // Clear glass turns the corner. Grey panels hide the rooms beyond it.
+  const turn=sides[end].length-10.3
+  glazing(end,turn,sides[end].length,4.15,eaves)
+  cladding(end,0,turn,base,eaves)
+  rest.slice(0,-1).forEach((side,i)=>cladding(i+1,0,side.length,base,eaves))
+  for(const i of [0,end])face(i,0,sides[i].length,base,-.02,dark,.05)
+  // The sill covers the joint between the hall floor and the front.
+  for(const [i,a,b] of [[0,0,.78],[0,6.1,19.4],[end,turn,sides[end].length]])face(i,a,b,-.02,.16,dark,.05)
+  for(const [x,z] of outline.slice(1))solid.box(x,hall+base,z,.3,eaves-base,.3,dark)
+
+  // The perforated screen leans out to a prow above the entrance corner.
+  const tips=outline.map(([x,z],i):Point=>{
+    const [a,b]=sides[(i+end)%sides.length].out,[c,d]=sides[i].out,[h,out]=lip[i]
+    const reach=out/Math.max(.35,1+a*c+b*d)
+    return [x+(a+c)*reach,hall+h,z+(b+d)*reach]
+  })
+  const mix=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+  function screen(i:number,from:number,to:number,foot:number){
+    const {at,length}=sides[i],a=tips[i],b=tips[(i+1)%tips.length]
+    const p=(s:number,t:number):Point=>mix(at(s,foot,.2),mix(a,b,s/length),t)
+    const n=Math.max(1,Math.round((to-from)/.6)),rows=6
+    for(let j=0;j<n;j++){
+      const l=from+(to-from)*j/n,r=from+(to-from)*(j+1)/n
+      for(let k=0;k<rows;k++){
+        // Seen from below, daylight shows through the punched slots in runs.
+        const tone=(j+k)%2?.93:1.05
+        solid.quad(p(l,k/rows),p(r,k/rows),p(r,(k+1)/rows),p(l,(k+1)/rows),mesh,[.78*tone,.78*tone,tone,tone])
+      }
+      if(j%3===0)solid.quad(p(l,0),p(l+.03,0),p(l+.03,1),p(l,1),dark)
+    }
+  }
+  screen(0,0,27.5,eaves)
+  screen(0,27.5,front,3.45)
+  for(let i=1;i<sides.length;i++)screen(i,0,sides[i].length,eaves)
+  // A warm lamp line runs under the prow on both glazed sides.
+  face(0,0,27.5,eaves-.02,eaves+.05,light,.22,[1,1,1,1])
+  face(end,turn,sides[end].length,eaves-.02,eaves+.05,light,.22,[1,1,1,1])
+  for(const [a,b,c] of ShapeUtils.triangulateShape(tips.map(([x,,z])=>new Vector2(x,z)),[])){
+    const p=(i:number):Point=>[tips[i][0],tips[i][1]-.12,tips[i][2]]
+    solid.quad(p(a),p(b),p(c),p(c),0x66696b)
+  }
+
+  // Glass canopy on dark ribs, hung from the upper mullions.
+  const long=(s:number,h:number,d:number):Point=>street.at(s,h,d)
+  const depth=2.3,length=30,ribs=20
+  glass.quad(long(.3,3.42,.1),long(length,3.42,.1),long(length,3.5,depth),long(.3,3.5,depth),0x7698ac)
+  const bar=(a:Point,b:Point,c:Point,d:Point)=>solid.quad(a,b,c,d,dark)
+  for(let i=0;i<=ribs;i++){
+    const s=.3+(length-.3)*i/ribs
+    for(const w of [-.03,.03])bar(long(s+w,3.24,.1),long(s+w,3.36,depth),long(s+w,3.5,depth),long(s+w,3.42,.1))
+    bar(long(s-.03,3.24,.1),long(s+.03,3.24,.1),long(s+.03,3.36,depth),long(s-.03,3.36,depth))
+    if(i%2===0)for(const w of [-.012,.012])
+      bar(long(s+w,3.48,depth-.3),long(s+w,3.51,depth-.3),long(s+w,5.03,.12),long(s+w,5,.12))
+  }
+  bar(long(.3,3.3,depth),long(length,3.3,depth),long(length,3.5,depth),long(.3,3.5,depth))
+  bar(long(.3,3.3,depth-.1),long(length,3.3,depth-.1),long(length,3.3,depth),long(.3,3.3,depth))
+
+  // Steel surround of the sliding doors, with the lamp in its soffit.
+  const door=(d:number,l:number,h:number):Point=>{
+    const [u,v]=entrance(d,l)
+    return [u,hall+h,v]
+  }
+  const steel=0x6d6a66,reach=.31,jamb=halfWidth+.42
+  for(const s of [-1,1]){
+    solid.quad(door(reach,s*halfWidth,-.1),door(reach,s*jamb,-.1),door(reach,s*jamb,3.2),door(reach,s*halfWidth,3.2),steel)
+    for(const l of [halfWidth,jamb])
+      solid.quad(door(0,s*l,-.1),door(reach,s*l,-.1),door(reach,s*l,3.2),door(0,s*l,3.2),steel,[.6,.8,.9,.7])
+  }
+  solid.quad(door(reach,-halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,halfWidth,3.2),door(reach,-halfWidth,3.2),steel)
+  solid.quad(door(0,-halfWidth,2.55),door(0,halfWidth,2.55),door(reach,halfWidth,2.55),door(reach,-halfWidth,2.55),light)
+  solid.quad(door(0,-jamb,3.2),door(0,jamb,3.2),door(reach,jamb,3.2),door(reach,-jamb,3.2),steel)
+  return {sign:door,reach,release:metroPylon(group,solid,[44.2,hall-.2,-17.6])}
+}

@@ -61,7 +61,7 @@ def section():
 
 
 def tap_leg(pbf, *, full_axes=False):
-    a = json.loads((ROOT/'sources/metro/west.json').read_text())[0]
+    a = json.loads((ROOT/'compiler/sources/metro/west.json').read_text())[0]
     spec = {'stations':[TAPIOLA,a],'tracks':[
         {'relations':[2390282],'ways':[207528201,559436179,207518504,207528203,207528202]},
         {'relations':[2390310],'ways':[390056616,390056617,390061009,390061011,559401421]},
@@ -156,7 +156,7 @@ def main():
     parser.add_argument('--terrain',type=Path,required=True,help='1 m EPSG:3879 raw city DEM')
     parser.add_argument('--pocket-terrain',type=Path,required=True,help='NLS L4131H EPSG:3067 full pocket DEM')
     args=parser.parse_args()
-    digest=json.loads((ROOT/'sources/metro/central.json').read_text())['pbf']
+    digest=json.loads((ROOT/'compiler/sources/metro/central.json').read_text())['pbf']
     with args.pbf.open('rb') as pbf:
         require(hashlib.file_digest(pbf,'sha256').hexdigest()==digest,'pinned PBF')
     with rasterio.open(args.terrain) as city,rasterio.open(args.pocket_terrain) as pocket:

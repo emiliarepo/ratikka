@@ -153,7 +153,7 @@ jobs:
         run: python3 scripts/fetch_city.py .local/desktop/city
 
       - name: Package macOS, Windows and Linux
-        run: python3 native/desktop/package.py --site .local/site/dist --city .local/desktop/city --out .local/out
+        run: python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --out .local/out
 
       - name: Start the packaged macOS app
         run: |
@@ -181,5 +181,5 @@ jobs:
           gh release upload "v$VERSION" .local/out/* --clobber
           # The instructions appear together with the files. A repeated run adds them once.
           gh release view "v$VERSION" --json body --jq .body > .local/notes.md
-          grep -q '^## Desktop previews' .local/notes.md || { echo; cat native/desktop/INSTALL.md; } >> .local/notes.md
+          grep -q '^## Desktop previews' .local/notes.md || { echo; cat desktop/INSTALL.md; } >> .local/notes.md
           gh release edit "v$VERSION" --notes-file .local/notes.md

@@ -16,7 +16,7 @@ def exercise(browser, url, key, touch):
       window.a=ratikka;window.g=a.game;window.s=a.stage
       const run=s.table.runs[key][0].find(r=>r.next&&r.start>42000)
       await a.start({key,mode:'ride',time:run.start+12,rideId:run.uid,offset:0,view:'aisle'})
-      const {seats,occupied,centres}=await import('./interior/layout.js')
+      const {seats,occupied,centres}=await import('./vehicles/saloon/layout.js')
       const rendered=s.fleet.player.seats
       if(rendered.length!==68||seats.some((p,i)=>{
         const q=rendered[i]

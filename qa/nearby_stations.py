@@ -63,7 +63,7 @@ def main():
             assert source.count(needle) == 1
             route.fulfill(response=response, body=source.replace(needle, 'return window.stationCulling = function draw('))
 
-        page.route('**/view/nearby.js*', expose)
+        page.route('**/scene/nearby.js*', expose)
         expose_player(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')

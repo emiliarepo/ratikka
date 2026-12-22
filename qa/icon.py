@@ -8,7 +8,7 @@ from PIL import Image
 from browser import ROOT, chromium
 
 SOURCE = ROOT / 'web/identity/icon.svg'
-DESKTOP = ROOT / 'native/desktop'
+DESKTOP = ROOT / 'desktop'
 
 
 def main():

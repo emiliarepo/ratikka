@@ -10,7 +10,7 @@ from qa.regional_rooms import expose_player
 
 SETUP = """async()=>{
   const {stage:s,subway:b}=player,w=b.network,j=w.journey
-  const {stationFrame,platformFor}=await import('/metro/stations/frame.js')
+  const {stationFrame,platformFor}=await import('/stations/parts/platforms/frame.js')
   const T=await import('three'),display=s.display,gl=display.getContext()
   player.loading=true
   player.playing=true

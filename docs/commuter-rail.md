@@ -6,13 +6,13 @@ Use this when you work on the I and P trains, the railway they run on, or their 
 
 | Part | Client | Compiler |
 | --- | --- | --- |
-| Railway geometry, stations, lifts and platform boards | `src/rata` | `compiler/rata.py`, `compiler/regional_rail.py`, `compiler/ring_*.py` |
-| The Sm5 and Sm7 trains, their cabs and saloons | `src/lahijuna` | |
-| Which type runs on a line, and its length | `src/core/train-type.ts` | |
-| Helsinki Central tracks and platforms | `src/landmarks/yard` | `compiler/yard.py` |
-| Helsinki Central platform signs and clocks | `src/raide` | |
-| People on the Central platforms | `src/matkustajat` | |
-| Ilmala depot | `src/rata/depot.ts` | `compiler/rail_depot.py` |
+| Railway geometry, stations, lifts and platform boards | `src/stations/rail` | `compiler/rata.py`, `compiler/regional_rail.py`, `compiler/ring_*.py` |
+| The Sm5 and Sm7 trains, their cabs and saloons | `src/vehicles/commuter` | |
+| Which type runs on a line, and its length | `src/vehicles/train-type.ts` | |
+| Helsinki Central tracks and platforms | `src/town/landmarks/yard` | `compiler/yard.py` |
+| Helsinki Central platform signs and clocks | `src/town/landmarks/central-tracks` | |
+| People on the Central platforms | `src/life/central-passengers` | |
+| Ilmala depot | `src/stations/rail/depot.ts` | `compiler/rail_depot.py` |
 
 I and P trains run in the tram session as stock `sm5`, so they share its clock, saves and controls. The railway is added to an existing city with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See [rebuilding](rebuilding.md).
 
@@ -58,7 +58,7 @@ Changing one of these moves something else.
 
 ### Switches and crossings
 
-The client makes them all from the track lines in the city, in `src/rata/turnouts.ts`. New railways get them without extra data. The compiler may cut a branch up to 1.15 m short of a running line, and the client continues it to where the two would meet.
+The client makes them all from the track lines in the city, in `src/stations/rail/turnouts.ts`. New railways get them without extra data. The compiler may cut a branch up to 1.15 m short of a running line, and the client continues it to where the two would meet.
 
 - A branch leaves on a 300 m curve, as in the Finnish [1:9 turnout](https://aineistot.vayla.fi/api/file/ava/Julkaisut/Liikennevirasto/lo_2012-22_rato_4_web.pdf), with at most 16.7 m on each side of the mapped point.
 - A track that a timetable train uses keeps its mapped shape, so trains stay on the rails. Other branches bend towards it.

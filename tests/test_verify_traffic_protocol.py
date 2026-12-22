@@ -49,7 +49,7 @@ def test_stalled_tram_allows_queue_to_drain_within_three_moves():
 
 def run_controller(inputs, probe):
     # Run the private function in its own module scope without adding a product export.
-    directory = Path(__file__).resolve().parents[1] / 'web' / 'traffic'
+    directory = Path(__file__).resolve().parents[1] / 'web' / 'life' / 'traffic'
     controller = directory / 'index.js'
     assert controller.is_file(), 'Run npm ci before comparing the compiled traffic controller'
     source = controller.read_text()

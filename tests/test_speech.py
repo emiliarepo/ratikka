@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from score import speech
+from media.score import speech
 from scripts import package_site
 
 
@@ -20,7 +20,7 @@ class Speech(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.git('init', '-q')
         for name in speech.SOURCES:
-            file = self.root/'score'/name
+            file = self.root/'media/score'/name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text('reviewed')
         self.commit('before speech')
@@ -41,7 +41,7 @@ class Speech(unittest.TestCase):
         return subprocess.check_output(['git', *args], cwd=self.root)
 
     def commit(self, message):
-        self.git('add', 'score')
+        self.git('add', 'media/score')
         self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.org',
                  'commit', '-qm', message)
 
@@ -49,7 +49,7 @@ class Speech(unittest.TestCase):
         self.assertEqual(list(package_site.speech('HEAD')), [])
         speech.install(self.root)
         self.assertEqual(list(package_site.speech('HEAD~')), [])
-        (self.root/'score/voices/lines.tsv').write_text('new')
+        (self.root/'media/score/voices/lines.tsv').write_text('new')
         self.commit('changed dialogue')
         with self.assertRaises(ValueError):
             list(package_site.speech('HEAD'))

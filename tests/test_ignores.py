@@ -23,12 +23,12 @@ class IgnoreRules(unittest.TestCase):
             for dependency in ("typescript", "@types"):
                 (repo / "node_modules" / dependency).symlink_to(
                     ROOT / "node_modules" / dependency, target_is_directory=True)
-            for name in ("tsconfig.json", "tsconfig.tools.json", "tooling/scripts/browser-expressions.mts"):
+            for name in ("tsconfig.json", "tsconfig.tools.json", "scripts/browser-expressions.mts"):
                 (repo / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy(ROOT / name, repo / name)
             rules.write_text(original)
-            for name in ("src/main.ts", "src/marine/index.ts", "tooling/scripts/vendor.mts",
-                         "browser-tooling/qa/traverse.ts", "tooling/native/desktop/main.cts"):
+            for name in ("src/main.ts", "src/town/water/boats/index.ts", "scripts/vendor.mts",
+                         "qa/page/traverse.ts", "desktop/main.cts"):
                 path = repo / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.touch()
@@ -51,7 +51,7 @@ class IgnoreRules(unittest.TestCase):
                 ("!/.venv", ".venv"),
                 ("!/web/main.js", "web/main.js"),
                 ("!/scripts/vendor.mjs", "scripts/vendor.mjs"),
-                ("!/native/desktop/main.cjs", "native/desktop/main.cjs"),
+                ("!/desktop/main.cjs", "desktop/main.cjs"),
                 ("!/qa/traverse.mjs", "qa/traverse.mjs"),
                 ("*.ts", "src/main.ts"),
                 ("**/target/", "src/target/index.ts"),
@@ -63,12 +63,11 @@ class IgnoreRules(unittest.TestCase):
 
             # New TypeScript modules are automatically covered by directory globs without syncing.
             rules.write_text(original)
-            (repo / "tooling/scripts/added.mts").write_text("export const value = 42\n")
+            (repo / "scripts/added.mts").write_text("export const value = 42\n")
             (repo / "src/new module.ts").touch()
             check()
 
             # Unsafe output names and tracked conflicts are still rejected.
-            (repo / "scripts").mkdir()
             (repo / "scripts/added.mjs").write_text("conflict")
             subprocess.run(["git", "add", "-f", "scripts/added.mjs"], cwd=repo, check=True)
             check(failure="Conflicting output")

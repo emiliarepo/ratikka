@@ -6,8 +6,8 @@ from stage import ROOT, PAGE, INIT, chromium, serve, hardware
 
 SETUP="""async shared=>{
  const {city,eye,display,scene,sky,routes,paths}=r
- const {createRainlight}=await import('./rainlight/index.js')
- const {createOptics}=await import('./optics/index.js')
+ const {createRainlight}=await import('./render/rainlight/index.js')
+ const {createOptics}=await import('./render/optics/index.js')
  const fleet={player:{group:new r.T.Group(),sections:[]},visible:[]}
  const light=createRainlight(display,scene,eye,city,sky,fleet)
  // Study the same shared uniforms and projection as the terrain, without

@@ -29,7 +29,7 @@ def check(page, url, output):
             for door in range(4):
                 result = page.evaluate("""async ([key,hz,door])=>{
                   const {stage:s,game:g}=ratikka,gl=s.display.getContext()
-                  const {entrances,end}=await import('/rata/airport-plan.js'),{xyz}=await import('/view/mesh.js')
+                  const {entrances,end}=await import('/stations/rail/airport-plan.js'),{xyz}=await import('/render/mesh.js')
                   const e=entrances[door],f=e.platform
                   const index=g.routes[key].stops.findIndex(v=>v.name===e.station)
                   const {run,offset}=g.table.next(key,0,28800)[0]
@@ -129,7 +129,7 @@ def check(page, url, output):
                 for view, data in result['shots'].items():
                     (output / f'{key}-{door}-{view}.jpg').write_bytes(b64decode(data))
     print(page.evaluate("""async()=>{
-      const {entrances,end}=await import('/rata/airport-plan.js'),{xyz}=await import('/view/mesh.js')
+      const {entrances,end}=await import('/stations/rail/airport-plan.js'),{xyz}=await import('/render/mesh.js')
       const g=ratikka.game,rail=g.ground.rata
       let rides=0
       for(const hz of [15,60])for(const [i,e] of entrances.entries()){

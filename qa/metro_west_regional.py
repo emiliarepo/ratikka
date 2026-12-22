@@ -14,7 +14,7 @@ async ([n,d,hz,fixture,exit])=>{
  const id=String(2000100+n),room=stage.westRooms.find(r=>r.station===id)
  const j=a.metro.journey,route=j.service.forLine('M1')[d],index=route.stations.findIndex(s=>s.id===id)
  const station=route.stations[index],dt=1/hz
- const {stationFrame}=await import('/metro/stations/frame.js'),frame=stationFrame(station)
+ const {stationFrame}=await import('/stations/parts/platforms/frame.js'),frame=stationFrame(station)
  const pos=()=>a.metro?.journey.person??a.game.walker
  const check=(v,msg)=>{if(!v)throw Error(msg+' '+JSON.stringify(pos()))}
  const label=exit??['A','A','A','B','A','A','D','A'][n-4]
@@ -67,18 +67,18 @@ async ([n,d,hz,fixture,exit])=>{
   for(const [x,z] of [[-9174,-545.67],[-9218.514,-545.67]])go([x,0,z])
   lift();go([-9231,0,-545.67]);go([-9231,0,-558.37]);go([door.x-1,0,door.z])
  }else if(n===5){
-  const {niittykumpuRoute}=await import('/metro/niittykumpu/access.js')
+  const {niittykumpuRoute}=await import('/stations/metro/niittykumpu/access.js')
   const path=niittykumpuRoute('A',[0,0])
   deck(edge,lane);deck(72.3,lane)
   for(const l of [...path.legs].reverse().slice(1)){go(l.b);if(l.mode==='lift')lift()}
   go([door.x+Math.sin(door.bearing)*1.5,0,door.z-Math.cos(door.bearing)*1.5])
  }else if(n===6){
-  const {itinerary}=await import(fixture),{eastWorld}=await import('/metro/matinkyla/east.js')
+  const {itinerary}=await import(fixture),{eastWorld}=await import('/stations/metro/matinkyla/east.js')
   end(true,d?-4:4)
   for(const l of itinerary('A',true,true,d?-1.3:-3.6))if(typeof l==='number')lift();else go(eastWorld([l[0],0,l[1]]))
   go([door.x+Math.sin(door.bearing)*2,0,door.z-Math.cos(door.bearing)*2])
  }else if(n===7){
-  const {finnooWestPlan}=await import('/metro/finnoo/west.js'),{meritiePlan}=await import('/metro/finnoo/meritie.js')
+  const {finnooWestPlan}=await import('/stations/metro/finnoo/west.js'),{meritiePlan}=await import('/stations/metro/finnoo/meritie.js')
   const plan=finnooWestPlan(station),{world,local}=plan,{hall,long,run}=meritiePlan(plan)
   const [u,v]=local(start.x,start.z),w=Math.sign(v)*2.95,k=d?3.95:1.45
   for(const [x,z] of [[u,w],[2,w],[2,k],[18.3,k]])go(world(x,0,z))
@@ -87,20 +87,20 @@ async ([n,d,hz,fixture,exit])=>{
   go(long.world(-3,0,4.5));go(long.world(.97,0,4.5));legs.push(null);go(long.world(run-.97,0,4.5));go(long.world(70,0,4.5))
   for(const [x,z] of [[-6,11],[0,5],[0,-3],[0,-8]])go(hall.world(x,0,z))
  }else if(n===8){
-  const {kaitaaAccess}=await import('/metro/kaitaa/access.js'),r=kaitaaAccess(station,'light')
+  const {kaitaaAccess}=await import('/stations/metro/kaitaa/access.js'),r=kaitaaAccess(station,'light')
   const at=(u,v)=>go(r.world(u,0,v))
   end(true)
   at(-5.33,-4.55);at(9.35,-4.55);at(11.1,-4.55);lift();at(12.85,-4.55);at(14,-4.55);at(19,-3.85);at(31.94,-5.25);at(35,-12)
   go(r.streetPoint(-.6));go(r.streetPoint(6));r.dispose()
  }else if(n===9){
-  const {soukkaPlan}=await import('/metro/soukka/plan.js'),{east,doors}=soukkaPlan(station)
+  const {soukkaPlan}=await import('/stations/metro/soukka/plan.js'),{east,doors}=soukkaPlan(station)
   end(true)
   for(const [u,v] of [[-5,3],[9.3,3],[9.3,1.7],[9.3,0]])go(east.world(u,0,v))
   lift()
   for(const [u,v] of [[9.3,-1.7],[9.3,-3],[4,-3],[0,-6]])go(east.world(u,0,v))
   go(doors[0].at(-.7));go(doors[0].at(doors[0].length))
  }else if(n===10){
-  const {espoonlahtiAccess}=await import('/metro/espoonlahti/access.js'),r=espoonlahtiAccess(station,'light')
+  const {espoonlahtiAccess}=await import('/stations/metro/espoonlahti/access.js'),r=espoonlahtiAccess(station,'light')
   const west=label==='C'||label==='D',upper=label==='C'||label==='A'
   const {world,layout:{low,high,lift:u}}=west?r.west:r.east
   const sill=upper?high:low
@@ -131,7 +131,7 @@ async ([n,d,hz,fixture,exit])=>{
   }
   r.dispose()
  }else if(n===11){
-  const {kivenlahtiAccess}=await import('/metro/kivenlahti/access.js'),r=kivenlahtiAccess(station,'light')
+  const {kivenlahtiAccess}=await import('/stations/metro/kivenlahti/access.js'),r=kivenlahtiAccess(station,'light')
   const at=(u,v)=>go(r.world(u,0,v))
   at(-5,-6);at(-5,4.6);at(20.5,4.6);at(22.4,4.6);lift();at(26,4.6);at(27,32)
   go(r.streetPoint(-3.6));go(r.streetPoint(18));r.dispose()
@@ -165,7 +165,7 @@ async ([n,d,hz,fixture,exit])=>{
  legs.slice(0,-1).reverse().forEach(step)
  const k=a.metro.journey,dir=n===11?0:d
  if(n===11){
-  const {m300DoorFrame}=await import('/metro/m300/geometry.js'),{stockGeometry}=await import('/metro/stock.js')
+  const {m300DoorFrame}=await import('/vehicles/m300/geometry.js'),{stockGeometry}=await import('/vehicles/metro-stock.js')
   const route=k.service.forLine('M1')[0],stop=route.stops[0],stock=stockGeometry(k.next(0).run.stock)
   const door=m300DoorFrame(route,stop.s,stock.doors.length-1,stop.side,1,stock)
   walk(door.sill.clone().addScaledVector(door.out,1.12).toArray())

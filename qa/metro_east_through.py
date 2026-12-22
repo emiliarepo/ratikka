@@ -93,10 +93,10 @@ def check(browser, url, branch, mode):
         for hz in (15, 60):
             print(page.evaluate("""async ({hz,line})=>{
               const {stage,metro}=ratikka,j=metro.journey,dt=1/hz
-              const {layout}=await import('/metro/vuosaari/layout.js')
-              const {stationPlan}=await import('/metro/mellunmaki/plan.js')
-              const {m300DoorFrame}=await import('/metro/m300/geometry.js')
-              const {stockGeometry}=await import('/metro/stock.js')
+              const {layout}=await import('/stations/metro/vuosaari/layout.js')
+              const {stationPlan}=await import('/stations/metro/mellunmaki/plan.js')
+              const {m300DoorFrame}=await import('/vehicles/m300/geometry.js')
+              const {stockGeometry}=await import('/vehicles/metro-stock.js')
               const advance=seconds=>{for(let n=0;n<seconds*hz;n++)j.advance(dt,{})}
               let lifts=0,transfers=0
               const terminal=j.service.forLine(line)[0].stops.length-1
@@ -186,7 +186,7 @@ def audit(browser, url, output, candidate):
         await city.prepare({x:x*192+96,z:z*192+96,tx:1,tz:0})
         if(!city.active.has(key)||city.failed.size)throw Error('Regional fit '+[...city.failed])
       }
-      const {crossedStreetPortal,streetPortalSupport}=await import('/metro/access/street-portal.js')
+      const {crossedStreetPortal,streetPortalSupport}=await import('/stations/parts/access/street-portal.js')
       if(s.meta.cells.includes('47_-22')||s.paths.crossings.some(d=>d.way==='w466088453')||
          !['w442386028','w1366335824'].every(id=>s.paths.crossings.some(d=>d.way===id)))throw Error('Bridge ownership')
       const doors=s.eastScenery.doors
