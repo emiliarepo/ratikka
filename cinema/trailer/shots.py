@@ -27,6 +27,11 @@ def station(name, beats, stop, eye, look, hour=12, fov=66, **kw):
                 cam={'in': 'metro', 'eye': eye, 'look': look})
 
 
+def platform(name, beats, s, speed, eye, look, hour=12.5, fov=66, cam={}, **kw):
+    """Let a P train run in while the camera moves over the tracks. Keys are metres past its first place, right and up."""
+    return shot(name, beats, 'P-0', s, speed, hour, fov, cam={'in': 'track', 'eye': eye, 'look': look, **cam}, **kw)
+
+
 def rings(start, radii, q=.5):
     """A front that jumps out one ring on each beat."""
     keys = [start, 0]
@@ -74,8 +79,7 @@ TOUR = [
          cam={'in': 'track', 'eye': [[0, 20, 6.5, 1.1]], 'look': [[0, 4, 0, 2.2], [1.1, 20, 0, 2.2], [2, 40, -1, 2.4]]}),
     shot('metro', 2, '15-0', 11600, 12, 9.2, 46, meet=dict(direction=0, s=25800, lead=1),
          cam={'in': 'metro', 'eye': [[0, -50, -17, 20], [2, -34, -12, 11]], 'look': [[0, 20, 0, 2]], 'whip': {'in': [-60, 0]}}),
-    shot('train', 2, 'P-0', 2380, 30, 13, 40,
-         cam=dict(eye=[[0, 70, 9, 2.4], [2, 42, 8, 2]], look=[[0, 24, 0, 2.5]], whip={'out': [-80, 0]})),
+    platform('helsinki', 2, 50280, 15, [[0, 76, 5.5, 5], [2, 58, 5.6, 3.2]], [[0, 8, -1, 2.5], [2, 26, 0, 2.2]], warm=5, cam=dict(whip={'out': [-80, 0]})),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
     shot('seat', 2, '12-0', 4385, 12, 20.2, 62, view='saloon', seat=24, angle=[-2.45, .02], pan=[.35, -.02]),
     shot('doors', 2, '4-0', 1781, 0, 15.2, 46, doors=True,
@@ -137,17 +141,21 @@ DIVE = [
 ]
 
 SNOW = dict(season='winter', weather='snow')
+EVEN = dict(season='summer', weather='overcast')
 RAIN = dict(season='autumn', weather='rain')
 NIGHT = [
     shot('alex', 8, '4-0', 1640, 7, 23, 58, sky=RAIN, effect='lamps', effectArgs={'from': [205, 104], 'to': [-205, 116]},
          cam=dict(**WORLD, eye=[[0, 212, 7, 105], [8, 40, 4.6, 108]], look=[[0, 90, 8, 106], [8, -80, 8, 111]])),
-    shot('mannerheim', 8, '4-0', 2150, 9, 23.1, 56, sky=RAIN, effect='lamps', effectArgs={'from': [-215, 118], 'to': [-560, -190], 'width': 30, 'gap': 6},
-         cam=dict(eye=[[0, 46, 7, 9], [8, 26, 5, 3]], look=[[0, 0, 0, 2]])),
+    shot('mannerheim', 4, '4-0', 2150, 9, 23.1, 56, sky=RAIN, effect='lamps', effectArgs={'from': [-215, 118], 'to': [-560, -190], 'width': 30, 'gap': 6},
+         cam=dict(eye=[[0, 46, 7, 9], [4, 30, 5, 4]], look=[[0, 0, 0, 2]])),
     shot('wetcab', 4, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
          effectArgs={'from': [560, 80], 'to': [-205, 112], 'width': 16}, pace=[[0, 1], [4, 2.4]]),
     # From the road beside the bridge, then under the warm roof.
     station('kalasatama', 2, 'Kalasatama', [[0, -62, 27, 3.4], [2, -26, 24, 3.1]], [[0, -10, 2, 4], [2, 16, 0, 4]], 19.7, 58, sky=RAIN),
     station('siilitie', 2, 'Siilitie', [[0, -36, -3.7, 4.2], [2, -8, -3.7, 4.2]], [[0, 0, -5, 4.4], [2, 28, -5, 3.8]], 22.3, sky=RAIN),
+    # Two stations of the airport line. Under an even sky no sun falls through their roofs.
+    platform('lentoasema', 2, 26280, 19, [[0, 37, 8.6, 2], [2, 64, 8, 2.3]], [[0, -6, 0, 3.2], [2, 34, 0, 3]], sky=EVEN),
+    platform('malminkartano', 2, 10436, 14, [[0, 66, 9, 3.6], [2, 52, 5, 2.6]], [[0, 10, 0, 3], [2, 22, 0, 2.8]], sky=EVEN),
     # Banaani sets off on Monday at 23:43 and grinds the rails.
     shot('banaani', 4, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
          cam={'in': 'work', 'eye': [[0, 12, 3.6, 1.5], [2, 5.5, 2.9, .7], [4, 1.6, 2.5, .4]], 'look': [[0, 3, 0, 1.4], [2, .2, .5, .6], [4, -.1, .6, .25]], 'fov': [[0, 44], [2, 40], [4, 25]]}),

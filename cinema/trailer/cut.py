@@ -33,6 +33,7 @@ def bar(number, beat=1):
 TITLES = [
     (bar(7)-BEAT//2, BEAT//2, 'black', '', ''),
     (bar(8, 3), 2*BEAT, 'line', 'Spårakoff', 'pub tram'),
+    (bar(10), 2*BEAT, 'place', 'Helsingin päärautatieasema', ''),
     (bar(13, 3), 2*BEAT, 'top', 'Drive', ''),
     (bar(16), 4*BEAT, 'photo', 'Photo mode', ''),
     (bar(17, 2), 6*BEAT, 'line', 'Helsinki', 'built from open map data'),
@@ -41,8 +42,10 @@ TITLES = [
     (bar(27, 2), 2*BEAT, 'place', 'Koivusaari', ''),
     (bar(27, 4), BEAT, 'line', 'Matkalippu?', 'ticket?'),
     (bar(30, 3), 2*BEAT, 'place', 'Kamppi', ''),
-    (bar(36), 2*BEAT, 'place', 'Kalasatama', ''),
-    (bar(36, 3), 2*BEAT, 'place', 'Siilitie', ''),
+    (bar(35), 2*BEAT, 'place', 'Kalasatama', ''),
+    (bar(35, 3), 2*BEAT, 'place', 'Siilitie', ''),
+    (bar(36), 2*BEAT, 'place', 'Lentoasema', ''),
+    (bar(36, 3), 2*BEAT, 'place', 'Malminkartano', ''),
     (bar(37), 4*BEAT-6, 'line', 'Banaani', 'rail grinder'),
     (bar(39), 6*BEAT-6, 'season', 'kevät', 'spring'),
     (bar(40, 3), 4*BEAT-6, 'season', 'kesä', 'summer'),
@@ -58,19 +61,19 @@ PAGE = '''<!doctype html><style>
 body>div{position:absolute;inset:0;opacity:0}
 .words{position:absolute;left:52px;bottom:44px;text-shadow:0 1px 14px #01121899,0 0 2px #011218aa}
 .words b{display:block;font-size:46px;font-weight:760;letter-spacing:-1.6px;line-height:1}
-.words i{display:block;font-style:normal;font-size:19px;font-weight:560;margin-top:9px}
+.words i{display:block;font-style:normal;font-size:23px;font-weight:600;margin-top:9px}
 .words u{display:block;height:4px;border-radius:2px;background:#ffcd4c;margin-top:11px;width:62px;transform-origin:left}
 .shade{position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,#011218aa)}
 .top .words{bottom:auto;top:40px}.top .shade{inset:0 0 auto 0;background:linear-gradient(#011218aa,transparent)}
 .season .words b{font-size:74px;letter-spacing:-2.6px}
-.place .words b{font-size:27px;font-weight:700;letter-spacing:-.6px}.place .shade{height:26%}.place u{display:none}
+.place .words b{font-size:33px;font-weight:700;letter-spacing:-.6px}.place .shade{height:26%}.place u{display:none}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
 .photo em{position:absolute;inset:0;background:#fff}
 .end{background:linear-gradient(#01121866 78%,#011218dd 92%);text-align:center}
 .end img{position:absolute;left:50%;top:168px;width:500px;margin-left:-250px}
 .end h1{position:absolute;inset:322px 0 auto;margin:0;font-size:25px;font-weight:700}
-.end p{position:absolute;inset:auto 0 24px;margin:0;font-size:11.5px;line-height:1.6;font-weight:540;text-shadow:0 0 5px #011218}
+.end p{position:absolute;inset:auto 0 24px;margin:0;font-size:14px;line-height:1.5;font-weight:580;text-shadow:0 0 5px #011218}
 </style>'''
 DRAW = '''async titles=>{
   const make=([from,length,kind,text,small])=>{
