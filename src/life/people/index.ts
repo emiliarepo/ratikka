@@ -28,6 +28,8 @@ export interface StreetPerson extends MovingActor {
   lamps?:number
   /** A walking stick in the right hand, a pram to push, or a wheelchair to sit in with the pose `sit`. */
   aid?:Aid
+  /** How steeply the ground rises under the pram ahead, as an angle. */
+  climb?:number
   /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */
   wears?:'cap'|'headphones'|'helmet'|'hardhat'|'nothing'
   /** Draws something else on the head, in its own frame. Goes with `wears`. */

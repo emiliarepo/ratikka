@@ -47,9 +47,10 @@ test('sticks belong to old people, prams to adults, and wheels stay on flat ways
 test('hands hold the handle, the rims and the stick through the whole step',()=>{
   assert.equal(poseSize,boneCount*12)
   for(let i=0;i<8;i++)for(let distance=0;distance<3;distance+=.13){
-    const pram=pose(person(having('pram')[i],{aid:'pram'}),distance)
+    // Uphill and downhill the handle turns with the pram.
+    const climb=(i%3-1)*.12,pram=pose(person(having('pram')[i],{aid:'pram',climb}),distance)
     for(const s of [0,1]){
-      const hand=palm(pram.fore[s]),bar=new Vector3((s?1:-1)*HANDLE[0],HANDLE[1],HANDLE[2])
+      const hand=palm(pram.fore[s]),bar=new Vector3((s?1:-1)*HANDLE[0],HANDLE[1],HANDLE[2]).applyAxisAngle(new Vector3(1,0,0),climb)
       assert.ok(hand.distanceTo(bar)<.11,`pram ${hand.distanceTo(bar)}`)
     }
     const chair=pose(person(having('chair')[i],{aid:'chair',pose:'sit'}),distance)

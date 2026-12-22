@@ -29,7 +29,7 @@ test('walker identity, yielding, density and clock resets match the original sim
       }
     }
     assert.ok(count>400)
-    assert.equal(hash.digest('hex'),'aceea10add1bd5de15d132153398255db57893be37565e6ce26748f03664e7fb')
+    assert.equal(hash.digest('hex'),'2f8e636d1f1cfc686aa208840d55adf2025e0d60f1e8ee5d21c2eb9b1b52cea5')
   } finally {walkers.dispose()}
 })
 

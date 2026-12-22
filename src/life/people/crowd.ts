@@ -33,8 +33,8 @@ interface Body {
 }
 
 const ground=new Matrix4()
-/** Where somebody stands, in metres. */
-const standing=({x,y,z,yaw}:StreetPerson)=>transform(null,x,y,z,0,yaw,0,1,1,1,ground)
+/** Where somebody stands, in metres. A pram follows the slope. */
+const standing=({x,y,z,yaw,climb=0}:StreetPerson)=>transform(null,x,y,z,climb,yaw,0,1,1,1,ground)
 
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made

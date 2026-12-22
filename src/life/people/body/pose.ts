@@ -72,7 +72,7 @@ export const poseSize=boneCount*12
 
 /** Pose one person in their own frame, in metres, facing negative z. */
 export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number):Stance{
-  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
+  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,climb=0,seat=aid==='chair'?.49:.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit
@@ -154,7 +154,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
     if(goal){curl=.35;share=reach}
-    else if(aid==='pram'){goal=[s*HANDLE[0],HANDLE[1]+.02,HANDLE[2]+.02];curl=1.25;palm=1.3;elbowOut=.3}
+    else if(aid==='pram'){const c=Math.cos(climb),w=Math.sin(climb);goal=[s*HANDLE[0],HANDLE[1]*c-HANDLE[2]*w+.02,HANDLE[2]*c+HANDLE[1]*w+.02];curl=1.25;palm=1.3;elbowOut=.3}
     else if(aid==='chair'){
       const turn=lerp(-.35,.75,push),r=RIM[3]+(rolling&&round>.45?.05*Math.sin((round-.45)/.55*Math.PI):0)
       goal=[s*(RIM[0]+.01),RIM[1]+r*Math.cos(turn)+.02,RIM[2]-r*Math.sin(turn)];curl=1.1;palm=.1;elbowOut=.35
