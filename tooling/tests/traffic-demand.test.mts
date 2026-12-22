@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createTraffic } from '../web/traffic/index.js'
+import { cityCars, createTraffic } from '../web/traffic/index.js'
 
 const ground = {
   surface(_x: number, _z: number, y: number) {
@@ -66,4 +66,16 @@ test('busy HRI corridor spawns recognizably more ambient traffic than quiet side
 
   assert.ok(busyCars > quietCars * 2, `expected busyCars (${busyCars}) > 2x quietCars (${quietCars})`)
   assert.ok(busyCycles > quietCycles * 2, `expected busyCycles (${busyCycles}) > 2x quietCycles (${quietCycles})`)
+})
+
+test('denser city cars leave cycles alone', () => {
+  const modes = () => ({ car: makeLoop(0), cycle: makeLoop(0) })
+  const users = (cars?: number) =>
+    createTraffic({ version: 1, modes: modes() }, ground, {}, undefined, cars).update({ dt: 0, focus: { x: 200, z: 200 }, limit: 400 })
+  const count = (list: ReturnType<typeof users>, kind: string) => list.filter(u => u.kind === kind).length
+  const usual = users(), dense = users(cityCars)
+
+  assert.deepEqual(users(1), usual)
+  assert.ok(count(dense, 'car') > count(usual, 'car') * 1.2, `${count(dense, 'car')} cars against ${count(usual, 'car')}`)
+  assert.ok(Math.abs(count(dense, 'cycle') - count(usual, 'cycle')) <= 1)
 })
