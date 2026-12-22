@@ -395,7 +395,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,data.airport.terminal))
   yield
-  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level):null
+  const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
   if(bole)barriers.push(...bole.barriers)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[])],data.lift&&railLift(data.lift))
@@ -470,6 +470,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     update:mouths?.update,
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
+      if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
@@ -477,6 +478,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     dispose(){
       root.removeFromParent()
       fittings?.dispose()
+      bole?.dispose()
       vantaa.dispose()
       mouths?.dispose()
       car.dispose()

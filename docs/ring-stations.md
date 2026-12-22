@@ -507,7 +507,18 @@ north of the packed bridge and podium. This shortens some transfers and
 moves some lift doors about 40 m from their mapped positions. Two bays
 lead to the bridge frontage. Escalators, other retail doors and onward
 boarding at individual street stops remain unverified. Check dimensions
-and finishes against current interior photographs before a public release.
+before a public release.
+
+The hall follows these Wikimedia Commons photographs:
+[June 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_in_June_2026.jpg),
+[towards the street, January 2026](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_facing_the_exit_on_a_morning_in_January_2026.jpg),
+[departure board, December 2025](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Pasila_railway_station_on_an_afternoon_in_December_2025.jpg),
+[corridor, July 2025](https://commons.wikimedia.org/wiki/File:Corridor_at_Pasila_railway_station_empty_of_people_on_a_morning_in_July_2025.jpg)
+and [towards track 11, November 2022](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_going_to_platform_11.jpg).
+They show the banded grey floor, black ceiling with scattered light lines, white dish,
+ribbed pale columns, long dark benches, round kiosk and hanging departure board.
+Shop names, goods and exact positions are ours. The upper floors, the escalators and the
+glazed way into the shopping centre are not built.
 
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,
