@@ -71,7 +71,7 @@ import type {Pose,RouteData} from '../core/route.js'
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
 type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0]
-type Meta=GroundMeta & Parameters<typeof terrainKit>[0]
+type Meta=GroundMeta & Parameters<typeof terrainKit>[0] & {extras?:readonly string[]}
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
   routes?:Record<string,RouteData>

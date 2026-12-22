@@ -76,7 +76,8 @@ The finder in `src/ui/finder` searches trams, stops and named places. It accepts
 - North is up. The zoom follows the average speed, so one stop does not change it.
 - More than 3 m under the ground for two seconds, the map leaves out the streets and shows only tracks, stations and Metro entrances. It uses the dark colours there and at night.
 - **It reads `kartta.rc` in pieces of 1 MB** and stops after the last kind it draws. A browser that is sent the whole file keeps it in memory, even if the page reads slowly. `compact.ts` turns the bytes straight into packed numbers, in a second worker that ends when it is done. The canvas is drawn from those numbers, without `Path2D` objects, which browsers are slow to clear away.
-- **Tablets show water, lines and stops, without streets.** The coast is in the first piece of the file.
+- **A city can bring a small file, `minimap.rc`,** listed under `extras` in `city.json`. `python -m compiler.minimap CITY` makes it from `kartta.rc`: about 2 MB, with parks and buildings merged, thinned and cut into squares of 512 m. The layout is that of `kartta.rc`, except that points are stored as steps from the one before. `--small FILE` tries one in `qa.minimap` and `qa.minimap_memory` before a city has it.
+- **Without that file, tablets show water, lines and stops, but no streets.** The coast is in the first piece of `kartta.rc`.
 - It costs 0.02 to 0.04 ms of script a frame at 60 frames a second, with single updates up to 0.6 ms, and about 6 ms once when it starts.
 
 | MB more than an empty page | Peak while loading | Loaded | After 78 pictures in a row | Highest then |
@@ -85,8 +86,10 @@ The finder in `src/ui/finder` searches trams, stops and named places. It accepts
 | Computer, WebKit | 124 | 55 | 80 | 124 |
 | Tablet, Chromium | 18 | 12 | 41 | 44 |
 | Tablet, WebKit | 27 | 10 | 22 | 47 |
+| Small file, Chromium | 31 | 18 | 44 | 44 |
+| Small file, WebKit | 44 | 21 | 23 | 49 |
 
-Measured on a busy M-series Mac on 22 December 2026 with `qa.minimap_memory`, the tablet rows with `--coast`. A computer downloads 24 to 25 MB of the 29 MB file and a tablet 1 to 2 MB. When Chromium already has the file from the full map, it downloads nothing. Playwright's WebKit does not keep a file of this size, so Safari is unmeasured.
+Measured on a busy M-series Mac on 22 December 2026 with `qa.minimap_memory`, the tablet rows with `--coast`. With the small file computers and tablets do the same work. Without the small file a computer downloads 24 to 25 MB of the 29 MB file and a tablet 1 to 2 MB. When Chromium already has the file from the full map, it downloads nothing. Playwright's WebKit does not keep a file of this size, so Safari is unmeasured.
 
 ## On phones
 

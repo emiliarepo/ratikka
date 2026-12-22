@@ -87,3 +87,11 @@ test('a coast far outside the picture becomes straight and stays whole inside',(
   trace(path,points,0,points.length,0,[-100,-100,100,100])
   assert.deepEqual(drawn,[[-500,0],[-200,0],[0,0],[10,40],[50,50],[300,60],[500,60]])
 })
+
+test('the small map file stores steps between points',()=>{
+  const text=JSON.stringify({version:1,steps:1,bounds:[0,0,99,99],sea:[[[5,5],[10,0],[0,-3]]],
+    layers:{main:[[0,[[1,1],[2,3]],null],[0,[[50,50],[-20,1],[-1,-1]],null]]}})
+  const ways=new CompactWays(),reader=new AtlasReader(ways,{sea:0,main:0})
+  reader.feed(new TextEncoder().encode(text));reader.finish()
+  assert.deepEqual(shapes(ways),{sea:[[5,5,15,5,15,2]],main:[[1,1,3,4],[50,50,30,51,29,50]]})
+})

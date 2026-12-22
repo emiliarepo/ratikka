@@ -43,6 +43,7 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg an
 | Recompile using prepared local inputs | `.venv/bin/python scripts/build.py` |
 | Sample measured façade and roof colours | `.venv/bin/python scripts/build.py --colours` |
 | Refresh derived map, fronts, traffic, boats and walking paths | `.venv/bin/python scripts/build.py --extras-only` |
+| Add the minimap's small map to a finished bake | `.venv/bin/python -m compiler.minimap CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
@@ -55,7 +56,7 @@ The optional colour pass fetches additional tiles and runs the city compiler twi
 
 Use `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.bake` with prepared inputs and a fresh output directory. Avoid `--limit` for this workflow. The full `scripts/build.py` command writes extras and receipts against `web/city` even if you set `RATIKKA_OUT`.
 
-After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. With the client already compiled, run `.venv/bin/python scripts/isolated_extras.py .local/trial` using your bake directory in place of `.local/trial`. The command needs symlink support. It stages the map, piers, fronts, traffic, walkers, marine fleet and optional signals in a temporary directory inside the bake. It installs the files after all compilers succeed and replaces `city.json` last. Keep the directory idle during installation.
+After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. With the client already compiled, run `.venv/bin/python scripts/isolated_extras.py .local/trial` using your bake directory in place of `.local/trial`. The command needs symlink support. It stages the map, the small map for the minimap, piers, fronts, traffic, walkers, marine fleet and optional signals in a temporary directory inside the bake. It installs the files after all compilers succeed and replaces `city.json` last. Keep the directory idle during installation.
 
 Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
 
