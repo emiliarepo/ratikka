@@ -1,5 +1,11 @@
 # RATIKKA changelog
 
+## 2.4.1 · 2026-12-22
+
+- Trams on line 15 and trains to the airport no longer lose the whole picture for a moment when they enter a tunnel.
+- Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.
+- The desktop previews also follow the real I and P trains.
+
 ## 2.4.0 · 2026-12-22
 
 - Choose a trip on one page: pick a line by its colour, find it on the map, or search for a stop or place. Then Drive, Ride or Walk.
