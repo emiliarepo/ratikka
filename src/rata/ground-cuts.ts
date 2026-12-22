@@ -7,6 +7,8 @@ export interface Cut {
   p:LinePose,s:Range,r:Range
   /** Ground above this height lies over a tunnel and stays. */
   below?:number
+  /** Ground that dips under this height lies beneath a deck and stays. */
+  above?:number
   /** Tracks run through here on a bed drawn elsewhere. Close the gaps at this height. */
   floor?:number
 }
@@ -44,12 +46,12 @@ export function reaches(cut:Cut,x:number,z:number,size:number){
 }
 
 const n=(v:number)=>v.toFixed(4)
-function code({p,s,r,below}:Cut,rows=0,cols=0,bits?:Uint32Array){
+function code({p,s,r,below,above}:Cut,rows=0,cols=0,bits?:Uint32Array){
   const [x,,z]=xyz(p,r[0],0,s[0]),length=s[1]-s[0],width=r[1]-r[0]
   const mask=bits?`const uint gone[${bits.length}]=uint[${bits.length}](${[...bits].map(b=>b+'u').join()});
       int cell=int(q.x*${n(rows/length)})*${cols}+int(q.y*${n(cols/width)});
       if((gone[cell>>5]>>uint(cell&31)&1u)==1u)`:''
-  const limit=below===undefined?'':`if(worldPos.y<${n(below)})`
+  const limit=(below===undefined?'':`if(worldPos.y<${n(below)})`)+(above===undefined?'':`if(worldPos.y>${n(above)})`)
   return `{vec2 d=worldPos.xz-vec2(${n(x)},${n(z)}),a=vec2(${p.tx.toFixed(7)},${p.tz.toFixed(7)});
     vec2 q=vec2(dot(d,a),dot(d,vec2(-a.y,a.x)));
     if(q.x>0.&&q.x<${n(length)}&&q.y>0.&&q.y<${n(width)}){${mask}${limit}discard;}}`
@@ -230,6 +232,10 @@ function* survey({cut,rows,cols,ds,dr}:NonNullable<ReturnType<typeof crop>>,mode
       grid.high[cell]=Math.max(grid.high[cell],high[at])
     }
     grid.low[cell]=Math.min(grid.low[cell],least-.06)
+    if(cut.above!==undefined&&least<=cut.above){
+      share[cell]=0
+      continue
+    }
     if(cut.below!==undefined&&least>=cut.below){
       share[cell]=0
       grid.over[cell]=1

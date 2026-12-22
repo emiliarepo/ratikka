@@ -1,3 +1,4 @@
+import type {Cut} from '../../rata/ground-cuts.js'
 import { Group,type Plane } from 'three'
 import type {Deck,Tile} from '../../core/spatial.js'
 import type { Point,Station } from '../stations/frame.js'
@@ -81,6 +82,8 @@ export interface StreetGeometry {
   // Only actual upper-approach space, not other decks or the whole city tile.
   contains(at:Point):boolean
   terrainCut(x?:number,z?:number,size?:number):string
+  // The same openings as data. The ground is then fitted to the model, where the city can do that.
+  readonly groundCuts?:readonly Cut[]
   // Shader-only correction: does not force a different terrain LOD.
   nearTerrainFragment?(x:number,z:number,size:number):string
   seaCut?():string

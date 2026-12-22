@@ -82,6 +82,9 @@ export class TileReader{
     }
     setTimeout(()=>URL.revokeObjectURL(script),15000)
   }
+  close(){
+    for(const {worker} of this.workers.splice(0))worker.terminate()
+  }
   async read(key:string):Promise<Tile>{
     const url=asset('tiles/'+key+'.rc')
     if(!this.workers.length)return hydrate(await fetchCity(url))
