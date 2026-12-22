@@ -73,7 +73,7 @@ The published city covers the whole Metro and the Ring Rail loop. It starts from
   --ring .local/ring.json --pbf .local/sources/osm/Helsinki.osm.pbf --terrain .local/sources/extent/raw
 ```
 
-The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` in that order. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train, and `over_tracks` lifts street and path bridges to 5 m above the rails. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
+The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` in that order. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, because the other tracks take [their heights](coast-line.md#the-profile) from uncut ground, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train, and `over_tracks` lifts street and path bridges to 5 m above the rails. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
 
 Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 
