@@ -222,7 +222,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
-    floors?.update(display,settings.reflections?settings.quality:0,reflectedActors)
+    floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors)
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
       ?metroRideSurface(j.route.direction,j.route.pose,j.train.s,eye):'full'
