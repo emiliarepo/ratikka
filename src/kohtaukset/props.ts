@@ -1,4 +1,4 @@
-import type {Matrix4} from 'three'
+import {BufferGeometry,Float32BufferAttribute,type Matrix4} from 'three'
 import {sides,transform,V,type Part} from '../life/kit.js'
 import {wildlife} from '../wildlife/models.js'
 
@@ -50,4 +50,35 @@ export function bird(part:Part,species:'pigeon'|'seagull',size=1){
     const wave=Math.sin(clock*(species==='seagull'?13:26)),flap=(.11+wave*(species==='seagull'?.54:.87))*fly
     for(const [i,s] of sides.entries())wings[i](hull,undefined,s*wide,root,fore,.1*Math.cos(clock*13),0,s*flap)
   }
+}
+
+/** An open canoe, 4.6 m long, the right way up with its keel at y 0. */
+export function canoe(part:Part){
+  const top=(v:number)=>.37+.15*Math.abs(v)**3
+  const wide=(v:number)=>.42*(1-Math.abs(v)**2.6)
+  const hull=(inset:number,flip:boolean)=>{
+    const pos:number[]=[],idx:number[]=[],n=14,m=8
+    for(let i=0;i<=n;i++)for(let k=0;k<=m;k++){
+      const v=i/n*2-1,u=k/m*2-1,low=.12*v**4+inset
+      pos.push(Math.max(0,wide(v)-inset)*Math.sin(u*Math.PI/2),low+(top(v)-low)*Math.abs(u)**2.6,v*(2.3-inset))
+      if(i&&k){
+        const a=i*(m+1)+k,b=a-1,c=a-m-1,d=c-1
+        idx.push(...flip?[a,b,c,b,d,c]:[a,c,b,b,c,d])
+      }
+    }
+    const g=new BufferGeometry()
+    g.setAttribute('position',new Float32BufferAttribute(pos,3))
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    return g
+  }
+  return part(1,({add,box,rod})=>{
+    add(hull(0,true),0xb23a2e)
+    add(hull(.012,false),0xd9b684)
+    for(const s of sides)for(let i=0;i<12;i++){
+      const a=i/6-1,b=(i+1)/6-1
+      rod(0x8a5a34,new V(s*wide(a),top(a),a*2.3),new V(s*wide(b),top(b),b*2.3),.014,.014,5)
+    }
+    for(const z of [-.95,0,.95])box(0x8a5a34,0,z?.38:.33,z,2*wide(z/2.3)-.04,.02,z?.16:.05)
+  },'paint')
 }

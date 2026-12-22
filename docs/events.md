@@ -34,6 +34,9 @@ These scenes have a beginning and an ending, and the cast notices you. They star
 | Leinelä, near the station | Spring to autumn, 09–19 | A robot mower with a pennant goes for a walk along the path, and its owner follows. Stand in its way to send it home. |
 | Vuosaari, by the station | Summer, 11–20 | A gull waits its turn at the ice cream cart. |
 | Rastila, on the sand | Summer, 22–01 | A Midsummer bonfire during a forest fire warning. Mind the safety distance. |
+| Pukinmäki, by the station | All year, 15–23 | Two strangers in headphones dance a tango, then go back to waiting. |
+| Soukka, on the grass | All year, 08–21 | Two people under a canoe look for the sea. They may ask you the way. |
+| Malminkartano, by the station | All year, 07–18 | A commuter has an orienteering control on their back, and the runners have noticed. |
 
 ## Ticket inspectors
 
