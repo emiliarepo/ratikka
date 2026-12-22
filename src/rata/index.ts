@@ -433,7 +433,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   for(const batch of structures){
     yield
-    batch.add(root,mat,'Sillat ja laiturit')
+    const mesh=yield* batch.meshing(mat,'Sillat ja laiturit')
+    if(mesh)root.add(mesh)
     batch.clear()
     if(!(batch instanceof StationBatch))continue
     batch.glow.add(root,lit,'Valaisimet')
