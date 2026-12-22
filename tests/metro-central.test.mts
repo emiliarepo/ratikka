@@ -161,7 +161,7 @@ test('solid city centre cores leave the boarding aisles and the crossing at each
 test('a street tram leaves deep platforms unbuilt and a walker gets them a little at a time',()=>withStationCanvas(()=>{
   let now=0
   const builder=new Works(()=>now++)
-  const line=[kamppi,railway],halls=createStations(line,'light',false,line,new Map(),false,undefined,false,undefined,true,builder)
+  const line=[kamppi,railway],halls=createStations(line,'light',false,line,new Map(),{},true,builder)
   const built=()=>halls.group.children.filter(o=>o.children.length).map(o=>o.name)
   // Within reach of both, but Rautatientori is still too far to draw.
   const street={x:-575,y:6,z:23}

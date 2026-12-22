@@ -147,6 +147,23 @@ def overhead(city, pair, area):
         yield model
 
 
+def ramp(city, member, k, area, level):
+    """Raise a street that ends below the deck it leads to, at an even climb."""
+    from .road_decks import CLIMB, RAMP, climb
+    from .underpasses import ahead
+    way = ahead(city.ways, member, k)
+    if not way:
+        return
+    line = sh.LineString([member.g.coords[-k], *way])
+    # Leave room for the bed and the cut beside it.
+    if line.length < 6 or line.distance(area) < 2:
+        return
+    # The survey smears the last metres before the cut.
+    bank = float(np.median(city.land.height(sh.get_coordinates(sh.line_interpolate_point(line, np.arange(4., 6.1, .5))))))
+    if .05 < level-bank < RAMP:
+        climb(city.land, substring(line, 0, (level-bank)/CLIMB+6), walkway_width(member), level)
+
+
 def landings(city, model, area):
     """Tie an isolated upper road end to its mapped continuation on dry ground."""
     level = model.get('axis')[5]
@@ -155,20 +172,24 @@ def landings(city, model, area):
         kind = member.get('highway')
         if not kind or member.g.is_ring:
             continue
-        for end in (member.g.coords[0], member.g.coords[-1]):
+        for k in (0, 1):
+            end = member.g.coords[-k]
             point = sh.Point(end)
             links = [f for f in city.ways.near(point) if f.id != key and f.get('highway')
                      and end in (f.g.coords[0], f.g.coords[-1])]
             if len(links) != 1:
+                ramp(city, member, k, area, level)
                 continue
             link, = links
             if (link.get('highway') != kind or link.get('area') == 'yes'
                     or link.get('bridge') or link.get('tunnel') or link.g.length < 40):
+                ramp(city, member, k, area, level)
                 continue
             line = link.g if link.g.coords[0] == end else sh.reverse(link.g)
             approach = substring(line, 0, 40)
             radius = walkway_width(link)/2+1
             if approach.distance(area) < radius+5:
+                ramp(city, member, k, area, level)
                 continue
             # A large residual can indicate another level below a viaduct.
             xy = sh.get_coordinates(approach.segmentize(1))

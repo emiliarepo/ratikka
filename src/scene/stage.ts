@@ -6,7 +6,7 @@ import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-a
 import {Ground,bytes} from "../town/ground/spatial.js"
 import {section} from "../town/bridges/index.js"
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
-import {vuorikatuLegacyCover} from '../town/landmarks/kaisa/index.js'
+import {streetArtwork} from '../town/landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal} from '../stations/parts/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../stations/metro/admission/native-activation.js'
 import {registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
@@ -43,6 +43,7 @@ import {Session,helsinkiTime,stopPoint,type StartOptions,type JourneyInput,type 
 import {timetabled,type Departures} from '../stations/rail/departures.js'
 import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
+import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
@@ -91,7 +92,7 @@ export interface StageSettings {
 type SceneFrame=SkyTime & {
   clock:number; walker:Pedestrian|null; night:number; watery?:number
   dynamicLamps?:readonly Lamp[]; cabin?:Cabin|null; tracking?:boolean
-  trains?:Session['traffic']; own?:{key:string; s:number; doors?:number}|null
+  trains?:Session['traffic']; own?:{key:string; s:number; doors?:number}|null; far?:readonly AtPlatform[]
   contactHeight(p:{x:number; y:number; z:number}):number
 }
 type StageStart=StartOptions|{mode:'menu'}
@@ -155,7 +156,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const earlyDisplay=mobileBoot?undefined:await createDisplay(canvas,lost)
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
+  const talk:{on?:(talking:boolean)=>void}={}
   const sound=createSoundscape(line=>{
+    talk.on?.(line!==null)
     if(!caption)return
     caption.textContent=line??''
     caption.hidden=line===null||!settings.captions
@@ -273,7 +276,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // arched crossing otherwise puts pavement through the train floor.
     paths.crossings=paths.crossings.filter(d=>d.way!=='w466088453')
   }
-  const artwork={vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)}
+  const artwork=streetArtwork(paths)
   const surfaceKeys=new Set(Object.keys(routes))
   let portals:StreetPortals|undefined
   let preparedStreet:PreparedNativeStreetStage|undefined
@@ -366,15 +369,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const streets=joinStreets(()=>[doorStreets,eastPrep?.street??{},
     ...halls.map(hall=>hall.street??{}),...westRooms.map(room=>room.street)])
   const fit:CityFit={...streets,
-    shells:[...new Set([...modules.flatMap(station=>station.shells??[]),...doors.flatMap(d=>d.replaces??[])])],
+    shells:[...new Set([...metro?modules.flatMap(station=>station.shells??[]):[],...doors.flatMap(d=>d.replaces??[])])],
     fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
   }
   const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
   const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,
-    metro,regional:installed?metro:undefined,fit,parts})
-  // Tapiola draws its lower rooms apart from its street doors.
-  const rooms=city.tapiolaRoom?[city.tapiolaRoom.group]:[]
-  for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,[door.group,...rooms])
+    metro,regional:installed?metro:undefined,fit,parts,stations:modules.flatMap(station=>station.scenery??[])})
+  for(const door of components)if(door.groundCuts)
+    city.rata?.shareGround(door.groundCuts,[door.group,...city.scenery.flatMap(({station,room})=>station===door.station&&room||[])])
   for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
@@ -389,7 +391,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   for(const {group} of halls)if(group)scene.add(group)
   if(portals)scene.add(...components.map(d=>d.group))
-  const joinedDoors=new Set(doors.filter(d=>nativeCenter&&d.join?.(scene,nativeCenter,city)))
+  const joinedDoors=new Set(doors.filter(d=>nativeCenter&&portals&&d.join?.(portals,scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
@@ -423,14 +425,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return []
   })
   for(const room of westRooms)scene.add(room.group)
+  const rooms=city.scenery.flatMap(({room})=>room??[])
   if(mobileBoot){
-    for(const root of [metroNetwork?.root,city.east?.group,city.tapiolaRoom?.group,
+    for(const root of [metroNetwork?.root,city.east?.group,...rooms,
       eastern?.scenery.group,...components.map(d=>d.group),...westRooms.map(room=>room.group)]){
       if(root)packStationLighting(root)
     }
   }
   const lens=new Lens(camera,city.ground)
-  const game=new Session(routes,table,city.ground)
+  const game=new Session(routes,table,city.ground),farDoors=atPlatforms(routes)
   function showDepartures(source:Departures){
     city.rata?.showDepartures(source)
     city.terminus.showDepartures(routes,source)
@@ -508,7 +511,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const {terrain,buildings,trees,objects,bridges,landmarks}=city.layers
   const outdoors=()=>[sky.sky,sky.water,terrain,buildings,trees,objects,track.railLayer,track.wireLayer,track.stops,
     fleet.group,yard.group,farTrains.group,life.group,signals.group,marine.group,
-    bridges,...landmarks.children.filter(o=>o!==city.tapiolaRoom?.group)]
+    bridges,...landmarks.children.filter(o=>!rooms.some(room=>room===o))]
   const mirrorHide=[city.layers.objects,city.horizon.trees,life.group,signals.group,track.wireLayer,track.railLayer]
   const aroundHide=[city.blades.group,track.wireLayer,city.horizon.trees]
   const forward=new T.Vector3()
@@ -777,7 +780,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
       weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value,
-      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors}}
+      trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:farDoors(game.traffic)}
     const preview=lens.bird?.sky
     if(preview)Object.assign(ctx,preview,{wind:seasonalWind(preview.season,preview.weather,time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
@@ -968,7 +971,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,surroundings,rainlight,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,talk,surroundings,rainlight,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl:display.health,optics,unported:()=>unported(scene),get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>

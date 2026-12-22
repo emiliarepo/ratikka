@@ -13,6 +13,7 @@ import {dress,neighbours,outlines,skylineRows,type Extrusion} from './dress.js'
 import {ringArea} from '../solid/outline.js'
 import {frame,clearance,type Instance} from './place.js'
 import {decorateBlock,decorateHall} from './block.js'
+import {decorateShed,flatEdge} from './shed.js'
 import {ordinary} from '../index.js'
 
 type Area='meri'|'sompa'|'nihti'|'kruunu'
@@ -177,7 +178,7 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
   }
 }
 
-export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown){
+export function createResidential(fronts?:unknown){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const finish=new T.MeshLambertMaterial(),night=number(),glass=glazing(night)
   const color=new T.Color()
@@ -192,15 +193,22 @@ export function createResidential(economy:()=>boolean=()=>false,fronts?:unknown)
       // Copings and belt courses follow the flat cap, not a pitched one.
       let styled:ReturnType<typeof dress<Building & Extrusion>>
       // The close shell dresses the same buildings.
-      if(plain(b)&&(known||b.kind==='modern'||Number(b.floors)>2||large(b))&&ordinary(b)&&!b.landmark&&!b.sompa&&!b.renderTri&&!(record(fronts)&&fronts[b.id])){
+      if(plain(b)&&(known||b.kind==='small'||b.kind==='works'||b.kind==='modern'||Number(b.floors)>2||large(b))&&ordinary(b)&&!b.landmark&&!b.sompa&&!(record(fronts)&&fronts[b.id])){
         near??=neighbours(tile.buildings.map(({id,rings})=>({id,ring:rings[0][0]})),tile.x+96,tile.z+96)
         shape??=outlines(skylineRows(tile.buildings),tile.x+96,tile.z+96)
         styled=dress(b,tile.x+96,tile.z+96,shape(b.id),near(b.id))
       }
       if(styled?.finish.type==='block'&&!area){
-        if(!economy())decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof)
+        decorateBlock(styled.finish,tile,level===0,solids,panes,!!styled.roof)
       }else if(styled&&!area&&['shop','hall','pavilion'].includes(styled.finish.type??'')){
-        if(!economy())decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
+        decorateHall(styled.finish,tile,level===0,solids,!!styled.roof)
+      }else if(styled&&!area&&styled.finish.type==='outbuilding'){
+        decorateShed(styled.finish,tile,level===0,solids,!!styled.roof)
+      }else if(!known&&styled&&!styled.roof){
+        flatEdge(styled.finish,tile,solids)
+      }else if(b.mesh&&b.kind==='small'&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&b.top-b.base<6&&ordinary(b)&&!b.landmark&&ringArea(b.rings[0]?.[0]??[])<75){
+        // A surveyed shed keeps its own roof.
+        decorateShed({...b,kind:'small',seed:b.seed,base:b.base,top:b.top},tile,level===0,solids,true)
       }else if(!known||styled?.roof)continue
       else if(area){
         decorate(b,tile,level===0,solids,panes,area)

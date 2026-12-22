@@ -43,7 +43,7 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
     if(file==='data.html')return Buffer.from('local credits')
     throw Error('missing fixture')
   }
-  const files={'index.html':'fixture','data.html':'fixture','unavailable.js':'fixture'}
+  const files={'play/index.html':'fixture','data.html':'fixture','unavailable.js':'fixture'}
   const module={exports:{}}
   const exports:Record<string,unknown>={}
   module.exports=exports
@@ -63,18 +63,18 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   const {start}=exports
   assert.ok(typeof start==='function')
   assert.ok(await start(true) instanceof Window)
-  assert.equal(load,root+'index.html?qa')
+  assert.equal(load,root+'play/index.html?qa')
   assert.equal(JSON.stringify(options),JSON.stringify({width:1280,height:800,show:false,backgroundColor:'#102e32',icon:'/offline-app/icon.png',
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,nodeIntegrationInWorker:false,
       webSecurity:true,devTools:true,offscreen:true,backgroundThrottling:false}}))
   assert.ok(typeof requestHandler==='function')
-  const response:unknown=await requestHandler({url:root+'index.html?qa',method:'GET'})
+  const response:unknown=await requestHandler({url:root+'play/index.html?qa',method:'GET'})
   assert.ok(response instanceof Response)
   assert.equal(await response.text(),'local index')
   assert.equal(response.headers.get('Content-Type'),'text/html; charset=utf-8')
   assert.equal(response.headers.get('Content-Security-Policy'),policy)
   assert.equal(response.headers.get('X-Content-Type-Options'),'nosniff')
-  for(const [url,method] of [[root+'index.html','POST'],[root+'unavailable.js','GET'],['ratikka://other/index.html','GET']]){
+  for(const [url,method] of [[root+'play/index.html','POST'],[root+'unavailable.js','GET'],['ratikka://other/index.html','GET'],[root,'GET'],[root+'index.html','GET']]){
     const rejected:unknown=await requestHandler({url,method})
     assert.ok(rejected instanceof Response)
     assert.equal(rejected.status,404)
@@ -83,11 +83,11 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   assert.ok(update instanceof Response)
   assert.equal(update.status,204)
   assert.ok(typeof permission==='function')
-  assert.equal(permission({getURL:()=>root+'index.html?qa'},'pointerLock'),true)
-  assert.equal(permission({getURL:()=>root+'index.html'},'fullscreen'),true)
+  assert.equal(permission({getURL:()=>root+'play/index.html?qa'},'pointerLock'),true)
+  assert.equal(permission({getURL:()=>root+'play/index.html'},'fullscreen'),true)
   assert.equal(permission(null,'pointerLock'),false)
   assert.equal(permission({getURL:()=>root+'data.html'},'pointerLock'),false)
-  assert.equal(permission({getURL:()=>root+'index.html?qa'},'clipboard-read'),false)
+  assert.equal(permission({getURL:()=>root+'play/index.html?qa'},'clipboard-read'),false)
   assert.ok(typeof openHandler==='function')
   assert.equal(JSON.stringify(openHandler({url:root+'data.html'})),JSON.stringify({action:'deny'}))
   assert.equal(creditsRequested,true)

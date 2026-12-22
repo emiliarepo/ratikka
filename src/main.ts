@@ -304,6 +304,7 @@ export class Player{
       if(does!=='help')stage.sound.bell()
       if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
     }
+    stage.talk.on=talking=>this.score.speech(talking)
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
@@ -341,8 +342,7 @@ export class Player{
       stage.marine.dispose()
       stage.city.jokeri.dispose()
       stage.city.hameentie.dispose()
-      stage.city.kalasatama?.dispose()
-      stage.city.kulosaari?.dispose()
+      for(const station of stage.city.scenery)station.dispose?.()
       stage.city.east?.dispose()
       stage.city.eastTrack?.dispose()
       stage.city.eastLining?.dispose()
@@ -928,7 +928,9 @@ export class Player{
       const ctx=this.stage.ctx
       const doors=this.metro?.journey.train?.doors??g.train?.doors??0
       if(this.playing&&doors>0&&doors<1)this.score.soften(1.25)
-      this.score.update({night:ctx?.night??0,watery:ctx?.watery??0,weather:ctx?.weather,season:ctx?.season})
+      this.score.update({night:ctx?.night??0,watery:ctx?.watery??0,weather:ctx?.weather,season:ctx?.season,
+        below:!!this.metro||this.stage.city.cover(this.stage.camera.position)>2,
+        train:!g.walking&&this.stage.routes[g.key]?.vehicle==='sm5'})
     }
     if(!this.loading){
       if(!this.playing&&g.mode==='menu')this.idle(dt)

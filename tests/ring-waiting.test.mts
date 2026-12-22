@@ -12,19 +12,20 @@ const paths={routes:{'I-0':{line:'I',length:400,points:Array.from({length:201},(
 const [berth]=ringBerths(paths),start=berth.at(0),sign=start.tz*-1*berth.side
 const column=(x:number,z:number)=>Math.hypot(x*sign-3,z+200)<.4
 const surface=(x:number,z:number)=>x*sign>=1.7&&x*sign<=8?{y:10.55,kind:'platform',blocked:column(x,z)}:{y:9,kind:'ground'}
-type People=Parameters<ReturnType<typeof createWaiting>['update']>[0]['people']
+type Moment=Parameters<ReturnType<typeof createWaiting>['update']>[0]
+type People=Moment['people']
 
 function scene(){
   const waiting=createWaiting(paths,surface),camera=new PerspectiveCamera(70,1.6,.1,400)
   let clock=8*3600
-  return {jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
+  return {join:waiting.join,jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
     camera.position.set(x,12,z);camera.lookAt(tx,11,tz);camera.updateMatrixWorld(true)
-  },step(seconds:number,train?:{s:number,doors:number}){
+  },step(seconds:number,train?:{s:number,doors:number},far?:Moment['far']){
     let people:People=[]
     for(let t=0;t<seconds;t+=.1){
       people=[]
       clock+=.1
-      waiting.update({dt:.1,clock,camera,people,share:1,trains:train?[{key:'I-0',speed:0,...train}]:[]})
+      waiting.update({dt:.1,clock,camera,people,share:1,trains:train?[{key:'I-0',speed:0,...train}]:[],far})
     }
     return people
   }}
@@ -80,4 +81,46 @@ test('every I and P stop of the city has a berth with a track to stand beside',t
   if(!berths.length)return t.skip('No ring line')
   assert.equal(new Set(berths.map(b=>b.name)).size,24)
   for(const b of berths)assert.ok(Math.abs(b.side)===1&&Math.abs(Math.hypot(b.at(0).tx,b.at(0).tz)-1)<1e-6)
+})
+
+test('somebody who comes down the stairs walks to a place, waits and boards',()=>{
+  const s=scene()
+  s.look(sign*5,-140,sign*4,-200)
+  const others=new Set(s.step(3).map(p=>p.id)),id=13_800_007
+  assert.equal(s.join(id,sign*5,-165,30),false)
+  assert.equal(s.join(id,sign*40,-165,10.5),false)
+  assert.ok(s.join(id,sign*5,-165,10.5))
+  const mine=(people:People)=>people.find(p=>p.id===id)
+  let last=mine(s.step(.1))
+  assert.ok(last&&Math.hypot(last.x-sign*5,last.z+165)<.3)
+  for(let i=0;i<600&&last?.pose==='walk';i++){
+    const now=mine(s.step(.1))
+    assert.ok(now&&Math.hypot(now.x-last.x,now.z-last.z)<.15&&!column(now.x,now.z))
+    last=now
+  }
+  assert.equal(last?.pose,'stand')
+  assert.ok(others.size>=6)
+  assert.equal(s.step(9,{s:200,doors:1}).length,0)
+  assert.equal(mine(s.step(60)),undefined)
+})
+
+test('they walk to the few doors of a long-distance train, and to the usual ones of the next commuter train',()=>{
+  const s=scene(),z=-200,far=(open:number,leaves=true)=>[{uid:'a',track:3,leaves,ends:false,doors:[{x:sign*1.6,y:10.5,z,out:[sign,0] as [number,number],open}]}]
+  s.look(sign*5,-140,sign*4,-200)
+  const homes=new Map(s.step(3).map(p=>[p.id,p]))
+  const near=[...homes.values()].filter(p=>Math.hypot(p.x-sign*1.6,p.z-z)<=22).length
+  assert.ok(near>=3&&near<homes.size)
+  assert.ok(!s.step(5,undefined,far(0)).some(p=>p.speed),'a shut door')
+  assert.ok(!s.step(5,undefined,far(1,false)).some(p=>p.speed),'a train that ends here')
+  s.step(.2)
+  const last=new Map<number,People[number]>()
+  for(let i=0;i<300;i++)for(const p of s.step(.1,undefined,far(1)))if(p.speed)last.set(p.id,p)
+  assert.ok(last.size>=2&&last.size<=near,last.size+' of '+near)
+  for(const p of last.values())assert.ok(Math.hypot(p.x-sign*1.6,p.z-z)<.4,p.x+' '+p.z)
+  // The others stayed where they were.
+  const left=s.step(.1,undefined,far(1))
+  assert.equal(left.length,homes.size-last.size)
+  for(const p of left)assert.ok(p.pose==='stand'&&homes.get(p.id)?.z===p.z)
+  s.step(1)
+  assert.equal(s.step(30,{s:200,doors:1}).length,0)
 })

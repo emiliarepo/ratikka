@@ -3,14 +3,14 @@ import type {Ground} from '../../../town/ground/spatial.js'
 import type {MetroData} from '../../../travel/metro/data.js'
 import type {NativeStreetDoor} from '../admission/native-activation.js'
 import type {NativeStreetFactoryGroup} from '../admission/native-release-factory.js'
+import {ownsNativeStreetRenderer} from '../admission/native-renderer.js'
 import {crossedStreetPortal,streetPortalSupport,type StreetPortal,type StreetPortals} from '../../parts/access/street-portal.js'
-import type {WalkPose} from '../../parts/access/walk-surface.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
-import {createTapiola,exactNativeTapiolaRoom} from './index.js'
+import {exactNativeTapiolaRoom} from './index.js'
 import {fitsHApproach,hApproachCell,hApproachPavement,hApproachRoute,hApproachThreshold} from './h-approach.js'
-import {helmakujaDeck} from './h-deck.js'
 import {isTapiolaH,tapiolaH} from './h-route.js'
 import {tapiolaId} from './layout.js'
+import {tapiolaPlaces} from './scenery.js'
 
 export const tapiolaHDepthRole='tapiola-h-depth' as const
 export const tapiolaHReviewDoor:Omit<NativeStreetDoor,'renderer'>&{renderer:typeof tapiolaHDepthRole}={
@@ -20,18 +20,16 @@ export const tapiolaHReviewDoor:Omit<NativeStreetDoor,'renderer'>&{renderer:type
 type CityH={
   readonly ground:Ground
   readonly layers:{readonly bridges:Group;readonly landmarks:Group}
-  readonly tapiola?:ReturnType<typeof helmakujaDeck>
-  readonly tapiolaRoom?:ReturnType<typeof createTapiola>
 }
-type HOwner={readonly station:Station;fit?:{scene:Scene;city:CityH}}
+type HOwner={readonly station:Station;fit?:{portals:StreetPortals;data:MetroData;scene:Scene;city:CityH}}
 const sources=new WeakMap<StreetPortal,HOwner>()
 function inside(at:Point){
   const {point,outward,halfWidth}=hApproachThreshold,dx=at[0]-point[0],dz=at[2]-point[2]
   return Math.abs(dx*Math.sin(outward)-dz*Math.cos(outward))<=.84&&
     Math.abs(dx*Math.cos(outward)+dz*Math.sin(outward))<=halfWidth-.22&&Math.abs(at[1]-point[1])<=.17
 }
-function mounted({scene,city}:NonNullable<HOwner['fit']>,station:Station,owner:StreetPortal){
-  const {tapiola:deck,tapiolaRoom:room,layers,ground}=city
+function mounted({scene,city}:Pick<NonNullable<HOwner['fit']>,'scene'|'city'>,station:Station,owner:StreetPortal){
+  const {layers,ground}=city,{deck,room}=tapiolaPlaces.get(ground)??{}
   return owner.group.parent===scene&&layers.bridges.parent===scene&&layers.landmarks.parent===scene&&
     !!deck?.approach&&deck.group.parent===layers.bridges&&deck.approach.group.parent===deck.group&&
     ground.tapiola===deck&&!!room&&exactNativeTapiolaRoom(room,station)===room.group&&room.group.parent===layers.landmarks
@@ -58,7 +56,7 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
         if(Number.isFinite(y)||!fit||!mounted(fit,station,portal)||!fit.city.ground.tiles.has(hApproachCell))return
         const height=hApproachThreshold.point[1]
         if(Math.hypot(x-hApproachThreshold.point[0],z-hApproachThreshold.point[2])<2.2)
-          return fit.city.tapiola?.surface(x,z,height)??undefined
+          return tapiolaPlaces.get(fit.city.ground)?.deck.surface(x,z,height)??undefined
       },
       contact:{floor(from,x,z){
         const fit=source.fit
@@ -66,7 +64,10 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
         const floor=fit.city.ground.surface(x,z,from[1])
         if(floor.kind==='helmakuja'&&!floor.blocked&&!floor.missing&&Math.abs(floor.y-from[1])<=.12)return floor.y
       },obstructed:(from,to)=>inside(to)&&portal.contact.floor(from,to[0],to[2])===undefined},
-      join:(scene:Scene,data:MetroData,city:CityH)=>attachTapiolaHStageOwner(portal,scene,data,city),
+      start:{x:hApproachPavement[0],y:hApproachPavement[1],z:hApproachPavement[2],bearing:1.32},
+      join:(portals,scene,data,city)=>attachTapiolaHStageOwner(portal,portals,scene,data,city),
+      enters:(from,walker)=>openTapiolaH(source)===portal&&
+        crossedStreetPortal(portal.threshold,from,[walker.x,walker.y,walker.z],true)&&streetPortalSupport(portal.contact,walker),
       update(){},dispose(){source.fit=undefined;group.removeFromParent()},
     }
     sources.set(portal,source)
@@ -74,33 +75,24 @@ export const tapiolaHFactory:NativeStreetFactoryGroup={
   },
 }
 
-/** Return the one pre-approved factory leaf before CityView assembly.
- * Caller has to supply the actual staged source-role verifier. */
-export function sourceTapiolaHStageFit(registry:StreetPortals|undefined,scene:Scene,data:MetroData,
-  rendererStaged:(door:StreetPortal)=>boolean){
-  if(!data.helmakuja||!fitsHApproach({helmakuja:data.helmakuja,stations:data.stations}))return
-  const door=registry?.atStation(tapiolaId).find(d=>d.entrance===tapiolaH),subject=door&&sources.get(door)
-  if(door&&subject&&data.stations.includes(subject.station)&&(door.group.parent===null||door.group.parent===scene)&&
-     registry?.canEnter(tapiolaH)&&rendererStaged(door))return door
-}
-
 /** Bind only the original already-mounted CityView provider and exact
  * room. Physical passage activation remains a separate normal crossing. */
-export function attachTapiolaHStageOwner(portal:StreetPortal,scene:Scene,data:MetroData,city:CityH){
-  const source=sources.get(portal),fit={scene,city}
+export function attachTapiolaHStageOwner(portal:StreetPortal,portals:StreetPortals,scene:Scene,data:MetroData,city:CityH){
+  const source=sources.get(portal),fit={portals,scene,data,city}
   if(!source||!data.stations.includes(source.station)||!mounted(fit,source.station,portal))return false
   if(source.fit&&(source.fit.city!==city||source.fit.scene!==scene))return false
-  if(city.tapiolaRoom)city.tapiolaRoom.streetGroup=portal.group
+  const room=tapiolaPlaces.get(city.ground)?.room
+  if(room)room.streetGroup=portal.group
   source.fit=fit
   return true
 }
-export function sourceTapiolaHOrigin(registry:StreetPortals|undefined,scene:Scene,data:MetroData,id:string|undefined,
-  viaStreet:boolean,rendererOwns:(door:StreetPortal)=>boolean){
-  if(id!==tapiolaH||!viaStreet)return
-  const portal=sourceTapiolaHStageFit(registry,scene,data,rendererOwns),source=portal&&sources.get(portal)
-  if(portal&&source?.fit?.scene===scene&&mounted(source.fit,source.station,portal)&&source.fit.city.ground.tiles.has(hApproachCell))return portal
-}
-export function sourceTapiolaHInward(portal:StreetPortal,from:Point,walker:WalkPose){
-  return sources.has(portal)&&crossedStreetPortal(portal.threshold,from,[walker.x,walker.y,walker.z],true)&&
-    streetPortalSupport(portal.contact,walker)
+
+/** The door, while its room, its deck and the ground before it are all there. */
+function openTapiolaH({station,fit}:HOwner){
+  if(!fit)return
+  const {portals,data,scene,city}=fit
+  if(!data.helmakuja||!fitsHApproach({helmakuja:data.helmakuja,stations:data.stations}))return
+  const door=portals.atStation(tapiolaId).find(d=>d.entrance===tapiolaH)
+  if(door&&portals.canEnter(tapiolaH)&&ownsNativeStreetRenderer(portals,scene,data,door,tapiolaHDepthRole)&&
+     mounted(fit,station,door)&&city.ground.tiles.has(hApproachCell))return door
 }

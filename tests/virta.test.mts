@@ -45,7 +45,7 @@ for(const hz of [15,60]){
       const rows=tick()
       assert.equal(rows.length,start.length)
       out=rows.filter(a=>!a.aboard&&a.id>=600000).length
-      if(rows.some(a=>a.aboard&&a.id<600000))assert.equal(out,2)
+      if(rows.some(a=>a.aboard&&a.id<600000))assert.equal(out,riders(start).length)
     }
     const ids=riders(tick())
     assert.equal(ids.length,5)
@@ -69,7 +69,8 @@ for(const hz of [15,60]){
     t.open=false
     tick(3*hz)
     t.open=true
-    const after=tick(10*hz)
+    // The rider in the middle has wheels and takes a little longer to get off.
+    const after=tick(11*hz)
     assert.equal(riders(after).length,5)
     assert(after.filter(a=>a.aboard).every(a=>a.grip===1))
   })

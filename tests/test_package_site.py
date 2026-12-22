@@ -15,9 +15,9 @@ from scripts import package_site
 STAGE_IMPORT = b"import {Fleet, loadOperatorMark, loadValmet} from './fleet.js';\n"
 
 
-def _render_source(pieces):
-    entries = '\n'.join(f"    '{piece}': object()," for piece in pieces)
-    return f'PIECES = {{\n{entries}\n}}\n'.encode()
+def _player_source(pieces):
+    entries = ',\n'.join(f"  {piece}:['Title','2:00',-19]" for piece in pieces)
+    return f'export const tracks={{\n{entries}\n}} as const\n'.encode()
 
 
 class PublicSitePackage(unittest.TestCase):
@@ -33,7 +33,7 @@ class PublicSitePackage(unittest.TestCase):
                     fields['canonical'] = row.get('href')
 
         web = package_site.ROOT / 'web'
-        Preview().feed((web / 'index.html').read_text().split('</head>')[0])
+        Preview().feed((web / 'landing/index.html').read_text().split('</head>')[0])
         self.assertEqual(fields['og:url'], fields['canonical'])
         self.assertEqual(fields['og:url'], 'https://ratikka.emiliarepo.dev/')
         self.assertEqual(fields['twitter:card'], 'summary_large_image')
@@ -50,62 +50,29 @@ class PublicSitePackage(unittest.TestCase):
             self.assertEqual(Image.MIME[image.format], fields['og:image:type'])
             image.verify()
 
-    def test_soundtrack_requires_complete_verified_inventory(self):
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp).resolve()
-            tracks = root/'web/audio/tracks'
-            tracks.mkdir(parents=True)
-            index = root/'.local/score/take.json'
-            index.parent.mkdir(parents=True)
-            pieces = ('menu','bay','city','night','dawn','arcade','lamps','ferry')
-            render = _render_source(pieces)
-            output = {}
-            for key in pieces:
-                path = tracks/(key+'.mp3')
-                path.write_bytes(b'ID3'+key.encode())
-                output[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
-            ledger = dict(composition=hashlib.sha256(b'source'*2 + render).hexdigest(),output=output)
-            index.write_text(json.dumps(ledger))
-            def git(*args):
-                if args[:3] == ('ls-tree','-r','--name-only'):
-                    return b''
-                if args[0] == 'show' and args[1].endswith(':media/score/render.py'):
-                    return render
-                return b'source'
-
-            with patch.object(package_site,'ROOT',root), patch.object(package_site,'git',side_effect=git):
-                self.assertEqual(set(dict(package_site.soundtrack('HEAD'))),
-                                 {'audio/tracks/'+name for name in output})
-                (tracks/'lamps.mp3').write_bytes(b'ID3wrong')
-                with self.assertRaisesRegex(ValueError,'Unverified'):
-                    list(package_site.soundtrack('HEAD'))
-                del output['lamps.mp3']
-                index.write_text(json.dumps(ledger))
-                with self.assertRaisesRegex(ValueError,'inventory'):
-                    list(package_site.soundtrack('HEAD'))
-
-    def test_tracked_soundtrack_comes_from_the_selected_revision(self):
-        pieces = ('menu','bay','city','night','dawn','arcade','lamps','ferry')
-        render = _render_source(pieces)
-        names = {f'web/audio/tracks/{key}.mp3' for key in pieces}
+    def test_soundtrack_matches_the_player_of_the_selected_revision(self):
+        pieces = ('tango', 'metro', 'bay')
+        files = {f'web/audio/tracks/{key}.mp3': b'ID3' + key.encode() for key in pieces}
 
         def git(*args):
-            if args[:3] == ('ls-tree','-r','--name-only'):
-                return '\n'.join(sorted(names)).encode()
-            if args[0] == 'show':
-                revision, track = args[1].split(':', 1)
-                self.assertEqual(revision, 'release')
-                if track == 'media/score/render.py':
-                    return render
-                self.assertIn(track, names)
-                return b'ID3' + track.encode()
-            return b'score source'
+            if args[0] == 'ls-tree':
+                self.assertIn('release', args)
+                return '\n'.join(sorted(files)).encode()
+            revision, path = args[1].split(':', 1)
+            self.assertEqual((args[0], revision), ('show', 'release'))
+            return _player_source(pieces) if path == 'src/audio/score.ts' else files[path]
 
-        with patch.object(package_site,'git',side_effect=git):
-            self.assertEqual(set(dict(package_site.soundtrack('release'))),
-                             {name.removeprefix('web/') for name in names})
-            names.add('web/audio/tracks/unknown.mp3')
-            with self.assertRaisesRegex(ValueError, 'inventory'):
+        with patch.object(package_site, 'git', side_effect=git):
+            self.assertEqual({'web/' + name: data for name, data in package_site.soundtrack('release')}, files)
+            files['web/audio/tracks/unknown.mp3'] = b'ID3'
+            with self.assertRaisesRegex(ValueError, 'inventory: unknown.mp3'):
+                list(package_site.soundtrack('release'))
+            del files['web/audio/tracks/unknown.mp3']
+            files['web/audio/tracks/metro.mp3'] = b'<html>'
+            with self.assertRaisesRegex(ValueError, 'Invalid score asset metro.mp3'):
+                list(package_site.soundtrack('release'))
+            del files['web/audio/tracks/metro.mp3']
+            with self.assertRaisesRegex(ValueError, 'inventory: metro.mp3'):
                 list(package_site.soundtrack('release'))
 
     def test_operator_mark_is_removed_from_old_and_emitted_stage_code(self):

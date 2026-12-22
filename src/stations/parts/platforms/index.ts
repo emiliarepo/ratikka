@@ -643,7 +643,17 @@ export interface DeferredPlatform {
   ensure():Obstacle[]
 }
 
-export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),nativeAaltoA=false,externalTapiola?:ReturnType<typeof createTapiola>,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron,defer=false,builder=works){
+/** What a station's own doors and rooms change on its platform. */
+export interface PlatformFittings {
+  readonly aaltoA?:boolean
+  readonly aaltoB?:boolean
+  /** The room that the city already draws. */
+  readonly tapiola?:ReturnType<typeof createTapiola>
+  readonly sornainen?:SornainenNorthApron
+}
+
+export function createStations(stations:readonly Station[],quality:Quality,privateTapiola=false,line=stations,openings:ReadonlyMap<string,Plane[][]>=new Map(),fittings:PlatformFittings={},defer=false,builder=works){
+  const externalTapiola=fittings.tapiola
   const group=new Group(),maps=finishes(),obstacles:Obstacle[]=[]
   const sources=new Map<Station,Group>()
   const deferred=new Map<string,DeferredPlatform>()
@@ -652,7 +662,7 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
     const profile=getStationProfile(station.id)
     const draw=station.id===KEILANIEMI?
       (fixtures:Obstacle[])=>createKeilaniemiPlatform(station,line,quality,maps,fixtures):
-      profile&&((fixtures:Obstacle[])=>build(station,profile,line,quality,maps,fixtures,openings.get(station.id),nativeAaltoA,nativeAaltoB,sornNorthApron))
+      profile&&((fixtures:Obstacle[])=>build(station,profile,line,quality,maps,fixtures,openings.get(station.id),fittings.aaltoA,fittings.aaltoB,fittings.sornainen))
     if(!draw)return []
     const centre=stationRoom(station).frame.centre
     const range=Math.max(14,...station.entrances.map(e=>Math.abs(e.y-centre[1])+3))
@@ -696,6 +706,8 @@ export function createStations(stations:readonly Station[],quality:Quality,priva
   const tapiola=tap?externalTapiola??createTapiola(tap,quality,{platform:tap.platform[0][1],hall:H_HALL_Y,westHalf:-9,terminal:1}):undefined
   if(tapiola){if(!externalTapiola)group.add(tapiola.group);obstacles.push(...tapiola.obstacles)}
   const result={group,obstacles,tapiola,deferred,
+    /** Moves the stairs and screens that keep the time of the Metro. */
+    animate(clock:number){tapiola?.update(clock)},
     update({x,y,z}:{x:number;y:number;z:number},aboard=false){
       for(const room of rooms)room.update(x,y,z,aboard)
       if(tapiola&&!externalTapiola)tapiola.group.visible=Math.hypot(x-H_POINT[0],z-H_POINT[2])<180&&y<16

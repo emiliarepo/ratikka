@@ -80,10 +80,10 @@ Line 15 is compiled by the `jokeri*.py` modules and is in the 32-direction netwo
 - **Stops.** 34 calls each way. Only Keilaniemi boards on the left. Many outlines are too rough to use, so faces are redrawn parallel to the rail. H0744 and H0745 at Huopalahti have open ways under the railway and use estimated 45 × 3 m rectangles. H0740 has a 38 m design span and H0711 is clipped at the buffer.
 - **Grades.** Peak 5.0%. Bridges, tunnels and underpasses are listed as ranges along each direction. Heights inside structures are interpolated.
 - **Bridges.** Nine groups each way. Slab depth and approach blends are estimates, and no piers stand on unverified lower routes. The five short cycle passages other than Postipuunkäytävä use one mapped and four estimated 14 m roofs.
-- **Tunnels.** Patterimäki is about 370 m and Huopalahti 355 m. Side clearance 3.45 m, ceiling 7.1 m and slab 0.65 m are design values. The wire is 5.5 m above rail.
+- **Tunnels.** Patterimäki is about 370 m and Huopalahti 355 m. Side clearance 3.45 m, ceiling 7.1 m and slab 0.65 m are design values. The wire is 5.5 m above rail. Within 60 m of a platform, where a mapped path crosses a wall with level ground on both sides, `jokeri_exits.py` opens the wall 4 m wide and 3 m high.
 - **Turnbacks.** At Keilaniemi and Itäkeskus the switches come from the map, since GTFS gives none. Project each switch sample onto both tracks and blend their heights. A straight line between the ends once cut through the ground.
 - **Limits.** The last 240.69 m of w1303065069 towards Itäkeskus use 45 km/h, the limit of both adjoining ways.
 
-Open places are Huopalahti's way out, five Espoo approaches, Oulunkylä, Harjannetie and the Päärata ends. They are listed in [#697](https://github.com/emiliarepo/ratikka/issues/697).
+Open places are five Espoo approaches, Oulunkylä, Harjannetie and the Päärata ends. They are listed in [#697](https://github.com/emiliarepo/ratikka/issues/697).
 
-`python qa/corridor_review.py` reviews the whole line with pictures, and `node qa/jokeri_boarding.mjs web/city` tests the doors.
+`python qa/corridor_review.py` reviews the whole line with pictures, and `node qa/jokeri_boarding.mjs web/city` tests the doors. `python qa/jokeri_exits.py web/city` walks from both Huopalahti platforms to the street.

@@ -9,6 +9,8 @@ interface Scene {
 }
 type Site=Omit<Scene,'cast'> & {cast:Anchor[];watching?:boolean;show?:(near:boolean,key:string,hour:number)=>boolean|undefined}
 interface Inputs {
+  /** The staged scenes of the city. All of them unless given. */
+  pieces?:readonly SetPieceSite[]
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
@@ -23,7 +25,7 @@ import {seasonalProps,seasonalStreet} from './seasons.js'
 import {popups,type Rave} from './popups.js'
 import type {Land,Ways} from './clearing.js'
 import {winterLights} from './winter.js'
-import {createSetPieces} from './setpieces.js'
+import {createSetPieces,type SetPieceSite} from './setpieces.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../../town/ground/spatial.js'
 import {batches} from '../people/kit.js'
@@ -79,12 +81,12 @@ function sessionSeed(){
     ?0:crypto.getRandomValues(new Uint32Array(1))[0]||1
 }
 
-export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[]}:Inputs){
+export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
   const group=new Group(),pool=batches(group),people=company(group,pool.part),draw=figures(pool.part,people)
   group.name='Hetki'
   let rave:Rave|undefined
   const gatherings=popups(pool.part,visitSeed,ways)
-  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people)
+  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
   for(const scene of scenes){

@@ -100,3 +100,25 @@ test('the city route answers one byte range and caches only whole files',async()
     }
   }finally{Reflect.deleteProperty(globalThis,'caches')}
 })
+
+test('the film route serves only numbered trailers',async()=>{
+  const url=new URL('../functions/film/[[path]].js',import.meta.url)
+  const api:{onRequestGet(context:unknown):Promise<Response>}=await import(url.href),keys:string[]=[]
+  const ask=(path:string,range?:string)=>api.onRequestGet({params:{path:path.split('/')},waitUntil() {},
+    request:new Request('https://test.invalid/film/'+path,{headers:range?{Range:range}:{}}),
+    env:{CITY_BUCKET:{get:async(key:string)=>{keys.push(key);return {body:'film',size:4}}}}})
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{default:{match:async()=>undefined,put:async()=>undefined}}})
+  try{
+    for(const path of ['trailer-3.mp4','trailer-3-phone.mp4']){
+      const whole=await ask(path)
+      assert.equal(whole.status,200)
+      assert.equal(whole.headers.get('content-type'),'video/mp4')
+      // Safari plays nothing from a host that ignores this.
+      assert.equal((await ask(path,'bytes=0-1')).status,206)
+    }
+    keys.length=0
+    for(const path of ['city.json','../city/city.json','trailer.mp4','trailer-3.mp4/x','r/trailer-3.mp4'])
+      assert.equal((await ask(path)).status,404,path)
+    assert.deepEqual(keys,[])
+  }finally{Reflect.deleteProperty(globalThis,'caches')}
+})

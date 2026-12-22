@@ -305,7 +305,9 @@ def build(limit=None):
         from .outer_streets import enrich
         enrich(city)
     from .geo import Layer
-    city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
+    from .paving import bands
+    city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
+    city.counts.update(found)
     spaces=Space(city)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
@@ -353,6 +355,10 @@ def build(limit=None):
         before=station_file.stat().st_size
         fit_tile(paths,station_file)
         total+=station_file.stat().st_size-before
+        from .jokeri_exits import open_walls
+        for deck in paths['crossings']:
+            if 'lining' in deck:
+                city.counts['tunnelDoors']+=open_walls(deck,city.ways,city.land.height,paths['platforms'],city.tracks)
     from .road_joins import repair as road_joins
     road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
     from . import streetlamps

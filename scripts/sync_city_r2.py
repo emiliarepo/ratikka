@@ -195,12 +195,16 @@ def main():
     return approved_upload(city, release, revision)
 
 
-def approved_upload(city, release, revision):
+def storage():
+    """The bucket and its keys, from the environment."""
     endpoint = require_env('R2_ENDPOINT').rstrip('/')
     require(re.fullmatch(r'https://[a-f0-9]{32}\.r2\.cloudflarestorage\.com', endpoint), 'Invalid R2 endpoint')
-    config = (require_env('R2_BUCKET'), urllib.parse.urlparse(endpoint).netloc,
-              require_env('AWS_ACCESS_KEY_ID'), require_env('AWS_SECRET_ACCESS_KEY'))
-    upload_city(city, release, revision, config)
+    return (require_env('R2_BUCKET'), urllib.parse.urlparse(endpoint).netloc,
+            require_env('AWS_ACCESS_KEY_ID'), require_env('AWS_SECRET_ACCESS_KEY'))
+
+
+def approved_upload(city, release, revision):
+    upload_city(city, release, revision, storage())
     print(f'Staged only. Promote in the app release commit by updating both release pins for {revision}.')
 
 

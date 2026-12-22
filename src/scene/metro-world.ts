@@ -1,7 +1,6 @@
 import {westRoomFit} from '../stations/metro/admission/native-west.js'
-import {AALTO} from '../stations/metro/aalto/layout.js'
 import type {Display} from '../render/gpu/display.js'
-import {mountedSourceSornainenA} from '../stations/metro/admission/source-sorn-a.js'
+import {platformFittings} from '../stations/metro/admission/platform-fittings.js'
 import type {JourneyInput} from '../travel/session.js'
 import {eastAccess} from '../stations/metro/admission/contract.js'
 import {eastStation} from '../stations/metro/admission/geometry.js'
@@ -112,18 +111,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     openings.set(west.station,west.openings)
     layer.add(west.group)
   }
-  const atlas=eastAccess(data),sornA=mountedSourceSornainenA(street?.portals,stage.scene,data)
-  const publicAalto=!!westRoomFit(street?.portals,stage.scene,data,AALTO)
+  const atlas=eastAccess(data)
   const stations=createStations(atlas?data.stations.filter(s=>!eastStation(s.id)&&!branch?.walks.has(s.id)):data.stations,
-    quality,!!data.helmakuja,data.stations,openings,publicAalto,stage.city.tapiolaRoom,publicAalto,sornA?.apron,true)
+    quality,!!data.helmakuja,data.stations,openings,platformFittings(street?.portals,stage.scene,data,stage.city.ground),true)
   // This ownership grant has no detached copy to render or walk against.
   const sourceEast=stage.sourceEast?.live()?stage.sourceEast:undefined
-  const {east,kalasatama,kulosaari}=stage.city
-  for(const place of [branch,east,kalasatama,kulosaari])if(place)stations.obstacles.push(...place.obstacles)
-  const tunnels=createBores(data.directions,data.stations,quality,data.tapiolaPocket)
+  const {east,scenery}=stage.city
+  for(const place of [branch,east,...scenery])stations.obstacles.push(...place?.obstacles??[])
+  const tunnels=createBores(data,quality)
   const people=metroPeople()
   const crowd=createCrowd(data.stations,[
-    ...stations.obstacles,...(east?.crowdObstacles??[]),...(kalasatama?.crowdObstacles??[]),
+    ...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[]),
   ],quality,seed,people,places,stations.deferred)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
@@ -140,8 +138,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
-    east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
+  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
+    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,people.group]
@@ -228,7 +226,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     light=light*(1-sun)+sun*((1-stage.ctx.night*.72)*(1-cover)+.16*cover)
     for(const car of near)car.model.saloonLight(
       car===own&&trains==='high'&&view==='saloon'?1-light:0)
-    stations.tapiola?.update(j.clock)
+    stations.animate(j.clock)
     const audible=!paused&&!settings.muted&&!!settings.volume
     updateStationTraffic(eye,!!own&&view!=='exterior',audible)
     if(works.late.size&&!works.settling){

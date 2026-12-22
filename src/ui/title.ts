@@ -27,7 +27,7 @@ function nextPrint(){
     write('print-name',title)
     write('print-place',place)
   }
-  img.src='./prints/'+image+'.svg'
+  img.src='../prints/'+image+'.svg'
 }
 export function loading(label:string,first=false,measured=true){
   clearTimeout(timeout)

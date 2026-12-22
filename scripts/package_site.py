@@ -48,6 +48,9 @@ CLOUDFLARE_HEADERS = """/*
 /
   Cache-Control: public, max-age=0, must-revalidate
 
+/play/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -108,53 +111,20 @@ def compiled_modules(commit):
             yield name,(base/'web'/name).read_bytes()
 
 
-def _score_pieces(revision):
-    """Derive soundtrack piece IDs from media/score/render.py at `revision`."""
-    try:
-        src = git('show', revision + ':media/score/render.py').decode()
-    except subprocess.CalledProcessError:
-        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-    block = re.search(r'PIECES\s*=\s*\{(.*?)\n\}', src, re.S)
-    if not block:
-        return ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-    found = tuple(re.findall(r"^\s*'([a-z0-9_-]+)'\s*:", block.group(1), re.M))
-    return found or ('menu', 'bay', 'city', 'night', 'dawn', 'arcade', 'lamps', 'ferry', 'rain', 'frost', 'harbour')
-
-
 def soundtrack(revision):
-    if not git('ls-tree','--name-only',revision,'web/audio/score.js','src/audio/score.ts'):
-        return
-    pieces=_score_pieces(revision)
+    """Ship the committed tracks, which must match the list in the player."""
+    player=git('show',revision+':src/audio/score.ts').decode()
+    listed=re.search(r'export const tracks=\{(.*?)\n\}',player,re.S)
+    expected={key+'.mp3' for key in re.findall(r'^  (\w+):\[',listed[1],re.M)} if listed else set()
     prefix='web/audio/tracks/'
-    tracked=set(git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines())
-    if tracked:
-        expected={prefix+piece+'.mp3' for piece in pieces}
-        if tracked != expected:
-            raise ValueError('Incomplete or unexpected tracked soundtrack inventory.')
-        for piece in pieces:
-            name=piece+'.mp3'
-            data=git('show',revision+':'+prefix+name)
-            if not data.startswith(b'ID3'):
-                raise ValueError('Invalid tracked score asset '+name)
-            yield 'audio/tracks/'+name,data
-        return
-    take=ROOT/'.local/score/take.json'
-    if not take.is_file():
-        raise ValueError('Run media/score/install.py to prepare the original soundtrack.')
-    ledger=json.loads(take.read_bytes())
-    source=hashlib.sha256(b''.join(git('show',revision+':media/score/'+name)
-        for name in ('studio.py','journeys.py','render.py'))).hexdigest()
-    if ledger['composition'] != source:
-        raise ValueError('Re-render the score from the matching revision.')
-    if set(ledger['output']) != {piece+'.mp3' for piece in pieces}:
-        raise ValueError('Incomplete or unexpected soundtrack inventory.')
-    for piece in pieces:
-        name=piece+'.mp3'
-        file=ROOT/'web/audio/tracks'/name
-        data=file.read_bytes()
-        if (file.resolve()!=file or not data.startswith(b'ID3')
-                or hashlib.sha256(data).hexdigest()!=ledger['output'][name]):
-            raise ValueError('Unverified score asset '+name)
+    names={name.removeprefix(prefix) for name in
+           git('ls-tree','-r','--name-only',revision,prefix).decode().splitlines()}
+    if not names or names!=expected:
+        raise ValueError('Incomplete or unexpected soundtrack inventory: '+(', '.join(sorted(names^expected)) or 'empty'))
+    for name in sorted(names):
+        data=git('show',revision+':'+prefix+name)
+        if not data.startswith(b'ID3'):
+            raise ValueError('Invalid score asset '+name)
         yield 'audio/tracks/'+name,data
 
 
@@ -246,6 +216,11 @@ def pinned_html(data, commit, city):
     return data.replace(b'<head>', tags.encode())
 
 
+# In web/ the game has the address / for local play and checks. Players find the front page there.
+MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
+FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+
+
 def assemble(destination, revision, include_city=True):
     if destination == ROOT:
         raise ValueError('Use a dedicated staging directory.')
@@ -269,10 +244,13 @@ def assemble(destination, revision, include_city=True):
             file = base / name
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_bytes(data)
-        for f in git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines():
+        tracked = git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines()
+        # Earlier versions have no front page, and their game stays at /.
+        moves = MOVES if 'web/landing/index.html' in tracked else {}
+        for f in tracked:
             if f.endswith('/test.js') or f.startswith(('web/audio/speech/', 'web/audio/tracks/')):
                 continue
-            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
+            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'} and not FRONT.fullmatch(f)
                 and f not in {'web/identity/ratikka-helsinki.png', 'web/identity/apple-touch-icon.png', 'web/audio/raves/helios.mp3',
                               'web/audio/raves/switchyard.mp3', 'web/audio/raves/orchid.mp3'})
                 or f.startswith(('web/city/','web/vendor/'))):
@@ -282,7 +260,7 @@ def assemble(destination, revision, include_city=True):
                 data = pinned_html(data, commit, pin)
             if f=='web/scene/stage.js':
                 data=public_stage(data)
-            put(f[4:],data)
+            put(moves.get(f, f)[4:],data)
         for name,data in compiled_modules(commit):
             if name.endswith('/test.js'):
                 continue

@@ -120,6 +120,7 @@ function shelter(m:StationBatch,glass:Batch,p:LinePose){
     m.axis(p,0,top,s,2*half,.12,.09,dark)
     glass.quad(xyz(p,-half,PLATFORM+.1,s),xyz(p,half,PLATFORM+.1,s),xyz(p,half,top,s),xyz(p,-half,top,s),0xc6d6d4)
   }
+  m.seats.push(xyz(p,0,PLATFORM))
   m.axis(p,-.25,PLATFORM+.46,0,.46,.07,length-.8,0x202224)
   for(let s=-3.4;s<=3.4;s+=1.7)m.axis(p,-.25,PLATFORM+.22,s,.36,.42,.08,0x2b2d2f)
   for(const s of [-2.8,0,2.8])m.axis(p,half+.42,PLATFORM+.25,s,.5,.5,1.7,0x26282a)

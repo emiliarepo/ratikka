@@ -23,7 +23,7 @@ Use simulation seconds, signed speed and walking pace in m/s, signed curvature i
 
 ## Sound design and provenance
 
-The client synthesizes tram and street effects with oscillators, filtered seeded noise and short envelopes. It loads the [original score](#music) and [speech clips](#when-speech-plays) as MP3s on demand. The effects and speech have separate gain controls.
+The client synthesizes tram and street effects with oscillators, filtered seeded noise and short envelopes. It loads the [music](#music) and [speech clips](#when-speech-plays) as MP3s on demand. The effects and speech have separate gain controls.
 
 [Škoda's X54 sheet](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-JOKERI_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf) and [environmental declaration](https://admin.skodagroup.com/wp-content/uploads/2024/01/Tram-forctiry-smart-artic-X54-EPD-Document.pdf) describe the pivoting bogies and eight-axle arrangement. The paired wheel impacts suggest the nearest bogie. Their spacing and the occasional rail discontinuities are estimates. The electric drive draws on [Škoda's Artic description](https://www.skodagroup.com/reference/artic-helsinki) of regenerative braking. Two synthesized switching bands crossfade at 4.1–6.4 m/s, shift under braking and fade out on coast, leaving gear mesh and rail noise. Frequencies, switch points, chime sequences and bell modes are artistic choices. No measured X54 spectra or calibrated sound levels were available.
 
@@ -41,38 +41,78 @@ Metro trains use their own effects in [`src/audio/metro`](../src/audio/metro/ind
 
 ## Music
 
-[The track list](../src/audio/score.ts) has eleven original pieces. They use no outside compositions, samples or instrument libraries. The note scores are in [render.py](../media/score/render.py) and [journeys.py](../media/score/journeys.py), and [studio.py](../media/score/studio.py) makes all the sound from seeded models.
+[The track list](../src/audio/score.ts) has eleven original pieces, committed in `web/audio/tracks`. The game loads one at a time, when it is about to play.
 
-| Local MP3 | Title | Decoded duration | Integrated loudness | True peak | Loudness range |
+| File | Title | Length | Loudness | True peak | Range |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `menu.mp3` | Kesä jää ikkunaan | 2:03.260 | −19.0 LUFS | −3.9 dBTP | 5.5 LU |
-| `bay.mp3` | Selkävesi | 1:52.480 | −23.0 LUFS | −6.0 dBTP | 6.4 LU |
-| `city.mp3` | Kivijalkojen välissä | 1:46.050 | −23.0 LUFS | −6.2 dBTP | 5.3 LU |
-| `night.mp3` | Yövuoro | 2:00.330 | −23.0 LUFS | −9.3 dBTP | 6.9 LU |
-| `dawn.mp3` | Aamun puolella | 1:58.160 | −19.0 LUFS | −4.5 dBTP | 5.5 LU |
-| `arcade.mp3` | Holvikäytävä | 1:49.430 | −23.0 LUFS | −6.6 dBTP | 4.4 LU |
-| `lamps.mp3` | Viimeiset valot | 2:00.480 | −22.9 LUFS | −9.8 dBTP | 4.8 LU |
-| `ferry.mp3` | Lautan vana | 2:10.070 | −23.0 LUFS | −5.5 dBTP | 6.3 LU |
+| `tango.mp3` | Vaihto Hakaniemessä | 2:09 | −19.5 LUFS | −6.2 dBTP | 6.5 LU |
+| `solo.mp3` | Vaihto Hakaniemessä, yksin | 1:55 | −19.4 LUFS | −8.1 dBTP | 4.2 LU |
+| `standing.mp3` | Merinäköala, seisomapaikka | 1:58 | −19.4 LUFS | −6.7 dBTP | 5.6 LU |
+| `window.mp3` | Ikkunapaikka merelle | 2:07 | −19.4 LUFS | −5.9 dBTP | 5.3 LU |
+| `metro.mp3` | Seuraava asema, sama tunneli | 2:10 | −19.5 LUFS | −6.0 dBTP | 7.9 LU |
+| `escalator.mp3` | Haitari liukuportaissa | 2:11 | −19.4 LUFS | −6.9 dBTP | 4.6 LU |
+| `empty.mp3` | Tyhjä vaunu, valot päällä | 2:08 | −19.4 LUFS | −7.2 dBTP | 7.5 LU |
+| `kantele.mp3` | Lunta vaihteessa | 2:07 | −19.5 LUFS | −6.7 dBTP | 7.5 LU |
+| `bay.mp3` | Selkävesi | 1:52 | −23.0 LUFS | −6.0 dBTP | 6.4 LU |
+| `frost.mp3` | Pakkasaamu | 2:02 | −23.0 LUFS | −6.9 dBTP | 7.3 LU |
+| `harbour.mp3` | Iltasatama | 1:59 | −23.0 LUFS | −7.6 dBTP | 7.3 LU |
 
-The table covers the first eight. Sateen jälki, Pakkasaamu and Iltasatama came later.
+The first eight are arranged in code from [CC0 recordings](sources.md#soundtrack) and synthesis, in [auditions](../media/score/auditions/render.py). All eight are built on the call A, D, E, B, and the tango and its solo version are the same tune. The last three come from the older score in [journeys.py](../media/score/journeys.py), where [studio.py](../media/score/studio.py) makes all the sound. The player brings the louder files down to −23 LUFS on trips.
 
-Install or refresh the music with FFmpeg and ffprobe on `PATH`.
+### What plays when
+
+| Scene | Pieces and their weights |
+| --- | --- |
+| Title screen | tango and standing, taking turns |
+| Metro or underground, day | metro 1, escalator 1 |
+| Metro or underground, night | metro 3, empty 3, escalator 2 |
+| Rain or mist | solo 1, empty 1 |
+| Night | empty 3, solo 2, and escalator 2 away from the water |
+| Autumn day | solo 2, standing 2, window 1 |
+| Any other day | tango 2, standing 2, window 2 |
+| By the water, added to night or day | harbour 2 after dusk, bay 2 by day |
+| Commuter train, added to night or day | escalator 3 |
+| Winter or snow, added to night or day | frost 2, kantele 1 |
+
+The first of underground, rain and the rest that fits decides.
+
+No piece follows itself, and the tango and its solo version never follow each other, not even across the title screen. A Metro trip counts as underground from the station door on, daylight stretches included. After 8 seconds in the other place a piece that does not belong there fades, unless it ends within 40 seconds, and the next one starts 12 to 25 seconds later. Weather never cuts a piece.
+
+Music drops by 8 dB from the first word of a stop call or street conversation until half a second after the last, and for the bell and moving doors. No piece starts during a line.
+
+In sound settings, **Music on journeys** defaults to **Now and then**. The first piece starts after 48 to 87 seconds, with 160 to 312 seconds between pieces. **Often** shortens those gaps to 12 to 21 seconds and 27 to 76 seconds. **Off** disables journey music. The score follows audio time, so ride speed leaves the tempo alone. Pausing stops playback. If the browser blocks audio, interact with the title screen. The speaker button remembers mute.
+
+### Balance
+
+Measured in Chromium on 22 December 2026 at the default volumes, K-weighted. The call column holds everything heard during the call.
+
+| Place | Travel sounds | Music | Call | Music during the call |
+| --- | ---: | ---: | ---: | ---: |
+| Tram cab at speed | −27 to −28 | −37 | −21.5 | −44.5 |
+| Tram saloon | −31 to −34 | −37 | −22 | −44.5 |
+| Metro saloon between stations | −27 | −33 to −37 | | |
+| Metro saloon at a station | −33 to −37 | −31 to −32 | −23 | −38 |
+
+Music is meant to sit under a moving vehicle and come forward at stops. One run each, so treat differences under 2 dB as equal.
 
 ```sh
-nice -n 10 .venv/bin/python media/score/install.py
-npm run build
-node --test tests/music.test.mjs
+nice -n 15 env PYTHONPATH=.:qa .venv/bin/python -m qa.music_balance "$STAGE" tram saloon metro
 ```
 
-Use `.venv/bin/python media/score/render.py menu night` to try a subset into `.local/score/`. The last tested tools were Python 3.14.7, NumPy 2.5.5, SciPy 1.18.1 and FFmpeg 7.1.1. The desktop and web packages compare the installed files with the digests in the requested commit.
+### Add or replace a piece
 
-Masters are 32 kHz stereo at 160 kb/s. [check.py](../media/score/check.py) targets −19 LUFS for the menu and −23 LUFS for journeys, within 1 LU.
+Browsers keep a track for a year, so a changed recording needs a new key. Download the recordings, render, listen, add the line to `tracks` and the key to [install.py](../media/score/install.py), then install and check.
 
-If the browser blocks audio, interact with the title screen. The speaker button remembers mute. The two title pieces alternate, starting with Kesä jää ikkunaan.
+```sh
+.venv/bin/python media/score/auditions/samples.py
+nice -n 15 .venv/bin/python media/score/auditions/render.py tango
+nice -n 15 .venv/bin/python media/score/auditions/check.py 1-tango
+nice -n 15 .venv/bin/python media/score/install.py tango
+nice -n 15 .venv/bin/python media/score/check.py
+npm run build && node --test tests/music.test.mjs
+```
 
-In sound settings, **Music on journeys** defaults to **Now and then**. The first piece starts after 48 to 87 seconds, with 160 to 312 seconds between pieces. **Often** shortens those gaps to 12 to 21 seconds and 27 to 76 seconds. **Off** disables journey music.
-
-Rain or mist gets first choice of tracks, followed by winter or snow, then night. In daylight the selection also depends on autumn and proximity to water. Each choice draws from two pieces and avoids repeating the last one when both are available. The score follows audio time. Changing ride speed leaves the tempo alone. Pausing stops playback. Door movements and the bell briefly lower music volume.
+The songs are `tango`, `night`, `city`, `metro`, `snow`, `escalator`, `standing`, `empty`, `solo` and `shade`. `night` and `shade` were turned down. Use `--score` to check only the notes, `--bars 5 13` for a section and `--remix` to change levels without playing again. [themes.py](../media/score/auditions/themes.py) compares the candidate tunes and lists held semitones between parts. [page.py](../media/score/auditions/page.py) makes a local listening page. Files go to `.local/auditions`. The last tested tools were Python 3.14.7, NumPy 2.5.5, SciPy 1.18.1 and FFmpeg 7.1.1.
 
 ## Stop announcements
 

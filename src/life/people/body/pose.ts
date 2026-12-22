@@ -1,4 +1,4 @@
-import {Matrix4} from 'three'
+import {Matrix4,Vector3} from 'three'
 import type {StreetPerson} from '../index.js'
 import {transform} from '../kit.js'
 import {reachArm} from '../arms.js'
@@ -6,6 +6,7 @@ import {seed} from '../kit.js'
 import {footRise} from '../../walkers/pose.js'
 import {boneCount,bones,ease,lerp,limb} from './clay.js'
 import {ANKLE,FORE,SPREAD,THIGH,UPPER,hip,shoulderOf} from './figure.js'
+import {HANDLE,RIM} from '../aid.js'
 import {headPivot} from './head.js'
 import type {Look} from './look.js'
 import {tailBones,tailHalf,tailRoot} from './suit.js'
@@ -20,6 +21,8 @@ export interface Stance {
   base:Matrix4;pelvis:Matrix4;torso:Matrix4;head:Matrix4;fore:readonly [Matrix4,Matrix4];foot:readonly [Matrix4,Matrix4]
   /** Set when there is a phone in the right hand. */
   phone:Matrix4|null
+  /** Tip and handle of a walking stick in metres in the person's frame. */
+  stick:readonly [Goal,Goal]|null
   /** Pedal angle of a cyclist. */
   gait:number
 }
@@ -28,7 +31,7 @@ const pair=()=>[new Matrix4(),new Matrix4()] as const
 const scaleOnly=new Matrix4(),pelvis=new Matrix4(),torso=new Matrix4(),head=new Matrix4(),neck=new Matrix4()
 const thigh=pair(),shin=pair(),foot=pair(),upper=pair(),fore=pair(),hand=pair(),fingers=pair(),tail=pair(),relaxed=pair()
 const world=pair(),worldFoot=pair(),phoneAt=new Matrix4(),base=new Matrix4(),worldTorso=new Matrix4(),worldPelvis=new Matrix4(),worldHead=new Matrix4()
-const stance:Stance={base,pelvis:worldPelvis,torso:worldTorso,head:worldHead,fore:world,foot:worldFoot,phone:null,gait:0}
+const stance:Stance={base,pelvis:worldPelvis,torso:worldTorso,head:worldHead,fore:world,foot:worldFoot,phone:null,stick:null,gait:0}
 
 /** Write `pose` times a shift by minus the joint, as three rows. */
 function put(out:Float32Array,at:number,bone:number,{elements:e}:Matrix4,x:number,y:number,z:number){
@@ -66,10 +69,13 @@ function halve(out:Float32Array,at:number,to:number,a:number,b:number,size:numbe
 }
 
 export const poseSize=boneCount*12
+const bar=new Vector3(),pramAt=new Matrix4()
+/** The pram of somebody in their own frame, in metres. */
+export const pramFrame=({hold,climb=0}:StreetPerson,out:Matrix4)=>transform(null,hold?.x??0,hold?.y??0,hold?.z??0,climb,hold?.yaw??0,0,1,1,1,out)
 
 /** Pose one person in their own frame, in metres, facing negative z. */
 export function strike(actor:StreetPerson,look:Look,time:number,distance:number,out:Float32Array,at:number):Stance{
-  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,seat=.45}=actor
+  const {id,yaw,speed,pose,hand:rail=0,grip=0,sill,footing,officer,checking,robe,hands,reach=1,look:gaze,bow=0,lean:aside=0,rise:up=0,aid,seat=aid==='chair'?.49:.45}=actor
   const a=seed(id+117),b=seed(id+533),beat=a%71
   const cycling=pose==='cycle',sitting=pose==='sit',walking=pose==='walk'
   const costume=!!look.suit
@@ -77,7 +83,7 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   transform(null,0,0,0,0,0,0,h,h,h,scaleOnly)
   const gait=footing?.phase??(distance*(cycling?-2.1:4.48/h)+beat)
   const run=footing?.run??0
-  const stride=footing?.effort??(walking?Math.min(1,speed):0)
+  const stride=footing?.effort??(walking?Math.min(1,Math.abs(speed)):0)
   const bias=a%2?1:-1
   const sway=Math.sin(time*(1.14+.09*(a%6))+beat),swing=Math.sin(gait)*stride
   const rest=!cycling&&!sitting&&!walking,climbing=footing?.rise
@@ -97,11 +103,14 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     Math.min(.961-.052*swing*swing+bounce+up/h,feet?Math.min(feet[0].reach,feet[1].reach):1)
   const hipZ=cycling?.17:0
   transform(scaleOnly,shift,hipY,hipZ,0,(walking?-.09*swing:0),0,1,1,1,pelvis)
-  const lean=(cycling?-.42:sitting?-.11-.05*(b%3):-.04-.045*stride-.15*run+.017*sway)-.13*old-bow
+  // One push on the rims for each metre or so, and the hands come back in the air.
+  const round=(distance*.85+beat)%1,rolling=aid==='chair'&&Math.abs(speed)>.04,push=rolling?round<.45?ease(round/.45):1-ease((round-.45)/.55):.35
+  const stroke=rolling?push:0
+  const lean=(cycling?-.42:aid==='chair'?-.02-.12*stroke:sitting?-.11-.05*(b%3):-.04-.045*stride-.15*run+.017*sway)-.13*old-bow
   transform(scaleOnly,shift,hipY,hipZ,lean,.135*swing+.11*bias*idle,.014*sway-shift*1.2,1,1,1,torso)
   const calm=sitting?1:idle
   const still=!hands&&!gaze&&!grip&&calm>0
-  const texting=still&&(officer?!!checking:!costume&&b%3===1)
+  const texting=still&&!aid&&(officer?!!checking:!costume&&b%3===1)
   const glance=Math.tanh(2.2*Math.sin(time*(.39+.05*(b%5))+beat))
   const free=.05*Math.cos(time+beat)+.1*old,around=lerp(.16,.41,idle)*glance
   const nod=gaze?gaze[1]:cycling?.32:texting?lerp(free,-.42,calm):free,turn=gaze?gaze[0]:texting?lerp(around,-.1,calm):around
@@ -114,17 +123,18 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
   halve(out,at,bones.waist,bones.pelvis,bones.torso,h,0,HIP,0)
 
   const joint=shoulderOf(look),outer=look.top!=='tee'&&look.top!=='dress'
-  stance.phone=null
+  stance.phone=stance.stick=null
   for(const s of sides){
     const i=s<0?0:1,step=s*swing
     const lift=stride*Math.max(0,-s*Math.cos(gait))
     // Flatten the planted arc and round off the change of direction at toe-off.
     const travel=feet?.[i].z??(Math.asin(.965*step)/4.48*(1+.32*lift))
-    let footZ=cycling?.11+s*.165*Math.cos(gait):sitting?-.5+.035*(b%4)*(s===bias?1:-.6):
+    let footZ=cycling?.11+s*.165*Math.cos(gait):aid==='chair'?-.5:sitting?-.5+.035*(b%4)*(s===bias?1:-.6):
       lerp(travel,s*bias*(.039+.012*(b%5)),idle)
     const spread=sitting?look.form>.5||look.top==='dress'?.004:.03+.012*(a%4):0
     const footX=s*(.092+spread+(.003+.006*(b%6))*idle)
     let footY=feet?.[i].y??ANKLE+(cycling?.314-s*.165*Math.sin(gait):lift*.116)+(sill?footRise(sill,h,footX,footZ):0)
+    if(aid==='chair')footY+=.084/h
     if(sitting){
       // The feet of a small child hang.
       footZ*=Math.min(1,.4+.6*h**2+.15)
@@ -147,6 +157,24 @@ export function strike(actor:StreetPerson,look:Look,time:number,distance:number,
     transform(upper[i],0,-UPPER,0,swinging,0,-s*.1,1,1,1,fore[i])
     let goal:Goal|undefined=s<0?hands?.left:hands?.right,palm=.25,curl=.25,share=1,elbowOut=sitting?.22:.45
     if(goal){curl=.35;share=reach}
+    else if(aid==='pram'){
+      bar.set(s*HANDLE[0],HANDLE[1]+.02,HANDLE[2]+.02).applyMatrix4(pramFrame(actor,pramAt))
+      goal=[bar.x,bar.y,bar.z]
+      // Beside the pram only the nearer hand stays on the handle.
+      const turned=Math.abs(actor.hold?.yaw??0)
+      if(turned>.5&&s*(actor.hold?.yaw??0)>0)share=Math.max(0,1-(turned-.5)/.4)
+      curl=1.25;palm=1.3;elbowOut=.3
+    }
+    else if(aid==='chair'){
+      const turn=lerp(-.35,.75,push),r=RIM[3]+(rolling&&round>.45?.05*Math.sin((round-.45)/.55*Math.PI):0)
+      goal=[s*(RIM[0]+.01),RIM[1]+r*Math.cos(turn)+.02,RIM[2]-r*Math.sin(turn)];curl=1.1;palm=.1;elbowOut=.35
+    }else if(aid==='stick'&&s===1&&!grip){
+      // The stick goes with the other foot.
+      const other=Math.asin(.965*-swing)/4.48,up=stride*Math.max(0,Math.cos(gait)),z=lerp(other*(1+.32*up),-.02,idle)*h
+      const x=.27*look.girth**.5*h,y=(climbing?.(x,z-.16)??0)+up*.07
+      goal=[x-.01,(hipY-.075)*h+up*.03,z*.45-.17*h];curl=1.35;palm=.1;elbowOut=.3
+      stance.stick=[[x+.035,y,z-.2*h],goal]
+    }
     else if(cycling){goal=[s*.268,1.055,-.287];curl=1.15;palm=1.2}
     else if(s===rail&&grip){
       // The grab pole stands .3 m in front of the shoulder line.

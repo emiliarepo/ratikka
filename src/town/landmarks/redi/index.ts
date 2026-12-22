@@ -5,6 +5,7 @@ import {Fn,If,abs,attribute,cameraPosition,clamp,cos,cross,diffuseColor,dot,floa
 import {dress} from '../../../render/dress.js'
 import {seen} from '../../../render/gpu/lit.js'
 import {among,number,steady} from '../../../render/gpu/nodes.js'
+import type {StationParts} from '../station-parts.js'
 import {detailKit,type Wall} from './detail.js'
 import {arcade} from './arcade.js'
 import {stationDetail} from './station.js'
@@ -115,7 +116,9 @@ function contains(p:Plan[],x:number,z:number){
   return inside
 }
 
-export function createRedi(daylight=false,streetA=false,northLift=false,southLift=false,extended=false,stream=false){
+export function createRedi(daylight=false,parts:StationParts=new Set(),stream=false){
+  const streetA=parts.has('kalasatama-street'),northLift=parts.has('kalasatama-north-lift')
+  const southLift=parts.has('kalasatama-south-lift'),extended=parts.has('redi-hall')
   const group=new T.Group(),mat=material(),solids:[Plan[],number,number][]=[]
   group.name='REDI'
   group.position.set(1742,0,-1942)

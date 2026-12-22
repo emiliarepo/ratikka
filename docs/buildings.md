@@ -4,7 +4,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 
 ## Where a building comes from
 
-- **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and never moves a measured wall, floor or roof to hide a defect.
+- **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. That level bends a round wall every metre or less, too narrow for a window, so its corners move along the curve until the pieces are about 2.6 m wide. A wall moves by at most 25 cm. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and otherwise never moves a measured wall, floor or roof to hide a defect.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
@@ -59,7 +59,7 @@ Packed heights cannot reveal a buried garage, a planted roof or an outside stair
 
 | Type | Rule | Result |
 | --- | --- | --- |
-| Outbuilding | `small`, under 60 m², or under 75 m² without storeys | Low roof, no windows |
+| Outbuilding | `small`, under 60 m², or under 75 m² without storeys | Low roof, a door or garage door, small windows |
 | House | Up to two storeys, under 330 m² | Wood or brick, wider window spacing, some blank bays |
 | Row | Up to two storeys, slender, under 2,200 m², or `apartment` without storeys under 1,100 m² | As a house, with one ridge along the row |
 | Block | Three storeys or more | Period colours, mostly flat |
@@ -78,6 +78,10 @@ Larger `apartment` buildings without a mapped use are mostly retail, public and 
 
 The first command downloads about 180 MB. The second rewrites `src/town/buildings/residential/priors.ts`.
 
+A surveyed shell filed as `small` is often a school or a sports hall without a mapped use. From 75 m² of roof it gets the windows of a house, and from 300 m² those of a hall. Smaller ones get a door like an outbuilding.
+
+Phones and Light draw the same roofs, doors and balconies as a computer, within a shorter distance.
+
 ### Roofs
 
 The compiled top becomes the ridge and the walls drop to the eaves. Footprint, height and collision do not change. Shares and slopes come from 1,429 buildings in the Espoo city model. Helsinki and Vantaa are assumed to follow Espoo.
@@ -94,7 +98,7 @@ The figures are the share of buildings with most of the roof pitched at 6° or s
 
 Near walls store the ground height at four points per bay. The shader draws a plinth from the soil to the floor. A ground-floor window starts at least 45 cm above the soil and disappears when less than 60 cm of glass would remain. Doors go where the floor meets the ground, within 60 cm.
 
-Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts. Their orientation, spacing and share are judgements from photos. Light and phones only get the blank gables.
+Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts, and [`decorateShed`](../src/town/buildings/residential/shed.ts) adds doors and windows to sheds. Their orientation, spacing and share are judgements from photos.
 
 ## Fitted street fronts
 

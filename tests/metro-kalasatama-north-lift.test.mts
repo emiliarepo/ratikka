@@ -117,7 +117,7 @@ test('north lift carries the same walker each way, keeps the legacy stair and ne
 })
 
 test('each north landing physically meets its car, native north deck and stair remain clear; closed landings block',()=>{
-  const r=createRedi(true,true,true),c=createKalasatama('high',true),{doors:[a],lift}=createKalasatamaStreetA('high',station,true)
+  const r=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift'])),c=createKalasatama('high',true),{doors:[a],lift}=createKalasatamaStreetA('high',station,true)
   assert(lift)
   const roots=[r.group,c.group,a.group]
   for(const g of roots)g.updateMatrixWorld(true)
@@ -152,8 +152,8 @@ test('each north landing physically meets its car, native north deck and stair r
 })
 
 test('legacy REDI brick stays outside the glazed cabin at all heights while preserving the exterior and native rails',()=>{
-  const baseline=createRedi(true,true),liftFit=createRedi(true,true,true)
-  const stock=createRedi(true,false,true),off=createRedi(true,false)
+  const baseline=createRedi(true,new Set(['kalasatama-street'])),liftFit=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift']))
+  const stock=createRedi(true,new Set(['kalasatama-north-lift'])),off=createRedi(true)
   function hits(r:ReturnType<typeof createRedi>,a:Point,b:Point){
     r.group.updateMatrixWorld(true)
     const p=new Vector3(...a),q=new Vector3(...b)
@@ -280,7 +280,7 @@ test('south lift makes the actual H0027 ground-level round trip; north and stair
 })
 
 test('ordinary south boarding ray checks the actual retained REDI and raised platform, not the invisible floor alone',()=>{
-  const r=createRedi(true,true,true,true),c=createKalasatama('high',true)
+  const r=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift','kalasatama-south-lift'])),c=createKalasatama('high',true)
   const {doors:[a],southLift}=createKalasatamaStreetA('high',station,true,true)
   assert(southLift)
   for(const g of [r.group,c.group,a.group])g.updateMatrixWorld(true)
@@ -322,8 +322,8 @@ test('ordinary south boarding ray checks the actual retained REDI and raised pla
 })
 
 test('south lift fits one new opening without changing either actual rail mesh or the existing north lift',()=>{
-  const plain=createRedi(true,true,true),newFit=createRedi(true,true,true,true)
-  const stockFlag=createRedi(true,false,true,true),stock=createRedi(true,false)
+  const plain=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift'])),newFit=createRedi(true,new Set(['kalasatama-street','kalasatama-north-lift','kalasatama-south-lift']))
+  const stockFlag=createRedi(true,new Set(['kalasatama-north-lift','kalasatama-south-lift'])),stock=createRedi(true)
   const raised=(d:ReturnType<typeof createRedi>)=>{
     const m=d.group.getObjectByName('Junatie ja Kalasataman metroasema') as import('three').Mesh
     const g=m.geometry,p=g.getAttribute('position'),c=g.getAttribute('color')

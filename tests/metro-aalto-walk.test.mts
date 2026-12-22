@@ -46,7 +46,7 @@ test('A Bloc, southeast and Tietotie connect to the island in both directions, i
     assert.equal(doors[0].contact,doors[1].contact)
     for(const door of [doors[0],doors[2]])
       for(const [key,t] of ground.tiles)ground.tiles.set(key,await door.fitTile!(t))
-    const island=platformModels([station],'light',false,data.stations,new Map(),true,undefined,true)
+    const island=platformModels([station],'light',false,data.stations,new Map(),{aaltoA:true,aaltoB:true})
     const start=walkingRoom(world,doors,undefined,island.obstacles)
     const route=(i:number)=>{
       const {entrance,threshold:{point:[x,y,z],outward}}=doors[i]
