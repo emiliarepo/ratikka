@@ -21,6 +21,15 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 - **Shop signs live in one atlas per tile**, with 32 rows a sheet. They go when the tile goes. On a lost graphics context the canvases stay, ready for upload.
 - **The skyline** packs its colours into a small palette. It drops a building only when a nearer model has drawn.
 
+## How the game starts
+
+- **Stations are prepared while the terrain downloads.** Only the city view needs `horizon.rc`, the largest file before the menu. Do not add an earlier wait for it. Phones still create the graphics context after it has arrived.
+- **The terrain has low priority**, so the smaller files that station building needs pass it.
+- **Do not preload city files from the HTML.** WebKit ignores the preloaded copy and downloads them again.
+- Scripts reach players [bundled](web-edition.md#scripts-in-the-packaged-site). A second visit asks for none of them again.
+
+@@TABLE@@
+
 ## Things built on approach
 
 | What | Prepared | Shown | Dropped |

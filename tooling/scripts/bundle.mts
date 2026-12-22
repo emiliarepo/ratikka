@@ -22,6 +22,7 @@ const importMap=/\s*<script type="importmap">(.*?)<\/script>/s
 const entry=/<script type="module" src="\.\/([^"]+)"><\/script>/g
 // A worker, or a module a worker loads, is named by its address.
 const address=/new URL\((['"])([^'"]+\.js)\1,\s*import\.meta\.url\)/g
+const addresses=new RegExp(address.source+'|import\\.meta\\.url','g')
 
 const alias:Record<string,string>={}
 for(const html of pages.values()){
@@ -46,9 +47,9 @@ const workerFile=(name:string)=>path.basename(name,'.js')+'-'+stamp
 const relocate:Plugin={name:'relocate',setup(run){
   run.onLoad({filter:/\.js$/},({path:file})=>{
     const name=local(file)
-    const contents=sources.get(name)?.replace(address,(_,_quote,target:string)=>
-      `new URL('./${workerFile(target)}.js',import.meta.url)`)
-      .replace(/(?<!new URL\('[^']+',)import\.meta\.url/g,`new URL('../${name}',import.meta.url).href`)
+    const contents=sources.get(name)?.replace(addresses,(_,_quote,target?:string)=>target===undefined
+      ?`new URL('../${name}',import.meta.url).href`
+      :`new URL('./${workerFile(target)}.js',import.meta.url)`)
     return {contents}
   })
 }}
