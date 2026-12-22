@@ -53,7 +53,6 @@ export interface MetroData {
   eastProvenance?:{baseSha:string;citySha:string;railStudySha:string;branchReceiptSha:string;
     portalSha:string;deckSha:string;hertsiApertureOnly:string;worldQualificationPending:true;notDeployable:true}
   tapiolaPocket?:TapiolaPocket
-  tapiolaCabPractice?:true
   helmakuja?:{citySha:string;tileSha:string}
   releaseWorld?:MetroReleaseWorld
   week:string
@@ -195,10 +194,7 @@ export function readReleasedEastService(v:unknown,world:MetroReleaseWorld,helmak
   return decode(v,'release',{world,helmakujaTile})
 }
 
-export function readTapiolaPreview(v:unknown,cabPractice=false):MetroData{
-  const verified=decode(v,'tapiola')
-  return cabPractice?{...verified,tapiolaCabPractice:true}:verified
-}
+export function readTapiolaPreview(v:unknown):MetroData{return decode(v,'tapiola')}
 
 function decode(v:unknown,edition:Edition,approved?:{world:MetroReleaseWorld;helmakujaTile:string}):MetroData{
   const released=edition==='release',east=edition==='east'||released

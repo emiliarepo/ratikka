@@ -1,27 +1,8 @@
-import type {Scene} from 'three'
 import {treadClearance} from '../escalator/index.js'
-import type {StreetPortal} from '../access/street-portal.js'
 import {hakaniemiDeepSlots} from './hakaniemi-deep-lifts.js'
-import {hakaniemiNorthAnchors,hakaniemiNorthBank,hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
+import {hakaniemiNorthBank,hakaniemiNorthFlightFit} from './hakaniemi-north-fit.js'
 
 export const hakaniemiNativeStation='1000105'
-const exactArchive='94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7'
-
-/** Only the separately qualified whole north lift chain owns this draw. */
-export function localHakaniemiNativeDepth(revision:string|undefined,{hostname,search}:Pick<Location,'hostname'|'search'>){
-  if(revision!==exactArchive||!['localhost','127.0.0.1','[::1]'].includes(hostname))return false
-  const flags=new URLSearchParams(search)
-  return ['qa','hakaniemi-north','hakaniemi-b-street-lift','hakaniemi-north-deep-lifts','hakaniemi-native-depth'].every(f=>flags.has(f))
-}
-export function hakaniemiNativeFrame(optIn:boolean,streetSession:boolean,walking:boolean,station:string,
-    scene:Scene,doors:readonly StreetPortal[]){
-  if(!optIn||!streetSession||!walking||station!==hakaniemiNativeStation)return false
-  // A/B are one shared north component (the registry lists its first
-  // representative only). Refuse a detached clone or stair-only pilot.
-  return doors.length===1&&doors.some(d=>d.station===station&&
-    [hakaniemiNorthAnchors.A.id,hakaniemiNorthAnchors.B.id].includes(d.entrance)&&d.group.parent===scene&&
-    !!d.contact.advanceSupport&&!!d.additionalStationRoomCuts)
-}
 
 // The original Stage sea plane is at +0.20, including under land. It
 // intersects the two K1 deep shafts and a short segment of the main bank;

@@ -1,15 +1,7 @@
-import {Color,Group,HemisphereLight,PerspectiveCamera,Scene,WebGLRenderer} from 'three'
+import {Group} from 'three'
 import {alignment} from '../bore/alignment.js'
-import {metroCamera} from '../camera.js'
-import type {MetroData,MetroDirection} from '../data.js'
-import {metroFleet} from '../fleet.js'
-import {buildItisPlatforms} from '../itakeskus/platform.js'
-import type {MetroStart} from '../journey.js'
+import type {MetroDirection} from '../data.js'
 import {Batch} from '../stations/frame.js'
-import type {JourneyInput} from '../../core/session.js'
-import {branchGame} from './game.js'
-import {groundMesh,type Surroundings} from './ground.js'
-import {room} from './room.js'
 
 type TrackDirection=Pick<MetroDirection,'id'|'points'|'stops'|'corridorSections'>
 type Eye={x:number;z:number}
@@ -86,32 +78,4 @@ export function branchTracks(directions:TrackDirection[],layer:Group,structures=
       }
     }
   }
-}
-
-export function localScene(data:MetroData&{surroundings?:Surroundings},canvas:HTMLCanvasElement){
-  const renderer=new WebGLRenderer({canvas,antialias:true})
-  const scene=new Scene(),layer=new Group(),camera=new PerspectiveCamera(66,1,.04,1800)
-  scene.background=new Color(0xb8d3e4)
-  scene.add(layer,new HemisphereLight(0xfffaf1,0x999ca5,2))
-  const {journey,layouts}=branchGame(data)
-  const fleet=metroFleet(journey,layer,'light',1),view=metroCamera(journey,camera,{fov:66})
-  const rooms=layouts.map(layout=>room(layout))
-  for(const r of rooms)layer.add(r.group)
-  buildItisPlatforms(layer,'light')
-  branchTracks(data.directions,layer)
-  if(data.surroundings)layer.add(groundMesh(data.surroundings))
-  function start(options:MetroStart){
-    journey.start(options)
-    view.reset()
-  }
-  function frame(dt=0,input:JourneyInput={}){
-    const speed=journey.train?.speed??0
-    journey.advance(dt,input)
-    for(const r of rooms)r.update()
-    const {own}=fleet.updateCars()
-    if(own)fleet.desk(own,view.view,dt,speed)
-    view.frame(canvas.width/canvas.height,own,dt,false)
-    renderer.render(scene,camera)
-  }
-  return {journey,layouts,start,frame,view,resize:(w:number,h:number)=>renderer.setSize(w,h,false)}
 }

@@ -174,7 +174,10 @@ function streetSample(tiles:ReadonlyMap<string,Tile>):StreetSample{
     const {id,blocked,y}=localSurface(tile,x,z)
     if(!Number.isFinite(y)||id===255||blocked&&!occupied(tile,x,z))return
     if(oldGrade===undefined)return y
-    if(Math.abs(y-oldGrade)>.35)return
+    // Newer cities bank Meritienaukio and the street to their planned levels.
+    // The street bank climbs from the plaza until it reaches the deck.
+    const planned=y>finnooLevels.B-.1&&y<(layer==='deck'?finnooLevels.A:finnooLevels.B)+.05
+    if(!planned&&Math.abs(y-oldGrade)>.35)return
     return layer==='deck'?finnooLevels.A:finnooLevels.B
   }
 }

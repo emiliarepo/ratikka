@@ -11,7 +11,7 @@ import {readReleasedEastService} from '../web/metro/data.js'
 import {MetroJourney} from '../web/metro/journey.js'
 import {metroService} from '../web/metro/service.js'
 import {releasedEast} from '../web/metro/east-access/release.js'
-import {createKulosaariNativeA,fitKulosaariPrivate,fitKulosaariShell,kuloTiles,kulosaariStudyRequested,kulosaariTerrainWouldCut} from '../web/metro/kulosaari/native-a.js'
+import {createKulosaariNativeA,fitKulosaariShell,kuloTiles,kulosaariTerrainWouldCut} from '../web/metro/kulosaari/native-a.js'
 import {doorway} from '../web/metro/kulosaari/native-underpass.js'
 import {lobbyWorld,plan} from '../web/metro/kulosaari/native-lobby.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
@@ -43,13 +43,6 @@ function load(city:string){
 const station='1000108',quality='high'
 const pose=(p:Point)=>({x:p[0],y:p[1],z:p[2],bearing:1.37,pitch:-.06})
 const pos=(p:ReturnType<typeof pose>):Point=>[p.x,p.y,p.z]
-test('Kulosaari private registry is not granted by a naked URL, remote host, no QA, absent authentic pair or wrong city',()=>{
-  assert.equal(kulosaariStudyRequested({hostname:'example.com',search:'?qa&kulosaari-native-a'}),false)
-  assert.equal(kulosaariStudyRequested({hostname:'127.0.0.1',search:'?kulosaari-native-a'}),false)
-  assert.equal(kulosaariStudyRequested({hostname:'127.0.0.1',search:'?qa'}),false)
-  assert.equal(kulosaariStudyRequested({hostname:'127.0.0.1',search:'?qa&kulosaari-native-a'}),true)
-  assert.equal(fitKulosaariPrivate(undefined,undefined,{hostname:'127.0.0.1',search:'?qa&kulosaari-native-a'}),undefined)
-})
 test('real CAD doorway volume cuts only the authenticated owner’s relevant bits',{skip:!archive},async()=>{
   assert.ok(archive)
   globalThis.crypto??=webcrypto as unknown as Crypto
@@ -206,7 +199,6 @@ test('ordinary CPU registry handoff from both existing pavements through the sam
   }finally{a.dispose();island.dispose()}
 })
 
-
 test('the four old railway skins open only at the real aperture; rail tops and nearby siblings stay exact',{skip:!archive},()=>{
   assert.ok(archive)
   const {metro}=load(archive),rail=gradePrototype(metro)
@@ -272,7 +264,6 @@ test('the four old railway skins open only at the real aperture; rail tops and n
   assert.deepEqual(railAboveSkirt(fixed),oldTops,'stock rail above the cut remains exact')
   console.log('Native rail underpass caster, old four skins removed only in real section',{positives,controls})
 })
-
 
 test('all eight actual timetabled Ride journeys cross the grade fit continuously, without changing service',{skip:!archive},()=>{
   assert.ok(archive)

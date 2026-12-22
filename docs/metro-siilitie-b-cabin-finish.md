@@ -64,8 +64,6 @@ Other browsers and a combined deploy remain unverified.
 ```sh
 npm run prepare
 SIILI_CITY=/path/to/exact/city node --test tests/metro-siilitie-b-cabin-finish.test.mjs \
-  tests/metro-siilitie-native-a.test.mjs tests/metro-siilitie-native-b.test.mjs \
+  tests/metro-siilitie-native-a.test.mjs \
   tests/metro-siili-lift.test.mjs
-python qa/metro_siilitie_b_finish_still.py http://127.0.0.1:PORT \
-  --previous-trace /path/to/the/passed/B-roundtrip.log --out /path/to/cab.png
 ```

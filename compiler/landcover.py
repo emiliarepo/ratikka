@@ -1,5 +1,7 @@
 """Recover planted OSM multipolygons and HSY land cover for unclassified ground."""
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +34,9 @@ HSY_CLASS = {
     'maanpeite_muu_paallystetty_pinta_2024': (PAVE, -2.9),
 }
 
+# Survey classes that describe planting and can hide bare rock beneath them.
+GREENERY = (GRASS, SHRUB, WOOD)
+
 # Representative canopy heights (metres) for HSY 2024 tree-height classes.
 HSY_CANOPY_HEIGHT = {
     'maanpeite_puusto_yli20m_2024': 22.0,
@@ -63,7 +68,7 @@ def hsy_cover(layer, props=None):
     return None
 
 
-def hsy_features(root=None):
+def hsy_features(root=None, pattern='*'):
     """Yield clipped local-coordinate HSY land-cover features from normalized GeoJSON."""
     if root is not None:
         folder = Path(root)
@@ -79,7 +84,7 @@ def hsy_features(root=None):
         manifest = read(manifest_path)
         for entry in manifest.get('files', ()):
             hashes[entry['path']] = entry['sha256']
-    for path in sorted(folder.glob('*.geojson')):
+    for path in sorted(folder.glob(f'{pattern}.geojson')):
         if path.name in hashes:
             with path.open('rb') as stream:
                 if hashlib.file_digest(stream, 'sha256').hexdigest() != hashes[path.name]:
@@ -223,27 +228,71 @@ def recover(city):
             yield kept
 
 
-def recover_hsy(city, root=None):
+def _fit_hsy(city, f, layers, surveyed):
+    kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
+    if kept is not None and kept.get('material') == PAVE and hasattr(city.land, 'at'):
+        cx, cz = kept.g.representative_point().coords[0]
+        h0 = city.land.at(cx, cz)
+        slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
+        if slope > 0.42:
+            kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
+    return kept
+
+
+def _fit_shared(n):
+    city, features, layers, surveyed = _shared
+    return _fit_hsy(city, features[n], layers, surveyed)
+
+
+def recover_hsy(city, root=None, workers=1):
+    """Workers fork, so they share the layers. The result order does not depend on them."""
+    global _shared
     features = sorted(hsy_features(root), key=lambda f: f.id)
     if not features:
         return
     layers = _cut_layers(city)
     surveyed = Layer(f for f in city.surfaces if f.get('priority', 0) > 0)
-    for f in features:
-        kept = _cut_feature(f, layers, city.land.sea, extra_cuts=surveyed)
+    if workers == 1:
+        fitted = (_fit_hsy(city, f, layers, surveyed) for f in features)
+        yield from (f for f in fitted if f is not None)
+        return
+    _shared = city, features, layers, surveyed
+    with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
+        yield from (f for f in pool.map(_fit_shared, range(len(features)), chunksize=200) if f is not None)
+    _shared = None
+
+
+def exposed_rock(city, root=None):
+    """Lift mapped open rock above the surveyed greenery that contains it.
+
+    Survey parcels call a whole wooded hill forest, bare cliffs included. HSY
+    maps the open rock inside them. Paving, tracks and buildings still win.
+    """
+    rocks = sorted((f for f in hsy_features(root, 'maanpeite_avokal*')
+                    if f.get('material') == ROCK), key=lambda f: f.id)
+    if not rocks:
+        return
+    layers = _cut_layers(city)
+    surveyed = [f for f in city.surfaces if f.get('priority', 0) > 0]
+    greens = Layer(f for f in surveyed if f.get('material') in GREENERY)
+    built = Layer(f for f in surveyed if f.get('material') not in GREENERY)
+    for f in rocks:
+        near = greens.near(f.g)
+        if not near:
+            continue
+        inside = area_only(f.g.intersection(sh.union_all([g.g for g in near])))
+        if inside.area < 1:
+            continue
+        priority = max(g.get('priority') for g in near) + .1
+        kept = _cut_feature(Feature(f'{f.id}/exposed', inside, {**f.p, 'priority': priority}),
+                            layers, city.land.sea, extra_cuts=built)
         if kept is not None:
-            if kept.get('material') == PAVE and hasattr(city.land, 'at'):
-                cx, cz = kept.g.representative_point().coords[0]
-                h0 = city.land.at(cx, cz)
-                slope = max(abs(city.land.at(cx + 2.0, cz) - h0), abs(city.land.at(cx, cz + 2.0) - h0)) / 2.0
-                if slope > 0.42:
-                    kept = Feature(kept.id, kept.g, {**kept.p, 'material': ROCK})
             yield kept
 
 
-def complete(city):
+def complete(city, workers=1):
     rel_additions = list(recover(city))
-    hsy_additions = list(recover_hsy(city))
+    hsy_additions = [*recover_hsy(city, workers=workers), *exposed_rock(city)]
     city.surfaces = Layer([*city.surfaces, *rel_additions, *hsy_additions])
     city.counts['landcover_relations'] = len(rel_additions)
     city.counts['landcover_hsy'] = len(hsy_additions)

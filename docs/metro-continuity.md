@@ -65,41 +65,11 @@ saves. Validate the final paired client and city asset before publishing.
   Test and label the two separately; a precise transfer to the former cannot
   qualify the latter. Use the existing four-bank layout, not the renovation
   render.
-- Stop off-centre on the main stairs and at a separate spot inside
-  Kompassitaso. Save from the game, fully reload and use the real Continue
-  button. Check level, lateral offset, bearing and pitch; then walk in both
-  directions. Repeat at a western station once converted, alongside an
-  eastern lift control, a historical platform save and an independent
-  Cab Practice save. A current walk save must be a validated station segment,
-  not just the same nearest platform. Earlier checkpoints must not be
-  overwritten if a segment can no longer be loaded.
-- `qa/metro_kompass_walk.py <local-app> --require-reload` guards the
-  old-access route at both points and deliberately fails if Continue restores
-  the last platform checkpoint. Adapt the fixture to the shared geometry
-  when it lands, not the game to pass a test of the legacy route.
+- Stop off-centre on the main stairs and at a separate spot inside Kompassitaso. Save from the game, fully reload and use the real Continue button. Check level, lateral offset, bearing and pitch; then walk in both directions. A current walk save must be a validated station segment, not just the same nearest platform. Earlier checkpoints must not be overwritten if a segment can no longer be loaded.
 
 ### Local platform-to-Kompassitaso integration
 
-The loopback-only browser fixture is available with `?qa&central-bank`.
-The actual platform and physical bank render in the same scene throughout
-a walk into Kompassitaso. The old platform stand-in is omitted for the
-fixture. The opening is cut in the station room material only, never on a
-train or by clearing the display depth. The hall and shaft are on the same
-contact mesh and the ordinary walker uses that mesh for ground and body
-checks. The portal and supporting ribs are a first photo-based fit, not
-final station artwork. Street approaches are not connected in this fixture.
-
-Run `qa/metro_central_bank_local.py <loopback-app> <capture-directory>` against
-a privately paired 16-station package. After seeding a position on the
-existing platform near the entrance, it sends ordinary keyboard input,
-walks both directions, turns back on the same bank, passes the reader line,
-walks across the hall, and checks that no separate render layer replaces
-the stairs. It checks the actual Continue action in the middle of the
-stairs and again in the hall. The checkpoint carries a topology revision,
-is rejected if the proof geometry is not active, and verifies the stored
-pose against the loaded floor before use. Do not copy the QA switch or the
-provisional hall to another station. This check is not a full Asema-aukio
-street-to-platform acceptance test.
+The actual platform and physical bank render in the same scene throughout a walk into Kompassitaso. The opening is cut in the station room material only, never on a train or by clearing the display depth. The hall and shaft are on the same contact mesh and the ordinary walker uses that mesh for ground and body checks. The portal and supporting ribs are a first photo-based fit, not final station artwork.
 
 ### Square-side landing in the same scene
 
@@ -128,30 +98,11 @@ journey start, which constructs fresh tram separation state rather than
 resuming the suspended one. Merely making those groups visible would
 show stale actors unless they also advance under the right clock.
 
-`qa/metro_kompass_walk.py <loopback-app> --surface-witness` records those
-render flags at a legacy Central exit and whether the same separation
-state survives. It is a diagnostic, not a passing street-world test.
-Once the real Asema-aukio route qualifies on foot, replay a single
-tram → walk → Metro → walk → tram journey without visiting the menu.
-At a place with a genuine line of sight to Kaivokatu, use the same
-scheduled surface tram as a witness on both sides of the doorway.
-Check its visible movement against the live timetable and check that
-the player's parked tram survives if the journey supports a parked
-tram. Do not bend the station layout to make an otherwise blocked
-street view, or require all distant surface actors to render underground.
+Once the real Asema-aukio route qualifies on foot, replay a single tram → walk → Metro → walk → tram journey without visiting the menu. At a place with a genuine line of sight to Kaivokatu, use the same scheduled surface tram as a witness on both sides of the doorway. Check its visible movement against the live timetable and check that the player's parked tram survives if the journey supports a parked tram. Do not bend the station layout to make an otherwise blocked street view, or require all distant surface actors to render underground.
 
 ### Central A’s actual street pilot (loopback only)
 
-The `?qa&central-street` pilot uses Central A from the ordinary Explore
-planner, not the Metro menu or a Skip. It registers one physical bronze
-pavilion and its open middle leaves, the original-world pavement, the
-upper escalators and stone stair, the gallery, and both lower banks.
-The old opaque packed A pavilion is replaced, not the adjacent station
-building. Cuts are bounded to the authored void; no screen-wide depth
-clear or near-plane jump is used at the doorway. Support for the city
-walker only extends across the real threshold overlap, and the adjacent
-glass is physical. The ordinary surface scene, lens, session and vehicle
-queues render across that threshold.
+Central A is one physical bronze pavilion and its open middle leaves, the original-world pavement, the upper escalators and stone stair, the gallery, and both lower banks. The old opaque packed A pavilion is replaced, not the adjacent station building. Cuts are bounded to the authored void; no screen-wide depth clear or near-plane jump is used at the doorway. Support for the city walker only extends across the real threshold overlap, and the adjacent glass is physical. The ordinary surface scene, lens, session and vehicle queues render across that threshold.
 
 The first complete route exposed an upper gallery slab blocking the first
 downhill tread. The private mesh was corrected. Cross-checking the
@@ -179,19 +130,6 @@ adds the documented storefronts, floor tiling and stone cladding without
 participating in floor or body contact. The as-built geometry and current
 finishes remain approximate.
 
-Use the reviewed local app and city bundle and run:
-
-```sh
-python qa/metro_street_threshold.py <loopback-app> --preview \
-  --require-depth --require-state --waypoints qa/central-a-waypoints.json
-python qa/metro_street_threshold.py <loopback-app> --preview --kaivotalo \
-  --door n2261292458 --approach qa/central-b-approach.json \
-  --waypoints qa/central-b-waypoints.json --require-depth --require-state
-python qa/metro_street_panel_local.py <loopback-app>
-python qa/metro_street_parked_local.py <loopback-app>
-python qa/metro_street_resume_local.py <loopback-app>
-```
-
 ### O: the actual Kaivokatu tram island
 
 O uses the city’s real tram-island apron, separate from the HSL/OSM
@@ -213,12 +151,6 @@ saved positions and camera angles on A and O's physical upper stairs.
 The tram witness is not a claim about actors at locations with no view
 of the street, or about persisting the live surface actors across a
 reload. Other O–Forum links are not open in this pilot.
-
-```sh
-python qa/metro_street_threshold.py <loopback-app> --preview --tram-island \
-  --door n1003278927 --require-depth --require-state --require-tram --width 1320 \
-  --waypoints qa/central-o-waypoints.json
-```
 
 ### Adding a public door
 
@@ -254,15 +186,6 @@ regressions also walked Koivusaari's 22 milestones (−30 m platform and
 back) and Central O's 31 milestones (−22 m and back), with the same
 moving scheduled tram witness at O. A mixed-station save/pose is refused
 rather than treated as a legacy platform spawn.
-
-```sh
-python qa/metro_shared_station_scope.py <loopback-app>
-python qa/metro_koivusaari_public.py <loopback-app> --joint
-python qa/metro_street_threshold.py <loopback-app> --preview --tram-island --joint \
-  --door n1003278927 --require-depth --require-state --require-tram --width 1320 \
-  --waypoints qa/central-o-waypoints.json
-python qa/metro_street_parked_local.py <loopback-app> --joint
-```
 
 The registry matches the archived 38 packed thresholds against a much
 larger public-door inventory. This test series does not qualify every

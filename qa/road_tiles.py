@@ -8,6 +8,7 @@ every other tile from STAGE.
 import argparse
 from base64 import b64decode
 from collections import Counter, defaultdict
+from fnmatch import fnmatch
 import gzip
 import json
 import math
@@ -24,6 +25,7 @@ from scipy.ndimage import map_coordinates
 
 from compiler import ajotie, geo, landcover, layout, outer_streets, path_gaps, roads, suojatie
 from compiler.bake import filter_paved_plants
+from compiler.corridor import Corridor, entrances
 from compiler.edges import compile_edges
 from compiler.geo import T, Feature, Layer, compact
 from compiler.objects import encode
@@ -122,7 +124,8 @@ def load(stage, windows, cache):
     city.crossings = Layer(Feature(c['way'], sh.Polygon(c['outline']).buffer(0), c) for c in paths['crossings'])
     city.road_details = found['details']
     landcover.relations = lambda: found['relations']
-    landcover.hsy_features = lambda root=None: found['cover']
+    landcover.hsy_features = lambda root=None, pattern='*': [
+        f for f in found['cover'] if fnmatch(f.id, f'*{pattern}*')]
     return city
 
 
@@ -141,6 +144,8 @@ def surfaces(city):
     landcover.complete(city)
     path_gaps.complete(city)
     outer_streets.enrich(city)
+    city.corridor = Corridor(city, entrances())
+    city.surfaces = Layer([*city.surfaces, *city.corridor.forecourts()])
 
 
 class Lazy(dict):

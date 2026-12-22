@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {localSurface,type Tile} from '../core/spatial.js'
+import {rockAt} from '../rock/field.js'
 import type {Season} from './atlas.js'
 
 const TUFT=6,CELL=12,REACH=46,DENSITY=120
@@ -130,7 +131,7 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     for(let j=0;j<total;j++){
       const px=x+random()*CELL,pz=z+random()*CELL,chance=random(),pick=random()
       const at=localSurface(tile,px,pz),type=growth[at.id]
-      if(!type||chance>type[1]||at.blocked)continue
+      if(!type||chance>type[1]||at.blocked||rockAt(tile,px,pz)>.35)continue
       // Keep off kerbs, where the drawn edge is smoother than these samples.
       if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
          !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue

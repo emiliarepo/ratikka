@@ -4,6 +4,11 @@ Run .venv/bin/python -m qa.immersion STAGE --out DIR [--web WEB] [names...].
 Point --web at an older build to get matching before images. Scenes cover the
 cab, saloon, streets, shore, parks and weather. Frames advance at --hz steps.
 
+Add your own camera with --view name=x,y,z,toX,toY,toZ[@hour[,weather[,season]]]
+in local metres. A first height below 2 is the eye height above the pavement.
+Use --phone for a portrait touch page on the Light setting. Join two folders
+with qa/pair_sheet.py.
+
 Add --against OLD to time both builds instead, in the order old, new, new, old.
 Timing uses a Retina page, so High draws about 3.7 megapixels.
 
@@ -155,6 +160,17 @@ DRIVES = [('12-0', 700, 'cab', 13, 'clear', 'summer'), ('12-1', 7000, 'cab', 13,
           ('12-0', 700, 'cab', 23, 'rain', 'autumn'), ('12-1', 1400, 'chase', 12, 'snow', 'winter')]
 
 
+def custom(text):
+    """Parse one --view. Night is easier to judge in autumn, so name the season."""
+    name, _, rest = text.partition('=')
+    place, _, sky = rest.partition('@')
+    points = [float(n) for n in place.split(',')]
+    if not name or len(points) != 6:
+        raise argparse.ArgumentTypeError('Expected name=x,y,z,toX,toY,toZ[@hour[,weather[,season]]]')
+    hour, *rest = sky.split(',') if sky else ['13']
+    return name, fly(points[:3], points[3:], 62, float(hour), *rest)
+
+
 def motion(args, errors):
     for label, web in (('old', args.against), ('new', args.web)):
         if not web:
@@ -166,8 +182,10 @@ def motion(args, errors):
                     print(label, *drive, hz, page.evaluate(MOTION, [*drive, hz, args.quality]), flush=True)
 
 
-def open_game(browser, url, errors, width, scale=1):
-    page = browser.new_page(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale)
+def open_game(browser, url, errors, width, scale=1, phone=False):
+    shape = (dict(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True)
+             if phone else dict(viewport=dict(width=width, height=round(width*5/8)), device_scale_factor=scale))
+    page = browser.new_page(**shape)
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
@@ -200,6 +218,8 @@ def main():
     parser.add_argument('--seconds', type=float, default=.5)
     parser.add_argument('--width', type=int, default=1440)
     parser.add_argument('--motion', action='store_true')
+    parser.add_argument('--view', action='append', default=[], type=custom)
+    parser.add_argument('--phone', action='store_true', help='Portrait touch page at quality 0')
     parser.add_argument('--against', type=Path, help='Older built web directory to time against')
     args = parser.parse_args()
     if args.against or args.motion:
@@ -208,11 +228,14 @@ def main():
         assert not errors, errors[:5]
         return
     args.out.mkdir(parents=True, exist_ok=True)
+    scenes = SCENES | dict(args.view)
+    names = [*args.names, *dict(args.view)] or SCENES
+    quality = 0 if args.phone else args.quality
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
-        page = open_game(browser, url, errors, args.width)
-        for name in args.names or SCENES:
-            data = page.evaluate(TAKE, [SCENES[name], args.quality, args.hz, args.seconds])
+        page = open_game(browser, url, errors, args.width, phone=args.phone)
+        for name in names:
+            data = page.evaluate(TAKE, [scenes[name], quality, args.hz, args.seconds])
             (args.out/f'{name}.png').write_bytes(base64.b64decode(data.pop('pixels')))
             print(name, json.dumps(data), flush=True)
     assert not errors, errors[:5]

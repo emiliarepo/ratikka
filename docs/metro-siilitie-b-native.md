@@ -1,11 +1,5 @@
 # Siilitie B: lower lift and the original upper hall
 
-This is a **private, exact-pack, route-owned pilot**. Only explicitly requested
-loopback `?qa&siilitie-b-same-world` on city `94502ad0` can start it.
-The existing signed A stair-bank pilot is separate. Normal builds do not
-open this test route. No migration, packaging change, or production
-receipt is asserted.
-
 ## What exists at the station
 
 - [Current HSL map, February 2026](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/metroasemat/siilitie_865x1180_02_2026.pdf)
@@ -114,7 +108,5 @@ in the view) remain untouched. No wider deployment or release receipt.
 
 ```sh
 npm run prepare # compile and vendor Three.js for the loopback browser
-SIILI_CITY=/path/to/exact/city node --test tests/metro-siilitie-native-b.test.mjs \
-  tests/metro-siilitie-native-a.test.mjs tests/metro-siili-lift.test.mjs
-python qa/metro_siilitie_b_native.py http://127.0.0.1:PORT
+SIILI_CITY=/path/to/exact/city node --test tests/metro-siilitie-native-a.test.mjs tests/metro-siili-lift.test.mjs
 ```

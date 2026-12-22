@@ -1,6 +1,7 @@
 // Closed-sided boxes standing on a roof: lift machine rooms and chimneys.
 // Coordinates are tile-local centimetres.
 import type {Cap} from './pitched.js'
+import type {Frame} from './outline.js'
 
 type Tri=Int16Array|Int32Array
 interface Stand {
@@ -21,12 +22,12 @@ export function onCap(tri:Tri,cap:Cap,x:number,z:number){
   })
 }
 
-export function stand(tri:Tri,cap:Cap,items:readonly Stand[]){
+export function stand(tri:Tri,cap:Cap,items:readonly Stand[],body:Frame=cap){
   const out:number[]=[]
   for(const {u,v,length,width,low,high} of items){
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
-      const s=cap.u+u+a*length/2,t=cap.v+v+b*width/2
-      return [Math.round(s*cap.dx-t*cap.dz),Math.round(s*cap.dz+t*cap.dx)]
+      const s=body.u+u+a*length/2,t=body.v+v+b*width/2
+      return [Math.round(s*body.dx-t*body.dz),Math.round(s*body.dz+t*body.dx)]
     })
     if(!corners.every(([x,z])=>onCap(tri,cap,x,z)))continue
     corners.forEach(([x,z],i)=>{

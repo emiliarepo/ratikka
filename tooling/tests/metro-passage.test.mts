@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import { readMetro } from '../web/metro/data.js'
 import { accessPoints } from '../web/metro/entrances/index.js'
-import { passage } from '../web/metro/passage/index.js'
+import { passage } from '../web/metro/passage/layout.js'
 import { platformFor, stationFrame } from '../web/metro/stations/frame.js'
 
 type Location = {x:number; z:number}
