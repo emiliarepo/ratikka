@@ -18,7 +18,9 @@ function saloon(stock:MetroStock){
     const b=stock==='M100'&&inner?centres[2]+9.57:limit
     return sign>0?[a,b]:[-b,-a]
   }
-  const floor=aisleGround(p=>stock==='M300'?[-limit,limit]:bounds(p.z),z=>vestibule(z)?[-1.14,1.14]:[-.26,.26])
+  const reach=(z:number):[number,number]=>stock==='M300'?[-limit,limit]:bounds(z)
+  const aisle=(z:number):[number,number]=>vestibule(z)?[-1.14,1.14]:[-.26,.26]
+  const floor=aisleGround(p=>reach(p.z),aisle)
   function valid(v:unknown):v is Rider{
     if(!v||typeof v!=='object')return false
     const p=v as Partial<Rider>
@@ -60,7 +62,7 @@ function saloon(stock:MetroStock){
     return crossing(p,path,driving?seat.eye:nativeWalkEyeHeight)
   }
 
-  return {floor,valid,connectedToCab,atDrivingEnd,besideDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
+  return {floor,reach,aisle,valid,connectedToCab,atDrivingEnd,besideDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
 }
 const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}

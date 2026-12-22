@@ -15,7 +15,7 @@ export interface Lighting {
 
 // Ask about the upper surface independently of the player's level. The normal
 // walking query deliberately selects the street below Junatie at a fresh spawn.
-function covered(ground:Roofs,x:number,y:number,z:number){
+export function roofAt(ground:Roofs,x:number,y:number,z:number){
   const above=y+.8
   if((ground.levels.secondary(x,z)?.y??y)>above)return 1
   if((ground.levels.at(x,z)?.y??y)>above)return 1
@@ -44,9 +44,9 @@ export function createLighting(ground:Roofs,settings:Settings,supported:boolean)
     const cut=!active||distance>12**2
     if(cut||distance>.25**2){
       const {x,y,z}=eye
-      let total=covered(ground,x,y,z)*4
+      let total=roofAt(ground,x,y,z)*4
       for(const d of [-3,-1.5,1.5,3]){
-        total+=covered(ground,x+d,y,z)+covered(ground,x,y,z+d)
+        total+=roofAt(ground,x+d,y,z)+roofAt(ground,x,y,z+d)
       }
       roof=total/12
       last.copy(eye)
