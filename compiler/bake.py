@@ -314,6 +314,7 @@ def build(limit=None):
     blocks.walls=building_walls(blocks,city)
     from .facades import supplement
     city.counts['retriangulatedWallFaces']=supplement(blocks.by_tile,blocks.skyline)
+    blocks.simplify_skyline()
     kansi.index_walls(blocks.walls,city)
     metrosilta.index_walls(blocks.walls,city)
     if SOUTH:

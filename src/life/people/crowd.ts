@@ -91,13 +91,13 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     return slot
   }
   function draw(person:StreetPerson,time:number,season:string,distance:number,eye?:Position|null){
-    const {id,x,y,z,pose,officer,robe,wears,tall,dress}=person
+    const {id,x,y,z,pose,officer,robe,wears,tall,dress,stage}=person
     if(eye&&!moved&&last&&Math.hypot(eye.x-last.x,eye.z-last.z)>40)moved=true
     if(eye)last={x:eye.x,y:eye.y,z:eye.z}
     const cycling=pose==='cycle',sitting=pose==='sit'
     const away=eye?(x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2:eye===null?0:100
     const suit=costumesEnabled()&&!robe&&!wears&&!cycling
-    const key=season+(officer?'o':'')+(robe?'r':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.kind}`:'')+(sitting?' s':'')
+    const key=season+(officer?'o':'')+(robe?'r':'')+(cycling?'c':'')+(wears??'')+(suit?'f':'')+(stage??'')+(tall?`t${tall.toFixed(3)}`:'')+(dress?`${dress.top},${dress.bottom},${dress.scarf},${dress.cap},${dress.second},${dress.paint},${dress.kind}`:'')+(sitting?' s':'')
     let body=bodies.get(id)
     const slot=glide?.slot??-1
     if(body&&body.seen>=round-1)known++
@@ -114,8 +114,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     }})
   }
   function start(id:number,key:string,person:StreetPerson,time:number,season:string,distance:number,level:Detail,suited:boolean){
-    const {officer,robe,wears,pose,tall,dress}=person
-    const look=lookOf(id,season,{officer,robe,cycling:pose==='cycle',wears,tall,dress,...(suited?{suit:suitOf(id)}:{})})
+    const {officer,robe,wears,pose,tall,dress,stage}=person
+    const look=lookOf(id,season,{officer,robe,cycling:pose==='cycle',wears,tall,dress,stage,...(suited?{suit:suitOf(id)}:{})})
     // Nobody leans back on a backpack.
     if(pose==='sit')look.bag='none'
     if(wears==='headphones'&&look.hat!=='headscarf')look.hat='none'
@@ -135,6 +135,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     if(at.phone)phone()(at.phone)
     if(wears==='cap')(worn.cap??=part(6,kit=>studentCap(kit,.165)))(at.head)
     if(wears==='headphones')(worn.phones??=part(2,headphones))(at.head,undefined,0,0,0,0,0,0,size,size,size)
+    person.worn?.(at.head,size)
     if(singing){
       const [,my,mz]=mouthOf(look)
       ;(worn.mouth??=part(4,({ball})=>ball(0x5a2320,0,0,0,1,1,1)))(at.head,undefined,0,my*size,mz*size,0,0,0,.017*size,(.004+singing*.3)*size,.006*size)

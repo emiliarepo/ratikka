@@ -37,14 +37,6 @@ export function kamppiActor(a:Anchor,role:typeof choices[number],time:number){
 }
 
 export function kamppiProps(part:Part){
-  const phones=part(3,({ball,box})=>{
-    box(0x202838,0,.276,0,.255,.033,.05)
-    for(const s of sides){
-      box(0x202838,.127*s,.2,0,.03,.17,.05)
-      ball(0x202838,.131*s,.1,0,.05,.097,.083)
-      ball(0x46ffe5,.16*s,.1,0,.033,.073,.064)
-    }
-  })
   const shopping=part(1,({box,rod})=>{
     box(0xfb3881,0,-.31,0,.32,.35,.17)
     box(0xffcc37,0,-.33,0,.325,.075,.175)
@@ -65,7 +57,7 @@ export function kamppiProps(part:Part){
     ball(0xffffff,0,1.08,0,.245,.31,.23)
     ball(0xffffff,-.085,1.21,-.19,.052,.082,.021)
   },'paint')
-  return {phones,shopping,foil,dial}
+  return {shopping,foil,dial}
 }
 
 export function danceBeat(i:number,t:number){
