@@ -192,7 +192,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     // Hakamäentie and Ilmalanrinne open northwest, tracks 3–4 southeast.
     lifts.push({id:'4609883451',center:[p.x,p.z],direction:[-p.tx,-p.tz],levels:[top,bottom],
       destinations:['Hakamäentie','Ilmalanrinne'],sameSide:true,
-      intermediate:{y:island,label:'Raiteet 3–4'}})
+      intermediate:{y:island,names:['Hakamäentie','Ilmalanrinne','tracks 3–4']}})
     for(const side of [-1,1]){
       m.axis(p,side*1.12,28.87,0,.2,17.92,2.77,steel)
       for(let y=21;y<37;y+=2)m.axis(p,side*1.24,y,0,.09,.08,2.77,white)

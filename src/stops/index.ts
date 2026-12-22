@@ -2,6 +2,7 @@ import {
   Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
   MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
+import {drawnPicture} from '../view/drawn.js'
 import {stopPostInset} from '../core/spatial.js'
 import type {Point} from '../core/route.js'
 
@@ -262,17 +263,7 @@ function build(width:number,shelter:Shelter,side:number):Parts {
 }
 
 const rail=0x1e433f, blue='#0075bc', ink='#102f47', white='#ffffff'
-function canvas(w:number,h:number,scale:number) {
-  const c=document.createElement('canvas')
-  c.width=w*scale
-  c.height=h*scale
-  const context=c.getContext('2d')
-  if(!context)throw new Error('Stop display requires a 2D canvas context')
-  const ctx=context
-  ctx.scale(scale,scale)
-  const map=new CanvasTexture(c)
-  map.colorSpace=SRGBColorSpace
-  map.anisotropy=4
+function pen(ctx:CanvasRenderingContext2D) {
   function rect(x:number,y:number,width:number,height:number,color:string|CanvasGradient) {
     ctx.fillStyle=color
     ctx.fillRect(x,y,width,height)
@@ -283,11 +274,28 @@ function canvas(w:number,h:number,scale:number) {
     ctx.fillStyle=color
     ctx.fillText(String(value),x,y,max)
   }
-  return {map,ctx,rect,text}
+  return {ctx,rect,text}
+}
+function legible(map:CanvasTexture) {
+  map.colorSpace=SRGBColorSpace
+  map.anisotropy=4
+  return map
 }
 
-function signs(name:string,nameSV:string,code:string,platform:Caption,rows:readonly SignRow[],zone:string,scale:number) {
-  const {map,ctx,rect,text}=canvas(2048,1024,scale)
+// Departures change, so the display keeps its canvas.
+function displayPanel(w:number,h:number,scale:number) {
+  const c=document.createElement('canvas')
+  c.width=w*scale
+  c.height=h*scale
+  const context=c.getContext('2d')
+  if(!context)throw new Error('Stop display requires a 2D canvas context')
+  context.scale(scale,scale)
+  return {map:legible(new CanvasTexture(c)),...pen(context)}
+}
+
+function drawSigns(context:CanvasRenderingContext2D,name:string,nameSV:string,code:string,platform:Caption,rows:readonly SignRow[],zone:string,scale:number) {
+  context.scale(scale,scale)
+  const {ctx,rect,text}=pen(context)
   const black='#191b22'
   rect(0,0,2048,1024,white)
   rect(0,0,768,352,'#ffbe13')
@@ -359,7 +367,7 @@ function signs(name:string,nameSV:string,code:string,platform:Caption,rows:reado
       text(destinationSV,840,y+.84*step,.34*step,ink,1176,'left',400)
     })
     ctx.restore()
-    return map
+    return
   }
   // An illustrative printed schedule, independent of the live feed.
   const [{lines,destination,destinationSV}]=rows
@@ -378,7 +386,6 @@ function signs(name:string,nameSV:string,code:string,platform:Caption,rows:reado
     }
   }
   ctx.restore()
-  return map
 }
 
 const translations:Record<string,string>={Laajasalo:'Degerö',Yliskylä:'Uppby',Rautatientori:'Järnvägstorget',
@@ -401,9 +408,10 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const group=new Group()
   group.name='Pysäkki '+code+' '+name
   if(side<0) group.rotation.y=Math.PI
-  const display=canvas(1024,576,scale)
+  const display=displayPanel(1024,576,scale)
   const printedBody=new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5})
-  const signMap=signs(name,nameSV,code,platform,rows??[{lines:[String(line)],destination,destinationSV}],zone,scale)
+  const printed=rows??[{lines:[String(line)],destination,destinationSV}]
+  const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
   const ledDisplay=new MeshBasicMaterial({map:display.map,toneMapped:false})
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
@@ -508,15 +516,12 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
     disposed=true
     group.clear()
     for(const [,mat,texture] of materials) {
-      if(texture){
-        const surface=texture.image
-        texture.dispose()
-        // Relinquish this stop's canvas backing stores now. WebKit may
-        // otherwise keep them until long after a GPU texture was deleted.
-        surface.width=surface.height=0
-      }
+      texture?.dispose()
       mat.dispose()
     }
+    // Relinquish the canvas now. WebKit may otherwise keep it until long after
+    // the texture was deleted.
+    display.ctx.canvas.width=display.ctx.canvas.height=0
     if(--parts.refs===0) {
       for(const [id] of materials) parts[id]?.dispose()
       stock.delete(key)
