@@ -1,5 +1,5 @@
 import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
-import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isWork,type Stock,type WorkStock} from '../vehicles/stock.js'
+import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,trainLength,trains,trainStock} from '../vehicles/train-type.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
@@ -69,7 +69,7 @@ interface ParkedEntry extends CabState {
   number:number
   run:{start:number}
 }
-export type SessionTraffic=(ParkedEntry | (TrafficEntry & {parked?:false})) & {stock?:Stock|WorkStock}
+export type SessionTraffic=(ParkedEntry | (TrafficEntry & {parked?:false})) & {stock?:Stock|SceneryStock}
 interface Assignment {uid:string,offset:number}
 // The title camera supplies just the moving car, without a service or cab.
 export interface Train extends Partial<CabState & Sample> {
@@ -428,7 +428,7 @@ export class Session{
           if(turnbackOccupied(this.table,entry,cab)||turnbackOccupied(this.table,cab,entry)||
             sameBerth(this.routes,entry,cab))return true
           const at=entry.key===key?entry.s:this.table.sharing?.map(entry.key,key,entry.s)
-          if(at!=null&&Math.abs(at-this.train.s)<spacingTo(this.routes,cab,entry))return true
+          if(at!=null&&Math.abs(at-this.train.s)<spacingTo(this.routes,cab,entry,at<this.train.s?-1:1))return true
           return entry.stop===0&&route.last-this.train.s<6.5&&
             (entry.key===next||!!this.table.sharedTurns?.get(key)?.has(entry.key))
         })
@@ -540,7 +540,7 @@ export class Session{
     return Object.assign(state,{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
-  private scheduledVehicle(t:TrafficEntry):{stock:Stock|WorkStock,number:number}|undefined{
+  private scheduledVehicle(t:TrafficEntry):{stock:Stock|SceneryStock,number:number}|undefined{
     if(t.run.work)return {stock:t.run.work.stock,number:numberFor(t)}
     // The rider's actual stock can differ from the chart's default fleet.
     // Road reservations and timetable separation must use the same body.
@@ -550,6 +550,7 @@ export class Session{
     // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
     const line=this.routes[t.key].line
+    if(this.routes[t.key].far)return {stock:'kauko',number:numberFor(t)}
     const {vehicle,line:letter}=this.routes[t.key]
     if(vehicle==='sm5'){
       const type=trainStock(letter)
@@ -653,7 +654,7 @@ export class Session{
     if(!p)return null
     let best:SessionTraffic|null=null,near=Infinity
     for(const entry of this.traffic){
-      if(isWork(entry.stock)||!openAtRest(entry))continue
+      if(isScenery(entry.stock)||!openAtRest(entry))continue
       const route=this.routes[entry.key]
       if(route.passing)continue
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
@@ -709,7 +710,7 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
+    if(!entry||!this.walker||!this.walking||isScenery(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
     if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const portal=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false
@@ -853,7 +854,7 @@ export class Session{
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
-            (car,other)=>spacingTo(this.routes,car,other))
+            (car,other,dir)=>spacingTo(this.routes,car,other,dir))
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)
@@ -875,10 +876,10 @@ export class Session{
       const side=sideOf(this.train)
       if(this.rider.x*side>=.99&&this.velocity.x*side>.05&&this.interior.beside(this.rider,side))this.alight(true)
     }else if(this.walking&&this.walker&&previous){
-      if(this.pace>.05&&!this.aside.active)for(const t of this.traffic)if(!isWork(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
+      if(this.pace>.05&&!this.aside.active)for(const t of this.traffic)if(!isScenery(t.stock))interior(t.stock).guardBody(this.routes[t.key],t,this.walker,previous)
       this.stepAside(this.walker,previous,dt)
       const entry=this.pace>.05&&!this.aside.active?this.boardable():null
-      if(entry&&!entry.parked&&!isWork(entry.stock)){
+      if(entry&&!entry.parked&&!isScenery(entry.stock)){
         const room=interior(entry.stock),door=room.entrance(this.routes[entry.key],entry,this.walker)
         if(door&&room.walkingIn(door,this.velocity))this.board(entry)
       }
