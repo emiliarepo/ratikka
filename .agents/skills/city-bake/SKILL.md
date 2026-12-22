@@ -21,6 +21,7 @@ Prove a compiler change on a handful of tiles before a full bake. Set `RATIKKA_O
 ## 3. Compare
 
 - Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
+- Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
 - Compare file count, total size and the largest tiles. A bigger city slows phones.
 - Take [matching pictures](../visual-check/SKILL.md) of the places you meant to fix, every Metro entrance, line 12 both ways and a few untouched streets.
 
