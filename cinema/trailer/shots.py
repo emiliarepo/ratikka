@@ -106,7 +106,7 @@ TOUR = [
 # Bars 17-22. One ring or one trade a beat, two a beat in the last two bars.
 BUILD = [
     shot('build', 24, '2-0', 790, 9, 14, 50, effect='build', warm=1,
-         effectArgs=dict(centre=[300, 100], wide=70, landmarksFall=-260,
+         effectArgs=dict(centre=[300, 100], wide=70, landmarksFall=260,
                          terrain=rings(0, [160, 420, 900, 6000]), rails=rings(4, [500, 6000]), bridges=rings(5, [6000]),
                          buildings=rings(6, [130, 210, 300, 420, 640, 6000]), landmarks=rings(12, [900, 6000]),
                          trees=rings(14, [500, 6000]), stops=rings(16, [6000], .3), wires=rings(16.5, [600, 6000]),
