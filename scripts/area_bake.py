@@ -129,6 +129,7 @@ def upper_level(city):
     from compiler.geo import Layer
     ways, room = city.ways.by_id, geo.BOUND.buffer(-90)
     east = all(row[1] in ways and room.contains(ways[row[1]].g) for row in kansi.SPANS)
+    city.kansi_blocks = []  # The other models add their railings here, even without the eastern part.
     if east:
         kansi.prepare(city)
     routes = {r.key: r for r in city.routes}
