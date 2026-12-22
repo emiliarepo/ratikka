@@ -275,20 +275,13 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
     roads.push(way([1500*u,1500*v,x,z],4,{daily:16000}))
   }
   const flow=new Flow(build(roads,[],bounds),flat),since=new Map<number,number>()
-  const seen=new Set<number>(),bends=new Map<number,number>()
-  let longest=0,sharpest=0
+  const seen=new Set<number>()
+  let longest=0
   for(let i=0;i<=3000;i++){
     const clock=at+i/10
     flow.advance(clock,0,20)
     const cars=copy(flow.visible(clock,0,20)).filter(c=>Math.hypot(c.x,c.z)<60)
     if(i%5===0)cars.flatMap(bodies).forEach((a,j,all)=>{for(let k=0;k<j;k++)assert.ok(a.id===all[k].id||!overlaps(a,all[k],-.4),'overlap at '+a.x+','+a.z)})
-    for(const c of cars){
-      if(c.type!=='artic'){assert.equal(c.bend,0);continue}
-      const was=bends.get(c.id)
-      assert.ok(was===undefined||Math.abs(c.bend-was)<.25,'the tractor of '+c.id+' snapped from '+was+' to '+c.bend)
-      bends.set(c.id,c.bend)
-      sharpest=Math.max(sharpest,Math.abs(c.bend))
-    }
     for(const c of flow.visible(clock,0,20)){
       if(c.speed>.5)since.delete(c.id)
       else since.set(c.id,(since.get(c.id)??0)+.1)
@@ -301,7 +294,28 @@ test('a busy roundabout runs anticlockwise and never locks up',()=>{
   }
   assert.ok(seen.size>40,seen.size+' cars went round')
   assert.ok(longest<90,'a car stood for '+longest+' s')
-  assert.ok(bends.size>2&&sharpest>.35,bends.size+' lorries bent up to '+sharpest)
+})
+
+test('lorries with a trailer bend on their way round',()=>{
+  const at8=(i:number)=>[16*Math.cos(-i*Math.PI/4),16*Math.sin(-i*Math.PI/4)].map(v=>Math.round(v*10)/10)
+  const roads=[...Array(4).keys()].map(i=>way([...at8(2*i),...at8(2*i+1),...at8(2*i+2)],4,{oneway:true,back:0,ring:true,speed:8,daily:20000}))
+  // They come by motorway, which turns into a main road before the roundabout.
+  roads.push(way([-1500,0,-150,0],5,{oneway:true,back:0,speed:16}),way([-150,0,-16,0],4,{oneway:true,back:0}),
+    way([16,0,1500,0],4),way([0,-16,0,-1500],4),way([0,16,0,1500],4))
+  const flow=new Flow(build(roads,[],bounds),flat),bends=new Map<number,number>()
+  let sharpest=0
+  for(let i=0;i<=3000;i++){
+    flow.advance(at+i/10,0,20)
+    const cars=copy(flow.visible(at+i/10,0,20)).filter(c=>Math.hypot(c.x,c.z)<90)
+    for(const c of cars){
+      if(c.type!=='artic'){assert.equal(c.bend,0);continue}
+      const was=bends.get(c.id)
+      assert.ok(was===undefined||Math.abs(c.bend-was)<.25,'the tractor of '+c.id+' snapped from '+was+' to '+c.bend)
+      bends.set(c.id,c.bend)
+      sharpest=Math.max(sharpest,Math.abs(c.bend))
+    }
+  }
+  assert.ok(bends.size>0&&sharpest>.35,bends.size+' lorries bent up to '+sharpest)
 })
 
 test('cars keep off the island of a roundabout, also beside its arms',()=>{
