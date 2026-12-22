@@ -35,17 +35,26 @@ const STREET:readonly (readonly Spot[])[]=[
 ]
 const KIOSK={u:24.2,v:-104.05},PLACES=6
 /** People each second at the busiest hour, and how many a train of the timetable brings up. */
-const THROUGH=.5,KIOSKS=.062,ARRIVING=12,MOST=110
+const THROUGH=.62,KIOSKS=.062,ARRIVING=12,MOST=130
 const random=(id:number)=>seed(id)/4294967296
-/** Places on the four long benches, facing out to either side. */
-const SEATS=[10,38].flatMap(u=>[-82,-101].flatMap(v=>[-1,1].flatMap(face=>[-1.75,-.6,.6,1.75].map(d=>({u:u+d,v:v+face*.12,face})))))
-
+interface Place extends Spot {yaw:number;sits?:boolean}
+/** People who stay: on the four long benches, at the shop windows, and in twos where they have met. */
+const PLACES_TO_STAY:Place[]=[
+  ...[10,38].flatMap(u=>[-82,-101].flatMap(v=>[1,-1].flatMap(face=>[-1.75,-.6,.6,1.75].map(d=>
+    ({u:u+d,v:v+face*.12,yaw:face>0?Math.PI:0,sits:true}))))),
+  ...[-7.3,55.7].flatMap(u=>[-68.4,-73.2,-81.9,-86.1,-94.4,-99.6,-107.8,-112].map(v=>({u,v,yaw:u<0?Math.PI/2:-Math.PI/2}))),
+  ...[[19,-73],[30.5,-71.5],[14,-93],[34.5,-93.5],[22.5,-119],[9,-122],[37,-120.5],[17,-112],[31.5,-113.5],[52,-121],[-3,-119.5]].flatMap(([u,v],i)=>{
+    const turn=random(i+40)*Math.PI,du=.46*Math.sin(turn),dv=.46*Math.cos(turn)
+    return [{u:u+du,v:v+dv,yaw:turn+.25},{u:u-du,v:v-dv,yaw:turn+Math.PI-.2}]
+  })
+]
 /** People who pass through the hall of Pasila between the street and the trains. */
 export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefined){
   const berths=ringBerths(paths).filter(b=>b.name==='Pasila')
   const open=new Set<string>(),coming:number[]=Array(STAIRS.length).fill(0)
   const people:Person[]=[],line:Person[]=[]
-  const sitting=SEATS.map((seat,i)=>({...seat,id:13_799_900+i,rank:.12+2.4*random(13_799_900+i),here:false}))
+  // Two who have met come and go together.
+  const staying=PLACES_TO_STAY.map((place,i)=>({...place,id:13_799_900+i,rank:.12+1.3*random(13_799_900+(i<32?i:i&~1)),here:false}))
   let serial=0,through=0,kiosk=0,last=NaN,fresh=true
 
   const height=(u:number,v:number,{world}:Moment)=>{
@@ -59,13 +68,13 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   function hidden({u,v}:Spot,now:Moment){
     const {eye}=now,y=height(u,v,now)
     if(eye.y>29&&v<FOOT||eye.y<28&&y>30)return true
-    if(eye.v< -64&&v> -60&&!throughDoor({u,v},eye))return true
-    return Math.hypot(eye.u-u,eye.v-v)>120||!now.seen(u,v,y)
+    return walled({u,v},eye)||Math.hypot(eye.u-u,eye.v-v)>120||!now.seen(u,v,y)
   }
-  /** From inside the hall the deck shows only through the two doors. */
-  function throughDoor({u,v}:Spot,eye:Eye){
+  /** The hall and the deck see each other only through the two doors. */
+  function walled({u,v}:Spot,eye:Eye){
+    if(!(eye.v< -64&&v> -60||eye.v> -60&&v< -64))return false
     const at=eye.u+(u-eye.u)*(-62-eye.v)/(v-eye.v)
-    return DOORS.some(door=>Math.abs(at-door)<2.8)
+    return DOORS.every(door=>Math.abs(at-door)>2.8)
   }
   function add(legs:Curve[],rests:Rest[],id:number){
     const p:Person={id,legs,rests,leg:0,along:0,speed:1.1+.45*random(id+1),until:0,yaw:legs[0].at(0).yaw,
@@ -219,7 +228,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     function show(id:number,u:number,v:number,yaw:number,speed:number,looking=false,sits=false){
       const y=height(u,v,now),d=(eye.u-u)**2+(eye.v-v)**2
       // Floors hide each other, except along the stairs, and so do the walls between the hall and the deck.
-      if(eye.v< -64&&v> -60&&!throughDoor({u,v},eye)||d>120**2||eye.y<28&&y>30.5&&v>HEAD+4||eye.y>29&&v<FOOT-3||!now.seen(u,v,y))return
+      if(walled({u,v},eye)||d>120**2||eye.y<28&&y>30.5&&v>HEAD+4||eye.y>29&&v<FOOT-3||!now.seen(u,v,y))return
       const {x,z}=now.world(u,v)
       now.out.push({id,x,y,z,yaw:yaw+now.yaw,speed,d,pose:sits?'sit':speed?'walk':'wait',...(looking?{look:[0,.32] as const}:{})})
     }
@@ -232,9 +241,9 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
       const at=p.legs[p.leg].at(p.along),cos=Math.cos(at.yaw),sin=Math.sin(at.yaw)
       show(p.id,at.u+cos*p.aside,at.v-sin*p.aside,p.yaw,p.moving?p.speed:0,p.looking)
     }
-    for(const p of sitting){
+    for(const p of staying){
       if(p.here!==p.rank<level&&(reset||hidden(p,now)))p.here=!p.here
-      if(p.here)show(p.id,p.u,p.v,p.face>0?Math.PI:0,0,false,true)
+      if(p.here)show(p.id,p.u,p.v,p.yaw,0,false,p.sits)
     }
     // Somebody sells the coffee.
     if(serves)show(13_799_999,24.2,-105.75,Math.PI,0)

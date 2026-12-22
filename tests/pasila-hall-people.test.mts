@@ -55,7 +55,7 @@ test('the hall is busy in the rush hour and nearly empty at night',()=>{
 })
 test('people come up the stairs after a train has opened its doors',()=>{
   const climbing=(open:boolean)=>{
-    const {frames}=run(10,60,12,{doors:t=>open&&t>5&&t<30?1:0,eye:{u:63.7,v:-138,y:33.5}}),ids=new Set<number>()
+    const {frames}=run(10,60,16.5,{doors:t=>open&&t>5&&t<30?1:0,eye:{u:63.7,v:-138,y:33.5}}),ids=new Set<number>()
     for(const [i,f] of frames.entries())if(i>70)for(const a of f)if(a.x>62&&a.z< -145&&a.z> -158&&a.speed)ids.add(a.id)
     return ids.size
   }
