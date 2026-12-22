@@ -29,7 +29,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
     rock.quad(a,arch(length,i),c,arch(0,i+1),0x223555,[light(i),light(i),light(i+1),light(i+1)],length/3,.27,i*.27)
     for(const x of [0,length]){
       const [,,z]=arch(x,i),[,,u]=arch(x,i+1)
-      const bottom=Math.max(2.84,Math.min(arch(x,i)[1],arch(x,i+1)[1],4.21))
+      const bottom=Math.max(2.84,Math.min(arch(x,i)[1],arch(x,i+1)[1],4.17))
       b.quad(arch(x,i),arch(x,i+1),[x,bottom,u],[x,bottom,z],ink)
     }
   }

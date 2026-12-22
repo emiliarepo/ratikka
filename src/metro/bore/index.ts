@@ -85,7 +85,10 @@ function section(group:Group,track:Track,start:number,end:number,hall:boolean,hi
     return portal.point(5.25,4.7*(j-2)/(steps-2))
   }
   if(!hall)for(const portal of [entry,exit]){
-    if(portal)rock.quad(portal.point(5.25,0),portal.point(5.25,4.7),portal.point(5.29,4.7),portal.point(5.29,0),0x474340)
+    if(!portal)continue
+    // A hall's straight trackside wall can stand a few centimetres beyond the mouth of a tapered platform.
+    rock.quad(portal.point(5.25,0),portal.point(5.25,4.95),portal.point(5.29,4.95),portal.point(5.29,0),0x474340)
+    rock.quad(portal.point(-.6,4.7),portal.point(-.6,4.95),portal.point(5.29,4.95),portal.point(5.29,4.7),0x474340)
   }
   for(let i=0;i<count;i++){
     const a=start+(end-start)*i/count,b=i+1===count?end:start+(end-start)*(i+1)/count
