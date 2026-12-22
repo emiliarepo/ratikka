@@ -3,9 +3,10 @@ import gzip
 from io import BytesIO
 import json
 from pathlib import Path
+import ssl
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
 from scripts import city_release as release, package_site, sync_city_r2 as sync
@@ -106,6 +107,23 @@ class CityRelease(unittest.TestCase):
                 self.assertEqual(put.get_header('If-none-match'), '*')
                 self.assertIn('if-none-match', put.get_header('Authorization'))
                 self.assertEqual(get.method, 'GET')
+
+    def test_upload_survives_a_dropped_connection(self):
+        config = ('bucket', 'test.invalid', 'id', 'secret')
+        reply = MagicMock()
+        reply.__enter__.return_value = reply
+        reply.status, reply.read.return_value = 200, b'new'
+        with patch.object(sync.time, 'sleep'):
+            with patch.object(sync.urllib.request, 'urlopen', side_effect=[
+                    ssl.SSLError('bad record mac'), HTTPError('https://test.invalid', 503, 'busy', None, None),
+                    reply, reply]) as send:
+                sync.store('city/r/test/a', b'new', config)
+                self.assertEqual(send.call_count, 4)
+            denied = HTTPError('https://test.invalid', 403, 'denied', None, None)
+            with patch.object(sync.urllib.request, 'urlopen', side_effect=denied) as send:
+                with self.assertRaises(HTTPError):
+                    sync.store('city/r/test/a', b'new', config)
+                self.assertEqual(send.call_count, 1)
 
     def test_selects_pin_from_exact_commit(self):
         rev = 'f'*64
