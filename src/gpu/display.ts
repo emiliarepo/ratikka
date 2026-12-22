@@ -1,6 +1,6 @@
-import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera} from 'three'
+import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,color,float,max,min,renderGroup,select,sqrt,toneMappingExposure,uniform,vec4} from 'three/tsl'
+import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {editionOf} from './nodes.js'
 import {paintOnlyFor} from '../view/drawn.js'
 
@@ -41,7 +41,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
@@ -122,6 +122,9 @@ export class Display extends WebGPURenderer {
       seen.set(drawn,now)
       return all
     }
+    // The canvas is opaque. Three would divide the colours by the alpha, which
+    // leaves use as a mark and which glass in front of them then changes.
+    _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))
     if(!backend.gl)return
     // The shader of the fallback expects whole numbers from bytes and shorts,
