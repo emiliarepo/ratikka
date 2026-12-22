@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {CityView} from './city.js'
 import {waiting} from './prime.js'
 import type {createRainlight} from '../rainlight/index.js'
+import {compileFor,drawable,shapeKey,type Drawn} from './hold.js'
 
 type City=Pick<CityView,'active'>
 type Settings={touch:boolean; quality:number; reflections:boolean}
@@ -9,12 +10,7 @@ type Rainlight=Pick<ReturnType<typeof createRainlight>,'compile'|'prepare'>
 
 const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 
-type Drawn=T.Mesh|T.Points|T.Line|T.Sprite
 interface Pass{view:T.Camera;target:T.WebGLRenderTarget|null;planes:T.Plane[];drawn:Drawn[]}
-
-function drawable(o:T.Object3D):o is Drawn{
-  return o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line||o instanceof T.Sprite
-}
 
 /** Run one frame and list what it would draw of the scene, without drawing it.
  * Small passes of their own, such as baked textures, run as usual. */
@@ -29,10 +25,7 @@ function rehearse(display:T.WebGLRenderer,scene:T.Scene,frame:()=>void){
     const look=(o:T.Object3D)=>{
       if(!o.visible)return
       if(drawable(o)&&o.layers.test(view.layers)&&(!o.frustumCulled||o instanceof T.Sprite||frustum.intersectsObject(o))){
-        // The same material needs another shader for another kind of shape.
-        const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
-        const key=[o.type,instanced,o.receiveShadow,...Object.keys(o.geometry.attributes),
-          ...[o.material].flat().map(m=>m.uuid)].join()
+        const key=[shapeKey(o),...[o.material].flat().map(m=>m.uuid)].join()
         if(!seen.has(key)){seen.add(key);drawn.push(o)}
       }
       o.children.forEach(look)
@@ -55,17 +48,13 @@ export function createWarmup(display:T.WebGLRenderer,scene:T.Scene,camera:T.Came
       while(next<drawn.length){
         if(document.hidden)return
         const before=programs().length,end=performance.now()+12
-        const one=new T.Group(),was=display.getRenderTarget(),cuts=display.clippingPlanes
+        const was=display.getRenderTarget(),cuts=display.clippingPlanes
         try{
           // Setting even the same target again moves the picture by a pixel at some sizes.
           if(target!==was)display.setRenderTarget(target)
           display.clippingPlanes=planes
           while(next<drawn.length&&programs().length<before+3&&performance.now()<end){
-            const o=drawn[next++]
-            // Offer this one shape and not what hangs below it.
-            one.traverse=visit=>visit(o)
-            one.traverseVisible=()=>{}
-            display.compile(one,view,scene)
+            compileFor(display,scene,view,[drawn[next++]])
           }
         }finally{
           display.clippingPlanes=cuts

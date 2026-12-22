@@ -46,6 +46,7 @@ import {createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
+import type {Hold} from './hold.js'
 import {createBanks} from '../talvi/banks.js'
 import {createRoofs} from '../talvi/roofs.js'
 import {cityReplacements} from '../landmarks/replacements.js'
@@ -195,6 +196,8 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
+  hold?:Pick<Hold,'ready'>
+  private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,private readonly weather:Sky,quality:Quality=1,mobile=false,
@@ -492,6 +495,8 @@ export class CityView {
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
     this.terrain.cull(x,z,coarse)
+    // Distant ground is made before it comes into reach. Prepare its shader too.
+    this.hold?.ready(this.terrain.distant.children)
   }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
@@ -525,7 +530,20 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
+  /** The distant view of a new tile stays until the tile itself can be drawn. */
+  private settle(){
+    for(const [key,parts] of this.unready){
+      const row=this.active.get(key)
+      if(row&&this.hold&&!this.hold.ready(parts))continue
+      if(row){
+        this.terrain.mark(row.tile,true)
+        this.horizon.hide(key)
+      }
+      this.unready.delete(key)
+    }
+  }
   evict(key:string,row:Active){
+    this.unready.delete(key)
     for(const obj of [row.ainoa,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
@@ -581,10 +599,12 @@ export class CityView {
     }
     this.active.set(tile.key,{tile,level,field,trees,house,props,ainoa})
     this.ground.tiles.set(tile.key,tile)
-    if(!row)this.terrain.mark(tile,true)
+    const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
+    if(!row)this.unready.set(tile.key,parts)
+    else this.hold?.ready(parts)
+    this.settle()
     this.loaded.delete(tile.key)
     this.changed++
-    this.horizon.hide(tile.key)
     this.budget.tiles++
   }
   grow(tile:Tile,level:Quality){
@@ -678,6 +698,7 @@ export class CityView {
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
+    if(this.unready.size)this.settle()
     let selected=false
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
