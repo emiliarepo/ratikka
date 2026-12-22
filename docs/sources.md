@@ -7,7 +7,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSL GTFS | Public schedule, bilingual stops and destinations | [HSL](surveys.md#hsl-timetable) CC BY 4.0. Service week and source identifier accompany the build. |
 | OpenStreetMap | Rail graph, lanes, piers, signs, streetfronts and network map | [BBBike Helsinki](surveys.md#ground-and-public-infrastructure), [tracks](rails.md), [premises](buildings.md), [atlas](interface.md#the-map). © OpenStreetMap contributors, ODbL 1.0. Keep database and attribution obligations with derived data. |
 | City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](surveys.md#line-12-municipal-data), [selected LoD2 models](surveys.md#textured-buildings), [façade estimates](surveys.md#building-colours), [REDI and Kalasatama](landmark-evidence.md#redi-and-kalasatama), [Junatie and Kulosaarensilta](track-evidence.md#junatie-and-kulosaarensilta), [metro viaducts](bridges.md). CC BY 4.0. |
-| City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste, CC BY 4.0. Helsinki streets only. Lamps with `estimated-hanging` IDs are not surveyed. |
+| City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste and YLRE_Viherosat_piste, CC BY 4.0. Helsinki only. Lamps with IDs starting `estimated-` are not surveyed. |
 | City of Helsinki junction register | [Hopealaakso](commuter-rail.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
@@ -62,15 +62,17 @@ The model estimates the bay dimensions, lighting, glass markings and furniture l
 
 ## Street lamps
 
-[`sources/lamps/fetch.py`](../sources/lamps/fetch.py) caches the lamps in the City of Helsinki's [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri) (YLRE). Helsinki Region Infoshare lists the register as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The request selects `alatyyppi='Valaisimet'` from the WFS layer `avoindata:YLRE_Katuosat_piste` in EPSG:3879. The script keeps the ID, mount and position in ID order, so an unchanged register gives the same bytes. The copy of 22 December 2026 has 44,026 lamps and SHA-256 `9a96047d49842392cb53e99f538e85776a17643a1123aa8fc21a4d66bf6c4c7c`. A manifest beside it records the URL, licence and retrieval time.
+[`sources/lamps/fetch.py`](../sources/lamps/fetch.py) caches the lamps in the City of Helsinki's [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri) (YLRE). Helsinki Region Infoshare lists the register as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The requests select `alatyyppi='Valaisimet'` from two layers of one WFS in EPSG:3879, `avoindata:YLRE_Katuosat_piste` for streets and `avoindata:YLRE_Viherosat_piste` for parks. The script keeps the ID, mount and position in ID order, so an unchanged register gives the same bytes. The copy of 22 December 2026 has 44,026 street lamps, 27,149 park lamps and SHA-256 `27ce6eda619f9dd080717219a746df7c9095a44c0aae4679c169daa969472149`. A manifest beside it records the URL, licence and retrieval time.
 
-The layer covers streets that Helsinki maintains. Espoo, Vantaa and Kauniainen are absent and keep their OpenStreetMap and estimated poles. Another 27,149 park lamps are in `YLRE_Viherosat_piste`, which the game does not use yet. The register gives no lamp height, wire or wall position.
+The register covers streets and parks that Helsinki maintains. Espoo, Vantaa and Kauniainen are absent and keep their OpenStreetMap and estimated poles. The register gives no lamp height, wire or wall position.
 
 The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 
 - An OpenStreetMap pole within 8 m of a registered pole keeps its position and ID. New poles have IDs starting `ylre:`.
 - Registered hanging lamps, and lamps of unknown type over a carriageway, hang between the two nearest facing walls. The lantern is 8 to 11 m above the street, within the 7 to 11 m of the city's lighting guide. A lamp without two walls is left out, since the register does not locate the posts that carry it.
 - Dark streets with facades at least 9 m high on both sides, 8 to 32 m apart, get estimated lamps about 26 m apart. Their IDs start `estimated-hanging:`. Bridges, squares and streets with lamps are left alone.
+- Dark main streets between tall buildings that are too wide for a wire get estimated lamps too. A lamp arm on a tram mast comes first, with an `estimated-mast:` ID. Poles at the kerb fill the rest at about 28 m, with `estimated-pole:` IDs, clear of crossings, platforms, rails and doors.
+- Park lamps stand where the register has them, as 5 m poles. Paths without a registered lamp stay dark.
 - Wires stay 0.6 m from tram span wires, 1 m from masts and 0.8 m from tree trunks. Over tram rails they are at least 7.1 m up.
 - Bollards, floodlights and lights set in the ground are skipped.
 
