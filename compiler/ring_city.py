@@ -11,8 +11,9 @@ import shapely as sh
 
 from sources.hsl.convert import PROJECT
 from .geo import pack, xz
-from . import ring_north, ring_access, ring_loop, ring_buildings
+from . import rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
 from .rata import height, regions
+from .regional_rail import ground
 from shapely.ops import substring
 
 # The original station model includes only the five double-sided islands.
@@ -214,6 +215,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
             key = line+'-0'
             paths['routes'][key] = ring_loop.circuit(paths['routes'][key], paths['routes'].pop(line+'-1'))
         preserved = ring_loop.underground(paths, data['routes'])
+        paths['rata']['tunnels'] = rail_tunnels.tunnels(data['routes'], paths, ground(base))
     for line, track in data['routes'].items():
         for key in (line+'-0', line+'-1'):
             if key not in paths['routes']:
@@ -243,7 +245,8 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         strip(output, pbf.parents[1], terrain, branches)
     if branches:
         preserved = [*preserved, *ring_north.lower_tracks(paths, branches)]
-        ring_north.grade(output, branches, links, paths['rata']['spans'], paths['rata'].get('rockStation'), paths['rata'].get('kivisto', ()), preserved)
+        ring_north.grade(output, branches, links, paths['rata']['spans'], paths['rata'].get('rockStation'), paths['rata'].get('kivisto', ()), preserved,
+                         paths['rata'].get('tunnels', ()))
     if terrain is not None:
         extend_horizon(output, json.loads((base/'city.json').read_text())['bounds'][1])
 

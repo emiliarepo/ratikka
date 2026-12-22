@@ -6,7 +6,7 @@ import {tripsLabel,type FinishedShift} from '../ui/shift-page.js'
 import {icon,button,write,fields,requireNode,type IconName} from '../ui/art.js'
 import {colour} from '../kartta/palette.js'
 import {clean} from '../kartta/network.js'
-import {clock,clamp,mod} from '../core/route.js'
+import {clock,clamp,lineKey,mod} from '../core/route.js'
 import {helsinkiTime} from '../core/session.js'
 import {skyNames,tell} from '../ui/title.js'
 import {checkStop,type Location} from '../kartta/data.js'
@@ -78,7 +78,7 @@ export class Trip{
 
   constructor(private readonly pages:TripPages){
     const {game,routes,table}=pages.stage
-    this.initialKey=Object.hasOwn(routes,game.key)?game.key:Object.keys(routes)[0]
+    this.initialKey=Object.hasOwn(routes,game.key)?lineKey(routes,game.key):Object.keys(routes)[0]
     this.form={mode:'drive',key:this.initialKey,index:0,spot:null,real:true,trips:0}
     this.stock=new RollingStock(routes,table.turns)
   }
@@ -105,7 +105,7 @@ export class Trip{
   another(){
     const g=this.g,m=this.pages.app.metro?.journey,dirs=this.pages.directions
     const line=m&&dirs.find(d=>d.metro?.id===m.direction&&d.line===m.train?.run.trip.line)
-    this.plan={key:line?reverse(dirs,line)?.key??line.key:g.continuation()?.key??g.key,index:0,time:m?.clock??g.clock,
+    this.plan={key:line?reverse(dirs,line)?.key??line.key:lineKey(this.pages.stage.routes,g.continuation()?.key??g.key),index:0,time:m?.clock??g.clock,
       trips:this.pages.finished?.shift.legs.length??0}
   }
   begin(mode?:JourneyMode){
@@ -135,12 +135,13 @@ export class Trip{
     const f=this.form,g=this.g,p=g.pose,{routes}=this.pages.stage
     f.time=g.clock
     f.index=0
-    f.key=Object.hasOwn(routes,g.key)?g.key:this.initialKey
+    f.key=Object.hasOwn(routes,g.key)?lineKey(routes,g.key):this.initialKey
     const platform=g.walking?g.nearby():null
-    if(platform){f.key=platform.key;f.index=platform.index;return}
+    if(platform){f.key=lineKey(routes,platform.key);f.index=platform.index;return}
     let best=Infinity
     for(const [key,route] of Object.entries(routes)){
-      if(!g.walking&&key!==g.key)continue
+      // Variants belong to their line, and passing trains have no stops to choose.
+      if(route.of||route.passing||!g.walking&&key!==f.key)continue
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         checkStop(stop)

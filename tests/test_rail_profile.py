@@ -82,3 +82,17 @@ def test_platform_pieces_join_and_keep_one_gap_to_the_track():
     shape = Polygon(np.array(island['points'])[:, ::2])
     for z in (-6120, -6200, -6280):
         assert abs(LineString([(12, z), (12, z-1)]).distance(shape)-EDGE) < .03
+
+
+def test_two_tracks_share_one_level_bore_through_a_hill():
+    data = dict(lines=[dict(points=[[900, 10, -6000], [900, 10, -6400]])], islands=[], spans=[], points=[])
+    train = dict(tunnel='yes', train=True)
+    ways = [(f'w{n}{x}', tags, [f'{x}{a}', f'{x}{b}'], np.array([[x, a], [x, b]], float))
+            for x in (0, 4) for n, a, b, tags in ((1, -6000, -6100, {}), (2, -6100, -6200, train), (3, -6200, -6300, {}))]
+    extend(data, ways, set(), [], lambda x, z: 35 if -6195 < z < -6105 else 10)
+    assert max(p[1] for line in data['lines'] for p in line['points']) < 10.5
+    bore, = data['tunnels']
+    assert bore['width'] == 6
+    assert {p[0] for p in bore['points']} == {2}
+    assert bore['points'][0][2] == -6100 and bore['points'][-1][2] == -6200
+    assert not data['spans']
