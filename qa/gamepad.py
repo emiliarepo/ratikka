@@ -66,9 +66,9 @@ def exercise(browser, url):
         tap(1)
         check("document.activeElement.dataset.do==='settings'")
         step("document.querySelector('#journeys [data-do=trip]').focus()")
-        tap(13)
+        tap(15)
         check("document.activeElement.dataset.do==='settings'")
-        tap(12)
+        tap(14)
         tap(0)
         check("a.pages.type==='trip' && a.pages.form.mode==='drive' && g.mode==='menu'")
         # The page opens on the chosen line, and a direction moves to the neighbour on that side.

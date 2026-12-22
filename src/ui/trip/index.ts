@@ -3,7 +3,8 @@ import {RollingStock,labels,portrait} from '../rolling.js'
 import {isBeta,reverse,runningDays,wayLabel} from './lines.js'
 import {DriverShift,dutyLegs,nextDuty,shiftLengths} from '../../travel/driver-shift.js'
 import {tripsLabel,type FinishedShift} from '../shift-page.js'
-import {icon,button,write,fields,requireNode,type IconName} from '../art.js'
+import {head} from '../head.js'
+import {icon,write,fields,requireNode,type IconName} from '../art.js'
 import {colour} from '../map/palette.js'
 import {clean} from '../map/network.js'
 import {clock,clamp,lineKey,mod} from '../../core/route.js'
@@ -11,7 +12,7 @@ import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
 import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
-import {landing,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
+import {landing,outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
 import {trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
@@ -38,6 +39,7 @@ interface Sky {season:Season;weather:Weather;live:boolean}
 export interface TripPages {
   readonly stage:{game:Session;table:DutyTable;routes:Routes}
   readonly page:HTMLElement
+  readonly nested:boolean
   readonly screen:HTMLElement
   readonly map:CityMap
   readonly directions:readonly LineDirection[]
@@ -235,9 +237,8 @@ export class Trip{
     this.update()
   }
   private head(title:string,over:string,searching=false){
-    return `<div class="trip-head">${button('back','Back','back')}<div>${over?'<p class="over">'+esc(over)+'</p>':''}
-      <h2 tabindex="-1" id="heading">${esc(title)}</h2></div>${button('close',this.running?'Close and return to the trip':'Close','close')}
-      ${searching?`<label class="trip-search">${icon('search')}<input type="search" id="trip-find" autocomplete="off" spellcheck="false" aria-label="Find a line, stop or place" placeholder="Line, stop or place"></label>`:''}</div>`
+    return head(esc(title),{over:esc(over),back:this.pages.nested||!!this.sub||!!this.form.spot,
+      extra:searching?`<label class="trip-search">${icon('search')}<input type="search" id="trip-find" autocomplete="off" spellcheck="false" aria-label="Find a line, stop or place" placeholder="Line, stop or place"></label>`:''})
   }
   private tiles(lines:readonly string[],named=''){
     return lines.map(line=>`<button type="button" class="line-tile" data-do="line" data-line="${line}" style="--line:${colour(line)}"
@@ -245,6 +246,7 @@ export class Trip{
   }
   private main(shifts:readonly (readonly [number,string])[]){
     if(this.query)return this.results()
+    if(this.form.spot?.car)return this.vehicle(this.form.spot.car)
     const f=this.form,d=this.direction,{spot}=f
     const top=spot
       ?spot.lines.size?`<h3>${spot.from?'Ride and drive from '+esc(spot.from):'Lines here'}</h3><div class="line-tiles">${this.tiles([...spot.lines.keys()])}</div>`:''
@@ -252,6 +254,7 @@ export class Trip{
         `<div class="line-group" role="group" aria-label="${title}"><h3>${title}</h3><div class="line-tiles">${this.tiles(lines)}</div></div>`).join('')
     if(spot&&!spot.lines.size)return top
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
+    const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
     const beta=isBeta(d)?'<span class="line-beta">Beta</span>':''
     const disc=`<span class="route-disc" style="background:${colour(d.line)}">${d.line}${beta}</span>`
@@ -263,8 +266,14 @@ export class Trip{
       (spot?'':row('from','pin','From',clean(d.stops[f.index].name)))+
       row('when','clock','When',this.when())+
       (d.metro?'':row('vehicle','drive','Vehicle',model(labels[stock])+' '+number))+
-      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]:'Off'):'')+left+
+      (shifts.length?row('shift','check','Shift',f.trips?shifts.find(([n])=>n===f.trips)![1]:'Off'):'')+plan+left+
       `</div><p id="trip-next" class="hint">${this.next=this.departures()}</p>`
+  }
+  private vehicle(car:VehicleRow){
+    const {stops,seats,taken}=outlook(car,this.pages.stage.routes),{line,destination}=car.dir
+    return `<div class="trip-way"><span class="route-disc" style="background:${colour(line)}">${line}</span><strong>${esc(destination)}</strong></div>`+
+      (stops.length?'<h3>Next stops</h3><ol class="trip-stops">'+stops.map(s=>`<li><span>${esc(clean(s.name))}</span><time>${clock(s.time)}</time></li>`).join('')+'</ol>':'')+
+      (seats?`<p class="hint">${taken} of ${seats} seats taken</p>`:'')
   }
   private footer(){
     if(this.query)return ''
@@ -394,7 +403,7 @@ export class Trip{
     const car=this.cars.find(c=>c.entry===entry)
     if(!car||!this.live)return
     this.sub='';this.query=''
-    this.visit({name:carName(car),note:'→ '+car.dir.destination+' · '+(entry.stop>=0?'At ':'Next ')+clean(car.stop.name),
+    this.visit({name:carName(car),note:entry.stop>=0?'At '+clean(car.stop.name):'In service',
       point:{x:car.x,z:car.z},lines:new Map(),from:'',car},undefined,frame)
   }
   private enter(id:string,frame:'local'|'keep'='local'){

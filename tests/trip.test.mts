@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {boarding,find,lineGroups,nearest,places} from '../web/ui/trip/places.js'
-import {neighbour} from '../web/ui/trip/spatial.js'
+import {neighbour} from '../web/ui/spatial.js'
+import {outlook} from '../web/ui/trip/catalogue.js'
 import type {LineDirection} from '../web/ui/trip/catalogue.js'
 import type {MetroEntrance} from '../web/ui/map/index.js'
 
@@ -74,4 +75,16 @@ test('arrows stay in the row and column before they cross to another',()=>{
   assert.equal(neighbour(tiles[3],tiles,'down'),5)
   assert.equal(neighbour(tiles[4],tiles,'right'),-1)
   assert.equal(neighbour(tiles[0],tiles,'up'),-1)
+})
+
+test('a vehicle on the map tells its next stops and its taken seats',()=>{
+  const stops=['A','B','C','D'].map(name=>({name})),route={stops,serviceCount:3,next:()=>1}
+  const entry={key:'1-0',stop:-1,s:40,stock:'x54',offset:60,run:{arrive:[0,100,200,300]}}
+  const car=(stop:number)=>({entry:{...entry,stop},number:651}) as unknown as Parameters<typeof outlook>[0]
+  const routes={'1-0':route} as unknown as Parameters<typeof outlook>[1]
+  const seen=outlook(car(-1),routes)
+  assert.deepEqual(seen.stops,[{name:'B',time:160},{name:'C',time:260}])
+  assert.ok(seen.taken>0&&seen.taken<seen.seats)
+  // Standing at a stop, the next one comes first.
+  assert.deepEqual(outlook(car(1),routes).stops,[{name:'C',time:260}])
 })

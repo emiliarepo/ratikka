@@ -10,7 +10,7 @@ import {numberFor,stopPoint} from '../../travel/session.js'
 import {isNonRevenueLine} from '../../travel/depot.js'
 import {cellKey,Ground,hydrate} from '../../town/ground/spatial.js'
 import {file} from '../../town/ground/files.js'
-import {isScenery} from '../../vehicles/stock.js'
+import {interior,isScenery} from '../../vehicles/stock.js'
 
 export interface CatalogueStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
 /** serviceCount leaves out a last stop that only turns the tram round. */
@@ -73,6 +73,17 @@ export function vehicles(directions:readonly LineDirection[],g:Pick<Session,"tra
     out.push({dir,entry,x,z,number,stop,alias:fold((dir.vehicle?'train ':'tram ')+stock+' '+number+' '+stop.alias)})
   }
   return out
+}
+
+/** The next stops of a vehicle by its timetable, and how many of its seats are taken. */
+export function outlook({entry,number}:Pick<VehicleRow,'entry'|'number'>,routes:Routes,count=4){
+  const route=routes[entry.key],{arrive}=entry.run,room=isScenery(entry.stock)?null:interior(entry.stock)
+  const end=Math.min(route.serviceCount,arrive.length),stops:{name:string;time:number}[]=[]
+  for(let i=entry.stop>=0?entry.stop+1:route.next(entry.s);i<end&&stops.length<count;i++){
+    const {name}=route.stops[i]
+    if(name)stops.push({name,time:arrive[i]+entry.offset})
+  }
+  return {stops,seats:room?.seats.length??0,taken:room?.seats.filter((_,i)=>room.occupied(number,i)).length??0}
 }
 
 export function search(rows:readonly SearchRow[],query:string,filter:string|undefined|null,pose:Location){

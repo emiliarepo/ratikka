@@ -20,7 +20,7 @@ export function pauseNavigation({display,changeTrip,choices,diagram,home}:PauseR
     (diagram?row('metro','Stops and times','metro'):'')+row('settings','Settings','settings')+
     (choices?.seats?row('seats','Choose a seat','ride','K'):'')+
     (choices?.takeControls?row('take','Take the controls','cabin','Q'):'')+
-    (choices?.bird?'<div class="pair">'+row('bird','Bird mode','bird','G')+row('photo','Photo mode','lens','N')+'</div>':'')+
+    (choices?.bird?'<div class="pair">'+row('bird','Bird','bird','G')+row('photo','Photo','lens','N')+'</div>':'')+
     row('help','Controls','key')+
     row('home',home==='plain'?'Return to main menu':'Save and return to menu','alight')+
     '</nav></div>'

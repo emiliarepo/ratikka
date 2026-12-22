@@ -1,6 +1,7 @@
 import type {StreetMapApproach} from '../stations/parts/access/street-portal.js'
 import {mountedNativeStreetEntry} from '../stations/metro/admission/native-room-owners.js'
 import {works} from '../core/works.js'
+import {head} from '../ui/head.js'
 import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from '../stations/metro/admission/contract.js'
 import type {Point as XYZ} from '../stations/parts/platforms/frame.js'
@@ -15,8 +16,6 @@ import {isSessionSave,type JourneyInput} from '../travel/session.js'
 import type {MetroSave,MetroStart} from '../travel/metro/journey.js'
 
 type Walker=NonNullable<Player['game']['walker']>
-const top=(title:string)=>'<header><div class="over">Helsinki Metro</div>'+button('back','Back','close')+
-  '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function connectMetro(app:Player){
   const data=app.stage.metro
@@ -264,9 +263,9 @@ export class MetroClient {
     a.game.paused=true
     a.hud.refresh()
     w.silence()
-    a.pages.metro(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
+    a.pages.metro(head(line+' → '+safe(to.fi),{over:'Helsinki Metro',back:true})+'<div class="scroll metro-schedule">'+stops+
       '</div><footer><button class="confirm" data-do="close">Resume'+icon('play')+'</button></footer>',{key,player:this.pose!})
-    a.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
+    a.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'center'})
   }
   frame(now:number,dt:number,input:JourneyInput={}){
     const w=this.world,a=this.app

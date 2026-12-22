@@ -1,4 +1,4 @@
-import {step} from '../trip/spatial.js'
+import {step} from '../spatial.js'
 import {Controller,type PadAction,type PadNavigation} from './input.js'
 import type {Session} from '../../travel/session.js'
 import type {Lens} from '../../scene/lens.js'
@@ -99,12 +99,8 @@ function navigate(app:PadPlayer,action:PadNavigation){
       }
     }
   }
-  if(page==='trip'&&current&&step(root as HTMLElement,action))return
-  const i=current?items.indexOf(current):delta>0?-1:0
-  const next=items[(i+items.length+delta)%items.length]
-  if(next instanceof HTMLElement){
-    next.focus({preventScroll:true})
-  }
+  if(!page&&current!==active&&current instanceof HTMLElement)current.focus({preventScroll:true})
+  step(root,action)
 }
 
 export class GamepadInput extends Controller{

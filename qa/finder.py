@@ -79,7 +79,7 @@ def run(browser, url, profile, width, height, touch):
         page.evaluate("ratikka.pages.map.focus(480,-864,95)")
         tap_map()
         page.wait_for_function('ratikka.pages.trip.form.spot?.ground===null')
-        assert 'No safe place' in page.inner_text('.trip-head') and not page.locator('[data-mode=walk]').count()
+        assert 'No safe place' in page.inner_text('#page header') and not page.locator('[data-mode=walk]').count()
         shot('water')
         page.keyboard.press('Escape')
         find('Kageludden')

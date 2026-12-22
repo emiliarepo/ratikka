@@ -8,8 +8,8 @@ const trip=['trip','Change trip','M'] as const
 const settings=['settings','Settings'] as const
 const seats=['seats','Choose a seat','K'] as const
 const take=['take','Take the controls','Q'] as const
-const bird=['bird','Bird mode','G'] as const
-const photo=['photo','Photo mode','N'] as const
+const bird=['bird','Bird','G'] as const
+const photo=['photo','Photo','N'] as const
 const controls=['help','Controls'] as const
 const home=['home','Save and return to menu'] as const
 

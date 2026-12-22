@@ -28,7 +28,7 @@ def check(page, url, folder):
         page.locator('[data-tab=display]').click()
         return page.locator('#appearance')
     def close():
-        page.locator('#page [data-do=back]').first.click()
+        page.locator('#page [data-do=close]').first.click()
     def map_sample():
         return page.evaluate("""() => {
           const c = document.querySelector('#atlas canvas')

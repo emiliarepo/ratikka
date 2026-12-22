@@ -4,7 +4,7 @@ Use this to look up a key, or when you change input, the cab desk, walking or Bi
 
 ## Keyboard and mouse
 
-Press **P** to pause or resume. In Pause, use the up and down arrows to move between actions. Press **Enter** to choose one or **Esc** to go back. Use **Tab** and **Shift+Tab** to move between menu controls.
+Press **P** to pause or resume. In menus the arrow keys move to the control in that direction. Press **Enter** to choose one or **Esc** to go back. Use **Tab** and **Shift+Tab** to move between menu controls.
 
 ### Walk, ride and drive
 
@@ -64,7 +64,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 
 | Context | Controls |
 | --- | --- |
-| Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. On the trip page focus moves to the nearest control in that direction. A activates a button or toggle. X presses the main button, such as Drive. B, Menu or View goes back. |
+| Menus | D-pad or left stick moves focus. Left and right change a selection, slider or time in five-minute steps. Otherwise focus moves to the nearest control in the direction pressed. A activates a button or toggle. X presses the main button, such as Drive. B, Menu or View goes back. |
 | Journey | Menu pauses. View opens the map. A uses the current interaction, such as boarding, standing, sitting or stepping out. |
 | Driving | RT applies power and LT brakes. Hold B for emergency braking. X operates the doors. LB changes direction when stopped with the doors closed and RB rings the bell. Click the left stick to skip a long wait on a shift. |
 | Riding | X opens seat selection. LB takes the controls and RB cycles journey speed. B starts the return trip at the end of the line. Use the left stick in the aisle. |
@@ -79,7 +79,7 @@ Settings → Controls includes a gamepad switch, independent look speed and vert
 
 Freeze a journey to explore the streamed city from above. Leave Bird mode from anywhere to return to the same point in your journey.
 
-Choose **Bird mode** in Pause or press **G** during a journey. Your journey and its sound pause. Press **G**, **Esc** or **Return to journey** to resume. **P** and **M** return directly to Pause and the map. The sun button previews a summer evening without changing your trip time or saved weather.
+Choose **Bird** in Pause or press **G** during a journey. Your journey and its sound pause. Press **G**, **Esc** or **Return to journey** to resume. **P** and **M** return directly to Pause and the map. The sun button previews a summer evening without changing your trip time or saved weather.
 
 | Control | Flight |
 | --- | --- |
@@ -94,7 +94,7 @@ Choose **Bird mode** in Pause or press **G** during a journey. Your journey and 
 
 ## Photo mode
 
-Choose **Photo mode** in Pause or press **N**. The journey pauses and the camera flies as in Bird mode, starting from your view or, from inside a vehicle, just ahead of it. The sun button opens the time of day, season, weather and lens for the picture. They never touch the journey or your settings.
+Choose **Photo** in Pause or press **N**. The journey pauses and the camera flies as in Bird mode, starting from your view or, from inside a vehicle, just ahead of it. The sun button opens the time of day, season, weather and lens for the picture. They never touch the journey or your settings.
 
 Press **Space**, **A** on a gamepad or the camera button to save a PNG without the interface. **Share** appears where the browser can share image files. **H** or the crossed eye hides the controls. Press **H** again or tap the picture to bring them back. **N**, **Esc** or **Return to journey** resumes the trip.
 
