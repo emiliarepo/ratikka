@@ -16,6 +16,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSY building register | Usual age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](buildings.md), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
+| Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
 | Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |

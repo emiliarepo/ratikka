@@ -1,6 +1,6 @@
 import {openAtRest,sideOf,cabEnd} from '../interior/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isWork,type Stock,type WorkStock} from './stock.js'
-import {unit} from '../lahijuna/interior.js'
+import {isTrain,trainLength,trains,trainStock} from './train-type.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,trainSpacing,drive,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from './spatial.js'
@@ -169,8 +169,8 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
   if(!record(value)||value.v!==1||!knownRoute(value.key,routes)||
     !finite(value.time)||!Number.isSafeInteger(Math.trunc(value.time/STEP))||
     !finite(value.s)||!finite(value.number)||!finite(value.meters)||
-    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&value.stock!=='sm5')||
-    ((value.stock==='sm5')!==(routes[value.key].vehicle==='sm5')&&(value.mode!=='walk'||value.parked!==null||value.stock==='sm5'))||
+    (value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='x34'&&value.stock!=='valmet'&&value.stock!=='sparakoff'&&!isTrain(value.stock))||
+    (isTrain(value.stock)!==(routes[value.key].vehicle==='sm5')&&(value.mode!=='walk'||value.parked!==null||isTrain(value.stock)))||
     !finite(value.seat)||!Number.isInteger(value.seat)||value.seat<0||value.seat>=interior(value.stock).seats.length||
     (value.stock==='sparakoff'&&(value.number!==175||!shortPlatforms(routes[value.key].line)))||
     (shortPlatforms(routes[value.key].line)&&(value.stock===undefined||value.stock==='x54'&&!supportsX54(value.key,routes))&&
@@ -183,7 +183,7 @@ export function isSessionSave(value:unknown,routes:Routes):value is SessionSave 
       !record(value.assignment)||typeof value.assignment.uid!=='string'||!value.assignment.uid||!finite(value.assignment.offset)))||
     (value.index!==undefined&&!finite(value.index))||!isQueue(value.queue)||
     (value.displaced!==null&&typeof value.displaced!=='string'))return false
-  const forward=value.stock!==undefined&&value.stock!=='x54'&&value.stock!=='sm5'
+  const forward=value.stock!==undefined&&value.stock!=='x54'&&!isTrain(value.stock)
   if(value.mode==='walk'){
     const p=value.point,parked=value.parked
     if((value.view!=='walk'&&value.view!=='follow')||!record(p)||!finite(p.y)||!isRider(p))return false
@@ -220,7 +220,7 @@ export function helsinkiTime(date=new Date()){
 export function stopPoint(route:Route,index:number){
   const stop=route.stops[index]
   if(route.vehicle==='sm5'){
-    const p=route.pose(stop.s+4.95,stop.side*2.39)
+    const p=route.pose(stop.s+trains[trainStock(route.line)].doorCentres.find(z=>z>0)!,stop.side*2.39)
     return {...p,y:p.y+.55,bearing:p.bearing-stop.side*Math.PI/2}
   }
   const p=route.pose(stop.s+4.1,stop.side*2.39)
@@ -384,7 +384,7 @@ export class Session{
     const forward=active&&(required||stock==='valmet'||stock==='x34')&&
       supportsValmet(key,this.routes,this.table.turns)&&!cab?.flip&&cab?.doorSide!==-1&&(!parked||parked.key===key)
     if(required&&!forward)throw Error('Missing a right-hand stop or forward connection on '+key)
-    this.stock=active&&route.vehicle==='sm5'?'sm5':!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
+    this.stock=active&&route.vehicle==='sm5'?trainStock(route.line):!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
     this.assignment=(this.stock!=='x54'||compact)&&mode==='walk'&&!parked?assignment:undefined
     this.seat=clamp(seat|0,0,this.interior.seats.length-1)
     this.paused=false
@@ -398,7 +398,7 @@ export class Session{
     this.parked=parked?{...parked,cab:new Cab(this.routes[parked.key],parked.cab.s,parked.cab,this.stock)}:null
     this.walker=null
     this.velocity=zero()
-    this.number=this.stock==='sm5'?unit(number):this.stock==='sparakoff'?175:this.stock==='valmet'?(valmetNumber(number)?number:109):
+    this.number=isTrain(this.stock)?trains[this.stock].unit(number):this.stock==='sparakoff'?175:this.stock==='valmet'?(valmetNumber(number)?number:109):
       this.stock==='x34'?(x34Number(number)?number:441):(valmetNumber(number)||x34Number(number)?638:number)
     this.mode=mode
     this.finished=false
@@ -482,8 +482,9 @@ export class Session{
     this.controlled=entry.uid
     this.displaced=null
     if(this.route.vehicle==='sm5'){
-      this.stock='sm5'
-      this.number=unit(numberFor(entry))
+      const type=trainStock(this.route.line)
+      this.stock=type
+      this.number=trains[type].unit(numberFor(entry))
     }else if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
     this.assignment=undefined
     if(this.stock==='x54'&&!shortPlatforms(this.route.line))this.number=numberFor(entry)
@@ -528,7 +529,11 @@ export class Session{
     // walks on the platform. Other duties keep their own model and identity.
     const assignment=this.assignment
     const line=this.routes[t.key].line
-    if(this.routes[t.key].vehicle==='sm5')return {stock:'sm5',number:unit(numberFor(t))}
+    const {vehicle,line:letter}=this.routes[t.key]
+    if(vehicle==='sm5'){
+      const type=trainStock(letter)
+      return {stock:type,number:trains[type].unit(numberFor(t))}
+    }
     if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
       return {stock:this.stock,number:this.number}
     if(t.run.restaurant&&shortPlatforms(line)&&!t.flip)return {stock:'sparakoff',number:175}
@@ -629,7 +634,7 @@ export class Session{
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
-      const reach=route.vehicle==='sm5'?33:20
+      const reach=route.vehicle==='sm5'?trainLength(route)/2-4.6:20
       if(Math.abs(p.y-pos.y)>1.65||Math.hypot(dx,dz)>reach+5)continue
       const n=route.nearest(p.x,p.z,entry.s-reach,entry.s+reach)
       const r=n.lateral*entry.doorSide,dist=Math.hypot(n.distance,Math.max(0,Math.abs(n.s-entry.s)-15))
@@ -647,7 +652,7 @@ export class Session{
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
-        const half=route.vehicle==='sm5'?37.6:16
+        const half=route.vehicle==='sm5'?trainLength(route)/2:16
         if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+half+9)continue
         const hit=route.nearest(p.x,p.z,stop.s-half-2,stop.s+half+2)
         const edge=route.vehicle==='sm5'?route.pose(clamp(hit.s,stop.s-half,stop.s+half),stop.side*2.41):null

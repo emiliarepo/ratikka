@@ -7,7 +7,8 @@ Use this when you work on the I and P trains, the railway they run on, or their 
 | Part | Client | Compiler |
 | --- | --- | --- |
 | Railway geometry, stations, lifts and platform boards | `src/rata` | `compiler/rata.py`, `compiler/regional_rail.py`, `compiler/ring_*.py` |
-| The Sm5 train, its cab and saloon | `src/lahijuna` | |
+| The Sm5 and Sm7 trains, their cabs and saloons | `src/lahijuna` | |
+| Which type runs on a line, and its length | `src/core/train-type.ts` | |
 | Helsinki Central tracks and platforms | `src/landmarks/yard` | `compiler/yard.py` |
 | Helsinki Central platform signs and clocks | `src/raide` | |
 | People on the Central platforms | `src/matkustajat` | |
@@ -24,6 +25,23 @@ The two lines circle Helsinki–Airport–Helsinki in opposite directions.
 - Trains keep 80 m apart and have fleet numbers 1–81.
 
 The Sm5 has 2,000 kW, weighs 132 t and is limited to 160 km/h by design and to the mapped limit on the track. Door centres are at ±4.95, ±12.45 and ±27.55 m. The game has no train protection system, and the JKV panel only shows the current limit.
+
+## Train types
+
+Route data says `vehicle: "sm5"` for every commuter train. `trainStock(line)` turns the line into a type, so a new type needs no city build. R, Z and D are Sm7s and the rest are Sm5s. `trainLength(route)` gives the length over couplers.
+
+One builder draws every type. A type is data plus three drawing functions:
+
+| File | Holds |
+| --- | --- |
+| `interior.ts` | Car lengths, doors, windows, stairs, seats and aisle. Walking, seats, the camera and the drawing all read it |
+| `sm5.ts`, `sm7.ts` | Bogies, bellows, doors and saloon colours, and how the car sides and roof are painted |
+| `sm5-face.ts`, `sm7-face.ts` | The shape of the nose, and the face drawn on it |
+| `finish.ts`, `sm7-print.ts` | The print sheet: signs, marks, stripes and the view through the windows |
+
+To add the Sm4 or Sm2, write those four, add the type to `trains` and `trainTypes`, and name its lines. Every type draws in 5 calls when it stands still and 20 when it runs. An Sm7 has 8,200 triangles far away and 30,500 close up, against 10,500 and 33,000 for an Sm5.
+
+T trains use the Sm7 too, but the platforms at Pukinmäki are about 78 m long in the city data, so T keeps the Sm5 for now.
 
 ## Fixed numbers
 
@@ -72,6 +90,16 @@ On a phone that starts at Light quality, the Central platforms, wires and trains
 - [Helsinki cab lineup](https://photrain.net/photos/photo/16628), [unit 67 at the platform](https://www.bahnbilder.de/1200/s-bahn-helsinki-vr-sm5-67-1356839.jpg) and [side and roof view](https://bahnbilder.ch/photos/original/41880.jpg) informed the sculpted shoulders, curved purple band, red face, glass, door hardware and roof vents. All geometry and print are procedural. The operator names are plain typesetting. No reference photograph, proprietary logo or extracted mesh ships with the model.
 - The [wide photograph](https://vaunut.org/kuva/59729) and [instrument detail](https://vaunut.org/kuva/59738) at Leppävaara on 18 November 2009 show the centre seat, sloping instrument faces, speedometer, air gauges, radio, left handset and right-hand controller. Both ends use original geometry and generated graphics based on these views. Drag the master controller, click the reverser or door button, or hold the emergency stop. The other key banks are scenery. The screens show the game's stop, distance, clock, door side and traction data. The brake pressure needles use illustrative values calculated from brake demand. The JKV panel shows the current track limit. No train protection logic is simulated.
 - The [vestibule and accessible WC](https://vaunut.org/kuva/115944) and [seat and luggage rack view](https://www.globalphotos.org/helsinki/20180705/IMG_2402.jpg) show an early interior with dark upholstery, burgundy headrests, glazed windbreaks and stainless handrails. The [manufacturer's data](https://junakalusto.fi/documents/sm5-flirt-brochure.pdf#page=2) give the low and raised floor heights of 600 and 1,120 mm. The three risers between them follow the vestibule photograph. The [2+3 seating arrangement](https://en.wikipedia.org/wiki/JKOY_Class_Sm5) shifts the aisle toward the smaller bank. These references stay outside the game.
+
+### Sm7
+
+Checked on 22 December 2026.
+
+- **Length and layout.** [Finnish Wikipedia](https://fi.wikipedia.org/wiki/Sm7) gives 106.4 m, 160 km/h and the axle arrangement Bo′2′+2′2′+2′2′+2′Bo′, citing the European register of vehicle types (13-211-0006-5-001-001). We could not open the register itself. [Yle](https://yle.fi/a/74-20227217) says 106 m. There are four cars, each on two bogies of its own, and two doors per car side.
+- **Lines.** [VR](https://www.vr.fi/en/new-commuter-train) and the press of 30 November 2026 say R, M, D, Z and T from 14 December 2026. The Sm4 leaves in stages until 2028, so a real departure on these lines can still be an Sm4. The game always shows an Sm7.
+- **Positions.** Doors, windows, bogies, stripes and roof boxes were measured from the [side drawing on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Stadler_Flirt3_VR_Class_Sm7.svg) (CC BY-SA 4.0), scaled to 106.4 m. That scale gives a bogie wheelbase of 2.70 m, the same as the Sm5. Expect errors of about 0.1 m.
+- **Colours and details.** Photographs on Wikimedia Commons at [Tampere](https://commons.wikimedia.org/wiki/File:Sm7-juna_Tampereen_asemalla.jpg) (CC BY 4.0), [Riihimäki](https://commons.wikimedia.org/wiki/File:VR_Sm7_07_Riihimäki_2026-12-14.jpg) and [Pasila](https://commons.wikimedia.org/wiki/File:VR_Sm7_at_Pasila_station.jpg) (CC BY-SA 4.0), and six [interior views](https://commons.wikimedia.org/wiki/File:Sm7_interior_2026-06-13_1.jpg) (CC BY 4.0). They show green ends and doors, slanted stripes, slanted lamps with a red rear edge, orange signs, green seats with tan headrests in pairs, and two light strips. All geometry and print are original. The operator's initials are plain type.
+- **Not confirmed.** Width, height, floor heights and door width are taken from the Sm5, which the same maker built. The exact paint codes, the seat plan, the places of the toilets, the motor power and which end carries the collector were not found. The game has 238 seats. The published figures disagree, at 320 to 356. The driver's desk is that of the Sm5.
 
 ### Central platform roof
 

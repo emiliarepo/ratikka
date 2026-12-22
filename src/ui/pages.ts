@@ -1,3 +1,4 @@
+import {isTrain} from '../core/train-type.js'
 import {H_BEARING,H_DECK_START,tapiolaH} from '../metro/tapiola/h-route.js'
 import {RollingStock,labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../core/drive.js'
@@ -495,7 +496,7 @@ export class Pages{
         choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
   }
   seating(){
-    const g=this.g,seats=this.stage.fleet.player?.seats??[],sm5=g.stock==='sm5'
+    const g=this.g,seats=this.stage.fleet.player?.seats??[],wide=isTrain(g.stock)
     type Seat=typeof seats[number] & {i:number;fold:boolean}
     const groups:Map<string,Seat[]>[]=[]
     for(let i=0;i<seats.length;i++){
@@ -507,8 +508,8 @@ export class Pages{
     }
     const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
-        const slot=sm5?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
-        const position=slot===1||slot===(sm5?6:5)?'window':sm5&&slot===2?'middle':'aisle'
+        const slot=wide?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
+        const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=g.interior.occupied(g.number,i)
@@ -520,7 +521,7 @@ export class Pages{
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
     const model=labels[g.stock]
     return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
-      <div class="seatplan${sm5?' sm5':''}">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
+      <div class="seatplan${wide?' sm5':''}">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
   preferences(){
