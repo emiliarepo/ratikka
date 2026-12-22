@@ -171,7 +171,7 @@ export class RunningChart {
   }
 
   // The GTFS feed does not include layover positions. These distances
-  // from the departure berth lie on the two one-way loops (docs/ajot.md).
+  // from the departure berth lie on the two one-way loops (docs/service.md).
   layover(run: BoundRun,arrival: number,queue: Map<string,number[]>){
     const code=this.route.stops.at(-1)?.code
     if(!code)return arrival

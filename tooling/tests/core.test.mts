@@ -87,10 +87,11 @@ integration('all weekly journeys stop in order on the matched physical path',()=
   assert(service.length>=4)
   for(const run of t.byId.values()){
     const route=routes[run.key],chart=t.charts[run.key]
+    const top=route.vehicle==='sm5'?120/3.6:23
     let prev=-1
     for(let time=run.arrive[0];time<run.depart.at(-1)!;time+=3){
       const {s,speed}=chart.sample(run,time)
-      assert(s>=prev&&speed>=0&&speed<23)
+      assert(s>=prev&&speed>=0&&speed<top)
       prev=s
     }
     for(const [i,stop] of route.stops.entries()){

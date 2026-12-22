@@ -1,5 +1,5 @@
 // City of Helsinki 3D, CC BY 4.0, adapted: deduplicated local centimetres
-// from wall tile -3_-2, b740121 (RATU 323). See docs/kiasma.md.
+// from wall tile -3_-2, b740121 (RATU 323). See docs/landmark-evidence.md.
 export const vertices: readonly number[]=[
   -3180,316,-3705,-3180,2922,-3705,-2717,316,-3386,-2716,2917,-3386,-2548,316,-3262,-2548,2915,-3262,
   -2464,316,-4601,-2464,2822,-4601,-2381,316,-3136,-2381,2914,-3136,-2067,2913,-2893,-1910,316,-5293,

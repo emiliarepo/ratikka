@@ -3,7 +3,7 @@ import {localSurface} from '../web/core/spatial.js'
 import {plazaTile} from '../web/metro/tapiola/plaza.js'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Raycaster,Scene,Vector3} from 'three'
-import {geometry,geometryDir,walkingRoom,approach} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,rideLift,walkingRoom,approach,type Ride} from './fixtures/metro-geometry.mjs'
 import {TAPIOLA_GROUP,TAPIOLA_DOORS} from '../web/metro/access/native-tapiola.js'
 import {bindNativeStreetDoors} from '../web/metro/access/native-activation.js'
 import {add,sample,type Plan} from '../web/metro/access/passage.js'
@@ -15,7 +15,7 @@ import {eastPassage,publicLifts,publicPlan,publicProfile} from '../web/metro/tap
 import {approaches} from '../web/metro/tapiola/street.js'
 import {hShaftWorld} from '../web/metro/tapiola/h-shaft-optics.js'
 import {helmakujaDeck} from '../web/metro/tapiola/h-deck.js'
-import {isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.js'
+import {H_HALL_Y,H_PLATFORM_Y,H_POINT,isTapiolaH,upperHRoute,lowerHRoute} from '../web/metro/tapiola/h-route.js'
 import {attachTapiolaHStageOwner} from '../web/metro/tapiola/h-native-factory.js'
 import {stationFrame,type Point} from '../web/metro/stations/frame.js'
 
@@ -86,8 +86,8 @@ const square:Plan[]=[[-7958,-549],[-7958,-576],[-7940,-576],[-7940,-581],...mall
 const north:Plan[]=[[-7802,-625],[-7806,-604],[-7814,-595],[-7825,-595],...down('Tuulikki'),[-7853,-613],[-7935,-592],...west]
 const east:Plan[]=[...down('eastLower'),[-7855.413,-595.814]]
 const fromBay10:Plan[]=[[-7879,-548],...down('eastUpper'),[-7823,-562],[-7829.82,-596.74],[-7831.68,-601.779],...east]
-const fromHelmakuja=[...upperHRoute.slice(1).map(xz),16,...lowerHRoute.slice(0,7).map(xz)]
-const paths:Record<string,(Plan|number)[]>={
+const fromHelmakuja=[...upperHRoute.slice(1).map(xz),rideLift(H_POINT[1],H_HALL_Y),...lowerHRoute.slice(0,7).map(xz)]
+const paths:Record<string,(Plan|number|Ride)[]>={
   A:west,B:[[-7949,-585.76],...down('Sammon'),[-7930,-581],...mall],
   C:north,D:[[-7852,-625],...north],E:square,F:[[-7952,-525],[-7952,-549],...square],
   G:[[-7843,-546],[-7844,-548],[-7875,-547.6],...fromBay10],
@@ -240,10 +240,10 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
     }
   }
   const southBank:Plan[]=[...down('AINOA south'),[-7896,-534],[-7894,-534],[-7881.954,-548.333],...fromBay10]
-  const eastLift:(Plan|number)[]=[[-7829.82,-596.74],[-7832.46,-606.48],[-7842.06,-603.807],
+  const eastLift:(Plan|number|Ride)[]=[[-7829.82,-596.74],[-7832.46,-606.48],[-7842.06,-603.807],
     [-7845.415,-602.881],7,[-7845.415,-602.881],[-7850.731,-601.412],[-7855.551,-600.081]]
-  const alternatives:Record<string,(Plan|number)[]>={
-    A:[[-7943,-589],[-7935.839,-582.783],[-7935.773,-576.504],[-7932.805,-577.324],16,
+  const alternatives:Record<string,(Plan|number|Ride)[]>={
+    A:[[-7943,-589],[-7935.839,-582.783],[-7935.773,-576.504],[-7932.805,-577.324],rideLift(publicProfile.terminal,H_PLATFORM_Y),
       [-7932.805,-577.324],[-7927.481,-578.794],[-7921.87,-581.018]],
     G:[[-7843,-546],[-7844,-548],[-7847.36,-547.8],[-7847.92,-549.79],12,[-7847.92,-549.79],
       [-7848.47,-552.1],...lowerHRoute.slice(1,7).map(xz),...eastLift],
@@ -316,9 +316,9 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
   for(const via of [
     [[-7782,-631],[-7782,-613],[-7786,-613]],
     [[-7786,-631],[-7786,-621],6,[-7786,-621],[-7786,-613]],
-  ] as (Plan|number)[][]){
+  ] as (Plan|number|Ride)[][]){
     const w=start(bridge,.31)
-    const route:(Plan|number)[]=[[-7802,-628],[-7797,-631],...via,[-7812,-616]]
+    const route:(Plan|number|Ride)[]=[[-7802,-628],[-7797,-631],...via,[-7812,-616]]
     w.walk(route)
     assert.equal(w.person.y,publicProfile.terminal)
     w.walk([...route].reverse())
@@ -328,13 +328,13 @@ for(const hz of [15,60] as const)test(`Tapiola streets and both ticket halls con
   const transfer=start(h,.58,0),helma=upperHRoute.slice(1).map(xz)
   transfer.walk(helma)
   transfer.go(xz(hShaftWorld(-.46,0,.03)))
-  transfer.lift(7)
+  transfer.walk([rideLift(H_POINT[1],publicProfile.terminal)])
   assert.equal(transfer.person.y,publicProfile.terminal)
   const toG:Plan[]=[...lowerHRoute.slice(1,3).map(xz),[-7842.8,-548.609],[-7844,-548.609],[-7843,-546]]
   transfer.walk(toG)
   transfer.walk([...toG].reverse())
   transfer.go(helma.at(-1)!)
-  transfer.lift(7)
+  transfer.walk([rideLift(H_POINT[1],publicProfile.terminal)])
   assert.equal(transfer.person.y,h.threshold.point[1])
   transfer.walk([...helma].reverse())
   transfer.go(approach(h.threshold,1.6,.58))

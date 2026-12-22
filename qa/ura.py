@@ -1,4 +1,4 @@
-"""Matched WebGL inspection of operating rails. See docs/ura.md."""
+"""Matched WebGL inspection of operating rails. See docs/rails.md."""
 import argparse
 import base64
 import json

@@ -1,0 +1,101 @@
+# Vehicles
+
+Use this when you change a train or tram model, its cab, its seats or which lines it can run on. Driving keys are in [controls](controls.md), and the timetable and duties are in [service](service.md).
+
+## The fleet
+
+| Vehicle | Runs on | Size | Notes |
+| --- | --- | --- | --- |
+| X54, the long Artic | Default on lines with long platforms | 34 m, five sections, 2.42 m wide, floor 0.36 m | Cab at both ends, doors on both sides. Lines 11, 12 and 13 wear white and green, line 15 turquoise |
+| X34, the short Artic | Lines with short platforms | 27.60 m over buffers, three bodies, 2.40 m wide, 74 fixed seats | One cab, doors on the right. Fleet numbers 403–472 |
+| Valmet MLNRV II | 11, 13 and lines with short platforms | 26.52 m, three bodies, 2.30 m wide, 49 seated and 120 standing | Step-free through the middle door only. Fleet numbers 71–112 |
+| SpåraKOFF, HKL 175 | The summer pub circuit | 13.50 m, one body, 2.30 m wide | 24 seated and six standing |
+| Sm5 | I and P commuter trains | 75.200 m over couplers, 3.2 m wide, 4.4 m high, floor 0.6 m | See [commuter rail](commuter-rail.md) |
+| M100, M200, M300 | Metro | M300 is 88.22 m, 3.2 m wide | See [Metro](metro.md) |
+
+X54 runs on 4 and 5 only when the packed city says that both directions of the line have long platforms. `supportsX54` and `supportsValmet` in [`src/core/stock.ts`](../src/core/stock.ts) decide. A car that stays on through a line change must fit every platform on the whole duty, which ties 2 with 3, 7 with 9 and 1T with 5T. Which tram runs which duty is a game choice and does not claim to match the real allocation.
+
+## Where the code is
+
+Each vehicle has a folder: `src/tram` (X54), `src/x34`, `src/valmet`, `src/sparakoff`, `src/lahijuna` (Sm5), `src/metro/m300` and `src/metro/classic`. Its `interior.ts` gives one description of the floor, seats and doors, and `src/interior` uses it for walking, sitting and the camera.
+
+- **One list of seats.** The mesh, occupancy, camera, seat plan and aiming all read the same list. A second list drifts.
+- **Axes.** Metres, +X right, +Y up, −Z forward, with the origin on the rail head at the middle of the vehicle. Door side +1 is the right.
+- **Sections follow the track.** Place each section from the track before calling `update`. The bellows bend between neighbours. Keep all section transforms under one parent.
+- **The caller owns the doors.** Models draw a door progress from 0 to 1. The simulation decides when they may open.
+- **Reversing.** The X54 changes ends and moves the driver. The X34, Valmet and SpåraKOFF keep the driver at the front and only shunt backwards.
+- **Two detail levels.** Distant trams keep moving doors, lamps and signs but have opaque glass and no saloon.
+- **Colours.** `fleetFor(line, variant)` picks the paint, separately from the vehicle type.
+
+## Cab and seat views
+
+The X54 driver's eye is at (0, 1.816, −2.962) with the view tilted down 0.087 radians and a 66° vertical field of view. A tall phone raises the eye by up to 41 cm. Moving the camera back instead puts it inside the headrest.
+
+Seated views turn towards the glass, because several seats otherwise face a window post or the bellows. X54 seats 17 and 18 look inwards through the gangway for that reason. When a passenger changes seat, the camera rises above the heads, follows the aisle and lowers over the new cushion. Reduced motion skips that move. The camera never changes the rider or the reserved seat.
+
+SpåraKOFF has one deliberate change from the real car. The backing beside the entrance ends at x +0.030 instead of +0.522, because the full panel left no room to turn from the top step.
+
+## HSL logo
+
+A clean checkout shows plain panels. For a private comparison, `python3 sources/hsl/mark.py` reads the logo outline from HSL's guide into an ignored file. Keep it local. Publishing it needs HSL's permission.
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| Vehicle choice in the menu for every line | `.venv/bin/python qa/fleet_menu.py`. For a release add `--directions` and `--long yes` or `no` so missing data cannot shrink the check |
+| Fit on every platform and duty | `node qa/fleet_acceptance.mjs` |
+| Rail contact and ride along line 12 | `node qa/headways.mjs web` |
+| Models | `.venv/bin/python qa/stock.py`, `qa/x34.py` and `qa/m300.py` |
+| Walking, sitting and the aisle | `.venv/bin/python qa/interior.py` and `node --test tests/interior.test.mjs` |
+| Seat and journey cameras | `.venv/bin/python qa/ikkuna.py` and `qa/lens.py` |
+
+Look at new models from the cab, the saloon and the pavement, in both directions, by day and at night.
+
+## Known gaps
+
+- Most door positions, step depths, bogie centres, colours and dashboard layouts are estimated from drawings and photographs. The table sizes are from the sources below.
+- The Valmet cab is a period interpretation. No exact cab photographs or surveyed seating plan were found.
+- The M300 has 228 seats in the operator's data. Their layout is an approximation, and most cab switches do nothing.
+- In the SpåraKOFF the bar and taps do nothing, the cab is blocky up close, and seat changes and stepping out still snap.
+- Rotary knobs on the X54 desk are decorative.
+- Independent wheel and trailing motion on tight curves is simplified.
+
+## Sources
+
+### X54
+
+- The X54 on lines 11, 12 and 13 uses white ends, a green skirt, white operator lettering and a yellow belt above the windows. The separate line 15 uses turquoise on both bands with dark lettering. See [HSL’s announcement and diagrams](https://www.hsl.fi/hsl/uutiset/uutinen/2025/06/raitiovaunujen-varitys-uudistuu-helsingissa) and the [city fleet side elevation](https://www.sttinfo.fi/data/images/public/4396/71280958/5a059565-a73d-4e82-91a1-fcdd224bc2d7-w_960.jpg). Number 638 is the example city unit. The sRGB values are daylight approximations. `fleetFor(line, variant)` selects the palette independently of vehicle length, articulation, cab and door geometry. The optional `livery` override supports comparison renders. The older conventional Artic has a separate palette.
+- The X54 uses the 34 m five-module configuration, 2.42 m body width, 1 m gauge, four two-axle bogies and 360 mm boarding floor in [Škoda's technical sheet, page 2](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-JOKERI_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf). The 4 m nominal height includes folded equipment. Section lengths, door and wheel centres are estimates from the elevation. The cab contours and paint sweep were drawn from the factory photos and the [operator's fleet photograph](https://kaupunkiliikenne.fi/content/uploads/2021/10/Pikaratikka_raitiovaunu-2.jpg). [Raide-Jokeri's description](https://raidejokeri.info/pikaraitiolinjan-vaunut-ovat-kainuulaista-tekoa-penkit-okranvarista-kierratettya-kuitunahkaa/) informed the seat colour and accessible centre space. Seating, console graphics, equipment enclosures and badges are artistic approximations. The furnishings do not reproduce the full rated seating capacity. Bogies follow their section without independent steering.
+- The X54 test model can read the original eight-loop horizontal outline in [HSL's identity guide, page 3](https://www.hsl.fi/sites/default/files/tyyliopas/hsl_mainonnanilme_2019_v.1.0.pdf#page=3). For local vehicle comparison with PyMuPDF installed, run `python3 sources/hsl/mark.py` from the repository root. The command pins the source digest and writes contours to ignored `web/city/vehicle-mark.json`. The atlas stores ink coverage and the shader composites that ink into the body colour before lighting, keeping the native aspect ratio and differing HSL and HRT weights at distance. A clean checkout displays unbranded panels. Keep the saved guide and contours local. Confirm permission and the appropriate master with HSL before including any trademark artwork in distribution. The identity of RATIKKA itself is independent.
+
+### X34
+
+- [Škoda's Helsinki product sheet, page 2](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-HELSINKY_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf) gives a side elevation, seating plan, dimensions, nominal 520 kW output and 80 km/h design speed. The front photograph and saloon views informed the black lamp band, projecting buffer, yellow-framed doors, grey roof, red bolsters and steel grab rails. [Suomen Raitiotieseura's fleet register and photographs](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/matalalattiaiset-nivelvaunut-401-460-8-aks/) supply the bogie and pin spacing, wheel diameter, 41.6 t empty mass, floor heights and fleet history. The register lists eight 85 kW motors. The kit uses the manufacturer's 520 kW vehicle figure. [Kaupunkiliikenne](https://kaupunkiliikenne.fi/liikennointi/raitiovaunulla/tilausajot/) identifies the city Artic as X34. All source photos and diagrams were used for visual or factual reference only. The artwork is procedural and supports the existing optional operator atlas.
+
+### Valmet
+
+- [Kaupunkiliikenne, Kalusto, figures 1–2](https://kaupunkiliikenne.fi/kalusto/) gives the end elevation, length, overhangs, truck spacing, door pattern and window rhythm. [Suomen Raitiotieseura, HKL 71–112](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/nivelvaunut-matalalattiainen-71-112-8-aks/) gives fleet data, wheel sizes, floor heights and the insert seating breakdown. The photographs of 77, 109, 110 and the insert of 74 guided the asymmetric body, visor, roof equipment and green waist. Treat the drawings and photographs as rights reserved. [Kalle Id, Nr II interior](https://commons.wikimedia.org/wiki/File:Nr_II_interior.jpg) shows the modernised high-floor saloon and is offered under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). All are visual or factual references. No image, diagram, logo or downloaded texture is embedded in the model.
+
+### SpåraKOFF
+
+- [Suomen Raitiotieseura, HKL 175](https://www.raitio.org/suomen-raitiotiet-ja-raitiovaunut/helsingin-raitiotiet/raitiovaunut-hkl/kalusto/mainosvaunut/koff/) identifies 1959 HM V car 15, builder number 2315. Karia built the body, Suomen Autoteollisuus (Sisu) supplied bogies and Strömberg the electrics. The 1995 conversion at Vallila removed the centre entrance, added two narrow panes and blanked a forward window for the WC. The article inventories blind choices, paired and single seats, recessed table settings, rear counter, left ventilation panes, brass poles, roof walks, trim and lighting. It records a later renovation.
+- [Sinebrychoff's vehicle sheet](https://www.sinebrychoff.fi/uutiset/artikkelit/spaarakoff/) and [operator's hire sheet](https://www.raflaamo.fi/fi/ravintola/helsinki/sparakoff/sivu/varaa-sparakoff) give 2.30 m width, 3.60 m height, metre gauge and 24 seated plus six standing. [HM V class table](https://newikis.com/en/Karia_HM_V) and the [fleet list](https://fleets.alltrams.com/systems/Helsinki.php) give 13.50 m length. The latter was available as an indexed extract only.
+- Inspected [right side and nose](https://www.sttinfo.fi/files/69819510/70873442/180359/fi), [opposite front quarter](https://www.sinebrychoff.fi/media/oyfhwfvq/05-spaarakoff.jpg) and [rear looking forward](https://files.venuu.se/attachments/000/176/579/10f7d9ed2667b21636a4d8020e2b2af96c805129.jpg) from [Venuu](https://venuu.fi/tilat/sparakoff). These informed the single-arm collector, PUB roll, black trim, projecting visor, central wiper, paired lamps, rounded backs, taps, curtain ties and overhead woodwork.
+
+### M300
+
+- [Kaupunkiliikenne’s fleet data and photograph](https://kaupunkiliikenne.fi/liikennointi/metrolla/metrokalusto/) give the 88.22 m length, 3.2 m width, 3.7 m height and 228 seats. The photograph guided the orange shell, raked windscreen, black lamp apron and two-line display. [Raitio’s M300 technical table](https://www.raitio.org/vanhasivusto/metro/kalusto/m300/m300.htm) gives 22 m driving cars, 22.11 m intermediate cars, 15.7 m bogie centres, 2 m axle spacing and 850 mm new wheels.
+- [HKL’s M300 brochure](https://www.hel.fi/static/hkl/m300_v2.pdf#page=2) and [interior photographs](https://commons.wikimedia.org/wiki/Category:Interior_of_HKL_Class_M300) informed the orange seating, handrails, lighting and desk. The seat layout is an approximation with 192 seats between the doors, 32 at intermediate car ends and four beside the driving-car gangways. The instruments are an original gameplay layout. The controller pivots with traction and braking. The other switches are decorative. The floor height of 1.1 m, 1.3 m clear door width, 7 m door pitch, eye heights, nose profile and joint clearances are modelling estimates. The open leaves project about 8 cm beyond the closed body. The bellows use overlapping ends aligned between neighbouring cars.
+
+### M300 cab door
+
+- [Yle, Isot koneet: Metro, 04:21–04:24](https://areena.yle.fi/1-73681228?t=4m21s): the **311-D** number on the real full-width bulkhead is visible; the driver opens and shuts its near-centre door. It is a single opaque, light warm-grey hinged leaf, saloon-view hinge on the left, swing towards the saloon, with a small central peephole and latch/lock near the free jamb. This is not large glazing. At ~04:22.5 the opened leaf is close to edge-on from saloon view; head and free jamb remain in place.
+- [04:27–04:30](https://areena.yle.fi/1-73681228?t=4m27s): return to the opposite **311-A** end; reverse view has the hinge on the right and the leaf opens away into the lit saloon. At [00:27–00:33](https://areena.yle.fi/1-73681228?t=27s), footage follows a driver from saloon to cab on the 310 set, across a flush threshold between red seat banks. It also establishes that the actual cab workstation is offset rather than a replica of the game's centered seat.
+- The Helsinki [M300 driver ergonomics decision and appendices](https://paatokset.hel.fi/fi/asia/hel-2019-000316/89709143-2302-c5dd-9e50-6a1635b00001) support access through the saloon, not an independent exterior cab door. The published CAF [M300 environmental product declaration](https://www.environdec.com/library/epd724) supplies **3.20 m exterior width**, but it does not specify this partition's jamb width, floor sill details or clear height. Dimensions for the carriage's boarding doors cannot be reused here.
+
+### Tram cab
+
+- [HKL’s Liikennepeili 3/2021, pp. 4–5](https://www.hel.fi/static/liitteet-2019/Kymp/HKL/LIIKENNEPEILI%203-2021_saavutettavuus.pdf#page=3) shows the driver at a dark inclined desk with rotary selectors, a recessed display and coloured keys. The driver describes separate door controls on each side. The three LCD layouts, Finnish readouts, switch symbols, dimensions and wiper motion are interpretations for play. No photograph is bundled.
+
+The SpåraKOFF model was adapted from an earlier local study. Its inputs were `index.ts` `370bd020936534158a6f082a549e012506afa420158267860c82594bc869a817`, `inside.ts` `bcc773377b00a3d2f57d2b20188ff5211d54a4d139b77f8b6d2b35462876aff2` and `kit.ts` `ff88b761a18de42371e27eac2bf5a2e6dc1b9fb90e0f9600076cc5779605df8f`.
