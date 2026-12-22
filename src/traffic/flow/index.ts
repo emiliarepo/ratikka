@@ -10,7 +10,7 @@ export interface Body {x:number;y:number;z:number;tx:number;tz:number;h:number;w
 export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
-  speed:number;braking:boolean;d:number;plough?:boolean
+  speed:number;braking:boolean;d:number
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']

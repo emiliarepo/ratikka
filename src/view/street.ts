@@ -262,7 +262,7 @@ export class Neighbours{
     this.roadUsers=actors
     const region=this.region
     region?.advance({clock,night:ctx.night,detail:this.detail,mobile:this.mobile,eye:focus,forward:fwd,actors,
-      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null,clears:ctx.season==='winter'?clearsSnow:undefined})
+      trams:corridors,people:this.people,walker:game.mode==='walk'?game.walker:null})
     const {extra}=this
     this.traffic?.around(extra.boxes.length?[...region?.boxes??[],...extra.boxes]:region?.boxes??[])
     const cars:Neighbours['cars']=[],cycles=[]

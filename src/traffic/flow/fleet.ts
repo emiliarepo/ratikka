@@ -210,7 +210,7 @@ vColor.rgb=color.rgb*mix(vec3(1.),instanceColor.rgb,step(.999,min(color.r,min(co
     get count(){return count},
     reset(){for(const m of all)m.reset();count=0},
     add(a:FleetCar,eye:{x:number;y:number;z:number},night:number){
-      const type=a.plough?'lorry':makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
+      const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
       models[shape][a.d<150*150?0:1].add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
