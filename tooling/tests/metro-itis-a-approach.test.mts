@@ -8,7 +8,8 @@ import {join} from 'node:path'
 import {Ground,hydrate,cellKey} from '../web/core/spatial.js'
 import {itisAReviewed} from '../web/metro/itakeskus/a-approach-study.js'
 import {itisWorld,itisLocal} from '../web/metro/itakeskus/layout.js'
-import {itisStreetRoute,streetTie} from '../web/metro/itakeskus/street-proof.js'
+import {itisStreetRoute} from '../web/metro/itakeskus/street-proof.js'
+import {streetTie} from './fixtures/itakeskus-walk.mjs'
 import type {Point} from '../web/metro/stations/frame.js'
 
 const dir=process.env.METRO_ITIS_A_CITY

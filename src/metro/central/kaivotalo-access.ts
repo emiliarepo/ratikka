@@ -32,7 +32,6 @@ export function kaivotaloLocal([x,y,z]:Point):Point{
 const [threshold]=kaivotaloLocal(centralKaivotaloThreshold.point)
 const streetside=threshold+1.15
 const galleryY=kaivotaloFoot[1]
-export const kaivotaloStoneLane=-2.69
 export const kaivotaloFacade=2.58
 // Short walkway from west/high lip of the southern compass bank, not a
 // new passage underneath the neighboring buildings.

@@ -149,6 +149,8 @@ test('Tunnel mouths join the trackside wall and the wall above them at Kamppi an
       // Mapped entrances select the hall that people see in the city.
       const hall=createStations([station],'high',false,[station],new Map([[station.id,[]]]))
       try{
+        // Tunnels are drawn once someone is near.
+        for(const [x,y,z] of [a,b])bore.update({x,y,z})
         hall.group.updateMatrixWorld(true);bore.group.updateMatrixWorld(true)
         const ray=new Raycaster(),open:string[]=[]
         for(const [i,corner] of [a,b].entries()){

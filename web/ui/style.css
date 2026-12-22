@@ -60,6 +60,7 @@ body[data-mode="menu"] #world{cursor:default}
   transform:translateX(-50%);width:max-content;max-width:min(88vw,40em);padding:7px 14px;
   font:590 clamp(16px,1.25vw,23px)/1.32 var(--title);background:#0b2529ed;color:#fffdf7;
   border-radius:9px;pointer-events:none;text-align:center;text-wrap:balance}
+#speech-caption span{display:inline-block}
 @media(max-height:500px){
   #speech-caption{top:calc(var(--safe-t) + 66px)}
 }

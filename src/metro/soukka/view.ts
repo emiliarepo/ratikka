@@ -10,7 +10,7 @@ import {soukkaStreet} from './street.js'
 import {plazaRoof,type SoukkaPlan} from './plan.js'
 
 const bronze=0x625b58,pale=0x6a625e,soffitTone=0x74695f,dark=0x2c2829,light=0xfff1d4,roof=4.19,lowerRoof=3.12
-export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
+export function* soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
   const {west,east,long,flights,stairs,floors,doors,M,V,A,B,C,run}=plan
   const solid=new Batch(p=>p),glass=new Batch(p=>p)
   const {walls,ceiling:soffit,floor:paving,lay,dispose:disposeFinishes}=soukkaFinishes()
@@ -22,14 +22,17 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     exitBoard(c,h/2,h/2,[label,names[0],names[1]],'↑',0,1024,h/2,true)
   })
   for(const {axis,floor:{plan,y,open},glass:windows,mirror} of floors){
+    yield
     lay(axis)
     const ceiling=y===B||y===B+.9?lowerRoof:roof
     const at=(i:number,h=0)=>axis.world(plan[i][0],y+h,plan[i][1])
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
+      yield
       paving.quad(at(a),at(b),at(c),at(c),0xd3d1cd)
       soffit.quad(at(a,ceiling),at(b,ceiling),at(c,ceiling),at(c,ceiling),soffitTone)
     }
     for(let i=0;i<plan.length;i++){
+      yield
       if(open.includes(i))continue
       const [x,z]=plan[i],[u,v]=plan[(i+1)%plan.length],glazed=windows?.includes(i)
       const n=Math.ceil(Math.hypot(u-x,v-z)/1.4)
@@ -61,6 +64,7 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     // Round downlights on one grid, clear of the walls and the banks.
     const [us,vs]=[0,1].map(k=>plan.map(q=>q[k]))
     for(let u=Math.min(...us)+.8;u<Math.max(...us);u+=1.6)for(let v=Math.min(...vs)+.8;v<Math.max(...vs);v+=1.6){
+      yield
       if(!insideFloor({plan,y,open:[]},u,v)||![0,1,2,3].every(k=>insideFloor({plan,y,open:[]},u+(k-1.5)*.3,v)))continue
       const p=(a:number,r=.075)=>axis.world(u+r*Math.cos(a*Math.PI/3),y+ceiling-.012,v+r*Math.sin(a*Math.PI/3))
       solid.quad(p(0),p(1),p(2),p(3),light)
@@ -68,10 +72,12 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     }
   }
   for(const {axis,start,run,rise,low,centre} of flights){
+    yield
     lay(axis)
     const p=(s:number,v:number,h:number)=>axis.world(start+s,low+escalatorHeight(s,run,rise)+h,centre+v)
     const n=Math.ceil(run/1.35)
     for(let i=0;i<n;i++){
+      yield
       const a=i*run/n,b=(i+1)*run/n
       soffit.quad(p(a,-2.7,roof),p(a,2.7,roof),p(b,2.7,roof),p(b,-2.7,roof),soffitTone)
       if(i%2)for(const v of [-1.5,0,1.5]){
@@ -87,16 +93,20 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
   }
   // Close the space above the lift headers without covering the moving leaves.
   for(const [axis,u,y,a,b] of [[west,12.5,V,.7,5.1],[long,0,V,2.7,7.1],[long,run,C,2.7,7.1]] as const){
+    yield
     const p=(v:number,h:number)=>axis.world(u,y+h,v)
     solid.quad(p(a,2.65),p(b,2.65),p(b,roof),p(a,roof),dark)
   }
   for(const [y,v,a,b] of [[M,1.1,8.2,17],[A,-1.1,8.2,17],[A,1.1,8.2,17],[A,-9.6,2,6.4],[B,-9.6,2,6.4]]){
+    yield
     const p=(u:number,h:number)=>east.world(u,y+h,v)
     solid.quad(p(a,2.46),p(b,2.46),p(b,y===B?lowerRoof:roof),p(a,y===B?lowerRoof:roof),dark)
   }
   for(const {axis,low,rise,run,count} of stairs){
+    yield
     const p=(i:number,v:number,j:number):Point=>axis.world(run*i/count,low+rise*j/count,v)
     for(let i=0;i<count;i++){
+      yield
       solid.quad(p(i,-1.2,i),p(i,1.2,i),p(i,1.2,i+1),p(i,-1.2,i+1),dark)
       solid.quad(p(i,-1.2,i+1),p(i,1.2,i+1),p(i+1,1.2,i+1),p(i+1,-1.2,i+1),0xc9c7c3)
     }
@@ -107,6 +117,7 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
       solid.quad(top(run,-1.2),top(run,1.2),header(1.2),header(-1.2),dark)
     }
     for(const v of [-1.2,1.2]){
+      yield
       const edge=(i:number,h:number)=>axis.world(run*i/count,low+rise*i/count+h,v)
       for(let i=0;i<count;i+=2){
         const j=Math.min(count,i+2)
@@ -123,6 +134,7 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
   signs.face(long.world(-.1,V+2.9,-2.4),long.world(-.1,V+2.9,6.8),.87,'C')
   signs.face(long.world(-.06,V+2.9,6.8),long.world(-.06,V+2.9,-2.4),.87,'M')
   for(const [axis,u,y,a,b,label] of [[west,12.58,V,5.1,.7,'M'],[long,run+.08,C,7.1,2.7,'M']] as const){
+    yield
     signs.face(axis.world(u,y+2.78,a),axis.world(u,y+2.78,b),.62,label)
   }
   for(const [y,v,a,b,label] of [[A,-1.21,17,8.2,'M'],[A,1.21,8.2,17,'M'],[A,-9.41,2,6.4,'B'],
@@ -134,12 +146,15 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
   signs.face(long.world(run+.14,C+2.9,2.6),long.world(run+.14,C+2.9,-2.6),.68,'M')
   // Grating at the upper comb and suspended lamps over the last part of the bank.
   for(let i=0;i<24;i++){
+    yield
     const u=run+.04+i*.071
     const p=(s:number,v:number)=>long.world(s,C+.005,v)
     solid.quad(p(u,-2.61),p(u,2.61),p(u+.043,2.61),p(u+.043,-2.61),0x6a6561)
   }
   for(const v of [-1.6,0,1.6]){
+    yield
     for(let i=0;i<10;i++){
+      yield
       const s=run-6+i*.96
       const y=V+escalatorHeight(Math.min(run,s),run,C-V)
       const length=.32+.32*(1+Math.sin(i*2.7+v))
@@ -164,22 +179,26 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
   for(const y of [A,B])for(const u of [3.1,5.3])guide(e(4,y,-6.3),e(u,y,-6.3),e(u,y,-8.84))
   guide(e(0,M,3),e(15.9,M,3))
   for(const u of [9.3,11.5,13.7,15.9]){
+    yield
     guide(e(u,M,3),e(u,M,1.83))
     guide(e(u,A,-3),e(u,A,-1.83))
     guide(e(u,A,2.4),e(u,A,1.83))
   }
   guide(west.world(0,M,2.9),west.world(9,M,2.9))
   for(const v of [1.8,4]){
+    yield
     guide(west.world(9,M,2.9),west.world(9,M,v),west.world(9.6,M,v))
     guide(west.world(14,V,6),west.world(14,V,v),west.world(13.22,V,v))
   }
   for(const v of [3.9,6.05]){
+    yield
     guide(west.world(14,V,6),long.world(-.8,V,v))
     guide(long.world(run+6,C,6),long.world(run+6,C,v),long.world(run+.8,C,v))
   }
   for(const lane of c.lanes)guide(c.at(0,lane),c.at(-2,lane),long.world(run+6,C,10),long.world(run+6,C,6))
 
   for(const {at,front:facade,halfWidth:w,label,length,apron:right,leftEdge:left,depth,lanes,secondOffset} of doors){
+    yield
     const ceiling=label==='B'?lowerRoof:roof
     const front=(batch:Batch,d:number,a:number,b:number,l:number,h:number,color:number)=>
       batch.quad(at(d,a,l),at(d,b,l),at(d,b,h),at(d,a,h),color)
@@ -245,6 +264,7 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     }
     if(closed&&secondOffset)front(glass,0,secondOffset+w,-w,0,ceiling,0x7d9ca9)
     for(const lane of lanes){
+      yield
       const l=lane-w,r=lane+w
       if(closed)front(solid,0,l,r,0,2.45,dark)
       else guide(at(0,lane),at(length,lane))
@@ -271,7 +291,7 @@ export function soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     }
   }
   const street=closed?undefined:soukkaStreet(solid,plan)
-  const release=[...(street?[street.finish(group)]:[]),solid.finish(group),walls.finish(group),soffit.finish(group),paving.finish(group),
-    glass.finish(group,.28),signs.finish(group),disposeFinishes]
+  const release=[...(street?[yield* street.finishing(group)]:[]),yield* solid.finishing(group),yield* walls.finishing(group),yield* soffit.finishing(group),yield* paving.finishing(group),
+    yield* glass.finishing(group,.28),yield* signs.finishing(group),disposeFinishes]
   return ()=>{for(const dispose of release)dispose()}
 }

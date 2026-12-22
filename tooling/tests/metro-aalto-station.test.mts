@@ -1,5 +1,6 @@
 import {aaltoFactory} from '../web/metro/access/native-aalto.js'
 import {Group,Mesh,Raycaster,Vector3} from 'three'
+import {complete} from '../web/view/works.js'
 import {createAalto} from '../web/landmarks/aalto/index.js'
 import {aaltoCrown,lightChannel} from '../web/metro/aalto/platform.js'
 import {createJokeriSites} from '../web/landmarks/jokeri/index.js'
@@ -17,7 +18,7 @@ import {accessPoints} from '../web/metro/entrances/index.js'
 import {passage} from '../web/metro/passage/layout.js'
 import {aaltoApron} from '../web/metro/aalto/apron.js'
 import {nativePoint,nativeEnvelope} from '../web/metro/aalto/passage.js'
-import {PassageWalk} from '../web/metro/passage/walk.js'
+import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {createStations} from '../web/metro/stations/index.js'
 import {Batch,stationFrame,type Station} from '../web/metro/stations/frame.js'
 import {getStationProfile} from '../web/metro/stations/index.js'
@@ -417,7 +418,7 @@ test('Aalto’s folded ceiling seals both bore portals and keeps the track clear
     const frame=stationFrame(station), k=frame.length/Math.ceil(frame.length/4.6)
     for(const high of [true,false]){
       const group=new Group(),solid=new Batch(frame.world),rock=new Batch(frame.world)
-      const free=aaltoCrown(frame,solid,rock,high,group)
+      const free=complete(aaltoCrown(frame,solid,rock,high,group))
       const freeSolid=solid.finish(group),freeRock=rock.finish(group)
       try{
         group.updateMatrixWorld(true)

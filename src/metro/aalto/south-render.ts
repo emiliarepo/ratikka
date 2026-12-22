@@ -1,6 +1,6 @@
 import {CanvasTexture,Group,Mesh,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 import {nativeEnvelope} from './passage.js'
 import {aaltoSouthThreshold,fitAaltoSouthPassage} from './south-approach.js'
 
@@ -111,7 +111,7 @@ export function aaltoSouthWallOpening(a:Layout,fit:Fit):readonly [number,number]
     throw Error('Southeast A opening exceeds the reviewed gallery wall')
   return [lo,hi]
 }
-export function drawAaltoSouthBranch(a:Layout,fit:Fit){
+export function* drawAaltoSouthBranch(a:Layout,fit:Fit){
   const group=new Group(),{route:r,arc,drawWidth}=fit,into=common(a).into
   group.name='Aalto southeast permanent branch'
   const b=new Batch(p=>p),frame=0x32373a,brick=0x9b6250,floor=0x94948f,bone=0xcccbd0,steel=0xa0abac
@@ -134,10 +134,12 @@ export function drawAaltoSouthBranch(a:Layout,fit:Fit){
   }
   const roof=3.56, end=arc.length-.12
   for(let s=0;s<end;s+=.32){
+    yield
     const t=Math.min(end,s+.32),u=drawWidth(s),v=drawWidth(t)
     skin([W(s,0,-u),W(t,0,-v),W(t,0,v),W(s,0,u)],floor,[.97,.98,1.02,1.03])
     skin([W(s,roof,-u),W(t,roof,-v),W(t,roof,v),W(s,roof,u)],bone,[.87,.88,1.07,1.08])
     for(const k of [-1,1]){
+      yield
       const d=k*u,e=k*v
       skin([W(s,-.12,d),W(t,-.12,e),W(t,.16,e),W(s,.16,d)],frame)
       skin([W(s,.16,d),W(t,.16,e),W(t,roof,e),W(s,roof,d)],s<2.3?steel:brick,[.64,.72,1.16,1.07])
@@ -167,6 +169,6 @@ export function drawAaltoSouthBranch(a:Layout,fit:Fit){
   const sign=new CanvasTexture(canvas);sign.colorSpace=SRGBColorSpace
   const face=new Batch(([s,h,u])=>W(s,h,u),sign)
   face.quad([.01,2.86,-1.23],[.01,2.86,1.23],[.01,3.31,1.23],[.01,3.31,-1.23],0xffffff)
-  const dispose=[b.finish(group),entrance.finish(group),face.finish(group)]
+  const dispose=[yield* b.finishing(group),yield* entrance.finishing(group),yield* face.finishing(group)]
   return {group,dispose(){dispose.forEach(d=>d());sign.dispose();group.removeFromParent()}}
 }

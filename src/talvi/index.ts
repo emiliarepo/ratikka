@@ -177,4 +177,3 @@ export function createWinter({game,life,ground,sound,half}:Parts){
   }
   return winter
 }
-export type Winter=ReturnType<typeof createWinter>
