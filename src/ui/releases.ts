@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.4.1',
+    date:'2026-12-22',
+    notes:[
+      'Trams on line 15 and trains to the airport no longer lose the whole picture for a moment when they enter a tunnel.',
+      'Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.'
+    ]
+  },
+  {
     version:'2.4.0',
     date:'2026-12-22',
     notes:[
