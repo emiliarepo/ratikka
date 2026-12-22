@@ -40,6 +40,7 @@ jobs:
           python3 qa/check_ignores.py
           python3 qa/check_tree.py HEAD
           python3 qa/check_links.py
+          python3 qa/check_layers.py
           git diff --check
           if grep -rn "getImageData(" src/; then
             echo "ERROR: getImageData( is forbidden in src/."
@@ -92,4 +93,5 @@ jobs:
             tests/test_compiler_autofixes.py \
             tests/test_leikkaus.py \
             tests/test_railcross.py \
+            tests/test_layers.py \
             tests/test_move.py

@@ -202,7 +202,7 @@ Ten folders and `main.ts`. A folder may import from the ones above it in this ta
 5. Station names, IDs and coordinates stay in that station's folder.
 6. Folder names are English, except place names.
 
-`qa/check_layers.py`, new and run in CI, enforces the import order. It starts with the 57 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (17, the Metro journey naming stations), `vehicles` → `travel` (11, mostly types) and `ui` → `scene` (9, camera types).
+`qa/check_layers.py` runs in CI and enforces the import order. It starts with the 58 known exceptions in a list. The list may only shrink. The largest groups are `travel` → `stations` (17, the Metro journey naming stations), `vehicles` → `travel` (11, mostly types) and `ui` → `scene` (10, camera types).
 
 ### Old path to new path, top level
 
