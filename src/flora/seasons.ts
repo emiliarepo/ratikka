@@ -10,15 +10,15 @@ const mix=(a:Rgb,b:Rgb,t:number):Rgb=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2
 // variation. Deterministic in the plant seed: v and w are two independent
 // samples in [0,1) that choose a hue within a species and its habitat.
 const trees:Record<string,Record<Season,Rgb>>={
-  birch:{spring:[1.04,1.12,.84],summer:[1,1.05,.88],autumn:[1.05,1.1,.78],winter:[1.1,1.16,1.3]},
-  linden:{spring:[1.04,1.1,.88],summer:[.92,.98,.9],autumn:[1.15,1.15,.9],winter:[1.1,1.16,1.3]},
-  maple:{spring:[1.1,1.1,.88],summer:[.86,.94,.86],autumn:[1.5,.5,.5],winter:[1.1,1.14,1.28]},
-  oak:{spring:[1,1.06,.86],summer:[.8,.9,.82],autumn:[.95,.8,.9],winter:[1.12,1.14,1.24]},
-  rowan:{spring:[1.04,1.1,.9],summer:[.94,1,.9],autumn:[1.5,.45,.7],winter:[1.1,1.14,1.28]},
-  willow:{spring:[1,1.14,.82],summer:[1,1.1,.98],autumn:[.8,1,.9],winter:[1.12,1.16,1.22]},
+  birch:{spring:[1.04,1.12,.84],summer:[1.12,.98,.88],autumn:[1.05,1.1,.78],winter:[1.1,1.16,1.3]},
+  linden:{spring:[1.04,1.1,.88],summer:[1.03,.91,.9],autumn:[1.15,1.15,.9],winter:[1.1,1.16,1.3]},
+  maple:{spring:[1.1,1.1,.88],summer:[.96,.87,.86],autumn:[1.5,.5,.5],winter:[1.1,1.14,1.28]},
+  oak:{spring:[1,1.06,.86],summer:[.9,.84,.82],autumn:[.95,.8,.9],winter:[1.12,1.14,1.24]},
+  rowan:{spring:[1.04,1.1,.9],summer:[1.05,.93,.9],autumn:[1.5,.45,.7],winter:[1.1,1.14,1.28]},
+  willow:{spring:[1,1.14,.82],summer:[1.12,1.02,.98],autumn:[.8,1,.9],winter:[1.12,1.16,1.22]},
   cherry:{spring:[1.9,1.05,2.4],summer:[.9,.86,.95],autumn:[1.1,.9,1.2],winter:[1.1,1.14,1.28]},
-  pine:{spring:[.98,1.04,.92],summer:[.92,.98,.96],autumn:[.92,.98,.95],winter:[1.55,1.75,1.95]},
-  spruce:{spring:[.98,1.04,.92],summer:[.88,.96,.98],autumn:[.9,.98,.97],winter:[1.6,1.8,2]},
+  pine:{spring:[.98,1.04,.92],summer:[1.03,.91,.96],autumn:[.92,.98,.95],winter:[1.55,1.75,1.95]},
+  spruce:{spring:[.98,1.04,.92],summer:[.99,.89,.98],autumn:[.9,.98,.97],winter:[1.6,1.8,2]},
 }
 
 // Four mixes for undergrowth: park meadow, rocky shore, street bed, courtyard.
@@ -53,7 +53,7 @@ export function seasonal(id:number,season:Season,seed:number):Rgb {
   if(season==='autumn'&&key==='maple') return mix(base,[1.4,.85,.4],v)
   if(season==='autumn'&&(key==='birch'||key==='linden')) return mix(base,[1.2,.9,.55],v*.7)
   if(season==='autumn'&&key==='oak') return mix(base,[.88,.68,.62],v)
-  if(season==='summer') return mix(base,[base[0]*.93,base[1]*1.04,base[2]*.97],v)
+  if(season==='summer') return mix(base,[base[0]*.93,base[1]*1.02,base[2]*.97],v)
   return base
 }
 

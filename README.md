@@ -33,7 +33,7 @@ New trips start in today’s Helsinki season, weather and time, or you can set y
   </tr>
   <tr>
     <td><img src="docs/images/inspectors.jpg" alt="Two ticket inspectors with curling brooms at Urheilupuisto Metro station"></td>
-    <td><img src="docs/images/snow.jpg" alt="A small orange snow tractor ploughing a crossing"></td>
+    <td><img src="docs/images/snow.jpg" alt="A line 12 tram between rough ploughed snowbanks in low winter sun"></td>
   </tr>
 </table>
 
