@@ -1,10 +1,11 @@
 import type {Rave} from '../life/encounters/popups.js';
 import type {WorkSound} from '../vehicles/workcars/index.js';
+import type {PassingSound} from '../vehicles/long-distance/index.js';
 import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'sm7' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
-export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine';
+export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep' | 'sand' | 'radio' | 'engine' | 'warning';
 export interface SoundFrame {
   stock?: TramVoice;
   view?: 'cab' | 'saloon' | 'walk' | 'exterior';
@@ -26,6 +27,7 @@ export interface SoundFrame {
   watery?: number;
   city?: number;
   work?: WorkSound;
+  passing?: PassingSound;
   rave?: {set: Rave['set']; distance: number; pan: number};
 }
 
@@ -240,10 +242,35 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       }
     }
 
+    // A long-distance train is a wall of air, the roar of its wheels and a high edge of steel.
+    let express: {out: ReturnType<typeof bus>; voices: ReturnType<typeof layer>[]} | undefined;
+    function passage(cue: PassingSound | undefined, time: number, outside: number) {
+      if (!cue) {
+        if (express) glide(express.out.input.gain, 0, .3);
+        return;
+      }
+      if (!express) {
+        const out = bus(cue.pan);
+        out.input.gain.value = 0;
+        express = { out, voices: [layer(out, .6), layer(out, 1.4), layer(out, 2.2), layer(out)] };
+      }
+      const { out, voices: [air, wheels, edge, hum] } = express;
+      const { speed, distance, pan } = cue, v = unit(speed / 45), near = 1 / (1 + (distance / 14) ** 1.5);
+      const beat = 1 + .22 * Math.sin(time * (3 + speed * .24));
+      glide(out.input.gain, near * outside, .06);
+      glide(out.cutoff, 500 + 11000 * near * outside);
+      glide(out.pan, pan * .85);
+      air(120 + 260 * v, .75 * v * v * beat);
+      wheels(230 + 620 * v, .55 * Math.pow(v, 1.3) * beat);
+      edge(2100 + 1500 * v, .16 * v * v);
+      // A standing train still runs its fans.
+      hum(98, .012);
+    }
+
     function frame({ time = 0, dt = 0, view = 'cab', speed = 0, traction = 0,
       brake = 0, curvature = 0, doors = 0, walking = 0, distance = 0,
       bridge = false, weather = 'clear', hour = 12, wind = 0, volume = 1,
-      rave, work, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
+      rave, work, passing, muted = false, watery = 0, city = 0, stock: requested = 'x54' }: SoundFrame) {
       const valmet = requested === 'valmet', pub = requested === 'sparakoff';
       const short = requested === 'x34';
       const next = requested;
@@ -263,6 +290,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       const outside = open * (weather === 'snow' ? .66 : 1);
       music(silent ? undefined : rave, outside);
       worksite(silent ? undefined : work, time, outside);
+      passage(silent ? undefined : passing, time, outside);
       const cutoff = inside ? 650 + open * 7200 : 14000;
       glide(car.input.gain, inside ? (cab ? .72 : .91) : near);
       glide(car.cutoff, inside ? (cab ? 2400 : 3200) : 850 + near * 11500);
@@ -424,6 +452,8 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
     function antic(kind: Antic, seconds = 1) {
       if (kind === 'ticket') {
         for (const [i, hz] of [988, 1319].entries()) hit(ground, hz, .07, .2, i * .1);
+      } else if (kind === 'warning') {
+        for (const [i, hz] of [784, 659, 523].entries()) hit(ground, hz, .06, .7, i * .28, 0, hz, .015);
       } else if (kind === 'launch') {
         hit(ground, 95, .3, .5, 0, 0, 340);
         hit(ground, 190, .12, .6, 0, 0, 720);
