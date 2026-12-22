@@ -1,5 +1,6 @@
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
-import {Batch,group,paint,xyz,type Point} from '../view/mesh.js'
+import {Batch,group,paint,xyz,type Ink,type Point} from '../view/mesh.js'
+import {glowing} from './station-batch.js'
 
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
 
@@ -9,14 +10,14 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:
   const iron=0x32383c,edge=0x595c5d,navy=0x112658
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
-  const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:number)=>m.axis(p,r,h,s,w,t,d,c)
+  const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:Ink)=>m.axis(p,r,h,s,w,t,d,c)
   // Low hip roof above a flat suspended soffit, with light strips at both eaves.
   box(0,3.54,len/2,width,.16,len,iron)
   for(const side of [-1,1]){
     const e=side*half
     m.quad(xyz(p,e,3.62),xyz(p,e,3.62,len),xyz(p,0,4.04,len-half),xyz(p,0,4.04,half),edge)
     box(e,3.53,len/2,.095,.25,len,edge)
-    box(.91*e,3.448,len/2,.085,.03,len,0xfff6de)
+    box(.91*e,3.448,len/2,.085,.03,len,glowing)
   }
   for(const s of [0,len]){
     const apex=xyz(p,0,4.04,s===0?half:len-half)

@@ -1,3 +1,4 @@
+import {plainCuts,type Cut} from '../../rata/ground-cuts.js'
 import {signSymbol} from '../stations/wayfinding.js'
 import {concourseSigns} from '../access/concourse-signs.js'
 import {CanvasTexture,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,RepeatWrapping,SRGBColorSpace} from 'three'
@@ -743,11 +744,17 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
     }:{}),
   }
   const streetStart=(i:0|1)=>{const [u,y,v]=kalaLocal(kalaADoors[i].point);return kalaWorld([u+1.93,y,v])}
-  function terrainCut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x>(redi?1880:1729)||x+size<1708||z>(redi?-1858:-1947)||z+size< -1980))return ''
-    return `{vec2 p=worldPos.xz-vec2(1742.,-1942.);float u=dot(p,vec2(${C.toFixed(8)},${S.toFixed(8)})),v=dot(p,vec2(${(-S).toFixed(8)},${C.toFixed(8)}));if((u> -30.94&&u< -21.46&&v> -19.94&&v< -2.02)||(u> -30.56&&u< -22.84&&v> -23.89&&v< -19.88)${lift?'||(u> -25.30&&u< -22.71&&v> -24.23&&v< -22.48)':''}${redi?'||(u> -34.86&&u< -31.54&&v> -24.0&&v< -18.95)||(u> -34.86&&u< -28.42&&v> -18.96&&v< -15.75)||(u>20.&&u<64.&&v> -11.3&&v< -5.96)||(u>23.&&u<64.&&v> -28.2&&v< -2.27)||(u>63.99&&u<93.&&v> -21.5&&v< -16.5)||(u>107.&&u<136.&&v>39.&&v<52.)||(u>30.29&&u<61.&&v>3.99&&v<10.01&&worldPos.y>7.94)':''}) discard;}`
-  }
-  const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,residency:redi?.interior.residency,contact,pavementApron:.75,terrainCut,
+  // Along and across the station, in metres.
+  const pose={x:1742,y:0,z:-1942,tx:C,tz:S}
+  const groundCuts:Cut[]=([
+    [-30.94,-21.46,-19.94,-2.02],[-30.56,-22.84,-23.89,-19.88],
+    ...(lift?[[-25.30,-22.71,-24.23,-22.48]]:[]),
+    ...(redi?[[-34.86,-31.54,-24,-18.95],[-34.86,-28.42,-18.96,-15.75],[20,64,-11.3,-5.96],
+      [23,64,-28.2,-2.27],[63.99,93,-21.5,-16.5],[107,136,39,52]]:[]),
+  ] as [number,number,number,number][]).map(([a,b,c,d])=>({p:pose,s:[a,b],r:[c,d]}))
+  if(redi)groundCuts.push({p:pose,s:[30.29,61],r:[3.99,10.01],above:7.94})
+  const terrainCut=(x?:number,z?:number,size=0)=>plainCuts(groundCuts,x,z,size)
+  const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,residency:redi?.interior.residency,contact,pavementApron:.75,terrainCut,groundCuts,
     departureScreens:redi?[
       {at:kalaWorld([38.15,15.25,-23.11]),bearing:theta+Math.PI/2,width:.94,roof:17.29},
       {at:kalaWorld([38.15,15.25,-4.77]),bearing:theta+Math.PI/2,width:.93,roof:17.29,amber:true},

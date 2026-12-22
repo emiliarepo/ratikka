@@ -36,6 +36,21 @@ a playable or accessible journey.
 | [Huopalahti](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/huopalahti_700x1000_11_2023.pdf) | 11/2023 | `a20cf5ffcb4cbd7c86bb1d8c8ac80d85f5866d731a869f64c6eaedf72a90a244` |
 | [Ilmala](https://staticfiles.hsl.fi/globalassets/matkustaminen/tulostettavat-aikataulut-ja-kartat/juna-asemat/ilmala_700x1000_02_2026.pdf) | 02/2026 | `d198251efcfa3a2bdbe17573b564cc4608a72e32811caac6f1448d044df8fb85` |
 
+## Waiting passengers
+
+`src/rata/waiting.ts` puts people beside the doors of a stopped I or P train
+at every berth except Helsinki, which has its own crowd. They stand at least
+a metre from the platform edge and clear of columns, benches and the way to
+the door. The numbers follow the hour in `demand`: up to 14 at a busy berth
+and 8 elsewhere. This is an estimate, not counted traffic. Nobody appears or
+vanishes in view.
+
+## Station lights and building
+
+Light fittings are drawn with the colour `glowing` from `src/rata/station-batch.ts`. They go into a mesh of their own that brightens at night, and each row of tubes adds lamps to `src/optics/lamps.ts` under its limits for each quality level. Halls below ground use an even indoor light (`src/rata/hall-light.ts`), day and night.
+
+A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It is finished at once when the player jumps there or comes within 400 m. Builders are generators: put a `yield` between parts that take several milliseconds. Longest single update on approach at a quarter of the CPU speed, 22 December 2026: Lentoasema 230 ms before and 31 ms after, Tikkurila 141 and 51, Aviapolis 123 and 31.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has
