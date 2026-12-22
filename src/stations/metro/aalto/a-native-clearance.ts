@@ -1,5 +1,7 @@
 import {Mesh, type Group} from 'three'
 import {aaltoAThreshold} from './a-approach.js'
+import {fitAaltoSouthFacade} from './south-render.js'
+import type {Landmark} from '../../../town/landmarks/station-parts.js'
 import {roomCells,waterCut} from './clearance.js'
 import type {PassageLayout as Layout} from '../../parts/passage/layout.js'
 
@@ -46,6 +48,12 @@ export function fitAaltoAPortal(group:Group){
   // Its angled faces cut through the open plane even though Ground
   // is clear. Remove only that witnessed obstruction between the jambs.
   cutOwners(group,aaltoAOuterOwners,'if(aS>-.19&&aS<1.11&&abs(aU)<1.34&&aPos.y>6.66&&aPos.y<9.41)discard;')
+}
+
+export function fitAaltoLandmark(landmark:Landmark,group:Group){
+  if(landmark==='vare')return fitAaltoAPortal(group)
+  fitAaltoAShell(group)
+  fitAaltoSouthFacade(group)
 }
 
 // The immutable ground plane remains the collision/height reference. Its
