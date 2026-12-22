@@ -245,6 +245,9 @@ def meets(routes, close=3.3, reach=3000):
     for key, line in routes.items():
         points = np.asarray(line['points'])[:, ::2]
         along = np.linspace(0, line['length'], len(points))
+        # The points of some lines are too far apart to measure from one to the next.
+        even = np.linspace(0, line['length'], round(line['length']/2)+1)
+        points, along = np.column_stack([np.interp(even, along, points[:, i]) for i in (0, 1)]), even
         first, second = line['stops'][:2]
         # The rest of a passing train is no start, and one that comes from outside the map does not stop here.
         if not first.get('edge') and not line.get('passing', False) or first['name'] == 'Helsinki':

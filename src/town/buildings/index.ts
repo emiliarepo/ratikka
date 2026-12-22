@@ -1,5 +1,5 @@
 import {surroundingsShader} from '../streets/furniture/index.js'
-import {exposedBase,groundLine,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
+import {exposedBase,groundLine,pavement,uphillSill,wallCoverage,openingMap,openingShader,type Triangle} from './solid/openings.js'
 import {frontRows,occupiedBays,type BayPlane,type FrontRow} from './solid/fronts.js'
 import {alignSashes,sashFlag} from './stone/survey.js'
 import * as T from 'three'
@@ -548,7 +548,8 @@ const head=vary+openingShader+`
     }else if(rhythm>.8){
       // A paired casement with a masonry pier and a common recessed head.
       float pier=line(x,.041,dd.x);
-      wall=mix(wall,trim,pier*.26);
+      // The pier stops at the frame instead of running up the whole storey.
+      wall=mix(wall,trim,pier*.26*outer);
       inner*=1.-pier;
       vertical=line(abs(abs(inset.x-.5)-.194),.011,dd.x);
     }else if(rhythm>.5){
@@ -783,7 +784,8 @@ function hallBays(b:Building,p:Plane,levels:number,storey:number,shopfront:boole
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
   const a=b.tri
   const fitted=sashFlag(b)===2
-  const grade=!b.landmark&&!b.sompa&&!rows?.length&&!fitted?h:undefined
+  const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
+  const grade=rows?.length?undefined:street
   const base=b.base
   const use=hall(b.id)?.kind??tapiolaFinish(b)??b.kind
   const id=kind.indexOf(use),surface=id===-1?8:id
@@ -991,6 +993,19 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           sill=threshold(b,grade,p,center,jamb,y,step,clearance,cx,cz,inspect)/255
         }else if(!entry)sill=uphillSill(grade,p,center,width*pitch,y,step,sill,head,trim)
       }
+      // Where the street climbs past the ground floor, a shop front would
+      // show little more than its sign at pavement height. Leave a cellar
+      // window there, or plain wall. Surveyed walls lean a little.
+      if(shop&&street&&rhythm!==85&&p.finish===0&&Math.abs(p.ny)<.02){
+        const soil=(pavement(street,p,center,width*pitch)-y)/step
+        if((head-soil)*step<1.95){
+          if((.8-soil)*step<.75){
+            atlas.push(0,0,0,0)
+            continue
+          }
+          width=.225;sill=Math.max(sill,soil+.3/step);head=.8;rhythm=85
+        }
+      }
       // The recess extends above and below the glass. Byte 85 keeps a
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
@@ -1002,11 +1017,56 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   return {faces,levels,storey,typ:surface}
 }
 
+export interface Opening {left:number;right:number;bottom:number;top:number}
+export interface PaintedWall {
+  lo:number;hi:number;bottom:number;pitch:number;spans:number
+  // Outward direction of the frame that puts trim on this wall.
+  dx:number;dz:number
+  upright:boolean
+  openings:readonly Opening[]
+  covers:(left:number,right:number,bottom:number,top:number)=>boolean
+  at:(u:number,y:number)=>{x:number;z:number}
+}
+
+// The shell of a tile is built just before its trim. Keep the layout of that one tile.
+const recent=new Map<object,{shape:ReturnType<typeof layout>;atlas:readonly number[]}>()
+
+// The walls, floors and windows that the shell paints, for trim that has to
+// miss the glass. Distances along a wall and heights are in metres.
+export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:Int16Array){
+  if(!building(b))return
+  const known=recent.get(b),own=[0,0,0,0]
+  const {faces,storey,levels,typ}=known?.shape??layout(b,cx,cz,own,frontRows(fronts??b.sompa?.fronts),h)
+  const atlas=known?.atlas??own
+  const walls:PaintedWall[]=[]
+  for(const p of new Set(faces.map(f=>f.plane))){
+    if(!p||p.finish!==0||!p.spans||!p.offset)continue
+    const pitch=(p.hi-p.lo)/p.spans,openings:Opening[]=[]
+    for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
+      const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
+      if(!width)continue
+      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85
+      const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
+      openings.push({left:middle-half,right:middle+half,
+        bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+    }
+    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
+    walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
+      upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
+      at:(u,y)=>{
+        const d=p.distance*.01-y*p.ny
+        return {x:cx+(u*p.nz-d*p.dz)/det,z:cz+(d*p.dx-u*p.nx)/det}
+      }})
+  }
+  return {walls,storey,levels}
+}
+
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const {faces,levels,storey,typ}=layout(b,cx,cz,atlas,rows,h)
+  const shape=layout(b,cx,cz,atlas,rows,h),{faces,levels,storey,typ}=shape
+  recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
@@ -1105,6 +1165,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     const dst={pos:new Float32Array(count*3),rgb:new Float32Array(count*3),norm:new Float32Array(count*3),
       field:new Float32Array(count*4),type:new Float32Array(count*4)}
     const atlas=[0,0,0,0]
+    recent.clear()
     let i=0
     for(const {b,roof,plant} of dressed)i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
     const g=new T.BufferGeometry()

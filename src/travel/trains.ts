@@ -3,6 +3,7 @@ import {finite,list} from '../core/rc.js'
 import type {DutyRun} from './duties.js'
 import type {Run,RunningChart,Timetable} from './service.js'
 import type {Route} from '../core/route.js'
+import {ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 
 /** Where a route out of a terminus is too close to one into it for two trains: metres along each. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
@@ -18,7 +19,6 @@ export const DWELL=20
 // Half an Sm7, and the time that the switches need after a train.
 export const HALF=54
 const SWITCHES=10
-
 type Range=readonly [from:number,to:number]
 /** For each route, the others that touch it at switches, and where on both. */
 export type Crossings=ReadonlyMap<string,ReadonlyMap<string,readonly (readonly [mine:Range,theirs:Range])[]>>
@@ -36,8 +36,8 @@ export function crossingsFrom(meets:readonly Meet[]):Crossings{
   return all
 }
 /** Where a train is on its way through switches. before is Infinity once it is past them. */
-export function inPlace(route:Pick<Route,'stops'>,{s,speed=0}:{s:number,speed?:number},[from,to]:Range){
-  const v=Math.abs(speed),before=s>to+HALF?Infinity:from-HALF-s
+export function inPlace(route:Pick<Route,'far'|'stops'>,{s,speed=0,run}:{s:number,speed?:number,run?:FarRun},[from,to]:Range){
+  const v=Math.abs(speed),before=s>to+behind(route,run)?Infinity:from-ahead(route,run)-s
   // A platform beside the switches is out of the way. One that lies on the shared track is not.
   const aside=v<.05&&route.stops.some(stop=>Math.abs(stop.s-s)<3&&(stop.s<from||stop.s>to))
   return {before,inside:before<=0&&!aside,committed:before>0&&v>.05&&before<v*v/1.8+v*1.6+10}
@@ -72,20 +72,22 @@ export function hold({legs}:Pick<RunningChart,'legs'>,run:Pick<Run,'start'|'arri
 
 /** Seconds until the trains that come in over the same switches are out of the way. */
 function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
-  const first=table.charts[run.key].legs[0]
+  const first=table.charts[run.key].legs[0],front=ahead(table.routes[run.key],run),rear=behind(table.routes[run.key],run)
   let start=run.start,later=true
   while(later){
     later=false
     for(const [,into,from,to,theirFrom,theirTo] of meets){
       const {legs}=table.charts[into],found=legs.findIndex(leg=>leg.start+leg.length>=(theirFrom+theirTo)/2)
-      const end=found<0?legs.length:found+1,last=legs[end-1],duration=run.arrive[1]-run.depart[0]
-      const enters=first.timeAt(from-HALF,duration),leaves=first.timeAt(to+HALF,duration)
+      const end=found<0?legs.length:found+1,last=legs[end-1]
+      // It makes up time on the first leg, so it comes to the switches sooner after a later start.
+      const duration=Math.max(first.minimum,run.arrive[1]-start)
+      const enters=first.timeAt(from-front,duration),leaves=first.timeAt(to+rear,duration)
       for(const other of table.runs[into][run.day]){
         const off=other.depart[end-1],time=other.arrive[end]-off
         // The train itself came in the same way.
         if(other.uid===run.previousId||off>start+leaves||other.arrive[end]<start)continue
-        const gone=off+last.timeAt(theirTo+HALF,time)+SWITCHES
-        if(off+last.timeAt(theirFrom-HALF,time)>start+leaves+SWITCHES||gone<=start+enters)continue
+        const theirs=table.routes[into],gone=off+last.timeAt(theirTo+behind(theirs,other),time)+SWITCHES
+        if(off+last.timeAt(theirFrom-ahead(theirs,other),time)>start+leaves+SWITCHES||gone<=start+enters)continue
         start=gone-enters+.01
         later=true
       }

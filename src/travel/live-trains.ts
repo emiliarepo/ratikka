@@ -27,11 +27,14 @@ const FRESH=3*60e3,EVERY=30e3,PATIENCE=6000,WEEK=7*86400
 // A pause leaves the game's clock behind. Up to here the real trains still make sense beside it.
 const DRIFT=300
 const service='https://rata.digitraffic.fi/api/v1/live-trains/station/'
-const boards='?arrived_trains=0&arriving_trains=0&departed_trains=0&departing_trains=40&include_nonstopping=false'
+// Fintraffic counts the minutes before a departure, so these are the trains still to come.
+const boards='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_after_departure=0&minutes_before_departure=60&include_nonstopping=false'
+/** Seconds from now in which every departure from a station is known, also from an answer that is a few minutes old. */
+export const AHEAD=3600-FRESH/1e3
 /** Seconds before and after now in which every train through a station is known. */
 export const BEFORE=3600,AFTER=4800
-const trips='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_before_departure='+BEFORE/60+
-  '&minutes_after_departure='+AFTER/60+'&include_nonstopping=false'
+const trips='?minutes_before_arrival=0&minutes_after_arrival=0&minutes_before_departure='+AFTER/60+
+  '&minutes_after_departure='+BEFORE/60+'&include_nonstopping=false'
 
 /** The departures from one station in an answer from Fintraffic, soonest first. */
 export function readTrains(value:unknown,station:string):LiveTrain[]|null{
@@ -113,7 +116,8 @@ export class LiveTrains{
    *  Looking is what asks for news, so an unseen station is never asked about. */
   at(station:string,clock:number):readonly LiveTrain[]|undefined{
     const now=this.now(),trains=this.look(station+boards,clock,EVERY,value=>readTrains(value,station),()=>this.onNews())
-    return trains?.filter(t=>Math.max(t.scheduled,t.cancelled?0:t.expected)>now-30e3)
+    // Trains that call twice bring later departures with them, and those are not all.
+    return trains?.filter(t=>t.scheduled<=now+AHEAD*1e3&&Math.max(t.scheduled,t.cancelled?0:t.expected)>now-30e3)
   }
   /** Whole trips of the trains that pass a station about now. The list changes only with news. */
   through(station:string,clock:number):readonly LiveTrip[]|undefined{

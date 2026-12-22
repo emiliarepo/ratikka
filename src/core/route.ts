@@ -14,6 +14,8 @@ export interface Stop {
   offset?: number
   /** The train comes from outside the map here, or leaves it. It doesn't stop. */
   edge?: boolean
+  /** The train waits here with its doors shut. */
+  closed?: boolean
 }
 // Opposite faces at Käpylä and Ilmala share the public station code.
 export function berth(route:Route,stop:Stop){
@@ -35,6 +37,8 @@ export interface RouteData {
   serviceCount?: number
   /** Trains that only pass and call. Nobody can board them, and no list or board shows them. */
   passing?: boolean
+  /** Long-distance trains. Their length and destination differ from run to run. */
+  far?: boolean
   /** The route that this one only leaves near Helsinki, to use other tracks. Lists and boards show that one. */
   of?: string
   /** What it has in common with that route: from and to on the other one, and how much further along this one it is. */
@@ -211,7 +215,7 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
     if (!record(p) || !finite(p.s) || p.s <= previous || p.s < 0 || p.s > r.length ||
         (p.side !== 1 && p.side !== -1) ||
         ![p.code,p.name,p.name_sv,p.id,p.platform].every(textField) ||
-        ![p.x,p.z,p.offset].every(optionalNumber) || (p.edge!==undefined&&typeof p.edge!=='boolean'))
+        ![p.x,p.z,p.offset].every(optionalNumber) || [p.edge,p.closed].some(v=>v!==undefined&&typeof v!=='boolean'))
       throw Error(label+'ordered stops with distance, side and valid metadata')
     previous = p.s
   }
@@ -219,6 +223,7 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
     throw Error(label+'a valid serviceCount')
   if (r.vehicle!==undefined && r.vehicle!=='sm5')throw Error(label+'known vehicle')
   if (r.passing!==undefined&&typeof r.passing!=='boolean')throw Error(label+'a passing flag')
+  if (r.far!==undefined&&typeof r.far!=='boolean')throw Error(label+'a long-distance flag')
   if (r.longTram!==undefined&&typeof r.longTram!=='boolean')throw Error(label+'longTram eligibility')
   if (![r.line,r.destination,r.destinationSV].every(textField))
     throw Error(label+'text line and destination')

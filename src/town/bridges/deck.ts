@@ -143,10 +143,11 @@ function span(b:DeckProfile,m:DeckBatch,a:Row,c:Row) {
     const z=side>0?c.strips[c.strips.length-1].high:c.strips[0].low
     const A=p(a),B=p(c)
     const bottom=crown(b)?-1.11:b.kind==='slab'?-1.27:-.94
-    quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0)
-    quad(A(0,y-.32),B(0,z-.32),B(1.86,bottom),A(1.86,bottom),0x757e81)
+    // The closed underside alone casts the shadow of the whole deck.
+    quad(A(0,y),B(0,z),B(0,z-.32),A(0,y-.32),0xafb3b0,'hull')
+    quad(A(0,y-.32),B(0,z-.32),B(1.86,bottom),A(1.86,bottom),0x757e81,'hull')
     quad(A(0,y-.23),B(0,z-.23),B(-.035,z-.27),A(-.035,y-.27),shadow)
-    quad(A(1.86,bottom),B(1.86,bottom),c.p(0,bottom),a.p(0,bottom),0x686f74)
+    quad(A(1.86,bottom),B(1.86,bottom),c.p(0,bottom),a.p(0,bottom),0x686f74,'hull')
   }
   if(crown(b))rail(m,a,c,1,true,false)
 }

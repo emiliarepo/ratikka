@@ -17,6 +17,12 @@ export interface Trip extends Timings {
   next?: string
   /** The train goes on in the same direction, so its driver stays in the same cab. */
   through?: boolean
+  /** A long-distance train: what the signs call it, where it goes or comes from, and its vehicles from the front. */
+  name?: string
+  town?: [fi:string,sv:string]
+  cars?: string
+  /** Metres. */
+  length?: number
 }
 export interface Schedule {
   week: string
@@ -106,6 +112,10 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
         row.through !== undefined && typeof row.through !== 'boolean' ||
         [row.ready,row.stay].some(v => v !== undefined && !(finite(v) && v >= 0)))
       throw Error('timetable.rc '+key+' row '+i+' needs a valid stay at its ends')
+    if ([row.name,row.cars].some(v => v !== undefined && typeof v !== 'string') ||
+        row.town !== undefined && !(list(row.town) && row.town.length === 2 && row.town.every(v => typeof v === 'string')) ||
+        row.length !== undefined && !(finite(row.length) && row.length > 0))
+      throw Error('timetable.rc '+key+' row '+i+' needs a valid train')
     checkTimes(row,key,count)
   }
 }
@@ -330,7 +340,7 @@ export class RunningChart {
       return {...moving(leg.at(i?leg.minimum:0,leg.minimum)),active}
     }
     if(until>=0 || i===this.legs.length){
-      const doors=clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
+      const doors=this.route.stops[i].closed?0:clamp(Math.min((t-run.arrive[i]-.4)/1.4,(until-1.6)/1.8),0,1)
       return {s:this.route.stops[i].s,speed:0,acceleration:0,doors,doorSide:this.route.stops[i].side,stop:i,until,active}
     }
     if(run.layover&&i===this.legs.length-1){

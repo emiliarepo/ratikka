@@ -9,7 +9,7 @@ import {Passenger} from './passenger.js'
 import {Boom,Clearance,Corridor,Lane,type ClearGround,type View} from './clearance.js'
 import {HeadBob} from './bob.js'
 import {box,type Box} from '../ui/photo/roofs.js'
-import {interior,isWork} from '../vehicles/stock.js'
+import {interior,isScenery} from '../vehicles/stock.js'
 import type {FlightInput} from '../ui/photo/flight.js'
 import type {Bird} from '../ui/photo/index.js'
 
@@ -280,7 +280,7 @@ export class Lens{
   /** Trams near the walker, where they are now or a moment later. */
   private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
-    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
+    for(const t of g.traffic??[])if(!isScenery(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
       if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
     return list
   }
