@@ -1,0 +1,59 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {createTrace,describe} from '../web/core/trace.js'
+import {heldBy} from '../web/view/held.js'
+
+function memory(){
+  const values=new Map<string,string>()
+  return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>void values.set(k,v)}
+}
+const date=()=>new Date('2026-12-22T10:00:00Z')
+
+test('the next visit reads the last step of a page that was cut off',()=>{
+  const store=memory(),first=createTrace(store,()=>1200,date)
+  assert.equal(first.previous,undefined)
+  first.step('page opened',{version:'2'})
+  first.step('city tiles',{'peak pictures MB':90})
+  first.step('shaders',{'peak pictures MB':40})
+  const next=createTrace(store,()=>0,date)
+  assert.equal(next.previous?.ended,'open')
+  assert.equal(next.previous?.steps.at(-1),'1.2 shaders')
+  assert.equal(next.previous?.facts['peak pictures MB'],90)
+  assert.match(describe(next.previous!),/stopped without warning[^]*version: 2[^]*1\.2 shaders$/)
+  next.step('page opened')
+  assert.equal(createTrace(store).previous?.steps.length,1,'one session is kept')
+})
+
+test('a goodbye is recorded, but does not hide a failure',()=>{
+  const store=memory(),a=createTrace(store)
+  a.end('background');a.end('open');a.end('closed')
+  assert.equal(createTrace(store).previous?.ended,'closed')
+  const b=createTrace(store)
+  b.end('graphics lost');b.end('closed')
+  assert.equal(createTrace(store).previous?.ended,'graphics lost')
+})
+
+test('a long session keeps its beginning and end within a bound',()=>{
+  const store=memory(),a=createTrace(store)
+  for(let i=0;i<200;i++)a.step('step '+i)
+  const steps=createTrace(store).previous!.steps
+  assert.equal(steps.length,40)
+  assert.match(steps[0],/step 0$/)
+  assert.match(steps[39],/step 199$/)
+})
+
+test('blocked or damaged storage leaves the game alone',()=>{
+  const blocked=()=>{throw Error('blocked')}
+  createTrace({getItem:blocked,setItem:blocked}).step('page opened')
+  for(const text of ['{','[]','{"steps":[1]}'])
+    assert.equal(createTrace({getItem:()=>text,setItem(){}}).previous,undefined)
+})
+
+test('shared geometry and pictures count once',()=>{
+  const scene=new T.Scene(),geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(1e6),3))
+  const image={width:1000,height:500},material=new T.MeshBasicMaterial({map:new T.Texture(image as never)})
+  scene.add(new T.Mesh(geometry,material),new T.Mesh(geometry,material))
+  assert.deepEqual(heldBy(scene),{mesh:4,picture:2})
+})
