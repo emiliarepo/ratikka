@@ -48,9 +48,9 @@ export interface ServiceDisplay {
   readonly depot?: Depot
 }
 
-/** True for non-revenue depot (H, 3H) or night/helper (N) codes excluded from the playable list. */
-export function isNonRevenueLine(line: string | undefined): boolean {
-  if (!line) return false
+/** True for non-revenue depot (H, 3H) or night/helper (N) trams excluded from the playable list. The H train is a line like any other. */
+export function isNonRevenueLine(line: string | undefined, vehicle?: Route['vehicle']): boolean {
+  if (!line || vehicle === 'sm5') return false
   const code = line.trim().toUpperCase()
   return code === 'H' || code === 'N' || /^\d+T?H$/.test(code)
 }
@@ -94,7 +94,7 @@ export function displayService(
   const baseDest = route.destination ?? ''
   const baseSV = route.destinationSV
 
-  if (baseLine.toUpperCase() === 'H') {
+  if (route.vehicle !== 'sm5' && baseLine.toUpperCase() === 'H') {
     const depot = depotFor(route.key)
     return {line: 'H', destination: baseDest || depot.name, destinationSV: baseSV ?? depot.nameSV, phase: 'depot-leg', depot}
   }

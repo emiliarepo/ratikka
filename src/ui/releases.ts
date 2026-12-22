@@ -6,6 +6,27 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.4.1',
+    date:'2026-12-22',
+    notes:[
+      'Trams on line 15 and trains to the airport no longer lose the whole picture for a moment when they enter a tunnel.',
+      'Roofs and signs at Myyrmäki, Pohjois-Haaga and Tapanila no longer reach into passing trains.',
+      'The desktop previews also follow the real I and P trains.'
+    ]
+  },
+  {
+    version:'2.4.0',
+    date:'2026-12-22',
+    notes:[
+      'Choose a trip on one page: pick a line by its colour, find it on the map, or search for a stop or place. Then Drive, Ride or Walk.',
+      'While the game follows today’s Helsinki, the other I and P trains run as late as the real ones, and the station boards show their tracks, delays and cancellations.',
+      'Kivistö station has its real look: three 40-metre glass halls with red, green and orange blades, painted concrete and a glass ceiling.',
+      'The upper hall at Rautatientori Metro station is one open floor, with glass railings around the escalators instead of walls.',
+      'The new green Sm7 waits at Helsinki Central. It is 106 metres long, so walking to the front counts as exercise.',
+      'Passengers are no longer dark in the evening and in tunnels, and I and P trains no longer slow down for bends that are not there.'
+    ]
+  },
+  {
     version:'2.3.0',
     date:'2026-12-22',
     notes:[

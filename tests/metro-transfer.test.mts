@@ -32,7 +32,7 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   const errors=t.mock.method(console,'error',()=>{})
   const active=new Map<string,{tile:Tile;level:number}>()
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    ground:{keys:new Set([key])},quality:0,reader:new TileReader(),generation:0,
+    ground:{keys:new Set([key])},fit:{},quality:0,reader:new TileReader(),generation:0,
     landmarks:[],failed:new Set(),active,pending:new Map(),loaded:new Map(),
     terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
     horizon:{ready:async()=>{},update(){},pump(){},flush(){}},

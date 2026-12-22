@@ -42,6 +42,17 @@ diff -r /tmp/before /tmp/after
 
 If the change is wanted, or the pinned city is new, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
 
+### What the stations put into the city
+
+`qa.station_wiring` compares two builds in the real page, about a minute for each setting. It stands on the platform of all 30 Metro stations and hashes what is within 400 m: meshes, places, materials with their shader code, ground levels and replaced buildings. Use it when you move code between `scene/` and `stations/`. Record the old build from another worktree first:
+
+```sh
+PYTHONPATH=.:qa python -m qa.station_wiring "$STAGE" --web ../old/web --out .local/before.json
+PYTHONPATH=.:qa python -m qa.station_wiring "$STAGE" --out .local/after.json --against .local/before.json
+```
+
+Repeat both with `--quality 0` and with `--quality 1 --phone`.
+
 ## Runners and fixtures
 
 Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them.
