@@ -2,7 +2,7 @@ import {CustomBlending,Object3D,Sphere,type BufferGeometry,type Camera,type Mate
 
 /** One draw that Three has found in view and sorted. The same few are filled anew for every picture. */
 export interface Item {
-  object:Object3D&{isBatchedMesh?:boolean;occlusionTest?:boolean;count?:number}
+  object:Object3D&{geometry?:object;isInstancedMesh?:boolean;isBatchedMesh?:boolean;occlusionTest?:boolean;count?:number}
   geometry:BufferGeometry&{instanceCount?:number};material:Material&{transmission?:number}
   group:object|null;groupOrder:number;renderOrder:number;z:number;clippingContext:object|null
 }
@@ -47,6 +47,8 @@ interface Cell {
   /** The picture that last asked for these same shapes. */
   asked:number;next:Item[]
 }
+/** Lights and fog as a number, for shapes without shadows on them and with. They are the same for a whole picture. */
+type Keys=[number|undefined,number|undefined]
 interface View {lights:object;rests:WeakMap<Object3D,Rest>;cells:Map<string,Cell>;turn:number}
 
 const at=new Sphere(),{onBeforeRender,onAfterRender}=Object3D.prototype
@@ -113,7 +115,7 @@ export class Recorder {
       if(!cell.next.length)near.push(cell)
       cell.next.push(item)
     }
-    const ready:object[]=[],due:Cell[]=[],own=first.length
+    const ready:object[]=[],due:Cell[]=[],own=first.length,keys:Keys=[undefined,undefined]
     for(const cell of near){
       const sorted=[...cell.next].sort(byShape),same=sorted.length===cell.items.length&&cell.items.every((copy,i)=>sameShape(copy,sorted[i]))
       if(!same){
@@ -124,7 +126,7 @@ export class Recorder {
       // What only passes the edge of the view would be recorded for nothing.
       const stays=same&&cell.asked===turn-1&&sorted.length>=FEW
       cell.asked=turn
-      if(cell.bundle&&this.refresh(cell))due.push(cell)
+      if(cell.bundle&&this.refresh(cell,keys))due.push(cell)
       else if(stays&&!cell.bundle)due.push(cell)
       else{
         cell.bundle=undefined
@@ -145,7 +147,7 @@ export class Recorder {
     if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */
-  private refresh({drawn,groups}:Cell){
+  private refresh({drawn,groups}:Cell,keys:Keys){
     const {_nodes,_geometries,_bindings,backend}=this.host
     const fits=()=>{
       for(const [group,own] of groups)if((backend.get(group) as {group?:unknown}).group!==own)return false
@@ -155,7 +157,10 @@ export class Recorder {
     if(!fits())return false
     let touched=false
     for(const d of drawn){
-      if(d.version!==d.material.version||d.needsGeometryUpdate||d.initialNodesCacheKey!==d.getDynamicCacheKey()
+      const {object}=d
+      // Three's look below finds other attributes in a geometry, but not another geometry.
+      if(d.version!==d.material.version||d.geometry!==object.geometry||object.isInstancedMesh&&d.needsGeometryUpdate
+        ||d.initialNodesCacheKey!==(keys[object.receiveShadow?1:0]??=d.getDynamicCacheKey())
         ||d.clippingContext&&d.clippingContext.cacheKey!==d.clippingContextCacheKey)return false
       const need=_nodes.needsRefresh(d)
       if(need===NONE)continue

@@ -3,7 +3,7 @@ import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,d
   normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {GlossMaterial,seen} from '../gpu/lit.js'
 import {glazing} from '../rainlight/shaders.js'
-import {ownNumber,ownTexture,ownTriple} from '../gpu/nodes.js'
+import {ownNumber,ownTexture,ownTriple,steady} from '../gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
 interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3}
@@ -111,5 +111,5 @@ export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight']
   const glass=new TramMaterial(own,stable?stableGlass:liveGlass)
   Object.assign(glass,{side:DoubleSide,vertexColors:true,transparent:true,opacity:.7,depthWrite:false,shininess:110,forceSinglePass:true})
   glass.specular.setHex(0x687889)
-  return {paint,glass}
+  return {paint:steady(paint,atlas,daylight),glass:steady(glass,atlas,daylight)}
 }

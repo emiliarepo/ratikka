@@ -185,4 +185,5 @@ Lamps come first, since dusk and wet streets gain most.
 
 - Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
-- Nobody has measured the gain yet. The profile above gives the 260 or so static draws about 1 ms of script, not the 2 ms estimated before. The other 300 belong to trams and street life, which Three prepares in full in every frame, and those cost more.
+- A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
+- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.
