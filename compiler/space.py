@@ -424,8 +424,9 @@ class Space:
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
+        from .streetlamps import Spots
         existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
-        added_lights = []
+        added_lights = Spots()
         for f in road:
             hw = f.get('highway')
             if hw not in ('residential', 'tertiary', 'unclassified', 'living_street') or f.id not in self.city.roads.of:
@@ -456,7 +457,7 @@ class Space:
                         or self.greens.touches(pt, 1.1)
                         or existing_lights.touches(pt, 24.0)):
                     continue
-                if any(math.hypot(lx - ax, lz - az) < 24.0 for ax, az in added_lights):
+                if added_lights.within(lx, lz, 24.0):
                     continue
                 ly = self.city.land.at(lx, lz)
                 if ly < 0.35:
@@ -466,7 +467,7 @@ class Space:
                 self.props[tile_key(lx, lz)].append(['light', round(lx, 2), round(float(ly), 2),
                                                      round(lz, 2), round(yaw, 3), 1.0, lid])
                 self.city.counts['light'] += 1
-                added_lights.append((lx, lz))
+                added_lights.add(lx, lz)
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
                 if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):
