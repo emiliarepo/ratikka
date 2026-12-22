@@ -736,6 +736,8 @@ function credits(metro:boolean){
     <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
     <h3>Weather</h3>
     <p>Current weather from the <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">Finnish Meteorological Institute</a> open data, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified to one of six skies.</p>
+    <h3>Train times</h3>
+    <p>Source: <a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, license <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC 4.0 BY</a>. The boards at train stations show it while the game follows Helsinki.</p>
     <h3>Typography and software</h3>
     <p>Stop names adapted from © HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. The street dialogue is fictional.</p>
     <p>Stop announcements use a synthetic voice, generated with <a href="https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE" target="_blank" rel="noopener">Supertonic 3 (OpenRAIL-M)</a>. They are not original HSL recordings.</p>
