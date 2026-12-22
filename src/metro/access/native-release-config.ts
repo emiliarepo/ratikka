@@ -1,4 +1,4 @@
-import {assembleNativeStreetRelease,type NativeStreetFactoryGroup} from './native-release-factory.js'
+import type {NativeStreetFactoryGroup} from './native-release-factory.js'
 import type {NativeStreetContract} from './native-activation.js'
 import {releasedEast} from '../east-access/release.js'
 import {createCentralStreetPortals} from '../central/street-portals.js'
@@ -161,4 +161,3 @@ export const remediationNativeStreetGroups:readonly NativeStreetFactoryGroup[]=[
     return createKalasatamaStreetA(quality,station,true,true).doors
   }},
 ]
-export const selectedNativeStreetRelease=assembleNativeStreetRelease(remediationNativeStreetContract,remediationNativeStreetGroups)

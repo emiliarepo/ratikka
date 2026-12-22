@@ -88,16 +88,3 @@ export function articulation(route: Route, s: number) {
 export function x34Sections(route: Route, s: number) {
   return articulation(route, s).parts;
 }
-export function boardingPoints(parts: readonly Section[]) {
-  return doors.map(({ section, z, sill }) => {
-    const part = parts[section],
-      p = sectionPoint(part, 1.35, z);
-    return {
-      ...p,
-      y: p.y + sill,
-      ux: -Math.cos(part.yaw),
-      uz: Math.sin(part.yaw),
-      height: (_depth: number) => p.y + sill,
-    };
-  });
-}

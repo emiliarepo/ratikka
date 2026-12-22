@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Mesh,Raycaster,Vector3} from 'three'
-import {createM300} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
 
 test('the near M300 cab partition blocks the aisle when shut and clears it when open',t=>{
   // Original destination textures need a canvas object, not a browser or a renderer.
@@ -10,7 +10,7 @@ test('the near M300 cab partition blocks the aisle when shut and clears it when 
   const old=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx})}})
   t.after(()=>{if(old)Object.defineProperty(globalThis,'document',old);else Reflect.deleteProperty(globalThis,'document')})
-  const stock=createM300({detail:'near'})
+  const stock=createMetroTrain({detail:'near'})
   t.after(()=>stock.dispose())
   const ray=new Raycaster(new Vector3(.1,2.23,-8.5),new Vector3(0,0,1),0,.75)
   assert.ok(stock.leadCab)

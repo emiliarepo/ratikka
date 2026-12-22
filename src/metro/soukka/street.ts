@@ -116,8 +116,8 @@ export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
   }
   bar(v0,window.left,[-1.6,-1.6],[-.4,-.4],0x54483f)
   bar(window.left,v1,[-1.6,-1.6],[-.4,-.4],0x54483f)
-  return {finish:(group:Parameters<Batch['finish']>[0])=>{
-    const release=lit.finish(group)
+  return {*finishing(group:Parameters<Batch['finish']>[0]){
+    const release=yield* lit.finishing(group)
     return ()=>{release();glow?.dispose()}
   }}
 }

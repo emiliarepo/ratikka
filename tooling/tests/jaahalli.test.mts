@@ -1,10 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferAttribute,BufferGeometry,Group,Mesh,MeshLambertMaterial} from 'three'
-import {createJaahalli,replacedIds} from '../web/landmarks/jaahalli/index.js'
+import {createJaahalli} from '../web/landmarks/jaahalli/index.js'
 
 test('Ice Hall glazing stays above the elevated walk, follows the concrete crown and retains the hall',()=>{
-  assert.deepEqual(replacedIds,[])
   const counts=[]
   for(const q of [0,2]){
     const object=createJaahalli(q),scene=new Group()

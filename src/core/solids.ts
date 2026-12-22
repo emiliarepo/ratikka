@@ -13,6 +13,7 @@ export interface SolidTile {
 }
 export interface SolidGround {
   tiles?:ReadonlyMap<string,SolidTile>
+  rata?:{standing?(x:number,z:number):readonly Solid[]}
   move(p:Place,dx:number,dz:number,slide?:boolean):boolean
 }
 type Cells=Map<number,Solid[]>
@@ -71,6 +72,7 @@ export class Solids{
     const take=(s:Solid)=>{if(Math.abs(s.y-p.y)<1.4)list.push(s)}
     const key=cell(p.x,p.z),i=Math.floor(p.x/SIZE),k=Math.floor(p.z/SIZE)
     this.fixed.get(key)?.forEach(take)
+    for(const s of this.ground.rata?.standing?.(p.x,p.z)??[])if(Math.abs(s.x-p.x)<2.5&&Math.abs(s.z-p.z)<2.5)take(s)
     // A bench can stand just over the edge of the tile that owns it.
     for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
       if(a!==i&&Math.min(Math.abs(p.x-a*SIZE),Math.abs(p.x-(a+1)*SIZE))>3||b!==k&&Math.min(Math.abs(p.z-b*SIZE),Math.abs(p.z-(b+1)*SIZE))>3)continue
