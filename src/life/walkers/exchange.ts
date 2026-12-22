@@ -367,7 +367,8 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
         if(place&&rider?.wheels){
           const {wheels}=rider
           // Away along the platform on the side with room, and not far when others wait there.
-          const ride=time&&rider.door===d?[-1,1].flatMap(way=>[2.4,1.8].map(far=>new Ride(wayOut(wheels,place,side,z,way,far))))
+          const from={side:rider.door.side,z:opening(layout,rider.door)}
+          const ride=time?[-1,1].flatMap(way=>[2.4,1.8].map(far=>new Ride(wayOut(wheels,place,side,z,way,far,from))))
             .find(ride=>clear(ride,part,side,bay)):undefined
           if(ride){
             lane.motion={frame:part,actor:rider,previous:rider,exit:true,path:[],bay,door:d,pos:{x:0,z},leg:0,committed:false,back:false,ride}

@@ -41,14 +41,17 @@ export const waitingAt=(aid:Wheels,side:number,z:number,along:number,deep:number
 export function wayIn(aid:Wheels,bay:WheelBay,side:number,z:number,home:Stand):Stand[]{
   return [home,rigid(aid,side*2.3,z+side*.4,-side,-side),rigid(aid,side*1.95,z,-side,0),...inside(aid,bay,side,z)]
 }
-export function wayOut(aid:Wheels,bay:WheelBay,side:number,z:number,way=-1,far=2.4):Stand[]{
-  const to=side*way
+/** `way` 1 or -1 is the way along the platform, `far` how far they go, and `from` the door where they got on. */
+export function wayOut(aid:Wheels,bay:WheelBay,side:number,z:number,way=-1,far=2.4,from={side,z}):Stand[]{
+  const to=side*way,away=[rigid(aid,side*2.3,z+to*.4,side,to),rigid(aid,side*2.6,z+to*far,0,to)]
+  // The bay is beside a door on the other side: along the middle of the car to this one, and forwards out.
+  if(from.side!==side)return [parked(aid,bay,from.side,from.z),rigid(aid,side*.05,z,0,from.side),rigid(aid,side*.1,z,side,0),
+    rigid(aid,side*1.95,z,side,0),...away]
   const [first,...rest]=inside(aid,bay,side,z).reverse()
   if(aid==='pram')return [first,...rest,
     // Backwards over the sill, as most people do it, and then away along the platform.
     rigid(aid,side*2.1,z,-side,0),rigid(aid,side*2.3,z+to*.3,-side,to),rigid(aid,side*2.6,z+to*far,0,to)]
-  return [first,rest[0],rigid(aid,0,z+side*.3,side,0),rigid(aid,side*1.95,z,side,0),
-    rigid(aid,side*2.3,z+to*.4,side,to),rigid(aid,side*2.6,z+to*far*.8,0,to)]
+  return [first,rest[0],rigid(aid,0,z+side*.3,side,0),rigid(aid,side*1.95,z,side,0),...away]
 }
 
 const between=(a:Spot,b:Spot,t:number):Spot=>({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),yaw:a.yaw+angle(a.yaw,b.yaw)*t})

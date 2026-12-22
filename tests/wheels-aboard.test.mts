@@ -15,7 +15,7 @@ const sections=(layout:Layout)=>layout===x34?x34Sections(line,s):line.sections(s
 
 interface Seen {id:number;x:number;y:number;z:number;yaw:number;speed:number;aboard:boolean;rolling:Rolling}
 /** One stop, with doors that open after a second and close after `open` more. */
-function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30){
+function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30,before=1){
   // Everybody draws the same lot, so there is always one on board and one who waits.
   const lot=aid==='pram'?.1:.16
   const exchange=createExchange({[p.track]:line},[p],ground,()=>lot)
@@ -26,7 +26,7 @@ function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30){
     const submit:Parameters<typeof exchange.platform>[0]=(id,q,yaw,speed,aboard,_hand,_grip,_sill,rolling)=>{
       if(rolling)seen.push({...q,id,yaw,speed,aboard,rolling})
     }
-    exchange.vehicle('tram',{s,key:p.track,doors:t>1&&t<1+open?1:0,doorSide:1,speed:0,until:Math.max(0,1+open-t)},parts,layout,i?1/fps:0,submit)
+    exchange.vehicle('tram',{s,key:p.track,doors:t>1&&t<1+open?1:0,doorSide:t<.5?before:1,speed:0,until:Math.max(0,1+open-t)},parts,layout,i?1/fps:0,submit)
     exchange.platform(submit,i?1/fps:0)
     frames.push(seen)
   }
@@ -42,9 +42,9 @@ const pieces=({x,z,yaw,rolling}:Seen)=>{
   }))
 }
 
-for(const [name,layout] of [['Artic',x54],['X34',x34]] as const)for(const aid of ['pram','chair'] as const)
+for(const [name,layout,before] of [['Artic',x54,1],['X34',x34,1],['Artic with the bay on this side',x54,-1]] as const)for(const aid of ['pram','chair'] as const)
 test(`${name}: one ${aid} gets off, another gets on, and both fit through the door`,()=>{
-  const frames=visit(layout,aid,30),part=sections(layout)[layout.bay!.section]
+  const frames=visit(layout,aid,30,30,before),part=sections(layout)[layout.bay!.section]
   const door=layout.doors.find(d=>d.side===1&&d.section===layout.bay!.section)!
   const middle=part.x+Math.sin(part.yaw)*(door.z-layout.centres[door.section])
   const [first]=frames,last=frames.at(-1)!
@@ -62,7 +62,7 @@ test(`${name}: one ${aid} gets off, another gets on, and both fit through the do
       assert.ok(Math.hypot(q.x-before.x,q.z-before.z)<.05&&Math.abs(q.y-before.y)<.04,'nobody jumps')
       for(const c of pieces(q)){
         if(c.out>.95&&c.out<1.4)assert.ok(Math.abs(c.x-middle)<door.width/2,`through the jamb: ${c.x-middle} at ${i}`)
-        assert.ok(c.out>-1.12,`through the far wall: ${c.out}`)
+        assert.ok(c.out>-1.12&&(!q.aboard||Math.abs(c.x-middle)<2.6),`through the far wall: ${c.out}`)
       }
     }
   }
