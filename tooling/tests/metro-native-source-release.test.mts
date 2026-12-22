@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {assembleNativeStreetRelease,type NativeStreetFactoryGroup} from '../web/metro/access/native-release-factory.js'
-import {selectedNativeStreetRelease} from '../web/metro/access/native-release-config.js'
+import {remediationNativeStreetContract} from '../web/metro/access/native-release-config.js'
 import {disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetPair} from '../web/metro/access/native-activation.js'
 import {createCentralStreetPortals} from '../web/metro/central/street-portals.js'
 import {createKoivusaariStreet,koivusaariStation} from '../web/metro/west/koivusaari-street.js'
@@ -47,7 +47,7 @@ async function fixture(){
 }
 
 test('the remediation selects five reviewed inward links and B outward only, leaving O structural',()=>{
-  const contract=selectedNativeStreetRelease.contract
+  const contract=remediationNativeStreetContract
   const entry=contract.doors.filter(d=>d.entry===undefined)
   const exits=contract.doors.filter(d=>d.entry==='exit-only')
   assert.deepEqual(entry.map(d=>d.entrance).sort(),[
@@ -69,8 +69,8 @@ test('an exact frozen real archive drafts four real thresholds without unlocking
   assert(draft.contract.doors.every(d=>d.threshold.halfWidth>=.26))
   const admission=nativeStreetAdmission(pair,pair,draft.contract,stations)
   assert(admission)
-  assert.equal(nativeStreetAdmission({...pair,appSource:'f'.repeat(64)},pair,selectedNativeStreetRelease.contract,stations),undefined)
-  assert(!selectedNativeStreetRelease.contract.doors.some(d=>d.entrance===keys.koivu))
+  assert.equal(nativeStreetAdmission({...pair,appSource:'f'.repeat(64)},pair,remediationNativeStreetContract,stations),undefined)
+  assert(!remediationNativeStreetContract.doors.some(d=>d.entrance===keys.koivu))
   const composed=assembleNativeStreetRelease(draft.contract,groups)
   for(const q of ['high','light'] as const){
     const generated=composed.build(q,stations,artwork,draft.contract.doors)

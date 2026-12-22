@@ -7,7 +7,7 @@ import {MetroClient} from '../web/metro/client.js'
 import {Controls} from '../web/ui/controls.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 test('A held M2 occupies one path through both switches, even after Continue', {skip:!geometryDir},()=>{
@@ -149,7 +149,7 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
 
 test('The two cabs share one stationary train with three open gangways',{skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
-  const train=withStationCanvas(()=>createM300({detail:'near'}))
+  const train=withStationCanvas(()=>createMetroTrain({detail:'near'}))
   function face(direction:0|1){
     const frame=pocket.frame(duty,duty.times[2]-10,0,direction)
     train.update(frame.path,frame.s,0)
@@ -177,7 +177,6 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
   const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
   const {times}=pocket.duties[0],ray=new Raycaster()
   try{
-    bore.group.updateMatrixWorld(true)
     for(const [t,marks] of [
       [times[0],[107,149,179,197,214,258,335,395,442,484]],
       [times[3],[-42,0,45,103,170,195,225,249,262,349]],
@@ -186,6 +185,7 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
       for(const s of marks){
         const p=path.pose(s)
         bore.update(p)
+        bore.group.updateMatrixWorld(true)
         const meshes=bore.group.children.filter(g=>g.visible)
         for(const offset of [-1.6,0,1.6]){
           const at=new Vector3(p.x-offset*p.tz,p.y+.32,p.z+offset*p.tx)

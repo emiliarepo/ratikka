@@ -1,6 +1,6 @@
 import {room} from '../web/metro/vuosaari/room.js'
 import {uploads,withStationCanvas} from './fixtures/metro-geometry.mjs'
-import {branchGame} from '../web/metro/vuosaari/game.js'
+import {branchGame} from './fixtures/vuosaari-game.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'

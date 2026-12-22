@@ -1,13 +1,13 @@
 import * as T from 'three';
-import type { createM300 as Factory } from '../.cache/qa/web/metro/m300/index.js';
+import type { createMetroTrain as Factory } from '../.cache/qa/web/metro/m300/index.js';
 const path = '/metro/m300/index.js';
-const { createM300 }: { createM300: typeof Factory } = await import(path);
+const { createMetroTrain }: { createMetroTrain: typeof Factory } = await import(path);
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(1080, 640);
 document.body.appendChild(renderer.domElement);
 const camera = new T.PerspectiveCamera(61, 1080 / 640, 0.025, 220);
-const train = createM300(),
-  far = createM300({ detail: 'far' });
+const train = createMetroTrain(),
+  far = createMetroTrain({ detail: 'far' });
 train.setDestination('M2', 'Mellunmäki', 'Mellungsbacka');
 const scene = new T.Scene();
 scene.add(train.group, far.group);

@@ -1,6 +1,6 @@
 import {CanvasTexture,Group,Mesh,SRGBColorSpace} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 import {nativeEnvelope} from './passage.js'
 import {aaltoSouthThreshold,fitAaltoSouthPassage} from './south-approach.js'
 

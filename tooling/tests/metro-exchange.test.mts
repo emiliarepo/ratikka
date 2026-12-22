@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4} from 'three'
 import {createExchange,crossing} from '../web/metro/exchange/index.js'
-import {createM300,createMetroTrain} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
 import {readMetro} from '../web/metro/data.js'
 import {doorSeconds,metroService} from '../web/metro/service.js'
 import {MetroJourney} from '../web/metro/journey.js'
@@ -55,7 +55,7 @@ test('waiting passengers walk to the stopping train’s actual middle doors',{sk
 
 test('The M2 unloads at Tapiola before turning empty and accepting new passengers on track 1',{skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
-  const cast=createExchange(service,'high',2),model=createM300()
+  const cast=createExchange(service,'high',2),model=createMetroTrain()
   const mesh=cast.group.children[2],matrix=new Matrix4()
   function aboard(time:number){
     assert(mesh instanceof InstancedMesh)
@@ -85,7 +85,7 @@ for(const folder of ['metro-five','metro','metro-daylight']){
   const path='.local/'+folder+'/metro.rc'
   test(folder+' exchanges keep both platforms populated across handoffs and pauses',{skip:!existsSync(path)},()=>{
     const service=metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))
-    const models=[createM300(),createM300()]
+    const models=[createMetroTrain(),createMetroTrain()]
     for(const direction of [0,1] as const){
       const j=new MetroJourney(service,[])
       j.start({mode:'ride',index:1,direction,time:0})
@@ -140,7 +140,7 @@ for(const folder of ['metro-five','metro','metro-daylight']){
 
   test(folder+' early closing clears each doorway before the leaves meet',{skip:!existsSync(path)},()=>{
     const service=metroService(readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString())))
-    const model=createM300()
+    const model=createMetroTrain()
     const route=service.routes[0],run=route.runs[0]
     const frame=route.sample(run,run.calls[1].depart-8,0)
     model.update(route,frame.s,1,'left')
@@ -172,7 +172,7 @@ for(const folder of ['metro-five','metro','metro-daylight']){
 const daylight='.local/metro-daylight/metro.rc'
 test('Kalasatama exchanges cross all four right sills in both directions',{skip:!existsSync(daylight)},()=>{
   const service=metroService(readMetro(JSON.parse(gunzipSync(readFileSync(daylight)).toString())))
-  const model=createM300()
+  const model=createMetroTrain()
   for(const route of service.routes)for(const hz of [15,60]){
     const index=route.stations.findIndex(s=>s.id==='1000107')
     const run=route.runs[0],start=run.calls[index].arrive
