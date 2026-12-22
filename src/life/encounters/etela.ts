@@ -1,4 +1,4 @@
-import {Matrix4, Quaternion, Vector3 as V} from 'three'
+import {Matrix4,Vector3 as V} from 'three'
 import {mod,smooth} from '../../core/route.js'
 import type {Ground} from '../../town/ground/spatial.js'
 import {adultScale,type Instance,type Part} from './sattuma.js'
@@ -10,6 +10,8 @@ interface Actor {
   y:number
   z:number
   yaw:number
+  /** The same person every time. */
+  id?:number
 }
 
 // Follow the pavement just behind H0435. The city streams its height grid after
@@ -37,35 +39,9 @@ export function procession(a:Actor,ground:Pick<Ground,'surface'>,time:number){
 }
 
 const ink=0x202739, brass=0xc68636, gold=0xffc14c, white=0xffffff
-const down=new V(0,-1,0)
 const cases=[0xffb016,0xe63954,0x1bbac3]
 
-// Solve two equal segments in the plane selected by the elbow or knee.
-// Keeps palms on the handles and the supporting foot on the ground.
-function joint(a:V,b:V,pole:V,length:number){
-  const axis=b.clone().sub(a)
-  pole.addScaledVector(axis,-pole.dot(axis)/axis.lengthSq()).normalize()
-  return a.clone().lerp(b,.5).addScaledVector(pole,Math.sqrt(Math.max(0,length**2-axis.lengthSq()/4)))
-}
-function segment(base:Matrix4,a:V,b:V){
-  const q=new Quaternion().setFromUnitVectors(down,b.clone().sub(a).normalize())
-  return new Matrix4().makeRotationFromQuaternion(q).setPosition(a).premultiply(base)
-}
-export function reachFor(base:Matrix4,side:number,palm:V){
-  const shoulder=new V(.201*side,1.24,0)
-  const elbow=joint(shoulder,palm,new V(side,-1,.3),.295)
-  return [segment(base,shoulder,elbow),segment(base,elbow,palm)]
-}
-
 export function cargo(part:Part,bag:Instance){
-  const leg=part(12,({rod,ball})=>{
-    rod(0x32405a,new V(),new V(0,-.415,0),.084,.072)
-    ball(0x32405a,0,0,0,.082,.08,.08)
-  })
-  const shoe=part(6,({ball})=>{
-    ball(ink,0,0,-.04,.087,.072,.149)
-    ball(0xc9c7bc,0,-.055,-.045,.091,.031,.153)
-  })
   const strap=part(3,({box})=>{
     box(0xffefd0,0,.41,0,.454,.058,.306)
     for(const s of [-1,1]){
@@ -106,16 +82,7 @@ export function cargo(part:Part,bag:Instance){
   return (actor:Actor|NonNullable<ReturnType<typeof procession>>,base:Matrix4,time:number)=>{
     const {role,i}=actor
     if('handle' in actor){
-      const {stride,gait,handle}=actor
-      for(const s of [-1,1]){
-        const x=s*.105
-        const ankle=new V(x,.086+.098*stride*Math.max(0,-s*Math.cos(gait)),s*.26*stride*Math.sin(gait))
-        const hip=new V(x,.846,0)
-        const knee=joint(hip,ankle,new V(0,0,-1),.409)
-        leg(segment(base,hip,knee))
-        leg(segment(base,knee,ankle))
-        shoe(base,white,x,ankle.y,ankle.z)
-      }
+      const {handle}=actor
       const wheels=new Matrix4().multiplyMatrices(base,handle)
       bag(wheels,cases[i])
       strap(wheels)
@@ -133,7 +100,7 @@ export function cargo(part:Part,bag:Instance){
       const side=i?1:-1, hand=new V(.35*side,.99,-.31)
       const swing=.18+.24*Math.sin(time*1.82-i*.94)
       tube(base,white,hand.x,hand.y,hand.z,0,0,-side*swing)
-      pass(base)
+      pass(base,white,0,0,-.035)
       return i?{right:hand}:{left:hand}
     }
   }

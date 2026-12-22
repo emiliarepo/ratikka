@@ -53,6 +53,10 @@ CLASH = """()=>{
 }"""
 
 
+# Set by --small: the game then believes that its city has the file.
+SMALL = None
+
+
 def open_page(browser, url, errors, asked=None, **shape):
     page = browser.new_page(**shape)
     page.set_default_timeout(120000)
@@ -63,6 +67,8 @@ def open_page(browser, url, errors, asked=None, **shape):
     expose_player(page)
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney&&document.getElementById("load").hidden')
+    if SMALL:
+        page.evaluate("player.stage.city.meta.extras=[...player.stage.city.meta.extras??[],'minimap.rc']")
     # No notice, inspector or new sky may differ between two runs.
     page.evaluate("player.setting('live',false);player.setting('season','summer');player.setting('weather','clear');player.setting('inspectors',false)")
     return page
@@ -255,11 +261,13 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, default=ROOT/'.local/minimap')
     parser.add_argument('--only', nargs='*')
     parser.add_argument('--engine', choices=['chromium', 'webkit'], default='chromium')
+    parser.add_argument('--small', type=Path, help='a minimap.rc from compiler.minimap, before a city has it')
     args = parser.parse_args()
+    SMALL = args.small
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
-    with pinned_city(args.stage, ROOT/'web') as url, (webkit if args.engine == 'webkit' else chromium)() as browser:
-        names = f'{args.engine}-' if args.engine != 'chromium' else ''
+    with pinned_city(args.stage, ROOT/'web', SMALL) as url, (webkit if args.engine == 'webkit' else chromium)() as browser:
+        names = (f'{args.engine}-' if args.engine != 'chromium' else '')+('small-' if SMALL else '')
         if args.part == 'pictures':
             pictures(browser, url, errors, args.out, args.only or [*TRIPS, 'metro-ride', 'metro-walk'], names+'computer',
                      viewport=dict(width=1440, height=900))

@@ -47,6 +47,10 @@ def measure(tiles,sky):
                 raise ValueError('Missing Herttoniemi doorway owner')
             doorways.update(offset+row[0] for row in cuts)
             cuts=None
+        # A house from the finest model has a simple shape of its own on the skyline, without cuts.
+        if r and b.get('refined') and len(r)==11:
+            del raw[b['id']]
+            r=None
         if r and (r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
                   or (r[11] if len(r)>11 else None)!=cuts):
             raise ValueError(f"Different skyline mesh for {b['id']}")
@@ -78,7 +82,10 @@ def measure(tiles,sky):
                       float32Corrected=int((facing<0).sum()),
                       float32CollapsedAreaM2=float(np.linalg.norm(n[facing==0],axis=1).sum()*.5))
     area=np.zeros((5,3))
-    distant=np.repeat([b["id"] in raw for b in records],list(map(len,arrays)))
+    lengths=list(map(len,arrays))
+    distant=np.repeat([b["id"] in raw for b in records],lengths)
+    # A wall shared with a house from the finest model has no exact partner on the skyline.
+    refined=np.repeat([bool(b.get('refined')) for b in records],lengths)
     for axis,plane,ids,signs,polys in conflicts(tri):
         axes=[(axis+1)%3,(axis+2)%3]
         effective=[]
@@ -101,13 +108,16 @@ def measure(tiles,sky):
             if distant[i]:skyline.extend(parts)
         before=sh.union_all(polys)
         after=sh.union_all(effective)
+        mirrored=distant[ids]
+        if refined[ids].any():
+            skyline,mirrored=[],np.zeros(len(ids),bool)
         far=sh.union_all(skyline)
         scale=np.linalg.norm(plane[:3])/plane[axis]*.0001
         area[:,axis]+=np.array([sh.area(polys).sum()-before.area,
                                 abs(sh.area(effective).sum()-after.area),
                                 before.symmetric_difference(after).area,
                                 abs(sh.area(skyline).sum()-far.area),
-                                sh.union_all(polys[distant[ids]]).symmetric_difference(far).area])*scale
+                                sh.union_all(polys[mirrored]).symmetric_difference(far).area])*scale
     # Doorways remove wall area intentionally and must lie outside shared planes.
     if patches.keys()!=doorways:
         raise ValueError('Cuts outside conflict groups')

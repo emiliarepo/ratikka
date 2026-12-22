@@ -55,11 +55,11 @@ def cpu(pid):
     return 0 if LIB.proc_pid_rusage(pid, 4, words) else words[2]
 
 
-START = """({worker,rows,base,streets})=>{
+START = """({worker,rows,base,streets,file})=>{
   const w=window.worker=new Worker(worker,{type:'module'})
   window.ready=0;window.pictures=0
   w.onmessage=({data})=>{if('ready' in data)ready++;else{data.picture.close();pictures++}}
-  w.postMessage({setup:{atlas:base+'kartta.rc',streets,network:base+'network.rc',rows,services:[],entrances:[],platforms:[]}})
+  w.postMessage({setup:{atlas:base+file,streets,network:base+'network.rc',rows,services:[],entrances:[],platforms:[]}})
 }"""
 DRAW = """async ([x,z,k])=>{
   const n=pictures
@@ -74,12 +74,13 @@ def main():
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--engine', choices=['chromium', 'webkit'], default='chromium')
     parser.add_argument('--coast', action='store_true', help='without the streets, as on a tablet')
+    parser.add_argument('--small', type=Path, help='a minimap.rc from compiler.minimap, before a city has it')
     args = parser.parse_args()
     network = json.loads(gzip.decompress((args.stage/'city/network.rc').read_bytes()))['routes']
     # The game's rows: no depot runs, and trains apart from the trams.
     rows = list({r['line']: dict(key=key, line=r['line'], vehicle='train' if r['line'] in 'PI' else None)
                  for key, r in network.items() if 'H' not in r['line']}.values())
-    with pinned_city(args.stage, args.web) as url, sync_playwright() as pw:
+    with pinned_city(args.stage, args.web, args.small) as url, sync_playwright() as pw:
         before = webkit_pages() if args.engine == 'webkit' else None
         browser = getattr(pw, args.engine).launch(**(dict(channel='chromium') if args.engine == 'chromium' else {}))
         page = browser.new_page()
@@ -101,7 +102,8 @@ def main():
             worker = '/app/'+next(folder.glob('mini-worker-*.js')).name if folder.exists() else '/ui/map/mini-worker.js'
             city = '/city/r/'+sha256((args.stage/'release.json').read_bytes()).hexdigest()+'/'
             began = time.perf_counter()
-            page.evaluate(START, dict(worker=worker, rows=rows, base=url+city, streets=not args.coast))
+            page.evaluate(START, dict(worker=worker, rows=rows, base=url+city, streets=not args.coast,
+                                      file='minimap.rc' if args.small else 'kartta.rc'))
             page.wait_for_function('ready===2', timeout=120000)
             took = time.perf_counter()-began
             peak = max(seen)

@@ -12,7 +12,7 @@ interface Inputs {
   visitSeed?:number
   paths:{platforms:readonly Platform[]};routes:Readonly<Record<string,unknown>>;ground:SurfaceGround;ways?:Ways
 }
-export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;walker?:Point|null;people?:readonly Point[]}
+export interface HetkiFrame {time:number;clock?:number;hour:number;season:string;weather?:string;wind?:number;night?:number;walker?:Point|null;people?:readonly Point[]}
 export interface HetkiGame {key?:string;walker?:Point|null;lastBellTime?:number}
 import {northern,southern,clearance} from './sattuma.js'
 import {procession} from './etela.js'
@@ -28,6 +28,7 @@ import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../../town/ground/spatial.js'
 import {batches} from '../people/kit.js'
 import {figures,type Anchor} from './figures.js'
+import {castId,company} from './company.js'
 
 // Offsets are measured along the physical platform, independent of turnback
 // routing. Keep the centre, boarding lanes and tapered ends unobstructed.
@@ -62,7 +63,7 @@ function place(d:Platform,scene:Scene,ground:SurfaceGround){
     const [x,y,z]=offset(p,d.side*(1.35+depth),.27)
     const hit=ground.surface(x,z,y)
     if(hit.blocked||hit.kind!=='platform'||hit.source!==d.code||!Number.isFinite(hit.y))return
-    cast.push({role,i,x,y:hit.y,z,yaw:Math.atan2(-p[3],-p[4])+d.side*Math.PI/2+turn})
+    cast.push({role,i,id:castId(scene.code,i),x,y:hit.y,z,yaw:Math.atan2(-p[3],-p[4])+d.side*Math.PI/2+turn})
   }
   return cast
 }
@@ -79,11 +80,11 @@ function sessionSeed(){
 }
 
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[]}:Inputs){
-  const group=new Group(),pool=batches(group),draw=figures(pool.part)
+  const group=new Group(),pool=batches(group),people=company(group,pool.part),draw=figures(pool.part,people)
   group.name='Hetki'
   let rave:Rave|undefined
   const gatherings=popups(pool.part,visitSeed,ways)
-  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part)
+  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
   for(const scene of scenes){
@@ -111,16 +112,17 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
   group.visible=false
   function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame):Speaker|undefined{
     pool.reset()
+    people.begin(ctx.night??0,ctx.season,eye)
     let speaker:Speaker|undefined,nearest=18*18
     group.visible=false
     const clock=ctx.clock??ctx.time
     if(ctx.season==='winter')group.visible=winter(eye,ground,ctx.hour,clock,a=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
-        draw(a,clock,NaN,ctx.season)
+        draw(a,clock,NaN,ctx.season,.3)
     })
     const gathering=gatherings(eye,ground,ctx.hour,clock,(a,t)=>{
       if(!overlaps(a,game?.walker??ctx.walker,.82)&&!ctx.people?.some(p=>overlaps(a,p,.64)))
-        draw(a,t,NaN,ctx.season)
+        draw(a,t,NaN,ctx.season,.35)
     })
     rave=gathering?.rave
     if(gathering)group.visible=true
@@ -168,8 +170,12 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
         draw(actor,time,ctx.time-(game?.lastBellTime??NaN),ctx.season)
       }
     }
+    people.finish()
     pool.flush()
     return speaker
   }
-  return {group,update,get rave(){return rave},dispose:pool.dispose}
+  return {group,update,get rave(){return rave},
+    /** Everybody in the encounters of the last frame. */
+    cast:people.cast,
+    dispose(){people.dispose();pool.dispose()}}
 }
