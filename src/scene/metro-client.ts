@@ -77,6 +77,7 @@ export class MetroClient {
     const c=get('speech-caption')
     c.textContent=line??''
     c.hidden=!line||!this.app.settings.captions
+    this.app.score.speech(line!==null)
   }
 
   private occupy(fromStreet:boolean,surface?:MetroSave['surface']){

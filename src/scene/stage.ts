@@ -162,7 +162,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const earlyDisplay=mobileBoot?undefined:makeDisplay()
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
+  const talk:{on?:(talking:boolean)=>void}={}
   const sound=createSoundscape(line=>{
+    talk.on?.(line!==null)
     if(!caption)return
     caption.textContent=line??''
     caption.hidden=line===null||!settings.captions
@@ -958,7 +960,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
-    lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
+    lens,sound,talk,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 
 export type Stage=Awaited<ReturnType<typeof makeStage>>
