@@ -6,7 +6,7 @@ import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
 import {four} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
-import {eachLamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {eachLamp,pooled,type LightCity,type LightTime} from './optics/lamps.js'
 
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
@@ -103,7 +103,7 @@ export function createLamplight(display:Display,city:LightCity){
     let count=0,glows=0
     // Whole texels, so that a pool does not shimmer as the eye moves.
     const texel=SIDE/TEXELS,cx=Math.round(eye.x/texel)*texel,cz=Math.round(eye.z/texel)*texel
-    eachLamp(city,ctx,eye,true,(x,y,z,reach,watt,r,g,b)=>{
+    eachLamp(city,ctx,eye,true,pooled((x,y,z,reach,watt,r,g,b)=>{
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
@@ -115,7 +115,7 @@ export function createLamplight(display:Display,city:LightCity){
       towards.multiplyScalar(Math.min(.4,distance*.4)/Math.max(distance,.01))
       haloAt.setXYZ(glows,x+towards.x,y+towards.y,z+towards.z)
       haloTint.setXYZ(glows++,r*share,g*share,b*share)
-    })
+    }))
     if(!count&&!first)return off()
     place.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
     g.instanceCount=count

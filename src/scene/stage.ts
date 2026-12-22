@@ -28,7 +28,7 @@ import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {unported} from '../render/gpu/unported.js'
-import type {Lamp} from '../render/optics/lamps.js'
+import {headlight,type Lamp} from '../render/optics/lamps.js'
 import type {Cabin} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
 import {createYard} from '../vehicles/workcars/index.js'
@@ -516,8 +516,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const lastShadowPos=new T.Vector3(),lastShadowTarget=new T.Vector3()
   const tramLamps:Lamp[]=[]
   function pushTramLamps(x:number,y:number,z:number,tx:number,tz:number,beam:number,braking:boolean){
-    // Warm-white headlight pool ~19 m ahead of tram centre (~5 m past nose)
-    tramLamps.push([x+tx*19,y+1.45,z+tz*19,17,beam*6.5,1,.96,.84])
+    tramLamps.push(headlight(x+tx*13.6,y+1.05,z+tz*13.6,tx,tz,beam))
     // Ruby tail / brake-light pool ~16 m behind tram centre
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }

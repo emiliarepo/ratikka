@@ -143,6 +143,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Two `compileAsync` at once mix up their state inside Three. Call it through `display.alone` or `display.ahead`.
 - The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
+- Three keeps one node for `map` for all materials and fills it in as it builds. A shader is therefore built without a pause, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
 
@@ -198,19 +199,19 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Idea | What it needs | First estimate |
 | --- | --- | --- |
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
-| Many real lamps, sorted into screen tiles | The lamp list of `render/optics/lamps.ts` in a storage buffer. Replaces its depth pass. | Hundreds of lamps that also light walls, people and wet ground. Costs 0.5 to 1.5 ms of graphics time. |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
 | Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
 | Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
-Lamps come first, since dusk and wet streets gain most.
+Lamps came first, since dusk and wet streets gain most. See [graphics](graphics.md#how-the-light-works). They sit in one floating point picture and not in a storage buffer, so WebGL 2 could read them too. On 22 December 2026 they took no more than 0.2 ms more graphics time than the old pass on a wet street at 2448 by 1530, and 0.35 ms of script, on an M1 Max busy with other work. The glow in the air is all that is left of the old pass, at half size.
+
+A lamp with a direction (`ahead` in `Lamp`) is a beam, and one with `WINDOW` added shines out of a wall. A new vehicle uses `headlight()`. Light that a material adds after `setupLights` darkens with its wet film, so the streaks go into the property `lampGleam`, which is added last.
 
 What the ported materials already make cheap:
 
 | Effect | Ready | Still to do |
 | --- | --- | --- |
-| Lamps that light the street at any distance | Every lit material goes through `lit.ts`, so a sum over nearby lamps goes in once, for ground, houses, trams, trees, shore and snow. Pier lamps already loop over a list in the material. | The list in a storage buffer, sorted into screen tiles. Then the pier loop and the depth pass of `lamps.ts` can go. |
 | Mist and light shafts | `steps.ts` has depth in metres, the sun map and the lamp positions in one place. | The 3D grid |
 | Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |

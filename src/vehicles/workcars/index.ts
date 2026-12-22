@@ -6,7 +6,7 @@ import type {Session,SessionTraffic} from '../../travel/session.js'
 import type {Pose} from '../../core/route.js'
 import type {Puffs} from '../../life/winter/puffs.js'
 import type {WorkCar} from './models.js'
-import type {Lamp} from '../../render/optics/lamps.js'
+import {headlight,type Lamp} from '../../render/optics/lamps.js'
 
 export interface Frame {
   clock:number
@@ -86,7 +86,7 @@ export function createYard(puffs:Puffs){
       for(const {entry,run,pos,dist} of visible){
         if(dist>90**2||list.length>10)continue
         const {x,y,z,tx,tz}=pos,half=run.work.stock==='harja'?4:run.work.stock==='sf50'?6.3:10
-        list.push([x+tx*(half+5),y+1.6,z+tz*(half+5),17,beam*6.5,1,.96,.84],
+        list.push(headlight(x+tx*half,y+1.1,z+tz*half,tx,tz,beam),
           [x-tx*(half+2),y+1.1,z-tz*(half+2),7,beam*1.8,1,.14,.08],
           [x+tx*half*.7,y+4.1,z+tz*half*.7,15,beam*5*flash(clock),1,.5,.08])
         if(run.work.job==='grind'&&entry.speed>.4)

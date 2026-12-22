@@ -1,3 +1,4 @@
+import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
@@ -44,7 +45,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(...args:unknown[]):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -79,6 +80,8 @@ export class Display extends WebGPURenderer {
   readonly faults:string[]=[]
   /** Called once when the graphics device is gone. It does not come back. */
   lost:((why:string)=>void)|undefined
+  /** Lights the street with its lamps. */
+  lamps:Lamplight|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
@@ -223,11 +226,13 @@ export class Display extends WebGPURenderer {
     }
     forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     // The caller has put its target back by the time this first waits.
-    _nodes.getForRenderAsync=async(...args)=>{
+    _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
       await undefined
       this.setRenderTarget(...own)
-      return getForRenderAsync.apply(_nodes,args)
+      // Three would let frames run between the steps of a build. All materials share the
+      // node of `map`, so a frame could swap the texture halfway, for one without a filter.
+      return getForRenderAsync.call(_nodes,drawn,()=>undefined)
     }
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
@@ -260,6 +265,11 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
+  // `?lamps=old` brings back the pass that this replaces, to compare.
+  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches&&asked.get('lamps')!=='old'){
+    display.lamps=new Lamplight()
+    display.lighting=new LampLighting(display.lamps)
+  }
   display.adjust()
   if(display.recorder)display.recorder.on=!asked.has('direct')
   return display

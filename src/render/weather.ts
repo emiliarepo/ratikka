@@ -38,8 +38,9 @@ function noiseTexture(){
   return map
 }
 
-// Share of shops with their lights down. They close between six and ten in
+// The light that a closed shop keeps, and the share of shops that are closed. They close between six and ten in
 // the evening and open between seven and nine. One in five stays open.
+export const closedLight=.2
 export function closedShops(hour:number){
   const h=mod(hour,24)
   return .8*(h<12?1-T.MathUtils.clamp((h-7)/2,0,1):T.MathUtils.clamp((h-18)/4,0,1))
