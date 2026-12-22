@@ -16,6 +16,7 @@ from sources.hsl.convert import PROJECT
 from scripts.compact_tiles import planes, unpack_heights
 from .geo import T, pack, xz
 from .rail_profile import fit
+from .rata import LIMIT
 from .yard import AREA
 
 
@@ -130,7 +131,15 @@ def station_decks(rata,platforms):
         rim=np.array(sh.Polygon(fitted.exterior).simplify(.02).segmentize(5).exterior.coords)
         _,idx=tree.query(rim)
         points=np.column_stack((rim[:,0],rail[idx,1]+.55,rim[:,1]))
-        rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),scenic=True))
+        rata['islands'].append(dict(ids=ids,points=points.round(3).tolist(),faces=paving(rim),scenic=True))
+
+
+def paving(rim):
+    """Triangles between near corners. Long slivers would sag where the track curves up or down."""
+    tree=cKDTree(rim[:-1])
+    faces=[tree.query(np.array(t.exterior.coords[:3]))[1].tolist()
+           for t in sh.constrained_delaunay_triangles(sh.Polygon(rim)).geoms]
+    return [face for face in faces if len(set(face))==3]
 
 
 def decks(lines, height):
@@ -200,8 +209,17 @@ def extend(rata, ways, switches, platforms, height, natural=None):
     additions=[]
     blades={}
     for uid,tags,ids,coords in sorted(ways):
-        if uid in known or len(coords)<2 or np.all(coords==coords[0]):
+        if len(coords)<2 or np.all(coords==coords[0]):
             continue
+        if uid in known:
+            # The passenger model ends at Pasila. Go on where its track stops.
+            if not coords[:,1].min()<LIMIT<coords[:,1].max():
+                continue
+            beyond=sh.LineString(coords).intersection(sh.box(-1e6,-1e6,1e6,LIMIT))
+            if beyond.geom_type!='LineString':
+                continue
+            coords=np.array(beyond.coords)
+            ids=[None]*len(coords)
         path=sh.LineString(coords).segmentize(6)
         xy=np.asarray(path.coords)
         distance,index=tree.query(xy)
@@ -220,6 +238,11 @@ def extend(rata, ways, switches, platforms, height, natural=None):
             weight=np.where(abs(h-nearby)>LEVEL,1,weight)
         h=nearby+(h-nearby)*weight
         keep=valid[1:]&valid[:-1]&((distance[1:]>1.15)|(distance[:-1]>1.15))
+        # A track that passes over another one shares only a few metres of the map with it.
+        apart=abs(h-nearby)>LEVEL
+        for start,end in np.flatnonzero(np.diff(np.r_[True,keep,True])).reshape(-1,2):
+            if 0<start and end<len(keep) and end-start<3 and apart[start:end+1].all() and valid[start:end+1].all():
+                keep[start:end]=True
         keep &= np.linalg.norm(np.diff(xy,axis=0),axis=1)>.001
         if not keep.any():
             continue
