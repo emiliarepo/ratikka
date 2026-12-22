@@ -18,7 +18,7 @@ function along(s:number){
 
 /** Two people carry a canoe over their heads and see nothing. They get there in the end. */
 export const kanootti:Scene={
-  id:'kanootti',station:'Soukka',x:-15222,y:25.13,z:3276,yaw:0,room:7.6,length:52,
+  id:'kanootti',station:'Soukka',x:-15233,y:25.16,z:3278,yaw:0,room:7.6,length:52,
   gate:{fromHour:8,toHour:21},
   build(part){
     const boat=canoe(part)
