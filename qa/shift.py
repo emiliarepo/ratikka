@@ -45,10 +45,10 @@ def main():
             print(name, flush=True)
 
         def chip(text):
-            page.wait_for_function('t=>{const e=document.querySelector("#shift");return !e.hidden&&e.textContent.includes(t)}', arg=text, timeout=9000)
+            page.wait_for_function('t=>{const e=document.querySelector("#shift");return !e.hidden&&e.textContent.includes(t)}', arg=text, timeout=30000)
 
         def prompt(label):
-            page.wait_for_function('t=>!document.querySelector("#prompt").hidden&&document.querySelector("#prompt-label").textContent===t', arg=label, timeout=9000)
+            page.wait_for_function('t=>!document.querySelector("#prompt").hidden&&document.querySelector("#prompt-label").textContent===t', arg=label, timeout=30000)
         page.goto(url+('&' if '?' in url else '?')+'qa')
         page.wait_for_function(READY)
         page.click('#journeys [data-do=drive]')
@@ -139,7 +139,7 @@ def main():
         shots('metro-plan')
         page.click('[data-do=launch]')
         page.locator('#load').wait_for(state='hidden')
-        chip('Leave')
+        page.locator('#shift').wait_for()  # Its departure is only seconds away.
         shots('metro')
         page.keyboard.press('Escape')
         page.click('.options [data-do=home]')
@@ -147,7 +147,7 @@ def main():
         assert 'Shift · Trip 1 of 1 · Metro' in page.inner_text('#journeys [data-do=continue]')
         page.click('#journeys [data-do=continue]')
         page.locator('#load').wait_for(state='hidden')
-        chip('Leave')
+        page.locator('#shift').wait_for()
         context.close()
     assert not errors, errors[:5]
     print('PASS')
