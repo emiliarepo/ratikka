@@ -87,6 +87,23 @@ for(const child of oblique.group.children){
 assert.deepEqual(banks,new Set([-20,20]))
 oblique.dispose()
 
+// A short tunnel opens the ground at both ends, and only there.
+const bore=createRata({rata:{
+  lines:[],points:[],portals:[],islands:[],spans:[],footbridge:[[900,15,0],[920,15,0]],
+  tunnels:[{width:6,points:Array.from({length:101},(_,i):[number,number,number]=>[0,10,-8*i])}]
+}},true)
+assert.ok(bore?.terrainCut)
+assert.match(bore.terrainCut(-96,-96,192),/discard/)
+assert.match(bore.terrainCut(-96,-864,192),/discard/)
+assert.equal(bore.terrainCut(-96,-480,192),'')
+const lining=()=>bore.group.children.filter(o=>o instanceof Mesh&&o.name==='Sillat ja laiturit'&&o.visible).length
+bore.update({},{x:0,y:12,z:30},false)
+assert.ok(lining()>1)
+// On the hill above the middle only the concrete faces may stay in view.
+bore.update({},{x:0,y:40,z:-400},false)
+assert.ok(lining()<=2)
+bore.dispose()
+
 const streamed=createRata({rata:{
   lines:[],points:[],portals:[],islands:[],footbridge:[[100,15,0],[120,15,0]],
   spans:[{direction:[1,0],road:17,thickness:1,

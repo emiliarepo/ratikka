@@ -17,7 +17,7 @@ import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
 import {openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
-import {airportPortals,airportTunnel,tubeSections,type AirportTunnel} from './airport.js'
+import {airportPortals,airportTunnel,mouthCut,mouthFace,tubeSections,type AirportTunnel} from './airport.js'
 import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
@@ -42,7 +42,8 @@ type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
 type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
-type RataData={equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
+type Bore={points:Point[],width:number}
+type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
 type Tie=[x:number,y:number,z:number,yaw:number,depot:boolean|undefined]
 type Eye={x:number,z:number}
@@ -87,8 +88,11 @@ function tunnel(value:unknown):value is AirportTunnel{
   return record(value)&&rows(value.tubes,(path):path is Point[]=>rows(path,point,2))&&value.tubes.length===6&&
     rows(value.airport,point,2)&&rows(value.aviapolis,point,2)
 }
+function bore(value:unknown):value is Bore{
+  return record(value)&&rows(value.points,point,2)&&finite(value.width)&&value.width>2
+}
 function rataData(value:unknown):value is RataData{
-  return record(value)&&(value.myyrmaki===undefined||myyrmakiData(value.myyrmaki))&&
+  return record(value)&&(value.tunnels===undefined||rows(value.tunnels,bore))&&(value.myyrmaki===undefined||myyrmakiData(value.myyrmaki))&&
     (value.dixi===undefined||dixiData(value.dixi)&&rows(value.dixiFlights,accessData,3))&&(value.airportTunnel===undefined||tunnel(value.airportTunnel))&&(value.kivisto===undefined||
     rows(value.kivisto,(path):path is Point[]=>rows(path,point,2))&&value.kivisto.length===2)&&
     (value.rockStation===undefined||
@@ -598,14 +602,16 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const axis of deck.axes??[])for(const [x,z] of axis)bounds.push([x,deck.road,z])
     register(bounds,m=>span(deck,m))
   }
-  const bores=data.airportTunnel?.tubes??[],firstBore=sections.length
-  for(const path of bores)tubeSections(path,register)
-  const tubes=new Set(sections.slice(firstBore))
+  const airport=data.airportTunnel?.tubes??[],firstBore=sections.length
+  for(const path of airport)tubeSections(path,register)
+  // Short tunnels are open at both ends.
+  const short=(data.tunnels??[]).flatMap(({points,width})=>[points,points.toReversed()].map(path=>({path,width})))
+  for(const {points,width} of data.tunnels??[])tubeSections(points,register,width)
+  const tubes=new Set(sections.slice(firstBore)),bores=[...airport,...(data.tunnels??[]).map(t=>t.points)]
+  for(const {path,width} of short)register([path[0]],m=>mouthFace(path,width,m))
   // The first pair and the last pair of tubes open to the air at their outer ends.
-  const sight=tunnelSight(bores,bores.length?[0,1,4,5].map(i=>{
-    const path=i<2?bores[i]:bores[i].toReversed()
-    return {at:eyeAt(path[0]),inner:eyeAt(path[Math.min(4,path.length-1)])}
-  }):[],
+  const ends=[...airport.length?[airport[0],airport[1],airport[4].toReversed(),airport[5].toReversed()]:[],...short.map(s=>s.path)]
+  const sight=tunnelSight(bores,ends.map(path=>({at:eyeAt(path[0]),inner:eyeAt(path[Math.min(4,path.length-1)])})),
     data.airportTunnel?[data.airportTunnel.airport,data.airportTunnel.aviapolis]:[])
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
@@ -637,7 +643,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const a of westIslands)if(ids.has(a.id)&&ids.has(a.other))replacements.push(a.roof)
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
-  const portals=data.airportTunnel&&airportPortals(data.airportTunnel)
+  const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>mouthCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
     ringBerths(paths).filter(berth=>berth.name!=='Helsinki'))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
@@ -738,9 +744,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if('ground' in tile)yield* sinkGround(tile,open)
     const {x,z}=tile,stations:Station[]=[]
     for(const site of sites)if(distance(site,x,z,192)<=accessMargin)stations.push(yield* reserve(site))
-    const cuts=[...portals??[],...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
+    const cuts=[...portals,...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
     const faces:Float32Array[]=[]
-    if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals??[]))
+    if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals))
     for(const other of neighbours){
       const near=other.cuts.filter(cut=>reaches(cut,x,z,192))
       if(!near.length)continue
@@ -779,7 +785,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(tile)return fit(tile).shader
     const known=x!==undefined&&z!==undefined&&size===192?shaders.get(x+' '+z):undefined
     if(known!==undefined)return known
-    let code=plainCuts(portals??[],x,z,size)
+    let code=plainCuts(portals,x,z,size)
     for(const site of sites){
       if(x!==undefined&&z!==undefined&&distance(site,x,z,size)>accessMargin)continue
       code+=plainCuts(load(site).cuts,x,z,size)
@@ -882,7 +888,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lit.dispose()
   }
   return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
-    openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
+    openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,shareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
       return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
