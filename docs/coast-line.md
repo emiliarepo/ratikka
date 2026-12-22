@@ -254,6 +254,17 @@ Still open:
 
 - Between Ilmala and Valimo two mapped tracks are only 3.26 m apart for about 45 m. A train is 3.2 m wide.
 
+### Real delays
+
+I and P run as the real trains do now, because every one of them passes the airport and one request covers them all. `LiveService` in `src/travel/live-service.ts` matches a real trip to a run by line and departure time, whichever track the run has.
+
+- A delay passes on to the next run of the same train, and to the K after a P. The train takes 120 seconds to turn, and makes up time at the stops.
+- When a run is cancelled, the next one starts at its platform 3 minutes before it leaves.
+- A trip that is cancelled for part of its way runs the rest. The train goes on past its last station until nobody sees it, and joins the line before its first one.
+- A real train that the timetable lacks gets the route with its tracks at Helsinki.
+- The stored timetable keeps trains apart in the switches. A run at other times has `live`, and then `crossingDistance` checks them.
+- K itself has no news of its own, because it doesn't pass the airport.
+
 ### Trains past Kauklahti
 
 U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pattern in each direction inside the map.
