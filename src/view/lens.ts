@@ -21,7 +21,6 @@ const target=new T.Vector3(),desired=new T.Vector3()
 const damp=(a:number,b:number,k:number,dt:number)=>mix(a,b,1-Math.exp(-dt*k))
 export const titleRear=(seconds:number)=>seconds>=28&&seconds<56
 export const cameras:TrainView[]=['cab','saloon','aisle','chase','exterior','front']
-export const names:Record<JourneyView|'free',string>={cab:'Driver',saloon:'Window seat',aisle:'Aisle',chase:'Following',exterior:'Trackside',front:'Front window',walk:'On foot',follow:'Over the shoulder',free:'Free camera'}
 
 export class Lens{
   private passenger=new Passenger()
