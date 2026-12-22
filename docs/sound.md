@@ -74,7 +74,7 @@ Rain or mist gets first choice of tracks, followed by winter or snow, then night
 
 ## Soundtrack auditions
 
-Five songs try out directions for a new soundtrack. Nothing in the game plays them. All are built on the four notes that open the title music, A D E B. Three candidate themes stand at the top of each song with the reason for the choice.
+Ten songs try out directions for a new soundtrack, the later ones mixing the first five. Nothing in the game plays them. All are built on the four notes that open the title music, A D E B. Three candidate themes stand at the top of each of the first five with the reason for the choice.
 
 ```sh
 .venv/bin/python media/score/auditions/samples.py
@@ -83,7 +83,7 @@ nice -n 15 .venv/bin/python media/score/auditions/check.py 1-tango
 .venv/bin/python media/score/auditions/page.py
 ```
 
-The songs are `tango`, `night`, `city`, `metro` and `snow`. Use `--score` to check only the notes, `--bars 5 13` for a section and `--remix` to change levels without playing again. [themes.py](../media/score/auditions/themes.py) compares the candidates and lists held semitones between parts. Files go to `.local/auditions`. The [recordings](sources.md#soundtrack-auditions) are CC0.
+The songs are `tango`, `night`, `city`, `metro`, `snow`, `escalator`, `standing`, `empty`, `solo` and `shade`. Use `--score` to check only the notes, `--bars 5 13` for a section and `--remix` to change levels without playing again. [themes.py](../media/score/auditions/themes.py) compares the candidates and lists held semitones between parts. Files go to `.local/auditions`. The [recordings](sources.md#soundtrack-auditions) are CC0.
 
 ## Stop announcements
 
