@@ -1,8 +1,9 @@
 import {isTrain} from '../vehicles/train-type.js'
 import {clamp,mix,type Route} from '../core/route.js'
-import {interior,isWork,type Stock,type WorkStock} from '../vehicles/stock.js'
+import {interior,isWork,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {trainBody} from '../life/traffic/clearance.js'
 import type {Horizontal} from '../core/stride.js'
+import {HALF_WIDTH,ahead,behind,farSections,vehiclesOf,type FarRun} from '../vehicles/long-distance/spec.js'
 
 interface Place extends Horizontal {y:number}
 /** One section of a vehicle: its middle at rail height, the way it points and half its size. */
@@ -33,7 +34,13 @@ const FAR=12
 const rails=new Set(['track','tracks','ballast'])
 const roads=new Set(['asphalt','roadsetts','concrete roadway','crossing'])
 
-export function vehicle(route:Route,t:{s:number;speed?:number;acceleration?:number;flip?:boolean;stock?:Stock|WorkStock}):Vehicle{
+export function vehicle(route:Route,t:{s:number;speed?:number;acceleration?:number;flip?:boolean;stock?:Stock|SceneryStock;run?:FarRun}):Vehicle{
+  if(t.stock==='kauko'){
+    const list=vehiclesOf(t.run?.trip?.cars),{x,z}=route.pose(t.s),half=Math.max(ahead(route,t.run),behind(route,t.run))
+    return {x,z,half,speed:t.speed??0,acceleration:t.acceleration??0,train:true,
+      blocks:on=>farSections(route,t.s+on,t.run).map(({x,y,z,yaw},i)=>
+        ({x,y,z,ux:-Math.sin(yaw),uz:-Math.cos(yaw),h:list[i].length/2,w:HALF_WIDTH}))}
+  }
   const {x,z}=route.pose(t.s),stock=t.stock??'x54',{spec}=trainBody(route,t.s,stock,t.flip)
   const w=isWork(stock)?spec.width/2:interior(stock).halfWidth
   return {x,z,half:spec.lengths.reduce((a,b)=>a+b,0)/2,speed:t.speed??0,acceleration:t.acceleration??0,train:isTrain(stock),

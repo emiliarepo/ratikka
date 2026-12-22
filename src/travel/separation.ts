@@ -1,12 +1,13 @@
 import type {DriveInput} from './driver-controls.js'
 export type {DriveInput} from './driver-controls.js'
-import type {Stock,WorkStock} from '../vehicles/stock.js'
+import type {Stock,SceneryStock} from '../vehicles/stock.js'
 import type {WorkCars,WorkRun} from './workcars.js'
 import type {ActiveRun,Timetable} from './service.js'
 import type {Route,Routes} from '../core/route.js'
 import type {DutyRun,Turns} from './duties.js'
 import type {RailSharing} from './sharing/index.js'
-import {HALF,inPlace,type Crossings} from './trains.js'
+import {inPlace,type Crossings} from './trains.js'
+import {LONGEST,ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 import {isTrain,trainLength,trains} from '../vehicles/train-type.js'
 
 export interface Car {
@@ -15,10 +16,10 @@ export interface Car {
   uid?: string
   speed?: number
   parked?: boolean
-  stock?:Stock|WorkStock
+  stock?:Stock|SceneryStock
   /** The chart time of a car that is off its timetable. */
   local?: number
-  run?: {start?: number, live?: boolean}
+  run?: FarRun & {live?: boolean}
 }
 export interface RoadRoom {
   (t:Car & {flip?:boolean},dir?:number):number
@@ -70,12 +71,15 @@ export const spacing=39
 // Room between the couplers of two trains.
 const couplers=4.8
 const isRail=(route?: Route)=>route?.vehicle==='sm5'
-/** From the middle of a car to the middle of the next one on its track. */
-export function spacingTo(routes: Partial<Routes>|undefined,a: Car,b: Car){
+const front=(route: Route,car: Car)=>ahead(route,car.run,trainLength(route)/2)
+const rear=(route: Route,car: Car)=>behind(route,car.run,trainLength(route)/2)
+/** From the place of one car to that of the next one ahead, or behind when dir is -1. */
+export function spacingTo(routes: Partial<Routes>|undefined,a: Car,b: Car,dir=1){
   const own=routes?.[a.key],other=routes?.[b.key]
-  return own&&isRail(own)?(trainLength(own)+trainLength(other&&isRail(other)?other:own))/2+couplers:spacing
+  if(!own||!isRail(own))return spacing
+  const next=other&&isRail(other)?other:own
+  return (dir>0?front(own,a)+rear(next,b):rear(own,a)+front(next,b))+couplers
 }
-const longestSpacing=2*HALF+couplers
 
 // Trains come in and leave on the same track at Helsinki, over switches that the
 // lines don't share. One that comes in waits outside until the last one is well away.
@@ -128,6 +132,8 @@ export function distance(a: Car,b: Car){
 // A stationary car with its nose clear of the junction can wait off-line.
 // Keep the rear protected past a split, including on very short overlaps.
 const diamondClearance=29,turnClearance=70,brakingRange=256
+// A train at 160 km/h needs a kilometre.
+const trainBraking=1100
 const endClearance=22 // half a car plus the working margin
 // Train switches are long. This far before two tracks join, there is room for a train on each.
 const joinClearance=60
@@ -165,8 +171,8 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
   if(table.sharing){
     const theirs=table.routes?.[b.key],train=isRail(table.routes?.[a.key])
     // A train that stands with its nose this far from the junction is out of the way.
-    const stand=train&&theirs?trainLength(theirs)/2+4.9:endClearance
-    room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b),stand,train)
+    const stand=train&&theirs?(direction>0?front:rear)(theirs,b)+4.9:endClearance
+    room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b,direction),stand,train)
   }
   if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b),crossingDistance(table,a,b))
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
@@ -230,10 +236,10 @@ function observeWait<K extends object|string>(
 const HELD_MARGIN=40
 /** Moves the cab. Returns true while other traffic keeps the driver from going faster. */
 export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock,
-  gapTo:(car:Car,other:Car)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing):boolean{
+  gapTo:(car:Car,other:Car,dir:number)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing):boolean{
   const dir=cab.direction,v=Math.abs(cab.speed)
   const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
-  const rail=clearance(car,traffic,project,dir,other=>gapTo(car,other))
+  const rail=clearance(car,traffic,project,dir,other=>gapTo(car,other,dir))
   const road=roadRoom?.(car,dir)??Infinity
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
   const demand=move&&road<=2&&rail>road&&rail>.05
@@ -299,7 +305,7 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
     if(!other||other.uid===e.uid)return false
     if(turnbackOccupied(table,other,e)||sameBerth(table.routes,e,other))return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
-    if(s!=null)return Math.abs(e.s-s)<spacingTo(table.routes,e,other)
+    if(s!=null)return Math.abs(e.s-s)<spacingTo(table.routes,e,other,s<e.s?-1:1)
     if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
       const incoming=table.routes[other.key]
       return incoming.last-other.s+e.s-table.routes[e.key].first<spacing
@@ -314,7 +320,7 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
 interface Approach {group:Car[],min:number,max:number}
 
 export class Separation{
-  stockFor?:(entry:TrafficEntry)=>Stock|WorkStock
+  stockFor?:(entry:TrafficEntry)=>Stock|SceneryStock
   table: TrafficTable
   time: number
   project: Projection
@@ -348,7 +354,8 @@ export class Separation{
     const saved=route.get(block)
     if(saved)return saved
     const sharing=this.table.sharing!
-    const lo=block*150,hi=lo+150+brakingRange+longestSpacing
+    const own=this.table.routes[key],train=isRail(own),room=train?2*LONGEST+couplers:spacing
+    const lo=block*150,hi=lo+150+(train?trainBraking:brakingRange)+room
     const result:Approach[]=[]
     for(const other of Object.keys(this.table.routes)){
       if(other===key){
@@ -364,21 +371,21 @@ export class Separation{
         const shared=this.table.routes[key].turnbackLength??0
         max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
       }
-      const own=this.table.routes[key],theirs=this.table.routes[other],berth=terminal(own,-1)
+      const theirs=this.table.routes[other],berth=terminal(own,-1)
       if(berth&&berth===terminal(theirs,0)&&own.last<hi){
         min=-Infinity
         max=theirs.first+LEFT
       }
       for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
-        if(from-HALF>hi||to+HALF<lo)continue
-        min=Math.min(min,start-HALF-brakingRange-longestSpacing)
-        max=Math.max(max,end+HALF)
+        if(from-LONGEST>hi||to+LONGEST<lo)continue
+        min=Math.min(min,start-LONGEST-trainBraking)
+        max=Math.max(max,end+LONGEST)
       }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
         if(entry>hi||exit<lo)continue
         min=Math.min(min,join-Math.max(0,entry-lo)-1e-5)
-        max=Math.max(max,split+spacingTo(this.table.routes,{key,s:lo},{key:other,s:split}))
+        max=Math.max(max,split+(train?room:spacing))
       }
       for(const [at,join] of sharing.diamonds?.get(key)?.get(other)??[]){
         if(at<lo||at>hi)continue
@@ -498,7 +505,7 @@ export class Separation{
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
         let rail=Infinity
-        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<brakingRange){
+        if(indexed&&e.speed*dt+(e.speed+1.2*dt)**2/2<(isRail(this.table.routes[e.key])?trainBraking:brakingRange)){
           for(const {group,min,max} of this.approaches(e.key,e.s)){
             for(const other of group){
               if(other===e||other.s<min||other.s>max)continue

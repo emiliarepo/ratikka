@@ -1,6 +1,6 @@
 import {Route,type Section} from '../../core/route.js'
 import {bodySections} from '../../travel/duties.js'
-import {isWork,type Stock,type WorkStock} from '../../vehicles/stock.js'
+import {isWork,type Stock,type SceneryStock} from '../../vehicles/stock.js'
 import {workSections,workSpecs} from '../../vehicles/workcars/spec.js'
 import {trains} from '../../vehicles/train-type.js'
 import {lengths as x54} from '../../vehicles/saloon/layout.js'
@@ -16,8 +16,10 @@ const x54Spec={lengths:x54,width:2.7}
 
 // Same truck chords and pins as the visible fleet. Only the double-ended
 // X54 changes physical ends. Retain its existing 14 cm side allowance.
-export function trainBody(route:Route,s:number,stock:Stock|WorkStock,flip?:boolean):TrainBody{
+export function trainBody(route:Route,s:number,stock:Stock|SceneryStock,flip?:boolean):TrainBody{
   if(isWork(stock))return {parts:workSections(route,s,stock,flip),spec:workSpecs[stock]}
+  // They never cross a street, so one carriage is enough here.
+  if(stock==='kauko')return {parts:route.sections(s,[26.4]),spec:{lengths:[26.4],width:3.2}}
   switch(stock){
     case 'sm5':
     case 'sm7':{
@@ -36,7 +38,7 @@ interface Point { x:number, y:number, z:number }
 interface Axis extends Point { tx:number, tz:number }
 interface Box extends Axis { h:number, w:number }
 interface Actor { p:Box, prev:Box, crossing?:boolean, lease?:number, blockedBy?:unknown }
-interface Train { stock?:Stock|WorkStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
+interface Train { stock?:Stock|SceneryStock, claim?:number, key:string, s:number, speed?:number, flip?:boolean, parked?:boolean }
 interface Path { pose(s:number):Axis }
 type Contact = (a:Box,b:Box,margin?:number)=>boolean
 type Sections<R extends Path> = (route:R,s:number,lengths:readonly number[],flip?:boolean)=>Array<Point & { yaw:number }>
@@ -114,7 +116,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   // Several models or directions can share a half-metre sample. Keep
   // those rare collisions separate without formatting a key per tram.
   interface Cached extends Constraint {
-    key:string;stock?:Stock|WorkStock;flip:boolean;dir:number;range:number;next?:Cached
+    key:string;stock?:Stock|SceneryStock;flip:boolean;dir:number;range:number;next?:Cached
   }
   const limits=new Map<number,Cached>()
   const nearBuf:A[]=[],candBuf:A[]=[],hitsBuf:A[]=[]
@@ -242,7 +244,7 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   // The final steering check can allow a driver to leave a safety margin
   // but must never grant a move into the actual body. Reuse the exact
   // section poses across drivers, even between half-metre sweep samples.
-  const current=new WeakMap<Train,{key:string;s:number;stock?:Stock|WorkStock;flip?:boolean;body:Box[]}>()
+  const current=new WeakMap<Train,{key:string;s:number;stock?:Stock|SceneryStock;flip?:boolean;body:Box[]}>()
   function present(t:Train){
     const {key,s,stock,flip}=t
     const saved=current.get(t)
