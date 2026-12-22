@@ -620,6 +620,7 @@ export class Session{
     for(const entry of this.traffic){
       if(isWork(entry.stock)||!openAtRest(entry))continue
       const route=this.routes[entry.key]
+      if(route.passing)continue
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
       const pos=route.pose(entry.s)
       const dx=p.x-pos.x,dz=p.z-pos.z
@@ -638,6 +639,7 @@ export class Session{
     const p=this.pose
     let closest:Nearby|null=null
     for(const [key,route] of Object.entries(this.routes)){
+      if(route.passing)continue
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
@@ -672,7 +674,7 @@ export class Session{
     return true
   }
   board(entry=this.boardable()){
-    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||!openAtRest(entry))return false
+    if(!entry||!this.walker||!this.walking||isWork(entry.stock)||this.routes[entry.key].passing||!openAtRest(entry))return false
     if(!this.traffic.includes(entry)||(!entry.parked&&(entry.stop>=this.routes[entry.key].serviceCount-1||displayService(this.routes[entry.key],entry.run,entry).phase==='depot-leg')))return false
     const portal=interior(entry.stock).entrance(this.routes[entry.key],entry,this.walker)
     if(!portal)return false

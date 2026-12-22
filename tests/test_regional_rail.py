@@ -130,8 +130,9 @@ def test_platform_over_a_crest_does_not_sag_and_gets_its_open_roof():
     for face in deck['faces']:
         middle=rim[face].mean(axis=0)
         assert abs(middle[1]-.55-np.interp(-middle[2],-z,crest))<.1
-    canopies(data,{'w7':box(1,-5250,11,-5150),'w8':box(20,-5250,30,-5150)},[('Asema',np.array([0,-5200]))],lambda roof:'hsy1')
+    canopies(data,{'w7':box(1,-5250,11,-5150),'w6':box(3,-5380,9,-5340),'w8':box(20,-5250,30,-5150)},[('Asema',np.array([0,-5200]))],lambda roof:'hsy1' if roof.area>500 else None)
     roof=deck['canopy']
+    assert [r['id'] for r in deck['roofs']]==['w6']
     assert (roof['id'],roof['name'])==('hsy1','Asema')
     assert 5<roof['width']<=8.41
     assert LineString([p[::2] for p in roof['axis']]).length==pytest.approx(100,abs=1)

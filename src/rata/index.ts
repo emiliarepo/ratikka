@@ -41,7 +41,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[],canopy?:Canopy,seams?:number[],faces?:number[][]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
 type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,depot?:boolean,electrified?:boolean,next:number}
@@ -73,11 +73,13 @@ function deck(value:unknown):value is Span{
     (value.axes===undefined||rows(value.axes,(axis):axis is Axis=>rows(axis,pair,2)))&&
     (value.piers===undefined||rows(value.piers,pier))
 }
+function canopy(roof:unknown):roof is Canopy{
+  return record(roof)&&typeof roof.id==='string'&&typeof roof.name==='string'&&
+    finite(roof.width)&&roof.width>0&&rows(roof.axis,point,2)&&roof.axis.length===2&&length(roof.axis[0],roof.axis[1])>10
+}
 function island(value:unknown):value is Island{
   if(!record(value))return false
-  const roof=value.canopy
-  if(roof!==undefined&&!(record(roof)&&typeof roof.id==='string'&&typeof roof.name==='string'&&
-    finite(roof.width)&&roof.width>0&&rows(roof.axis,point,2)&&roof.axis.length===2&&length(roof.axis[0],roof.axis[1])>10))return false
+  if(value.canopy!==undefined&&!canopy(value.canopy)||value.roofs!==undefined&&!rows(value.roofs,canopy))return false
   if(!rows(value.points,point,4))return false
   const n=value.points.length-1
   if(value.faces!==undefined&&!rows(value.faces,(face):face is number[]=>numbers(face)&&face.length===3&&
@@ -377,6 +379,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   yield
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy))]:[])
+  for(const i of data.islands)for(const roof of i.roofs??[])barriers.push(shelter(roof,root,station,level))
   yield
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
@@ -615,7 +618,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     data.airportTunnel?[data.airportTunnel.airport,data.airportTunnel.aviapolis]:[])
   // The regional bake extrudes even open OSM shelter roofs as solid houses.
   // Match only the exact outlines rebuilt by this overlay, including tile halos.
-  const roofs=new Set(data.islands.flatMap(i=>i.canopy?['b'+i.canopy.id]:[]))
+  const roofs=new Set(data.islands.flatMap(i=>[...i.canopy?[i.canopy]:[],...i.roofs??[]].map(c=>'b'+c.id)))
   const shells=new Set(roofs)
   if(data.dixi){
     for(const id of ['bw395613727','bw395613728','bw395613730']){

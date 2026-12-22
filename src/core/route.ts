@@ -12,6 +12,8 @@ export interface Stop {
   x?: number
   z?: number
   offset?: number
+  /** The train comes from outside the map here, or leaves it. It doesn't stop. */
+  edge?: boolean
 }
 // Opposite faces at Käpylä and Ilmala share the public station code.
 export function berth(route:Route,stop:Stop){
@@ -31,6 +33,8 @@ export interface RouteData {
   destination?: string
   destinationSV?: string
   serviceCount?: number
+  /** Trains that only pass and call. Nobody can board them, and no list or board shows them. */
+  passing?: boolean
 }
 
 export interface Bridge {
@@ -201,13 +205,14 @@ function checkRoute(key: string, r: unknown): asserts r is RouteData {
     if (!record(p) || !finite(p.s) || p.s <= previous || p.s < 0 || p.s > r.length ||
         (p.side !== 1 && p.side !== -1) ||
         ![p.code,p.name,p.name_sv,p.id,p.platform].every(textField) ||
-        ![p.x,p.z,p.offset].every(optionalNumber))
+        ![p.x,p.z,p.offset].every(optionalNumber) || (p.edge!==undefined&&typeof p.edge!=='boolean'))
       throw Error(label+'ordered stops with distance, side and valid metadata')
     previous = p.s
   }
   if (r.serviceCount !== undefined && r.serviceCount !== r.stops.length && r.serviceCount !== r.stops.length-1)
     throw Error(label+'a valid serviceCount')
   if (r.vehicle!==undefined && r.vehicle!=='sm5')throw Error(label+'known vehicle')
+  if (r.passing!==undefined&&typeof r.passing!=='boolean')throw Error(label+'a passing flag')
   if (r.longTram!==undefined&&typeof r.longTram!=='boolean')throw Error(label+'longTram eligibility')
   if (![r.line,r.destination,r.destinationSV].every(textField))
     throw Error(label+'text line and destination')

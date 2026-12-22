@@ -1,4 +1,4 @@
-"""Add the A and E trains to a city that has the railway, as far as its map reaches.
+"""Add the A and E trains, and the trains north of Tikkurila, to a city that has the railway.
 
     python -m compiler.coast CITY OUTPUT HSL_ZIP PBF
 
@@ -21,16 +21,21 @@ from . import rata, ring_rail
 from .geo import pack
 
 RELATIONS = {357190: 'A-0', 7440363: 'A-1', 357220: 'E-0', 7442188: 'E-1'}
+# These go on past the map. Players see them but can't board.
+PASSING = {358138: 'K-0', 7435652: 'K-1', 358111: 'R-0', 7439054: 'R-1', 358115: 'Z-0', 7435585: 'Z-1',
+           358140: 'T-0', 7439174: 'T-1', 358112: 'D-0', 7433392: 'D-1'}
 # The relations stop at the first metres of the Leppävaara platform.
 PLATFORM = 512385249
 REPAIRS = {'A-0': lambda ids: ids if PLATFORM in ids else [*ids, PLATFORM],
            'A-1': lambda ids: ids if PLATFORM in ids else [PLATFORM, *ids]}
-ROUTES = {'3002A': 'A', '3002E': 'E'}
+ROUTES = {'3002A': 'A', '3002E': 'E', '3001K': 'K', '3001R': 'R', '3001Z': 'Z', '3001T': 'T', '3001D': 'D'}
 # Helsinki to Pasila lies east of this. The coast line comes back south beyond Espoo.
 WEST = -2000
 # Room behind the last stop for the rest of the train.
 TAIL = 42
 HALF = 38
+# An Sm5 goes no faster, also where the track allows more.
+FASTEST = 160
 # Trimmed branches stop this close to the line they join.
 REACH = 1.3
 
@@ -77,8 +82,9 @@ def route(key, track, paths, swedish):
     road, = [t for t in paths['yard']['tracks'] if f"w{segment['way']}" in t['ids']]
     pad = paths['yard']['pads'][road['track']-1]
     berth = pad['bufferZ']-pad['z']
-    start = max(0, stops[0]['s']-TAIL) if inbound else 0
-    end = axis.length if inbound else min(axis.length, stops[-1]['s']+TAIL)
+    passing = key in PASSING.values()
+    start = max(0, stops[0]['s']-TAIL) if inbound and not passing else 0
+    end = axis.length if inbound or passing else min(axis.length, stops[-1]['s']+TAIL)
     length = end-start
     samples = np.linspace(start, end, int(np.ceil(length/2))+1)
     points = sh.get_coordinates(sh.line_interpolate_point(axis, samples))
@@ -89,6 +95,14 @@ def route(key, track, paths, swedish):
     length = end-start
     points, level, samples = points[on], level[on], samples[on]
     stops = [s for s in stops if start+HALF <= s['s'] <= end-HALF or s['name'] == 'Helsinki']
+    if passing:
+        # The whole train stays on the last metres of track when it leaves the map.
+        edge = start+HALF if inbound else end-HALF
+        # The signs in the train name the next station, also when it is outside the map.
+        after = next((s['name'] for s in track['stops'] if s['s'] > end), track['after'])
+        mark = dict(id='', code='', platform='', offset=0, edge=True, s=edge, name=track['ends'][0] if inbound else after)
+        stops = [s for s in stops if abs(s['s']-edge) > HALF]
+        stops = [mark, *stops] if inbound else [*stops, mark]
     if len(stops) < 2:
         raise ValueError(f'{key} has no track to run on')
     along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(track['points'], axis=0), axis=1))]
@@ -97,7 +111,7 @@ def route(key, track, paths, swedish):
     speed = []
     for i in np.searchsorted(starts, samples, side='right')-1:
         around = [next((v for v in part if v), None) for part in (posted[i::-1], posted[i:])]
-        speed.append(posted[i] or min(v for v in around if v))
+        speed.append(min(FASTEST, posted[i] or min(v for v in around if v)))
     islands = [sh.Polygon(np.array(i['points'])[:, ::2]) for i in paths['rata']['islands']]
     calls = []
     for call in stops:
@@ -105,7 +119,9 @@ def route(key, track, paths, swedish):
         at = (length-berth if inbound else berth) if terminal else call['s']-start
         here, there = (np.array(axis.interpolate(start+at+d).coords[0]) for d in (0, 1))
         dx, dz = there-here
-        if terminal:
+        if call.get('edge'):
+            side = 1
+        elif terminal:
             side = -pad['side'] if inbound else pad['side']
         else:
             reach = {s: min(g.distance(sh.Point(here+2.6*s*np.array([-dz, dx]))) for g in islands) for s in (-1, 1)}
@@ -115,9 +131,28 @@ def route(key, track, paths, swedish):
         calls.append(dict(call, s=round(at, 3), side=side, offset=3, x=round(here[0]-3*side*dz, 3),
                           z=round(here[1]+3*side*dx, 3), name_sv=swedish.get(call['name'], call['name']),
                           platform=pad['ref'] if terminal else call['platform']))
+    destination = track['ends'][1] if passing else calls[-1]['name']
     return dict(line=key[0], vehicle='sm5', length=length, first=calls[0]['s'], last=calls[-1]['s'],
-                destination=calls[-1]['name'], destinationSV=calls[-1]['name_sv'], stops=calls,
+                destination=destination, destinationSV=swedish.get(destination, destination), stops=calls,
+                **(dict(passing=True) if passing else {}),
                 points=np.column_stack((points[:, 0], level, points[:, 1])).round(3).tolist(), speed=speed)
+
+
+def times(line, track, run):
+    """Give a run its times at the stops inside the map, and at the edge of it."""
+    at = {s['id']: i for i, s in enumerate(track['stops'])}
+    arrivals, departures = [], []
+    for call in line['stops']:
+        i = at.get(call['id'])
+        arrivals.append(None if i is None else run['arrivals'][i])
+        departures.append(None if i is None else run['departures'][i])
+    speed = np.median(line['speed'])/3.6
+    for end, near, way in ((0, 1, -1), (-1, -2, 1)):
+        if line['stops'][end].get('edge'):
+            # Half a minute for speeding up or braking at the nearest station.
+            spent = round(abs(line['stops'][end]['s']-line['stops'][near]['s'])/speed+30)
+            arrivals[end] = departures[end] = (departures if way > 0 else arrivals)[near]+way*spent
+    return dict(arrivals=arrivals, departures=departures)
 
 
 def build(city, output, hsl, pbf):
@@ -125,22 +160,22 @@ def build(city, output, hsl, pbf):
         with gzip.open(city/name) as stream:
             return json.load(stream)
     paths, network, timetable, service = map(read, ['paths.rc', 'network.rc', 'timetable.rc', 'service.rc'])
-    tracks = ring_rail.railway(pbf, RELATIONS, REPAIRS)
+    beyond = set(PASSING.values())
+    tracks = ring_rail.railway(pbf, RELATIONS | PASSING, REPAIRS, beyond)
     with ZipFile(hsl) as feed:
-        ring_rail.timetable(feed, date.fromisoformat(timetable['week']), tracks, ROUTES)
+        ring_rail.timetable(feed, date.fromisoformat(timetable['week']), tracks, ROUTES, beyond)
         swedish = {r['field_value']: r['translation'] for r in rows(feed, 'translations')
                    if (r['table_name'], r['field_name'], r['language']) == ('stops', 'stop_name', 'sv')}
     for key, track in tracks.items():
         line = paths['routes'][key] = route(key, track, paths, swedish)
+        timetable['routes'][key] = service['routes'][key] = [dict(run, **times(line, track, run)) for run in track['runs']]
+        # Only lines with a network entry show up in the line list and the map.
+        if key in beyond:
+            continue
         shape = sh.LineString(np.array(line['points'])[:, ::2]).simplify(.5)
         network['routes'][key] = dict(line=line['line'], shape=list(shape.coords), headsign=line['destination'],
             headsign_sv=line['destinationSV'],
             stops=[[s['code'], s['name'], s['x'], s['z'], s['name_sv']] for s in line['stops']])
-        # A run calls only where the map has the station.
-        first = next(i for i, s in enumerate(track['stops']) if s['id'] == line['stops'][0]['id'])
-        part = slice(first, first+len(line['stops']))
-        timetable['routes'][key] = service['routes'][key] = [
-            dict(run, arrivals=run['arrivals'][part], departures=run['departures'][part]) for run in track['runs']]
     output.mkdir(parents=True, exist_ok=True)
     for name, data in (('paths', paths), ('network', network), ('timetable', timetable), ('service', service)):
         pack(output/f'{name}.rc', data)

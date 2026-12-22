@@ -187,7 +187,7 @@ export class Pages{
         if(platform){f.key=platform.key;f.index=platform.index}
         let distance=Infinity
         if(!platform)for(const [key,route] of Object.entries(this.stage.routes)){
-          if(!g.walking&&key!==g.key)continue
+          if(!g.walking&&key!==g.key||route.passing)continue
           for(let index=0;index<route.serviceCount-1;index++){
             const stop=route.stops[index]
             checkStop(stop)
