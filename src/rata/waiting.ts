@@ -1,0 +1,146 @@
+import {Frustum,Matrix4,Vector3,type Camera} from 'three'
+import type {StreetPerson} from '../life/index.js'
+import {xyz,type Point} from '../view/mesh.js'
+import {doorCentres} from '../lahijuna/interior.js'
+import {ringBerths,type Berth} from './berths.js'
+
+interface Hit {y:number,blocked?:boolean,kind?:string}
+interface Train {key:string,s:number,speed:number,doors?:number}
+interface Frame {
+  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>
+  trains:readonly Train[],people:(StreetPerson&{d:number})[],share:number
+}
+interface Waiter {
+  id:number,home:Point,yaw:number,door:number
+  state:'waiting'|'boarding'|'aboard'
+  /** Distance walked towards the door, and how long until the next step of the wait. */
+  walked:number,rest:number,length:number,towards:number
+}
+interface Platform {berth:Berth,centre:Point,seed:number,crowd:Waiter[],next:number,loaded:boolean,visit:number,edge:number,served:boolean,wanted:number}
+
+const NEAR=170,DRAWN=120,PLACES=14,PACE=1.35
+// Trains stop well inside this distance of the mark.
+const STOPPED=4
+const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Myyrmäki','Oulunkylä'])
+const random=(n:number)=>{
+  let h=Math.imul(n^n>>>15,0x2c1b3c6d)
+  h=Math.imul(h^h>>>12,0x297a2d39)
+  return ((h^h>>>15)>>>0)/4294967296
+}
+
+/** The part of a full platform that waits at this time of day. */
+export function demand(clock:number){
+  const hour=(clock/3600%24+24)%24
+  const table=[[0,.2],[1.5,.08],[4.5,.08],[6.5,.7],[8,1],[9.5,.6],[14,.6],[16,1],[17.5,.9],[19,.55],[22,.35],[24,.2]] as const
+  const i=table.findIndex(([h])=>h>hour),[a,p]=table[i-1],[b,q]=table[i]
+  return p+(q-p)*(hour-a)/(b-a)
+}
+
+/** People who wait for I and P trains, step in through the open doors and are replaced out of sight. */
+export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit){
+  const platforms=ringBerths(paths).filter(b=>b.name!=='Helsinki').map((berth,i):Platform=>
+    ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
+  let last=NaN
+  const frustum=new Frustum(),matrix=new Matrix4(),at=new Vector3()
+
+  /** The deck beside a train, if a person has room there. */
+  function room(p:Platform,r:number,s:number,clear=.32):Point|undefined{
+    const pose=p.berth.at(s)
+    let found:Point|undefined
+    for(const [u,v] of clear?[[0,0],[clear,0],[-clear,0],[0,clear],[0,-clear]]:[[0,0]]){
+      const [x,y,z]=xyz(pose,p.berth.side*(r+u),0,v),hit=surface(x,z,y+.5)
+      if(hit.kind!=='platform'||hit.blocked||Math.abs(hit.y-y-.5)>1)return undefined
+      found??=[x,hit.y,z]
+    }
+    return found
+  }
+  // The first deck beside the track, looking outwards from the train.
+  function edgeOf(p:Platform){
+    for(const s of [0,12,-12])for(let r=1.4;r<3.2;r+=.1)if(room(p,r,s,0))return r
+    return 0
+  }
+  function place(p:Platform){
+    const n=p.seed+p.next*17+p.visit*331,id=p.seed+p.next
+    // People gather beside the doors. A few stand well back.
+    const door=Math.floor(random(n)*doorCentres.length),back=random(n+1)>.7
+    const s=doorCentres[door]+(random(n+2)<.5?-1:1)*(1+random(n+3)*(back?3.4:1.9))
+    const r=p.edge+(back?2.4+1.7*random(n+4):1.05+1.3*random(n+4))
+    p.next++
+    const home=room(p,r,s)
+    if(!home||p.crowd.some(o=>Math.hypot(o.home[0]-home[0],o.home[2]-home[2])<.62))return
+    // Keep the way to the door clear of columns and benches.
+    for(const t of [.35,.7])if(!room(p,r+(p.edge+.35-r)*t,s+(doorCentres[door]-s)*t,.2))return
+    const pose=p.berth.at(s),yaw=Math.atan2(-pose.tz*p.berth.side,pose.tx*p.berth.side)
+    const [x,,z]=xyz(p.berth.at(doorCentres[door]),p.berth.side*(p.edge-.35))
+    p.crowd.push({id,home,yaw:yaw+(random(n+5)-.5)*1.5,door,state:'waiting',walked:0,rest:0,
+      length:Math.hypot(x-home[0],z-home[2]),towards:Math.atan2(home[0]-x,home[2]-z)})
+  }
+
+  function update({dt,clock,camera,trains,people,share}:Frame){
+    const eye=camera.position
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const seen=([x,y,z]:Point)=>frustum.containsPoint(at.set(x,y+1,z))
+    let looks=2
+    const reach=DRAWN*(.4+.6*share)
+    // After a jump in time the platforms start afresh.
+    if(!(Math.abs(clock-last)<60))for(const p of platforms){p.wanted=NaN;for(const w of p.crowd)Object.assign(w,{state:'waiting',walked:0})}
+    last=clock
+    for(const p of platforms){
+      const {berth,crowd,centre}=p
+      if(Math.hypot(centre[0]-eye.x,centre[2]-eye.z)>NEAR||Math.abs(centre[1]-eye.y)>40){
+        if(p.loaded){p.crowd=[];p.loaded=false;p.next=0;p.visit++}
+        continue
+      }
+      if(!p.loaded){
+        p.edge=edgeOf(p)
+        // Wait until the station itself is there.
+        if(!p.edge)continue
+        p.loaded=true
+        p.wanted=NaN
+      }
+      // Find a couple of places in each frame.
+      while(looks>0&&p.next<PLACES*2&&crowd.length<PLACES){looks--;place(p)}
+      const train=trains.find(t=>t.key===berth.key&&Math.abs(t.s-berth.stop)<STOPPED)
+      const open=!!train&&(train.doors??0)>.6
+      const {wanted}=p,now=Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))
+      // Nobody appears or vanishes in plain sight as the hours pass.
+      if(!(wanted===now)&&(Number.isNaN(wanted)||!crowd.slice(Math.min(wanted,now),Math.max(wanted,now)).some(w=>seen(w.home))))p.wanted=now
+      for(const [i,w] of crowd.entries()){
+        let speed=0
+        if(w.state==='aboard'){
+          if(train)continue
+          w.rest-=dt
+          if(w.rest>0||seen(w.home))continue
+          w.state='waiting';w.walked=0
+        }
+        if(w.state==='waiting'&&open&&!p.served&&i<p.wanted){
+          w.state='boarding'
+          w.rest=.4+random(w.id+Math.floor(clock))*3
+        }
+        if(w.state==='boarding'){
+          if(w.rest>0)w.rest-=dt
+          else{
+            // Doors that close early send the last ones back.
+            const step=dt*PACE*(open||w.walked>w.length-.5?1:-1)
+            w.walked+=step
+            speed=PACE*Math.sign(step)
+            if(w.walked>=w.length){
+              w.state='aboard'
+              w.rest=20+random(w.id+3+Math.floor(clock))*160
+              continue
+            }
+            if(w.walked<=0){w.walked=0;w.state='waiting';speed=0}
+          }
+        }
+        if(i>=p.wanted)continue
+        const [x,y,z]=w.home,t=w.walked/w.length,u=x-Math.sin(w.towards)*w.walked,v=z-Math.cos(w.towards)*w.walked
+        const d=(u-eye.x)**2+(v-eye.z)**2
+        if(d>reach**2||!seen([u,y,v]))continue
+        const yaw=t>0?w.towards+(speed<0?Math.PI:0):w.yaw
+        people.push({id:w.id,x:u,y,z:v,yaw,speed:Math.abs(speed),pose:speed?'walk':'stand',d})
+      }
+      p.served=open
+    }
+  }
+  return {update}
+}

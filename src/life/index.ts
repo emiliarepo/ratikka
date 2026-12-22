@@ -42,6 +42,7 @@ interface LifeFrame {
 
 import * as THREE from 'three'
 import {batches} from './kit.js'
+import type {Glide} from './glide.js'
 import {pedestrians} from './people.js'
 import {vehicles} from './vehicles.js'
 
@@ -67,22 +68,24 @@ function odometer() {
   }
 }
 
-export function createLife() {
+export function createLife(glide?:Glide) {
   const group=new THREE.Group()
   group.name='Street life'
-  const pool=batches(group)
+  const pool=batches(group,glide)
   const person=pedestrians(pool.part), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,
     update({time,season='summer',night=0,people=[],cars=[],eye}:LifeFrame) {
       pool.reset()
-      for(const actor of people) person(actor,time,season,steps.advance(actor,time),eye)
-      for(const actor of cars) car(actor,wheels.advance(actor,time),night,time)
+      for(const actor of people) person(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()
       pool.flush()
     },
+    /** The second half of a step, in the frame after an update. */
+    step:pool.step,
     setShadows:pool.setShadows,
     dispose:pool.dispose
   }
