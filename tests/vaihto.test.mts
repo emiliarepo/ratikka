@@ -28,10 +28,11 @@ function fixture(t:TestContext){
   assert.ok(flow)
   const active=flow
   type Frame=Parameters<typeof flow.update>[0]
-  function tick(dt:number,options:Pick<Frame,'trams'|'walker'>={}){
-    const people:Frame['people']=[],cars:Frame['cars']=[]
-    active.update({dt,camera,people,cars,...options})
-    return {people,cars}
+  function tick(dt:number,options:Pick<Frame,'trams'|'walker'|'hour'>={}){
+    const all:Frame['people']=[],cars:Frame['cars']=[]
+    active.update({dt,camera,people:all,cars,...options})
+    // Those of the station hall have a test of their own.
+    return {people:all.filter(a=>a.id<13_799_000),cars}
   }
   return {camera,ground,tick,pasila,tripla}
 }
@@ -66,6 +67,11 @@ for(const hz of [15,60])test('Pasila deck circulation at '+hz+' Hz',{skip:!hasPa
   assert.equal(seen.size,5)
   camera.position.x+=501
   assert.deepEqual(tick(.5),{people:[],cars:[]})
+})
+test('fewer people cross the deck at night',{skip:!hasPasila},t=>{
+  const {tick}=fixture(t)
+  const day=tick(0,{hour:16}).people.length,{tick:late}=fixture(t),night=late(0,{hour:2}).people.length
+  assert.ok(day>25&&night>0&&night<8,day+' '+night)
 })
 test('held tram protects the zebra until release, unseen ends recycle', {skip:!hasPasila},t=>{
   const {tick,camera}=fixture(t)

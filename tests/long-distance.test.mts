@@ -5,7 +5,7 @@ import {spacingTo} from '../web/travel/separation.js'
 import {trains} from '../web/vehicles/train-type.js'
 import {createFarTrains} from '../web/vehicles/long-distance/index.js'
 import {vehicle} from '../web/travel/step-aside.js'
-import {ahead,behind,farSections,vehiclesOf} from '../web/vehicles/long-distance/spec.js'
+import {ahead,behind,doorsOf,farSections,vehiclesOf} from '../web/vehicles/long-distance/spec.js'
 
 const line=(key:string,more:object)=>new Route(key,{length:4000,first:58,last:3700,line:'IC',vehicle:'sm5',
   points:Array.from({length:2001},(_,i):Point=>[0,0,-i*2]),speed:Array<number>(2001).fill(160),
@@ -61,4 +61,23 @@ test('a platform hears one warning before each train that goes past',()=>{
   assert.equal(warns(),true)
   assert.equal(warns({s:1100}),false,'only once')
   assert.equal(warns({uid:'next'}),true)
+})
+
+test('the doors of a waiting train are beside the platform and stay where they are',()=>{
+  const at=(more={})=>doorsOf(out,{s:58,uid:'ic',stop:0,doors:1,doorSide:1,run,...more})
+  const here=at()
+  assert.ok(here)
+  // A locomotive has no doors for passengers and neither has the restaurant.
+  assert.equal(here.doors.length,10)
+  assert.equal(here.leaves,true)
+  assert.equal(here.ends,false)
+  for(const {x,out:[dx,dz],open} of here.doors){
+    assert.ok(Math.abs(x-1.6)<.01)
+    assert.ok(Math.abs(dx-1)<.01&&Math.abs(dz)<.01)
+    assert.equal(open,1)
+  }
+  assert.ok(at({doorSide:-1})?.doors.every(d=>d.x<0&&d.out[0]<0))
+  assert.equal(at({stop:-1}),null,'on the way')
+  assert.equal(at({stop:1}),null,'beyond the edge of the map')
+  assert.equal(doorsOf(into,{s:3700,uid:'ic',stop:1,doors:1,run})?.ends,true)
 })

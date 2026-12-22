@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {clockAt,LiveTrains,readTrains,readTrips} from '../web/travel/live-trains.js'
+import {AFTER,AHEAD,BEFORE,clockAt,LiveTrains,readTrains,readTrips} from '../web/travel/live-trains.js'
 import {helsinkiTime} from '../web/travel/session.js'
 import {liveDepartures} from '../web/stations/rail/live-departures.js'
 import type {Berth} from '../web/stations/rail/berths.js'
@@ -39,6 +39,35 @@ test('boards show the real train, its track, delay and cancellation',async()=>{
   assert.deepEqual(boards(berth('Helsinki'),clock,1).map(d=>[d.track,d.scheduled-clock]),[['10',51*60]])
 })
 
+/** Answers like Fintraffic: "before" a departure is the time that is left until it. */
+function fintraffic(url:string){
+  const {pathname,searchParams}=new URL(url),station=pathname.split('/').at(-1)
+  const [before,after]=['before','after'].map(side=>Number(searchParams.get('minutes_'+side+'_departure'))*60e3)
+  return Array.from({length:40},(_,i)=>loop('I',i*10-203)).filter(train=>train.timeTableRows.some(row=>{
+    const left=Date.parse(row.scheduledTime)-now
+    return row.stationShortCode===station&&row.type==='DEPARTURE'&&left<=before&&-left<=after
+  }))
+}
+
+test('no train is missing from the answers we ask for',async()=>{
+  const source=new LiveTrains(url=>answer(fintraffic(String(url)))(),()=>now),settle=()=>new Promise(done=>setTimeout(done,5))
+  source.at('PSL',clock);source.through('LEN',clock)
+  await settle()
+  const minutes=(times:readonly number[])=>times.map(t=>Math.round((t-now)/60e3)).sort((a,b)=>a-b)
+  // Outbound trains leave Pasila at 2, 12, 22 ... minutes from now.
+  assert.deepEqual(minutes((source.at('PSL',clock)??[]).filter(t=>t.calls.includes('LEN')).map(t=>t.scheduled)),[2,12,22,32,42,52])
+  const passes=minutes((source.through('LEN',clock)??[]).map(t=>t.scheduled.departures[2]))
+  const all=Array.from({length:60},(_,i)=>i*10-303).filter(m=>m>=-BEFORE/60&&m<=AFTER/60)
+  assert.deepEqual(passes,all)
+})
+
+test('the stored timetable fills the rows after the last train we know',async()=>{
+  const source=new LiveTrains(answer([loop('I',7),loop('I',57)]),()=>now),boards=liveDepartures(source,stored)
+  source.at('PSL',clock)
+  await new Promise(done=>setTimeout(done,5))
+  assert.deepEqual(boards(berth('Lentoasema'),clock,2).map(d=>[d.track,d.scheduled-clock]),[['2',12*60],['9',AHEAD]])
+})
+
 test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
   let time=now,reply=answer([loop('I',5)])
   const asked:[string,RequestInit|undefined][]=[]
@@ -54,10 +83,10 @@ test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
   assert.ok(asked[0][0].startsWith('https://rata.digitraffic.fi/api/v1/live-trains/station/PSL?'))
   assert.equal(asked[0][1]?.credentials,'omit')
   assert.equal(asked[0][1]?.referrerPolicy,'no-referrer')
-  assert.equal(source.at('PSL',at())?.length,2)
+  assert.equal(source.at('PSL',at())?.length,1)
   reply=()=>Promise.reject(new TypeError('offline'))
   time+=60e3
-  assert.equal(source.at('PSL',at())?.length,2)
+  assert.equal(source.at('PSL',at())?.length,1)
   await settle()
   time+=150e3
   assert.equal(source.at('PSL',at()),undefined)

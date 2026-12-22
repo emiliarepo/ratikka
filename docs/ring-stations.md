@@ -530,6 +530,13 @@ ribbed pale columns, long dark benches, round kiosk and hanging departure board.
 Shop names, goods and exact positions are ours. The upper floors, the escalators and the
 glazed way into the shopping centre are not built.
 
+People in the hall come from `src/life/tripla/hall.ts`: between the street and the stairs, by
+the board, in the queue of the kiosk, on the benches and at the shop windows. Their number
+follows the hour, and more come up when an I or P train opens its doors. People at Helsinki come
+from `src/life/central-passengers/flow.ts` and use the doors of the hall and of the trains. In
+both, somebody new starts only where the player cannot see it. On a phone the full hall costs
+18 draw calls, 74,000 triangles and about 0.3 ms of script in each frame.
+
 Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
 `city`. The test serves a temporary unified city, checks every train door,
 walks from a scheduled I or P train to the street and boards again at
