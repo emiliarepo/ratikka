@@ -1,22 +1,33 @@
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
-import {Batch,group,paint,xyz,type Point} from '../view/mesh.js'
+import {Batch,group,paint,xyz,type Ink,type Point} from '../view/mesh.js'
+import {glowing} from './station-batch.js'
+import {wellPose,type Well} from './stairwell.js'
 
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
 
-export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:(x:number,z:number,y:number)=>number){
+/** Whether a canopy already keeps the rain off a stair house. */
+export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
+  const {pose}=wellPose({points}),[x,,z]=xyz(pose,0,0,open/2)
+  return roofs.some(({axis:[a,b],width})=>{
+    const {length,at}=wellPose({points:[a,b]}),{s,r}=at(x,z)
+    return s>0&&s<length&&Math.abs(r)<width/2
+  })
+}
+
+export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
   const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
   const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
   const iron=0x32383c,edge=0x595c5d,navy=0x112658
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
-  const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:number)=>m.axis(p,r,h,s,w,t,d,c)
+  const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:Ink)=>m.axis(p,r,h,s,w,t,d,c)
   // Low hip roof above a flat suspended soffit, with light strips at both eaves.
   box(0,3.54,len/2,width,.16,len,iron)
   for(const side of [-1,1]){
     const e=side*half
     m.quad(xyz(p,e,3.62),xyz(p,e,3.62,len),xyz(p,0,4.04,len-half),xyz(p,0,4.04,half),edge)
     box(e,3.53,len/2,.095,.25,len,edge)
-    box(.91*e,3.448,len/2,.085,.03,len,0xfff6de)
+    box(.91*e,3.448,len/2,.085,.03,len,glowing)
   }
   for(const s of [0,len]){
     const apex=xyz(p,0,4.04,s===0?half:len-half)
@@ -26,20 +37,34 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:
     const [east,,south]=xyz(p,0,0,s)
     return level(east,south,y)-y
   }
+  // Posts at a stair house stand in its walls, and nothing blocks the way in.
+  const houses=wells.map(well=>({well,...wellPose(well)}))
+  const inHouse=(s:number,margin:number,front=2.5)=>{
+    const [east,,south]=xyz(p,0,0,s)
+    for(const {well,pose,at} of houses){
+      const q=at(east,south)
+      if(q.s>-front&&q.s<well.open+margin&&Math.abs(q.r)<well.width/2+margin)return {pose,s:Math.max(.1,Math.min(well.open-.1,q.s)),side:well.width/2+.1}
+    }
+    return null
+  }
   const posts:number[]=[],benches:number[]=[]
   const bays=Math.round((len-6)/8.5),spacing=(len-6)/bays
   for(let i=0;i<=bays;i++){
     const s=3+i*spacing
-    posts.push(s)
-    const floor=height(s)
-    box(0,floor+.12,s,.69,.32,.69,0x93908d)
+    const floor=height(s),gap=inHouse(s,.5)
     box(0,3.37,s,width-.14,.18,.16,iron)
-    for(const side of [-1,1]){
-      box(side*.122,1.81+floor/2,s,.137,3.22-floor,.19,iron)
-      m.beam(xyz(p,side*.12,2.77,s),xyz(p,side*1.13,3.37,s),.13,.14,iron)
+    if(gap)for(const side of [-1,1])m.axis({...gap.pose,y},side*gap.side,1.81+floor/2,gap.s,.17,3.22-floor,.19,iron)
+    else{
+      posts.push(s)
+      box(0,floor+.12,s,.69,.32,.69,0x93908d)
+      for(const side of [-1,1]){
+        box(side*.122,1.81+floor/2,s,.137,3.22-floor,.19,iron)
+        m.beam(xyz(p,side*.12,2.77,s),xyz(p,side*1.13,3.37,s),.13,.14,iron)
+      }
     }
     if(i%3!==1||i===bays)continue
     const centre=s+spacing/2
+    if([-1.7,0,1.7].some(d=>inHouse(centre+d,1)))continue
     const h=height(centre)
     benches.push(centre)
     for(const d of [-1,0,1])box(0,h+1.12,centre+d*1.56,.075,2.24,.076,iron)
@@ -67,7 +92,7 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const ink=new MeshBasicMaterial({map})
-  for(const s of [spacing,len/2+spacing/2,len-spacing]){
+  for(const s of named?[spacing,len/2+spacing/2,len-spacing]:[]){
     box(0,2.85,s,1.95,.45,.115,navy)
     for(const side of [-1,1]){
       box(side*.675,3.26,s,.034,.42,.034,iron)

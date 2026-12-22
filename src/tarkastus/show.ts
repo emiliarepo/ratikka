@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {batches,transform} from '../life/kit.js'
+import {roomLight} from '../rata/hall-light.js'
 import {pedestrians} from '../life/people.js'
 import type {StreetPerson} from '../life/index.js'
 import {clamp,mix,smooth} from '../core/route.js'
@@ -86,6 +87,9 @@ export function createShow(){
   root.add(people,figure)
   const cast=batches(people),alone=batches(figure)
   cast.setShadows(false)
+  // The Metro has no sun or sky. Its stations light their own people, and this is ours.
+  const roof={value:-1e6}
+  for(const {materials:{cloth,paint}} of [cast,alone]){roomLight(cloth,roof,.7);roomLight(paint,roof,.7)}
   const person=pedestrians(cast.part),player=pedestrians(alone.part),props=art(cast.part)
   const travelled=new Map<number,number>(),fine=slip()
   root.add(fine)
@@ -121,6 +125,8 @@ export function createShow(){
     get playing(){return !!exit},
     get landed(){return landed},
     get duration(){return duration},
+    /** Light the scene evenly, as underground. */
+    indoors(on:boolean){roof.value=on?1e6:-1e6},
     begin(next:Exit,air:Air,reduced:boolean){
       exit=next;time=0;landed=false
       if(next.kind==='flight'){

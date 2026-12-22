@@ -1,10 +1,12 @@
-import {approach} from '../../core/route.js'
+import {clamp,mix,smooth} from '../../core/route.js'
 import {walkSpeed} from '../../core/stride.js'
+import {hurry} from '../../view/glide.js'
 import {aisleGround,type Rider} from '../../interior/index.js'
 import {M300_WIDTH,m300Side,type M300Side} from './geometry.js'
 import {nativeWalkEyeHeight} from './cab-layout.js'
 import {stockGeometry,type MetroStock} from '../stock.js'
 
+const step=(x:number,z:number,angle=0,eye=nativeWalkEyeHeight):Step=>({x,z,eye,angle})
 function saloon(stock:MetroStock){
   const {centres,doors,cab}=stockGeometry(stock)
   const car=centres[3]
@@ -34,7 +36,6 @@ function saloon(stock:MetroStock){
   const besideDoor=(p:Rider)=>doors.find(d=>Math.abs(p.z+d)<=.4)
   const nearestDoor=(p:Rider)=>doors.reduce((a,b)=>Math.abs(p.z+b)<Math.abs(p.z+a)?b:a)
 
-  function step(x:number,z:number,angle=0,eye=nativeWalkEyeHeight):Step{return {x,z,eye,angle}}
   const seat=step(cab.cabX,cab.cabZ-car,0,cab.cabY-cab.floor)
   const handle=step(.075,cab.partitionZ-.35-car)
   const fromSeat=[
@@ -70,20 +71,30 @@ const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}
 
 type Step={x:number;z:number;eye:number;angle:number}
-function crossing(p:Rider,steps:Step[],eye=nativeWalkEyeHeight){
-  let i=0,angle=0
+// Real walking pace for a step through the door. A longer way to or from the
+// desk speeds up as a whole, so the cab door still opens ahead of the driver.
+function crossing(p:Rider,steps:Step[],from=nativeWalkEyeHeight){
+  const path=[step(p.x,p.z,0,from),...steps],times=[0]
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i]
+    const pace=a.eye!==nativeWalkEyeHeight||b.eye!==nativeWalkEyeHeight?.83:walkSpeed
+    times.push(times[i-1]+Math.max(Math.hypot(b.x-a.x,b.z-a.z)/pace,Math.abs(b.angle-a.angle)/2.1))
+  }
+  const total=times.at(-1)!,time=total/hurry(total)
+  let elapsed=0,eye=from,angle=0
   return {
     get angle(){return angle},
     get eye(){return eye},
+    /** Share of the move still to come. */
+    get left(){return time?1-smooth(elapsed/time):0},
     advance(dt:number){
-      const q=steps[i]
-      const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)
-      const speed=eye!==nativeWalkEyeHeight||q.eye!==nativeWalkEyeHeight?.83:walkSpeed
-      const t=d>0?Math.min(1,speed*dt/d):1
-      p.x+=t*dx;p.z+=t*dz;eye+=t*(q.eye-eye)
-      angle=approach(angle,q.angle,2.1*dt)
-      if(t===1&&angle===q.angle)i++
-      return i===steps.length
+      elapsed=Math.min(time,elapsed+dt)
+      const at=time?total*smooth(elapsed/time):total
+      const i=Math.max(1,times.findIndex(t=>t>=at-1e-9)),a=path[i-1],b=path[i]
+      const f=times[i]>times[i-1]?clamp((at-times[i-1])/(times[i]-times[i-1]),0,1):1
+      p.x=mix(a.x,b.x,f);p.z=mix(a.z,b.z,f)
+      eye=mix(a.eye,b.eye,f);angle=mix(a.angle,b.angle,f)
+      return elapsed>=time
     },
   }
 }

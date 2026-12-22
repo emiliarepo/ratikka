@@ -1,6 +1,6 @@
 # Interface
 
-Use this when you change the menu, prompts, the map, the trip planner or the icon. Keys and input are in [controls](controls.md). Take pictures with the [visual check skill](../.agents/skills/visual-check/SKILL.md).
+Use this when you change the menu, prompts, the map, the trip page or the icon. Keys and input are in [controls](controls.md). Take pictures with the [visual check skill](../.agents/skills/visual-check/SKILL.md).
 
 ## Prompts and signs
 
@@ -16,14 +16,15 @@ The key follows the player's keyboard layout, or shows the pad button after game
 
 - The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
 - The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
-- Pause opens on Resume. **Plan a ride** starts at the current time and nearest stop. Back throws the proposal away.
+- Pause opens on Resume. **Change trip** opens the trip page at the current line, time and nearest stop. The map never opens by itself.
+- Back goes up one step and lands on the button that led there. Close leaves the menu. Every page uses `open`, `back` and `close` in `src/main.ts`.
 - Touch targets are at least 44 CSS pixels.
 
 The prints in `web/prints` are our own vector drawings on a 1600 × 900 canvas, with no linked images or fonts. The bottom 15% sits under the interface. A phone shows only about x 592–1008, so keep the tram and one landmark inside that strip.
 
 ## Now in Helsinki
 
-New trips start at the time, season and weather in Helsinki. The line under the wordmark says so, and one switch in the trip planner replaces the time, day, season and weather fields while it is on. Switching it off, or picking a season or weather in Settings, keeps the player's choice in later sessions until they switch it back on.
+New trips start at the time, season and weather in Helsinki. The line under the wordmark says so, and one switch under **When** on the trip page replaces the time, day, season and weather fields while it is on. Switching it off, or picking a season or weather in Settings, keeps the player's choice in later sessions until they switch it back on.
 
 - [`src/core/helsinki.ts`](../src/core/helsinki.ts) takes the season from the calendar month and the sky from the Kaisaniemi weather station. It asks the Finnish Meteorological Institute once at start and then at most every half hour, on the title or when a trip starts. A running trip keeps its sky.
 - Loading never waits for the answer. After six seconds, or without a usable answer, the game draws the usual sky for the season and the menu leaves the weather out.
@@ -32,13 +33,23 @@ New trips start at the time, season and weather in Helsinki. The line under the 
 
 ## Driver shifts
 
-**Shift** in the Drive planner offers free driving or the next vehicle with enough trips left. A shift starts at the first stop of the line. During a shift one sign shows the trip and when to leave, or how late it is. **Skip the wait** appears when the departure is more than 45 seconds away and passes the time until 20 seconds before it. The Metro has no skip while driving.
+**Shift** on the trip page offers free driving or the next vehicle with enough trips left. A shift starts at the first stop of the line. During a shift one sign shows the trip and when to leave, or how late it is. **Skip the wait** appears when the departure is more than 45 seconds away and passes the time until 20 seconds before it. The Metro has no skip while driving.
 
 The result opens when the doors open at the last stop. The best score is kept for each line on the device. A passenger comments on whatever went worst. Stepping out keeps the shift while the vehicle waits. Boarding another vehicle or changing the clock ends it.
 
-## Choosing a line or a place
+## Choosing a trip
 
-Drive, Ride along, Explore on foot and the live map share one line list, built in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
+Drive, Ride and Walk on the title and **Change trip** during a trip open the same page, built in `src/trip`. It has the line choice on one side and the map of every line on the other. The brief from the owner:
+
+- Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
+- From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
+- Any stop, Metro entrance or spot can be picked on the map or found by name. A line stop starts any journey. Another spot starts a walk, or a trip from the nearest stop.
+- Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
+- The ring round a chosen or focused tile must stay clear of the heading and the next tile.
+
+On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view. Arrow keys and the gamepad move to the nearest control in that direction, through `src/trip/spatial.ts`.
+
+The live map still uses the line list in `src/linjat`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
 
 The finder in `src/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
@@ -49,6 +60,7 @@ The finder in `src/finder` searches trams, stops and named places. It accepts na
 
 `src/kartta` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
 
+- **Whole network** draws exactly the rows of the line list, through `drawnLines` in [`src/kartta/network.ts`](../src/kartta/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
 - On phones the client streams the atlas and frees it when the map closes.
@@ -85,11 +97,11 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | --- | --- |
 | Prompts, signs and every stop name at several sizes | `.venv/bin/python qa/hud.py chromium`, then `webkit` |
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
-| A driver shift from planner to result | `.venv/bin/python -m qa.shift STAGE` |
+| A driver shift from the trip page to its result | `.venv/bin/python -m qa.shift STAGE` |
 | Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |
-| Line choice, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
+| Trip page, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
-| Logic without a browser | `node --test tests/{guidance,linjat,finder,kartasto}.test.mjs` |
+| Logic without a browser | `node --test tests/{guidance,trip,linjat,finder,kartasto}.test.mjs` |
 | Dark mode and release notes | `.venv/bin/python qa/appearance.py` and `qa/release_history.py` |
 
 `qa/hud.py` and `qa/menu.py` also run on GitHub in [city checks](city-checks.md).

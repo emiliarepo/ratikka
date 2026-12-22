@@ -9,6 +9,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import T, pack
+from .rail_tunnels import keep_cover
 from .ring_access import carve
 
 # Metres from Pasila along each direction's track, N2000 ground below rail.
@@ -282,7 +283,29 @@ def kivisto(tracks, paths):
     paths['rata']['kivisto'] = covers
 
 
-def grade(output, branches, access, spans, rock=None, covers=(), preserved=()):
+def lower_tracks(paths, branches):
+    """Ground that belongs to tram tracks passing below the railway.
+
+    The bed is raised to the rails, so an underpass without a mapped railway
+    bridge would fill with earth."""
+    samples = np.vstack(branches)
+    tree = cKDTree(samples[:, ::2])
+    out = []
+    for route in paths['routes'].values():
+        xyz = np.array([p[:3] for p in route['points']])
+        distance, idx = tree.query(xyz[:, ::2], distance_upper_bound=12)
+        under = np.isfinite(distance)
+        under[under] = samples[idx[under], 1]-xyz[under, 1] > 3
+        edges = np.flatnonzero(np.diff(np.r_[False, under, False]))
+        out += [sh.LineString(xyz[a:b, ::2]).buffer(7.5) for a, b in edges.reshape(-1, 2) if b-a > 1]
+    for deck in paths.get('crossings', ()):
+        if deck.get('lining') and any(sh.dwithin(g, sh.Point(deck['axis'][:2]), 80) for g in out):
+            left, right = (np.array(side)[:, ::2] for side in deck['lining'])
+            out.append(sh.Polygon(np.vstack((left, right[::-1]))).buffer(4))
+    return out
+
+
+def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), tunnels=()):
     """Fit the ballast bed in the output copy, including shared tile boundaries."""
     samples = np.vstack(branches)
     tree = cKDTree(samples[:, ::2])
@@ -311,6 +334,7 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=()):
         for deck in viaducts:
             if deck.intersects(sh.box(x.min(), z.min(), x.max(), z.max())):
                 weight[sh.contains_xy(deck, x, z)] = 0
+        keep_cover(tunnels, x, z, h, weight)
         h += weight*(target-h)
         carve(access, x, z, h)
         tile['h'] = base64.b64encode(np.rint(h*100).astype('<i2')).decode()

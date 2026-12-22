@@ -1,3 +1,4 @@
+import type {Solid} from './solids.js'
 import {KURVI_SHELL,legacyKurviShell} from './kurvi.js'
 import {tunnelBarriers} from '../jokeri/barriers.js'
 import {readElevations} from './elevations.js'
@@ -59,6 +60,13 @@ export interface Tile extends WallTile, Record<string,unknown> {
   props:Prop[]
   plants:Plant[]
   bedrock?:Bedrock|null
+  /** Ground points moved sideways onto the line of a wall: metres east and south by lattice index. */
+  shift?:Shift
+}
+export interface Shift {
+  points:ReadonlyMap<number,readonly [x:number,z:number]>
+  /** The 8 m squares with a moved point in or beside them. */
+  near:Uint8Array
 }
 
 // Bucket loops must advance by one even for a malformed coordinate.
@@ -146,6 +154,23 @@ function decodeBuilding(b:unknown,cx:number,cz:number):b is Building {
   b.tri=tri
   return true
 }
+// Four bytes a point: the lattice index, then signed centimetres east and south.
+function readShift(value:unknown):Shift|undefined {
+  if(value===undefined)return
+  if(typeof value!=='string')throw Error('Bad RC tile shift')
+  const u=bytes(value),points=new Map<number,[number,number]>(),near=new Uint8Array(25*25)
+  if(!u.length||u.length%4)throw Error('Bad RC tile shift')
+  for(let i=0;i<u.length;i+=4){
+    const n=u[i]+u[i+1]*256,x=(u[i+2]<<24>>24)*.01,z=(u[i+3]<<24>>24)*.01
+    // Further than this, a point could leave the cells that the height lookup reads.
+    if(n>=193**2||Math.max(Math.abs(x),Math.abs(z))>1)throw Error('Bad RC tile shift')
+    points.set(n,[x,z])
+    // The lookup below reads two points further than its own cell.
+    const px=n%193,pz=(n-px)/193
+    for(const a of [Math.max(0,px-2),Math.min(192,px+2)])for(const b of [Math.max(0,pz-2),Math.min(192,pz+2)])near[(a>>3)+25*(b>>3)]=1
+  }
+  return {points,near}
+}
 export function hydrate(tile:unknown):Tile {
   if(!record(tile)||tile.version!==1)throw Error('Expected RC format version 1')
   const {i,k,factor,walls,props,plants,buildings,edges}=tile
@@ -157,6 +182,8 @@ export function hydrate(tile:unknown):Tile {
   if(ground.length!==dim**2||blocked.length!==Math.ceil(193**2/8))throw Error('Bad RC tile grid')
   delete tile.hPlanes
   delete tile.fineTerrain
+  const shift=readShift(tile.shift)
+  delete tile.shift
   if((walls!==undefined&&(!list(walls)||!walls.every(wall)))||
      !list(props)||!props.every(prop)||!list(plants)||!plants.every(plant)||
      !list(buildings)||!buildings.every((b):b is Building=>decodeBuilding(b,(i+.5)*SIZE,(k+.5)*SIZE)))throw Error('Bad RC tile features')
@@ -164,7 +191,7 @@ export function hydrate(tile:unknown):Tile {
   delete tile.edges
   const version:1=tile.version
   const hydrated=Object.assign(tile,{version,i,k,factor,h,ground,blocked,edgePixels,flights:readFlights(tile.steps,h,i,k),
-    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls})
+    key:i+'_'+k,x:i*SIZE,z:k*SIZE,dim,buildings,props,plants},walls===undefined?{}:{walls},shift&&{shift})
   return Object.assign(hydrated,{bedrock:fitBedrock(hydrated)})
 }
 
@@ -175,11 +202,35 @@ export function elevation(h:ArrayLike<number>,x:number,z:number,width=193){
   const a=h[p],b=h[p+px],c=h[p+pz],d=h[p+px+pz]
   return (ux+uz<=1?a+(b-a)*ux+(c-a)*uz:d+(c-d)*(1-ux)+(b-d)*(1-uz))*.01
 }
-export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"factor"|"x"|"z">,x:number,z:number){
+/** The drawn height beside a wall, where the corners of the cells have moved. */
+function shifted(h:ArrayLike<number>,{points,near}:Shift,x:number,z:number){
+  if(!near[(x>>3)+25*(z>>3)])return elevation(h,x,z)
+  const i=Math.min(191,Math.floor(x)),k=Math.min(191,Math.floor(z))
+  let best=-Infinity,y=0
+  const at=(a:number,b:number)=>{
+    const n=b*193+a,m=points.get(n)
+    return [a+(m?.[0]??0)-x,b+(m?.[1]??0)-z,h[n]] as const
+  }
+  for(let b=Math.max(0,k-1);b<=Math.min(191,k+1);b++)for(let a=Math.max(0,i-1);a<=Math.min(191,i+1);a++){
+    const q=at(a+1,b),r=at(a,b+1)
+    for(const p of [at(a,b),at(a+1,b+1)]){
+      const u=q[0]*r[1]-r[0]*q[1],v=r[0]*p[1]-p[0]*r[1],w=p[0]*q[1]-q[0]*p[1],area=u+v+w
+      if(Math.abs(area)<1e-9)continue
+      const inside=Math.min(u/area,v/area,w/area)
+      if(inside<=best)continue
+      best=inside
+      // Beside a tile edge the point can lie just past the last triangle.
+      const f=Math.max(0,u/area),g=Math.max(0,v/area),e=Math.max(0,w/area)
+      y=(f*p[2]+g*q[2]+e*r[2])/(f+g+e)*.01
+    }
+  }
+  return y
+}
+export function localSurface(tile:Pick<Tile,"key"|"h"|"ground"|"blocked"|"dim"|"factor"|"x"|"z"|"shift">,x:number,z:number){
   const a=clamp(x-tile.x,0,192),b=clamp(z-tile.z,0,192)
   const cell=Math.round(a)+193*Math.round(b)
   const id=tile.ground[(1+Math.floor(b*tile.factor))*tile.dim+Math.floor(a*tile.factor)+1]
-  return {x,z,y:elevation(tile.h,a,b),id,blocked:!!(tile.blocked[cell>>3]&(1<<(cell&7))),tile:tile.key}
+  return {x,z,y:tile.shift?shifted(tile.h,tile.shift,a,b):elevation(tile.h,a,b),id,blocked:!!(tile.blocked[cell>>3]&(1<<(cell&7))),tile:tile.key}
 }
 
 // Deck and platform hit tests use the same irregular swept samples as the meshes.
@@ -272,6 +323,7 @@ export interface StreetSurface extends SurfaceProvider {
 export interface RailSurface extends StreetSurface {
   contact?(from:[number,number,number],x:number,z:number):number|false|undefined
   lift?(p:Position,apply?:boolean):{label:string}|undefined
+  standing?(x:number,z:number):readonly Solid[]
 }
 interface FlatBarrier {blocks(x:number,z:number):boolean}
 interface Barrier {blocks(x:number,z:number,y:number):boolean}

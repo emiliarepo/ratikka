@@ -1,7 +1,7 @@
 import type {Viewport,XY} from './data.js'
 import {clamp} from '../core/route.js'
 
-export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?:boolean)=>void,pick:(x:number,y:number)=>void,fit:()=>void){
+export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?:boolean)=>void,pick:(x:number,y:number)=>void,fit:()=>void,middle:()=>XY){
   const down=new Map<number,XY>(),reduce=matchMedia('(prefers-reduced-motion: reduce)')
   let start:XY,dragged:boolean,vx=0,vy=0,last:number,frame=0,wheelTimer=0
   function stop(){
@@ -84,11 +84,12 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     else return
     e.preventDefault();e.stopPropagation();changed()
   }
-  return {stop,step(f:number){stop();zoom(f);changed()}}
+  return {stop,step(f:number){const [u,v]=middle();stop();zoom(f,u/2,v/2);changed()}}
 }
 
 export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void){
   const panel=document.createElement('div')
+  panel.className='map-controls'
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:var(--ink)'
   const style='background:var(--map-control);border:1px solid var(--map-edge);border-radius:12px;box-shadow:0 2px 6px #1435381a;'
   const buttons=document.createElement('div')
@@ -108,4 +109,5 @@ export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>voi
     buttons.append(b)
   }
   panel.append(buttons);root.append(panel)
+  return panel
 }

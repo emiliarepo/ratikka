@@ -1,8 +1,10 @@
+import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
-import {xyz,type Batch} from '../view/mesh.js'
+import {xyz,type Batch,type Ink} from '../view/mesh.js'
 import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 const c=Math.cos(.052),s=Math.sin(.052),floor=.37,top=4.1
 const yard={x:-200,y:0,z:-100,tx:-s,tz:-c}
@@ -31,7 +33,7 @@ export function centralOpening(u:number,v:number){
 export function centralPassage(root:Group,m:Batch){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const wall=0xc6c0b3,ink=0x284c62,steel=0x43525b
-  const box=(x:number,z:number,h:number,w:number,d:number,t:number,colour:number)=>
+  const box=(x:number,z:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(yard,x,h,-z,w,t,d,colour)
   for(const {x,z,tracks} of cars){
     const [cx,,cz]=point(x,z)
@@ -63,7 +65,7 @@ export function centralPassage(root:Group,m:Batch){
     const x=(l+r)/2,z=(n+b)/2
     box(x,z,floor-.13,r-l,b-n,.26,0xa39e96)
     box(x,z,2.86,r-l,b-n,.22,wall)
-    for(let i=l+1;i<r;i+=3)box(i,z,2.7,.16,b-n-.45,.08,0xfff0cc)
+    for(let i=l+1;i<r;i+=3)box(i,z,2.7,.16,b-n-.45,.08,glowing)
   }
   for(const [l,r,n,b] of rooms)room(l,r,n,b)
   function panel(l:number,r:number,n:number,b:number){
@@ -107,7 +109,7 @@ export function centralPassage(root:Group,m:Batch){
     const a=point(-69+side*2,north,1.46),b=point(-87.5+side*2,south,1.46)
     m.beam(a,b,.14,2.62,wall)
     m.beam([a[0],1.6,a[2]],[b[0],1.6,b[2]],.18,.23,ink)
-    m.beam(point(-69+side*.96,north,2.7),point(-87.5+side*.96,south,2.7),.12,.06,0xfff0cc)
+    m.beam(point(-69+side*.96,north,2.7),point(-87.5+side*.96,south,2.7),.12,.06,glowing)
   }
   panel(-97.1,-97,-194,-186.24)
   panel(-90,-89.9,-192,-186.24)
@@ -134,11 +136,6 @@ export function centralPassage(root:Group,m:Batch){
       return {x,z,y:floor,kind:'passage',id:'w16759161',blocked:false,object:yard}
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    if(x!==undefined&&z!==undefined&&(x> -200||x+size< -325||z> -270||z+size< -370))return ''
-    return `{vec2 d=worldPos.xz+vec2(200.,100.);
-      float u=dot(d,vec2(${c},-${s})),v=dot(d,vec2(${s},${c}));
-      if(${centralWells.map(({l,r,n,b})=>`(u>${l.toFixed(3)}&&u<${r.toFixed(3)}&&v>${n.toFixed(3)}&&v<${b.toFixed(3)})`).join('||')})discard;}`
-  }
-  return {surface,cut,lifts}
+  const cuts=centralWells.map(({l,r,n,b}):Cut=>({p:yard,s:[-b,-n],r:[l,r]}))
+  return {surface,cuts,lifts}
 }

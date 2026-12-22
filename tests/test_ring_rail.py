@@ -13,7 +13,7 @@ def test_reverse_segment_and_reject_broken_rail():
     assert track['points'] == [[0, 0], [0, -10], [0, -20]]
     assert track['segments'][1] == dict(way=8, start=1, speed=None, tunnel='yes')
     with pytest.raises(ValueError, match='Disconnected'):
-        join([8, 7], ways)
+        join([7, 8], ways | {8: ([(3, 25497000, 6673020), (4, 25497000, 6673030)], None, 'yes')})
 
 
 def test_december_walks():
@@ -269,3 +269,30 @@ def test_tikkurila_rejects_an_unrecognised_switch_layout():
     assert tikkurila_track_five(corrected) == corrected
     with pytest.raises(ValueError, match='switch sequence'):
         tikkurila_track_five(original[:3] + original[4:])
+
+
+def test_railway_bed_leaves_the_tram_underpass_open(tmp_path):
+    import base64
+    import gzip
+    import numpy as np
+    from compiler import ring_north
+    from compiler.geo import pack
+
+    def bed(routes):
+        (tmp_path/'tiles').mkdir(exist_ok=True)
+        flat = np.full((193, 193), 500, '<i2')
+        pack(tmp_path/'tiles/0_-25.rc', dict(h=base64.b64encode(flat.tobytes()).decode()))
+        rails = np.array([[x, 12., -4700.] for x in np.arange(10., 180., 1.5)])
+        kept = ring_north.lower_tracks(dict(routes=routes), [rails])
+        ring_north.grade(tmp_path, [rails], [], [], preserved=kept)
+        with gzip.open(tmp_path/'tiles/0_-25.rc') as f:
+            return np.frombuffer(base64.b64decode(json.load(f)['h']), '<i2').reshape(193, 193)/100
+
+    def tram(y):
+        return dict(points=[[90., y, z] for z in np.arange(-4760., -4640., 2.)])
+
+    row = -4700+25*192
+    under = bed({'15-0': tram(5.)})
+    assert np.all(under[row, 84:97] == 5) and under[row, 60] == pytest.approx(11.62, abs=.01)
+    level = bed({'15-0': tram(11.9)})
+    assert np.all(level[row, 20:170] == pytest.approx(11.62, abs=.01))

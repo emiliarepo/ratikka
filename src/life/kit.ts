@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type {Glide} from './glide.js'
 
 export const pi = Math.PI
 export const sides = [-1, 1]
@@ -62,13 +63,16 @@ type Solid=(c:Color,x:number,y:number,z:number,w:number,h:number,d:number,...rot
 type Add=(g:THREE.BufferGeometry,c?:Color,...pose:Pose)=>THREE.BufferGeometry
 export function shape(build:Builder) {
   const parts:THREE.BufferGeometry[]=[]
-  function add(g:THREE.BufferGeometry,c:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
+  // Without a colour, a coloured geometry keeps its own.
+  function add(g:THREE.BufferGeometry,c?:Color,x=0,y=0,z=0,rx=0,ry=0,rz=0) {
     if(!g.index) throw new Error('Expected indexed geometry')
     g.deleteAttribute('uv')
     g.applyMatrix4(transform(null,x,y,z,rx,ry,rz))
-    const color=new THREE.Color(c), rgb=new Float32Array(g.attributes.position.count*3)
-    for(let i=0;i<rgb.length;i+=3) color.toArray(rgb,i)
-    g.setAttribute('color',new THREE.BufferAttribute(rgb,3))
+    if(c!==undefined||!g.hasAttribute('color')){
+      const color=new THREE.Color(c??white), rgb=new Float32Array(g.attributes.position.count*3)
+      for(let i=0;i<rgb.length;i+=3) color.toArray(rgb,i)
+      g.setAttribute('color',new THREE.BufferAttribute(rgb,3))
+    }
     parts.push(g)
     return g
   }
@@ -101,8 +105,22 @@ export function shape(build:Builder) {
 
 export type Part=ReturnType<typeof batches>['part']
 export type Instance=ReturnType<Part>
-export function batches(group:THREE.Group) {
-  const all:{reset():void;flush():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
+/** The second half of a step for every instance that has one. */
+export function glideInstances(mesh:THREE.InstancedMesh,owners:readonly number[],glide:Glide){
+  const {instanceMatrix:a,count}=mesh
+  let moved=false
+  for(let i=0;i<count;i++)if(owners[i]>=0){
+    glide.move(a.array,i*16,owners[i])
+    moved=true
+  }
+  if(!moved)return
+  a.clearUpdateRanges()
+  a.addUpdateRange(0,count*16)
+  a.needsUpdate=true
+}
+
+export function batches(group:THREE.Group,glide?:Glide) {
+  const all:{reset():void;flush():void;step():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
   let shadows=true
   const materials={
     cloth:new THREE.MeshLambertMaterial({vertexColors:true}),
@@ -113,6 +131,7 @@ export function batches(group:THREE.Group) {
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)
     let mesh:THREE.InstancedMesh
+    const owners:number[]=[]
     function allocate(size:number) {
       const next=new THREE.InstancedMesh(geo,materials[material],size)
       next.count=0
@@ -145,18 +164,21 @@ export function batches(group:THREE.Group) {
           a.needsUpdate=true
         }
       },
+      step(){if(glide)glideInstances(mesh,owners,glide)},
       setShadows(on:boolean){mesh.castShadow=on&&(material==='cloth'||material==='paint')},
       dispose(){mesh.dispose();geo.dispose()}
     })
     return (base:THREE.Matrix4,tint:Color=white,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>{
       if(mesh.count===mesh.instanceMatrix.count) allocate(mesh.count*2)
+      owners[mesh.count]=glide?.slot??-1
       mesh.setMatrixAt(mesh.count,transform(base,x,y,z,rx,ry,rz,sx,sy,sz,tmp))
       mesh.setColorAt(mesh.count++,color.set(tint))
     }
   }
   return {part,reset(){for(const b of all)b.reset()},flush(){for(const b of all)b.flush()},
+    step(){for(const b of all)b.step()},
     setShadows(on:boolean){shadows=on;for(const b of all)b.setShadows(on)},
-    dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()}}
+    dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()},materials}
 }
 
 export function seed(id:number) {

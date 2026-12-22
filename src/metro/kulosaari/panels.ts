@@ -1,12 +1,14 @@
+import {complete,type Steps} from '../../view/works.js'
 import {exitBoard,signSymbol,stationName} from '../stations/wayfinding.js'
 import {paint} from '../stations/finishes.js'
 
 type Canvas=CanvasRenderingContext2D
 
-function speckle(c:Canvas,w:number,h:number,count:number){
+function* speckle(c:Canvas,w:number,h:number,count:number):Steps{
   let seed=119
   const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   for(let i=0;i<count;i++){
+    if(i%3000===2999)yield
     c.fillStyle=i%3?'#131a2121':'#fcf9e937'
     c.fillRect(noise()*w,noise()*h,noise()*2.5,noise()*2.5)
   }
@@ -21,16 +23,16 @@ export function paving(){
       c.fillRect(j*128+(i%2)*64-63,i*64+1,127,63)
       if(!j&&!(i%2))c.fillRect(449,i*64+1,63,63)
     }
-    speckle(c,512,512,32000)
+    complete(speckle(c,512,512,32000))
   })
 }
-export function underpassFinish(c:Canvas){
+export function* underpassFinish(c:Canvas):Steps{
   c.fillStyle='#dedbd6';c.fillRect(0,0,512,512)
   for(let i=0;i<32;i++){
     c.fillStyle=i%3?'#131a2104':'#f9fcff1c'
     c.fillRect(i*16,0,8+(i*7)%8,512)
   }
-  speckle(c,512,512,56000)
+  yield* speckle(c,512,512,56000)
   for(const x of [0,256]){
     const edge=c.createLinearGradient(x,0,x+78,0)
     edge.addColorStop(0,'#2d292634');edge.addColorStop(.08,'#554d4520');edge.addColorStop(1,'#77695b00')
@@ -114,7 +116,7 @@ export function information(c:Canvas,y:number){
   c.restore()
 }
 
-export function canopyAndStone(c:Canvas){
+export function* canopyAndStone(c:Canvas):Steps{
   let seed=671
   const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
   c.fillStyle='#b9b6aa';c.fillRect(0,0,1024,1712)
@@ -127,7 +129,7 @@ export function canopyAndStone(c:Canvas){
   for(const z of [-1,1]){
     c.fillStyle='#e7ae4c';c.fillRect(0,842+z*655,1024,27)
   }
-  speckle(c,1024,1710,185000)
+  yield* speckle(c,1024,1710,185000)
   const shade=c.createLinearGradient(0,0,0,1710)
   shade.addColorStop(0,'#fffada22');shade.addColorStop(.33,'#fefbe31a')
   shade.addColorStop(.42,'#26303980');shade.addColorStop(.56,'#1f263075')
@@ -153,6 +155,7 @@ export function canopyAndStone(c:Canvas){
   }
   c.fillStyle='#29292a';c.fillRect(0,1720,1024,1352)
   for(let i=0;i<128;i++)for(let j=0;j<163;j++){
+    if(!j&&i%16===0)yield
     const x=i*8,y=1721+j*8
     const n=Math.floor(62+noise()*10-15*Math.cos(i*.098)-13*Math.cos(j*.17))
     c.fillStyle='rgb('+n+','+n+','+(n+1)+')'

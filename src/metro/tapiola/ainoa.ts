@@ -1,3 +1,4 @@
+import type {Steps} from '../../view/works.js'
 import {Texture,type Group} from 'three'
 import {Batch,type Point} from '../stations/frame.js'
 import {batchArtwork} from '../stations/finishes.js'
@@ -20,13 +21,14 @@ const displays=[
 ] as const
 
 // A single atlas for the recessed displays, fascia lettering and planted ceiling.
-function artwork(c:CanvasRenderingContext2D){
+function* artwork(c:CanvasRenderingContext2D):Steps{
   let seed=573
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   const rect=(x:number,y:number,w:number,h:number,color:string|CanvasGradient)=>{
     c.fillStyle=color;c.fillRect(x,y,w,h)
   }
-  displays.forEach(([title,wall,...colors],i)=>{
+  for(const [i,[title,wall,...colors]] of displays.entries()){
+    yield
     c.save()
     c.translate(i%2*512,Math.floor(i/2)*384)
     const shade=c.createLinearGradient(0,0,0,315)
@@ -56,9 +58,10 @@ function artwork(c:CanvasRenderingContext2D){
     c.textAlign='center';c.font=i%2?'500 42px Arial':'bold 43px Georgia'
     c.fillText(title.split('').join(' '),256,367)
     c.restore()
-  })
+  }
   rect(0,768,1024,256,'#26351d')
   for(let i=0;i<14000;i++){
+    if(i%700===0)yield
     const x=random()*1024,y=780+random()*244
     const light=28+16*Math.sin(x*.04)*Math.cos(y*.07)+random()*20
     c.fillStyle='hsl('+(70+random()*45)+' 45% '+light+'%)'

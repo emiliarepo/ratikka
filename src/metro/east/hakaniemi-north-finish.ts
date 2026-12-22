@@ -6,12 +6,13 @@ import {hakaniemiNorthCrossHall as crossHall,hakaniemiNorthHall as hall,northWin
 import {hakaniemiWindows,kioskSign} from './hakaniemi-market-finish.js'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../stations/wayfinding.js'
 import {Batch,type Point} from '../stations/frame.js'
+import type {Steps} from '../../view/works.js'
 
 type XY=readonly [number,number]
 const rust=0x8c604b,steel=0x99a0a2
 const xz=([x,z]:XY,y:number):Point=>[x,y,z]
 const mix=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
-type Paint=(g:CanvasRenderingContext2D)=>void
+type Paint=(g:CanvasRenderingContext2D)=>Steps|void
 
 function texture(draw:Paint){
   if(typeof document==='undefined')return
@@ -22,10 +23,11 @@ function texture(draw:Paint){
 function seed(start:number){
   return ()=>((start=Math.imul(start,1664525)+1013904223|0)>>>0)/4294967296
 }
-const terrazzo:Paint=g=>{
+const terrazzo:Paint=function*(g){
   const rand=seed(216)
   g.fillStyle='#e2dacb';g.fillRect(0,0,512,512)
   for(let i=0;i<18200;i++){
+    if(i%1500===0)yield
     const a=91+Math.floor(rand()*137),x=rand()*512,y=rand()*512
     g.fillStyle='rgba('+a+','+(a+1)+','+a+','+(rand()*.31+.14)+')'
     g.fillRect(x,y,rand()*2.56+.34,rand()*2.03+.43)
@@ -298,6 +300,9 @@ export function bankSoffit(q:Batch,roof:Batch,fit:ReturnType<typeof hakaniemiNor
       const u=end-r+(r-inset)*Math.sin(s/r)
       return p(u,side*(d-r+(r-inset)*Math.cos(s/r)),base+h*(top(u)-base))
     })
+    // The lower ceiling ends in a straight line. Carry it into the rounded corner.
+    const rim=(k:number)=>p(end-r+r*Math.sin(k*Math.PI/16),side*(d-r+r*Math.cos(k*Math.PI/16)),base)
+    for(let k=0;k<8;k++)q.quad(rim(k),rim(k+1),p(end,side*d,base),p(end,side*d,base),0x282728)
   }
   lining((d-r)*2,(s,h,inset)=>p(end-inset,s-d+r,base+h*(top(end-inset)-base)))
 }
@@ -504,7 +509,7 @@ export function crossGallery(q:Batch,y:number,signs:ReturnType<typeof concourseS
     for(let i=0;i<=count;i++)box(a+(b-a)*i/count,y+.28,z,.042,.76,.049,steel)
     box(mid,y+1,z,b-a,.051,.056,0xe2dfd8)
     box(mid,y+.31,z,b-a,.043,.052,0xbebebb)
-    box(mid,y+3.13,z,b-a,.101,.21,slate)
+    box(mid,y+3.13,z,b-a,.19,.21,slate)
   }
   for(const x of [213.34,214.31,215.05,216.02])box(x,y,south-.107,.073,1.15,.082,steel)
   for(const z of [north+.053,south-.053]){

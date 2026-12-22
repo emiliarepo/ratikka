@@ -1,6 +1,7 @@
 import {createSharing,type Sharing} from '../sharing/index.js'
 import {covered,contactHeight} from '../vallila/index.js'
 import {kansiWires} from '../kansi/index.js'
+import {lowRoofs} from '../contact/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from '../contact/index.js'
 import {railPair,railFinish} from '../ura/index.js'
 import {Batch,group,paint,type Ink} from './mesh.js'
@@ -123,18 +124,17 @@ function signRows(services:Route[]){
   return rows
 }
 
-type TrackOptions={mobile?:boolean;stream?:boolean;streamPlatforms?:boolean}
-export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,options:TrackOptions={}){
-  const {mobile=false,stream=mobile,streamPlatforms=false}=options
+export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mobile=false}:{mobile?:boolean}={}){
   const finish=railFinish()
   const railLayer=group('rails'),wireLayer=group('overhead'),stops=group('platforms')
   const blocks:(Resident & XZ)[]=[],furniture:Station[]=[]
   const fwd=routes['12-0'],other=routes['12-1']
   const reverseNearest=nearestLine(fwd)
   const sharing=createSharing(paths.sharing)
-  const k=kansiWires(paths)
+  const k=kansiWires(paths),low=lowRoofs(paths)
   const clearances={
-    covered:(p:XZ)=>covered(p)||k.covered(p),height:(p:XZ)=>Math.min(contactHeight(p),k.contactHeight(p))
+    covered:(p:XZ&{y:number})=>covered(p)||k.covered(p)||low.covered(p),
+    height:(p:XZ&{y:number})=>Math.min(contactHeight(p),k.contactHeight(p),low.contactHeight(p))
   }
   const joins=new Map<string,Set<number>>()
   for(const {other,knots} of paths.sharing?.spans??[]){
@@ -187,8 +187,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     for(let start=0;start<n;start+=185){
       const end=Math.min(n,start+185),lines=new Batch()
       const mid=route.pose((start+end)*.5*route.step)
-      if(stream)sections.push({route,start,end,mid,breaks,mesh:null,built:false})
-      else block(rails(route,start,end,breaks),railLayer,mid,340)
+      sections.push({route,start,end,mid,breaks,mesh:null,built:false})
       const step=5
       if(!paths.contactNetwork)for(let j=start;j<end;j+=step){
         const k=Math.min(end,j+step)
@@ -235,13 +234,12 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     const [x,,z]=via[0]
     block(lines.mesh(wireFinish,'turnback contact',false),wireLayer,{x,z},472)
   }
-  // These scene meshes share the same residency rules. Fixtures that inspect
-  // every platform before visiting it keep their eager concrete bases.
+  // These scene meshes share the same residency rules.
   const scenery:Scenery[]=[]
   const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,stream?defer:null)
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer)
   function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -271,8 +269,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
     const r=routes[d.track],p=r.pose(d.s)
     const index=r.stops.findIndex(k=>k.code===d.code)
     const stop=r.stops[index]
-    if(streamPlatforms)defer(p,360,emit=>emit(platformMesh(d),stops,p,360))
-    else block(platformMesh(d),stops,p,360)
+    defer(p,360,emit=>emit(platformMesh(d),stops,p,360))
     const origin=r.pose(d.s+(d.width<2?stopPostAlong:0),d.side*1.35)
     // The platform track may be an empty extension or an arriving service.
     const services=schedule.platforms?.get(d.code)??[]
@@ -299,7 +296,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,opt
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
-    if(stream)updateRails(x,z)
+    updateRails(x,z)
     if(scenery.length)updateScenery(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
     routeLamps.emissiveIntensity=ctx.night*2.5

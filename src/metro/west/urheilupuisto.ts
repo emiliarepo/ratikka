@@ -199,7 +199,12 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     art.quad([bottom,y,-547.5],p(north),p(-534.5),[bottom,y,-534.5],y===deck?0xb7b6b5:white)
   }
   art.quad([bottom,deck,-547.5],[edge(north),deck,north],[edge(north),deck+4,north],[bottom,deck+4,-547.5],blue)
+  // The platform hall's opening is wider than the passage. Turn the wall back to its jamb.
+  const jamb=(z:number,h:number):Point=>[edge(z)-.04,deck+h,z]
+  art.quad(jamb(north,-.1),jamb(north-.7,-.1),jamb(north-.7,4.3),jamb(north,4.3),blue)
   wall(bottom,edge(-534.5),-534.5,deck,4,blue)
+  // The escalators run slightly askew. This post fills the slot from their side to the passage wall.
+  box(bottom-.03,deck-.1,-539.095,.12,4.1,.55,0x545e68)
   signs.hanging([-9175,-540.6],[-1,0],deck,4.1,['A B','','','↑'],'platform',4)
   signs.hanging([-9185,-536.9],[-1,0],deck,3.45,['A B','','','↑'],'platform',4)
   for(let i=0;i<22;i++){
@@ -249,6 +254,8 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   }
   return {station:urheilupuisto,group,walk,crossing,openings:east.openings,
     streetSight:([,y]:Point)=>y>1,
+    // The escalators rise into a glazed hall.
+    skylit:([x]:Point)=>x<landing[0],
     update(eye:{x:number;z:number},seconds:number){
       group.visible=Math.hypot(eye.x+9200,eye.z+545)<270
       if(group.visible)for(const unit of stairs)unit.update(seconds)

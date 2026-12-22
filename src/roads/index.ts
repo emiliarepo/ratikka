@@ -154,8 +154,10 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
       }
       const inside=surface(tile,p.x+p.nx*(d-sign*.8),p.z+p.nz*(d-sign*.8))
       const outside=surface(tile,p.x+p.nx*(d+sign*.8),p.z+p.nz*(d+sign*.8))
-      // Mapped pavements already have a kerb in the ground.
-      return {on:p.y===undefined&&paved.has(inside)&&(outside<4||outside===14),
+      const level=(q:number)=>ground(tile,p.x+p.nx*q,p.z+p.nz*q)
+      // Mapped pavements already have a kerb in the ground, and a wall beside the street needs none.
+      return {on:p.y===undefined&&paved.has(inside)&&(outside<4||outside===14)&&
+        Math.abs(level(d+sign*.23)-level(d-sign*.8))<.4,
         a:v(d-sign*.02,-.02),b:v(d,.11),c:v(d+sign*.2,.11),d:v(d+sign*.23,-.02)}
     }
     let p=profile(a)

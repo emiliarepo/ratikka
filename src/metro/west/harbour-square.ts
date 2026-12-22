@@ -44,7 +44,7 @@ function glaze(floor:MeshBasicMaterial,axis:number[],origin:number[],size:number
   }
 }
 
-export function square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number,bay:number){
+export function* square({frame:{world,length,half},group,solid,block,maps,high}:PlatformInterior,x:number,z:number,bay:number){
   const floor=Batch.platformFloor(world,maps.floor,([a,,b])=>[(a-x)/2.4,(b-z)/2.4])
   const falloff=(d:number,s:number)=>Math.exp(-(d*d)/(s*s))
   const glow=([a,,b]:Point)=>{
@@ -64,11 +64,13 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
     ...Array.from({length:29},(_,i)=>x+(i-14)*.3),length].sort((a,b)=>a-b)
   const rim=[0,.58,.82,.893,1.36,2.4,3.8,4.42,4.83,5.7]
   for(let i=1;i<cuts.length;i++){
+    yield
     const a=cuts[i-1],b=cuts[i],dx=Math.abs((a+b)/2-x)
     const row=(u:number)=>[...rim.map(v=>v-half(u)),...Array.from({length:21},(_,j)=>z+(j-10)*.3),
       ...(a<bay?[3.65,4.22,5.26,6.12,7.48]:[]),...rim.map(v=>half(u)-v).reverse()]
     const l=row(a),r=row(b)
     for(let j=1;j<l.length;j++){
+      yield
       const p:Point=[a,0,l[j-1]],q:Point=[b,0,r[j-1]],t:Point=[b,0,r[j]],u:Point=[a,0,l[j]]
       const dz=Math.abs((l[j-1]+l[j])/2-z),k=Math.min(j,l.length-j)
       const band=Math.max(dx,dz)
@@ -81,17 +83,21 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
     }
   }
   for(const s of [-1,1]){
+    yield
     const inlay=(dx:number,dz:number):Point=>[x+dx,.004,z+dz*s]
     solid.quad(inlay(-.16,1.8),inlay(.16,1.8),inlay(.16,2.1),inlay(-.16,2.1),0xebe4da)
     for(const d of [-1,1]){
+      yield
       const tip=inlay(d*.16,1.8)
       solid.quad(tip,inlay(d*.16,2.1),inlay(d*.67,2.1),tip,0x35373c)
     }
   }
   const ring=(a:number,h:number,r:number):Point=>[x+Math.cos(a)*r,h,z+Math.sin(a)*r]
   for(const [y,r,rows,n,inner] of [[0,1.24,4,80,.815],[.418,.815,4,52,.207],[.836,.207,10,14,0]]){
+    yield
     const h=y+rows*.1
     for(let i=0;i<n;i++){
+      yield
       const l=i*2*Math.PI/n,t=(i+1)*2*Math.PI/n
       const light=.56+.16*Math.cos(l+1.72)+.31*Math.sin(l*2)**8
       const face=(b:number,top:number,u:number,v:number,tint:number)=>{
@@ -126,11 +132,13 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
     box(a,y+.301,b,.26,.013,.224,navy)
   }
   for(const i of [-1,1])for(const j of [-1,1]){
+    yield
     const a=x+i*.857,b=z+j*.857
     box(a,5.48,b,1.696,.09,1.696,0x57595b)
     solid.quad([a-.82,5.474,b-.82],[a+.82,5.474,b-.82],[a+.82,5.474,b+.82],[a-.82,5.474,b+.82],0xd3cfc2,[.92,.74,.96,.78])
     box(a,5.57,b,.024,1.32,.024,navy)
     for(const side of [-1,1]){
+      yield
       box(a+side*.277,5.459,b,.012,.014,1.65,0xf2eed9)
       box(a,5.459,b+side*.277,1.65,.014,.012,0xf2eed9)
     }
@@ -142,10 +150,11 @@ export function square({frame:{world,length,half},group,solid,block,maps,high}:P
   box(x,5.39,z,.163,.083,.163,navy)
   box(x,5.379,z,.093,.011,.093,0xffffff)
   for(const i of [-1,0,1])for(const j of [-1,0,1]){
+    yield
     if(i===0&&j===0)continue
     pendant(x+i*pitchX,z+j*pitchZ,pendantHeight,6.91)
   }
-  const release=floor.finish(group),slab=group.children.at(-1)
+  const release=yield* floor.finishing(group),slab=group.children.at(-1)
   const [a,,b]=world([0,0,0]),[u,,v]=world([length,0,0])
   if(high&&slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial)
     glaze(slab.material,[(u-a)/length,(v-b)/length],[x,z],[length,half(0),half(length)])

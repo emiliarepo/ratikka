@@ -8,7 +8,7 @@ const granite=0xe6e1d9,steel=0xc6c1b6,ink=0x262528,cream=0xfffaf0,red=0xc42a13
 const width=6.6,apron=14.4,roof=3.79
 const sides=[-1,1]
 
-function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,board}:Finish,k:number){
+function* track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,board}:Finish,k:number){
   const {frame:{half,length},solid:b,block,sign,boards,rock,dots,high}=room
   const p=(x:number,d:number,y:number):Point=>[x,y,k*(half(x)-d)]
   const box=(x:number,y:number,d:number,w:number,h:number,t:number,c:number)=>b.box(x,y,p(x,d,0)[2],w,h,t,c)
@@ -25,16 +25,19 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
   const count=high?18:10
   const arch=(x:number,i:number)=>p(x,outer+2.6*(1-Math.cos(i*Math.PI/count)),2.84+3.68*Math.sin(i*Math.PI/count))
   for(let i=0;i<count;i++){
+    yield
     const a=arch(0,i),c=arch(length,i+1),light=(j:number)=>.13+.59*Math.cos(j*Math.PI/count)**4
     rock.quad(a,arch(length,i),c,arch(0,i+1),0x223555,[light(i),light(i),light(i+1),light(i+1)],length/3,.27,i*.27)
     for(const x of [0,length]){
+      yield
       const [,,z]=arch(x,i),[,,u]=arch(x,i+1)
-      const bottom=Math.max(2.84,Math.min(arch(x,i)[1],arch(x,i+1)[1],4.21))
+      const bottom=Math.max(2.84,Math.min(arch(x,i)[1],arch(x,i+1)[1],4.17))
       b.quad(arch(x,i),arch(x,i+1),[x,bottom,u],[x,bottom,z],ink)
     }
   }
   const pitch=length/12,halfBoard=k*trackBoard.width/2
   for(let i=0;i<12;i++){
+    yield
     const a=i*pitch,l=a+pitch,x=(a+l)*.5
     board(p(x+halfBoard,-4.535,2.22),p(x-halfBoard,-4.535,2.22),trackBoard.height,k>0?0:1)
     const panel=(m:number,n:number,id:number)=>{
@@ -53,6 +56,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
   const edgeLight=[.98,1.01,1.19,1.19,1.05,.94,.85,.76,.61,.57,.67,.81,.76,.57,.29]
   const tileCount=Math.ceil(length/.9)
   for(let j=0;j<tileCount;j++)for(let i=0;i<d.length-1;i++){
+    yield
     const a=length*j/tileCount,l=length*(j+1)/tileCount
     const light=(x:number,n:number)=>edgeLight[n]+.11*Math.cos(Math.PI*x/1.8+Math.PI)*d[n]/width+(x<apron&&d[n]>5?.29:0)
     const batch=i===2?dots:stone
@@ -64,6 +68,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
 
   const bays=Math.ceil(length/1.2)
   for(let i=0;i<bays;i++){
+    yield
     const a=i*length/bays,l=(i+1)*length/bays
     screen.quad(p(a,-.08,h),p(l,-.08,h),p(l,1.81,h),p(a,1.81,h),0xd6cfc3,[.96,.97,.55,.53],1,2)
     slab(a+.018,l-.018,-.08,.29,h-.018,0xf7fbff,1.44)
@@ -88,6 +93,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
 
   const span=length-apron,n=Math.round(span/14.5),run=span/n
   for(let i=0;i<n;i++){
+    yield
     const a=apron+i*run,l=a+run,m=a+run*.5
     for(const [y,t,color] of [[0,.61,granite],[.61,2.23,0x434047],[2.23,2.53,cream],[2.53,2.84,red],[2.84,roof,0x353030]])
       wall(a,l,width,y,t,color,[.67,.65,.89,.88])
@@ -95,6 +101,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
     for(const y of [.59,2.21,2.83])wall(a,l,width-.076,y,y+.035,steel)
     sign(p(m-k*4,width-.025,2.23),p(m+k*4,width-.025,2.23),.61,boards.ribbon(-k,m,0))
     for(let j=0;j<10;j++){
+      yield
       const left=a+j*run/10,right=left+run/10,metal=(j+2*i)%10<2
       const surface=metal?screen:glass
       const g=width-.027
@@ -121,6 +128,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
       [.724,.477,.757,.469,1.37],[.757,.469,.772,.451,.95],[.772,.451,.77,.424,.64],
     ]
     for(let j=-2;j<=2;j++){
+      yield
       const x=bx+j*.59
       for(const [s,y,t,h,light] of profile){
         const face=(u:number,d:number,v:number)=>p(x+u,width-d,v)
@@ -134,6 +142,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
       }
     }
     for(const j of [-1,1]){
+      yield
       const x=bx+j*1.03
       box(x,.31,width-.153,.083,.32,.11,ink)
       box(x,.393,width-.328,.084,.038,.346,ink)
@@ -141,6 +150,7 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
     }
     const bin=bx-2.14
     for(let j=0;j<10;j++){
+      yield
       const rim=(i:number,y:number)=>p(bin+.132*Math.cos(Math.PI*i/5),width-.23+.132*Math.sin(Math.PI*i/5),y)
       const l=.65+.43*Math.cos(j*2.15)
       b.quad(rim(j,.49),rim(j+1,.49),rim(j+1,.84),rim(j,.84),steel,[l*.7,l*.7,l,l])
@@ -161,17 +171,19 @@ function track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,bo
     }
   }
   for(const x of [22.8,51.6,95.4,124.2]){
+    yield
     const d=3.04
     box(x,3.04,d,.102,.38,.701,ink)
     box(x,3.42,d,.04,.37,.036,steel)
     for(const j of sides){
+      yield
       const u=x+j*.056
       safetySigns.quad(p(u,d-.34*k*j,3.05),p(u,d+.34*k*j,3.05),p(u,d+.34*k*j,3.41),p(u,d-.34*k*j,3.41),cream,undefined,1,.325,.672)
     }
   }
 }
 
-function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:PlatformInterior,{screen,grid,board,mirror,vitrine}:Finish){
+function* crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:PlatformInterior,{screen,grid,board,mirror,vitrine}:Finish){
   const radius=(x:number)=>half(x)-width,box=b.box.bind(b)
   const travel=Math.hypot(bank.landing[0]-bank.to[0],bank.landing[2]-bank.to[2])
   const mouth:Point=[bank.to[0]+(bank.landing[0]-bank.to[0])*bank.mouth/travel,bank.landing[1],
@@ -179,14 +191,17 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
   const centre=local(mouth)[2]+bank.apronCentre
   const stop=radius(apron)
   for(const k of sides){
+    yield
     const l=centre+k*(bank.apronHalf+bank.wing),r=k*radius(0),n=Math.ceil(Math.abs(l-r)/1.2)
     for(let i=0;i<n;i++){
+      yield
       const u=l+(r-l)*i/n,v=l+(r-l)*(i+1)/n
       screen.quad([0,0,u],[0,0,v],[0,roof,v],[0,roof,u],granite,[.55,.59,.98,.89],1,3)
     }
     const p=(x:number,z:number,y:number):Point=>[x,y,k*z]
     const lo=radius(0)
     for(let i=0;i<12;i++)for(let j=0;j<14;j++){
+      yield
       const at=(u:number,v:number)=>p(u*1.2,v*radius(u*1.2)/14,0)
       const glow=(u:number,v:number)=>{
         const shadow=Math.hypot(u*1.2-13.3,Math.abs(k*v*1.19-centre)-4.5)
@@ -199,6 +214,7 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     b.quad(p(0,lo,3.55),p(apron,stop,3.55),p(apron,stop,roof),p(0,lo,roof),0x564f49)
     const edge=(x:number)=>radius(x)
     for(let i=0;i<12;i++){
+      yield
       const x=apron*i/12,l=apron*(i+1)/12
       grid.quad(p(x,0,roof+.06),p(l,0,roof+.06),p(l,edge(l),roof+.06),p(x,edge(x),roof+.06),granite,[1,.9,.72,.72],1,14)
     }
@@ -208,6 +224,7 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     sign([.217,2.56,z+2.26],[.217,2.56,z-2.26],.55,turn)
     box(.11,3.14,z,.07,.63,.07,steel)
     for(const x of [3.8,11]){
+      yield
       const z=centre+8.22*k
       box(x,2.62,z,3.47,.47,.132,ink)
       for(const d of sides)box(x+d*1.41,3.09,z,.043,.76,.048,steel)
@@ -216,14 +233,17 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     }
   }
   for(const [x,span] of [[0,half(0)],[length,radius(length)]])for(const k of sides){
+    yield
     const l=x===0?radius(0):0,r=span
     screen.quad([x,0,k*l],[x,0,k*r],[x,roof,k*r],[x,roof,k*l],granite,[.51,.59,.91,.98],(r-l)/1.22,3)
   }
   for(const [y,t,tone] of [[0,.17,ink],[.17,2.22,granite],[2.22,2.53,cream],[2.53,2.84,red],[2.84,roof+.07,0x646363]]){
+    yield
     const panel=y===.17?tiles:b
     panel.quad([apron,y,-stop],[apron,y,stop],[apron,t,stop],[apron,t,-stop],tone,[.71,.69,1.03,1.04],13,1)
   }
   for(const x of [3.6,12.4]){
+    yield
     sign([apron-.018,2.53,x-4.45],[apron-.018,2.53,x+4.45],.31,0)
     if(x===3.6){
       box(apron-.09,.61,x,.171,1.39,5.67,ink)
@@ -246,14 +266,17 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     box(apron-.236,y,centre,.008,.013,10.5,0x978a78)
   vitrine.quad(mirrorWall(-3.78,.05),mirrorWall(3.78,.05),mirrorWall(3.78,2.81),mirrorWall(-3.78,2.81),0xffffff)
   for(let i=0;i<9;i++){
+    yield
     box(apron-.253,.046,centre-3.78+.945*i,.014,2.77,.013,0x99978f)
     box(apron-.261,.052,centre-3.776+.945*i,.008,2.74,.005,0xe2ddd5)
   }
   for(const t of [.86,2.81])box(apron-.262,t,centre,.03,.046,7.6,0x45413c)
   for(const side of sides){
+    yield
     const x=apron-1.10,z=centre+side*4.29
     block(x,z,.53)
     for(let i=0;i<16;i++){
+      yield
       const rim=(j:number,y:number,r:number):Point=>[x+r*Math.cos(j*Math.PI/8),y,z+r*Math.sin(j*Math.PI/8)]
       for(const [a,d,r,tone] of [[.025,.094,.452,ink],[.093,.98,.438,steel],[.98,2.12,.446,cream],[2.12,3.57,.428,steel]]){
         const l=(j:number)=>tone===cream?1.26:.19+1.12*Math.pow(Math.sin(j*.83),6)+.14*Math.sin(j*.27)
@@ -267,12 +290,14 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     box(x-.296,.83,trash,.019,.118,.398,ink)
     box(x-.301,.813,trash,.03,.019,.432,steel)
     for(let i=0;i<12;i++){
+      yield
       const cap=(j:number,k:number):Point=>[x+.29*k,1.065+.278*Math.sin(j*Math.PI/12),trash+.289*Math.cos(j*Math.PI/12)]
       const glow=.19+1.32*Math.pow(Math.sin(i*.68),6)
       b.quad(cap(i,-1),cap(i,1),cap(i+1,1),cap(i+1,-1),steel,[glow,glow,.81,.94])
       for(const k of sides)b.quad(cap(i,k),cap(i+1,k),[x+.29*k,1.065,trash],[x+.29*k,1.065,trash],steel)
     }
     for(let i=0;i<3;i++){
+      yield
       const icon=(a:number,r:number):Point=>[x-.31,.46+r*Math.sin(a),trash+r*Math.cos(a)]
       const a=i*Math.PI*2/3-.54
       b.quad(icon(a,.184),icon(a+.88,.176),icon(a+.88,.083),icon(a,.105),0x00875c)
@@ -289,7 +314,9 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     }
   }
   for(const x of [1.22,3.77,6.32,8.87,11.42]){
+    yield
     for(let i=-6;i<=6;i++){
+      yield
       const z=i*2.35
       lamp(x,z,.15)
       box(x,3.56,z,.045,.29,.045,steel)
@@ -302,6 +329,7 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
     }
   }
   for(const k of sides){
+    yield
     const z=centre+k*2.35,span=platformBoard.width/2
     box(7.27,2.46,z,.18,.72,3.98,ink)
     for(const t of sides)box(7.27,3.18,z+t*1.53,.038,.67,.038,steel)
@@ -310,6 +338,7 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
   }
   for(let x=apron+.5;x<length;x+=.95)for(const k of sides)block(x,k*(radius(x)-.54),.59)
   for(let x=apron+1.23;x<length;x+=2.21){
+    yield
     const w=radius(x)-1.5,n=Math.ceil(2*w/2.1)
     for(let i=0;i<=n;i++)block(x,-w+2*w*i/n,1.53)
   }
@@ -317,9 +346,9 @@ function crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:Pl
   return centre
 }
 
-export function interior(room:PlatformInterior){
+export function* interior(room:PlatformInterior){
   const surface=finishes(room)
-  for(const k of sides)track(room,surface,k)
-  const centre=crossing(room,surface)
-  return surface.finish(centre)
+  for(const k of sides)yield* track(room,surface,k)
+  const centre=yield* crossing(room,surface)
+  return yield* surface.finishing(centre)
 }

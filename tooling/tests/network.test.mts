@@ -109,7 +109,11 @@ test('stream validates seams, wet material, negative cells and cross-cell footpr
   assert.equal(city.ground(-.01,1)?.wet,true)
   assert.equal(city.building(.1,1,4)?.id,'b')
   assert.equal(city.building(.1,1,8),undefined)
+  const far=stream(meta,read,contains,i=>i===0)
+  assert.equal(far.cells,2)
+  assert.equal(far.ground(-.01,1),null)
+  assert.ok(far.ground(.01,1))
   heights[0]++
   assert.throws(()=>stream(meta,name=>name.includes('-1')?read(name):
-    {...read(name),h:Buffer.from(heights.buffer).toString('base64')},contains),/seam/)
+    {...read(name),h:Buffer.from(heights.buffer).toString('base64')},contains,i=>i>0),/seam/)
 })

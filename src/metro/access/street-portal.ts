@@ -1,4 +1,6 @@
+import type {Cut} from '../../rata/ground-cuts.js'
 import { Group,type Plane } from 'three'
+import {complete,NEED,Room,works,type Steps} from '../../view/works.js'
 import type {Deck,Tile} from '../../core/spatial.js'
 import type { Point,Station } from '../stations/frame.js'
 import { advanceWalkSupport,stationStep,type StationContact,type WalkPose } from './walk-surface.js'
@@ -39,29 +41,34 @@ type Interior={update(clock:number):void;dispose():void}
 
 // Portal identity, collision and lift motion belong to the station. Only
 // the disposable drawing of that state follows the camera.
-export function stationInterior([x,,z]:Point,defer:boolean,build:(group:Group)=>Interior){
+export function stationInterior([x,,z]:Point,defer:boolean,build:(group:Group)=>Steps<Interior>,builder=works){
   const group=new Group()
-  let live=defer?undefined:build(group),closed=false
-  function unload(){
-    live?.dispose()
-    group.clear()
-    live=undefined
+  if(!defer){
+    const live=complete(build(group))
+    let closed=false
+    return {group,residency:undefined,update(clock:number){if(!closed)live.update(clock)},
+      dispose(){
+        if(closed)return
+        closed=true
+        live.dispose()
+        group.clear()
+        group.removeFromParent()
+      }}
   }
+  let closed=false,time=0
+  const room=new Room(group,()=>build(group),builder,live=>{
+    live.update(time)
+    group.updateMatrixWorld(true)
+  })
   return {group,
-    residency:defer?(eye:InteriorEye,clock:number)=>{
+    residency(eye:InteriorEye,clock:number){
       if(closed)return
+      time=clock
       const distance=Math.hypot(eye.x-x,eye.z-z)
-      // Cover both ends of a platform before the 245 m platform draw radius.
-      if(live){
-        if(distance>600)unload()
-      }else if(distance<450){
-        live=build(group)
-        live.update(clock)
-        group.updateMatrixWorld(true)
-      }
-    }:undefined,
-    update(clock:number){live?.update(clock)},
-    dispose(){closed=true;unload();group.removeFromParent()},
+      room.visit(distance,distance<NEED)
+    },
+    update(clock:number){room.live?.update(clock)},
+    dispose(){closed=true;room.drop();group.removeFromParent()},
   }
 }
 
@@ -81,6 +88,8 @@ export interface StreetGeometry {
   // Only actual upper-approach space, not other decks or the whole city tile.
   contains(at:Point):boolean
   terrainCut(x?:number,z?:number,size?:number):string
+  // The same openings as data. The ground is then fitted to the model, where the city can do that.
+  readonly groundCuts?:readonly Cut[]
   // Shader-only correction: does not force a different terrain LOD.
   nearTerrainFragment?(x:number,z:number,size:number):string
   seaCut?():string
@@ -91,6 +100,8 @@ export interface StreetGeometry {
   fitTile?(tile:Tile):Promise<Tile>
   // Prevent a deep shaft from drawing the surface through an opaque room.
   streetSight?(at:Point):boolean
+  /** Daylight reaches this deep spot through a roof light or a glazed hall. */
+  skylit?(at:Point):boolean
   // These planes apply only to that station room and not its train or rails.
   stationRoomCut?():Plane[]
   additionalStationRoomCuts?():Plane[][]

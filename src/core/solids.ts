@@ -1,0 +1,156 @@
+import {SIZE} from './spatial.js'
+import {clamp,smooth} from './route.js'
+import type {Horizontal} from './stride.js'
+
+interface Place extends Horizontal {y:number}
+/** Something upright that a walker goes round: a point, or a line for a bench, with a radius. */
+export interface Solid extends Place {r:number;dx?:number;dz?:number}
+/** Anybody else on foot or on a bicycle. */
+export interface Bystander extends Place {id:string|number;aboard?:boolean}
+export interface SolidTile {
+  props?:readonly (readonly [kind:string,x:number,y:number,z:number,yaw:number,size:number,...rest:unknown[]])[]
+  plants?:readonly (readonly [x:number,y:number,z:number,height:number,kind:string,...rest:unknown[]])[]
+}
+export interface SolidGround {
+  tiles?:ReadonlyMap<string,SolidTile>
+  rata?:{standing?(x:number,z:number):readonly Solid[]}
+  move(p:Place,dx:number,dz:number,slide?:boolean):boolean
+}
+type Cells=Map<number,Solid[]>
+const CELL=6,body=.25,person=.3
+/** The player's own figure in the list of people. */
+export const playerId=98231
+const cell=(x:number,z:number)=>Math.floor(x/CELL)+65536*Math.floor(z/CELL)
+const low=new Set(['bush','grass','flower'])
+
+// Each solid is filed under every cell from which a walker can touch it.
+function file(cells:Cells,s:Solid){
+  const w=Math.abs(s.dx??0)+s.r+body+.1,d=Math.abs(s.dz??0)+s.r+body+.1
+  for(let i=Math.floor((s.x-w)/CELL);i<=Math.floor((s.x+w)/CELL);i++)for(let k=Math.floor((s.z-d)/CELL);k<=Math.floor((s.z+d)/CELL);k++){
+    const key=i+65536*k,list=cells.get(key)
+    if(list)list.push(s)
+    else cells.set(key,[s])
+  }
+}
+/** A line of the given half length. A yaw of zero runs along x, and `across` turns it by a right angle. */
+const line=(x:number,y:number,z:number,yaw:number,half:number,r:number,across=false):Solid=>{
+  const c=Math.cos(yaw)*half,s=Math.sin(yaw)*half
+  return {x,y,z,r,dx:across?-s:c,dz:across?c:s}
+}
+const indexed=new WeakMap<SolidTile,Cells>()
+function solids(tile:SolidTile){
+  let cells=indexed.get(tile)
+  if(cells)return cells
+  indexed.set(tile,cells=new Map())
+  for(const [kind,x,y,z,yaw] of tile.props??[]){
+    if(kind==='light'||kind==='signal')file(cells,{x,y,z,r:.1})
+    else if(kind==='bin')file(cells,{x,y,z,r:.2})
+    else if(kind==='bollard')file(cells,{x,y,z,r:.07})
+    else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
+    else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
+    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78,true))
+  }
+  for(const [x,y,z,height,kind] of tile.plants??[])if(!low.has(kind)&&height>=2.5)file(cells,{x,y,z,r:.14})
+  return cells
+}
+
+/**
+ * Leads a walker round furniture and other people.
+ *
+ * Nobody gets stuck: it only stops steps that go deeper into something, so a
+ * walker who starts inside can always leave, and people give way to a push.
+ */
+export class Solids{
+  private fixed:Cells=new Map()
+  private press=0
+  private pass=0
+  constructor(private readonly ground:SolidGround){}
+  /** Masts, stop signs and shelter benches, which belong to the network and not to a tile. */
+  stand(list:Iterable<Solid>){for(const s of list)file(this.fixed,s)}
+  private near(p:Place,people:readonly Bystander[]){
+    const list:Solid[]=[]
+    const take=(s:Solid)=>{if(Math.abs(s.y-p.y)<1.4)list.push(s)}
+    const key=cell(p.x,p.z),i=Math.floor(p.x/SIZE),k=Math.floor(p.z/SIZE)
+    this.fixed.get(key)?.forEach(take)
+    for(const s of this.ground.rata?.standing?.(p.x,p.z)??[])if(Math.abs(s.x-p.x)<2.5&&Math.abs(s.z-p.z)<2.5)take(s)
+    // A bench can stand just over the edge of the tile that owns it.
+    for(let a=i-1;a<=i+1;a++)for(let b=k-1;b<=k+1;b++){
+      if(a!==i&&Math.min(Math.abs(p.x-a*SIZE),Math.abs(p.x-(a+1)*SIZE))>3||b!==k&&Math.min(Math.abs(p.z-b*SIZE),Math.abs(p.z-(b+1)*SIZE))>3)continue
+      const tile=this.ground.tiles?.get(a+'_'+b)
+      if(tile)solids(tile).get(key)?.forEach(take)
+    }
+    const fixed=list.length
+    if(this.pass<=0)for(const s of people)if(!s.aboard&&s.id!==playerId&&Math.abs(s.x-p.x)<1&&Math.abs(s.z-p.z)<1)take({x:s.x,y:s.y,z:s.z,r:person})
+    return {list,fixed}
+  }
+  /** Whether nothing stands here. */
+  free(p:Place,people:readonly Bystander[]=[]){return this.near(p,people).list.every(s=>gap(s,p).d>=s.r+body)}
+  /** Correct the step from `previous` to `p`, where the walls have had their say. */
+  guide(p:Place,previous:Place,dt:number,people:readonly Bystander[]=[]){
+    this.pass-=dt
+    const wx=p.x-previous.x,wz=p.z-previous.z,want=Math.hypot(wx,wz)
+    if(!want){this.press=Math.max(0,this.press-dt);return}
+    const {list,fixed}=this.near(p,people)
+    let crowd=false,turned=false
+    for(let round=0;round<3;round++){
+      let touched=false
+      for(const [i,s] of list.entries()){
+        const now=gap(s,p),reach=s.r+body,before=gap(s,previous).d
+        // Whoever is already inside may go out, but not further in. Others can
+        // also walk up to the player, who then makes room while walking on.
+        const least=Math.min(reach,before+(i<fixed?0:2*dt))
+        if(now.d>=least-1e-7)continue
+        touched=true
+        if(i>=fixed)crowd=true
+        const {nx,nz}=now
+        let x=nx*(least-now.d),z=nz*(least-now.d)
+        // Walking straight at a pole would end there, so step to a side.
+        const along=wx*-nz+wz*nx
+        if(!turned&&Math.abs(along)<.6*want){
+          const extra=Math.sign(along||1)*(.6*want-Math.abs(along))
+          x+=-nz*extra;z+=nx*extra
+          turned=true
+        }
+        if(!this.ground.move(p,x,z,true))this.back(p,previous)
+      }
+      if(!touched)break
+      if(round===2&&list.some(s=>gap(s,p).d<Math.min(s.r+body,gap(s,previous).d)-1e-6))this.back(p,previous)
+    }
+    // People step aside after a moment of pushing. A lamp post does not.
+    if(crowd&&Math.hypot(p.x-previous.x,p.z-previous.z)<.75*want){
+      if((this.press+=dt)>.6){this.pass=1.4;this.press=0}
+    }else this.press=Math.max(0,this.press-dt)
+  }
+  /** Bend a pedestrian's straight path round furniture. The detour grows and fades along the way. */
+  aside<P extends Horizontal>(p:P,y:number,dx:number,dz:number):P{
+    const reach=2.1,seen=new Set<Solid>()
+    let shift=0
+    const visit=(s:Solid)=>{
+      if(seen.has(s))return
+      seen.add(s)
+      if(Math.abs(s.y-y)>1.4)return
+      const {dx:hx=0,dz:hz=0}=s,x=p.x-s.x,z=p.z-s.z
+      const left=x*-dz+z*dx,need=s.r+.3+Math.abs(hx*-dz+hz*dx)-Math.abs(left)
+      if(need<=0)return
+      const along=Math.max(0,Math.abs(x*dx+z*dz)-Math.abs(hx*dx+hz*dz)-s.r-.15)
+      shift+=(left<0?-need:need)*smooth(1-along/1.4)
+    }
+    for(let i=Math.floor((p.x-reach)/CELL);i<=Math.floor((p.x+reach)/CELL);i++)for(let k=Math.floor((p.z-reach)/CELL);k<=Math.floor((p.z+reach)/CELL);k++){
+      const key=i+65536*k
+      this.fixed.get(key)?.forEach(visit)
+      const tile=this.ground.tiles?.get(Math.floor((i+.5)*CELL/SIZE)+'_'+Math.floor((k+.5)*CELL/SIZE))
+      if(tile)solids(tile).get(key)?.forEach(visit)
+    }
+    if(!shift)return p
+    shift=clamp(shift,-1.4,1.4)
+    return {...p,x:p.x-dz*shift,z:p.z+dx*shift}
+  }
+  private back(p:Place,previous:Place){p.x=previous.x;p.y=previous.y;p.z=previous.z}
+}
+/** Distance from the middle of a solid, and the way out. */
+function gap(s:Solid,p:Horizontal){
+  const {dx=0,dz=0}=s,l=dx*dx+dz*dz
+  const t=l?clamp(((p.x-s.x)*dx+(p.z-s.z)*dz)/l,-1,1):0
+  const x=p.x-s.x-dx*t,z=p.z-s.z-dz*t,d=Math.hypot(x,z)
+  return d>1e-9?{d,nx:x/d,nz:z/d}:{d,nx:1,nz:0}
+}

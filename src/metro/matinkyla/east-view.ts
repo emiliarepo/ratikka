@@ -6,7 +6,7 @@ import {floorGuide,guideRibs} from '../stations/floor-guide.js'
 import type {HallFloor} from '../west/contact.js'
 import type {eastBanks,eastCars,eastDoors,underpass} from './east.js'
 
-export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof eastBanks,cars:typeof eastCars,doors:typeof eastDoors,path:typeof underpass){
+export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof eastBanks,cars:typeof eastCars,doors:typeof eastDoors,path:typeof underpass){
   const group=new Group(),batch=new Batch(p=>p),release:(()=>void)[]=[]
   const roof=3.65,steel=0x32383e,stone=0xc4bdb2
   const [{y:platform},{y:turn},{y:hall},{y:bridge}]=floors
@@ -22,9 +22,11 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     return [left+(u+t*(c-u)-left)*side,hall+h,near+(v+t*(d-v)-near)*side]
   }
   for(let i=1;i<16;i++){
+    yield
     const t=i/16
     batch.quad(passage(t,0,.009),passage(t,1,.009),passage(t+.001,1,.009),passage(t+.001,0,.009),0x908b82)
     for(const side of [.006,.994]){
+      yield
       wall(passage(t,side,0),passage(t+.002,side,0),roof,0x878888)
       wall(passage(t-1/16,side,0),passage(t,side,0),.18,steel)
     }
@@ -34,15 +36,20 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
   }
   for(const {y,plan,open} of floors){
+    yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
     for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
+      yield
       batch.quad(at(a),at(b),at(c),at(c),y===hall?0xb7afa4:0xdedbd2)
       batch.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),0xebeae6)
     }
     for(let i=0;i<plan.length;i++){
+      yield
       if(open.includes(i))continue
       stoneEdge(batch,plan,i,y,roof,stone)
     }
+    // Meet the island's end wall at both corners.
+    if(y===platform)for(const [u,v] of [plan[0],plan[6]])batch.box(u,y,v,.06,roof,.06,steel)
   }
   function sign(x:number,y:number,z:number,yaw:number,fi:string,sv:string,width=3.6){
     if(typeof document==='undefined')return
@@ -77,6 +84,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   }
   for(let u=6;u<45;u+=4)lights(u,platform,-2.45,3.8,true)
   for(let u=4;u<45;u+=1.3){
+    yield
     batch.box(u,platform+.005,-2.45,.013,.005,4.58,0xb7b4ae)
     batch.box(u,platform+.04,-4.73,.018,3.55,.026,0x918d86)
     if(u>9.6)batch.box(u,platform+.04,-.17,.018,3.55,.026,0x918d86)
@@ -90,6 +98,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   lights(62.8,bridge,-71,2.6)
   // The dark glazed station surround faces the shared mall lobby.
   for(const u of [48.04,55.8]){
+    yield
     batch.box(u,hall,-36.6,.22,roof,.32,steel)
     batch.box(u,hall+.93,-36.6,.26,.055,.36,0xe85a33)
   }
@@ -99,9 +108,11 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   sign(51.92,hall,-36.44,0,'← A    ↑ B C   Bussit','← A    ↑ B C   Bussar',6.5)
   // The two shopfronts follow the oblique walls into the terminal.
   for(let i=0;i<12;i++){
+    yield
     const edge=(t:number,side:number,h:number,inset=0):Point=>
       [45-2*t+side*7+(side?-1:1)*(.055+inset),hall+h,-46-17.5*t]
     for(const side of [0,1]){
+      yield
       const l=i/12,r=(i+1)/12
       wall(edge(l,side,0),edge(r,side,0),2.76,steel)
       wall(edge(l+.002,side,.16,.02),edge(r-.002,side,.16,.02),2.48,side?0x96765e:0x516979)
@@ -117,8 +128,10 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     batch.quad(edge(t,0,.009),edge(t,1,.009),edge(t+.001,1,.009),edge(t+.001,0,.009),0x837f78)
   }
   for(let v=-10;v> -35;v-=1.5){
+    yield
     batch.box(39.3,hall+.005,v,5.35,.006,.014,0x89857e)
     for(const u of [36.68,41.92]){
+      yield
       batch.box(u,hall,v,.07,roof,.062,steel)
       batch.box(u,hall+.12,v,.04,2.51,1.44,0x607a85)
       batch.box(u,hall+2.65,v,.08,.43,1.5,steel)
@@ -128,9 +141,11 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   for(const v of [-68.5,-64])batch.box(-1.5,hall+.009,v,85,.006,.12,0xe1c477)
   // The ten terminal bays face the shops across the concourse.
   for(let i=0;i<10;i++){
+    yield
     const u=37.25-8.5*i
     for(const offset of [-2,2])lights(u+offset,hall,-66.25,5.25,true)
     for(const side of [-1,1]){
+      yield
       const z=-66.25+side*2.7
       batch.box(u,hall,z,8.48,2.7,.06,side>0?0x587488:0x806950)
       for(let j=-3;j<=3;j++)batch.box(u+j*1.38,hall,z-side*.06,.07,2.76,.08,steel)
@@ -147,6 +162,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   sign(41,hall,-66.25,east,'↑ Laiturit 1–10','↑ Plattformar 1–10')
   sign(40.9,hall,-66.25,west,'↑ Metro · Piispansilta','↑ Metro · Biskopsbron')
   for(let i=1;i<path.length;i++){
+    yield
     const a=path[i-1],b=path[i]
     const at=(p:typeof a,k:number,h=0):Point=>[p.u+k*p.half,p.y+h,p.v]
     batch.quad(at(a,-1),at(a,1),at(b,1),at(b,-1),0xb9b5ad)
@@ -157,6 +173,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
     if(i<path.length-1)batch.quad(at(a,-1,3.35),at(a,1,3.35),at(b,1,3.35),at(b,-1,3.35),0x6a6b69)
     for(const k of [-1,1]){
+      yield
       wall(at(a,k),at(b,k),i===path.length-1?1:3.35,0x486573)
       if(i===path.length-1){
         // Retaining walls step down with the bank outside the deck.
@@ -180,6 +197,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
   }
   for(const {entrance:{y,label},local,half} of doors){
+    yield
     const at=(d:number,h:number,out=0):Point=>{
       const [x,z]=local(d,out)
       return [x,y+h,z]
@@ -188,6 +206,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     // without extending the opening or covering the outside cladding.
     const limits=label==='B'?[2.15,7.6]:[2.35,2.35]
     for(const side of [-1,1]){
+      yield
       const limit=limits[side<0?0:1]
       const [x,z]=local(side*half)
       const [u,v]=label==='A'?terminal[side<0?4:9]:local(side*limit)
@@ -214,7 +233,9 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     sign(x,y,z,Math.atan2(b-z,x-a),'M   Matinkylä   '+label,'M   Mattby',half*1.95)
   }
   for(const {u,v,low,high} of cars){
+    yield
     for(const side of [-1,1]){
+      yield
       const z=v+side*1.15
       wall([u-1.15,low,z],[u+1.15,low,z],high-low+roof,steel)
       const x=u+side*1.15,y=side<0?low:high
@@ -237,7 +258,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
     }
     for(let i=0;i<count;i++){
       const colour=index===0?new Color(0xffdf78).lerp(new Color(0x9fe5ca),i/count).getHex():stone
-      for(const side of [-1,1])wall(at(i,side),at(i+1,side),roof,colour)
+      for(const side of [-1,1])wall(at(i,side,-.2),at(i+1,side,-.2),roof+.2,colour)
       for(const h of [-.2,roof])batch.quad(at(i,-1,h),at(i,1,h),at(i+1,1,h),at(i+1,-1,h),
         h<0?steel:index===0?0x686f69:0xe6e5e2)
     }
@@ -256,7 +277,7 @@ export function eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof 
   guide(bridge,[63.1,-66.5],B)
   guide(bridge,[59.9,-71.3],B)
   floorGuide(batch,path.map(p=>[p.u,p.y,p.v]),ribs,.013)
-  release.push(batch.finish(group))
+  release.push(yield* batch.finishing(group))
   return {group,update(seconds:number){for(const b of belts)b.update(seconds)},
     dispose(){group.removeFromParent();for(const b of belts)b.dispose();for(const fn of release)fn()}}
 }

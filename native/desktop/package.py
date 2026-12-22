@@ -55,14 +55,12 @@ def runtime(target):
     return path
 
 
-def policy(html):
-    def hashed(body):
-        return "'sha256-" + base64.b64encode(hashlib.sha256(body).digest()).decode() + "'"
-    imports = re.search(rb'<script type="importmap">(.*?)</script>', html, re.S)[1]
+def policy():
+    retry = base64.b64encode(hashlib.sha256(b'location.reload()').digest()).decode()
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
             "connect-src 'self' blob: https://opendata.fmi.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
-            "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self' " +
-            hashed(imports) + "; script-src-attr 'unsafe-hashes' " + hashed(b'location.reload()'))
+            "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self'; "
+            f"script-src-attr 'unsafe-hashes' 'sha256-{retry}'")
 
 
 def stage(site, city, version, app):
@@ -91,7 +89,7 @@ def stage(site, city, version, app):
     for name in ('main.cjs', 'shell.cjs', 'update.cjs', 'icon.png'):
         shutil.copyfile(HERE / name, app / name)
     (app / 'assets.json').write_text(json.dumps(
-        dict(commit=commit, policy=policy(html), files=hashes), indent=1))
+        dict(commit=commit, policy=policy(), files=hashes), indent=1))
     (app / 'package.json').write_text(json.dumps(
         dict(name='ratikka', productName='RATIKKA', version=version, main='main.cjs')))
     print(f'{commit}: {len(hashes)} files, {len(listed)} from city {revision}', flush=True)

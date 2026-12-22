@@ -11,7 +11,7 @@ import {aaltoPortal} from '../aalto/entrances.js'
 import {aaltoApron,endBarrier} from '../aalto/apron.js'
 import {connectorDoors} from '../aalto/connector.js'
 import {liftBank,nativeBank,tietotieLobby} from '../aalto/native-lifts.js'
-import {createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
+import {tietotieReveal,createAaltoPassage,hallDeparture,landingCuts,nativeEnvelope,nativePoint,readerRails} from '../aalto/passage.js'
 import {passage,type PassageLayout} from '../passage/layout.js'
 import {stationInterior,joinStationContact,type StreetPortal} from './street-portal.js'
 import {passage as floorSpan,inPassage,passageCarry,passageFloor,passageEscalators,type Plan} from './passage.js'
@@ -59,9 +59,9 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const banks=plan.flights.map(f=>nativeBank(route,plan,f))
   banks.forEach(o=>group.add(o.group))
   const cars=banks.flatMap(b=>b.cars)
-  const interior=stationInterior(door.point,defer,host=>{
-    const passage=typeof document==='undefined'?undefined:createAaltoPassage(route,plan,quality,true,opening,true)
-    const branch=passage&&south?drawAaltoSouthBranch(route,south):undefined
+  const interior=stationInterior(door.point,defer,function*(host){
+    const passage=typeof document==='undefined'?undefined:yield* createAaltoPassage(route,plan,quality,true,opening,true)
+    const branch=passage&&south?yield* drawAaltoSouthBranch(route,south):undefined
     if(passage)host.add(passage.group)
     if(branch)host.add(branch.group)
     const escalators=passageEscalators(host,banks.map(b=>b.bank),quality)
@@ -76,7 +76,8 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   if(!a){
     barriers.push({...plan.machines[1],halfS:.44,halfOffset:.38})
     for(const door of connectorDoors(route))barriers.push(...door.leaves)
-    const lower=plan.flights[1],{edge,end}=liftBank(plan,lower)
+    const [upper,lower]=plan.flights,{edge,end}=liftBank(plan,lower)
+    barriers.push({s:upper.s+upper.run,offset:liftBank(plan,upper).end+tietotieReveal/2,halfOffset:tietotieReveal/2,halfS:.12})
     barriers.push({s:lower.s-lower.liftLead+tietotieLobby.overlook,offset:(edge+end)/2,halfOffset:(end-edge)/2,halfS:.064})
   }
   const blocked=barriers.map(({s,offset,halfS,halfOffset})=>{
@@ -106,6 +107,7 @@ function component(route:PassageLayout,quality:'light'|'high',defer=false){
   const terrainCut=(x?:number,z?:number,size?:number)=>mainCut(x,z,size)+(banks[0].terrain?.(x,z,size)??'')
   const water=(a?aaltoAWaterCut(route):aaltoBWaterCut(route))+banks.map(b=>b.water?.()??'').join('')+cars.map(c=>'water' in c?c.water():'').join('')
   return {group,residency:interior.residency,contact,fitTile,blocksNativePlatformAt:screen,departureScreens:[hallDeparture(route)],terrainCut,seaCut:()=>water,pavementApron:.75,
+    skylit:a?([x]:Point)=>x>-6760:undefined,
     contains:(p:Point)=>cars.some(c=>c.contains(p))||floor(p,p[0],p[2])!==undefined,
     update(clock:number){interior.update(clock);cars.forEach(c=>c.update())},
     dispose(){group.removeFromParent();banks.forEach(b=>b.dispose());interior.dispose();if(roof)roof();portal?.dispose();group.clear()}}

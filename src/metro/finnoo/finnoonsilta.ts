@@ -139,12 +139,12 @@ export function createFinnoonsilta(group:Group,west:West){
     if(insideFloor(street,u,v)&&clearOfIsland(islands.C,u,v))return C
   }
   // Walking and the lifts need only the plan. The rooms are drawn near the station.
-  function finish(host:Group){
+  function* finishing(host:Group){
     const built:(()=>void)[]=[]
-    finishFinnoonsilta(host,west,plan,built)
+    yield* finishFinnoonsilta(host,west,plan,built)
     return ()=>built.forEach(f=>f())
   }
-  return {plan,lifts,floor,finish,dispose:()=>release.forEach(f=>f())}
+  return {plan,lifts,floor,finishing,dispose:()=>release.forEach(f=>f())}
 }
 
 export function finnooWestPortals(scene:ReturnType<typeof createFinnooWest>,surfaceKey:string):StreetPortal[]{

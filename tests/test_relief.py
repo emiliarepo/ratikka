@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import raised_streets
+from compiler import raised_streets, relief
 from compiler.corridor import Corridor
 from compiler.crossings import carried
 from compiler.geo import Feature, Layer
@@ -322,3 +322,44 @@ def test_buildings_rise_with_their_street_but_not_with_a_filled_lake():
     finally:
         rg.X0, rg.Z0 = keep
     assert [b['base'] for b in tile['buildings']] == [12., 74., 6.]
+
+
+def test_a_facade_ridge_goes_but_steps_and_slopes_beside_a_building_stay():
+    from compiler.relief import footings
+    solid = np.zeros((40, 40), bool)
+    solid[10:30, 10:30] = True
+    hill = np.tile(np.arange(40)*.4, (40, 1))
+    ridge = hill.copy()
+    ridge[10, 10:30] += 3
+    out = footings(ridge, solid)
+    assert (out[10, 10:30] <= hill[10, 10:30]+1.81).all() and (out[10, 10:30] < ridge[10, 10:30]-1.1).all()
+    np.testing.assert_array_equal(footings(hill, solid), hill)
+    cellar = np.where(solid, 2., 6.)
+    np.testing.assert_array_equal(footings(cellar, solid), cellar)
+    np.testing.assert_array_equal(footings(ridge, np.zeros_like(solid)), ridge)
+
+
+def test_a_hall_keeps_ground_level_with_its_door_and_loses_the_bank():
+    h = np.full((80, 80), 4.2)
+    h[40:] += np.linspace(0, .1, 40)[:, None]
+    solid = np.zeros(h.shape, bool)
+    solid[40:, 20:60] = True
+    halls = np.where(solid, 1, 0), [1]
+    level = relief.thresholds(h, [(40, 40)], solid, halls, 0, 0)
+    np.testing.assert_array_equal(level, h)
+    # A hillside inside the walls goes below the floor and leaves no step beside it.
+    bank = h.copy()
+    bank[56:, :] += np.linspace(0, 6, 24)[:, None]
+    out = relief.thresholds(bank, [(40, 40)], solid, halls, 0, 0)
+    assert out[58:78, 25:55].max() < 4.6 and out[62:78, 25:55].max() < 4.2
+    np.testing.assert_array_equal(out[:56], h[:56])
+    np.testing.assert_array_equal(out[:, :18], bank[:, :18])
+
+
+def test_a_door_point_caught_on_a_roof_or_hillside_does_not_lift_the_hall():
+    h = np.full((80, 80), 4.)
+    solid = np.zeros(h.shape, bool)
+    solid[40:, 20:60] = True
+    h[40:] = 7
+    out = relief.thresholds(h, [(40, 40)], solid, (np.where(solid, 1, 0), [1]), 0, 0)
+    assert out[50:78, 25:55].max() < 4

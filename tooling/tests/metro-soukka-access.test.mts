@@ -1,3 +1,4 @@
+import {complete} from '../web/view/works.js'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -36,8 +37,8 @@ for(const hz of [15,60])test('Soukka M to A, B and C and back at '+hz+' Hz',()=>
   const {plan:{west,east,long,run,M,V,A,B,C},walk:{contact}}=room
   const scene=new Group(),frame=stationFrame(station)
   const solid=new Batch(frame.world),tiles=new Batch(frame.world),dots=new Batch(frame.world)
-  alaHall('soukka',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
-    0xcccccc,room.openings)
+  complete(alaHall('soukka',{frame,solid,tiles,dots,high,boards:signs(station,[station]),block(){},bench(){}},
+    0xcccccc,room.openings))
   const releases=[solid,tiles,dots].map(b=>b.finish(scene))
   scene.add(room.group)
   room.update(0)

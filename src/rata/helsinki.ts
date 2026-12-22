@@ -1,10 +1,11 @@
 import type {Group} from 'three'
 import {xyz,type Batch} from '../view/mesh.js'
 import {platformBoard} from './platform-boards.js'
+import {glowing} from './station-batch.js'
 
 export function helsinki(root:Group,m:Batch){
   const yard={x:-200,y:4.1,z:-100,tx:-Math.sin(.052),tz:-Math.cos(.052)}
-  const iron=0x345765,copper=0xb88c55,light=0xffedcc
+  const iron=0x345765,copper=0xb88c55,light=glowing
   // Hang the local departure and exit boards on the existing traction masts.
   for(const [x,row,track,line,via,exit,street] of [
     [.46,350,'1','I  Lentoasema','Tikkurila','Bergbominkuja','Bergbomsgränden'],

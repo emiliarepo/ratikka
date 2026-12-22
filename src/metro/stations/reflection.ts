@@ -1,4 +1,6 @@
-import {AmbientLight,Color,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,Plane,
+import {BEGIN,works,type Steps} from '../../view/works.js'
+import {waiting} from '../../view/prime.js'
+import {AmbientLight,Color,Group,LinearMipmapLinearFilter,Matrix4,Mesh,MeshBasicMaterial,Plane,
   PerspectiveCamera,Quaternion,Scene,Vector3,WebGLRenderTarget,type Object3D,type Texture,type WebGLRenderer} from 'three'
 import {drawReflection,reflectFloor} from '../../rainlight/reflection.js'
 import {stationFrame,type Station} from './frame.js'
@@ -62,10 +64,44 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
   })
   const position=new Vector3(),rotation=new Quaternion()
   let last:typeof floors[number]|undefined,age=0
-  function update(display:WebGLRenderer,quality:number,actors:()=>Object3D[]){
+  // The room without its lights needs shaders of its own. Compile them on the way there.
+  const ready=new Set<typeof floors[number]>()
+  let job:ReturnType<typeof works.add>|undefined
+  function* compile(display:WebGLRenderer,floor:typeof floors[number],actors:()=>Object3D[]):Steps{
+    const shapes:Mesh[]=[],one=new Group()
+    for(const root of [floor.room,...actors()])root.traverse(o=>{if(o instanceof Mesh)shapes.push(o)})
+    one.traverseVisible=()=>{}
+    const programs=()=>display.info.programs??[],old=new Set(programs())
+    for(let i=0;i<shapes.length;i+=8){
+      const next=shapes.slice(i,i+8),saved=display.clippingPlanes,was=display.getRenderTarget()
+      one.traverse=visit=>next.forEach(visit)
+      pass.children.push(ambient)
+      try{
+        display.clippingPlanes=planes
+        display.setRenderTarget(target)
+        display.compile(one,eye,pass)
+      }finally{
+        pass.children.length=0
+        display.setRenderTarget(was)
+        display.clippingPlanes=saved
+      }
+      yield
+      while(programs().filter(waiting).length>5)yield 'wait'
+    }
+    while(programs().some(waiting))yield 'wait'
+    for(const p of [...programs()])if(!old.has(p)){p.getUniforms();yield}
+    ready.add(floor)
+    job=undefined
+  }
+  /** `now` when nobody sees this frame, or none came before it. */
+  function update(display:WebGLRenderer,quality:number,actors:()=>Object3D[],now=false){
     const {x,y,z}=camera.position
+    if(quality>0&&!now&&!job){
+      const next=floors.find(f=>!ready.has(f)&&Math.abs(y-f.y)<20&&Math.hypot(x-f.x,z-f.z)<BEGIN)
+      if(next)job=works.add(()=>compile(display,next,actors),works.secondsTo(BEGIN))
+    }
     const here=quality>0&&floors.find(f=>f.room.visible&&y>f.y+.05&&y-f.y<6&&Math.hypot(x-f.x,z-f.z)<f.radius)
-    if(!here){last=undefined;gloss.value=0;return}
+    if(!here||!now&&!ready.has(here)){last=undefined;gloss.value=0;return}
     const high=quality>1
     gloss.value=1-Math.max(0,y-here.y-3)/3
     if(here===last&&++age<(high?3:5)&&position.distanceToSquared(camera.position)<.49&&Math.abs(rotation.dot(camera.quaternion))>.997)return
@@ -89,5 +125,8 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
       image.value=target.texture
     }
   }
-  return {update,dispose:()=>target.dispose()}
+  return {update,dispose(){
+    if(job)works.cancel(job)
+    target.dispose()
+  }}
 }

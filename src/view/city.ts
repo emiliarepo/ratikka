@@ -42,10 +42,11 @@ import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
-import {createTerminus} from '../landmarks/terminus.js'
+import {centralTrains,createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
+import type {Hold} from './hold.js'
 import {createBanks} from '../talvi/banks.js'
 import {createRoofs} from '../talvi/roofs.js'
 import {cityReplacements} from '../landmarks/replacements.js'
@@ -63,7 +64,7 @@ import {createBlades} from '../flora/blades.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from './weather.js'
-import type {Pose} from '../core/route.js'
+import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -71,7 +72,7 @@ type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0
 type Meta=GroundMeta & Parameters<typeof terrainKit>[0]
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
-  routes?:Record<string,unknown>
+  routes?:Record<string,RouteData>
   crossings:CityCrossing[]
   bridges:Parameters<typeof createBridges>[0]
   piers?:unknown
@@ -126,7 +127,7 @@ function freezeStatic(obj:T.Object3D|null|undefined){
   obj.updateMatrixWorld(true)
   obj.traverse(o=>{o.matrixAutoUpdate=false})
 }
-const pause=()=>new Promise<void>(resolve=>setTimeout(resolve,0))
+const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 
 // Each generation takes a snapshot of the desired tile set. Old worker replies
 // are retained only if their key is still wanted after fast travel.
@@ -195,11 +196,15 @@ export class CityView {
   stepCount:number
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
+  hold?:Pick<Hold,'ready'>
+  /** Told of every new ground material before its shader is asked for, because a later change compiles it again. */
+  finishGround?:(material:T.Material)=>void
+  private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
-  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,weather:Sky,quality:Quality=1,mobile=false,
+  constructor(scene:T.Scene,meta:Meta,paths:Paths,horizon:Horizon,private readonly weather:Sky,quality:Quality=1,mobile=false,
     metro?:{directions:readonly Direction[];stations:readonly Station[]},
-    stationCut?:(x?:number,z?:number,size?:number)=>string,stationShells:readonly string[]=[],
+    stationCut?:(x?:number,z?:number,size?:number,fitted?:boolean)=>string,stationShells:readonly string[]=[],
     private readonly fitStreetTile?:(tile:Tile)=>Promise<Tile>,openUniversityA=false,openUniversityF=false,railwayHall=false,kalaStreetA=false,kalaNorthLift=false,kamppiD=false,
     nearTerrainFragment?:(x:number,z:number,size:number)=>string,kalaSouthLift=false,private readonly itisBallast=false,kulosaariNative=false,
     private readonly scopedTileBytes?:(key:string)=>ArrayBuffer|undefined,connectApprovedHelmakuja=false,extendedRedi=false,
@@ -271,7 +276,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,!!paths.routes?.['I-0']&&!!paths.routes['P-0'])
+    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,centralTrains(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
@@ -367,16 +372,16 @@ export class CityView {
     const hertsiFragment=this.east?.hertsiTerrainFragment,itisFragment=this.itisBallast&&!!atlas
     const railCut=this.rata?.terrainCut
     this.terrain=terrainKit(meta,horizon,weather,approach||stationCut||railCut?
-      (x,z,size)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):prior,
+      (x,z,size,tile)=>(prior?.(x,z,size)??'')+(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size,!!tile&&!!railCut)??'')+(railCut?.(x,z,size,tile)??''):prior,
       regionalTrunk?(x,z,size)=>(approach?.cut(x,z,size)??'')+(stationCut?.(x,z,size)??'')+(railCut?.(x,z,size)??''):
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),hertsiFragment||itisFragment||kuloIsland?
         (x,z,size)=>(nearTerrainFragment?.(x,z,size)??'')+(hertsiFragment?.(x,z,size)??'')+
           (itisFragment?itisBallastTerrainFragment(x,z,size):'')+(kuloIsland?.fragment(x,z,size)??''):nearTerrainFragment,
-      ()=>this.mobile?0:this.ultra?3:this.quality)
+      ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
-    this.banks=createBanks(this.terrain.shared,paths.routes??{})
+    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
     this.eaves=createRoofs(this.terrain.shared)
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
@@ -452,6 +457,8 @@ export class CityView {
     })
     return {group:Object.assign(group,{userData:{dispose}}),dispose,get current(){return current}}
   }
+  /** A loading screen is up. */
+  private preparing=false
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
@@ -490,6 +497,8 @@ export class CityView {
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
     this.terrain.cull(x,z,coarse)
+    // Distant ground is made before it comes into reach. Prepare its shader too.
+    this.hold?.ready(this.terrain.distant.children)
   }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
@@ -509,6 +518,9 @@ export class CityView {
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
         }
+        // Loading may take most of a frame. Play leaves the frame to the city.
+        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.mobile?1.5:2,
+          ()=>pause(this.preparing?0:16))
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)
@@ -520,7 +532,20 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
+  /** The distant view of a new tile stays until the tile itself can be drawn. */
+  private settle(){
+    for(const [key,parts] of this.unready){
+      const row=this.active.get(key)
+      if(row&&this.hold&&!this.hold.ready(parts))continue
+      if(row){
+        this.terrain.mark(row.tile,true)
+        this.horizon.hide(key)
+      }
+      this.unready.delete(key)
+    }
+  }
   evict(key:string,row:Active){
+    this.unready.delete(key)
     for(const obj of [row.ainoa,row.house,row.field,row.props,...row.trees])remove(obj)
     this.terrain.mark(row.tile,false)
     this.ground.tiles.delete(key)
@@ -531,6 +556,7 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
+    if(!retained)this.finishGround?.(field.material)
     let ainoa=row?.ainoa
     let hidden=this.suppressed
     if(!row&&this.tapiolaRoom&&tile.buildings.some(b=>squareShells.has(b.id)||ainoaPodiumIds.has(b.id)||ainoaTowers.has(b.id))){
@@ -563,6 +589,12 @@ export class CityView {
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
     }
+    const pits=this.rata?.pitFloor(tile)
+    if(pits){
+      const release=field.userData.dispose
+      field.add(pits)
+      field.userData.dispose=(keep?:boolean)=>{pits.geometry.dispose();release(keep)}
+    }
     this.layers.terrain.add(field)
     freezeStatic(field)
     for(const obj of trees){
@@ -570,10 +602,12 @@ export class CityView {
     }
     this.active.set(tile.key,{tile,level,field,trees,house,props,ainoa})
     this.ground.tiles.set(tile.key,tile)
-    if(!row)this.terrain.mark(tile,true)
+    const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
+    if(!row)this.unready.set(tile.key,parts)
+    else this.hold?.ready(parts)
+    this.settle()
     this.loaded.delete(tile.key)
     this.changed++
-    this.horizon.hide(tile.key)
     this.budget.tiles++
   }
   grow(tile:Tile,level:Quality){
@@ -636,20 +670,28 @@ export class CityView {
     this.university.prepare(p)
     const important=[...this.desired.values()].filter(r=>all||r.distance<255)
     const generation=this.generation
-    for(;;){
+    this.preparing=true
+    try{for(;;){
       if(this.generation!==generation)return
       this.process(14)
       const complete=important.filter(v=>this.active.has(v.key)||this.failed.has(v.key)).length
       progress(complete/Math.max(1,important.length))
       if(complete===important.length)break
       await pause()
-    }
+    }}finally{this.preparing=false}
+    await this.rata?.prepareTracks(p,pause)
+    if(this.generation!==generation)return
     await this.horizon.ready(patience)
     if(this.generation!==generation)return
     // Pre-warm nearby horizon cells during load so initial gameplay frames stay smooth.
     this.horizon.pump(18,this.mobile?12:24)
     this.horizon.flush(this.mobile)
     if(this.failed.size)throw Error('Missing city tiles '+[...this.failed].join(', '))
+  }
+  /** Metres of ground above a point, or none where the ground has not loaded. */
+  cover({x,y,z}:T.Vector3){
+    const tile=this.active.get(cellKey(x,z))?.tile
+    return tile?localSurface(tile,x,z).y-y:-Infinity
   }
   /** Whether the eye is under the ground. Unknown ground counts, so nothing goes missing. */
   buried({x,y,z}:T.Vector3){
@@ -661,6 +703,7 @@ export class CityView {
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
+    if(this.unready.size)this.settle()
     let selected=false
     if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
@@ -671,6 +714,7 @@ export class CityView {
     // on the same frame at the 34 m streaming boundary.
     if(selected)this.busy=true
     else if(!skipProcess)this.process()
+    this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     this.tapiolaRoom?.updateStreet(p,ctx.time,this.ground.tiles)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
     this.flora.update(ctx)

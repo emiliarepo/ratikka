@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {orientedLift} from '../web/metro/access/lift-car.js'
+import {eastMeshProbe} from '../web/metro/east-access/mesh-probe.js'
 import {journeyCommand} from '../web/ui/journey-command.js'
 import type {Point} from '../web/metro/stations/frame.js'
 
@@ -31,6 +32,20 @@ test('A lift only prompts for a key that works now',t=>{
   assert.equal(cue([0,10,0]),undefined,'moving')
   assert.equal(run([0,10,0],9)[1],0)
   assert.equal(cue([0,0,0])?.label,'Ride lift')
+})
+
+test('A glazed shaft shows a pit that is no place to stand',t=>{
+  const car=orientedLift({cx:0,cz:0,width:1,depth:1.1,door:.69,levels:[10,0],upperSide:1,travel:6,
+    glazed:true,name:'Test',cab:'Car',destinations:['A','B']},[0,0],[1,0])
+  t.after(()=>car.dispose())
+  assert.equal(car.state().y,10)
+  const probe=eastMeshProbe(car.group)
+  for(const x of [-.5,0,.5])for(const z of [-.5,0,.5]){
+    assert.equal(car.contact.floor([x,0,z],x,z),undefined)
+    assert.equal(probe.renderedFloor([x,0,z],x,z),undefined,'floor in the empty shaft')
+    const pit=probe.renderedFloor([x,-1.1,z],x,z)
+    assert.ok(pit!==undefined&&pit<-1,'the shaft has a bottom')
+  }
 })
 
 for(const hz of [15,60])test('One ride reaches any of three floors at '+hz+' Hz',t=>{

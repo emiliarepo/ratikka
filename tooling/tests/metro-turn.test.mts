@@ -7,7 +7,7 @@ import {MetroClient} from '../web/metro/client.js'
 import {Controls} from '../web/ui/controls.js'
 import {Dispatch} from '../web/metro/dispatch.js'
 import {shift,week} from '../web/metro/service.js'
-import {createM300} from '../web/metro/m300/index.js'
+import {createMetroTrain} from '../web/metro/m300/index.js'
 import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
 
 test('A held M2 occupies one path through both switches, even after Continue', {skip:!geometryDir},()=>{
@@ -115,17 +115,15 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
         assert.ok(steps>330)
         assert(j.takeOver())
         input.draw()
-        assert.match(touch.innerHTML,/id="joystick"/)
+        assert(j.settling)
         assert.equal(j.direction,0)
-        assert.equal(j.save(),null)
       }
     }else if(j.direction===0&&!j.changingEnds&&!changed){
       changed=true
       assert.match(touch.innerHTML,/data-hold="power"/)
       assert.match(touch.innerHTML,/data-hold="brake"/)
-      assert.equal(saved.length,2)
-      assert.deepEqual(saved[1],j.save())
-      assert.equal(saved[1]?.direction,0)
+      assert.equal(saved.length,1)
+      assert.equal(j.save()?.direction,0)
       resume()
     }
     const q=pose()
@@ -151,7 +149,7 @@ test('Drive the actual M2 to Tapiola, wait in the pocket, reverse cabs and retur
 
 test('The two cabs share one stationary train with three open gangways',{skip:!geometryDir},()=>{
   const {service}=geometry([]),pocket=service.tapiola!,duty=pocket.duties[0]
-  const train=withStationCanvas(()=>createM300({detail:'near'}))
+  const train=withStationCanvas(()=>createMetroTrain({detail:'near'}))
   function face(direction:0|1){
     const frame=pocket.frame(duty,duty.times[2]-10,0,direction)
     train.update(frame.path,frame.s,0)
@@ -179,7 +177,6 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
   const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
   const {times}=pocket.duties[0],ray=new Raycaster()
   try{
-    bore.group.updateMatrixWorld(true)
     for(const [t,marks] of [
       [times[0],[107,149,179,197,214,258,335,395,442,484]],
       [times[3],[-42,0,45,103,170,195,225,249,262,349]],
@@ -188,6 +185,7 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
       for(const s of marks){
         const p=path.pose(s)
         bore.update(p)
+        bore.group.updateMatrixWorld(true)
         const meshes=bore.group.children.filter(g=>g.visible)
         for(const offset of [-1.6,0,1.6]){
           const at=new Vector3(p.x-offset*p.tz,p.y+.32,p.z+offset*p.tx)
@@ -203,6 +201,33 @@ test('Tapiola switch clearances include both edges of an M300 on approach, turna
           assert.equal(ray.intersectObjects(meshes).length,0,'obstacle at '+where)
         }
       }
+    }
+  }finally{bore.dispose()}
+})
+
+test('Trains through the Tapiola pocket roll on drawn rails with nothing across them',{skip:!geometryDir},()=>{
+  const {data,service}=geometry([]),pocket=service.tapiola!
+  const bore=createBores(data.directions,data.stations,'light',data.tapiolaPocket)
+  const {times}=pocket.duties[0],ray=new Raycaster(),down=new Vector3(0,-1,0)
+  ray.far=.7
+  try{
+    for(const [t,from,to] of [[times[0],110,430],[times[3],50,430]] as const){
+      const path=pocket.frame(pocket.duties[0],t,0).path!
+      let gaps=0
+      for(let s=from;s<to;s+=1.37){
+        const p=path.pose(s)
+        bore.update(p)
+        bore.group.updateMatrixWorld(true)
+        const meshes=bore.group.children.filter(g=>g.visible)
+        for(const r of [-.762,.762]){
+          ray.set(new Vector3(p.x-r*p.tz,p.y+.35,p.z+r*p.tx),down)
+          const height=.35-(ray.intersectObjects(meshes)[0]?.distance??1)
+          assert(height<.02,`something lies ${height.toFixed(2)} m above the rail at ${s.toFixed(0)} m, side ${r}`)
+          // A flangeway interrupts the rail, and so does an open blade, because blades do not move.
+          if(height<-.02)gaps++
+        }
+      }
+      assert(gaps<=5,`${gaps} places without a rail`)
     }
   }finally{bore.dispose()}
 })

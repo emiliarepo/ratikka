@@ -5,7 +5,7 @@ import {join,dirname} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {hydrate} from '../web/core/spatial.js'
 import {hakaniemiNorthAnchors as anchors,hakaniemiNorthBank as banks,hakaniemiNorthFlightFit as profile,
-  hakaniemiNorthHall as hall,hakaniemiNorthCrossHall as cross,hakaniemiNorthLifts as lifts,
+  hakaniemiNorthHall as hall,hakaniemiNorthCrossHall as cross,
   hakaniemiNorthHallLevel as y,hakaniemiNorthLowerFit as lower,fitHakaniemiNorthShell} from '../web/metro/east/hakaniemi-north-fit.js'
 
 const between=(n:number,lo:number,hi:number)=>n>=lo&&n<=hi
@@ -25,9 +25,8 @@ test('separate true north doors descend to one hall rather than a second copy',(
     assert.equal(shortFoot[1],y)
     assert.ok(contains(hall,shortFoot[0],shortFoot[2]-.3),id+' comb reaches the same hall')
   }
-  for(const lift of lifts)assert.ok(contains(hall,lift.x,lift.z),lift.id)
-  assert.deepEqual(lifts.map(l=>l.travel),['street-hall','hall-platform','hall-platform'])
-  assert.equal(lifts[0].to,lifts[1].from,'separate lift transfers share the hall floor, not the shaft')
+  // The three mapped lifts.
+  for(const [x,z] of [[220.134,-1278.938],[222.543,-1279.037],[224.368,-1279.102]])assert.ok(contains(hall,x,z),String(x))
 })
 test('continuous north bank fits real mapped axis, lower cross-hall and packed platform',()=>{
   const third=banks[2],p=profile(third)

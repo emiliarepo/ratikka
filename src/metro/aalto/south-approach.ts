@@ -1,6 +1,6 @@
 import {type StreetThreshold} from '../access/street-portal.js'
 import {bend,type XZ} from '../keilaniemi/geometry.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 import type {Point} from '../stations/frame.js'
 import {AALTO,AALTO_CAMPUS} from './layout.js'
 

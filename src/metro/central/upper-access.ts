@@ -20,9 +20,6 @@ export const centralStreetThreshold={
   outward:[-Math.sin(.064),-Math.cos(.064)] as const,
   halfWidth:1.6,
 }
-// Concrete offset east of the upper escalators, matching the operator's
-// December 2025 bottom-up photo. Its treads, not a ramp, support the walker.
-export const centralUpperTreadOffset=2.7
 export const centralUpperWorld=([s,y,d]:Point):Point=>
   [centralUpperFoot[0]+s*tx+d*nx,centralUpperFoot[1]+y,centralUpperFoot[2]+s*tz+d*nz]
 export function centralUpperLocal([x,y,z]:Point):Point{
@@ -87,7 +84,6 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
   group.add(belt.group)
   const slab=(a:number,b:number,l:number,r:number,y:number,color=floorColor)=>
     g.quad([a,y,l],[b,y,l],[b,y,r],[a,y,r],color)
-  slab(-1.6,.01,-1.85,3.54,0)
   slab(centralUpperRun-.008,thresholdS+1.22,-3.84,4.19,rise)
   // The stone side stair and its silver handrail belong to the same mesh
   // as both combs, and meet the top and bottom floor without invisible gaps.

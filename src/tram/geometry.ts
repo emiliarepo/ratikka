@@ -1,4 +1,5 @@
-import { panelGeometry } from '../view/panels.js';
+import { panelSteps } from '../view/panels.js';
+import { complete, type Work } from '../view/works.js';
 import * as THREE from 'three';
 import type { AtlasRegion, Materials } from './finishes.js';
 
@@ -125,10 +126,15 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     }
   }
   function finish() {
+    complete(finishing());
+  }
+  /** The same meshes, made in steps. */
+  function* finishing(): Work {
     for (const [type, b] of buffers) {
+      yield;
       const material = finishes[type];
       if (!material) throw Error('Missing tram finish ' + type);
-      let g = type === 'paint' ? panelGeometry({ ...b, surface }, panels, material) : undefined;
+      let g = type === 'paint' ? yield* panelSteps({ ...b, surface }, panels, material) : undefined;
       if (!g) {
         g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3));
@@ -137,6 +143,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
         if (b.uv.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
         g.setIndex(b.i);
       }
+      yield;
       g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, material);
       mesh.name = type;
@@ -152,6 +159,7 @@ export function batch(parent: THREE.Group, finishes: Partial<Record<Finish, THRE
     strip,
     grid,
     finish,
+    finishing,
     surface(id: Surface) {
       finishId = id;
     },

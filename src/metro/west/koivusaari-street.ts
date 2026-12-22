@@ -828,6 +828,8 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       body.quad(p(0,4.24),p(1,4.24),[u,floor+4.24,v],[limit(inner),floor+4.24,inner],iron)
     }
     body.quad([limit(well),floor,well],[lower,floor,well],[lower,floor,edge],[limit(edge),floor,edge],0xd1cfcc)
+    // The panelled wall stands clear of the edge. Carry the floor under it.
+    slab(body,apronEnd,lower,edge,edge+.13,floor,0xd1cfcc)
     porcelain.quad([limit(liftWall),floor,liftWall],[liftToe,floor,liftWall],[liftToe,floor,well],[limit(well),floor,well],0xe8e5e3)
   }else{
     slab(body,bottom-.014,liftToe+.009,liftWall,well,floor,0xd1cfcc)
@@ -925,8 +927,9 @@ export function createKoivusaariStreet(quality:'light'|'high',station?:Station){
       if(j===((i%2)+1)||i%3===0&&j!==1&&j!==2)box((a+b)/2,h-.014,(w+z)/2,.67,.021,.042,0xfffef9)
     }
   }
+  box(liftMid,floor,liftWall+.061,aisle,.107,.184,0x585656)
+  box(liftMid,floor,well-.095,aisle,.107,.116,0x585656)
   for(const d of [well-.095,liftWall+.095]){
-    box(liftMid,floor,d,aisle,.107,.116,0x585656)
     box(liftMid,floor+high-.065,d,aisle,.055,.05,0xfffbe9)
   }
   for(const offset of [-.029,.029])box(liftMid,floor+.003,middle+offset,aisle,.004,.013,0x597362)

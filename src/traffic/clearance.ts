@@ -2,7 +2,7 @@ import {Route,type Section} from '../core/route.js'
 import {bodySections} from '../core/duties.js'
 import {isWork,type Stock,type WorkStock} from '../core/stock.js'
 import {workSections,workSpecs} from '../tyovaunut/spec.js'
-import {lengths as sm5} from '../lahijuna/interior.js'
+import {trains} from '../core/train-type.js'
 import {lengths as x54} from '../interior/layout.js'
 import {x34Sections,x34Spec} from '../x34/spec.js'
 import {valmetSections,valmetSpec} from '../valmet/spec.js'
@@ -19,7 +19,11 @@ const x54Spec={lengths:x54,width:2.7}
 export function trainBody(route:Route,s:number,stock:Stock|WorkStock,flip?:boolean):TrainBody{
   if(isWork(stock))return {parts:workSections(route,s,stock,flip),spec:workSpecs[stock]}
   switch(stock){
-    case 'sm5':return {parts:bodySections(route,s,sm5,flip),spec:{lengths:sm5,width:3.2}}
+    case 'sm5':
+    case 'sm7':{
+      const {lengths}=trains[stock]
+      return {parts:bodySections(route,s,lengths,flip),spec:{lengths,width:3.2}}
+    }
     case 'x34':return {parts:x34Sections(route,s),spec:x34Spec}
     case 'valmet':return {parts:valmetSections(route,s),spec:valmetSpec}
     case 'sparakoff':return {parts:sparakoffSections(route,s),spec:sparakoffSpec}

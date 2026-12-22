@@ -68,8 +68,8 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
-  function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null){
-    const small=w<540,routeInk=colours.route(line)
+  function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null,routeInk=colours.route(line)){
+    const small=w<540
     const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
     const printedNodes:StopNode[]=[]
     for(const n of ordered){
@@ -227,5 +227,6 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     }
     c.restore()
   }
-  return {reserve,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  const taken=(u:number,v:number)=>boxes.some(([l,t,r,b])=>u>l-3&&u<r+3&&v>t-3&&v<b+3)
+  return {reserve,taken,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

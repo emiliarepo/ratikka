@@ -1,5 +1,6 @@
 import {plazaTile} from './plaza.js'
 import type {Tile} from '../../core/spatial.js'
+import {plainCuts,type Cut} from '../../rata/ground-cuts.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {footprint} from '../access/footprint.js'
 import {add,dist,dot,inPassage,normal,passage,passageFloor,point,sample,section,sub,unit,type Plan} from '../access/passage.js'
@@ -73,14 +74,20 @@ function volumes(){
   return strips
 }
 const strips=volumes()
-const terrain=strips.map(({vertices,y:[low,high]})=>footprint([vertices],low,high))
+/** The openings in the ground, as rectangles around the strips. */
+export const groundCuts:readonly Cut[]=strips.map(({vertices,y:[above,below]})=>{
+  const [[x,z],[u,v]]=vertices,length=Math.hypot(u-x,v-z),tx=(u-x)/length,tz=(v-z)/length
+  const along=vertices.map(p=>(p[0]-x)*tx+(p[1]-z)*tz),across=vertices.map(p=>(p[1]-z)*tx-(p[0]-x)*tz)
+  return {p:{x,y:0,z,tx,tz},s:[Math.min(...along),Math.max(...along)],r:[Math.min(...across),Math.max(...across)],above,below}
+})
 export const seaCut=footprint(strips.filter(s=>s.y[0]<0).map(s=>s.vertices),-.1,.5).water
-export const nearTerrainFragment=(x:number,z:number,size:number)=>terrain.map(t=>t.terrain(x,z,size)).join('')
+// Distant ground has no openings.
+export const terrainCut=(x?:number,z?:number,size=0)=>x===undefined?'':plainCuts(groundCuts,x,z,size)
 
 const shells:readonly [string,string,number,string,string?][]=[
   ['-41_-3','bw1012764543',10,'1404bca95764a9ecc443ecb86eddcb720e0c83c3ab840796e593c7fd3405beec'],
   ['-42_-3','bw1012764546',13,'2756f1aed624ff4b8f4e41689ec8c8d040d0126c53f8b008d6e1e828860ce203'],
-  ['-42_-3','bw1234020175',10,'f13d0a54dab7faed3ac9c0aa4ffb13f3d18784a409650287a7f34876c8348a28'],
+  ['-42_-3','bw1234020175',10,'f13d0a54dab7faed3ac9c0aa4ffb13f3d18784a409650287a7f34876c8348a28','6217ca8fe505f1c146bbfac25d6124df57f0fd03b7439f59499d2332faa2bcdf'],
   ['-42_-3','bw713901958',23,'0d629ab12744cff5411fbf31b64b701c9c08c0bbff8f2192692f325c89a921de','124b1eb5e6c012f7a4f8b767d3e9ab378d7049ad0b82ab7f79f68b6762a77f7d'],
   ['-42_-3','bw713901961',22,'9cf6c50e22b9f40a456526a792d1a4a2e15138a8ec3affeee25061ab49b6587e'],
   ['-42_-3','bw713931445',10,'babde42b5e94241f85652d4d6a681c30de6796b79b8e44a857d5518602623271'],
