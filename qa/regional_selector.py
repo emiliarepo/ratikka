@@ -82,12 +82,12 @@ def check(stage, web, rooms=False, legacy=False, ring=False, missing=None):
             assert not errors, errors
             return
         page.goto(url, wait_until='commit')
-        page.click('#menu [data-do=ride]')
+        page.click('#menu [data-do=trip]')
         page.wait_for_selector('.line-tile[data-line=M1]')
         for key in ('12', 'I', 'P', 'M1', 'M2'):
             assert page.locator(f'.line-tile[data-line="{key}"]').count() == 1, key
         page.click('.line-tile[data-line=M1]')
-        page.click('#screen [data-main]')
+        page.click('#screen [data-mode=ride]')
         for attempt in range(2):
             if attempt:
                 page.reload(wait_until='commit')

@@ -167,7 +167,7 @@ The bake after version 2.3.0 takes these together. `python compiler/sources/exte
 | OpenStreetMap strip | `coast/osm/west-strip.osm` | The pinned extract ends at x −20047 |
 | HSY land cover, fetched again | `hri/landcover/` | The present files start at x −19200. Run `python compiler/sources/hri/fetch.py` with `--bbox 25475496 6668008 25509864 6692776`. |
 
-The new columns and the strip raise the cell count, so `names` in `scripts/city_release_v3.py`, the bounds in `scripts/stage_regional.py` and the horizon need the new numbers. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
+The new columns and the strip raise the cell count. `scripts/stage_region.py` and the client accept a city that has every published tile and more. Use the joined extract in `extent/osm/` as the PBF for `ring_city` and `regional_rail`. Hashes are in the [source inventory](sources.md#coast-line-snapshots).
 
 ### The profile
 
@@ -199,7 +199,7 @@ The bake also has the houses over platform stairs as solid blocks. `stairwells` 
 
 ### Trying the trains
 
-`python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. The bake doesn't run it yet.
+`python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. `scripts/stage_region.py --hsl` runs it.
 
 Both lines were driven through all stops both ways at 15 and 60 Hz steps. The train stopped within 0.4 m of every mark, and no track is steeper than 1.3%. At every stop a player could wait, board, get off and walk along the platform, with the floor within 0.07 m of the doors. One door of an E train at Pasila opens past the end of platform 8.
 
@@ -275,7 +275,7 @@ U and L go on to Kirkkonummi, Y to Siuntio and H to Hanko. Each has one stop pat
 
 ### Long-distance trains
 
-`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The released city doesn't have them yet. The next bake can use the option.
+`python -m compiler.coast ... --long-distance TRAINS` adds InterCity, Pendolino, Pendolino Plus and night trains. [TRAINS](sources.md#long-distance-trains) is a week of real trains with their tracks and vehicles. The released city doesn't have them yet. `scripts/stage_region.py` takes the same option.
 
 - **Way.** `compiler/long_distance.py` looks for the shortest way through the switches from Helsinki over the real platform tracks at Pasila, and at Tikkurila or Leppävaara. Keys are the direction and those two tracks: `N32-0` goes north over Pasila 3 and Tikkurila 2, `W` goes west, and `M` goes north over the car loading tracks.
 - **Place on the route.** Trains are 99 to 355 m long. `far` routes count from a point 54 m from the end at the buffers, so every train stops at the same mark and stays in place when it turns. `ahead` and `behind` in `src/vehicles/long-distance/spec.ts` give the length on each side.

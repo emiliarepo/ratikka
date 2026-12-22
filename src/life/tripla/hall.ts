@@ -1,5 +1,5 @@
 import type {StreetPerson} from '../people/index.js'
-import {ringBerths} from '../../stations/rail/berths.js'
+import {openBerths} from '../../stations/rail/berths.js'
 import {curve,towards,yieldTo,type Curve,type Spot} from '../central-passengers/paths.js'
 import {seed} from '../people/kit.js'
 
@@ -57,7 +57,7 @@ const PLACES_TO_STAY:Place[]=[
 ]
 /** People who pass through the hall of Pasila between the street and the trains. */
 export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefined){
-  const berths=ringBerths(paths).filter(b=>b.name==='Pasila')
+  const berths=openBerths(paths).filter(b=>b.name==='Pasila')
   const open=new Set<string>(),coming:number[]=Array(STAIRS.length).fill(0)
   const people:Person[]=[],line:Person[]=[]
   // Two who have met come and go together.
@@ -224,9 +224,9 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     last=clock
     const step_=Math.min(dt,1)>0?dt:0,serves=hour>=6&&hour<=22,rate=THROUGH*level*(eye.y<28?BELOW:eye.v< -64?INSIDE:1)
     // A train of the timetable opens its doors, and people come up its stairs.
-    for(const {track,keys,stop} of berths){
-      const here=trains.some(t=>t.key!==undefined&&keys.includes(t.key)&&Math.abs((t.s??NaN)-stop)<6&&(t.doors??0)>.6)
-      const id=keys[0]+stop
+    for(const {track,key,marks,stop} of berths){
+      const here=trains.some(t=>t.key!==undefined&&Object.hasOwn(marks,t.key)&&Math.abs((t.s??NaN)-marks[t.key])<6&&(t.doors??0)>.6)
+      const id=key+stop
       if(!here)open.delete(id)
       else if(!open.has(id)){open.add(id);coming[stairOf(Number(track))]+=ARRIVING*level}
     }

@@ -13,7 +13,7 @@ const stop=(station:string,minutes:number,track='1',more={})=>['ARRIVAL','DEPART
 /** A whole loop from Helsinki through the airport and back, passing Pasila twice. */
 const loop=(line:string,start:number,more={},pasila={})=>({trainNumber:8892,trainType:'HL',commuterLineID:line,cancelled:false,...more,
   timeTableRows:[...stop('HKI',start).slice(1),...stop('PSL',start+5,'2',pasila),...stop('LEN',start+30),...stop('PSL',start+55,'10'),...stop('HKI',start+60).slice(0,1)]})
-const berth=(end:string,line='I'):Berth=>({key:line+'-0',keys:[line+'-0'],index:1,line,name:'Pasila',sv:'Böle',track:'9',stop:0,side:1,
+const berth=(end:string,line='I'):Berth=>({key:line+'-0',marks:{[line+'-0']:0},index:1,line,name:'Pasila',sv:'Böle',track:'9',stop:0,side:1,
   calls:[{key:line+'-0',index:1,line,to:[end,end]}],at:()=>({x:0,y:0,z:0,tx:1,tz:0})})
 const stored:Departures=({calls:[{line,to}],track},at)=>[{line,to,track,scheduled:at,expected:at,cancelled:false}]
 const answer=(value:unknown,status=200)=>()=>Promise.resolve(new Response(JSON.stringify(value),{status}))

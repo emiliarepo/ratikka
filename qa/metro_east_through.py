@@ -33,7 +33,7 @@ def check(browser, url, branch, mode):
     page.wait_for_function('window.ratikka?.subway')
     assert page.evaluate('ratikka.stage.metro.easternBranch') == 'both'
     line = 'M1' if branch == 'vuosaari' else 'M2'
-    page.click(f'#menu [data-do={mode}]')
+    page.click('#menu [data-do=trip]')
     choose(page, line+'-1', 0)
     assert page.inner_text('[data-sub=from] b') == ('Vuosaari' if line == 'M1' else 'Mellunmäki')
     choose(page, line+'-0', 'Siilitie')
@@ -216,7 +216,7 @@ def audit(browser, url, output, candidate):
       return {doors:doors.length,controls,cells}
     }""", sorted(cells)))
     assert not cells - requested, cells - requested
-    page.click('#menu [data-do=ride]')
+    page.click('#menu [data-do=trip]')
     choose(page, 'M1-0', 'Siilitie')
     go(page, 'ride')
     page.wait_for_function('ratikka.playing&&ratikka.metro?.journey.mode==="ride"')

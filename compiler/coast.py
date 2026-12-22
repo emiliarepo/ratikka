@@ -2,8 +2,8 @@
 
     python -m compiler.coast CITY OUTPUT HSL_ZIP PBF [--long-distance TRAINS]
 
-OUTPUT gets new paths, network, timetable and service files. The bake does not
-run this yet: the trains need a place among the I and P trains first.
+OUTPUT gets new paths, network, timetable and service files. scripts/stage_region.py
+runs this after the railway steps.
 """
 import argparse
 from datetime import date
