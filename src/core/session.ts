@@ -261,6 +261,8 @@ export class Session{
   walker:Pedestrian|null
   declare rider?:Rider|null
   declare lastBellTime?:number
+  /** Free metres ahead of the driver's tram, when something stands on the track. */
+  declare obstacle?:(s:number,direction:number)=>number
   traffic:SessionTraffic[]
   controlled:string|null
   displaced:string|null
@@ -445,6 +447,12 @@ export class Session{
     // held pose for the player, road occupancy and the first simulation step.
     if(mode==='ride')this.train=this.sample()
     this.advanceRoads(0)
+  }
+  private driverRoom():RoadRoom|undefined{
+    const {obstacle}=this,room=this.roads?.room
+    if(!obstacle)return room
+    return Object.assign((car:Car,dir=1)=>Math.min(room?.(car,dir)??Infinity,obstacle(car.s,dir)),
+      {claim:room?.claim,yielding:room?.yielding,onStall:room?.onStall})
   }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     if(!this.roads)return
@@ -777,7 +785,7 @@ export class Session{
         this.clock+=step
         if(this.mode==='drive'){
           if(!(this.train instanceof Cab))throw Error('Missing cab')
-          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.roads?.room,this.stock)
+          this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock)
           this.shift.sample(step,this.train,this.route)
         }else{
           this.stride(step,input)

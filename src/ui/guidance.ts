@@ -45,6 +45,7 @@ export function surfaceTrip(g:Session):Trip{
   if(drive){
     if('emergency' in t&&t.emergency)warning='Emergency brake'
     else if('slip' in t&&t.slip>.35)warning='Wheel slip'
+    else if('sand' in t&&t.sand>0)warning='Sanding'
     else if(over)warning='Slow to '+readout.limit+' km/h'
     else if(!rest&&at>=0&&speed<2.1)warning='Stop here'
     else if(!rest&&speed>1&&distance<speed*speed/2.34+speed*1.35+6)warning='Brake for stop'

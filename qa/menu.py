@@ -64,7 +64,7 @@ def check(browser, engine, url):
         page.evaluate('ratikka.open("pause")')
         shot(str(w)+'-pause')
         assert find('.options').evaluate('e=>e.scrollWidth<=e.clientWidth')
-        assert find('.options kbd').count()==(0 if w<900 else 5)
+        assert find('.options kbd').count()==(0 if w<900 else 6)
         find('.options [data-do=ride]').tap()
         assert find('#station').input_value()=='2'
         assert find('#time').input_value()==page.evaluate('new Date(ratikka.game.clock*1000).toISOString().slice(11,16)')
