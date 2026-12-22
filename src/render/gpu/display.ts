@@ -1,8 +1,9 @@
 import {LampLighting,Lamplight} from './lamplight.js'
-import {Color,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
+import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
+import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
@@ -38,7 +39,7 @@ const straight=uniform(0,'float').setGroup(renderGroup).onRenderUpdate(({rendere
 class SignMaterial extends MeshBasicNodeMaterial {
   override setupOutput(builder:NodeBuilder,output:Node<'vec4'>){
     const lit=super.setupOutput(builder,output) as Node<'vec4'>
-    return this.toneMapped?lit:vec4(select(straight.greaterThan(.5),beforeToneMapping(lit.rgb),lit.rgb),lit.a)
+    return this.toneMapped?lit:vec4(select(straight.greaterThan(.5),(builder.renderer.toneMapping===CustomToneMapping?beforeFilm:beforeToneMapping)(lit.rgb),lit.rgb),lit.a)
   }
 }
 

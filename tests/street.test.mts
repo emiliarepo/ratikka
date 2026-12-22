@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
+import {MeshLambertNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
 import {streetScene,Neighbours} from '../web/scene/street.js'
 
@@ -13,8 +14,9 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return
       const {geometry,material}=mesh
-      assert.ok(material instanceof MeshLambertMaterial)
-      sha.update(JSON.stringify([mesh.name,mesh.castShadow,material.type,material.vertexColors]))
+      // Street materials that take lamplight are made of nodes, and just as plain otherwise.
+      assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshLambertNodeMaterial)
+      sha.update(JSON.stringify([mesh.name,mesh.castShadow,'MeshLambertMaterial',material.vertexColors]))
       for(const attr of [...Object.values(geometry.attributes),geometry.index]){
         assert.ok(attr instanceof BufferAttribute)
         const {array}=attr

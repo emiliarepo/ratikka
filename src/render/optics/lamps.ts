@@ -196,6 +196,27 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
 const lampPicture=(display:Pick<Display,'api'|'hasFeature'>)=>passPicture(
   matchMedia('(pointer:coarse)').matches&&(display.api!=='WebGPU'||display.hasFeature('rg11b10ufloat-renderable'))?{format:T.RGBFormat,type:T.UnsignedInt101111Type}:{})
 
+type Pool=(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number)=>void
+/** For lamps drawn as round pools: puts that of a beam where it meets the road. */
+export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>
+  ahead===undefined?give(x,y,z,reach,watt,r,g,b):give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+/** Every lamp that is lit around the eye, with its power now. */
+export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
+  const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
+  if(glow<=.002)return
+  // What moves comes first, as a square of the ground has room for only so many.
+  for(const lamp of ctx.dynamicLamps??[])visit(...lamp)
+  for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
+  if(city.layers.landmarks.visible)for(const item of city.square)
+    if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
+  if(city.layers.objects.visible&&ctx.night>.005)for(const row of city.active.values()){
+    const lamps=row.props?.userData.lamps
+    if(!lamps||shownOnly&&row.props?.visible===false)continue
+    if(Math.abs(eye.x-row.tile.x-96)>180||Math.abs(eye.z-row.tile.z-96)>180)continue
+    for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range,watt*ctx.night,r,g,b)
+  }
+}
+
 const COUNT=160,POOL=1024,REST=20_000
 export function localLights(display:Display,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
@@ -229,11 +250,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   // View position, reach, colour and power of each lamp in sight, then its distance squared.
   const pool=new Float32Array(POOL*9),order:number[]=[]
   let found=0
-  function send(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,ahead?:number){
-    // It has no room for windows.
-    if(found===POOL||ahead!==undefined&&ahead>4)return
-    // This pass knows only round pools. Put that of a beam where it meets the road.
-    if(ahead!==undefined)return send(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
+  function send(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number){
+    if(found===POOL)return
     v.set(x,y,z).applyMatrix4(camera.matrixWorldInverse)
     const lengthSq=v.lengthSq()
     if(v.z>reach||lengthSq>sight**2)return
@@ -261,24 +279,6 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       count++
     }
   }
-  type Give=(...lamp:Lamp)=>void
-  /** Every lamp that is lit now, with the power it has at this hour. */
-  function each(ctx:LightTime,give:Give){
-    const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
-    if(glow<=.002||!city)return
-    // What moves comes first, as a square of the ground has room for only so many.
-    for(const lamp of ctx.dynamicLamps??[])give(...lamp)
-    for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])give(x,y,z,range,ctx.night*power,r,g,b)
-    if(city.layers.landmarks.visible)for(const item of city.square)
-      if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)give(x,y,z,range,glow*power,r,g,b)
-    if(city.layers.objects.visible&&ctx.night>.005)for(const row of city.active.values()){
-      const lamps=row.props?.userData.lamps
-      if(!lamps||shared.high.value>0&&row.props?.visible===false)continue
-      if((Math.abs(camera.position.x-row.tile.x-96)>180) ||
-         (Math.abs(camera.position.z-row.tile.z-96)>180))continue
-      for(const [x,y,z,range,watt,r,g,b] of lamps)give(x,y,z,range,watt*ctx.night,r,g,b)
-    }
-  }
   /** How freely the eye sees a lamp past the houses, from 0 to 1. */
   function open(x:number,y:number,z:number){
     const eye=camera.position,far=Math.hypot(x-eye.x,z-eye.z),steps=Math.floor((far-3)/3)
@@ -299,7 +299,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   /** Hand the lamps to the materials, before the city is drawn. */
   function light(ctx:LightTime&CinemaFrame){
     const {lamps}=display
-    if(!lamps)return
+    if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
     lamps.wet.value=ctx.weather==='rain'?1:0
     underLamps.wet.value=lamps.wet.value*ctx.night
@@ -307,12 +307,12 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.begin(camera.position)
     last=undefined
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
-    each(ctx,(u,y,w,reach,watt,r,g,b,ahead)=>{
+    eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),120,180)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w),ahead)
     })
-    if(city?.layers.buildings.visible&&ctx.night>.005){
+    if(city.layers.buildings.visible&&ctx.night>.005){
       const closed=closedShops(ctx.hour)
       for(const {house} of city.active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of house?.userData.shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
@@ -329,7 +329,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    each(ctx,send)
+    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,pooled(send))
     choose()
     shared.spill.value=count?1:0
     if(!count)return
