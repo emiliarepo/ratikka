@@ -46,8 +46,11 @@ export function branchClearance(directions:readonly MetroDirection[],branch:'mel
     async fitTile(tile:Tile){
       if(!tile.buildings.some(b=>openings.has(b.id)))return tile
       const buildings=tile.buildings.map(b=>{
-        const volumes=openings.get(b.id)
-        return volumes?subtractShellVolumes(b,[],tile.x+96,tile.z+96,volumes):b
+        // Where the street covers the line, the building stands clear above it.
+        let foot=Infinity
+        for(let i=1;i<b.tri.length;i+=3)foot=Math.min(foot,b.tri[i]*.01)
+        const volumes=openings.get(b.id)?.filter(v=>v.y[1]>foot)
+        return volumes?.length?subtractShellVolumes(b,[],tile.x+96,tile.z+96,volumes):b
       })
       return {...tile,buildings}
     },

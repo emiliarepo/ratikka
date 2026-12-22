@@ -89,7 +89,8 @@ export async function verifyMetroCompanion(files:MetroReleaseFiles,bytes:ArrayBu
 export type RegionalTerrain=NonNullable<Awaited<ReturnType<typeof cityFiles>>['regional']>
 export const regionalManifest='6b5df094c907f405d2bf5bf4c29225c9fbc599d4e13f5ab346c726d5a14ac780'
 // Exact inventories that passed the regional release checks. Keep the live one while a successor is staged.
-export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29']
+export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29',
+  'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73']
 const supplements=['matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 const archive=['release.json','city.json','metro.rc','metro-world.rc',...guards].map(name=>'trunk/'+name)
 

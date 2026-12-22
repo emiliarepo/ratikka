@@ -150,6 +150,12 @@ def style(f):
     return 'apartment'
 
 
+def footing(samples):
+    """Ground level of an extruded building. Corners over water do not count."""
+    valid=samples[samples>.31]
+    return float(np.percentile(valid if len(valid) else samples,25))
+
+
 class Buildings:
     register = Register()
 
@@ -213,8 +219,7 @@ class Buildings:
         else:
             coords=sh.get_coordinates(g)
             samples=self.city.land.height(coords)
-            valid=samples[samples>.31]
-            base=float(np.percentile(valid if len(valid) else samples,25))
+            base=footing(samples)
             top=base+f.get('extrusion_height', f.get('high'))
             low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
             mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
