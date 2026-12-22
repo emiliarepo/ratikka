@@ -310,7 +310,7 @@ export class Neighbours{
         this.people.push({id:playerId,x:p.x,y:y+(game.aside?.stumble.hop??0)*.16,z:p.z,...pose,pose:'walk',speed:game.pace,fined:game.fined,d:0,...(game.aside?.stumble.lean?{bow:game.aside.stumble.lean*.75}:{})})
     }
     this.vaihto?.update({dt:elapsed,clock,hour:clock/3600%24,share:[.45,.75,1][this.detail],camera:eye,trams:corridors,
-      walker:game.walking?game.walker:null,people:this.people,cars:this.cars})
+      walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail]})
     for(const a of extra.cars)this.cars.push({...a,d:0})
