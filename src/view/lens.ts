@@ -175,6 +175,9 @@ export class Lens{
       const views=glances.map((lead):View=>[lead,this.clearance.reach(from,behind(lead,aside))])
       // Kerbs come up in steps and a tram can arrive, so the arm eases in for them.
       views.push([1e-3,Math.min(this.open(from,behind(0,aside),p.y),this.clearance.reach(from,behind(0,aside),bodies))])
+      // A tram that comes past from behind is seen a moment before it is there.
+      const soon=this.trams(g,p,.4)
+      if(soon.length)views.push([1e-3,this.clearance.reach(from,behind(0,aside),soon)])
       const arm=this.boom.step(long,views,2.5,dt,cut)
       eye.position.copy(from).lerp(behind(0,aside),arm/long)
       eye.rotation.x-=.113
@@ -188,7 +191,9 @@ export class Lens{
       eye.position.x+=gait.side*Math.cos(p.bearing)
       eye.position.y+=gait.y
       eye.position.z+=gait.side*Math.sin(p.bearing)
-      eye.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
+      const {lean}=opts.reduced||!g.aside?{lean:0}:g.aside.stumble
+      eye.position.y-=.09*lean
+      eye.rotation.set(p.pitch+gait.pitch-.13*lean,-p.bearing,gait.roll+.05*lean,'YXZ')
     }
     this.frame(opts.fov+(third?gait.fov*.65:this.wheel*19+gait.fov),0,0,third?.35:.14)
   }
@@ -272,9 +277,10 @@ export class Lens{
       cam.position.y+=pulse
     }
   }
-  private trams(g:Session,p:Position):Box[]{
+  /** Trams near the walker, where they are now or a moment later. */
+  private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
-    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],t,p,6))
+    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
       if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
     return list
   }

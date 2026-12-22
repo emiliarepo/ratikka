@@ -4,7 +4,7 @@ import * as T from 'three'
 import {createHold} from '../web/view/hold.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const drawn:string[]=[],uploaded:T.Texture[]=[],programs:{done:boolean;isReady():boolean;getUniforms():void}[]=[]
   const versions=new Map<object,{__version?:number}>()
@@ -20,7 +20,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false){
       root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderBufferDirect(view,root,o.geometry as T.BufferGeometry,o.material as T.Material,o)})
     },
   }
-  const hold=createHold(display as unknown as T.WebGLRenderer,scene,camera,never,()=>clock)
+  const hold=createHold(display as unknown as T.WebGLRenderer,scene,camera,never,waits,()=>clock)
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -156,4 +156,35 @@ test('shaders around the eye are prepared before they are seen, without their pi
   assert.equal(s.programs.length,0,'looked around in a quiet frame')
   s.frame()
   assert.deepEqual([s.programs.length,s.uploaded.length,s.hold.busy],[1,0,false])
+})
+
+test('what waits for its shader is never left out, and is compiled ahead when out of view',()=>{
+  const s=setup(()=>false,o=>o.name!=='ground')
+  s.hold.begin(0)
+  s.mesh('street');s.mesh('ground')
+  assert.deepEqual(s.frame(),['street'])
+  s.programs[0].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['street','ground'])
+  const outside=new T.Group()
+  outside.add(s.mesh('corner'))
+  outside.traverseVisible=()=>{}
+  s.scene.add(outside)
+  s.camera.position.x=50
+  s.camera.updateMatrixWorld()
+  for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
+  assert.equal(s.programs.length,2)
+})
+
+test('a shader that was deleted while it compiled is not asked about again',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.frame()
+  s.mesh('tile').geometry.computeBoundingSphere()
+  s.frame()
+  const [gone]=s.programs.splice(0)
+  gone.isReady=gone.getUniforms=()=>assert.fail('the shader is deleted')
+  s.frame()
+  s.frame()
+  assert.equal(s.hold.busy,false)
 })

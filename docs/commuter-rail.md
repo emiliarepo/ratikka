@@ -56,6 +56,14 @@ Changing one of these moves something else.
 | Municipal buildings | `b739969` is replaced. Keep `b740047` and `b880513` | Platform 19 stops at x −147, in front of them |
 | Extra sign post | (0.46, −270) in the station frame | The only support the signs add |
 
+### Switches and crossings
+
+The client makes them all from the track lines in the city, in `src/rata/turnouts.ts`. New railways get them without extra data. The compiler may cut a branch up to 1.15 m short of a running line, and the client continues it to where the two would meet.
+
+- A branch leaves on a 300 m curve, as in the Finnish [1:9 turnout](https://aineistot.vayla.fi/api/file/ava/Julkaisut/Liikennevirasto/lo_2012-22_rato_4_web.pdf), with at most 16.7 m on each side of the mapped point.
+- A track that a timetable train uses keeps its mapped shape, so trains stay on the rails. Other branches bend towards it.
+- Blades, crossings, check rails and sleepers follow from how far the two tracks stand apart. The blades are always set for the main track and do not move.
+
 Railheads are fitted through terrain samples and interpolated under bridges and roofs. All railway heights are estimates.
 
 ## On phones
@@ -69,14 +77,14 @@ On a phone that starts at Light quality, the Central platforms, wires and trains
 | I and P through a staged regional city | `python -m qa.regional_selector STAGED_CITY --ring`, or the `regional` suite in [city checks](city-checks.md) |
 | Ring geometry and service | `.venv/bin/python qa/ring_rail.py` |
 | Compiler | `.venv/bin/python -m pytest -q tests/test_ring_rail.py tests/test_rata.py tests/test_yard.py` |
-| Client | `node --test tests/{raide,rata,yard,matkustajat}.test.mjs` |
+| Client | `node --test tests/{raide,rata,turnouts,yard,matkustajat}.test.mjs` |
 | Central views | `.venv/bin/python qa/stage.py platforms platform7 western hall` |
 | Building and dropping the station on a phone | `.venv/bin/python qa/kiikari.py` |
 
 ## Known gaps
 
 - Teollisuuskatu and the passage south of Pasila lack their own lower street. Wing walls end abruptly and some overhead wires are missing.
-- Slab thickness, pier positions, switch blades and mast positions are approximate.
+- Slab thickness, pier positions and mast positions are approximate.
 - Travellers on the Central platforms do not board trains. They turn back at the doors, can sidestep suddenly and disappear beyond 96 m.
 - The two tram signals that guard the crossing at Pasila are advisory. The city register marks that junction as under construction.
 - Depot walls have no collision of their own except where halls are open.
