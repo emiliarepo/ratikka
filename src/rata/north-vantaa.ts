@@ -6,6 +6,7 @@ import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
+import {glowing} from './station-batch.js'
 
 type Entrance=LinePose & {exit:string,street:number,run:number}
 type Station={ids:string[],name:string,sv:string,entries:Entrance[],shells:string[]}
@@ -82,7 +83,7 @@ export function northVantaa(ids:Set<string>,m:Batch,root:Group){
       }
     }
   }
-  const steel=0x46525b,light=0xfff6d8
+  const steel=0x46525b,light=glowing
   const glass=new Batch()
   let clock=0
   for(const station of stations){

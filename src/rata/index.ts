@@ -20,9 +20,12 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
-import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type MagnificationTextureFilter,type BufferGeometry,type MeshLambertMaterial,type Sphere} from 'three'
+import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,type Group,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,type Canopy} from './canopy.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../view/mesh.js'
+import {StationBatch} from './station-batch.js'
+import {roomLight} from './hall-light.js'
+import type {Lamp} from '../optics/lamps.js'
 import {eyeAt,tunnelSight} from '../core/tunnel-sight.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {finish,fitCuts,levelFaces,plainCuts,reaches,type Cut,type Fit,type HeightTile,type Work} from './ground-cuts.js'
@@ -344,8 +347,8 @@ type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|
   access:Access[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
-function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new Batch(),structures=[station]
+function buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
+  const root=group('Rautatieasema'),station=new StationBatch(),structures:Batch[]=[station],lamps:Lamp[]=[]
   const central=data.central?centralPassage(root,station):null
   if(central)helsinki(root,station)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
@@ -411,18 +414,34 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
   for(const batch of structures){
     batch.add(root,mat,'Sillat ja laiturit')
     batch.clear()
+    if(!(batch instanceof StationBatch))continue
+    batch.glow.add(root,lit,'Valaisimet')
+    batch.glow.clear()
+    lamps.push(...batch.lamps)
   }
+  // Metres from the platforms up to the ground above an underground hall.
+  const depth=data.airport?20:data.kivisto?7.3:0,ceiling=depth+(data.islands[0]?.points[0][1]??0)
+  const indoor=depth?roomLight(paint(),ceiling):undefined,own=new Set<Material>()
+  if(indoor)root.traverse(o=>{
+    if(!(o instanceof Mesh))return
+    if(o.material===mat)o.material=indoor
+    else if(o.material instanceof MeshLambertMaterial&&!own.has(o.material)){
+      own.add(o.material)
+      roomLight(o.material,ceiling)
+    }
+  })
   let known:Float32Array|undefined
   function* faces(portals:readonly Cut[]):Work<Float32Array>{
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
-  return {root,surface,cuts,faces,keepPlant:car.keepPlant,
+  return {root,surface,cuts,faces,lamps,keepPlant:car.keepPlant,
     update:mouths?.update,
     dispose(){
       root.removeFromParent()
       vantaa.dispose()
       mouths?.dispose()
       car.dispose()
+      indoor?.dispose()
       root.userData.dispose()
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
@@ -436,6 +455,8 @@ function buildStation(data:StationData,mat:MeshLambertMaterial,sky?:Sky){
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }
 
+// Lamps farther off than this are never drawn.
+const LIT=150
 type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:ReturnType<typeof buildStation>}
 
 function stationSites(data:RataData,central:boolean){
@@ -566,6 +587,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)
+  // Light fittings glow brighter as it gets dark. The lamps beside them light the floor.
+  const lit=new MeshBasicMaterial({vertexColors:true})
+  let lamps:readonly Lamp[]=[]
   const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
   for(const batch of structures)batch.clear()
@@ -591,11 +615,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const [oldest]=pending
     if(pending.size>=2)releaseStation(oldest)
     pending.add(site)
-    return site.live=buildStation(site.data,mat,sky)
+    return site.live=buildStation(site.data,mat,lit,sky)
   }
   function show(site:Site){
     if(site.live&&!pending.delete(site))return
-    site.live??=buildStation(site.data,mat,sky)
+    site.live??=buildStation(site.data,mat,lit,sky)
     root.add(site.live.root)
   }
   function distance(s:Site,x:number,z:number,size=0){
@@ -675,6 +699,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
       }
     }
+    lamps=sites.flatMap(site=>site.live&&distance(site,eye.x,eye.z)<LIT?site.live.lamps:[])
+    if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
     updateEquipment(eye.x,eye.z)
     for(const section of sections){
       const d=Math.hypot(section.x-eye.x,section.z-eye.z)-section.radius
@@ -733,8 +759,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     fill.map?.dispose()
     fill.dispose()
     mat.dispose()
+    lit.dispose()
   }
-  return {group:root,update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,get lamps(){return lamps},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length?terrainCut:undefined,pitFloor,fitGround,prepareGround,
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant

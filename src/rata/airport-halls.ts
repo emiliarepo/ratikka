@@ -4,8 +4,9 @@ import {cutStreetShell} from '../metro/access/shell-opening.js'
 import {xyz,type Batch,type Point} from '../view/mesh.js'
 import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
+import {glowing} from './station-batch.js'
 
-const steel=0x455158,white=0xe7e6dd,light=0xfffaeb
+const steel=0x455158,white=0xe7e6dd,light=glowing
 export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,street:Point[]){
   const avi=name==='Aviabulevardi'||name==='Tikkurilantie'
   const p=run(end(upper),end(upper,0,1))

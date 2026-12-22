@@ -13,6 +13,7 @@ export interface LightCity {
   layers:{landmarks:Visible,objects:Visible}
   square:readonly {group:Visible,lamps?:readonly Lamp[]}[]
   active:ReadonlyMap<string,LightTile>
+  rata?:{lamps:readonly Lamp[]}|null
 }
 interface Inputs {
   image:T.IUniform<T.Texture>
@@ -282,6 +283,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     limit=shared.film.value>0?COUNT:80
     const glow=Math.max(ctx.night,wet*.94)
     if(glow>.002&&city){
+      for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])send(x,y,z,range,ctx.night*power,r,g,b)
       if(city.layers.landmarks.visible)for(const item of city.square)
         if(item.group.visible&&item.lamps)for(const light of item.lamps){
           const [x,y,z,range,power,r,g,b]=light
