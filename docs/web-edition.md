@@ -2,11 +2,11 @@
 
 ## Deploy the game
 
-GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `ratikka` Pages project whenever a commit lands on `main`. The function serves `/city/*` from the `ratikka-city` R2 bucket, so a code deploy does not include or re-upload the city bundle.
+GitHub Actions deploys the client, audio and Cloudflare Pages Function to the `ratikka` Pages project when a [version is released](../.agents/skills/release/SKILL.md). Merges to `main` only update the [beta](https://beta.ratikka.pages.dev), which has its own saves and settings. To deploy a version again, or to go back to an earlier one, run the workflow by hand on its tag: `gh workflow run deploy-cloudflare.yml --ref v2.3.0`. That works from 2.3.0 on. The function serves `/city/*` from the `ratikka-city` R2 bucket, so a code deploy does not include or re-upload the city bundle.
 
-A Pages release is a **pair**: the checked-out app commit and the content digest in `deploy/city.sha256`. The client and data page take the same pin from their own packaged HTML, never from a mutable “current” manifest. Earlier commits without a pin and native/offline builds continue to use `/city/*`. All startup, map, download and streaming requests for a pinned build stay under `/city/r/<digest>/`. Unknown revisions and missing objects do not fall back to legacy files.
+A Pages release is a **pair**: the tagged app commit and the content digest in `deploy/city.sha256`. The client and data page take the same pin from their own packaged HTML, never from a mutable “current” manifest. Earlier commits without a pin and native/offline builds continue to use `/city/*`. All startup, map, download and streaming requests for a pinned build stay under `/city/r/<digest>/`. Unknown revisions and missing objects do not fall back to legacy files.
 
-Client-only merges leave both files in `deploy/` unchanged and deploy automatically. Both HTML pages identify the deployed Git commit in `ratikka-app` and its source tree in `ratikka-metro-source`. The source digest excludes the two release pins to avoid a circular dependency.
+Client-only versions leave both files in `deploy/` unchanged. Both HTML pages identify the deployed Git commit in `ratikka-app` and its source tree in `ratikka-metro-source`. The source digest excludes the two release pins to avoid a circular dependency.
 
 The city has separate provenance. `ratikka-city` identifies the inventory. `ratikka-city-producer` identifies the source tree that produced the Metro companion. The browser and Pages preflight check that producer against the companion’s `core.appSourceSha256`. The current city came from commit `aeeddbe650c8fedeebba86375db040012278d9c4`. Its source digest matches the companion in geometry20. Earlier releases without a producer pin require the packaged tree itself to match.
 
@@ -100,13 +100,13 @@ For a new V2 city, use the reviewed producer checkout. Run `python3 scripts/sync
 
 1. Commit both pins together. Write the lowercase inventory digest to `deploy/city.sha256`. Write `<inventory digest> <producer digest>` on one line in `deploy/metro-release.sha256`. Use one space. Get the producer digest with `python3 -c 'from scripts.package_site import metro_source_digest; print(metro_source_digest("HEAD"))'`. Keep generated files out of Git. Packaging reads only committed pins.
 2. Run the exact client packaging and production-route preflight below from that commit. They do not publish. CI repeats these checks before invoking Wrangler. A missing completion marker, wrong digest, missing western tile, eight-stop metro, mixed service week or missing HRI layer blocks the deploy.
-3. Merge only the reviewed pair. CI checks the exact HTML app and city IDs, client loaders, OG card, pinned bundles and legacy tile access after deployment. Independently smoke-test cold and already-open clients, Drive/Ride in both directions and a late tile load on the canonical domain.
-4. To roll back, restore the previous Pages deployment or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Keep both data revisions and the original `city/*` keys indefinitely for existing tabs. Do not roll back by changing R2 contents.
+3. Merge only the reviewed pair, then release a version. Players get the new city with that version. CI checks the exact HTML app and city IDs, client loaders, OG card, pinned bundles and legacy tile access after deployment. Independently smoke-test cold and already-open clients, Drive/Ride in both directions and a late tile load on the canonical domain.
+4. To roll back, deploy the previous version tag or revert the **entire paired release**, then verify both HTML revision IDs and the old game. Keep both data revisions and the original `city/*` keys indefinitely for existing tabs. Do not roll back by changing R2 contents.
 
 ```sh
 python3 scripts/package_site.py --no-city --out .local/cloudflare
 python3 scripts/city_release.py https://ratikka.emiliarepo.dev
-# Only after that commit reaches production:
+# Only after that version reaches production, from its tag:
 python3 scripts/city_release.py https://ratikka.emiliarepo.dev --live
 ```
 
@@ -118,4 +118,4 @@ The credits page offers the installed city files as a TAR archive. The browser v
 
 ## Release history
 
-The web edition deploys on every merge to `main`. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Keep work in progress in the [roadmap](roadmap.md).
+The web edition, the notes and the desktop apps all come from the same version tag. Versions are tagged releases with notes and [desktop downloads](desktop.md). Player-visible pull requests add a note under [changes](../changes/README.md), and the [release skill](../.agents/skills/release/SKILL.md) turns those notes into a version. Keep work in progress in the [roadmap](roadmap.md).
