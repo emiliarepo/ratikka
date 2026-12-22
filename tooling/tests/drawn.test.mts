@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {canvasOf,drawnPicture} from '../web/view/drawn.js'
+import {canvasOf,drawnPicture,paintAhead} from '../web/view/drawn.js'
 import {heldBy} from '../web/view/held.js'
 
 function page(run:()=>Promise<void>){
@@ -33,4 +33,17 @@ test('weighing the scene does not paint',page(async()=>{
   assert.equal(heldBy(scene).picture,0)
   assert.equal(painted,0)
   await Promise.resolve()
+}))
+
+test('painting ahead keeps the picture for one upload',page(async()=>{
+  let painted=0
+  const map=drawnPicture(1024,512,()=>{painted++}),canvas=canvasOf(map.source)!
+  assert.equal(paintAhead(map.source),true)
+  await Promise.resolve()
+  assert.deepEqual([canvas.width,painted],[1024,1])
+  assert.equal(paintAhead(map.source),false,'already painted')
+  assert.equal((map.image as HTMLCanvasElement).width,1024)
+  await Promise.resolve()
+  assert.deepEqual([canvas.width,painted],[0,1])
+  assert.equal(paintAhead(new T.Texture().source),false)
 }))

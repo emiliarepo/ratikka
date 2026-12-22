@@ -47,6 +47,7 @@ import {WorkCars} from '../core/workcars.js'
 import {createYard} from '../tyovaunut/index.js'
 import {createRainlight} from '../rainlight/index.js'
 import {createSurroundings} from '../surroundings/index.js'
+import {createHold} from './hold.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../core/files.js'
@@ -643,6 +644,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     fleet.setRoute(game.key,game.number,game.stock)
     return game.pose
   }
+  // A gap in a tram or in a station floor would be worse than a wait.
+  const hold=createHold(display,scene,camera,o=>{
+    for(let p:T.Object3D|null=o;p;p=p.parent)if(p===fleet.group||p===metroNetwork?.root)return true
+    return false
+  })
+  city.hold=hold
   const warm=createWarmup(display,scene,camera,city,settings,rainlight,()=>pointer.matches)
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
@@ -652,6 +659,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     await Promise.all([city.prepare(point),prepareSurfaceFleet()])
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
+    hold.end()
     signals.reset()
     calls.reset()
     winter.reset()
@@ -690,6 +698,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastShadowChanged=-1
     note('first picture')
     frame(0,{})
+    if(gameMode!=='menu'&&pointer.matches)hold.begin()
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
   }
@@ -702,6 +711,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     works.season=settings.season
     sound.resetSpeech()
     game.start(options)
+    if(pointer.matches)hold.begin()
     lens.free=null
     lens.reset()
     fleet.setRoute(game.key,game.number,game.stock)
@@ -972,7 +982,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
-  return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
+  return {act,hold,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     metroNetwork,streetAccess,centralStreet,kulosaariNative,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }

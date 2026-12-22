@@ -4,6 +4,15 @@ const painted=new WeakMap<object,HTMLCanvasElement>()
 /** The canvas behind a drawn picture as it is now, without painting it. */
 export const canvasOf=(source:object)=>painted.get(source)
 
+const early=new WeakMap<object,()=>void>()
+/** Paint now a drawn picture that is about to be uploaded, so that the painting
+ * and the upload can fall in different frames. Says whether it had to paint. */
+export function paintAhead(source:object){
+  const paint=early.get(source)
+  paint?.()
+  return !!paint
+}
+
 /** A picture drawn by the page. It is painted when somebody reads it, which is
  * normally the upload to the graphics chip, and forgotten straight after. A
  * canvas that stays would keep the same picture several times over: in the
@@ -30,14 +39,18 @@ export function drawnPicture(w:number,h:number,draw:(c:CanvasRenderingContext2D,
   }
   canvas.width=canvas.height=0
   painted.set(map.source,canvas)
+  const ahead=()=>{paint();early.delete(map.source)}
+  early.set(map.source,ahead)
+  let emptying=false
   Object.defineProperty(map.source,'data',{configurable:true,enumerable:true,get(){
-    if(whole)return canvas
-    paint()
+    if(!whole)paint()
     // The upload copies the picture before the current task ends.
-    queueMicrotask(()=>{
-      whole=false
+    if(!emptying)queueMicrotask(()=>{
+      whole=emptying=false
       canvas.width=canvas.height=0
+      early.set(map.source,ahead)
     })
+    emptying=true
     return canvas
   }})
   return map
