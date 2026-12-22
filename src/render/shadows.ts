@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {ShadowNode,type NodeBuilder,type NodeFrame} from 'three/webgpu'
+import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
+import {lightShadowMatrix,normalWorldGeometry,positionWorld,reference,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -58,6 +59,7 @@ declare module 'three/webgpu' {
     setupRenderTarget(shadow:T.LightShadow,builder:NodeBuilder):{shadowMap:T.RenderTarget;depthTexture:T.DepthTexture}
     updateShadow(frame:NodeFrame):void
     renderShadow(frame:NodeFrame):void
+    setupShadowCoord(builder:NodeBuilder,place:Node):Node
   }
 }
 
@@ -82,6 +84,13 @@ class LayeredShadow extends ShadowNode {
     const made=super.setupRenderTarget(shadow,builder)
     made.shadowMap.texture.format=T.RedFormat
     return made
+  }
+  /** Three moves the lookup along the normal of the pixel, which bends with a
+   * pattern and turns around on the back of a sheet. Shadows then flicker on moving
+   * walls. This is the normal of the surface itself. */
+  override setupShadowCoord(builder:NodeBuilder){
+    const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
+    return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(positionWorld.add(off),1)))
   }
   /** Three asks once for every lit material of a pass. */
   override updateBefore(frame:Drawing){
