@@ -42,6 +42,10 @@ export interface Run extends BoundRun<Trip> {
   uid: string
   /** The real train does not run today. */
   absent?: boolean
+  /** It runs at other times than the stored timetable, which keeps trains apart at switches. */
+  live?: boolean
+  /** The first and the last stop, when the real train runs only a part of its way today. */
+  part?: readonly [from: number,to: number]
 }
 export interface Sample {
   s: number
@@ -399,7 +403,8 @@ export class Timetable {
   /** Call this after changing the times of a run. */
   changed(run: Run){
     this.activeWindows.delete(this.runs[run.key][run.day])
-    this.routes[run.key].stops.forEach((_,index)=>this.boards.delete(run.key+'/'+index))
+    const line=lineKey(this.routes,run.key)+'/'
+    for(const id of this.boards.keys())if(id.startsWith(line))this.boards.delete(id)
   }
 
   at(time: number): ActiveRun[]{
@@ -441,7 +446,7 @@ export class Timetable {
       let added=0
       for(const run of days[mod(d,7)]){
         const departure=run.depart[index]+offset
-        if(run.absent||departure<time-1)continue
+        if(run.absent||departure<time-1||run.part&&(index<run.part[0]||index>=run.part[1]))continue
         out.push({key:run.key,index,line:route.line,destination:route.destination,departure,
           scheduled:run.trip.departures[index]+offset,run,offset,minutes:Math.max(0,Math.ceil((departure-time)/60))})
         if(++added>=count)break

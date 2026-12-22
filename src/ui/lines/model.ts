@@ -28,7 +28,7 @@ export function wayLabel(d:Direction){
 }
 
 /** Depot runs keep their names in traffic and on displays, but nobody picks one. */
-const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.line)||d.key===current?.key
+const offered=(d:Direction,current:Direction|null=null)=>!isNonRevenueLine(d.line,d.vehicle)||d.key===current?.key
 
 export function reverse<T extends Direction>(directions:readonly T[],current:T):T|undefined {
   if(current.vehicle==='sm5'){

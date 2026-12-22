@@ -63,6 +63,8 @@ import {createSoundscape} from '../audio/index.js'
 import {stopCalls} from '../audio/speech.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
+import type {StreetFit} from '../stations/room.js'
+import type {StationPart} from '../town/landmarks/station-parts.js'
 import {CityView} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
@@ -421,13 +423,26 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   advance(.16)
   const horizon=await horizonP
   await nextPaint()
-  const city=new CityView(scene,meta,paths,eastern?.horizon??horizon,sky,settings.quality,mobileBoot,
-    metro,westCut||portals?(x,z,size,fitted)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+(niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join('')+
+  const parts=new Set<StationPart>()
+  const real=(part:StationPart,open:boolean)=>{if(open)parts.add(part)}
+  real('university-a',portals?.ownsArtwork('1000104','n4435014124')??false)
+  real('university-f',portals?.ownsArtwork('1000104','n3083184147')??false)
+  real('central-hall',centralDoors.some(d=>d.entrance==='n315279614'))
+  real('kalasatama-street',kalaDoors.some(d=>d.aboveGround))
+  real('kalasatama-lifts',nativeKalaFit)
+  real('redi-hall',nativeKalaFit&&expandedKalaFit(kalaDoors))
+  real('kamppi-d',portals?.ownsArtwork('1000102','n256267084')??false)
+  real('itakeskus-ballast',itisBallast)
+  real('kulosaari-a',!!kulosaariNative)
+  real('tapiola-h',!!stagedH)
+  const fit:StreetFit={
+    cut:westCut||portals?(x,z,size,fitted)=>(westCut?.(x,z,size)??'')+(matinkyla?.matinkylaTerrainCut(x,z,size)??'')+
+      (niitty?.niittykumpuTerrainCut(x,z,size)??'')+components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join('')+
       (market?.terrainCut(x,z,size)??''):undefined,
-    localWestHall&&niitty
+    shells:localWestHall&&niitty
       ?[localWestHall.shell,...niitty.underpassShells,...doors.flatMap(d=>d.replaces??[])]
       :portals?[...new Set(doors.flatMap(d=>d.replaces??[]))]:undefined,
-    matinkyla||sourceHertsi||market||portals&&components.some(d=>d.fitTile)?async tile=>{
+    fitTile:matinkyla||sourceHertsi||market||portals&&components.some(d=>d.fitTile)?async tile=>{
       const fitted=portals?await portals.fitTile(tile):tile
       const h=sourceHertsi?sourceHertsi.fitTile(fitted):fitted
       const m=matinkyla?matinkyla.fitMatinkylaTile(await h):h
@@ -436,15 +451,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       for(const fit of westFits)if(fit.fitTile)result=await fit.fitTile(result)
       return result
     }:undefined,
-    portals?.ownsArtwork('1000104','n4435014124')??false,portals?.ownsArtwork('1000104','n3083184147')??false,
-    centralDoors.some(d=>d.entrance==='n315279614'),kalaDoors.some(d=>d.aboveGround),
-    nativeKalaFit,
-    portals?.ownsArtwork('1000102','n256267084')??false,
-    nearTerrain,
-    nativeKalaFit,
-    itisBallast,
-    !!kulosaariNative,eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,!!stagedH,
-    nativeKalaFit&&expandedKalaFit(kalaDoors),installed?metro:undefined)
+    near:nearTerrain,
+    tileBytes:eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,
+  }
+  const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,
+    metro,regional:installed?metro:undefined,fit,parts})
   for(const id of kiven?.door?.replaces??[])city.suppressed.add(id)
   // Tapiola draws its lower rooms apart from its street doors.
   const rooms=city.tapiolaRoom?[city.tapiolaRoom.group]:[]
