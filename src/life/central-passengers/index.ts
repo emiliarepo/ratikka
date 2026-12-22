@@ -1,6 +1,6 @@
 import type {Position} from '../../vehicles/saloon/index.js'
 
-interface Frame {clock?:number;time?:number;season?:string;hour?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null}
+interface Frame {clock?:number;time?:number;season?:string;hour?:number;night?:number;walker?:Planar|null;trains?:readonly Running[];own?:Running|null}
 import {Group,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 'three'
 import {batches,transform,seed} from '../people/kit.js'
 import {cleared} from '../people/clear.js'
@@ -55,7 +55,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
     group.visible=!!data?.pads?.length&&outside(eye)<REACH
     if(!group.visible){away=true;return}
     pool.reset()
-    people.begin()
+    people.begin(ctx.night)
     shadows.count=0
     const time=ctx.clock??ctx.time??0,hour=ctx.hour??12,level=demand(hour)*share,season=ctx.season??'summer'
     flow.update({clock:time,hour,eye,walker:ctx.walker,trains:ctx.trains,own:ctx.own})
@@ -76,6 +76,7 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
           a.hands=holding
         }
       }
+      a.lamps=.3
       people.draw(a,time,season,a.distance,eye)
     }
     for(const p of flow.people)draw(p.bag,sample(p))

@@ -36,7 +36,7 @@ interface Body {
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
 export function createPeople(group:Group,part:Part,glide?:Glide){
   const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
-  let round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
+  let night=0,round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
   let bike:ReturnType<typeof bicycles>|undefined
   /** Everybody of this update. Without a body they are still to be made. */
   let cast:{away:number;body?:Body;make?:(level:Detail)=>void;id:number}[]=[]
@@ -129,7 +129,7 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     body.seen=round
     body.owner=glide?.slot??-1
-    skins.place(body.row,x,y,z,yaw)
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     if(at.phone)phone()(at.phone)
@@ -181,8 +181,8 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     if(here.size)skins.send()
   }
   return {
-    begin(){
-      round++
+    begin(dark=0){
+      round++;night=dark
       known=0;cast=[];moved=false
     },
     draw,finish,

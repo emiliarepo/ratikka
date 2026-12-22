@@ -20,6 +20,8 @@ export interface StreetPerson extends MovingActor {
   fined?:boolean
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
+  /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
+  lamps?:number
   /** On the head, in place of a hat. */
   wears?:'cap'|'headphones'
   /** Where the palms go, in metres in the person's own frame: right, up and back. */
@@ -94,7 +96,7 @@ export function createLife(glide?:Glide) {
     group,
     update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
       pool.reset()
-      people.begin()
+      people.begin(night)
       for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
