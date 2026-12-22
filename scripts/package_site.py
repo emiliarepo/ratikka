@@ -73,13 +73,6 @@ def bundle(site):
     subprocess.run(['node', str(tool), str(site)], cwd=ROOT, check=True)
 
 
-def preloaded(html, city):
-    """Ask for the files every start opens with before any script has run."""
-    links = ''.join(f'  <link rel="preload" as="fetch" crossorigin href="./city/r/{city}/{name}">\n'
-                    for name in ('release.json', 'city.json'))
-    return html.replace(b'</head>', links.encode() + b'</head>', 1)
-
-
 def module_sources(commit):
     """Select compiler inputs without shipping colocated station documentation."""
     for name in git('ls-tree','-r','--name-only',commit,'src/').decode().splitlines():
@@ -287,8 +280,6 @@ def assemble(destination, revision, include_city=True):
             data = git('show',commit+':'+f)
             if not include_city and f in ('web/index.html', 'web/data.html'):
                 data = pinned_html(data, commit, pin)
-                if pin and f == 'web/index.html':
-                    data = preloaded(data, pin)
             if f=='web/view/stage.js':
                 data=public_stage(data)
             put(f[4:],data)
