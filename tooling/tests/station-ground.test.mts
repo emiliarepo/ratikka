@@ -4,6 +4,7 @@ import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
 import {hydrate} from '../web/core/spatial.js'
+import {footprint} from '../web/metro/access/footprint.js'
 import {createRata} from '../web/rata/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/rata/ground-cuts.js'
 import {Batch,paint,xyz} from '../web/view/mesh.js'
@@ -114,6 +115,21 @@ test('a passage may run on beneath ground outside its cut',()=>{
   const {array}=floor.geometry().attributes.position
   for(let i=0;i<array.length;i+=3)
     if(Math.abs(array[i]-96)>10.2&&Math.abs(array[i+2]-96)<1.9)assert.ok(array[i+1]>8.3)
+})
+
+test('ground that dips under a deck stays',()=>{
+  const sloping:HeightTile={x:0,z:0,h:Int16Array.from({length:193*193},(_,i)=>800+i%193*2)}
+  const cuts:Cut[]=[{p:{x:96,y:0,z:96,tx:1,tz:0},s:[-30,30],r:[-3,3],above:9.92}]
+  const faces=model(cuts,m=>m.axis(cuts[0].p,0,7,0,6,.2,60,0xffffff)),fit=finish(fitCuts(cuts,faces,sloping))
+  assert.ok(!fit.removed(85,96)&&fit.removed(110,96))
+  assert.match(fit.shader,/worldPos\.y>9\.9200/)
+})
+
+test('an opening leaves no margin in the ground, only for a body and the water',()=>{
+  const {terrain,water,contains}=footprint([[[0,0],[4,0],[4,4],[0,4]]],0,3)
+  assert.match(terrain(),/>-0\.00100/)
+  assert.match(water(),/>-0\.01400/)
+  assert.ok(contains([-.01,1,2]))
 })
 
 test('ground with nothing of the station beneath it is left whole',()=>{
