@@ -17,6 +17,7 @@ import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
+import {Remarks,asideLines,byTrain} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
@@ -235,6 +236,14 @@ export class Player{
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
     stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
+    const remarks=new Remarks(asideLines)
+    stage.game.onAside=maker=>{
+      const line=remarks.next(stage.game.elapsed)
+      if(!line)return
+      const node=el('speech-caption')
+      if(node)node.hidden=true
+      tell(maker.train?byTrain(line):line,4200)
+    }
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.pages=new Pages(this)
