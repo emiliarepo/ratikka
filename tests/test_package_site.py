@@ -69,7 +69,7 @@ class PublicSitePackage(unittest.TestCase):
             def git(*args):
                 if args[:3] == ('ls-tree','-r','--name-only'):
                     return b''
-                if args[0] == 'show' and args[1].endswith(':score/render.py'):
+                if args[0] == 'show' and args[1].endswith(':media/score/render.py'):
                     return render
                 return b'source'
 
@@ -95,7 +95,7 @@ class PublicSitePackage(unittest.TestCase):
             if args[0] == 'show':
                 revision, track = args[1].split(':', 1)
                 self.assertEqual(revision, 'release')
-                if track == 'score/render.py':
+                if track == 'media/score/render.py':
                     return render
                 self.assertIn(track, names)
                 return b'ID3' + track.encode()

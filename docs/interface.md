@@ -79,15 +79,15 @@ The icon is the pantograph from the wordmark, raised to the wire over a tram roo
 | --- | --- |
 | [web/identity/icon.svg](../web/identity/icon.svg) | Browser tab, and the source of every raster size |
 | [web/identity/apple-touch-icon.png](../web/identity/apple-touch-icon.png) | Phone home screen, square because the phone rounds it |
-| [native/desktop/RATIKKA.icon](../native/desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer's layered format |
-| `native/desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
+| [desktop/RATIKKA.icon](../desktop/RATIKKA.icon/icon.json) | Mac app, in Icon Composer's layered format |
+| `desktop/icon.ico`, `icon.png` | Windows executable, and Windows and Linux windows |
 
 On macOS 26 and newer the Mac icon has a dark night style, and its clear and tinted styles use a white pantograph because the dark one disappears there. Keep the pantograph the same shape as in `web/identity/ratikka.svg`. Edit the SVG and the matching layers, then run `PYTHONPATH=qa .venv/bin/python qa/icon.py` and look at the 16, 32 and 48 pixel images at full size. Below 32 pixels the wire is left out.
 
 Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`, `Dark`, `TintedDark`, `ClearLight` and `ClearDark`.
 
 ```sh
-"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" native/desktop/RATIKKA.icon \
+"$(xcode-select -p)/../Applications/Icon Composer.app/Contents/Executables/ictool" desktop/RATIKKA.icon \
   --export-image --output-file .local/icon.png --platform macOS --rendition Default --width 512 --height 512 --scale 2
 ```
 

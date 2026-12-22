@@ -1,4 +1,4 @@
-// Turn the pending notes in changes/ into a dated release entry.
+// Turn the pending notes in docs/changes/ into a dated release entry.
 // node scripts/release.mjs patch|minor|major   prepare a release
 // node scripts/release.mjs --notes             print the newest release's notes
 import {execFileSync} from 'node:child_process'
@@ -10,14 +10,14 @@ const root=new URL('../',import.meta.url)
 /** Each non-empty line of a fragment is one player-facing note. */
 export function notesIn(name:string,text:string){
   const notes=text.split('\n').map(line=>line.trim().replace(/^- /,'')).filter(Boolean)
-  if(!notes.length)throw Error(`changes/${name} is empty`)
+  if(!notes.length)throw Error(`docs/changes/${name} is empty`)
   for(const note of notes)
     if(/[<>]/.test(note)||note.startsWith('#')||!/[.!?]$/.test(note))
-      throw Error(`changes/${name}: write plain sentences, one note per line: ${note}`)
+      throw Error(`docs/changes/${name}: write plain sentences, one note per line: ${note}`)
   return notes
 }
 
-export function pending(folder=new URL('changes/',root)){
+export function pending(folder=new URL('docs/changes/',root)){
   return readdirSync(folder).filter(name=>name.endsWith('.md')&&name!=='README.md').sort()
     .map(name=>({name,notes:notesIn(name,readFileSync(new URL(name,folder),'utf8'))}))
 }
@@ -56,14 +56,14 @@ async function main(argument:string|undefined){
   }
   const version=bump(latest.version,argument??'')
   const fragments=pending()
-  if(!fragments.length)throw Error('Nothing to release: changes/ has no notes')
+  if(!fragments.length)throw Error('Nothing to release: docs/changes/ has no notes')
   const source=new URL('src/ui/releases.ts',root)
   // Helsinki's date, since the game and its players are there.
   const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Helsinki'}).format(new Date())
   writeFileSync(source,addRelease(readFileSync(source,'utf8'),version,date,fragments.flatMap(f=>f.notes)))
   setVersion('package.json',latest.version,version,1)
   setVersion('package-lock.json',latest.version,version,2)
-  for(const {name} of fragments)rmSync(new URL('changes/'+name,root))
+  for(const {name} of fragments)rmSync(new URL('docs/changes/'+name,root))
   execFileSync('npm',['run','changelog'],{cwd:fileURLToPath(root),stdio:['ignore','ignore','inherit']})
   console.log(`Prepared ${version} from ${fragments.length} files. Edit the notes in src/ui/releases.ts, then run npm run changelog.`)
 }

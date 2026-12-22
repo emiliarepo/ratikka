@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import test from 'node:test'
-import type * as Update from '../native/desktop/update.cjs'
+import type * as Update from '../desktop/update.cjs'
 
-const {findUpdate}=createRequire(import.meta.url)('../native/desktop/update.cjs') as typeof Update
+const {findUpdate}=createRequire(import.meta.url)('../desktop/update.cjs') as typeof Update
 const url=(version:string,label:string)=>`https://github.com/emiliarepo/ratikka/releases/download/v${version}/RATIKKA-${version}-${label}.zip`
 const reply=(body:unknown,ok=true)=>async()=>({ok,json:async()=>body})
 const release=(version:string,...labels:string[])=>({tag_name:'v'+version,

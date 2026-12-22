@@ -7,7 +7,7 @@ description: Review finished RATIKKA pull requests, test them together and merge
 
 Changes that pass alone can break each other. Test the exact combination that `main` will hold.
 
-1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
+1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
 2. Combine them on a throwaway checkout in your own worktree:
 
 ```sh

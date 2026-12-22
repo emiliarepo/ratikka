@@ -145,7 +145,7 @@ def main():
     python('-m', 'compiler.validate')
     python('scripts/receipt.py')
     if shutil.which('ffmpeg') and shutil.which('ffprobe'):
-        python('score/install.py')
+        python('media/score/install.py')
     else:
         print('FFmpeg unavailable. The score is optional for local builds.')
 
