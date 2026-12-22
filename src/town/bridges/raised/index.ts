@@ -139,7 +139,7 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
   })
   function update(p:{x:number,z:number}){
     for(const item of models){
-      const dist=Math.hypot(p.x-item.x,p.z-item.z)-item.L*.53
+      const dist=Math.sqrt((p.x-item.x)**2+(p.z-item.z)**2)-item.L*.53
       const slab=item.slab(dist)
       if(slab)slab.castShadow=dist<145
       item.fine(dist)
