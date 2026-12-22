@@ -6,6 +6,7 @@ import {flightCuts} from '../web/metro/escalator/passage-cut.js'
 import {escalatorHeight} from '../web/metro/escalator/index.js'
 import {westHall} from '../web/metro/niittykumpu/room.js'
 import {createStations} from '../web/metro/stations/index.js'
+import {centralBankCuts,createMappedCentralBank} from '../web/metro/central/mapped-bank.js'
 import {createRuoholahtiStreet} from '../web/metro/west/ruoholahti-street.js'
 import type {Station} from '../web/metro/stations/frame.js'
 import {blankCanvas,openings} from './metro-sealed.mjs'
@@ -14,6 +15,9 @@ const landing:[number,number,number]=[-1692.751,-22,741.534]
 const ruoholahti:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',
   entrances:[{id:'n2399857026',label:'A',x:-1769,z:746,y:3.73,landing}],
   platform:[[-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086]]}
+const rautatientori:Station={id:'1000103',fi:'Rautatientori',sv:'Järnvägstorget',
+  entrances:[{id:'n189437356',label:'A',x:-317,z:-93,y:4.14,landing:[-342.898,-22,-58.118]}],
+  platform:[[-391.8002,-22,-41.3521],[-267.9284,-22,-46.9889],[-268.7324,-22,-73.3304],[-392.6203,-22,-68.0605]]}
 
 test('Ruoholahti closes above the lift lobby, beside the round glass and around the escalator mouth',()=>{
   const restore=blankCanvas()
@@ -54,6 +58,23 @@ test('Niittykumpu keeps its platform ceiling above and beside both lower escalat
       ],room.openings)
       assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
     }finally{hall.dispose();room.dispose()}
+  }finally{restore()}
+})
+
+test('Rautatientori keeps its ceiling over the foot of the escalators and closes the granite joints',()=>{
+  const restore=blankCanvas()
+  try{
+    const bank=createMappedCentralBank('high',true,new Set(['A','B'] as const),true)
+    const cuts=centralBankCuts(true)
+    const hall=createStations([rautatientori],'high',false,[rautatientori],new Map([[rautatientori.id,cuts]]))
+    try{
+      const open=openings([hall.group,bank.group],[
+        {eye:[-343.74,-20.35,-60.06]},
+        {eye:[-346.74,-20.35,-55.06]},
+        {eye:[-346.74,-20.35,-62.06]},
+      ],cuts)
+      assert.deepEqual(open.map(o=>[...o.eye,o.turn,o.lift].join()),[])
+    }finally{hall.dispose();bank.dispose()}
   }finally{restore()}
 })
 
