@@ -26,8 +26,13 @@ function setup(){
       finishBundle(_context:object,bundle:object){const tape={};tapes.set(tape,into);get(bundle).bundleGPU=tape;into=log}},
   } satisfies Host
   const recorder=new Recorder(host)
-  get(context).currentPass={executeBundles(ready:object[]){for(const tape of ready)log.push('['+tapes.get(tape)!.join(' ')+']')}}
+  get(context).currentPass={executeBundles(ready:object[]){
+    // The card forgets its state here, so what Three believes is set no longer holds.
+    get(context).currentSets='stale'
+    for(const tape of ready)log.push('['+tapes.get(tape)!.join(' ')+']')
+  }}
   function direct(items:readonly Item[]){
+    assert.notEqual(get(context).currentSets,'stale')
     for(const {object,geometry,material} of items){
       let d=drawn.get(object)
       if(!d){
@@ -53,10 +58,10 @@ function setup(){
   }
   return {recorder,scene,moved,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
     /** Draw these once and tell what the card was asked for. */
-    frame(items:readonly Item[]){
+    frame(items:readonly Item[],eye=camera){
       log.length=0
       recorder.repeated=0
-      recorder.draw(items,camera,scene,lights,direct)
+      recorder.draw(items,eye,scene,lights,direct)
       return log.join(' ')
     }}
 }
@@ -158,4 +163,12 @@ test('a shape that ignores depth keeps its place, and a new order moves a shape'
   for(const item of still)item.renderOrder=4
   settle(s,[...film,...still])
   assert.equal(s.frame([...film,...still]),'a b c d [ground house kerb lamp]')
+})
+
+test('a mirror and too few shapes of one order do not disturb the recordings',()=>{
+  const s=setup(),still=street(s),shells=[1,2,3].map(i=>s.item('shell '+i,i,-1)),mirror=new PerspectiveCamera()
+  for(let i=0;i<20;i++){s.frame([...shells,...still]);s.frame(still.slice(0,3),mirror)}
+  assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
+  assert.equal(s.frame(still.slice(0,3),mirror),'ground house kerb')
+  assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
 })
