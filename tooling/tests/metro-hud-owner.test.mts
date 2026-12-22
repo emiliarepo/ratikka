@@ -39,18 +39,24 @@ test('without a Metro world the existing E/T/R tram actions are never intercepte
     for (const action of ['transfer', 'board', 'wait', 'reverse', 'doors']) assert.equal(client.action(action), false);
 });
 
-test('Central A and inclined B stop at every floor in one loop',t=>{
+test('Central A and inclined B reach either other floor in one ride',t=>{
     fakeDOM(t)
     const bank=createCompassLifts((s,d)=>centralBankWorld([centralBankRun+s,17.8,d]))
     t.after(()=>bank.dispose())
     for(const [x,y,z,offset] of [[-319.65,4.14,-86.35,-.84],[-315.7,4.2,-28.75,.81]]){
         const p={x,y,z:z+offset,bearing:0,pitch:0}
         const lift=(apply?:boolean)=>bank.contact.interaction?.([p.x,p.y,p.z],apply)
-        for(const floor of [-.8,-4.2,y]){
-            assert.equal(lift()?.label,'Ride lift')
-            assert(lift(true)?.handled)
-            assert.equal(lift()?.label,undefined)
-            for(let i=0;i<30*60;i++)advanceWalkSupport(bank.contact,p,1/60)
+        const named=new Map([[y,'street'],[-4.2,'Metro'],[-.8,'station tunnel']])
+        for(const [presses,floor] of [[1,-.8],[2,y],[2,-4.2],[2,-.8],[1,-4.2],[1,y]]){
+            for(let i=0;i<presses;i++){
+                assert.match(lift()!.label,i?/^Change to /:/^Ride to /)
+                if(i===presses-1)assert.ok(lift()!.label.endsWith(' to '+named.get(floor)))
+                assert(lift(true)?.handled)
+            }
+            for(let i=0;i<30*60;i++){
+                advanceWalkSupport(bank.contact,p,1/60)
+                if(i===160)assert.equal(lift(),undefined,'the doors are closing')
+            }
             assert(Math.abs(p.y-floor)<.001,JSON.stringify({x,floor,y:p.y}))
         }
     }
@@ -74,16 +80,20 @@ test('The shared prompt rides to every floor and stays empty in between',{skip:!
         const game={mode:'walk'}
         const hud=new HUD({metro,playing:true,settings:{touch:false},stage:{game,lens:{}},
             input:{draw(){},keyFor:()=>'E',axes:{power:0}}} as unknown as ConstructorParameters<typeof HUD>[0])
-        for(const target of [middle,bottom,y]){
+        for(const [presses,target] of [[1,middle],[1,bottom],[1,y],[2,bottom]]){
             hud.refresh()
             assert.equal(node('prompt').hidden,false)
             assert.equal(node('prompt').dataset.do,'transfer')
             assert.equal(node('prompt-key').textContent,'E')
-            assert.equal(node('prompt-label').textContent,'Ride lift')
-            assert.deepEqual(journeyCommand('transfer',game as Parameters<typeof journeyCommand>[1],{...metro,stepOff:()=>false}),{})
+            for(let i=0;i<presses;i++){
+                assert.match(node('prompt-label').textContent!,i?/^Change to /:/^Ride to /)
+                assert.deepEqual(journeyCommand('transfer',game as Parameters<typeof journeyCommand>[1],{...metro,stepOff:()=>false}),{})
+                hud.refresh()
+                assert.equal(node('prompt').hidden,false)
+            }
             for(let i=0;i<20*15;i++){
                 j.advance(1/15,{})
-                if(i!==24)continue
+                if(i!==60)continue
                 hud.refresh()
                 assert.equal(node('prompt').hidden,true)
             }
