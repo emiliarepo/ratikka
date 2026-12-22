@@ -1,27 +1,19 @@
 import {caption as showCaption} from '../ui/caption.js'
 import {packStationLighting} from '../render/packed.js'
+import {canReverse,reverseEye} from '../render/depth.js'
 import {nearbyStations,updateVisibleOnly} from './nearby.js'
 import {queueMobileStartup} from '../render/mobile-startup.js'
 import {prepareSourceEastAccess} from '../stations/metro/admission/source-east-atlas.js'
-import {attachTapiolaHStageOwner,sourceTapiolaHStageFit,tapiolaHDepthRole} from '../stations/metro/tapiola/h-native-factory.js'
-import {prepareSourceHertsiArt} from '../stations/metro/admission/local-hertsi-art.js'
-import {hakaniemiNorthPublic} from '../stations/metro/admission/native-central-area.js'
 import {Ground,bytes} from "../town/ground/spatial.js"
 import {section} from "../town/bridges/index.js"
-import {HAKANIEMI_D,hakaniemiAccess} from '../stations/metro/hakaniemi/access.js'
 import {createEscalatorView} from '../stations/parts/escalator/index.js'
-import {createHakaniemiMarket} from '../stations/metro/hakaniemi/front.js'
-import {hakaniemiNativeStation} from '../stations/metro/hakaniemi/native-frame.js'
-import {KEILA_G,KEILANIEMI} from '../stations/metro/keilaniemi/geometry.js'
-import { centralStreetDoor,centralStreetStation } from '../stations/metro/central/street-runtime.js'
 import {vuorikatuLegacyCover} from '../town/landmarks/kaisa/index.js'
 import {crossedStreetPortal,StreetPortals,type StreetPortal} from '../stations/parts/access/street-portal.js'
 import {bindNativeStreetDoors,disposeUnadmittedNativeStreet,nativeStreetAdmission,type NativeStreetActivation,type PreparedNativeStreetStage} from '../stations/metro/admission/native-activation.js'
-import {stagedNativeStreetRenderer,registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
-import {westRoomFit} from '../stations/metro/admission/native-west.js'
+import {registerNativeStreetRenderers} from '../stations/metro/admission/native-renderer.js'
+import {checkPassageOwner} from '../stations/metro/admission/native-west.js'
 import {cityFiles} from '../stations/metro/admission/release.js'
 import {cityRevision,cityProducer} from '../core/city-url.js'
-import {siiliBCabinTerrainFragment} from '../stations/metro/siilitie/b-floor-cut.js'
 import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPair} from '../stations/metro/admission/contract.js'
 import {canSharpen,createCadence} from '../render/cadence.js'
 import type {Cut,Cuts} from '../core/steady.js'
@@ -56,7 +48,7 @@ import {stopCalls} from '../audio/speech.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
 import {stationList} from '../stations/list.js'
-import {joinStreets,type StationRoom} from '../stations/room.js'
+import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../stations/room.js'
 import {CityView,type CityFit} from './city.js'
 import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
@@ -154,8 +146,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const camera=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
   const pointer=matchMedia('(pointer:coarse)')
   const mobileBoot=pointer.matches
+  const back=canReverse(mobileBoot)
+  reverseEye(camera,back).updateProjectionMatrix()
   const makeDisplay=()=>{
-    const display=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false})
+    // Reversed depth never draws the city on the canvas itself, which then needs no samples.
+    const display=new T.WebGLRenderer({canvas,antialias:!back,reversedDepthBuffer:back,logarithmicDepthBuffer:!back,powerPreference:'high-performance',alpha:false})
     display.info.autoReset=false
     display.toneMapping=T.NeutralToneMapping
     display.shadowMap.enabled=true
@@ -278,9 +273,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
-  const westStations=installed?await Promise.all(stationList.map(station=>station.load())):[]
+  const modules=await Promise.all(stationList.filter(station=>installed||!station.regional).map(async({id,load})=>({id,...await load()})))
   let westRooms:readonly StationRoom[]=[]
-  const westStreets=westStations.length?joinStreets(()=>westRooms):undefined
   if(installed){
     // The railway supplement owns both tracks and the deck. The generic
     // arched crossing otherwise puts pavement through the train floor.
@@ -290,10 +284,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const surfaceKeys=new Set(Object.keys(routes))
   let portals:StreetPortals|undefined
   let preparedStreet:PreparedNativeStreetStage|undefined
-  let sourceHertsi:Awaited<ReturnType<typeof prepareSourceHertsiArt>>|undefined
   const nativeRoomFailures=new Map<string,string>()
   advance(.05)
-  // Prepare the Kulosaari grade before either extension copies the trunk stations.
+  // Prepare the street rooms before either extension copies the trunk stations.
   let candidates:readonly StreetPortal[]=[]
   if(reviewedDoors&&metro&&continuous.size){
     try{
@@ -330,53 +323,32 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         new Set(available.filter(d=>d.entry==='exit-only').map(d=>d.entrance)),
         new Set(available.filter(d=>d.entry==='geometry-only').map(d=>d.entrance)))
       registerNativeStreetRenderers(portals,scene,metro,stamp,stationRooms.contract,nativeRoomFailures,eastScenery?.doors)
-      if(preparedStreet&&trunkFiles){
-        const exactPortals=portals
-        try{
-          sourceHertsi=await prepareSourceHertsiArt(trunkFiles,metro,scene,t=>exactPortals.fitTile(t),installed)
-          if(sourceHertsi.tileKeys.some(k=>preparedStreet?.tileBytes(k)))throw Error('Native train art overlaps a street source tile')
-        }catch(error){
-          sourceHertsi=undefined
-          nativeRoomFailures.set('herttoniemi-train-art',String(error))
-          console.warn('Held Herttoniemi train art',error)
-        }
-      }
     }catch(error){
       disposeUnadmittedNativeStreet(candidates)
       preparedStreet?.dispose()
-      preparedStreet=undefined;sourceHertsi=undefined
-      portals=undefined
+      preparedStreet=portals=undefined
       // A bad fit fails the native roster as one unit; the original city,
       // timetable, and tram modes remain available instead of half a room.
       console.warn('Native Metro rooms unavailable',error)
     }
   }
-  const publicKeila=reviewedDoors&&metro&&westRoomFit(portals,scene,metro,KEILANIEMI,false)
-  if(reviewedDoors?.some(d=>d.entrance===KEILA_G)&&!publicKeila){
-    disposeUnadmittedNativeStreet(portals?.doors??[])
-    throw Error('Keilaniemi G requires the reviewed original Line 15 passage owner')
-  }
-  const doors=portals?.doors??[],components=portals?.components??[],centralDoors=portals?.atStation(centralStreetStation)??[]
+  if(reviewedDoors&&metro)checkPassageOwner(reviewedDoors,portals,scene,metro)
+  const doors=portals?.doors??[],components=portals?.components??[]
   advance(.12)
   const nativeCenter=reviewedDoors?metro:undefined
-  const stagedHaka=nativeCenter&&hakaniemiNorthPublic.staged(portals,scene,nativeCenter)
-  const market=stagedHaka&&preparedStreet&&nativeCenter&&hakaniemiAccess(nativeCenter.week,hakaniemiNativeStation,HAKANIEMI_D)==='market-hall-only'
-    ?createHakaniemiMarket(quality):undefined
-  if(portals&&market){
-    portals.streetConcourse=market
-    scene.add(market.group)
+  const halls:StationHall[]=[]
+  if(portals&&preparedStreet&&trunkFiles&&metro)for(const {id,hall} of modules)try{
+    const made=await hall?.({portals,metro,scene,quality,files:trunkFiles,terrain:installed})
+    if(made)halls.push(made)
+  }catch(error){
+    nativeRoomFailures.set(id,String(error))
+    console.warn('Held the hall of station '+id,error)
   }
-  const stagedH=nativeCenter&&sourceTapiolaHStageFit(portals,scene,nativeCenter,
-    door=>stagedNativeStreetRenderer(portals,scene,nativeCenter,door,tapiolaHDepthRole))
   if(mobileBoot)await horizonP
   const display=earlyDisplay??makeDisplay()
-  const seaCut=[...components.map(d=>d.seaCut?.()),...western?westStations.map(station=>station.sea?.(western.extension.stations)):[],market?.seaCut()]
+  const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
   const shadows=createShadows(display,sky.sun)
-  const centralStreet=portals&&centralDoors.length?{portals,doors:centralDoors,
-    bank:(await import('../stations/metro/central/mapped-bank.js')).createMappedCentralBank(quality,true,
-      new Set(centralDoors.flatMap(d=>d.entrance===centralStreetDoor?['A' as const]:d.entrance==='n2261292458'?['B' as const]:[])),
-      centralDoors.some(d=>d.entrance==='n315285956'))}:undefined
   const streetAccess=portals?{portals,doors}:undefined
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
@@ -387,36 +359,29 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     metroNetwork.root.matrixAutoUpdate=false
     scene.add(metroNetwork.root)
   }
-  const eastPrep=preparedStreet&&trunkFiles&&metro?await prepareSourceEastAccess(trunkFiles,metro,scene,
-    {hertsi:true,siili:true,itis:['AB','C','D']},installed).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
-  const siiliTerrain=eastPrep?.selected.siili?siiliBCabinTerrainFragment:undefined
-  const nearCuts=components.flatMap(d=>d.nearTerrainFragment??[])
-  if(siiliTerrain)nearCuts.unshift(siiliTerrain)
-  const tileBytes=installed?undefined:preparedStreet||sourceHertsi?(key:string)=>preparedStreet?.tileBytes(key)??sourceHertsi?.tileBytes(key):undefined
+  const eastPrep=preparedStreet&&trunkFiles&&metro?await prepareSourceEastAccess(trunkFiles,metro,scene,installed).catch(error=>{console.warn('Original East Metro owners unavailable',error);return undefined}):undefined
   advance(.16)
   const horizon=await horizonP
   await nextPaint()
-  const parts=new Set(doors.flatMap(d=>d.parts??[]))
-  if(eastPrep?.selected.itisA)parts.add('itakeskus-ballast')
-  const fit:CityFit={
-    cut:westStreets||portals?(x,z,size,fitted)=>(westStreets?.cut(x,z,size)??'')+
-      components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join('')+(market?.terrainCut(x,z,size)??''):undefined,
-    shells:westStreets||portals?[...new Set([...westStations.flatMap(station=>station.shells??[]),...doors.flatMap(d=>d.replaces??[])])]:undefined,
-    fitTile:westStreets||sourceHertsi||market||portals&&components.some(d=>d.fitTile)?async tile=>{
-      const fitted=portals?await portals.fitTile(tile):tile
-      const h=sourceHertsi?await sourceHertsi.fitTile(fitted):fitted
-      return westStreets?westStreets.fitTile(h):h
-    }:undefined,
-    near:nearCuts.length?(x,z,size)=>nearCuts.map(cut=>cut(x,z,size)).join(''):undefined,
-    fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
-    tileBytes:eastern?.ground?(key=>eastern.ground.scopedTileBytes(key)??tileBytes?.(key)):tileBytes,
+  const doorStreets:StreetFit={
+    cut:(x,z,size,fitted)=>components.map(d=>fitted&&d.groundCuts?'':d.terrainCut(x,z,size)).join(''),
+    near:(x,z,size)=>components.map(d=>d.nearTerrainFragment?.(x,z,size)??'').join(''),
+    async fitTile(tile){return portals?portals.fitTile(tile):tile},
+    tileBytes:preparedStreet?.tileBytes,
   }
+  const streets=joinStreets(()=>[doorStreets,eastPrep?.street??{},
+    ...halls.map(hall=>hall.street??{}),...westRooms.map(room=>room.street)])
+  const fit:CityFit={...streets,
+    shells:[...new Set([...modules.flatMap(station=>station.shells??[]),...doors.flatMap(d=>d.replaces??[])])],
+    fitLandmark:(landmark,group)=>{for(const d of components)d.fitLandmark?.(landmark,group)},
+  }
+  const parts=new Set([...doors.flatMap(d=>d.parts??[]),...eastPrep?.parts??[]])
   const city=new CityView({scene,meta,paths,horizon:eastern?.horizon??horizon,weather:sky,quality:settings.quality,mobile:mobileBoot,
     metro,regional:installed?metro:undefined,fit,parts})
   // Tapiola draws its lower rooms apart from its street doors.
   const rooms=city.tapiolaRoom?[city.tapiolaRoom.group]:[]
   for(const door of components)if(door.groundCuts)city.rata?.shareGround(door.groundCuts,[door.group,...rooms])
-  sourceHertsi?.mount(city.layers.landmarks,city.replacements)
+  for(const hall of halls)hall.mount?.(city.layers.landmarks,city.replacements)
   // Detached eastern approaches are not street collision providers in this
   // incident scope. Closed lips keep the same ordinary sidewalk, not a portal.
   const closedEast=installed&&metroNetwork?undefined:eastAccess(metro)?.routes.filter(r=>!metroNetwork||!portals?.canEnter(r.id))
@@ -428,9 +393,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       city.ground.eastAccess=sourceEast.surface
     }catch(error){console.warn('Original East Metro hall not mounted',error)}
   }
-  if(centralStreet)scene.add(centralStreet.bank.group)
+  for(const {group} of halls)if(group)scene.add(group)
   if(portals)scene.add(...components.map(d=>d.group))
-  const sourceTapiolaHDoor=stagedH&&nativeCenter&&attachTapiolaHStageOwner(stagedH,scene,nativeCenter,city)?stagedH:undefined
+  const joinedDoors=new Set(doors.filter(d=>nativeCenter&&d.join?.(scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
     return portals?.pavement(from,x,z)
@@ -442,7 +407,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const details=decorate(city,fronts)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
-  // The archived scenery above still uses the original Itäkeskus chainages.
+  // The archived scenery above still uses the original chainages.
   if(eastern&&metro){
     Object.assign(metro,eastern.tracks)
     scene.add(eastern.scenery.group)
@@ -452,7 +417,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(!metro)return rooms
     const {stations}=metro,{ground,reader,suppressed}=city
     // One after another, because each one wraps the pavement of the last.
-    for(const station of westStations)rooms.push(await station.open({stations,quality,onApproach,ground,reader,suppressed}))
+    for(const {open} of modules)if(open)rooms.push(await open({stations,quality,onApproach,ground,reader,suppressed}))
     return rooms
   })().catch(error=>{
     console.warn('Metro unavailable',error)
@@ -717,7 +682,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     eye.getWorldDirection(forward)
     outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt),dt)
     city.update(eye,forward,outdoor)
-    sourceHertsi?.updateResident(city.ground.tiles)
+    for(const hall of halls)hall.resident?.(city.ground.tiles)
     details.update(outdoor)
     track.update(eye,outdoor)
     if(draw){
@@ -755,16 +720,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const thresholds=(from:readonly StreetPortal[])=>from.map(p=>p.threshold.point)
   const stationsNear=nearbyStations([
     ...components.map(d=>({root:d.group,doors:thresholds(doors.filter(p=>p.group===d.group))})),
-    ...centralStreet?[{root:centralStreet.bank.group,doors:thresholds(centralDoors)}]:[],
-    ...market&&portals?[{root:market.group,doors:thresholds(portals.atStation(hakaniemiNativeStation))}]:[],
+    ...halls.flatMap(({group,station})=>group&&portals?[{root:group,doors:thresholds(portals.atStation(station))}]:[]),
     ...westRooms.flatMap(room=>{
       const entrances=metro?.stations.find(s=>s.id===room.station)?.entrances??[]
       return entrances.length?[{root:room.group,doors:entrances.map(e=>[e.x,e.y,e.z] as const)}]:[]
     }),
   ],mobileBoot)
   function updatePortals(){
-    centralStreet?.bank.update(game.clock)
-    market?.update(game.clock)
+    for(const hall of halls)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
@@ -820,7 +783,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const silent=menu||game.paused||settings.muted||lens.free||lens.bird
     if(!shared&&metroNetwork?.surface){
       const foot=game.walking&&!silent&&step>0&&settings.voices&&settings.volume&&settings.effects?game.walker:undefined
-      const hall=foot&&market?.streetSurface(foot.x,foot.z,foot.y)
+      const hall=foot&&portals?.streetConcourse?.streetSurface(foot.x,foot.z,foot.y)
       metroNetwork.surface(game.clock,camera.position,hall?sound.context():undefined,!game.walking&&!menu&&!lens.free)
     }
     camera.getWorldDirection(forward)
@@ -854,7 +817,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const mirror=reflective&&wet&&city.cover(p)<2
     city.update(camera,forward,ctx,heavyAdvance)
     spent.city=performance.now()-cityBegan
-    sourceHertsi?.updateResident(city.ground.tiles)
+    for(const hall of halls)hall.resident?.(city.ground.tiles)
     const tileBuilt=city.busy
     details.update(ctx)
     track.update(camera,ctx)
@@ -994,7 +957,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
     scenes,hold,
-    showDepartures,metroNetwork,streetAccess,centralStreet,sourceTapiolaHDoor,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
+    showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
 

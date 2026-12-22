@@ -1,7 +1,8 @@
 import * as T from 'three'
+import {cityDepth} from '../../../render/depth.js'
 
 // Fog and the size of a pane hide the rest of the city beyond this.
-const SIZE=768,FAR=420
+const SIZE=768,NEAR=.1,FAR=420
 type City={changed:number; layers:Record<'buildings',T.Object3D>}
 type Uniforms={
   around:T.IUniform<T.Texture|null>; aroundDepth:T.IUniform<T.Texture|null>
@@ -30,7 +31,12 @@ export const surroundingsShader=`
   }
   float past(vec3 q){
     vec3 v=viewOf(q);
-    return v.z+1.-exp2(textureLod(aroundDepth,v.xy,0.).r*${Math.log2(FAR+1).toFixed(6)});
+    float seen=textureLod(aroundDepth,v.xy,0.).r;
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+      return v.z-${NEAR}/mix(${NEAR/FAR},1.,seen);
+    #else
+      return v.z+1.-exp2(seen*${Math.log2(FAR+1).toFixed(6)});
+    #endif
   }
   vec3 streetSeen(vec3 p,vec3 r){
     vec3 a=p-aroundEye,q=a,behind=a;
@@ -73,7 +79,7 @@ export function createSurroundings(display:T.WebGLRenderer,scene:T.Scene,city:Ci
   let next=0,spare=0,changed=-1,on=false
   const here=new T.Vector3(),centre=new T.Vector3()
   const eyes=views.map(({row,axis})=>{
-    const eye=new T.PerspectiveCamera(90,1,.1,FAR),aim=new T.Vector3().setComponent(axis,row?-1:1)
+    const eye=new T.PerspectiveCamera(90,1,NEAR,FAR),aim=new T.Vector3().setComponent(axis,row?-1:1)
     if(axis===1)eye.up.set(0,0,1)
     eye.lookAt(aim)
     return eye
@@ -97,7 +103,7 @@ export function createSurroundings(display:T.WebGLRenderer,scene:T.Scene,city:Ci
     next=spare=0
     return [0,1].map(()=>{
       const grid=new T.WebGLRenderTarget(SIZE*3,SIZE*2,{
-        type:T.HalfFloatType,depthTexture:new T.DepthTexture(SIZE*3,SIZE*2,T.UnsignedIntType)
+        type:T.HalfFloatType,depthTexture:cityDepth(display,SIZE*3,SIZE*2)
       })
       grid.scissorTest=true
       return grid

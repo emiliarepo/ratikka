@@ -1,3 +1,4 @@
+import {frustumOf} from '../../render/depth.js'
 import {Frustum,Matrix4,Vector3,type Camera} from 'three'
 import type {StreetPerson} from '../../life/people/index.js'
 import {xyz,type Point} from '../../render/mesh.js'
@@ -7,7 +8,7 @@ import {ringBerths,type Berth} from './berths.js'
 interface Hit {y:number,blocked?:boolean,kind?:string}
 interface Train {key:string,s:number,speed:number,doors?:number}
 interface Frame {
-  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>
+  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>
   trains:readonly Train[],people:(StreetPerson&{d:number})[],share:number
 }
 interface Waiter {
@@ -109,7 +110,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
 
   function update({dt,clock,camera,trains,people,share}:Frame){
     const eye=camera.position
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     const seen=([x,y,z]:Point)=>frustum.containsPoint(at.set(x,y+1,z))
     let looks=2
     const reach=DRAWN*(.4+.6*share)

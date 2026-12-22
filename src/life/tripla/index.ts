@@ -1,3 +1,4 @@
+import {frustumOf} from '../../render/depth.js'
 import type {Camera} from 'three'
 import type {StreetPerson,StreetVehicle} from '../people/index.js'
 
@@ -10,7 +11,7 @@ interface DeckGround {
   pasila?:{surface(x:number,z:number,y:number):DeckHit|null|undefined}
 }
 interface Frame {
-  dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'>;
+  dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>;
   trams?:readonly (Tram&{key?:string;s?:number})[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
   join?:Parameters<ReturnType<typeof createHall>['update']>[0]['join']
@@ -184,7 +185,7 @@ export function createVaihto(paths:unknown,ground:DeckGround){
   return {update({dt,clock=0,hour=8,share=1,camera,trams=[],walker,people:out,cars:vehicles,join}:Frame){
     const focus=camera.position
     if((focus.x+700)**2+(focus.z+3133)**2>500**2){away=true;return}
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     // As the hours pass, people come and go only where nobody sees it.
     const busy=Math.max(.1,demand(hour))
     for(const p of people)if(p.out!==p.rank<busy){

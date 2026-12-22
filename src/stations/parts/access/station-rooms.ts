@@ -1,14 +1,14 @@
 import type {Plane} from 'three'
-import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankStation,type createMappedCentralBank} from '../../metro/central/mapped-bank.js'
+import type {StationHall} from '../../room.js'
 import {tapiolaH} from '../../metro/tapiola/h-route.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Station} from '../platforms/frame.js'
 import {stationWalk,type StreetPortals} from './street-portal.js'
 
 export function stationRooms(stations:readonly Station[],portals:StreetPortals|undefined,
-    bank:ReturnType<typeof createMappedCentralBank>|undefined,easternRoom?:(id:string)=>MappedStationWalk|undefined){
+    halls:readonly StationHall[],easternRoom?:(id:string)=>MappedStationWalk|undefined){
   const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,Plane[][]>()
-  if(bank)openings.set(centralBankStation,[...centralBankCuts(bank.through),...bank.through?centralLiftCuts():[]])
+  for(const hall of halls)if(hall.openings)openings.set(hall.station,[...hall.openings])
   for(const station of stations){
     const eastRoom=easternRoom?.(station.id)
     if(eastRoom){
@@ -19,8 +19,7 @@ export function stationRooms(stations:readonly Station[],portals:StreetPortals|u
       if(d.entrance!==tapiolaH)return true
       return portals.atStation(station.id).some(other=>other!==d&&other.group===d.group)
     })??[]
-    const core=station.id===centralBankStation?bank:undefined
-    const walk=stationWalk(doors,core&&{contact:core.contact,contains:centralBankContains})
+    const walk=stationWalk(doors,halls.find(hall=>hall.station===station.id)?.walk)
     if(walk)mappedWalks.set(station.id,walk)
     for(const door of [...doors].reverse()){
       const extra=door.additionalStationRoomCuts?.()??[]
