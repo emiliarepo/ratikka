@@ -331,7 +331,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
 - Walls, ceilings and lights at Kera, Tuomarila and Kauklahti. They have only floors and the cut in the ground.
 - The ways past the temporary fences.
-- Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 1/2, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
+- Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 
 #### Finish a station with data
 
