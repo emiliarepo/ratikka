@@ -21,6 +21,8 @@ export interface StreetPerson extends MovingActor {
   fined?:boolean
   /** Straight from the sauna in a bathrobe, a towel and slippers. */
   robe?:boolean
+  /** Still in the sauna, in a towel. */
+  towel?:boolean
   /** Light at night from the lamps of a hall or a platform roof, from 0 to 1. */
   lamps?:number
   /** On the head, in place of a hat. Helmets take the colour of `dress.cap`. */

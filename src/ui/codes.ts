@@ -1,3 +1,7 @@
+// A word may start with keys that play the game. These beginnings leave them alone: S and A drive back and left,
+// and the letters also start ordinary play far more often than a word.
+const ordinary=new Set(['sa','lo'])
+
 // Match only the longest suffix that can still complete a registered word.
 // Neither unrelated keystrokes nor text-field input is collected.
 export function keySequence(actions:Readonly<Record<string,()=>void>>){
@@ -22,7 +26,7 @@ export function keySequence(actions:Readonly<Record<string,()=>void>>){
     pending=next.slice(from)
     // Keep an ordinary first key available for movement. Later letters
     // must not open the map, reverse, board or run other game actions.
-    return pending.length>1
+    return pending.length>1&&!ordinary.has(pending)
   }
   return {press,reset}
 }
