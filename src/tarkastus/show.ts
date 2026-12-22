@@ -12,7 +12,7 @@ export type Actor=Omit<StreetPerson,'id'>&{id:number}
 /** How a passenger without a ticket leaves. */
 export type Exit=
   |{kind:'flight';door:Point;out:{x:number;z:number};landing:Landing}
-  |{kind:'slide';length:number;inward:{x:number;z:number};at(along:number):Pedestrian}
+  |{kind:'slide';length:number;house:number;inward:{x:number;z:number};at(along:number):Pedestrian}
 export interface Air {clear(x:number,y:number,z:number):boolean;stand(x:number,z:number,y:number):boolean}
 interface Light {season?:string;night:number}
 
@@ -189,6 +189,11 @@ export function createShow(){
         else if(exit.kind==='slide')curl(exit,showing,crew,camera,frame,season,clock)
       }
       for(const a of crew){
+        // Nobody stands in front of the portrait.
+        if(a.officer&&exit&&portrait&&time>=duration+HOLD){
+          const end=exit.kind==='flight'?exit.landing.foot:exit.at(exit.length),dx=portrait.x-end.x,dz=portrait.z-end.z,l=Math.hypot(dx,dz)||1
+          if(((a.x-end.x)*dx+(a.z-end.z)*dz)/l>.1&&Math.abs((a.x-end.x)*dz-(a.z-end.z)*dx)/l<1)continue
+        }
         const d=(travelled.get(a.id)??0)+a.speed*dt
         travelled.set(a.id,d)
         person(a,clock,season,d,camera.position)
@@ -263,7 +268,7 @@ export function createShow(){
     const p=run.at(along),end=run.at(run.length)
     const near=run.at(Math.max(0,run.length-1)),dx=end.x-near.x||Math.sin(p.bearing),dz=end.z-near.z||-Math.cos(p.bearing),d=Math.hypot(dx,dz)
     const u=dx/d,v=dz/d,yaw=Math.atan2(-u,-v)
-    props.house(transform(null,end.x,end.y,end.z),undefined)
+    if(run.house)props.house(transform(null,end.x,end.y,end.z),undefined,0,0,0,0,0,0,run.house/1.1,1,run.house/1.1)
     // Two inspectors sweep the platform in front, as in curling.
     for(const i of [0,1]){
       const stop=smooth((f-.8)/.2),lead=mix(1.45+i*.35,i?.5:-.3,stop),aside=mix(i?.62:-.22,.95+i*.1,stop),stroke=speed>.2?.13*Math.sin(clock*17+i*2):0

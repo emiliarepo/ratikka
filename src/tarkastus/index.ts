@@ -69,10 +69,18 @@ export class Tickets {
     const node=el('speech-caption')
     if(!node||!this.app.settings.captions)return
     clearTimeout(this.caption)
+    // The two share one place on the screen.
+    const notice=el('notice')
+    if(notice)notice.hidden=true
     const text=lines[line]
     node.textContent=text
     node.hidden=false
     this.caption=setTimeout(()=>{if(node.textContent===text){node.textContent='';node.hidden=true}},seconds*1000)
+  }
+  private tell(message:string,ms?:number){
+    const node=el('speech-caption')
+    if(node)node.hidden=true
+    tell(message,ms)
   }
   /** A new journey starts without the people from the last one. */
   reset(){
@@ -149,13 +157,13 @@ export class Tickets {
     else{
       this.vehicle?.rise()
       this.held=0
-      tell('No ticket. The inspectors will see you out.',2400)
+      this.tell('No ticket. The inspectors will see you out.',2400)
     }
     if(line==='thanks')this.app.stage.sound.antic('ticket')
   }
   private stepOff(){
     if(this.stopsSeen>0||this.lastStop>=0){this.wallet.rides++;this.save()}
-    if(this.patrol?.asking&&!this.valid)tell('Off the hook. This time.',3200)
+    if(this.patrol?.asking&&!this.valid)this.tell('Off the hook. This time.',3200)
     this.patrol=undefined
     this.vehicle=null
     this.since=this.arrived=0
@@ -260,7 +268,7 @@ export class Tickets {
         this.save()
         this.app.stage.sound.antic('ticket')
       }
-      tell('Ticket valid until '+time(wallet.bought!+VALID))
+      this.tell('Ticket valid until '+time(wallet.bought!+VALID))
     }
     return true
   }
