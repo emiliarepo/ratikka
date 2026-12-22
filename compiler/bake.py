@@ -16,7 +16,7 @@ import shapely as sh
 from shapely import LineString, Point, box
 
 from .geo import (ROOT,CACHE,OUT,ORIGIN,T,X0,X1,Z0,Z1,read,compact,write,pack,
-                  cells,xz,BOUND,SOUTH,FULL,JOKERI)
+                  cells,inside,STRIP,xz,BOUND,SOUTH,FULL,JOKERI)
 from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
@@ -141,7 +141,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     plants.extend(getattr(space.city,"verkko_plants",{}).get((i,k),()))
     surface=space.textures(i,k,factor)
     plants=filter_paved_plants(plants,surface,i,k,factor)
-    obstacles=np.packbits(space.blocks[area],axis=None,bitorder='little')
+    obstacles=np.packbits(space.blocks[area] | (not inside(i,k)),axis=None,bitorder='little')
     raw=dict(version=VERSION,i=i,k=k,factor=factor,h=centimetres(terrain),ground=encode(surface),
              blocked=encode(obstacles),walls=blocks.walls[i,k],buildings=built,plants=plants,props=space.props[i,k],
              paths=space.walks[i,k],roads=space.cars[i,k],rails=rails[i,k])
@@ -322,6 +322,11 @@ def build(limit=None):
             continue
         x,z=i*T-X0,k*T-Z0
         if city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
+            continue
+        if not inside(i,k) and (i,k) not in STRIP:
+            trees=distant_trees(i,k,spaces.understory(i,k,b,city.corridor.planting(b,d)))
+            if trees:
+                crowns[f'{i}_{k}']=trees
             continue
         entry=tile(spaces,blocks,rails,i,k,b,d,crowns)
         meta['cells'].append(entry['key'])
