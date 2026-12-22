@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {hydrate} from '../web/core/spatial.js'
 import {Color,Mesh} from 'three'
-import {readSceneData} from '../web/view/scene-data.js'
+import {readWorld} from '../web/view/scene-data.js'
 import {buildingKit,makeHorizon} from '../web/view/buildings.js'
 import {replacements} from '../web/landmarks/replacements.js'
 import {openingData} from '../web/solid/openings.js'
@@ -14,7 +14,7 @@ if(process.argv[2]==='cost'){
     const data=readFileSync(new URL('../web/city/'+name,import.meta.url))
     return JSON.parse((name.endsWith('.rc')?gunzipSync(data):data).toString())
   }
-  const {horizon}=readSceneData(file('city.json'),file('paths.rc'),file('horizon.rc'),file('traffic.rc'),file('walkers.rc'))
+  const {horizon}=readWorld(file('city.json'),file('paths.rc'),file('horizon.rc'))
   const sky=makeHorizon({skyline:horizon.skyline},{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
     {makeTile(){throw Error('No trees in this audit')}},true,replacements)
   sky.update(-50,-169,new Set(),1450,true)
