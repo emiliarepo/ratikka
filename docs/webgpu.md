@@ -12,6 +12,7 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 | [openings.ts](../src/render/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |
 | [drawn.ts](../src/render/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
 | [warm.ts](../src/scene/warm.ts) | Builds the shaders of what the first picture shows. |
+| [dress.ts](../src/render/dress.ts) | `dress` gives a plain Three material nodes and a shape, and keeps the object. Use it where a landmark or a station makes a material first and paints it later. |
 | [passes.ts](../src/render/gpu/passes.ts) | `Pass` draws one node over a whole picture. `scenePicture` is a target for the city, `passPicture` and `numberPicture` are for passes. `look`, `pick` and `place` count from the lower left corner, as GLSL did. |
 | [unported.ts](../src/render/gpu/unported.ts) | The list of what still holds GLSL. |
 
@@ -24,6 +25,7 @@ Pick the ported file closest to yours and copy its shape.
 | Swaying in the wind, moved in the vertex shader | [town/flora/blades.ts](../src/town/flora/blades.ts) |
 | Unlit, own colour | [town/buildings/stone/display.ts](../src/town/buildings/stone/display.ts), and [sky.ts](../src/render/sky.ts) for a former `ShaderMaterial` |
 | Lit, with its own paint and shine | [town/track/groove/index.ts](../src/town/track/groove/index.ts) |
+| A plain material of a landmark, with a pattern or a glow of its own | [town/landmarks/asema/light.ts](../src/town/landmarks/asema/light.ts) |
 | Changes the finished light, such as glass or a glowing saloon | [vehicles/artic/shader.ts](../src/vehicles/artic/shader.ts) |
 | One texture for each tile or vehicle | [town/buildings/shopfronts/index.ts](../src/town/buildings/shopfronts/index.ts) and [town/flora/shader.ts](../src/town/flora/shader.ts) |
 | A pass over the whole picture | [render/optics/steps.ts](../src/render/optics/steps.ts) |
@@ -167,16 +169,15 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 ## What is left
 
-Four packages that touch separate files, for four agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
+Three packages that touch separate files, for three agents at once. Take a worktree from `webgpu` and open a pull request to it. A change to `src/render/gpu/` goes in a pull request of its own, since everybody uses it.
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
 | 3 | Metro finishes | `stations/parts/platforms/finishes.ts` and `reflection.ts`, `stations/metro/`: `kamppi/materials.ts`, `keilaniemi/`, `ruoholahti/harbour-*.ts` and `university/finishes.ts`, `vehicles/m300/finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `stations/metro/world.ts` ask for the reflection again. |
-| 4 | Railway | `stations/rail/`: `airport.ts`, `hall-light.ts` and `puistola.ts`, `vehicles/commuter/`, `town/bridges/finish.ts` and `pasila/finish.ts`, `town/landmarks/`: `asema`, `eliel`, `tripla` and `laiturikatos` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `render/rainlight/shaders.ts`, as `town/ground/shader.ts` does. |
 | 5 | Landmarks | the rest of `town/landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
 | 6 | Houses, shore and winter | `town/buildings/residential/`, `town/places/koirasaaret/`, `town/water/piers/` and `quays/`, `vehicles/sparakoff/`, `life/traffic/flow/fleet.ts`, `life/winter/` | On line 12, so the most visible. Unported house glass is pink. |
 
-Start with 6 if not all can run. Then 4, 3 and 5.
+Start with 6 if not all can run. Then 3 and 5.
 
 ## What WebGPU makes possible
 

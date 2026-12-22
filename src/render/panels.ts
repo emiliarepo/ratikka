@@ -36,7 +36,7 @@ function panelMaterial(m:T.Material,tram=false){
     && !m.polygonOffset && !m.alphaTest && !m.alphaHash && !m.wireframe
     && !m.map && !m.alphaMap && (m instanceof T.MeshBasicMaterial || (!m.emissiveMap && !m.normalMap && !m.bumpMap && !m.displacementMap))
     && !m.aoMap && !m.lightMap && !m.specularMap
-    && (tram || m.onBeforeCompile===T.Material.prototype.onBeforeCompile)
+    && (tram || m.onBeforeCompile===T.Material.prototype.onBeforeCompile && m.customProgramCacheKey===T.Material.prototype.customProgramCacheKey)
 }
 
 function subtract(a:Rect,cut:Rect,out:Rect[]){

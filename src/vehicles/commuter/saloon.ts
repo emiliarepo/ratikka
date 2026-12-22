@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {diffuseColor,materialEmissive} from 'three/tsl'
+import {dress} from '../../render/dress.js'
 import {passengerDisplays} from './passenger-displays.js'
 import {batch,type Batch,type Vertex} from './batch.js'
 import {rise,sm5Interior,tread,type TrainInterior} from './interior.js'
@@ -267,10 +269,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
 
 export function saloon(sections:{group:T.Group}[],plan:TrainInterior=sm5Interior,trim:Trim=sm5Trim){
   const surface=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,emissive:0x282728,shininess:12})
-  surface.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      'totalEmissiveRadiance *= diffuseColor.rgb;')
-  }
+  dress(surface,{emissiveNode:materialEmissive.mul(diffuseColor.rgb)})
   const divider=new T.MeshBasicMaterial({transparent:true,opacity:.23,vertexColors:true,side:T.DoubleSide,depthWrite:false})
   const panels:T.BufferGeometry[]=[]
   const displays=passengerDisplays(plan)

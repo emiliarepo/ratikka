@@ -1,4 +1,4 @@
-import {BufferAttribute,Group,Mesh,MeshPhongMaterial,Vector2} from 'three';
+import {BufferAttribute,Group,Mesh,MeshPhongMaterial} from 'three';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -19,14 +19,9 @@ function printSheet() {
   return { commands, document: { createElement: () => ({ getContext: () => ctx }) } };
 }
 
-interface FixtureShader {
-  uniforms:{trainState?:{value:Vector2}};
-  vertexShader:string;
-  fragmentShader:string;
-}
-function signature(group:Group,commands:unknown[][],shader:FixtureShader) {
+function signature(group:Group,commands:unknown[][]) {
   const h = createHash('sha256');
-  h.update(JSON.stringify([commands, shader.vertexShader, shader.fragmentShader]));
+  h.update(JSON.stringify(commands));
   for (const child of group.children) {
     assert.ok(child instanceof Mesh);
     const { geometry, material, receiveShadow } = child;
@@ -42,7 +37,7 @@ function signature(group:Group,commands:unknown[][],shader:FixtureShader) {
   return h.digest('hex');
 }
 
-test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetime', () => {
+test('Sm5 preserves print sheet, geometry, door motion and stock lifetime', () => {
   const fixture = printSheet();
   const original=Object.getOwnPropertyDescriptor(globalThis,'document');
   Object.defineProperty(globalThis,'document',{configurable:true,value:fixture.document});
@@ -54,13 +49,9 @@ test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetim
       trains.push(train);
       const shell = train.group.children[0];
       assert.ok(shell instanceof Mesh&&shell.material instanceof MeshPhongMaterial);
-      const shader:FixtureShader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <opaque_fragment>' };
-      // This shader-only callback is independent of the WebGL renderer.
-      Reflect.apply(shell.material.onBeforeCompile,shell.material,[shader]);
-      assert.equal(signature(train.group, fixture.commands, shader), ['e00cdbc27ef555a309832d7519b722827621b32ac7cad9dd71ce84196f510914', '5ebeac305b2503a99414e06613fd90f008db2884f94322e1010d14cf37883811'][detail]);
+      assert.equal(signature(train.group, fixture.commands), ['6a9757d3ecaedeb046638b9e56cc24d87db58589d0b3ad69935439e49c38a49e', '94c9d6fb5f3878ef20b12e9a76a3f61bb5e6c64a5832c11bbbf1787d464179a5'][detail]);
       train.update({ night: 1.5, leading: false, doors: 1, side: -1 });
-      assert.ok(shader.uniforms.trainState);
-      assert.deepEqual(shader.uniforms.trainState.value.toArray(), [1, -1]);
+      assert.deepEqual(Reflect.get(shell.material,'state').value.toArray(), [1, -1]);
       const position = train.group.children.slice(1).map(door => door.position.toArray());
       assert.deepEqual(position, [[-.109,0,-.681],[-.109,0,.681],[0,0,-0],[0,0,0]]);
       train.update({ side: 1, doors: .5 });

@@ -166,7 +166,6 @@ test('secondary paving shares weather uniforms and retains its Lambert material'
   const u=studyWeather(),mat=paint()
   assert.equal(deckFinish(mat,'SECONDARY',u),mat)
   assert.equal(mat.userData.deckFinish,u)
-  assert.equal(mat.defines?.SECONDARY,1)
   assert.equal(u.grains.value.image.data?.length,256*256*4)
   mat.dispose();u.grains.value.dispose()
 })

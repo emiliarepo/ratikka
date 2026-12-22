@@ -246,7 +246,7 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group,sky?:Sky){
   }
   const glazing=paint({transparent:true,opacity:.32,depthWrite:false})
   glass.add(root,glazing,'Asemien lasiseinät')
-  const evening=eveningLight(paint(),sky?.u.night??{value:0})
+  const evening=eveningLight(paint(),sky?.u.night)
   walls.add(root,evening,'Asemien hallit')
   return {lifts,
     blocked(x:number,z:number){

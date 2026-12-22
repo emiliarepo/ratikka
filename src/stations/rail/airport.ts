@@ -1,5 +1,7 @@
 import type {Cut} from './ground-cuts.js'
 import type {Group} from 'three'
+import {positionLocal} from 'three/tsl'
+import {cutOpening,openings} from '../../render/gpu/openings.js'
 import {paint,xyz,type Batch,type Point,type LinePose} from '../../render/mesh.js'
 import {islandSigns} from './rail-signs.js'
 import {airportAccess} from './airport-access.js'
@@ -202,12 +204,8 @@ export function airportPortals(data:AirportTunnel){
 
 export function* airportTunnel(data:AirportTunnel,root:Group,structures:Batch[],terminal:boolean){
   const access=yield* airportAccess(root,structures,terminal),lining=paint()
-  lining.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 stationPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nstationPosition=position;')
-    shader.fragmentShader='varying vec3 stationPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-      '{vec3 worldPos=stationPosition;'+access.openings+'}')
-  }
+  const keep=openings({worldPos:positionLocal})(access.openings)
+  if(keep)cutOpening(lining,keep)
   const blocked=terminal?yield* hall(data.airport,true,root,structures,lining,data.tubes.slice(2)):
     yield* hall(data.aviapolis,false,root,structures,lining,data.tubes.slice(0,4))
   return {...access,blocked,dispose(){lining.dispose();access.dispose()}}

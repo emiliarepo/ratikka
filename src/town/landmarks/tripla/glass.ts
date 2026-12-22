@@ -1,76 +1,64 @@
+import type {Node} from 'three/webgpu'
+import {Fn,If,abs,cos,dot,float,floor,fract,fwidth,length,materialEmissive,max,mix,mod,positionLocal,positionViewDirection,pow,property,sin,smoothstep,step,
+  vec2,vec3} from 'three/tsl'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import type {atelier} from '../asema/atelier.js'
+
+const one=float(1),dusk=number(),p=positionLocal,glow=property('vec3','triplaGlow')
+const sheen=(draw:(colour:ReturnType<typeof tinted>,u:Node<'float'>,sky:Node<'float'>)=>void)=>Fn(()=>{
+  const u=p.x.add(p.z).add(p.y.mul(.15)).add(positionViewDirection.x.mul(2)).toVar()
+  const sky=sin(u.mul(.155).add(sin(u.mul(.9)).mul(.7))).mul(.5).add(.5).toVar()
+  const sun=pow(max(0,cos(u.mul(.41).add(p.y.mul(.09)))),32),slope=smoothstep(.35,.68,fract(u.mul(.062).add(p.y.mul(.016))))
+  const colour=tinted(sky.mul(.35).add(slope.mul(.28)).add(.72),sun.mul(sky))
+  glow.assign(vec3(0))
+  draw(colour,u,sky)
+  return colour
+})()
+const tinted=(share:Node<'float'>,sun:Node<'float'>)=>painted.mul(share).add(vec3(.21,.23,.24).mul(sun)).toVar()
+const folded=sheen((colour,u,sky)=>{
+  If(p.y.lessThan(31),()=>{
+    const grid=vec2(p.z.add(p.x),p.y).mul(vec2(3.82,3.4)).toVar(),footprint=fwidth(grid).toVar(),wide=max(footprint.x,footprint.y).toVar()
+    grid.x.addAssign(mod(floor(grid.y),2).mul(.5))
+    const point=fract(grid).sub(.5).toVar(),toss=fract(sin(dot(floor(grid),vec2(17.2,28.5))).mul(271.92))
+    const detail=one.sub(smoothstep(.08,1.15,wide)).toVar(),radius=toss.mul(.3).add(.18).toVar()
+    const aa=max(.025,length(footprint).mul(.43)).toVar(),d=length(point).toVar()
+    const hole=one.sub(smoothstep(radius.sub(aa),radius.add(aa),d)),edge=one.sub(smoothstep(0,aa.add(.11),abs(d.sub(radius))))
+    const gleam=max(0,point.y.mul(.9).add(point.x.mul(.7))).mul(edge)
+    const along=p.x.add(p.z),seam=abs(fract(along.mul(.73)).sub(.5)),fold=sin(along.mul(15).add(sin(p.y.mul(8)).mul(2)))
+    const field=mix(.53,float(.79).sub(hole.mul(.65)).add(gleam.mul(.86)),detail)
+      .add(fold.mul(one.sub(smoothstep(.2,.8,wide))).mul(.065))
+      .sub(one.sub(smoothstep(0,footprint.x.mul(.16).add(.023),seam)).mul(detail).mul(.08))
+    colour.assign(vec3(.92,.948,.891).mul(field))
+  }).Else(()=>{
+    const storey=fract(p.y.sub(38).div(5.38)).toVar(),rail=smoothstep(.04,.14,storey).mul(one.sub(smoothstep(.88,.96,storey))).toVar()
+    const edge=abs(fract(p.x.add(11.5).div(2.1)).sub(.5)),rib=abs(fract(p.x.mul(3)).sub(.5)),pixel=fwidth(p.x).toVar()
+    const ribs=one.sub(smoothstep(.015,pixel.add(.072),rib)).mul(one.sub(smoothstep(.04,.19,pixel)))
+    const haze=edge.mul(.53).add(rail.mul(.27)).add(.54).mul(one.sub(ribs.mul(.14))).toVar()
+    colour.mulAssign(haze)
+    glow.assign(vec3(1,.55,.236).mul(dusk).mul(haze).mul(rail.mul(.48).add(sky.mul(.19)).add(.19)).mul(one.sub(smoothstep(47,56,p.y).mul(.87))))
+  })
+})
+const pane=sheen((colour,u,sky)=>{
+  const blind=smoothstep(.07,.105,abs(fract(p.x.add(p.z).mul(.29)).sub(.5))).toVar()
+  const interior=one.sub(step(.76,fract(p.y.mul(.33).add(floor(u.mul(.17)).mul(.18)))).mul(.56))
+  colour.mulAssign(blind.mul(.2).add(.8))
+  If(p.x.greaterThan(59.9).and(p.y.greaterThan(37)).and(p.z.lessThan(-40)),()=>{
+    const cloud=smoothstep(.72,.86,sky).mul(.7).add(smoothstep(36,57,p.y).mul(.38)).add(.3)
+    colour.addAssign(vec3(.18,.22,.24).mul(cloud).mul(one.sub(dusk)))
+  })
+  glow.assign(ink.mul(.025).add(vec3(1,.61,.32).mul(interior).mul(smoothstep(.14,.41,ink.r)).mul(blind.mul(.47).add(.53))).mul(dusk))
+})
+const lit=materialEmissive.add(glow)
 
 // The folded screen is opaque. Shade the inner galleries and frit on the
 // same surface to avoid sorting dozens of translucent fins in a moving cab.
 export function light(materials: ReturnType<ReturnType<typeof atelier>['finish']>){
   const {window,fold,lamp,red,stone}=materials
   if(!window || !fold || !lamp || !red || !stone)throw new TypeError('Incomplete Tripla lighting materials')
-  const dusk={value:0}
-  const screens: [string,typeof window][]=[['window',window],['fold',fold]]
-  for(const [name,mat] of screens){
-    mat.customProgramCacheKey=()=> 'pasila-'+name
-    mat.onBeforeCompile=shader=>{
-      shader.uniforms.pasilaDusk=dusk
-      shader.vertexShader='varying vec3 localMetres;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>','#include <begin_vertex>\nlocalMetres=position;')
-      shader.fragmentShader='varying vec3 localMetres; uniform float pasilaDusk;\n'+shader.fragmentShader.replace(
-        '#include <color_fragment>',`
-        #include <color_fragment>
-        vec3 p=localMetres;
-        float tilt=normalize(vViewPosition).x;
-        float u=p.x+p.z+.15*p.y+tilt*2.;
-        float sky=.5+.5*sin(u*.155+.7*sin(.9*u));
-        float sun=pow(max(0.,cos(.41*u+.09*p.y)),32.);
-        float slope=smoothstep(.35,.68,fract(u*.062+.016*p.y));
-        diffuseColor.rgb*=.72+.35*sky+.28*slope;
-        diffuseColor.rgb+=vec3(.21,.23,.24)*sun*sky;
-        ${name==='fold'?`
-          if(p.y<31.){
-            vec2 grid=vec2(p.z+p.x,p.y)*vec2(3.82,3.4);
-            vec2 footprint=fwidth(grid);
-            grid.x+=.5*mod(floor(grid.y),2.);
-            vec2 point=fract(grid)-.5;
-            float toss=fract(sin(dot(floor(grid),vec2(17.2,28.5)))*271.92);
-            float detail=1.-smoothstep(.08,1.15,max(footprint.x,footprint.y));
-            float radius=.18+toss*.3;
-            float aa=max(.025,.43*length(footprint));
-            float d=length(point);
-            float hole=1.-smoothstep(radius-aa,radius+aa,d);
-            float edge=1.-smoothstep(0.,.11+aa,abs(d-radius));
-            float gleam=max(0.,point.y*.9+point.x*.7)*edge;
-            float seam=abs(fract((p.x+p.z)*.73)-.5);
-            float fold=sin((p.x+p.z)*15.+2.*sin(p.y*8.));
-            float field=mix(.53,.79-.65*hole+gleam*.86,detail);
-            field+=.065*fold*(1.-smoothstep(.2,.8,max(footprint.x,footprint.y)));
-            field-=.08*(1.-smoothstep(.0,.023+footprint.x*.16,seam))*detail;
-            diffuseColor.rgb=vec3(.92,.948,.891)*field;
-          }else{
-          float storey=fract((p.y-38.)/5.38);
-          float rail=smoothstep(.04,.14,storey)*(1.-smoothstep(.88,.96,storey));
-          float edge=abs(fract((p.x+11.5)/2.1)-.5);
-          float haze=.54+.53*edge+.27*rail;
-          float rib=abs(fract(p.x*3.)-.5);
-          haze*=1.-.14*(1.-smoothstep(.015,.072+fwidth(p.x),rib))*(1.-smoothstep(.04,.19,fwidth(p.x)));
-          diffuseColor.rgb*=haze;
-          totalEmissiveRadiance+=pasilaDusk*vec3(1.,.55,.236)*haze*
-            (.19+.48*rail+.19*sky)*(1.-smoothstep(47.,56.,p.y)*.87);
-          }
-        `:`
-          float blind=smoothstep(.07,.105,abs(fract((p.x+p.z)*.29)-.5));
-          float interior=1.-.56*step(.76,fract(.33*p.y+.18*floor(u*.17)));
-          diffuseColor.rgb*=.8+.2*blind;
-          if(p.x>59.9 && p.y>37. && p.z< -40.){
-            float band=smoothstep(.72,.86,sky);
-            float wash=smoothstep(36.,57.,p.y);
-            vec3 cloud=vec3(.18,.22,.24)*(.3+.7*band+wash*.38);
-            diffuseColor.rgb+=cloud*(1.-pasilaDusk);
-          }
-          totalEmissiveRadiance+=pasilaDusk*(.025*vColor.rgb+
-            vec3(1.,.61,.32)*interior*smoothstep(.14,.41,vColor.r)*(.53+.47*blind));
-        `}
-      `)
-    }
-  }
+  dress(window,{colorNode:pane,emissiveNode:lit})
+  dress(fold,{colorNode:folded,emissiveNode:lit})
+  for(const mat of [window,fold,stone])steady(mat,dusk)
   return (state: number | {night?: number}=0)=>{
     const night=typeof state==='number'?state:state.night??0
     dusk.value=night
