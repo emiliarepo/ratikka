@@ -1,3 +1,4 @@
+import {lampLit} from '../render/lamplight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -32,8 +33,8 @@ import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {createWaiting} from '../stations/rail/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
-const pore=paint()
-const stripe=paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+const pore=lampLit(paint())
+const stripe=lampLit(paint({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
 const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
 
 function seat(p:LinePose,m:Batch){

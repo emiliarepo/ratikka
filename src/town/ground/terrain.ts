@@ -1,3 +1,4 @@
+import {lampShader} from '../../render/lamplight.js'
 import * as T from 'three'
 import {edgeGLSL} from './edges/index.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
@@ -428,12 +429,12 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
     if(rock)Object.assign(shader.uniforms,{rcRock:rock.map,rcRockAt:rock.at})
     shader.vertexShader=(rock?.facets?'#define RC_FACETS\n':'')+vertexHead+'\n'+(far?'':rockVaryings+facetHead+(rock?.facets?vertexGrain+rockVertex:''))+
       shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(far?'':facetVertex)+'worldPos=transformed;')
-    shader.fragmentShader=head+(far?'':rockFragment)+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
+    shader.fragmentShader=(shared.lampMap?lampShader:'')+head+(far?'':rockFragment)+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
       (art?'uniform bool rcTileOptics;\n':'')+shader.fragmentShader.replace('#include <color_fragment>',
         cut+(art?'if(rcTileOptics){'+art.fragment+'}\n':'')+(far?farFragment:fragment))
     if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       if(rcBent)normal=normalize((viewMatrix*vec4(rcNormal,0.)).xyz);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      reflectedLight.directDiffuse*=1.+rcSunRim;
+      reflectedLight.directDiffuse*=1.+rcSunRim;${shared.lampMap?'\n      reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamplight(worldPos,vec3(0.,1.,0.));':''}
       if(rcHigh && rcSpec>.001){
         vec3 viewDir=normalize(cameraPosition-worldPos);
         vec3 surfN=normalize(cross(dFdx(worldPos),dFdy(worldPos)));

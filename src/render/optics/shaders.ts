@@ -1,4 +1,5 @@
 import {cinemaShader} from './cinema.js'
+import {filmCurve} from '../film.js'
 // Invert Three's perspective depth for both the live stage and ordinary
 // depth targets used by standalone scenes. Shadow maps stay orthographic.
 export const viewDepth = `
@@ -304,18 +305,10 @@ uniform vec3 sunlight,airTint;
 uniform vec4 frustum,vertical;
 uniform float high,lowSun,air,adaptation,scattering,film,amber;
 
-// Neutral subtracts the smallest channel near black. That deepens blue shade
-// into navy and drops night streets to black. Roll each channel through a
-// gentle toe and a long shoulder instead, so bright light bleeds to white.
+${filmCurve}
 vec3 develop(vec3 c){
   c *= exposure*film;
-  c = mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.07-.07*smoothstep(.0,.6,amber));
-  vec3 toe = c*pow(clamp(c*3.2,0.,1.),vec3(.27));
-  vec3 over = max(vec3(0.),c-.46);
-  // Half exponential, half hyperbolic: whites arrive early but the sun's
-  // disc still reads against its own glow.
-  vec3 shoulder = .46+.27*(1.-exp(-over/.54))+.29*over/(over+.54);
-  return mix(toe,shoulder,step(.46,c));
+  return filmCurve(mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.07-.07*smoothstep(.0,.6,amber)));
 }
 // Integrate an exponentially thinning layer between eye and surface. The two
 // quadrature points keep a clear view over the fog from high bridge decks.
