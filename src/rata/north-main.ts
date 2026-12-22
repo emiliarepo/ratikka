@@ -1,3 +1,4 @@
+import {cutAround,type Cut} from './ground-cuts.js'
 import type {Group} from 'three'
 import {xyz,type Batch,type LinePose,type Point} from '../view/mesh.js'
 import {accessDeck} from './access.js'
@@ -41,7 +42,7 @@ export function northMainRoofs(ids:Set<string>){
 
 export function northMain(ids:Set<string>,m:Batch,root:Group){
   const paths:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
-  const cuts:{p:LinePose,r:number,s:number,w:number,l:number}[]=[]
+  const cuts:Cut[]=[]
   const barriers:((x:number,z:number)=>boolean)[]=[]
   function route(p:LinePose,id:string,width:number,steps:number,...line:Point[]){
     const points=line.map(([r,y,s])=>xyz(p,r,y,s))
@@ -69,7 +70,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
   }
   function underpass(p:LinePose,name:string,s:number,y:number,a:number,b:number){
     route(p,name,5,0,[a,y,s],[b,y,s])
-    cuts.push({p,r:(a+b)/2,s,w:b-a,l:5})
+    cuts.push(cutAround(p,(a+b)/2,s,b-a,5))
     for(const side of [-1,1]){
       for(const [left,right] of [[a,-2.5],[3,b]]){
         const r=(left+right)/2
@@ -147,7 +148,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     cover(p,-.2,-90,-63,22.45,3.8,0x768684)
     canopy(p,'Oulunkylä','Åggelby',-.15,-49,60,22.34,-.0018,7.8,0x768684,['3','4'])
     route(p,'w30490642',3.65,0,[-.2,22.45,-58],[-.2,18.2,-115])
-    cuts.push({p,r:-.2,s:-86.5,w:3.7,l:57})
+    cuts.push(cutAround(p,-.2,-86.5,3.7,57))
     well(p,-.2,3.8,-112.5,-58,17.8,22.58)
     m.axis(p,-.2,22.28,-101.25,3.95,.32,22.5,steel)
     m.axis(p,-.2,22.08,-101.25,.18,.07,22.5,0xfff5cd)
@@ -182,8 +183,8 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'w1445947401',2,0,[-1,16.4,93],[-1,16.4,100])
     route(p,'w1445947400',2,0,[-1,10.15,101.8],[-1,10.15,107])
     cover(p,.2,93,103,16.4,5.7,green)
-    cuts.push({p,r:.8,s:-88.4,w:2.5,l:11.4},{p,r:1.2,s:14.5,w:2.6,l:22},
-      {p,r:12,s:3.7,w:22,l:3.6},{p,r:.2,s:100.5,w:4.8,l:13.5})
+    cuts.push(cutAround(p,.8,-88.4,2.5,11.4),cutAround(p,1.2,14.5,2.6,22),
+      cutAround(p,12,3.7,22,3.6),cutAround(p,.2,100.5,4.8,13.5))
   }
   if(ids.has('w479888077')){
     const p=malmi
@@ -258,15 +259,5 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     }
     return null
   }
-  function cut(x?:number,z?:number,size=0){
-    let out=''
-    for(const {p,r,s,w,l} of cuts){
-      const [u,,v]=xyz(p,r,0,s),radius=Math.hypot(w,l)/2
-      if(x!==undefined&&z!==undefined&&(x>u+radius||x+size<u-radius||z>v+radius||z+size<v-radius))continue
-      out+=`{vec2 d=worldPos.xz-vec2(${u.toFixed(3)},${v.toFixed(3)}),a=vec2(${p.tx.toFixed(6)},${p.tz.toFixed(6)});
-        if(abs(dot(d,a))<${(l/2).toFixed(3)}&&abs(dot(d,vec2(-a.y,a.x)))<${(w/2).toFixed(3)})discard;}`
-    }
-    return out
-  }
-  return {surface,cut,lifts,barriers,hasCuts:cuts.length>0}
+  return {surface,cuts,lifts,barriers,hasCuts:cuts.length>0}
 }
