@@ -4,6 +4,7 @@ import {Object3D,PerspectiveCamera,Scene} from 'three'
 import {createWarmup} from '../web/view/warm.js'
 
 type Display=Parameters<typeof createWarmup>[0]
+const alone=(build:()=>Promise<unknown>)=>build()
 
 async function onPage(run:()=>Promise<void>){
   const existing=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -20,7 +21,7 @@ test('the title builds no shaders early, a desktop warms once and a phone before
   for(const phone of [true,false]){
     // A second look finds no further view of the city.
     const events:string[]=[],once=['frame','compile','frame']
-    const display={render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
+    const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
     const warm=createWarmup(display,scene,()=>{},()=>phone)
     const frame=()=>{events.push('frame');display.render(scene,camera)}
     await warm(true,frame)
@@ -33,7 +34,7 @@ test('the title builds no shaders early, a desktop warms once and a phone before
 test('the frame before the shaders are ready draws only its separate passes',()=>onPage(async()=>{
   const scene=new Scene(),baked=new Scene(),camera=new PerspectiveCamera(),drawn:Object3D[]=[]
   const render=(root:Object3D)=>{drawn.push(root)}
-  const display={render,getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{}} as unknown as Display
+  const display={alone,render,getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{}} as unknown as Display
   const warm=createWarmup(display,scene,()=>{},()=>true)
   await warm(false,()=>{display.render(scene,camera);display.render(baked,camera)})
   assert.deepEqual([...new Set(drawn)],[baked])
@@ -45,7 +46,7 @@ test('the frame before the shaders are ready draws only its separate passes',()=
 test('each mirror is prepared after the one before, and the target is given back',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera(),mirror=new PerspectiveCamera(),seen:unknown[]=[]
   let busy=0,target:unknown='screen',cleared=0
-  const display={render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
+  const display={alone,render(){},getRenderTarget:()=>target,setRenderTarget(to:unknown){target=to},
     async compileAsync(_scene:Scene,eye:PerspectiveCamera){
       assert.equal(busy++,0)
       seen.push(eye)
