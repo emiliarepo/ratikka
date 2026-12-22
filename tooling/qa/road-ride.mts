@@ -1,7 +1,8 @@
-// node qa/road-ride.mjs web/city [direction|all] [10|15|60] [--full|--first-leg] [--time=17:32] [--no-recovery] [--drive]
+// node qa/road-ride.mjs web/city [direction|all] [10|15|60] [--full|--first-leg] [--time=17:32] [--no-recovery] [--drive] [--region]
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {gunzipSync} from 'node:zlib'
 import {readRC} from './ajot.mjs'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/core/duties.js'
@@ -14,6 +15,9 @@ import {fitBridges,section} from '../web/bridges/index.js'
 import {createSharing} from '../web/sharing/index.js'
 import {trainBody} from '../web/traffic/clearance.js'
 import {createTraffic,overlaps} from '../web/traffic/index.js'
+import {RegionTraffic,roadRequest} from '../web/traffic/flow/region.js'
+import {readRoads} from '../web/traffic/flow/roads.js'
+import {decodeHorizon} from '../web/view/horizon.js'
 import {finite,list,record} from '../web/core/rc.js'
 import {bridgeFittings} from './waychecks/paths.mjs'
 
@@ -50,7 +54,7 @@ const times=args.filter(arg=>arg.startsWith('--time=')).map(arg=>{
   return 3600*h+60*m
 })
 const [dir='web/city',direction,rate]=args.filter(arg=>!arg.startsWith('--'))
-assert.ok(args.every(a=>!a.startsWith('--')||['--full','--first-leg','--drive','--no-recovery'].includes(a)||a.startsWith('--time=')))
+assert.ok(args.every(a=>!a.startsWith('--')||['--full','--first-leg','--drive','--no-recovery','--region'].includes(a)||a.startsWith('--time=')))
 const paths=readRC(dir,'paths'),roads=trafficData(readRC(dir,'traffic'))
 assert.ok(record(paths),'Invalid paths')
 const raw=routesFrom(paths)
@@ -67,6 +71,23 @@ const surface=(x:number,z:number,y:number)=>{
   return ground.surface(x,z,y)
 }
 const traffic=createTraffic(roads,{surface},routes)
+// The flow layer on every other road, joined to this controller as in the game.
+async function regionTraffic(){
+  const bytes=readFileSync(join(dir,'horizon.rc')),{step,h}=await decodeHorizon(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),true)
+  assert.ok(record(meta)&&list(meta.bounds)&&meta.bounds.length===4&&meta.bounds.every(finite)&&record(paths))
+  const [a,b,c,d]=meta.bounds,lines=paths.routes as Parameters<typeof roadRequest>[1]['routes']
+  const city={ground,horizon:{step,h},bounds:[a,b,c,d] as const,routes:lines}
+  const net=await readRoads(roadRequest(roads,city,true),()=>Promise.resolve(new Blob([gunzipSync(readFileSync(join(dir,'kartta.rc')))]).stream()))
+  return new RegionTraffic(net,city)
+}
+const region=process.argv.includes('--region')?await regionTraffic():undefined
+function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters<RegionTraffic['advance']>[0]['trams']){
+  if(!region)return
+  for(let x=focus.x-340;x<=focus.x+340;x+=170)for(let z=focus.z-340;z<=focus.z+340;z+=170)surface(x,z,focus.y)
+  region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
+    actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
+  traffic.around(region.boxes)
+}
 const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
 function ride(key:string,hz:number,period:number){
   assert.ok(Object.hasOwn(table.runs,key)&&[10,15,60].includes(hz))
@@ -172,6 +193,7 @@ function ride(key:string,hz:number,period:number){
     }
     frames++
     if(next>last)break
+    around(focus,game.clock,[{...focus,speed:t.speed}])
     if(t instanceof Cab){
       const gap=route.stops[next].s-t.s
       if((t.open&&t.doors===1)||(!t.open&&Math.abs(gap)<5&&t.speed<.05))t.toggleDoors()
@@ -179,6 +201,7 @@ function ride(key:string,hz:number,period:number){
       game.advance(1/hz,t.speed>target+.1||gap<2?{brake:1}:{power:t.speed<target-.2?1:0})
     }else game.advance(1/hz)
   }
+  if(region)console.log('region vehicles',region.flow.population)
   const elapsed=process.cpuUsage(cpu)
   assert.ok(seen.size>0,'empty street replay')
   console.log(JSON.stringify({key,hz,trip,frames,observations,actors:seen.size,longestHold:longest,roadWait,yieldWait,railWait,otherWait,dwell,braking,
