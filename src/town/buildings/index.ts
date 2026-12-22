@@ -1002,6 +1002,46 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   return {faces,levels,storey,typ:surface}
 }
 
+export interface Opening {left:number;right:number;bottom:number;top:number}
+export interface PaintedWall {
+  lo:number;hi:number;bottom:number;pitch:number;spans:number
+  // Outward direction of the frame that puts trim on this wall.
+  dx:number;dz:number
+  upright:boolean
+  openings:readonly Opening[]
+  covers:(left:number,right:number,bottom:number,top:number)=>boolean
+  at:(u:number,y:number)=>{x:number;z:number}
+}
+
+// The walls, floors and windows that the shell paints, for trim that has to
+// miss the glass. Distances along a wall and heights are in metres.
+export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:Int16Array){
+  if(!building(b))return
+  const atlas=[0,0,0,0],rows=frontRows(fronts??b.sompa?.fronts)
+  const {faces,storey,levels,typ}=layout(b,cx,cz,atlas,rows,h)
+  const walls:PaintedWall[]=[]
+  for(const p of new Set(faces.map(f=>f.plane))){
+    if(!p||p.finish!==0||!p.spans||!p.offset)continue
+    const pitch=(p.hi-p.lo)/p.spans,openings:Opening[]=[]
+    for(let i=0;i<p.spans;i++)for(let j=0;j<levels;j++){
+      const cell=(p.offset+i*levels+j)*4,width=atlas[cell]/255,sill=atlas[cell+1]/255,head=atlas[cell+2]/255
+      if(!width)continue
+      const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85
+      const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
+      openings.push({left:middle-half,right:middle+half,
+        bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+    }
+    const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
+    walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
+      upright:Math.abs(p.ny)<.005,openings,covers:wallCoverage(p.triangles),
+      at:(u,y)=>{
+        const d=p.distance*.01-y*p.ny
+        return {x:cx+(u*p.nz-d*p.dz)/det,z:cz+(d*p.dx-u*p.nx)/det}
+      }})
+  }
+  return {walls,storey,levels}
+}
+
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
