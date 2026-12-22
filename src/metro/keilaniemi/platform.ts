@@ -1,7 +1,7 @@
 import {Group,Mesh,MeshBasicMaterial,type Texture} from 'three'
 import {islandOpenings} from './vestibule.js'
 import {aaltoSeating} from '../aalto/furniture.js'
-import {Batch,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
+import {Batch,finishEach,stationFrame,type Obstacle,type Point,type Station} from '../stations/frame.js'
 import {batchArtwork,finishes,paint,signPanels,signs} from '../stations/finishes.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../stations/wayfinding.js'
 
@@ -9,7 +9,7 @@ const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
 
 export function keilaStone(polished=false){
-  return batchArtwork(512,512,c=>{
+  return batchArtwork(512,512,function*(c){
     let seed=465
     const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
     c.fillStyle=polished?'#fcf8eb':'#aaa59d';c.fillRect(0,0,512,512)
@@ -19,6 +19,7 @@ export function keilaStone(polished=false){
       c.fillRect(i*64,j*32,polished?62.91:63.4,polished?30.91:31.4)
     }
     for(let i=0;i<16000;i++){
+      if(i%1500===0)yield
       c.fillStyle=i%2?'#ffffff24':'#241b1813'
       c.fillRect(noise()*512,noise()*512,noise()*5,noise()*2)
     }
@@ -103,7 +104,7 @@ function polish(group:Group,frame:Frame,reflection:Texture){
   }
 }
 
-function paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
+function* paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
   const {length,half,local}=frame
   const seats=obstacles.map(o=>({x:local([o.x,0,o.z])[0],r:o.radius}))
   const light=([x,,z]:Point)=>{
@@ -114,19 +115,21 @@ function paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){
   }
   const n=Math.round(length/.6)
   for(const s of sides)for(let i=0;i<n;i++){
+    yield
     const a=length*i/n,b=length*(i+1)/n
     const p=(x:number,d:number):Point=>[x,0,d<0?0:s*(half(x)-d)]
     const bands=[0,.07,1.04,1.17,1.82,2.7,3.64,3.68,4.76,5.8,6.52,-1]
     const edge=i%10<7?0xc0b9a9:0x706461
     const tint=[0xa7a29b,edge,0xf5c73a,0x57585b,0x56595c,0x494b51,0xd1d2c8,0x45464c,0x44464b,0x37363b,0x2d3034]
     for(let j=0;j<bands.length-1;j++){
+      yield
       const l=bands[j],r=bands[j+1],points=[p(a,l),p(b,l),p(b,r),p(a,r)] as const
       tiles.quad(...points,tint[j],points.map(light))
     }
   }
 }
 
-export function createKeilaniemiPlatform(station:Station,line:readonly Station[],quality:'light'|'high',
+export function* createKeilaniemiPlatform(station:Station,line:readonly Station[],quality:'light'|'high',
     maps:ReturnType<typeof finishes>,obstacles:Obstacle[]){
   const group=new Group(),frame=stationFrame(station),{length,world,half}=frame
   group.name=station.fi
@@ -155,15 +158,17 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     signSymbol(c,'escape',1024-half,half,half)
   })
   const glass=new Batch(world)
-  paving(frame,floors,fixtures)
+  yield* paving(frame,floors,fixtures)
   obstacles.push(...fixtures)
   const reflection=lightWeave(frame,walls,high)
   walls.quad([0,ridge,-slot],[length,ridge,-slot],[length,ridge,slot],[0,ridge,slot],0x07070a)
   const bays=Math.round(length/1.5)
   for(const s of sides){
+    yield
     const p=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
     const channel=(x:number,y:number):Point=>[x,y,s*slot]
     for(let i=0;i<bays;i++){
+      yield
       const a=length*i/bays,b=length*(i+1)/bays
       const strip=(y:number,d:number,h:number,e:number,color:number,lo=1,hi=lo)=>{
         walls.quad(p(a,y,d),p(b,y,d),p(b,h,e),p(a,h,e),color,[lo,lo,hi,hi])
@@ -195,6 +200,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     }
     const names=Math.round(length/13)
     for(let i=0;i<names;i++){
+      yield
       const x=(i+.5)*length/names
       sign(p(x+s*2.4,2.41,.273),p(x-s*2.4,2.41,.273),.48,atlas.ribbon(s,x,0))
       if(i>0&&i%2){
@@ -206,11 +212,13 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     const z=s*(half(x)-3.5)
     walls.box(x,3.84,s*(half(x)-2.84),.1,.084,5.48,0x37373c)
     for(const k of [-1,1]){
+      yield
       const v=z+k*1.22
       walls.quad([x-.012,3.92,v],[x+.012,3.92,v],[x+.012,cap,v+1.04*s],[x-.012,cap,v+1.04*s],metal)
     }
   }
   for(const x of [0,length]){
+    yield
     const f=x===0?1:-1,end=x+f*.45,edge=half(end)-.11
     const origin=frame.local(station.entrances.find(e=>e.label===(x===0?'B':'A'))!.landing)[2]
     const {bank,divider,lift,panels}=islandOpenings
@@ -223,6 +231,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
     panel(l,r,3.43,cap,0x151c1d)
     walls.quad([end,3.45,l],[end,3.45,r],[end-f*.75,3.45,r],[end-f*.75,3.45,l],0x383536)
     for(const [a,b] of [[-edge,l],[r,edge]]){
+      yield
       const count=Math.ceil((b-a)/.76)
       for(let i=0;i<count;i++){
         const u=a+i*(b-a)/count,v=a+(i+1)*(b-a)/count
@@ -237,6 +246,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       panel(a,b,2.79,3.02,0xd52224,.062)
     }
     for(let i=0;i<8;i++){
+      yield
       const a=l+i*(r-l)/8,b=a+(r-l)/8
       panel(a+.012,b-.012,3.44,cap-.04,i%4===0||i>5?0x363e41:0x262b30,.013)
       panel(a+.033,b-.026,3.51,3.68,0x141819,.023)
@@ -245,6 +255,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       panel(a+.16,b-.15,3.29,3.77,i%3===0?0x232b30:0x171b1c,.019)
     }
     for(const d of panels){
+      yield
       const z=origin+d,far=end-f*.84
       if(d===panels[0]||d===divider||d===panels.at(-1))walls.box(end-.29*f,0,z,.58,3.45,.086,black)
       walls.box(end,0,z,.135,2.59,.094,black)
@@ -266,6 +277,7 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       }
     }
     for(const [i,[start,finish]] of [[bank,divider],[divider,lift]].entries()){
+      yield
       const a=origin+start,b=origin+finish,ux=end+f*.097
       const p=(height:number,t:number):Point=>[ux,height,f>0?b-t*(b-a):a+t*(b-a)]
       const row=(x?2:0)+i
@@ -280,9 +292,9 @@ export function createKeilaniemiPlatform(station:Station,line:readonly Station[]
       for(const post of [a+.24,b-.24])walls.box(end,3.05,post,.075,.42,.065,0x282728)
     }
   }
-  const panes=glass.finish(group,.39)
-  const releases=[walls,rock,floors].map(b=>b.finish(group))
-  releases.push(atlas.finish(group,world,[1.12,1.12,1.19,1.19]),wayOut.finish(group,world,[1.12,1.12,1.12,1.12]))
+  const panes=yield* glass.finishing(group,.39)
+  const releases=yield* finishEach([walls,rock,floors],group)
+  releases.push(yield* atlas.finishing(group,world,[1.12,1.12,1.19,1.19]),yield* wayOut.finishing(group,world,[1.12,1.12,1.12,1.12]))
   polish(group,frame,reflection)
   return {group,centre:frame.centre,dispose(){
     releases.forEach(done=>done())

@@ -99,8 +99,8 @@ function belt(u:number,v:number,y:number){
 
 export function eastHall(quality:'light'|'high',defer=false){
   const origin=eastWorld([0,0,0])
-  const view=stationInterior(origin,defer,host=>{
-    const hall=eastView(quality,eastFloors,eastBanks,eastCars,eastDoors,underpass)
+  const view=stationInterior(origin,defer,function*(host){
+    const hall=yield* eastView(quality,eastFloors,eastBanks,eastCars,eastDoors,underpass)
     hall.group.position.set(...origin)
     hall.group.rotation.y=Math.PI/8
     host.add(hall.group)
