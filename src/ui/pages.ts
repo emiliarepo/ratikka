@@ -276,7 +276,7 @@ export class Pages{
         toggle('captions','Show speech captions',s.captions)+
         slider('music','Music',0,100,1,Math.round(s.music*100))+
         select('score-period','Music on journeys',[['sparse','Now and then'],['often','Often'],['off','Off']],s.journeys,'data-setting="journeys"')+
-        (live?'<p class="explain">Listen to the score from the title screen.</p>':
+        (live?'':
           '<div class="score"><h3>Original score</h3>'+Object.entries(tracks).map(([id,[title,duration]])=>
             `<button type="button" data-do="sample" data-track="${id}" aria-pressed="false"><span>${icon('play')}</span>${title}<small>${duration}</small></button>`).join('')+'</div>')
     }

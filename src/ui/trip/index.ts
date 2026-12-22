@@ -313,7 +313,7 @@ export class Trip{
       `<label class="switch"><span>Now in Helsinki<small ${now?'id="conditions"':''}>${now?this.conditions:'Real time, season and weather'}</small></span>
         <input aria-label="Now in Helsinki" type="checkbox" id="real" ${now?'checked':''}><i></i></label>`+
       (now?'':'<h3>Time</h3>'+stepper('minutes','Time',`<input id="time" aria-label="Time" type="text" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" autocomplete="off" required value="${clock(time)}">`)+
-        segment('Day','day',days.map((name,i)=>[i,name.slice(0,3)]),day(time))+
+        segment('Day','day',days.map((name,i)=>[i,`<span>${name.slice(0,2)}<i>${name[2]}</i></span>`]),day(time))+
         segment('Season','season',seasons,sky.season)+
         segment('Weather','weather',skies,sky.weather,'three'))+'</div>'
   }

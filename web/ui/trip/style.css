@@ -33,6 +33,7 @@
 .trip-way .line-beta{position:absolute;top:-10px;right:-12px;font-size:var(--text-1);padding:0 var(--space-2)}
 .trip-way .segment{flex:1}
 .trip-way strong{font:var(--strong) var(--text-4)/1.2 var(--title)}
+.segment i{font-style:normal}
 .segment{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:var(--space-1);padding:var(--space-1);border-radius:var(--round-2);background:var(--raised);min-width:0}
 .segment.three{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
 .segment button{min-height:var(--tap);padding:var(--space-1) var(--space-3);border-radius:var(--round-2);font:var(--strong) var(--text-3)/1.15 var(--title);text-align:center}
@@ -83,7 +84,9 @@
  .trip #page header:has(.trip-search)>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .line-tiles{gap:var(--space-3)}
  .line-tile{height:var(--tap);min-width:0;font-size:var(--text-4)}
- .line-group:first-child .line-tiles{grid-template-columns:repeat(7,1fr)}
+ /* Half of each gap belongs to the tile beside it, so a narrow tile is still easy to hit. */
+ .line-tile{position:relative}
+ .line-tile::after{content:"";position:absolute;inset:calc(var(--space-3)/-2)}
  .line-group:not(:first-child) .line-tile,.line-groups>.line-tiles .line-tile,.trip-found .line-tile{min-width:var(--tap)}
  .trip #page h3{margin:var(--space-4) 0 var(--space-4)}
  .trip-row{min-height:var(--tap)}
@@ -124,4 +127,5 @@
  .trip-go button{min-height:var(--tap);font-size:var(--text-3)}
 }
 @media(max-width:695px) and (orientation:portrait) and (max-height:640px){.trip #page,.trip #page.spot{height:80%;max-height:none}}
-@media(max-width:350px){#page h2{font-size:var(--text-6)}.trip-way{gap:var(--space-4)}.trip-way .segment button{padding-inline:0;font-size:var(--text-2)}.segment[aria-label=Day]{grid-auto-flow:row;grid-template-columns:repeat(4,1fr)}.trip-search input{padding:0 var(--space-2) 0 38px;font-size:var(--text-3)}.trip-search .icon{left:11px}.line-group:first-child .line-tiles{grid-template-columns:repeat(6,1fr);gap:var(--space-2);margin-inline:-6px}.trip-go button{font-size:var(--text-3);gap:.35em}}
+@media(max-width:374px) and (orientation:portrait){.line-group:first-child .line-tiles{grid-template-columns:repeat(7,1fr)}}
+@media(max-width:350px){#page h2{font-size:var(--text-6)}.trip-way{gap:var(--space-4)}.trip-way .segment button{padding-inline:0;font-size:var(--text-2)}.segment[aria-label=Day] i{display:none}.trip-search input{padding:0 var(--space-2) 0 38px;font-size:var(--text-3)}.trip-search .icon{left:11px}.line-group:first-child .line-tiles{grid-template-columns:repeat(6,1fr);gap:var(--space-2);margin-inline:-6px}.trip-go button{font-size:var(--text-3);gap:.35em}}
