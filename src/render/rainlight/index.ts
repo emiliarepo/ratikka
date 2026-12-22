@@ -1,4 +1,5 @@
 import {reflectFloor,drawReflection} from './reflection.js'
+import {cityDepth,copyEye,reversed} from '../depth.js'
 import * as T from 'three'
 import {paving,glazing} from './shaders.js'
 import type {Sky,Season,Weather} from '../weather.js'
@@ -25,9 +26,9 @@ function material(object:T.Object3D){
   return 'material' in object&&object.material instanceof T.Material?object.material:undefined
 }
 
-function probe(sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
+function probe(display:T.WebGLRenderer,sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
   const target=new T.WebGLRenderTarget(1,1,{
-    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,...(reversed(display)&&{depthTexture:cityDepth(display)})
   })
   const uniforms={
     rlViewer:{value:camera.position},rlImage:{value:target.texture},rlLive:{value:0},rlClip:{value:new T.Matrix4()},
@@ -39,7 +40,7 @@ function probe(sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
 
 export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
   const glassNormal=new T.Vector3()
-  const street=probe(sky,camera),pane=probe(sky,camera,glassNormal)
+  const street=probe(display,sky,camera),pane=probe(display,sky,camera,glassNormal)
   const patches=new Map<T.Material,()=>void>(),cars=new WeakMap<Car,CarData>()
   function patch(mat:T.Material,source:ReturnType<typeof probe>,extend:(shader:Shader)=>void){
     if(patches.has(mat))return
@@ -243,7 +244,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       paneEye.copy(p)
       paneRotation.copy(camera.quaternion)
       glassNormal.copy(direction)
-      eye.copy(camera,false)
+      copyEye(eye,camera)
       eye.position.addScaledVector(direction,-2*(Math.abs(side)-1.17))
       camera.getWorldDirection(forward).reflect(direction)
       eye.up.set(0,1,0).applyQuaternion(camera.quaternion).reflect(direction)
