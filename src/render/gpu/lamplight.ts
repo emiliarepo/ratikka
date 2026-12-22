@@ -99,8 +99,10 @@ export class Lamplight {
     this.lit.value=this.count>0
     if(!this.count)return false
     const {cells,filled,data,ways}=this
-    for(let cell=0;cell<filled.length;cell++)for(let k=0,n=filled[cell];k<MOST;k+=2)
-      data[(cell*MOST+k)/2]=(k<n?cells[cell*MOST+k]:NONE)+1024*(k+1<n?cells[cell*MOST+k+1]:NONE)
+    // Most squares hold no lamp.
+    data.fill(NONE*1025,0,CELLS*WIDE*4)
+    for(let cell=0;cell<filled.length;cell++)for(let k=0,n=filled[cell];k<n;k+=2)
+      data[(cell*MOST+k)/2]=cells[cell*MOST+k]+1024*(k+1<n?cells[cell*MOST+k+1]:NONE)
     for(let k=0;k<ways.length;k+=2)data[CELLS*WIDE*4+k/2]=ways[k]+1024*ways[k+1]
     this.picture.needsUpdate=true
     return true
@@ -111,8 +113,10 @@ export class Lamplight {
   readonly gleam=property('vec3','lampGleam')
   /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. */
   private each(from:Node<'int'>,most:number,use:(place:V4,light:V4)=>void){
+    const four=vec4(0).toVar()
     Loop(most,({i}:{i:Node<'int'>})=>{
-      const four=this.at(from.add(i.div(PACK))).toVar(),both=(four as unknown as {element(i:Node<'int'>):F}).element(i.div(2).mod(4)).toVar()
+      If(i.mod(PACK).equal(0),()=>{four.assign(this.at(from.add(i.div(PACK))))})
+      const both=(four as unknown as {element(i:Node<'int'>):F}).element(i.div(2).mod(4)).toVar()
       const id=i.mod(2).equal(0).select(mod(both,1024),floor(both.div(1024))).toVar()
       If(id.greaterThanEqual(NONE),()=>{Break()})
       const o=int(id).mul(2).add(FIRST*WIDE).toVar()

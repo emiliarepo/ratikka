@@ -108,7 +108,7 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
 // resolved scene depth. These lights neither add shadow passes nor introduce a
 // new shader variant every time the number of nearby lamps changes.
 function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up:V3;wet:N;air:N;cabin:N;plain:N}){
-  const {frustum,pixel,size,ray,image}=space,{up,wet,air,cabin,plain}=own,surface=pictureNode(map)
+  const {frustum,pixel,size,ray,rangeAt,image}=space,{up,wet,air,cabin,plain}=own,surface=pictureNode(map)
   const centre=attribute<'vec4'>('centerView','vec4'),source=varying(centre).setInterpolation('flat','first') as unknown as V4
   const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
   const material=new NodeMaterial()
@@ -136,7 +136,9 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     const b=uvec4(pick(surface,uv,size).mul(255).add(.5)).toVar()
     const packed=b.x.shiftLeft(uint(24)).bitOr(b.y.shiftLeft(uint(16))).bitOr(b.z.shiftLeft(uint(8))).bitOr(b.w).toVar()
     const east=packed.shiftRight(uint(9)).bitAnd(uint(511)).toVar(),leaves=east.equal(uint(511)).toVar()
-    const p=ray(uv).mul(exp2(float(packed.shiftRight(uint(18))).mul(12/16383)).sub(1)).toVar()
+    const metres=exp2(float(packed.shiftRight(uint(18))).mul(12/16383)).sub(1).toVar()
+    If(plain.greaterThan(.5),()=>{metres.assign(rangeAt(uv))})
+    const p=ray(uv).mul(metres).toVar()
     const delta=source.xyz.sub(p).toVar(),o=vec2(float(east),float(packed.bitAnd(uint(511)))).div(255).sub(1).toVar()
     const normal=vec3(o,one.sub(abs(o.x)).sub(abs(o.y))).toVar()
     If(normal.z.lessThan(0),()=>{
@@ -219,7 +221,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   const up=new T.Vector3(),v=new T.Vector3()
   const params={up:triple(),wet:number(),air:number(),cabin:number(),
     /** The materials take care of the light, and only the glow in the air is left. */
-    plain:number(display.lamps?1:0)}
+    plain:number()}
   const shader=poolMaterial(shared,surface.texture,params)
   const mesh=new T.Mesh(g,shader),screen=new T.OrthographicCamera()
   mesh.frustumCulled=false
@@ -334,8 +336,13 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     used=performance.now()
     timer??=setTimeout(rest,REST)
     map.setSize(w,h)
-    surface.setSize(w,h)
-    settle.draw(display,surface)
+    // Without light on surfaces, the glow in the air only needs to know how far it reaches.
+    const plain=!!display.lamps?.lit.value
+    params.plain.value=plain?1:0
+    if(!plain){
+      surface.setSize(w,h)
+      settle.draw(display,surface)
+    }
     centres.needsUpdate=colours.needsUpdate=true
     g.instanceCount=count
     params.up.value.copy(up.set(0,1,0).transformDirection(camera.matrixWorldInverse))

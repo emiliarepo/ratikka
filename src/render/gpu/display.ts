@@ -44,7 +44,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(...args:unknown[]):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -225,11 +225,13 @@ export class Display extends WebGPURenderer {
     }
     forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     // The caller has put its target back by the time this first waits.
-    _nodes.getForRenderAsync=async(...args)=>{
+    _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
       await undefined
       this.setRenderTarget(...own)
-      return getForRenderAsync.apply(_nodes,args)
+      // Three would let frames run between the steps of a build. All materials share the
+      // node of `map`, so a frame could swap the texture halfway, for one without a filter.
+      return getForRenderAsync.call(_nodes,drawn,()=>undefined)
     }
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.

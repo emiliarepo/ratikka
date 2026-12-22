@@ -693,7 +693,7 @@ function dressTile(blocks:readonly Building[],cx:number,cz:number,fronts:(b:Buil
 function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,north:number){
   const heights=new Float32Array(48*48).fill(-99),row=[0,0,0],col=[0,0,0]
   for(let i=0;i<count;i+=3){
-    if(norm[i*3+1]<.3)continue
+    if(Math.abs(norm[i*3+1])<.3)continue
     let top=-Infinity
     for(let k=0;k<3;k++){
       const o=(i+k)*3
