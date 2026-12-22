@@ -15,7 +15,7 @@ import {createKulosaariNativeA,fitKulosaariShell,kuloTiles,kulosaariTerrainWould
 import {doorway} from '../web/metro/kulosaari/native-underpass.js'
 import {lobbyWorld,plan} from '../web/metro/kulosaari/native-lobby.js'
 import {StreetPortals} from '../web/metro/access/street-portal.js'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createKulosaari} from '../web/metro/kulosaari/index.js'
 import {gradePrototype,xy,sl,fitted} from '../web/metro/kulosaari/native-underpass.js'
 import type {Point} from '../web/metro/stations/frame.js'

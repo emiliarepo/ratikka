@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {StationWalkSurface} from '../web/metro/access/walk-surface.js'
+import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createSquareStair,squareStairFoot,squareStairHead,squareStairLocal,
   squareStairRun,squareStairWorld} from '../web/metro/central/square-stair.js'
 

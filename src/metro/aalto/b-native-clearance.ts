@@ -1,6 +1,6 @@
 import {aaltoBThreshold,aaltoTietotieRing} from './b-approach.js'
 import {opening,roomCells,waterCut} from './clearance.js'
-import type {Layout} from '../passage/walk.js'
+import type {PassageLayout as Layout} from '../passage/layout.js'
 
 const n=(x:number)=>x.toFixed(6)
 function cells(route:Layout){return route.aalto?.door==='B'?roomCells(route):[]}

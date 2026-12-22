@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Vector3} from 'three'
-import {createM300,M300_DOORS,type M300Pose,type M300Side} from '../web/metro/m300/index.js'
+import {createMetroTrain,M300_DOORS,type M300Pose,type M300Side} from '../web/metro/m300/index.js'
 import {m300DoorFrame} from '../web/metro/m300/geometry.js'
 import {nativePassengerAperture} from '../web/metro/access/native-passenger-aperture.js'
 
@@ -17,7 +17,7 @@ function foot(options:typeof base,lateral=1.25,along=0,height=.05){
 }
 
 test('all 12 physical apertures exactly share rendered M300 car chords, curve, grade, and door side',()=>{
-  const model=createM300({detail:'far'})
+  const model=createMetroTrain({detail:'far'})
   for(const rail of [fixture(0,0),fixture(.006,.025),fixture(-.004,-.031),fixture(.003,.012,200)]){
     for(const side of sides){
       model.update(rail,41,1,side)

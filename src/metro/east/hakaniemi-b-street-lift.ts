@@ -1,6 +1,5 @@
 import {createLiftCar} from '../access/lift-car.js'
 
-export const hakaBStreetLift='n11230259883'
 const cx=220.1341,cz=-1278.9383,depth=1.05,width=.86,door=.554
 export const hakaBLevels=[5.92,.660] as const
 export const hakaBHead:readonly (readonly [number,number])[]=[

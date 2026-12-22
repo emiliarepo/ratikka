@@ -33,7 +33,7 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
   const bases:Point[]=[[20,0,4]]
   const paths:TrackPaths={contactNetwork:{shared:{[key]:[]},rows:[{contacts:[[key,20]],bases,median:true}]},
     platforms:[{track:key,s:20,start:0,end:40,side:1,width:3,points,code:'a',name:'Test'}]}
-  const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile:true,streamPlatforms:true})
+  const track=createTrack(routes,paths,{nextAt:()=>[]},{mobile:true})
   const meshes=()=>[...track.wireLayer.children,...track.stops.children]
   const camera=new PerspectiveCamera()
   const move=(z:number)=>{
