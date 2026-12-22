@@ -14,6 +14,29 @@ export const asideLines=[
   'Short trip. No ticket required.'
 ] as const
 
+/** While a tram waits for somebody on its track. */
+export const waitLines=[
+  'The bell means you.',
+  'The tram can wait. The timetable can’t.',
+  'Everyone on board is looking at you. Politely.',
+  'The driver has all day. The next driver doesn’t.',
+  'This is now a stop. It is not on the map.',
+  'Somebody on board has started to sigh.',
+  'You are the reason on the delay notice.',
+  'No hurry. The tram is only full of people.'
+] as const
+/** When the driver has waited long enough. */
+export const helpLines=[
+  'The driver helped you aside. You are welcome.',
+  'You were assisted. The assistance is free of charge.',
+  'Patience is a virtue. The timetable is not.',
+  'The driver walked you off the track and said nothing. Helsinki style.',
+  'Service resumes. You were the disruption.',
+  'The driver moved you with a look.',
+  'Your stop has been closed. Please use another one.',
+  'You have been returned to the pavement in good condition.'
+] as const
+
 /** The same remark, when a train did it. */
 export const byTrain=(line:string)=>line.replace(/\btram(s?)\b/g,'train$1')
 
