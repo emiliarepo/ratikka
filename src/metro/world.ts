@@ -127,7 +127,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   ])
   if(openings.size)stage.display.localClippingEnabled=true
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group)
-  const fleet=metroFleet(journey,layer,trains,seed)
+  // Trains cast their shadows from where they are in every frame.
+  const traffic=new T.Group()
+  traffic.name='Metro trains'
+  layer.add(traffic)
+  stage.shadows.moving.add(traffic)
+  const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
   const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,central?.bank.group,...westRooms.map(room=>room.group),stage.city.tapiolaRoom?.group,
     east?.group,kalasatama?.group,kulosaari?.group,...street?.portals.components.map(d=>d.group)??[]],data.stations)
