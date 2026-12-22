@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
+import {createLand,landFragment} from './land.js'
 import type {Lighting} from './lighting.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -211,6 +212,8 @@ const skyFragment=declaration+`
   }
 `.replace('varying vec3 ray;', '#include <common>\n#include <dithering_pars_fragment>\nvarying vec3 ray;')
 
+/** Still water in metres (N2000). */
+const SEA=.2
 const seaProjection=`
   uniform mat4 mirrorClip;
   varying vec3 vSurface, vSun;
@@ -236,6 +239,9 @@ const seaFragment=declaration+seaProjection+`
   uniform sampler2D reflection;
   uniform sampler2D mirrorDepth;
   uniform highp sampler2DShadow seaShadow;
+  uniform sampler2D land;
+  uniform vec2 landFrom;
+  uniform bool underground;
   uniform float sunVisibility, clearSea;
   uniform float showMirror;
   uniform sampler2D waves;
@@ -340,7 +346,7 @@ export interface SkyRenderer extends Pick<T.WebGLRenderer,'toneMappingExposure'|
   shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
 export function seaFragmentWithCut(cut:string){
-  return cut?seaFragment.replace('vec3 v=cameraPosition-vSurface;',cut+'\nvec3 v=cameraPosition-vSurface;'):seaFragment
+  return seaFragment.replace('vec3 v=cameraPosition-vSurface;',landFragment+cut+'\nvec3 v=cameraPosition-vSurface;')
 }
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
@@ -376,7 +382,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sky.renderOrder=9999
   sky.name='Taivas'
   const seaShadow:T.IUniform<T.DepthTexture|null>={value:null}
-  const seaUniforms={...u,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},
+  const land=createLand(SEA)
+  const seaUniforms={...u,...land.uniforms,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},
     sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
   // Bound triangle size at grazing angles. Clipping two 20 km triangles
   // through the eye loses enough depth precision to drown low skerries.
@@ -389,7 +396,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   }
   water.name='Itämeri'
   water.rotation.x=-pi/2
-  water.position.y=.2
+  water.position.y=SEA
   water.renderOrder=5000
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
@@ -620,7 +627,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,water,sun,fill,reflect,sharpen}
+  return {u,update,sky,water,land,sun,fill,reflect,sharpen}
 }
 
 export type Sky=ReturnType<typeof createSky>
