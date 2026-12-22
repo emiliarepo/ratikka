@@ -309,6 +309,14 @@ def untouched(before, h0):
     return np.minimum(distance_transform_edt(~later)/4, 1) if later.any() else np.ones(later.shape)
 
 
+def rebuilt(house, old, new):
+    """A house with what changed in it, unless a later pass of the full bake gave it a shape of its own."""
+    if any(house.get(f) != old.get(f) for f in ('tri', 'base', 'top', 'cuts')):
+        return house
+    return {**{f: v for f, v in house.items() if f in new or f not in old},
+            **{f: v for f, v in new.items() if v != old.get(f)}}
+
+
 def merge(staged, old, new, fade):
     """Put what the compiler change did to a tile on the finished tile. fade is 1 inside the area, 0 on its rim."""
     from compiler.edges import _runs, _unpack
@@ -360,8 +368,8 @@ def merge(staged, old, new, fade):
     staged['blocked'] = encode(g ^ (a ^ b))
     known = {b['id']: b for b in old['buildings']}
     fresh = {b['id']: b for b in new['buildings']}
-    staged['buildings'] = [fresh[b['id']] if b['id'] in fresh and fresh[b['id']] != known.get(b['id'], fresh[b['id']])
-                           else b for b in staged['buildings']]
+    staged['buildings'] = [rebuilt(b, known[b['id']], fresh[b['id']]) if b['id'] in known and b['id'] in fresh else b
+                           for b in staged['buildings']]
     for field in ('walls', 'paths', 'roads'):
         gone, come = changed(old[field], new[field])
         if gone or come:
