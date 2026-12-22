@@ -52,6 +52,8 @@ def run(browser, url, out, profile):
             if mode=='drive':shot('plan-'+d['key'])
             go(page,mode,touch=touch)
             page.wait_for_function('ratikka.playing&&!ratikka.loading&&document.querySelector("#load").hidden')
+            # The cab and saloon displays show the trip, so its sign needs an outside view.
+            page.evaluate('ratikka.action("cam3")')
             page.wait_for_function('document.querySelector("#hud-route")?.textContent==="'+d['line']+'"')
             check('g.mode==="'+mode+'"&&g.key==="'+d['key']+'"&&g.train.stop===0')
             if d['line'] in ('2','3'):
@@ -75,7 +77,7 @@ def run(browser, url, out, profile):
                 page.wait_for_function('ratikka.game.train.speed>.3')
                 page.keyboard.up('w')
                 check('g.train.s>r.first')
-            action('map')
+            page.evaluate('ratikka.open("map")')
             assert page.get_attribute('#find-dir','value')==d['key'],tag
             other=dirs[(index+2)%len(dirs)]
             click('#find-dir')

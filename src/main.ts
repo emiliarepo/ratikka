@@ -17,6 +17,7 @@ import {cameras} from './view/lens.js'
 import {clock,clamp} from './core/route.js'
 import {Title,loading,reveal,failure,progress,tell} from './ui/title.js'
 import {el,requireNode as get} from './ui/art.js'
+import {Remarks,asideLines,byTrain,helpLines,waitLines} from './core/remarks.js'
 import {Pages} from './ui/pages.js'
 import {desktop,offerUpdate} from './ui/update.js'
 import {Controls,type ControlSettings} from './ui/controls.js'
@@ -26,6 +27,10 @@ import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './core/driver-shift.js'
 import {Today} from './core/helsinki.js'
+import {LiveTrains} from './core/live-trains.js'
+import {timetabled} from './rata/departures.js'
+import {LiveService} from './core/live-service.js'
+import {liveDepartures,stationCodes} from './rata/live-departures.js'
 import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
@@ -200,6 +205,24 @@ export class Player{
     this.game=stage.game
     this.settings=settings
     this.score=new Score(settings)
+    const trains=new LiveTrains(),stored=timetabled(stage.table),live=liveDepartures(trains,stored)
+    // Boards draw themselves again when they get a new source.
+    trains.onNews=()=>stage.city.rata?.showDepartures((...at)=>(settings.live?live:stored)(...at))
+    trains.onNews()
+    const service=new LiveService(stage.table,stationCodes,'LEN')
+    const places=()=>[this.game.pose,stage.camera.position]
+    let asked=NaN,near=false
+    this.game.beforeTraffic=clock=>{
+      const g=this.game,present=settings.live&&g.mode!=='menu'&&trains.present(clock)
+      if(present&&!(Math.abs(clock-asked)<5)){
+        asked=clock
+        near=places().some(p=>service.near(p.x,p.z))
+      }
+      service.update(clock,!present?null:near?trains.through('LEN',clock):undefined,{
+        seen:(x,z,reach)=>places().some(p=>Math.hypot(p.x-x,p.z-z)<reach),
+        own:uid=>uid===g.controlled||uid===g.displaced||uid===g.assignment?.uid,
+        local:uid=>g.separation.held.get(uid)?.local})
+    }
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
       try{
@@ -237,6 +260,21 @@ export class Player{
       else if(cue!=='away'&&settings.captions)caption(winterLines[cue],4.5)
     }
     stage.yard.on=stock=>{if(settings.captions)caption(workCaptions[stock],4)}
+    const remark=(line:string|undefined)=>{
+      if(!line)return
+      const node=el('speech-caption')
+      if(node)node.hidden=true
+      tell(line,4200)
+    }
+    const aside=new Remarks(asideLines),wait=new Remarks(waitLines),help=new Remarks(helpLines,0)
+    stage.game.onAside=maker=>{
+      const line=aside.next(stage.game.elapsed)
+      remark(line&&maker.train?byTrain(line):line)
+    }
+    stage.game.onCourtesy=does=>{
+      if(does!=='help')stage.sound.bell()
+      if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
+    }
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
     this.pages=new Pages(this)

@@ -60,9 +60,17 @@ CLOUDFLARE_HEADERS = """/*
 /audio/*
   Cache-Control: public, max-age=31536000, immutable
 
-/vendor/*
+/app/*
   Cache-Control: public, max-age=31536000, immutable
 """
+
+
+def bundle(site):
+    """Join the staged scripts into a few files whose names change with their contents."""
+    tool = ROOT / 'scripts/bundle.mjs'
+    if not tool.is_file():
+        raise ValueError('Run npm run build before packaging.')
+    subprocess.run(['node', str(tool), str(site)], cwd=ROOT, check=True)
 
 
 def module_sources(commit):
@@ -326,6 +334,9 @@ def assemble(destination, revision, include_city=True):
                     verify('city/'+name,data)
                     data=compact(data)
                 put('city/'+name,data)
+        # Older revisions address their scripts one by one.
+        if b'"esbuild"' in git('show', commit+':package.json'):
+            bundle(base)
         put('_headers', CLOUDFLARE_HEADERS.encode())
         files = [p for p in base.rglob('*') if p.is_file()]
         size = sum(p.stat().st_size for p in files)

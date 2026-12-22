@@ -149,7 +149,9 @@ def check_pages(origin, dist, live):
         if live:
             require(fetch('' if name == 'index.html' else name) == html, 'Stale ' + name)
     if live:
-        for name in ('identity/ratikka-helsinki.png', 'core/city-url.js', 'core/files.js', 'ui/geodata.js'):
+        scripts = sorted(path.relative_to(dist).as_posix() for path in (dist / 'app').glob('*.js'))
+        require(scripts, 'Missing scripts')
+        for name in ('identity/ratikka-helsinki.png', *scripts):
             require(fetch(name) == (dist / name).read_bytes(), 'Stale ' + name)
         # Legacy clients and already-open tabs must keep streaming their original tiles.
         first = json.loads(fetch('city/city.json'))['cells'][0]

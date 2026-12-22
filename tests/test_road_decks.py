@@ -1,0 +1,207 @@
+"""Bridges over dry ground get slabs whose ends meet their banks."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler import road_decks
+from compiler.crossings import grade
+from compiler.geo import Feature, Layer
+
+
+class Land:
+    """Two banks at 10 m with a cutting at 4 m between x = 0 and 30."""
+    def __init__(self):
+        self.x0 = self.z0 = -60
+        z, x = np.mgrid[-60:61, -60:121]
+        self.h = np.where((x > 1) & (x < 29), 4., 10.)
+        self.water = np.zeros(self.h.shape, bool)
+        self.routes = []
+
+    def height(self, p):
+        p = np.rint(np.atleast_2d(p)).astype(int)
+        return self.h[p[:, 1]-self.z0, p[:, 0]-self.x0]
+
+    def at(self, x, z):
+        return float(self.height([[x, z]])[0])
+
+
+def way(name, points, **tags):
+    return Feature(name, sh.LineString(points), tags)
+
+
+APPROACH = [way('west', [(-40, 0), (0, 0)], highway='primary'), way('east', [(30, 0), (100, 0)], highway='primary')]
+BRIDGE = way('bridge', [(0, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+LOWER = way('lower', [(15, -50), (15, 50)], highway='secondary')
+NONE = Layer([])
+
+
+def build(*ways, taken=NONE, land=None):
+    return road_decks.build(Layer(ways), NONE, land or Land(), taken)
+
+
+def test_bridge_over_a_cutting_meets_both_banks_and_leaves_the_street_below():
+    land = Land()
+    decks = build(*APPROACH, BRIDGE, LOWER, land=land)
+    assert {m for d in decks for m in d.p['members']} == {'bridge'}
+    ends = road_decks.run(decks, [[0, 0], [30, 0]])
+    assert np.allclose(ends, 10, atol=.01)
+    before = land.h.copy()
+    for d in decks:
+        road_decks.settle(land, d)
+    assert np.array_equal(land.h[:, 62+5:88-5], before[:, 62+5:88-5])  # The cutting floor
+    assert abs(land.at(-2, 0)-10) < .05
+    # The same street without the bridge tag stays on the ground.
+    assert not build(*APPROACH, way('bridge', [(0, 0), (30, 0)], highway='primary'), LOWER)
+
+
+def test_slab_rises_when_the_street_below_needs_headroom():
+    land = Land()
+    land.h[:, 62:89] = 9.
+    decks = build(*APPROACH, BRIDGE, LOWER, land=land)
+    assert road_decks.run(decks, [[15, 0]])[0] > 10.3
+    assert np.allclose(road_decks.run(decks, [[0, 0], [30, 0]]), 10, atol=.01)
+
+
+def test_link_joins_the_middle_of_a_bridge_at_its_height():
+    main = way('bridge', [(0, 0), (15, 0), (30, 0)], highway='primary', bridge='yes', layer='1')
+    link = way('link', [(15, 0), (15, 40)], highway='primary_link', bridge='yes', layer='1')
+    land = Land()
+    land.h[100:, :] = 8.
+    ramp = way('ramp', [(15, 40), (15, 60)], highway='primary_link')
+    decks = build(*APPROACH, main, link, ramp, land=land)
+    links = [d for d in decks if 'link' in d.p['members']]
+    assert abs(road_decks.run(links, [[15, 1]])[0]-10) < .15
+    assert abs(road_decks.run(links, [[15, 40]])[0]-8) < .05
+
+
+def test_lanes_side_by_side_share_a_slab_and_bends_share_their_cut():
+    lane = way('lane', [(0, 5.5), (30, 5.5)], highway='cycleway', bridge='yes', layer='1')
+    decks = build(*APPROACH, BRIDGE, lane, way('w2', [(-40, 5.5), (0, 5.5)], highway='cycleway'),
+                  way('e2', [(30, 5.5), (100, 5.5)], highway='cycleway'))
+    assert len(decks) == 1 and decks[0].p['members'] == ['bridge', 'lane']
+    turn = np.radians(np.linspace(0, 60, 13))
+    curve = way('curve', list(zip(60*np.sin(turn), 60-60*np.cos(turn))), highway='primary', bridge='yes', layer='1')
+    land = Land()
+    land.h[:] = 10.
+    decks = build(way('west', [(-40, 0), (0, 0)], highway='primary'), curve, land=land)
+    assert len(decks) > 3
+    whole = sh.union_all([d.g.buffer(.01) for d in decks])
+    assert whole.geom_type == 'Polygon'
+    assert sum(d.g.area for d in decks)-whole.area < 1
+    for d in decks:
+        assert d.p['axis'][4] > 0 and all(len(f[2]) % 9 == 0 for f in d.p['faces'])
+        assert np.isfinite(grade(d.p['axis'], np.array(d.p['outline']))).all()
+
+
+@pytest.mark.parametrize('extra', [dict(tunnel='yes'), dict(indoor='yes'), dict(highway='proposed')])
+def test_other_ways_get_no_slab(extra):
+    assert not build(*APPROACH, Feature('bridge', BRIDGE.g, {**BRIDGE.p, **extra}))
+
+
+def test_a_bridge_that_another_module_built_keeps_its_model():
+    taken = Layer([Feature('old', sh.box(-1, -8, 31, 8), {})])
+    assert not build(*APPROACH, BRIDGE, taken=taken)
+
+
+def test_misread_bank_leaves_the_bridge_out():
+    land = Land()
+    land.h[:, 89:] = 30.
+    assert not build(*APPROACH, BRIDGE, land=land)
+
+
+def test_catalogue_counts_every_member():
+    city = SimpleNamespace(ways=Layer([*APPROACH, BRIDGE]), streets=NONE, land=Land(), crossings=NONE, bridges=NONE,
+                           shore=SimpleNamespace(runs={}), counts={})
+    road_decks.prepare(city)
+    assert list(city.shore.runs) == ['bridge'] and city.counts['road_decks'] == len(city.crossings)
+
+
+def overlap(decks):
+    return max((a.g.intersection(b.g).area for n, a in enumerate(decks) for b in decks[:n]), default=0)
+
+
+def test_streets_that_share_a_mapped_bridge_divide_it():
+    land = Land()
+    land.h[:] = 10.
+    land.h[46:75, 62:89] = 4.
+    square = Feature('outline', sh.LinearRing([(0, -15), (30, -15), (30, 15), (0, 15)]),
+                     dict(man_made='bridge', layer='1'))
+    along = [way('a', [(0, 0), (15, 0)], highway='primary', bridge='yes', layer='1'),
+             way('b', [(15, 0), (30, 0)], highway='primary', bridge='yes', layer='1')]
+    across = [way('c', [(15, -15), (15, 0)], highway='secondary', bridge='yes', layer='1'),
+              way('d', [(15, 0), (15, 15)], highway='secondary', bridge='yes', layer='1')]
+    decks = build(*APPROACH, square, *along, *across, land=land)
+    assert {m for d in decks for m in d.p['members']} == {'a', 'b', 'c', 'd'}
+    assert overlap(decks) < 2
+    # Together they still cover the mapped bridge.
+    assert sh.Polygon(square.g).difference(sh.union_all([d.g for d in decks]).buffer(.1)).area < 5
+    # Where the survey already shows the plaza, only the lanes are drawn.
+    land.h[:] = 10.
+    lanes = sh.union_all([f.g for f in (*along, *across)]).buffer(6, cap_style='square')
+    assert all(lanes.covers(d.g) for d in build(*APPROACH, square, *along, *across, land=land))
+
+
+def test_crossing_bridges_overlap_only_at_different_heights():
+    land = Land()
+    land.h[:] = 10.
+    across = way('across', [(15, -20), (15, 20)], highway='secondary', bridge='yes', layer='2')
+    assert overlap(build(*APPROACH, BRIDGE, across, land=land)) < 2
+    land.h[:30] = land.h[90:] = 16.
+    assert overlap(build(*APPROACH, BRIDGE, way('across', [(15, -40), (15, 40)], highway='secondary', bridge='yes',
+                                                layer='2'), land=land)) > 40
+
+
+def test_a_deck_that_carries_trams_does_not_rise_over_them():
+    land = Land()
+    land.h[:, 62:89] = 9.
+    line = sh.LineString([(15, -50), (15, 50)])
+    land.routes = [SimpleNamespace(line=line, station=np.array([0., 100.]), h=np.array([10., 10.]))]
+    assert 9.9 < road_decks.run(build(*APPROACH, BRIDGE, LOWER, land=land), [[15, 0]])[0] < 10
+    land.routes[0].h[:] = 4.  # Trams on the street below still need their room.
+    assert road_decks.run(build(*APPROACH, BRIDGE, LOWER, land=land), [[15, 0]])[0] > 10.3
+
+
+def test_a_bridge_over_a_railway_leaves_room_for_the_train():
+    land = Land()
+    land.h[:, 62:89] = 5.
+    # Under the bridge the survey shows the deck, not the track.
+    land.h[52:69, 62:89] = 9.5
+    rail = way('rail', [(15, -50), (15, 50)], railway='rail')
+    decks = build(*APPROACH, BRIDGE, rail, land=land)
+    assert not decks or road_decks.run(decks, [[15, 0]])[0] > 5+4.4
+
+
+def test_the_track_below_is_read_beside_the_bridge():
+    land = Land()
+    land.h[:, 62:89] = 5.
+    land.h[52:69, 62:89] = 9.5
+    track = sh.LineString([(15, -5), (15, 5)])
+    assert road_decks.track_level(land, track, sh.Point(15, 0)) < 6
+
+
+def test_a_terrace_beside_a_bridge_end_keeps_its_height():
+    land = Land()
+    land.h = land.h.copy()
+    before = land.at(35, 12)
+    land.h[60+10:60+16, 60+31:60+40] = 14.
+    [deck] = build(*APPROACH, BRIDGE, land=land)
+    road_decks.settle(land, deck)
+    assert before == 10 and land.at(35, 12) > 13.9
+    # The street itself still meets the slab.
+    assert abs(land.at(31, 0)-road_decks.run([deck], [[30, 0]])[0]) < .1
+
+
+def test_a_bridge_the_client_draws_gets_no_second_slab():
+    city = SimpleNamespace(junatie_outline=sh.box(-1, -8, 31, 8))
+    assert not build(*APPROACH, BRIDGE, taken=Layer(list(road_decks.drawn(city))))
+
+
+def test_a_path_beside_tracks_on_one_bridge_leaves_the_tracks_free():
+    square = Feature('outline', sh.LinearRing([(0, -3), (30, -3), (30, 20), (0, 20)]), dict(man_made='bridge', layer='1'))
+    path = way('path', [(0, 0), (30, 0)], highway='cycleway', bridge='yes', layer='1')
+    rail = way('rail', [(-40, 10), (0, 10), (30, 10), (100, 10)], railway='rail', bridge='yes', layer='1')
+    decks = build(*APPROACH, square, path, rail)
+    assert decks and max(d.g.bounds[3] for d in decks) < 6
+    assert max(d.g.bounds[3] for d in build(*APPROACH, square, path)) > 15

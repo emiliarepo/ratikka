@@ -83,9 +83,11 @@ def run(browser, url, profile, width, height, touch):
         assert 'No safe walking spot' in page.inner_text('#find-detail')
         find('Kageludden')
         assert 'Keilaniemi' in page.inner_text('#find-detail')
-        find('E0776')
-        shot('outside')
-        assert not page.locator('#find-detail button').is_visible()
+        outside = state("f.stops.find(s=>!s.covered&&!f.stops.some(t=>t.covered&&t.code===s.code))?.code")
+        if outside:
+            find(outside)
+            shot('outside')
+            assert not page.locator('#find-detail button').is_visible()
         find('Jarnvagstorget')
         assert 'Rautatientori' in page.inner_text('#find-detail')
         find('H0303')
@@ -97,7 +99,8 @@ def run(browser, url, profile, width, height, touch):
         assert 0 <= state('g.clock')-before < 5
         shot('walking')
         page.evaluate("ratikka.open('map')")
-        other = state("f.stops.find(s=>!s.dir.ride&&s.covered&&!f.stops.some(t=>t.dir.ride&&t.code===s.code)).code")
+        # A stop that only other lines serve, or any second stop in a city that offers every line.
+        other = state("(f.stops.find(s=>!s.dir.ride&&s.covered&&!f.stops.some(t=>t.dir.ride&&t.code===s.code))??f.stops.find(s=>s.covered&&s.code!=='H0303')).code")
         find(other)
         shot('other-line')
         jump()

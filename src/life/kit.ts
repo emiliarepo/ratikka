@@ -178,7 +178,7 @@ export function batches(group:THREE.Group,glide?:Glide) {
   return {part,reset(){for(const b of all)b.reset()},flush(){for(const b of all)b.flush()},
     step(){for(const b of all)b.step()},
     setShadows(on:boolean){shadows=on;for(const b of all)b.setShadows(on)},
-    dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()}}
+    dispose(){for(const b of all)b.dispose();for(const m of Object.values(materials))m.dispose();group.clear()},materials}
 }
 
 export function seed(id:number) {

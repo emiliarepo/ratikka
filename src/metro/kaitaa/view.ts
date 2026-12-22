@@ -73,13 +73,13 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
   const {shaftEnd}=opening
   for(const v of [opening.right,opening.shaftRight]){
     yield
-    solid.box((foot+underpass)/2,platform,v,underpass-foot,6.6,.12,concrete)
-    solid.box((underpass+shaftEnd)/2,platform+3.5,v,shaftEnd-underpass,3.1,.12,concrete)
+    solid.box((foot+underpass)/2,platform,v,underpass-foot,6.65,.12,concrete)
+    solid.box((underpass+shaftEnd)/2,platform+3.5,v,shaftEnd-underpass,3.15,.12,concrete)
   }
   solid.box(underpass,platform,centre,.12,3.5,3.8,concrete)
   solid.box((underpass+shaftEnd)/2,platform+3.45,centre,shaftEnd-underpass,.05,3.8,dark)
-  solid.box(shaftEnd,platform+3.5,centre,.12,3.1,3.8,concrete)
-  solid.box(foot,platform+3.16,centre,.15,3.44,3.8,dark)
+  solid.box(shaftEnd,platform+3.5,centre,.12,3.15,3.8,concrete)
+  solid.box(foot,platform+3.16,centre,.15,3.49,3.8,dark)
   signs.face([foot-.09,platform+3.23,-.97],[foot-.09,platform+3.23,2.67],.88,'stairs')
   solid.box(-.07,platform+3.16,-3.375,.15,1.03,4.65,dark)
   signs.face([-.16,platform+3.23,-5.56],[-.16,platform+3.23,-1.19],.88,'exit')
@@ -89,6 +89,7 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
     yield
     solid.box(x,y+2.45,-3.375,.15,roof-2.45,4.65,dark)
     solid.box(x,y,-3.4,.15,2.45,.18,steel)
+    for(const v of [-5.63,-1.13])solid.box(x,y,v,.15,2.45,.16,dark)
     for(const v of cars){
       yield
       for(const edge of [-1,1])solid.box(x+side*.096,y,v+edge*.99,.044,2.45,.07,dark)

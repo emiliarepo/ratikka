@@ -1,3 +1,4 @@
+import {isTrain,trains} from '../core/train-type.js'
 import * as T from 'three'
 import {cameraInCar, type makeCar} from './fleet.js'
 import {clamp,mix,smooth} from '../core/route.js'
@@ -174,6 +175,9 @@ export class Lens{
       const views=glances.map((lead):View=>[lead,this.clearance.reach(from,behind(lead,aside))])
       // Kerbs come up in steps and a tram can arrive, so the arm eases in for them.
       views.push([1e-3,Math.min(this.open(from,behind(0,aside),p.y),this.clearance.reach(from,behind(0,aside),bodies))])
+      // A tram that comes past from behind is seen a moment before it is there.
+      const soon=this.trams(g,p,.4)
+      if(soon.length)views.push([1e-3,this.clearance.reach(from,behind(0,aside),soon)])
       const arm=this.boom.step(long,views,2.5,dt,cut)
       eye.position.copy(from).lerp(behind(0,aside),arm/long)
       eye.rotation.x-=.113
@@ -187,7 +191,9 @@ export class Lens{
       eye.position.x+=gait.side*Math.cos(p.bearing)
       eye.position.y+=gait.y
       eye.position.z+=gait.side*Math.sin(p.bearing)
-      eye.rotation.set(p.pitch+gait.pitch,-p.bearing,gait.roll,'YXZ')
+      const {lean}=opts.reduced||!g.aside?{lean:0}:g.aside.stumble
+      eye.position.y-=.09*lean
+      eye.rotation.set(p.pitch+gait.pitch-.13*lean,-p.bearing,gait.roll+.05*lean,'YXZ')
     }
     this.frame(opts.fov+(third?gait.fov*.65:this.wheel*19+gait.fov),0,0,third?.35:.14)
   }
@@ -218,7 +224,7 @@ export class Lens{
       }
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*(g.stock==='sm5'?38:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(train.s+dir*(isTrain(g.stock)?trains[g.stock].half+.4:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)
@@ -226,7 +232,7 @@ export class Lens{
       const following=mode==='chase'
       const side=following?0:6.7
       const travel=dir*(following?-1:1)
-      const distance=g.stock==='sm5'?54:following?30.7:32
+      const distance=isTrain(g.stock)?trains[g.stock].half+16.4:following?30.7:32
       const zoom=Math.exp(this.wheel*.43),cut=this.cut||opts.reduced
       const c=Math.cos(this.yaw),turn=travel*(distance-10)*Math.sin(this.yaw)*zoom
       const at=train.s+travel*(10+(distance-10)*c*zoom)
@@ -271,9 +277,10 @@ export class Lens{
       cam.position.y+=pulse
     }
   }
-  private trams(g:Session,p:Position):Box[]{
+  /** Trams near the walker, where they are now or a moment later. */
+  private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
-    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],t,p,6))
+    for(const t of g.traffic??[])if(!isWork(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
       if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
     return list
   }

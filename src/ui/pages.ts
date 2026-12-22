@@ -1,3 +1,4 @@
+import {isTrain} from '../core/train-type.js'
 import {labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../core/drive.js'
 import {pauseNavigation} from './pause-rows.js'
@@ -224,7 +225,7 @@ export class Pages{
         choices:{seats:!m&&!g.walking,takeControls:m?m.canTakeOver:g.mode==='ride',bird:!m}})
   }
   seating(){
-    const g=this.g,seats=this.stage.fleet.player?.seats??[],sm5=g.stock==='sm5'
+    const g=this.g,seats=this.stage.fleet.player?.seats??[],wide=isTrain(g.stock)
     type Seat=typeof seats[number] & {i:number;fold:boolean}
     const groups:Map<string,Seat[]>[]=[]
     for(let i=0;i<seats.length;i++){
@@ -236,8 +237,8 @@ export class Pages{
     }
     const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
-        const slot=sm5?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
-        const position=slot===1||slot===(sm5?6:5)?'window':sm5&&slot===2?'middle':'aisle'
+        const slot=wide?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
+        const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=g.interior.occupied(g.number,i)
@@ -249,7 +250,7 @@ export class Pages{
     const start=groups.map(part=>'<div class="coach">'+compartment(part)+'</div>').join('')
     const model=labels[g.stock]
     return top('Choose a seat',model+' · '+g.number)+'<p class="seat-hint">Front ↑ · Scroll for all '+seats.length+' seats</p>'+`<div class="scroll cabin-plan">
-      <div class="seatplan${sm5?' sm5':''}">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
+      <div class="seatplan${wide?' sm5':''}">${button('cab','Driver’s view','cabin','text')}${start}</div></div>
       <footer>${pill('stand','Stand in the aisle','walk')}</footer>`
   }
   preferences(){
@@ -410,6 +411,8 @@ function credits(metro:boolean){
     <p>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Map data and adaptations available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database Licence 1.0</a>.</p>
     <h3>Weather</h3>
     <p>Current weather from the <a href="https://en.ilmatieteenlaitos.fi/open-data" target="_blank" rel="noopener">Finnish Meteorological Institute</a> open data, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, simplified to one of six skies.</p>
+    <h3>Train times</h3>
+    <p>Source: <a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / digitraffic.fi</a>, license <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC 4.0 BY</a>. The boards at train stations show it while the game follows Helsinki.</p>
     <h3>Typography and software</h3>
     <p>Stop names adapted from © HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. The street dialogue is fictional.</p>
     <p>Stop announcements use a synthetic voice, generated with <a href="https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE" target="_blank" rel="noopener">Supertonic 3 (OpenRAIL-M)</a>. They are not original HSL recordings.</p>

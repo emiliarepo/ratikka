@@ -1,4 +1,5 @@
 import type { Rect } from './batch.js';
+import type { Print } from './type.js';
 import * as T from 'three';
 import { drawnPicture } from '../view/drawn.js';
 
@@ -17,86 +18,93 @@ export const GLASS = 1,
   RED = 5,
   STRIP = 6;
 
-function atlas(line: string, destination: string, number: number) {
-  const map = drawnPicture(1024, 512, (c) => {
-    function rect(x: number, y: number, w: number, h: number, color: string | CanvasGradient) {
-      c.fillStyle = color;
-      c.fillRect(x, y, w, h);
-    }
-    function type(s: string, x: number, y: number, size: number, width: number, color = '#fff') {
-      c.textBaseline = 'middle';
-      c.textAlign = 'center';
-      c.font = 'bold ' + size + 'px Arial, sans-serif';
-      c.fillStyle = color;
-      c.fillText(s, x, y, width);
-    }
-    rect(0, 0, 1024, 512, 'white');
-    rect(0, 0, 1024, 143, '#100f11');
-    c.shadowColor = '#ff8300';
-    c.shadowBlur = 10;
-    type(line, 105, 79, 132, 165, '#ffde69');
-    type(destination.toLocaleUpperCase('fi'), 609, 77, 97, 790, '#ffc549');
-    c.shadowBlur = 0;
-    for (let x = 0; x < 1024; x += 6) rect(x, 0, 1.5, 141, '#201613');
-    for (let y = 0; y < 141; y += 6) rect(0, y, 1024, 1.5, '#201613');
-    rect(0, 146, 504, 145, '#9b358a');
-    type('HSL  |  HRT', 250, 202, 79, 443);
-    type('Helsingin seudun liikenne', 250, 259, 34, 441);
-    for (const [x, letter] of [
-      [636, 'A'],
-      [890, 'B'],
-    ] as const) {
-      type(number + ' ' + letter, x, 198, 98, 220, '#165170');
-      type('LÄHIJUNA   /   Sm5', x, 262, 23, 213, '#315269');
-    }
-    // A shallow painted compartment seen through the glazing. Keep the
-    // light diffusers, reflections and seat backs readable at grazing angles.
-    const light = c.createLinearGradient(0, 300, 0, 506);
-    light.addColorStop(0, '#817f78');
-    light.addColorStop(0.28, '#dbcfac');
-    light.addColorStop(1, '#655f64');
-    rect(...pane, light);
-    rect(10, 311, 593, 6, '#fff6d8');
-    for (let x of [30, 330]) {
-      rect(x, 339, 260, 116, '#44444a');
-      rect(x + 7, 345, 246, 103, '#262d36');
-      rect(x + 10, 349, 240, 5, '#687779');
-    }
-    for (let x of [65, 208, 395, 532]) {
-      c.fillStyle = '#283649';
-      c.beginPath();
-      c.roundRect(x - 55, 419, 110, 110, 19);
-      c.fill();
-      rect(x - 39, 422, 78, 6, '#99a5aa');
-      rect(x - 43, 440, 86, 65, '#47405a');
-    }
-    rect(301, 303, 7, 200, '#dac065');
-    rect(...button, '#1f272c');
-    for (const [r, color] of [
-      [49, '#95ffb6'],
-      [41, '#263637'],
-      [35, '#147596'],
-    ] as const) {
-      c.beginPath();
-      c.arc(675, 355, r, 0, Math.PI * 2);
-      c.fillStyle = color;
-      c.fill();
-    }
-    type('◀ ▶', 675, 356, 26, 61);
-    rect(...plate, '#353f48');
-    type('Sm5  ' + number, 881, 347, 45, 226);
-    type('JUNAKALUSTO OY', 881, 394, 23, 221);
-    type('160 km/h   ·   25 kV', 881, 445, 21, 220);
-  });
+export function brush(c: CanvasRenderingContext2D) {
+  function rect(x: number, y: number, w: number, h: number, color: string | CanvasGradient) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+  function type(s: string, x: number, y: number, size: number, width: number, color = '#fff') {
+    c.textBaseline = 'middle';
+    c.textAlign = 'center';
+    c.font = 'bold ' + size + 'px Arial, sans-serif';
+    c.fillStyle = color;
+    c.fillText(s, x, y, width);
+  }
+  return { rect, type };
+}
+
+export function printSm5(c: CanvasRenderingContext2D, line: string, destination: string, number: number) {
+  const { rect, type } = brush(c);
+  rect(0, 0, 1024, 512, 'white');
+  rect(0, 0, 1024, 143, '#100f11');
+  c.shadowColor = '#ff8300';
+  c.shadowBlur = 10;
+  type(line, 105, 79, 132, 165, '#ffde69');
+  type(destination.toLocaleUpperCase('fi'), 609, 77, 97, 790, '#ffc549');
+  c.shadowBlur = 0;
+  for (let x = 0; x < 1024; x += 6) rect(x, 0, 1.5, 141, '#201613');
+  for (let y = 0; y < 141; y += 6) rect(0, y, 1024, 1.5, '#201613');
+  rect(0, 146, 504, 145, '#9b358a');
+  type('HSL  |  HRT', 250, 202, 79, 443);
+  type('Helsingin seudun liikenne', 250, 259, 34, 441);
+  for (const [x, letter] of [
+    [636, 'A'],
+    [890, 'B'],
+  ] as const) {
+    type(number + ' ' + letter, x, 198, 98, 220, '#165170');
+    type('LÄHIJUNA   /   Sm5', x, 262, 23, 213, '#315269');
+  }
+  // A shallow painted compartment seen through the glazing. Keep the
+  // light diffusers, reflections and seat backs readable at grazing angles.
+  const light = c.createLinearGradient(0, 300, 0, 506);
+  light.addColorStop(0, '#817f78');
+  light.addColorStop(0.28, '#dbcfac');
+  light.addColorStop(1, '#655f64');
+  rect(...pane, light);
+  rect(10, 311, 593, 6, '#fff6d8');
+  for (let x of [30, 330]) {
+    rect(x, 339, 260, 116, '#44444a');
+    rect(x + 7, 345, 246, 103, '#262d36');
+    rect(x + 10, 349, 240, 5, '#687779');
+  }
+  for (let x of [65, 208, 395, 532]) {
+    c.fillStyle = '#283649';
+    c.beginPath();
+    c.roundRect(x - 55, 419, 110, 110, 19);
+    c.fill();
+    rect(x - 39, 422, 78, 6, '#99a5aa');
+    rect(x - 43, 440, 86, 65, '#47405a');
+  }
+  rect(301, 303, 7, 200, '#dac065');
+  rect(...button, '#1f272c');
+  for (const [r, color] of [
+    [49, '#95ffb6'],
+    [41, '#263637'],
+    [35, '#147596'],
+  ] as const) {
+    c.beginPath();
+    c.arc(675, 355, r, 0, Math.PI * 2);
+    c.fillStyle = color;
+    c.fill();
+  }
+  type('◀ ▶', 675, 356, 26, 61);
+  rect(...plate, '#353f48');
+  type('Sm5  ' + number, 881, 347, 45, 226);
+  type('JUNAKALUSTO OY', 881, 394, 23, 221);
+  type('160 km/h   ·   25 kV', 881, 445, 21, 220);
+}
+
+function atlas(print: Print, line: string, destination: string, number: number) {
+  const map = drawnPicture(1024, 512, (c) => print.paint(c, line, destination, number));
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   return map;
 }
 
-export function finish(line: string, destination: string, number: number) {
+export function finish(print: Print, line: string, destination: string, number: number) {
   const state = { value: new T.Vector2(0, 1) };
   const material = new T.MeshPhongMaterial({
-    map: atlas(line, destination, number),
+    map: atlas(print, line, destination, number),
     side: T.DoubleSide,
     vertexColors: true,
     shininess: 47,

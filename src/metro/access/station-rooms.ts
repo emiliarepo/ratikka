@@ -1,5 +1,5 @@
 import type {Plane} from 'three'
-import {centralBankContains,centralBankCut,centralLiftCuts,centralBankStation,type createMappedCentralBank} from '../central/mapped-bank.js'
+import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankStation,type createMappedCentralBank} from '../central/mapped-bank.js'
 import {tapiolaH} from '../tapiola/h-route.js'
 import type {MappedStationWalk} from '../journey.js'
 import type {Station} from '../stations/frame.js'
@@ -8,7 +8,7 @@ import {stationWalk,type StreetPortals} from './street-portal.js'
 export function stationRooms(stations:readonly Station[],portals:StreetPortals|undefined,
     bank:ReturnType<typeof createMappedCentralBank>|undefined,easternRoom?:(id:string)=>MappedStationWalk|undefined){
   const mappedWalks=new Map<string,MappedStationWalk>(),openings=new Map<string,Plane[][]>()
-  if(bank)openings.set(centralBankStation,[centralBankCut(),...bank.through?centralLiftCuts():[]])
+  if(bank)openings.set(centralBankStation,[...centralBankCuts(bank.through),...bank.through?centralLiftCuts():[]])
   for(const station of stations){
     const eastRoom=easternRoom?.(station.id)
     if(eastRoom){

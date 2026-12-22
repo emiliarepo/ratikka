@@ -1,6 +1,7 @@
 import {batchArtwork} from '../stations/finishes.js'
 import {ClampToEdgeWrapping,Group,Plane,Vector3} from 'three'
 import {escalatorHeight,escalatorSpeed,createEscalator} from '../escalator/index.js'
+import {flightCuts} from '../escalator/passage-cut.js'
 import {kompassRoof,retailEdge,retailLintel} from './kompass-atrium.js'
 import {createKompassFinish,kompassPanels,kompassFronts,kompassShopEdge} from './kompass-finish.js'
 import {createKompassUpperBacking} from './kompass-upper-backing.js'
@@ -97,15 +98,13 @@ export function centralCompassSeaCut(){
 
 export const centralBankStation='1000103'
 export const centralBankBase=11.46
-// Plan footprint of this one opening. Used on the room material only, never
-// as a screen mask or as a clipping plane on a train or on the city.
-export function centralBankCut(){
-  const [x,y,z]=centralBankFoot
-  const to=new Vector3(tx,0,tz),sideways=new Vector3(-tz,0,tx)
-  const origin=new Vector3(x,y,z),s=origin.dot(to),d=origin.dot(sideways)
-  return [new Plane(to.clone().negate(),s-.93),new Plane(to,-s-centralBankBase+.17),
-    new Plane(sideways.clone().negate(),d-3.68),new Plane(sideways,-d-3.68),
-    new Plane(new Vector3(0,-1,0),y+2.6)]
+const tunnelRoof=(through:boolean)=>through?3.14:3.47
+// Used on the room material only, never as a screen mask or as a clipping
+// plane on a train or on the city.
+export function centralBankCuts(through:boolean){
+  // Start just above the steps, so the platform floor stays under them.
+  return flightCuts({foot:centralBankWorld([0,0,0]),uphill:[tx,tz],run:centralBankRun,rise,
+    half:3.65,below:-.02,above:tunnelRoof(through)})
 }
 const deepCars=[-312.18,-310].map(cx=>({cx,cz:-53.7,upperSide:-1 as const}))
 export function centralLiftCuts(){
@@ -457,7 +456,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   let disposeBanner:(()=>void)|undefined
   if(enclosed){
     const skin=0x5c514b,dark=0x302d31
-    const n=Math.ceil(end/1.1),clear=through?3.14:3.47
+    const n=Math.ceil(end/1.1),clear=tunnelRoof(through)
     for(let i=0;i<n;i++){
       const a=i*end/n,b=(i+1)*end/n
       const u=escalatorHeight(a,end,rise),v=escalatorHeight(b,end,rise)
@@ -509,7 +508,8 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
     const releaseGlass=lobby(geometry,group)
     for(const k of [-1,1]){
       geometry.box(centralBankBase/2,0,k*3.76,centralBankBase,4.19,.18,0x9a6b55)
-      geometry.box(-.071,3.375,k*1.83,.128,.81,3.66,0x343135)
+      // Close the gap between the platform ceiling and the tunnel's roof.
+      geometry.box(-.071,Math.min(3.375,clear-.03),k*1.83,.128,4.21-Math.min(3.375,clear-.03),3.66,0x343135)
       for(const lane of [.9,2.7]){
         const d=k*lane
         geometry.box(-.113,3.094,d,.161,.253,.57,0x1d1b1b)

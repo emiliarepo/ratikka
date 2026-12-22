@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.3.0',
+    date:'2026-12-22',
+    notes:[
+      'Drive a shift and get a score for timekeeping, smoothness, doors and speed. Stop time in photo mode with N. New trips follow the season, weather and clock in Helsinki right now.',
+      'The whole region has roads with proper lanes and rush hours, bridges, granite outcrops, and houses, shops and schools that fit their neighbourhoods. Street lamps hang on wires above the streets of central Helsinki.',
+      'Dusk glows after sunset, and winter brings deep snow, ploughs and steaming breath. High graphics has a richer light, and the new Ultra setting adds mirror-like windows and swaying grass for powerful computers.',
+      'The outer Metro stations have finished halls and entrances. Pasila has its station hall, railway tracks join at real switches, and people wait for the I and P trains.',
+      'Two very serious ticket inspectors may board, so press L to get a ticket. Stand on the tram track and the driver stops, rings the bell and helps you aside. Look out for the pigeon judges in Aviapolis.',
+      'The new main menu opens sooner, rides on phones are smoother and need less memory, and you can download RATIKKA for macOS, Windows or Linux and play offline.'
+    ]
+  },
+  {
     version:'2.2.1',
     date:'2026-12-21',
     notes:[
