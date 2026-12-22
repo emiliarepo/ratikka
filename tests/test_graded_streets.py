@@ -201,3 +201,16 @@ def test_a_pavement_below_an_upper_walkway_is_level_with_its_street(lay):
     # Without the walkway the ledge is real.
     h, _ = lay(ground, STREET, pavement)
     assert at(h, 0, 5) == pytest.approx(8.4, abs=.1)
+
+
+def test_a_bridge_ties_the_streets_at_its_ends(lay):
+    # The survey smears both banks: one side seems to climb to the bridge, the other to fall away.
+    ground = np.interp(AXIS, [-46, -14, -6.5, -5, 5, 6.5, 14, 46], [10, 10, 12.3, 5, 5, 7.7, 10, 10])
+    bridge = way('bridge', [(-6, 0), (6, 0)], highway='footway', bridge='yes', layer='1')
+    ends = [way(n, p, highway='footway') for n, p in (('west', [(-46, 0), (-6, 0)]), ('east', [(6, 0), (46, 0)]))]
+    h, _ = lay(ground, *ends)
+    loose = at(h, -7, 0)-at(h, 7, 0)
+    h, _ = lay(ground, *ends, bridge)
+    assert abs(at(h, -7, 0)-at(h, 7, 0)) < .5*loose
+    # The gap itself stays open.
+    assert at(h, 0, 0) == pytest.approx(5, abs=.1)

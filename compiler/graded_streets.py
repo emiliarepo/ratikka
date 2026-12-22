@@ -89,9 +89,11 @@ class Sections:
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
             if not road and kind not in PATHS:
                 continue
-            raised = f.get('layer', '0') != '0' and not tunnel
-            if (not (main_surface(f) or tunnel) or f.get('area') == 'yes' or f.get('indoor') or
-                    f.get('level', '0') not in ('0', '0.0') and not raised or f.get('covered') == 'yes' or
+            # A bridge joins the streets at its ends, but lies on no ground.
+            deck = not tunnel and f.get('bridge') not in (None, 'no') and not f.g.is_ring
+            raised = f.get('layer', '0') != '0' and not tunnel and not deck
+            if (not (main_surface(f) or tunnel or deck) or f.get('area') == 'yes' or f.get('indoor') or
+                    f.get('level', '0') not in ('0', '0.0') and not (raised or deck) or f.get('covered') == 'yes' or
                     f.g.length < 1.6):
                 continue
             n = max(2, int(np.ceil(f.g.length/STEP))+1)
@@ -106,18 +108,21 @@ class Sections:
                 key = tuple(np.rint(p[end]*100).astype(int))
                 ids[end] = nodes.setdefault(key, ids[end])
             # A side street that ends on the middle of another way shares its height there.
-            rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel), np.full(n, raised))))
+            rows.append(np.column_stack((p, u, np.full(n, half), along, np.full(n, road), np.full(n, tunnel),
+                                         np.full(n, raised), np.full(n, deck))))
             chains.append(np.full(n, len(chains)))
             unknown.append(ids)
-        q = np.concatenate(rows or [np.empty((0, 9))])
+        q = np.concatenate(rows or [np.empty((0, 10))])
         self.p, self.u, self.half, self.along = q[:, :2], q[:, 2:4], q[:, 4], q[:, 5]
-        self.road, self.tunnel, self.raised = (q[:, 6:9] > 0).T
+        self.road, self.tunnel, self.raised, self.deck = (q[:, 6:10] > 0).T
         self.chain, self.id = (np.concatenate(v or [np.empty(0, int)]) for v in (chains, unknown))
         self.normal = np.column_stack((-self.u[:, 1], self.u[:, 0]))
         if not len(q):
             return
         inside = ((self.p > (X0+2, Z0+2)) & (self.p < (X1-2, Z1-2))).all(axis=1)
         self.survey(city.land, inside)
+        self.known &= ~self.deck
+        self.weight[self.deck] = 0
         self.terraces(block)
         self.under(block.ways)
         self.over(block)
@@ -155,7 +160,7 @@ class Sections:
         off = self.weight < .2
         off[steep] = off[steep+1] = True
         off &= self.raised
-        ground = np.flatnonzero(~self.raised)
+        ground = np.flatnonzero(~self.raised & ~self.deck)
         if len(ground):
             d, near = cKDTree(self.p[ground]).query(self.p[up], k=min(8, len(ground)), distance_upper_bound=15)
             d, near = d.reshape(len(up), -1), near.reshape(len(up), -1)
@@ -231,7 +236,7 @@ class Sections:
             d, i = r.tree.query(self.p, distance_upper_bound=12)
             near = np.flatnonzero(d < 12)
             y = r.h[i[near]]-.035
-            ok = (np.abs(y-self.level[near]) < 1.2) & ~self.tip[near]
+            ok = (np.abs(y-self.level[near]) < 1.2) & ~self.tip[near] & ~self.deck[near]
             near, y = near[ok], y[ok]
             pull = np.clip((12-d[near])/7, 0, 1)
             self.level[near] += (y-self.level[near])*pull
@@ -270,8 +275,8 @@ class Sections:
                                                                    np.concatenate((col[first], col[first+1])))),
                                  shape=(len(first), n))
         # A pavement beside a street follows it, unless the survey puts it on another level.
-        tree = cKDTree(self.p[self.road])
-        roads, paths = np.flatnonzero(self.road), np.flatnonzero(~self.road)
+        roads, paths = (np.flatnonzero(q & ~self.deck) for q in (self.road, ~self.road))
+        tree = cKDTree(self.p[roads])
         d, near = tree.query(self.p[paths], k=[1, 2, 3, 4], distance_upper_bound=18)
         # Two streets meet in one point. Take the first of them, whatever the tree found.
         near = np.where(d < d[:, :1]+1e-6, near, len(roads)).min(axis=1)
