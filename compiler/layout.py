@@ -24,6 +24,8 @@ MATERIALS = ['ground','meadow','trees','shrub','rock','sand','pavement','asphalt
              'asphalt pavement','asphalt cycleway','concrete roadway']
 (GROUND,GRASS,WOOD,SHRUB,ROCK,SAND,PAVE,ROAD,CYCLE,GRAVEL,STONE,SETT,CURB,TRAM,
  FLOWERS,SOIL,STOP,QUAY,CROSSING,CONCRETE,BALLAST,DECKING,ROADSETTS,ASPHALT_WALK,ASPHALT_CYCLE,CAST_ROAD)=range(len(MATERIALS))
+# Ponds and rivers above the sea plane. The client already blocks walking on this ID.
+WATER = 255
 ROAD_WIDTH = {'motorway':8.,'primary':8.2,'secondary':7.,'tertiary':6.6,'residential':5.4,
               'service':3.5,'trunk':8.,'unclassified':5.,'living_street':4.,'busway':6.9}
 PATH_WIDTH = {'footway':1.9,'cycleway':2.65,'steps':2.1,'path':1.3,'pedestrian':3.8,'track':3.}
@@ -290,6 +292,8 @@ class City:
         from .streets import road_bed
         road_bed(self)
         self.land.adjust()
+        from . import raised_streets
+        raised_streets.apply(self.land.h, X0, Z0, self.ways, self.land.water)
         self.shore = ShoreBridges(self,self.streets)
         from .dry_bridges import landings, models
         decks = list(models(self.land.dry_bridges, self.streets))
@@ -300,6 +304,8 @@ class City:
             self.shore.by_way.update(dict.fromkeys(deck.get('members'), deck))
         self.surfaces = self.collect_surfaces()
         self.trees = registry('trees')
+        from .corridor import Corridor, entrances
+        self.corridor = Corridor(self, entrances())
         self.report_counts()
 
     def report_counts(self):
@@ -355,6 +361,8 @@ class City:
                 out.append(surface)
         from .ajotie import throats
         out.extend(throats(self))
+        from .relief import lakes
+        out.extend(lakes(self.land.sea,self.land.inland,self.land.culverts))
         return Layer(out)
 
     def collect_buildings(self):

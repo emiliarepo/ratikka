@@ -741,6 +741,17 @@ function finnooGround(packed?:string){
   return ground
 }
 
+test('Finnoo opens on the planned plaza and refuses ground between the two levels',async()=>{
+  for(const [level,doors] of [[204,3],[337,3],[280,0]]){
+    const ground=finnooGround(),copy=structuredClone(station)
+    ground.tiles.get('-69_10')!.h.fill(level)
+    const reader={read:async(key:string)=>ground.tiles.get(key)!}
+    const room=await finnooTerrainRoom([copy],'light',{ground,reader,suppressed:new Set()})
+    assert.equal(room.points.length,doors,String(level))
+    room.dispose()
+  }
+})
+
 test('Finnoo M1 passenger crosses all street doors and reboards',{skip:!inner||!outer},async t=>{
   const data=await archivedTrunk()
   const bytes=(path:string)=>Uint8Array.from(readFileSync(path)).buffer

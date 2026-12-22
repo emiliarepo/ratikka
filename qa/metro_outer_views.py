@@ -54,6 +54,7 @@ def main():
         page = browser.new_page(viewport={'width': 960, 'height': 600})
         page.set_default_timeout(180000)
         page.on('pageerror', lambda error: print('error', error))
+        page.on('console', lambda m: m.type in ('error', 'warning') and print(m.type, m.text[:400]))
         expose_player(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
@@ -66,6 +67,10 @@ def main():
             print(json.dumps(dict(name=name, eye=[eye[0], height, eye[2]], target=target),
                              ensure_ascii=False), flush=True)
 
+        # A room whose street fit failed opens no doors and says nothing.
+        shut = [w for w in args.stations if not any(
+            r['doors'] for r in rows if r['fi'].lower().startswith(w.lower()))]
+        assert not shut, f'No street entrances at {shut}'
         for i, view in enumerate(args.view):
             v = [float(n) for n in view.split(',')]
             shoot(f'view-{i}', v[:3], v[3:])
