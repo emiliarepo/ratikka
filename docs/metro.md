@@ -1,58 +1,118 @@
-# Helsinki by metro
+# Metro
 
-The 16-station city covers **Tapiola to Itäkeskus** on M1 and M2. Check the last playable station in the planner. The train may show a destination beyond the installed section.
+Use this when you work on Metro trains, tunnels, station rooms or timetables. For the steps of researching and finishing one station, follow the [station skill](../.agents/skills/station-work/SKILL.md). What each station is based on is in the evidence pages for the [west](metro-stations-west.md), [centre](metro-stations-central.md) and [east](metro-stations-east.md), and photo lists are in [station references](metro-station-references.md).
 
-Choose **Ride along** or **Drive** for a scheduled trip. Pick a station, direction, day and time. You can drive an M100, M200 or M300. In **Explore on foot**, follow a marked entrance through the ticket hall to the platform. At stations with several street doors, check the street name as well as the letter.
+## What the player gets
 
-## A first trip
+M1 and M2 run from Kivenlahti and Tapiola through Itäkeskus to Vuosaari and Mellunmäki. Pick **Ride along** or **Drive** for a scheduled trip, or walk in from the street in **Explore on foot**. You can drive an M100, M200 or M300. In a cab, **Space** works the doors, **W** or **↑** is power, **S** or **↓** is brake and **F** is the emergency brake.
 
-1. Start at Ruoholahti and choose Kulosaari. Look for an orange train and check the time on a platform board.
-2. Walk with WASD or the joystick. Drag to look around. At the platform, wait for the doors to open and press **E** to board.
-3. Press **M** to check the stops and departure times. After Sörnäinen, watch the train climb out of the tunnel.
-4. At Kalasatama the doors open on the right. To return west, follow the signs through the concourse to the [other platform](kalasatama.md). For the water crossing, stay aboard to [Kulosaari](kulosaari-station.md), where the doors open on the left.
-5. Press **E** at an open door to step off. Follow the exit signs back to the street.
+A city without Metro station rooms has no playable Metro. A build made with `--metro` packs the timetable, track and platforms. The rooms come from the regional city described in [rebuilding](rebuilding.md) and the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 
-In **Drive**, use **Space** to close the doors. Hold **W** for power or **S** to brake. Press **F** for emergency braking. Stop at each platform and use **Space** to open the doors.
+## How it fits together
 
-The station names and announcements are bilingual. Sound settings control announcements, voices and captions. The station buskers and passing groups vary between visits.
+The Metro has its own simulation in [`src/metro/journey.ts`](../src/metro/journey.ts), next to the tram session. [Architecture](architecture.md#systems-by-transport-mode) lists what the two share and why the rest differs. While you are in the Metro the street keeps running on the same clock.
 
-## What the simulation covers
+| Part | Where |
+| --- | --- |
+| Trains, tunnels and rooms on screen | `src/metro/world.ts`, drawn inside the city by `src/view/stage.ts` |
+| Timetable, stops and holding trains | `service.ts`, `dispatch.ts`, `tapiola-service.ts` |
+| Rolling stock: M1 mixes M100, M200 and M300, M2 is M300 | `stock.ts`, `m300/`, `classic/` |
+| Tunnels and daylight sections | `bore/` |
+| Platforms and halls | `stations/`, and one folder per station |
+| Street doors, stairs and lifts | `entrances/`, `access/`, `passage/`, `escalator/`, `exchange/` |
+| Departure boards and signs | `displays/` |
+| Seated passengers and platform groups | `passengers/`, `crowd/` |
+| Track beyond the first packed section | `west-extension.ts`, `east-extension.ts` |
+| Compiler | `compiler/metro*.py`, with inputs selected in `sources/metro/` |
 
-- The [central alignment](metro-sources.md), [first extension](metro-extension.md), [Sörnäinen](metro-east.md), [daylight section](metro-daylight.md), [water crossing](metro-kulosaari.md) and [western extension](metro-west.md) use the same local coordinates and service week as the trams. The [dispatcher](metro-service.md) holds following trains at stations behind a delayed driver. Some outer calls move by seconds so the train can brake and stop within the mapped limits.
-- The [train](metro-m300.md), [islands](metro-stations.md), [outer halls](metro-outer.md) and [tunnels](metro-bore.md) use estimated details and original geometry. The [entrances](metro-entrances.md) connect to [fitted passages](metro-passage.md) with moving steps. See the [western](metro-west-rebuild.md), [central](metro-central.md) and [eastern](metro-east-halls.md) station comparisons for the modeled routes and omissions. Intermediate bends and halls are approximate; not all entrances, shopping galleries or lifts are playable.
-- [Departure boards](metro-displays.md) use the journey clock. [Platform groups](metro-crowd.md) and [passengers](metro-passengers.md) are visual actors. Boarding is available at an open door even when nearby passengers are moving.
-- Use **Continue** to resume your last saved journey. The [Metro client](../src/metro/client.ts) offers separate Cab Practice on the 16-stop eastern pack only when the city lacks the shared Metro network.
+## Rules for rooms and entrances
 
-## Reproduce the checks
+These come from defects that kept returning.
 
-For the 16-station city, use the [entrance inventory](metro-acceptance-inventory.md) and [open journey checks](issues.md#metro-section). Walk each route in both directions with the surrounding streets loaded. Check that the same walker crosses the physical threshold without a jump. Test boarding, stepping off at a connected platform and resuming the trip. A map marker alone does not establish a usable route.
+- **One geometry, one floor.** The mesh you see is the surface you walk on. Never add a second invisible path beside it.
+- **No teleports.** A walker crosses a real opening at walking speed. A sign or a button must not move the player to another room.
+- **Every sign leads somewhere.** An exit that is not modelled looks closed. Do not leave an open doorway with nothing behind it.
+- **Doors live in world coordinates.** Test the actual opening. Being near a marker, or at the wrong height or on the wrong side of the wall, must not let anyone in.
+- **Lift doors are interlocked.** The car and landing doors shut before the car moves, and a landing stays closed until a car is there. Calling an empty car never moves the walker.
+- **Do not save on a moving belt or in a moving lift.** A saved walker stands on a fixed floor.
+- **Moving belts add velocity only.** Walking input still works on an escalator.
+- **Cut the ground only where the opening is.** Limit terrain and building cuts to the portal. Never clear the whole depth buffer to make a room show through the street.
+- **Keep packed entrance IDs.** Saves refer to them. `n1369465775` at (−305, 42) opened as “B” or “I” in older versions. It is the approach from Kaivopiha, not the real B door on Kaivokatu.
 
-### Shorter local builds
+A letter on the HSL plan can cover several doors, and one door can serve several letters. Tapiola's F and I share a place on the plan but keep separate lifts. Kalasatama has two A doors, north and south.
 
-The following checks use the ten-station Koivusaari to Kulosaari build. The [client replay](metro-client-replay.md) checks a fixed set of shorter routes and rejects the 16-station city.
+### Entrances that are really closed
 
-Use the [build instructions](metro-sources.md) for a city with the ten-station pack. Install the optional speech files using the [speech guide](announcements.md). Then run the following in a prepared checkout.
+Checked on 17 December 2026. Recheck before you open one.
 
-```sh
-npm run build
-METRO_FILE=web/city/metro.rc node --test tests/metro-*.test.mjs
-node qa/metro_service.mjs web/city/metro.rc
-.venv/bin/python qa/metro_walk.py --hz 15
-.venv/bin/python qa/metro_walk.py --hz 60
-.venv/bin/python qa/metro_hall_routes.py
-.venv/bin/python qa/metro_harbour.py
-.venv/bin/python qa/metro_passage.py  # optionally --legacy-city PATH_TO_EIGHT_STOP_CITY
-.venv/bin/python qa/metro_checkpoint.py  # optionally --previous-city PATH_TO_PRIOR_CITY
-.venv/bin/python qa/metro_client.py --links desktop phone short landscape
-.venv/bin/python qa/metro_client.py --webkit --links phone
-.venv/bin/python qa/metro_views.py
-.venv/bin/python qa/metro_views.py --portals
-.venv/bin/python qa/metro_views.py --underpass
-.venv/bin/python qa/metro_map.py
-```
+| Station | What is closed or missing |
+| --- | --- |
+| Hakaniemi | A and B are the Metro entrances. D and E reach shops only. C, F and the market hall link are shut, from the [operator's notice](https://kaupunkiliikenne.fi/uutisartikkelit/hakaniemen-metroaseman-torin-puolen-kulkuyhteys-metron-ja-katutason-valilla-poissa-kaytosta-1-10-alkaen/) |
+| Koivusaari | Only [A at Sotkatie 11](https://www.lansimetro.fi/asemat/koivusaari/) exists. The west entrance is planned |
+| Kalasatama | The map labels B, but works notices restrict it. Unconfirmed |
+| Kaitaa | Iivisniemenkallio at Hannuskallio 5 is a reservation |
 
-The client check exercises the planner, cab controls, boarding, alighting, settings, street transfers and return to the menu. It verifies street Continue before entering, then Resume and Continue on the same train after entering. The checkpoint replay opens a fresh browser context with persisted storage captured while moving, before any unload event. It also checks returning to the street and, when provided, upgrading from a previous pack. It also checks control overlap and projected instrument bounds. The four viewport sizes are emulations. They do not measure memory pressure on a physical phone.
+`qa/fixtures/metro-public-entrances.json` records every public door with its packed IDs and caveats. `python3 qa/metro_entrance_registry.py --pack PATH/metro.rc` compares it with a built city.
 
-The view check starts the actual game, fixes the random seed and follows the same through trip in both directions. Each stop has a cab, window, exterior and walking view. The camera also samples each departure, tunnel midpoint and approach. The eight-station run produced 268 matching camera pairs over Light and High. At 15 and 60 simulation steps per second, the largest mean absolute colour difference was under 0.001 on an 8-bit channel. The portal check follows the moving cab at noon and the saloon at 21:00 through the two tunnel mouths. It compares 730 matched frames, including the point where the surface first draws. Another 830 pairs follow the train through the eastern underpass. Both sequences matched at the two simulation rates on the test machine. This comparison checks the rendered scene alone. The interactive test covers the controls and overlays.
+## Numbers worth knowing
 
-At the platform the seated camera looks out past a passenger who stays on the same seat between stops. Tunnel views from the window are dark and repetitive. Use the cab to see the changing curve, trackside lights and station approach.
+| Item | Value | Basis |
+| --- | --- | --- |
+| M300 train | 88.22 m long, 3.2 m wide, 3.7 m high, 90 km/h | [Operator's data](https://kaupunkiliikenne.fi/liikennointi/metrolla/metrokalusto/) |
+| Floor above rail, door width, door pitch | 1.1 m, 1.3 m, 7 m, with 12 door centres a side | Estimates |
+| Gap to the platform | 70–90 mm, checked at every door jamb | Estimate |
+| Dwell and door travel | 12 s and 1.35 s | Gameplay |
+| Escalator | 0.65 m/s, run 4–100 m, rise 0.30–0.63 of the run | `escalator/`. The slope of real escalators is about 30° |
+| Tunnel sections | Built in 72 m pieces, 4.15 m clear height | Gameplay and estimate |
+| Low points | About −40 m Ruoholahti–Lauttasaari, −39 m Keilaniemi–Koivusaari, −25 m Aalto-yliopisto–Keilaniemi | Estimates |
+| Closest trains in the full timetable check | 91.4 m between centres | Measured |
+
+HSL gives whole-minute times with equal arrival and departure. The compiler shifts some calls by seconds so trains can brake and stop within the mapped limits. `dispatch.ts` holds a train at a station when the one ahead is late. HSL trip IDs contain spaces. Stripping them loses 154 services.
+
+Track alignments come from OpenStreetMap ways and the platform centre is the length-weighted middle of the mapped platform way, not the OSM stop node, which can sit by a cab. Levels at the older central stations come from the [Finnish Tramway Society](https://www.raitio.org/metro/helsinki/perustietoja/) and their datum is unverified.
+
+Departure boards round minutes up until 12 seconds before departure and mark the last train **Viimeinen / Sista**. A board is hidden beyond 100 m, or when it is more than 14 m above or below you. Platform groups keep off the tactile strip.
+
+## Service patterns
+
+Run `.venv/bin/python -m qa.metro_patterns` with the pinned HSL archive. The report groups trips by their ordered platform IDs. The line number alone cannot select a branch. During the week of 14 December 2026, 67 eastbound M2 trains start at Kivenlahti and 87 westbound M1 trains start at Mellunmäki.
+
+| Termini, west to east | Eastbound runs | Westbound runs |
+| --- | ---: | ---: |
+| Kivenlahti to Vuosaari | 976 | 956 |
+| Tapiola to Mellunmäki | 876 | 876 |
+| Kivenlahti to Mellunmäki | 67 | 87 |
+
+## File format
+
+`metro.rc` is gzip-compressed UTF-8 JSON with `version` 1, `week`, `train`, `stations` west to east and `directions` in GTFS order. Local metres use x east of EPSG:3879 easting 25497000, z south of northing 6673000 and y up. IDs are strings except numeric direction IDs.
+
+- `train.doors` gives signed longitudinal offsets from train centre, positive forward. All dimensions use metres.
+- Each station has `id, fi, sv, platform, entrances`. The open ring of four xyz corners follows the eastbound edge west to east, then the westbound edge east to west. Each entrance has `id, label, x, y, z, landing`. The landing is an xyz triple.
+- Each direction has `id, points, limits, stops, trips`. Points are `[s,x,y,z]` with horizontal distance s and rail-top y. Limits are `[s,km/h]` effective until the next change. Stops carry `station, stopId, code, s, side` in travel order. Each trip has `date, id, line, fi, sv, arrivals, departures`. Times use seconds since Helsinki service midnight in stop order.
+
+Output is byte-identical for the same inputs. The compiler checks both raw archives against `sources/metro/central.json` before it reads them.
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| Every station room, street door and old save, in a staged regional city | `python -m qa.regional_selector STAGED_CITY --rooms --legacy` |
+| The same without loading a city on this Mac | the `regional` suite in [city checks](city-checks.md) |
+| Timetable, holding and spacing | `node qa/metro_service.mjs PATH/metro.rc` |
+| Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |
+| Outside views of a station | `python -m qa.metro_outer_views STAGE Finnoo --out DIR` |
+| Ground and buildings around stations | `python -m qa.metro_neighbourhoods CITY` |
+| Sound and announcements | `python qa/metro_sound.py` and `python qa/metro_speech.py` |
+
+A test that finds a door in the pack does not show that a person can walk through it. Walk each route both ways with the street loaded, at 15 and 60 Hz.
+
+Many Metro tests skip when a pack is missing, so read the skip count.
+
+## Known gaps
+
+- Most room sizes, finishes and lift details are estimates. The evidence pages say which.
+- Tunnel views from a side window are dark and repeat.
+- The planner shows the last playable station when the displayed service continues past it.
+- M100 and M200 braking, a physical gamepad and a physical phone still need a hands-on check.
+- Open defects are in [known issues](issues.md#metro-section).

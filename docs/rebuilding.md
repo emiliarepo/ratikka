@@ -4,7 +4,7 @@ Use Python 3.11 or newer and Node.js 20 or newer with npm. Run commands from the
 
 ## Choose a line profile
 
-For a first build without the pinned southern surveys, use the [northern network](north.md).
+For a first build without the pinned southern surveys, use the [northern network](surveys.md#north-lines-11-and-13).
 
 ```sh
 export RATIKKA_LINES=12,13,11
@@ -18,11 +18,11 @@ Keep the same environment for acquisition, compilation and route checks. The [co
 | --- | --- |
 | `12` | Original Helsinki data |
 | `12,13` or `12,13,11` | North |
-| `12,13,11,2,3` | [Etelä](etela.md) |
-| Unset or `12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8` | [Kaari](kaari.md), the default [central network](central.md) |
-| Central list followed by `,15` | [Regional extent](extent.md) |
+| `12,13,11,2,3` | [Etelä](surveys.md#etelä-southern-centre) |
+| Unset or `12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8` | [Kaari](surveys.md#kaari-the-default-central-network), the default central network |
+| Central list followed by `,15` | [Regional extent](surveys.md#line-15-and-the-metro-corridor) |
 
-For the default build, unset `RATIKKA_LINES`. Etelä checks the North manifest hashes and Kaari checks the Etelä hashes. Both audits read `.local/sources/pubirata/routes.json`. Setup does not generate that file. With matched rails and HSL inputs, run `.venv/bin/python sources/pubirata/build.py` to prepare [PUB-0](pubirata.md). Live downloads can differ from the pinned snapshots. Check the [source cache](#what-to-preserve) before rebuilding. With a complete matching cache, use the cached build below to avoid repeating acquisition.
+For the default build, unset `RATIKKA_LINES`. Etelä checks the North manifest hashes and Kaari checks the Etelä hashes. Both audits read `.local/sources/pubirata/routes.json`. Setup does not generate that file. With matched rails and HSL inputs, run `.venv/bin/python sources/pubirata/build.py` to prepare [PUB-0](surveys.md#spårakoff-circuit). Live downloads can differ from the pinned snapshots. Check the [source cache](#what-to-preserve) before rebuilding. With a complete matching cache, use the cached build below to avoid repeating acquisition.
 
 ## Individual steps
 
@@ -35,7 +35,7 @@ npm ci
 .venv/bin/python scripts/build.py --fetch
 ```
 
-On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg and ffprobe are optional for local play. Install FFmpeg with libmp3lame to render the original music. The build obtains public transport, road, rail, elevation and city geometry without private credentials. See the [data inventory](sources.md) and [northern extension](north.md).
+On Windows use `.venv\Scripts\python.exe` for the project interpreter. FFmpeg and ffprobe are optional for local play. Install FFmpeg with libmp3lame to render the original music. The build obtains public transport, road, rail, elevation and city geometry without private credentials. See the [data inventory](sources.md) and [northern extension](surveys.md#north-lines-11-and-13).
 
 | Need | Command from the repository root |
 | --- | --- |
@@ -58,6 +58,16 @@ Use `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.bake` with prepared i
 After the bake finishes, keep the same `RATIKKA_LINES` and geodata settings. With the client already compiled, run `.venv/bin/python scripts/isolated_extras.py .local/trial` using your bake directory in place of `.local/trial`. The command needs symlink support. It stages the map, piers, fronts, traffic, walkers, marine fleet and optional signals in a temporary directory inside the bake. It installs the files after all compilers succeed and replaces `city.json` last. Keep the directory idle during installation.
 
 Run this before adding Metro or packaging a release. To check the result, run `RATIKKA_OUT=.local/trial .venv/bin/python -m compiler.validate` with the same line profile. The helper leaves the standard build receipt unchanged.
+
+## The regional city
+
+The published city covers the whole Metro and the Ring Rail loop. It starts from the central list followed by `,15`.
+
+1. Assemble the wider map with `python sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
+2. Bake to a separate folder and build its extras as above.
+3. Add the Ring Rail with `python -m compiler.ring_city BASE NEW_CITY .local/ring.json PBF`. See `--help` for shorter stretches, and [commuter rail](commuter-rail.md) for what it adds.
+
+Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 
 ## What to preserve
 

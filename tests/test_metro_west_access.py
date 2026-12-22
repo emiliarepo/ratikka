@@ -26,7 +26,7 @@ def test_pinned_access():
     supplement = Path(os.environ.get('METRO_SUPPLEMENT', '/tmp/matinkyla21.json'))
     pbf = local/'sources/extent/osm/Helsinki.osm.pbf'
     if 'METRO_LOCAL' not in os.environ and not (pbf.exists() and supplement.exists()):
-        pytest.skip('See docs/metro-west-access.md for the two local inputs')
+        pytest.skip('See docs/metro-stations-west.md for the two local inputs')
     report = inventory(pbf, json.loads(supplement.read_text()))
     routes = {(r['station'], r['exit']): r for r in report['routes']}
     expected = {'2000106': [4104714521, 4104714522, 4104715568, 7896284964, 7883434396],

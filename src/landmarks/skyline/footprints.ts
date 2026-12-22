@@ -1,6 +1,6 @@
 import type {Point2} from './masonry.js'
 
-// City of Helsinki, CC BY 4.0. Compiler rings in local X,Z metres (see docs/skyline.md).
+// City of Helsinki, CC BY 4.0. Compiler rings in local X,Z metres (see docs/landmark-evidence.md).
 export const footprints = {
   b740432: [
     [315.81, -66.24],[328.06, -66.83],[327.82, -71.79],[332.71, -72.01],[331.95, -84.42],

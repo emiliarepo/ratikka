@@ -6,7 +6,7 @@ type XY = readonly [x:number,z:number]
 interface DoorPose {x:number;y:number;z:number;bearing:number}
 
 // Projected game coordinates. Each corner is the intersection of two approach
-// tangents, not a waypoint on the walking line. See docs/metro-central.md.
+// tangents, not a waypoint on the walking line. See docs/metro-stations-central.md.
 interface Approach {
   lead:number
   corners:XY[]

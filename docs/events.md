@@ -1,6 +1,6 @@
 # Helsinki encounters
 
-Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](speech-playback.md), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
+Choose the season and time in the game. A stop can be quiet on one visit and busy on the next. For [street conversations](sound.md#when-speech-plays), approach a visible speaker with speech enabled. The [idea library](#idea-library) lists proposals separately.
 
 ## Pop-up parks
 
@@ -14,7 +14,7 @@ Each dance floor plays a different recording from [Phase Garden](https://phasega
 
 ## On the street
 
-The [original ten encounters](hetki.md) include four on line 12. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Ring the bell with **B** between 09:00 and 16:00 to see the preschool group wave back.
+The [original ten encounters](#working-on-encounters) include four on line 12. At Rautatientori a visitor with luggage gets directions. At Korkeasaari a preschool group waves, and on autumn evenings children have blinking cat ears. A child at Yliskylä has a model tram. Ring the bell with **B** between 09:00 and 16:00 to see the preschool group wave back.
 
 Three more are on the northern corridor. A gardener carries a crate of seasonal flowers at Nylanderinpuisto. Two riders spin track wheels by Velodromi. A pigeon balances on a traveller's head at Pasilan asema.
 
@@ -22,7 +22,7 @@ On lines 2 and 3, look for the suitcase procession at Olympia, a swaying fringed
 
 ## Kamppi at Simonkatu
 
-At [platform H0232](hetki.md#kamppi-at-simonkatu), you can see one of three performances or a quiet platform. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
+At [platform H0232](#simonkatu-timing), you can see one of three performances or a quiet platform. On line 9 towards Ilmala, compare 09:00, noon, 15:00 and 17:00 from the same side of the car.
 
 - **The human clock.** Two friends point in opposite directions. A third wears a giant clock and turns the middle friend around.
 - **The great escape.** A gust takes a giant silver balloon. A bystander catches the trailing ribbon, only to be handed the entire bunch.
@@ -51,6 +51,69 @@ Look for pigeons, crows and magpies in squares. In woodland, watch for squirrels
 The game picks animals when it first samples a tile. Waiting in one place until dusk keeps the same animals. Walk towards a flock to see how it reacts. Nearby trams, cars and pedestrians can also disturb animals.
 
 See [habitat selection](../src/wildlife/habitat.ts) and [animal movement](../src/wildlife/motion.ts). After building, run `node --test tests/wildlife.test.mjs` to check habitats, seasonal changes and movement.
+
+## Working on encounters
+
+[`src/hetki`](../src/hetki/index.ts) stages the platform scenes. Figures never board vehicles or change the timetable. A blocked or missing surface removes the actor, and passing players and pedestrians take priority. A scene holds its choice while you watch within 96 m.
+
+At Rautatientori three people point the way for a traveller with suitcases. At Korkeasaari a preschool group waves on one side, and autumn evening visitors wear blinking cat ears on the other. At Yliskylä a child shows a miniature tram to a grandparent.
+
+### Simonkatu timing
+
+Look for three performances at the back of H0232, eight metres before the stop centre. Look right on 5, 5T, 7 or 9 in direction 0, or left across the other track in direction 1. No input or bell is needed. The opposite island is too narrow for this cast.
+
+The route key and half-hour of arrival select one scene or a quiet visit between 08:00 and 22:00 in all four seasons. The choice holds inside the 96 m viewing radius, including across a half-hour boundary. Changing route or jumping the clock by more than three minutes resets it. Leave the area before trying a new arrival. The actors yield to walkers and nearby passengers.
+
+| Arrival on 9-0 | What to watch |
+| --- | --- |
+| 09:00 | Three dancers in turquoise headphones swing their arms together. A shopper with a pink bag joins two beats late. |
+| 12:00 | A silver balloon breaks loose. The bystander reaches for the ribbon and inherits the other balloons too. |
+| 15:00 | The platform has its usual passengers. |
+| 17:00 | Two friends disagree on the direction. The one wearing a clock turns the middle friend around. |
+
+Run `npm run build` and `node --test --test-concurrency=1 tests/hetki*.test.mjs` with the compiled city. Run `.venv/bin/python qa/hetki_kamppi.py` for the moving Valmet cab, window and walking views at 15 and 60 Hz with Light and High scenery. The script compares each frame with the same view minus Hetki. Use `--quality 0 --hz 15 escape-return escape-catch escape-bunch` for a short repeatable sequence under `.local/captures/kamppi/q0-15/`.
+
+Passing trams can completely hide the return view. Seat backs, window pillars and the roof can mask part of the cast or a high balloon. The clock turn is a timed gesture without hand contact. The balloons follow a scripted arc. There is no wind simulation.
+
+### Lines 2 and 3
+
+Look out of a side window on the way in or as the tram leaves. All three are visible between 09:00 and 20:00 in any season. There is no prompt or bell action.
+
+| Stop | Hours | Offset from stop centre | What to look for |
+| --- | --- | --- | --- |
+| Olympiaterminaali H0435 | 07–22 | −9.4 m | Three travellers roll their bright cases along the pavement behind the platform. Each puts the case upright, turns and follows the new leader. Look right on the 3 arriving or the 2 departing, left from the other berth. |
+| Karhupuisto H0255 | 09–21 | −18.5 m | A buyer tries to keep an orange fringed floor lamp upright. Look towards the park on the right going to Kuusitie or left going to Olympia. |
+| Messukeskus H0614 | 08–20 | +7.32 m | Two visitors with exhibitor badges tip matching oversized poster tubes by the end of the shelter, on the right on both legs of line 2. |
+
+[The choreography](../src/hetki/etela.ts) reuses the people, luggage and instancing kit. Each stop owns one cast, even when two routes use the berth. At Olympia the procession waits for the pavement tile. The feet and suitcase wheels sample the slope separately. A blocked or missing surface suppresses the traveller. Elsewhere the figures stay on their registered platforms. Passing players and nearby pedestrians take priority.
+
+Run `npm run build`, then `node --test --test-concurrency=1 tests/hetki*.test.mjs`. With the ten-direction city the tests sample a ten-second rush-hour cycle at 15 Hz, checking the intact cast and the clearance of the rendered geometry from the boarding edge. The camera check is `.venv/bin/python qa/hetki.py`. It uses the touch preset at 844 × 390, takes eight 15 Hz steps per view and saves 19 images under `.local/captures/hetki/mobile/`. The comparison frame hides just the encounter to detect obscured views. Add `--desktop` for the desktop preset. Pass shot names to repeat individual views.
+
+### Line 13 towards Pasila
+
+Look to the right before the shelter. During the shared 07:00–21:00 window a single journey can catch all three. No bell or input is needed.
+
+| Stop | Hours | Offset from stop centre | What to look for |
+| --- | --- | --- | --- |
+| Nylanderinpuisto H0853 | 07–21 | −26 m | A Vallilanlaakso gardener carries a swaying crate. Pink spring flowers give way to sunflowers, orange autumn blooms and winter fir sprigs with red berries. |
+| Velodromi H0618 | 06–22 | −33 m | Two helmeted riders spin three-spoke track wheels in opposite phases. Watch the coloured patches on the rims. |
+| Pasilan asema H0664 | 05–23 | −24 m | A traveller has both hands full of luggage. A pigeon balances on their head and flaps to stay aboard, with Tripla behind. |
+
+The choreography and geometry live in `src/hetki/sattuma.ts`. Build with `npm run build`. Platform samples are resolved at stage construction using the loaded city, including deck height and source ID. A missing, blocked or mismatched surface suppresses the scene. The same 96 m radius, 22 m height limit and pedestrian checks apply. The bags get extra clearance. The cast stands on the Pasila-bound platforms only. Crowds can briefly hide individual actors.
+
+Run `.venv/bin/python qa/sattuma.py` with line 13 in the compiled city. It captures the actual cab, a track approach and a close inspection camera at noon, plus winter at H0853, in `.local/captures/sattuma/`. Each view advances eight 15 Hz ticks and checks for movement and WebGL errors.
+
+The pigeon is easiest to see up close. The wheel spin is stylised and the free hand does not simulate each push. Recheck after the valley and Pasila terrain changes are baked together. The local renders used the phone branch city.
+
+### Timing and sound
+
+The [stage](../src/view/stage.ts) supplies the game clock, season, weather and nearby pedestrians to [Hetki](../src/hetki/index.ts). The original scenes use simulation time for movement. Simonkatu and the seasonal performances use the service clock. The preschool group at H0872 responds to the bell for four seconds between 09:00 and 16:00.
+
+The stage passes the nearest eligible speaker to the [speech player](sound.md#when-speech-plays). The original ten encounters have no dialogue.
+
+### Checks
+
+Run `node --test tests/hetki.test.mjs` for surfaces, clearance, culling and seasons, and `.venv/bin/python qa/moments.py` against the built game. Look at new scenes from the cab, a window and the pavement, in both directions, and keep the boarding strip clear.
 
 ## Idea library
 
@@ -277,4 +340,4 @@ The line from Tapiola to Itäkeskus has 44 locations for 48 encounters. The olde
 
 The places in `src/metro/crowd/places.ts` share the service clock, season and weather with the street scenes. An encounter can be absent. Crossing the half-hour or changing the weather while you watch keeps the current performance or quiet visit. Walk away and return to see the next choice. Arrivals affect both the hall and the corresponding side of the platform.
 
-See [Metro crowds](metro-crowd.md) for placement, sound and checks.
+See [Metro crowds](metro.md) for placement, sound and checks.

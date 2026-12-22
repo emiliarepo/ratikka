@@ -1,8 +1,12 @@
-# RATIKKA sound
+# Sound, music and speech
+
+Use this when you change effects, music or voices, or need to rebuild an audio file. The audio itself stays out of Git.
+
+## Settings
 
 Open **Settings → Sound** to adjust **Master volume**, **Tram and city**, **Speech** and **Music**. To hear announcements more clearly, lower **Tram and city** or **Music**. **Music on journeys** controls how often a piece starts. Choose **Off** to keep speech and effects without music.
 
-**Next stop in Finnish and Swedish** and **Street conversations** work independently. **Show speech captions** displays both stop names or an English subtitle when a line starts. Muting audio or setting **Speech** or **Master volume** to zero also stops captions. For a local build, see [installing reviewed speech](voices.md#install-the-reviewed-speech-locally).
+**Next stop in Finnish and Swedish** and **Street conversations** work independently. **Show speech captions** displays both stop names or an English subtitle when a line starts. Muting audio or setting **Speech** or **Master volume** to zero also stops captions. For a local build, see [installing reviewed speech](#install-the-reviewed-speech-locally).
 
 ## Soundscape integration
 
@@ -19,7 +23,7 @@ Use simulation seconds, signed speed and walking pace in m/s, signed curvature i
 
 ## Sound design and provenance
 
-The client synthesizes tram and street effects with oscillators, filtered seeded noise and short envelopes. It loads the [original score](score.md) and [speech clips](speech-playback.md) as MP3s on demand. The effects and speech have separate gain controls.
+The client synthesizes tram and street effects with oscillators, filtered seeded noise and short envelopes. It loads the [original score](#music) and [speech clips](#when-speech-plays) as MP3s on demand. The effects and speech have separate gain controls.
 
 [Škoda's X54 sheet](https://admin.skodagroup.com/wp-content/uploads/2024/09/TRAM-FORCITY-SMART-ARTIC-JOKERI_Produktovy-list_Skoda_A4_EN_PREVIEW.pdf) and [environmental declaration](https://admin.skodagroup.com/wp-content/uploads/2024/01/Tram-forctiry-smart-artic-X54-EPD-Document.pdf) describe the pivoting bogies and eight-axle arrangement. The paired wheel impacts suggest the nearest bogie. Their spacing and the occasional rail discontinuities are estimates. The electric drive draws on [Škoda's Artic description](https://www.skodagroup.com/reference/artic-helsinki) of regenerative braking. Two synthesized switching bands crossfade at 4.1–6.4 m/s, shift under braking and fade out on coast, leaving gear mesh and rail noise. Frequencies, switch points, chime sequences and bell modes are artistic choices. No measured X54 spectra or calibrated sound levels were available.
 
@@ -29,9 +33,138 @@ The three [outdoor raves](events.md#pop-up-parks) rotate with the evening progra
 
 The three MP3s in `web/audio/raves` come from the owner’s Phase Garden project at c696b00. Render Autopilot with makeBank and exportWave at 48 kHz, seed 45038117, no gestures, worlds 2 (Helios), 6 (Switchyard) and 0 (Orchid). Skip 24 bars and take 32 bars at 132, 136 and 128 BPM respectively. Crossfade the following 100 ms into the start and encode at 160 kbps.
 
+Metro trains use their own effects in [`src/metro/sound`](../src/metro/sound/index.ts), with oscillators, seeded noise and two synthetic room responses. Nothing is recorded from a real train or station. Effects drop under speech, there is one call per leg and one door warning per dwell, and a driver who holds the doors open does not get the scheduled warning.
 
-## Chromium checks
+## Music
 
-After building the client, run `.venv/bin/python -m qa.audio` from the repository root with Playwright Chromium installed. The [audio check](../qa/audio.py) starts one context from a click, tests suspension and resumption, then closes it twice.
+[The track list](../src/audio/score.ts) has eleven original pieces. They use no outside compositions, samples or instrument libraries. The note scores are in [render.py](../score/render.py) and [journeys.py](../score/journeys.py), and [studio.py](../score/studio.py) makes all the sound from seeded models.
 
-The offline check renders 54 seconds of stereo audio at 48 kHz with 15 and 60 updates per second. It checks peak level, muted output, distance attenuation, traction and source cleanup. The last 20 seconds cover all three sets, stereo placement, on-demand decoding, distance, mute, zero volume and departure. For speech and caption checks, see [speech playback](speech-playback.md).
+| Local MP3 | Title | Decoded duration | Integrated loudness | True peak | Loudness range |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `menu.mp3` | Kesä jää ikkunaan | 2:03.260 | −19.0 LUFS | −3.9 dBTP | 5.5 LU |
+| `bay.mp3` | Selkävesi | 1:52.480 | −23.0 LUFS | −6.0 dBTP | 6.4 LU |
+| `city.mp3` | Kivijalkojen välissä | 1:46.050 | −23.0 LUFS | −6.2 dBTP | 5.3 LU |
+| `night.mp3` | Yövuoro | 2:00.330 | −23.0 LUFS | −9.3 dBTP | 6.9 LU |
+| `dawn.mp3` | Aamun puolella | 1:58.160 | −19.0 LUFS | −4.5 dBTP | 5.5 LU |
+| `arcade.mp3` | Holvikäytävä | 1:49.430 | −23.0 LUFS | −6.6 dBTP | 4.4 LU |
+| `lamps.mp3` | Viimeiset valot | 2:00.480 | −22.9 LUFS | −9.8 dBTP | 4.8 LU |
+| `ferry.mp3` | Lautan vana | 2:10.070 | −23.0 LUFS | −5.5 dBTP | 6.3 LU |
+
+The table covers the first eight. Sateen jälki, Pakkasaamu and Iltasatama came later.
+
+Install or refresh the music with FFmpeg and ffprobe on `PATH`.
+
+```sh
+nice -n 10 .venv/bin/python score/install.py
+npm run build
+node --test tests/music.test.mjs
+```
+
+Use `.venv/bin/python score/render.py menu night` to try a subset into `.local/score/`. The last tested tools were Python 3.14.7, NumPy 2.5.5, SciPy 1.18.1 and FFmpeg 7.1.1. The desktop and web packages compare the installed files with the digests in the requested commit.
+
+Masters are 32 kHz stereo at 160 kb/s. [check.py](../score/check.py) targets −19 LUFS for the menu and −23 LUFS for journeys, within 1 LU.
+
+If the browser blocks audio, interact with the title screen. The speaker button remembers mute. The two title pieces alternate, starting with Kesä jää ikkunaan.
+
+In sound settings, **Music on journeys** defaults to **Now and then**. The first piece starts after 48 to 87 seconds, with 160 to 312 seconds between pieces. **Often** shortens those gaps to 12 to 21 seconds and 27 to 76 seconds. **Off** disables journey music.
+
+Rain or mist gets first choice of tracks, followed by winter or snow, then night. In daylight the selection also depends on autumn and proximity to water. Each choice draws from two pieces and avoids repeating the last one when both are available. The score follows audio time. Changing ride speed leaves the tempo alone. Pausing stops playback. Door movements and the bell briefly lower music volume.
+
+## Stop announcements
+
+The compiler matches platform codes in the packed city and metro to © [HSL](https://www.hsl.fi/hsl/avoin-data), GTFS 12 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It adapts abbreviations and punctuation for speech and keeps the original Finnish and Swedish labels for captions. 
+
+Each MP3 contains the Finnish name, a short pause and the Swedish name. Shared names reuse one recording across tram and metro platforms. The 2.0 city had 395 platform codes and 192 distinct bilingual calls. Aalto Metro uses the unabbreviated Swedish display name; only the two matching GTFS platform IDs may use the feed abbreviation during validation. In the game the platform code comes from the next scheduled stop in the current direction.
+
+### Rebuild and verify
+
+Render with Python 3.12+ (tested on 3.14.7), Supertonic 1.3.1, ONNX Runtime 1.32.0, NumPy 2.5.5 and FFmpeg 7.1.1. Use the independent Supertonic 3 female F1 style in both languages with language selection per phrase. Download the files in [clearassets.json](../score/stops/clearassets.json) from [the pinned model revision](https://huggingface.co/Supertone/supertonic-3/tree/3cadd1ee6394adea1bd021217a0e650ede09a323) to `.local/clear/model`; the renderer verifies their digests and never downloads weights. Provide the exact release map and matching HSL source. Keep model weights, intermediate inventories and old masters private.
+
+```sh
+PY=.local/clear/env/bin/python
+set -- .local/sources/hsl/hsl.zip web/city/paths.rc
+"$PY" -B score/stops/clear.py "$@" --metro web/city/metro.rc --out .local/clear-take
+```
+
+Never overwrite the existing encounter inventory or alter the timing logic for a voice-only refresh. Check the new stop inventory against both route packs, validate all mono MP3s and audition both languages before replacing the packaged stop assets. The game credits disclose that the announcements are synthetic and retain HSL attribution for stop names. Follow the [installation check](#install-the-reviewed-speech-locally) after reviewing the recordings.
+
+## Street voices
+
+Street encounters use local Piper voices. Stop announcements use the separate synthetic Supertonic 3 F1 voice, selected for Finnish and Swedish. The speech package contains MP3s and a lookup index. Models, training data and synthesis tools stay outside the web build.
+
+### Make an audition
+
+For playback, [install the reviewed package](#install-the-reviewed-speech-locally). Rebuilding the full audition is currently blocked. Run `python3 score/voices/test_voices.py` to reproduce the first failure. The [renderer](../score/voices/render.py) rejects the underscores in the voice name for `filmreel-en`. The [input ledger](../score/voices/sources.sha256) also lacks pins for `en_GB-northern_english_male-medium`, `en_GB-alba-medium` and `en_US-amy-medium`.
+
+Once the cast checks pass, install FFmpeg and use a Python with wheels for the [locked versions](../score/voices/requirements.txt).
+
+```sh
+python3 -m venv .local/voices/env
+PY=.local/voices/env/bin/python
+"$PY" -m pip install -r score/voices/requirements.txt
+"$PY" score/voices/render.py fetch
+"$PY" score/voices/render.py verify
+"$PY" score/voices/render.py render
+"$PY" score/voices/test_voices.py
+```
+
+[The cast sheet](../score/voices/lines.tsv) lists each role, language, text, speed and pitch. The renderer writes one line per encounter, with local WAV masters, compressed takes, an audition montage and an inventory. It trims leading and trailing silence with guards around quiet consonants. Check place names, pacing and intelligibility against vehicle noise. Decoder tests verify clip integrity and level, but cannot assess pronunciation. Native-speaker review remains open.
+
+### Rights and credits
+
+The [input ledger](../score/voices/sources.sha256) pins the model cards, weights and configs at [revision 58a8b94](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d). The build uses the medium variants. The cards describe the source corpora. No character purports to be a particular speaker.
+
+- Finnish uses [Harri](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/fi/fi_FI/harri/medium/MODEL_CARD). Its training data is listed as CC0.
+- Swedish uses [NST](https://huggingface.co/rhasspy/piper-voices/blob/58a8b9408e89ae616f72cdef2df05ebce43aa58d/sv/sv_SE/nst/medium/MODEL_CARD). The [National Library of Norway](https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/) lists the Swedish speech corpus under CC0.
+- The ledger covers Joe, Kristin, LJSpeech and Mike for English. See the [English voice cards](https://huggingface.co/rhasspy/piper-voices/tree/58a8b9408e89ae616f72cdef2df05ebce43aa58d/en/en_US) for the public-domain and CC0 corpora and training details.
+
+[Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/LICENSING.md) and ONNX Runtime run locally. Recheck [commercial use guidance](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/COMMERCIAL_USE.md), the cards and source terms before substituting a voice or distributing an engine. The previous Supertonic 3 recordings remain subject to [their original terms](https://huggingface.co/Supertone/supertonic-3/blob/3cadd1ee6394adea1bd021217a0e650ede09a323/LICENSE). Keep the original notice with those older editions. The current stop inventory uses a new independent F1 performance, subject to the same original model terms. It is not a recording or clone of the HSL PA speaker.
+
+### Install the reviewed speech locally
+
+Ordinary builds need no speech inputs. To enable speech, restore the two private inventories and their listed MP3s under `.local/voices` and `.local/stops`. Run `python3 score/speech.py` from the repository root. It uses the Python standard library and never downloads or renders speech. It installs 192 [bilingual announcements](#stop-announcements) and the existing encounter inventory. The game and trailers use the same masters. Keep the HSL credit and the adapted name records with the data release.
+
+The installer writes `web/audio/speech/index.json` last. Version 1 has `stops` and `voices` arrays. Look up a stop by platform code in `codes` and check its Finnish and Swedish labels. Use the row ID for the filename under `stops/` or `voices/`. Cue and duration are seconds. The package script checks source files and installed bytes against the [reviewed SHA-256 values](../score/speech.json) in the selected commit. A missing speech directory or a revision before the inventory omits speech. Partial installs fail. Move the entire generated directory outside the web root to disable speech.
+
+To replace a take, preserve the current private inputs first. Follow the audition and announcement rebuild procedures. Run both decoder checks and listen to changed lines in context. After review, generate a candidate list without changing the approved hashes.
+
+```sh
+python3 -c 'import json; from score.speech import ROOT, review; print(json.dumps(review(ROOT), indent=2))' > .local/speech-candidate.json
+diff -u score/speech.json .local/speech-candidate.json
+```
+
+Check every changed digest against the reviewed audio, labels, cast sheet and source revisions. Update the tracked digest list and exact generated paths in `.gitignore` together. Keep the inventories, models, masters, comparisons and audio outside Git. Run the installer again and test with `python3 -m unittest discover -s tests -p test_speech.py` and `python3 qa/check_ignores.py`.
+
+## When speech plays
+
+On a tram, the next stop call starts after departure with the doors closed. The tram must travel forward at least 0.25 m/s and clear the previous stop by 16 m or a quarter of the gap, whichever is shorter. The target must still be at least 12 m ahead. The client skips calls on foot and beyond the last passenger stop.
+
+For a street conversation, bring the camera within 12 m of a visible speaker. Stop calls take priority.
+
+### Playback API
+
+The [soundscape](../src/audio/index.ts) creates one [speech player](../src/audio/speech.ts) with `createSpeech(context, bus, onCaption)` on its separate speech bus. Feed requests only while audio is enabled and running. The callback receives the Finnish and Swedish stop names together or the encounter’s English subtitle when the source starts, then `null` on end or interruption.
+
+- Call `sayStop(code)` once per announcement. A platform code selects its bilingual clip. Each request replaces any earlier speech, including pending loads. The announcement connects directly to the bus.
+- Call `visit(role, distance, inside, pan, visible)` each eligible frame for the selected neighbourhood role, using metres and stereo pan from −1 to +1. Entry within 12 m starts one attempt. The cue runs from entry, including loading time. Gain falls with distance and fades out between 12 and 18 m. Inside a tram, gain drops to 46% and a 2.5 kHz low-pass filter softens the voice. The cab, window seat and aisle count as inside.
+- At 18 m or on a role change the visit ends. A passer-by can briefly hide a performer. Pass `visible=false` to prevent starting a line while hidden and keep the same visit. Call `cancelVisit()` when the encounter disappears or becomes ineligible. It leaves announcements alone.
+- Call `silence()` on pause or mute to cancel speech and retain the current visit. Stop feeding requests while silent. Call `reset()` for a new session and `dispose()` before closing the context. Neither operation closes the shared context.
+
+The first request fetches one optional index per instance. A missing index leaves the instance silent. Only the selected MP3 is requested and decoded. No decoded cache survives playback. Requests expire after 900 ms for encounters and 2 s for stops. Cancellation aborts clip fetches and invalidates outstanding decodes and cue timers.
+
+## Checks
+
+| Need | Command |
+| --- | --- |
+| Start, suspend, resume, levels and cleanup in Chromium | `.venv/bin/python -m qa.audio` |
+| Music selection and scheduling | `node --test tests/music.test.mjs` |
+| Speech lifecycle | `node --test tests/speech.test.mjs` |
+| Installed voices in the game | `.venv/bin/python -B qa/speech_playback.py`, with `--phone` or `--webkit` |
+| Metro sound and calls | `.venv/bin/python qa/metro_sound.py` and `.venv/bin/python qa/metro_speech.py` |
+
+## Known gaps
+
+- [`qa/soundtrack.py`](../qa/soundtrack.py) waits for eight track buttons, so it cannot check the present eleven-track player.
+- The street voice cast cannot be rebuilt until the renderer accepts `filmreel-en` and three voices are pinned.
+- A native speaker has not reviewed the recordings.
+- Nobody has checked the mix against announcements and vehicle noise on a physical phone.

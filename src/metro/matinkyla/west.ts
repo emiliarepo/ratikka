@@ -6,7 +6,7 @@ export type WestExit='D'|'E'
 export type LiftPair=readonly [0|1,0|1]
 
 // Local u runs towards Finnoo and v towards the north side of the island.
-// Origin is the mapped crossway 5396172665. See docs/metro-matinkyla-west.md.
+// Origin is the mapped crossway 5396172665. See docs/metro-stations-west.md.
 const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
 export function westWorld([u,y,v]:Point):Point{
   return [-11544.699-c*u-s*v,y,1131.155+s*u-c*v]

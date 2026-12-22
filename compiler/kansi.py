@@ -1,4 +1,4 @@
-"""Double-level streets in East Pasila. See docs/kansi.md for tie assumptions."""
+"""Double-level streets in East Pasila. See docs/bridges.md for tie assumptions."""
 import numpy as np
 import shapely as sh
 from scipy.ndimage import gaussian_filter

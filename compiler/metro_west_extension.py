@@ -1,4 +1,4 @@
-"""Matinkylä supplement for the pinned 16-stop city. See docs/metro-matinkyla-track.md."""
+"""Matinkylä supplement for the pinned 16-stop city. See docs/metro-stations-west.md."""
 import argparse
 import gzip
 import hashlib

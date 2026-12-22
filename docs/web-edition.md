@@ -28,8 +28,6 @@ node qa/corridor_review.mjs web/city 12-0 12-1 15-0 15-1 > .local/corridors.json
 
 The last command packages the committed client and local complete city, compares every packed height and writes a sorted file-digest inventory outside Git at `.local/cloudflare-r2-sync/release.json`. Its SHA-256 is the revision. No credentials or upload are needed. Check the compiler receipt, compare old/new cells and service, verify the Line 12 ramps, the returning Line 15, every metro entrance and both directions, and review the game in motion before promotion.
 
-The [City checks workflow](city-checks.md) runs the regional journeys, client tests and interface checks on GitHub.
-
 ## Check flicker before release
 
 After compiling the client and preparing the city, run these checks from the repository root.

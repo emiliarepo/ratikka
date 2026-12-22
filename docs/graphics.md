@@ -1,0 +1,88 @@
+# Graphics
+
+Use this when you change light, weather, reflections, trees or materials, or when something flickers. Frame cost and streaming are in [performance](performance.md). To take and check pictures, follow the [visual check skill](../.agents/skills/visual-check/SKILL.md).
+
+## Quality levels
+
+The settings are Light, Balanced, High and Ultra. `settings.quality` is 0, 1 or 2. Ultra keeps 2 and also sets `settings.ultra`, so code that asks for High still gets it. Touch devices start at Light.
+
+| | Light | Balanced | High | Ultra |
+| --- | --- | --- | --- | --- |
+| Drawing | Direct | High dynamic range pass, 4× MSAA | The same | Up to 8.3 megapixels at twice the CSS resolution |
+| Contact shade and light in the air | Off | A third of the resolution | Half | Half, over longer distances |
+| Reflections in wet streets | Sky colour only | 288 × 162, every fourth frame | 384 × 216, every third | 1280 × 720, every moving frame |
+| Film curve, lens, rain beads, weathered walls | No | No | Yes | Yes |
+| Real grass blades, windows that mirror the street | No | No | No | Yes |
+
+A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre.
+
+## Where things are
+
+| Part | Code |
+| --- | --- |
+| Sky, clouds, water and its mirror | `src/view/weather.ts` |
+| Sun, shade and showers | `src/view/lighting.ts`, `src/view/showers.ts` |
+| Lit windows | `src/view/windows.ts` |
+| The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/optics` |
+| Wet streets and tram glass | `src/rainlight` |
+| Trees, seasons and grass | `src/flora` |
+| Street reflections in windows on Ultra | `src/surroundings` |
+| Shading of ordinary walls | `src/view/buildings.ts` |
+
+## How the light works
+
+- **Tone.** High uses its own film curve instead of Three's neutral one, which turned blue shade into navy and night streets nearly black. `sky.u.film` holds its exposure, and zero means the neutral curve.
+- **Sun shadows.** The detailed shadow map follows the camera in whole texels so edges do not crawl. A second map covers 920 m of buildings and bridges. It is redrawn after 48 m of travel or a visible change of sun angle, so it can be seconds old. Vehicles are left out of it for that reason, and distant trees cast nothing.
+- **Contact shade.** It uses only what is on screen, within 1.45 m and 78 pixels, and fades from 42 to 105 m. There is no frame history, so camera cuts leave no trail.
+- **Lamps.** On High the final pass lights the ground from scene depth, up to 160 lamps within 150 m. No lamp has its own shadow map.
+- **Tunnels.** A crossing above the eye fades rain and lets the eye adapt to the dark. The bright exit keeps its exposure.
+- **Clouds.** Cloud cover dims the sun everywhere at once.
+
+## Lens effects on High
+
+`src/optics/cinema.ts` owns glare, rain beads and motion blur.
+
+- Motion blur uses a fixed 1/80 s shutter, so 15 and 60 Hz look the same. It is off on foot, in follow cameras and with reduced motion.
+- Rain beads are placed in metres on the glass and stay put when you turn your head. Each wiper clears what its own mesh sweeps. A new wiper needs its kind in both `unwiped()` and `follow()`.
+- Weathering on walls is noise in metres along the wall, so it needs no texture, and each octave fades before it reaches pixel size.
+
+## Reflections
+
+Wet ground mirrors one level plane at the height under the eye. Tram glass mirrors one plane at the nearer side of the nearest tram. Both leave out the surface that receives them. The module adds code to existing materials at named points, so if you reshape a terrain or glass shader, keep those points or the patch is skipped.
+
+Ultra's window reflections draw the street along six axes into one flat texture and refresh two views a frame. Writing the faces of a cube texture instead took about 30 ms a frame in Chrome on an M1 Max.
+
+## Trees
+
+Trees near the camera are full models, middle ones are three slices that face the eye and distant ones are a single picture. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
+
+## Flicker
+
+Two faces in the same place fight for the same pixels, and which one wins changes as the camera moves. Fix the geometry. Do not hide it with a depth offset or a draw order.
+
+- Give every opaque face one owner. Trim the other face, or leave a real gap.
+- One millimetre is not a gap. At 46 m one depth step is about 1.9 mm, and a stop plate 1 mm in front of its carrier flickered. The plate now fills a hole in its frame.
+- Keep parts that move separately in separate batches.
+- Text needs mipmaps and anisotropy.
+- Distant models and survey shells of the same building must never draw together.
+
+| Look for | Command |
+| --- | --- |
+| Overlapping faces inside models | `node qa/overlaps.mjs`, `node qa/coplanar.mjs` |
+| Depth ties along a route or in stations | `.venv/bin/python qa/depth_ties.py`, `qa/station_depth.py` |
+| Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |
+
+A tie in these reports can be hidden or intended. Confirm it in motion before you change anything. Software rendering on GitHub does not show the same ties as a real GPU.
+
+## Checks
+
+`.venv/bin/python -m qa.immersion STAGE` takes the High and Ultra review views. Add `--against OLD_WEB` to alternate timings with another build, and `--motion` for shimmer on line 12. Look at day, dusk, night, rain and snow, and at Light as well as High.
+
+## Known limits
+
+- Clouds cast no local shadows and look flat near the horizon.
+- Thin wires and fine leaves can shimmer, also at the edge of the shadow map.
+- Wet ground on a slope or a raised deck mirrors the wrong strip of sky or looks dry. The wet square looks too glossy under trees.
+- Reflections leave out most people, cars and some landmarks. The mirrored bridge breaks up on rough water.
+- Tree-lined streets are very dark at midnight.
+- Glass without depth uses the depth of whatever is behind it.
