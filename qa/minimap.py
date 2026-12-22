@@ -7,8 +7,11 @@
     .venv/bin/python -m qa.minimap STAGE phone     nothing is fetched or drawn
 """
 import argparse
+from contextlib import contextmanager
 import json
 from pathlib import Path
+
+from playwright.sync_api import sync_playwright
 
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
@@ -128,6 +131,18 @@ def layout(browser, url, errors, out):
     assert page.locator('#minimap').is_hidden()
     page.keyboard.press('KeyM')
     page.wait_for_selector('#minimap', state='visible')
+    # The View button of a gamepad opens and closes the map like M.
+    page.evaluate("""()=>{window.held=-1
+      navigator.getGamepads=()=>[{mapping:'standard',id:'qa',index:0,connected:true,axes:[0,0,0,0],timestamp:performance.now(),
+        buttons:Array.from({length:17},(_,i)=>({pressed:i===held,touched:i===held,value:+(i===held)}))}]}""")
+    page.wait_for_timeout(300)
+    for state in ('hidden', 'visible'):
+        page.evaluate('held=8')
+        page.wait_for_timeout(200)
+        page.evaluate('held=-1')
+        page.wait_for_selector('#minimap', state=state)
+        page.wait_for_timeout(200)
+    page.evaluate('navigator.getGamepads=()=>[]')
     page.keyboard.press('KeyH')
     assert page.locator('#minimap').is_hidden(), 'hidden interface'
     page.keyboard.press('KeyH')
@@ -148,7 +163,7 @@ def layout(browser, url, errors, out):
     page.evaluate('player.play()')
     page.wait_for_timeout(250)
     assert not page.locator('#minimap').count(), 'switched off'
-    print('full map, hidden interface, photo mode, small windows and the setting passed')
+    print('full map, hidden interface, the gamepad, photo mode, small windows and the setting passed')
 
 
 def pictures(browser, url, errors, out, names, prefix, **shape):
@@ -161,6 +176,16 @@ def pictures(browser, url, errors, out, names, prefix, **shape):
         file = out/f'{prefix}-{name}.png'
         page.screenshot(path=file)
         print(file, page.get_attribute('#minimap', 'aria-label'), flush=True)
+
+
+@contextmanager
+def webkit():
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        try:
+            yield browser
+        finally:
+            browser.close()
 
 
 COST = """async seconds=>{
@@ -229,17 +254,19 @@ if __name__ == '__main__':
     parser.add_argument('part', choices=['layout', 'pictures', 'tablet', 'cost', 'phone'])
     parser.add_argument('--out', type=Path, default=ROOT/'.local/minimap')
     parser.add_argument('--only', nargs='*')
+    parser.add_argument('--engine', choices=['chromium', 'webkit'], default='chromium')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
-    with pinned_city(args.stage, ROOT/'web') as url, chromium() as browser:
+    with pinned_city(args.stage, ROOT/'web') as url, (webkit if args.engine == 'webkit' else chromium)() as browser:
+        names = f'{args.engine}-' if args.engine != 'chromium' else ''
         if args.part == 'pictures':
-            pictures(browser, url, errors, args.out, args.only or [*TRIPS, 'metro-ride', 'metro-walk'], 'computer',
+            pictures(browser, url, errors, args.out, args.only or [*TRIPS, 'metro-ride', 'metro-walk'], names+'computer',
                      viewport=dict(width=1440, height=900))
         elif args.part == 'tablet':
-            names = args.only or ['cab', 'walk-night', 'metro-ride']
+            trips = args.only or ['cab', 'walk-night', 'metro-ride']
             for label, w, h in (('upright', 820, 1180), ('wide', 1180, 820)):
-                pictures(browser, url, errors, args.out, names, 'tablet-'+label, viewport=dict(width=w, height=h),
+                pictures(browser, url, errors, args.out, trips, names+'tablet-'+label, viewport=dict(width=w, height=h),
                          is_mobile=True, has_touch=True, device_scale_factor=2)
         else:
             globals()[args.part](browser, url, errors, args.out)

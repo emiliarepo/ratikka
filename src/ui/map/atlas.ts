@@ -5,7 +5,9 @@ import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projec
 import {asset,cityResponse,file} from '../../town/ground/files.js'
 
 type Street=[string,number,number,number,number]
-type Bucket={path:Path2D;l:number;r:number;t:number;b:number}
+/** A finished path, or a way to draw one that is needed only once. */
+type Outline=Path2D|((c:CanvasRenderingContext2D)=>void)
+export type Bucket<P=Outline>={path:P;l:number;r:number;t:number;b:number}
 type Colours=ReturnType<typeof mapColours>
 /** What the drawing needs. A small map leaves out the relief and the paths. */
 export interface Prepared {
@@ -165,16 +167,14 @@ function add(path:Path2D,points:XY[]){
 }
 
 // Group paths by neighbourhood, retaining the actual extents of long ways.
-// `gap` drops points closer than that many metres to the last one kept.
-export function neighbourhoods(gap=0){
-  const groups:Record<string,Bucket[]>={}, streets:Street[]=[]
-  const buckets=new Map<number,Bucket>()
+function neighbourhoods(){
+  const groups:Record<string,Bucket<Path2D>[]>={}, streets:Street[]=[]
+  const buckets=new Map<number,Bucket<Path2D>>()
   let current=''
   function append(kind:string,ways:Ways){
     if(current!==kind){current=kind;buckets.clear()}
     const group=groups[kind]??=[]
-    for(const [,whole,name] of ways){
-      const points=gap?thinned(whole,gap):whole
+    for(const [,points,name] of ways){
       const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
       let g=buckets.get(id)
       if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g);group.push(g)}
@@ -195,14 +195,6 @@ export function neighbourhoods(gap=0){
     }
   }
   return {groups,streets,append}
-}
-function thinned(points:XY[],gap:number){
-  let kept=points[0]
-  return points.filter((p,i)=>{
-    if(i&&i<points.length-1&&Math.hypot(p[0]-kept[0],p[1]-kept[1])<gap)return false
-    kept=p
-    return true
-  })
 }
 export function seaPath(rings:readonly XY[][]){
   const water=new Path2D()
@@ -268,8 +260,12 @@ export function draw(c:CanvasRenderingContext2D,{groups,water,bounds,relief,plat
   const visible:Record<string,Bucket[]>={}
   for(const [key,items] of Object.entries(groups))
     visible[key]=items.filter(i=>i.l<x+w/2/k&&i.r>x-w/2/k&&i.t<z+h/2/k&&i.b>z-h/2/k)
-  function ink(path:Path2D,colour:string,width=0){
-    if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke(path)}
+  function ink(path:Outline,colour:string,width=0){
+    if(typeof path==='function'){
+      c.beginPath();path(c)
+      if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke()}
+      else{c.fillStyle=colour;c.fill('evenodd')}
+    }else if(width){c.strokeStyle=colour;c.lineWidth=width;c.stroke(path)}
     else{c.fillStyle=colour;c.fill(path,'evenodd')}
   }
   function layer(key:string,...args:[string,number?]){for(const {path} of visible[key]??[])ink(path,...args)}

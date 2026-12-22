@@ -149,7 +149,8 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     return {trams,rails:rails.map((r,i)=>({...r,spots:badges[i]})).filter(r=>r.line!==active)}
   }
   let bundles:ReturnType<typeof prepare>={trams:[],rails:[]},anchor:string|undefined
-  function overview(c:CanvasRenderingContext2D,{k,screen,w}:Projection,active:string,rows:readonly DrawnLine[],colours=mapColours()){
+  /** Every line as the overview shows it, with the width of its stroke. */
+  function drawing({k,screen,w}:Pick<Projection,'k'|'screen'|'w'>,active:string,rows:readonly DrawnLine[]){
     const id=active+' '+rows.map(r=>r.key)
     if(anchor!==id){
       anchor=id
@@ -169,11 +170,15 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     })
     const rails=bundles.rails.map(({line,shape,spots})=>
       ({line,points:shape.map(p=>screen(...p)),badges:spots.map(p=>screen(...p))}))
+    return {trams,rails,width}
+  }
+  function overview(c:CanvasRenderingContext2D,view:Projection,active:string,rows:readonly DrawnLine[],colours=mapColours()){
+    const {trams,rails,width}=drawing(view,active,rows)
     for(const [group,size] of [[trams,width],[rails,Math.max(2.6,width)]] as const){
       for(const {points} of group){linePath(c,points);stroke(c,colours.paper,size+2.2)}
       for(const {line,points} of group){linePath(c,points);stroke(c,colours.route(line),size)}
     }
     return [...rails,...trams]
   }
-  return {get,overview}
+  return {get,drawing,overview}
 }
