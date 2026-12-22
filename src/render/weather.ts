@@ -292,7 +292,10 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
       sun.shadow.bias=-.00022+.000085*clearDay
-      sun.shadow.normalBias=.042-.016*clearDay
+      // The shadow edge of a moving tram on its own walls jumps by whole texels
+      // of the map. A coarse map hides that with a softer edge and a wider gap.
+      const coarse=Math.max(1,2048/sun.shadow.mapSize.x)
+      sun.shadow.normalBias=(.042-.016*clearDay)*coarse
       clearSea.value=clearDay
       const noon=smooth((h-.48)/.31)
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
@@ -320,7 +323,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           sun.intensity*=1+.105*clearDay
           // A tighter solar disc reduces screen-space PCF noise on
           // moving railings. Reduce separation from the caster accordingly.
-          sun.shadow.radius-=1.52*clearDay
+          sun.shadow.radius-=(coarse>1?.3:1.52)*clearDay
           const beam=color(0xffd69f).lerp(color(0xfff4e3),noon)
           sun.color.lerp(beam,clearDay)
           u.sunlight.value.lerp(beam,clearDay)

@@ -99,7 +99,7 @@ def check(page: Page, url: str, small: bool, args: argparse.Namespace) -> None:
     ready(page)
     find = page.locator
     press = page.keyboard.press
-    find('#journeys [data-do=drive]').click()
+    find('#journeys [data-do=trip]').click()
     directory(page, small, args.directions, args.long)
     choose(page, '11')
     key = chosen(page)

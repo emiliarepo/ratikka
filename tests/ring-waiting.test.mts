@@ -15,12 +15,12 @@ const surface=(x:number,z:number)=>x*sign>=1.7&&x*sign<=8?{y:10.55,kind:'platfor
 type Moment=Parameters<ReturnType<typeof createWaiting>['update']>[0]
 type People=Moment['people']
 
-function scene(){
-  const waiting=createWaiting(paths,surface),camera=new PerspectiveCamera(70,1.6,.1,400)
+function scene(city:unknown=paths){
+  const waiting=createWaiting(city,surface),camera=new PerspectiveCamera(70,1.6,.1,400)
   let clock=8*3600
   return {join:waiting.join,jump(hour:number){clock=hour*3600},look(x:number,z:number,tx:number,tz:number){
     camera.position.set(x,12,z);camera.lookAt(tx,11,tz);camera.updateMatrixWorld(true)
-  },step(seconds:number,train?:{s:number,doors:number},far?:Moment['far']){
+  },step(seconds:number,train?:{key?:string,s:number,doors:number},far?:Moment['far']){
     let people:People=[]
     for(let t=0;t<seconds;t+=.1){
       people=[]
@@ -123,4 +123,25 @@ test('they walk to the few doors of a long-distance train, and to the usual ones
   for(const p of left)assert.ok(p.pose==='stand'&&homes.get(p.id)?.z===p.z)
   s.step(1)
   assert.equal(s.step(30,{s:200,doors:1}).length,0)
+})
+
+test('people board every line that stops at their platform, wherever its own route starts',()=>{
+  const ring=paths.routes['I-0'],points=ring.points
+  // I-0b comes from another track, 40 m further away. A comes the same way from 100 m further, and K only passes the time here.
+  const other=(line:string,more:number,rest:object={})=>({line,length:400+more,destination:'Helsinki',
+    points:[...Array.from({length:more/2},(_,i)=>[0,10,more-2*i]),...points],
+    stops:[{name:'Malmi',s:200+more,side:1,platform:'3'},{name:'Lentoasema',s:390+more,side:1}],...rest})
+  const shared={routes:{...paths.routes,'I-0b':other('I',40,{of:'I-0'}),'A-1':other('A',100),'A-1b':other('A',120,{of:'A-1'}),'K-1':other('K',100,{passing:true})}}
+  const left=(city:unknown,key:string,at:number)=>{
+    const s=scene(city)
+    s.look(sign*5,-140,sign*4,-200)
+    const before=s.step(3).length
+    assert.ok(before>=6)
+    return s.step(12,{key,s:at,doors:1}).length/before
+  }
+  for(const [key,at] of [['I-0',200],['I-0b',240],['A-1',300],['A-1b',320]] as const)assert.equal(left(shared,key,at),0,key)
+  // A train that is not at the platform, or takes nobody, leaves them where they are.
+  for(const [key,at] of [['I-0b',200],['A-1',200],['K-1',300]] as const)assert.equal(left(shared,key,at),1,key)
+  assert.equal(left(paths,'I-0',200),0)
+  assert.equal(left(paths,'A-1',300),1)
 })

@@ -1,8 +1,8 @@
 # WebGPU
 
-The game moves from WebGL 2 to WebGPU on the branch `webgpu`. Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2. Shaders are written once, in Three's shading language (TSL). There will be no second set in GLSL.
+Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2. Shaders are written once, in Three's shading language (TSL). There is no GLSL and no second renderer.
 
-A material that is not ported still draws, but plain: its `onBeforeCompile` hook is ignored. A `ShaderMaterial` draws in the flat colour of `userData.plain`, or not at all without one. `console.table(ratikka.stage.unported())` lists what is left in the scene.
+A material with GLSL still draws, but plain: its `onBeforeCompile` hook is ignored. A `ShaderMaterial` draws in the flat colour of `userData.plain`, or not at all without one. `console.table(ratikka.stage.unported())` lists such materials in the scene. The list must stay empty.
 
 | File | Holds |
 | --- | --- |
@@ -79,7 +79,7 @@ Rules that keep it fast and small:
 - **Return `steady(material)`** when what the material holds of its own never changes after the first picture, as for ground, houses and rails. Three otherwise prepares each of its objects in every frame. Name textures that are painted again in place: `steady(material,atlas)`. Do not use it for lamps, screens or a vehicle's own daylight.
 - Send only the used part of an instance buffer (`addUpdateRange`) and hide a mesh without instances.
 - Only move the shader. Leave geometry, attributes and the code that sets values alone.
-- Remove the GLSL when the port is done. A test that only looks for its text goes too. Keep one that guards a behaviour: put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tests/tsl-value.mts). See [shop-windows.test.mts](../tests/shop-windows.test.mts). The list of unported materials gets shorter by itself.
+- To test a rule inside a shader, put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tests/tsl-value.mts). See [shop-windows.test.mts](../tests/shop-windows.test.mts).
 
 ## Check it
 
@@ -158,7 +158,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
-- Three cannot recover a lost device. The game saves the journey and offers to reload.
+- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). After that it asks.
 
 ## Speed so far
 
@@ -176,6 +176,7 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 
 ## Memory
 
+- Three sends every `BufferAttribute` marked `DynamicDrawUsage` whole in each picture, even when nothing has changed. `src/render/gpu/uploads.ts` waits for `needsUpdate`, as WebGL does. With 60 people and 40 cars that is 30 KB a frame instead of 4.3 MB, counted in Node on 23 December 2026.
 - Three keeps its record of a drawn shape, with all arrays, until the **material** goes. Our materials are shared, so every tile ever visited stayed in memory. `src/render/gpu/forget.ts` lets the record go with the shape and keeps the shader for the next tile.
 - `dispose` of a geometry destroys the buffers of all its attributes, also those that other geometries use. WebGL uploads them again, but a recording still points at the old ones: "used in submit while destroyed". Take shared attributes off first, as `drop` in `life/winter/banks.ts` does.
 - WebGL 2 may read no more than 16 pictures in a shader, and the program then fails to link. WebGPU does not complain, so run `qa.regional_selector STAGE --rooms` for the ground of the stations: GitHub has no WebGPU and takes the fallback there.
@@ -222,7 +223,7 @@ What the ported materials already make cheap:
 
 `src/render/gpu/record.ts` records the draws of what stands still in a square of 200 m and lets WebGPU repeat them. Three still culls and sorts, so tiles, levels of detail and `hold.ts` need to know nothing about it. A shape joins after eight pictures without a change. Add `?direct` to the address to draw everything anew, and `qa.webgpu_cost --direct` to compare.
 
-- Only opaque shapes with the default draw order take part, and none with an `onBeforeRender` of their own. A material needs `steady` if Three would otherwise prepare it in every frame.
+- Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
 - Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.

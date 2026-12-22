@@ -25,7 +25,7 @@ def check(url, browser):
         shown = w > h and w > 760
         assert card.is_visible() == shown, (w, h)
         assert page.locator('#changes').is_visible(), (w, h)
-        assert page.locator('#journeys [data-do=ride]').is_visible(), (w, h)
+        assert page.locator('#journeys [data-do=trip]').is_visible(), (w, h)
         if shown:
             assert link.get_attribute('href') == 'https://tramdle.emiliarepo.dev/'
             assert card.evaluate('''card => {

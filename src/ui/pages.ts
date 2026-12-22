@@ -3,7 +3,6 @@ import {labels} from './rolling.js'
 import {DOOR_DOCKING_METRES} from '../travel/drive.js'
 import {pauseNavigation} from './pause-rows.js'
 import {lineRows} from './lines/model.js'
-import {graphicsSwitch} from './graphics-build.js'
 import {Trip} from './trip/index.js'
 import {Finder} from './finder/index.js'
 import {metroDirection} from './finder/model.js'
@@ -273,7 +272,6 @@ export class Pages{
         (s.quality>(touch?1:0)?toggle('optics','Sun shafts and contact shadows',s.optics):'')+
         (roomy()?toggle('minimap','Minimap',s.minimap):'')+
         toggle('fps','Performance monitor',s.fps)+
-        graphicsSwitch()+
         '<p class="explain">'+(touch?'Sun shafts need High scenery on a phone or tablet, and sun shadows.':'Light skips atmospheric effects. Sun shafts need sun shadows.')+' Balanced and High render up to 2.1 and 4.4 megapixels. Ultra renders up to 8.3 with sharper shadows, wet-street reflections and longer views, and needs a very fast graphics card.</p>'+
         (this.app.lastSessions?`<details class="trace"><summary>Last sessions</summary><p class="explain">If the game stopped by itself, copy this into your report. It covers up to three sessions, newest first, and stays on this device.</p>${button('copy-session','Copy the report','check','text quiet')}<pre id="last-session"></pre></details>`:''),
       control:slider('fov','Field of view',48,83,1,s.fov,'°')+

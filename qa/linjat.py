@@ -30,7 +30,7 @@ def run(browser, url, profile, width, height, touch):
 
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready()
-    action('walk')
+    action('trip')
     key = chosen(page)
     choose(page, '13-0', 'Nihti', touch=touch)
     choose(page, '13-1', touch=touch)
