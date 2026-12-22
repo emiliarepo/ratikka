@@ -3,6 +3,7 @@ import {createSpeech} from './speech.js';
 
 export type TramVoice = 'sm5' | 'x34' | 'x54' | 'valmet' | 'sparakoff';
 
+export type Antic = 'ticket' | 'launch' | 'splash' | 'thump' | 'sweep';
 export interface SoundFrame {
   stock?: TramVoice;
   view?: 'cab' | 'saloon' | 'walk' | 'exterior';
@@ -372,8 +373,29 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
         hit(car, hz, level, tail);
       }
     }
+    /** Small comic effects for the ticket inspectors. Seconds stretches the whistle over a flight. */
+    function antic(kind: Antic, seconds = 1) {
+      if (kind === 'ticket') {
+        for (const [i, hz] of [988, 1319].entries()) hit(ground, hz, .07, .2, i * .1);
+      } else if (kind === 'launch') {
+        hit(ground, 95, .3, .5, 0, 0, 340);
+        hit(ground, 190, .12, .6, 0, 0, 720);
+        hit(ground, 1450, .045, seconds, .15, 0, 420, .3);
+        hit(ground, 900, .2, .8, 0, .7, 300, .05);
+      } else if (kind === 'splash') {
+        hit(ground, 1300, .9, 1.1, 0, .5, 320, .01);
+        hit(ground, 2600, .4, .7, .08, .6, 900, .03);
+        for (let i = 0; i < 5; i++) hit(ground, 500 + random() * 500, .05, .12, .4 + i * .13, 0, 1100);
+      } else if (kind === 'thump') {
+        hit(ground, 90, .3, .3, 0, 0, 42);
+        hit(ground, 1100, .5, .4, 0, .5, 420);
+      } else {
+        for (let i = 0; i < seconds * 5; i++) hit(ground, 2300 + random() * 500, .3, .17, i * .2, .8, 1500, .05);
+        hit(ground, 210, .12, seconds, 0, 2.5, 90, .1);
+      }
+    }
     return {
-      frame, bell, speech, leaveStage,
+      frame, bell, speech, leaveStage, antic,
       speaking(volume: number) {
         glide(voice.gain, unit(volume), .025);
         return speech;
@@ -429,6 +451,7 @@ export function createSoundscape(onCaption: (line: string | null) => void = () =
       if (!paused) mix?.frame(frame);
     },
     bell() { mix?.bell(); },
+    antic(kind: Antic, seconds?: number) { mix?.antic(kind, seconds); },
     async suspend() {
       paused = true;
       const id = ++pauseId;

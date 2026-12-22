@@ -20,17 +20,18 @@ import {wholeMapNativeStreetRelease} from './metro/access/whole-map-native-roste
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './metro/journey.js'
 import type {MetroClient} from './metro/client.js'
+import {Tickets} from './tarkastus/index.js'
 import {appearance, isAppearance, type Appearance} from './ui/appearance.js'
 
 type Page=Parameters<Pages['show']>[0]
 type Start=Parameters<Stage['prepare']>[0]
 type Settings=StageSettings & ControlSettings & ScoreSettings & {
-  effects:number; contrast:boolean; fps:boolean; appearance:Appearance
+  effects:number; contrast:boolean; fps:boolean; appearance:Appearance; inspectors:boolean
 }
 function pageAction(a:string):a is Page {
   return a==='drive'||a==='ride'||a==='walk'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
 }
-const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra'] as const
+const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','inspectors'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
 function preference(out:Settings,name:string,value:unknown):boolean {
   if(name==='appearance'&&isAppearance(value)){out.appearance=value;return true}
@@ -52,7 +53,7 @@ const defaults:Settings={
   calls:true,voices:true,captions:true,speech:.88,
   quality:coarse?0:1,ultra:false,optics:true,shadows:!coarse,reflections:!coarse,resolution:coarse?.91:1,fov:66,muted:false,
   volume:.68,effects:1,music:.67,journeys:'sparse',sensitivity:1,invert:false,contrast:false,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-  touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system'
+  touch:coarse,fps:false,season:'summer',weather:'clouds',appearance:'system',inspectors:true
 }
 const getItem=(k:string):unknown=>{try{const raw=localStorage.getItem('ratikka.v1.'+k);return raw===null?null:JSON.parse(raw)}catch{return null}}
 const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JSON.stringify(v));return true}catch{return false}}
@@ -83,6 +84,7 @@ export class Player{
   hud:HUD
   title:Title
   pages:Pages
+  readonly tickets:Tickets
   saved:SessionSave|MetroSave|null
   loading:boolean
   hidden:boolean
@@ -151,6 +153,7 @@ export class Player{
     this.last=0;this.nextSave=0;this.nextMap=0
     installCodes({furrymode:()=>setCostumes(!costumesEnabled())})
     this.input=new Controls(this)
+    this.tickets=new Tickets(this,{read:()=>getItem('ticket'),write:value=>{putItem('ticket',value)}})
     this.hud=new HUD(this)
     this.title=new Title(this)
     this.pages=new Pages(this)
@@ -262,6 +265,7 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
+    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -462,6 +466,7 @@ export class Player{
   }
   action(a='',b?:HTMLButtonElement):void|Promise<void>|Bird{
     if(this.loading)return
+    if(this.playing&&!this.stage.lens.bird&&this.tickets.action(a))return
     if(this.subway?.action(a,b))return
     const {game:g,stage:s}=this
     const w=this.metro
@@ -574,7 +579,8 @@ export class Player{
     }
     if(!this.loading){
       if(this.playing){
-        const input=this.input.sample(dt),m=this.metro?.journey
+        const m=this.metro?.journey,free=this.stage.lens.bird||this.stage.lens.free
+        const held=this.input.sample(dt),input=free?held:this.tickets.update(dt,held)
         if(m)this.subway?.frame(now,dt,input)
         else{
           const mode=g.mode

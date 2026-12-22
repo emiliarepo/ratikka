@@ -132,7 +132,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
   }
-  let previousSpeed=0
+  let previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
   const screenSize=new T.Vector2()
   const eyes=metroCamera(journey,camera,settings)
   function reset(){
@@ -185,6 +185,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     const j=journey,step=paused?0:dt
     if(sourceEast&&!sourceEast.live())return
     const {own,nearest}=updateCars()
+    boarded=own
     const aspect=display.getSize(screenSize).x/screenSize.y
     const view=eyes.frame(aspect,own,dt,paused)
     const eye=camera.position
@@ -273,6 +274,8 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   return {journey,camera,render,reset,silence,dispose,advance,attachAudio,
     look:eyes.look,choose:eyes.choose,stepOff:eyes.stepOff,reverse:eyes.reverse,
     get inputMode(){return journey.changingEnds||journey.rider&&journey.mode==='ride'?'walk' as const:journey.mode},
+    /** The train the player is in, as last drawn. */
+    get car(){return boarded},
     get view(){return eyes.view},zoom:eyes.zoom
   }
 }
