@@ -33,7 +33,7 @@ class PublicSitePackage(unittest.TestCase):
                     fields['canonical'] = row.get('href')
 
         web = package_site.ROOT / 'web'
-        Preview().feed((web / 'index.html').read_text().split('</head>')[0])
+        Preview().feed((web / 'landing/index.html').read_text().split('</head>')[0])
         self.assertEqual(fields['og:url'], fields['canonical'])
         self.assertEqual(fields['og:url'], 'https://ratikka.emiliarepo.dev/')
         self.assertEqual(fields['twitter:card'], 'summary_large_image')

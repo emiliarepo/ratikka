@@ -23,27 +23,27 @@
   <meta name="twitter:description" content="Drive a tram across Helsinki’s islands, ride the orange M300 through the city centre or hop off and explore Helsinki and Espoo on foot.">
   <meta name="twitter:image" content="https://ratikka.emiliarepo.dev/identity/ratikka-helsinki.png">
   <meta name="twitter:image:alt" content="A green and white line 12 tram rounds a bend beside Helsinki’s waterfront, with sailboats and the Cathedral beyond.">
-  <link rel="icon" href="./identity/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./identity/apple-touch-icon.png">
-  <link rel="preload" href="./identity/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="./identity/fonts/Finlandica.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="./ui/style.css">
-  <link rel="stylesheet" href="./ui/menu.css">
-  <link rel="stylesheet" href="./ui/journeys.css">
-  <link rel="stylesheet" href="./ui/hud.css">
-  <link rel="stylesheet" href="./ui/metro.css">
-  <link rel="stylesheet" href="./ui/photo/style.css">
-  <link rel="stylesheet" href="./ui/finder/style.css">
-  <link rel="stylesheet" href="./ui/lines/style.css">
-  <link rel="stylesheet" href="./ui/trip/style.css">
-  <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js"}}</script>
+  <link rel="icon" href="../identity/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../identity/apple-touch-icon.png">
+  <link rel="preload" href="../identity/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../identity/fonts/Finlandica.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="../ui/style.css">
+  <link rel="stylesheet" href="../ui/menu.css">
+  <link rel="stylesheet" href="../ui/journeys.css">
+  <link rel="stylesheet" href="../ui/hud.css">
+  <link rel="stylesheet" href="../ui/metro.css">
+  <link rel="stylesheet" href="../ui/photo/style.css">
+  <link rel="stylesheet" href="../ui/finder/style.css">
+  <link rel="stylesheet" href="../ui/lines/style.css">
+  <link rel="stylesheet" href="../ui/trip/style.css">
+  <script type="importmap">{"imports":{"three":"../vendor/build/three.module.js"}}</script>
 </head>
 <body>
   <canvas id="world" aria-label="Helsinki tram and metro simulation" tabindex="-1"></canvas>
   <div id="wash" aria-hidden="true"></div>
   <main id="menu" hidden>
     <div class="brand">
-      <h1><img class="mark" alt="RATIKKA" src="./identity/ratikka.svg"></h1>
+      <h1><img class="mark" alt="RATIKKA" src="../identity/ratikka.svg"></h1>
       <p id="menu-title">Helsinki tram simulator</p>
       <p id="now"></p>
       <a id="update" target="_blank" rel="noopener noreferrer" hidden></a>
@@ -70,14 +70,14 @@
     <button id="retry" hidden>Reload game</button>
   </div>
   <div id="load" role="status" aria-live="polite">
-    <img id="print" src="./prints/ilta.svg" alt="">
-    <img alt="RATIKKA" class="mark" src="./identity/ratikka.svg">
+    <img id="print" src="../prints/ilta.svg" alt="">
+    <img alt="RATIKKA" class="mark" src="../identity/ratikka.svg">
     <div class="credit"><b id="print-name">Ilta</b><span id="print-place">Kruunuvuorensilta</span></div>
     <div class="load-label"><span id="state">Preparing Helsinki</span><strong id="percent">0%</strong></div>
     <div class="track-line"><span id="progress"></span></div>
     <div id="problem" hidden><h2>Journey interrupted</h2><p id="reason"></p><button onclick="location.reload()">Try again</button></div>
     <noscript>RATIKKA requires JavaScript and WebGL 2.</noscript>
   </div>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="../main.js"></script>
 </body>
 </html>

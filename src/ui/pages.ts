@@ -406,7 +406,7 @@ function credits(metro:boolean){
   return top('RATIKKA',metro?'Helsinki trams & metro':'Helsinki tram simulator')+`<div class="scroll guide" tabindex="0">
     <p>Drive a tram to Laajasalo or walk through Helsinki from the harbour to the station. ${metro?'Follow a red M to the platforms and catch an orange train. ':''}The map also shows lines outside the playable city.</p>
     <p><a class="data-link" target="_blank" rel="noopener noreferrer" href="https://github.com/emiliarepo/ratikka">RATIKKA on GitHub ↗</a></p>
-    <p><a class="data-link" target="_blank" rel="noopener" href="./data.html">Map sources, licences and data download ↗</a></p>
+    <p><a class="data-link" target="_blank" rel="noopener" href="../data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
     <p>Expanded city buildings adapted from Helsinki Region Environmental Services (HSY) and the contributing municipalities via <a href="https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset" target="_blank" rel="noopener">Helsinki Region Infoshare</a>, 13 December 2026. CC BY 4.0.</p>
     <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>

@@ -196,7 +196,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   const base=makeCanvas(),live=makeCanvas(),c=canvasContext(base),g=canvasContext(live)
   live.tabIndex=0;live.setAttribute('aria-label','Route map')
   const credit=document.createElement('a')
-  credit.href='./data.html'
+  credit.href='../data.html'
   credit.target='_blank'
   credit.rel='noopener'
   credit.style.cssText='position:absolute;color:var(--ink);background:var(--map-credit);padding:2px 4px;border-radius:4px;font:600 12px Finlandica,sans-serif;text-decoration:none'
