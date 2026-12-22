@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {clockAt,LiveTrains,readTrains} from '../web/travel/live-trains.js'
+import {clockAt,LiveTrains,readTrains,readTrips} from '../web/travel/live-trains.js'
 import {helsinkiTime} from '../web/travel/session.js'
 import {liveDepartures} from '../web/stations/rail/live-departures.js'
 import type {Berth} from '../web/stations/rail/berths.js'
@@ -72,4 +72,21 @@ test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
 test('clock times stay beside the game clock at the turn of the week',()=>{
   const sunday=Date.parse('2026-12-20T21:59:00Z')
   assert.equal(clockAt(sunday+120e3,helsinkiTime(new Date(sunday)))-helsinkiTime(new Date(sunday)),120)
+})
+
+test('a trip keeps its tracks, and the part of its way that still runs',()=>{
+  const read=(gone:(i:number)=>boolean,more={})=>{
+    const train=loop('P',0,more)
+    train.timeTableRows=train.timeTableRows.map((row,i)=>({...row,cancelled:gone(i)}))
+    return readTrips([train])?.[0]
+  }
+  assert.deepEqual(read(()=>false)?.tracks,['1','1'])
+  assert.equal(read(()=>false)?.part,undefined)
+  // Rows: Helsinki, then an arrival and a departure at Pasila, the airport and Pasila, and Helsinki.
+  assert.deepEqual(read(i=>i>3)?.part,[0,2])
+  assert.deepEqual(read(i=>i<4)?.part,[2,4])
+  // A single station that it skips doesn't split the trip.
+  assert.equal(read(i=>i===3||i===4)?.part,undefined)
+  assert.equal(read(()=>true)?.cancelled,true)
+  assert.equal(read(()=>true)?.part,undefined)
 })
