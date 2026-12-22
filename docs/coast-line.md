@@ -322,12 +322,12 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 
 **Still missing from the plan**, because no source gives a position:
 
-- The roofs at Kauniainen and Tuomarila. HSL's map and the photos from the air show them. Measure them on the design maps.
+- The roof at Tuomarila. HSL's map and the photo from the air show it. Measure it on the design maps.
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
 - Valimo's lift is mapped at the foot of the stairs. The plan moves it 1.7 m west, clear of them. A photo shows it beside the stairs.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- Walls, ceilings and lights in the passages of every station except Leppävaara, Espoo and Kilo. The others have only floors and the cut in the ground.
-- The ways to the bus stops at Kauniainen and past the temporary fences.
+- Walls, ceilings and lights in the passages of every station except Leppävaara, Espoo, Kilo and Kauniainen. The others have only floors and the cut in the ground.
+- The ways past the temporary fences.
 
 #### Finish a station with data
 
@@ -356,6 +356,16 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 - The bridge for the new tracks: a plain slab.
 - The stairs to Kilonkartanontie: 40 steps, from the climb. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
 - The letters A to D: where they hang.
+
+[`kauniainen-plan.ts`](../src/stations/rail/kauniainen-plan.ts) measures from the middle of Tunnelitie. OpenStreetMap has the platforms, stairs, lifts and paths. Platform 2 has no trains yet, but the game has its floor, because the roof covers both sides of the island. These are estimates:
+
+- The roofs: their ends are measured on HSL's map, which is a drawing, against the paths under the bridge. They can be about 5 m off. The widths follow the platforms.
+- The passages: 2.9 m high. The photo of the work site gives the board-marked concrete.
+- The landings and ramps from the southern stairs to Kauniaistenraitti.
+- The banks beside the street under the bridges are ground. The real ones are probably walls.
+- Platform 1 and its stairs are left out until trains call there.
+
+[`plan-frame.ts`](../src/stations/rail/plan-frame.ts) turns metres along and across a station into coordinates. Use it when the parts of a station lie square to each other.
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 

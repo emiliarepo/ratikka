@@ -74,7 +74,8 @@ function mouths(name:string){
     const {ways=[],walks=[],shafts=[]}=station(name)
     const ends=[...ways.map(w=>w.foot),...walks.flatMap(w=>w.steps?[w.line[0],w.line[w.line.length-1]]:[]),
       ...shafts.flatMap(({at:[x,z],door:[u,v],upper})=>{const d=Math.hypot(u-x,v-z);return upper===undefined?[]:[[x+1.4*(u-x)/d,z+1.4*(v-z)/d,upper] as const]})]
-    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
+    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)||
+      !!station(name).walks?.some(({steps,line:[[x,z,y]]})=>steps&&y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
     return shared?[]:[{room,a,b,at,stairs}]
   }))
 }
@@ -164,6 +165,22 @@ test('Kilo: one can walk from Lansanpurontie to the stairs, the lift and Kilonto
   for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
 })
 
+test('Kauniainen: one can walk from Tunnelitie to the stairs and lift of both platforms',()=>{
+  const plan=station('Kauniainen'),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
+    ...plan.walks!.flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
+  // The street joins the four ways in.
+  const places=['street-3','street-3-west','street-4','w1545216853'].flatMap(id=>{
+    const {rim:[a,b]}=plan.rooms!.find(r=>r.id===id)!,[,,,d]=plan.rooms!.find(r=>r.id===id)!.rim
+    return reached(plan.name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1])
+  })
+  assert.equal(up.length,4)
+  for(const {id,at} of up)assert(places.some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<.6),id)
+  for(const {id,at,door,sameSide} of plan.shafts!){
+    const k=sameSide?1:-1,x=at[0]+k*(door[0]-at[0]),z=at[1]+k*(door[1]-at[1])
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),id)
+  }
+})
+
 test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{
   assert.equal(built.clocks.length,2)
   const [a,b]=built.clocks
@@ -175,13 +192,13 @@ test('roofs with a wooden ceiling leave room for people, and the paving bands st
   const roofs=islands.flatMap(i=>('roofs' in i&&Array.isArray(i.roofs)?i.roofs as Canopy[]:[]).flatMap(roof=>roof.wood?[{roof:{...roof,wood:roof.wood}}]:[]))
   assert.equal(roofs.length,coastPlan.flatMap(s=>s.roofs??[]).filter(r=>r.wood).length)
   const blocks=woodRoofs(roofs,new StationBatch(),new Batch(),new Group())
-  for(const [i,{roof:{axis:[a,b],width}}] of roofs.entries()){
+  for(const [i,{roof:{axis:[a,b],width,wood}}] of roofs.entries()){
     const {pose,length}=wellPose({points:[a,b]})
-    // The middle of the covered part is free, and nobody walks through the posts.
+    // People walk in front of the posts, and nobody walks through them.
     let posts=0
     for(let s=.5;s<length;s+=.25)for(let r=-width/2;r<=width/2;r+=.2){
       const [x,,z]=xyz(pose,r,0,s)
-      if(blocks[i](x,z)){posts++;assert(Math.abs(r)>width/2-1.4,`${r}`)}
+      if(blocks[i](x,z)){posts++;assert(wood.lean?Math.abs(r)>width/2-1.4:Math.abs(r)<.9,`${r}`)}
     }
     assert(posts>20)
   }

@@ -122,13 +122,17 @@ function climb(decks:readonly Deck[],line:readonly Spot[]){
 const NAMES=48
 
 /** Name boards towards the trains, and the track numbers for people who walk along the platform. */
-function platformSigns({axis:[a,b],width,name}:Canopy,sv:string,track:string){
+function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:string){
   const {pose,length}=wellPose({points:[a,b]}),n=Math.max(1,Math.round(length/NAMES)),signs:Sign[]=[]
   const [first,second]=track.split('–'),sides=second?[-1,1]:[0]
+  // Posts stand in the middle under a wooden roof that rises to both sides.
+  const rows=wood&&!wood.lean?[-1,1]:[0]
   for(let i=0;i<n;i++){
     const s=(i+.5)*length/n,at=(r:number,h:number,s:number)=>xyz(pose,r,lerp3(a,b,s/length)[1]+h,s)
-    const board=at(0,2.72,s),[u,,v]=at(5,0,s)
-    signs.push({at:board,towards:[u,v],width:2.4,text:name,sv})
+    for(const r of rows){
+      const [u,,v]=at(5+r*width*.27,0,s)
+      signs.push({at:at(r*width*.27,2.72,s),towards:[u,v],width:2.4,text:name,sv})
+    }
     for(const r of sides){
       const number=at(r*width*.3,2.72,s+4),[x,,z]=at(r*width*.3,0,s+9)
       // Tracks are numbered from north to south.

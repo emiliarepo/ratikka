@@ -4,6 +4,7 @@
 import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
+import {kauniainen} from './kauniainen-plan.js'
 import {kilo} from './kilo-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import type {Room} from './passages.js'
@@ -73,7 +74,6 @@ const valimopolku=['Valimopolku','Gjuteristigen'] as const
 const pitajanmaentie=['Pitäjänmäentie','Sockenbackavägen'] as const
 const turuntie=['Turuntie','Åbovägen'] as const
 const hansatie=['Hansatie','Hansavägen'] as const
-const tunnelitie=['Tunnelitie','Tunnelvägen'] as const
 
 export const coastPlan:readonly CoastStation[]=[
   {name:'Valimo',sv:'Gjuteriet',decks:['w125828512'],tracks:['3–4'],
@@ -104,15 +104,7 @@ export const coastPlan:readonly CoastStation[]=[
       {id:'n13098171511',at:[-10481.9,-5288.6],upper:35.2,lower:26.3,door:[-10480.1,-5282.8],to:['Silta','Karapellontie']},
       {id:'n13098171514',at:[-10457.9,-5210.2],upper:35.2,lower:26.2,door:[-10458.7,-5212.6],to:['Silta','Kutojantie']}],
     houses:['w1422422083','w1419898048','w1419898050','w1555922920','w1555922924']},
-  {name:'Kauniainen',sv:'Grankulla',decks:['w27443519','w1310745967'],tracks:['3','4'],
-    ways:[{id:'w1310469495',top:[-11980.6,-4712],foot:[-11996.7,-4709.1,21.5],width:2.6,steps:38,to:tunnelitie},
-      {id:'w1545216873',top:[-12074,-4694.2],foot:[-12058.1,-4697.6,21.5],width:2.6,steps:38,to:tunnelitie}],
-    walks:[{id:'w1545216862',line:[[-11999.2,-4687.7,21.5],[-11983.2,-4690.8]],width:2.6,steps:38,dug:true},
-      {id:'w1545216872',line:[[-12045.7,-4679.2,21.5],[-12061.8,-4676.1]],width:2.6,steps:38,dug:true},
-      {id:'w1545216860',line:[[-11999.2,-4687.7,21.5],[-12001.3,-4687.4,21.5],[-12002,-4690.9,21.5],[-12014.1,-4688.5,21.5]],width:2.6,dug:true},
-      {id:'w1545216863',line:[[-11996.7,-4709.1,21.5],[-11997.6,-4706.4,21.5],[-12004.9,-4705,21.5],[-12017.9,-4705.3,21.5]],width:2.6,dug:true}],
-    shafts:[{id:'n301316615',at:[-12000.5,-4708.2],lower:21.5,door:[-11998.4,-4708.6],to:['Raide 3','Tunnelitie']},
-      {id:'n301316612',at:[-12003.8,-4687.1],lower:21.5,door:[-12004.3,-4689.5],sameSide:true,to:['Raide 4','Tunnelitie']}]},
+  kauniainen,
   {name:'Koivuhovi',sv:'Björkgård',decks:['w132925890'],tracks:['3–4'],
     ways:[{id:'w1545260379',top:[-13529.5,-4169.5],foot:[-13544.5,-4172.9,19.6],width:3,steps:39,to:['Bredanportti','Bredaporten']}],
     walks:[{id:'w1545260380',line:[[-13544.5,-4172.9,19.6],[-13546.2,-4171.3,19.6],[-13557.8,-4174.3,19.6]],width:2.8,dug:true},
