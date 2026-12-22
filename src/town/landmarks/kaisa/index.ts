@@ -15,6 +15,9 @@ export function vuorikatuLegacyCover(parts:readonly KaisaPart[]|undefined){
   return rows?.length===17?new Set(rows):undefined
 }
 
+/** What the street doors must know of the mapped walls before they are built. */
+export const streetArtwork=(paths:{kaisa?:readonly KaisaPart[]})=>({vuorikatuCover:!!vuorikatuLegacyCover(paths.kaisa)})
+
 // One static draw call for the compiler's sloped retaining walls and stair cover.
 export function kaisaMesh(rows:readonly KaisaPart[],parts:StationParts=new Set()){
   const cover=parts.has('university-f')?vuorikatuLegacyCover(rows):undefined
