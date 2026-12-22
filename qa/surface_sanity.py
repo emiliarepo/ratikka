@@ -60,7 +60,7 @@ def steep_surfaces(tile, limit=STEEP):
 
 
 def orphan_speck_findings(tile):
-    """Return single CURB/CYCLE cells that touch no other cell of their kind."""
+    """Return single CURB/CYCLE cells that belong to no line."""
     factor = tile['factor']
     dim = T*factor+2
     g = np.frombuffer(b64decode(tile['ground']), np.uint8).reshape(dim, dim)
