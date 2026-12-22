@@ -25,7 +25,7 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | 7–16 | `tour` | Vehicles, Helsinki Central, cab, a tram held up by the player, bridges, roads, houses, rock and photo mode |
 | 17–22 | `build` | The city rises from the sea |
 | 23–30 | `dive` | One take from the square to the train, then a few Metro stations and the ticket inspectors |
-| 31–38 | `night` | One hanging lamp a beat in the rain, two eastern Metro stations, three stations of the airport line and the hall at Pasila, Banaani grinding the rails and a silent disco |
+| 31–38 | `night` | One hanging lamp a beat in the rain, two eastern Metro stations, four stations of the airport line, Banaani grinding the rails and a silent disco |
 | 39–46 | `seasons` | A year on one street, a fare dodger, a snow tractor and a sauna robe |
 | 47–48 | `end` | Wordmark, address and map credits |
 
