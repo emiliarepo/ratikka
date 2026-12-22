@@ -100,7 +100,9 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     return true
   }
   function finish(item:Wanted,end:number){
-    const {material,key,programs}=item
+    const {material,key}=item
+    // A tile may have gone while it waited, and its shader with it.
+    const programs=item.programs=item.programs.filter(p=>display.info.programs?.includes(p))
     if(now()<item.patience&&programs.some(waiting))return false
     // The first use reads a shader's inputs back.
     while(programs.length){
