@@ -1,5 +1,6 @@
 import {plazaTile} from './plaza.js'
 import type {Tile} from '../../core/spatial.js'
+import {plainCuts,type Cut} from '../../rata/ground-cuts.js'
 import {cutStreetShell} from '../access/shell-opening.js'
 import {footprint} from '../access/footprint.js'
 import {add,dist,dot,inPassage,normal,passage,passageFloor,point,sample,section,sub,unit,type Plan} from '../access/passage.js'
@@ -73,9 +74,15 @@ function volumes(){
   return strips
 }
 const strips=volumes()
-const terrain=strips.map(({vertices,y:[low,high]})=>footprint([vertices],low,high))
+/** The openings in the ground, as rectangles around the strips. */
+export const groundCuts:readonly Cut[]=strips.map(({vertices,y:[above,below]})=>{
+  const [[x,z],[u,v]]=vertices,length=Math.hypot(u-x,v-z),tx=(u-x)/length,tz=(v-z)/length
+  const along=vertices.map(p=>(p[0]-x)*tx+(p[1]-z)*tz),across=vertices.map(p=>(p[1]-z)*tx-(p[0]-x)*tz)
+  return {p:{x,y:0,z,tx,tz},s:[Math.min(...along),Math.max(...along)],r:[Math.min(...across),Math.max(...across)],above,below}
+})
 export const seaCut=footprint(strips.filter(s=>s.y[0]<0).map(s=>s.vertices),-.1,.5).water
-export const nearTerrainFragment=(x:number,z:number,size:number)=>terrain.map(t=>t.terrain(x,z,size)).join('')
+// Distant ground has no openings.
+export const terrainCut=(x?:number,z?:number,size=0)=>x===undefined?'':plainCuts(groundCuts,x,z,size)
 
 const shells:readonly [string,string,number,string,string?][]=[
   ['-41_-3','bw1012764543',10,'1404bca95764a9ecc443ecb86eddcb720e0c83c3ab840796e593c7fd3405beec'],
