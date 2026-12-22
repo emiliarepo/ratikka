@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
-import {depthOf,lightDepth,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
+import {depthOf,lightMap,metresOf,numberPicture,Pass,passPicture,pick,pictureNode,place,scenePicture} from '../gpu/passes.js'
 import {pair} from '../gpu/nodes.js'
 import {vec4} from 'three/tsl'
 import {localLights,type LightCity,type LightTime} from './lamps.js'
@@ -35,7 +35,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const near=passPicture(),indirect=passPicture(),spread=passPicture(),halo=passPicture()
   const targets=[hdr,range,raw,lighting,bright,wide,glow,near,indirect,spread,halo]
   // The sun map appears with the first lit shader. Until then nothing is read of this one.
-  const noSun=lightDepth(display)
+  const noSun=lightMap(display).depthTexture
   const space=createSpace(hdr.texture,range.texture),metres=pair()
   const glass=cinemaUniforms(),u=opticsUniforms(),sizes=stepSizes()
   const blurred={wide:pair(1,1),glow:pair(1,1),spread:pair(1,1),halo:pair(1,1)}

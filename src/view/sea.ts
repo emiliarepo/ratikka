@@ -3,7 +3,7 @@ import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,cameraPosition,clamp,dot,exp,float,length,max,min,mix,normalize,positionWorld,pow,reflect,select,smoothstep,
   step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {four,matrix,number,pair} from '../gpu/nodes.js'
-import {depthOf,lightDepth,look,passes,pick,pictureNode} from '../gpu/passes.js'
+import {depthOf,lightMap,look,passes,pick,pictureNode} from '../gpu/passes.js'
 import type {Keep} from '../gpu/openings.js'
 import {createAir,moonPos} from './sky.js'
 import type {SkyRenderer,SkyUniforms} from './weather.js'
@@ -25,7 +25,7 @@ export function createSea(u:SkyUniforms,{grains,waves,mirror,sun,renderer,keep}:
   const {noise,gradient,glow}=createAir(u,grains)
   const {night,cloud,sunBright,sunDir,sunlight,amber,skyMid,wind}=u
   const clearSea=number(),sunVisibility=number(),sunClip=matrix(sun.shadow.matrix),mirrorClip=matrix(),mirrorMetres=four(0,0,0,1),empty=number()
-  const mirrorSize=pair(),towardsSun=number(),noShadow=lightDepth(renderer),seaShadow=pictureNode(noShadow)
+  const mirrorSize=pair(),towardsSun=number(),noShadow=lightMap(renderer).depthTexture,seaShadow=pictureNode(noShadow)
   seaShadow.mergeable=false
   const reflection=pictureNode(mirror.texture),mirrorDepth=depthOf(mirror)
   const surface=positionWorld

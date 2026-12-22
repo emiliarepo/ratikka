@@ -2,7 +2,7 @@ import * as T from 'three'
 import {NodeMaterial} from 'three/webgpu'
 import {vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {lightDepth} from '../gpu/passes.js'
+import {lightMap} from '../gpu/passes.js'
 import type {Sky} from '../view/weather.js'
 
 const HALF=460,REACH=1500,STEP=48
@@ -22,9 +22,8 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
   Object.assign(shadow.camera,{near:1,far:REACH*2,left:-HALF,right:HALF,bottom:-HALF,top:HALF})
   shadow.camera.updateProjectionMatrix()
   shadow.mapSize.set(2048,2048)
-  const depth=lightDepth(display)
   // The same kind of picture and material as Three's own sun map, so that both share their shaders.
-  const map=new T.RenderTarget(1,1,{format:T.RedFormat,depthTexture:depth})
+  const map=lightMap(display),depth=map.depthTexture
   const casters=new T.Scene(),flat=new NodeMaterial()
   Object.assign(flat,{name:'ShadowMaterial',colorNode:vec4(0,0,0,1),isShadowPassMaterial:true,blending:T.NoBlending,fog:false})
   casters.matrixWorldAutoUpdate=false

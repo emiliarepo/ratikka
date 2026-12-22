@@ -1,4 +1,4 @@
-import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
+import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
 import {float,ivec2,texture,uv,vec2} from 'three/tsl'
 import type {Display} from './display.js'
@@ -14,14 +14,14 @@ export const pick=(map:TextureNode,at:V2,size:V2)=>
 /** Share of the light that passes a depth map, for a place in the light's clip space. */
 export const passes=(map:TextureNode,at:Node<'vec3'>)=>
   map.sample(vec2(at.x,float(1).sub(at.y))).compare(at.z) as unknown as Node<'float'>
-/** The depth map of a light. An empty one also stands in where no map exists yet. */
-export function lightDepth({reversedDepthBuffer}:{reversedDepthBuffer?:boolean}){
-  const map=new DepthTexture(1,1)
-  map.compareFunction=reversedDepthBuffer?GreaterEqualCompare:LessEqualCompare
-  map.minFilter=map.magFilter=LinearFilter
-  // Without a target of its own Three gives it the samples of the canvas, and no shader can compare those.
-  new RenderTarget(1,1,{depthTexture:map})
-  return map
+/** The map of a light, of which only the depth is read. An empty one also stands in where no map
+ * exists yet. The depth has to belong to its target: it then follows the size of the target, and
+ * does not get the several samples of the canvas, which no shader can compare. */
+export function lightMap({reversedDepthBuffer}:{reversedDepthBuffer?:boolean}){
+  const depthTexture=new DepthTexture(1,1)
+  depthTexture.compareFunction=reversedDepthBuffer?GreaterEqualCompare:LessEqualCompare
+  depthTexture.minFilter=depthTexture.magFilter=LinearFilter
+  return Object.assign(new RenderTarget(1,1,{format:RedFormat,depthTexture}),{depthTexture})
 }
 export const pictureNode=(map:Texture)=>texture(map) as TextureNode
 

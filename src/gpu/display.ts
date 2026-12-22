@@ -59,7 +59,7 @@ export class Display extends WebGPURenderer {
   lost:(()=>void)|undefined
   private gone=false
   private epoch=0
-  private orders:Promise<void>=Promise.resolve()
+  private orders:Promise<unknown>=Promise.resolve()
   private kept:[RenderTarget|null,number,number]|undefined
 
   constructor(canvas:HTMLCanvasElement,forceWebGL:boolean){
@@ -113,12 +113,18 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Wait for a turn to call `compileAsync`. Two at once would mix up their state inside Three. */
+  alone<T>(build:()=>Promise<T>){
+    const turn=this.orders.then(build)
+    this.orders=turn.catch(()=>{})
+    return turn
+  }
   /** Build the shaders of these shapes and upload all they need, for a camera and
    * target of `scene`. They may be out of view, and what hangs below them is left
    * out. Frames go on in between, and one order is filled at a time. */
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
     const order={done:false}
-    this.orders=this.orders.then(async()=>{
+    void this.alone(async()=>{
       try{if(!this.gone)await this.offer(scene,view,shapes,target)}
       catch(fault){this.onError(String(fault))}
       order.done=true

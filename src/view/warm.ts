@@ -25,7 +25,13 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:(
     if(document.hidden||menu||done&&!coarse())return
     const target=display.getRenderTarget()
     // Mirrors look other ways than the eye does. Three can prepare one view at a time.
-    try{for(let view=0,ready=collect(0,frame);ready&&!document.hidden;ready=collect(++view,frame))await ready}
+    let view=0
+    const next=()=>display.alone(async()=>{
+      const ready=collect(view++,frame)
+      await ready
+      return !!ready
+    })
+    try{while(await next()&&!document.hidden);}
     finally{
       // Three leaves the target of the last shader in place when it is done.
       display.setRenderTarget(target)
