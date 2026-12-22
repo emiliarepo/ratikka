@@ -42,7 +42,7 @@ import {createAteneum} from '../landmarks/ateneum/index.js'
 import {createTori} from '../landmarks/tori/index.js'
 import {createYliopisto} from '../landmarks/yliopisto/index.js'
 import * as T from 'three'
-import {createTerminus} from '../landmarks/terminus.js'
+import {centralTrains,createTerminus} from '../landmarks/terminus.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../core/spatial.js'
 import {TileReader} from '../core/files.js'
 import {terrainKit} from './terrain.js'
@@ -63,7 +63,7 @@ import {createBlades} from '../flora/blades.js'
 import {createYmpyra} from '../landmarks/ympyra/index.js'
 import {createZoo} from '../landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from './weather.js'
-import type {Pose} from '../core/route.js'
+import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
 type TerrainKit=ReturnType<typeof terrainKit>
@@ -71,7 +71,7 @@ type Horizon=Parameters<typeof terrainKit>[1] & Parameters<typeof makeHorizon>[0
 type Meta=GroundMeta & Parameters<typeof terrainKit>[0]
 type CityCrossing=Crossing & NonNullable<Parameters<typeof addKanava>[1]['crossings']>[number]
 type Paths={
-  routes?:Record<string,unknown>
+  routes?:Record<string,RouteData>
   crossings:CityCrossing[]
   bridges:Parameters<typeof createBridges>[0]
   piers?:unknown
@@ -271,7 +271,7 @@ export class CityView {
       this.square=[{...art,update:ctx=>art.current?.update(ctx)},
         {...tori,get lamps(){return tori.current?.lamps??[]},update:ctx=>tori.current?.update(ctx)}]
     }else this.square=[createAteneum(),createTori()]
-    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,!!paths.routes?.['I-0']&&!!paths.routes['P-0'])
+    this.terminus=createTerminus(paths.yard,quality,mobile,railwayHall,centralTrains(paths.routes))
     this.ground.terminus=this.terminus
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false

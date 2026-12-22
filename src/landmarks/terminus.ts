@@ -12,6 +12,8 @@ import {createLaiturikatos} from './laiturikatos/index.js'
 import {createTravellers} from '../matkustajat/index.js'
 import {createRaide} from '../raide/index.js'
 import {createTrain} from '../lahijuna/index.js'
+import type {RouteData} from '../core/route.js'
+import type {CentralTrains} from '../raide/index.js'
 
 const c=Math.cos(.052),s=Math.sin(.052)
 interface RailPad {
@@ -35,22 +37,41 @@ const services: [track: number,line: string,destination: string,number: number][
   [2,'K','Kerava',60],[5,'I','Lentoasema',36],[7,'R','Riihimäki',59],
   [10,'P','Lentoasema',79],[13,'E','Kauklahti',11],[15,'U','Kirkkonummi',51],[18,'A','Leppävaara',63]
 ]
-export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,ring=false): ReturnType<typeof centralStation>{
+/** The tracks that trains of the timetable use. A track has no sign when trains of several lines leave from it. */
+export function centralTrains(routes:Readonly<Record<string,Pick<RouteData,'line'|'stops'|'destination'|'destinationSV'>>>={}):CentralTrains|null{
+  if(!routes['I-0']||!routes['P-0'])return null
+  const tracks=new Map<number,CentralTrains extends ReadonlyMap<number,infer T>?T:never>(),lines=new Set<string>()
+  for(const {line='',stops,destination,destinationSV} of Object.values(routes)){
+    for(const [leaves,stop] of [[false,stops[stops.length-1]],[true,stops[0]]] as const){
+      const track=Number(stop.platform)
+      if(stop.name!=='Helsinki'||!Number.isInteger(track))continue
+      lines.add(line)
+      const known=tracks.get(track)
+      if(!leaves)tracks.set(track,known??null)
+      // The Ring Rail trains come back to Helsinki, so their signs name the first big station.
+      else if(!known)tracks.set(track,destination==='Helsinki'?[line,'Pasila','Böle']:[line,destination??'',destinationSV??''])
+      else if(known[0]!==line)tracks.set(track,['','',''])
+    }
+  }
+  return Object.assign(tracks,{lines})
+}
+export function createTerminus(data: TerminusData | null | undefined,quality: number,mobile=false,openPublicHall=false,trains:CentralTrains|null=null): ReturnType<typeof centralStation>{
   return centralStation(mobile,()=>{
     const front=createEliel(data?.supports||[])
     return {models:[createAsema(openPublicHall),createTeatteri(),front],
-      platforms:group=>createPlatforms(group,data,quality,front,ring)}
+      platforms:group=>createPlatforms(group,data,quality,front,trains)}
   })
 }
 
-function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,ring:boolean){
-  const yard=data?createYard(data,ring):null,roof=createLaiturikatos()
+function createPlatforms(group: Group,data: TerminusData | null | undefined,quality: number,front: ReturnType<typeof createEliel>,trains:CentralTrains|null){
+  const yard=data?createYard(data,!!trains):null,roof=createLaiturikatos()
   const bus=createBussikatos(),stock: {sm5: ReturnType<typeof createTrain>; pad: RailPad}[]=[]
   const models: Model[]=[bus,roof]
   if(data&&yard){
     models.push(yard)
     for(const [index,line,destination,number] of services){
-      if(ring&&[2,5,10,18].includes(index))continue
+      // Real trains come here, or run on this line.
+      if(trains?.has(index)||trains?.lines.has(line))continue
       const pad=data.pads[index-1],sm5=createTrain({line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
       sm5.group.position.set(pad.x,pad.y,pad.z)
@@ -60,7 +81,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,qual
   }
   for(const item of models){item.group.visible=false;group.add(item.group)}
   const wires=data&&yard?traction(yard.group,data):null
-  const boards=data&&yard?createRaide(data,stock,ring):null
+  const boards=data&&yard?createRaide(data,stock,trains):null
   if(boards&&yard)yard.group.add(boards.group)
   const posts=[...roof.columns,...wires?.bases||[],...boards?.posts||[]]
   const travellers=yard?createTravellers({stock,surface,blocks},data):null

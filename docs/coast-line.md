@@ -197,20 +197,19 @@ The base bake turns every mapped open roof into a solid house. `canopies` turns 
 
 ### Trying the trains
 
-`python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the A and E trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. The bake doesn't run it, because these trains would share tracks and berths with the I and P trains without keeping their distance. That comes in step 5.
+`python -m compiler.coast CITY OUTPUT HSL_ZIP PBF` adds the A and E trains to a city that already has its tracks. It writes new paths, network, timetable and service files, and no tiles. A line ends where the track ends. The present map stops 23 m past the middle of Kauklahti, which is enough for one unit. The bake doesn't run it yet.
 
 Both lines were driven through all stops both ways at 15 and 60 Hz steps. The train stopped within 0.4 m of every mark, and no track is steeper than 1.3%. At every stop a player could wait, board, get off and walk along the platform, with the floor within 0.07 m of the doors. One door of an E train at Pasila opens past the end of platform 8.
 
 Still wrong on this stretch:
 
 - The ground stands up to 3.2 m above the rails at Koivuhovi. The general rule that clears ground from every track belongs here.
-- At Pasila and Ilmala, boarding from an A stop can put the player on an I or P train, because the berths don't know the new lines yet.
 
 ### Trains past Tikkurila
 
 `compiler.coast` also adds the K, R, Z, T and D trains, with the tracks from their OpenStreetMap relations and the times from the HSL timetable. K and T use the slow pair, R, Z and D the fast pair, and each train stops only where it really stops. A route marked `passing` is for looks: nobody can board it, and no platform display, line list or map shows it.
 
-These lines run on past the map. Their route has a last or first stop with `edge: true`, 38 m inside the end of the track, where the train enters or leaves at line speed. Its name is the next real station, such as Korso or Kerava. `times` works out when the train is there from the line's median speed.
+These lines run on past the map. Their route has a last or first stop with `edge: true`, 38 m inside the end of the track (54 m on R, Z and D, which get the longer Sm7), where the train enters or leaves at line speed. Its name is the next real station, such as Korso or Kerava. `times` works out when the train is there from the line's median speed.
 
 To let players ride on later ([#776](https://github.com/emiliarepo/ratikka/issues/776), [#777](https://github.com/emiliarepo/ratikka/issues/777)), extend the map and take the line out of `PASSING`. The edge stop then goes away and the real stops take its place.
 
@@ -222,7 +221,41 @@ Still wrong:
 
 - R, Z, T and D trains are drawn as an Sm5, because the game has no other commuter train.
 - Koivukylä and Rekola have a solid block on the platform where the stairs come up. That belongs to step 6.
-- Trains of different lines come too close to each other near Helsinki. Step 5 gives them distance and berths.
+
+### Tracks at Helsinki
+
+A train stands at Helsinki for about ten minutes, so the next one comes before it leaves. `compiler/rail_berths.py` gives every train a track, and says which run it makes next. The same train then stays at the platform and leaves from there.
+
+| Trains | Tracks | Goes on as |
+| --- | --- | --- |
+| K in, I out | 3, 4 | K arrives, I leaves |
+| I in, P out | 18, 19 | I arrives, P leaves |
+| P in, K out | 1, 2 | P arrives, K leaves |
+| A | 16, 17 | A |
+| E, and later U | 14, 15 | E |
+| R, Z, D, T | 5, 6, 7 | R, Z and D among themselves, T as T |
+| InterCity, Pendolino and Pendolino Plus ([#776](https://github.com/emiliarepo/ratikka/issues/776)) | 8 to 13, kept free | Not in the game yet |
+
+The pairs and stays come from the actual tracks of every train on 15 and 19 December 2026, in [Fintraffic's train data](sources.md#train-tracks). At most six long-distance trains stood at Helsinki at once on those days, so six free tracks are enough for them and their longer waits.
+
+- A train turns in no less than 5 minutes, and stays no more than 16, or 32 on E, R, Z, D and T. Otherwise it comes from the depot 5 minutes before it leaves, or goes there 3 minutes after it arrives. It then appears or vanishes at the platform.
+- Trains stop with their middle 42 m from the buffers, and R, Z and D 58 m.
+- A and E also turn at Leppävaara and Kauklahti, on the one track that they have there.
+
+A line that uses several tracks has one route for each pair of them. The most common pair keeps the key, such as `I-0`. The others are `I-0b`, `I-0c` and so on, with `of: 'I-0'`. They only store their own metres near Helsinki, and `wholeRoutes` in `src/core/route.ts` fills in the rest. Lists, maps and boards show the line once. `Timetable.next` counts all its trains, and `nextAt` only those at that platform.
+
+Trains keep their distance in three ways:
+
+- `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
+- `sharing.meets` lists where a way out of Helsinki touches a way in. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 55 of 5,361 runs wait, for 56 seconds at most.
+- A train that finds its track taken, for example by a player, stops 80 m before it.
+
+`node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
+
+Still open:
+
+- Live traffic only knows the crossings at Helsinki from the timetable. If a player leaves late, a train that comes in can run through theirs in the switches.
+- Between Ilmala and Valimo two mapped tracks are only 3.26 m apart for about 45 m. A train is 3.2 m wide.
 
 ### Compiler
 
@@ -240,10 +273,9 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Client
 
-- `src/rata/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'`.
+- `src/rata/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
 - `src/rata/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
-- `src/linjat/model.ts` pairs I with P as the way back. A, E, U and L turn round instead.
-- Trains need two or three coupled units, a turn-back at Leppävaara and Kauklahti, and an end at the map edge for U, L, Y and H, which the `edge` stop now offers.
+- Trains need two or three coupled units, and an end at the map edge for U, L, Y and H, which the `edge` stop now offers.
 - Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
 
 ### Steps
@@ -252,7 +284,7 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 2. Track, Huopalahti to Leppävaara, with a general profile fit. Four tracks, no building work, on the present map. **Done in the compiler**, and tried with an A train in both directions. Players see it with the next city.
 3. Track, Leppävaara to Kauklahti, with the tunnel and the hall at Espoo. **Done in the compiler and client as far as Espoo**, and tried with an E train. Kauklahti waits for the wider map.
 4. Main line north: tracks, platforms and roofs at Koivukylä and Rekola, and the way trains leave at the map edge. **Done in the compiler and client**, and tried with the K, R, Z, T and D trains. Players see it with the next city.
-5. Timetable for A, E, U and L, then trains that only pass.
+5. Timetable. Tracks, turns and distance for the trains above are **done in the compiler and client**, and tried for a whole week. U, L, Y and H are left, then the long-distance trains.
 6. Stations, one owner each, from Valimo westwards. Tuomarila, Espoo and Kauklahti last, because they lack photos and change most.
 
 Steps 2 and 4 don't need the wider map. Step 3 can be written before the bake, but is only finished after it.

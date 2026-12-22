@@ -297,3 +297,12 @@ Fintraffic's [infra-api](https://rata.digitraffic.fi/infra-api/) 0.8 is open und
 | Level crossings | `tasoristeykset.json` | `78d0f217f3db964ba2bf022137e46473d19d8f261175561fa3607249647d2d30` |
 | Traffic operating points | `rautatieliikennepaikat.json` | `500cda975350d8e924b76be6ee955b9d11ab8ed563ec3f655c02ab31625854c5` |
 | Railway lines | `radat.json` | `0ea26c26e6dcaf3e31d29afc3772e651c528cc5379e05fd9dd032c6183d43f55` |
+
+#### Train tracks
+
+Which track every train used, and when it came and left, from Fintraffic's [train data](https://www.digitraffic.fi/en/railway-traffic/) at `https://rata.digitraffic.fi/api/v1/trains/DATE`, under the same licence. The [tracks at Helsinki](coast-line.md#tracks-at-helsinki) follow the first two days. Nothing reads the files at build time.
+
+| Day | SHA-256 |
+| --- | --- |
+| 15 December 2026, a Tuesday | `a06c1bae80ff166c76f4d2422982619ac56f2f12ec65656468fd2dfca61afcee` |
+| 19 December 2026, a Saturday | `5a3648823315da631cafc87e3d0464f91d36efa06b50436dadbcbec9cf1e0d7e` |

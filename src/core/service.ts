@@ -1,15 +1,20 @@
-import {berth,clamp,mod,type Route,type Routes,type Stop} from './route.js'
-import {list,numbers,record} from './rc.js'
+import {berth,clamp,lineKey,mod,type Route,type Routes,type Stop} from './route.js'
+import {finite,list,numbers,record} from './rc.js'
 
 // A chart can also bind bare timings in a simulation without a GTFS identity.
 export interface Timings {
   trip_id?: string
   arrivals: number[]
   departures: number[]
+  /** Seconds that a train stands at the first stop before it leaves, and at the last one before it goes to the depot. */
+  ready?: number
+  stay?: number
 }
 export interface Trip extends Timings {
   date: string
   trip_id: string
+  /** The run that the same train makes after this one. */
+  next?: string
 }
 export interface Schedule {
   week: string
@@ -89,6 +94,9 @@ function checkTrips(rows: unknown, key: string, count: number): asserts rows is 
   for (const [i,row] of rows.entries()) {
     if (!record(row) || !validDate(row.date) || typeof row.trip_id !== 'string' || !row.trip_id)
       throw Error('timetable.rc '+key+' row '+i+' needs a date and trip ID')
+    if (row.next !== undefined && typeof row.next !== 'string' ||
+        [row.ready,row.stay].some(v => v !== undefined && !(finite(v) && v >= 0)))
+      throw Error('timetable.rc '+key+' row '+i+' needs a valid stay at its ends')
     checkTimes(row,key,count)
   }
 }
@@ -145,6 +153,11 @@ export class RunSection {
     this.minimum=this.t[n]
   }
 
+  /** The same section on a route where everything is this much further along. */
+  moved(shift: number): RunSection {
+    return Object.assign(Object.create(RunSection.prototype) as RunSection,this,{start:this.start+shift})
+  }
+
   /** Seconds after the start at which a run of this duration passes s. */
   timeAt(s: number,duration: number){
     const d=clamp(s-this.start,0,this.length)/this.ds,i=Math.min(Math.floor(d),this.t.length-2)
@@ -173,10 +186,15 @@ export class RunningChart {
   minimum: number
   stages?: {approach: RunSection, exit: RunSection}[]
 
-  constructor(route: Route){
+  /** line is the chart of the route that this one only leaves near Helsinki. */
+  constructor(route: Route,line?: RunningChart){
     this.route=route
-    this.legs=route.stops.slice(1).map((_,i)=>new RunSection(route,route.stops[i].s,route.stops[i+1].s,1.5,
-      route.stops[i].edge,route.stops[i+1].edge))
+    const {common}=route
+    this.legs=route.stops.slice(1).map((end,i)=>{
+      const start=route.stops[i]
+      if(line&&common&&start.s-common.shift>=common.from&&end.s-common.shift<=common.to)return line.legs[i].moved(common.shift)
+      return new RunSection(route,start.s,end.s,1.5,start.edge,end.edge)
+    })
     this.minimum=this.legs.reduce((s,l)=>s+l.minimum,0)+Math.max(0,this.legs.length-1)*12
   }
 
@@ -227,7 +245,7 @@ export class RunningChart {
   bind<T extends Timings>(trip: T): BoundRun<T>{
     const count=this.route.serviceCount
     checkTimes(trip,this.route.key,count)
-    const start=trip.departures[0],arrive=[this.route.stops[0].edge?start:start-29],depart=[start]
+    const start=trip.departures[0],arrive=[this.route.stops[0].edge?start:start-(trip.ready??29)],depart=[start]
     // Keep the published time at origin. Recover minutes lost to rounding where
     // possible, respecting minimum running time and an actual stop at each island.
     this.legs.forEach((leg,j)=>{
@@ -252,7 +270,7 @@ export class RunningChart {
         const goal=end===count-1?trip.arrivals[end]:Math.min(trip.arrivals[end],trip.departures[end]-dwell)
         const at=Math.max(depart[j]+leg.minimum,goal)
         arrive.push(at)
-        depart.push(Math.max(at+dwell,trip.departures[end]))
+        depart.push(end===count-1?at+(trip.stay??dwell):Math.max(at+dwell,trip.departures[end]))
         return
       }
       const goal=trip.arrivals[end]-(end===count-1?0:6)
@@ -300,6 +318,8 @@ export class Timetable {
   byId = new Map<string,Run>()
   platforms = new Map<string,Platform[]>()
   boards = new Map<string,Run[][]>()
+  /** The routes of each line and direction, which can use different tracks near Helsinki. */
+  readonly families = new Map<string,string[]>()
   // Linked duties can extend a terminal stay after the base table is
   // constructed. Index on first use, keeping the original tie order.
   private activeWindows = new WeakMap<Run[],{start:number,runs:Run[]}>()
@@ -320,13 +340,16 @@ export class Timetable {
     this.week=source.week
     const week=Date.parse(this.week+'T00:00:00Z')
     for(const [key,route] of Object.entries(routes)){
-      const chart=this.charts[key]=new RunningChart(route)
+      const line=lineKey(routes,key),family=this.families.get(line)
+      if(family)family.push(key)
+      else this.families.set(line,[key])
+      const chart=this.charts[key]=new RunningChart(route,route.of?this.charts[route.of]:undefined)
       const count=route.serviceCount
       if(!route.passing)route.stops.slice(0,count-1).forEach((stop,index)=>{
         if(!stop.code)return
         for(const code of new Set([stop.code,berth(route,stop)])){
           const entries=this.platforms.get(code)??[]
-          entries.push({key,index})
+          if(!entries.some(e=>e.key===line&&e.index===index))entries.push({key:line,index})
           this.platforms.set(code,entries)
         }
       })
@@ -361,12 +384,17 @@ export class Timetable {
 
   // Index the actual departures only after duty pairing and berth holds.
   // Sort at each stop independently, including services dated yesterday.
-  next(key: string,index: number,time: number,count=3): Departure[]{
-    const route=this.routes[key],id=key+'/'+index
+  // Every route of the line counts, or only those that call at the stop or platform code.
+  next(key: string,index: number,time: number,count=3,code=''): Departure[]{
+    const route=this.routes[key],line=lineKey(this.routes,key),id=line+'/'+index+'/'+code
     if(!route||index<0||index>=(route.serviceCount)-1||count<=0)return []
     let days=this.boards.get(id)
     if(!days){
-      days=this.runs[key].map(day=>day.slice().sort((a,b)=>
+      const keys=(this.families.get(line)??[]).filter(k=>{
+        const r=this.routes[k],stop=r.stops[index]
+        return !code||stop.code===code||berth(r,stop)===code
+      })
+      days=Array.from({length:7},(_,day)=>keys.flatMap(k=>this.runs[k][day]).sort((a,b)=>
         a.depart[index]-b.depart[index]||a.uid.localeCompare(b.uid)))
       this.boards.set(id,days)
     }
@@ -378,7 +406,7 @@ export class Timetable {
       for(const run of days[mod(d,7)]){
         const departure=run.depart[index]+offset
         if(departure<time-1)continue
-        out.push({key,index,line:route.line,destination:route.destination,departure,
+        out.push({key:run.key,index,line:route.line,destination:route.destination,departure,
           scheduled:run.trip.departures[index]+offset,run,offset,minutes:Math.max(0,Math.ceil((departure-time)/60))})
         if(++added>=count)break
       }
@@ -388,7 +416,7 @@ export class Timetable {
   }
 
   nextAt(code: string,time: number,count=3,preferredKey?: string){
-    return (this.platforms.get(code)??[]).flatMap(({key,index})=>this.next(key,index,time,count))
+    return (this.platforms.get(code)??[]).flatMap(({key,index})=>this.next(key,index,time,count,code))
       .sort((a,b)=>a.departure-b.departure||Number(b.key===preferredKey)-Number(a.key===preferredKey)||
         a.run.uid.localeCompare(b.run.uid)||a.index-b.index).slice(0,count)
   }
@@ -397,7 +425,8 @@ export class Timetable {
     const upcoming=this.next(key,index,time,1)[0]
     if(!upcoming)throw Error('No matching tram run')
     const {run,offset}=upcoming
-    const dwell=run.depart[index]-run.arrive[index]
-    return {key,uid:run.uid,run,offset,time:upcoming.departure-Math.min(11,dwell*.72)}
+    // A train can stand at Helsinki for a long time.
+    const dwell=Math.min(30,run.depart[index]-run.arrive[index])
+    return {key:run.key,uid:run.uid,run,offset,time:upcoming.departure-Math.min(11,dwell*.72)}
   }
 }

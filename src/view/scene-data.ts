@@ -2,7 +2,7 @@
 // and leave component-specific optional payloads to their component decoders.
 import {PackedHorizon,skylineRow,slices} from './horizon.js'
 import {finite,list,numbers,record} from '../core/rc.js'
-import {assertPaths,type Paths as RoutePaths,type Point} from '../core/route.js'
+import {assertPaths,wholeRoutes,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../core/spatial.js'
 import {checkTurns} from '../core/duties.js'
 import {checkSharing} from '../sharing/index.js'
@@ -99,7 +99,8 @@ export function readSceneData(meta:unknown,paths:unknown,horizon:unknown,traffic
   return {...readWorld(meta,paths,horizon),...readStreetLife(traffic,pedestrians)}
 }
 
-export function readWorld(meta:unknown,paths:unknown,horizon:unknown){
+export function readWorld(meta:unknown,source:unknown,horizon:unknown){
+  const paths=wholeRoutes(source)
   if(!sceneMeta(meta))throw Error('Invalid city.json scene metadata')
   assertPaths(paths)
   if(!localGeometry(paths))throw Error('Invalid compiled track or crossing geometry in paths.rc')
