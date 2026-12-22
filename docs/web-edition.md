@@ -74,6 +74,9 @@ Its successor `b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73`
 comes from [regional ground](regional-ground.md). Check it with the second
 command and its own directory.
 
+The 2.3.0 city `bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4`
+adds bridges, banks and clear railways. Follow [the rebuilding guide](rebuilding.md) and check it the same way.
+
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
 relative to `city/` to SHA-256 digests. Serve these paths and the marker
