@@ -127,7 +127,7 @@ def compile_area(area, store, paths, info):
     from collections import Counter, defaultdict
     from fnmatch import fnmatch
     import shapely as sh
-    from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, landcover, layout, outer_streets,
+    from compiler import (ajotie, bake, corridor, crossings, dry_bridges, geo, kaisa, kansi, landcover, layout, outer_streets,
                           path_gaps, pointwork, raised_streets, secondary, surface_cover, terrain, yard)
     from compiler.geo import Feature, Layer
     from compiler.objects import Buildings
@@ -189,6 +189,11 @@ def compile_area(area, store, paths, info):
     a, b, c, d = geo.BOUND.bounds
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
+    # East Pasila has four bridges of its own, and they shape the ground around them.
+    pasila = all(a <= row[0] <= c and b <= row[1] <= d for f in ('w1082290886', 'w24552448')
+                 for row in (sh.get_coordinates(ways.by_id[f].g) if f in ways.by_id else [(a-1, b)]))
+    if pasila:
+        kansi.prepare(city)
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
@@ -207,6 +212,8 @@ def compile_area(area, store, paths, info):
     info('ground and planting')
     blocks = Buildings(city)
     blocks.walls = compile_walls(blocks.by_tile, land.height, {})
+    if pasila:
+        kansi.index_walls(blocks.walls, city)
     info('buildings')
     tiles, i0, k0, i1, k1 = {}, *area
 
