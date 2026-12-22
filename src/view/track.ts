@@ -1,6 +1,7 @@
 import {createSharing,type Sharing} from '../sharing/index.js'
 import {covered,contactHeight} from '../vallila/index.js'
 import {kansiWires} from '../kansi/index.js'
+import {lowRoofs} from '../contact/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from '../contact/index.js'
 import {railPair,railFinish} from '../ura/index.js'
 import {Batch,group,paint,type Ink} from './mesh.js'
@@ -130,9 +131,10 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const fwd=routes['12-0'],other=routes['12-1']
   const reverseNearest=nearestLine(fwd)
   const sharing=createSharing(paths.sharing)
-  const k=kansiWires(paths)
+  const k=kansiWires(paths),low=lowRoofs(paths)
   const clearances={
-    covered:(p:XZ)=>covered(p)||k.covered(p),height:(p:XZ)=>Math.min(contactHeight(p),k.contactHeight(p))
+    covered:(p:XZ&{y:number})=>covered(p)||k.covered(p)||low.covered(p),
+    height:(p:XZ&{y:number})=>Math.min(contactHeight(p),k.contactHeight(p),low.contactHeight(p))
   }
   const joins=new Map<string,Set<number>>()
   for(const {other,knots} of paths.sharing?.spans??[]){
