@@ -4,7 +4,7 @@ import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColo
   max,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../gpu/lit.js'
-import {number,triple} from '../gpu/nodes.js'
+import {number,steady,triple} from '../gpu/nodes.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -108,5 +108,5 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     const threshold=fract(fract(dot(floor(screenCoordinate.xy),vec2(.06711056,.00583715))).mul(52.9829189))
     m.maskNode=fade==='in'?threshold.lessThan(shown):threshold.greaterThanEqual(shown)
   }
-  return m
+  return steady(m,atlas)
 }

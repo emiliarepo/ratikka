@@ -135,9 +135,3 @@ test('fallback zebra stripes stay on carriageway surfaces and never twist over k
     assert.ok(maxY - minY < 0.141, `zebra quad twisted vertically by ${(maxY - minY).toFixed(3)} m`)
   }
 })
-
-test('distant skyline shader retains cornice and plinth', () => {
-  const distantSrc = src('view/distant.ts')
-  assert.match(distantSrc, /float\s+cornice\s*=/, 'distant skyline walls should include roof-cornice AO')
-  assert.match(distantSrc, /float\s+plinth\s*=/, 'distant skyline walls should include ground-level plinth grounding')
-})

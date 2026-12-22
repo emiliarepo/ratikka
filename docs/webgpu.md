@@ -7,7 +7,7 @@ A material that is not ported still draws, but plain: its `onBeforeCompile` hook
 | File | Holds |
 | --- | --- |
 | [display.ts](../src/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
-| [nodes.ts](../src/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. |
+| [nodes.ts](../src/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
 | [lit.ts](../src/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
 | [drawn.ts](../src/view/drawn.ts) | `drawnPicture` paints a canvas during the upload and empties it after. Use it for every canvas texture. |
 | [warm.ts](../src/view/warm.ts) | Builds the shaders of what the first picture shows. |
@@ -68,8 +68,10 @@ Rules that keep it fast and small:
 
 - **Share the nodes.** Make them once at the top of the file and give the same objects to every material of a kind. Three then builds one shader. Nodes made for each tile cost a build for each tile.
 - End a node with `.toVar()` when it is used more than once or assigned to. Write branches with `If` and loops with `Loop` inside `Fn`. An early `return` becomes `If`/`Else`.
+- **Return `steady(material)`** when what the material holds of its own never changes after the first picture, as for ground, houses and rails. Three otherwise prepares each of its objects in every frame. Name textures that are painted again in place: `steady(material,atlas)`. Do not use it for lamps, screens or a vehicle's own daylight.
+- Send only the used part of an instance buffer (`addUpdateRange`) and hide a mesh without instances.
 - Only move the shader. Leave geometry, attributes and the code that sets values alone.
-- Remove the GLSL when the port is done, and tests that only look for GLSL text with it. The list of unported materials gets shorter by itself.
+- Remove the GLSL when the port is done. A test that only looks for its text goes too. Keep one that guards a behaviour: put the rule in a function that returns an expression, and ask it with `valueOf` from [tsl-value.mts](../tooling/tests/tsl-value.mts). See [shop-windows.test.mts](../tooling/tests/shop-windows.test.mts). The list of unported materials gets shorter by itself.
 
 ## Check it
 

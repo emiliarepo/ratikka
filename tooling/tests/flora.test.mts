@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {BufferAttribute,InstancedMesh} from 'three'
+import {BufferAttribute,DataTexture,InstancedMesh} from 'three'
 import {distant,geometry,model} from '../web/flora/trees.js'
 import {createFlora,type Plant} from '../web/flora/index.js'
-import {FloraMaterial} from '../web/flora/shader.js'
+import {FloraMaterial,floraMaterial,floraUniforms} from '../web/flora/shader.js'
+import {valueOf} from './tsl-value.mjs'
 
 async function snapshot(plants:readonly Plant[]){
   const sha=createHash('sha256')
@@ -79,6 +80,20 @@ async function snapshot(plants:readonly Plant[]){
 test('vegetation atlases, geometry and instances at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
   assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'4459cf65d40faae7870f3bf20cab21b9dcadf1bf588584cd49242ef079f1815f')
+})
+
+test('a near crown and its far stand-in share every pixel while one fades into the other',()=>{
+  const atlas=new DataTexture(),near=floraMaterial(atlas,0,floraUniforms(),'out').maskNode,far=floraMaterial(atlas,2,floraUniforms(),'in').maskNode
+  assert.ok(near&&far)
+  for(const floraFade of [0,.2,.5,.9,1]){
+    let shown=0
+    for(let x=0;x<16;x++)for(let y=0;y<16;y++){
+      const given={floraFade,ScreenNode:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
+      assert.equal(a+b,1)
+      shown+=b
+    }
+    assert.ok(Math.abs(shown/256-floraFade)<.08,`${shown/256} of the stand-in at ${floraFade}`)
+  }
 })
 
 test('crown layers have distinct depth and the background stays a single quad',()=>{

@@ -298,8 +298,14 @@ export function rigs(count: number, high: boolean, start: number[], end: number[
     },
     finish() {
       for (const mesh of meshes) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        // Room for every platform of the network, and mostly empty.
+        mesh.visible = mesh.count > 0;
+        if (mesh.visible) for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+          if (!a) continue;
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, mesh.count * a.itemSize);
+          a.needsUpdate = true;
+        }
       }
     },
     dispose() {

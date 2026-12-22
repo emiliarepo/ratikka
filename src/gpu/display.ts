@@ -1,6 +1,7 @@
-import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material} from 'three'
+import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,select,sqrt,toneMappingExposure,vec4} from 'three/tsl'
+import {editionOf} from './nodes.js'
 import {paintOnlyFor} from '../view/drawn.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
@@ -34,8 +35,9 @@ class SignMaterial extends MeshBasicNodeMaterial {
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_nodes:{nodeFrame:{update():void};needsRefresh(drawn:object):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
+interface Internals {_nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number};_textures:{updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
+interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
@@ -98,13 +100,17 @@ export class Display extends WebGPURenderer {
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
-  /** For `createDisplay`: heed `rebind`, and paint pictures only for an upload. */
+  /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures only for an upload. */
   adjust(){
-    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,seen=new WeakMap<object,number>(),all=2
+    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
-      const need=needsRefresh.call(_nodes,drawn)
-      if(!this.epoch||seen.get(drawn)===this.epoch)return need
-      seen.set(drawn,this.epoch)
+      const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
+      const edition=editionOf(own)
+      // Three takes any node for one that changes with every object and frame.
+      if(edition!==undefined)drawn.getMonitor().hasNode=false
+      const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)
+      if((seen.get(drawn)??0)===now)return need
+      seen.set(drawn,now)
       return all
     }
     _textures.updateTexture=paintOnlyFor(_textures.updateTexture.bind(_textures))

@@ -3,7 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,abs,atan,attribute,bool,cameraPosition,clamp,cos,dot,exp,float,floor,fract,fwidth,int,ivec2,length,max,min,mix,mod,normalLocal,
   normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,sqrt,step,texture,uint,varying,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../gpu/lit.js'
-import {among,ownTexture} from '../gpu/nodes.js'
+import {among,ownTexture,steady} from '../gpu/nodes.js'
 import {createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
 
@@ -33,13 +33,29 @@ export function line(d:F,w:Number,aa:F){
 }
 const turn=(p:V2)=>vec2(p.x.mul(.8).sub(p.y.mul(.6)),p.x.mul(.6).add(p.y.mul(.8)))
 
+/** The share of its light that a closed shop keeps. */
+export const closedLight=.2
+/** A shop is a ground floor of several bays in a style that has shops. */
+export const shopFloor=(ground:Yes,bays:F,styled:Yes)=>ground.and(bays.greaterThan(1.5)).and(styled)
+interface Room {shop:Yes;office:Yes;room:F;glassID:F;x:F;y:F;halfW:F;night:F;trading:F}
+/** What hangs in a window, and the light behind it.
+ * Homes and offices draw curtains and blinds. Shops show their goods. */
+export function dressing({shop,office,room,glassID,x,y,halfW,night,trading}:Room){
+  const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
+  const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
+  const lamp=select(shop,1,step(select(office,.65,.54),glassID)).toVar()
+  const open=step(.12,glassID).mul(.24).add(night).mul(trading)
+  const lit=lamp.mul(select(shop,open,night)).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
+  return {curtain,blind,lamp,lit}
+}
+
 /** The walls and roofs of ordinary houses. One shader draws them all. */
 export function createFacade(u:SkyUniforms,grains:Texture){
   const {skyMid,skyTop,sunlight,sunDir,sunBright,night,rain,snow,high,lowSun}=u
   const {noise}=createAir(u,grains),seen=texture(grains),table=ownTexture<FacadeMaterial>(blank,m=>m.openings)
   const hash=(p:V2)=>(seen.load(ivec2(fract(floor(p).div(256)).mul(256))) as unknown as V4).r
   // Each shop closes at its own time and leaves a dim light on.
-  const trading=(shop:V2)=>mix(1,.2,step(hash(shop).add(.004),u.closed))
+  const trading=(shop:V2)=>mix(1,closedLight,step(hash(shop).add(.004),u.closed))
 
   const surface=positionLocal,field=varying(attribute<'vec4'>('fieldInfo','vec4'))
   const house=varying(attribute<'vec4'>('houseInfo','vec4')).setInterpolation('flat','first')
@@ -168,7 +184,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
     const ground=wp.y.lessThan(1).toVar(),is=(...styles:number[])=>among(style,...styles).toVar()
     const civic=is(3),wood=is(4),historic=is(5,6),jugend=is(6),classic=is(3,5),funz=is(7),mall=is(14),office=is(11,14),works=is(1)
     const newbuild=style.greaterThanEqual(9).toVar(),tower=office.or(newbuild)
-    const shop=ground.and(field.w.greaterThan(1.5)).and(historic.or(funz).or(office).or(style.equal(9))).toVar()
+    const shop=shopFloor(ground,field.w,historic.or(funz).or(office).or(style.equal(9))).toVar()
     const flags=int(house.z).toVar(),brick=flags.bitAnd(int(1)).notEqual(int(0)).toVar()
     const balcony=among(style,8,9,10).and(ground.not()).and(mod(cell.x.add(seed),3).lessThan(.1)).toVar()
     const glassID=hash(cell.add(seed)).toVar(),fullRow=hash(vec2(seed,cell.y)).toVar()
@@ -357,10 +373,9 @@ export function createFacade(u:SkyUniforms,grains:Texture){
             const lined=mix(mix(interior.mul(.78),interior.mul(1.28),shelf.mul(.45)),vec3(.58,.54,.47),ceiling.mul(.55))
             interior.assign(mix(interior,mix(lined,vec3(.11,.09,.08),floorBand.mul(.55)),close.mul(.85)))
           })
-          // Homes and offices draw curtains and blinds. Shops show their goods.
-          const curtain=select(shop,0,one.sub(smoothstep(.07,.14,abs(abs(inside.x.sub(.5)).sub(halfW).add(.03)))).mul(step(.32,room))).toVar()
+          // Three neighbouring bays belong to the same shop.
+          const {curtain,blind,lamp,lit}=dressing({shop,office,room,glassID,x:inside.x,y,halfW,night,trading:trading(vec2(floor(cell.x.div(3)).add(seed),91))})
           interior.assign(mix(interior,vec3(.41,.37,.31),curtain.mul(.74)))
-          const hem=glassID.mul(.44),blind=select(shop,0,step(.72,room).mul(smoothstep(hem.add(.3),hem.add(.33),y))).toVar()
           interior.assign(mix(interior,vec3(.63,.59,.488),blind.mul(.85)))
           const skyRise=hash(vec2(floor(atan(refl.x,refl.z).mul(24)),seed)).mul(.14).add(.1).toVar()
           const reflected=mix(vec3(.045,.078,.092),mix(skyMid,skyTop,.27),smoothstep(skyRise.sub(.019),skyRise.add(.019),refl.y)).toVar()
@@ -370,11 +385,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
           const fresnel=pow(one.sub(max(0,dot(n,v))),3).mul(.63).add(.25)
           const glass=interior.mul(.40).add(vec3(.007,.027,.039)).toVar()
           If(shop,()=>{glass.assign(mix(glass,vec3(.051,.077,.081),.58))})
-          const lamp=select(shop,1,step(select(office,.65,.54),glassID)).toVar()
           const warmth=mix(vec3(1,.43,.13),vec3(1,.78,.41),tint).toVar()
-          // Three neighbouring bays belong to the same shop.
-          const open=step(.12,glassID).mul(.24).add(night).mul(trading(vec2(floor(cell.x.div(3)).add(seed),91)))
-          const lit=lamp.mul(select(shop,open,night)).mul(one.sub(curtain.mul(.44))).mul(room.mul(.37).add(.42)).toVar()
           windowLight(reflected,warmth,lit,{office,shop,tint,room,glassID,fullRow,fade,blind,curtain,lamp,inset,ang,sill,lintel,halfW,refl})
           If(entry,()=>{
             const timber=one.sub(smoothstep(.30,.31,y)).toVar()
@@ -479,6 +490,6 @@ export function createFacade(u:SkyUniforms,grains:Texture){
     m.colorNode=paint
     m.emissiveNode=glow
     m.userData.panes=true
-    return m
+    return steady(m)
   }
 }
