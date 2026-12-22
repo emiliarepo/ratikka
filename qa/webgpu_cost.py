@@ -17,10 +17,10 @@ from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 from qa.webgpu_views import VIEWS
 
-RUN = """async ([v,quality,frames])=>{
+RUN = """async ([v,quality,frames,lights])=>{
   const a=window.player,s=a.stage,d=s.display
   a.loading=true;a.playing=false
-  Object.assign(a.settings,{quality,ultra:false,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:false,reflections:false,reduced:true})
+  Object.assign(a.settings,{quality:Math.min(quality,2),ultra:quality===3,season:v.season,weather:v.weather,resolution:1,shadows:true,optics:lights,reflections:lights,reduced:true})
   s.resize()
   const place=at=>s.prepare({mode:'drive',key:v.key,time:v.hour*3600,s:at,view:v.view})
   await place(v.at)
@@ -59,14 +59,14 @@ def charged(browser):
     return out
 
 
-def weigh(stage, web, query, view, quality, frames):
+def weigh(stage, web, query, view, quality, frames, lights):
     with pinned_city(stage, web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 1200, 'height': 750})
         page.set_default_timeout(150000)
         expose_player(page)
         page.goto(url + query, wait_until='commit')
         page.wait_for_function('window.player')
-        return page.evaluate(RUN, [VIEWS[view], quality, frames]) | charged(browser)
+        return page.evaluate(RUN, [VIEWS[view], quality, frames, lights]) | charged(browser)
 
 
 if __name__ == '__main__':
@@ -76,6 +76,7 @@ if __name__ == '__main__':
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--view', default='line12-outside')
     parser.add_argument('--quality', type=int, default=2)
+    parser.add_argument('--plain', action='store_true', help='Leave out what src/optics and reflections add')
     parser.add_argument('--rounds', type=int, default=3)
     parser.add_argument('--frames', type=int, default=150)
     args = parser.parse_args()
@@ -83,7 +84,7 @@ if __name__ == '__main__':
     rows = {name: [] for name, _, _ in builds}
     for i in range(args.rounds):
         for name, web, query in builds if i % 2 == 0 else reversed(builds):
-            row = weigh(args.stage, web, query, args.view, args.quality, args.frames)
+            row = weigh(args.stage, web, query, args.view, args.quality, args.frames, not args.plain)
             rows[name].append(row)
             print(name, json.dumps({k: round(v, 1) for k, v in row.items()}), flush=True)
     for key in rows['main'][0]:

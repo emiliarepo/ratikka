@@ -6,6 +6,7 @@ import {resolveEdges} from '../edges/shader.js'
 import {LitMaterial,type Light} from '../gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../gpu/nodes.js'
 import {facetPosition,facetSurface} from '../rock/facets.js'
+import {soaked,wetPaving} from '../rainlight/shaders.js'
 import {rockLook,rockPainter} from '../rock/shader.js'
 import {createAir} from './sky.js'
 import type {SkyUniforms} from './weather.js'
@@ -42,7 +43,9 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  near:hold('groundNear'),snow:hold('groundSnow'),rim:hold('groundRim')}
+  near:hold('groundNear'),snow:hold('groundSnow'),rim:hold('groundRim'),
+  // Below a film of rain: its share, the brightness and joint of a stone, and grain.
+  soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain')}
 
 export function createGround(u:GroundUniforms){
   const {rain,snow,night,sunBright,sunlight,sunDir,skyMid,skyTop,autumn,rcHigh:high,rcRockTier:tier}=u
@@ -98,6 +101,7 @@ export function createGround(u:GroundUniforms){
       const coverage=min(margin.mul(2).div(aa),two),weight=coverage.x.mul(coverage.y).toVar()
       const tone=as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).gb.sub(.5).toVar()
       recess.assign(resolved.mul(max(joint.x,joint.y)))
+      look.tone.assign(resolved.mul(weight).mul(tone.x).add(.5))
       look.rim.assign(near.mul(.32).mul(resolved).mul(dot(sign(face).mul(rim),sunDir.xz)))
       const stone=vec3(variation.mul(tone.x).add(1)).add(vec3(.115,.029,-.074).mul(tone.y))
       colour.assign(mix(mean,mix(vec3(1),stone,weight).mul(one.sub(max(joint.x,joint.y).mul(.68))),resolved))
@@ -183,6 +187,8 @@ export function createGround(u:GroundUniforms){
     spec.assign(0)
     rim.assign(0)
     moisture.assign(0)
+    look.tone.assign(.5)
+    look.recess.assign(0)
     painter.resolve(id,second,blend)
     const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar()
     const base=swatch(id).toVar()
@@ -248,6 +254,7 @@ export function createGround(u:GroundUniforms){
         }).Else(()=>{
           const tone=chance(cell).toVar()
           recess.assign(stoneJoint(q,size,width))
+          look.tone.assign(tone)
           a.assign(select(slab,tone.mul(.267).add(.861).mul(one.sub(recess.mul(.6))),tone.mul(.54).add(.68).mul(one.sub(recess.mul(.53)))))
         })
         moisture.assign(select(slab,.22,.27))
@@ -311,7 +318,13 @@ export function createGround(u:GroundUniforms){
     // Diffuse, warm/dark flecks and lower contrast at long range.
     If(high.not(),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
     const reflectivity=rain.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24))))
-    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity))
+    // Paving close by carries a film with the street in it instead.
+    look.soaked.assign(select(moisture.greaterThan(0).and(id.notEqual(20)),soaked(u,reach),0))
+    look.recess.assign(recess)
+    look.speck.assign(speck)
+    look.scatter.assign(scatter)
+    look.grain.assign(g)
+    albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
     albedo.mulAssign(one.sub(rain.mul(.18)))
     const pond=inland(id).toVar()
     If(pond,()=>{
@@ -390,6 +403,13 @@ export function createGround(u:GroundUniforms){
       added.addAssign(sun.mul(spark).mul(lies).mul(one.sub(smoothstep(.35,1.1,max(wide.x,wide.y)))).mul(.5))
     })
     light.directSpecular.addAssign(added)
+    If(look.soaked.greaterThan(0),()=>{
+      const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
+      const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
+      const film=wetPaving(u,u.grains.value,dry,{p,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
+      directDiffuse.assign(mix(dry,film,look.soaked))
+      for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
+    })
   }
 
   // The coarse ground behind the tiles, down to where they have not loaded yet.

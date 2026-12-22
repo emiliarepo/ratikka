@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createLand,dryCells,landFragment} from '../web/view/land.js'
-import {seaFragmentWithCut} from '../web/view/weather.js'
+import {createLand,dryCells} from '../web/view/land.js'
 
 const flat=(height:number)=>new Int16Array(193**2).fill(height)
 const tile=(i:number,k:number,h:Int16Array<ArrayBuffer>)=>({tile:{i,k,h}})
@@ -62,9 +61,4 @@ test('The sea is whole for an eye above the ground',()=>{
   // The switch follows the eye at once, also when nothing else has changed.
   land.update({x:5,z:5},active,1,false)
   assert.equal(land.uniforms.underground.value,false)
-  assert.match(landFragment,/^if\(underground\)/)
-})
-
-test('The sea drops covered ground with and without station cuts',()=>{
-  for(const cut of ['','{discard;}'])assert.ok(seaFragmentWithCut(cut).includes(landFragment+cut))
 })

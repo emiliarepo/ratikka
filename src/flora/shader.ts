@@ -1,7 +1,7 @@
 import {DoubleSide,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
-  max,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
+  max,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../gpu/lit.js'
 import {number,steady,triple} from '../gpu/nodes.js'
@@ -102,6 +102,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   m.colorNode=paint
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):normalViewGeometry
+  // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
+  // Three paints it black where it draws straight to the screen.
+  m.outputNode=vec4(output.rgb,.01)
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.
