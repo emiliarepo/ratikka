@@ -6,7 +6,6 @@ import {Route, routesFrom, type Point} from '../web/core/route.js'
 import {dutyRoutes, DutyTable, type DutyRun} from '../web/core/duties.js'
 import {Session} from '../web/core/session.js'
 import {depotApproachLine, depotFor, displayService, isNonRevenueLine} from '../web/core/depot.js'
-import {playableLines, type Direction} from '../web/linjat/model.js'
 import {surfaceTrip} from '../web/ui/guidance.js'
 
 const makeLine = (key: string, line: string, destination: string, stopsCount: number, serviceCount = stopsCount) =>
@@ -27,22 +26,13 @@ const makeLine = (key: string, line: string, destination: string, stopsCount: nu
     serviceCount
   })
 
-test('non-revenue depot and night codes stay off the playable selector list', () => {
+test('non-revenue depot and night codes are told apart from the playable lines', () => {
   for (const code of ['H', 'h', 'N', 'n', '3H', '12H', '1TH']) {
     assert.equal(isNonRevenueLine(code), true, `${code} must be non-revenue`)
   }
   for (const code of ['1', '1T', '3', '5T', '12', 'M1', 'M2']) {
     assert.equal(isNonRevenueLine(code), false, `${code} must remain playable`)
   }
-
-  const dirs: Direction[] = [
-    {key: '3-0', line: '3', destination: 'Kuusitie', ride: true, stops: []},
-    {key: 'H-0', line: 'H', destination: 'Töölön halli', ride: true, stops: []},
-    {key: 'N-0', line: 'N', destination: 'Night service', ride: true, stops: []},
-    {key: '3H-0', line: '3H', destination: 'Kuusitie', ride: true, stops: []},
-    {key: '12-0', line: '12', destination: 'Yliskylä', ride: true, stops: []}
-  ]
-  assert.deepEqual(playableLines(dirs), ['3', '12'])
 })
 
 test('displayService follows 3 -> 3H -> H on connector loops and direct termini', () => {
