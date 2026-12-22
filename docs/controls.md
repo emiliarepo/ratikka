@@ -71,6 +71,7 @@ Letters refer to the standard face positions. A is south, B east, X west and Y n
 | Walking | Left stick moves. Hold the left stick button to run. X waits for a tram near a stop. Either shoulder button toggles instruments. |
 | Camera | Right stick looks around. Click it to centre. Y changes view. D-pad up and down zoom, left toggles instruments and right enters Bird mode. |
 | Bird mode | Left stick flies, RT climbs and LT descends. Hold the left stick button for fast movement. A toggles cruise, X toggles orbit, RB changes pace and Y returns. |
+| Photo mode | Flies like Bird mode. A saves a photo, X toggles orbit, RB changes pace, D-pad left hides controls and Y returns. |
 
 Settings → Controls includes a gamepad switch, independent look speed and vertical inversion, and an A/X swap during play. Menu bindings stay fixed. Use another input device to re-enable a disabled gamepad. Free text search still needs text input. A browser may require a trusted mouse, touch or keyboard gesture for audio or fullscreen.
 

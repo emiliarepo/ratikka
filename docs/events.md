@@ -415,7 +415,7 @@ RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places ag
 
 ## Working on ticket inspectors
 
-[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram from a Metro train. To support another vehicle, add an adapter there. `far-door.ts` finds the open door of a long-distance train beside a walker, who is shown out without ever being aboard.
+[`src/scene/inspectors`](../src/scene/inspectors/index.ts) holds the whole feature. `ticket.ts` decides when inspectors board, `patrol.ts` moves them in the vehicle's own frame and `show.ts` draws them and the exit. `vehicle.ts` is the only file that knows a tram or commuter train from the Metro. To support another vehicle, add an adapter there. `far-door.ts` finds the open door of a long-distance train beside a walker, who is shown out without ever being aboard.
 
 `landing.ts` picks the landing. It checks the arc against buildings, bridges and roofs, then walks back to the platform with the ordinary walking rules before it accepts a place. Run both checks after changing it or the walking surfaces:
 

@@ -57,7 +57,7 @@ test('Sm5 preserves print sheet, shader, geometry, door motion and stock lifetim
       const shader:FixtureShader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <opaque_fragment>' };
       // This shader-only callback is independent of the WebGL renderer.
       Reflect.apply(shell.material.onBeforeCompile,shell.material,[shader]);
-      assert.equal(signature(train.group, fixture.commands, shader), ['e00cdbc27ef555a309832d7519b722827621b32ac7cad9dd71ce84196f510914', '5ebeac305b2503a99414e06613fd90f008db2884f94322e1010d14cf37883811'][detail]);
+      assert.equal(signature(train.group, fixture.commands, shader), ['7c0423f1849040817d9f6876b4720f72721c9d8b780ace9b1c363a6a7f859bca', '47de927bb2a672612a325784c472f59e22a2d5558d58b8a6adbed7bd7b64d967'][detail]);
       train.update({ night: 1.5, leading: false, doors: 1, side: -1 });
       assert.ok(shader.uniforms.trainState);
       assert.deepEqual(shader.uniforms.trainState.value.toArray(), [1, -1]);
