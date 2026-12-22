@@ -5,6 +5,7 @@ import type {Wood} from './canopy.js'
 import type {Sign} from './coast-signs.js'
 import {espoo} from './espoo-plan.js'
 import {kauniainen} from './kauniainen-plan.js'
+import {kera} from './kera-plan.js'
 import {kilo} from './kilo-plan.js'
 import {koivuhovi} from './koivuhovi-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
@@ -71,6 +72,10 @@ export interface CoastStation {
   vaults?:readonly {from:Spot,to:Spot,width:number,arch?:readonly [x:number,z:number]}[]
   /** New paving with bands along the track, beside the decks. */
   edges?:readonly Side[]
+  /** Footbridges and stairs between steel trusses, with a roof. */
+  trusses?:readonly {line:readonly [from:Spot,to:Spot],width:number}[]
+  /** Steel towers around stairs and a lift. */
+  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]}[]
   /** Black fences between the tracks. */
   fences?:readonly (readonly [from:Spot,to:Spot])[]
   /** Other solid houses that stand where these parts are. */
@@ -85,15 +90,7 @@ export const coastPlan:readonly CoastStation[]=[
   makkyla,
   leppavaara,
   kilo,
-  {name:'Kera',sv:'Kera',decks:['w36842337'],tracks:['3–4'],
-    walks:[{id:'w1296442817',line:[[-10480.1,-5282.8,35.2],[-10467.5,-5241.7,35.2],[-10459,-5213.5,35.2]],width:3},
-      {id:'w1296442818',line:[[-10493.6,-5233.5],[-10467.5,-5241.7,35.2]],width:2.2,steps:54},
-      {id:'w1419898049',line:[[-10457,-5207.5,26.2],[-10452.6,-5208.9],[-10454.2,-5213.9],[-10459.1,-5212.3],[-10457.5,-5207.1],[-10452.4,-5208.8],[-10454.1,-5214.1],[-10458.7,-5212.6,35.2]],width:1.4,steps:57},
-      {id:'w1419898051',line:[[-10483.2,-5289.7,26.3],[-10476.4,-5291.8],[-10474.5,-5285.7],[-10480.7,-5283.7],[-10482.4,-5289.7],[-10476.6,-5291.5],[-10474.8,-5285.9],[-10480.5,-5284,35.2]],width:1.4,steps:57}],
-    shafts:[{id:'n12013032340',at:[-10464.5,-5242.6],upper:35.2,door:[-10467.5,-5241.7],to:['Silta','Raiteet 3–4']},
-      {id:'n13098171511',at:[-10481.9,-5288.6],upper:35.2,lower:26.3,door:[-10480.1,-5282.8],to:['Silta','Karapellontie']},
-      {id:'n13098171514',at:[-10457.9,-5210.2],upper:35.2,lower:26.2,door:[-10458.7,-5212.6],to:['Silta','Kutojantie']}],
-    houses:['w1422422083','w1419898048','w1419898050','w1555922920','w1555922924']},
+  kera,
   kauniainen,
   koivuhovi,
   tuomarila,

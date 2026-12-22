@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {Group} from 'three'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
+import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
@@ -182,6 +183,35 @@ for(const [name,streets,stairs] of [
       assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),id)
     }
   })
+
+test('Kera: one can walk from both streets over the bridge to the platform and to every lift',()=>{
+  const plan=station('Kera'),ids=new Set(plan.walks!.map(w=>w.id))
+  const decks=built.links.filter(l=>ids.has(l.id)).map(l=>accessDeck(l,new Batch()))
+  const [x0,z0,y0]=plan.walks!.find(w=>w.id==='w1304130329'&&w.width===2)!.line[0],step=.15
+  const start:Point=[x0,y0!,z0],seen=new Map<string,Point>([[`0,0,${Math.round(y0!)}`,start]]),queue:[number,number,number][]=[[0,0,y0!]]
+  for(const [i,j,y] of queue)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=x0+(i+a)*step,z=z0+(j+b)*step
+    for(const deck of decks){
+      const hit=deck(x,z,y)
+      if(!hit||Math.abs(hit.y-y)>.4)continue
+      const key=`${i+a},${j+b},${Math.round(hit.y)}`
+      if(seen.has(key))continue
+      seen.set(key,[x,hit.y,z])
+      queue.push([i+a,j+b,hit.y])
+    }
+  }
+  const places=[...seen.values()],reach=(what:string,x:number,z:number,y:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.5&&Math.abs(p[1]-y)<.4),what)
+  for(const {id,line} of plan.walks!)for(const [x,z,y] of [line[0],line[line.length-1]])
+    if(y!==undefined)reach(id,x,z,y)
+  const [x,z]=plan.walks!.find(w=>w.id==='w1296442818')!.line[0]
+  reach('platform',x,z,27.7)
+  for(const {id,at:[u,v],door:[s,t],upper,lower} of plan.shafts!){
+    const d=Math.hypot(s-u,t-v),out=(k:number)=>[u+k*1.45*(s-u)/d,v+k*1.45*(t-v)/d] as const
+    reach(id+' up',...out(1),upper!)
+    if(lower!==undefined)reach(id+' down',...out(-1),lower)
+  }
+})
 
 test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{
   assert.equal(built.clocks.length,2)

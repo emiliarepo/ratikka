@@ -21,7 +21,8 @@ const styles:Partial<Record<string,Partial<Style>>>={
   Kannelmäki:{post:0x244882,seat:red},Pukinmäki:{post:0x48776b},Hiekkaharju:{post:0x9c9b96},
   Käpylä:{post:0x245893},Oulunkylä:{post:0x455158},Malmi:{post:0x2b5c93},Tapanila:{post:0x244e8a},Puistola:{post:0x203960},
   Kilo:{post:0x262b30,foot:true},Kauniainen:{post:0x262b30,foot:true},
-  Koivuhovi:{post:0x262b30,foot:true},Tuomarila:{post:0x262b30,foot:true}
+  Koivuhovi:{post:0x262b30,foot:true},Tuomarila:{post:0x262b30,foot:true},
+  Kera:{post:0x262b30,foot:true}
 }
 const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 

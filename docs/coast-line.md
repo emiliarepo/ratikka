@@ -329,7 +329,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The lifts at Vantinportti in Kauklahti. HSL's map shows one for each platform.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
 - The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
-- Walls, ceilings and lights at Kera and Kauklahti. They have only floors and the cut in the ground.
+- Walls, ceilings and lights at Kauklahti. It has only floors and the cut in the ground.
 - The ways past the temporary fences.
 - Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 
@@ -343,6 +343,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `signs` | Blue signs with two faces, arrows and square track numbers. One picture and one draw for the station. |
 | `roofs` with `glass` | A glass roof on one row of posts, with name boards and track numbers. `ownRoofs` drops the roofs of the city. |
 | `roofs` with `wood` | Dark roofs with a wooden ceiling, on slabs or round posts. They lean up to the track, or up to both sides, and can have a line of light, glass panes or light metal along the edge. |
+| `trusses`, `towers` | Footbridges and stairs between dark steel trusses with glass and a roof, and lattice towers around stairs and a lift |
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
@@ -380,6 +381,13 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 - The roof: 106 m long and 6 m wide, measured on HSL's map against the platform and the underpass. Its ends can be about 10 m off. The photo from the air shows the dark top with light metal around it. The wooden ceiling and the round posts are taken from Koivuhovi, because no photo shows them.
 - The underpass: 9 m wide and 2.6 to 2.85 m high, below the bridges of the tracks in the city. Its floor climbs to the north to meet the ground of the old height survey. No photo shows it finished.
 - The letters A to D: where they hang.
+
+[`kera-plan.ts`](../src/stations/rail/kera-plan.ts) has the temporary footbridge. OpenStreetMap has its line, the towers, the stairs with their step counts and the lifts. These are estimates:
+
+- Heights in the photo of 6 May 2026: 3 m from the floor of the bridge to its roof, and the towers 2.7 m above that. The legs north of the tracks stand where the photo shows them.
+- The stairs in the towers wind around the lift, as on the map, with one flight of 8 or 9 steps on each side. The map draws them through the lift, so one side moves about 1 m out and the northern lift 2 m south.
+- The mesh around the lower part of the towers is a dark pane.
+- The letters A to D: where they stand.
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
 

@@ -11,6 +11,7 @@ import {platformBoard} from './platform-boards.js'
 import {edgeBands,trackFence} from './platform-edge.js'
 import {heightOn} from './platform-ground.js'
 import {wellPose,type Well} from './stairwell.js'
+import {latticeTower,truss} from './steel-bridge.js'
 import {stairVault,type Clock} from './stair-vault.js'
 import type {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
@@ -200,6 +201,9 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     for(const {line:[a,b],towards,height} of station.fronts??[])shopFront([spot(a),spot(b)],towards,height,m)
     for(const {from,to,width,arch} of station.vaults??[])clocks.push(...stairVault({axis:[spot(from),spot(to)],width,arch},m,glass))
     for(const [i,side] of (station.edges??[]).entries())edgeBands(decks[i].points,side,(x,z)=>paving(decks[i],x,z),m)
+    for(const {line:[a,b],width} of station.trusses??[])truss([spot(a),spot(b)],width,m,glass)
+    for(const {line:[a,b],doors,...tower} of station.towers??[])
+      latticeTower({...tower,line:[[a[0],0,a[1]],[b[0],0,b[1]]],doors:doors.map(([x,z,y]):Point=>[x,y,z])},m,glass)
     for(const [from,to] of station.fences??[])trackFence([spot(from),spot(to)],m,glass)
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
