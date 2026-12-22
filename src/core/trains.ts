@@ -2,6 +2,7 @@
 import {finite,list} from './rc.js'
 import type {DutyRun} from './duties.js'
 import type {Timetable} from './service.js'
+import type {Route} from './route.js'
 
 /** Where a route out of a terminus is too close to one into it for two trains: metres along each. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
@@ -15,7 +16,32 @@ const TURN=120
 // A door cycle, for a train that goes straight on.
 const DWELL=20
 // Half an Sm7, and the time that the switches need after a train.
-const HALF=54,SWITCHES=10
+export const HALF=54
+const SWITCHES=10
+
+type Range=readonly [from:number,to:number]
+/** For each route, the others that touch it at switches, and where on both. */
+export type Crossings=ReadonlyMap<string,ReadonlyMap<string,readonly (readonly [mine:Range,theirs:Range])[]>>
+export function crossingsFrom(meets:readonly Meet[]):Crossings{
+  const all=new Map<string,Map<string,[Range,Range][]>>()
+  const add=(a:string,b:string,mine:Range,theirs:Range)=>{
+    const others=all.get(a)??new Map<string,[Range,Range][]>()
+    all.set(a,others)
+    others.set(b,[...others.get(b)??[],[mine,theirs]])
+  }
+  for(const [out,into,a,b,c,d] of meets){
+    add(out,into,[a,b],[c,d])
+    add(into,out,[c,d],[a,b])
+  }
+  return all
+}
+/** Where a train is on its way through switches. before is Infinity once it is past them. */
+export function inPlace(route:Pick<Route,'stops'>,{s,speed=0}:{s:number,speed?:number},[from,to]:Range){
+  const v=Math.abs(speed),before=s>to+HALF?Infinity:from-HALF-s
+  // A platform beside the switches is out of the way. One that lies on the shared track is not.
+  const aside=v<.05&&route.stops.some(stop=>Math.abs(stop.s-s)<3&&(stop.s<from||stop.s>to))
+  return {before,inside:before<=0&&!aside,committed:before>0&&v>.05&&before<v*v/1.8+v*1.6+10}
+}
 
 function link(table:Timetable,runs:readonly DutyRun[]){
   for(const run of runs){

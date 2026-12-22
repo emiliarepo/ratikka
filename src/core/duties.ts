@@ -5,7 +5,7 @@ import {assignRestaurants} from './restaurant.js'
 import {protectStarts} from './start_slots.js'
 import {Route,angle,mix,smooth,berth} from './route.js'
 import {Timetable} from './service.js'
-import {checkMeets,settleTrains} from './trains.js'
+import {checkMeets,crossingsFrom,settleTrains,type Crossings} from './trains.js'
 import type {WorkCars} from './workcars.js'
 
 import type {Point,Routes} from './route.js'
@@ -381,6 +381,7 @@ export class DutyTable extends Timetable{
   turns: Turns
   readonly sharedTurns=new Map<string,Set<string>>()
   sharing?: RailSharing
+  readonly crossings: Crossings
   declare runs: Record<string,DutyRun[][]>
   declare byId: Map<string,DutyRun>
 
@@ -396,6 +397,7 @@ export class DutyTable extends Timetable{
     }
     checkTurns(turns)
     checkMeets(meets)
+    this.crossings=crossingsFrom(meets)
     this.turns=turns
     for(let day=0;day<7;day++){
       const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()
