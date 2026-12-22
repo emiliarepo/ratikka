@@ -11,8 +11,8 @@ export const leikkuri:Scene={
   gate:{seasons:['spring','summer','autumn'],fromHour:9,toHour:19},
   build(part){
     const shell=part(1,({ball,rod,box})=>{
-      ball(0x3a4349,0,.16,.02,.27,.12,.36)
-      ball(0x2a9d9a,0,.215,.06,.17,.075,.22)
+      ball(0xe2702c,0,.16,.02,.27,.12,.36)
+      ball(0x3a4349,0,.215,.06,.17,.075,.22)
       box(0x20262b,0,.09,-.3,.36,.08,.1)
       for(const s of sides){
         rod(0x1d2125,new V(s*.22,.12,.18),new V(s*.3,.12,.18),.12,.12,12)
@@ -22,7 +22,7 @@ export const leikkuri:Scene={
     const lamp=part(1,({ball})=>ball(0x7dff9b,0,.285,.12,.018,.012,.018),'lamp')
     const station=part(1,({box})=>{
       box(0x4a5358,0,.02,0,.75,.03,.95)
-      box(0x2a9d9a,0,.2,.45,.42,.36,.1)
+      box(0xe2702c,0,.2,.45,.42,.36,.1)
     })
     const mower=new Mover(MAT[0],MAT[1],-Math.PI/2),owner=new Mover(MAT[0]+.2,MAT[1]+1.4,0)
     let leg=0,blocked=0,met:number|undefined,home:number|undefined
