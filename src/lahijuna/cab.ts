@@ -26,19 +26,19 @@ export function shell({ quad }: Pick<Batch, 'quad'>, shape: NoseShape, end: numb
     const z = shape.join + (nose - shape.join) * shape.plan(angle);
     return [end * Math.sign(t) * (x + offset * Math.sin(angle)), y, -end * (z + offset * Math.cos(angle))];
   }
+  /** The way the shell faces at a place. */
+  function normal(t: number, y: number) {
+    const u = new Vector3(...surface(t + 0.001, y)).sub(new Vector3(...surface(t - 0.001, y)));
+    const v = new Vector3(...surface(t, y + 0.001)).sub(new Vector3(...surface(t, y - 0.001)));
+    return u.cross(v).normalize();
+  }
   function ribbon(t0: number, t1: number, lo: Level, hi: Level, ink: number, off = 0, kind = 0, map?: Rect, steps = high ? 12 : 10) {
     for (let i = 0; i < steps; i++) {
       const a = i / steps,
         b = (i + 1) / steps;
       const at = (f: number, y: Level) => surface(t0 + (t1 - t0) * f, typeof y === 'function' ? y(f) : y, off);
       // Share the moulded shell normal across the decal and glazing boundaries.
-      function normal(f: number, level: Level) {
-        const t = t0 + (t1 - t0) * f,
-          y = typeof level === 'function' ? level(f) : level;
-        const u = new Vector3(...surface(t + 0.001, y)).sub(new Vector3(...surface(t - 0.001, y)));
-        const v = new Vector3(...surface(t, y + 0.001)).sub(new Vector3(...surface(t, y - 0.001)));
-        return u.cross(v).normalize();
-      }
+      const lean = (f: number, level: Level) => normal(t0 + (t1 - t0) * f, typeof level === 'function' ? level(f) : level);
       quad(
         at(b, lo),
         at(a, lo),
@@ -47,11 +47,11 @@ export function shell({ quad }: Pick<Batch, 'quad'>, shape: NoseShape, end: numb
         ink,
         kind,
         map && [map[0] + map[2] * (1 - b), map[1], map[2] / steps, map[3]],
-        [normal(b, lo), normal(a, lo), normal(a, hi), normal(b, hi)],
+        [lean(b, lo), lean(a, lo), lean(a, hi), lean(b, hi)],
       );
     }
   }
-  return { surface, ribbon };
+  return { surface, normal, ribbon };
 }
 export type Shell = ReturnType<typeof shell>;
 
