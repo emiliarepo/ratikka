@@ -57,7 +57,7 @@ without shadows, and one mesh holds every lamp.
 ## Rust and WebAssembly
 
 `node qa/flow-bench.mjs` compares the vehicle step with the same loop in
-[Rust](../tooling/qa/flow-kernel.rs). Rust passes the speed test but saves far less than the
+[Rust](../qa/flow-kernel.rs). Rust passes the speed test but saves far less than the
 0.5 ms a frame that would justify a second language, so the game ships TypeScript.
 
 | Vehicles | TypeScript | Rust, with copies | Rust SIMD, with copies | Worker, page time | Worker, round trip |

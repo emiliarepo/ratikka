@@ -85,7 +85,7 @@ export async function reproduceHertsiFormationCSG(archive:string,planFile:string
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const [archive,plan='tooling/qa/fixtures/hertsi-formation-v1.json']=process.argv.slice(2)
+  const [archive,plan='qa/fixtures/hertsi-formation-v1.json']=process.argv.slice(2)
   if(!archive)throw Error('Usage: node qa/hertsi-formation-reproduce.mjs ARCHIVE [PLAN]')
   console.log(JSON.stringify(await reproduceHertsiFormationCSG(archive,plan),null,2))
 }

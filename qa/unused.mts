@@ -162,7 +162,7 @@ function reach(start: Iterable<Unit>, modules: Iterable<string>, cut = false) {
 }
 
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z', '--',
-  'web/*.html', 'tooling', 'browser-tooling', 'qa', 'tests', 'scripts', 'desktop', 'media', 'compiler', '.github'], {encoding: 'utf8'})
+  'web/*.html', 'qa', 'tests', 'scripts', 'desktop', 'media', 'compiler', '.github'], {encoding: 'utf8'})
   .split('\0').filter(f => /\.(html|[mc]?ts|[mc]?js|py|swift|rs|yml)$/.test(f))
 const byName = new Map(files.map(f => [rel(f).replace(/^src\//, '').replace(/\.ts$/, '.js'), f]))
 const entries: string[] = []

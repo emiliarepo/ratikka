@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { createMetroTrain as Factory } from '../.cache/qa/web/metro/m300/index.js';
+import type { createMetroTrain as Factory } from '../../web/metro/m300/index.js';
 const path = '/metro/m300/index.js';
 const { createMetroTrain }: { createMetroTrain: typeof Factory } = await import(path);
 const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

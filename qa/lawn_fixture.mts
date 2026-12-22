@@ -39,6 +39,6 @@ const sites=lawns.map(([x,z])=>{
     ways:index.ways(x,z,half).map(([a,b,c,d])=>[cm(a-x),cm(b-z),cm(c-x),cm(d-z)]),
     buildings:tiles.flatMap(t=>t.buildings.flatMap(b=>b.rings.filter(r=>r[0].some(([u,v])=>near(u,v))).map(r=>r[0].map(([u,v])=>[cm(u-x),cm(v-z)]))))}
 })
-const out='tooling/tests/fixtures/lawns.json'
+const out='tests/fixtures/lawns.json'
 writeFileSync(out,`{"half":${half},"grid":${grid},"legend":${JSON.stringify(legend)},"sites":[\n${sites.map(s=>JSON.stringify(s)).join(',\n')}\n]}\n`)
 console.log(out,sites.length)

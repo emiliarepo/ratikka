@@ -2,7 +2,7 @@
 // Compares the vehicle step of the flow layer in TypeScript, in a worker and in
 // Rust. The game ships the TypeScript. To build the two optional modules:
 //   rustc --target wasm32-unknown-unknown --crate-type cdylib -Copt-level=3 -Clto=fat \
-//     -Cpanic=abort -Cstrip=symbols [-Ctarget-feature=+simd128] -o simd.wasm tooling/qa/flow-kernel.rs
+//     -Cpanic=abort -Cstrip=symbols [-Ctarget-feature=+simd128] -o simd.wasm qa/flow-kernel.rs
 import {readFileSync} from 'node:fs'
 import {loadavg} from 'node:os'
 import {Worker} from 'node:worker_threads'

@@ -9,7 +9,7 @@ import {lawns,programme} from '../web/hetki/popups.js'
 type Pair=[number,number]
 interface Site {x:number;z:number;base:number;kinds:string;heights:number[];plants:[number,number,number][];props:Pair[];ways:Way[];buildings:Pair[][]}
 // The real ground around every lawn, cut from the published city by qa/lawn_fixture.mjs.
-const {half,grid,legend,sites}=JSON.parse(readFileSync('tooling/tests/fixtures/lawns.json','utf8')) as {half:number;grid:number;legend:string[];sites:Site[]}
+const {half,grid,legend,sites}=JSON.parse(readFileSync('tests/fixtures/lawns.json','utf8')) as {half:number;grid:number;legend:string[];sites:Site[]}
 const side=2*half+1,posts=2*half/grid+1
 
 function land(site:Site){

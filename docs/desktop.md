@@ -28,4 +28,4 @@ python3 desktop/package.py --site .local/site/dist --city .local/desktop/city --
 - Saves live in the app’s own profile and are separate from browser saves.
 - Electron is pinned by SHA-256 in [package.py](../desktop/package.py). Update all three digests from the official release together.
 - Electron and Chromium notices ship with each download. Map attribution, the database offer, Three.js and font licences ship in the game.
-- The launcher, shell and smoke sources are strict TypeScript in `tooling/desktop`.
+- The launcher, shell and smoke sources are strict TypeScript in `desktop`.

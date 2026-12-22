@@ -29,7 +29,7 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | 39–46 | `seasons` | A year on one street, a fare dodger, a snow tractor and a sauna robe |
 | 47–48 | `end` | Wordmark, address and map credits |
 
-[effects.ts](../../../browser-tooling/media/film/trailer/effects.ts) has the rising city, the power cut and the lamps. [gag.ts](../../../browser-tooling/media/film/trailer/gag.ts) rides without a ticket and stretches each stunt to its beats. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](../../../browser-tooling/media/film/trailer/live.ts) is the camera operator.
+[effects.ts](effects.ts) has the rising city, the power cut and the lamps. [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](live.ts) is the camera operator.
 
 The rising city, the power cut and the opening are title animation. Everything else is the game, with the camera, time and weather directed.
 
