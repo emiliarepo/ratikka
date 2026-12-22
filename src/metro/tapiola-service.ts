@@ -93,7 +93,8 @@ export function tapiolaService(pocket:TapiolaPocket,routes:MetroRoute[],fit:Flig
       const lock=d===0?[duty.times[3],duty.output.calls[0].depart+30]:[duty.times[0],duty.times[0]+first]
       if(through.some(r=>{
         const call=callAt(r,route.tapiola)
-        return [-week,0,week].some(o=>lock[0]<o+call.depart+60&&o+call.arrive-60<lock[1])
+        for(let o=-week;o<=week;o+=week)if(lock[0]<o+call.depart+60&&o+call.arrive-60<lock[1])return true
+        return false
       }))throw Error('Private M2 turnback conflicts with the fitted through service')
     }
   }

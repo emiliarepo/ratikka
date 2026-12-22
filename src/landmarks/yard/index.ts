@@ -14,7 +14,8 @@ function finish(kind: Finish){
   const n=512,pixels=new Uint8Array(n*n*4)
   let seed=771
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const chips=Array.from({length:128*128},rand)
+  const chips=new Float64Array(128*128)
+  for(let i=0;i<chips.length;i++)chips[i]=rand()
   for(let i=0;i<n*n;i++){
     const x=i%n,y=i>>9
     let value=219+32*rand()
@@ -30,7 +31,8 @@ function finish(kind: Finish){
       if(d<3)value=y%8<4?255:154
     }
     value=Math.min(value,255)
-    pixels.set([value,value,value,255],i*4)
+    pixels[i*4]=pixels[i*4+1]=pixels[i*4+2]=value
+    pixels[i*4+3]=255
   }
   const map=new T.DataTexture(pixels,n,n)
   map.wrapS=map.wrapT=T.RepeatWrapping
@@ -143,12 +145,12 @@ export function createYard(data: YardData,ring=false){
   group.add(ties)
   for(const target of [deck,bed,studs,g])target.finish()
 
+  const stairs=[[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]] as const
   function surface(x: number,z: number,y?: number){
     const u=(x+200)*c-(z+100)*s,v=(x+200)*s+(z+100)*c
     if(ring&&((y!==undefined&&y<1&&u> -104&&u< -3&&v> -265&&v< -181)||centralOpening(u,v)))return null
     if(u< -147||u>8.6||v< -500||v> -53.3)return null
-    if(v> -58.2 && [[-76,6.1],[-54.4,4],[-40.5,4],[-19,6]].some(
-      ([p,r])=>Math.abs(u-p)<r && v>(r>5?-58.2:-57.3)))return null
+    if(v> -58.2)for(const [p,r] of stairs)if(Math.abs(u-p)<r&&v>(r>5?-58.2:-57.3))return null
     for(const [kind,n,a,b,l,m,r,t] of data.spans){
       if(v>a||v<b)continue
       const f=(a-v)/(a-b)

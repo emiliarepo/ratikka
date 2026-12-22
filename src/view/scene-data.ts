@@ -1,6 +1,6 @@
 // The downloaded packages are JSON. Check the subset the scene reads directly
 // and leave component-specific optional payloads to their component decoders.
-import {PackedHorizon,skylineRow} from './horizon.js'
+import {PackedHorizon,skylineRow,slices} from './horizon.js'
 import {finite,list,numbers,record} from '../core/rc.js'
 import {assertPaths,type Paths as RoutePaths,type Point} from '../core/route.js'
 import {groundMeta,levelPaths} from '../core/spatial.js'
@@ -83,9 +83,10 @@ export function roads(value:unknown):value is RoadNetwork {
     return entries===undefined||list(entries)&&entries.every(edge)
   })
 }
+const mark=(x:unknown)=>x===undefined||typeof x==='boolean'||finite(x)
 function loopPoint(value:unknown):boolean {
   return list(value)&&finite(value[0])&&finite(value[1])&&finite(value[2])&&
-    (value[3]===undefined||finite(value[3]))&&[value[4],value[5]].every(x=>x===undefined||typeof x==='boolean'||finite(x))
+    (value[3]===undefined||finite(value[3]))&&mark(value[4])&&mark(value[5])
 }
 export function walkerNetwork(value:unknown):value is PedestrianNetwork {
   return record(value)&&value.version===1&&list(value.loops)&&value.loops.every(loop=>
@@ -118,7 +119,7 @@ export function readStreetLife(traffic:unknown,pedestrians:unknown):Pick<SceneDa
 // Parse complete batches directly into the spatial index so the full JSON text
 // and hundreds of thousands of point arrays never coexist.
 export async function decodeWalkers(bytes:ArrayBuffer):Promise<ReturnType<typeof pedestrianIndex>>{
-  const stream=new Blob([bytes]).stream()
+  const stream=slices(bytes)
   const decoded=new Uint8Array(bytes)[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream
   const reader=decoded.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
   const index=pedestrianIndex()
@@ -131,14 +132,17 @@ export async function decodeWalkers(bytes:ArrayBuffer):Promise<ReturnType<typeof
   try{
     for(;;){
       const {value,done}=await reader.read()
-      text+=decoder.decode(value,{stream:!done})
       if(done)break
-      if(text.length<131072)continue
-      const end=text.lastIndexOf('},{')
-      if(end<0)continue
-      append(text.slice(0,end+1)+']}')
-      text='{"version":1,"loops":['+text.slice(end+2)
+      for(let at=0;at<value.length;at+=131072){
+        text+=decoder.decode(value.subarray(at,at+131072),{stream:true})
+        if(text.length<131072)continue
+        const end=text.lastIndexOf('},{')
+        if(end<0)continue
+        append(text.slice(0,end+1)+']}')
+        text='{"version":1,"loops":['+text.slice(end+2)
+      }
     }
+    text+=decoder.decode()
     append(text)
     return index
   }finally{await reader.cancel()}
