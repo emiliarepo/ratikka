@@ -45,6 +45,14 @@ test('furniture keeps clear of columns, and a roof replaces the posts',()=>{
   f.dispose()
 })
 
+test('nothing stands in the way to the stairs',()=>{
+  const stairs=(x:number,z:number)=>Math.abs(x-middle)<1.5&&Math.abs(z)<4?{y:.55,blocked:false,kind:'path'}:deck(x,z)
+  const f=finish(furnish([berth],new Group(),stairs,[]))
+  for(let z=-8;z<=8;z+=.1)assert(!f.blocked(middle,z),`Blocked at ${z}`)
+  assert(filled(f)>40)
+  f.dispose()
+})
+
 test('a platform with its own seats gets no more',()=>{
   const root=new Group()
   for(let z=-90;z<=90;z+=10)box(root,middle,.55+.47-.03,z,.5,.06,1.8)
