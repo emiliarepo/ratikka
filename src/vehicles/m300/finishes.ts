@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Vector3Tuple as Point} from 'three'
 import type {Batch} from '../artic/geometry.js'
 import type {MetroStock} from '../metro-stock.js'
-import {glassShape,liningColour,litLining,litPanes,paneColour,tunnel} from './shades.js'
+import {glassShape,liningColour,litLining,litPanes,paneColour,stationLit,tunnel} from './shades.js'
 import {dress,painted} from '../../render/dress.js'
 
 const sides=[-1,1],white=0xfaffff
@@ -49,6 +49,10 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   map.anisotropy = 4;
   const attrs = { side: T.DoubleSide, vertexColors: true };
   const paint = new T.MeshPhongMaterial({ ...attrs, shininess: 42, specular: 0x303338 });
+  /** How much the lamps of a platform light the train, from 0 to 1. The walls beside it have a fixed brightness. */
+  const lamps = { value: 0 };
+  paint.userData.stationLamps = lamps;
+  dress(paint, {}, stationLit);
   const glass = near
     ? new T.MeshPhongMaterial({
         ...attrs,
@@ -60,7 +64,10 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
       })
     : paint;
   glass.forceSinglePass = true;
-  if (near) dress(glass, { colorNode: paneColour }, glassShape);
+  if (near) {
+    glass.userData.stationLamps = lamps;
+    dress(glass, { colorNode: paneColour }, glassShape);
+  }
   const glow = dress(new T.MeshBasicMaterial(attrs), { colorNode: liningColour });
   const materials = { paint, glass, glow, print: new T.MeshBasicMaterial({ ...attrs, map, alphaTest: .39 }) };
   function setDestination(line: string, fi: string, sv: string) {
@@ -171,7 +178,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     }
     map.needsUpdate = true;
   }
-  return { materials, map, setDestination };
+  return { materials, map, setDestination, lamps };
 }
 export type Materials = ReturnType<typeof finishes>['materials'];
 

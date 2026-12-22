@@ -10,7 +10,10 @@ import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
 import {underLamps,WINDOW} from '../gpu/lamplight.js'
 
-export interface LightTime {night:number,hour:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+export interface LightTime {
+  /** How far the eye is into a station deep underground, from 0 to 1. */
+  below?:number
+  night:number,hour:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number]
@@ -202,7 +205,8 @@ export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
   const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
-  if(glow<=.002)return
+  // A station deep underground has its own light.
+  if(glow<=.002||(ctx.below??0)>.99)return
   // What moves comes first, as a square of the ground has room for only so many.
   for(const lamp of ctx.dynamicLamps??[])visit(...lamp)
   for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
@@ -300,7 +304,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const {lamps}=display
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
-    lamps.wet.value=ctx.weather==='rain'?1:0
+    lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
     lamps.begin(camera.position)
@@ -311,7 +315,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
       const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),120,180)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w),ahead)
     })
-    if(city.layers.buildings.visible&&ctx.night>.005){
+    if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
       const closed=closedShops(ctx.hour)
       for(const {house} of city.active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of house?.userData.shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
@@ -358,6 +362,9 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   }
   const vColor=new T.Color()
   function release(){
+    // The street is dark without this chain.
+    if(display.lamps)display.lamps.lit.value=false
+    underLamps.wet.value=underLamps.snow.value=0
     clearTimeout(timer)
     timer=undefined
     map.dispose()

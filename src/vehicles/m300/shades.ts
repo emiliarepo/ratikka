@@ -1,8 +1,9 @@
+import type {Material} from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraPosition,dot,float,materialColor,materialOpacity,modelWorldMatrixInverse,normalView,positionGeometry,
+import {Fn,attribute,cameraPosition,cameraViewMatrix,diffuseColor,dot,float,materialColor,materialOpacity,max,modelWorldMatrixInverse,normalView,positionGeometry,
   positionViewDirection,reflect,select,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
-import {pair} from '../../render/gpu/nodes.js'
-import {seen} from '../../render/gpu/lit.js'
+import {ownNumber,pair} from '../../render/gpu/nodes.js'
+import {seen,type Shape} from '../../render/gpu/lit.js'
 import {ink,painted} from '../../render/dress.js'
 
 type Paint=Node<'vec3'>
@@ -19,13 +20,25 @@ const paneView=varying(select(outside,localEye.sub(at),vec3(0)))
 const fromOutside=dot(paneView,paneView).greaterThan(.001)
 const grazing=dot(normalView,positionViewDirection).abs().oneMinus()
 
+const stationLamps=ownNumber<Material>(m=>(m.userData.stationLamps as {value:number}|undefined)?.value??0)
+/** The least light that the lamps of a platform give the train beside it. Each train has its own share. */
+export const stationLit:Shape=light=>{
+  const upward=dot(normalView,cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+  light.indirectDiffuse.assign(max(light.indirectDiffuse,diffuseColor.rgb.mul(stationLamps).mul(upward.mul(.14).add(.45))))
+}
+
 /** Dark from outside and clear from the saloon. */
 export const paneColour=vec4(painted,select(fromOutside,grazing.mul(.28).add(.67).div(materialOpacity),float(1)))
-export const glassShape=seen(sum=>{
+const outer=seen(sum=>{
   const rise=paneView.div(dot(paneView,paneView).max(.001).sqrt()).y
   const skyline=vec3(.022,.032,.046).mul(smoothstep(0,.038,rise.add(.061).abs()).oneMinus())
   sum.assign(select(fromOutside,sum.mul(smoothstep(-.06,.02,rise.negate()).add(.5)).add(skyline),sum))
 })
+
+export const glassShape:Shape=light=>{
+  stationLit(light)
+  outer(light)
+}
 
 const saloonShade=(()=>{
   const ambient=facing.y.mul(.13).add(.81).add(facing.x.mul(.08)),pool=at.z.mul(1.8).cos().mul(.08).add(.92)

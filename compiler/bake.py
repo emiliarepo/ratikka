@@ -21,6 +21,7 @@ from .layout import City,MATERIALS,ROAD,TRAM,CYCLE,WATER
 from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
+from .spread import spread
 from .anchors import seat_anchors
 from .walls import building_walls
 from .pointwork import local_lines, protect_railheads
@@ -191,7 +192,25 @@ def distant_trees(i,k,plants):
     return encode(np.array(trees,dtype='<i2')) if trees else None
 
 
-def build(limit=None):
+def pack_tiles(space,blocks,rails,candidates,workers=1):
+    """Pack every candidate that belongs in the city. Yields its entry, or none, and its distant trees.
+
+    A tile reads its neighbours only where no other tile writes, so any order gives the same files."""
+    def one(candidate):
+        i,k,b,d=candidate
+        x,z=i*T-X0,k*T-Z0
+        if space.city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
+            return None,{}
+        if not inside(i,k) and (i,k) not in STRIP:
+            trees=distant_trees(i,k,space.understory(i,k,b,space.city.corridor.planting(b,d)))
+            return None,{f'{i}_{k}':trees} if trees else {}
+        crowns={}
+        return tile(space,blocks,rails,i,k,b,d,crowns),crowns
+    steps.load()
+    return spread(one,candidates,workers,chunk=8)
+
+
+def build(limit=None,workers=3):
     start=time.monotonic()
     def info(*values):
         print(f'{time.monotonic()-start:6.1f}s',*values,flush=True)
@@ -298,17 +317,17 @@ def build(limit=None):
         paths['metrosilta'] = metro
     info('Service',service)
     from .landcover import complete
-    complete(city,workers=3)
+    complete(city,workers)
     from .path_gaps import complete as complete_paths
-    complete_paths(city)
+    complete_paths(city,workers)
     if JOKERI:
         from .outer_streets import enrich
-        enrich(city)
+        enrich(city,workers=workers)
     from .geo import Layer
     from .paving import bands
     city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
     city.counts.update(found)
-    spaces=Space(city)
+    spaces=Space(city,workers)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
     blocks.walls=building_walls(blocks,city)
@@ -330,18 +349,12 @@ def build(limit=None):
     candidates=[(i,k,b,b.distance(city.mainline)) for i,k,b in cells()]
     candidates.sort(key=lambda t:(t[3],abs(t[0])+abs(t[1])))
     total=0
-    for i,k,b,d in candidates:
-        if limit and d>limit:
+    if limit:
+        candidates=[c for c in candidates if c[3]<=limit]
+    for entry,trees in pack_tiles(spaces,blocks,rails,candidates,workers):
+        crowns.update(trees)
+        if entry is None:
             continue
-        x,z=i*T-X0,k*T-Z0
-        if city.land.water[z:z+T+1,x:x+T+1].all() and not blocks.by_tile[i,k] and not rails[i,k]:
-            continue
-        if not inside(i,k) and (i,k) not in STRIP:
-            trees=distant_trees(i,k,spaces.understory(i,k,b,city.corridor.planting(b,d)))
-            if trees:
-                crowns[f'{i}_{k}']=trees
-            continue
-        entry=tile(spaces,blocks,rails,i,k,b,d,crowns)
         meta['cells'].append(entry['key'])
         total+=entry['bytes']
         city.counts['plants']+=entry['plants']
@@ -363,7 +376,7 @@ def build(limit=None):
     road_joins(paths,meta['cells'],OUT,city.ways,city.streets,city.land.sea)
     from . import streetlamps
     if streetlamps.SOURCE.is_file():
-        lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes)
+        lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
         city.counts['streetLamps']=lamps['placed']
         info('Street lamps',lamps)
     pack(OUT/'paths.rc',paths)
@@ -379,4 +392,5 @@ def build(limit=None):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit',type=float,help='only include tiles within this distance of a running track')
+    parser.add_argument('--workers',type=int,default=3,help='processes that share the loaded city. The result is the same')
     build(**vars(parser.parse_args()))

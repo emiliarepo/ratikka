@@ -4,6 +4,7 @@ import shapely as sh
 from .geo import BOUND, T, Feature, Layer, area_only, parts, minus
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, GRASS, GRAVEL, SHRUB, WOOD,
                      main_surface, width)
+from .spread import spread
 
 CORE = sh.box(-24*T, -29*T, 37*T, 13*T)
 STREETS = {'residential', 'living_street', 'unclassified', 'tertiary', 'secondary'}
@@ -185,7 +186,7 @@ def rows(city, ways, reserves, extent):
         yield tree
 
 
-def enrich(city, extent=None):
+def enrich(city, extent=None, workers=1):
     extent = (BOUND if extent is None else extent).difference(CORE)
     if extent.is_empty:
         return
@@ -198,13 +199,14 @@ def enrich(city, extent=None):
                 and material != f.get('material')):
             f.p['material'] = material
             city.counts['outer_path_finish'] += 1
-    additions = []
     x, z, u, v = extent.bounds
-    for i in range(int(x//T), int(u//T)+1):
-        for k in range(int(z//T), int(v//T)+1):
-            cell = extent.intersection(sh.box(i*T, k*T, (i+1)*T, (k+1)*T))
-            if cell.area:
-                additions.extend(patch(city, reserves, cell, f'{i}_{k}'))
+    cells = [(i, k) for i in range(int(x//T), int(u//T)+1) for k in range(int(z//T), int(v//T)+1)]
+
+    def one(at):
+        i, k = at
+        cell = extent.intersection(sh.box(i*T, k*T, (i+1)*T, (k+1)*T))
+        return list(patch(city, reserves, cell, f'{i}_{k}')) if cell.area else []
+    additions = [f for found in spread(one, cells, workers, chunk=16) for f in found]
     city.surfaces = Layer([*city.surfaces, *additions])
     trees = list(rows(city, ways, reserves, extent))
     city.trees = Layer([*city.trees, *trees])

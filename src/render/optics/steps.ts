@@ -33,7 +33,7 @@ const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,maps:Pictures,grains:Texture){
-  const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,high,film,sunlight,airTint,amber,adaptation}=sky
+  const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
@@ -196,7 +196,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
       const c=min(look(image,uv).rgb.add(lampLight(uv)),vec3(8)).toVar(),l=luminance(c).mul(u.exposure).toVar()
-      const threshold=mix(1.05,.42,night),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
+      const threshold=mix(1.05,.42,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }
     const d=pixel.mul(vec2(1,-1))
@@ -303,13 +303,13 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     })
     If(high.greaterThan(0),()=>{
       const albedo=min(vec3(1),c.mul(12).add(.37))
-      c.addAssign(high.mul(night).mul(min(.20,fx.z.mul(1.44))).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
+      c.addAssign(high.mul(dusk).mul(min(.20,fx.z.mul(1.44))).mul(albedo).mul(vec3(1,.61,.29)).mul(smoothstep(2,5,z)))
       atmosphere(c,z)
     })
-    c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),night))))
+    c.addAssign(sunlight.mul(fx.y).add(look(picture('glow'),place).rgb.mul(mix(.16,high.mul(.075).add(.32),dusk))))
     If(film.greaterThan(0),()=>{
       // Wide scatter through damp air. Lamps and windows glow into the night.
-      c.addAssign(look(picture('halo'),uv).rgb.mul(night.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
+      c.addAssign(look(picture('halo'),uv).rgb.mul(dusk.mul(.24).add(.05).add(cinema.wetGlass.mul(.10))))
       c.assign(beaded(c,drop))
       c.addAssign(glare(place,glass))
     })

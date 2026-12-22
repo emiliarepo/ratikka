@@ -253,6 +253,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     previousSpeed=(own??nearest)?.frame.speed??0
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
     fresh=false
+    const away=Math.min(...j.route.stops.map(stop=>{
+      const p=j.route.pose(stop.s)
+      return Math.hypot(p.x-eye.x,p.z-eye.z)
+    }))
+    network.platform=clamp((150-away)/70,0,1)
     const enclosed=daylight<-150&&!(covered&&stage.city.eastTrack?.westSightline(camera))
     approach.hide(enclosed&&!works.settling?eye:undefined)
     const surfaceMode=own&&j.train&&!j.walking&&!j.train.path&&enclosed&&(view==='cab'||view==='saloon')
@@ -268,6 +273,12 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     for(const west of westRooms)west.residency(eye,j.clock)
     tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
+    // By day the open sky does this. By night the lamps of the platform light the train beside it.
+    for(const {model,frame,direction} of cars.values()){
+      const gap=frame.path?frame.stop===undefined?Infinity:0:
+        Math.min(...j.routeFor(direction,frame.run).stops.map(stop=>Math.abs(stop.s-frame.s)))
+      model.stationLight(stage.ctx.night*clamp((130-gap)/70,0,1))
+    }
     const stops=[...cars.values()].flatMap(({frame,direction})=>{
       if(outOfService(frame))return []
       const r=j.routeFor(direction,frame.run)

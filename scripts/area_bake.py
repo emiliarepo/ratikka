@@ -163,7 +163,7 @@ def compile_area(area, store, paths, info):
     cover = [Feature(ident, g, p) for ident, g, p in
              store.near('cover', (area[0]*T-COVER, area[1]*T-COVER, area[2]*T+COVER, area[3]*T+COVER))]
     landcover.relations = lambda: crop('relations')
-    landcover.hsy_features = lambda root=None, pattern='*': [f for f in cover if fnmatch(f.id, f'*{pattern}*')]
+    landcover.hsy_features = lambda root=None, pattern='*', **_: [f for f in cover if fnmatch(f.id, f'*{pattern}*')]
     # A stage already holds these. Their cells may lie outside the area.
     ajotie.throats = quiet(lambda city, make=ajotie.throats: list(make(city)), list)
     secondary.bryga = quiet(lambda ways, make=secondary.bryga: list(make(ways)), list)

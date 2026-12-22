@@ -94,6 +94,32 @@ test('High shadows translate in whole texels, including with a clamped, shallow 
   assert.deepEqual(u.sunDir.value,sunPosition(later.hour,later.season))
 })
 
+test('a station deep underground looks the same at every hour, and the street is unchanged after it',()=>{
+  const street=sample({...day,hour:23},post)
+  const room=()=>[fill.intensity,sun.intensity,renderer.toneMappingExposure,u.film.value,u.dusk.value]
+  const lit=(['clear','rain','snow'] as const).flatMap(weather=>[3,8,12,23].map(hour=>{
+    sample({...day,weather,hour,below:1},post)
+    return room()
+  }))
+  for(const light of lit)assert.deepEqual(light,lit[0])
+  assert.equal(lit[0][1],0,'no sun or moon')
+  // White walls have a brightness of their own of up to about .9. They must keep their shading.
+  assert.ok(lit[0][2]*lit[0][3]*.9<1)
+  assert.deepEqual(sample({...day,hour:23},post),street)
+  assert.equal(u.dusk.value,u.night.value)
+})
+
+test('a platform in the open keeps its white floor from glowing at night, and changes nothing by day',()=>{
+  const noon=sample(day,post),night={...day,season:'autumn' as const,hour:23}
+  assert.deepEqual(sample({...day,platform:1},post),noon)
+  sample(night,post)
+  const street=renderer.toneMappingExposure*u.film.value,light=fill.intensity
+  sample({...night,platform:1},post)
+  assert.ok(renderer.toneMappingExposure*u.film.value<.8*street)
+  assert.equal(u.dusk.value,0)
+  assert.equal(fill.intensity,light)
+})
+
 test('all weather and seasons keep the original night signal and exposure',()=>{
   for(const season of ['spring','summer','autumn','winter'] satisfies Season[]){
     for(const weather of ['clear','clouds','overcast','rain','mist','snow'] satisfies Weather[]){
