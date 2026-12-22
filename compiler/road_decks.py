@@ -25,13 +25,14 @@ PATHS = ('footway', 'cycleway', 'path', 'pedestrian', 'track', 'bridleway')
 CREST = 24.  # Slab length where a bridge rises to clear what is below
 PIERS = 34.
 BEND = np.radians(11)
-STEEP = {True: .12, False: .16}  # Beyond this for streets and paths, a bank was read wrongly
+STEEP = {True: .12, False: .17}  # Beyond this for streets and paths, a bank was read wrongly
 JOIN = .8  # Overlap with the bank
 SEAT = .03  # Ground below the slab at a bank
 TRAIN = 5.6  # Room over a track, wire included
 RAMP = 2.5  # A survey can miss an approach on stilts or between walls, at most this high
 CLIMB = .08
 TRAM_CLEAR = 4.6  # Under a deck a tram and its wire need this much
+STOREY = 1.5  # Paths further apart in height than this at one end of a bridge are on two levels
 FLIGHT = 2.5  # Slabs closer in height than this are one level
 
 
@@ -104,7 +105,7 @@ def levels(ways, chosen, taken, land):
     for f in chosen:
         for p in f.g.coords:
             seen[key(p)].add(f.id)
-    fixed, edges, stops = {}, defaultdict(list), {}
+    fixed, choice, lengths, edges, stops = {}, {}, defaultdict(list), defaultdict(list), {}
     for f in chosen:
         pts = np.asarray(f.g.coords)
         s = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
@@ -116,6 +117,7 @@ def levels(ways, chosen, taken, land):
             for a, b in ((i, j), (j, i)):
                 through = 10 if a not in (0, len(pts)-1) else 1
                 edges[key(pts[a])].append((key(pts[b]), (s[j]-s[i])/rank/through))
+                lengths[key(pts[a])].append((key(pts[b]), s[j]-s[i]))
     picked = {f.id for f in chosen}
     for node in edges:
         spot = sh.Point(node)
@@ -128,6 +130,8 @@ def levels(ways, chosen, taken, land):
                  w.get('tunnel') in (None, 'no') and node in (key(w.g.coords[0]), key(w.g.coords[-1]))]
         if found:
             fixed[node] = float(np.median(found))
+            if np.ptp(found) > STOREY:
+                choice[node] = found
     for f in chosen:
         for s, node in (stops[f.id][0], stops[f.id][-1]):
             if node in fixed or len(edges[node]) > 1:
@@ -136,6 +140,12 @@ def levels(ways, chosen, taken, land):
             other = f.g.interpolate(min(5, f.g.length) if s == 0 else max(0, f.g.length-5))
             u = np.array(node)-(other.x, other.y)
             fixed[node] = float(np.median(land.height(np.array(node)+u/np.linalg.norm(u)*np.arange(2, 9)[:, None])))
+    # Where an upper and a lower path meet the end of a bridge, the bridge is level with one of them, not halfway.
+    for node, found in choice.items():
+        pairs = [(a, abs(a-b) < .3+CLIMB*d) for m, d in lengths[node] if m in fixed for b in choice.get(m, [fixed[m]])
+                 for a in found if abs(a-b) < STOREY]
+        if pairs:
+            fixed[node] = max(pairs, key=lambda q: (q[1], q[0]))[0]
     out = dict(fixed)
     free = [n for n in edges if n not in fixed]
     for n in free:

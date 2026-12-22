@@ -228,3 +228,13 @@ def test_a_path_beside_tracks_on_one_bridge_leaves_the_tracks_free():
     decks = build(*APPROACH, square, path, rail)
     assert decks and max(d.g.bounds[3] for d in decks) < 6
     assert max(d.g.bounds[3] for d in build(*APPROACH, square, path)) > 15
+
+
+@pytest.mark.parametrize('lower_name', ['a', 'z'])
+def test_a_bridge_end_where_two_levels_meet_takes_the_level_of_the_other_end(lower_name):
+    land = Land()
+    # A path down into the cutting starts at the same point as the street above.
+    land.h[60+1:60+12, 60-14:60+1] = 6.
+    down = way(lower_name, [(0, 0), (-10, 8)], highway='footway')
+    decks = build(*APPROACH, BRIDGE, LOWER, down, land=land)
+    assert road_decks.run(decks, [[0, 0], [30, 0]]) == pytest.approx(10, abs=.05)
