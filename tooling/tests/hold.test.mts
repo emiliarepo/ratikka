@@ -1,0 +1,168 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {createHold} from '../web/view/hold.js'
+
+/** A renderer that draws every visible mesh and compiles only when told to. */
+function setup(never:(o:T.Object3D)=>boolean=()=>false){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
+  const versions=new Map<T.Texture,number>()
+  let clock=0
+  const display={
+    preparing:false,getRenderTarget:()=>null,
+    holds:(map:T.Texture)=>versions.get(map)===map.version,
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
+    initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
+    renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,_material:T.Material){drawn.push(o.name)},
+    render(root:T.Scene,view:T.Camera){
+      root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
+    },
+  }
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,()=>clock)
+  function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
+    const o=new T.Mesh(new T.BoxGeometry(),material)
+    o.name=name
+    scene.add(o)
+    return o
+  }
+  function frame(){
+    drawn.length=0
+    clock+=16
+    display.render(scene,camera)
+    return [...drawn]
+  }
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,wait(ms:number){clock+=ms}}
+}
+
+test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
+  const s=setup()
+  s.mesh('street')
+  s.hold.begin(1)
+  assert.deepEqual(s.frame(),['street'],'whole pictures come first')
+  const tower=s.mesh('tower')
+  assert.deepEqual(s.frame(),['street'])
+  assert.equal(s.hold.busy,true)
+  assert.deepEqual(s.frame(),['street'],'still compiling')
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['street','tower'])
+  assert.equal(s.hold.busy,false)
+  // Another mesh of the same kind needs nothing new.
+  s.mesh('twin',tower.material)
+  assert.deepEqual(s.frame(),['street','tower','twin'])
+})
+
+test('a shader that never reports back does not hide a shape for good',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.mesh('tower');s.frame()
+  s.wait(3000)
+  assert.equal(s.orders[0].done,false)
+  s.frame()
+  assert.deepEqual(s.frame(),['tower'])
+})
+
+test('large pictures are uploaded one a frame before the shape appears',()=>{
+  const s=setup(),maps=[0,1].map(()=>{
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    return map
+  })
+  const slow=s.display.initTexture
+  s.display.initTexture=map=>{s.wait(40);slow(map)}
+  s.hold.begin(0)
+  s.mesh('sign',new T.MeshLambertMaterial({map:maps[0],emissiveMap:maps[1]}))
+  assert.deepEqual([s.frame(),s.uploaded.length],[[],1])
+  assert.equal(s.orders.length,0,'the order would paint and upload all that is missing at once')
+  assert.deepEqual([s.frame(),s.uploaded.length],[[],2])
+  s.orders[0].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['sign'])
+})
+
+test('vehicles, shadows and a covered picture are never held',()=>{
+  const s=setup(o=>o.name==='tram')
+  s.hold.begin(0)
+  s.mesh('tram')
+  assert.deepEqual(s.frame(),['tram'])
+  const other=new T.Scene(),box=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
+  box.name='baked';other.add(box)
+  s.display.render(other,s.camera)
+  assert.equal(s.orders.length,0)
+  s.hold.end()
+  s.mesh('tower')
+  assert.deepEqual(s.frame(),['tram','tower'])
+})
+
+test('what a station prepared out of sight is shown at once',()=>{
+  const s=setup(o=>o.name==='speck')
+  s.hold.begin(0)
+  const speck=s.mesh('speck')
+  s.frame()
+  speck.removeFromParent()
+  s.mesh('room',speck.material)
+  assert.deepEqual(s.frame(),['room'])
+})
+
+test('a shape that left before its turn is not compiled',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  for(const name of ['a','b','c','d'])s.mesh(name)
+  const gone=s.mesh('gone')
+  gone.position.x=300
+  s.scene.updateMatrixWorld()
+  s.frame()
+  assert.equal(s.orders.length,4,'the nearest go first')
+  gone.removeFromParent()
+  for(const order of s.orders)order.done=true
+  s.frame();s.frame()
+  assert.equal(s.orders.length,4)
+  s.scene.add(gone)
+  s.frame()
+  assert.equal(s.orders.length,5,'it can ask again')
+})
+
+test('a new part of the city appears once all of it is ready',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  const tile=s.mesh('tile'),roof=s.mesh('roof')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.deepEqual(s.orders.map(o=>o.shapes.length),[2],'one order for all')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
+  s.frame()
+  assert.equal(s.hold.ready([tile,roof]),true)
+  assert.deepEqual(s.frame(),['tile','roof'])
+})
+
+test('the map of the sun and shaders built ahead pass through',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.mesh('tower')
+  s.scene.overrideMaterial=new T.MeshBasicMaterial()
+  assert.deepEqual(s.frame(),['tower'])
+  s.scene.overrideMaterial=null
+  s.display.preparing=true
+  assert.deepEqual(s.frame(),['tower'])
+})
+
+test('shaders around the eye are prepared before they are seen, unless a picture is missing',()=>{
+  const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
+  map.needsUpdate=true
+  s.hold.begin(0)
+  const behind=s.mesh('behind'),sign=s.mesh('sign',new T.MeshBasicMaterial({map})),far=s.mesh('far')
+  far.position.x=5000
+  // Outside the view a renderer never offers a mesh to be drawn.
+  const outside=new T.Group()
+  outside.add(behind,sign,far)
+  outside.traverseVisible=()=>{}
+  s.scene.add(outside)
+  s.scene.updateMatrixWorld()
+  s.frame()
+  assert.equal(s.orders.length,0,'looked around in a quiet frame')
+  s.frame()
+  assert.deepEqual([s.orders.flatMap(o=>o.shapes),s.uploaded.length,s.hold.busy],[[behind],0,false])
+})

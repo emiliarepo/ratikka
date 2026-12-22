@@ -51,6 +51,10 @@ Light fittings are drawn with the colour `glowing` from `src/rata/station-batch.
 
 A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It is finished at once when the player jumps there or comes within 400 m. Builders are generators: put a `yield` between parts that take several milliseconds. Longest single update on approach at a quarter of the CPU speed, 22 December 2026: Lentoasema 230 ms before and 31 ms after, Tikkurila 141 and 51, Aviapolis 123 and 31.
 
+## Platform furniture
+
+`src/rata/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/rata/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+
 ## Layout audit of the local routes
 
 The layout notes below cover all 24 stations. The local overlay has

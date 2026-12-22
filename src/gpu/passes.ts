@@ -19,6 +19,8 @@ export function lightDepth({reversedDepthBuffer}:{reversedDepthBuffer?:boolean})
   const map=new DepthTexture(1,1)
   map.compareFunction=reversedDepthBuffer?GreaterEqualCompare:LessEqualCompare
   map.minFilter=map.magFilter=LinearFilter
+  // Without a target of its own Three gives it the samples of the canvas, and no shader can compare those.
+  new RenderTarget(1,1,{depthTexture:map})
   return map
 }
 export const pictureNode=(map:Texture)=>texture(map) as TextureNode

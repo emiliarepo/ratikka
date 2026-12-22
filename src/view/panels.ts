@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {complete,type Work} from './works.js'
 
 interface Channels {
   p:number[]
@@ -14,6 +15,8 @@ interface StationChannels {
   project:NonNullable<Channels['project']>
   surface?:never
 }
+// Panels between two pauses.
+const STEP=3000
 interface Rect { l:number; r:number; b:number; t:number }
 interface Face extends Rect {
   offset:number
@@ -46,13 +49,19 @@ function subtract(a:Rect,cut:Rect,out:Rect[]){
 }
 
 export function paintedGeometry(source:Channels,offsets:number[],material:T.Material|T.Material[]){
-  let geometry=Array.isArray(material)?undefined:panelGeometry(source,offsets,material)
+  return complete(paintedSteps(source,offsets,material))
+}
+
+export function* paintedSteps(source:Channels,offsets:number[],material:T.Material|T.Material[]):Work<T.BufferGeometry>{
+  let geometry=Array.isArray(material)?undefined:yield* panelSteps(source,offsets,material)
+  yield
   if(!geometry){
     geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(source.p,3))
     if(source.c.length)geometry.setAttribute('color',new T.Float32BufferAttribute(source.c,3))
     geometry.setIndex(source.i)
   }
+  yield
   geometry.computeVertexNormals()
   return geometry
 }
@@ -60,6 +69,11 @@ export function paintedGeometry(source:Channels,offsets:number[],material:T.Mate
 // Offsets point only to six-index faces emitted by Batch.quad or BoxGeometry.
 // Both own their four vertices. Never infer quads from adjacent mesh triangles.
 export function panelGeometry(source:Channels|StationChannels,offsets:number[]|number,material:T.Material){
+  return complete(panelSteps(source,offsets,material))
+}
+
+/** The same, a few thousand panels at a time. */
+export function* panelSteps(source:Channels|StationChannels,offsets:number[]|number,material:T.Material):Work<T.BufferGeometry|undefined>{
   const panelCount=typeof offsets==='number'?offsets:offsets.length
   if(!panelCount||!panelMaterial(material,!!source.surface))return
   const {p,c,i,surface,project}=source
@@ -117,6 +131,7 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   const offsetOf=(j:number)=>typeof offsets==='number'?j*6:offsets[j]
   let shared=false
   for(let j=0;j<panelCount;j++){
+    if(j%STEP===STEP-1)yield
     classify(offsetOf(j),false)
     if(!kind)continue
     kinds[j]=kind;keys[j]=key
@@ -126,7 +141,9 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   }
   if(!shared)return
   const groups=Array.from({length:9},()=>new Map<number,Face[]>())
+  yield
   for(let j=0;j<panelCount;j++){
+    if(j%STEP===STEP-1)yield
     const k=kinds[j]-1
     if(k<0||seen[k].get(keys[j])===1)continue
     const face=classify(offsetOf(j),true)
@@ -139,7 +156,11 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
   // Sweep each plane. A later opaque layer always owns the intersection,
   // even when a third layer in turn covers some of that later layer.
   const cuts=new Map<Face,Face[]>()
+  yield
+  let swept=0
   for(const map of groups)for(const list of map.values()){
+    swept+=list.length
+    if(swept>STEP/2){swept=0;yield}
     // Long walls can share a horizontal interval across thousands of separate panels.
     let width=0,height=0,left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity
     for(const f of list){
@@ -170,6 +191,7 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
     }
   }
   if(!cuts.size)return
+  yield
   let extra=0,delta=0
   const changes=[...cuts].sort(([a],[b])=>a.offset-b.offset).map(([face,later])=>{
     let parts:Rect[]=[face]
@@ -215,11 +237,16 @@ export function panelGeometry(source:Channels|StationChannels,offsets:number[]|n
       positions[3*n]=at[0];positions[3*n+1]=at[1];positions[3*n+2]=at[2]
     }else {positions[n*3]=a;positions[n*3+1]=b;positions[n*3+2]=c}
   }
-  if(project)for(let j=0;j<p.length;j+=3)put(j/3,p[j],p[j+1],p[j+2])
+  yield
+  if(project)for(let j=0;j<p.length;j+=3){
+    if(j%(12*STEP)===12*STEP-12)yield
+    put(j/3,p[j],p[j+1],p[j+2])
+  }
   else positions.set(p)
   colors.set(c)
   if(surface)ids?.set(surface)
   let cursor=0,out=0,tail=p.length/3
+  yield
   for(const {face,parts} of changes){
     const {offset,axis}=face
     while(cursor<offset)indices[out++]=i[cursor++]

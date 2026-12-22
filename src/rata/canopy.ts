@@ -4,7 +4,7 @@ import {glowing} from './station-batch.js'
 
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
 
-export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:(x:number,z:number,y:number)=>number){
+export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:(x:number,z:number,y:number)=>number,named=true){
   const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
   const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
   const iron=0x32383c,edge=0x595c5d,navy=0x112658
@@ -68,7 +68,7 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:Batch,level:
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   const ink=new MeshBasicMaterial({map})
-  for(const s of [spacing,len/2+spacing/2,len-spacing]){
+  for(const s of named?[spacing,len/2+spacing/2,len-spacing]:[]){
     box(0,2.85,s,1.95,.45,.115,navy)
     for(const side of [-1,1]){
       box(side*.675,3.26,s,.034,.42,.034,iron)

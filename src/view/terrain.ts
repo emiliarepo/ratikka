@@ -13,7 +13,7 @@ type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8
 type RockSkin={map:T.DataTexture;at:T.Vector3}
 type TerrainLevel=0|1|2
 type TerrainMesh=T.Mesh<T.BufferGeometry,GroundMaterial>
-type Patch={submerged?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
+type Patch={submerged?:boolean; surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -36,6 +36,9 @@ function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.Pi
   map.needsUpdate=true
   return map
 }
+
+// Ask about distant ground this much before it is laid, in metres past its limit.
+const SURVEY=350
 /** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
 export function skirtDrop(h:ArrayLike<number>,edge:number){
   const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
@@ -130,7 +133,9 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
 }
 
 export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{grains:T.IUniform<T.Texture>}},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
-  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1){
+  nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1,
+  /** Told of distant ground some time before its cuts are asked for. */
+  survey?:(x:number,z:number,size:number)=>void){
   const [x,z,x1,z1]=meta.bounds
   const cells=meta.cells&&new Set(meta.cells)
   const nx=(x1-x)/horizon.step,nz=(z1-z)/horizon.step
@@ -243,6 +248,10 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
         patch.mesh=null
+      }
+      if(survey&&!patch.surveyed&&d2<(limit+SURVEY)**2){
+        patch.surveyed=true
+        survey(x+col*step,z+row*step,step*Math.max(dx,dz))
       }
       if(!patch.mesh&&!patch.submerged&&d2<(limit+48)**2){
         let sample=patch.sample

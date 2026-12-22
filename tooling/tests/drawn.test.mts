@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {canvasOf,drawnPicture,paintOnlyFor} from '../web/view/drawn.js'
+import {canvasOf,drawnPicture,paintAhead,paintOnlyFor} from '../web/view/drawn.js'
+import {complete} from '../web/view/works.js'
 import {heldBy} from '../web/view/held.js'
 
 function page(run:()=>Promise<void>){
@@ -44,4 +45,24 @@ test('weighing the scene does not paint',page(async()=>{
   assert.equal(heldBy(scene).picture,0)
   assert.equal(painted,0)
   await Promise.resolve()
+}))
+
+test('a picture painted ahead in parts is painted once, also when it is read half way',page(async()=>{
+  const done:number[]=[]
+  const map=drawnPicture(64,64,function*(){for(let i=0;i<3;i++){done.push(i);yield}}),canvas=canvasOf(map.source)!
+  const read=paintOnlyFor(()=>map.image as HTMLCanvasElement)
+  const steps=paintAhead(map)
+  steps.next()
+  assert.deepEqual(done,[0])
+  assert.equal(read().width,64)
+  assert.deepEqual(done,[0,1,2])
+  await Promise.resolve()
+  complete(steps)
+  assert.deepEqual([done.length,canvas.width],[3,0],'the reader finished it and it is gone')
+  complete(paintAhead(map))
+  await Promise.resolve()
+  assert.deepEqual([done.length,canvas.width],[6,64],'it stays until its upload')
+  assert.equal(read().width,64)
+  await Promise.resolve()
+  assert.deepEqual([done.length,canvas.width],[6,0])
 }))

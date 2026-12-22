@@ -87,7 +87,7 @@ class LayeredShadow extends ShadowNode {
   override updateBefore(frame:Drawing){
     const {shadowMap}=this.display
     // The map belongs to the light, so the first pass of a frame draws it for all.
-    if(!shadowMap.autoUpdate&&!shadowMap.needsUpdate||frame.frameId===this.drawnIn||!this.shadowMap)return undefined
+    if(this.display.preparing||!shadowMap.autoUpdate&&!shadowMap.needsUpdate||frame.frameId===this.drawnIn||!this.shadowMap)return undefined
     this.drawnIn=frame.frameId
     this.updateShadow(frame)
     return undefined

@@ -12,13 +12,14 @@ const roof=6.9,portal=5.29-1.10
 
 // All three ALA halls have a column-free island. Keep the enclosing shell
 // independent of the suspended lighting and the reflective ceiling strips.
-export function alaHall(theme:AlaHall,room:Room,tile:number,access?:HallAccess){
+export function* alaHall(theme:AlaHall,room:Room,tile:number,access?:HallAccess){
   const {frame:{half,length},solid,tiles,dots,bench,block,boards}=room
   const pool=theme==='espoonlahti',terminal=theme==='kivenlahti'
   const wallColor=pool?0x11233d:dark
   const corner=(x:number,s:number):Point=>[x,roof,s*(half(x)+4.7)]
   solid.quad(corner(0,-1),corner(length,-1),corner(length,1),corner(0,1),dark)
   for(const s of [-1,1]){
+    yield
     const edge=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)+d)]
     const wall=(d:number,y:number,top:number,color:number)=>
       solid.quad(edge(0,y,d),edge(length,y,d),edge(length,top,d),edge(0,top,d),color)
@@ -27,6 +28,7 @@ export function alaHall(theme:AlaHall,room:Room,tile:number,access?:HallAccess){
     platformFascia(room,s,roof,terminal?white:pool?0xb7b6b2:0x67504b,terminal?length:0)
     const bays=Math.round(length/2)
     for(let i=0;i<bays;i++){
+      yield
       const a=i*length/bays,b=(i+1)*length/bays
       const floor=(x:number,d:number):Point=>edge(x,0,-d)
       const band=(l:number,r:number,color:number,tactile=false)=>{
@@ -54,9 +56,11 @@ export function alaHall(theme:AlaHall,room:Room,tile:number,access?:HallAccess){
   else lights(room,terminal)
   for(const x of [12,34,56,78])for(const side of [-1,1])bench(x,.51*side,side)
   for(const x of [23,45,67]){
+    yield
     block(x,0,.76)
     solid.box(x,0,0,1.34,2.53,.39,dark)
     for(const s of [-1,1]){
+      yield
       solid.box(x,.57,s*.21,1.21,1.58,.04,white)
       boards.face([x-s*.58,1.25,s*.25],[x+s*.58,1.25,s*.25],.54,boards.diagram)
     }

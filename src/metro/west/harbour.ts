@@ -10,7 +10,7 @@ const aisle=4.83, throat=4.04
 // Public plans show two narrow boarding galleries running past solid cores,
 // not an open island. The offsets are visual fits; the railway, boarding edges
 // and approach stay where the packed survey puts them.
-export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Point,
+export function* harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Point,
   solid:Batch,rock:Batch,block:Block,sign:Sign,high:boolean){
   const {length,half}=frame
   const [u,,v]=landing, front=u-2
@@ -61,8 +61,10 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
     }
   }
   for(const s of sides){
+    yield
     const face=(x:number)=>s*(half(x)-aisle)
     for(const [a,b,x,k] of [[.14,west,west,1],[east,length-.14,east,-1]]){
+      yield
       const bays=Math.round((b-a)/1.44)
       for(let i=0;i<bays;i++){
         const l=a+i*(b-a)/bays,r=l+(b-a)/bays
@@ -105,6 +107,7 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
     // strip only. Nothing hangs in the train envelope.
     const n=Math.round(length/1.53)
     for(let i=0;i<n;i++){
+      yield
       const l=i*length/n,r=(i+1)*length/n
       const p=(x:number,y:number,d:number):Point=>[x,y,s*(half(x)-d)]
       function strip(y:number,a:number,b:number,c:number,light:number,gap=.008){
@@ -131,6 +134,7 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
     }
   }
   for(const [a,b] of [[.05,front-.32],[east,length-.05]]){
+    yield
     const count=Math.ceil(b-a)
     for(let j=0;j<=count;j++)block(a+4+j*(b-a-8)/count,0,4)
     for(const s of sides)for(let j=0;j<=count;j++)block(a+1.6+j*(b-a-3.2)/count,s*3.2,1.63)
@@ -145,6 +149,7 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
     }
   }
   for(const [y,h,r,t] of [[0,.39,1.34,.9],[.39,.76,.9,.19],[.76,1.98,.19,0]]){
+    yield
     drum(y,y+.07,r,r,navy)
     drum(y+.07,h-.07,r,r,pale)
     drum(h-.07,h,r,r,navy)
@@ -154,14 +159,17 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
   }
   block(centre,0,1.34)
   for(const [a,b] of [[-2,-2],[2,-2],[-2,2],[2,2]]){
+    yield
     box(centre+a*.5,4.18,b*.5,.024,1.47,.024,navy)
     box(centre+a*.5,4.11,b*.5,1.985,.067,1.985,pale)
     for(const k of [.6,1.27]){
+      yield
       box(centre+a*.5*k,3.98,b*.5*k,.161,.13,.161,navy)
       box(centre+a*.5*k,3.972,b*.5*k,.145,.012,.145,0xfffcfa)
     }
   }
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    yield
     const x=centre+i*6.37,z=j*4.92
     if(i===0&&j===0)continue
     box(x,3.37,z,.022,2.17,.022,navy)
@@ -171,6 +179,7 @@ export function harbourPlatform(frame:ReturnType<typeof stationFrame>,landing:Po
   // Stepped navy-on-white ceramic lintel; scaled to the existing shared mouth.
   const tile=.137
   for(let j=0;j<12;j++)for(let k=-22;k<=22;k++){
+    yield
     const stripe=Math.floor(Math.abs(k)/4)*3
     const stair=j+stripe
     const c=(Math.abs(k)%4===0

@@ -1,4 +1,4 @@
-import type { Route, Section } from "../core/route.js";
+import type { Route } from "../core/route.js";
 
 // Metres in the HM V body frame, +X towards the kerb, -Z towards the cab.
 // Tops of the rubber treads, excluding the narrow raised brass nosings.
@@ -53,20 +53,6 @@ export function floorHeight(section: number, x: number, z: number) {
 const chord = [sparakoffSpec.bogies[1] - sparakoffSpec.bogies[0]];
 export function sparakoffSections(route: Route, s: number) {
   return route.sections(s, chord);
-}
-export function sectionPoint(p: Section, x: number, z: number) {
-  const c = Math.cos(p.yaw),
-    s = Math.sin(p.yaw),
-    u = z * Math.cos(p.pitch);
-  return { x: p.x + x * c + u * s, y: p.y - z * Math.sin(p.pitch), z: p.z - x * s + u * c };
-}
-export function boardingPoints(parts: readonly Section[]) {
-  return doors.map(({ section, z }) => {
-    const part = parts[section],
-      p = sectionPoint(part, 1.35, z);
-    const height = (depth: number) => p.y + floorHeight(section, 1.35 - depth, z);
-    return { ...p, y: height(0), ux: -Math.cos(part.yaw), uz: Math.sin(part.yaw), height };
-  });
 }
 
 // Preserve the study's original order within each bay. Both the upholstery

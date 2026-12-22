@@ -5,10 +5,12 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,BufferGeometry,InterleavedBufferAttribute,Mesh,MeshBasicMaterial,Material,Raycaster,Vector3} from 'three'
 import {blocks,createLansi,replacedIds} from '../web/landmarks/lansi/index.js'
-import {blades,cores,portals,taxi,world,type Plan} from '../web/landmarks/lansi/site.js'
+import {angle,blades,cores,east,portals,south,taxi,type Plan} from '../web/landmarks/lansi/site.js'
 import {Ground,hydrate} from '../web/core/spatial.js'
 import {occupied,type WallTile,type Polygon} from '../web/core/walls.js'
 
+const c=Math.cos(angle),s=Math.sin(angle)
+const world=(u:number,v:number):Plan=>[east+c*u-s*v,south+s*u+c*v]
 const point=(u:number,y:number,v:number)=>{
   const [x,z]=world(u,v)
   return new Vector3(x,y,z)

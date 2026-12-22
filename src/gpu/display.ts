@@ -1,4 +1,4 @@
-import {Color,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type Texture} from 'three'
+import {Color,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {editionOf} from './nodes.js'
@@ -41,10 +41,13 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(...args:unknown[]):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
   backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
+
+/** Shapes on their way to the graphics card. */
+export interface Order {readonly done:boolean}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
@@ -56,6 +59,8 @@ export class Display extends WebGPURenderer {
   lost:(()=>void)|undefined
   private gone=false
   private epoch=0
+  private orders:Promise<void>=Promise.resolve()
+  private kept:[RenderTarget|null,number,number]|undefined
 
   constructor(canvas:HTMLCanvasElement,forceWebGL:boolean){
     super({canvas,forceWebGL,antialias:true,alpha:false,reversedDepthBuffer:true,
@@ -106,12 +111,57 @@ export class Display extends WebGPURenderer {
   /** Give a camera the clip space of this renderer before its first picture, for
    * code that reads its projection earlier. */
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
+  /** Is this picture on the graphics card as it is now? */
+  holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Build the shaders of these shapes and upload all they need, for a camera and
+   * target of `scene`. They may be out of view, and what hangs below them is left
+   * out. Frames go on in between, and one order is filled at a time. */
+  ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
+    const order={done:false}
+    this.orders=this.orders.then(async()=>{
+      try{if(!this.gone)await this.offer(scene,view,shapes,target)}
+      catch(fault){this.onError(String(fault))}
+      order.done=true
+    })
+    return order
+  }
+  /** Three collects the shapes before it first waits. Until then they look visible, childless and in view. */
+  private offer(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null){
+    const group=new Group(),was=this.target(),{onBeforeRender}=scene
+    const own=shapes.map(({children,visible,frustumCulled})=>({children,visible,frustumCulled}))
+    group.matrixWorldAutoUpdate=false
+    group.children=[...shapes]
+    for(const o of shapes)Object.assign(o,{children:[],visible:true,frustumCulled:false})
+    scene.onBeforeRender=()=>{}
+    try{
+      this.setRenderTarget(target)
+      return this.compileAsync(group,view,scene)
+    }finally{
+      this.setRenderTarget(...was)
+      scene.onBeforeRender=onBeforeRender
+      shapes.forEach((o,i)=>Object.assign(o,own[i]))
+    }
+  }
+  private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
+  /** Three is building something ahead at this moment, and not drawing. */
+  get preparing(){return !!this.kept}
+  _beginPreCompile(state:{item:unknown}){
+    // Three starts on the first shape while its caller still has a target of its own set.
+    this.kept=state.item?[null,0,0]:this.target();
+    (super['_beginPreCompile' as never] as (state:{item:unknown})=>void).call(this,state)
+  }
+  /** Three would leave its own target in place, and the next frame would be drawn into that. */
+  _finishPreCompile(){
+    (super['_finishPreCompile' as never] as ()=>void).call(this)
+    if(this.kept)this.setRenderTarget(...this.kept)
+    this.kept=undefined
+  }
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures only for an upload. */
   adjust(){
-    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
@@ -121,6 +171,13 @@ export class Display extends WebGPURenderer {
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
+    }
+    // The caller has put its target back by the time this first waits.
+    _nodes.getForRenderAsync=async(...args)=>{
+      const own=this.target()
+      await undefined
+      this.setRenderTarget(...own)
+      return getForRenderAsync.apply(_nodes,args)
     }
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.

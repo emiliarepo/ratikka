@@ -169,7 +169,7 @@ test('a missing neighbour joins the coarse profile without lowering the detail s
   }
 })
 
-test('station lighting halves storage without clipping highlights or touching moving colors',()=>{
+test('station lighting saves a third of its storage without clipping highlights or touching moving colors',()=>{
   const geometry=new BufferGeometry()
   const rgb=new Float32Array(512*3)
   rgb.set([.03,.82,1.24])
@@ -184,7 +184,9 @@ test('station lighting halves storage without clipping highlights or touching mo
   color.setUsage(StaticDrawUsage)
   packStationLighting(mesh)
   const packed=geometry.attributes.color
-  assert.equal(packed.array.byteLength,rgb.byteLength/2)
+  assert.equal(packed.array.byteLength,rgb.byteLength*2/3)
+  assert.equal(packed.itemSize,4,'WebGPU has no format for three halves')
+  assert.equal(packed.getW(0),1)
   assert.ok(Math.abs(packed.getX(0)-.03)<.0001)
   assert.ok(Math.abs(packed.getY(0)-.82)<.001)
   assert.ok(Math.abs(packed.getZ(0)-1.24)<.001)

@@ -1,4 +1,4 @@
-import {paint} from '../stations/finishes.js'
+import {batchArtwork,paint} from '../stations/finishes.js'
 import {Batch,kamppiWestEnd,type Point} from '../stations/frame.js'
 import type {PlatformInterior} from '../stations/interior.js'
 
@@ -6,9 +6,9 @@ export const west=12.18,east=90.91,coreStart=32,coreEnd=77,coreHalf=8.4
 const outer=21.55,lip=3.04
 
 function shotcrete(){
-  let seed=217
-  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
-  return paint(512,512,c=>{
+  return batchArtwork(512,512,function*(c){
+    let seed=217
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5
     const pixels=c.createImageData(512,512)
     const grey=new Float32Array(512*512).fill(205)
     for(let n=4;n<=512;n*=2){
@@ -16,6 +16,7 @@ function shotcrete(){
       const sample=(x:number,y:number)=>samples[(y%n)*n+x%n]
       const weight=n===512?58:n>=128?25:22
       for(let y=0;y<512;y++){
+        if(y%64===0)yield
         const v=y*n/512,b=Math.floor(v),t=v-b
         for(let x=0;x<512;x++){
           const u=x*n/512,a=Math.floor(u),s=u-a
@@ -26,6 +27,7 @@ function shotcrete(){
       }
     }
     for(let i=0;i<grey.length;i++){
+      if(i%32768===0)yield
       pixels.data.fill(grey[i],4*i,4*i+3)
       pixels.data[4*i+3]=255
     }
@@ -153,7 +155,7 @@ function canopy({solid:b,frame:{length},high}:PlatformInterior,k:number,screen:B
   }
 }
 
-export function cavern(room:PlatformInterior){
+export function* cavern(room:PlatformInterior){
   const {frame:{world,length},group,high,solid}=room
   const map=shotcrete()
   const mesh=paint(128,128,c=>{
@@ -182,8 +184,10 @@ export function cavern(room:PlatformInterior){
       +spots+crown+.58*pulse((x-east)/2)*pulse(z/3))*(1-.76*pulse((Math.abs(z)-19.45)/3.43))*(1-.66*pulse(y-lip))
   }
   for(const k of [-1,1]){
+    yield
     canopy(room,k,screen)
     for(const [a,b] of [[kamppiWestEnd,west],[west,coreStart],[coreStart,42],[42,43],[43,66],[66,67],[67,coreEnd],[coreEnd,east],[east,length]]){
+      yield
       const inner=coreHalf,nx=Math.ceil((b-a)/(high?.67:1.28))
       const across=(a===west||a===coreEnd)
       const nz=Math.ceil((outer-inner)/(high?.56:.95))
@@ -222,14 +226,16 @@ export function cavern(room:PlatformInterior){
   }
   for(const [x,z] of clusters)roots(room,x,z,x+z)
   for(const x of [18.5,26.5,81,86]){
+    yield
     solid.box(x,4.56,0,.048,.045,20.7,0x726d65)
     for(let j=-3;j<=3;j++){
+      yield
       const z=3*j
       solid.box(x,4.55,z,.018,vaultHeight(x,z,coreHalf)-4.5,.018,0x605e58)
       solid.box(x,4.38,z,.126,.18,.126,0x242326)
       solid.box(x,4.365,z,.109,.019,.109,0xffffff)
     }
   }
-  const free=roof.finish(group),release=ends.finish(group),grille=screen.finish(group)
+  const free=yield* roof.finishing(group),release=yield* ends.finishing(group),grille=yield* screen.finishing(group)
   return ()=>{free();release();grille();mesh.dispose();map.dispose()}
 }

@@ -1,3 +1,4 @@
+import {complete,type Steps} from './works.js'
 import {BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
@@ -76,11 +77,12 @@ export function packStationLighting(root:Object3D){
       color.count<512||color.normalized||color.usage!==StaticDrawUsage||
       !(color.array instanceof Float32Array))return
     const values=color.array
-    const packed=new Float16BufferAttribute(values.length,3)
+    // WebGPU has no format for three halves, so an alpha of one comes along.
+    const packed=new Float16BufferAttribute(color.count*4,4)
     for(let i=0;i<values.length;i+=3){
       const r=values[i],g=values[i+1],b=values[i+2]
       if(!(Math.max(Math.abs(r),Math.abs(g),Math.abs(b))<=65504))return
-      packed.setXYZ(i/3,r,g,b)
+      packed.setXYZW(i/3,r,g,b,1)
     }
     geometry.setAttribute('color',packed)
     storeCold(packed)
@@ -89,12 +91,19 @@ export function packStationLighting(root:Object3D){
 
 // Called only on fresh panel geometry, before its arrays escape the builder.
 export function storeStationPanels(geometry:BufferGeometry){
+  complete(storingPanels(geometry))
+}
+
+/** One attribute at a time. */
+export function* storingPanels(geometry:BufferGeometry):Steps{
   const position=geometry.attributes.position
   if(!position||position.count*12<8192)return
   // Frustum tests must not wake a distant room.
   geometry.computeBoundingSphere()
+  yield
   geometry.computeBoundingBox()
   for(const attr of [position,geometry.index,geometry.attributes.uv]){
+    yield
     if(attr&&!(attr instanceof InterleavedBufferAttribute)&&attr.usage===StaticDrawUsage)storeCold(attr)
   }
 }

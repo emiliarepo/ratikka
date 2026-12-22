@@ -1,4 +1,5 @@
 import {Group,Mesh,Raycaster,Vector3} from 'three'
+import {complete} from '../web/view/works.js'
 import {createAalto} from '../web/landmarks/aalto/index.js'
 import {aaltoCrown,lightChannel} from '../web/metro/aalto/platform.js'
 import {createJokeriSites} from '../web/landmarks/jokeri/index.js'
@@ -403,7 +404,7 @@ test('Aalto’s folded ceiling seals both bore portals and keeps the track clear
     const frame=stationFrame(station), k=frame.length/Math.ceil(frame.length/4.6)
     for(const high of [true,false]){
       const group=new Group(),solid=new Batch(frame.world),rock=new Batch(frame.world)
-      const free=aaltoCrown(frame,solid,rock,high,group)
+      const free=complete(aaltoCrown(frame,solid,rock,high,group))
       const freeSolid=solid.finish(group),freeRock=rock.finish(group)
       try{
         group.updateMatrixWorld(true)

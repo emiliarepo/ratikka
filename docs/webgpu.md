@@ -124,14 +124,15 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.
 - Depth with samples can only be read with `.load()`. `metresOf` gives the two numbers that turn it into metres.
 - Call `display.rebind()` after a resize of a target that `steady` materials read. To change what they show, copy into the same texture.
-- `compileAsync` prepares one view at a time and leaves its target set. `warm.ts` takes care of both.
+- To prepare shapes while frames go on, call `display.ahead`. It builds their shaders, uploads all they need and says when it is `done`. Paint drawn pictures with `paintAhead` first, or the upload paints them in one go. `prime.ts` and `hold.ts` use it.
 - Leaves write an alpha of 0.01, so that lamps light a crown as a volume. Everything solid writes 1. The last step to the screen ignores alpha for that reason: Three would divide by it, and glass in front of a tree would change its colour.
 
 **Buffers and textures**
 
-- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself.
+- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats.
 - At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
+- A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. Make it with `lightDepth`.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
 - Depth is reversed: near is 1 and far is 0. In the fallback it may be the other way, so ask `renderer.reversedDepthBuffer`.
@@ -154,7 +155,7 @@ Four packages that touch separate files, for four agents at once. Take a worktre
 
 | | Package | Files in `src/` | Notes |
 | --- | --- | --- | --- |
-| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` | Also the window glass of the Metro train and the gleam on the floor at Kamppi. |
+| 3 | Metro finishes | `metro/stations/finishes.ts`, `metro/stations/reflection.ts`, `metro/kamppi/materials.ts`, `metro/keilaniemi/`, `metro/m300/finishes.ts`, `metro/west/harbour-*.ts`, `metro/central/university-finishes.ts` | Also the window glass of the Metro train and the gleam on the floors, as at Kamppi, Keilaniemi, Koivusaari and Ruoholahti. `main` builds the shaders of that gleam on the way there: do it with `display.ahead`, and let `world.ts` ask for the reflection again. |
 | 4 | Railway | `rata/airport.ts`, `rata/hall-light.ts`, `rata/puistola.ts`, `lahijuna/`, `pasilansilta/finish.ts`, `bridges/finish.ts`, `landmarks/asema/`, `landmarks/eliel/`, `landmarks/tripla/`, `landmarks/laiturikatos/` | Mostly glass and daylit halls. Bridge decks get their wet film from `wetPaving` in `rainlight/shaders.ts`, as `view/ground.ts` does. |
 | 5 | Landmarks | the rest of `landmarks/`: `civic`, `halli`, `kamppi`, `lansi`, `olympia`, `redi`, `tuomiokirkko`, `vanhahalli`, `yliopisto`, `ympyra` | Many small materials with one pattern. |
 | 6 | Houses, shore and winter | `residential/`, `niemi/`, `piers/`, `quays/`, `sparakoff/`, `traffic/flow/fleet.ts`, `talvi/` | On line 12, so the most visible. Unported house glass is pink. |
