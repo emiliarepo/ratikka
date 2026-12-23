@@ -35,7 +35,7 @@ HOUSE = 1.5      # A tunnel stays closed this far in front of a house
 
 class Mouth(Feature):
     """The open part of a tunnel from its mouth inward, with the street outside from the mouth outward."""
-    __slots__ = ('outside', 'far')
+    __slots__ = ('outside', 'far', 'opens')
 
 
 def tunnel(f):
@@ -93,6 +93,8 @@ def find(ways, houses, taken=()):
 def extend(city):
     houses = getattr(city, 'buildings', None)
     city.mouths = Layer(find(city.ways, Layer([]) if houses is None else houses, getattr(city, 'underpass_ways', ())))
+    for m in city.mouths:
+        m.opens = fitted(city.land, m) is not None and not taken(city, m)
 
 
 def blurred(mouths, points, u):
@@ -100,7 +102,8 @@ def blurred(mouths, points, u):
     out = np.zeros(len(points), bool)
     for m in mouths:
         for line in (m.outside, m.far):
-            if line is None:
+            # Where the mouth stays shut, the street has to climb onto what is there.
+            if line is None or not m.opens:
                 continue
             face = substring(line, 0, min(BLUR, line.length/2))
             v = np.subtract(face.coords[-1], face.coords[0])
@@ -142,9 +145,14 @@ def covered(land, m):
     if not high.any():
         return None
     a, b = s[high][0], s[high][-1]
+    if m.far is not None:
+        # A tunnel from end to end can lie open for a part, such as between two railways. The longest cover counts.
+        edge = np.flatnonzero(np.diff(np.r_[False, high, False]))
+        n = np.argmax(edge[1::2]-edge[::2])
+        a, b = s[edge[2*n]], s[edge[2*n+1]-1]
     # The face takes up to a metre of the lattice.
     a, b = max(0, a-1), min(size, b+1) if m.far is not None else size
-    if a > SLACK or size-b > SLACK or b-a < LEAST:
+    if m.far is None and a > SLACK or b-a < LEAST:
         return None
     if a == 0 and b == size:
         return m
@@ -183,7 +191,10 @@ def level(land, m):
 def roof(city, m, height, depth, wide):
     """The slab over an opening as a crossing record, with the walls of the trench below it."""
     line, half = m.g, m.get('half')+SHOULDER
-    shape = strip(line, 0, line.length, half+SEAL-SHOULDER+.5)
+    # Behind the end wall the ground slopes up over a metre, like beside the walls.
+    a, b = np.array(line.coords[-2]), np.array(line.coords[-1])
+    past = [b+(b-a)/np.linalg.norm(b-a)*(SEAL-SHOULDER)] if m.far is None else []
+    shape = strip(sh.LineString([*line.coords, *past]), 0, line.length+9, half+SEAL-SHOULDER+.5)
     over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
             f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.crosses(line)]
     # The register has no finish for the surface of a bridge.
@@ -221,26 +232,42 @@ def roof(city, m, height, depth, wide):
     return deck
 
 
+def taken(city, m):
+    """Whether a tram or a mapped bridge stands where the mouth would open."""
+    trench = strip(m.g, 0, m.g.length, m.get('half')+SHOULDER+.2)
+    return (any(r.line.dwithin(trench, 3) for r in city.land.routes) or
+            any(f.get('bridge') not in (None, 'no') and f.g.dwithin(trench, width(f, f.get('highway'))/2)
+                for f in city.ways.near(trench, 12) if f.get('highway')))
+
+
+def fitted(land, whole):
+    """The mouth where the ground covers it, with its roof, floor and headroom. None without room for a tunnel."""
+    m = covered(land, whole)
+    if m is None:
+        return None
+    height, base = level(land, m), floor(land, m)
+    s = np.arange(0, m.g.length+.1, 1.)
+    room = float((height(sh.get_coordinates(sh.line_interpolate_point(m.g, s)))-base(s)).min())
+    need = ROOM if kind(m) in ROADS and kind(m) != 'service' else LOW
+    return (m, height, base, room) if room >= need+SLAB else None
+
+
 def prepare(city):
     """Open the mouths that the ground above leaves room for."""
     land, decks, floors, shut = city.land, [], [], 0
     for whole in city.mouths:
-        m = covered(land, whole)
-        if m is None:
+        fit = fitted(land, whole)
+        if fit is None:
             shut += 1
             continue
-        height, base = level(land, m), floor(land, m)
-        s = np.arange(0, m.g.length+.1, 1.)
-        points = sh.get_coordinates(sh.line_interpolate_point(m.g, s))
-        room = float((height(points)-base(s)).min())
-        need = ROOM if kind(m) in ROADS and kind(m) != 'service' else LOW
+        m, height, base, room = fit
         half = m.get('half')
         trench = strip(m.g, 0, m.g.length, half+SHOULDER+.2)
         # The street in front of the wall belongs to the floor too.
         front = [strip(line, 0, 1.5, half+SHOULDER+.2) for line in (m.outside, m.far) if line is not None]
         k, i, p = cells(land, sh.union_all([trench, *front]))
         # Tram tunnels and authored places have models of their own.
-        if (room < need+SLAB or not len(k) or land.water[k, i].any() or city.crossings.touches(trench) or
+        if (not len(k) or land.water[k, i].any() or city.crossings.touches(trench) or
                 any(r.line.dwithin(trench, 3) for r in land.routes)):
             shut += 1
             continue

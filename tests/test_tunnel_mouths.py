@@ -118,6 +118,36 @@ def test_ground_without_room_for_a_tunnel_stays(dig, ground):
     assert decks == [] and (h == was).all() and city.counts['tunnel_mouths_left'] == 1
 
 
+def test_a_street_climbs_where_the_mouth_stays_shut(dig):
+    # Two metres of earth cover no tunnel, so the street has to follow the rise before it.
+    _, h, decks, _ = dig(np.interp(AXIS, [-14, -4, 0], [4., 4., 6.]), OUT, LONG)
+    assert not decks
+    assert h[R, R-1] > 4.3
+
+
+def test_the_roof_covers_the_slope_behind_the_end_wall(dig):
+    # The end wall falls between two points of the lattice.
+    _, h, (deck,), _ = dig(HILL, way('out', [(-46, 0), (.4, 0)], highway='primary'),
+                           way('tunnel', [(.4, 0), (90, 0)], highway='primary', tunnel='yes', layer='-1'))
+    s = np.arange(0, 40, .25)
+    low = [x for x in s if np.interp(x, AXIS, h[R]) < 10.8]
+    assert max(low) > 18.4 and all(deck.g.covers(sh.Point(x, 0)) for x in low if x > 1)
+
+
+def test_a_tunnel_that_lies_open_for_a_part_opens_where_the_hill_covers_it(dig):
+    ground = np.interp(AXIS, [-2.5, .5, 9, 11], [4., 11., 11., 4.])
+    _, h, (deck,), _ = dig(ground, OUT, way('tunnel', [(0, 0), (40, 0)], highway='primary', tunnel='yes', layer='-1'),
+                           way('back', [(40, 0), (60, 0)], highway='primary'))
+    assert h[R, 5:R+40] == pytest.approx(4, abs=.1)
+    assert deck.g.bounds[2] < 14
+
+
+def test_the_street_climbs_to_a_mouth_that_a_bridge_keeps_shut(dig):
+    bridge = way('bridge', [(8, -20), (8, 20)], highway='residential', bridge='yes', layer='1')
+    _, _, _, city = dig(HILL, OUT, LONG, bridge)
+    assert not any(m.opens for m in city.mouths)
+
+
 def test_the_map_can_start_a_tunnel_a_few_metres_before_the_hill(dig):
     late = np.interp(AXIS, [2.5, 5.5], [4., 11.])
     _, h, (deck,), _ = dig(late, OUT, LONG)
