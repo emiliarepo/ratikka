@@ -11,14 +11,14 @@ import {displays} from '../web/town/buildings/stone/display.js'
 
 bePage()
 
-interface RecordedPipeline {targets:(string|undefined)[]|undefined;depth:string|undefined;vCode:string;fCode:string}
-interface RecordedPass {depthStore:string|null}
+interface RecordedPipeline {targets:(string|undefined)[]|undefined;depth:string|undefined;compare:string|undefined;writes:boolean|undefined;vCode:string;fCode:string}
+interface RecordedPass {depthStore:string|null;depthLoad:string|null}
 
 async function setup(){
   const card=createCard()
   card.plug()
   const pipelines:RecordedPipeline[]=[],passes:RecordedPass[]=[]
-  let submits=0
+  let submits=0,copies=0
   const ask=navigator.gpu.requestAdapter
   navigator.gpu.requestAdapter=async()=>{
     const adapter=await ask.call(navigator.gpu)
@@ -33,6 +33,8 @@ async function setup(){
         pipelines.push({
           targets:fragment?.targets?.map(t=>t?.format),
           depth:desc.depthStencil?.format,
+          compare:desc.depthStencil?.depthCompare,
+          writes:desc.depthStencil?.depthWriteEnabled,
           vCode:vertex?.module?.code??'',
           fCode:fragment?.module?.code??'',
         })
@@ -40,9 +42,10 @@ async function setup(){
       }) as typeof dev.createRenderPipeline
       const enc=dev.createCommandEncoder.bind(dev)
       dev.createCommandEncoder=((desc?:GPUCommandEncoderDescriptor)=>{
-        const cmd=enc(desc),begin=cmd.beginRenderPass.bind(cmd)
+        const cmd=enc(desc),begin=cmd.beginRenderPass.bind(cmd),copy=cmd.copyTextureToTexture.bind(cmd)
+        cmd.copyTextureToTexture=((from:GPUTexelCopyTextureInfo,to:GPUTexelCopyTextureInfo,size:GPUExtent3D)=>{copies++;copy(from,to,size)}) as typeof cmd.copyTextureToTexture
         cmd.beginRenderPass=((d:GPURenderPassDescriptor)=>{
-          passes.push({depthStore:d.depthStencilAttachment?.depthStoreOp??null})
+          passes.push({depthStore:d.depthStencilAttachment?.depthStoreOp??null,depthLoad:d.depthStencilAttachment?.depthLoadOp??null})
           return begin(d)
         }) as typeof cmd.beginRenderPass
         return cmd
@@ -59,7 +62,7 @@ async function setup(){
   display.adjust(false)
   display.setSize(320,180,false)
   display.shadowMap.enabled=true
-  return {display,pipelines,passes,submits:()=>submits,reset(){pipelines.length=0;passes.length=0;submits=0}}
+  return {display,pipelines,passes,submits:()=>submits,copies:()=>copies,reset(){pipelines.length=0;passes.length=0;submits=copies=0}}
 }
 
 test('a masked opaque material drops its colour graph in the shadow pass, while alphaTest keeps it',async()=>{
@@ -132,31 +135,48 @@ test('masked shadow passes preserve vertex displacement, transparent flag, and u
   assert.ok(instancedShadow,'maskNode reading uv and instanceColor varying from positionNode should still work in the shadow pass')
 })
 
-test('layered shadows skip the empty live-map allocation pass on subsequent refreshes',async()=>{
-  const {display,passes,submits,reset}=await setup()
+test('the shadows of what moves are drawn in one pass that starts from those that stand still',async()=>{
+  const {display,passes,pipelines,submits,copies,reset}=await setup()
   const cam=new PerspectiveCamera(50,16/9,.5,200)
   cam.position.set(0,5,15);cam.lookAt(0,0,0)
   const sun=new DirectionalLight(0xffffff,2)
   sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
-  const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
-  box.castShadow=box.receiveShadow=true
-  const scene=new Scene()
-  scene.add(sun,box)
+  const cast=()=>{
+    const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+    box.castShadow=box.receiveShadow=true
+    return box
+  }
+  const scene=new Scene(),tram=cast()
+  tram.position.x=2
+  scene.add(sun,cast(),tram)
   const shadows=createShadows(display,sun)
-
-  // First frame allocates still and live maps: still pass + empty live allocation pass + scene + output.
-  reset()
-  display.beginFrame()
-  display.render(scene,cam)
-  const firstPasses=passes.length,firstSubmits=submits()
-
-  // Subsequent static refresh copies still -> live directly without an empty live pass.
+  shadows.moving.add(tram)
+  const frame=()=>{
+    reset()
+    display.beginFrame()
+    display.render(scene,cam)
+    assert.equal(copies(),0,'a copy takes a turn of its own')
+    assert.equal(submits(),passes.length)
+    return passes.map(p=>p.depthLoad)
+  }
+  // What stands still, what moves, the scene and the step to the canvas.
+  const first=frame(),[still,moving]=first,count=first.length
+  assert.deepEqual([still,moving],['clear','clear'])
+  const standing=pipelines.filter(p=>p.fCode.includes('frag_depth'))
+  assert.equal(standing.length,1)
+  assert.match(standing[0].fCode,/textureLoad/)
+  assert.equal(standing[0].depth,'depth24plus')
+  assert.equal(standing[0].compare,'always')
+  assert.ok(standing[0].writes)
+  assert.equal(frame().length,count-1,'what stands still is not drawn again')
+  tram.position.x=3
+  assert.equal(frame()[0],'clear','the old map is never fetched')
   shadows.refresh()
-  reset()
-  display.beginFrame()
-  display.render(scene,cam)
-  assert.equal(passes.length,firstPasses-1,'subsequent refresh should skip the empty live pass')
-  assert.equal(submits(),firstSubmits-1,'subsequent refresh should submit one fewer command buffer')
+  assert.equal(frame().length,count)
+  // Another size of the map needs both anew.
+  sun.shadow.mapSize.set(512,512)
+  assert.equal(frame().length,count)
+  assert.equal(frame().length,count-1)
 })
 
 test('scenePicture discards MSAA depth unless a depthTexture is requested',async()=>{
