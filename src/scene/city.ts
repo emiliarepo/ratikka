@@ -125,6 +125,8 @@ const LODS=[
   {radius:380,coarse:1350,high:64,mid:175},
   {radius:490,coarse:1850,high:92,mid:225}
 ]
+/** Metres. New ground closer than this never waits for its shader. */
+const FAR=200
 const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
 const MOBILE_LODS=[
   {radius:235,coarse:720,high:28,mid:115},
@@ -211,7 +213,7 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
-  private readonly unready=new Map<string,readonly T.Object3D[]>()
+  private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   private readonly screen?:CityParts['screen']
@@ -518,15 +520,26 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
-  /** The distant view of a new tile stays until the tile itself can be drawn. */
-  private settle(){
-    for(const [key,parts] of this.unready){
+  /** Coarse ground can lie below the sea where the real ground does not. Nobody sees that from so far away. */
+  private far({i,k}:Tile){return cellDistance(this.origin.x,this.origin.z,i,k)>FAR}
+  /** Whether the distant view still shows the place of this ground, so that it can wait for its shader. */
+  coveredFor(ground:T.Object3D){
+    for(const [key,{laid}] of this.unready){
       const row=this.active.get(key)
-      if(row&&this.hold&&!this.hold.ready(parts))continue
-      if(row){
+      if(row&&(row.field===ground||row.field===ground.parent))return !laid&&this.far(row.tile)
+    }
+    return false
+  }
+  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near. */
+  private settle(){
+    for(const [key,wait] of this.unready){
+      const row=this.active.get(key),ready=!this.hold||!row||this.hold.ready(wait.parts)
+      if(row&&!wait.laid&&(ready||!this.far(row.tile))){
         this.terrain.mark(row.tile,true)
-        this.horizon.hide(key)
+        wait.laid=true
       }
+      if(!ready)continue
+      if(row)this.horizon.hide(key)
       this.unready.delete(key)
     }
   }
@@ -588,7 +601,7 @@ export class CityView {
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
-    if(!row)this.unready.set(tile.key,parts)
+    if(!row)this.unready.set(tile.key,{parts,laid:false})
     else this.hold?.ready(parts)
     this.settle()
     this.loaded.delete(tile.key)
