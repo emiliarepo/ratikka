@@ -24,6 +24,8 @@ const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Ilmala, north stair to Hakamäentie':[hill,24.8,33.85,[2.5,-104],[2.5,-117.5],[-.05,-117.5],[-.05,-110.15],[2.2,-110],[10,-109]],
   'Ilmala, track 3 to Ilmalanrinne':[hill,25.6,19.96,[-3.6,27],[-.3,27],[-.3,4],[-2.65,3.2],[-2.65,-3],[0,-3],[0,-12.6]],
+  'Ilmala, Ilmalanrinne to the west and the east':[hill,18.1,18.4,[-30,-14],[-17,-14.6],[-4,-14.6],[-1.4,-8],[-1.4,-14.6],[1.6,-14.6],[14,-14.6],[21,-14.6]],
+  'Ilmala, along the street':[hill,18,18.2,[-25,-21],[15,-21]],
   'Ilmala, track 4 to Ilmalanrinne':[hill,25.6,19.96,[3.5,27],[-.3,27],[-.3,4]],
   'Ilmala, middle stair to Hakamäentie':[hill,25.6,35.05,[-.3,38],[-.3,5.3],[-2.8,2.3],[-3,-5.7]],
   'Ilmala, between the tracks at the lift':[hill,25.45,25.57,[-3.6,3.5],[3.5,3.5]],
@@ -106,6 +108,38 @@ test('every named entrance can be walked, and its sign stands beside the way',{s
     const foot=ground.surface(sign[0],sign[2],sign[1]+.3)
     if(!foot||foot.blocked||Math.abs(foot.y-sign[1])>.35)faults.push(`${name} ${x}: the sign stands at ${sign[1]} and the ground at ${foot?.y}`)
     if(foot?.kind.startsWith('track'))faults.push(`${name} ${x}: the sign stands on a track`)
+  }
+  assert.deepEqual(faults,[])
+})
+
+// Metres on foot from an entrance, further than any closed yard or pit beside a station.
+const AWAY=40
+test('every entrance leads out into the city',{skip},()=>{
+  const {ground,open}=world(),faults:string[]=[]
+  const exits=entrances.flatMap(({name,ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>({name,x,y,z,u,v})))
+  for(const [r,y,s,towards] of [[-17,18.05,-14.6,-1],[16,18.4,-14.6,1],[-2.6,35.05,2.3,-1],[10,33.85,-109,1],[-32,30.71,153.7,-1]] as const)
+    exits.push({name:'Ilmala '+r,y,...at(hill,[r,s]),u:-hill.tz*towards,v:hill.tx*towards})
+  for(const {name,x,y,z,u,v} of exits){
+    const seen=new Set(['0,0']),queue:[number,number,number][]=[[0,0,y]],blocks=new Set<string>()
+    let best=0
+    for(let n=0;n<queue.length&&best<AWAY;n++){
+      const [i,k,h]=queue[n],a=x+u+i,b=z+v+k,block=Math.floor(a/40)+','+Math.floor(b/40)
+      best=Math.max(best,Math.hypot(i,k))
+      if(!blocks.has(block)){
+        blocks.add(block)
+        for(const d of [-50,0,50])for(const e of [-50,0,50])open(a+d,b+e)
+      }
+      for(const [d,e] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const spot=(i+d)+','+(k+e),out=(i+d)*u+(k+e)*v
+        // Back into the station does not count.
+        if(seen.has(spot)||out<-.6&&out>-12&&Math.abs((i+d)*v-(k+e)*u)<4)continue
+        const p={x:a,y:h,z:b}
+        if(!ground.move(p,d,e))continue
+        seen.add(spot)
+        queue.push([i+d,k+e,p.y])
+      }
+    }
+    if(best<AWAY)faults.push(`${name} ${x.toFixed(1)} ${z.toFixed(1)}: ${best.toFixed(0)} m, ${queue.length} places`)
   }
   assert.deepEqual(faults,[])
 })

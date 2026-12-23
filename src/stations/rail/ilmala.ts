@@ -86,13 +86,13 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   floor([1.2,2.05],[-1.1,1.26],[25.53,25.55])
 
   // Down to Ilmalanrinne, and up over the same steps to Hakamäentie.
-  path('w466101184',2.52,0,[0,street,-1.24],[0,street,-3.3],[-3,street,-5.7])
+  path('w466101184',2.52,0,[0,street,-1.24],[0,street,-2.7])
   path('Ilmalanrinne',5.56,0,[-1.37,road,-12.8],[-1.37,road,-1.24])
   path('Ilmala lower landing',2.93,0,[-2.68,road,-1.24],[-2.68,road,5])
   path('Ilmala stair landing',2.59,0,[.08,road,1.24],[.08,road,5])
   path('w724036619',2.8,33,[STAIR,road,5],[STAIR,25.58,25.8])
   path('w160401171',2.96,53,[STAIR,island,FOOT],[STAIR,street,5.3])
-  path('w466101182',2.9,0,[STAIR,street,5.3],[-2.8,street,2.3],[-3,street,-5.7])
+  path('w466101182',2.9,0,[STAIR,street,5.3],[-2.6,street,2.6])
   cuts.push(cutAround(p,-1.38,-3.9,5.7,17.8),cutAround(p,-.25,15.4,4.5,41))
   floor([-2.68,1.95],[25.78,35.2],[25.61,25.61])
   for(const [a,b] of [[-2.45,STAIR-WALL+.08],[STAIR+WALL-.08,1.95]] as const)floor([a,b],[5.9,25.78],a<0?[25.54,25.55]:[25.6,25.6])
@@ -131,6 +131,24 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   }
   m.axis(p,-1.35,23.48,-7.12,5.65,.18,11.1,steel)
   for(const r of [-2.7,.3])m.axis(p,r,23.35,-7.12,.14,.08,10.96,glowing)
+
+  // Ilmalanrinne runs under Hakamäentie, where the map has filled the street with earth.
+  const [west,east]=[-14.9,14.4],[far,kerb,near]=[-25,-16.6,-12.8]
+  cuts.push({p,s:[far,near],r:[west,east]})
+  path('w25361757',kerb-far,0,[west,18,(far+kerb)/2],[east,18.2,(far+kerb)/2])
+  path('w38326181',near-kerb,0,[west,18.02,(kerb+near)/2],[-4.3,road,(kerb+near)/2],[1.6,road,(kerb+near)/2],[east,18.32,(kerb+near)/2])
+  m.quad(xyz(p,west,18.012,far),xyz(p,east,18.212,far),xyz(p,east,18.212,kerb-.1),xyz(p,west,18.012,kerb-.1),0x58595b)
+  for(const [r,w] of [[(west-4.25)/2,-4.25-west],[(1.52+east)/2,east-1.52]] as const)m.axis(p,r,21.2,near-.1,w,6.8,.2,concrete)
+  m.axis(p,(west+east)/2,21.2,far+.1,east-west,6.8,.2,concrete)
+  // A wall with a handrail along the footway, which climbs to the station in the middle.
+  for(const [a,b] of [[[west,18.02],[-4.3,road]],[[-4.3,road],[1.6,road]],[[1.6,road],[east,18.32]]] as const){
+    const n=Math.ceil((b[0]-a[0])/2),at=(i:number,h:number)=>xyz(p,a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n+h,kerb-.02)
+    m.quad(at(0,.12),at(n,.12),xyz(p,b[0],17.9,kerb-.02),xyz(p,a[0],17.9,kerb-.02),concrete)
+    for(let i=0;i<=n;i++)m.beam(at(i,0),at(i,1.05),.05,.05,steel)
+    for(const h of [.55,1.05])m.beam(at(0,h),at(n,h),.05,.05,steel)
+  }
+  for(let r=west+2.5;r<east;r+=5)m.axis(p,r,23.6,near-.24,2.2,.12,.1,glowing)
+  platformBoard(root,m,{...p,tx:-p.tx,tz:-p.tz},1.37,22.72,12.95,'↑','Ilmala','Raiteet 3–4 · Hakamäentie')
 
   // Rantaradan varsiraitti spans the railway between the two surveyed banks.
   path('w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,32.14,152.05])
