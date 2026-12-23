@@ -716,9 +716,18 @@ export class MetroJourney {
     const f=this.train
     return driverReadout(f?.speed??0,this.turn?50:f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
   }
+  private scheduled(direction:DirectionId,clock:number){
+    const returns=this.service.tapiola?.frames(clock,direction,this.changes)??[]
+    return [...this.service.corridors.flatMap(pair=>pair[direction].at(clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+  }
+  /** Every train but the player's own at another moment, for the map of a paused trip. */
+  onward(clock:number){
+    const own=[this.train?.run.id,this.turn?.input.id,this.turn?.output.id]
+    return ([0,1] as const).flatMap(direction=>this.scheduled(direction,clock).filter(f=>!own.includes(f.run.id))
+      .map(f=>({line:f.run.trip.line,pose:(f.path??this.routeFor(direction,f.run)).pose(f.s)})))
+  }
   frames(direction:DirectionId){
-    const returns=this.service.tapiola?.frames(this.clock,direction,this.changes)??[]
-    const rows=[...this.service.corridors.flatMap(pair=>pair[direction].at(this.clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+    const rows=this.scheduled(direction,this.clock)
     if(this.turn&&this.train){
       const other=rows.filter(row=>row.run!==this.turn!.input&&row.run!==this.turn!.output)
       if(this.direction===direction)other.push(this.train)

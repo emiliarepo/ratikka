@@ -28,10 +28,13 @@ SMOOTH_GROUND = 'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee7
 # The second full bake of the wider city, with cleared railways, and road bridges clear of the trains.
 OUTER_CITY = 'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4'
 
+# The third full bake: the coast line to Kauklahti, the main line to the edge, long-distance trains and new ground.
+COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
+
 
 def reviewed(revision):
     """Accept only the exact inventories above, never a pattern or a newer build."""
-    return revision in (CANDIDATE, SMOOTH_GROUND, OUTER_CITY)
+    return revision in (CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY)
 
 
 def names(meta):

@@ -3,7 +3,12 @@ import {localSurface,type Tile} from '../ground/spatial.js'
 import {rockAt} from '../ground/rock/field.js'
 import type {Season} from './atlas.js'
 
-const TUFT=6,CELL=12,REACH=46,DENSITY=120
+export const CELL=12
+const TUFT=6,REACH=46,DENSITY=120
+// Paving is looked up at points this far apart. Grass keeps at least as far away from it.
+const PAVED=.5
+/** The floor that people walk on at a place, on the level nearest to a height. */
+export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
 type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[]}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
@@ -19,10 +24,56 @@ const tints=`
   float grain(vec2 p){return textureLod(grains,p/256.,0.).x;}
 `
 
+/** Places the tufts of one cell. Tracks nearby come as pairs of points. */
+export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked){
+  const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
+  const side=CELL/PAVED+3,known=new Uint8Array(side*side)
+  /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
+  function covered(a:number,b:number){
+    const n=b*side+a
+    if(!known[n]){
+      const at=localSurface(tile,x+(a-1)*PAVED,z+(b-1)*PAVED),floor=walked(at.x,at.z,at.y),over=floor?floor.y-at.y:NaN
+      known[n]=over>-.02&&over<1&&(over>.02||floor?.id!==at.id)?2:1
+    }
+    return known[n]===2
+  }
+  function paved(px:number,pz:number){
+    const a=Math.floor((px-x)/PAVED),b=Math.floor((pz-z)/PAVED)
+    for(let i=a;i<a+4;i++)for(let k=b;k<b+4;k++)if(covered(i,k))return true
+    return false
+  }
+  let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
+  const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
+  for(let j=0;j<total;j++){
+    const px=x+random()*CELL,pz=z+random()*CELL,chance=random(),pick=random()
+    const at=localSurface(tile,px,pz),type=growth[at.id]
+    if(!type||chance>type[1]||at.blocked||rockAt(tile,px,pz)>.35)continue
+    // Keep off kerbs, where the drawn edge is smoother than these samples.
+    if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
+       !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue
+    let tall=type[0],rail=false
+    for(let s=0;s<near.length;s+=4){
+      const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
+      const along=((px-ax)*dx+(pz-az)*dz)/l2
+      if(along<-.1||along>1.1)continue
+      const off=Math.abs((px-ax)*dz-(pz-az)*dx)/Math.sqrt(l2)
+      if(off<1.7)tall=Math.min(tall,.075)
+      if(Math.abs(off-.53)<.2){rail=true;break}
+    }
+    if(rail||paved(px,pz))continue
+    root.set([px,at.y,pz,pick],n*4)
+    kind[n*2]=tall;kind[n*2+1]=at.id
+    low=Math.min(low,at.y);high=Math.max(high,at.y)
+    n++
+  }
+  return {n,root,kind,low,high}
+}
+
 // Short grass around the eye on Ultra. Every blade stands on the compiled
-// ground. Cells are filled a few at a time as the eye moves and take their
-// colour from the same swatches and noise as the turf below them.
-export function createBlades(shared:Uniforms,routes:Record<string,unknown>,opening:(x:number,z:number)=>string){
+// ground, but not where a platform or other paving is drawn over it. Cells are
+// filled a few at a time as the eye moves and take their colour from the same
+// swatches and noise as the turf below them.
+export function createBlades(shared:Uniforms,routes:Record<string,unknown>,opening:(x:number,z:number)=>string,walked:Walked){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -125,31 +176,7 @@ export function createBlades(shared:Uniforms,routes:Record<string,unknown>,openi
     rails??=tracks()
     const near:number[]=[]
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
-    const total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
-    let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
-    const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
-    for(let j=0;j<total;j++){
-      const px=x+random()*CELL,pz=z+random()*CELL,chance=random(),pick=random()
-      const at=localSurface(tile,px,pz),type=growth[at.id]
-      if(!type||chance>type[1]||at.blocked||rockAt(tile,px,pz)>.35)continue
-      // Keep off kerbs, where the drawn edge is smoother than these samples.
-      if(!growth[localSurface(tile,px+.3,pz).id]||!growth[localSurface(tile,px-.3,pz).id]||
-         !growth[localSurface(tile,px,pz+.3).id]||!growth[localSurface(tile,px,pz-.3).id])continue
-      let tall=type[0],rail=false
-      for(let s=0;s<near.length;s+=4){
-        const ax=near[s],az=near[s+1],dx=near[s+2]-ax,dz=near[s+3]-az,l2=dx*dx+dz*dz||1
-        const along=((px-ax)*dx+(pz-az)*dz)/l2
-        if(along<-.1||along>1.1)continue
-        const off=Math.abs((px-ax)*dz-(pz-az)*dx)/Math.sqrt(l2)
-        if(off<1.7)tall=Math.min(tall,.075)
-        if(Math.abs(off-.53)<.2){rail=true;break}
-      }
-      if(rail)continue
-      root.set([px,at.y,pz,pick],n*4)
-      kind[n*2]=tall;kind[n*2+1]=at.id
-      low=Math.min(low,at.y);high=Math.max(high,at.y)
-      n++
-    }
+    const {n,root,kind,low,high}=sow(tile,i,k,near,walked)
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))

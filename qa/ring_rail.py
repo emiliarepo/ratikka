@@ -48,9 +48,19 @@ def remaining_calls(page, key):
         boarded = page.evaluate("""async ([key, index]) => {
             const a = ratikka, g = a.game
             await a.start({key, index, mode:'walk', time:28790})
-            const near = g.nearby(11)
-            return near?.key === key && near.index === index &&
-                g.wait() && g.board() && g.key === key && g.mode === 'ride'
+            const near = g.nearby(11), {code} = g.routes[key].stops[index]
+            if (near?.key !== key || near.index !== index || !g.wait()) return false
+            // The next train may be one of the other lines of this platform, or stand at its other edge.
+            if (!g.boardable()) for (const entry of g.traffic) {
+                const route = g.routes[entry.key], stop = route.stops[entry.stop]
+                if (route.vehicle !== 'sm5' || route.passing || stop?.code !== code || !entry.doors) continue
+                const from = g.walker, to = g.interior.landing(route, entry, g.ground, 0)
+                if (!to || Math.abs(to.y-from.y) > .3 || Math.hypot(to.x-from.x, to.z-from.z) > 15) continue
+                g.walker = to
+                if (g.boardable()) break
+                g.walker = from
+            }
+            return g.board() && g.mode === 'ride' && g.routes[g.key].stops[g.stop].code === code
         }""", [key, index])
         assert boarded, (key, index)
     for index in range(1, count):
