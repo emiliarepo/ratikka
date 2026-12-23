@@ -25,7 +25,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler.facades import RENDER_EXCLUDED  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.house_passages import SHORT, cut  # noqa: E402
+from compiler.house_passages import POST, SHORT, cut  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.perustus import FITTED, SPECIAL  # noqa: E402
 from compiler.walls import outlines  # noqa: E402
@@ -81,6 +81,12 @@ def open_houses(tile, i, k, ways, tree, ground):
     return out
 
 
+def standing(shape):
+    """Outlines of what is left of a house. The general rule drops small shapes, but posts have to stop people."""
+    small = [p for p in sh.get_parts(shape) if p.geom_type == 'Polygon' and p.area <= .1 and not p.buffer(-.4*POST).is_empty]
+    return outlines(shape)+[[np.round(r.coords[:-1], 2).tolist() for r in (p.exterior, *p.interiors)] for p in small]
+
+
 def outline(tile, opened):
     """Take the open areas out of the outlines that stop people. Returns whether anything changed."""
     walls, changed = [], False
@@ -89,7 +95,7 @@ def outline(tile, opened):
             shape = sh.make_valid(sh.Polygon(row[1][0], row[1][1:]))
             areas = [a for a in opened[row[0]] if a.intersects(shape)]
             if areas:
-                walls += [[row[0], rings, *row[2:]] for rings in outlines(shape.difference(sh.union_all(areas)))]
+                walls += [[row[0], rings, *row[2:]] for rings in standing(shape.difference(sh.union_all(areas)))]
                 changed = True
                 continue
         walls.append(row)
