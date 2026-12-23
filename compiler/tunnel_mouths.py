@@ -26,6 +26,7 @@ LOW = 2.1        # Least headroom on paths and driveways. Garages are no higher
 ROOM = 3.7       # and on streets
 HIGH = {True: 4.8, False: 3.}    # A hill with more to spare gets a thicker head instead
 SLAB = .35       # The thinnest roof
+COVER = 1.2      # Lower ground than this is no roof
 SLACK = 8.       # The map can put a mouth this far in front of the hill
 SHOULDER = .5    # From the edge of the street to the side wall
 SEAL = 1.9       # The roof reaches past the wall, over the slope of the metre lattice
@@ -137,11 +138,28 @@ def strip(line, a, b, half):
     return area_only(substring(line, a, b).buffer(half, cap_style='flat', join_style='mitre'))
 
 
+def lies_open(city, m):
+    """Whether the survey shows a short tunnel as an open cutting, because it leaves out the bridge or railway above."""
+    if m.far is None:
+        return False
+    s = np.arange(0, m.g.length+.01, .5)
+    p = sh.get_coordinates(sh.line_interpolate_point(m.g, s))
+    return (np.abs(city.land.height(p)-floor(city.land, m)(s)).max() < COVER and
+            not any(f.get('highway') and main_surface(f) and f.g.crosses(m.g) for f in city.ways.near(m.g)))
+
+
+def paved(m, shape, name):
+    """The street or path of a tunnel as a surface like in the open."""
+    way = Feature(m.get('way'), m.g, {a: b for a, b in m.p.items() if a not in ('tunnel', 'layer', 'level', 'half', 'way')})
+    surface = osm_surface(way)
+    return [] if surface is None else [Feature(name, area_only(shape.intersection(surface.g)), dict(surface.p, priority=20))]
+
+
 def covered(land, m):
     """The part of an opening that has ground above it, from its mouth inward. The map can start a tunnel early."""
     base, size = floor(land, m), m.g.length
     s = np.arange(0, size+.01, .5)
-    high = land.height(sh.get_coordinates(sh.line_interpolate_point(m.g, s)))-base(s) > 1.2
+    high = land.height(sh.get_coordinates(sh.line_interpolate_point(m.g, s)))-base(s) > COVER
     if not high.any():
         return None
     a, b = s[high][0], s[high][-1]
@@ -188,6 +206,15 @@ def level(land, m):
     return height
 
 
+def upstairs(land, f, shape, height):
+    """Whether a street runs over the opening at the level of the roof, not into it."""
+    part = f.g.intersection(shape)
+    if part.length < 1:
+        return False
+    p = sh.get_coordinates(part.segmentize(1.))
+    return float(np.median(np.abs(land.height(p)-height(p)))) < .5
+
+
 def roof(city, m, height, depth, wide):
     """The slab over an opening as a crossing record, with the walls of the trench below it."""
     line, half = m.g, m.get('half')+SHOULDER
@@ -196,7 +223,7 @@ def roof(city, m, height, depth, wide):
     past = [b+(b-a)/np.linalg.norm(b-a)*(SEAL-SHOULDER)] if m.far is None else []
     shape = strip(sh.LineString([*line.coords, *past]), 0, line.length+9, half+SEAL-SHOULDER+.5)
     over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
-            f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.crosses(line)]
+            f.g.geom_type == 'LineString' and not f.g.is_ring and upstairs(city.land, f, shape, height)]
     # The register has no finish for the surface of a bridge.
     paving = [f.id[1:] for f in city.streets.near(shape) if municipal(f) is not None]
     u = np.subtract(line.coords[-1], line.coords[0])
@@ -261,6 +288,8 @@ def prepare(city):
     for whole in city.mouths:
         fit = fitted(land, whole)
         if fit is None:
+            if lies_open(city, whole):
+                floors += paved(whole, strip(whole.g, 0, whole.g.length, whole.get('half')+SHOULDER), whole.id+'-way')
             shut += 1
             continue
         m, height, base, room = fit
@@ -278,12 +307,8 @@ def prepare(city):
         y = base(sh.line_locate_point(m.g, sh.points(p)))
         land.h[k, i] = np.minimum(land.h[k, i], y)
         decks.append(deck)
-        way = Feature(m.get('way'), m.g, {a: b for a, b in m.p.items() if a not in ('tunnel', 'layer', 'level', 'half', 'way')})
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
-        surface = osm_surface(way)
-        if surface is not None:
-            path = area_only(trench.intersection(surface.g))
-            floors.append(Feature(m.id+'-way', path, dict(surface.p, priority=20)))
+        floors += paved(m, trench, m.id+'-way')
     city.crossings = Layer([*city.crossings, *decks])
     city.surfaces = Layer([*city.surfaces, *floors])
     for deck in decks:

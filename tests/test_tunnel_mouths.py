@@ -159,6 +159,24 @@ def test_the_street_climbs_to_a_mouth_that_a_bridge_keeps_shut(dig):
     assert not any(m.opens for m in city.mouths)
 
 
+def test_a_street_along_the_end_wall_keeps_its_paving_on_the_roof(dig):
+    street = way('street', [(18.9, -20), (18.9, 20)], highway='residential')
+    _, _, (deck,), _ = dig(HILL, OUT, LONG, street)
+    assert 'street' in deck.get('members')
+    # The street that leads into the tunnel does not climb onto its roof.
+    assert 'out' not in deck.get('members')
+
+
+def test_a_cutting_below_a_railway_is_paved_like_the_street(dig):
+    flat = np.full(len(AXIS), 4.)
+    _, h, decks, city = dig(flat, OUT, SHORT, BACK)
+    road, = [f for f in city.surfaces if f.id.endswith('-way')]
+    assert not decks and road.get('road') and road.g.covers(sh.LineString([(1, 0), (23, 0)]))
+    # A street on level ground across it means that the survey hides the tunnel.
+    cross = way('cross', [(12, -20), (12, 20)], highway='residential')
+    assert not dig(flat, OUT, SHORT, BACK, cross)[3].surfaces.features
+
+
 def test_the_map_can_start_a_tunnel_a_few_metres_before_the_hill(dig):
     late = np.interp(AXIS, [2.5, 5.5], [4., 11.])
     _, h, (deck,), _ = dig(late, OUT, LONG)
