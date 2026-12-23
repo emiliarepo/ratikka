@@ -99,18 +99,26 @@ test('no grass or plants grow through a platform',{skip},t=>{
 })
 
 test('no ground stands between the stairs and the walls of a stairwell',{skip},t=>{
-  const {paths,tileAt,cuts}=world()
-  if(!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const {paths,rata,tileAt,cuts}=world()
+  if(!rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
   let looked=0
   const wrong=new Set<string>()
+  const tread=(id:string,x:number,z:number)=>{
+    for(let y=0;y<60;y+=.5){const hit=rata.surface(x,z,y);if(hit&&'id' in hit&&hit.id===id)return hit.y}
+    assert.fail('No stairs '+id)
+  }
   for(const {name,walks=[]} of coastPlan)for(const {id,line:[a,b],dug} of walks){
     if(typeof dug!=='number')continue
     const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
-    for(let along=.5;along<l-.5;along+=.25)for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
-      const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
-      assert(tile)
-      looked++
-      if(!cuts.get(tile)?.(x,z))wrong.add(`${name} ${id} at ${along} m`)
+    for(let along=.5;along<l-.5;along+=.25){
+      const step=tread(id,a[0]+u*along,a[1]+v*along)
+      for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
+        const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
+        assert(tile)
+        looked++
+        // Ground that lies under the steps can stay.
+        if(!cuts.get(tile)?.(x,z)&&localSurface(tile,x,z).y>step)wrong.add(`${name} ${id} at ${along} m`)
+      }
     }
   }
   assert(looked>1000)
