@@ -11,7 +11,7 @@ import shapely as sh
 
 from compiler.sources.hsl.convert import PROJECT
 from .geo import pack, xz
-from . import rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
+from . import rail_passages, rail_tunnels, ring_north, ring_access, ring_loop, ring_buildings
 from .rata import height, regions
 from .regional_rail import ground
 from shapely.ops import substring
@@ -225,6 +225,13 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
     earth = list(rail_tunnels.covered(data['routes'], paths, ground(base))) if rock else []
     if pairs == 9:
         paths['rata']['tunnels'] = rail_tunnels.tunnels(earth, paths)
+    passages = []
+    if branches:
+        # A track on a mapped bridge or over a tram tunnel already has its own way across.
+        taken = [sh.Polygon(np.array(s['points'])[:, ::2]) for s in paths['rata']['spans']]
+        taken += [sh.Polygon(d['outline']) for d in paths.get('crossings', ()) if d.get('lining')]
+        passages = list(rail_passages.find(rail_passages.mapped(pbf), branches, ground(base), taken))
+        paths.setdefault('crossings', []).extend(rail_passages.slabs(passages, branches))
     for line, track in data['routes'].items():
         for key in (line+'-0', line+'-1'):
             if key not in paths['routes']:
@@ -253,7 +260,8 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         from .ring_tiles import strip, extend_horizon
         strip(output, pbf.parents[1], terrain, branches)
     if branches:
-        ring_north.grade(output, branches, links, paths['rata']['spans'], ring_north.lower_tracks(paths, branches),
+        open_below = ring_north.lower_tracks(paths, branches)+[rail_passages.trench(row[1], row[2]) for row in passages]
+        ring_north.grade(output, branches, links, paths['rata']['spans'], open_below,
                          paths['rata'].get('tunnels', ()), [axis for axis, _ in earth])
     if terrain is not None:
         extend_horizon(output, json.loads((base/'city.json').read_text())['bounds'][1])

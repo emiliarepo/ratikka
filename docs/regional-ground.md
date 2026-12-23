@@ -19,6 +19,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`. |
 | Track beds | `north.condition`, `ring_north.grade` | A track shapes the ground only where the map puts it on the ground. On a mapped bridge or in a mapped tunnel under earth the survey stays. The cut runs 1.5 m into each tunnel mouth. |
 | Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
+| Ways below the railway | `rail_passages.py` | Where the map takes a street or path through a tunnel below the I and P tracks and the survey shows the trench, the trench stays open and a slab carries the tracks. |
 | Platforms | `platform_ground.py` | Ground on a railway platform and 1.5 m around it goes down below the paving, on every line. An old survey shows an earlier bank there. Higher ground behind stays and gets a wall. Where the track is covered, the platform keeps its hill. |
 | Tunnel roofs | `under_tracks.py` | A slab of a tunnel or railway bridge that stands above the rails crossing it is lowered below the ballast. |
 | Low bridges | `over_tracks.py` | A street or path bridge gets 5 m of room above the tracks of running trains. The lift fades along the bridge, and a short bridge gets a ramp along its path. |
