@@ -63,15 +63,15 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     // Vantinportti, platform 1: Hansatie, the path to the platform and the cycle path lie above each other.
     {id:'w122563216',line:[e.spot(0,stairs.one,STREET),e.spot(-8.5,stairs.one,WALK)],width:2.4,steps:19},
     {id:'w679289402',line:[e.spot(0,stairs.one,WALK),e.spot(WALL+.1,stairs.one,PATH)],width:2.4,steps:36,dug:true},
-    {id:'w679289407',line:[e.spot(-9.9,1.3,WALK),e.spot(-9.9,-1.8,WALK)],width:2.8},
-    {id:'w679289405',line:[e.spot(DOOR,lift.one-.05,WALK),e.spot(3.4,lift.one-.05,WALK)],width:2.5},
-    {id:'w679289408',line:[e.spot(0,-.15,WALK),e.spot(3.2,-.15,WALK)],width:3},
+    {id:'w679289407',line:[e.spot(-9.9,1.3,WALK),e.spot(-9.9,-1.8,WALK)],width:2.8,dug:true},
+    {id:'w679289405',line:[e.spot(DOOR,lift.one-.05,WALK),e.spot(3.4,lift.one-.05,WALK)],width:2.5,dug:true},
+    {id:'w679289408',line:[e.spot(0,-.15,WALK),e.spot(3.2,-.15,WALK)],width:3,dug:true},
     {id:'w461441838',line:[e.spot(DOOR,lift.one-.05,STREET),e.spot(1.9,lift.one-.05,STREET)],width:2.5},
     {id:'w122563214',line:[e.spot(.95,2.4,STREET),e.spot(.95,-1.8,STREET)],width:1.9},
     // Platforms 2 and 3.
     {id:'w122563215',line:[e.spot(-.3,stairs.two,ISLAND),e.spot(WALL,stairs.two,PATH)],width:2.4,steps:35,dug:true},
-    {id:'w461441836',line:[e.spot(DOOR,lift.two-.05,ISLAND),e.spot(2.1,lift.two-.05,ISLAND)],width:2.5},
-    {id:'w679289411',line:[e.spot(.9,-21.6,ISLAND),e.spot(.9,-16.2,ISLAND)],width:2.4}],
+    {id:'w461441836',line:[e.spot(DOOR,lift.two-.05,ISLAND),e.spot(2.1,lift.two-.05,ISLAND)],width:2.5,dug:true},
+    {id:'w679289411',line:[e.spot(.9,-21.6,ISLAND),e.spot(.9,-16.2,ISLAND)],width:2.4,dug:true}],
   shafts:[
     {id:'lift-1',at:e.at(LIFT,lift.one),upper:STREET,lower:PATH,middle:{y:WALK,name:'Raide 1'},door:e.at(-10.9,lift.one),to:['Hansatie','Vantinportti']},
     {id:'lift-2',at:e.at(LIFT,lift.two),upper:ISLAND,lower:PATH,door:e.at(-10.9,lift.two),to:['Raiteet 2–3','Vantinportti']}],
@@ -131,7 +131,7 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
       [WALK,[WALL,-4.15],[3.4,-4.15]],[WALK,[3.4,-1.55],[3.4,1.75]],[WALK,[WALL,-4.15],[WALL,1.75]],
       [ISLAND,[WALL,-22.1],[2.2,-22.1]],[ISLAND,[WALL,-16],[2.2,-16]],[ISLAND,[2.2,-22.1],[2.2,-20]],[ISLAND,[2.2,-17.5],[2.2,-16]],
       [ISLAND,[WALL,-22.1],[WALL,-16]]])],
-  rails:panes(e,0,[[STREET,[-.1,-1.62],[-11.4,-1.62]],[WALK,[-.1,-1.62],[-8.4,-1.62]],[WALK,[-11.25,1.3],[-11.25,-1.6]],[ISLAND,[-.4,-19.5],[-11.4,-19.5]]])
+  rails:panes(e,0,[[STREET,[0,-1.62],[-11.4,-1.62]],[WALK,[0,-1.62],[-8.4,-1.62]],[WALK,[-11.25,-1.62],[-11.9,-1.62]],[WALK,[-11.25,1.3],[-11.25,-1.6]],[ISLAND,[-.4,-19.5],[-11.4,-19.5]]])
     .map(({line})=>line),
   covers:[{from:w.spot(0,-20.6,LOW),to:w.spot(WEST,-20.6,LOW),width:7.4,top:8.95},
     {from:w.spot(-9.5,-21.6,climb(-9.5)),to:w.spot(END+1.8,-21.6,TOP),width:3.4,top:[9.2,10.5]},
