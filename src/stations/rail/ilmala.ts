@@ -150,24 +150,40 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   for(let r=west+2.5;r<east;r+=5)m.axis(p,r,23.6,near-.24,2.2,.12,.1,glowing)
   platformBoard(root,m,{...p,tx:-p.tx,tz:-p.tz},1.37,22.72,12.95,'↑','Ilmala','Raiteet 3–4 · Hakamäentie')
 
-  // Rantaradan varsiraitti spans the railway between the two surveyed banks.
-  path('w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,32.14,152.05])
-  path('w1190817224',3,0,[-2.19,32.14,152.05],[-2.18,32.14,155.37])
-  path('w1443966365',4.4,0,[-32.14,30.71,153.73],[-2.18,32.14,155.37],[9.77,31.07,155.5])
+  // Rantaradan varsiraitti spans the railway from Televisiokatu and runs down beside the tracks.
+  const [lane,end,top,turn]=[-32.3,58.6,33,31.2]
+  path('w28520540',2.82,61,[-2.38,25.13,125.3],[-2.19,top,152.05])
+  path('w1190817224',3,0,[-2.19,top,152.05],[-2.18,top,155.37])
+  path('w1443966365',4.4,0,[-30.6,turn,153.8],[-2.18,top,155.37],[12.3,33.62,155.5])
+  path('Varsiraitti landing',4.4,0,[-34.1,turn,153.8],[-30.6,turn,153.8])
+  path('w23309343',2.9,0,[lane,turn,151.8],[lane,23.88,end])
   cuts.push(cutAround(p,-2.2,144,4,37))
-  cage(m,glass,[-2.38,25.13,125.3],[-2.19,32.14,152.05],3.02,()=>-.3)
+  cage(m,glass,[-2.38,25.13,125.3],[-2.19,top,152.05],3.02,()=>-.3)
   platformBoard(root,m,p,-2.38,27.75,125.24,'↑','Televisiokatu','Televisionsgatan')
-  for(const side of [-1,1]){
-    for(const [a,b,y,z,start,end] of [[-32.14,-2.18,30.71,32.14,153.73,155.37],[-2.18,9.77,32.14,31.07,155.37,155.5]]){
-      const edge=(f:number,h:number)=>xyz(p,a+(b-a)*f,y+(z-y)*f+h,start+(end-start)*f+side*2.12)
-      for(let i=0;i<20;i++){
-        const mid=a+(b-a)*(i+.5)/20
-        if(side<0&&Math.abs(mid+2.18)<1.9)continue
-        for(const h of [.4,.74,1.12])m.beam(edge(i/20,h),edge((i+1)/20,h),.058,.058,steel)
-        m.post(edge(i/20,0),.04,1.14,steel)
-      }
-      m.beam(edge(0,-.31),edge(1,-.31),.2,.6,steel)
+  /** Posts, three rails and an edge beam between two points. */
+  const railing=(a:Point,b:Point)=>{
+    const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/1.5)),at=(u:number,h:number)=>{
+      const [r,y,s]=lerp3(a,b,u)
+      return xyz(p,r,y+h,s)
     }
+    for(let i=0;i<=n;i++)m.post(at(i/n,0),.04,1.14,steel)
+    for(const h of [.4,.74,1.12])m.beam(at(0,h),at(1,h),.058,.058,steel)
+    m.beam(at(0,-.31),at(1,-.31),.2,.6,steel)
+  }
+  const west4=(r:number,side:number):Point=>{const u=(r+30.6)/28.42;return [r,turn+(top-turn)*u,153.8+1.57*u+side*2.12]}
+  const east4=(r:number,side:number):Point=>[r,top+.62*(r+2.18)/14.48,155.4+side*2.12]
+  railing([-34.1,turn,155.92],west4(-30.6,1))
+  railing(west4(-30.6,1),west4(-2.18,1))
+  railing(east4(-2.18,1),east4(11.6,1))
+  railing([-34.1,turn,155.92],[-34.1,turn,151.8])
+  railing([-34.1,turn,151.8],[lane-1.38,turn,151.8])
+  railing([lane+1.38,turn,151.8],west4(-30.6,-1))
+  railing(west4(-30.6,-1),west4(-3.75,-1))
+  railing(east4(-.62,-1),east4(11.6,-1))
+  for(const side of [-1.38,1.38])railing([lane+side,turn,151.8],[lane+side,23.88,end])
+  for(let s=146;s>90;s-=14){
+    const y=23.88+(turn-23.88)*(s-end)/(151.8-end)-.35
+    m.axis(p,lane,(y+22.6)/2,s,.55,y-22.6,.55,concrete)
   }
 
   // The northern stair turns once in a concrete tower and meets the pavement of the road bridge.

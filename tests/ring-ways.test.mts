@@ -29,7 +29,8 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Ilmala, track 4 to Ilmalanrinne':[hill,25.6,19.96,[3.5,27],[-.3,27],[-.3,4]],
   'Ilmala, middle stair to Hakamäentie':[hill,25.6,35.05,[-.3,38],[-.3,5.3],[-2.8,2.3],[-3,-5.7]],
   'Ilmala, between the tracks at the lift':[hill,25.45,25.57,[-3.6,3.5],[3.5,3.5]],
-  'Ilmala, south stair to Televisiokatu':[hill,25.13,30.71,[-2.38,120],[-2.38,125.3],[-2.19,152],[-2.18,155.4],[-32,153.7]],
+  'Ilmala, south stair to Televisiokatu':[hill,25.13,33.7,[-2.38,120],[-2.38,125.3],[-2.19,152],[-2.18,155.4],[12,155.5],[24,155.5]],
+  'Ilmala, south stair to the path along the tracks':[hill,25.13,23.9,[-2.38,120],[-2.38,125.3],[-2.19,152],[-2.18,155.4],[-32.3,153.7],[-32.3,58.6],[-32.3,50]],
   'Puistola, stair at the near side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-24.95,-14.8],[-24.95,11],[-25.1,13],[-27.4,20]],
   'Puistola, stair at the far side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-47.4,-14.8],[-47.4,7],[-47.4,18.5]],
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
@@ -117,8 +118,9 @@ const AWAY=40
 test('every entrance leads out into the city',{skip},()=>{
   const {ground,open}=world(),faults:string[]=[]
   const exits=entrances.flatMap(({name,ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>({name,x,y,z,u,v})))
-  for(const [r,y,s,towards] of [[-17,18.05,-14.6,-1],[16,18.4,-14.6,1],[-2.6,35.05,2.3,-1],[10,33.85,-109,1],[-32,30.71,153.7,-1]] as const)
+  for(const [r,y,s,towards] of [[-17,18.05,-14.6,-1],[16,18.4,-14.6,1],[-2.6,35.05,2.3,-1],[10,33.85,-109,1],[13,33.7,155.5,1]] as const)
     exits.push({name:'Ilmala '+r,y,...at(hill,[r,s]),u:-hill.tz*towards,v:hill.tx*towards})
+  exits.push({name:'Ilmala ramp',y:23.88,...at(hill,[-32.3,58.6]),u:-hill.tx,v:-hill.tz})
   for(const {name,x,y,z,u,v} of exits){
     const seen=new Set(['0,0']),queue:[number,number,number][]=[[0,0,y]],blocks=new Set<string>()
     let best=0
