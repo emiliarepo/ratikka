@@ -1,7 +1,7 @@
 import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
 import type {Node,UniformNode,TextureNode} from 'three/webgpu'
-import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,fwidth,length,log2,max,min,mix,normalView,pow,smoothstep,
-  step,texture,vec2,vec3,vec4} from 'three/tsl'
+import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,length,log2,max,min,mix,normalView,normalViewGeometry,normalize,pow,
+  reflect,select,smoothstep,step,texture,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {underLamps} from '../gpu/lamplight.js'
 import {pictureNode,scenePicture} from '../gpu/passes.js'
@@ -56,16 +56,26 @@ export interface Wet {
   p:V2;world:V3
   /** How much of `p` one pixel covers. Take it before any branch. */
   metre:V2
-  /** Mirrored ray from the eye. */
-  ray:V3
+  /** Towards the eye. */
+  view:V3
+  /** Smooth normal of the ground, from `slopeOf`. */
+  up:V3
   moisture:F;patina:F;speck:F;scatter:F
   /** Fine grain, and the brightness and joint of this stone. */
   grain:F;tone:F;recess:F;near:F
 }
+/** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
+const AWAY=14
+/** Which way the ground faces in the world. Take it before any branch. Walls count as level. */
+export function slopeOf():V3{
+  const face=normalize(cameraWorldMatrix.mul(vec4(normalViewGeometry,0)).xyz)
+  return select(face.y.greaterThan(.6),face,vec3(0,1,0)).toVar()
+}
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
   const {high,night}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
+  const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
   const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near)
   // Flood shallow depressions first. Anisotropic breakup at the lip
   // gives long pools smaller islands of exposed aggregate.
@@ -89,12 +99,12 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,ray,
     const ring=exp(delta.mul(delta).mul(-1700)).mul(one.sub(age)).mul(smoothstep(0,.11,age))
     warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
   })
-  const env=seenIn(street,skyAt(u,ray).mul(.61),world,warp,grit.mul(3.25))
+  const env=seenIn(street,skyAt(u,ray).mul(.61),shown,warp,grit.mul(3.25))
   // Rough wet cobbles spread a window down the reflection. The wider
   // lobe uses the same guarded mirror and mips as the sharp centre.
   If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
     const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
-    const halo=seenIn(street,env,world,warp.add(vec2(fleck.x.mul(.0012),spread)),grit.add(2.4))
+    const halo=seenIn(street,env,shown,warp.add(vec2(fleck.x.mul(.0012),spread)),grit.add(2.4))
     env.assign(mix(env,halo,high.mul(grit.mul(.22).add(night.mul(.21)).add(.15))))
     env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
   })

@@ -1,14 +1,14 @@
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,int,ivec2,
-  length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+  length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
-import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
 import {WEAR_METRES,wearTexture} from './wear.js'
 import {addLamplight} from '../../render/lamplight.js'
@@ -408,7 +408,7 @@ export function createGround(u:GroundUniforms){
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
-    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
+    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf()
     If(high.and(spec.greaterThan(.001)),()=>{
       const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
@@ -442,7 +442,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

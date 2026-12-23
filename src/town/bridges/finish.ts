@@ -1,16 +1,15 @@
 import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,type Material,type MeshLambertMaterial,type MeshStandardMaterial,type Texture} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,clamp,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionLocal,pow,property,
-  reflect,select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
+  select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
 import type {Light} from '../../render/gpu/lit.js'
 import {among,steady} from '../../render/gpu/nodes.js'
-import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
 type F=Node<'float'>
 type V2=Node<'vec2'>
-type V3=Node<'vec3'>
 export type Finish='SECONDARY'|'PITKA'|'PAVERS'|'GRAIN'
 export type DeckUniforms=SkyUniforms&{grains:{value:Texture}}
 
@@ -158,7 +157,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
 const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
   const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
-  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar()
+  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf()
   If(moisture.greaterThan(.15),()=>{
     const damp=rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)).toVar()
     const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
@@ -170,9 +169,9 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
     directSpecular.addAssign(above.mul(fresnel).mul(sheen).mul(one.sub(night).mul(.16).add(.12)))
   })
   If(look.soaked.greaterThan(0),()=>{
-    const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz,ray:V3=reflect(view.negate(),vec3(0,1,0))
+    const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz
     const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar()
-    const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near})
+    const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
     directDiffuse.assign(mix(dry,film,look.soaked))
     for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
   })
