@@ -176,7 +176,7 @@ const results = inputs.map(c => {
       reserve(a,c.limit,b.actor,'body')
       if(phase === 'waiting')reserve(b,0,{key:'tram'},c.opposed?'opposing':'rail')
     }
-    arbitrate(phase === 'gone' ? [a] : [a,b], {cells:0,peakCells:0,pairs:0})
+    arbitrate(phase === 'gone' ? [a] : [a,b], {cells:0,peakCells:0,pairs:0}, {occupied:() => false,lines:[]})
     return [a.limit,a.independentLimit,a.reason,a.blocker?.id,phase === 'gone' ? null : b.limit]
   }
   return [decide('waiting'),decide('turning'),decide('gone')]
