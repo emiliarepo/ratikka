@@ -74,9 +74,9 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 /** Shapes on their way to the graphics card. */
 export interface Order {readonly done:boolean}
 
-/** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 const shadowMasks=new WeakMap<Node,Node>()
 
+/** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
@@ -143,8 +143,8 @@ export class Display extends WebGPURenderer {
    * only needs its own discard. */
   _getShadowNodes(material:Material):ShadowNodes{
     const nodes=(super['_getShadowNodes' as never] as (m:Material)=>ShadowNodes).call(this,material)
-    const {maskNode,maskShadowNode,castShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode'|'castShadowNode',Node|null>>
-    if(material.alphaTest||castShadowNode)return nodes
+    const {maskNode,maskShadowNode,castShadowNode,alphaTestNode}=material as Partial<Record<'maskNode'|'maskShadowNode'|'castShadowNode'|'alphaTestNode',Node|null>>
+    if(material.alphaTest||alphaTestNode||castShadowNode)return nodes
     const mask=maskShadowNode??maskNode
     if(!mask)return {...nodes,colorNode:null}
     let colorNode=shadowMasks.get(mask)

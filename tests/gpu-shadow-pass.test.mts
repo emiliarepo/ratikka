@@ -2,15 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,RedFormat,Scene} from 'three'
 import type {Node} from 'three/webgpu'
-import {positionWorld,texture,uv,vec4} from 'three/tsl'
+import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {scenePicture} from '../web/render/gpu/passes.js'
 import {createShadows} from '../web/render/shadows.js'
+import {displays} from '../web/town/buildings/stone/display.js'
 
 bePage()
 
-interface RecordedPipeline {targets:(string|undefined)[]|undefined;depth:string|undefined;fCode:string}
+interface RecordedPipeline {targets:(string|undefined)[]|undefined;depth:string|undefined;vCode:string;fCode:string}
 interface RecordedPass {depthStore:string|null}
 
 async function setup(){
@@ -28,9 +29,11 @@ async function setup(){
       const pipe=dev.createRenderPipeline.bind(dev)
       dev.createRenderPipeline=((desc:GPURenderPipelineDescriptor)=>{
         const fragment=desc.fragment as ({module?:{code?:string};targets?:({format?:string}|null)[]})|undefined
+        const vertex=desc.vertex as ({module?:{code?:string}})|undefined
         pipelines.push({
           targets:fragment?.targets?.map(t=>t?.format),
           depth:desc.depthStencil?.format,
+          vCode:vertex?.module?.code??'',
           fCode:fragment?.module?.code??'',
         })
         return pipe(desc)
@@ -89,6 +92,43 @@ test('a masked opaque material drops its colour graph in the shadow pass, while 
   const testedShadows=shadowPipes.filter(p=>p.fCode.includes('discard')&&readsTex(p.fCode))
   assert.equal(maskedShadows.length,1,'materials sharing a maskNode without alphaTest should share one shadow pipeline without colorNode textures')
   assert.equal(testedShadows.length,1,'alphaTest shadow shader should keep sampling colorNode alpha')
+})
+
+test('masked shadow passes preserve vertex displacement, transparent flag, and uv/instance masks',async()=>{
+  const {display,pipelines,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const map=new DataTexture(new Uint8Array(16),2,2,RedFormat)
+  map.needsUpdate=true
+  const paint=vec4(texture(map,uv()).rgb,texture(map,uv()).r)
+  const mask=uv().x.greaterThan(.25) as unknown as Node<'bool'>
+
+  const displaced=Object.assign(new MeshLambertMaterial({transparent:true}),{
+    colorNode:paint,
+    maskNode:mask,
+    positionNode:positionLocal.add(vec3(0,1.2345,0)),
+  })
+  const cases=displays()
+  const instanced=cases.make([{x:4,y:1,z:0,nx:0,nz:1,w:2,h:2,arch:.3,id:1}])!
+  instanced.castShadow=instanced.receiveShadow=true
+
+  const scene=new Scene()
+  const mesh=new Mesh(new BoxGeometry(),displaced)
+  mesh.castShadow=mesh.receiveShadow=true
+  scene.add(sun,mesh,instanced)
+
+  reset()
+  display.beginFrame()
+  display.render(scene,cam)
+
+  const shadowPipes=pipelines.filter(p=>p.depth==='depth24plus')
+  const displacedShadow=shadowPipes.find(p=>p.vCode.includes('1.2345')&&p.fCode.includes('discard'))
+  const instancedShadow=shadowPipes.find(p=>p.vCode.includes('displayCode')&&p.fCode.includes('discard'))
+  assert.ok(displacedShadow,'masked transparent displaced material should keep positionNode and mask discard without colorNode')
+  assert.ok(!/textureSample|textureLoad/.test(displacedShadow.fCode),'masked transparent material without alphaTest should drop colorNode textures')
+  assert.ok(instancedShadow,'maskNode reading uv and instanceColor varying from positionNode should still work in the shadow pass')
 })
 
 test('layered shadows skip the empty live-map allocation pass on subsequent refreshes',async()=>{
