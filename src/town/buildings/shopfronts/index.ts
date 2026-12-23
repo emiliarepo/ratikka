@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,uv,vec3} from 'three/tsl'
+import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
@@ -22,7 +22,8 @@ const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 class PrintMaterial extends LitMaterial {
   constructor(readonly sheet:T.Texture){super()}
 }
-const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet).sample(uv()) as unknown as Node<'vec4'>
+// Its rows are found through the repeat of the sheet, which Three heeds only for a texture that is not told where to look.
+const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet) as unknown as Node<'vec4'>
 const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
 const lamp=materialEmissive as unknown as Node<'vec3'>
 const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))

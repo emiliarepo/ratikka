@@ -145,7 +145,7 @@ export function bePage(){
   const flags=(...names:string[])=>Object.fromEntries(names.map((name,i)=>[name,1<<i]))
   const noop=()=>{}
   const paper=()=>({width:1,height:1,style:{},setAttribute:noop,addEventListener:noop,
-    getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),measureText:()=>({width:10})},{get:(target,key):unknown=>Reflect.get(target,key)??noop})})
+    getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop}),measureText:()=>({width:10})},{get:(target,key):unknown=>Reflect.get(target,key)??noop})})
   Object.assign(globalThis,{self:globalThis,location:{search:''},matchMedia:()=>({matches:true,addEventListener:noop}),
     document:{createElement:paper,createElementNS:paper},requestAnimationFrame:()=>0,cancelAnimationFrame:noop,GPURenderBundleEncoder:Encoder,
     GPUShaderStage:flags('VERTEX','FRAGMENT','COMPUTE'),GPUMapMode:flags('READ','WRITE'),
