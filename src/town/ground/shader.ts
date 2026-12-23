@@ -285,13 +285,13 @@ export function createGround(u:GroundUniforms){
           a.assign(repair.mul(.135).add(.92).mul(aggregate.mul(.34).add(1)))
           albedo.mulAssign(vec3(1.04,1.015,.97))
           // Some streets are old and some are new. Two turned layers never repeat together.
-          const old=smoothstep(.40,.62,scatter.mul(.7).add(patina.mul(.3))).toVar()
+          const old=smoothstep(.36,.54,scatter.mul(.7).add(patina.mul(.3))).toVar()
           If(old.greaterThan(.01).and(near.greaterThan(0)),()=>{
             const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
             const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
             const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
-            const line=max(one.x,two.x.mul(.8)).mul(old).toVar(),mended=one.y.sub(128/255).mul(old).toVar()
-            a.mulAssign(mended.mul(.75).add(1).mul(line.mul(-.62).add(1)))
+            const line=min(1,max(one.x,two.x.mul(.8)).mul(1.5)).mul(old).toVar(),mended=one.y.sub(128/255).mul(old).toVar()
+            a.mulAssign(mended.mul(1.35).add(1).mul(line.mul(-.74).add(1)))
             look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
           })
         }).Else(()=>{
