@@ -19,7 +19,7 @@ function threshold(route:AccessRoute):StreetThreshold{
     if(!pair)throw Error('Missing Itäkeskus vestibule')
     return pair.outer.threshold
   }
-  return {point:route.street,outward:route.outward,halfWidth:route.station===HERTSI?.53:.97}
+  return {point:route.street,outward:route.outward,halfWidth:route.station===HERTSI?.65:.97}
 }
 
 export function easternRooms(atlas:EasternScene,ground:Ground,routes:readonly AccessRoute[]){

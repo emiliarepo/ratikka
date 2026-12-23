@@ -41,27 +41,20 @@ jobs:
           python3 qa/check_tree.py HEAD
           python3 qa/check_links.py
           python3 qa/check_layers.py
+          python3 -m qa.check_city
           git diff --check
           if grep -rn "getImageData(" src/; then
             echo "ERROR: getImageData( is forbidden in src/."
             exit 1
           fi
 
-      - name: Run all city-independent client unit tests
+      # Never select files here. A test that needs a city skips itself, and the summary names it.
+      - name: Run every client test
         run: |
-          node --input-type=module - <<'JS'
-          import fs from 'node:fs'
-          import {spawnSync} from 'node:child_process'
-          // Tests that read a built city or local fixtures run outside CI.
-          const files = fs.readdirSync('tests').filter(f => f.endsWith('.test.mjs')).sort()
-          const pure = files.filter(f => {
-            const src = fs.readFileSync('tests/' + f, 'utf8')
-            return !/web\/city|city\.json|\/city\/|\.local\/|data\/|web\/vendor/.test(src)
-          })
-          console.log(`Running ${pure.length} city-independent test files...`)
-          const res = spawnSync('node', ['--test', ...pure.map(f => 'tests/' + f)], {stdio: 'inherit'})
-          process.exit(res.status ?? 1)
-          JS
+          node --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./qa/test_summary.mjs --test-reporter-destination="$GITHUB_STEP_SUMMARY" \
+            tests/*.test.mjs
 
   python-tests:
     name: Python QA & Compiler Unit Tests
@@ -74,25 +67,17 @@ jobs:
           python-version: '3.12'
           cache: pip
 
-      - name: Install Python test dependencies
-        run: |
-          grep -v '^playwright' requirements.txt > /tmp/ci-requirements.txt
-          pip install --quiet -r /tmp/ci-requirements.txt
+      # Many compiler tests start compiled scripts.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Run focused Python QA & compiler unit tests
+      - name: Install dependencies
         run: |
-          python3 -m pytest -q \
-            tests/test_city_release.py \
-            tests/test_city_release_v2.py \
-            tests/test_package_site.py \
-            tests/test_beta_webgpu.py \
-            tests/test_desktop_package.py \
-            tests/test_audio_integrity.py \
-            tests/test_city_flicker.py \
-            tests/test_city_quality_surfaces.py \
-            tests/test_abutment_audit.py \
-            tests/test_compiler_autofixes.py \
-            tests/test_leikkaus.py \
-            tests/test_railcross.py \
-            tests/test_layers.py \
-            tests/test_move.py
+          npm ci
+          pip install --quiet -r requirements.txt
+
+      # Never list files here. A test that needs sources or a city skips itself.
+      - name: Run every Python test
+        run: python3 -m pytest -q -rs tests qa
