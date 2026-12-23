@@ -599,7 +599,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    lens.lastFov=0
   }
   function title(){
     game.mode='menu'

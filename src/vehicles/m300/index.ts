@@ -85,6 +85,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const length = Math.hypot(d.x, d.z);
     return { x: p.x, y: p.y, z: p.z, tx: d.x / length, tz: d.z / length };
   }
+  const seat = (side: M300Side) => new T.Vector3(m300Side(side) * (stock==='M300'?1.17:1.2), 2.31, seatZ);
   function door(index: number, side: M300Side) {
     if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
     const i = Math.floor(index / 3);
@@ -117,6 +118,8 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   return {
     group,geometry,
+    driverEye:{position:new T.Vector3(cab.cabX,cab.cabY,cab.cabZ),yaw:0,pitch:-.12},
+    passengerEye:{position:seat('left'),yaw:.47,pitch:-.09},
     /** Car bodies from the leading cab. */
     sections:cars.map(car=>({group:car.body})).reverse(),
     leadCab:cars[3].partition?{car:cars[3].body,partition:cars[3].partition}:undefined,
@@ -133,6 +136,6 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     desk,
     dispose,
     cab: () => point(3,cab.cabX,cab.cabY,cab.cabZ),
-    seat: (side: M300Side = 'right') => point(3, m300Side(side) * (stock==='M300'?1.17:1.2), 2.31, seatZ),
+    seat: (side: M300Side = 'right') => { const {x,y,z}=seat(side); return point(3,x,y,z); },
   };
 }

@@ -1,5 +1,6 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
-import {metroCamera} from '../web/scene/metro-camera.js'
+import {metroSight} from '../web/scene/metro-world.js'
+import type {ClearGround} from '../web/scene/clearance.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroFleet} from '../web/scene/metro-fleet.js'
 import {saloonFor} from '../web/vehicles/m300/saloon.js'
@@ -83,10 +84,11 @@ test('the route and speed stay in view at the physical seat in portrait and land
     assert.ok(panel instanceof Mesh)
     panel.updateWorldMatrix(true,false)
     const vertices=panel.geometry.getAttribute('position')
-    const camera=new PerspectiveCamera(),eyes=metroCamera(j,camera,{fov:54})
+    const camera=new PerspectiveCamera(),eyes=metroSight(j,camera,{} as ClearGround,{fov:54})
     eyes.reset()
     for(const aspect of [393/852,3/4,16/9]){
-      eyes.frame(aspect,own,1/60,false)
+      Object.assign(globalThis,{innerWidth:900*aspect,innerHeight:900})
+      eyes.frame(own,1/60,false)
       camera.updateMatrixWorld()
       const seat=own.model.cab()
       assert.ok(camera.position.distanceTo(new Vector3(seat.x,seat.y,seat.z))<.001)

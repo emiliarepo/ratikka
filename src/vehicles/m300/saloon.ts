@@ -72,7 +72,7 @@ function saloon(stock:MetroStock){
     return crossing(p,path,driving?seat.eye:nativeWalkEyeHeight)
   }
 
-  return {...aisle,valid,connectedToCab,atDrivingEnd,besideDoor,nearestDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
+  return {...aisle,walkEye:nativeWalkEyeHeight,valid,connectedToCab,atDrivingEnd,besideDoor,nearestDoor,leadingDoor,enterSaloon,leaveControls,reachControls,stepIntoTrain,stepOutside}
 }
 const saloons={M100:saloon('M100'),M200:saloon('M200'),M300:saloon('M300')}
 export function saloonFor(stock:MetroStock='M300'){return saloons[stock]}
