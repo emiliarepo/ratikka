@@ -17,6 +17,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy`, `--ring` and `--coast`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
+| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` in Chromium | macOS, Metal |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
 
