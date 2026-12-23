@@ -1,5 +1,10 @@
 # RATIKKA changelog
 
+## 2.9.1 · 2026-12-23
+
+- A walk along the platforms at Malminkartano no longer stops at something you cannot see.
+- The front page has a new two-minute trailer, with 14 Metro stations, a dive from the railway square into the Metro, and Helsinki in all four seasons.
+
 ## 2.9.0 · 2026-12-23
 
 - The big map is alive: trams, Metro trains and commuter trains keep moving on it while your trip is paused. Ride one, and you board it right where you see it.
