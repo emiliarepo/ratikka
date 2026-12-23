@@ -1008,18 +1008,24 @@ async function boot(){
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,trace)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
+  trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
+  trace.step('cover off')
   reveal()
   // Loading leaves as much behind as it keeps.
-  if(coarse)askToCollect()
+  if(coarse){
+    trace.step('collecting')
+    askToCollect()
+  }
+  trace.step('counting')
   player.note('menu')
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
