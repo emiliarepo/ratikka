@@ -10,6 +10,7 @@ import type {Sky} from '../../render/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
+import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
 import {fitEdges,plainSides,trackBands} from './platform-edge.js'
 import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
@@ -398,7 +399,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     throw Error('Station fixture outside platform')
   }
   yield
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
+  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):
+    i.canopy.name==='Hiekkaharju'?hiekkaharju(i.canopy,station,root,level):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
   const panes=new Batch()
   const wooden:WoodRoof[]=[]
   for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
@@ -411,6 +413,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
   const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
+  for(const island of data.islands)if(atHiekkaharju(island)){
+    trackBands(island,station,hiekkaBands)
+    brickLines(island.points,station,(x,z,y)=>eastern.surface(x,z,y)?.blocked?undefined:islands.map(sample=>sample(x,z,y)).find(Boolean)?.y)
+  }
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))
   yield
   const western=haaga(platformIds,station,root)

@@ -3,6 +3,7 @@ import type {Group} from 'three'
 import {xyz,lerp3,type Point,type Batch,type LinePose} from '../../render/mesh.js'
 import {accessDeck} from './access.js'
 import type {Canopy} from './canopy.js'
+import {brick} from './hiekkaharju.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing} from './station-batch.js'
@@ -38,7 +39,7 @@ export function islandOpenings(ids:string[]){
   if(ids.some(id=>['w395613886','w91325243','w462157300','w479885611','w479885609'].includes(id)))
     return {pose:tik,holes:wells,colour:0xb4afa4}
   if(ids.includes('w462493915')||ids.includes('w30744222'))
-    return {pose:sand,holes:openings,colour:0xb58d7c}
+    return {pose:sand,holes:openings,colour:brick}
 }
 
 /** Whether a point lies on another platform at the same height. */
@@ -108,28 +109,27 @@ export function islandPaving(m:Batch,triangle:Point[],{pose:shared,holes,colour}
 function trim({axis:[a,b],name,width}:Canopy,m:Batch,root:Group){
   const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
   const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-  const tapanila=name==='Tapanila',colour=tapanila?blue:white
   const bays=Math.round((len-6)/8.5)
   for(let i=0;i<=bays;i++){
     const s=3+(len-6)*i/bays
-    m.axis(p,0,1.56,s,.44,3.54,.23,colour)
+    m.axis(p,0,1.56,s,.44,3.54,.23,blue)
     m.axis(p,0,.26,s,.46,.48,.25,0x939698)
     for(const side of [-1,1]){
-      m.axis(p,side*width*.25,3.29,s,width*.5,.17,.22,colour)
-      if(tapanila)for(let j=0;j<6;j++){
+      m.axis(p,side*width*.25,3.29,s,width*.5,.17,.22,blue)
+      for(let j=0;j<6;j++){
         const arch=(k:number)=>xyz(p,side*(.21+1.6*(1-Math.cos(k*Math.PI/12))),1.82+1.46*Math.sin(k*Math.PI/12),s)
         m.beam(arch(j),arch(j+1),.23,.14,blue)
       }
       if(i===1||i===bays-1){
         const track=(side*p.tz>0)?'3':'4'
-        platformBoard(root,m,p,side*1.94,2.77,s,track,name,tapanila?'Mosabacka':'Sandkulla')
+        platformBoard(root,m,p,side*1.94,2.77,s,track,name,'Mosabacka')
         for(const offset of [-.9,.9])m.axis(p,side*1.94+offset,3.21,s,.05,.35,.05,steel)
       }
     }
   }
   for(const side of [-1,1]){
-    m.axis(p,side*width/2,3.56,len/2,.14,.33,len,colour)
-    m.axis(p,side*1.3,3.4,len/2,.12,.1,len,colour)
+    m.axis(p,side*width/2,3.56,len/2,.14,.33,len,blue)
+    m.axis(p,side*1.3,3.4,len/2,.12,.1,len,blue)
   }
 }
 
@@ -152,7 +152,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
   const paths:ReturnType<typeof accessDeck>[]=[]
   const cuts:Cut[]=[]
   const relevant=canopies.filter(mainCanopy)
-  for(const canopy of relevant)trim(canopy,m,root)
+  for(const canopy of relevant)if(canopy.name==='Tapanila')trim(canopy,m,root)
   const hasPark=canopies.some(c=>c.id==='w58530742')
   const hasSand=relevant.some(c=>c.name==='Hiekkaharju')
   function path(p:LinePose,id:string,width:number,steps:number,...points:Point[]){
