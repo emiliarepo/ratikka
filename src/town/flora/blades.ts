@@ -5,7 +5,6 @@ import {Fn,attribute,cameraPosition,cos,distance,dot,float,fract,max,mix,normalL
 import {localSurface,type Tile} from '../ground/spatial.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {number,steady} from '../../render/gpu/nodes.js'
-import {openings} from '../../render/gpu/openings.js'
 import {rockAt} from '../ground/rock/field.js'
 import type {Season} from './atlas.js'
 
@@ -15,6 +14,8 @@ const TUFT=6,REACH=46,DENSITY=120
 const PAVED=.5
 /** The floor that people walk on at a place, on the level nearest to a height. */
 export type Walked=(x:number,z:number,y:number)=>{y:number,id?:number|string}|null
+/** Whether a station has taken the ground of a tile away at a place. */
+export type Removed=(tile:Tile)=>(x:number,y:number,z:number)=>boolean
 interface Track {points:readonly (readonly number[])[]}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
 interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
@@ -76,7 +77,7 @@ function bladePosition({grains,rcTint,t,wind,autumn,rain}:Shared,pixel:F){
 }
 
 /** Places the tufts of one cell. Tracks nearby come as pairs of points. */
-export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked){
+export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Walked,removed:ReturnType<Removed>=()=>false){
   const x=i*CELL,z=k*CELL,total=CELL*CELL*DENSITY,root=new Float32Array(total*4),kind=new Float32Array(total*2)
   const side=CELL/PAVED+3,known=new Uint8Array(side*side)
   /** Whether something is laid over the ground at one point of the grid, which begins one step outside the cell. */
@@ -111,7 +112,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
       if(off<1.7)tall=Math.min(tall,.075)
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
-    if(rail||paved(px,pz))continue
+    if(rail||paved(px,pz)||removed(px,at.y,pz))continue
     root.set([px,at.y,pz,pick],n*4)
     kind[n*2]=tall;kind[n*2+1]=at.id
     low=Math.min(low,at.y);high=Math.max(high,at.y)
@@ -124,7 +125,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
 // ground, but not where a platform or other paving is drawn over it. Cells are
 // filled a few at a time as the eye moves and take their colour from the same
 // swatches and noise as the turf below them.
-export function createBlades(shared:Shared,routes:Record<string,unknown>,opening:(x:number,z:number)=>string,walked:Walked){
+export function createBlades(shared:Shared,routes:Record<string,unknown>,removed:Removed,walked:Walked){
   const group=new T.Group()
   group.name='grass blades'
   const cells=new Map<string,Cell>()
@@ -135,28 +136,18 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,opening
     for(let j=0;j<7;j++)shape.set([outline[2*j],outline[2*j+1],i],i*21+j*3)
     index.push(...[0,1,2,2,1,3,2,3,4,4,3,5,4,5,6].map(v=>v+i*7))
   }
-  const materials=new Map<string,LitMaterial>()
-  const pixel=number(.001),position=bladePosition(shared,pixel),mask=openings()
-  // Thin leaves glow when the sun is behind them.
-  const glow=({directDiffuse}:Light)=>{
+  const pixel=number(.001),material=new LitMaterial(({directDiffuse}:Light)=>{
+    // Thin leaves glow when the sun is behind them.
     const behind=max(0,dot(normalize(positionWorld.sub(cameraPosition)),shared.sunDir)).toVar()
     directDiffuse.mulAssign(vec3(1.1,1.25,.45).mul(tip).mul(behind.mul(behind)).mul(1.5).add(1))
-  }
+  })
+  material.side=T.DoubleSide
+  material.positionNode=bladePosition(shared,pixel)
+  // Both faces of a leaf see the same light.
+  material.normalNode=normalViewGeometry
+  material.colorNode=colour
+  steady(material)
   let rails:Map<string,number[]>|undefined
-
-  function material(cut:string){
-    let mat=materials.get(cut)
-    if(mat)return mat
-    mat=new LitMaterial(glow)
-    mat.side=T.DoubleSide
-    mat.positionNode=position
-    // Both faces of a leaf see the same light.
-    mat.normalNode=normalViewGeometry
-    mat.colorNode=colour
-    mat.maskNode=mask(cut)
-    materials.set(cut,mat)
-    return steady(mat)
-  }
 
   // Track centres in coarse buckets. Mown turf stays below the railheads.
   function tracks(){
@@ -180,7 +171,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,opening
     rails??=tracks()
     const near:number[]=[]
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
-    const {n,root,kind,low,high}=sow(tile,i,k,near,walked)
+    const {n,root,kind,low,high}=sow(tile,i,k,near,walked,removed(tile))
     if(!n)return cell
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.BufferAttribute(shape,3))
@@ -191,7 +182,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,opening
     g.setAttribute('kind',new T.InstancedBufferAttribute(kind.slice(0,n*2),2))
     g.instanceCount=n
     g.boundingSphere=new T.Sphere(new T.Vector3(cell.x,(low+high)/2,cell.z),CELL*.75+(high-low)/2)
-    const mesh=new T.Mesh(g,material(opening(tile.x,tile.z)))
+    const mesh=new T.Mesh(g,material)
     mesh.receiveShadow=true
     mesh.matrixAutoUpdate=false
     cell.mesh=mesh
@@ -242,7 +233,7 @@ export function createBlades(shared:Shared,routes:Record<string,unknown>,opening
   }
   function dispose(){
     clear()
-    for(const mat of materials.values())mat.dispose()
+    material.dispose()
   }
   return {group,update,dispose}
 }

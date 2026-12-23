@@ -14,6 +14,11 @@ import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {ramps} from '../web/stations/rail/ramps.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
+import {itisBallastHidesTerrain,itisBallastTerrainFragment} from '../web/stations/metro/itakeskus/ballast-view.js'
+import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {CELL as SNOW,layBanks,railMap} from '../web/life/winter/banks.js'
+import {calm} from './calm-sky.mjs'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -44,6 +49,33 @@ function world(){
   }
   return {paths,rata,ground,tileAt,cuts}
 }
+
+test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn beside it stays',()=>{
+  // The station takes the ground away only near the eye. A lawn at the height of the rails covers the whole tile.
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const kit=terrainKit({bounds:[x,z,x+192,z+192]},{step:8,h:'',ground:''},calm(),undefined,'',itisBallastTerrainFragment)
+  const removed=kit.removed(tile),walked=()=>null,inBed=(at:[number,number,number])=>itisBallastHidesTerrain(at)
+  let bare=0,lawn=0
+  for(let i=x/CELL;i<(x+192)/CELL;i+=3)for(let k=z/CELL;k<(z+192)/CELL;k+=2){
+    const before=sow(tile,i,k,[],walked),after=sow(tile,i,k,[],walked,removed)
+    const roots=({n,root}:typeof before)=>Array.from({length:n},(_,j):[number,number,number]=>[root[4*j],root[4*j+1],root[4*j+2]])
+    const left=roots(before).filter(at=>!inBed(at))
+    bare+=before.n-left.length
+    lawn+=left.length
+    // A blade within a millimetre of the edge may go either way.
+    assert(Math.abs(after.n-left.length)<4,`${after.n} tufts and not ${left.length}`)
+    assert(roots(after).filter(inBed).length<4)
+  }
+  assert(bare>5000&&lawn>5000,`${bare} tufts in the bed, ${lawn} beside it`)
+  // A track runs out of the station, and the snow beside it begins where the roof ends.
+  const rails=railMap({a:{points:Array.from({length:120},(_,j)=>itisWorld([-150+j,0,12])).map(([u,,v])=>[u,5.2,v])}})
+  const heaps=(gone?:typeof removed)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(tile,x/SNOW+i,z/SNOW+k,rails,undefined,gone))).flat(2)
+  const [plain,open]=[heaps(),heaps(removed)]
+  assert(plain.some(h=>inBed([h.x,h.y,h.z])))
+  assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
+})
 
 /** Height of a platform over a place. */
 function over({x0,x1,z0,z1,tops}:Platform,x:number,z:number){

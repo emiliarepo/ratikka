@@ -6,6 +6,7 @@ import {LitMaterial} from '../../render/gpu/lit.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {localSurface,type Tile} from '../../town/ground/spatial.js'
+import type {Removed} from '../../town/flora/blades.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[];vehicle?:string}
@@ -50,7 +51,7 @@ export function railMap(routes:Record<string,unknown>){
  * Lay the banks a plough leaves in one cell. They follow the kerb and both
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  */
-export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised):Heap[]{
+export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed:ReturnType<Removed>=()=>false):Heap[]{
   const x0=i*CELL,z0=k*CELL,laid:Heap[]=[],near:number[]=[]
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
   const zebras=tile.props.filter(p=>p[0]==='zebra'&&Math.abs(Number(p[1])-x0-CELL/2)<CELL&&Math.abs(Number(p[3])-z0-CELL/2)<CELL)
@@ -74,7 +75,7 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     const at=localSurface(tile,x,z)
     // Where a wall meets the street there is no ground to push the snow onto.
     if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
-    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
+    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide)&&!removed(x,at.y,z))laid.push({x,y:at.y,z,yaw,wide,high})
   }
   // Half metres are exact, so two cells find the very same points.
   const edge=Math.ceil(REST)+.5
@@ -234,14 +235,14 @@ export function snowMaterial(shared:Uniforms,heaped:boolean){
 }
 
 /** Ploughed snow around the eye. A few cells are filled per frame, like the grass. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised){
+export function createBanks(shared:Uniforms,routes:Record<string,unknown>,removed:Removed,raised?:Raised){
   const group=new T.Group(),cells=new Map<string,Cell>()
   group.name='Lumivallit'
   const shapes=[ridge(5,nearby),ridge(2,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
   let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plain=-1
   function fill(i:number,k:number,tile:Tile):Cell{
     rails??=railMap(routes)
-    const steps=layBanks(tile,i,k,rails,raised).flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
+    const steps=layBanks(tile,i,k,rails,raised,removed(tile)).flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
     const cell:Cell={mesh:null,x:(i+.5)*CELL,z:(k+.5)*CELL,count:steps.length}
     if(!steps.length)return cell
     const from=new Float32Array(steps.length*4),to=new Float32Array(steps.length*4),form=new Float32Array(steps.length*4)

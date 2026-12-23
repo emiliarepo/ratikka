@@ -234,6 +234,146 @@ function* lists(statements:readonly Statement[]):Generator<Extract<Statement,{ki
   }
 }
 
+type Value=number|readonly number[]
+type Frame=Map<string,Value|((at:number)=>number)>
+type Step=(frame:Frame)=>boolean
+type Read={whole:boolean;of:(frame:Frame)=>Value}
+/** What the text may read on the processor. `texelFetch` finds the red of a picture here. */
+export type Place=Readonly<Record<string,Value|((x:number,y:number)=>number)>>
+const each=(f:(...of:number[])=>number)=>(...of:Value[]):Value=>{
+  const size=of.reduce<number>((n,v)=>typeof v==='number'?n:v.length,0)
+  if(!size)return f(...of as number[])
+  return Array.from({length:size},(_,i)=>f(...of.map(v=>typeof v==='number'?v:v[i])))
+}
+const list=(v:Value)=>typeof v==='number'?[v]:v
+const sum=(a:Value,b:Value)=>list(a).reduce((n,v,i)=>n+v*list(b)[i],0)
+const clampTo=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
+const maths:Readonly<Record<string,(...of:Value[])=>Value>>={
+  int:each(Math.trunc),uint:each(v=>v>>>0),bool:each(v=>+!!v),float:v=>v,
+  abs:each(Math.abs),clamp:each(clampTo),cos:each(Math.cos),floor:each(Math.floor),max:each(Math.max),min:each(Math.min),sin:each(Math.sin),sqrt:each(Math.sqrt),
+  mix:each((a,b,t)=>a+(b-a)*t),smoothstep:each((a,b,x)=>{const t=clampTo((x-a)/(b-a),0,1);return t*t*(3-2*t)}),
+  dot:sum,normalize:v=>{const l=Math.sqrt(sum(v,v));return each(x=>x/l)(v)},
+  cross:(a,b)=>{const [x,y,z]=list(a),[u,v,w]=list(b);return [y*w-z*v,z*u-x*w,x*v-y*u]},
+  // Edges are softened by the size of a pixel. A place has none.
+  dFdx:each(()=>0),dFdy:each(()=>0),
+}
+const sums:Readonly<Record<string,(a:number,b:number)=>number>>={
+  '|':(a,b)=>(a|b)>>>0,'^':(a,b)=>(a^b)>>>0,'&':(a,b)=>(a&b)>>>0,'==':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),'<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),
+  '<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),'<<':(a,b)=>(a<<b)>>>0,'>>':(a,b)=>a>>>b,'+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a%b,
+}
+
+/** Reads the same text without a graphics card: is this place in an opening? What stands on the ground
+ * asks this, so that grass, snow and bushes go where the ground goes. Openings that only show from
+ * below are shut here, because the eye is high above. */
+export function openingAt(text:string,known:Place={}):(x:number,y:number,z:number)=>boolean{
+  if(!text.trim())return ()=>false
+  const whole=new Set<string>()
+  function value(e:Expr):Read{
+    switch(e.kind){
+      case 'number':{const n=parseFloat(e.text);return {whole:/^\d+u?$/.test(e.text),of:()=>n}}
+      case 'name':{
+        const {name}=e
+        if(name==='true'||name==='false')return {whole:false,of:()=>+(name==='true')}
+        return {whole:whole.has(name),of:frame=>{
+          const v=frame.get(name)
+          if(v===undefined||typeof v==='function')throw Error(`An opening reads “${name}”, which this place does not know`)
+          return v
+        }}
+      }
+      case 'unary':{
+        const {of,whole}=value(e.of),turn=each(e.op==='-'?v=>-v:e.op==='!'?v=>+!v:v=>v)
+        return {whole,of:frame=>turn(of(frame))}
+      }
+      case 'binary':{
+        const a=value(e.a),b=value(e.b),both=a.whole&&b.whole
+        if(e.op==='&&')return {whole:false,of:frame=>a.of(frame)&&b.of(frame)}
+        if(e.op==='||')return {whole:false,of:frame=>a.of(frame)||b.of(frame)}
+        const one=both&&e.op==='/'?(a:number,b:number)=>Math.trunc(a/b):sums[e.op],many=each(one)
+        return {whole:both,of:frame=>{
+          const x=a.of(frame),y=b.of(frame)
+          return typeof x==='number'&&typeof y==='number'?one(x,y):many(x,y)
+        }}
+      }
+      case 'choice':{
+        const test=value(e.test),a=value(e.a),b=value(e.b)
+        return {whole:a.whole&&b.whole,of:frame=>test.of(frame)?a.of(frame):b.of(frame)}
+      }
+      case 'part':{
+        const {of,whole}=value(e.of),at=[...e.name].map(c=>Math.max('xyzw'.indexOf(c),'rgba'.indexOf(c)))
+        return {whole,of:at.length>1?frame=>{const v=list(of(frame));return at.map(i=>v[i])}:frame=>list(of(frame))[at[0]]}
+      }
+      case 'item':{
+        if(e.of.kind!=='name')throw Error('Only a table has entries')
+        const {name}=e.of,at=value(e.at)
+        return {whole:true,of:frame=>(frame.get(name) as (at:number)=>number)(at.of(frame) as number)}
+      }
+      case 'call':{
+        const {name}=e,args=e.args.map(value)
+        if(name==='texelFetch'){
+          const map=e.args[0]
+          if(map.kind!=='name')throw Error('Only a picture can be read')
+          return {whole:false,of:frame=>{
+            const read=known[map.name],[x,y]=list(args[1].of(frame))
+            if(typeof read!=='function')throw Error(`An opening reads “${map.name}”, which this place does not know`)
+            return [read(x,y)]
+          }}
+        }
+        const size=/^i?vec(\d)$/.exec(name)?.[1]
+        if(size)return {whole:name[0]==='i',of:frame=>{
+          const all=args.flatMap(a=>list(a.of(frame))),v=all.length===1?Array.from({length:+size},()=>all[0]):all
+          return name[0]==='i'?v.map(Math.trunc):v
+        }}
+        const f=maths[name]
+        return {whole:name==='int'||name==='uint'||name!=='float'&&args.every(a=>a.whole),
+          of:args.length===1?frame=>f(args[0].of(frame)):frame=>f(...args.map(a=>a.of(frame)))}
+      }
+    }
+  }
+  /** Each step tells whether it ended in the opening. */
+  function steps(statements:readonly Statement[]):Step{
+    const all=statements.map(step)
+    return frame=>{
+      for(const run of all)if(run(frame))return true
+      return false
+    }
+  }
+  // Names are looked up in one frame. A block gives back what it covered.
+  function step(s:Statement):Step{
+    switch(s.kind){
+      case 'block':{
+        const names=s.body.flatMap(b=>b.kind==='declare'||b.kind==='list'?[b.name]:[]),run=steps(s.body)
+        return names.length?frame=>{
+          const before=names.map(n=>frame.get(n))
+          if(run(frame))return true
+          names.forEach((n,i)=>{const v=before[i];if(v===undefined)frame.delete(n);else frame.set(n,v)})
+          return false
+        }:run
+      }
+      case 'declare':{
+        const {of}=value({kind:'call',name:s.type,args:[s.value]}),{name}=s
+        if(/^(int|uint|ivec2)$/.test(s.type))whole.add(name)
+        else whole.delete(name)
+        return frame=>{frame.set(name,of(frame));return false}
+      }
+      case 'list':return frame=>{frame.set(s.name,at=>s.values[at]);return false}
+      case 'assign':{
+        const {of}=value(s.value)
+        return frame=>{frame.set(s.name,of(frame));return false}
+      }
+      case 'discard':return ()=>true
+      case 'if':{
+        const test=value(s.test).of,then=step(s.then),other=s.other&&step(s.other)
+        return frame=>test(frame)?then(frame):!!other?.(frame)
+      }
+    }
+  }
+  const run=steps(parseOpenings(text)),place=Object.entries<Place[string]>({cameraPosition:[0,1e6,0],...known}).flatMap(([name,v])=>typeof v==='function'?[]:[[name,v] as const])
+  return (x,y,z)=>{
+    const at=[x,y,z]
+    return run(new Map<string,Value>([...place,['worldPos',at],['vSurface',at]]))
+  }
+}
+
 /** Reads openings for surfaces of one kind. The same text gives the same mask, so
  * materials that share it share a shader. No text gives no mask. */
 export function openings(known:Known={}){
