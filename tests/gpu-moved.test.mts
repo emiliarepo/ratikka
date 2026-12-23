@@ -507,8 +507,8 @@ const passing:Record<string,[(w:World)=>void,(w:World)=>void]>={
   'a light':[w=>{w.sun.castShadow=false},w=>{w.sun.castShadow=true}],
   'a geometry':[w=>{for(const i of [1,2])w.shapes[i].geometry=new T.SphereGeometry(1,8,6)},w=>{for(const i of [1,2])w.shapes[i].geometry=w.shapes[0].geometry}],
 }
-for(const record of [false,true])for(const [what,[come,go]] of Object.entries(passing))
-  test(what+', gone before its shader was built'+(record?', beside recorded draws':''),async()=>{
+for(const record of [false,true])for(const early of [false,true])for(const [what,[come,go]] of Object.entries(passing))
+  test(what+(early?', gone just after its shader was built':', gone before its shader was built')+(record?', beside recorded draws':''),async()=>{
     const both=[await world(false,record),await world(true,record)]
     for(let i=0;i<14;i++)for(const w of both){step(w);w.draw()}
     let done=()=>{}
@@ -519,6 +519,12 @@ for(const record of [false,true])for(const [what,[come,go]] of Object.entries(pa
       come(w)
       step(w)
       w.draw()
+    }
+    if(early){
+      done()
+      await new Promise(resolve=>setTimeout(resolve,5))
+    }
+    for(const w of both){
       go(w)
       for(let i=0;i<3;i++){step(w);w.draw()}
     }
