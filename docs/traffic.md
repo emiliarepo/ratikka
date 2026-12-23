@@ -53,6 +53,8 @@ nice -n 15 node qa/flow_sweep.mjs --network --shard=1/16 --resume=baseline
 
 The sweep replays real departures and reports the duty, the blocker and who waits for whom. `--case=5-0,0,11:13,0,4,board` starts on foot, which changes the first few seconds of traffic. Repeat a 15 Hz failure at 60 Hz. A cycle is reported when the same actors wait for each other for 45 seconds. `node qa/road-ride.mjs` rides single journeys.
 
+`python3 qa/verify_train_protocol.py --faults` does the same for the switches of the railway.
+
 The protocol check models reservations only. It does not cover crossing leases, exits or bounded dwell with live traffic.
 
 [`audit_berths.py`](../compiler/sources/traffic/audit_berths.py) measures offline where a vehicle's tail clears a junction. It does not show that stopping there is legal. The receiving lanes at Katajanokka (nodes 25413454 and 30556088) and Laajalahti still need a runtime fix, because public layers do not show stop lines or keep-clear areas:

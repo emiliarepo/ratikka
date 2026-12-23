@@ -92,6 +92,9 @@ def safety(city):
     return stats
 
 
+WEBP = 16383  # Longest side of a picture in this format
+
+
 def horizon(space,buildings,crowns):
     # 8 m horizon surface. Workers replace these patches with 1 m DEM cells.
     step = 8
@@ -103,13 +106,14 @@ def horizon(space,buildings,crowns):
                                 ground=encode(mats),skyline=sky,crowns=crowns))
     # Offline geographic inspection and map base. No external tile provider.
     colors=np.array([list(bytes.fromhex(c)) for c in PALETTE],dtype='float32')
-    colors=colors*.54 + np.array([102,100,94])
-    ground=space.ground[::2,::2]
+    colors=(colors*.54 + np.array([102,100,94])).clip(0,255).astype('uint8')
+    # Two metres, or the finest step whose picture WebP can hold.
+    step=max(2,-(-max(space.ground.shape)//WEBP))
+    ground=space.ground[::step,::step]
     rgb=colors[np.where(ground==WATER,0,ground)]
-    rgb[space.blocks[::2,::2]]=[177,171,162]
-    rgb[space.city.land.water[::2,::2]]=[128,181,203]
-    thumb = Image.fromarray(rgb.clip(0,255).astype('uint8'))
-    thumb.save(OUT/'map.webp',quality=84)
+    rgb[space.blocks[::step,::step]]=[177,171,162]
+    rgb[space.city.land.water[::step,::step]]=[128,181,203]
+    Image.fromarray(rgb).save(OUT/'map.webp',quality=84)
 
 
 PAVED_PLANT_EXCLUDED = (ROAD, TRAM, CYCLE)
@@ -318,15 +322,19 @@ def build(limit=None,workers=3):
     info('Service',service)
     from .landcover import complete
     complete(city,workers)
+    info('Land cover')
     from .path_gaps import complete as complete_paths
     complete_paths(city,workers)
+    info('Path gaps')
     if JOKERI:
         from .outer_streets import enrich
         enrich(city,workers=workers)
+        info('Outer streets')
     from .geo import Layer
     from .paving import bands
     city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
     city.counts.update(found)
+    info('Narrow paving',found)
     spaces=Space(city,workers)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)

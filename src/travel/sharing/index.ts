@@ -5,7 +5,7 @@ import {checkMeets,type Meet} from '../trains.js'
 export type Knot = [number,number]
 export interface Span {owner:string, other:string, knots:Knot[]}
 export type Conflict = [string,string,number,number]
-export interface Sharing {version:1, spans:Span[], crossings?:Conflict[],meets?:Meet[]}
+export interface Sharing {version:1, spans:Span[], crossings?:Conflict[],meets?:Meet[],opposed?:Meet[]}
 export type RailSharing = ReturnType<typeof createSharing>
 
 function key(value: unknown): value is string {
@@ -27,6 +27,7 @@ export function checkSharing(data: unknown): asserts data is Sharing {
     }
   }
   if(data.meets!==undefined)checkMeets(data.meets)
+  if(data.opposed!==undefined)checkMeets(data.opposed)
   if(data.crossings===undefined)return
   if(!list(data.crossings))throw Error('Invalid rail crossings')
   for(const row of data.crossings){

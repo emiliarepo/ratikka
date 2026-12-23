@@ -1,36 +1,26 @@
-// Compile the calls shared by Pages, the map and live service lookup.
+// Compile the calls shared by the trip page, the map and live service lookup.
 import {createMap,type MapSelection} from '../../src/ui/map/index.js'
 import {networkFrom,type MapMeta} from '../../src/ui/map/data.js'
-import {Finder,type FinderPages} from '../../src/ui/finder/index.js'
-import {landing,rideOptions,search,vehicles} from '../../src/ui/finder/model.js'
-import {connections,lineBar} from '../../src/ui/lines/index.js'
-import {reverse} from '../../src/ui/lines/model.js'
+import {catalogue,landing,rideOptions,search,vehicles,type CatalogueStage} from '../../src/ui/trip/catalogue.js'
+import {lineRows,reverse} from '../../src/ui/trip/lines.js'
+import type {Session} from '../../src/travel/session.js'
 
-export function mapPage(pages:FinderPages,meta:MapMeta,container:HTMLElement,network:unknown){
-  const finder=new Finder(pages),g=pages.g
-  const pick=(point:MapSelection)=>finder.tap(point)
-  const map=createMap(container,{routes:g.routes,offered:()=>finder.directions,meta,network:networkFrom(network),
-    onStop:pick,onPick:pick,onTram:entry=>finder.tap({entry})})
-  const cars=vehicles(finder.directions,g)
+export function mapPage(stage:CatalogueStage,g:Session,meta:MapMeta,container:HTMLElement,network:unknown){
+  const directions=catalogue(stage),cars=vehicles(directions,g)
+  const pick=(point:MapSelection)=>map.show({frame:'keep',selection:point})
+  const map=createMap(container,{routes:g.routes,offered:()=>lineRows(directions),meta,network:networkFrom(network),
+    onStop:pick,onPick:pick,onTram:entry=>map.focus(entry.s,0)})
   map.update({key:g.key,player:g.pose,live:true,clock:g.clock,traffic:cars.map(c=>c.entry)})
   map.update({key:g.key,player:null,live:false,traffic:g.table.at(g.clock)})
   map.show({frame:'local',point:g.pose,key:g.key})
-  for(const row of search([...finder.stops,...cars],'12',finder.filter?.key,g.pose)){
-    map.mark(row)
-    lineBar(container,finder.directions,row.dir,d=>map.line(d?.line??'all',d?.key))
-    const other=reverse(finder.directions,row.dir)
-    if(other)finder.bar(other)
+  for(const row of search([...directions.flatMap(d=>d.stops),...cars],'12',reverse(directions,directions[0])?.key,g.pose)){
     if(row.entry){
       const options=rideOptions(g,row)
       if(options)g.start(options)
     }else{
-      connections(finder.directions,row,d=>finder.bar(d))
       map.show({frame:'keep',selection:{key:row.dir.key,index:row.index,x:row.x,z:row.z}})
       void landing(row,g)
     }
   }
-  finder.previous={...g.pose,key:g.key,name:'Previous location'}
-  void finder.pick(finder.previous)
-  map.mark(null)
   map.destroy()
 }

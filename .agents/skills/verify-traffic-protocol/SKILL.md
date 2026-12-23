@@ -1,9 +1,11 @@
 ---
 name: verify-traffic-protocol
-description: Check bounded road progress when changing RATIKKA traffic admission, exit reservations, tram draining, or mixed car and bicycle re-entry.
+description: Check bounded road progress when changing RATIKKA traffic admission, exit reservations, tram draining, mixed car and bicycle re-entry, or anything that decides who may enter a junction or owns a road. Also check that trains never stand still for good or meet when changing separation.ts, trains.ts, or the switches and platforms that the compiler lists.
 ---
 
 # Verify traffic progress
+
+This page has two checks: the road below, and [trains](#trains) at the end.
 
 Run from the root with Node 20+ and Python 3.11+ with pytest. Use `npm ci` on a fresh checkout. Rebuild before every comparison because the Python probes run the emitted controller in Node.
 
@@ -11,8 +13,11 @@ Run from the root with Node 20+ and Python 3.11+ with pytest. Use `npm ci` on a 
 npm run build &&
 .venv/bin/python qa/verify_traffic_protocol.py &&
 .venv/bin/python -m pytest -q tests/test_verify_traffic_protocol.py &&
-node --test tests/traffic-rejoin.test.mjs tests/queue-exit.test.mjs tests/receiving.test.mjs tests/road-clearance.test.mjs
+node --test tests/traffic-rejoin.test.mjs tests/queue-exit.test.mjs tests/receiving.test.mjs tests/road-clearance.test.mjs tests/*-protocol.test.mjs &&
+.venv/bin/python qa/mutate_traffic.py
 ```
+
+Each `tests/*-protocol.test.mts` takes one rule through every order of moves, or every scene of a grid, on the compiled code. Its first lines say what it covers. `qa/mutate_traffic.py` breaks copies of the build as listed in `qa/mutations/` and prints the test that noticed. Every fault must be caught.
 
 Check for skipped fixtures. The Leppävaara replay needs `RATIKKA_PERKKAA_FIXTURE` matching the hashes in `tests/receiving.test.mts`.
 
@@ -30,8 +35,47 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 
 ## Investigate a failure
 
-Compare against controller sync commit `c714e4591122062f33f92d9ea44081ad24831766` with `git log -p c714e459..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
+Compare against controller sync commit `fbe07f73528e9f1b321341fcd17e96a03254f6c1` with `git log -p fbe07f73..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
 
 With a prepared city, run the Monday outbound replay from [the Line 9 review](../../../docs/line-9-review.md). Inspect `stalledLoop` separately from arrival. A local fixture pass cannot establish route readiness.
 
-After a controller change, repeat the checks on a scratch build with traversal restricted to exit edges, then with the claimed-tram exemption removed. Each relevant probe must fail. Disable mixed re-entry checks to exercise the rider regression. In separate builds, remove the opposed turn reservation, ignore `turn.onRail`, add two metres to the reservation or let `exit` reduce `independentLimit`. Each must fail the shared turn probe. Discard the mutations and rerun. Advance the sync commit only after confirming the model matches the new code. Use `/maintain-formal-verification-skill` after intervening changes.
+After a controller change, rerun the faults. A fault that is found no times has to follow the new code. Give each new rule a model on the compiled code, and at least one fault that its test must catch. Advance the sync commit only after confirming the model matches the new code. Use `/maintain-formal-verification-skill` after intervening changes.
+
+## Trains
+
+**Promise.** No two trains are in the same place, and no train waits for ever. If it breaks, players see trains stand at Helsinki for the rest of the day, or run through each other.
+
+Use it when you change `berthDistance`, `crossingDistance`, `clearOfSwitches`, `yardsOf`, `yardStart`, `throat`, `sameEnd`, `sharedDistance` or `occupied` in `src/travel/separation.ts`, `Separation.update`, `inPlace` in `src/travel/trains.ts`, or what the compiler puts into `sharing.meets`, `sharing.opposed` and `sharing.spans`. It needs Java 11+, and downloads TLC 1.7.4 to `.local/tools` once.
+
+```sh
+npm run build &&
+python3 qa/verify_train_protocol.py --faults &&
+node --test tests/train-yards.test.mjs tests/train-berths.test.mjs
+```
+
+This takes about two minutes. The same checks with fewer trains run in `tests/test_verify_train_protocol.py`.
+
+### What it does
+
+1. `qa/train-yard.mts` lays out a terminus as routes of the game: three platforms, a line that ends on each of them, a second line that also ends on track 1 and crosses the others on its way, and a way out from each. A separate stretch of track is used in both directions. It asks the compiled `separation.js`, for every pair of places, whether one train keeps the other from its next place.
+2. `qa/models/TrainYard.tla` states the same rules in words of its own. TLC first compares the two. `differs` lists each pair where they disagree.
+3. TLC then tries every order of moves of up to four trains. Trains come in, turn around and leave, or start late at a platform. A move is one train going from one place where it can stop to the next. `Apart` is the promise that no two are in the same place, and a state without a next move is a standstill. With three trains that come back again and again, `NobodyWaits` says that each one gets through, if their lines don't cross on the way in.
+4. `tests/train-yards.test.mts` plays timed scenes of two to four trains through the whole `Separation`, where trains brake and arrive at the same moment. The model has no speeds, so only this test covers `committed` and ties.
+5. `qa/models/train-faults.json` takes out one rule at a time from the compiled file. Each fault must show in the comparison, the model or a scene, by its name.
+
+### Read the result
+
+- `differs`: you changed a rule. Read the listed places, decide whether the code or the model is right, and change the model from the code, not from the result. Then break the new rule on purpose and add it to the faults.
+- `standstill` or `same place`: the lines below it are the shortest way there, one move of one train in each line. Play the same trains in `tests/train-yards.test.mts`. If they get through there, the model is wrong.
+- `waits for ever`: the lines end in a circle that can repeat. Check that trains really come back that often.
+- `Cannot put in the fault`: the compiled text changed. Update `old` in `train-faults.json`.
+
+### Bounds
+
+- Up to four trains at one terminus, or four on one two-way stretch, and three for `NobodyWaits`. Larger numbers and other layouts are not proven. `NobodyWaits` assumes that a train which can go again and again goes at some time, and that late starts are few, because each one runs once a day.
+- **Known limit.** A train that crosses the others on the way in can wait as long as two of them keep the switches busy without a gap. The check shows that path and expects it. Every train runs once a day and none can stand still for good, so the wait ends, but the model gives no time for it. Replays of late days measure it.
+- Every train is an Sm5 at a real time (`live`). Trains on their stored times keep apart by the timetable, and `node qa/trains.mjs CITY` checks those.
+- Two trains in the same direction cross each other's way only on the way in. Those that leave keep apart where their tracks join.
+- Moves in the model are single steps. Trains that decide in the same moment are only covered by the timed scenes.
+
+Last confirmed to describe the code at commit `051e1abd03db`. See later changes with `git log -p 051e1abd03db..HEAD -- src/travel/separation.ts src/travel/trains.ts`. Move the commit forward only after the comparison, the model and the scenes pass and you have read those changes. After changes that skipped this check, use `/maintain-formal-verification-skill`.
