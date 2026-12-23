@@ -281,7 +281,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     path(parkNorth,'w25682064',2.14,36,[.12,18.98,0],[.12,13.17,19.5])
     path(parkNorth,'north turn',2.4,0,[.12,13.17,19.5],[-2.35,13.17,19.5])
     path(parkNorth,'w87706977',2.25,0,[-2.35,13.17,19.5],[-2.35,13.17,1.2])
-    path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.6,-3.2])
+    path(parkNorth,'w45110469',4,0,[-30,14.1,6],[-2.35,13.17,1.2],[21,13.98,-3.2])
     cuts.push(cutAround(parkNorth,-1.15,10,4.96,21.5))
     stairWalls(parkNorth,.12,0,19.5,18.98,13.17,2.18)
     pavilion(parkNorth,.12,0,19.5,18.98,2.6)
