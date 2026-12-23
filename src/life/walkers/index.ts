@@ -17,6 +17,8 @@ interface Loop {xy:Float64Array;flags:Uint8Array;length:number;d:Float64Array;ac
 interface Frame {
   clock:number;focus:Point;trams?:readonly Tram[];cars?:readonly Car[]
   aside?:(p:Planar,y:number,dx:number,dz:number)=>Planar;walker?:Point|null;limit?:number;forward?:Planar|null;walking?:boolean
+  /** Places in front of shop windows nearby. */
+  windows?:readonly Spot[]
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
@@ -26,6 +28,7 @@ import {farSections,vehiclesOf} from '../../vehicles/long-distance/spec.js'
 import {valmetSections} from '../../vehicles/valmet/spec.js'
 import {x34Sections} from '../../vehicles/x34/spec.js'
 import {aidOf,paceOf,type Aid} from '../people/aid.js'
+import {taken,type Spot} from './windows.js'
 import {createExchange,x54,valmet,x34,type Rolling} from './exchange.js'
 import {bodySections} from '../../travel/duties.js'
 import {mod} from '../../core/route.js'
@@ -159,11 +162,13 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
   let nearby:typeof index.nearby|undefined=index.nearby
   const exchange=createExchange(routes,paths.platforms,ground,rand)
   let previous=NaN,hadWalker=false,frame=0,last=new Map<number,Visible>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside}:Frame){
+  // Whoever is in view stays. Nobody comes or goes while somebody can see it.
+  const lookers=new Map<number,boolean>()
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[]}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
-    if(reset){frame++;last.clear();exchange.reset()}
+    if(reset){frame++;last.clear();lookers.clear();exchange.reset()}
     frame++;previous=clock
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
@@ -204,15 +209,17 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Fleet only animates leaves on the player and close walk-mode cars.
       if(t.player||walking===undefined||walking&&distance<100**2)exchange.vehicle(uid,t,parts,layout,dt,submit)
     }
+    function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
+    function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
     function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
       const d=dist(focus,p)
-      if(d>126**2||d<(riding?.24:.72))return
+      if(d<(riding?.24:.72))return
       // An avatar can run right through a crowd. Suppress spawning inside
       // the player, but never blink an existing person out on contact.
       if(walker&&dist(walker,p)<.77**2&&Math.abs(walker.y-p.y)<2&&(!last.has(id)||!hadWalker))return
-      const along=forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0
-      if(along<-.16*Math.sqrt(d)-8)return
+      if(!inView(p,d))return
+      const along=onward(p)
       const priority=forward&&along>.65*Math.sqrt(d)?.47:1
       people.push({id,x:p.x,y:p.y,z:p.z,yaw,speed,d,pose:aid==='chair'?'sit':Math.abs(speed)>.04?'walk':'stand',aid,hold:rolling?.hold,climb:rolling?.climb,
         aboard:riding,hand,grip,sill,rank:d*priority*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)})
@@ -271,6 +278,14 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
         if(!front.blocked&&Math.abs(rise)<.3)climb=Math.atan(rise)
       }
       submit(id,groundPoint,yaw,halt?0:Math.abs(speed),false,0,0,undefined,a.aid==='pram'||a.aid==='chair'?{aid:a.aid,climb}:undefined)
+    }
+    for(const spot of windows){
+      const {id,yaw,look}=spot
+      if(!inView(spot,dist(focus,spot))){lookers.delete(id);continue}
+      if(!lookers.has(id))lookers.set(id,taken(spot,clock))
+      const count=people.length
+      if(lookers.get(id))submit(id,spot,yaw,0)
+      if(people.length>count)people[count].look=look
     }
     people.sort((a,b)=>a.rank-b.rank||a.id-b.id)
     const visible:Visible[]=[],next=new Map<number,Visible>()
