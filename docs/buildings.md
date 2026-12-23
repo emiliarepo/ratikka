@@ -32,7 +32,7 @@ Cuts that fall between centimetres go into the optional `cuts` field, which only
 
 ## Walls that meet the ground
 
-Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps passages, stations and houses over water open.
+Municipal shells have a flat base, so a downhill wall can hang in the air. [`perustus.py`](../compiler/perustus.py) adds foundation panels to 8 cm below the lowest contact, and leaves everything else alone. Later passes can still lower the ground, so [`house_feet.py`](../scripts/house_feet.py) runs last on the finished stage. It extends every wall that hangs more than 5 cm, and keeps passages, stations and houses over water open. A path that meets a wall keeps 2.5 m of it open and the rest reaches the ground. Only edges at most as steep as a ramp count, so the diagonal of a wall never gets a second wall below it.
 
 A wall qualifies when the floor is one closed loop, matches surveyed walls edge for edge and follows the register boundary within 35 cm. [`slab_rim.py`](../compiler/slab_rim.py) covers some irregular floors, and exterior paths that end at a recess have their own rule. The pass leaves these for a person to look at:
 
