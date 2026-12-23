@@ -54,12 +54,13 @@ type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:numbe
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
 // from the door a waiting person still answers it, in metres.
-const doorRoom=.35,landing={x:2.35,z:1.67},reach=2.9
+const doorRoom=.35,reach=2.9
+export const landing={x:2.35,z:1.67}
 // Performers step aside for whoever comes closer than this. Nobody may wait there.
 const stage=1.15
 // Neighbours stand at different depths, from the edge line to the back.
 const rows=[.1,.85,.4,1,.6]
-const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
+const gap=(p:Foot,q:Foot)=>Math.sqrt((p.x-q.x)**2+(p.z-q.z)**2)
 const face=(a:Foot,b:Foot)=>Math.atan2(a.x-b.x,a.z-b.z)
 const person=(id:number,yaw:number):Person=>({id,yaw,speed:0,hand:0,grip:0})
 /** The first of many ids that belongs to somebody with this pram or wheelchair. */
