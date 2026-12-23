@@ -1133,8 +1133,9 @@ function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin
   // Whoever stands behind is not in the way.
   if((p.x-own.x)*own.tx+(p.z-own.z)*own.tz>0&&overlaps(own,p,margin))return true
   for(let i=Math.max(0,Math.floor(from-at));i<points.length&&at+i<=end;i++){
+    // The points in between reach almost a metre past the last one ruled out.
     const clear=spare(points[i],p,range)
-    if(clear>=0)i+=clear
+    if(clear>0)i+=clear-1
     else if(brushes(a,course,i,p,margin,from,end))return true
   }
   return false
@@ -1149,14 +1150,12 @@ const slim=(a:Box)=>.32+.004*a.h
 /** Whether a body is out of reach for a driver who goes on by some metres. */
 const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+reach(a,b,.45))**2
 /** Everybody in this driver's way if all stand at their stops. */
-function blockers(a:Actor,actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop,tight=false){
+function blockers(a:Actor,actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
   const {course}=way(a),from=stop(a),{end}=from
   return actors.filter(b=>{
     const {p}=stop(b)
     if(b===a||far(a.p,p,end))return false
-    // Two who are already close can still slip past at the physical margin.
-    // Nobody may choose a stop that close.
-    return inWay(a,course,from,p,tight||overlaps(a.p,p,.45)?slim(a.p):.45)
+    return inWay(a,course,from,p,slim(a.p))
   })
 }
 /** The tracks that trams are about to use, for one tick. */
@@ -1274,9 +1273,9 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     const speed=actor.speed+.19,ahead=speed*step+brakingTravel(speed),at=actor.stop
     // A stop that stays where it was cannot break the order.
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
-    let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined,tight=false
+    let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined
     const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[{t,from:t.stands.get(actor)!,reach:t.reach()}]:[])
-    const cornered=(b:Actor)=>stranded(b,c=>blockers(c,actors,way,standing,tight),rails)
+    const cornered=(b:Actor)=>stranded(b,c=>blockers(c,actors,way,standing),rails)
     // A tram follows as soon as the driver in front of it moves up. That must
     // not cut off somebody who is already on their way across, nor shut in
     // somebody who would still cross the track beyond them.
@@ -1293,8 +1292,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
         if(!before)return those
       }
     }
-    const keeps=(d:number)=>{
-      const to=stand(a,d,d===at?actor.view:undefined)
+    const keeps=(d:number,end=d===at?actor.view:undefined)=>{
+      const to=stand(a,d,end)
       move(actor,to)
       const those=cornered(actor)??cutOff()
       stuck??=those
@@ -1310,10 +1309,10 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
         const theirs=standing(b)
         if(b===actor||far(actor.p,b.p,free+theirs.d))continue
         const other=way(b).course,range=reach(actor.p,b.p,.45)
-        const room=slim(actor.p),close=overlaps(actor.p,theirs.p,room)
+        const room=slim(actor.p),bodies=(theirs.d>0?[theirs.p,b.p]:[b.p]).filter(q=>!overlaps(actor.p,q,room))
         for(let i=Math.max(0,Math.floor((at??0)-course.at));course.at+i<=free;i++){
           const p=course.points[i]
-          let hit=!close&&spare(p,theirs.p,range)<0&&brushes(actor,course,i,theirs.p,room,at??0,free)
+          let hit=bodies.some(q=>spare(p,q,range)<1&&brushes(actor,course,i,q,room,at??0,free))
           if(theirs.d>0&&course.at+i>=(at??0))for(let j=Math.max(0,Math.ceil(-other.at));other.at+j<=theirs.d&&!hit;j++){
             const clear=spare(p,other.points[j],range)
             if(clear>=0)j+=clear
@@ -1335,21 +1334,17 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       if(keeps(least))return least
       if(at!==undefined&&at>to&&at<a.solidLimit-1&&keeps(at))return at
     }
-    let stop:number|undefined
-    // Some already stand so close that the usual margin leaves no way out.
-    // They can still leave in order at the physical one.
-    for(tight of [false,true]){
-      stuck=undefined
-      clearRoad(to)
-      for(let d=need;d<=free;d++)if(keeps(d))continue drivers
-      // Whoever has nobody in front of them may have to drive all the way out.
-      if(a.limit===Infinity&&!taken){
-        clearRoad(way(actor).length)
-        for(let d=lookahead;d<=free;d++)if(keeps(d))continue drivers
-      }
-      stop=held()
-      if(stop!==undefined)break
+    clearRoad(to)
+    for(let d=need;d<=free;d++)if(keeps(d))continue drivers
+    // Whoever has nobody in front of them may have to drive all the way out.
+    if(a.limit===Infinity&&!taken){
+      clearRoad(way(actor).length)
+      for(let d=lookahead;d<=free;d++)if(keeps(d))continue drivers
     }
+    // The way out that they looked at before is still theirs to drive, also
+    // when somebody waits just beyond it.
+    if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))continue drivers
+    const stop=held()
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
       // The others count on them being there, so the usual distance to the
@@ -1361,7 +1356,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }else if(stop<to){
       // Wait for somebody who can leave before this driver moves up. If that
       // is the driver, then whoever holds them already still does.
-      const next=taken??[...stuck??[]].find(b=>!blockers(b,actors,way,standing,tight).some(c=>stuck!.has(c))&&
+      const next=taken??[...stuck??[]].find(b=>!blockers(b,actors,way,standing).some(c=>stuck!.has(c))&&
         !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
       const limit=stop+2<=a.exit?0:stop+2
       if(next&&next!==actor)reserve(a,limit,next,'order')
@@ -1528,13 +1523,13 @@ function arbitrate(requests:Request[],work:Work,tracks:Tracks){
       // they are committed to. Only what lies past our own stop can wait.
       const granted=grants.get(b),grant=granted??approaches.get(b)!
       if(!granted&&!b.stop)continue
-      const end=granted?Math.min(grant.limit,grant.horizon+1):Math.min(b.stop!+1,grant.path.length),range=reach(a.actor.p,b.p,.45)
+      const end=granted?Math.min(grant.limit,grant.horizon+1):Math.min(b.stop!+1,grant.path.length),range=reach(a.actor.p,b.p,.45),room=granted?.45:slim(a.actor.p)
       for(let d=granted?1:Math.floor(a.actor.stop??0)+1;d<=a.horizon&&d<a.limit;d++){
         let last=0
         for(let j=Math.ceil(end)-1;j>0;j--){
           const clear=spare(a.path[d],grant.path[j],range)
           if(clear>=0)j-=clear
-          else if(overlaps(a.path[d],grant.path[j],.45)){last=j;break}
+          else if(overlaps(a.path[d],grant.path[j],room)){last=j;break}
         }
         if(!last&&granted?.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue

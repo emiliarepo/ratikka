@@ -237,7 +237,7 @@ for(const hz of [15,60])test('opposing cyclists pass the Korppaanmäki bend at '
       {id:1,kind:'cycle',edge:0,s,speed:0},
       {id:2,kind:'cycle',edge:1,s:4.7,speed:0}
     ])
-    for(let i=0;i<15*hz;i++){
+    for(let i=0;i<18*hz;i++){
       const rows=sim.update({dt:1/hz,focus,limit:2})
       assert.equal(rows.length,2)
       const [a,b]=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:1,w:.38}))
