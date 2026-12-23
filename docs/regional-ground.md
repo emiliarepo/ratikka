@@ -29,7 +29,8 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Trees | `Corridor.blocks_way` | No trunk within 6 m of a station door or on the middle of a mapped path. |
 
 Ground within 200 m of a tram line keeps its fitted heights, with a 20 m
-fade. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
+fade. Line 15 is the exception: no place beside it was fitted by hand, so its
+banks and cuts follow the rules. Tracks, platforms, bridges, walls and steps stay fixed everywhere.
 
 ## Overrides
 

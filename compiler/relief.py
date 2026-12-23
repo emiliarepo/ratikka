@@ -25,8 +25,10 @@ LEVEL_HALO = 16
 BLOCK = 768
 LID = 43
 HALL = 60
-# Authored tram streets keep their reviewed ground.
+# Authored tram streets keep their reviewed ground. Line 15 has none: its cuts and
+# brooks lie as the survey left them, and only its own structures stay fixed.
 CORRIDOR = 200
+MEASURED = ('15-',)
 
 
 def smooth(t):
@@ -264,12 +266,13 @@ class Relief:
     def __init__(self, city, doors=()):
         self.city = city
         self.shore = Shore(city.land.sea)
-        from .geo import parts, points_at
+        from .geo import points_at
         self.points = [tuple(p) for p in doors]
         self.doors = [sh.Point(p).buffer(6) for p in doors]
         self.index = sh.STRtree(self.doors)
-        self.trams = cKDTree(np.concatenate([
-            points_at(g, np.arange(0, g.length+5, 5)) for g in parts(city.mainline)]))
+        self.trams = cKDTree(np.concatenate([np.empty((0, 2)), *(
+            points_at(r.line, np.arange(0, r.line.length+5, 5)) for r in city.routes
+            if not r.key.startswith(MEASURED))]))
 
     def covered(self, x0, z0, shape):
         """Rail just under a roof or street, open at its portals.
