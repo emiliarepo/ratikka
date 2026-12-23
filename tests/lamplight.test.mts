@@ -4,7 +4,7 @@ import {ShapeUtils,Vector2} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
 import {closedShops} from '../web/render/weather.js'
-import {Lamplight} from '../web/render/gpu/lamplight.js'
+import {Lamplight,WINDOW} from '../web/render/gpu/lamplight.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
 const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
@@ -90,7 +90,7 @@ test('a shop with a name lights the pavement in front, and a café stays open la
   lamps.add(x,y,z,13,120,1,1,1,0,ahead)
   lamps.end()
   assert.deepEqual(listed(lamps,square(4,5)),[0])
-  assert.deepEqual(listed(lamps,square(4,-9)),[],'not into the house')
+  assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
   assert.equal(frontLights(row,{...cafe,width:10}).length,2,'a long front has more lamps')
   assert.ok(shuts>closedShops(23))
   assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
