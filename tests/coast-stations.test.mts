@@ -7,6 +7,7 @@ import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
+import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands} from '../web/stations/rail/platform-edge.js'
@@ -333,6 +334,23 @@ test('every closed room has lamps',()=>{
 })
 
 // Set RATIKKA_CITY to a city with coast trains to compare the streets with its ground.
+test('houses and plants give way where people walk, and their neighbours stay',()=>{
+  const deck=[[0,10,0],[60,10,0],[60,10,8],[0,10,8]] as Point[]
+  const {houses,plant}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
+    ways:[{id:'w2',top:[70,4],foot:[90,4,4],width:3,steps:30,to:['Tie','Väg']}]},[{points:deck}],()=>10))
+  const house=(id:string,x0:number,x1:number,z0:number,z1:number,base:number,top:number)=>
+    ({id,base,top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
+  assert.deepEqual(houses('0_0',[
+    house('shelter',10,20,2,6,10,13),house('over the stairs',72,88,1,7,6,10),
+    house('touches the edge',10,20,7.8,20,10,20),house('beside the stairs',72,88,7,14,6,10),
+    house('hall above',10,20,2,6,15,20),house('cellar',10,20,2,6,4,10.1)]),['shelter','over the stairs'])
+  assert.deepEqual(houses('5_5',[house('far',970,980,970,980,10,13)]),[])
+  assert.equal(plant([30,10,4]),false)
+  assert.equal(plant([80,7,4]),false)
+  assert.equal(plant([30,10,9]),true)
+  assert.equal(plant([30,18,4]),true,'on a hill over the platform')
+})
+
 const city=process.env.RATIKKA_CITY
 test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'set RATIKKA_CITY'},()=>{
   const tiles=new Map<string,{x:number,z:number,h:ArrayLike<number>}|null>()

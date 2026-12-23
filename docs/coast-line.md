@@ -308,7 +308,7 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Station parts
 
-[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and the solid houses that give way to them. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
+[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
 
 Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 

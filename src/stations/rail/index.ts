@@ -10,7 +10,7 @@ import type {Sky} from '../../render/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
-import {coast,coastHouses,coastIslands,type Hole} from './coast.js'
+import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
@@ -715,6 +715,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const a of westIslands)if(ids.has(a.id)&&ids.has(a.other))replacements.push(a.roof)
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
+  const clear=coastClearance(data.islands)
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
     signedBerths(paths))
@@ -988,9 +989,15 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
+    /** Houses of a tile that stand on platforms, stairs or passages. */
+    inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[]}){
+      const ids=clear.houses(tile.key,tile.buildings)
+      for(const id of ids)roofs.add(id)
+      return ids
+    },
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
-      return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
+      return clear.plant(plant)&&planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
     },
     surface(x:number,z:number,y:number){
       for(const site of around(x,z)){
