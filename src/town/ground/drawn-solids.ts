@@ -56,6 +56,10 @@ export class DrawnSolids {
 const CELL=1
 const cell=(x:number,z:number)=>Math.floor(x/CELL)+65536*Math.floor(z/CELL)
 
+/** Whether all corners of a triangle lie further than this to one side of a value, along one axis. */
+const beyond=(t:Float32Array,i:number,at:number,reach:number)=>
+  t[i]>at+reach&&t[i+3]>at+reach&&t[i+6]>at+reach||t[i]<at-reach&&t[i+3]<at-reach&&t[i+6]<at-reach
+
 /** How far a place is from the part of an upright triangle between two heights, seen from above. */
 function apart(t:Float32Array,i:number,low:number,high:number,x:number,z:number){
   let best=Infinity,inside=0,first=true,u0=0,v0=0,u1=0,v1=0
@@ -100,7 +104,10 @@ export class MeshSolids {
     function* add(geometry:BufferGeometry,at:Matrix4):Work{
       const p=geometry.getAttribute('position'),index=geometry.index
       if(!p)return
-      if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+      if(!geometry.boundingSphere){
+        geometry.computeBoundingSphere()
+        yield
+      }
       if(away(geometry.boundingSphere,at))return
       const e=at.elements,height=(i:number)=>e[1]*p.getX(i)+e[5]*p.getY(i)+e[9]*p.getZ(i)+e[13]
       for(let i=0,n=index?.count??p.count;i+2<n;i+=3){
@@ -150,6 +157,7 @@ export class MeshSolids {
   stops([x,y,z]:Vertex,u:number,v:number){
     const {faces}=this,row=this.cells.get(cell(u,v))
     if(row)for(const i of row){
+      if(beyond(faces,i,u,BODY)||beyond(faces,i+2,v,BODY)||beyond(faces,i+1,y+(KNEE+HEAD)/2,(HEAD-KNEE)/2))continue
       const gap=apart(faces,i,y+KNEE,y+HEAD,u,v)
       if(gap<BODY&&gap<apart(faces,i,y+KNEE,y+HEAD,x,z)-1e-6)return true
     }

@@ -54,22 +54,21 @@ export function doorWalls(ground:Ground,doors:readonly StreetThreshold[],models:
     }
   }
   function blocked(from:Point,x:number,z:number,row:readonly Place[]){
-    const to:Point=[x,from[1],z]
-    let close=false,free=false
+    const [,y]=from
+    let to:Point|undefined,frame=false,solids:MeshSolids|undefined
     for(const place of row){
       const {door}=place,[a,b,c]=door.point,far=Math.max(Math.abs(x-a),Math.abs(z-c))
       if(far>BEGIN)continue
-      const here=far<REACH&&Math.abs(from[1]-b)<HEIGHT
+      const here=far<REACH&&Math.abs(y-b)<HEIGHT
       if(!place.asked||place.reading)read(place,here&&!place.solids?Infinity:performance.now()+SLICE)
-      close||=here
-      free||=here&&inDoorway(door,to)
+      if(!here)continue
+      to??=[x,y,z]
+      if(inDoorway(door,to))return false
+      frame||=hitsDoorFrame(door,from,to)
+      // Every close door has read all that is drawn here.
+      solids??=place.solids
     }
-    if(!close||free)return false
-    return row.some(({door,solids})=>{
-      const [a,b,c]=door.point
-      return Math.abs(x-a)<REACH&&Math.abs(z-c)<REACH&&Math.abs(from[1]-b)<HEIGHT&&
-        (hitsDoorFrame(door,from,to)||solids?.stops(from,x,z))
-    })
+    return frame||!!solids?.stops(from,x,z)
   }
   ground.passageContact=(from,x,z)=>{
     const row=cells.get(cell(x,z))
