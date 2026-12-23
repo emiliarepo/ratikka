@@ -109,6 +109,8 @@ jobs:
       - uses: ./.github/actions/city
         id: city
       - name: Look for road users who wait for each other in a circle
+        # With a pipe, only bash started this way reports the failure of the first command.
+        shell: bash
         env:
           LINES: ${{ matrix.lines }}
         run: |

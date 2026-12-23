@@ -43,18 +43,18 @@ function crossroads(edge:number):Edge[]{
   return edges
 }
 /** A one-way circle of `radius` metres with an entry and an exit at each of four arms. */
-function roundabout(radius:number):Edge[]{
+function roundabout(radius:number,arm0=6):Edge[]{
   const on=(angle:number):Point=>[radius*Math.sin(angle),10,radius*Math.cos(angle)]
   const arc=(from:number,to:number)=>[0,1,2,3,4].map(i=>on(from+(to-from)*i/4))
   const edges:Edge[]=[],gap=.42,quarter=Math.PI/2
   // 0-3 approaches, 4-7 exits, 8-11 the circle past each arm, 12-15 from one arm to the next.
   for(let arm=0;arm<4;arm++){
-    const a=turn([side,10,radius+6],arm),angle=-arm*quarter
+    const a=turn([side,10,radius+arm0],arm),angle=-arm*quarter
     edges.push({p:[turn([side,10,reach],arm),a],v:8.33,w:1+arm,next:[[12+arm,[a,on(angle+gap)]]]})
   }
   for(let arm=0;arm<4;arm++){
     const b=turn([-side,10,reach],arm)
-    edges.push({p:[turn([-side,10,radius+6],arm),b],v:8.33,w:5+arm,next:away(b,edges,arm)})
+    edges.push({p:[turn([-side,10,radius+arm0],arm),b],v:8.33,w:5+arm,next:away(b,edges,arm)})
   }
   for(let arm=0;arm<4;arm++){
     const angle=-arm*quarter
@@ -63,16 +63,20 @@ function roundabout(radius:number):Edge[]{
   for(let arm=0;arm<4;arm++){
     const angle=-arm*quarter,after=(arm+3)%4
     edges.push({p:arc(angle+gap,angle+quarter-gap),v:6,w:9,
-      next:[[8+after,[on(angle+quarter-gap)]],[4+after,[on(angle+quarter-gap),turn([-side,10,radius+6],after)]]]})
+      next:[[8+after,[on(angle+quarter-gap)]],[4+after,[on(angle+quarter-gap),turn([-side,10,radius+arm0],after)]]]})
   }
   return edges
 }
-const layouts:Record<string,()=>Edge[]>={crossroads:()=>crossroads(8),'tight crossroads':()=>crossroads(5),roundabout:()=>roundabout(9),'small roundabout':()=>roundabout(6.5)}
+const layouts:Record<string,()=>Edge[]>={crossroads:()=>crossroads(8),'tight crossroads':()=>crossroads(5),roundabout:()=>roundabout(9),'small roundabout':()=>roundabout(6.5),'narrow roundabout':()=>roundabout(9,2.5),'wide narrow':()=>roundabout(14,2.5)}
 interface Driver {kind:Kind;arm:number;s:number}
-function play(layout:string,drivers:readonly Driver[],seed:number){
+function play(layout:string,drivers:readonly Driver[],seed:number,shut=-1){
   const starts=drivers.map(({kind,arm,s},i):RoadStart=>({id:seed+i,kind,edge:arm,s,speed:6}))
   const sim=createTraffic({version:1,modes:{car:layouts[layout](),bus:layouts[layout](),cycle:layouts[layout]()}},{surface:()=>({y:10})},{},starts),centre={x:0,z:0},left=new Set<number>()
+  const [x,,z]=turn([-side,10,20],Math.max(0,shut)),[tx,,tz]=turn([0,0,1],Math.max(0,shut))
+  const stopped={x,y:10,z,tx,tz,h:2.4,w:.97,speed:0}
   for(let i=0;i<1200;i++){
+    // For a while nobody gets out by one of the exits.
+    if(shut>=0)sim.around(i<300?[stopped]:[])
     const rows=sim.update({dt:.1,focus:centre,limit:12,range:200})
     const boxes=rows.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:sizes[a.kind][0],w:sizes[a.kind][1]}))
     for(let a=0;a<boxes.length;a++)for(let b=0;b<a;b++)if(overlaps(boxes[a],boxes[b]))return 'touch'
@@ -101,11 +105,11 @@ function* scenes(count:number):Generator<[Driver[],number]>{
     yield [drivers,1000+next(1e6)]
   }
 }
-for(const layout of Object.keys(layouts))for(const count of [4,8,12])test(count+' drivers at a '+layout+' never wait for each other in a circle',()=>{
+for(const layout of Object.keys(layouts))for(const count of [4,8,12].filter(c=>!process.env.COUNT||c===+process.env.COUNT))test(count+' drivers at a '+layout+' never wait for each other in a circle',()=>{
   const faults:string[]=[]
   let n=0
   for(const [drivers,seed] of scenes(count)){
-    const end=play(layout,drivers,seed)
+    const end=play(layout,drivers,seed,seed%4)
     n++
     if(end!=='clear')faults.push(end+' '+seed+' '+JSON.stringify(drivers))
   }
