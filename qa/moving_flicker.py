@@ -65,8 +65,10 @@ SHOTS = {
                     rig=dict(eye=[3, 1.5, 1.6], aim=[0, 0, .9], fov=46)),
     # Tiles that load over ground which has already been drawn from afar. The coarse ground once stayed there and flickered
     # through the snow. The tram barely moves, so nothing else in the picture should change.
-    'snow by line 11': dict(start=dict(mode='ride', key='11-0', index=8, view='saloon'), before=dict(mode='ride', key='11-0', index=6, view='saloon'), **WINTER),
-    'snow by line 15': dict(start=dict(ELSEWHERE), before={**ELSEWHERE, 's': 11000}, **WINTER),
+    'snow by line 11': dict(start=dict(mode='drive', key='11-0', s=5652, view='exterior'), before=dict(mode='drive', key='11-0', s=5000, view='exterior'),
+                            follow='own', rig=dict(eye=[0, -3, 4], aim=[2, -12, 0], fov=50), **WINTER),
+    'snow by line 15': dict(start=dict(ELSEWHERE), before={**ELSEWHERE, 's': 11000},
+                            follow='own', rig=dict(eye=[0, 6, 4], aim=[2, 14, 0], fov=50), **WINTER),
     'photo': dict(start={**BRIDGE, 'view': 'exterior'}, speed=12, photo=True),
 }
 TIMES = {'low sun': 19.6*3600, 'midday': 12*3600}
