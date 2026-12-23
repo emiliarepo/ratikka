@@ -53,7 +53,7 @@ Use only severe findings of the first two groups as a bar for publishing. They w
 ## What it leaves out
 
 - Stations and tunnels below ground, and the open Metro beyond Itäkeskus, where the client clears the way itself.
-- Overlapping faces, gaps between faces and anything that only the renderer draws. Use the [picture checks](../.agents/skills/visual-check/SKILL.md).
+- Overlapping faces, gaps between faces and anything that only the renderer draws. [Look at every street](street-scan.md) finds some of it. For the rest use the [picture checks](../.agents/skills/visual-check/SKILL.md).
 - Underpasses are measured for ground that fills them, but nobody walks through them. Only the first 6 m from an open way are walked, to find a mouth that is closed. A mouth filled with a slope that people can climb is found by `structure`.
 - Where the survey itself holds part of a bridge as ground, as at Ilmala, the bank under the bridge counts as the right height.
 - A path whose whole length lies under another level is not walked.
