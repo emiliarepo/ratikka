@@ -53,7 +53,8 @@ async function setup(){
     }
     return adapter
   }
-  const display=new Display(card.canvas,false)
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
   await display.init()
   display.adjust(false)
   display.setSize(320,180,false)
