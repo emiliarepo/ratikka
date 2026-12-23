@@ -136,7 +136,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 **Buffers and textures**
 
-- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats.
+- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats. It also widens a `Float16BufferAttribute` to 32 bits and then reads it as halves, so walls turn magenta. `render/packed.ts` avoids that.
 - At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
