@@ -30,7 +30,6 @@ myyrmaki.ts 1
 north-main.ts 3
 north-vantaa.ts 1
 pasila-hall.ts 6
-platform-fittings.ts 6
 puistola.ts 2
 tapanila.ts 2
 west-vantaa.ts 2
