@@ -1152,11 +1152,14 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[]
   const stand=(a:Request,d:number):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p})
   for(const a of requests){
-    if(a.near.length)corridor(a)
     stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),a.actor.stop??0)))
   }
   for(const a of changed){
     const {actor}=a,least=brakingTravel(actor.speed),to=Math.max(least,wanted(a))
+    // Far enough that the next tick can still end there at any speed.
+    const speed=actor.speed+.19,ahead=speed*step+brakingTravel(speed),at=actor.stop
+    // A stop that stays where it was cannot break the order.
+    if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
     let holds:Actor|undefined
     const keeps=(d:number)=>{
       stops.set(actor,stand(a,d))
@@ -1164,17 +1167,16 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
       holds??=by
       return !by
     }
-    // Far enough that the next tick can still end there at any speed, and
-    // never on a tram crossing.
-    const speed=actor.speed+.19,need=Math.max(a.exit-1,Math.ceil(speed*step+brakingTravel(speed)))
+    // Never stop on a tram crossing.
+    const need=Math.max(a.exit-1,Math.ceil(ahead))
     let stop=need
     while(stop<=to&&!keeps(stop))stop++
     if(stop<=to)continue
     for(stop=Math.min(to,need);stop>least&&(stop<a.exit-1||!keeps(stop));stop=Math.max(least,stop-1));
     if(stop>least||keeps(least)){
       if(stop<to)reserve(a,stop+2<=a.exit?0:stop+2,holds!,'exit')
-    }else if((actor.stop??0)>to&&actor.stop!<=a.solidLimit-2&&keeps(actor.stop!)){
-      a.limit=actor.stop!+2
+    }else if(at!==undefined&&at>to&&at<=a.solidLimit-2&&keeps(at)){
+      a.limit=at+2
       a.reason=undefined
       a.blocker=undefined
       first.push(a)
