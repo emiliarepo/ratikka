@@ -25,6 +25,7 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 
 - **Stations are prepared while the terrain downloads.** Only the city view needs `horizon.rc`, the largest file before the menu. Do not add an earlier wait for it. Phones still create the graphics context after it has arrived.
 - **The terrain has low priority**, so the smaller files that station building needs pass it.
+- **WebKit can keep the page before a reload.** After a ride the closed page often stays in the same process, even after forced collections: 0.6 to 1.8 GB on a Mac on 23 December 2026, and never after the menu alone. Unfinished tile loading, sound, the minimap, speech, the skyline and the stack are not what holds it. `releasePage` leaves about 236 MB of arrays and 76 MB of canvases in such a page. Quick reloads on a phone can therefore still end while loading.
 - **Do not preload city files from the HTML.** WebKit ignores the preloaded copy and downloads them again.
 - Scripts reach players [bundled](web-edition.md#scripts-in-the-packaged-site). A second visit asks for none of them again.
 
