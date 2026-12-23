@@ -114,7 +114,7 @@ test('a car changes hands exactly where it was, and only on ground that is there
   assert.ok(compared>5)
 })
 test('a car stays in view where the ground lies lower than the map of the junction says',()=>{
-  const low={surface:(_:number,z:number)=>({y:10-.7*Math.exp(-(((z-9)/4)**2))})}
+  const low={surface:(_:number,z:number)=>({y:10-1.9*Math.exp(-(((z-11)/4)**2))})}
   for(const id of [900,901]){
     const traffic=createTraffic(data,low,{},[])
     traffic.advance(0,[],focus)
