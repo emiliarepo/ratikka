@@ -12,7 +12,7 @@ python -m qa.street_scan NEW --json .local/new.json --against .local/looks.json 
 python -m qa.street_scan.sheet CITY .local/looks.json .local/sheet.png --kind 'gap under a house' --count 10 --seed 1
 ```
 
-Pass `--map` when the source cache is elsewhere, as for the world check. `node --test tests/street-scan.test.mjs` tests the shader on a made-up house. It is skipped without the library.
+Pass `--map` when the source cache is elsewhere, as for the world check. After a change of the shader run `node qa/street_scan/check.mjs`, which tests it on a made-up house. That needs a graphics chip and the library, so GitHub only runs the tests of the rest.
 
 ## How it works
 
@@ -44,10 +44,10 @@ The whole city, 885,000 places on 7,000 km of ways, on an M1 Max that was busy w
 
 | | |
 | --- | --- |
-| Processor | 197 s, one core |
-| Graphics chip | 75 s |
-| Memory at the most | 0.9 GB |
-| From start to end | 8 minutes |
+| Processor | 184 s, one core |
+| Graphics chip | 68 s |
+| Memory at the most | 1.0 GB |
+| From start to end | 6 to 8 minutes |
 
 Unpacking the tiles and building the houses takes most of the time, not the pictures. More pixels or more places cost little, and a second graphics chip would not help.
 
@@ -55,15 +55,15 @@ Unpacking the tiles and building the houses takes most of the time, not the pict
 
 Three houses that once floated on line 11 and 12 are silent in the city of 23 December 2026. Lifted by a metre in a copy, all three are found.
 
-Twenty random findings of the whole city were looked at and compared with the packed data after the last correction:
+Twenty random findings of the whole city, judged from their pictures only:
 
 | Right | Unclear | Not a fault |
 | ---: | ---: | ---: |
-| 13 | 5 | 2 |
+| 14 | 4 | 2 |
 
-- Right were trees, lamps and a car in the middle of drawn paths, three floating walls and a spike.
-- Unclear were racks that only touch the middle of a path, a path that may end at a door, and ground at the end of a tall wall.
-- Wrong were a low roof edge beside a path and a ragged shore.
+- Right were lamps, trees and racks in the middle of drawn paths, spikes, ground across a path and a house on one.
+- Unclear were ground beside a tall wall, a wall that a path only touches, and two corners of houses.
+- Wrong were a natural slope and a ragged bank.
 - `thing across` is two thirds of the list. The boxes for racks and cars are rough.
 - `house across` does not know a door in the middle of a way. Use the world check to decide whether a way is closed.
 - `nothing below` mostly means that the eye stood under a bank or a deck. Read it as a lead for a wrong height of the way.

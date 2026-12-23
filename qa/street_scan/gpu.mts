@@ -171,6 +171,17 @@ export interface Run {slice:number;from:number;count:number;slot:number;buffer?:
 
 const RIGHT=[[1,0],[0,1],[-1,0],[0,-1]],FRONT=[[0,-1],[1,0],[0,1],[-1,0]]
 
+/** Turns the numbers of the shader into places. */
+export function read(words:Uint32Array,views:readonly View[]):(Found|undefined)[][]{
+  return views.map((v,n)=>FAULTS.map((_,k)=>{
+    const i=n*VIEW_WORDS+k*ROW,pixels=words[i]
+    if(!pixels)return
+    const key=words[i+1],distance=(key>>>16)/100,pixel=key&0xffff,f=pixel>>14,a=((pixel&127)+.5)/64-1,b=1-((pixel>>7&127)+.5)/64
+    const at=distance/Math.hypot(1,a,b)
+    return {pixels,distance,size:words[i+2]/100,x:v.x+(RIGHT[f][0]*a+FRONT[f][0])*at,y:v.y+b*at,z:v.z+(RIGHT[f][1]*a+FRONT[f][1])*at}
+  }))
+}
+
 export class Gpu{
   private readonly views:GPUBuffer
   private readonly points:GPUBuffer
@@ -294,13 +305,7 @@ export class Gpu{
     return out.mapAsync(GPUMapMode.READ).then(()=>{
       const all=out.getMappedRange(),words=new Uint32Array(all,0,VIEWS*VIEW_WORDS),t=new BigUint64Array(all,bytes,4)
       if(this.stamps)this.nanoseconds+=Number(t[3]>t[0]?t[3]-t[0]:0n)
-      const found=views.map((v,n)=>FAULTS.map((_,k)=>{
-        const i=n*VIEW_WORDS+k*ROW,pixels=words[i]
-        if(!pixels)return
-        const key=words[i+1],distance=(key>>>16)/100,pixel=key&0xffff,f=pixel>>14,a=((pixel&127)+.5)/64-1,b=1-((pixel>>7&127)+.5)/64
-        const at=distance/Math.hypot(1,a,b)
-        return {pixels,distance,size:words[i+2]/100,x:v.x+(RIGHT[f][0]*a+FRONT[f][0])*at,y:v.y+b*at,z:v.z+(RIGHT[f][1]*a+FRONT[f][1])*at}
-      }))
+      const found=read(words,views)
       out.unmap()
       this.spare.push(out)
       return found
