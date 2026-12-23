@@ -12,6 +12,8 @@ from compiler.geo import CACHE, Feature, Layer, read, xz
 
 @pytest.fixture(scope='module')
 def routes():
+    if not (CACHE/'rails/routes.json').exists():
+        pytest.skip('requires matched rail sources')
     service = read(CACHE/'rails/routes.json')['routes']
     routes = {**ysi.routes(service), **viikonloppu.routes(service, include1=True)}
     for k, rows in e.CONTROLS.items():

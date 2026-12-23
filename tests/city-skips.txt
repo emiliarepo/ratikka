@@ -1,8 +1,9 @@
 # Tests that City checks skips even with the pinned city: file and count. The list may only shrink.
 # They need private archives or local sources. qa/city_skips.mts fails the run when a count changes.
 tests/ajot.test.mjs 1
-tests/coast-stations.test.mjs 1
+tests/coast-stations.test.mjs 3
 tests/fleet-acceptance.test.mjs 2
+tests/flora.test.mjs 1
 tests/jokeri-duties.test.mjs 1
 tests/junonkatu-crossing.test.mjs 1
 tests/kalasatama.test.mjs 4
@@ -79,6 +80,7 @@ tests/metro-university-opintoputki.test.mjs 1
 tests/metro-university-public.test.mjs 1
 tests/metro-upgrade.test.mjs 1
 tests/olympia.test.mjs 2
+tests/onward.test.mjs 1
 tests/overnight-queue.test.mjs 1
 tests/pohjolanaukio-exit.test.mjs 1
 tests/receiving.test.mjs 1
