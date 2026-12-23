@@ -556,8 +556,8 @@ which also [boards those trains](coast-line.md#long-distance-trains). Without th
 
 A station that adds its seats to `StationBatch.seats` gets the shared bins, and no shared benches, on those platforms.
 
-Run `python -m qa.helsinki_pasila CANDIDATE` with the directory containing
-`city`. The test serves a temporary unified city, checks every train door,
+Run `PYTHONPATH=.:qa python -m qa.helsinki_pasila STAGE` with a staged
+city. The test checks every train door,
 walks from a scheduled I or P train to the street and boards again at
 15 and 60 Hz. At the terminus the return uses the adjoining departure
 track. The test visits all ten lift cars in both directions and checks

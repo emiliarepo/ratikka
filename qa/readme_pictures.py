@@ -140,7 +140,7 @@ INSTALL = """() => {
     j.rider.z = doors[Math.min(doors.length - 1, Math.floor(doors.length * doorPick))].z;
     j.rider.x = 0;
     const exit = v.throwOut('summer');
-    a.tickets.leave(exit, v);
+    a.tickets.leave(exit, a.tickets.crew(v));
     const duration = Math.max(1.6, 2 * exit.length / 6.4);
     const targetTime = duration * frac;
     const steps = Math.max(1, Math.round(targetTime * 30));
