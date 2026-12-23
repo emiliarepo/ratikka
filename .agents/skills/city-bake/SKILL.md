@@ -22,6 +22,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 
 ## 3. Compare
 
+- Run [`qa.world`](../../../docs/world-check.md) on the new city `--against` the published one. Explain every severe kind that grew, and look at the worst places in the game.
 - Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
 - Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
 - Run `qa/wall_openings.py NEW/city`. It lists every street, path and stair that a retaining wall blocks, and fails if there is one.

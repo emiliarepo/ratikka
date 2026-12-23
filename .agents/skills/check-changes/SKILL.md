@@ -7,6 +7,8 @@ description: Review finished RATIKKA pull requests, test them together and merge
 
 Changes that pass alone can break each other. Test the exact combination that `main` will hold.
 
+**Work in batches.** Put small related fixes into one pull request. Run City checks once for a batch, not for each change, and do not repeat locally what GitHub runs. A visible change still needs its picture, and a change to stations, traffic or the compiler still needs its focused tests with the city.
+
 1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
 2. Combine them on a throwaway checkout in your own worktree:
 
