@@ -43,10 +43,6 @@ for(const {point,entrance} of westDoors){
         for(let i=0;i<path.length;i+=.3){
           const d=sign>0?i:path.length-i
           const p=path.sample(d,pair?0:sign*.9)
-          if(pair){
-            view.moveLift(0,pair[0],p.y)
-            view.moveLift(1,pair[1],p.y)
-          }
           view.group.updateMatrixWorld()
           for(const [x,y,z] of [[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]]){
             ray.set(new Vector3(p.x,p.y+(y ? .16 : 1.32),p.z),new Vector3(x,y,z))
