@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,type Ride} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
+import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
@@ -69,6 +70,23 @@ test('actual K glass and central shop footprints are solid and the high street c
     assert.equal(asemaEastApproaches.K.stepFree,false)
     assert.equal(asemaEastApproaches.L.stepFree,false)
   }finally{a.dispose()}
+})
+test('the glass pavilions over K and L keep the street out of the stairs and leave their doors open',()=>{
+  const doors=createCentralEastStreetPortals('light',true,true)
+  try{
+    for(const {label,threshold:{point:[x,y,z],outward},streetMove} of doors.filter(d=>d.label==='K'||d.label==='L')){
+      const s=Math.sin(outward),n=Math.cos(outward)
+      // Metres out from the doors, and to the side of them.
+      const at=(out:number,side:number):Point=>[x+out*s+side*n,y,z-out*n+side*s]
+      const step=(from:Point,to:Point)=>streetMove?.(from,to[0],to[2])
+      for(const out of [-.5,-2.5,-4.5])for(const side of [-1,1])
+        assert.equal(step(at(out,side*1.9),at(out,side*1.75)),false,label+' through the glass at '+[out,side])
+      assert.equal(step(at(-6.2,0),at(-5.7,0))===false,label==='L','the back wall of '+label)
+      assert.notEqual(step(at(.3,0),at(0,0)),false,label+' at the doors')
+      for(const side of [-1,1])assert.notEqual(step(at(-2.5,side*2.2),at(-2.5,side*1.95)),false,label+' beside the glass')
+      assert.notEqual(streetMove?.([at(0,0)[0],-.8,at(0,0)[2]],at(-2.5,0)[0],at(-2.5,0)[2]),false,label+' below the street')
+    }
+  }finally{for(const door of doors)door.dispose()}
 })
 test('K uses one active escalator, not a second belt across the granite stairs',()=>{
   const a=createEastAsematunneli('high')

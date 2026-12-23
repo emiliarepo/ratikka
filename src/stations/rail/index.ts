@@ -12,6 +12,7 @@ import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
 import {atHiekkaharju,brickLines,hiekkaBands,hiekkaharju} from './hiekkaharju.js'
 import {fitEdges,plainSides,trackBands} from './platform-edge.js'
+import {clearance,deckFloor} from './coast-clearance.js'
 import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
@@ -397,13 +398,14 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   yield
-  const floors=new Batch()
-  const islands=joinIslands(data.islands).map(island=>{
+  const floors=new Batch(),islands:ReturnType<typeof platform>[]=[]
+  for(const island of joinIslands(data.islands)){
+    yield
     const own=!!data.kivisto||data.airport?.terminal===false||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
     // Asphalt and drawn bricks stay as they are.
-    return platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)||data.airport?station:floors,own)
-  })
+    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)||data.airport?station:floors,own))
+  }
   const slabbed=plainFloor(floors,root,data.islands)
   function level(x:number,z:number,y:number){
     for(const sample of islands){
@@ -423,11 +425,18 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       c.name==='Koivukylä'?koivukylaRoof(c,station,root,paving,level):
       look?platformRoof(c,look,station,root,level,named,wells):shelter(c,root,station,level,named,wells)
   }
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[styled(i.canopy,!mainCanopy(i.canopy),i.wells)]:[])
+  const barriers:ReturnType<typeof shelter>[]=[]
+  for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
+    barriers.push(styled(i.canopy,!mainCanopy(i.canopy),i.wells))
+    yield
+  }
   const panes=new Batch()
   const wooden:WoodRoof[]=[]
-  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
-  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
+  for(const i of data.islands)for(const roof of i.roofs??[]){
+    if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
+    else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
+    yield
+  }
   barriers.push(...woodRoofs(wooden,station,panes,root))
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
@@ -777,6 +786,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const clear=coastClearance(data.islands),clearWay=openWays()
+  const overhead=clearance(data.islands.map(({points})=>deckFloor(points))),feet=new Map<string,number>()
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?{routes:paths.routes}:undefined,
     signedBerths(paths))
@@ -1065,7 +1075,14 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(list(tile.retaining))tile.retaining=clearWay.retaining(tile.key,clear.retaining(tile.key,tile.retaining))
       const ids=clear.houses(tile.key,tile.buildings.filter(({id})=>typeof id==='string'&&!roofs.has(id)))
       for(const id of ids)roofs.add(id)
+      for(const [id,foot] of overhead.below(tile.key,tile.buildings))feet.set(id,foot)
       return ids
+    },
+    /** Walls of a tile, without the houses that gave way. A tile also holds walls of its neighbours' houses,
+     * so ask again when another tile has loaded. */
+    openWalls(walls:Tile['walls']){
+      if(!walls?.some(([id,,foot])=>roofs.has(id)||foot===undefined&&feet.has(id)))return walls
+      return walls.filter(([id])=>!roofs.has(id)).map(([id,poly,foot]):typeof walls[number]=>[id,poly,foot??feet.get(id)])
     },
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant

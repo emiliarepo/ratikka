@@ -12,19 +12,17 @@ function cacheControlFor(key) {
 
 function resolveKey(params) {
   const raw = Array.isArray(params.path) ? params.path : params.path ? [params.path] : []
-  // Keep the legacy inventory for old clients. A bad revision or a missing
-  // object never falls back to another release (including the legacy keys).
+  // A bad revision or a missing object never falls back to another release (including the legacy keys).
   const key = raw.join('/')
   const match = /^(?:r\/([a-f0-9]{64})\/)?(.+)$/.exec(key)
   if (!match) return null
   const [, revision, name] = match
-  const bundle = /^(?:paths|timetable|network|horizon|kartta|minimap|piers|traffic|walkers|marine|signals|metro)\.rc$/
-  const tile = /^tiles\/-?\d+_-?\d+\.rc$/
-  const known = ['city.json', 'fronts.json', 'map.webp'].includes(name)
-  const regional = /^(?:service\.rc|(?:matinkyla|kivenlahti|vuosaari|mellunmaki)\.json)$/
-  const archive = /^trunk\/(?:(?:release|city)\.json|metro(?:-world)?\.rc|tiles\/(?:-41_-3|24_-15|28_-2[12]|36_-23|37_-2[34]|38_-2[45])\.rc)$/
-  const pinned = revision && (name === 'release.json' || name === 'metro-world.rc' || regional.test(name) || archive.test(name))
-  if (!known && !bundle.test(name) && !tile.test(name) && !pinned) return null
+  // A revision holds exactly the files of its reviewed inventory, so the bucket decides which exist.
+  // Never list names here: this route would have to be released before a city with a new file.
+  const pinned = /^(?:trunk\/)?(?:[a-z][a-z0-9-]*\.(?:json|rc|webp)|tiles\/-?\d+_-?\d+\.rc)$/
+  // Clients from before revisions ask for these. The list never grows.
+  const legacy = /^(?:(?:city|fronts)\.json|map\.webp|(?:paths|timetable|network|horizon|kartta|piers|traffic|walkers|marine|signals|metro)\.rc|tiles\/-?\d+_-?\d+\.rc)$/
+  if (!(revision ? pinned : legacy).test(name)) return null
   return 'city/' + key
 }
 
