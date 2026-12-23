@@ -1,4 +1,5 @@
 import {clamp} from '../../core/route.js'
+import type {XY} from './data.js'
 
 /** A stop on the screen. `u0` and `v0` say where it really is. */
 export interface Dot {name:string;u:number;v:number;priority:number;u0?:number;v0?:number}
@@ -42,4 +43,28 @@ export function under<T extends Dot>(stops:readonly T[],u:number,v:number,reach=
   if(!found.length)return {}
   const [first,second]=found
   return second&&second.d-first.d<4&&second.stop.name!==first.stop.name?{near:true}:{stop:first.stop}
+}
+
+/** Every `step` pixels along a line, measured from its start so that a place holds while the
+ * map moves: the place, and the direction across the line. `seen` picks the part in view. */
+export function along(points:readonly XY[],seen:(at:XY)=>boolean,step=24){
+  const out:{at:XY;across:XY}[]=[]
+  let left=step/2
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1],[a,b]=points[i],d=Math.hypot(a-x,b-y)
+    for(;left<=d;left+=step){
+      const at:XY=[x+(a-x)*left/d,y+(b-y)*left/d]
+      if(seen(at))out.push({at,across:[(y-b)/d,(a-x)/d]})
+    }
+    left-=d
+  }
+  return out
+}
+/** Places beside a line for a number that has no room on it: the nearest first, and straight
+ * out from the line before slanted. */
+export function* beside(places:ReturnType<typeof along>,gaps=[20,28,38,50,64,80]){
+  for(const gap of gaps)for(const turn of [0,.8,-.8])for(const {at,across:[u,v]} of places)for(const side of [gap,-gap]){
+    const c=Math.cos(turn)*side,s=Math.sin(turn)*side
+    yield {at:[at[0]+u*c-v*s,at[1]+v*c+u*s] as XY,from:at}
+  }
 }

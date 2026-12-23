@@ -89,6 +89,7 @@ The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without a
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
 - **Stops move apart.** [`spread.ts`](../src/ui/map/spread.ts) keeps different stops 5 to 16 pixels apart, depending on the zoom. The platforms of one stop share a dot, and a thin line ties a moved dot to its place. A tap that falls between two stops zooms in there.
+- **Every line in view has its number.** The number sits on its line where there is room. Otherwise it stands beside the line on a short stem. `qa/phone_map.py` fails when a line has none at the zooms where stops show.
 - **Lines join from far out.** Parallel lines up to 11 m apart are drawn side by side close up, and up to 40 m apart from far away, so that they stay in order through a junction.
 - On phones the client streams the atlas and frees it when the map closes.
 

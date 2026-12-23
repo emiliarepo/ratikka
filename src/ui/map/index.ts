@@ -10,7 +10,7 @@ import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex,type DrawnLine} from './network.js'
 import {lettering,dot} from './lettering.js'
-import {spreadStops,stopGap,under} from './spread.js'
+import {along,spreadStops,stopGap,under} from './spread.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
@@ -207,7 +207,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   let left=0,low=0,wide=false
   let interactive=false,trains:Train[]=[]
   let key=Object.keys(routes)[0],line=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
-  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],player:MapState["player"]=null
+  let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],unnumbered:string[]=[],player:MapState["player"]=null
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
   const service=(id?:string|null)=>metro?.services.find(m=>m.key===id)
@@ -385,7 +385,16 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     badge=labels.stops(spots.own,line,true,w>410?number:null)
     metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
     hits=labels.hits
-    numbers=others.map(route=>route.badges.find(at=>labels.badge(route.line,...at))).filter(at=>!!at)
+    // Lines with the least in view choose first. The others have more places to go.
+    const lanes=others.flatMap(({points})=>along(points,()=>true,10).map(({at})=>at))
+    const seen=([x,y]:XY)=>x>left+20&&x<w-20&&y>20&&y<h-low-20
+    const shown=others.map(route=>({...route,room:along(route.points,seen).length})).sort((a,b)=>a.room-b.room)
+    numbers=[];unnumbered=[]
+    for(const {line,points,badges,room} of shown){
+      const at=labels.number(line,points,badges,lanes)
+      if(at)numbers.push(at)
+      else if(room>2&&k>=.045)unnumbered.push(line)
+    }
     for(const metro of [true,false]){
       const points=spots.stations.filter(s=>(s.line[0]==='M')===metro)
       if(points.length)labels.stops(points,points[0].line,true,null)
@@ -502,5 +511,5 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
-  return {show,hide,update,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,services:():readonly MetroLine[]=>metro?.services??[]}
+  return {show,hide,update,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,/** Lines in view without room for their number, from the zoom where stops show. */ unnumbered:():readonly string[]=>unnumbered,services:():readonly MetroLine[]=>metro?.services??[]}
 }

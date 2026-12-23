@@ -81,7 +81,7 @@ def main():
     parser.add_argument('--desktop', action='store_true')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    errors = []
+    errors, unnumbered = [], []
     with pinned_city(args.stage, args.web) as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel='chromium')
         phone = not args.desktop
@@ -101,12 +101,18 @@ def main():
         for name, (key, at) in VIEWS.items():
             page.evaluate(SHOW, [key, at])
             page.wait_for_timeout(400)
+            # An older build has no such list.
+            missing = page.evaluate('pages.map.unnumbered?.()??[]')
+            if missing:
+                print(name, 'lines without a number:', *missing, flush=True)
+            unnumbered += missing
             page.screenshot(path=args.out/f'{name}.png')
         if phone and not args.pictures_only:
             for name in ('centre', 'centre-wide', 'hakaniemi', 'pasila', 'pasila-wide'):
                 taps(page, name, *VIEWS[name])
         browser.close()
     assert not errors, errors[:3]
+    assert not unnumbered, unnumbered
 
 
 if __name__ == '__main__':

@@ -3,6 +3,7 @@ import {mapColours} from './palette.js'
 import type {Bounds,Projection,Span,XY,Location} from './data.js'
 import type {atlas as atlasLayer} from './atlas.js'
 import {colour,stroke} from './network.js'
+import {along,beside} from './spread.js'
 
 export interface StopNode extends Location {
   key:string; index:number; u:number; v:number; end:boolean; name:string; priority:number
@@ -68,6 +69,30 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.font='800 '+(w<480?12:14)+'px Manrope, sans-serif';c.fillStyle='#fff'
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
+  }
+  /** The number of a line: on it where there is room, otherwise beside it with a stem.
+   * `lanes` are the other lines, which it covers only when nothing else is left. */
+  function number(line:string,points:readonly XY[],preferred:readonly XY[],lanes:readonly XY[]):XY|undefined{
+    for(const at of preferred)if(badge(line,...at))return at
+    const seen=([x,y]:XY)=>x>8&&x<w-8&&y>8&&y<h-8&&!obstacles.some(([l,t,r,b])=>x>l&&x<r&&y>t&&y<b)
+    const places=along(points,seen)
+    for(const {at} of places)if(badge(line,...at))return at
+    const crowd=lanes.filter(seen),a=w<480?12:16,b=w<480?12:14
+    // From far away a long stem would point at nothing in particular.
+    const near=along(points,seen,10),gaps=k<.045?[20,28]:undefined
+    for(const strict of [true,false])for(const {at,from} of beside(near,gaps)){
+      const [x,y]=at
+      if(strict&&crowd.some(([u,v])=>Math.abs(u-x)<a&&Math.abs(v-y)<b))continue
+      const stem=[0,.25,.5,.75].map(t=>box(from[0]+(x-from[0])*t,from[1]+(y-from[1])*t,4,4))
+      if(!stem.every(r=>clear(r,0))||x<35||x>w-35||y<28||y>h-28)continue
+      if(!clear(box(x,y,(w<480?15:20)+line.length*6,w<480?19:23),2))continue
+      c.beginPath();c.moveTo(...from);c.lineTo(x,y)
+      stroke(c,paper,4);stroke(c,colour(line),2)
+      dot(c,...from,2.6,colour(line),paper,1.2)
+      badge(line,x,y)
+      boxes.push(...stem)
+      return at
+    }
   }
   /** Ties a dot that moved to its place on the line. */
   function stem({u,v,u0=u,v0=v}:StopNode){
@@ -235,5 +260,5 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.restore()
   }
   const taken=(u:number,v:number)=>boxes.some(([l,t,r,b])=>u>l-3&&u<r+3&&v>t-3&&v<b+3)
-  return {reserve,taken,stem,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  return {reserve,number,taken,stem,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

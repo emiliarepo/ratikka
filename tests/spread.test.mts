@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {spreadStops,stopGap,under,type Dot} from '../web/ui/map/spread.js'
+import {along,beside,spreadStops,stopGap,under,type Dot} from '../web/ui/map/spread.js'
 
 const stop=(name:string,x:number,z:number,priority=0)=>({name,x,z,priority})
 // Closer together than the stops in the centre, two platforms each, in metres.
@@ -40,4 +40,14 @@ test('a finger between two stops brings the map closer',()=>{
   assert.equal(under(dots,15,-4).stop?.name,'B')
   assert.deepEqual(under(dots,8,1),{near:true})
   assert.deepEqual(under(dots,8,60),{})
+})
+
+test('a number finds places along its line that hold still, and then beside it',()=>{
+  const line:[number,number][]=[[0,0],[100,0],[100,100]]
+  const places=along(line,()=>true)
+  assert.deepEqual(places.map(p=>p.at),[[12,0],[36,0],[60,0],[84,0],[100,8],[100,32],[100,56],[100,80]])
+  assert.deepEqual(along(line,([x])=>x<50).map(p=>p.at),[[12,0],[36,0]],'the part in view keeps its places')
+  const spots=[...beside(places)]
+  assert.deepEqual(spots[0].from,[12,0])
+  assert.ok(spots.every(({at,from},i)=>!i||Math.hypot(at[0]-from[0],at[1]-from[1])>=19.9),'clear of the line')
 })
