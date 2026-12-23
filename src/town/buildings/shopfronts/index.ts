@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,uv,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {blankDrawing,ownTexture} from '../../../render/gpu/nodes.js'
+import {blankDrawing,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
 import {displayPanels,visibleStreetRows,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
@@ -191,7 +191,7 @@ export function createFronts(data:unknown={}){
     print.emissiveIntensity=intensity
     print.colorNode=glass?paneColour:sheetColour
     print.emissiveNode=glass?paneGlow:inkGlow
-    return print
+    return steady(print)
   }
   const print=material(atlas.texture,true)
   function release(sign:PrintMaterial){
