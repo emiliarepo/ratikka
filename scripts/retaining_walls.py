@@ -9,6 +9,7 @@ stair goes through it. The survey is a slope there, and people walk on that.
 """
 from base64 import b64decode, b64encode
 from concurrent.futures import ProcessPoolExecutor
+from copy import copy
 from functools import lru_cache
 import gzip
 import hashlib
@@ -25,6 +26,7 @@ from scipy.ndimage import binary_closing, binary_opening, maximum_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
+from shapely.ops import substring
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -66,6 +68,7 @@ TRACK = 2.6   # Half a tram with room on both sides
 CLEAR = .6    # and this much room beside the way
 AWAY = 9.     # The way itself keeps its ground this far from the wall
 HIGH = 6.5    # No way climbs a wall this high. It goes into a tunnel that the map leaves out
+MOUTH = 10.   # A tunnel stays open this far in
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
 EAST_PASILA = sh.box(-600, -3640, -80, -2950)  # Handrails in the colour of each block
@@ -91,8 +94,10 @@ def encode(dx, dz):
 
 class Ways:
     """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map."""
-    def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=()):
+    def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
         self.stairs = frozenset(stairs)  # Which of the lines are stairs
+        self.tunnels = tunnels or {}     # Line and half width by name
+        self.mouths = mouths
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
         self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
@@ -105,7 +110,7 @@ class Ways:
 
     @classmethod
     def mapped(cls, source):
-        lines, half, walls, paths, stairs = [], [], [], [], []
+        lines, half, walls, paths, stairs, tunnels = [], [], [], [], [], {}
         railings = {'fence': [], 'handrail': [], 'guard_rail': []}
 
         def local(points):
@@ -114,7 +119,7 @@ class Ways:
             for row in rows:
                 if row[2] != 'w' or '"highway"' not in row and '"barrier"' not in row:
                     continue
-                _, tags, points = json.loads(row)
+                name, tags, points = json.loads(row)
                 if tags.get('barrier') == 'retaining_wall' and len(points) > 1:
                     walls.append(local(points))
                     continue
@@ -122,6 +127,8 @@ class Ways:
                     railings[tags['barrier']].append(local(points))
                     continue
                 kind = tags.get('highway', '').removesuffix('_link')
+                if tags.get('tunnel', 'no') != 'no' and len(points) > 1 and (kind in PATH_WIDTH or kind in ROAD_WIDTH):
+                    tunnels[name] = local(points), width(tags, kind)/2
                 if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH and kind != 'bridleway' or tags.get('area') == 'yes' or
                         tags.get('layer', '0') != '0' or tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
                         tags.get('tunnel', 'no') not in ('no', 'building_passage')):
@@ -132,7 +139,7 @@ class Ways:
                     paths.append(lines[-1])
                 if kind == 'steps':
                     stairs.append(len(lines)-1)
-        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs)
+        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs, tunnels)
 
     def above(self, wall):
         """What the map has along the top of a wall, as bits for each of its points."""
@@ -171,9 +178,26 @@ class Ways:
                 half.append(on)
         return cls(lines, half)
 
+    def entered(self, decks):
+        """The same ways, with the entrances of the tunnels that have a roof among the decks."""
+        mouths = []
+        for deck in decks:
+            name, _, end = str(deck.get('way')).partition('-mouth-')
+            if end in ('0', '1') and name in self.tunnels:
+                line, half = self.tunnels[name]
+                line = line if end == '0' else line.reverse()
+                # A wall closes the far end of the room that is dug here.
+                mouths.append((substring(line, 0, min(MOUTH, line.length/2)), half))
+        out = copy(self)
+        out.mouths = mouths
+        return out
+
     def through(self, wall, high=HIGH):
         """The parts of ways that go through a wall, or that one of its ends stands in."""
-        line, out = sh.LineString(wall[:, :2]), []
+        line = sh.LineString(wall[:, :2])
+        # The walls beside an entrance stay, those across it go.
+        out = [way.intersection(way.intersection(line).buffer(2)).buffer(half, cap_style='square')
+               for way, half in self.mouths if way.intersects(line)]
         along = np.r_[0, np.cumsum(np.hypot(*np.diff(wall[:, :2], axis=0).T))]
 
         def heading(way, p):
@@ -247,7 +271,6 @@ def modelled(paths):
 class Stage:
     def __init__(self, city, keep=(), doors=(), ways=None, railway=((), (), ()), bridges=None):
         self.city = Path(city)
-        self.ways = ways or Ways()
         self.bridges = bridges or Ways()
         # Fitted station doors keep the ground around them, as (x, z, metres).
         self.doors = [sh.Point(x, z).buffer(r) for x, z, r in doors]
@@ -255,6 +278,7 @@ class Stage:
         self.keep = {(i, k): sh.box(i*T, k*T, i*T+T, k*T+T).buffer(6, join_style='mitre') for i, k in keep}
         self.tile = lru_cache(maxsize=60)(self.load)
         paths = read(self.city/'paths.rc')
+        self.ways = (ways or Ways()).entered(paths['crossings'])
         rails = [sh.LineString(np.asarray(q['points'])[:, [0, 2]]).buffer(RAIL)
                  for q in paths.get('rata', {}).get('lines', []) if len(q['points']) > 1]
         # A train that runs only part of a line refers to the whole one.
