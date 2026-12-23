@@ -1,9 +1,10 @@
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
+import {tally} from './tally.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
@@ -105,6 +106,8 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
+  /** What the frames ask of the graphics chip. */
+  tally:ReturnType<typeof tally>|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
@@ -185,6 +188,16 @@ export class Display extends WebGPURenderer {
   _getFrameBufferTarget():RenderTarget|null{
     const target=(super['_getFrameBufferTarget' as never] as ()=>RenderTarget|null).call(this)
     return target&&Object.assign(target,{storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
+  }
+  /** The last pass covers the whole canvas and needs no depth. Three would load the old colours
+   * and depth first and store the depth again, which a phone pays for in every picture. */
+  _renderScene(scene:Scene|QuadMesh,camera:Camera,buffered=true){
+    const draw=()=>{(super['_renderScene' as never] as Display['_renderScene']).call(this,scene,camera,buffered)}
+    if(!(scene instanceof QuadMesh)||this.getRenderTarget()||this.getOutputRenderTarget()||buffered&&this.needsFrameBufferTarget)return draw()
+    const {depth,stencil,autoClear}=this
+    Object.assign(this,{depth:false,stencil:false,autoClear:true})
+    try{draw()}
+    finally{Object.assign(this,{depth,stencil,autoClear})}
   }
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
@@ -313,6 +326,7 @@ export class Display extends WebGPURenderer {
     this.missed=0
     this.built.length=0
     this.idle?.step(performance.now())
+    this.tally?.frame()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -329,6 +343,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
   const display=new Display(canvas,device)
   display.lost=lost
+  if(device)display.tally=tally(device)
   try{await display.init()}
   catch(fault){
     note('no graphics, '+String(fault).slice(0,160))

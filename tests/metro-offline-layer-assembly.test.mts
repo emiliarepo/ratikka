@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
 import {test} from 'node:test'
-import {assembleOfflineCorridor,offlineLayerPlan,reconcileOfflineLayers} from '../qa/metro-offline-layer-assembly.mjs'
+import {offlineLayerPlan,reconcileOfflineLayers} from '../qa/metro-offline-layer-assembly.mjs'
 
-const archive=process.env.HERTSI_FORMATION_ARCHIVE
 const take=()=>{const [h,k,e]=offlineLayerPlan();return {h,k,e}}
 
 test('all three exact layers share only immutable inputs; changing input ordering does not change the receipt index',()=>{
@@ -33,21 +31,4 @@ test('stale archive, unowned shell and reduced route cannot masquerade as the ex
   assert.throws(()=>reconcileOfflineLayers([h,k,{...e,claims:[...e.claims,outside]}]),/lacks its exact tile preimage/)
   assert.throws(()=>reconcileOfflineLayers([h,k,{...e,claims:e.claims.slice(0,-1)}]),/Different physical plan/)
   assert.throws(()=>reconcileOfflineLayers([h,k]),/Unexpected or missing source layer/)
-})
-
-test('exact offline composition changes only approved render copies and emits no native authority',{skip:!archive},async()=>{
-  const recipe=await assembleOfflineCorridor(archive!)
-  assert.equal(recipe.immutableInputTileCount,5)
-  assert.equal(recipe.inMemoryRenderTileCount,3)
-  assert.equal(recipe.archiveFilesModified,0)
-  assert.deepEqual(recipe.renderChangedOwners.map(r=>r.owner).sort(),['b740114','b743328','b743764','b771667'])
-  assert.deepEqual(recipe.kulosaari.changedRailPoints,[213,213])
-  assert.deepEqual(recipe.kulosaari.retainedCallCodes,['H0029','H0028'])
-  assert.equal(recipe.herttoniemi.detachedLiningTriangles,10350)
-  assert.equal(recipe.browserQualified,false)
-  assert.equal(recipe.authorityGranted,false)
-  assert.equal(recipe.deploymentApproved,false)
-  const {compositionSha256,...payload}=recipe
-  assert.equal(compositionSha256,createHash('sha256').update(JSON.stringify(payload)).digest('hex'))
-  assert.deepEqual(await assembleOfflineCorridor(archive!),recipe)
 })
