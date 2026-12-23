@@ -31,3 +31,17 @@ export async function askForDevice(gpu:Pick<GPU,'requestAdapter'>|undefined,opti
   }
   return Promise.race([ask().catch((fault:unknown)=>({why:`${waiting} refused, ${String(fault).slice(0,120)}`})),giveUp()])
 }
+
+const slot='ratikka.v1.webgl'
+type Store=Pick<Storage,'getItem'|'setItem'>
+const tabStore=():Store|undefined=>{try{return sessionStorage}catch{return undefined}}
+
+export function avoidsWebGPU(store=tabStore()){
+  try{return !!store?.getItem(slot)}catch{return false}
+}
+/** Start with WebGL 2 for as long as this tab is open. Returns false when that
+ * was so already, or cannot be remembered. */
+export function avoidWebGPU(store=tabStore()){
+  if(!store||avoidsWebGPU(store))return false
+  try{store.setItem(slot,'1');return true}catch{return false}
+}
