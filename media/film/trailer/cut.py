@@ -55,7 +55,8 @@ TITLES = [
     (bar(40, 3), 2*BEAT, 'place', 'Itä-Pasila', ''),
     (bar(43)-BEAT//2, BEAT//2, 'black', '', ''),
     (bar(43), 8*BEAT, 'line', 'Four seasons', ''),
-    (bar(48, 3), 4*BEAT-6, 'line', 'Lucia procession', 'Senate Square'),
+    (bar(48), 4*BEAT-6, 'line', 'Lucia procession', 'Senate Square'),
+    (bar(49), 4*BEAT, 'line', 'Lux Helsinki', 'after dark in winter'),
     (bar(50), 3*BEAT, 'line', 'Matkalippu?', ''),
     (bar(55), 8*BEAT, 'end', '', ''),
 ]

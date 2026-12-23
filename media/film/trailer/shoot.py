@@ -26,6 +26,7 @@ SCRIPTS = ['media/film/camera.js', 'media/film/trailer/effects.js', 'media/film/
 HD = 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709'
 TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
 PAGES = {'drive', 'board', 'title'}  # Filmed as the page itself, controls and all.
+MENUS = {'board', 'title'}
 GRAB = dict(board='()=>board.frame()', title='()=>opening.frame()', wait='()=>wait.frame()', stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
 # Crowds, clouds and encounters repeat when the same shot is filmed again.
 SEEDED = """(()=>{let s=1;window.reseed=n=>{s=n>>>0||1}
@@ -37,8 +38,10 @@ SEEDED = """(()=>{let s=1;window.reseed=n=>{s=n>>>0||1}
 def studio(city, web, width):
     """The game at a fixed size with its own clock stopped."""
     with pinned_city(city, web) as url, chromium() as browser:
-        def page():
-            p = browser.new_page(viewport=dict(width=width, height=width*9//16))
+        def page(kind=None):
+            # The menus and the map are laid out for a small screen, so that their words can be read.
+            scale = width/960 if kind in MENUS else 1
+            p = browser.new_page(viewport=dict(width=round(width/scale), height=round(width/scale)*9//16), device_scale_factor=scale)
             p.set_default_timeout(180_000)
             p.errors = []
             p.on('pageerror', lambda e: p.errors.append(str(e)))
@@ -130,7 +133,7 @@ def main():
             if n % 6 == 0 or {shot['kind'], todo[n-1][0]['kind']} != {'stage'}:
                 if page:
                     page.close()
-                page = pages()
+                page = pages(shot['kind'])
             began = time.monotonic()
             info = start(page, shot)
             ready = time.monotonic()

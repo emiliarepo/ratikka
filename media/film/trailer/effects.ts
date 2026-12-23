@@ -12,7 +12,7 @@ type EffectMaterial=import('three').Material&{
 /** What a hook replaces for the length of a shot. */
 type EffectHook=Partial<Pick<EffectMaterial,'setupPosition'|'setupOutput'|'emissiveNode'>>
 type EffectNode={
-  name:string; visible:boolean; castShadow:boolean; material?:EffectMaterial|EffectMaterial[]
+  name:string; type:string; visible:boolean; castShadow:boolean; material?:EffectMaterial|EffectMaterial[]
   userData:Record<string,unknown>; children:EffectNode[]
   traverse(visit:(node:EffectNode)=>void):void
 }
@@ -126,10 +126,12 @@ async () => {
   Object.assign(window,{effects:{
     /** `layer`: [front m at each beat pair ...], as flat [beat, metres, beat, metres]. */
     build(beat:number,args:EffectArgs){
-      const centre=list(args,'centre',[0,0])
-      for(const [name,root] of Object.entries(stage.layers)){
+      const centre=list(args,'centre',[0,0]),known=new Set(Object.values(stage.layers))
+      // Metro halls and their entrances hang straight on the scene. They come with the street furniture.
+      const loose=stage.scene.children.filter(root=>root.type==='Group'&&!known.has(root))
+      for(const [name,root] of [...Object.entries(stage.layers),...loose.map(root=>['loose',root] as const)]){
         if(name==='water')continue
-        const keys=list(args,name,[-1,1e5]),u=rise(name,root)
+        const keys=list(args,name==='loose'?'objects':name,[-1,1e5]),u=rise(name,root)
         let reach=keys[1]
         for(let i=0;i+3<keys.length;i+=2)if(beat>=keys[i]){
           const q=clamp((beat-keys[i])/(keys[i+2]-keys[i]))
@@ -140,7 +142,7 @@ async () => {
         u.fall.value=one(args,name+'Fall',90)
         u.wide.value=one(args,'wide',120)
         // Nothing of an unbuilt layer may peep through the sea bed.
-        root.visible=reach>0
+        if(name!=='loose')root.visible=reach>0
       }
       const lit=beat>=one(args,'shade',1e3)
       settings.shadows=lit

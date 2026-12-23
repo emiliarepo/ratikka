@@ -105,7 +105,7 @@ type BoardShot={
       app.loading=false
       Object.assign(app.settings,{season,weather,reduced:false,quality:2,ultra:true})
       stage.resize()
-      stage.display.setPixelRatio(1)
+      stage.display.setPixelRatio(devicePixelRatio)
       await app.start({key,mode:'drive',s,time:hour*3600,view:'cab'})
       app.interrupted=true
       window.requestAnimationFrame=()=>0
@@ -218,7 +218,7 @@ type BoardShot={
       app.loading=false
       Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
       stage.resize()
-      stage.display.setPixelRatio(1)
+      stage.display.setPixelRatio(devicePixelRatio)
       const route=stage.routes[next.key],p=route.pose(next.s)
       // The next tram to stop just past the player is less than a minute away.
       const index=route.stops.findIndex(stop=>stop.s>next.s),{run}=app.game.table.next(next.key,index,next.hour*3600)[0]
@@ -251,7 +251,7 @@ type BoardShot={
       Object.assign(app.settings,{season,weather,time:hour*3600,reduced:false,quality:2,ultra:true})
       app.menu()
       stage.resize()
-      stage.display.setPixelRatio(1)
+      stage.display.setPixelRatio(devicePixelRatio)
       window.requestAnimationFrame=f=>due.push(f)
       now=(app.last??performance.now())+16
       for(let i=0;i<150;i++){await load();tick(1/30);await rest()}
@@ -266,7 +266,7 @@ type BoardShot={
       app.loading=false
       Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
       stage.resize()
-      stage.display.setPixelRatio(1)
+      stage.display.setPixelRatio(devicePixelRatio)
       tickets.wallet.bought=next.hour*3600-60
       await app.start({key:next.key,mode:'walk',index:next.index,time:next.hour*3600})
       await playing()
@@ -294,7 +294,7 @@ type BoardShot={
       app.loading=false
       Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true,fov:next.fov??62})
       stage.resize()
-      stage.display.setPixelRatio(1)
+      stage.display.setPixelRatio(devicePixelRatio)
       tickets.wallet.rides=3;tickets.wallet.bought=null;tickets.summoned=true
       if(next.ride==='metro')app.subway.launch({mode:'ride',index:next.index,direction:next.direction??0,time:next.hour*3600})
       else{

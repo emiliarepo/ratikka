@@ -26,6 +26,8 @@ type TrailerShot=FilmShot & {
       and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor,
       and `work` waits for a track maintenance car to set off. */
   scene?:'parked'|'plough'|'work'|'person'
+  /** A street scene from src/life/sketches to call up. `warm` runs it to the moment the shot needs. */
+  play?:string
   /** For `person`, the walker to follow: with a pram, in a wheelchair, or anybody. */
   aid?:'pram'|'chair'|'stick'|''
   /** For the frame `path`: any line of the network and metres along it, without a train of our own. */
@@ -57,7 +59,7 @@ type TrailerApp=RecorderApp & {
   settings:Record<string,unknown>
   stage:{
     act:{play?(dt:number,ctx:TrailerContext):void}
-    hold:{begin():void;end():void}
+    hold:{begin():void;end():void}; scenes:{summon(id:string):void}
     camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
     winter:{summoned:boolean;car?:{phase:string;time:number;s:number}}
     layers:Record<string,{visible:boolean}>
@@ -323,6 +325,7 @@ async () => {
         await settle(p.eye,p.look)
       }
       for(let i=0;i<600&&!stage.life.region;i++)await new Promise(resolve=>setTimeout(resolve,50))
+      if(next.play)stage.scenes.summon(next.play)
       for(let i=0;i<(next.warm??0)*15;i++)expose(0,1/15)
       for(let i=0;i<3;i++)expose(0,1/60)
       return [found,canvas.width,canvas.height,!!stage.life.region]
