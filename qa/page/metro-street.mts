@@ -46,7 +46,8 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
   if(leg.kind!=='walk')return way
   const path=leg.path,near=path.reduce((best,p,i)=>far(p,here)<far(path[best],here)?i:best,0)
   if(far(path[near],here)>2.5)throw Error('came in '+far(path[near],here).toFixed(1)+' m from the way')
-  legs[at]={kind:'walk',path:reverse?path.slice(0,near+1):path.slice(near)}
+  // The last point lies outside the door. Going there would lead out again.
+  legs[at]={kind:'walk',path:reverse?path.slice(0,Math.min(near+1,path.length-1)):path.slice(near)}
   return {...way,legs}
 }
 
