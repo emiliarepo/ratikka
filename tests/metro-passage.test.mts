@@ -1,9 +1,7 @@
 import {PassageWalk} from './fixtures/passage-walk.mjs'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { gunzipSync } from 'node:zlib'
-import { readMetro } from '../web/travel/metro/data.js'
+import {geometryDir,trunkStations} from './fixtures/metro-geometry.mjs'
 import { accessPoints } from '../web/stations/parts/entrances/index.js'
 import { passage } from '../web/stations/parts/passage/layout.js'
 import { platformFor, stationFrame } from '../web/stations/parts/platforms/frame.js'
@@ -25,9 +23,8 @@ function checkOutline({sample,length}:{sample:(s:number,d:number)=>Location;leng
   }
 }
 
-const file = process.env.METRO_FILE ?? 'web/city/metro.rc'
-test('walk every packed entrance to each deck and back',{skip:!existsSync(file)},async t => {
-  const {stations} = readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
+test('walk every packed entrance to each deck and back',{skip:!geometryDir},async t => {
+  const stations = trunkStations()
   let paths = 0
   for (const station of stations) {
     for (const point of accessPoints([station])) {
@@ -108,13 +105,13 @@ test('walk every packed entrance to each deck and back',{skip:!existsSync(file)}
       }
     }
   }
-  if (stations.length>=8) assert.equal(paths,new Map([[8,20],[9,22],[10,23],[11,27],[12,29]]).get(stations.length))
+  assert.equal(paths,27)
 })
 
 
 test('both lanes carry a stationary walker and both ends can be reached without a transfer button',
-  {skip:!existsSync(file)},()=>{
-    const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
+  {skip:!geometryDir},()=>{
+    const stations=trunkStations()
     for(const station of stations)for(const point of accessPoints([station])){
       for(const deck of [0,1] as const){
         if(deck&&!station.platforms)continue

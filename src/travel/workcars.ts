@@ -29,7 +29,7 @@ export interface WorkRun extends DutyRun {
 type Table=Pick<Timetable,'routes'|'charts'|'runs'> & {turns:Turns;sharing?:RailSharing}
 
 // The brushes come off in spring and the grinding bogie goes in.
-const units:readonly Unit[]=[
+export const units:readonly Unit[]=[
   {number:2012,stock:'sf50',job:'brush',winter:true,from:-3.5,to:7.5,pace:1.6},
   {number:2010,stock:'sf50',job:'brush',winter:true,from:-2.5,to:7.5,pace:1.6},
   {number:2122,stock:'harja',job:'brush',winter:true,from:-4,to:7.5,pace:1.8},
