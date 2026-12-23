@@ -20,7 +20,7 @@ Read the matching skill before you start.
 | Reviewing, testing and merging pull requests | [check-changes](.agents/skills/check-changes/SKILL.md) |
 | Compiler or map data, and publishing a city | [city-bake](.agents/skills/city-bake/SKILL.md) |
 | Metro and commuter train stations | [station-work](.agents/skills/station-work/SKILL.md) |
-| Traffic admission and reservations | [verify-traffic-protocol](.agents/skills/verify-traffic-protocol/SKILL.md) |
+| Traffic admission and reservations, and trains that wait for each other | [verify-traffic-protocol](.agents/skills/verify-traffic-protocol/SKILL.md) |
 | Release notes, versions and hotfixes | [release](.agents/skills/release/SKILL.md) |
 
 ## Build and test

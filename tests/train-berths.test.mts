@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
+import {Route,routesFrom,wholeRoutes,type Point,type Routes} from '../web/core/route.js'
 import {DutyTable} from '../web/travel/duties.js'
-import {crossingDistance,Separation,spacingTo} from '../web/travel/separation.js'
+import {crossingDistance,dutyDistance,Separation,spacingTo} from '../web/travel/separation.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
-import {reverse} from '../web/ui/lines/model.js'
+import {reverse} from '../web/ui/trip/lines.js'
 import {signedBerths,terminalPlatforms,type Platform} from '../web/stations/rail/berths.js'
 import {timetabled} from '../web/stations/rail/departures.js'
 import {onwardTowns} from '../web/stations/rail/live-departures.js'
@@ -146,6 +146,21 @@ test('a train goes on past the map in the same direction, and riders get off bef
   assert.deepEqual(t.nextAt('H9/1',29000),[])
 })
 
+test('a train does not start where one that goes the other way stands at the same platform',()=>{
+  const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(0,from,2*dir),speed:Array(count).fill(80)})
+  const routes=routesFrom({version:1,routes:{
+    'A-1':{...track(-4000,1),line:'A',destination:'Helsinki',stops:[stop('Leppävaara','4',42,1),stop('Helsinki','16',3958,1)]},
+    'L-0':{...track(-1000,-1),line:'L',destination:'Kauklahti',
+      stops:[stop('Huopalahti','4',42,1),stop('Leppävaara','4',2958,1),stop('Kilo','3',3958,1)]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'A-1':[row('a',[30000,30300])],'L-0':[]}},{},[['A-1','L-0',0,600,2400,3000]])
+  for(const run of table.byId.values())run.live=true
+  const trains=new Separation(table,29000),appears=table.runs['A-1'][0][0].arrive[0]
+  trains.at(appears-2,null,null)
+  const seen=(s:number)=>trains.at(trains.time+1,{key:'L-0',s,uid:'own',speed:0},null).some(e=>e.key==='A-1')
+  assert.deepEqual([2958,2958,2958,3200].map(seen),[false,false,false,true])
+})
+
 test('a train that turns on the way waits for one that calls there over the same switches',()=>{
   const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(dir<0?0:6,from,2*dir),speed:Array(count).fill(80)})
   const routes=routesFrom({version:1,routes:{
@@ -201,6 +216,123 @@ test('a player who leaves Helsinki late and a train that comes in keep clear of 
   }
 })
 
+// A long-distance train that leaves late, and one that comes in over the same track north of Pasila.
+test('late trains that run towards each other on one track wait for each other well before the switches',()=>{
+  const line={vehicle:'sm5',far:true,passing:true,length:8000,first:42,last:7958,speed:Array<number>(4001).fill(120)}
+  const aside=(z:number)=>12*Math.min(1,Math.max(0,Math.abs(z+4000)-200)/60)
+  const way=(x:(z:number)=>number,from:number,step:number)=>straight(0,from,step,4001).map(([,y,z]):Point=>[x(z),y,z])
+  const routes=routesFrom({version:1,routes:{
+    'M62-0':{...line,line:'P',points:way(()=>0,0,-2),stops:[stop('Helsinki','6',42,1),stop('Tikkurila','2',7958,1)]},
+    'N51-1':{...line,line:'IC',points:way(aside,-8000,2),stops:[stop('Tikkurila','1',42,1),stop('Helsinki','10',7958,1)]}
+  }})
+  const opposed=[['N51-1','M62-0',3780,4220,3780,4220]]
+  for(let late=0;late<=200;late+=20)for(const rows of [opposed,[]]){
+    const table=new DutyTable(routes,{week:date,routes:{'M62-0':[row('m',[30000,30400])],'N51-1':[row('n',[30000,30400])]}},{},[],rows)
+    table.sharing=createSharing({version:1,spans:[]},routes)
+    const [out]=table.runs['M62-0'][0],[into]=table.runs['N51-1'][0]
+    into.arrive=into.arrive.map(t=>t+late)
+    into.depart=into.depart.map(t=>t+late)
+    into.live=out.live=true
+    table.changed(into)
+    const trains=new Separation(table,29990),ends=(key:string,s:number)=>Array.from({length:30},(_,i)=>routes[key].pose(s+(i-14.5)*5))
+    let near=Infinity
+    const there=new Set<string>()
+    for(let t=29990;t<31000;t+=.5){
+      const on=trains.at(t,null,null),[a,b]=['M62-0','N51-1'].map(key=>on.find(e=>e.key===key))
+      for(const e of on)if(e.stop===1)there.add(e.key)
+      if(a&&b)for(const p of ends('M62-0',a.s))for(const q of ends('N51-1',b.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+    }
+    if(!rows.length){
+      if(!late)assert.ok(near<3)
+      continue
+    }
+    assert.ok(near>3.3,`${near} m apart when ${late} s late`)
+    assert.equal(there.size,2)
+  }
+})
+
+// The last 300 m to track 4 at Helsinki, over different switches: K straight, and R from the side.
+for(const leaves of [true,false])test('a player waits for a late train on their track at Helsinki and then gets there, when it '+(leaves?'leaves again':'goes to the depot'),()=>{
+  const line={vehicle:'sm5',length:4000,first:42,last:3958,speed:Array<number>(count).fill(80)}
+  const aside=(z:number)=>12*Math.min(1,Math.max(0,(-z-300)/60))
+  const routes=routesFrom({version:1,routes:{
+    'R-1':{...line,line:'R',destination:'Helsinki',points:straight(0,-4000,2).map(([,y,z]):Point=>[aside(z),y,z]),stops:[stop('Malmi','1',42,1,'H4'),stop('Helsinki','4',3958,1)]},
+    'K-1':{...line,line:'K',destination:'Helsinki',points:straight(0,-4000,2),stops:[stop('Malmi','2',42,1,'H5'),stop('Helsinki','4',3958,1)]},
+    'K-0':{...line,line:'K',destination:'Malmi',points:straight(0,0,-2),stops:[stop('Helsinki','4',42,1),stop('Malmi','2',3958,1,'H5')]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'R-1':[row('r',[30000,30300])],
+    'K-1':[row('k',[29600,29900],leaves?{next:date+'/K-0/l'}:{stay:120})],'K-0':leaves?[row('l',[30020,30320])]:[]}},{},[['K-0','R-1',0,360,3640,4000]])
+  table.sharing=createSharing({version:1,spans:[{owner:'R-1',other:'K-1',knots:[[3700,3700],[4000,4000]]}]},routes)
+  // The train that should be gone by now is so late that it stands there when the player comes.
+  const by=150
+  const [late]=table.runs['K-1'][0],[next]=table.runs['K-0'][0]
+  for(const run of next?[late,next]:[late]){
+    run.arrive=run.arrive.map(t=>t+by)
+    run.depart=run.depart.map(t=>t+by)
+    run.live=true
+    table.changed(run)
+  }
+  const game=new Session(routes,table)
+  game.start({mode:'drive',key:'R-1',time:29990})
+  const ends=(key:string,s:number)=>[-39,-20,0,20,39].map(d=>routes[key].pose(s+d))
+  let near=Infinity,held=0
+  for(let t=0;t<1200&&game.train.s<3940;t+=1/15){
+    game.advance(1/15,{power:game.train.s<3700?1:.2})
+    if(game.train.s>3000&&!game.train.speed)held+=1/15
+    for(const e of game.traffic)if(e.key!=='R-1')
+      for(const p of ends('R-1',game.train.s))for(const q of ends(e.key,e.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+  }
+  assert.ok(held>10,`waited ${held} s`)
+  assert.ok(near>4,`${near} m apart`)
+  assert.ok(game.train.s>=3940,`stands at ${game.train.s} m`)
+})
+
+test('a train waits before the point where two lines part until the other one is clear of it',()=>{
+  // P goes on straight and A turns away slowly, so there is room for both only 60 m on.
+  const line=(key:string,x:(z:number)=>number)=>new Route(key,{length:3000,first:42,last:2958,line:key[0],vehicle:'sm5',
+    points:straight(0,0,2,1501).map(([,y,z]):Point=>[x(z),y,z]),speed:Array<number>(1501).fill(80),stops:[]})
+  const routes:Routes={'P-0':line('P-0',()=>0),'A-0':line('A-0',z=>Math.max(0,z-1000)*3.4/60)}
+  const sharing=createSharing({version:1,spans:[{owner:'P-0',other:'A-0',knots:[[0,0],[1000,1000]]}]},routes)
+  const table={routes,sharing},room=(s:number,ahead:number)=>{
+    const a={key:'P-0',s,speed:9},b={key:'A-0',s:ahead,speed:0}
+    return dutyDistance(table,a,b)-spacingTo(routes,a,b)
+  }
+  // It may close up to the train that stands there, but not run into its side.
+  for(const ahead of [1010,1050,1090])for(const s of [900,ahead-80])assert.ok(Math.abs(s+room(s,ahead)-(ahead-80))<1,`${s} ${ahead}`)
+  assert.equal(room(900,1145),Infinity)
+  // Two that are both past it go on.
+  assert.equal(room(1070,1100),Infinity)
+})
+
+test('a train whose platform is taken waits outside the switches that the other one needs to leave',()=>{
+  const line=(key:string,more:object)=>new Route(key,{length:3000,first:42,last:2958,line:key[0],vehicle:'sm5',
+    points:straight(0,0,2,1501),speed:Array<number>(1501).fill(80),stops:[stop('Malmi','1',42,1,'H4'),stop('Helsinki','4',2958,1)],...more})
+  const out={points:straight(0,3000,-2,1501),stops:[stop('Helsinki','4',42,1),stop('Malmi','2',2958,1,'H5')]}
+  const routes:Routes={'K-1':line('K-1',{}),'P-1':line('P-1',{}),'K-0':line('K-0',out)}
+  // The way out and the way in use one track for the last 500 m.
+  const table=new DutyTable(routes,{week:date,routes:{'K-1':[],'P-1':[],'K-0':[row('k',[30000,30300])]}},{},
+    [['K-0','K-1',0,500,2500,3000],['K-0','P-1',0,500,2500,3000]])
+  const standing={key:'K-1',s:2958,run:{live:true}}
+  for(const key of ['P-1','K-1']){
+    const s=2000,room=dutyDistance(table,{key,s},standing)-spacingTo(routes,{key,s},standing)
+    assert.ok(s+room+54<=2490&&s+room+54>2470,`${key} stops at ${s+room}`)
+  }
+  // One that is already past them comes as near as it can.
+  assert.equal(dutyDistance(table,{key:'P-1',s:2700},standing),258)
+  // A train from the depot does not appear before one that is in the switches.
+  const trains=new Separation(table,29000)
+  const seen=(own?:{key:string,s:number})=>{
+    const at=trains.at(trains.time+1,own&&{...own,uid:'own',speed:5},null)
+    return at.some(e=>e.key==='K-0')
+  }
+  const appears=table.runs['K-0'][0][0].arrive[0]
+  trains.at(appears-2,null,null)
+  assert.equal(seen({key:'P-1',s:2700}),false)
+  assert.equal(seen({key:'P-1',s:2700}),false)
+  assert.equal(seen({key:'P-1',s:2750}),false)
+  assert.equal(seen(),true)
+})
+
 test('two trains at real times check the switches, and two at stored times need not',()=>{
   const t=table(meets),out={key:'I-0',s:200,speed:9},into={key:'K-1b',s:3000,speed:9}
   assert.equal(crossingDistance(t,into,out),Infinity)
@@ -243,4 +375,58 @@ test('signs show every train from their track, with the name and town of a long-
   // A city without long-distance trains keeps its signs.
   assert.deepEqual(signedBerths(paths).map(b=>b.name),['Pasila','Malmi'])
   assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
+})
+
+test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{
+  const line=(line:string,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,-2),speed:Array<number>(count).fill(80),...more})
+  const calls=(ends:string)=>[stop('Helsinki','3',42,1),stop('Ilmala','4',2000,1,'H7'),stop(ends,'1',3958,1,'H8')]
+  const ring={'P-0':line('P',{destination:'Lentoasema',stops:calls('Lentoasema')})}
+  const all={version:1,routes:{...ring,'A-0':line('A',{destination:'Leppävaara',stops:calls('Leppävaara')}),
+    'K-0':line('K',{destination:'Kerava',passing:true,stops:calls('Kerava')})}}
+  const routes=routesFrom(structuredClone(all)),table=new DutyTable(routes,{week:date,routes:{
+    'P-0':[row('p',[30000,30200,30400])],'A-0':[row('a',[30300,30500,30700])],'K-0':[row('k',[30600,30800,31000])]}},{},[])
+  const ilmala=(paths:unknown)=>signedBerths(paths).filter(b=>b.name==='Ilmala')
+  const [sign,...rest]=ilmala(all)
+  assert.equal(rest.length,0)
+  assert.deepEqual(timetabled(table)(sign,29000,3).filter(d=>d.scheduled<86400).map(d=>d.line+' '+d.to[0]),['P Lentoasema','A Leppävaara'])
+  assert.deepEqual(Object.keys(sign.marks),['P-0','A-0'])
+  assert.equal(sign.whole,true)
+  // With I and P alone the platform is as before: one line, whatever passes.
+  for(const routes of [ring,{...ring,'K-0':all.routes['K-0']}]){
+    const [own]=ilmala({version:1,routes})
+    assert.deepEqual([own.calls.map(c=>c.line),Object.keys(own.marks),own.whole],[['P'],['P-0'],undefined])
+  }
+
+  const game=new Session(routes,table),{x,y,z}=routes['P-0'].pose(2000,2.9),floor=y+.55
+  game.ground={surface:()=>({y:floor,kind:'platform'}),spawn:(x:number,z:number)=>({x,y:floor,z})} as unknown as typeof game.ground
+  // Whichever line somebody came for, they get the train that is there.
+  for(const key of ['P-0','A-0'])for(const [time,there] of [[29900,'P-0'],[30300,'A-0']] as const){
+    game.start({mode:'walk',view:'walk',key,index:1,time,point:{x,y:floor,z,bearing:0,pitch:0}})
+    assert.ok(game.wait())
+    for(let i=0;i<60&&!game.boardable();i++)game.advance(.5)
+    assert.equal(game.boardable()?.key,there)
+    assert.ok(game.board())
+    assert.deepEqual([game.key,game.route.line,game.route.destination],[there,routes[there].line,routes[there].destination])
+  }
+})
+
+test('a train waits outside for one that came in late over other switches',()=>{
+  const line=(key:string,x:number)=>new Route(key,{length:3000,first:100,last:2900,line:'IC',vehicle:'sm5',far:true,
+    points:Array.from({length:1501},(_,i):Point=>[Math.max(0,x-i/10),0,i*2]),speed:Array<number>(1501).fill(80),
+    stops:[{s:100,side:1,name:'Oulu',edge:true},{s:2900,side:1,name:'Helsinki',platform:'10'}]})
+  const routes:Routes={a:line('a',60),b:line('b',90)},run={trip:{length:178}}
+  const d=dutyDistance({routes},{key:'a',s:2000,run},{key:'b',s:2900,run})
+  assert.equal(d,900)
+  assert.equal(dutyDistance({routes},{key:'b',s:2900,run},{key:'a',s:2000,run}),Infinity)
+  assert.equal(dutyDistance({routes},{key:'a',s:2000,run},{key:'b',s:2500,run}),Infinity)
+})
+
+test('two tracks with one platform name are two tracks',()=>{
+  const line=(key:string,x:number,inward:boolean)=>new Route(key,{length:3000,first:100,last:2900,line:'E',vehicle:'sm5',
+    points:Array.from({length:1501},(_,i):Point=>[x,0,i*2]),speed:Array<number>(1501).fill(80),
+    stops:[{s:100,side:1,name:inward?'Masala':'Kauklahti',platform:'2-3'},{s:2900,side:1,name:inward?'Kauklahti':'Helsinki',platform:'2-3'}]})
+  const routes:Routes={into:line('into',0,true),beside:line('beside',11,false),same:line('same',0,false)}
+  const train={key:'into',s:1000}
+  assert.equal(dutyDistance({routes},train,{key:'beside',s:100}),Infinity)
+  assert.equal(dutyDistance({routes},train,{key:'same',s:100}),1900)
 })

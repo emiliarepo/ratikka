@@ -12,7 +12,7 @@ import {Session,isSessionSave,numberFor} from '../web/travel/session.js'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
 import {supportsValmet,supportsX54} from '../web/vehicles/stock.js'
 import {createSharing} from '../web/travel/sharing/index.js'
-import {rideOptions} from '../web/ui/finder/model.js'
+import {rideOptions} from '../web/ui/trip/catalogue.js'
 
 type Model='x34'|'x54'
 export function replay(dir:string,legacy=false){

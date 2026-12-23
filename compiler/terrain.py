@@ -3,12 +3,12 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
 import rasterio
-from rasterio.features import rasterize
 from rasterio.transform import Affine
 from rasterio.warp import reproject, Resampling
 import shapely as sh
 from shapely import LineString
 
+from .burn import burn
 from .geo import CACHE, GEODATA, GRID, ORIGIN, T, X0, Z0, X1, Z1, Layer, Feature, registry, read
 from .rail import alignments, bridge_sections
 
@@ -18,8 +18,7 @@ SEA_LEVEL = .20
 
 
 def stencil(shapes, value=1, **opts):
-    return rasterize([(g,value) for g in shapes],out_shape=GRID,
-                     transform=VERTICES,dtype='uint8',**opts)
+    return burn([(g,value) for g in shapes],np.zeros(GRID,dtype='uint8'),VERTICES,**opts)
 
 
 def smooth(t):
@@ -49,13 +48,17 @@ def apply_lidar_1m(base, path=None, max_delta=1.5, detail_cap=0.75):
     with rasterio.open(target) as src:
         reproject(rasterio.band(src, 1), lidar, dst_transform=PROJECTED, dst_crs=3879,
                   resampling=Resampling.bilinear, init_dest_nodata=False, num_threads=2)
-    valid = np.isfinite(lidar) & (lidar > SEA_LEVEL) & (np.abs(lidar - base) <= max_delta)
-    if not np.any(valid):
-        return base
-    res = np.where(valid, lidar - base, 0.0).astype(np.float32)
-    detail = np.clip(res - gaussian_filter(res, sigma=1.5), -detail_cap, detail_cap)
+    # Whole-map copies peaked at 20 GB, so work in strips. The filter reaches six rows.
+    reach, rows = 6, 1024
     out = base.copy()
-    out[valid] = np.maximum(SEA_LEVEL + 0.02, base[valid] + detail[valid])
+    for start in range(0, len(base), rows):
+        first, last = max(0, start-reach), min(len(base), start+rows+reach)
+        ground, scan = base[first:last], lidar[first:last]
+        valid = np.isfinite(scan) & (scan > SEA_LEVEL) & (np.abs(scan - ground) <= max_delta)
+        res = np.where(valid, scan - ground, 0.0).astype(np.float32)
+        detail = np.clip(res - gaussian_filter(res, sigma=1.5), -detail_cap, detail_cap)
+        level = np.where(valid, np.maximum(SEA_LEVEL + 0.02, ground + detail), ground)
+        out[start:start+rows] = level[start-first:start-first+rows]
     return out
 
 

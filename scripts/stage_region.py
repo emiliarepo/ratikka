@@ -1,8 +1,11 @@
 """Turn a raw regional bake into a complete compact stage.
 
-    python scripts/stage_region.py RAW LIVE OUTPUT --ring .local/ring.json --pbf PBF --terrain SHEETS
+    python scripts/stage_region.py RAW LIVE OUTPUT --ring .local/ring.json --pbf PBF --terrain SHEETS \\
+        --hsl HSL_ZIP --long-distance TRAINS
 
-Adds the Ring Rail and the remaining railways, packs the tiles and copies the
+Adds the Ring Rail and the remaining railways, with --hsl also the commuter
+trains of the coast line and the main line and with --long-distance the
+long-distance trains. Packs the tiles and copies the
 Metro archive and supplements from LIVE, the published stage. The client's cuts
 and rooms were fitted to the exact ground of a few tiles. Those keep LIVE's
 ground and buildings, and the ground around them eases into the new bake.
@@ -149,7 +152,8 @@ def convert(job):
     source, live, target, doors = job
     data = compact_tile(source.read_bytes())
     tile = v2.body(data)
-    kept = familiar(tile, v2.body(live.read_bytes()), doors)
+    # The published stage has no tile where the map has grown.
+    kept = familiar(tile, v2.body(live.read_bytes()), doors) if live.exists() else []
     data = packed_json(tile)
     target.write_bytes(data)
     return v2.sha(data), kept
@@ -183,32 +187,45 @@ def horizon(raw, city, cells, live, kept):
     return packed_json(coarse(data, h))
 
 
+def run(module, *args):
+    subprocess.run([sys.executable, '-m', 'compiler.'+module, *map(str, args)], cwd=ROOT, check=True)
+
+
 def rails(raw, work, ring, pbf, terrain):
-    """Run the railway compilers. Returns the city and the folder with newer files."""
-    def run(module, *args):
-        subprocess.run([sys.executable, '-m', 'compiler.'+module, *map(str, args)], cwd=ROOT, check=True)
+    """Run the railway compilers. work/ring gets the city and work/rail the newer files."""
     run('ring_city', raw, work/'ring', ring, pbf, '--terrain', terrain, '--loop')
     run('regional_rail', pbf, work/'ring', work/'rail/paths.rc', '--beds', '--ground', raw)
     run('under_tracks', work/'rail/paths.rc')
     run('over_tracks', pbf, work/'ring', work/'rail')
-    return work/'ring', work/'rail'
 
 
-def assemble(ring, rail, live, output, doors):
+def trains(work, hsl, pbf, others):
+    """Run the trains of the coast line and the main line over the finished tracks. work/coast gets their files."""
+    city = work/'tracks'
+    city.mkdir(exist_ok=True)
+    for name in ('paths.rc', 'network.rc', 'timetable.rc', 'service.rc'):
+        (city/name).unlink(missing_ok=True)
+        (city/name).symlink_to(newest(name, work/'rail', work/'ring').resolve())
+    run('coast', city, work/'coast', hsl, pbf, *(('--long-distance', others) if others else ()))
+
+
+def newest(name, *folders):
+    return next((folder/name for folder in folders if (folder/name).exists()), folders[-1]/name)
+
+
+def assemble(folders, live, output, doors):
+    """Pack a city whose newest files come first in folders. The last folder has all of them."""
     city = output/'city'
     (city/'tiles').mkdir(parents=True)
-    meta = json.loads((ring/'city.json').read_text())
+    meta = json.loads((folders[-1]/'city.json').read_text())
     old = json.loads((live/'city/city.json').read_text())
     cells = meta['cells']
-    v2.require(set(cells) == set(old['cells']), 'The new bake covers other tiles')
+    v2.require(set(cells) >= set(old['cells']), 'The new bake lacks published tiles')
     meta.update(partial=False, tileHeights='hPlanes', attribution=old['attribution'])
-
-    def newest(name):
-        return rail/name if (rail/name).exists() else ring/name
     names = [f'tiles/{k}.rc' for k in cells]
     with ProcessPoolExecutor(3) as pool:
         done = dict(zip(names, pool.map(convert, [
-            (newest(n), live/'city'/n, city/n, beside(doors, key)) for n, key in zip(names, cells)], chunksize=32)))
+            (newest(n, *folders), live/'city'/n, city/n, beside(doors, key)) for n, key in zip(names, cells)], chunksize=32)))
     files = {n: digest for n, (digest, _) in done.items()}
     kept = {b for _, ids in done.values() for b in ids}
 
@@ -248,11 +265,11 @@ def assemble(ring, rail, live, output, doors):
     for (i, k), tile in tiles.items():
         put(f'tiles/{i}_{k}.rc', packed_json(tile))
     put('city.json', v2.canonical(meta))
-    put('horizon.rc', horizon(newest('horizon.rc').read_bytes(), city, cells,
+    put('horizon.rc', horizon(newest('horizon.rc', *folders).read_bytes(), city, cells,
                               json.loads(gzip.decompress((live/'city/horizon.rc').read_bytes())), kept))
     for name in sorted(v3.names(meta)-files.keys()):
         kept = name.startswith('trunk/') or name in v3.SUPPLEMENTS
-        put(name, (live/'city'/name if kept else newest(name)).read_bytes())
+        put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
     length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN)
@@ -270,16 +287,24 @@ def main():
         parser.add_argument(name, type=Path, help=text)
     for name in ('ring', 'pbf', 'terrain'):
         parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--hsl', type=Path, help='HSL timetable. Adds the trains of the coast line and the main line')
+    parser.add_argument('--long-distance', type=Path, help='made by compiler/sources/rails/long_distance.py')
     parser.add_argument('--work', type=Path, help='keep the railway steps here and reuse them')
     args = parser.parse_args()
     if args.output.exists():
         parser.error('Choose a new output')
+    if args.long_distance and not args.hsl:
+        parser.error('Long-distance trains also need --hsl')
     with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
         work = args.work or Path(tmp)/'work'
         if not (work/'rail/paths.rc').exists():
             work.mkdir(parents=True)
             rails(args.raw.resolve(), work.resolve(), args.ring.resolve(), args.pbf.resolve(), args.terrain.resolve())
-        assemble(work/'ring', work/'rail', args.live, Path(tmp)/'stage', list(entrances(args.pbf).values()))
+        folders = [work/'rail', work/'ring']
+        if args.hsl:
+            trains(work, args.hsl.resolve(), args.pbf.resolve(), args.long_distance and args.long_distance.resolve())
+            folders.insert(0, work/'coast')
+        assemble(folders, args.live, Path(tmp)/'stage', list(entrances(args.pbf).values()))
         (Path(tmp)/'stage').rename(args.output)
 
 

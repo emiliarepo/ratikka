@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.6.0',
+    date:'2026-12-23',
+    notes:[
+      'RATIKKA has a front page with the trailer, the news and a ride across the map. The game itself moved to /play/, with your saved journey and settings.',
+      'The game looks much better on phones: a sharper picture, sun shadows, lit streets at night, and houses with their roofs, balconies and shopfronts.',
+      'The city draws faster on a computer, most of all on busy streets, at night and in rain, and rides no longer catch for a moment after they start.',
+      'Eight new pieces of music with accordion, strings, guitar and, on some winter days, a kantele. The Metro has music of its own.',
+      'People with prams, walking sticks and wheelchairs are out in the city and ride on modern trams. Many more street scenes play, from a Lucia procession to a brass band.',
+      'Aviapolis station has its concrete vault and wave-shaped lamps, Metro trains are red again by night, and a real ferry sails off Katajanokka.'
+    ]
+  },
+  {
     version:'2.5.0',
     date:'2026-12-22',
     notes:[

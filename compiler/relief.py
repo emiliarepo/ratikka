@@ -374,19 +374,22 @@ def blocks(x0, z0, x1, z1):
             yield x, z, min(x+BLOCK, x1+1), min(z+BLOCK, z1+1)
 
 
-def refit(city, ground):
+def refit(city, ground, workers=1):
     """Run the rules over a finished bake lattice. Read all of it before writing."""
     from .geo import X0, X1, Z0, Z1
+    from .spread import spread
     land = city.land
     relief = Relief(city, city.corridor.doors.values())
-    done = []
-    for x, z, u, w in blocks(X0, Z0, X1, Z1):
+
+    def one(block):
+        x, z, u, w = block
         a, b = max(X0, x-HALO), max(Z0, z-HALO)
         area = np.s_[b-Z0:min(Z1+1, w+HALO)-Z0, a-X0:min(X1+1, u+HALO)-X0]
         h = land.h[area]
         out = relief.apply(h, land.water[area], ground[area], a, b)
         if out is not h:
             core = np.s_[z-b:w-b, x-a:u-a]
-            done.append((np.s_[z-Z0:w-Z0, x-X0:u-X0], out[core].astype('float32')))
+            return np.s_[z-Z0:w-Z0, x-X0:u-X0], out[core].astype('float32')
+    done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers) if d]
     for area, core in done:
         land.h[area] = core

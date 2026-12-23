@@ -31,6 +31,8 @@ PLACES = {
     'houses': dict(at=('15-0', 20420, 0), right=-3, look=(45, -34)),
     'gardens': dict(at=('15-0', 10330, 0), right=-3, look=(45, -34)),
     'yards': dict(at=('15-0', 10480, 0), right=-3, look=(45, -20)),
+    'clouds': dict(at=(*KOIRA, 300), right=-2.7, look=(60, -27), weather='clouds'),
+    'autumn': dict(at=(*KOIRA, -150), right=-3.6, look=(70, -36), season='autumn'),
     'night': dict(at=('4-0', 'Ylioppilas', 60), right=2.5, look=(60, -8), hour=22.5, season='autumn'),
     'lamps': dict(at=(*KOIRA, 0), right=-2.7, look=(60, -27), hour=22.5, season='autumn'),
     'snow': dict(at=(*KOIRA, -150), right=-3.6, look=(70, -36), hour=12, season='winter', weather='snow'),

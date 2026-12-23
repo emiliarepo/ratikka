@@ -99,7 +99,7 @@ def test_coastal_cover_releases_query_indexes(monkeypatch):
         Feature('submerged', box(40,-5,50,-1), dict(material=WOOD, priority=-2)),
     ]
     monkeypatch.setattr(landcover, 'relations', lambda: ())
-    monkeypatch.setattr(landcover, 'hsy_features', lambda root, pattern='*': iter(patches))
+    monkeypatch.setattr(landcover, 'hsy_features', lambda root, pattern='*', **_: iter(patches))
     empty = Layer([])
     city = SimpleNamespace(surfaces=empty, counts={}, grass_beds=empty, tracks=empty,
         platforms=empty, bridges=empty, crossings=empty, nodes=empty, ways=empty,

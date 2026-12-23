@@ -15,21 +15,25 @@ const local=(name:string)=>posix(path.relative(site,path.resolve(site,name)))
 
 const pages=new Map<string,string>()
 const files=(await readdir(site,{recursive:true})).map(posix).sort()
-for(const name of files)if(/^[^/]+\.html$/.test(name))pages.set(name,await readFile(path.join(site,name),'utf8'))
+for(const name of files)if(name.endsWith('.html'))pages.set(name,await readFile(path.join(site,name),'utf8'))
 const scripts=files.filter(name=>name.endsWith('.js'))
 
 const importMap=/\s*<script type="importmap">(.*?)<\/script>/s
-const entry=/<script type="module" src="\.\/([^"]+)"><\/script>/g
+const entry=/<script type="module" src="([^"]+)"><\/script>/g
+/** A page names a script from the site's root or from its own folder. */
+const named=(page:string,source:string)=>source.startsWith('/')?source.slice(1):path.posix.join(path.posix.dirname(page),source)
+const link=(page:string,source:string,file:string)=>source.startsWith('/')?'/'+file:
+  path.posix.relative(path.posix.dirname(page),file).replace(/^(?!\.\.\/)/,'./')
 // A worker, or a module a worker loads, is named by its address.
 const address=/new URL\((['"])([^'"]+\.js)\1,\s*import\.meta\.url\)/g
 const addresses=new RegExp(address.source+'|import\\.meta\\.url','g')
 
 const alias:Record<string,string>={}
-for(const html of pages.values()){
+for(const [page,html] of pages){
   const map=importMap.exec(html)?.[1]
   if(map===undefined)continue
   const {imports}=JSON.parse(map) as {imports:Record<string,string>}
-  for(const [name,file] of Object.entries(imports))alias[name]=path.join(site,file)
+  for(const [name,file] of Object.entries(imports))alias[name]=path.join(site,named(page,file))
 }
 const workers=new Set<string>(),sources=new Map<string,string>(),all=createHash('sha256')
 for(const name of scripts){
@@ -67,7 +71,7 @@ async function bundle(options:BuildOptions){
   for(const [name,{entryPoint}] of Object.entries(metafile.outputs))if(entryPoint!==undefined)hashed.set(local(entryPoint),name)
 }
 await bundle({entryPoints:[...workers],entryNames:'[name]-'+stamp})
-const entries=new Set([...pages.values()].flatMap(html=>[...html.matchAll(entry)].map(match=>match[1])))
+const entries=new Set([...pages].flatMap(([page,html])=>[...html.matchAll(entry)].map(match=>named(page,match[1]))))
 await bundle({entryPoints:[...entries],splitting:true})
 
 /** Everything a script imports before it can run, so nothing is discovered late. */
@@ -80,10 +84,10 @@ function needed(name:string,found=new Set<string>()){
 }
 for(const [name,html] of pages){
   const text=html.replace(importMap,'').replace(entry,(_,source:string)=>{
-    const output=hashed.get(source)
+    const output=hashed.get(named(name,source))
     if(output===undefined)throw Error('No bundle for '+source)
-    return [...needed(output)].map(next=>`<link rel="modulepreload" href="./${next}">\n  `).join('')+
-      `<script type="module" src="./${output}"></script>`
+    return [...needed(output)].map(next=>`<link rel="modulepreload" href="${link(name,source,next)}">\n  `).join('')+
+      `<script type="module" src="${link(name,source,output)}"></script>`
   })
   await writeFile(path.join(site,name),text)
 }

@@ -80,7 +80,8 @@ class V2TransportTests(TestCase):
         producer='d'*64
         with TemporaryDirectory() as tmp:
             dist=Path(tmp)
-            for name in ('index.html','data.html'):
+            (dist/'play').mkdir()
+            for name in ('play/index.html','data.html'):
                 (dist/name).write_text(f'<meta name="ratikka-app" content="{"1"*40}">'
                                        f'<meta name="ratikka-city" content="{ref}">'
                                        f'<meta name="ratikka-metro-source" content="{app}">'
