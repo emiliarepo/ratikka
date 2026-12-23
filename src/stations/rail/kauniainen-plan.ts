@@ -27,6 +27,8 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
   ways:[{id:'w1310469495',top:at(-46.2,0),foot:spot(-29.8,0,FLOOR),width:2.6,steps:38,to:tunnelitie},
     {id:'w1545216873',top:at(48.9,0),foot:spot(32.6,0,FLOOR),width:2.6,steps:38,to:tunnelitie}],
   walks:[
+    // The paving of platform 3 stops short of the lift.
+    {id:'landing-3',line:[at(-27.3,0),at(-29.2,0)],width:3},
     // Stairs in the open air on the south side of platform 4, and their landings.
     {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:true},
     {id:'w1310469494',line:[at(-39.6,-19.9),at(-45.2,-19.9)],width:2.4},
@@ -49,22 +51,22 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
       rim:[corner(-11.5,-3.4,FLOOR),corner(-11.5,2.4,FLOOR),corner(-29.8,2.4,FLOOR),corner(-29.8,1.4,FLOOR),corner(-29.8,-1.4,FLOOR),corner(-29.8,-3.4,FLOOR)],
       open:{0:true,3:DECK-.1},lamps:[[at(-12.5,-2.2),at(-28.5,-2.2)]]},
     {id:'street-3',height:{walls:25.2},finish,
-      rim:[corner(-6,-3.4,21.6),corner(-6,2.4,21.6),corner(-11.5,2.4,FLOOR),corner(-11.5,-3.4,FLOOR)],open:{0:true,2:true}},
+      rim:[corner(-4.5,-3.4,21.6),corner(-4.5,2.4,21.6),corner(-11.5,2.4,FLOOR),corner(-11.5,-3.4,FLOOR)],open:{0:true,2:true}},
     {id:'w1545216854',height:CEILING-FLOOR,finish,
       rim:[corner(14.5,-2.4,21.8),corner(14.5,3.8,21.8),corner(32.6,3.8,FLOOR),corner(32.6,1.4,FLOOR),corner(32.6,-1.4,FLOOR),corner(32.6,-2.4,FLOOR)],
       open:{0:true,3:DECK-.1},lamps:[[at(15.5,.7),at(31.5,.7)]]},
     {id:'street-3-west',height:{walls:25.2},finish,
-      rim:[corner(10,-2.4,21.9),corner(10,3.8,21.9),corner(14.5,3.8,21.8),corner(14.5,-2.4,21.8)],open:{0:true,2:true}},
+      rim:[corner(8,-2.4,21.9),corner(8,3.8,21.9),corner(14.5,3.8,21.8),corner(14.5,-2.4,21.8)],open:{0:true,2:true}},
     {id:'w1545216860',height:CEILING-FLOOR,finish,
       rim:[corner(-11.5,-17.8,FLOOR),corner(-11.5,-14.4,FLOOR),corner(-23.4,-14.4,FLOOR),corner(-23.4,-17.8,FLOOR),corner(-17,-17.8,FLOOR)],
       open:{0:true,3:true},lamps:[[at(-12.5,-16.1),at(-22.5,-16.1)]]},
     {id:'street-4',height:{walls:25.2},finish,
-      rim:[corner(-6,-17.8,21.6),corner(-6,-14.4,21.6),corner(-11.5,-14.4,FLOOR),corner(-11.5,-17.8,FLOOR)],open:{0:true,2:true}},
+      rim:[corner(-4.5,-17.8,21.6),corner(-4.5,-14.4,21.6),corner(-11.5,-14.4,FLOOR),corner(-11.5,-17.8,FLOOR)],open:{0:true,2:true}},
     {id:'yard-4',height:{walls:DECK-.2},finish,
       rim:[corner(-17,-17.8,FLOOR),corner(-23.4,-17.8,FLOOR),corner(-23.4,-18.7,FLOOR),corner(-23.4,-21.1,FLOOR),corner(-23.4,-21.6,FLOOR),corner(-17,-21.6,FLOOR)],
       open:{0:CEILING,2:true}},
     {id:'w1545216853',height:{walls:26.2},finish,
-      rim:[corner(8.5,-21.2,21.95),corner(8.5,-18.6,21.95),corner(23.9,-18.6,FLOOR),corner(23.9,-21.2,FLOOR)],open:{0:true,2:true}}],
+      rim:[corner(7,-21.2,21.95),corner(7,-18.6,21.95),corner(23.9,-18.6,FLOOR),corner(23.9,-21.2,FLOOR)],open:{0:true,2:true}}],
   walls:[
     // The bridges that carry the platforms, and the bed of platform 2.
     block([-12.5,-.4],[15.5,-.4],SLAB,26.9,10),block([-12.5,-16],[15.5,-16],SLAB,27.1,3.4),

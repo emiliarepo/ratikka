@@ -7,11 +7,12 @@ import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
+import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
-import {edgeBands} from '../web/stations/rail/platform-edge.js'
+import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
-import {stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {doorways,stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
 import {woodRoofs} from '../web/stations/rail/wood-roof.js'
 
 // Both ends and the width of every platform in use, from a trial bake of the coast line.
@@ -297,6 +298,20 @@ test('roofs with a wooden ceiling leave room for people, and the paving bands st
   }
 })
 
+test('the yellow line runs only along the sides of a platform where a train passes',()=>{
+  // A platform with a notch for stairs in its west side. Tracks run along x = -1.8 and, further away, x = 12.
+  const rim:Point[]=[[0,0,0],[0,0,40],[1.5,0,40],[1.5,0,50],[0,0,50],[0,0,100],[8,0,100],[8,0,0],[0,0,0]]
+  const track=(x:number):Point[]=>[[x,0,-50],[x,0,30],[x,0,150]]
+  assert.deepEqual(plainSides(rim,[track(-1.8),track(12)]),[1,2,3,5,6,7])
+  assert.deepEqual(plainSides(rim,[track(-1.8),track(9.8)]),[1,2,3,5,7])
+})
+
+test('no post of a roof stands right before stairs or the door of a lift',()=>{
+  const well=wells[0],{pose}=wellPose(well),blocked=doorways([well],[])
+  const at=(s:number)=>{const [x,,z]=xyz(pose,0,0,s);return blocked(x,z)}
+  assert(at(-3)&&at(0)&&!at(-3.5))
+})
+
 test('Espoo: the hall joins the stairs and lifts of both platforms, and railings close the openings in its floor',()=>{
   const plan=station('Espoo'),[x,,z]=plan.rooms![2].rim[0],places=reached(plan.name,[x+(plan.rooms![2].rim[2][0]-x)/2,z+(plan.rooms![2].rim[2][2]-z)/2])
   for(const {id,at:[u,v],door} of plan.shafts!)assert(places.some(p=>Math.hypot(p[0]-door[0],p[2]-door[1])<.4),`${id} ${u} ${v}`)
@@ -355,6 +370,29 @@ test('every closed room has lamps',()=>{
 })
 
 // Set RATIKKA_CITY to a city with coast trains to compare the streets with its ground.
+test('houses and plants give way where people walk, and their neighbours stay',()=>{
+  const deck=[[0,10,0],[60,10,0],[60,10,8],[0,10,8]] as Point[]
+  const {houses,plant,retaining}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
+    ways:[{id:'w2',top:[70,4],foot:[90,4,4],width:3,steps:30,to:['Tie','Väg']}]},[{points:deck}],()=>10))
+  const house=(id:string,x0:number,x1:number,z0:number,z1:number,base:number,top:number)=>
+    ({id,base,top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
+  assert.deepEqual(houses('0_0',[
+    house('shelter',10,20,2,6,10,13),house('over the stairs',72,88,1,7,6,10),
+    house('touches the edge',10,20,7.8,20,10,20),house('beside the stairs',72,88,7,14,6,10),house('large, reaches over the stairs',72,88,3,30,6,30),
+    house('hall above',10,20,2,6,15,20),house('cellar',10,20,2,6,4,10.1)]),['shelter','over the stairs'])
+  assert.deepEqual(houses('5_5',[house('far',970,980,970,980,10,13)]),[])
+  assert.equal(plant([30,10,4]),false)
+  assert.equal(plant([80,7,4]),false)
+  assert.equal(plant([30,10,9]),true)
+  assert.equal(plant([30,18,4]),true,'on a hill over the platform')
+  // A wall across the stairs opens where they are. One under them stays whole.
+  const wall=(foot:number,top:number)=>[0,[80,-4,foot,top,80,12,foot,top],1],[a,b,...more]=retaining('0_0',[wall(6,9)]) as [number,number[],number][]
+  assert.equal(more.length,0)
+  assert(Math.abs(a[1].at(-3)!-2.5)<.3&&Math.abs(b[1][1]-5.5)<.3)
+  assert.equal(b[2],1)
+  assert.deepEqual(retaining('0_0',[wall(2,5)]),[wall(2,5)])
+})
+
 const city=process.env.RATIKKA_CITY
 test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'set RATIKKA_CITY'},()=>{
   const tiles=new Map<string,{x:number,z:number,h:ArrayLike<number>}|null>()

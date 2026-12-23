@@ -10,6 +10,7 @@ export interface RoadRequest {
   ways?:Int32Array<ArrayBuffer>  // rows packed with the city, which need no map
   known:Float64Array    // surveyed sections, six numbers each
   rails:Float32Array    // x and z along every street tram line
+  lanes:Float32Array    // x, z and direction along the lanes the interacting controller drives near them
   bounds:Bounds
   streets:boolean       // main roads alone take a tenth of the download
 }
@@ -18,7 +19,7 @@ export type RoadReply={net:Net}|{error:string}
 const enough=Symbol('enough')
 type Rows=Parameters<typeof estimate>[0]
 export async function readRoads(request:RoadRequest,body:()=>Promise<ReadableStream<Uint8Array>>):Promise<Net>{
-  if(request.ways)return build(packedWays(request.ways),request.rails,request.bounds)
+  if(request.ways)return build(packedWays(request.ways),request.rails,request.bounds,true,request.lanes)
   const main:Rows[number][]=[],street:Rows[number][]=[],bridges=new Set<number>()
   const wanted=new Set(request.streets?['main','bridge','street']:['main','bridge'])
   let last=''
@@ -40,7 +41,7 @@ export async function readRoads(request:RoadRequest,body:()=>Promise<ReadableStr
   }catch(error){if(error!==enough)throw error}
   const known:Known[]=[],k=request.known
   for(let i=0;i<k.length;i+=6)known.push({id:k[i],x0:k[i+1],z0:k[i+2],x1:k[i+3],z1:k[i+4],v:k[i+5]})
-  return build(estimate(main,street,bridges,known),request.rails,request.bounds,false)
+  return build(estimate(main,street,bridges,known),request.rails,request.bounds,false,request.lanes)
 }
 
 /** Car sections of the older street network, which fix directions and speeds. */
@@ -52,6 +53,28 @@ export function surveyed(traffic:unknown){
     if(list(a)&&list(b)&&finite(a[0])&&finite(a[2])&&finite(b[0])&&finite(b[2]))out.push(e.w,a[0],a[2],b[0],b[2],e.v)
   }
   return new Float64Array(out)
+}
+
+/** Where the interacting controller drives cars within reach of a track. */
+export function drivenLanes(traffic:unknown,rails:ArrayLike<number>){
+  const size=32,near=new Set<number>(),around=new Set<number>(),out:number[]=[],key=(x:number,z:number)=>Math.floor(x/size)+65536*Math.floor(z/size)
+  for(let i=0;i<rails.length;i+=2)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)near.add(key(rails[i],rails[i+1])+u+65536*v)
+  for(const k of near)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)around.add(k+u+65536*v)
+  if(record(traffic)&&record(traffic.modes)&&list(traffic.modes.car))for(const e of traffic.modes.car){
+    if(!record(e)||!list(e.p))continue
+    for(let i=1;i<e.p.length;i++){
+      const a:unknown=e.p[i-1],b:unknown=e.p[i]
+      if(!list(a)||!list(b)||!finite(a[0])||!finite(a[2])||!finite(b[0])||!finite(b[2]))continue
+      const dx=b[0]-a[0],dz=b[2]-a[2]
+      if(dx*dx+dz*dz<=size*size&&!around.has(key(a[0],a[2])))continue
+      const d=Math.hypot(dx,dz),n=Math.ceil(d/6)
+      for(let j=0;j<=n&&d;j++){
+        const x=a[0]+dx*j/n,z=a[2]+dz*j/n
+        if(near.has(key(x,z)))out.push(x,z,dx/d,dz/d)
+      }
+    }
+  }
+  return new Float32Array(out)
 }
 
 export function loadRoads(request:RoadRequest):Promise<Net>{
@@ -67,6 +90,6 @@ export function loadRoads(request:RoadRequest):Promise<Net>{
       worker.terminate()
       reject(Error(event.message||'The road worker stopped'))
     }
-    worker.postMessage(request,[request.known.buffer,request.rails.buffer,...request.ways?[request.ways.buffer]:[]])
+    worker.postMessage(request,[request.known.buffer,request.rails.buffer,request.lanes.buffer,...request.ways?[request.ways.buffer]:[]])
   })
 }
