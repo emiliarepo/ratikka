@@ -6,6 +6,8 @@ import {colour,stroke} from './network.js'
 
 export interface StopNode extends Location {
   key:string; index:number; u:number; v:number; end:boolean; name:string; priority:number
+  /** Where the stop is, when its dot had to move away from another. */
+  u0?:number; v0?:number
 }
 export interface MetroHit {r:Bounds;point:MetroEntrance}
 export interface Hit {r:Bounds; n:StopNode}
@@ -59,7 +61,7 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
   function badge(line:string,x:number,y:number){
     if(x<35||x>w-35||y<28||y>h-28)return false
     const a=(w<480?15:20)+line.length*6,b=w<480?19:23,r=box(x,y,a,b)
-    if(!clear(r,6))return false
+    if(!clear(r,2))return false
     boxes.push(r)
     rect(c,r[0]-2,r[1]-2,a+4,b+4,8,paper)
     rect(c,r[0],r[1],a,b,6,colour(line))
@@ -67,14 +69,18 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.textAlign='center';c.textBaseline='middle';c.fillText(line,x,y+.5)
     return true
   }
+  /** Ties a dot that moved to its place on the line. */
+  function stem({u,v,u0=u,v0=v}:StopNode){
+    if(Math.hypot(u-u0,v-v0)<4)return
+    c.beginPath();c.moveTo(u0,v0);c.lineTo(u,v)
+    stroke(c,paper,3.4);stroke(c,colours.leader,1.4)
+  }
   function stops(nodes:StopNode[],line:string,playable:boolean,number:XY|null,routeInk=colours.route(line)){
     const small=w<540
-    const ordered=nodes.slice().sort((a,b)=>b.priority-a.priority)
-    const printedNodes:StopNode[]=[]
-    for(const n of ordered){
+    const printedNodes=nodes.slice().sort((a,b)=>b.priority-a.priority)
+    for(const n of printedNodes){
       const size=n.end?(small?5.5:7):small?2.8:5
-      if(!n.end&&printedNodes.some(p=>Math.hypot(n.u-p.u,n.v-p.v)<size+(p.end?7:4)))continue
-      printedNodes.push(n)
+      stem(n)
       boxes.push(box(n.u,n.v,2*size+4,2*size+4))
       dot(c,n.u,n.v,size+1.6,paper,paper,2)
       dot(c,n.u,n.v,size,paper,routeInk,n.end?3:2.3)
@@ -86,6 +92,8 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     for(const n of printedNodes){
       const {u,v,name,end}=n
       if(small&&!end&&k<.03&&playable)continue
+      // Two platforms close together need the name only once.
+      if(!end&&hits.some(h=>h.n.name===name&&Math.hypot(h.n.u-u,h.n.v-v)<90))continue
       const size=(small?12:14)+(end?2:0)
       c.font=(end?'800 ':'700 ')+size+'px Manrope, sans-serif'
       const names=end&&small&&name.includes(' ')?name.split(' '):[name]
@@ -227,5 +235,5 @@ export function lettering(c:CanvasRenderingContext2D,{w,h,k,screen}:Projection,o
     c.restore()
   }
   const taken=(u:number,v:number)=>boxes.some(([l,t,r,b])=>u>l-3&&u<r+3&&v>t-3&&v<b+3)
-  return {reserve,taken,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
+  return {reserve,taken,stem,metro,bridges,stops,badge,geography,hits,protect:(u:number,v:number,r:number)=>boxes.push(box(u,v,r*2,r*2))}
 }

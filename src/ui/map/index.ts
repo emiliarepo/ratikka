@@ -10,6 +10,7 @@ import {atlas,coverage} from './atlas.js'
 import {gestures,controls} from './input.js'
 import {linePath,stroke,networkLayer,drawnLines,clean,badgeIndex,type DrawnLine} from './network.js'
 import {lettering,dot} from './lettering.js'
+import {spreadStops,stopGap,under} from './spread.js'
 
 type Approach=Readonly<ReturnType<typeof accessPoints>[number]&{physicalPortal?:{streetName?:string}}>
 // Nearby landmarks in the surface atlas, keyed by entrance node, not exit letter.
@@ -306,9 +307,12 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     if(entrance){
       selection=entrance;onPick?.(entrance);invalidate(false);return
     }
-    const nearest=nodes.map(n=>({n,d:Math.hypot(u-n.u,v-n.v)+(n.key===key?0:5)})).sort((a,b)=>a.d-b.d)[0]
-    const hit=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])
-    const n=nearest?.d<12?nearest.n:hit?.n||(nearest?.d<19?nearest.n:null)
+    const name=hits.find(({r})=>u>=r[0]&&u<=r[2]&&v>=r[1]&&v<=r[3])?.n
+    const {stop:n,near}=name?under([...nodes,name],u,v,8).stop?under(nodes,u,v,8):{stop:name}:under(nodes,u,v)
+    if(near&&view.k<1){
+      input.step(2,u,v)
+      return
+    }
     if(n){
       const stop={key:n.key,index:n.index,x:n.x,z:n.z}
       selection=stop;onStop?.({...stop})
@@ -346,7 +350,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       },stops)
     }
     decks(c,view,[...bridges.values()])
-    const rows=wide?drawn():[],others=rows.length?lines.overview(c,view,line,rows):[]
+    const rows=wide?drawn():[],others=rows.length?lines.overview(c,view,line,rows,moving):[]
     if(metro&&!active&&!wide&&k>=.2){
       c.save()
       const tracks=metro.paths.map(path=>path.map(([x,z])=>screen(x,z)))
@@ -369,49 +373,53 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
       const priority=end?5:name.startsWith('Hakaniemi')||name==='Korkeasaari'?3:1
       visible.push({key,x,z,u,v,index,end,name:clean(name),priority})
     })
-    nodes=visible
+    const spots=place(visible,rows)
+    nodes=[...spots.own,...spots.stations,...spots.near]
     if(player)labels.protect(...screen(player.x,player.z),18)
     const chosen=metro?.entrances.find(e=>e.x===selection?.x&&e.z===selection.z)
     if(selection&&!chosen)labels.protect(...screen(selection.x,selection.z),12)
 
     for(const route of others)if(rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
-    badge=labels.stops(visible,line,true,w>410?number:null)
+    // A number or a name looks for another place. It never covers a stop.
+    for(const {u,v} of nodes)labels.protect(u,v,5)
+    badge=labels.stops(spots.own,line,true,w>410?number:null)
     metroHits=metro&&!active?labels.metro(metro.entrances,chosen):[]
     hits=labels.hits
     numbers=others.map(route=>route.badges.find(at=>labels.badge(route.line,...at))).filter(at=>!!at)
-    // I and P call at the same stations, and so do M1 and M2 until Itäkeskus.
-    const stations=new Map<string,StopNode&{line:string}>()
-    for(const {key,line:number,stops} of rows.filter(r=>r.rail&&r.line!==line))stops.forEach(({x,z,name},index)=>{
-      const [u,v]=screen(x,z),id=(number[0]==='M'?'M':'S')+name
-      if(stations.has(id)||labels.taken(u,v)||!coveredAt(x,z)||u< -8||u>w+8||v< -8||v>h+8)return
-      const end=!index||index===stops.length-1
-      stations.set(id,{line:number,key,x,z,u,v,index,end,name:clean(name),priority:end?2:1})
-    })
-    for(const prefix of new Set([...stations.keys()].map(id=>id[0]))){
-      const points=[...stations].flatMap(([id,s])=>id[0]===prefix?[s]:[])
-      labels.stops(points,points[0].line,true,null)
+    for(const metro of [true,false]){
+      const points=spots.stations.filter(s=>(s.line[0]==='M')===metro)
+      if(points.length)labels.stops(points,points[0].line,true,null)
     }
-    nodes.push(...stations.values(),...nearby(rows,line,labels))
+    if(k>=.25)labels.stops(spots.near,line,false,null,mapColours().leader)
+    else for(const n of spots.near){labels.stem(n);dot(c,n.u,n.v,2.3,paper,mapColours().leader,1.2)}
     for(const route of others)if(!rows.some(r=>r.rail&&r.line===route.line))labels.reserve(route.points)
     if(!active&&route)labels.bridges(route.bridgeRanges)
     labels.geography(land)
     scale(c,{...view,h:h-low},left)
     compass(c,left)
   }
-  /** Stops of the other tram lines: dots from afar, names closer in. */
-  function nearby(rows:readonly DrawnLine[],line:string,labels:ReturnType<typeof lettering>){
-    const {w,h,k}=view,found:StopNode[]=[],seen=new Set<string>()
-    if(!wide||k<.045)return found
-    const {paper,leader}=mapColours()
-    for(const row of rows)if(!row.rail&&row.line!==line)row.stops.forEach(({x,z,name},index)=>{
-      const [u,v]=screen(x,z),id=clean(name)+Math.round(u/14)+' '+Math.round(v/14)
-      if(u<left-8||u>w+8||v<-8||v>h+8||seen.has(id)||labels.taken(u,v)||!coveredAt(x,z))return
-      seen.add(id)
-      found.push({key:row.key,x,z,u,v,index,end:false,name:clean(name),priority:0})
+  /** Every stop to draw: those of the chosen line, the stations of other railways, and the
+   * other tram stops from the zoom where they fit. Stops that would touch move apart. */
+  function place(own:StopNode[],rows:readonly DrawnLine[]){
+    const {w,h,k}=view,all:(StopNode&{line:string;group:'own'|'stations'|'near'})[]=own.map(n=>({...n,line,group:'own',priority:n.priority+10}))
+    const known=new Set<string>()
+    // Some stops serve one direction only, so the way back counts too.
+    const back=k<.045?[]:drawnLines(Object.entries(network.routes).flatMap(([id,r])=>
+      id!==key&&rows.some(row=>!row.rail&&row.line===r.line&&row.key!==id)?[{key:id,line:r.line}]:[]),network,[])
+    for(const row of [...rows.filter(row=>row.line!==line&&(row.rail||k>=.045)),...back])row.stops.forEach(({x,z,name},index)=>{
+      const [u,v]=screen(x,z)
+      if(!coveredAt(x,z)||u<left-8||u>w+8||v<-8||v>h+8)return
+      if(row.rail){
+        // I and P call at the same stations, and so do M1 and M2 until Itäkeskus.
+        const id=(row.line[0]==='M'?'M':'S')+name
+        if(known.has(id))return
+        known.add(id)
+      }
+      const end=row.rail&&(!index||index===row.stops.length-1)
+      all.push({key:row.key,line:row.line,group:row.rail?'stations':'near',x,z,u,v,index,end,name:clean(name),priority:end?2:row.rail?1:0})
     })
-    if(k>=.25)labels.stops(found,line,false,null,leader)
-    else for(const {u,v} of found)dot(c,u,v,2.3,paper,leader,1.2)
-    return found
+    const placed=spreadStops(all,stopGap(k))
+    return {own:placed.filter(n=>n.group==='own'),stations:placed.filter(n=>n.group==='stations'),near:placed.filter(n=>n.group==='near')}
   }
   function draw(){
     frame=0
@@ -425,7 +433,8 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     g.clearRect(0,0,w,h)
     const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection
     if(selected&&coveredAt(selected.x,selected.z)){
-      const [x,y]=screen(selected.x,selected.z)
+      const moved=nodes.find(n=>n.x===selected.x&&n.z===selected.z)
+      const [x,y]=moved?[moved.u,moved.v]:screen(selected.x,selected.z)
       if(metroHits.some(hit=>hit.point.x===selected.x&&hit.point.z===selected.z)){
         dot(g,x,y,4,gold,marker,1.5)
       }else{
@@ -493,5 +502,5 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
-  return {show,hide,update,focus,fit,resize,destroy,setMetro,entrances,services:():readonly MetroLine[]=>metro?.services??[]}
+  return {show,hide,update,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,services:():readonly MetroLine[]=>metro?.services??[]}
 }

@@ -88,6 +88,8 @@ The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without a
 - The map draws exactly the lines on offer, through `drawnLines` in [`src/ui/map/network.ts`](../src/ui/map/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
+- **Stops move apart.** [`spread.ts`](../src/ui/map/spread.ts) keeps different stops 5 to 16 pixels apart, depending on the zoom. The platforms of one stop share a dot, and a thin line ties a moved dot to its place. A tap that falls between two stops zooms in there.
+- **Lines join from far out.** Parallel lines up to 11 m apart are drawn side by side close up, and up to 40 m apart from far away, so that they stay in order through a junction.
 - On phones the client streams the atlas and frees it when the map closes.
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
@@ -151,6 +153,7 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | A driver shift from the trip page to its result | `.venv/bin/python -m qa.shift STAGE` |
 | Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |
 | Trip page, boarding from the map, and the map itself | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
+| Stops on a phone: a tap on each one in the centre and Pasila, and pictures | `.venv/bin/python -m qa.phone_map STAGE` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
 | Logic without a browser | `node --test tests/{guidance,trip,linjat,finder,kartasto}.test.mjs` |
 | Dark mode and release notes | `.venv/bin/python qa/appearance.py` and `qa/release_history.py` |
@@ -160,6 +163,5 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 ## Known gaps
 
 - Phone layouts are checked by emulation. Physical reach, memory and WebKit crashes on opening the map need a real iPhone.
-- At phone scale nearby stops merge on the map, and lines bunch at junctions.
-- The atlas leaves out some courtyards, parks and lakes, and shows buildings and minor paths only in the centre.
+- The atlas leaves out some courtyards, and shows buildings and minor paths only in the centre.
 - A long Finnish name can wrap when space is tight.
