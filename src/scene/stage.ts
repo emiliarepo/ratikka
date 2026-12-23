@@ -577,7 +577,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.rich=settings.shadows
     sky.sharpen(settings.ultra,settings.reflections)
     life.mobile=coarse
-    const actorShadows=detail>0&&!(coarse&&detail===1)
+    // Moving bodies are in the map of a phone every frame anyway. See shadows.ts.
+    const actorShadows=coarse||detail>0
     life.life.setShadows(actorShadows)
     life.wildlife.setShadows(actorShadows)
     city.force=true
@@ -609,8 +610,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return false
   }
   // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only ground, because
-  // the distant view stands in for it.
-  const hold=createHold(display,scene,camera,o=>within(o,fleet.group,metroNetwork?.root),
+  // the distant view stands in for it. From a tram or the street, the Metro is a part of the view like any other.
+  let inMetro=false
+  const hold=createHold(display,scene,camera,o=>within(o,fleet.group,inMetro?metroNetwork?.root:undefined),
     o=>!pointer.matches&&!within(o,city.layers.terrain))
   city.hold=hold
   screen.trust(hold.drawn)
@@ -753,6 +755,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     also?(dt:number,ctx:Pick<SceneFrame,'time'|'season'|'night'>):void}={}
   const spent={trams:0,city:0,picture:0}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
+    inMetro=shared||metroEye
     if(adaptive){
       const ratio=cadence.sample(dt,relief.spent())
       if(ratio!==undefined)display.setDrawingBufferSize(innerWidth,innerHeight,ratio)

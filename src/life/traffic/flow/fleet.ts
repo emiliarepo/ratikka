@@ -3,6 +3,7 @@ import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {Fn,attribute,instanceColor,min,mix,positionLocal,step,varyingProperty,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
+import {streetLight} from '../../../render/lamplight.js'
 import {steady} from '../../../render/gpu/nodes.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
@@ -152,7 +153,7 @@ export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:strin
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
-  const paint=new LitMaterial(),coat=varyingProperty('vec3','carTint')
+  const paint=new LitMaterial(streetLight()),coat=varyingProperty('vec3','carTint')
   paint.side=T.DoubleSide
   paint.positionNode=Fn(()=>{
     // Glass, tyres and grilles keep their own colour under any paint.
