@@ -79,8 +79,8 @@ export class FloraMaterial extends LitMaterial {
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
 }
 
-/** How many times wider than a pixel a phone looks at the picture of a tree. */
-const CALM=2.2
+/** How many times wider than a pixel a phone looks at the picture of a tree nearby and far away. */
+const NEAR=2.2,FAR=1.2
 /** The alpha that crowns leave in the picture. */
 const MARK=.01
 /** On High a leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
@@ -140,10 +140,14 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()
+  // Cells count from the top left, and the proxies fill the lower half.
+  const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const paint=Fn(()=>{
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
-    // A phone draws fewer pixels, and leaves as small as one would sparkle. It takes a softer copy of the picture.
-    const softer=mix(1,CALM,u.depth.mul(u.fine)).toVar()
+    // A phone draws fewer pixels, and the small bright leaves of a tree nearby would sparkle. It takes a softer copy of the picture there.
+    // Far away the leaves are finer than a pixel anyway, and a softer copy would only blur the crown. Needles are painted as before.
+    const wide=at.mul(2048),apart=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide))).toVar()
+    const softer=mix(1,mix(NEAR,FAR,smoothstep(1,2.5,log2(max(apart,1)).mul(.5))),u.depth.mul(u.fine).mul(step(2,cell).mul(step(cell,3)).oneMinus())).toVar()
     const least=(d:Node<'vec2'>)=>clamp(d.mul(softer),vec2(-.025),vec2(.025))
     const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
     // Mip filtering mixes the cutout with transparent black.
@@ -155,16 +159,13 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
-    const wide=at.mul(softer.mul(2048)),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
-    const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
+    const lost=clamp(log2(max(apart.mul(softer).mul(softer),1)).mul(.5),0,4).mul(u.fine)
     const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
     covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))
     return vec4(bare.mul(colour),alpha)
   })()
-  // Cells count from the top left, and the proxies fill the lower half.
-  const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7))
   m.side=DoubleSide
   m.alphaTest=cut
