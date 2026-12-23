@@ -90,8 +90,8 @@ journeys still need individual checks.
   (H0744). See the [western branch walks](#western-branch-walks) for the
   tram connection and the two other underpasses.
 - **Ilmala**. The 3/4 island, Hakamäentie crossing and southeast bridge
-  are separate levels. Keep the two openings and verify the mapped lifts
-  and stair connections. The canopy is independent of the crossings.
+  are separate levels. Paving covers the openings except over the stairs,
+  so that nobody walks into them. Verify the mapped lifts and stairs. The canopy is independent of the crossings.
 
 None of these checks certifies a continuous street-to-train journey.
 
@@ -270,6 +270,15 @@ Martinkyläntie and the northern footbridge toward Monsaksenraitti.
 The lift positions follow OSM nodes 2274053721 and 4729094486 with
 offsets to clear the stair flights and the train doors.
 
+### Names at the entrances
+
+`src/stations/rail/entrances.ts` lists every way in that has no name on
+the building. Each gets the blue sign of the railway, with a train above
+both names, on open ground beside the way. Plants keep out of a strip 7 m
+wide that reaches 12 m from the threshold. The same test checks that each
+entrance can be walked and that no sign stands in the way. Departure
+boards keep 9 m from the name boards where the platform has room.
+
 ### Leinelä and Vehkala
 
 The July 2026 diagrams show a shared island at each station. Leinelä
@@ -279,7 +288,9 @@ and the [view across both tracks](https://en.wikipedia.org/wiki/Leinel%C3%A4_rai
 Vehkala has track 1 west and 2 east. Stairs and lift serve the crossing
 beneath the island. See [the south approach](https://vaunut.org/kuva/103269)
 and [the platform](https://vaunut.org/kuva/130554). The stairs and lifts
-flank the Härkähaantie and Sanomatie crossing. OSM nodes 3196365071
+flank the Härkähaantie and Sanomatie crossing. The street runs below the
+platform and stays in the map: the stairs end at its pavement, and the
+platform is a bridge on round piers. OSM nodes 3196365071
 and 3196365072 locate the two lift cores. At Leinelä the western
 footbridge has a separate street lift in addition to the island lifts
 at either end (3264182773, 3264164249 and 3264164242). The eastern
@@ -408,7 +419,11 @@ canopy and the south station building use opposite local axes. Both signs
 must identify the same track along the entire island.
 
 OSM ways 25682058, 25681883 and 25682056 connect the southern platform
-stairs to the Tapulikaupunki side. Nodes 4575743330 and 4575743331
+stairs to the Tapulikaupunki side. Way 36881101 is the stair across
+Tapulikaupungintie. Ways 58530729 and 58530735 are open roofs over these
+two stairs (`building=roof`), which the map packs as solid houses. The
+tunnel goes on to stairs and a ramp at Maatullinaukio. The game closes it
+with a wall after the second stair. Nodes 4575743330 and 4575743331
 locate the two through lifts. Their centres are spread to fit the shared
 cabins. Replace the solid building bw192994318 only when drawing this
 entrance. Check from the south end of the coloured canopy looking south
@@ -422,9 +437,9 @@ The onward pavement and bus connections still need checking.
 
 ### Ilmala access on the regional city
 
-The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Door orientation, the lower landing bypass and stair structures are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
+The February 2026 HSL plan above and the [station survey, pages 5 and 12](https://www.doria.fi/bitstream/handle/10024/186064/Liite_05_Ilmala.pdf?sequence=6) show the platform shelter and shared lift. The two street levels open toward the northwest, with tracks 3–4 on the opposite side in this model. Four stairs lead out, as in the survey: two at the lift, one at each end. The northern one (way 28520542, 69 steps) climbs in a tower to the pavement of Hakamäentie. Its two flights stand side by side in the opposite order to OSM, because the bridge in the map leaves the pavement open on that side. Braced steel frames with dark mesh and glass roofs stand over the stairs, grey setts and white slabs cover the platform, and there is no yellow line. Door orientation and the lower landing bypass are estimates. The southeast footbridge uses the mapped ends of way 1443966365 with fitted heights. The two adjacent embankments are still angular.
 
-Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends.
+Run `python -m qa.main_line_access CITY` against the unified regional fixture. At Ilmala the test walks both bridge arms, the lower passage and Hakamäentie stairs both ways, then rides all three levels at 15 and 60 Hz. In the top cabin check that L offers Raiteet 3–4 alongside the street destination and that the prompt disappears during travel. These tests stop at the crossing ends. `tests/ring-ways.test.mts` walks all ways at Ilmala, Puistola, Huopalahti and Vehkala from the street to the platform and back, and steps onto every part of the Ilmala and Vehkala platforms.
 
 ### Northern Helsinki passenger checks, 21 December 2026
 
