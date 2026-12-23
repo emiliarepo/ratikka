@@ -61,6 +61,8 @@ export const pitajanmaki:CoastStation={name:'Pitäjänmäki',sv:'Sockenbacka',de
     bridge.block([HALL.west,.65],[HALL.east,.65],TOP-.45,TOP-.03,10.3,concrete),
     bridge.block([HALL.west-.4,.65],[HALL.east+.4,.65],TOP+2.82,TOP+3.05,11.1,red),
     ...[-3.3,6.3].flatMap(a=>[-3.6,3].map(b=>bridge.block([a-.2,b],[a+.2,b],20.3,TOP-.45,.4,steel)))],
+  // Where the platform ends above the ground, and along its side over the street.
+  fences:road.beside(-21.96,22.95,1.92),
   signs:[
     {at:road.spot(-15.45,-2.9,18.33),towards:road.at(0,-2.9),width:1.7,text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'left',flat:true},
     {at:road.spot(15.45,2.9,18.3),towards:road.at(0,2.9),width:1.7,text:'Raiteet 3–4',sv:'Spår 3–4',arrow:'left',flat:true},

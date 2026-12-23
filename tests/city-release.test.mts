@@ -37,12 +37,12 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
   }})
   try{
     const root='r/'+revision+'/'
-    for(const path of ['r/short/metro.rc',root+'../metro.rc','service.rc',root+'vehicle-mark.json',
-      'trunk/metro.rc','matinkyla.json',root+'trunk/tiles/0_0.rc',root+'trunk/paths.rc',
-      root+'tiles/a.rc',root+'tiles/%2e%2e',root+'tiles//0_0.rc','release.json'])
+    for(const path of ['r/short/metro.rc',root+'../metro.rc','service.rc','vehicle-mark.json','minimap.rc',
+      'trunk/metro.rc','matinkyla.json','release.json',root+'trunk/../city.json',root+'other/city.json',
+      root+'tiles/a.rc',root+'tiles/%2e%2e',root+'tiles//0_0.rc',root+'.env',root+'city.json.map'])
       assert.equal((await route(path)).status,404)
     assert.equal(keys.length,0)
-    for(const name of ['city.json','metro.rc','minimap.rc','tiles/-27_3.rc','release.json','service.rc',
+    for(const name of ['city.json','metro.rc','minimap.rc','a-file-of-the-next-city.rc','tiles/-27_3.rc','release.json','service.rc',
       'matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json','trunk/city.json',
       'trunk/metro.rc','trunk/metro-world.rc','trunk/release.json','trunk/tiles/-41_-3.rc']){
       const response=await route(root+name)

@@ -44,6 +44,7 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [musi
 | Sample measured façade and roof colours | `.venv/bin/python scripts/build.py --colours` |
 | Refresh derived map, fronts, traffic, boats and walking paths | `.venv/bin/python scripts/build.py --extras-only` |
 | Add the minimap's small map to a finished bake | `.venv/bin/python -m compiler.minimap CITY` |
+| Cut the full map of a finished bake into squares, after the line above | `.venv/bin/python -m compiler.map_squares CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
