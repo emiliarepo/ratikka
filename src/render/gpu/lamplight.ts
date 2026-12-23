@@ -27,6 +27,8 @@ const HEAD=30,EVEN=(64+HEAD)/67.5
 const SHOULDER=.9
 /** Added to the direction of a lamp that is a window. */
 export const WINDOW=8
+/** Add this too for the window of a vehicle: two whole turns. */
+export const MOVING=4*Math.PI
 const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
@@ -72,7 +74,9 @@ export class Lamplight {
     if(this.count===ALL)return
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
-    data[o+4]=r*watt;data[o+5]=g*watt;data[o+6]=b*watt;data[o+7]=ahead===undefined?0:ahead+4
+    // Street lamps burn warm, against the blue of the sky.
+    const warm=ahead===undefined?1:0
+    data[o+4]=r*watt;data[o+5]=g*watt*(1-.1*warm);data[o+6]=b*watt*(1-.28*warm);data[o+7]=ahead===undefined?0:ahead+4
     if(ahead===undefined||ahead>4)this.spread(id,x,z,reach)
     else this.spread(id,x+Math.sin(ahead)*reach*.5,z+Math.cos(ahead)*reach*.5,reach*.55)
     if(this.wet.value>0&&mirrored>0)this.mirror(id,x,z,ahead)

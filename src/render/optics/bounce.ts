@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,cos,dot,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {WINDOW} from '../gpu/lamplight.js'
+import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
 import type {Sky} from '../weather.js'
@@ -53,8 +53,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const sum=vec3(0).toVar()
     lamps?.around(p,(place,light)=>{
       const pane=light.w.greaterThan(WINDOW)
-      // Headlights pass faster than the points can follow, and would leave a trail.
-      If(pane.or(light.w.lessThanEqual(0)),()=>{
+      // Trams and cars pass faster than the points can follow, and would leave a trail.
+      If(select(pane,light.w.lessThan(WINDOW+MOVING),light.w.lessThanEqual(0)),()=>{
         const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
         const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar()
         If(pane,()=>{
