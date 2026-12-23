@@ -6,90 +6,57 @@ import {footprint} from '../../parts/access/footprint.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
 import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
-import {orientedLift} from '../../parts/access/lift-car.js'
-import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import type {orientedLift} from '../../parts/access/lift-car.js'
+import {islandEnd} from '../../parts/hall/axis.js'
+import {movingStairs} from '../../parts/hall/flights.js'
+import {hallLift,hallRoom,requireStation} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {stationFrame,type Point,type Station} from '../../parts/platforms/frame.js'
 import {hallContact,insideFloor} from '../west/contact.js'
-import {piers,plaza,cars,centre,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,rise,roof,run,type StreetFit} from './plan.js'
+import {piers,plaza,cars,cutOutline,depth,endPlan,foot,hall,head,opening,pavilion,platform,roof,type StreetFit} from './plan.js'
 import {endView} from './view.js'
 
-export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
-  const station=stations.find(s=>s.id==='2000110')
-  if(!station)throw Error('Missing Espoonlahti platform')
-  return localRoom(station,espoonlahtiAccess(station,quality))
-}
+const id='2000110'
 
-function localRoom(station:Station,room:ReturnType<typeof espoonlahtiAccess>){
-  const {group,walk,dispose}=room
-  const [x,,z]=station.platform[1]
-  return {station:station.id,group,walk,dispose,residency:room.residency,crossing:()=>undefined,streetSight:()=>false,
-    update(eye:{x:number;z:number},seconds:number){
-      group.visible=Math.hypot(eye.x-x,eye.z-z)<300
-      if(group.visible)room.update(seconds)
-    }}
+export function espoonlahtiRoom(stations:readonly Station[],quality:'light'|'high'){
+  const station=requireStation(stations,id,'Espoonlahti')
+  return hallRoom(station,espoonlahtiAccess(station,quality))
 }
 
 export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:readonly StreetFit[]=[],defer=false){
-  if(station.id!=='2000110'||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
+  if(station.id!==id||station.platform.some(p=>Math.abs(p[1]-platform)>.01))
     throw Error('Expected Espoonlahti design island')
   const group=new Group()
   const lifts:ReturnType<typeof orientedLift>[]=[]
   const frame=stationFrame(station)
   function end(west:boolean){
-    const [a,b,c,d]=station.platform
-    const [l,r]=west?[a,d]:[c,b]
-    const x0=(l[0]+r[0])/2,z0=(l[2]+r[2])/2,span=Math.hypot(r[0]-l[0],r[2]-l[2])
-    const dx=(r[2]-l[2])/span,dz=(l[0]-r[0])/span,s=west?1:-1
-    function world(u:number,y:number,w:number):Point{return [x0+dx*u-dz*w*s,y,z0+dz*u+dx*w*s]}
-    function plan(x:number,z:number):[number,number]{
-      return [(x-x0)*dx+(z-z0)*dz,((z-z0)*dx-(x-x0)*dz)*s]
-    }
+    const axis=islandEnd(station,west,west?1:-1),{world,local:plan,dx,dz}=axis
     // Both halves of the mall meet on the same cross-section despite the skewed island.
     function seam(offset:number){
       const [x,,z]=frame.world([frame.length/2,0,offset])
       return plan(x,z)
     }
     const layout=endPlan(west,seam(-8),seam(-13),plan,world,fits)
-    const {lift,floors,low,high,bank}=layout
+    const {lift,floors,low,high}=layout
     const view=hallView(station,defer,()=>endView(west,layout,quality))
-    view.group.rotation.y=Math.atan2(-dz,dx)
-    view.group.position.set(x0,0,z0)
+    axis.place(view.group)
     group.add(view.group)
     function car(u:number,w:number,local=false){
-      const [x,,z]=world(u,0,w)
-      const cabin=orientedLift({cx:0,cz:0,width:1.04,depth,door:.75,upperSide:1,
-        levels:local?[high.y,hall]:[hall,platform],travel:local?5:13,atBottom:true,glazed:true,
+      const cabin=hallLift(axis,u,w,{width:1.04,depth,door:.75,
+        levels:local?[high.y,hall]:[hall,platform],travel:local?5:13,glazed:true,
         name:'Espoonlahti · Hissi',cab:'Hissikori',
         destinations:local?['2 · '+high.label+' '+high.streetName,'1 · Change for Metro M']:['1 · Lippulaiva','M · Metro']},
-        [x,z],local&&west?[dz,-dx]:[dx,dz])
+        local&&west?[dz,-dx]:undefined)
       lifts.push(cabin)
       group.add(cabin.group)
     }
     for(const w of cars)car(lift,w)
     car(...layout.change,true)
-    function belt(u:number,w:number,y:number){
-      const d=(u-bank.u)*bank.du+(w-bank.w)*bank.dw+bank.run
-      const v=((w-bank.w)*bank.du-(u-bank.u)*bank.dw)*s
-      const first=west?-1.8:-.9
-      const index=Math.round((v-first)/1.8)
-      if(d>=0&&d<=bank.run&&index>=0&&index<bank.lanes&&Math.abs(v-first-index*1.8)<.4){
-        const height=hall+escalatorHeight(d,bank.run,high.y-hall)
-        if(Math.abs(y-height)<.18){
-          const speed=(index===0?-1:1)*escalatorSpeed(bank.run,high.y-hall)
-          return {height,x:(dx*bank.du-dz*s*bank.dw)*speed,z:(dz*bank.du+dx*s*bank.dw)*speed}
-        }
-      }
-      if(u<foot||u>head)return
-      const lane=s*(w-centre)
-      const height=platform+escalatorHeight(u-foot,run,rise)
-      if(Math.abs(y-height)>.18||![-1.8,0,1.8].some(v=>Math.abs(lane-v)<.4))return
-      const speed=(lane<-.9?-1:1)*escalatorSpeed(run,rise)
-      return {height,x:dx*speed,z:dz*speed}
-    }
-    function floor(u:number,w:number,y:number){
+    const belt=movingStairs(layout.flights.map(flight=>({...flight,axis})))
+    function floor([x,y,z]:Point){
+      const [u,w]=plan(x,z)
       if(u<0&&u>=-1&&Math.abs(y-platform)<.15&&w> -4.56&&w<4.96)return platform
-      const moving=belt(u,w,y)
+      const moving=belt([x,y,z])
       if(moving)return moving.height
       for(const door of [low,high]){
         const [d,v]=door.local(u,w)
@@ -104,17 +71,13 @@ export function espoonlahtiAccess(station:Station,quality:'light'|'high',fits:re
         if(Math.abs(y-h)<.15&&insideFloor(f,u,w))return h
       }
     }
-    function contains([x,y,z]:Point){
-      const [u,w]=plan(x,z)
-      return floor(u,w,y)!==undefined
-    }
-    return {world,plan,belt,floor,contains,view,lift,layout}
+    return {world,plan,belt,floor,view,layout}
   }
   const west=end(true),east=end(false)
-  const contains=(p:Point)=>west.contains(p)||east.contains(p)||lifts.some(l=>l.contains(p))
+  const floor=(p:Point)=>west.floor(p)??east.floor(p)
+  const contains=(p:Point)=>floor(p)!==undefined||lifts.some(l=>l.contains(p))
   const contact=hallContact(lifts,contains,
-    (from,x,z)=>west.floor(...west.plan(x,z),from[1])??east.floor(...east.plan(x,z),from[1]),
-    ([x,y,z])=>west.belt(...west.plan(x,z),y)??east.belt(...east.plan(x,z),y))
+    (from,x,z)=>floor([x,from[1],z]),p=>west.belt(p)??east.belt(p))
   const walk:MappedStationWalk={contains,contact}
   function portals(surfaceKey:string):StreetPortal[]{
     const opened=[west,east].flatMap(end=>[end.layout.low,end.layout.high].filter(d=>d.open).map(door=>({door,end})))
@@ -178,8 +141,7 @@ const approaches:StreetFit[]=[
 ]
 
 export async function open({stations,quality,ground,reader,onApproach}:Site){
-  const station=stations.find(s=>s.id==='2000110')
-  if(!station)throw Error('Missing Espoonlahti platform')
+  const station=requireStation(stations,id,'Espoonlahti')
   const tiles=await Promise.all([mall,'-84_11'].map(key=>reader.read(key))).catch(()=>undefined)
   if(!tiles)return stationRoom(espoonlahtiRoom(stations,quality))
   const upper=await reader.read('-84_12').catch(()=>undefined)
@@ -240,7 +202,7 @@ export async function open({stations,quality,ground,reader,onApproach}:Site){
     cut(box(foot,head,-4.8,.8),platform,hall+roof)
   }
   const cut:GroundCut=(x,z,size)=>cuts.map(c=>c.terrain(x,z,size)).join('')
-  return stationRoom({...localRoom(station,room),street:{cut,fitTile},streetSight:([,y])=>y>10,
+  return stationRoom({...hallRoom(station,room),street:{cut,fitTile},streetSight:([,y])=>y>10,
     ...connectHall(station,ground,room.portals('15-0'),room.dispose,
       label=>(label==='A'||label==='B'?room.east:room.west).world(-3,platform,3))})
 }

@@ -1,5 +1,6 @@
 import {Group,ShapeUtils,Vector2} from 'three'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -11,7 +12,7 @@ const corten=0x6f4630,rust=0x603a28,mirror=0x243239
 const blue=0x2356a0,steel=0xa7adb3,light=0xfffdf1,white=0xe6e4de,dark=0x272d35
 
 export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
-  const {floors,lift,low,high,bank,lane,slope,junction,passage,change}=layout
+  const {floors,flights,lift,low,high,bank,lane,slope,junction,passage,change}=layout
   const group=new Group(),s=west?1:-1
   const local=([u,y,w]:Point):Point=>[u,y,w*s]
   const solid=new Batch(local),glass=new Batch(local),mall=mallFinishes(local)
@@ -297,10 +298,7 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     solid.box(u+side*1.5,y+.003,centre,.9,.004,5.3,blue)
     for(const w of [-2.7,2.7])solid.box(u+side*1.6,y+roof-.09,centre+w,3.2,.06,.09,light)
   }
-  const short=createEscalator({run:bank.run,rise:high.y-hall,width:bank.lanes*1.8,lanes:bank.lanes,quality})
-  const [u,w]=lane(-bank.run,west?-.9:0)
-  short.group.position.set(u,hall,w*s)
-  short.group.rotation.y=Math.atan2(-bank.dw*s,bank.du)
+  const short=flightModel(flights[1],quality,undefined,s)
   group.add(short.group)
   const half=bank.lanes*.9
   for(let i=0;i<32;i++){
@@ -314,9 +312,7 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     mall.ceiling.quad(at(i,-half,roof),at(i,half,roof),at(i+1,half,roof),at(i+1,-half,roof),white)
   }
   if(!west)for(const side of [-1,1])solid.box(change[0],hall,change[1]+side*1.095,depth*2,high.y-hall+2.6,.11,steel)
-  // The three-lane escalator origin is midway between the first two lanes.
-  const stairs=createEscalator({run,rise,width:5.4,lanes:3,skirt:'metal',quality})
-  stairs.group.position.set(foot,platform,s*centre-.9)
+  const stairs=flightModel(flights[0],quality,'metal',s)
   group.add(stairs.group)
   const count=Math.ceil(run/.5)
   for(let i=0;i<count;i++){
