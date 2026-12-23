@@ -77,7 +77,7 @@ TAKE = """async ([name,hz,side,view,phase])=>{
   let changed=0
   for(let i=0;i<a.length;i+=4)
     if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
-  if(!meshes.length||s.gl.getError()||s.city.failed.size)throw Error('Missing scene '+name)
+  if(s.gl.getError()||s.city.failed.size)throw Error('Broken picture '+name)
   return {pixels,changed,key,hour,eye:eye.toArray().map(n=>n.toFixed(1)),parts:meshes.map(m=>m.count)}
 }"""
 
@@ -115,13 +115,20 @@ def main():
           ...(await import('/life/encounters/lux.js')).luxSites.map(a=>a.name),
           ...(await import('/life/encounters/street.js')).street
             .filter(a=>ratikka.stage.paths.platforms.some(p=>p.code===a.code)).map(a=>a.cast[0][0])]""")
-        hidden = []
+        hidden, missing = [], []
         for name in args.names or names:
-            shot = page.evaluate(TAKE, [name, args.hz, args.side, args.view, args.phase])
+            # A street performer stays away while somebody walks past the spot. Look again a little later.
+            for later in 0, 5, 10:
+                shot = page.evaluate(TAKE, [name, args.hz, args.side, args.view, args.phase+later])
+                if shot['parts']:
+                    break
+            else:
+                missing.append(name)
             (out/(name+'.png')).write_bytes(base64.b64decode(shot.pop('pixels')))
             print(name, shot, flush=True)
             if shot['changed'] <= 50:
                 hidden.append(name)
+        assert not missing, ('nobody there', missing)
         assert not hidden, ('hidden by scenery or vehicle', hidden)
         assert not errors, errors[:5]
 
