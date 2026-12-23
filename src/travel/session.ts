@@ -236,6 +236,10 @@ function canExit(t:Train):t is Train & {stop:number}{
 }
 const still=():Train=>({s:0,speed:0,acceleration:0,doors:0,doorSide:1,stop:-1,traction:0,brake:0})
 const zero=()=>({x:0,z:0})
+/** Seconds of a step of the roads, and the most that the trams take at once. */
+const TICK=.1,SLICE=.4
+/** Seconds of the city that one frame of a fast ride makes up for at most. */
+const MOST=.8
 export class Session{
   stock:Stock='x54'
   assignment?:Assignment
@@ -484,6 +488,22 @@ export class Session{
         if(courtesy.room(car)<=2)courtesy.wants(car)
         if((room?.(car,dir)??Infinity)<=2)room?.claim?.(car,dir)
       },yielding:room?.yielding,onStall:room?.onStall})
+  }
+  /** The roads take a step every tenth of a second and see each tram where it is at that time. The
+   * trams themselves were worked out for the whole of a longer time at once. */
+  private advanceRoadsBetween(before:readonly SessionTraffic[],own:{key:string;s:number},dt:number){
+    const {traffic,train,clock}=this,steps=Math.ceil(dt/TICK-1e-9),old=new Map(before.map(t=>[t.uid,t]))
+    const at=<P extends {s:number}>(from:{key:string;s:number}|undefined,key:string,to:P,share:number):P=>
+      from?.key===key?{...to,s:from.s+(to.s-from.s)*share}:to
+    try{
+      for(let i=1;i<steps;i++){
+        this.clock=clock-dt+dt*i/steps
+        this.traffic=traffic.map(t=>at(old.get(t.uid),t.key,t,i/steps))
+        this.train=Object.assign(Object.create(train) as typeof train,{s:own.key===this.key?own.s+(train.s-own.s)*i/steps:train.s})
+        this.advanceRoads(dt/steps)
+      }
+    }finally{Object.assign(this,{traffic,train,clock})}
+    this.advanceRoads(dt/steps)
   }
   private advanceRoads(dt:number,metroFocus?:Horizontal){
     if(!this.roads)return
@@ -844,14 +864,13 @@ export class Session{
   }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
-    // Roads have their own 10 Hz clock. At accelerated playback or low
-    // frame rates exchange positions at least once per road tick.
     this.ease(real)
     const rate=this.tempo
-    let left=clamp(real,0,.4)
-    while(this.roads&&left*rate>.1+1e-9){
-      this.move(.1/rate,input)
-      left-=.1/rate
+    // A frame that takes too long makes the ride slower, or the next one would have still more to do.
+    let left=clamp(real,0,this.roads?Math.min(.4,MOST/rate):.4)
+    while(this.roads&&left*rate>SLICE+1e-9){
+      this.move(SLICE/rate,input)
+      left-=SLICE/rate
     }
     this.move(left,input)
   }
@@ -859,6 +878,7 @@ export class Session{
     const previous=this.walking&&this.walker?{...this.walker}:null
     const dt=clamp(real,0,.4)*this.tempo
     this.elapsed+=dt
+    const before=this.traffic,own={key:this.key,s:this.train.s}
     if(this.mode==='ride'){
       this.clock+=dt
       this.refresh()
@@ -882,7 +902,8 @@ export class Session{
       if(does&&(does!=='help'||this.help(this.walker)))this.onCourtesy?.(does)
     }
     if(this.mode!=='ride')this.refresh()
-    this.advanceRoads(dt)
+    if(this.mode==='ride'&&dt>TICK+1e-9)this.advanceRoadsBetween(before,own,dt)
+    else this.advanceRoads(dt)
     if(!this.walking){this.aside.reset();this.courtesy.reset()}
     if(this.standing&&this.rider){
       // A faster timetable must never accelerate footsteps.
