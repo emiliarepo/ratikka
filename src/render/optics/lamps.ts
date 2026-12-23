@@ -335,8 +335,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
   }
-  /** With `misty` the air glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
-  function draw(ctx:LightTime,w:number,h:number,misty=false){
+  /** The air also glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
+  function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
     shared.spill.value=0
