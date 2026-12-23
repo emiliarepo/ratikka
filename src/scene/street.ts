@@ -1,4 +1,4 @@
-import {lampLit} from '../render/lamplight.js'
+import {lampLit,streetLight} from '../render/lamplight.js'
 import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
@@ -9,7 +9,7 @@ import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
-type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;season?:string;far?:readonly AtPlatform[]}
@@ -26,6 +26,7 @@ import {localSurface} from '../town/ground/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
 import {createWalkers} from '../life/walkers/index.js'
+import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
 import {Avatar,createLife} from '../life/people/index.js'
 import {Glide} from '../life/people/glide.js'
@@ -35,6 +36,7 @@ import {RegionTraffic} from '../life/traffic/flow/region.js'
 import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {createWaiting} from '../stations/rail/waiting.js'
+import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=lampLit()
 const stripe=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
@@ -188,6 +190,7 @@ export class Neighbours{
   walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
   readonly waiting:ReturnType<typeof createWaiting>
+  readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -205,6 +208,9 @@ export class Neighbours{
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   /** The cast of a street scene. */
   guests:readonly StreetPerson[]=[]
+  /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
+  shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
+  private windows?:ReturnType<typeof createWindows>
   private avatar:Avatar
   private glide=new Glide()
   private previous=NaN
@@ -213,7 +219,7 @@ export class Neighbours{
   private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     private carDensity=cityCars,metro:readonly Line[]=[]){
     this.avatar=new Avatar(city.ground)
@@ -221,8 +227,10 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
-    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
-    this.life=createLife(this.glide)
+    const surface=(x:number,z:number,y:number)=>city.ground.surface(x,z,y)
+    this.wheels=createTrainWheels(paths,surface)
+    this.waiting=createWaiting(paths,surface,this.wheels.roomAt)
+    this.life=createLife(this.glide,streetLight())
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.group.add(this.wildlife.group)
@@ -234,6 +242,7 @@ export class Neighbours{
     const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,ground,this.routes,paths)
     this.traffic=traffic
+    this.windows=undefined
     this.lastClock=NaN
     return traffic
   }
@@ -271,7 +280,7 @@ export class Neighbours{
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
-      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,number:game.number,s,speed,doors,doorSide,flip,open,until,player:true})
       const pose=this.routes[game.key].pose(s)
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
@@ -303,7 +312,9 @@ export class Neighbours{
     }
     this.cars=cars.slice(0,most)
     region?.draw(cars.slice(most),focus,ctx.night)
-    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
+    // The walking routes can load after the journey starts, and nobody may stand on them.
+    if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
+    this.people=this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})
     this.people.push(...cycles.slice(0,4+this.detail*3))
@@ -317,6 +328,7 @@ export class Neighbours{
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail],far:ctx.far})
+    this.wheels.update({clock,eye:focus,trams,routes:this.routes,walking:game.mode==='walk',people:this.people})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})

@@ -453,7 +453,7 @@ P2 moves the ones nobody has run by then to `qa/studies/`, or deletes them.
 | Script | Why it stays |
 | --- | --- |
 | `start_memory`, `nearby_stations`, `landmark_motion`, `title_shadows`, `ura` | Reusable measurements of memory, culling, flicker, shadows and rails |
-| `now`, `metro_east_approaches`, `west_vantaa`, `line-6-access`, `metro-lift-access`, `metro-residency` | Walk or test parts of the present game |
+| `now`, `metro_east_approaches`, `station_exits`, `line-6-access`, `metro-lift-access`, `metro-residency` | Walk or test parts of the present game |
 | `test_corridor_review`, `test_metro_entrance_registry`, `test_outer_streets` | Tests of scripts that stay. They belong in `tests/` |
 | `metro_itis_trench_receipt`, `metro_itis_formation_receipt`, `hertsi-formation-lining-reproduce.py` | The only record of how data files in the published city were made. They go with P9 |
 | `streetlevels` | Screens a whole city for sudden steps near the rails |

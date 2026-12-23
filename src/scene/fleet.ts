@@ -12,6 +12,7 @@ import {bodySections,type DutyRun} from '../travel/duties.js'
 import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
+import {part} from '../core/part.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
 import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
@@ -33,7 +34,7 @@ type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
 
 let kit:typeof import('../vehicles/valmet/index.js')|undefined
 export async function loadValmet(){
-  kit??=await import('../vehicles/valmet/index.js')
+  kit??=await part(import('../vehicles/valmet/index.js'))
 }
 
 export {loadOperatorMark}

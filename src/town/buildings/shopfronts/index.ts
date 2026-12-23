@@ -2,15 +2,14 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,uv,varying,vec2,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {blankDrawing,ownTexture} from '../../../render/gpu/nodes.js'
+import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {shopRoom,tradeOf,TRADES} from './room.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,eatery,frontLights,visibleStreetRows,type StreetRow} from './model.js'
+import {displayPanels,eatery,frontLights,frontsOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
 import {closedLight,closedShops} from '../../../render/weather.js'
-import {number} from '../../../render/gpu/nodes.js'
 import type {Tile} from '../../ground/spatial.js'
 
 type Point=[number,number,number]
@@ -217,7 +216,6 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
 
 /** While `rich` is above zero, a window shows the shop behind it. Without it, as on phones, there is only the drawing. */
 export function createFronts(data:unknown={},rich?:Node<'float'>){
-  const records=record(data)?data:{}
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
@@ -229,7 +227,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     print.emissiveIntensity=intensity
     print.colorNode=glass?glassOver(back):sheetColour
     print.emissiveNode=glass?glowOf(rich?seenRoom:drawing.rgb):inkGlow
-    return print
+    return steady(print)
   }
   const print=material(atlas.texture,true)
   function release(sign:PrintMaterial){
@@ -241,7 +239,7 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:visibleStreetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined),b))
+    const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch(),lights:ShopLight[]=[]

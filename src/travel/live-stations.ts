@@ -7,7 +7,9 @@ export const stationCodes:Partial<Record<string,string>>={
   Tikkurila:'TKL',Hiekkaharju:'HKH',Koivukylä:'KVY',Rekola:'RKL',Leinelä:'LNÄ',Lentoasema:'LEN',Aviapolis:'AVP',Kivistö:'KTÖ',
   Vehkala:'VEH',Vantaankoski:'VKS',Martinlaakso:'MRL',Louhela:'LOH',Myyrmäki:'MYR',Malminkartano:'MLO',Kannelmäki:'KAN',
   'Pohjois-Haaga':'POH',Huopalahti:'HPL',Ilmala:'ILA',Valimo:'VMO',Pitäjänmäki:'PJM',Mäkkylä:'MÄK',Leppävaara:'LPV',Kilo:'KIL',
-  Kera:'KEA',Kauniainen:'KNI',Koivuhovi:'KVH',Tuomarila:'TRL',Espoo:'EPO',Kauklahti:'KLH'
+  Kera:'KEA',Kauniainen:'KNI',Koivuhovi:'KVH',Tuomarila:'TRL',Espoo:'EPO',Kauklahti:'KLH',
+  // Night trains load cars here, beside the main line.
+  'Pasila autojuna-asema':'PSLT'
 }
 
 /** Where trains from Helsinki end, and where others begin. */

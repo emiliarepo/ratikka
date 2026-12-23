@@ -3,7 +3,8 @@
 The survey can be older than a platform, so an earlier bank lies on it. Under a
 road bridge the survey also leaves earth between the piers. This pass only
 lowers ground, on the platform and just beside it. The higher ground behind
-stays, and scripts/retaining_walls.py gives the step a wall.
+stays, and scripts/retaining_walls.py gives the step a wall. Bushes and trees
+of the old bank go from the paving too.
 """
 from base64 import b64decode, b64encode
 from functools import lru_cache
@@ -77,6 +78,29 @@ def limits(rata, ground):
     return out
 
 
+def stands(rata):
+    """The platforms that touch each tile, as an area and the level of its paving."""
+    out = {}
+    for island in rata['islands']:
+        rim = np.asarray(island['points'], float)[:, :3]
+        deck = sh.Polygon(rim[:, ::2]).buffer(0)
+        x0, z0, x1, z1 = (np.array(deck.bounds)//T).astype(int).tolist()
+        for i in range(x0, x1+1):
+            for k in range(z0, z1+1):
+                out.setdefault((i, k), []).append((deck, rim[:, 1].max()))
+    return out
+
+
+def weed(tile, decks):
+    """Take the plants off platforms. Those on the hill over a tunnel station stay. Returns how many went."""
+    def grows(plant):
+        at = sh.Point(plant[0], plant[2])
+        return not any(plant[1] < level+OPEN and deck.contains(at) for deck, level in decks)
+    before = len(tile['plants'])
+    tile['plants'] = [p for p in tile['plants'] if grows(p)]
+    return before-len(tile['plants'])
+
+
 def clear(city, output, rata):
     """Write the tiles that change to output, which holds the newer tiles of city. Returns the points lowered."""
     def load(i, k):
@@ -102,7 +126,8 @@ def clear(city, output, rata):
                 out[here] = h[at[here, 1]-k*T, at[here, 0]-i*T]
         return out
 
-    tiles = {}
+    decks = stands(rata)
+    tiles = {key: [] for key in decks}
     for (x, z), y in limits(rata, ground).items():
         # Neighbours share the points on their edge.
         for i in {x//T, (x-1)//T}:
@@ -113,19 +138,20 @@ def clear(city, output, rata):
         tile = load(i, k)
         if tile is None:
             continue
-        row, column, y = np.array(rows).T
+        row, column, y = np.array(rows).reshape(-1, 3).T
         at = row.astype(int), column.astype(int)
         old = heights(tile)
         new = old.copy()
         new[at] = np.minimum(old[at], np.floor(y*100+1e-6))
-        if np.array_equal(old, new):
+        if moved := int((old != new).sum()):
+            lowered += moved
+            raw = b64encode(new.astype('<i2').tobytes()).decode()
+            if 'hPlanes' in tile:
+                tile['hPlanes'] = planes(raw)
+            else:
+                tile['h'] = raw
+            reseat(i, k, old*.01, new*.01, tile['plants'], tile['props'])
+        if not weed(tile, decks.get((i, k), ())) and not moved:
             continue
-        lowered += int((old != new).sum())
-        raw = b64encode(new.astype('<i2').tobytes()).decode()
-        if 'hPlanes' in tile:
-            tile['hPlanes'] = planes(raw)
-        else:
-            tile['h'] = raw
-        reseat(i, k, old*.01, new*.01, tile['plants'], tile['props'])
         pack(output/f'tiles/{i}_{k}.rc', tile)
     return lowered

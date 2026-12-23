@@ -78,7 +78,14 @@ test('Aleksanterinkatu 36b running turn against the actual drawn facade',{skip:!
   const building=tile.buildings.find(b=>b.id==='b741307')
   assert.ok(building)
   const tri=building.tri
-  const gap=(x:number,z:number)=>-.04933661*(x-141.225)-.99878221*(z-109.385)
+  // The front that the walker runs along, as the tile stops people at it.
+  const ring=tile.walls.find(([id])=>id==='b741307')![1][0]
+  const front=ring.map((a,i)=>[a,ring[(i+1)%ring.length]]).find(([a,b])=>
+    Math.min(a[0],b[0])<141&&Math.max(a[0],b[0])>141.4&&Math.abs(a[1]+(b[1]-a[1])*(141.225-a[0])/(b[0]-a[0])-109.385)<.05)
+  assert.ok(front)
+  const [[ax,az],[bx,bz]]=front,length=Math.hypot(bx-ax,bz-az)
+  const facing=Math.sign((109.385-1-az)*(bx-ax)-(141.225-ax)*(bz-az))/length
+  const gap=(x:number,z:number)=>facing*((z-az)*(bx-ax)-(x-ax)*(bz-az))
   let faces=0
   for(let i=0;i<tri.length;i+=9){
     if([0,3,6].every(j=>Math.abs(gap(96+tri[i+j]/100,96+tri[i+j+2]/100))<.01))faces++

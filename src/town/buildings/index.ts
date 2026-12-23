@@ -51,7 +51,8 @@ interface Attributes {
 }
 type Mesh=T.Mesh<T.BufferGeometry,FacadeMaterial>
 interface BuildingKit {
-  build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>):Mesh|null
+  /** `deep` walls show their depth. They cost more to make and to draw. */
+  build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Mesh|null
   plaster:FacadeMaterial
   fronts?:unknown
 }
@@ -329,7 +330,7 @@ function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,numb
   return [a,b]
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false){
   const a=b.tri
   const fitted=sashFlag(b)===2
   const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
@@ -428,8 +429,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Dressed buildings stand on their own ground line. Pick doors where the
   // floor meets it.
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
-  // Other houses only show where their wall meets the ground.
-  const foot=soil??(h?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
+  // Other houses only show where their wall meets the ground, and only on deep walls.
+  const foot=soil??(h&&deep?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
@@ -654,11 +655,11 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
   }
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h),{faces,levels,storey,typ}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,undefined,deep),{faces,levels,storey,typ}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
@@ -666,7 +667,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const brick=bareBrick(b)
   const garage=b.kind==='garage'||b.ratu===66515
   // The register's year picks the houses with a deep cornice.
-  const old=!!b.year&&b.year<1940
+  const old=deep&&!!b.year&&b.year<1940
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
@@ -804,8 +805,11 @@ const chanceOf=(grains:T.Texture|undefined)=>{
 }
 
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,rooms=true):BuildingKit{
-  const {u}=weather,material:(map?:T.Texture)=>FacadeMaterial=u?createFacade(u,u.grains.value,rooms):()=>new FacadeMaterial(),plaster=material()
-  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
+  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,rooms,deep):()=>new FacadeMaterial(deep)
+  const material=shader(false),plaster=material()
+  // Only Ultra ever asks for this one.
+  let deepMaterial:typeof material|undefined
+  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep=false){
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
@@ -820,7 +824,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     let i=0
     const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
     for(const {b,roof,plant} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
     }
@@ -828,7 +832,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
     const map=openingMap(g,atlas)
-    const surface=material(map)
+    const surface=(deep?deepMaterial??=shader(true):material)(map)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.

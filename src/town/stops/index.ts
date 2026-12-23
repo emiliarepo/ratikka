@@ -7,7 +7,8 @@ import {stopPostInset} from '../ground/spatial.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
 import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
-import {SheenMaterial,seen} from '../../render/gpu/lit.js'
+import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
+import {fitting} from '../../render/lamplight.js'
 import {ownNumber} from '../../render/gpu/nodes.js'
 
 type Rect=readonly [x:number,y:number,width:number,height:number]
@@ -31,13 +32,17 @@ function departureArray(value:StopDisplay['departures']):value is readonly Depar
 // Local wash from the ceiling strips without a scene light per stop.
 class BodyMaterial extends SheenMaterial {
   readonly wash={value:0}
-  constructor(readonly end:number){super(ceiling)}
+  constructor(readonly end:number){super(underLamps)}
 }
 const wash=ownNumber<BodyMaterial>(m=>m.wash.value),end=ownNumber<BodyMaterial>(m=>m.end),place=varying(positionGeometry)
 const ceiling=seen(sum=>{
   const lit=float(1).sub(smoothstep(end.sub(.68),end,abs(place.z))).mul(float(1).sub(smoothstep(2.64,2.71,place.y)))
   sum.addAssign(diffuseColor.rgb.mul(vec3(.59,.48,.36)).mul(wash.mul(lit)))
 })
+const underLamps=(light:Light)=>{
+  fitting(light)
+  ceiling(light)
+}
 // Approximate sky reflection on the bent returns without a cube map.
 const skyRim=seen((sum,{indirectDiffuse})=>{
   const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()

@@ -224,7 +224,7 @@ What the ported materials already make cheap:
 | Effect | Ready | Still to do |
 | --- | --- | --- |
 | Mist and light shafts | `optics/mist.ts` fills a grid of 160 × 90 × 64 cells in one compute pass. Sun maps and lamps light each cell. | Mist in high places: it lies near sea level now |
-| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters and station rooms from above and ends each drop there. Near a station it does so on every quality. | Drops that wait on leaves, and rain kept off by other vehicles |
+| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters and station rooms from above and ends each drop there. Drops outside the picture, nine in ten, fold up before they look up a roof or a lamp. Near a station it does so on every quality. | Drops that wait on leaves, and rain kept off by other vehicles |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 
@@ -237,8 +237,18 @@ What the ported materials already make cheap:
 - Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
-- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram help there.
-- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, which takes 86 → 38 and 53 → 29 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
+- Trams at a stop only join because their materials are `steady`. What moves goes the short way below. Fewer parts in each tram help there.
+- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, all but the glass, which takes 86 → 54 and 53 → 37 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
+
+## Shapes that only moved
+
+`src/render/gpu/moved.ts` keeps what Three found out about each draw. When nothing but the place of a shape and its own numbers has changed, it fills those in and draws. All else takes Three's full path: the first draw of each shader in a picture, another material, geometry or shadow setting, an inside-out shape, skins, groups and shadows. Repeated shapes, such as people and cars, go the short way too: only the lists of their places and colours are sent, and only when those have changed. Three keeps a shader for each set of lights, fog and kind of target, so one that is in use in this picture fits all of those. A texture painted anew in every picture, such as that of the lamps, takes the full path once for each shader and the short way after that.
+
+- It is written for one version of Three and turns itself off with any other. `tests/gpu-moved.test.mts` then fails and names what to read again. Do not just raise the number.
+- That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some hundred kinds of change. Add a line there for a new kind, and check that it fails without the guard it is for. Use a pair of shapes: the first draw of each shader always takes the full path and hides the fault.
+- What Three prepares in every picture, as its material is not `steady` or its lists are marked `DynamicDrawUsage`, also goes the short way when it stands. The recorder still hears that it changed. It would otherwise record the square, find the shape changed and start again.
+- `?direct` turns it off too, together with the recorded draws.
+- Eight moving trams with 689 draws take 2.7 ms of script instead of 4.5 in Node, measured on a busy machine on 23 December 2026. Nothing is gained for what stands still.
 
 ## What the houses hide
 

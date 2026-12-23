@@ -229,7 +229,7 @@ function* build(plan:Plan,group:Group,lifts:ReturnType<typeof stationWalk>['lift
       const p=side?0:1,q=1-p
       for(const s of [-1,1])box(d.u+s*q*1.65,h,d.v+s*p*1.65,.17,2.7,.17,steel)
       box(d.u,h+2.7,d.v,q*4+.24,.55,p*4+.24,red)
-      const span=mylly?7:terminal?5.4:6.4
+      const {span}=d
       for(const k of [-1,1]){
         const mid=1.76+(span-3.52)/4
         const a=d.u+k*q*mid,c=d.v+k*p*mid
