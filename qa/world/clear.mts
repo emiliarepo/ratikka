@@ -8,7 +8,9 @@ import {createRata} from '../../web/stations/rail/index.js'
 export type Mode='tram'|'train'|'metro'|'lorry'
 // Half width, and from which height to which above the rails or the road. Kerbs and platforms may come up to the side.
 const OUTLINE:Record<Mode,readonly [half:number,low:number,high:number]>={tram:[1.15,.35,3.5],train:[1.5,.65,4.3],metro:[1.5,.5,3.6],lorry:[1.15,.4,3.9]}
-const PACE=2,CELL=8
+const PACE=2,CELL=8,HALL=180
+// The track dives below the ground here, in a cutting that the client makes.
+const ITAKESKUS=35744555
 
 /** How close to the middle a triangle comes inside the outline, in the frame of the vehicle. `half` when it stays out. */
 export function reach(q:ArrayLike<number>,k:number,[x,y,z]:Point,tx:number,tz:number,[half,low,high]:readonly [number,number,number]){
@@ -127,8 +129,10 @@ function* samples(world:World,wanted:(key:string)=>boolean):Generator<Sample>{
     const data=world.read(file)
     for(const way of record(data)&&list(data.directions)?data.directions:[]){
       if(!record(way)||!list(way.points)||!way.points.every(numbers))continue
-      const open=(list(way.corridorSections)?way.corridorSections:[]).filter(record).filter(c=>c.kind==='open'||c.kind==='bridge')
-      for(const c of open)yield* along('metro','M',way.points.filter(p=>p[0]>=Number(c.fromS)&&p[0]<=Number(c.toS)).map(p=>p.slice(1)))
+      const open=(list(way.corridorSections)?way.corridorSections:[]).filter(record).filter(c=>(c.kind==='open'||c.kind==='bridge')&&c.way!==ITAKESKUS)
+      // Stations cut the ground and the houses around their own platforms.
+      const halls=(list(way.stops)?way.stops:[]).filter(record).map(q=>Number(q.s)),clear=(s:number)=>halls.every(h=>Math.abs(h-s)>HALL)
+      for(const c of open)yield* along('metro','M',way.points.filter(p=>p[0]>=Number(c.fromS)&&p[0]<=Number(c.toS)&&clear(p[0])).map(p=>p.slice(1)))
     }
   }
   const traffic=existsSync(join(world.city,'traffic.rc'))?world.read('traffic.rc'):undefined,modes=record(traffic)&&record(traffic.modes)?traffic.modes:{}
@@ -174,6 +178,8 @@ export function clearance(world:World,cells:ReadonlySet<string>,all:boolean,repo
       const outline=OUTLINE[mode],[half,low]=outline,[x,y,z]=at,found=new Map<string,number>()
       const masses=new Set([x-3,x+3].flatMap(a=>[z-3,z+3].map(b=>Math.floor(a/192)+'_'+Math.floor(b/192))))
       for(const mass of [deck,model,...[...masses].filter(k=>world.ground.keys.has(k)).map(solids)])for(const [what,q,k] of mass.near(x,z,half+1)){
+        // The client draws the bridges of the Metro itself, and paths.rc still has their old decks at the rails.
+        if(mode==='metro'&&what.startsWith('bridge')&&q[k+1]<y+2)continue
         const got=half-reach(q,k,at,tx,tz,outline)
         if(got>.03)found.set(what,Math.max(found.get(what)??0,got))
       }

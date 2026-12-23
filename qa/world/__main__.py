@@ -73,13 +73,14 @@ def main():
         args.groups = [g for g in args.groups if g in report.GROUPS[:2]]
     cells = {tuple(map(int, c.split('_'))) for c in args.cells} if args.cells else None
     new, totals, area = measure(args.city, args, cells)
+    # Lines and stops of the city under test decide what players see, for both.
+    players = report.Players(args.city) if args.city.suffix != '.json' else None
+    new = report.rank(new, players)
     if args.json:
         args.json.write_text(json.dumps(dict(version=1, cells=sorted(area), totals=totals, findings=new))+'\n')
     print(json.dumps(totals))
-    # Lines and stops of the city under test decide what players see, for both.
-    players = report.Players(args.city) if args.city.suffix != '.json' else None
     if not args.against:
-        report.show(report.rank(new, players), top=args.top)
+        report.show(new, top=args.top)
         return 0
     old, before, other = measure(args.against, args, cells)
     print(json.dumps(before))

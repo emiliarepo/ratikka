@@ -13,7 +13,7 @@ from .ways import T, load, pieces
 HERE = Path(__file__).resolve().parent
 # Ends of a car park or a yard, not places where a street is closed.
 SOLID = {'wall': 'wall', 'railing': 'railing', 'quay railing': 'railing', 'road barrier': 'road barrier', 'house': 'house',
-         'step': 'step in the ground', 'water': 'water', 'outline': 'other outline', 'barrier': 'other barrier',
+         'step': 'step in the ground', 'water': 'water', 'outline': 'other outline', 'barrier': 'something the game draws',
          'platform fittings': 'platform fittings', 'side of a deck': 'side of a bridge'}
 SMALL = ('light', 'bin', 'seat', 'rack', 'parked_car', 'tree', 'station')
 
@@ -38,7 +38,7 @@ def walked(rows, below):
         if below.get(r['way']) == 'passage':
             kind = 'passage'
         yard = kind in ('service road', 'passage')
-        hard = why in ('wall', 'railing', 'quay railing', 'road barrier', 'water', 'barrier') or why == 'step' and size > 1
+        hard = why in ('wall', 'railing', 'quay railing', 'road barrier') or why == 'water' and size > .5 or why == 'step' and size > 1
         severity = 'minor' if yard and not hard else 'medium' if yard or not hard else 'severe'
         if why == 'step' and kind == 'steps' and size < 1:
             severity = 'minor'
@@ -81,7 +81,9 @@ def cleared(rows):
             near = left & (np.hypot(at[:, 0]-at[n, 0], at[:, 2]-at[n, 2]) < 25)
             left &= ~near
             r = found[n]
-            severity = 'minor' if kind in SMALL and r['size'] < .3 else 'medium' if kind in SMALL or r['size'] < .3 else 'severe'
+            # Less than 90 cm from the middle of the track, a platform or its glass is inside the train.
+            small = kind in SMALL and not (kind == 'station' and mode == 'train' and r['size'] > .6)
+            severity = 'minor' if small and r['size'] < .3 else 'medium' if small or r['size'] < .3 or kind == 'railing' and mode == 'lorry' and r['size'] < .8 else 'severe'
             yield finding('vehicle clearance', f'{kind} in the way of a {mode}', severity, at[n, 0], at[n, 2], r['size'], 'm',
                           f"line {r['line']}, {name}" if mode != 'lorry' else f"{r['line']}, {name}", at[n, 1], length=int(2*near.sum()))
 

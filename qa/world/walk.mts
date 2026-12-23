@@ -106,6 +106,13 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     if(decked)return top.object?[x,top.y,z]:null
     return top.object&&Math.abs(top.y-bare)>1?null:[x,world.ground.surface(x,z,bare).y,z]
   }
+  // A way under a deck may really lie on it. That is so when the ground behind the step has the height of the deck.
+  const belongs=(p:Point,q:Stop,s:number)=>{
+    if(q.why!=='step'&&q.why!=='barrier')return false
+    const top=[p,q.at].map(([x,,z])=>world.ground.surface(x,z)).find(t=>t.object&&t.y>p[1]+1.5)
+    if(!top)return false
+    return q.why==='barrier'||[1,2,3,5].some(d=>{const [x,z]=line.at(Math.min(line.length,s+d),0);return Math.abs(world.bare(x,z)-top.y)<1})
+  }
   let s=0,p:Point|null=null,lane=0,metres=0
   while(s<line.length){
     if(!p){
@@ -125,6 +132,7 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     if(!stopped(q)){metres+=next-s;p=q;s=next;continue}
     if(q.why==='edge'){p=null;s+=3;continue}
     const end=Math.min(line.length,s+LOOK)
+    if(!decked&&belongs(p,q,s)){s+=LOOK;p=null;continue}
     const near=q.why==='house'&&(s<DOOR||line.length-s<DOOR)
     const past:ReturnType<typeof around>=near?null:around(line,s,end,p,reach,go)
     if(past&&!lane){p=past.p;lane=past.k;s=end;metres+=LOOK;continue}

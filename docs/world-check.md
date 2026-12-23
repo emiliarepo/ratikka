@@ -18,11 +18,23 @@ Pass `--map` when the source cache is elsewhere. The survey is read from the sam
 | --- | --- |
 | `get through` | Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop |
 | `vehicle clearance` | Room for trams, commuter trains, the Metro and lorries, every two metres |
-| `height` | Ground against the survey at its own resolution, without bridges, tunnels, cuttings and houses. The totals give the whole distribution, not only outliers. Streets that tilt or climb too much |
+| `height` | Ground against the survey at its own resolution, without bridges, tunnels, cuttings and houses. The totals give the whole distribution, not only outliers. Streets that tilt or climb too much, and rails that run up a bank |
 | `structure` | Bridges without a deck, with a step at the end or too low, filled underpasses, ground over tracks, steps at the edge of a path, water on a slope or above its shore, and platforms and Metro entrances from which nobody can walk to a street |
 | `looks` | Floating and buried houses, leaning walls, kerbs with teeth, jagged railings, scraps of paving, and trees and furniture in streets or water |
 
 A finding is `severe` when somebody cannot get through, a vehicle drives through something, or a large part is missing. `seen` counts places near stops, entrances and lines. The list is sorted by how likely players are to come past.
+
+## How far to trust it
+
+Thirty random findings of each group were drawn and looked at in December 2026, before the last corrections. Look at a new sample when you change a check.
+
+| Group | Not a fault | What was done |
+| --- | --- | --- |
+| `get through` | 6, and 5 unclear | Paths on a deck no longer start below it. What only the game's own models block is `medium` |
+| `vehicle clearance` | 8, all Metro | Stations and the dive at Itäkeskus are left out |
+| `height` | 0 wrong numbers, 6 where the survey shows the ground below a built square | Compare two cities rather than count them |
+| `structure` | 5 | Nothing. Most are paths beside the landing of a bridge |
+| `looks` | 23 leaning walls cannot be judged from above | Leaning walls and steep banks are never more than `minor` |
 
 ## Read the result
 

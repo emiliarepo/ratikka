@@ -22,10 +22,11 @@ WATER = 255
 EDGES = np.array([.1, .25, .5, 1., 1.5, 3.])    # Metres away from the survey, for the distribution
 STREET = np.isin(np.arange(256), (7, 11, 18, 22, 23))
 PAVED = gs.PAVED
+# Counted, but never more than minor: a slope or a slanted wall may be real.
 RULES = {
-    'leaning walls': ('leaning wall', 'looks', 60, 'm²'), 'steep soft ground': ('steep soft ground', 'looks', 40, 'm²'),
-    'kerb teeth': ('kerb with teeth', 'looks', 1e9, 'cells'), 'broken bands': ('broken band of paving', 'looks', 1e9, 'pieces'),
-    'lawn scraps': ('scrap of paving in a lawn', 'looks', 1e9, 'm²'), 'empty grates': ('tree grate without a tree', 'looks', 1e9, 'm²'),
+    'leaning walls': ('leaning wall', 'looks', 'm²'), 'steep soft ground': ('steep soft ground', 'looks', 'm²'),
+    'kerb teeth': ('kerb with teeth', 'looks', 'cells'), 'broken bands': ('broken band of paving', 'looks', 'pieces'),
+    'lawn scraps': ('scrap of paving in a lawn', 'looks', 'm²'), 'empty grates': ('tree grate without a tree', 'looks', 'm²'),
 }
 _job = {}
 
@@ -140,6 +141,22 @@ def jagged(t):
             yield finding('looks', 'railing jumps in height' if guard else 'wall jumps in height', 'minor', x, z, jump[k], 'm', str(n), top)
 
 
+def climbing(t):
+    """Rails in the street, used by a line or not, that climb more than a tram could."""
+    for name, rows in t.get('rails') or ():
+        p = np.array([r[:3] for r in rows], float)
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(p[:, [0, 2]], axis=0).T))]
+        if along[-1] < 4:
+            continue
+        s = np.arange(0, along[-1], .5)
+        y = np.interp(s, along, p[:, 1])
+        grade = np.abs(y[6:]-y[:-6])/3*100
+        n = int(np.argmax(grade)) if len(grade) else 0
+        if len(grade) and grade[n] > 15:
+            yield finding('height', 'rails climb a bank', 'severe' if grade[n] > 30 else 'medium', np.interp(s[n+3], along, p[:, 0]),
+                          np.interp(s[n+3], along, p[:, 2]), grade[n], '%', name, y[n+3])
+
+
 def buried(t, h, x0, z0):
     """Houses with most of their height below the ground around them."""
     for b in t['buildings']:
@@ -161,21 +178,22 @@ def tile(job):
     city, *rest = job
     key = job[-1]
     t = json.loads(gzip.decompress((city/f'tiles/{key}.rc').read_bytes()))
-    base = gs.unpack(t, *rest)
+    heights = unpack_heights(t['hPlanes'])
+    base = gs.unpack(t, *rest, h=heights)
     i, k = map(int, key.split('_'))
     if (i, k) not in _job['area']:
         return *base, None
     x0, z0, f = i*T, k*T, t['factor']
     ids = np.frombuffer(b64decode(t['ground']), 'u1').reshape(f*T+2, f*T+2)
-    g, h = ids[1+f//2:-1:f, 1+f//2:-1:f], unpack_heights(t['hPlanes'])/100.
+    g, h = ids[1+f//2:-1:f, 1+f//2:-1:f], heights/100.
     rings = [np.asarray(part[0])-(x0, z0) for b in t['buildings'] for part in b['rings'] if part]
     hidden = binary_dilation(cover(rings), iterations=2)
-    out = [*wet(h, g, x0, z0), *standing(t, ids, f, x0, z0), *jagged(t)]
+    out = [*wet(h, g, x0, z0), *standing(t, ids, f, x0, z0), *jagged(t), *climbing(t)]
     out += buried(t, h, x0, z0)
     _, rows = bake_faults.found(t, i, k)
     for rule, x, z, size, name in rows:
-        kind, group, large, unit = RULES[rule]
-        out.append(finding(group, kind, 'medium' if size > large else 'minor', x, z, size, unit, name or ''))
+        kind, group, unit = RULES[rule]
+        out.append(finding(group, kind, 'minor', x, z, size, unit, name or ''))
     table = {}
     if _job['survey']:
         table, more = against(h, g, x0, z0, hidden)

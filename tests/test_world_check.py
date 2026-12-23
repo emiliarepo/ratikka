@@ -68,3 +68,9 @@ def test_a_house_on_a_slope_is_not_buried():
 
 def test_the_survey_distribution_counts_all_ground():
     assert land.spread(np.array([50, 25, 0, 0, 0, 0, 25]))['within 0.25 m'] == 75
+
+
+def test_rails_up_a_bank_are_found():
+    rails = lambda grade: {'rails': [['w1', [[float(n), grade*max(0, n-10), 0., 1., 0.] for n in range(20)]]]}
+    assert list(land.climbing(rails(.06))) == []
+    assert [r['severity'] for r in land.climbing(rails(.5))] == ['severe']

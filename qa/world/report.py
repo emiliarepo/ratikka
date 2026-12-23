@@ -50,9 +50,10 @@ class Players:
                                   np.interp(b, [0, 60, 120, 250], [1.6, 1.6, .5, .05]), np.interp(c, [0, 20, 60], [.3, .3, .05])])
 
 
-def rank(rows, players):
+def rank(rows, players=None):
+    """Sort by severity, size and place. Rows of a kept report know how often players come past."""
     scale = dict(severe=1, medium=.3, minor=.05)
-    for r, w in zip(rows, players.weigh(rows)):
+    for r, w in zip(rows, players.weigh(rows) if players else [r['seen'] for r in rows]):
         r['seen'] = round(float(w), 2)
         r['rank'] = round(float(w)*scale[r['severity']]*(1+min(r['size'], 5)/5), 3)
     return sorted(rows, key=lambda r: -r['rank'])
