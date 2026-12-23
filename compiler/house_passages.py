@@ -11,16 +11,29 @@ import shapely as sh
 PATH, CAR = 2.6, 3.6  # Clear height of a passage for people and for cars
 NARROW, LANE, WIDE = 1., 1.5, 3.5  # Least half width of an opening for people and for cars, and the most
 OUT = .6    # The outline of a house and its shell can differ by this much
+REST = 2.   # The map can end a passage this far inside the surveyed wall. Deeper ends are garages and halls
 SHORT = 1.  # A way that only touches a corner is no passage
 ABOVE = .4  # A house must go on this far above the ceiling. Otherwise it is a roof on posts
 FOOT = 10   # Side walls end this many centimetres below the ground
 
 
-def reaching(line, by):
-    """A line that goes on straight past both of its ends."""
+def reaching(line, start, end):
+    """A line that goes on straight past its ends, by a length for each."""
     p = sh.get_coordinates(line)
     a, b = p[0]-p[1], p[-1]-p[-2]
-    return sh.LineString([p[0]+a/np.hypot(*a)*by, *p[1:-1], p[-1]+b/np.hypot(*b)*by])
+    return sh.LineString([p[0]+a/np.hypot(*a)*start, *p[1:-1], p[-1]+b/np.hypot(*b)*end])
+
+
+def left(line, plan):
+    """How much of the house still stands straight ahead of the end of a line, or 0 where that is more than REST."""
+    p = sh.get_coordinates(line)
+    along = (p[-1]-p[-2])/np.hypot(*(p[-1]-p[-2]))
+    ahead, out = sh.LineString([p[-1], p[-1]+along*(REST+OUT)]).intersection(plan), 0.
+    for a, b in sorted(sorted(((sh.get_coordinates(g)-p[-1]) @ along)[[0, -1]]) for g in sh.get_parts(ahead)):
+        if a > out+OUT:
+            break
+        out = b
+    return out if out <= REST else 0.
 
 
 def openings(plan, ways):
@@ -30,12 +43,19 @@ def openings(plan, ways):
     rows = {}
     for line, half, car in ways:
         rows.setdefault((round(min(max(half, LANE if car else NARROW), WIDE), 2), bool(car)), []).append(line.intersection(plan))
-    out = []
+    pieces = []
     for (half, car), parts in rows.items():
         whole = sh.union_all(parts)
         for piece in sh.get_parts(sh.line_merge(whole) if whole.geom_type == 'MultiLineString' else whole):
             if piece.geom_type == 'LineString' and piece.length > SHORT:
-                out.append((reaching(piece, OUT).buffer(half, cap_style='flat', join_style='mitre'), piece, car))
+                pieces.append((piece, half, car))
+    out = []
+    for piece, half, car in pieces:
+        # Where passages meet inside the house, none of them goes on into a wall.
+        more = [0. if any(p is not piece and p.distance(sh.Point(line.coords[-1])) < .01 for p, *_ in pieces) else left(line, plan)
+                for line in (piece.reverse(), piece)]
+        piece = reaching(piece, *more)
+        out.append((reaching(piece, OUT, OUT).buffer(half, cap_style='flat', join_style='mitre'), piece, car))
     return out
 
 

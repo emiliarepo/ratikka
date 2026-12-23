@@ -77,6 +77,22 @@ def test_two_ways_that_meet_inside_make_one_passage():
     assert len(gaps) == 1 and not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20))
 
 
+def test_a_passage_that_the_map_ends_just_inside_the_wall_comes_out():
+    short = sh.LineString([(0, -20), (0, 3.4)])
+    tri, (gap,) = cut(house(), PLAN, [(short, 1.5, False)], level)
+    assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and sh.box(-1.4, -5, 1.4, 5).within(gap)
+    # A garage or a hall is deeper in the house, and its back wall stays.
+    deep = sh.LineString([(0, -20), (0, 2)])
+    tri, (gap,) = cut(house(), PLAN, [(deep, 1.5, False)], level)
+    assert hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and gap.bounds[3] < 3
+
+
+def test_a_passage_that_joins_another_near_a_wall_does_not_break_through():
+    along = sh.LineString([(-20, 3.8), (20, 3.8)])
+    tri, _ = cut(house(), PLAN, [(sh.LineString([(0, -20), (0, 3.8)]), 1., False), (along, 1., False)], level)
+    assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 3.9)) and hits(tri, (.3, 1.5, 3.9), (.3, 1.5, 20))
+
+
 def test_the_ceiling_follows_the_highest_ground_in_the_passage():
     tri, _ = cut(house(), PLAN, [(WAY, 1.5, False)], lambda p: 10*(p[:, 1]+5))
     assert not hits(tri, (.3, 3.4, -20), (.3, 3.4, 20)) and hits(tri, (.3, 3.8, -20), (.3, 3.8, 20))
