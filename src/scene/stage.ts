@@ -534,7 +534,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number,phone:boolean){
     if(phone){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
     for(const along of [-9,0,9])for(const side of [-1,1])
-      tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*30,1,.86,.66,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
+      tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   const settled=new T.Vector3(Infinity,0,0)

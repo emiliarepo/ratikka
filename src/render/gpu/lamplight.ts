@@ -76,7 +76,7 @@ export class Lamplight {
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
     const warm=ahead===undefined?1:0
-    data[o+4]=r*watt;data[o+5]=g*watt*(1-.1*warm);data[o+6]=b*watt*(1-.28*warm);data[o+7]=ahead===undefined?0:ahead+4
+    data[o+4]=r*watt;data[o+5]=g*watt*(1-.15*warm);data[o+6]=b*watt*(1-.42*warm);data[o+7]=ahead===undefined?0:ahead+4
     if(ahead===undefined||ahead>4)this.spread(id,x,z,reach)
     else this.spread(id,x+Math.sin(ahead)*reach*.5,z+Math.cos(ahead)*reach*.5,reach*.55)
     if(this.wet.value>0&&mirrored>0)this.mirror(id,x,z,ahead)

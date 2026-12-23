@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ShapeUtils,Vector2} from 'three'
 import {buildingKit} from '../web/town/buildings/index.js'
+import {frontLights,type StreetRow} from '../web/town/buildings/shopfronts/model.js'
+import {closedShops} from '../web/render/weather.js'
 import {Lamplight} from '../web/render/gpu/lamplight.js'
 
 // The first part of the picture holds two lamps in each number, 1023 for none.
@@ -76,4 +78,20 @@ test('houses report how high they stand and what colour their walls are',()=>{
   const normal=mesh?.geometry.getAttribute('normal'),side=Array.from({length:normal?.count??0},(_,i)=>i).find(i=>Math.abs(normal?.getY(i)??1)<.3)??0
   for(const [seen,own] of [[r,paint?.getX(side)],[g,paint?.getY(side)],[b,paint?.getZ(side)]])assert.ok(Math.abs((seen!/255)**2-own!)<.02)
   assert.equal(wall(1,20)[3],0)
+})
+
+test('a shop with a name lights the pavement in front, and a café stays open later',()=>{
+  const cafe={x:4,y:10,width:6,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
+  const [[x,y,z,,,,,,ahead],shuts]=frontLights(row,cafe)[0]
+  assert.deepEqual([x,y],[4,11.7])
+  assert.ok(z>0&&z<1,'in front of the wall')
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(x,y,z,13,120,1,1,1,0,ahead)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(4,5)),[0])
+  assert.deepEqual(listed(lamps,square(4,-9)),[],'not into the house')
+  assert.equal(frontLights(row,{...cafe,width:10}).length,2,'a long front has more lamps')
+  assert.ok(shuts>closedShops(23))
+  assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
 })

@@ -21,14 +21,14 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,11,wide*9,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,11,wide*9,1,.68+cool*.16,.38+cool*.24,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,13,wide*20,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,13,wide*20,1,.68+cool*.16,.38+cool*.24,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
   house?:{userData:{shops?:readonly ShopLight[];skyline?:Float32Array}}|null
-  props?:(Visible & {userData:{lamps?:readonly Lamp[]}})|null
+  props?:(Visible & {userData:{lamps?:readonly Lamp[];shops?:readonly ShopLight[]}})|null
 }
 export interface LightCity {
   layers:{landmarks:Visible,buildings:Visible,objects:Visible}
@@ -325,7 +325,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     })
     if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
       const closed=closedShops(ctx.hour)
-      for(const {house} of city.active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of house?.userData.shops??[]){
+      for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
         if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w),ahead)
       }

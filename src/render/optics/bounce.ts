@@ -133,7 +133,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const around=surroundings.at(off,n)
           light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
           // Homes with their lamps on.
-          light.addAssign(vec3(1,.62,.30).mul(night.mul(.07).mul(wall)))
+          light.addAssign(vec3(1,.62,.30).mul(night.mul(.1).mul(wall)))
           seen.assign(light.mul(albedo))
         })
         const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]
