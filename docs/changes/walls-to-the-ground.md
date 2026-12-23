@@ -1,1 +1,1 @@
-- Walls of many houses no longer flicker or stop above the ground beside a door.
+Walls that hung in the air because one path touches them now reach the ground beside it.
