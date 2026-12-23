@@ -41,7 +41,8 @@ export function openCity(folder:string){
     }
     while(loaded.length>60)ground.tiles.delete(loaded.shift()!)
   }
-  return {routes,ground,around}
+  const platforms=[...new Set([...ground.levels.lookup.values()].flatMap(rows=>rows.flatMap(row=>row.platform?[row.obj]:[])))]
+  return {routes,ground,around,platforms}
 }
 
 type Rings=Parameters<typeof contains>[2][]

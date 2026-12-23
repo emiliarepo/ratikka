@@ -1,14 +1,17 @@
 // Is there room in the city for every staged street scene? Checks each one, then cuts
 // its ground out of the city so that the test needs none: node qa/scene_places.mjs CITY
-import {readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {openCity} from './landings.mjs'
-import {cellKey,contains} from '../web/town/ground/spatial.js'
+import {SIZE,cellKey,contains} from '../web/town/ground/spatial.js'
 import {crown} from '../web/life/encounters/clearing.js'
 import {createSetPieces,landKinds,setPieceSites,type SetPieceSite} from '../web/life/encounters/setpieces.js'
+import {audience,luxSites,regionalLights} from '../web/life/encounters/lux.js'
+import {watchers} from '../web/life/encounters/winter.js'
+import {readBarriers} from '../web/town/streets/roads/record.js'
 import {batches} from '../web/life/people/kit.js'
 import {pedestrianIndex} from '../web/life/walkers/index.js'
 
@@ -20,6 +23,8 @@ export type Place=Pick<SetPieceSite,'x'|'y'|'z'|'yaw'>
 export interface Patch extends Place {
   id:string;from:[number,number];size:[number,number];kinds:string;heights:number[]
   things:[number,number,number][];ways:[number,number,number,number][];rails:[number,number][]
+  /** Fences and guard rails: two ends and the height. */
+  fences?:[number,number,number,number,number][]
 }
 export const out='tests/fixtures/scene-places.json'
 /** Metres from the middle of a track to anything that stands beside it. */
@@ -27,6 +32,9 @@ const BESIDE=2.6
 /** Everything above this height only has to miss the buildings. */
 const HEAD=2.3,SLOPE=.2,EDGE=3
 const letters=[...landKinds,'water']
+/** Everything with a standing audience. A walker looks on from behind it, or a window from close by. */
+export const shows=[...luxSites,...regionalLights,...watchers]
+const EYES=1.6,BEHIND=7
 
 export function spaces(){
   const group=new Group(),pool=batches(group),m=new Matrix4(),box=new Box3(),v=new Vector3()
@@ -82,8 +90,9 @@ function near(routes:City['routes'],x:number,z:number){
   const at=cells
   return [...new Set([-50,50].flatMap(i=>[-50,50].map(k=>cellKey(x+i,z+k))))].flatMap(key=>at.get(key)??[])
 }
+type Fence=readonly [x:number,z:number,u:number,v:number,height:number]
 /** Look at the ground of a scene at any place. */
-export function cut({ground,routes}:City,index:Index,id:string,{high}:Space,place:Place):Patch{
+export function cut({ground,routes}:City,index:Index,id:string,{high}:Space,place:Place,barriers:readonly Fence[]=[]):Patch{
   const {x,y,z,yaw}=place,c=Math.cos(yaw),s=Math.sin(yaw)
   const from:[number,number]=[Math.floor(high[0])-EDGE,Math.floor(high[2])-EDGE],size:[number,number]=[Math.ceil(high[1])+EDGE-from[0]+1,Math.ceil(high[3])+EDGE-from[1]+1]
   const own=(u:number,v:number)=>[(u-x)*c-(v-z)*s,(u-x)*s+(v-z)*c] as const,round=(n:number)=>Math.round(n*100)/100
@@ -108,7 +117,9 @@ export function cut({ground,routes}:City,index:Index,id:string,{high}:Space,plac
     .filter(([a,b,p,q])=>Math.max(a,p)>from[0]&&Math.min(a,p)<from[0]+size[0]&&Math.max(b,q)>from[1]&&Math.min(b,q)<from[1]+size[1])
   const rails:Patch['rails']=[]
   for(const [u,v] of near(routes,x,z)){const [a,b]=own(u,v);if(inside(a,b))rails.push([round(a),round(b)])}
-  return {id,x,y,z,yaw,from,size,kinds,heights,things,ways,rails}
+  const fences:Patch['fences']=barriers.map(([a,b,p,q,h]):[number,number,number,number,number]=>{const [i,k]=own(a,b),[m,n]=own(p,q);return [round(i),round(k),round(m),round(n),h]})
+    .filter(([a,b,p,q])=>Math.max(a,p)>from[0]&&Math.min(a,p)<from[0]+size[0]&&Math.max(b,q)>from[1]&&Math.min(b,q)<from[1]+size[1])
+  return {id,x,y,z,yaw,from,size,kinds,heights,things,ways,rails,...(fences.length?{fences}:{})}
 }
 /** What is wrong with a place, or nothing. */
 export function faults({low,high}:Space,water:boolean,{from,size,kinds,heights,things,ways,rails}:Patch):string[]{
@@ -132,10 +143,56 @@ export function faults({low,high}:Space,water:boolean,{from,size,kinds,heights,t
   }
   return [...found]
 }
+/** The ground from a show to somebody who walks past behind its audience. */
+export const view=(depth:number):Space=>({low:[-2,2,-1,depth+BEHIND],high:[-3,3,-1,depth+BEHIND]})
+/** What is wrong with the audience of a show, or nothing. */
+export function unseen(depth:number,{from,size,kinds,heights,things,ways,rails,fences=[],...place}:Patch):string[]{
+  const found=new Set<string>(),people:{u:number;v:number;y:number}[]=[]
+  const at=(u:number,v:number)=>{
+    const a=Math.max(0,Math.min(size[0]-1.001,u-from[0])),b=Math.max(0,Math.min(size[1]-1.001,v-from[1])),i=Math.floor(a),k=Math.floor(b),n=k*size[0]+i
+    const h=heights,s=a-i,t=b-k
+    return {y:((h[n]*(1-s)+h[n+1]*s)*(1-t)+(h[n+size[0]]*(1-s)+h[n+size[0]+1]*s)*t)/100,kind:kinds[Math.round(b)*size[0]+Math.round(a)]}
+  }
+  const c=Math.cos(place.yaw),s=Math.sin(place.yaw)
+  audience(place,depth,{surface(x,z){
+    const u=(x-place.x)*c-(z-place.z)*s,v=(x-place.x)*s+(z-place.z)*c,p=at(u,v),n=p.kind.charCodeAt(0)-97
+    return {x,z,y:place.y+p.y,kind:letters[n]??'',blocked:!letters[n],tile:''}
+  }},a=>people.push({u:(a.x-place.x)*c-(a.z-place.z)*s,v:(a.x-place.x)*s+(a.z-place.z)*c,y:a.y-place.y}),0)
+  if(people.length<3)found.add('somebody without open ground')
+  const eye={u:0,v:depth+BEHIND,y:at(0,depth+BEHIND).y+EYES}
+  for(const {u,v,y} of people){
+    if(things.some(([a,b])=>Math.hypot(a-u,b-v)<.6))found.add('a tree or street furniture')
+    if(rails.some(([a,b])=>Math.hypot(a-u,b-v)<BESIDE))found.add('a tram track')
+    for(const [a,b,p,q] of ways)for(let n=0;n<=60;n++)if(Math.hypot(a+(p-a)*n/60-u,b+(q-b)*n/60-v)<.6)found.add('a walking route')
+    // From the walker's eyes to the shoes.
+    for(let n=1;n<40;n++){
+      const t=n/40,p=eye.u+(u-eye.u)*t,q=eye.v+(v-eye.v)*t
+      if(at(p,q).y>eye.y+(y+.1-eye.y)*t)found.add('ground that hides their feet')
+    }
+    for(const [a,b,p,q,h] of fences){
+      const du=u-eye.u,dv=v-eye.v,e=p-a,f=q-b,cross=du*f-dv*e
+      if(!cross)continue
+      const t=((a-eye.u)*f-(b-eye.v)*e)/cross,n=((a-eye.u)*dv-(b-eye.v)*du)/cross
+      if(t>0&&t<1&&n>=0&&n<=1&&at(eye.u+du*t,eye.v+dv*t).y+h>eye.y+(y+.1-eye.y)*t)found.add('a fence that hides their feet')
+    }
+  }
+  return [...found]
+}
 export function openIndex(folder:string){
   const index=pedestrianIndex()
   index.append((JSON.parse(gunzipSync(readFileSync(resolve(folder,'walkers.rc'))).toString()) as {loops:Parameters<Index['append']>[0]}).loops)
   return index
+}
+
+/** The fences of the tiles around a place. */
+function fencesNear(folder:string,x:number,z:number):Fence[]{
+  return [...new Set([-20,20].flatMap(i=>[-20,20].map(k=>cellKey(x+i,z+k))))].flatMap(key=>{
+    const file=resolve(folder,'tiles',key+'.rc')
+    if(!existsSync(file))return []
+    const tile=JSON.parse(gunzipSync(readFileSync(file)).toString()) as {i:number;k:number;barriers?:unknown}
+    return readBarriers(tile.barriers).flatMap(({points,height})=>points.slice(1).map(([u,v],n):Fence=>
+      [tile.i*SIZE+points[n][0],tile.k*SIZE+points[n][1],tile.i*SIZE+u,tile.k*SIZE+v,height]))
+  })
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -150,6 +207,13 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     console.log(wrong.length?'FAIL':'ok  ',site.id,wrong.join(', '))
     return patch
   })
+  for(const show of shows){
+    city.around(show.x,show.z)
+    const patch=cut(city,index,show.name,view(show.depth),show,fencesNear(folder,show.x,show.z)),wrong=unseen(show.depth,patch)
+    if(wrong.length)bad++
+    console.log(wrong.length?'FAIL':'ok  ',show.name,wrong.join(', '))
+    patches.push(patch)
+  }
   if(bad){console.log(`${bad} scenes have no room. The fixture stays as it was.`);process.exitCode=1}
   else writeFileSync(out,`[\n${patches.map(p=>JSON.stringify(p)).join(',\n')}\n]\n`)
 }
