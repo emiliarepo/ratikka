@@ -78,15 +78,19 @@ test('the rain asks where the vehicles are now, also for somebody on foot',()=>{
   assert.equal(asked,1,'nothing to do in dry weather')
 })
 
-test('the roof map holds the canopies of a railway station, once',()=>{
-  const layer=()=>new Group(),bridges=layer(),station=new Group(),canopy=new Mesh(),fence=new Mesh(),hall=new Mesh()
+test('the roof map holds the canopies and bridges of a railway, once',()=>{
+  const layer=()=>new Group(),bridges=layer(),station=new Group(),canopy=new Mesh(),fence=new Mesh(),hall=new Mesh(),deck=new Mesh()
+  deck.userData.roof=true
   station.add(canopy)
-  bridges.add(station,fence)
+  bridges.add(station,fence,deck)
   let paint:((...drawing:unknown[])=>void)|null=null
   const drawn:unknown[]=[]
   const display={getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
     renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh)paint?.(o)})}}
   const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map()})
   casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[],[station,hall])
-  assert.deepEqual(drawn,[canopy,hall],'what casts no shadow and is no roof stays out')
+  assert.deepEqual(drawn,[canopy,deck,hall],'what casts no shadow and is no roof stays out')
+  drawn.length=0
+  casters.draw(new WebGLRenderTarget(),new OrthographicCamera())
+  assert.deepEqual(drawn,[],'the sun map stays as it was')
 })

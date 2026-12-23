@@ -144,6 +144,7 @@ for(let visit=0;visit<2;visit++){
   assert.equal(streamed.group.children.length,initial+1)
   const deck=streamed.group.children.at(-1)
   assert.ok(deck instanceof Mesh)
+  assert.ok(deck.userData.roof,'no rain falls under a rail bridge')
   let freed=false
   deck.geometry.addEventListener('dispose',()=>{freed=true})
   streamed.update({},{x:2000,z:0})

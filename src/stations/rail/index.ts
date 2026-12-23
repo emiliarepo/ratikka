@@ -785,6 +785,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   let lamps:readonly Lamp[]=[]
   const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
+  // Rail bridges cast no shadow, but people stand dry under them.
+  for(const deck of decks)deck.userData.roof=true
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
   if(!stream)layFor(Infinity)
@@ -1003,6 +1005,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         const batch=new Batch()
         section.draw(batch)
         section.mesh=batch.add(root,mat,'Sillat ja laiturit')
+        if(section.mesh)section.mesh.userData.roof=true
       }
       if(section.mesh)section.mesh.visible=d<DRAWN&&(inside||!tubes.has(section))
     }

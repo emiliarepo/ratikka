@@ -21,20 +21,21 @@ export function createCasters(display:Display,city:CasterCity|undefined){
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {
-    /** `more` also stops light, or rain. What is in `whole` does so even where it casts no shadow. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,more:readonly T.Object3D[]=[],whole:readonly T.Object3D[]=[]){
+    /** `more` also stops light, or rain. `whole` is for rain: all that is in it stops drops even where it casts no shadow,
+     * and so does every mesh with `userData.roof`. */
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera,more:readonly T.Object3D[]=[],whole?:readonly T.Object3D[]){
       if(!city)return
       const {buildings,bridges,landmarks}=city.layers
       const roots=[buildings,bridges,landmarks,...more].filter(o=>o instanceof T.Object3D)
       const within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
       // Railway stations hang below the bridges, and once is enough.
-      casters.children=[...roots,...whole.filter(o=>!within(o))]
+      casters.children=[...roots,...whole?.filter(o=>!within(o))??[]]
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
-      for(const room of whole)room.traverse(part=>houses.add(part))
+      for(const room of whole??[])room.traverse(part=>houses.add(part))
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
       display.setRenderObjectFunction((...drawing)=>{
-        if(drawing[0].castShadow||houses.has(drawing[0]))display.renderObject(...drawing)
+        if(drawing[0].castShadow||houses.has(drawing[0])||whole&&drawing[0].userData.roof)display.renderObject(...drawing)
       })
       display.setRenderTarget(map)
       try{display.render(casters,eye)}
