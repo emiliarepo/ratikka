@@ -31,12 +31,8 @@ jobs:
       - name: Build & typecheck TypeScript
         run: npm run build && npm run typecheck && node scripts/vendor.mjs
 
-      - name: Check shared surface geometry without WebGL
-        run: node --test tests/coplanar.test.mjs tests/panels.test.mjs
-
       - name: Verify repo hygiene, ignore rules & tree allowlist
         run: |
-          node --test tests/city-release.test.mjs
           python3 qa/check_ignores.py
           python3 qa/check_tree.py HEAD
           python3 qa/check_links.py

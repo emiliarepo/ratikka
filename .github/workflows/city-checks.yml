@@ -9,10 +9,10 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, world, client, ui, views, traffic]
+        options: [all, regional, world, metro, doors, client, ui, views, traffic]
         default: all
       stations:
-        description: 'Street views: Finnish station name prefixes, separated by spaces'
+        description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
         type: string
         default: ''
       views:
@@ -21,7 +21,7 @@ on:
         default: ''
 
 concurrency:
-  group: city-checks-${{ github.ref }}
+  group: city-checks-${{ github.ref }}-${{ inputs.suite }}
   cancel-in-progress: true
 
 permissions:
@@ -51,6 +51,82 @@ jobs:
           STAGE: ${{ steps.city.outputs.stage }}
           CHECK: ${{ matrix.check }}
         run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
+
+  metro:
+    name: Metro ${{ matrix.check }}
+    if: "inputs.suite == 'all' || inputs.suite == 'metro'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        check:
+          - rides
+          - transfers
+          - entrances --map --part 1/10
+          - entrances --map --part 2/10
+          - entrances --map --part 3/10
+          - entrances --map --part 4/10
+          - entrances --map --part 5/10
+          - entrances --map --part 6/10
+          - entrances --map --part 7/10
+          - entrances --map --part 8/10
+          - entrances --map --part 9/10
+          - entrances --map --part 10/10
+          - entrances --lifts --part 1/3
+          - entrances --lifts --part 2/3
+          - entrances --lifts --part 3/3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+      - name: Ride and walk without a browser
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          CHECK: ${{ matrix.check }}
+        run: |
+          read -ra args <<< "$CHECK"
+          node "qa/metro_${args[0]}.mjs" "$STAGE" "${args[@]:1}"
+
+  doors:
+    name: Metro doors ${{ matrix.part }}
+    if: inputs.suite == 'doors'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          browsers: chromium
+      - name: Find the ways without a browser
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          STATIONS: ${{ inputs.stations }}
+        run: node qa/metro_entrances.mjs "$STAGE" --routes --station "${STATIONS// /,}" --out .local/ci/ways.json
+      - name: Walk them in the game
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          PART: ${{ matrix.part }}/20
+        run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --part "$PART" --minutes 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metro-doors-${{ matrix.part }}
+          path: .local/ci/doors
+          include-hidden-files: true
+          retention-days: 1
 
   world:
     name: Doors and clearance
@@ -100,6 +176,9 @@ jobs:
           RATIKKA_WALKER_CITY: web/city
           RATIKKA_MESSUKESKUS_CITY: web/city
           RATIKKA_JAAHALLI_CITY: web/city
+          RATIKKA_CITY: web/city
+          RATIKKA_JUNONKATU_WEB: web
+          FLEET_CITY: web/city
           METRO_WEST_FILE: web/city/matinkyla.json
           METRO_KIVENLAHTI_FILE: web/city/kivenlahti.json
           METRO_KIVEN_FILE: web/city/kivenlahti.json
@@ -125,6 +204,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         lines: [1-0 1-1 8-1, 3-0 3-1 8-0, 4-0 4-1 10-0, 5-0 5-1 2-0 2-1, 6-0 6-1 12-0 12-1, 7-0 13-0 13-1, 7-1 10-1 11-0, 9-0 9-1 11-1, 15-0 15-1]
     steps:
@@ -194,7 +274,7 @@ jobs:
 
   views:
     name: Street views
-    if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views'
+    if: inputs.suite != 'doors' && (inputs.stations != '' || inputs.views != '' || inputs.suite == 'views')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

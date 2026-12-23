@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict'
-import {existsSync, readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {readMetro} from '../web/travel/metro/data.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
 import {isHakaniemiNorth} from '../web/stations/metro/hakaniemi/bank.js'
 import {passage} from '../web/stations/parts/passage/layout.js'
 import type {Station} from '../web/stations/parts/platforms/frame.js'
 import {resolveHallCollision} from './fixtures/passage-walk.mjs'
 
-const file=process.env.METRO_FILE??'web/city/metro.rc'
 const stages:Record<string,number[]>={'1000105':[1,2],'1000106':[1,1],'1000107':[0,2],'1000108':[0,1]}
 
 function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:0|1) {
@@ -71,8 +68,8 @@ function room(station:Station,door:ReturnType<typeof accessPoints>[number],deck:
 }
 
 test('Eastern ticket halls sit on the right level, with shared gallery axes and clear walking lanes',
-  {skip:!existsSync(file)},t=>{
-    const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))
+  {skip:!geometryDir},t=>{
+    const {stations}=geometry([]).data
     const east=stations.filter(station=>station.id in stages)
     if(!east.length)return t.skip('pack ends before Hakaniemi')
     for(const station of east){

@@ -19,6 +19,8 @@ const supported=(ground:Ground,[x,y,z]:Point,maxDelta:number)=>{
   const h=ground.surface(x,z,y)
   return !h.blocked&&!h.missing&&h.kind!=='water'&&h.source!=='east-access'&&Math.abs(h.y-y)<=maxDelta
 }
+/** The line outside a leaf where somebody on the way out reaches the street. */
+export const hertsiExit=(route:AccessRoute)=>threshold(route,bounds.exterior)
 function crosses(route:AccessRoute,gate:StreetThreshold,from:Point,to:Point,inbound:boolean){
   if(![...from,...to].every(Number.isFinite)||Math.hypot(to[0]-from[0],to[2]-from[2])>.40||
      [from,to].some(p=>Math.abs(doorwayOffsets(route,p).d)>bounds.lateral+1e-6))return false
@@ -72,7 +74,7 @@ export async function prepareSourceHertsiWalk(files:MetroReleaseFiles,data:Metro
       const pairs=routes.map(route=>{
         const shape=atlas.walker(HERTSI,route,ground)
         if(!shape||!atlas.platform(HERTSI,route.deck,route.landing))throw Error('Original Herttoniemi contact absent')
-        const entry=threshold(route,0),exitGate=threshold(route,bounds.exterior)
+        const entry=threshold(route,0),exitGate=hertsiExit(route)
         const owner:LocalHertsiWalkLeaf=Object.freeze({route,shape,exitGate,
           active:inStage,
           platform(foot:Point,to?:Point){return inStage()&&atlas.platform(HERTSI,route.deck,foot,to)},
