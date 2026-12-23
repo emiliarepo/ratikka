@@ -5,8 +5,8 @@ from base64 import b64encode
 import numpy as np
 
 from compiler.geo import T
-from compiler.layout import CURB, CYCLE, GRASS, PAVE, ROAD
-from compiler.space import heal_orphan_specks, heal_slivers, sanitize_props
+from compiler.layout import CURB, CYCLE, GRASS, PAVE, ROAD, WOOD
+from compiler.space import KERB_DASH, heal_kerb_dashes, heal_orphan_specks, heal_slivers, sanitize_props
 from qa.surface_sanity import orphan_speck_findings
 
 
@@ -93,3 +93,27 @@ def test_sanitize_props_drops_water_and_steep_cliff_and_resnaps_y() -> None:
     ids = [p[6] for p in props[(0, 0)]]
     assert ids == ['floating-bin', 'keep-zebra']
     assert props[(0, 0)][0][2] == 3.45
+
+
+def test_a_kerb_in_a_lawn_leaves_no_dashes_but_a_kerb_that_borders_something_stays() -> None:
+    lawn = np.full((60, 60), GRASS)
+    for n in range(8):
+        lawn[20+n, 5+6*n:9+6*n] = CURB  # A sloping line with gaps, as a thin kerb is painted
+    assert (heal_kerb_dashes(lawn) == GRASS).all()
+
+    street = lawn.copy()
+    for n in range(8):
+        street[21+n:, 5+6*n:11+6*n] = ROAD
+    assert (heal_kerb_dashes(street) == street).all(), 'the kerb between lawn and road keeps its cells'
+
+    solid = np.full((60, 60), GRASS)
+    solid[30, 2:-2] = CURB
+    assert (heal_kerb_dashes(solid) == solid).all(), 'an unbroken kerb is a kerb'
+
+
+def test_a_kerb_dash_that_reaches_the_margin_waits_for_the_next_tile() -> None:
+    g = np.full((60, 60), WOOD)
+    g[10, :4] = g[40, 20:24] = CURB
+    out = heal_kerb_dashes(g)
+    assert (out[10, :4] == CURB).all() and (out[40] == WOOD).all()
+    assert KERB_DASH < 20, 'the margin of a tile holds a whole dash'

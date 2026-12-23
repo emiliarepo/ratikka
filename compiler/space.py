@@ -3,7 +3,7 @@ from collections import defaultdict
 import math
 import numpy as np
 from rasterio.transform import Affine
-from scipy.ndimage import binary_dilation, uniform_filter
+from scipy.ndimage import binary_dilation, find_objects, label, maximum_filter, uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import Point, LineString, box
@@ -155,6 +155,42 @@ def heal_orphan_specks(ground):
     return out
 
 
+# A kerb of 15 cm in a lawn shows as dashes. A dash is shorter than this many cells.
+KERB_DASH = 15
+_LAWN = (GROUND, GRASS, WOOD, SHRUB)
+
+
+def heal_kerb_dashes(ground):
+    """Give the loose pieces of a kerb back to the lawn that lies on both sides of it.
+
+    A kerb between two materials is drawn along their edge, so its broken cells do no harm.
+    One inside a lawn has no such edge and leaves a row of dashes. A piece that reaches the
+    outermost ring may go on outside, and stays.
+    """
+    kerb = ground == CURB
+    if not kerb.any():
+        return ground
+    names, count = label(kerb, np.ones((3, 3)))
+    padded = np.pad(ground, 1, mode='edge')
+    lawn = np.isin(padded, _LAWN)
+    edge = (padded != CURB) & ~lawn
+    # Any other neighbour, also across a corner, means that the kerb borders something.
+    borders = maximum_filter(edge, 3)[1:-1, 1:-1]
+    beside = np.bincount(names[borders & kerb], minlength=count+1) > 0
+    out = ground.copy()
+    for n, part in enumerate(find_objects(names), 1):
+        rows, cols = part
+        if (beside[n] or max(rows.stop-rows.start, cols.stop-cols.start) > KERB_DASH or not rows.start or not cols.start
+                or rows.stop == ground.shape[0] or cols.stop == ground.shape[1]):
+            continue
+        ring = tuple(slice(max(0, a.start-1), a.stop+1) for a in part)
+        here = names[ring] == n
+        around = ground[ring][maximum_filter(here, 3) & np.isin(ground[ring], _LAWN)]
+        if len(around):
+            out[ring][here] = np.bincount(around).argmax()
+    return out
+
+
 _GROUNDED_PROPS = frozenset({'light', 'bin', 'seat', 'rack', 'parked_car', 'bollard'})
 
 
@@ -260,9 +296,10 @@ class Space:
 
     def textures(self,i,k,factor):
         x,z = i*T,k*T
-        # Two sliver passes read one neighbour each, and the speck pass reads KERB_GAP.
+        # Two sliver passes read one neighbour each, the speck pass reads
+        # KERB_GAP, and a kerb dash is at most KERB_DASH long.
         # Repair the guard texel with the same context as the adjacent tile.
-        radius = 2+KERB_GAP
+        radius = 2+KERB_GAP+KERB_DASH
         margin = (radius+1)/factor
         area = box(x-margin,z-margin,x+T+margin,z+T+margin)
         n = T*factor+2*(radius+1)
@@ -274,7 +311,7 @@ class Space:
         beds = burned([(f.g,f.get('material')) for f in self.trackbeds.near(area)],(n,n),transform)
         ground = np.where((beds>0)&(~np.isin(ground,[ROAD,ROADSETTS,SETT,STONE,PAVE,CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD])),TRAM,ground)
         ground = heal_slivers(ground)
-        ground = heal_orphan_specks(ground)
+        ground = heal_kerb_dashes(heal_orphan_specks(ground))
         return ground[radius:-radius,radius:-radius].astype(np.uint8)
 
     def generate_trees(self):
