@@ -41,49 +41,54 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     p.xz.addAssign(flakes.mul(.53).mul(vec2(sin(seed.y.add(tm.mul(.78))),cos(seed.z.add(tm)))))
     p.assign(mod(p.sub(cameraPosition).add(half),box).sub(half))
     const range=length(p).toVar(),alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range).mul(one.sub(smoothstep(half.mul(.66),half,range)).mul(mix(1,smoothstep(8,15,range),wide))).mul(seed.w.mul(.6).add(.36)).toVar()
-    const at=p.add(cameraPosition).toVar()
-    if(cover){
-      alpha.mulAssign(cover.open(at))
-      // The own car is not on that map, as it moves. No drop falls inside it.
-      const off=at.sub(car.xyz).toVar(),along=abs(dot(off.xz,carWay.xy)),aside=abs(off.x.mul(carWay.y).sub(off.z.mul(carWay.x)))
-      alpha.mulAssign(select(carWay.z.greaterThan(along).and(aside.lessThan(1.35)).and(off.y.greaterThan(-.5)).and(off.y.lessThan(3.7)),0,1))
-    }
-    // Lamps light the drops around them.
-    lit.assign(vec3(0))
-    if(rich)If(alpha.greaterThan(.01),()=>{
-      display?.lamps?.around(at,(place,light)=>{
-        const delta=place.xyz.sub(at).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach)))).toVar()
-        // Drops scatter light in all directions, but a headlight only lights those ahead of it.
-        lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(light.w.greaterThan(0),.02,1)))
+    const at=p.add(cameraPosition).toVar(),mv=cameraViewMatrix.mul(vec4(at,1)).toVar(),ahead=mv.z.negate()
+    // Most drops are beside or behind the eye, or too far off to see. They ask for no roof and no lamp, and fold up
+    // outside the picture. A streak or a soft flake reaches less than 1.5 m past the middle of its drop.
+    const place=vec4(2,2,2,1).toVar(),edge=cameraProjectionMatrix.mul(vec4(abs(mv.x).sub(1.5),abs(mv.y).sub(1.5),mv.z,1)).toVar(),room=max(ahead,0).add(.1)
+    If(alpha.greaterThan(.002).and(ahead.greaterThan(-1.5)).and(edge.x.lessThan(room)).and(edge.y.lessThan(room)),()=>{
+      if(cover){
+        alpha.mulAssign(cover.open(at))
+        // The own car is not on that map, as it moves. No drop falls inside it.
+        const off=at.sub(car.xyz).toVar(),along=abs(dot(off.xz,carWay.xy)),aside=abs(off.x.mul(carWay.y).sub(off.z.mul(carWay.x)))
+        alpha.mulAssign(select(carWay.z.greaterThan(along).and(aside.lessThan(1.35)).and(off.y.greaterThan(-.5)).and(off.y.lessThan(3.7)),0,1))
+      }
+      // Lamps light the drops around them.
+      lit.assign(vec3(0))
+      if(rich)If(alpha.greaterThan(.01).and(lampShare.greaterThan(0)),()=>{
+        display?.lamps?.around(at,(place,light)=>{
+          const delta=place.xyz.sub(at).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,one.sub(d.div(reach.mul(reach)))).toVar()
+          // Drops scatter light in all directions, but a headlight only lights those ahead of it.
+          lit.addAssign(light.rgb.mul(share.mul(share)).div(d.add(6)).mul(select(light.w.greaterThan(0),.02,1)))
+        })
       })
+      // A flake right before the eye is out of focus: wide, soft and faint.
+      blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
+      alpha.mulAssign(mix(1,.16,blurred))
+      // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
+      const thin=mix(.012,.043,flakes),grown=max(1,range.mul(mix(.0011,.0021,flakes)).div(thin)).toVar()
+      alpha.divAssign(mix(1,grown.pow(mix(.7,.35,flakes)),wide))
+      If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
+        // Project a short segment of the actual drop trajectory. Looking
+        // sideways changes the wind slope, looking up shortens the streak.
+        const trail=cameraViewMatrix.mul(vec4(vec3(-1.43,seed.w.mul(.26).add(.83).mul(11.9),.64).mul(.019),0)).xyz.toVar()
+        const axis=trail.xy.sub(mv.xy.mul(trail.z).div(min(mv.z,-.25))).toVar(),extent=max(.0001,length(axis)).toVar()
+        // Right before the eye a drop is a thin faint streak, or a lamp would turn it into a white blob.
+        const close=one.sub(smoothstep(1.5,7,range)).toVar()
+        lit.mulAssign(one.sub(close.mul(.8)))
+        alpha.mulAssign(one.sub(close.mul(.5)))
+        const width=seed.w.mul(.009).add(.007).mul(one.sub(close.mul(.6))).mul(smoothstep(1,8,range).mul(.15).add(.85)).mul(mix(1,grown,wide))
+        mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(close.mul(.07).add(.064)).div(extent))).mul(corner.y)))
+        alpha.mulAssign(smoothstep(.04,.21,extent).mul(.30).add(.70))
+      }).Else(()=>{
+        mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)).mul(mix(1,grown,wide.mul(flakes))).mul(blurred.mul(.7).add(1)))
+        mv.x.subAssign(corner.y.mul(one.sub(flakes)).mul(.044))
+      })
+      // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
+      const near=cover?one.sub(smoothstep(7,22,range).mul(mapped)):one
+      shown.assign(alpha.mul(one.sub(high.mul(smoothstep(.01,.92,under)).mul(near))).mul(one.sub(sunk)))
+      place.assign(cameraProjectionMatrix.mul(mv))
     })
-    const mv=cameraViewMatrix.mul(vec4(at,1)).toVar()
-    // A flake right before the eye is out of focus: wide, soft and faint.
-    blurred.assign(one.sub(smoothstep(1.6,7,range)).mul(flakes))
-    alpha.mulAssign(mix(1,.16,blurred))
-    // A far drop is thinner than a pixel. It keeps a pixel's width and gives up as much of its light.
-    const thin=mix(.012,.043,flakes),grown=max(1,range.mul(mix(.0011,.0021,flakes)).div(thin)).toVar()
-    alpha.divAssign(mix(1,grown.pow(mix(.7,.35,flakes)),wide))
-    If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
-      // Project a short segment of the actual drop trajectory. Looking
-      // sideways changes the wind slope, looking up shortens the streak.
-      const trail=cameraViewMatrix.mul(vec4(vec3(-1.43,seed.w.mul(.26).add(.83).mul(11.9),.64).mul(.019),0)).xyz.toVar()
-      const axis=trail.xy.sub(mv.xy.mul(trail.z).div(min(mv.z,-.25))).toVar(),extent=max(.0001,length(axis)).toVar()
-      // Right before the eye a drop is a thin faint streak, or a lamp would turn it into a white blob.
-      const close=one.sub(smoothstep(1.5,7,range)).toVar()
-      lit.mulAssign(one.sub(close.mul(.8)))
-      alpha.mulAssign(one.sub(close.mul(.5)))
-      const width=seed.w.mul(.009).add(.007).mul(one.sub(close.mul(.6))).mul(smoothstep(1,8,range).mul(.15).add(.85)).mul(mix(1,grown,wide))
-      mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(close.mul(.07).add(.064)).div(extent))).mul(corner.y)))
-      alpha.mulAssign(smoothstep(.04,.21,extent).mul(.30).add(.70))
-    }).Else(()=>{
-      mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)).mul(mix(1,grown,wide.mul(flakes))).mul(blurred.mul(.7).add(1)))
-      mv.x.subAssign(corner.y.mul(one.sub(flakes)).mul(.044))
-    })
-    // Under a deck that the map leaves out, only the drops close by go. Rain out in the open still shows.
-    const near=cover?one.sub(smoothstep(7,22,range).mul(mapped)):one
-    shown.assign(alpha.mul(one.sub(high.mul(smoothstep(.01,.92,under)).mul(near))).mul(one.sub(sunk)))
-    return cameraProjectionMatrix.mul(mv)
+    return place
   })()
   mat.fragmentNode=Fn(()=>{
     const v=shown.mul(one.sub(smoothstep(mix(.15,0,blurred),.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
