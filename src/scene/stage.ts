@@ -482,6 +482,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
+  life.fronts=fronts
   let pendingStreet:Promise<void>|undefined
   async function prepareStreet(){
     if(!deferredStreet||life.traffic)return
