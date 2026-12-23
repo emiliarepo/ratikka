@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,dot,float,max,mix,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
+import {atan,cameraPosition,cameraWorldMatrix,clamp,diffuseColor,dot,float,max,mix,normalFlat,normalView,normalize,positionWorld,reflect,sin,smoothstep,vec3,vec4} from 'three/tsl'
 import {seen,type Shape} from '../gpu/lit.js'
 import {skyAt,tones} from './shaders.js'
 
@@ -22,7 +22,8 @@ function surroundings(ray:V3,soft:number){
  * and the view straight at it shows the paint. Tyres and bumpers stay dull.
  */
 const lacquer=(straight:number,along:number,pane=false):Shape=>seen(sum=>{
-  const face=normalize(cameraWorldMatrix.mul(vec4(normalView,0)).xyz).toVar()
+  // A pane is flat. The round corners of its frame would squeeze the whole sky into one strip of it.
+  const face=normalize(cameraWorldMatrix.mul(vec4(pane?normalFlat:normalView,0)).xyz).toVar()
   const eye=normalize(positionWorld.sub(cameraPosition)).toVar()
   const away=float(1).sub(clamp(dot(eye,face).negate(),0,1)).toVar()
   const ray=reflect(eye,face).toVar()
