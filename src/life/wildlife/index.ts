@@ -1,5 +1,6 @@
 import {cellDistance, SIZE, type Ground, type Tile} from '../../town/ground/spatial.js'
-import {sampleTileHabitats} from './habitat.js'
+import {sampleTileHabitats, type Habitat} from './habitat.js'
+import {trackIndex, type Lines} from './tracks.js'
 import {settle, stepAnimal, type Animal, type WildlifeThreat} from './motion.js'
 import {maxVisible, wildlifeRenderer} from './renderer.js'
 
@@ -17,7 +18,10 @@ export interface WildlifeFrame {
   threats: readonly WildlifeThreat[]
 }
 
-export function createWildlife(ground: Ground) {
+export function createWildlife(city: Ground, lines: Lines) {
+  const ground: Habitat & Pick<Ground, 'tiles'> = {
+    surface: (x, z, y) => city.surface(x, z, y), tiles: city.tiles, meta: city.meta, tracks: trackIndex(lines),
+  }
   const renderer = wildlifeRenderer()
   const visible: Animal[] = []
   let cache = new WeakMap<Tile, Animal[]>()

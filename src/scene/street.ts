@@ -221,7 +221,7 @@ export class Neighbours{
     this.vaihto=createVaihto(paths,city.ground)
     this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
     this.life=createLife(this.glide)
-    this.wildlife=createWildlife(city.ground)
+    this.wildlife=createWildlife(city.ground,routes)
     this.group=this.life.group
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)
