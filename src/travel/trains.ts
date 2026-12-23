@@ -5,7 +5,7 @@ import type {Run,RunningChart,Timetable} from './service.js'
 import type {Route} from '../core/route.js'
 import {ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 
-/** Where a route out of a terminus is too close to one into it for two trains: metres along each. */
+/** Where two routes are too close for two trains: metres along each. The first is often the way out of a terminus, and the other the way in. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
 export function checkMeets(data:unknown):asserts data is Meet[] {
   if(!list(data)||!data.every(m=>list(m)&&m.length===6&&typeof m[0]==='string'&&typeof m[1]==='string'&&m.slice(2).every(finite)))

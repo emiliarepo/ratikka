@@ -15,7 +15,7 @@ import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {valmetSections,boardingPoints} from '../web/vehicles/valmet/spec.js'
-import {rideOptions} from '../web/ui/finder/model.js'
+import {rideOptions} from '../web/ui/trip/catalogue.js'
 import {valmet as V} from '../web/vehicles/valmet/interior.js'
 
 const keys=['13-0','13-1']

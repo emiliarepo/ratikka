@@ -110,7 +110,7 @@ def exercise(browser, url, out, engine, landscape, route, start, end, rate, relo
             assert page.evaluate('window.documentKey')!=first
             first=page.evaluate('window.documentKey')
             record('reloaded')
-        tap('[data-do="ride"]')
+        tap('[data-do="trip"]')
         page.wait_for_selector('.line-tile')
         page.wait_for_timeout(650)
         record('planner',True)

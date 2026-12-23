@@ -18,11 +18,12 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 const root = 'ratikka://app/'
-const index = root + 'index.html'
+const index = root + 'play/index.html'
 const credits = root + 'data.html'
 const links = ['https://github.com/emiliarepo/ratikka', 'https://tramdle.emiliarepo.dev/']
 // The only outside addresses the game may ask: today's weather in Helsinki and the real trains.
-const today = ['https://opendata.fmi.fi/wfs?', 'https://rata.digitraffic.fi/api/v1/live-trains/station/']
+const today = ['https://opendata.fmi.fi/wfs?', 'https://rata.digitraffic.fi/api/v1/live-trains/station/',
+  'https://rata.digitraffic.fi/api/v2/graphql/graphql']
 const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',
@@ -30,8 +31,7 @@ const types:Readonly<Record<string,string>> = {
 }
 
 function local(url:string) {
-  return url === root || (url.startsWith(root) &&
-    Object.hasOwn(files, url.slice(root.length).split('?')[0]))
+  return url.startsWith(root) && Object.hasOwn(files, url.slice(root.length).split('?')[0])
 }
 
 // Asked at most once per start.
@@ -45,7 +45,7 @@ async function serveUpdate() {
 async function serve({url, method}:{url:string;method:string}) {
   if (method === 'GET' && url === root + 'update.json') return serveUpdate()
   if (method !== 'GET' || !local(url)) return new Response(null, {status:404})
-  const name = url.slice(root.length).split('?')[0] || 'index.html'
+  const name = url.slice(root.length).split('?')[0]
   try {
     const data = await readFile(path.join(__dirname, 'web', name))
     return new Response(data, {headers:{
@@ -83,7 +83,8 @@ export async function start(test = false) {
     const wc = win.webContents
     wc.on('will-frame-navigate', event => {
       event.preventDefault()
-      if (parent && event.url === root) win.close()
+      // The credits window has links to the front page and the game. The game is behind it.
+      if (parent && [root, root + 'play/'].includes(event.url)) win.close()
     })
     wc.on('will-redirect', event => event.preventDefault())
     wc.setWindowOpenHandler(({url}) => {

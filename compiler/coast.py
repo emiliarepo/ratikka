@@ -2,8 +2,8 @@
 
     python -m compiler.coast CITY OUTPUT HSL_ZIP PBF [--long-distance TRAINS]
 
-OUTPUT gets new paths, network, timetable and service files. The bake does not
-run this yet: the trains need a place among the I and P trains first.
+OUTPUT gets new paths, network, timetable and service files. scripts/stage_region.py
+runs this after the railway steps.
 """
 import argparse
 from datetime import date
@@ -221,11 +221,12 @@ def berths(paths, timetable, service, pbf):
         timetable['routes'][name] = service['routes'][name] = [
             dict(run, **{k: turn[k] for k in ('ready', 'stay', 'through') if k in turn},
                  **(dict(next=names[turn['next']]) if 'next' in turn else {})) for run, turn in runs]
-    paths['sharing']['meets'] = list(rail_berths.meets(whole))
+    meets = list(rail_berths.meets(whole))
+    paths['sharing'].update(meets=meets, opposed=rail_berths.apart(rail_berths.opposed(whole), meets))
     # The client works out the shared track of the other routes from these.
-    # Only the Ring Rail trains go both out and back. Trains keep so far apart that 5 cm is exact enough.
+    # Trains keep so far apart that 5 cm is exact enough.
     paths['sharing']['spans'] += compile_spans(
-        [Rails(key, whole[key]) for key in trains], lambda a, b: a[2] == b[2] or a[0] in 'IP' or b[0] in 'IP', .05)[1]
+        [Rails(key, whole[key]) for key in trains], rail_berths.same_way, .05)[1]
 
 
 def build(city, output, hsl, pbf, others=None):

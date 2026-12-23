@@ -25,7 +25,9 @@ export async function serve(req:IncomingMessage,res:ServerResponse):Promise<void
   try {
     if(req.url===undefined)return skip(404)
     let path=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname)
-    if(path==='/')path='/index.html'
+    // The published site has the front page at / and the game at /play/. Here the game keeps /.
+    if(path==='/'||path==='/play/')path='/index.html'
+    else if(path.endsWith('/'))path+='index.html'
     if(path.includes('\\')||path.split('/').some(s=>s.startsWith('.')))return skip(404)
     const folder=await realpath(root),name=resolve(folder,'.'+path)
     if(!name.startsWith(folder+sep))return skip(404)

@@ -11,7 +11,7 @@ FOLDER = 'webgpu'
 MAX_FILES = 5_000  # Pages takes 20,000 files for a site.
 TAG = '<meta name="ratikka-graphics" content="{}">'
 BACK = ('<p style="position:absolute;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));z-index:30;margin:0;'
-        'text-align:center"><a href="../" style="color:#fcf9eb;font:600 16px sans-serif;padding:14px">'
+        'text-align:center"><a href="../play/" style="color:#fcf9eb;font:600 16px sans-serif;padding:14px">'
         'Go back to the usual graphics</a></p>')
 
 
@@ -23,6 +23,8 @@ def tagged(html, build):
 
 def webgpu_page(html):
     """Take the shared scripts, and offer the way back before any script has run."""
+    # A game page from /play/ names everything one folder up. Its own files sit beside it here.
+    html = html.replace('"../', '"./')
     if './app/' not in html:
         raise ValueError('The WebGPU site is not bundled')
     html = tagged(html, 'webgpu').replace('"./app/', '"../app/')
@@ -35,13 +37,19 @@ def webgpu_page(html):
     return html
 
 
+def game(site):
+    """The game page of a packaged site. Until the branch has the front page, its game is at /."""
+    moved = site / 'play/index.html'
+    return moved if moved.is_file() else site / 'index.html'
+
+
 def combine(beta, webgpu):
     """Scripts go to the shared /app/, where the city and the sounds are found as usual.
 
     Everything is checked before the beta changes, so a failure leaves it as it was.
     """
-    page = webgpu_page((webgpu / 'index.html').read_text())
-    front = tagged((beta / 'index.html').read_text(), 'usual')
+    page = webgpu_page(game(webgpu).read_text())
+    front = tagged(game(beta).read_text(), 'usual')
     if (beta / FOLDER).exists():
         raise ValueError('The beta already has a ' + FOLDER + ' folder')
     shared, own = [], []
@@ -55,7 +63,7 @@ def combine(beta, webgpu):
         elif name.parts[0] == 'audio':
             if not (beta / name).exists():
                 shared.append(name)
-        elif name.as_posix() not in ('index.html', '404.html', '_headers'):
+        elif name.as_posix() not in ('index.html', 'play/index.html', 'news.html', '404.html', '_headers') and name.parts[0] != 'landing':
             own.append(name)
     count = sum(p.is_file() for p in beta.rglob('*')) + len(shared) + len(own) + 1
     if count > MAX_FILES:
@@ -66,7 +74,7 @@ def combine(beta, webgpu):
             shutil.copyfile(webgpu / name, folder / name)
     (beta / FOLDER / 'index.html').write_text(page)
     # Last, so the setting only shows once there is something behind it.
-    (beta / 'index.html').write_text(front)
+    game(beta).write_text(front)
     return count
 
 

@@ -219,7 +219,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
                     result[name]['split'] = {k: split(p) for k, p in pids.items()}
             note('at menu')
             page.evaluate('__gpu.peak=0;__gpuBig.length=0;__long.length=0;__beats.length=0')
-            page.locator('#menu [data-do=ride]').tap()
+            page.locator('#menu [data-do=trip]').tap()
             page.locator('.line-tile').first.wait_for()
             choose(page, key, stop, touch=True)
             sampler.phase = 'start'

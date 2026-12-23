@@ -13,7 +13,7 @@ def select_metro(page, mode, station, direction=None, line='M1', *, time='12:00'
     if direction is None:
         direction = int(station == size - 1)
     if not page.locator('#page .line-tile').count():
-        click(f'#menu [data-do={mode}]')
+        click('#menu [data-do=trip]')
     # The two branches share a station inventory, but each line lists just its own stops.
     name = page.evaluate('i=>ratikka.subway.data.stations[i].fi', station)
     choose(page, f'{line}-{direction}', name, touch=touch)

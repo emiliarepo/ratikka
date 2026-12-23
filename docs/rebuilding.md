@@ -62,7 +62,7 @@ Run this before adding Metro or packaging a release. To check the result, run `R
 
 ## Bake a few tiles
 
-A full bake spends about an hour and a half before its first tile, mostly on parsing map text and painting the whole region. To try a compiler change on a few tiles, keep the sources in an indexed file and compile only the area:
+A full bake spends about an hour and a half before its first tile, mostly on shaping and painting the whole region. To try a compiler change on a few tiles, keep the sources in an indexed file and compile only the area:
 
 ```sh
 .venv/bin/python scripts/area_store.py .local/area.sqlite     # once per source update, 2 GB
@@ -81,15 +81,16 @@ The published city covers the whole Metro and the Ring Rail loop. It starts from
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
-3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python -m compiler.leikkaus` first. Without it about 8,000 houses lean. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python -m compiler.leikkaus` first. Without it about 8,000 houses lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
 4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `.venv/bin/python -m compiler.ring_rail`.
 
 ```sh
 .venv/bin/python scripts/stage_region.py .local/region-next LIVE .local/regional-next \
-  --ring .local/ring.json --pbf .local/sources/osm/Helsinki.osm.pbf --terrain .local/sources/extent/raw
+  --ring .local/ring.json --pbf .local/sources/osm/Helsinki.osm.pbf --terrain .local/sources/extent/raw \
+  --hsl .local/sources/hsl/hsl.zip --long-distance .local/long-distance.json
 ```
 
-The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` in that order. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, because the other tracks take [their heights](coast-line.md#the-profile) from uncut ground, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train, and `over_tracks` lifts street and path bridges to 5 m above the rails. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
+The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` in that order. With `--hsl` it then runs `coast`, which adds the trains of the coast line and the main line, and `--long-distance` adds [the long-distance trains](sources.md#long-distance-trains). For the wider map the PBF is the joined extract in `.local/sources/extent/osm`. `--ground` gives `regional_rail` the bake from before the passenger tracks were cut in, because the other tracks take [their heights](coast-line.md#the-profile) from uncut ground, and `under_tracks` lowers tunnel roofs and bridge slabs that would stand in the way of a train, and `over_tracks` lifts street and path bridges to 5 m above the rails. `--work` with an earlier work folder reuses these steps. Keep the bake: a later change to tracks, bridges or paths then needs only this step, about ten minutes.
 
 Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 

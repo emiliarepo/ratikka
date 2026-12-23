@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="darkreader-lock">
+  <meta name="theme-color" content="#103633">
+  <title>RATIKKA · What’s new</title>
+  <meta name="description" content="Every version of RATIKKA and what changed in it.">
+  <link rel="icon" href="/identity/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/identity/apple-touch-icon.png">
+  <link rel="stylesheet" href="/landing/page.css">
+  <style>
+    article{display:grid;grid-template-columns:120px 1fr;gap:0 24px;padding:24px 0;border-top:1px solid #81978e66}
+    article h2{margin:0;font-size:25px}
+    time{color:#43665e;font-size:14px}
+    ul{margin:0;padding:0;list-style:none}
+    li{margin-bottom:10px}
+    @media(prefers-color-scheme:dark){time{color:#aac3c2}}
+    @media(max-width:600px){article{display:block}ul{margin-top:12px}}
+  </style>
+</head>
+<body>
+  <header><nav><a href="/"><img src="/identity/ratikka.svg" alt="RATIKKA"></a><a class="play" href="/play/"><svg viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M0 0 16 9 0 18Z"/></svg>Play</a></nav></header>
+  <main>
+    <h1>What’s new</h1>
+    <div id="releases"><noscript>The same list is in the <a href="https://github.com/emiliarepo/ratikka/blob/main/CHANGELOG.md">changelog</a>.</noscript></div>
+  </main>
+  <script type="module" src="/landing/news.js"></script>
+</body>
+</html>

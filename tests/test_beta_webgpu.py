@@ -20,6 +20,16 @@ def site(folder, build, extra=()):
     return folder
 
 
+def moved(folder):
+    """The same site with the front page, which has the game at /play/."""
+    (folder / 'play').mkdir()
+    page = (folder / 'index.html').read_text().replace('"./', '"../')
+    (folder / 'play/index.html').write_text(page)
+    (folder / 'index.html').write_text('front page')
+    (folder / 'news.html').write_text('news')
+    return folder
+
+
 def contents(folder):
     return {p.relative_to(folder).as_posix(): p.read_text() for p in folder.rglob('*') if p.is_file()}
 
@@ -39,8 +49,20 @@ def test_the_second_build_sits_beside_an_unchanged_beta(tmp_path):
     page = after['webgpu/index.html']
     assert beta_webgpu.TAG.format('webgpu') in page and 'src="../app/main-webgpu.js"' in page
     # While it loads or fails to start, and after the graphics are lost.
-    assert re.search(r'id="load"[^>]*>\s*<p[^>]*><a href="\.\./"', page)
-    assert re.search(r'id="recovery"[^>]*>\s*<p[^>]*><a href="\.\./"', page)
+    assert re.search(r'id="load"[^>]*>\s*<p[^>]*><a href="\.\./play/"', page)
+    assert re.search(r'id="recovery"[^>]*>\s*<p[^>]*><a href="\.\./play/"', page)
+
+
+@pytest.mark.parametrize('both', [False, True])
+def test_the_switch_is_in_the_game_and_never_on_the_front_page(tmp_path, both):
+    beta = moved(site(tmp_path / 'beta', 'usual'))
+    webgpu = site(tmp_path / 'webgpu', 'webgpu')
+    beta_webgpu.combine(beta, moved(webgpu) if both else webgpu)
+    after = contents(beta)
+    assert after['index.html'] == 'front page' and beta_webgpu.TAG.format('usual') in after['play/index.html']
+    page = after['webgpu/index.html']
+    assert 'src="../app/main-webgpu.js"' in page and 'href="../play/"' in page
+    assert not [name for name in after if name.startswith(('webgpu/play', 'webgpu/news'))]
 
 
 @pytest.mark.parametrize('spoil', [
@@ -58,7 +80,7 @@ def test_a_bad_build_leaves_the_beta_alone(tmp_path, spoil):
 
 
 def test_the_real_page_has_room_for_the_way_back():
-    page = (ROOT / 'web/index.html').read_text().replace('"./main.js"', '"./app/main.js"')
+    page = (ROOT / 'web/index.html').read_text().replace('"../main.js"', '"../app/main.js"')
     assert beta_webgpu.webgpu_page(page).count('Go back to the usual graphics') == 2
 
 

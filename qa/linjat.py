@@ -1,4 +1,4 @@
-"""Line directory and journey controls on the local Three.js edition."""
+"""Search, lines and places of the trip page on the local Three.js edition."""
 from browser import ROOT, OUT, serve, sync_playwright
 from trip import choose, chosen, go
 import argparse
@@ -30,7 +30,7 @@ def run(browser, url, profile, width, height, touch):
 
     page.goto(url+'/?qa', wait_until='domcontentloaded')
     ready()
-    action('walk')
+    action('trip')
     key = chosen(page)
     choose(page, '13-0', 'Nihti', touch=touch)
     choose(page, '13-1', touch=touch)
@@ -63,51 +63,20 @@ def run(browser, url, profile, width, height, touch):
     assert chosen(page) == key
     go(page, 'walk', touch=touch)
     ready()
-    page.evaluate("ratikka.open('map')")
+    # During a trip the same page shows where the player is. Browsing changes nothing until a button is pressed.
+    page.keyboard.press('m') if not touch else click('#hud-tools [data-do=trip]')
     shot('live')
     before = page.evaluate('ratikka.game.key')
-    assert page.get_attribute('#find-dir','value') == before
-    click('#find-dir')
-    assert page.evaluate('Array.from(document.querySelectorAll(".line-list button")).every(b=>b.scrollWidth<=b.clientWidth+1&&b.clientHeight>=44)')
-    page.fill('.line-book input','13')
-    click('.line-list [data-key="13-0"]')
-    shot('other')
-    click('.line-swap')
-    assert page.get_attribute('#find-dir','value') == '13-1'
-    assert page.evaluate('ratikka.game.key') == before
-    click('#find-dir')
-    click('.line-network')
-    shot('network')
-    page.fill('#find-place', 'H0303')
-    click('.find-row')
+    assert page.locator('.map-controls.located').count() == 1
+    choose(page, '13-1', touch=touch)
+    page.fill('#trip-find', 'H0303')
+    click('[data-do=place]')
+    assert page.locator('#heading').inner_text() == 'Kaisaniemenkatu'
+    assert page.locator('.line-tile').count() > 3
     shot('shared')
-    click('.connections')
-    shot('platform')
-    click('.line-list [aria-pressed=false]')
-    assert page.evaluate('ratikka.pages.finder.selected.code') == 'H0303'
     assert page.evaluate('ratikka.game.key') == before
-    # Layout fixture only. Use actual network directions without adding fake
-    # vehicles, simulated timetables or any playable route to the production app.
-    page.evaluate("""async ()=>{
-      const {lineBar}=await import('./ui/lines/index.js')
-      const dirs=ratikka.pages.finder.directions.map(d=>({...d,ride:d.ride||['11','13'].includes(d.line)}))
-      const mount=d=>{
-        lineBar(document.querySelector('#route-bar'),dirs,d,mount)
-        ratikka.pages.finder.filter=d
-        ratikka.pages.finder.list()
-        ratikka.pages.map.line(d.line,d.key)
-      }
-      ratikka.pages.finder.filter=null
-      document.querySelector('#find-detail').replaceChildren()
-      document.querySelector('#find-place').value=''
-      ratikka.pages.finder.list()
-      mount(dirs.find(d=>d.key==='12-0'))
-    }""")
-    for line in ['11','12','13']:
-        click('#find-dir')
-        click('.line-list [data-line="'+line+'"]')
-        assert page.get_attribute('#find-dir','value').startswith(line+'-')
-        shot('fixture-'+line)
+    click('#page [data-do=close]')
+    assert page.evaluate('ratikka.playing')
     page.close()
 
 

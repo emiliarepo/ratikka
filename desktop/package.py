@@ -24,6 +24,8 @@ SHA = {
 LABEL = {'darwin-arm64': 'macos-arm64', 'linux-x64': 'linux-x64', 'win32-x64': 'windows-x64'}
 NOTICES = ('data.html', 'identity/fonts/finlandica-LICENSE.txt',
            'identity/fonts/manrope-LICENSE.txt', 'vendor/LICENSE')
+# The front page is for finding the game, which a download has already done.
+WEB_ONLY = re.compile(r'_headers|index\.html|news\.html|landing/(?!page\.css).*')
 COMPRESSED = {'.rc', '.mp3', '.webp', '.png', '.ogg', '.opus'}
 # GitHub refuses larger release assets.
 LIMIT = 2_000_000_000
@@ -65,13 +67,13 @@ def policy():
 
 def stage(site, city, version, app):
     """Lay out the app directory every platform shares. The shell serves only files listed here."""
-    html = (site / 'index.html').read_bytes()
+    html = (site / 'play/index.html').read_bytes()
     commit, revision = (re.search(rb'<meta name="' + name + rb'" content="([a-f0-9]+)">', html)[1].decode()
                         for name in (b'ratikka-app', b'ratikka-city'))
     release = (city / 'release.json').read_bytes()
     check(hashlib.sha256(release).hexdigest() == revision, 'city/release.json')
     sources = {path.relative_to(site).as_posix(): path for path in site.rglob('*')
-               if path.is_file() and path.name != '_headers'}
+               if path.is_file() and not WEB_ONLY.fullmatch(path.relative_to(site).as_posix())}
     for name in NOTICES:
         check(name in sources, name)
     hashes = {name: digest(path) for name, path in sources.items()}

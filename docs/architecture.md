@@ -22,6 +22,7 @@ The [strict TypeScript build](#types-and-the-build) emits modules into the web d
 | `src/audio` | Music, speech and effects | |
 | `src/ui` | Input, menu, trip page, instruments, map and camera inspection | Browser DOM and Canvas. No network service required. |
 | `src/scene` | City streaming, fleets and cameras. Puts it all on screen | Stage owns the frame and camera. |
+| `src/landing` | The front page and its news | Canvas and DOM. Loads nothing of the game. |
 | `desktop` | macOS, Windows and Linux packaging, custom scheme, file isolation, window and input | The published site and city in an offline Electron window |
 
 A folder of `src/` imports only from the ones above it in this table. `python3 qa/check_layers.py` checks that, and holds the exceptions that are left. Put new code where the thing it describes belongs, not with the mode that uses it first. What two stations need goes in `stations/parts/`. A new folder directly under `src/` needs the owner's yes. Folder names are English, except place names.

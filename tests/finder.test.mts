@@ -8,7 +8,7 @@ import {Session} from '../web/travel/session.js'
 import {Ground,hydrate,cellKey,type Tile} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {checkRoutes,type MapRoute} from '../web/ui/map/data.js'
-import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/ui/finder/model.js'
+import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/ui/trip/catalogue.js'
 
 test('search uses the full stop code, Swedish aliases, route variants and direction',()=>{
   const pose={x:0,z:0}

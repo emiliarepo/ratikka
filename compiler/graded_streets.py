@@ -10,8 +10,6 @@ The city is solved in blocks. A profile forgets what lies a hundred metres away,
 neighbouring blocks that share a wide rim find the same heights.
 """
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
 
 import numpy as np
 from rasterio.features import rasterize
@@ -27,6 +25,7 @@ from . import underpasses
 from .geo import GRID, X0, X1, Z0, Z1, points_at
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE, main_surface,
                      municipal, width)
+from .spread import spread
 
 ROADS = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
          'busway', 'service')
@@ -461,27 +460,12 @@ def shave_strips(h, cells, was, free):
     shave(window, before, loose)
 
 
-CITY = None
-
-
-def job(at):
-    return fit(CITY, *at)
-
-
 def apply(city, workers=3):
     """Lay every street into land.h."""
-    global CITY
     underpasses.extend(city)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
-    # Starting workers pays off for a district and more.
-    if len(blocks) < 12:
-        out = [fit(city, *b) for b in blocks]
-    else:
-        # The workers share the city's memory as it is now, so no block sees another's result.
-        CITY = city
-        with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
-            out = list(pool.map(job, blocks))
-        CITY = None
+    # Starting workers pays off for a district and more. No block sees another's result.
+    out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1)
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
     for cells, h, _, _ in out:

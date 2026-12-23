@@ -270,7 +270,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets)
+  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets,paths.sharing?.opposed)
   table.sharing=createSharing(paths.sharing,routes)
   const works=table.works=new WorkCars(table)
   advance(.02)
@@ -359,6 +359,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   let metroNetwork=nativeCenter&&preparedStreet&&streetAccess?{
     data:nativeCenter,root:new T.Group(),
     surface:undefined as ((clock:number,eye:T.Vector3,concourseAudio?:AudioContext,aboard?:boolean)=>void)|undefined,
+    /** How near the eye is to a platform, from 0 to 1. */
+    platform:0,
   }:undefined
   if(metroNetwork){
     metroNetwork.root.name='Metro'
@@ -469,12 +471,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   const streetCars=mobileBoot||!settings.quality?1:cityCars
+  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars,metroTracks)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers,streetCars)
+    return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined
@@ -540,7 +543,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72])
   }
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
-  let tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
+  const settled=new T.Vector3(Infinity,0,0)
+  let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
   const cadence=createCadence()
   let adaptive=false,fewer=false,paced=''
@@ -808,6 +812,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }
     camera.getWorldDirection(forward)
     // The camera can fly across a covered area while the timetable is paused.
+    // Unknown ground keeps the last answer, so a ride does not blink between tiles.
+    const cover=city.cover(camera.position)
+    if(cover>-Infinity)below=T.MathUtils.smoothstep(cover,6,12)
+    ctx.below=below
+    // The eye takes a second to get used to the lamps, but a cut shows the place as it is.
+    const near=metroEye&&metroNetwork?metroNetwork.platform:0
+    platform+=(near-platform)*(settled.distanceTo(camera.position)>40?1:1-Math.exp(-3*dt))
+    settled.copy(camera.position)
+    ctx.platform=platform
     ctx.night=sky.update(ctx,camera,forward,lighting(camera.position,dt,lens.bird?.sunset),elapsed)
     const coarse=pointer.matches
     const quality=settings.optics===false||(coarse&&settings.quality<2)?0:relief.out.has('light')?1:settings.ultra?3:settings.quality
