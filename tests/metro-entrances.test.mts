@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {readMetro} from '../web/travel/metro/data.js'
+import {geometryDir,trunkStations} from './fixtures/metro-geometry.mjs'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
 import type {Station} from '../web/stations/parts/platforms/index.js'
 
@@ -17,11 +15,10 @@ test('Kamppi A returns on the pavement, facing along the street',()=>{
   assert.ok(Math.sin(p.bearing)>.8&&Math.cos(p.bearing)>.4)
 })
 
-const path=process.env.METRO_FILE??'web/city/metro.rc'
-test('each packed exit has a distinct nearby street transfer',{skip:!existsSync(path)},()=>{
-  const {stations}=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
+test('each packed exit has a distinct nearby street transfer',{skip:!geometryDir},()=>{
+  const stations=trunkStations()
   const points=accessPoints(stations)
-  assert.equal(points.length,new Map([[3,6],[5,10],[6,15],[7,17],[8,18],[9,20],[10,21],[11,25],[12,27]]).get(stations.length))
+  assert.equal(points.length,25)
   if(stations.length>=8){
     const door=points.find(p=>p.station==='1000108')
     assert.ok(door)

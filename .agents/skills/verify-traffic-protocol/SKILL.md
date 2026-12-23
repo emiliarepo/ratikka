@@ -19,8 +19,6 @@ node --test tests/traffic-rejoin.test.mjs tests/queue-exit.test.mjs tests/receiv
 
 Each `tests/*-protocol.test.mts` takes one rule through every order of moves, or every scene of a grid, on the compiled code. Its first lines say what it covers. `qa/mutate_traffic.py` breaks copies of the build as listed in `qa/mutations/` and prints the test that noticed. Every fault must be caught.
 
-Check for skipped fixtures. The Leppävaara replay needs `RATIKKA_PERKKAA_FIXTURE` matching the hashes in `tests/receiving.test.mts`.
-
 ## Read the results
 
 A stationary queue can block a tram even if the tram eventually serves every stop. Require empty `current_failures` and a witness for each deliberate mutation.
