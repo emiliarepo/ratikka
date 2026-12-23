@@ -22,8 +22,8 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
     slab(y+h/2,3.126)
     for(const s of sides)slab(y-h/2,y+h/2,z+s*(half-.048)/2,.046)
     windowPane(kit,side,z,half-.096,modern,near,true)
-    box(rubber,x*side,2.117,centre+dir*.012,.054,2.023,.022)
-    box(rubber,x*side,1.255,z,.041,.289,half-.004)
+    box(rubber,(x-.002)*side,2.117,centre+dir*.012,.058,2.023,.022)
+    box(rubber,x*side,1.255,z,.048,.289,half+.006)
     if(near&&modern){
       const hub=(r:number,at:number,color:number)=>kit.rod(color,[side*(x+at),2.412,z],[side*(x+at+.006),2.412,z],r,'paint',12)
       hub(.079,.003,0xe95217)
@@ -44,20 +44,20 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
       const t=k*Math.PI/16
       return [side*(1.07+.53*Math.cos(t)),3.302+.378*Math.sin(t),j?end:start]
     })
-    box(orange,side*1.548,3.215,centre,.104,.179,len)
+    box(orange,side*1.544,3.215,centre,.104,.179,len)
     const panel=(a:number,b:number,y0=1.1,y1=3.126)=>{
       if(b<=a)return
       const y=(y0+y1)/2,z=(a+b)/2
-      box(orange,side*1.585,y,z,.024,y1-y0,b-a)
+      box(orange,side*1.58,y,z,.024,y1-y0,b-a)
       if(near){
         box(modern?0xe5e7e4:0xfdf6ee,side*1.488,y,z,.023,y1-y0,b-a,'glow')
         if(y0===1.1){
-          box(0x817e78,side*1.467,1.169,z,.024,.138,b-a,'glow')
-          box(modern?chrome:0xbdb9b6,side*1.457,y1-.05,z,.05,.058,b-a,'glow')
+          box(0x817e78,side*1.467,1.169,z,.024,.138,b-a-.008,'glow')
+          box(modern?chrome:0xbdb9b6,side*1.457,y1-.05,z,.05,.058,b-a-.008,'glow')
         }
         if(y1===3.126)box(0x8c8780,side*1.475,3.029,z,.008,.009,b-a,'glow')
       }
-      if(y0===1.1)box(0x222127,side*1.583,1.262,z,.032,.31,b-a)
+      if(y0===1.1)box(0x222127,side*1.58,1.262,z,.032,.31,b-a)
     }
     const bay=(a:number,b:number,n:number,driver=false)=>{
       const h=driver?1.23:1.01,y=driver?2.46:2.41
@@ -81,7 +81,7 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
     for(const z of doors){
       box(chrome,side*1.52,1.087,z,.16,.026,1.325)
       box(rubber,side*1.595,3.152,z,.01,.037,1.363)
-      for(const dir of sides)box(rubber,side*1.583,2.113,z+dir*.666,.034,2.026,.03)
+      for(const dir of sides)box(rubber,side*1.583,2.113,z+dir*.665,.034,2.026,.038)
     }
     markings(kit,side,i,modern,first-1.566,near)
     if(!near)continue
@@ -95,13 +95,13 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
     if(modern)printSide(kit,side,3.012,(first+mid)/2,1.338,.214,[0,312/512,1,1],1.6)
     box(rubber,side*1.597,2.232,-8.65,.006,2.007,.014)
   }
-  const span=modern?.779:1.6,x=1.6-span/2
+  const span=modern?.771:1.592,x=1.592-span/2
   for(const side of sides){
-    box(orange,side*x,2.219,end-.05,span,2.684,.099)
-    if(near)box(0xdbdad1,side*x,2.154,end-.104,span,2.111,.012,'glow')
+    box(orange,side*x,2.219,end-.046,span,2.684,.1)
+    if(near)box(0xdbdad1,side*(x-.004),2.154,end-.104,span,2.111,.012,'glow')
   }
-  if(modern)box(orange,0,3.364,end-.05,1.646,.36,.099)
-  box(orange,0,3.597,end-.05,2.624,.135,.099)
+  if(modern)box(orange,0,3.364,end-.046,1.654,.36,.1)
+  box(orange,0,3.597,end-.046,2.624,.135,.1)
   if(near){
     box(0x2d2928,0,3.101,-8.486,1.367,.182,.123,'glow')
     kit.strip(0xffffff,[[-.642,3.018,-8.42],[.642,3.018,-8.42]],[[-.642,3.181,-8.42],[.642,3.181,-8.42]],'print',[0,.25,1,.50])

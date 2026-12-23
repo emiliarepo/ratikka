@@ -21,7 +21,8 @@ for (const detail of ['near', 'far'] as const) {
     close(bounds.min.x, 10 - M300_LENGTH / 2);
     close(bounds.max.x, 10 + M300_LENGTH / 2);
     close(bounds.min.y, 0);
-    close(bounds.max.y, 3.7);
+    // Up close the ribs stand 4 mm proud of the roof.
+    close(bounds.max.y, detail === 'near' ? 3.704 : 3.7);
     close(bounds.min.z, -M300_WIDTH / 2);
     close(bounds.max.z, M300_WIDTH / 2);
     assert.equal(M300_DOORS.length, 12);
