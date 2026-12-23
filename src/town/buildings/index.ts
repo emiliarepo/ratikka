@@ -329,7 +329,7 @@ function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,numb
   return [a,b]
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,plain=false){
   const a=b.tri
   const fitted=sashFlag(b)===2
   const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
@@ -428,8 +428,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Dressed buildings stand on their own ground line. Pick doors where the
   // floor meets it.
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
-  // Other houses only show where their wall meets the ground.
-  const foot=soil??(h?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
+  // Other houses only show where their wall meets the ground, and only on High. Phones never ask.
+  const foot=soil??(h&&!plain?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
@@ -654,11 +654,11 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
   }
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,plain=false){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h),{faces,levels,storey,typ}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,undefined,plain),{faces,levels,storey,typ}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
@@ -803,7 +803,7 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
   const {u}=weather,material:(map?:T.Texture)=>FacadeMaterial=u?createFacade(u,u.grains.value):()=>new FacadeMaterial(),plaster=material()
   function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
@@ -820,7 +820,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     let i=0
     const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
     for(const {b,roof,plant} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,plain)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
     }
@@ -838,7 +838,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
-    mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
+    // Only light that bounces between houses asks for these, and phones have none.
+    if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

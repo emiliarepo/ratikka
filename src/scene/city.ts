@@ -259,8 +259,8 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements)
-    this.flora=createFlora()
+    this.buildings=buildingKit(weather,this.replacements,mobile)
+    this.flora=createFlora(mobile)
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)

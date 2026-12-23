@@ -126,3 +126,11 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
     assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
   }
 })
+
+test('the leaves of a phone have no part of the shader for High',()=>{
+  const map=new DataTexture(),u=floraUniforms()
+  assert.ok(floraMaterial(map,0,u).alphaTestNode)
+  const plain=floraMaterial(map,0,u,undefined,true)
+  assert.equal(plain.alphaTestNode,null)
+  assert.equal(plain.alphaTest,.38)
+})
