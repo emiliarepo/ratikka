@@ -1,7 +1,7 @@
 // The trailer's own operator: a keyframed crane on the shared director, a
 // player who walks and rides by script, and the sets that build and light up.
 type TrailerKey=[beat:number,...value:number[]]
-type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'|'work'
+type TrailerFrame='tram'|'track'|'world'|'metro'|'plough'|'work'|'path'|'person'
 type TrailerSky={season?:string;weather?:string;hour?:TrailerKey[]}
 type TrailerShot=FilmShot & {
   frames:number; fps:number; seed:number
@@ -18,12 +18,18 @@ type TrailerShot=FilmShot & {
   warm?:number
   /** Meet a Metro train `lead` seconds after the first frame, passing a chainage or standing with open doors. */
   meet?:{direction:0|1;s?:number;station?:string;lead?:number}
+  /** Meet a train of the surface timetable `lead` seconds after the first frame, as its middle passes `path`. */
+  passes?:number
   /** Whole layers left out, such as the sea in a tunnel below it. */
   hide?:string[]
   /** Wait for something the game does in winter. `parked` starts the shot with the owner already running,
       and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor,
       and `work` waits for a track maintenance car to set off. */
-  scene?:'parked'|'plough'|'work'
+  scene?:'parked'|'plough'|'work'|'person'
+  /** For `person`, the walker to follow: with a pram, in a wheelchair, or anybody. */
+  aid?:'pram'|'chair'|'stick'|''
+  /** For the frame `path`: any line of the network and metres along it, without a train of our own. */
+  path?:[key:string,s:number]
   effect?:string
   effectArgs?:Record<string,number|number[]>
 }
@@ -39,6 +45,7 @@ type TrailerCamera={
   position:{x:number;y:number;z:number;set(x:number,y:number,z:number):void}
   fov:number; near:number; rotateZ(angle:number):void; updateMatrixWorld():void; updateProjectionMatrix():void
 }
+type TrailerWalker={id:number;x:number;y:number;z:number;yaw:number;speed:number;aid?:string}
 type TrailerPose={x:number;y:number;z:number;tx:number;tz:number}
 type TrailerTrain={s:number;speed:number;stop?:number;doors:number;run:object;path?:{pose(s:number):TrailerPose}}
 type TrailerMetro={clock:number;frames(direction:0|1):TrailerTrain[]
@@ -50,9 +57,10 @@ type TrailerApp=RecorderApp & {
   settings:Record<string,unknown>
   stage:{
     act:{play?(dt:number,ctx:TrailerContext):void}
-    camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[]}
+    camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
     winter:{summoned:boolean;car?:{phase:string;time:number;s:number}}
     layers:Record<string,{visible:boolean}>
+    table:{at(time:number):{key:string;s:number;speed:number}[]}
     routes:Record<string,{first:number;pose(s:number,lateral?:number):TrailerPose}>
   }
 }
@@ -104,7 +112,11 @@ async () => {
   }
   function place(v:number[],frame:TrailerFrame,station:number,t:number):[number,number,number]{
     if(!shot||frame==='world')return [v[0],v[1],v[2]]
-    if(frame==='plough'){
+    if(frame==='path'){
+      const [key,s]=shot.path!,p=stage.routes[key].pose(s+v[0],v[1])
+      return [p.x,p.y+v[2],p.z]
+    }
+    if(frame==='plough'||frame==='person'){
       const {x,y,z,yaw}=follow,fx=-Math.sin(yaw),fz=-Math.cos(yaw)
       return [x+fx*v[0]-fz*v[1],y+v[2],z+fz*v[0]+fx*v[1]]
     }
@@ -185,8 +197,16 @@ async () => {
     }
     return {eye,look}
   }
-  /** The nearest working snow tractor, with a steady hand on the camera. */
+  let walker:TrailerWalker|undefined
+  /** The nearest working snow tractor or the chosen walker, with a steady hand on the camera. */
   function track(ease:number){
+    if(walker){
+      walker=stage.life.people.find(p=>p.id===walker?.id)??walker
+      let turn=walker.yaw-follow.yaw
+      turn=Math.atan2(Math.sin(turn),Math.cos(turn))
+      follow={x:walker.x,y:walker.y,z:walker.z,yaw:follow.yaw+turn*ease*.3}
+      return true
+    }
     const {cars}=stage.life
     tractor=cars.find(c=>c.id===tractor?.id&&c.plough)
     if(!tractor)return false
@@ -216,6 +236,19 @@ async () => {
       car.phase='running';car.time=0
       next.s=car.s-short
       travel=travel.map(s=>s-short+next.s)
+    }else if(next.scene==='person'){
+      // Look down the line until somebody comes towards the tram.
+      for(let k=0;k<24&&!walker;k++){
+        const s=next.s+70*k,c=stage.routes[next.key].pose(s)
+        next.station=()=>s;next.rig=undefined
+        await settle([c.x,c.y,c.z],[c.x+c.tx,c.y,c.z+c.tz])
+        for(let i=0;i<8;i++)director.frame(0,1/8)
+        walker=stage.life.people.filter(p=>(next.aid?p.aid===next.aid:!p.aid)&&p.speed>.6&&Math.hypot(p.x-c.x,p.z-c.z)<70)
+          .sort((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)-Math.hypot(b.x-c.x,b.z-c.z))[0]
+        if(walker)travel=travel.map(v=>v-next.s+s)
+      }
+      if(!walker)throw Error('Nobody came along for '+next.name)
+      follow={...walker}
     }else if(next.scene==='work'){
       await wait(()=>!!working(),300,()=>next.s)
     }else{
@@ -230,7 +263,7 @@ async () => {
   }
   function expose(t:number,dt:number){
     if(!shot)return
-    if(tractor)track(1-Math.exp(-6*dt))
+    if(tractor||walker)track(1-Math.exp(-6*dt))
     beat=t
     director.frame(t*BEAT/shot.frames,dt)
   }
@@ -247,6 +280,15 @@ async () => {
       }
     }finally{j.clock=clock}
     throw Error('No train at '+(station??s))
+  }
+  /** The moment, in seconds, when a timetable train passes the place of the shot at speed. */
+  function passing([key,s]:[string,number],hour:number){
+    const nearest=(t:number)=>stage.table.at(t).find(e=>e.key===key&&e.speed>15&&Math.abs(e.s-s)<e.speed*2)
+    for(let t=hour*3600;t<hour*3600+1800;t++){
+      const train=nearest(t)
+      if(train)return t+(s-train.s)/train.speed
+    }
+    throw Error('No train passes on '+key)
   }
   Object.assign(window,{take:{
     async start(next:TrailerShot){
@@ -267,9 +309,10 @@ async () => {
       if(next.cam)Object.assign(next,{station:along,rig:(u:number)=>pose(u*next.frames/BEAT,along(u))})
       app.settings.ultra=true
       if(next.meet)next.hour=(meeting(next.meet,next.hour)-(next.warm??0))/3600
+      if(next.passes!==undefined)next.hour=(passing(next.path!,next.hour)-next.passes-(next.warm??0))/3600
       const found=await director.start(next)
       stage.display.setPixelRatio(1)
-      tractor=undefined
+      tractor=undefined;walker=undefined
       if(next.scene)await stageWinter(next,along)
       const p=pose(0,next.s)
       if(p){

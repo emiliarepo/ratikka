@@ -18,6 +18,9 @@ type GagApp={
   step(now:number):void; action(name:string):void
   start(options:object):Promise<void>
   subway:{launch(start:object):void}
+  open(page:string):void
+  menu():void
+  pages:{map:{focus(x:number,z:number,metres:number):void};covered():{left:number;bottom:number};trip:{cars:MapCar[]}}
   game:{advance(dt:number,input:object):void;onCourtesy?:(does:string)=>void;train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
   stage:{routes:Record<string,{stops:{s:number}[];pose(s:number,lateral?:number):{x:number;y:number;z:number;tx:number;tz:number}}>
     lens:{fly(state:{x:number;y:number;z:number;yaw:number;pitch:number;fov:number}):void}
@@ -34,6 +37,11 @@ type WaitShot={
   pace:[beat:number,rate:number][]
 }
 
+type MapCar={x:number;z:number;entry?:{key:string;speed:number}}
+type BoardShot={
+  key:string; index:number; hour:number; season:string; weather:string
+  cues:[beat:number,what:'map'|'tram'|'ride'][]
+}
 () => {
   const app=(window as unknown as {ratikka:GagApp}).ratikka,{tickets,stage}=app
   const rest=()=>new Promise(resolve=>setTimeout(resolve))
@@ -96,6 +104,72 @@ type WaitShot={
       await rest()
     }
   }
+  async function playing(){
+    // The Metro starts to play once under its cover before the station is ready.
+    let steady=0
+    for(let i=0;i<1200&&steady<10;i++){
+      steady=app.playing&&!app.loading?steady+1:0
+      if(steady)app.interrupted=true
+      // Loading waits for frames, also when we hand them out ourselves.
+      if(due.length)tick(1/60)
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+    if(steady<10)throw Error('The trip did not start')
+  }
+  // The map and its buttons, pressed as a player would press them.
+  let board:BoardShot|undefined
+  let due:FrameRequestCallback[]=[],car:MapCar|undefined
+  let spot:{x:number;y:number;at:number}|undefined
+  const mark=document.createElement('div')
+  mark.style.cssText='position:fixed;z-index:99;width:56px;height:56px;margin:-28px;border-radius:50%;background:#fcf9ebaa;border:3px solid #102e32;pointer-events:none;opacity:0'
+  function tick(seconds:number){
+    now+=seconds*1000
+    const calls=due
+    due=[]
+    for(const call of calls)call(now)
+  }
+  function finger(beat:number){
+    const age=spot?beat-spot.at:9
+    mark.style.opacity=String(age<0||age>.8?0:1-age/.8)
+    if(spot)mark.style.left=spot.x+'px',mark.style.top=spot.y+'px'
+    mark.style.transform=`scale(${.5+.7*Math.min(1,Math.max(0,age)/.5)})`
+  }
+  const press=(e:Element,x:number,y:number)=>{
+    spot={x,y,at:(filmed-1)/28}
+    const to={clientX:x,clientY:y,pointerId:1,pointerType:'mouse',isPrimary:true,button:0,bubbles:true}
+    e.dispatchEvent(new PointerEvent('pointerdown',to))
+    e.dispatchEvent(new PointerEvent('pointerup',to))
+  }
+  async function cue(what:BoardShot['cues'][0][1]){
+    if(what==='map'){
+      document.body.append(mark)
+      app.open('trip')
+      // A tram on its way in the middle of the free part of the map, a little closer than the whole line.
+      const {map,trip}=app.pages,person=stage.routes[board!.key].stops[board!.index]
+      const here=stage.routes[board!.key].pose(person.s)
+      car=trip.cars.filter(c=>c.entry&&c.entry.speed>3&&/^\d+-/.test(c.entry.key)).sort((a,b)=>Math.hypot(a.x-here.x,a.z-here.z)-Math.hypot(b.x-here.x,b.z-here.z))[1]
+      if(!car)throw Error('No tram on the map')
+      map.focus(car.x,car.z,1500)
+      for(let i=0;i<30;i++){tick(1/60);await rest()}
+    }else if(what==='tram'){
+      const canvas=[...document.querySelectorAll<HTMLCanvasElement>('#atlas canvas')].at(-1)!
+      const setCapture=canvas.setPointerCapture
+      canvas.setPointerCapture=()=>{}
+      const r=canvas.getBoundingClientRect(),{left,bottom}=app.pages.covered()
+      press(canvas,r.left+left+(r.width-left)/2,r.top+(r.height-bottom)/2)
+      canvas.setPointerCapture=setCapture
+    }else{
+      const button=document.querySelector<HTMLElement>('#screen .trip-go [data-mode=ride]')
+      if(!button)throw Error('No Ride button')
+      const r=button.getBoundingClientRect()
+      press(button,r.left+r.width/2,r.top+r.height/2)
+      button.click()
+      await playing()
+      app.interrupted=false
+      spot=undefined
+      for(let i=0;i<20;i++){tick(1/30);await rest()}
+    }
+  }
   // The player stands in the way, and a timetable tram does the rest.
   let wait:WaitShot|undefined,filmed=0
   function stand(beat:number){
@@ -148,6 +222,48 @@ type WaitShot={
       return stage.display.domElement.toDataURL('image/jpeg',.95).split(',')[1]
     },
   }})
+  Object.assign(window,{opening:{
+    /** The title screen as it stands when the page opens, with its live view. */
+    async start({season,weather,hour}:{season:string;weather:string;hour:number}){
+      app.loading=false
+      Object.assign(app.settings,{season,weather,time:hour*3600,reduced:false,quality:2,ultra:true})
+      app.menu()
+      stage.resize()
+      stage.display.setPixelRatio(1)
+      window.requestAnimationFrame=f=>due.push(f)
+      now=(app.last??performance.now())+16
+      for(let i=0;i<150;i++){await load();tick(1/30);await rest()}
+      return [stage.display.domElement.width]
+    },
+    async frame(){await load();tick(1/60);for(const a of document.getAnimations())a.finish()},
+  }})
+  Object.assign(window,{board:{
+    /** The page itself on a clock of our own: ride, open the map, tap a moving tram and board it. */
+    async start(next:BoardShot){
+      board=next;filmed=0
+      app.loading=false
+      Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
+      stage.resize()
+      stage.display.setPixelRatio(1)
+      await app.start({key:next.key,mode:'walk',index:next.index,time:next.hour*3600})
+      await playing()
+      app.interrupted=false
+      window.requestAnimationFrame=f=>due.push(f)
+      now=(app.last??performance.now())+16
+      for(let i=0;i<60;i++){tick(1/30);if(i%6===5)await rest()}
+      return [stage.display.domElement.width]
+    },
+    async frame(){
+      if(!board)throw Error('No shot')
+      const beat=filmed++/28
+      for(const [when,what] of board.cues)if(Math.round(when*28)===filmed-1)await cue(what)
+      await load()
+      finger(beat)
+      tick(1/60)
+      // The page's own transitions run on the clock of the wall.
+      for(const a of document.getAnimations())a.finish()
+    },
+  }})
   Object.assign(window,{gag:{
     async start(next:GagShot){
       shot=next;phase=0;left=0
@@ -162,14 +278,7 @@ type WaitShot={
         const key=next.key??'',{run}=app.game.table.next(key,next.index,next.hour*3600)[0]
         await app.start({key,mode:'ride',index:next.index,time:run.arrive[next.index]-6})
       }
-      // The Metro starts to play once under its cover before the station is ready.
-      let steady=0
-      for(let i=0;i<1200&&steady<10;i++){
-        steady=app.playing&&!app.loading?steady+1:0
-        if(steady)app.interrupted=true
-        await new Promise(resolve=>setTimeout(resolve,50))
-      }
-      if(steady<10)throw Error('The ride did not start')
+      await playing()
       app.interrupted=true
       window.requestAnimationFrame=()=>0
       now=(app.last??performance.now())+16

@@ -1,4 +1,4 @@
-"""Virroitin: 48 bars of tram funk in E, lifted to F sharp for the landing.
+"""Virroitin: 48 written bars of tram funk in E, lifted to F sharp for the landing. Eight of them play twice.
 
 The hook is the game's opening call, A-D-E-B-A, pushed across the beat. One bar is 112 picture frames.
 Steps are sixteenths, 0 to 15. Melodic tokens read step:pitch[+pitch]:length:touch[:f], where f is a brass fall,
@@ -14,7 +14,9 @@ from band import RATE, np, studio
 BEAT = RATE*28//60
 STEP = BEAT//4
 BAR = BEAT*4
-BARS = 48
+WRITTEN = 48
+REPEATS = ((11, 14), (39, 42))  # These bars play twice: the tour and the finale.
+BARS = WRITTEN+sum(last-first+1 for first, last in REPEATS)
 LENGTH = BAR*BARS
 STEMS = ('drums', 'bass', 'harmony', 'lead', 'effects')
 CUES = Path(__file__).with_name('cues.tsv')
@@ -32,6 +34,25 @@ def place(bar, step=0., swing=SWING):
     return round((bar-1)*BAR + (pair*2+within+lag)*STEP)
 
 
+def played(at):
+    """Where a written sample position sounds: once, or twice inside a repeat."""
+    bar, shift = at//BAR+1, 0
+    for first, last in REPEATS:
+        again = (last-first+1)*BAR
+        if first <= bar <= last:
+            return [at+shift, at+shift+again]
+        shift += again if bar > last else 0
+    return [at+shift]
+
+
+def written(bar):
+    """The written bar that sounds in a bar of the film."""
+    for first, last in REPEATS:
+        if bar > last:
+            bar -= last-first+1
+    return bar
+
+
 class Stem:
     def __init__(self, name):
         self.rng = np.random.default_rng(zlib.crc32(name.encode()))
@@ -40,17 +61,19 @@ class Stem:
 
     def add(self, at, y, gain=1., pan=0., wet=0., loose=0.):
         """loose is timing spread in milliseconds."""
-        at = max(0, at+round(np.clip(self.rng.normal(0, loose), -2*loose, 2*loose)*RATE/1000))
-        y = y[:LENGTH-at]
+        lean = round(np.clip(self.rng.normal(0, loose), -2*loose, 2*loose)*RATE/1000)
         if y.ndim == 1:
             y = y[:, None]
         y = y*gain*np.sqrt([1-pan, 1+pan])
         # No player may start or stop on a step in the waveform.
         y[:16] *= np.linspace(0, 1, 16)[:, None]
         y[-96:] *= np.linspace(1, 0, 96)[:, None]
-        self.dry[at:at+len(y)] += y
-        if wet:
-            self.send[at:at+len(y)] += y*wet
+        for start in played(at):
+            start = max(0, start+lean)
+            part = y[:LENGTH-start]
+            self.dry[start:start+len(part)] += part
+            if wet:
+                self.send[start:start+len(part)] += part*wet
 
 
 def tokens(line, bar):
@@ -106,8 +129,8 @@ TOMS = {10: '13:D3:1:62 14:B2:1:72 15:G2:1:80', 16: '11:E3:1:75 12:D3:1:80 13:B2
 
 
 def kicks():
-    return [(place(bar, step), int(v)/9) for bar, rows in RIG.items()
-            for step, v in enumerate(rows.get('k', '')) if v != '.']
+    return [(at, int(v)/9) for bar, rows in RIG.items()
+            for step, v in enumerate(rows.get('k', '')) if v != '.' for at in played(place(bar, step))]
 
 
 def drums():
@@ -349,7 +372,7 @@ def cues():
         rows = list(csv.DictReader(f, delimiter='\t'))
     for row in rows:
         at = ((int(row['bar'])-1)*4 + float(row['beat'])-1)*BEAT
-        yield dict(row, at=round(at), seconds=float(row['beats'])*BEAT/RATE, frame=at/800)
+        yield dict(row, at=round(at), seconds=float(row['beats'])*BEAT/RATE, frame=played(round(at))[0]/800)
 
 
 def effects():

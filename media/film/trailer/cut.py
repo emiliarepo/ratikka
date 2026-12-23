@@ -19,7 +19,7 @@ from shoot import TAGS  # noqa: E402
 
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
-TOTAL = 48*BAR
+TOTAL = 56*BAR
 ADDRESS = 'ratikka.emiliarepo.dev'
 # The seasons overlap by a beat, and the change crosses the street in half of one.
 WIPES = ('spring', 'summer', 'autumn', 'winter')
@@ -29,35 +29,35 @@ def bar(number, beat=1):
     return round(((number-1)*4+beat-1)*BEAT)
 
 
-# (first frame, frames, kind, text, smaller text). Words appear only for a joke or a feature.
+# (first frame, frames, kind, text, smaller text). Few, plain, and only where they tell the viewer something.
 TITLES = [
+    (bar(5, 2), 6*BEAT, 'line', 'A tram game set in Helsinki', ''),
     (bar(7)-BEAT//2, BEAT//2, 'black', '', ''),
-    (bar(8, 3), 2*BEAT, 'line', 'Spårakoff', 'pub tram'),
-    (bar(10), 2*BEAT, 'place', 'Helsingin päärautatieasema', ''),
-    # Long enough to read, so it runs a beat into the balloons.
-    (bar(11, 3), 5*BEAT, 'line', 'You are the reason on the delay notice.', ''),
-    (bar(13, 3), 2*BEAT, 'top', 'Drive', ''),
-    (bar(16), 4*BEAT, 'photo', 'Photo mode', ''),
-    (bar(17, 2), 6*BEAT, 'line', 'Helsinki', 'built from open map data'),
-    (bar(26, 4), BEAT, 'place', 'Niittykumpu', ''),
-    (bar(27), BEAT, 'place', 'Aalto-yliopisto', ''),
-    (bar(27, 2), 2*BEAT, 'place', 'Koivusaari', ''),
-    (bar(27, 4), 5*BEAT, 'line', 'Matkalippu?', 'ticket?'),
-    (bar(30, 3), 2*BEAT, 'place', 'Kamppi', ''),
-    (bar(34), 2*BEAT, 'place', 'Kalasatama', ''),
-    (bar(34, 3), 2*BEAT, 'place', 'Siilitie', ''),
-    (bar(35), 2*BEAT, 'place', 'Lentoasema', ''),
-    (bar(35, 3), 2*BEAT, 'place', 'Kivistö', ''),
-    (bar(36), 2*BEAT, 'place', 'Pasila', ''),
-    (bar(36, 3), 2*BEAT, 'place', 'Malminkartano', ''),
-    (bar(37), 4*BEAT-6, 'line', 'Banaani', 'rail grinder'),
-    (bar(39), 6*BEAT-6, 'season', 'kevät', 'spring'),
-    (bar(40, 3), 4*BEAT-6, 'season', 'kesä', 'summer'),
-    (bar(41, 3), 4*BEAT-6, 'season', 'syksy', 'autumn'),
-    (bar(42, 3), BEAT, 'season', 'talvi', 'winter'),
-    (bar(46), 4*BEAT-6, 'line', 'Anteeksi! Olin saunassa.', 'sorry, I was in the sauna'),
-    (bar(39)-BEAT//2, BEAT//2, 'black', '', ''),
-    (bar(47), 8*BEAT, 'end', '', ''),
+    (bar(10), 2*BEAT, 'place', 'Helsinki Central', ''),
+    (bar(11), 2*BEAT, 'line', 'Ride', ''),
+    (bar(12, 3), 2*BEAT, 'place', 'Kauniainen', ''),
+    (bar(13), 2*BEAT, 'place', 'Tuomarila', ''),
+    (bar(13, 3), 6*BEAT-6, 'line', 'Walk', ''),
+    (bar(15), 6*BEAT, 'side', 'Tap a tram on the map to board it', ''),
+    (bar(17), 2*BEAT, 'top', 'Drive', ''),
+    (bar(20), 4*BEAT, 'photo', 'Photo mode', ''),
+    (bar(21, 2), 6*BEAT, 'line', 'Helsinki, Espoo and Vantaa', 'built from open map data'),
+    (bar(30, 4), 2*BEAT, 'line', 'Matkalippu?', 'Ticket?'),
+    (bar(31, 2), 3*BEAT, 'line', 'No ticket', ''),
+    (bar(34, 3), 2*BEAT, 'place', 'Kamppi', ''),
+    (bar(37), 2*BEAT, 'place', 'Kalasatama', ''),
+    (bar(37, 3), 2*BEAT, 'place', 'Siilitie', ''),
+    (bar(38), 2*BEAT, 'place', 'Koivusaari', ''),
+    (bar(38, 3), 2*BEAT, 'place', 'Aviapolis', ''),
+    (bar(39), 2*BEAT, 'place', 'Lentoasema', ''),
+    (bar(39, 3), 2*BEAT, 'place', 'Kivistö', ''),
+    (bar(40), 2*BEAT, 'place', 'Pasila', ''),
+    (bar(40, 3), 2*BEAT, 'place', 'Itä-Pasila', ''),
+    (bar(43)-BEAT//2, BEAT//2, 'black', '', ''),
+    (bar(43), 8*BEAT, 'line', 'Four seasons', ''),
+    (bar(48, 3), 4*BEAT-6, 'line', 'Lucia procession', 'Senate Square'),
+    (bar(50), 3*BEAT, 'line', 'Matkalippu?', ''),
+    (bar(55), 8*BEAT, 'end', '', ''),
 ]
 PAGE = '''<!doctype html><style>
 @font-face{font-family:Manrope;src:url(identity/fonts/Manrope.ttf);font-weight:100 900}
@@ -69,7 +69,7 @@ body>div{position:absolute;inset:0;opacity:0}
 .words u{display:block;height:4px;border-radius:2px;background:#ffcd4c;margin-top:11px;width:62px;transform-origin:left}
 .shade{position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,#011218aa)}
 .top .words{bottom:auto;top:40px}.top .shade{inset:0 0 auto 0;background:linear-gradient(#011218aa,transparent)}
-.season .words b{font-size:74px;letter-spacing:-2.6px}
+.side .words{left:auto;right:22px;bottom:auto;top:20px}.side .shade{display:none}.side .words b{font-size:28px;letter-spacing:-.8px;background:#102e32;padding:12px 16px;border-radius:10px;text-shadow:none}.side u{display:none!important}
 .place .words b{font-size:33px;font-weight:700;letter-spacing:-.6px}.place .shade{height:26%}.place u{display:none}
 .black{background:#000}
 .photo span{position:absolute;width:44px;height:44px;border:solid #fcf9eb;border-width:3px 0 0 3px}
@@ -77,6 +77,7 @@ body>div{position:absolute;inset:0;opacity:0}
 .end{background:linear-gradient(#01121866 78%,#011218dd 92%);text-align:center}
 .end img{position:absolute;left:50%;top:168px;width:500px;margin-left:-250px}
 .end h1{position:absolute;inset:322px 0 auto;margin:0;font-size:25px;font-weight:700}
+.end h2{position:absolute;inset:362px 0 auto;margin:0;font-size:19px;font-weight:600}
 .end p{position:absolute;inset:auto 0 24px;margin:0;font-size:14px;line-height:1.5;font-weight:580;text-shadow:0 0 5px #011218}
 </style>'''
 DRAW = '''async titles=>{
@@ -86,6 +87,7 @@ DRAW = '''async titles=>{
     if(kind==='end'){
       add('img',at).src='identity/ratikka.svg'
       add('h1',at,ADDRESS)
+      add('h2',at,'Play in the browser')
       const p=add('p',at,'Map data © OpenStreetMap contributors · HSL · City of Helsinki · National Land Survey of Finland')
       add('br',p);p.append('openstreetmap.org/copyright · '+ADDRESS+'/data')
     }else if(kind!=='black'){
@@ -125,12 +127,36 @@ def timeline():
     """Each clip with its first frame in the film."""
     rows, at = [('pantograph', 0, 16*BEAT)], 16*BEAT
     for shot in board.SHOTS.values():
+        if shot['part'] == 'panels':
+            continue
         if shot['name'] in WIPES[1:]:
             at -= BEAT
         rows.append((shot['name'], at, shot['frames']))
         at += shot['frames']
     assert at == TOTAL, (at, TOTAL)
     return rows
+
+
+def split(folder, width, shot):
+    """One picture that becomes four: a new corner on each beat, and the first shrinks into its own for the last."""
+    out, half, high = folder/'shots'/(shot['name']+'.mp4'), width//2, width*9//32
+    names, starts = zip(*shot['panels'])
+    chain, last = [f'[0:v]split[whole][small]', '[whole]null[b0]'], 'b0'
+    corners = [(half, 0), (0, high), (half, high)]
+    chain.append(f'[small]scale={half}:{high}[p0]')
+    for i, start in enumerate(starts[1:], 1):
+        chain.append(f'[{i}:v]scale={half}:{high},setpts=PTS+{start*BEAT/FPS}/TB[p{i}]')
+    for i, (x, y) in [*enumerate(corners, 1), (0, (0, 0))]:
+        after = (starts[i] if i else starts[-1])*BEAT
+        chain.append(f"[{last}][p{i}]overlay={x}:{y}:eof_action=repeat:enable='gte(n,{after})'[q{i}]")
+        last = f'q{i}'
+    line = max(2, width//320)
+    bars = f"enable='gte(n,{starts[-1]*BEAT})'"
+    chain.append(f'[{last}]drawbox=x=iw/2-{line//2}:y=0:w={line}:h=ih:color=0x011218:t=fill:{bars},'
+                 f'drawbox=x=0:y=ih/2-{line//2}:w=iw:h={line}:color=0x011218:t=fill:{bars},format=yuv420p[v]')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', *[x for n in names for x in ('-i', folder/'shots'/(n+'.mp4'))], '-filter_complex', ';'.join(chain),
+                    '-map', '[v]', '-frames:v', str(shot['frames']), '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', *TAGS,
+                    '-g', '30', '-bf', '0', '-r', str(FPS), out], check=True)
 
 
 def titles(web, width, rows, path):
@@ -189,9 +215,13 @@ def main():
     folder = OUT/str(args.width)
     rows = timeline()
     clips = {name: folder/'shots'/(name+'.mp4') for name, *_ in rows}
-    missing = [n for n, p in clips.items() if not p.exists()]
+    joined = [s for s in board.SHOTS.values() if s['kind'] == 'split']
+    needed = clips.keys()-{s['name'] for s in joined} | {n for s in joined for n, _ in s['panels']}
+    missing = sorted(n for n in needed if not (folder/'shots'/(n+'.mp4')).exists())
     if missing:
         parser.error('Film these first: '+' '.join(missing))
+    for shot in joined:
+        split(folder, args.width, shot)
     # One clip carries all four seasons.
     fades, last, at = [], '0:v', 0
     for i, (a, b) in enumerate(zip(WIPES, WIPES[1:]), 1):
@@ -222,7 +252,7 @@ def main():
                     '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', *TAGS, '-c:a', 'aac', '-b:a', '256k',
                     '-movflags', '+faststart', out], check=True)
     sheet = out.with_name(out.stem+'-sheet.jpg')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-vf', f"select='not(mod(n,{FPS}))',scale=320:-2,tile=6x15:padding=3",
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-vf', f"select='not(mod(n,{FPS}))',scale=320:-2,tile=6x18:padding=3",
                     '-frames:v', '1', '-fps_mode', 'vfr', '-q:v', '3', sheet], check=True)
     count, (most, frame) = flashes(out)
     assert count == TOTAL, (count, TOTAL)

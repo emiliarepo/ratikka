@@ -27,9 +27,19 @@ def station(name, beats, stop, eye, look, hour=12, fov=66, **kw):
                 cam={'in': 'metro', 'eye': eye, 'look': look})
 
 
-def platform(name, beats, s, speed, eye, look, hour=12.5, fov=66, cam={}, **kw):
-    """Let a P train run in while the camera moves over the tracks. Keys are metres past its first place, right and up."""
-    return shot(name, beats, 'P-0', s, speed, hour, fov, cam={'in': 'track', 'eye': eye, 'look': look, **cam}, **kw)
+def platform(name, beats, s, speed, eye, look, hour=12.5, fov=66, cam={}, line='P-0', **kw):
+    """Let a train run in while the camera moves over the tracks. Keys are metres past its first place, right and up."""
+    return shot(name, beats, line, s, speed, hour, fov, cam={'in': 'track', 'eye': eye, 'look': look, **cam}, **kw)
+
+
+def beside(name, beats, key, s, eye, look, hour, fov=60, cam={}, **kw):
+    """Stand by any line while the timetable runs. Keys are metres along it, right and up."""
+    return shot(name, beats, '15-0', 11600, 12, hour, fov, path=[key, s], cam={'in': 'path', 'eye': eye, 'look': look, **cam}, **kw)
+
+
+def person(name, beats, aid, key, s, eye, look, hour=14.5, fov=40, **kw):
+    """Walk beside somebody on the pavement. Keys are metres ahead, right and up from them."""
+    return shot(name, beats, key, s, 0, hour, fov, scene='person', aid=aid, cam={'in': 'person', 'eye': eye, 'look': look}, **kw)
 
 
 def rings(start, radii, q=.5):
@@ -72,7 +82,7 @@ OPENING = [
                   roll=[[0, 0], [1.6, 8], [3.2, -7], [4.6, 4], [6.4, 0]], fov=[[0, 64], [3.2, 64], [5.4, 58], [6, 58], [8, 42]])),
 ]
 
-# Bars 7-16. Two beats is a glance, four a look.
+# Bars 7-20. Two beats is a glance, four a look.
 TOUR = [
     shot('drop', 4, '12-0', 4274, 13, 13, 42, warm=1,
          cam=dict(eye=[[0, 74, 36, -9], [2.2, 44, 13, 2.5], [4, 17, 4.2, 1.5]], look=[[0, 0, 0, 3], [2.2, 8, 0, 2.5], [4, 6, 0, 2.2]],
@@ -85,17 +95,20 @@ TOUR = [
          cam={'in': 'track', 'eye': [[0, 20, 6.5, 1.1]], 'look': [[0, 4, 0, 2.2], [1.1, 20, 0, 2.2], [2, 40, -1, 2.4]]}),
     shot('metro', 2, '15-0', 11600, 12, 9.2, 46, meet=dict(direction=0, s=25800, lead=1),
          cam={'in': 'metro', 'eye': [[0, -50, -17, 20], [2, -34, -12, 11]], 'look': [[0, 20, 0, 2]], 'whip': {'in': [-60, 0]}}),
-    platform('helsinki', 2, 50280, 15, [[0, 76, 5.5, 5], [2, 58, 5.6, 3.2]], [[0, 8, -1, 2.5], [2, 26, 0, 2.2]], warm=5, cam=dict(whip={'out': [-80, 0]})),
+    # Travellers step aboard through the open doors at noon.
+    beside('central', 2, 'P-0', 42, [[0, 52, 3.4, 2.5], [2, 40, 3.2, 2.4]], [[0, 10, 1.6, 2.2], [2, 0, 1.4, 2.2]], 12.45, warm=6),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
     shot('seat', 2, '12-0', 4385, 12, 20.2, 62, view='saloon', seat=24, angle=[-2.45, .02], pan=[.35, -.02]),
-    # The next number 4 rings, brakes and stops short of the player.
-    wait('delay', 4, '4-0', 2150, [[0, 4.5, 1.6, 1.7], [2.4, 3.4, 2.6, 1.7], [4, -1, 7, 1.6]], [[0, -20, 0, 1.5], [2.4, -5, 0, 1.5], [4, -1.2, 0, 1.5]],
-         [[0, 4.5], [2.6, 2]], 15, 46, season='summer', weather='clouds'),
-    shot('balloon', 2, '15-0', 11600, 12, 14, 62, warm=5,
-         cam=dict(**WORLD, eye=[[0, -565.5, 10.3, -507.5], [2, -558, 9.8, -507]], look=[[0, -552, 11.8, -498]])),
-    # Four in the afternoon is the busiest hour of the day on Ring I.
-    shot('ring', 2, '15-0', 11600, 12, 16, 34, warm=8,
-         cam=dict(**WORLD, eye=[[0, -4200, 24.5, -7219], [2, -4090, 21.5, -7218]], look=[[0, -4120, 18, -7219], [2, -4000, 17.2, -7219]], roll=[[0, 7], [2, -4]])),
+    # A Pendolino does not stop here.
+    beside('pendolino', 4, 'N43-0b', 19354, [[0, 6, 8.6, 2.5], [4, 2, 8.4, 2.3]], [[0, -50, 0, 2.2], [1.4, -16, 0, 2.2], [4, 34, 0, 2.2]], 12.54, 62, passes=2.6),
+    platform('kauniainen', 2, 15655, 17, [[0, 52, 3.3, 2.9], [2, 45, 3, 2.6]], [[0, 8, 0, 2.8], [2, 22, 0, 2.6]], line='U-0'),
+    platform('tuomarila', 2, 18519, 17, [[0, 53, -4, 3], [2, 46, -3.6, 2.7]], [[0, 8, 0, 2.8], [2, 22, 0, 2.6]], line='U-0'),
+    person('faces', 2, '', '12-0', 260, [[0, 2.6, -.9, 1.62], [2, 1.7, -.8, 1.6]], [[0, 0, 0, 1.5]], fov=34),
+    person('pram', 2, 'pram', '12-0', 200, [[0, 4.6, 1.5, 1.6], [2, 3.7, 2, 1.55]], [[0, .4, 0, .95]]),
+    person('chair', 2, 'chair', '4-0', 1500, [[0, 3, -1.1, 1.3], [2, 2.4, -1.5, 1.25]], [[0, 0, 0, 1]]),
+    # The page itself: a stop, the map, a tram on its way, and a seat in it.
+    dict(name='board', kind='board', key='4-0', index=8, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
+         cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
     shot('pylon', 2, '12-0', 4050, 12, 17, 58,
          cam=dict(eye=[[0, 110, 30, 6], [1, 60, 24, 40], [2, 20, 18, 90]], look=[[0, 40, 0, 20], [2, 0, 0, 6]], roll=[[0, 0], [2, 18]])),
@@ -105,12 +118,15 @@ TOUR = [
     orbit('dome', 1, 333, 12, -6, 120, 42, 95, 120),
     shot('rock', 2, '3-1', 2400, 8, 18.2, 52,
          cam=dict(**WORLD, eye=[[0, 3562, 3.6, -121], [2, 3568, 3.2, -127]], look=[[0, 3580, 4, -138]])),
+    # Four in the afternoon is the busiest hour of the day on Ring I.
+    shot('ring', 2, '15-0', 11600, 12, 16, 34, warm=8,
+         cam=dict(**WORLD, eye=[[0, -4200, 24.5, -7219], [2, -4090, 21.5, -7218]], look=[[0, -4120, 18, -7219], [2, -4000, 17.2, -7219]], roll=[[0, 7], [2, -4]])),
     # The city stops for the picture. Only the camera goes on.
     shot('photo', 4, '12-0', 4180, 13, 19.8, 46, sky=CLOUDS, pace=[[0, 1], [.9, 1], [1, 0], [3.2, 0], [4, 1]],
          cam=dict(eye=[[0, 26, 5.5, 2], [1, 24, 6, 2], [2, 16, 14, 4], [3, 0, 17, 7], [4, -22, 13, 11]], look=[[0, 6, 0, 2], [4, -10, 0, 2]], whip={'out': [70, 0]})),
 ]
 
-# Bars 17-22. One ring or one trade a beat, two a beat in the last two bars.
+# Bars 21-26. One ring or one trade a beat, two a beat in the last two bars.
 BUILD = [
     shot('build', 24, '2-0', 790, 9, 14, 50, effect='build', warm=1,
          effectArgs=dict(centre=[300, 100], wide=70, landmarksFall=260,
@@ -123,7 +139,7 @@ BUILD = [
                   roll=[[0, -8], [6, 0], [17, 5], [21, 0]])),
 ]
 
-# Bars 23-30. One take from the square to the platform and through the door.
+# Bars 27-34. One take from the square to the platform and through the door.
 SQUARE = [[0, -300, 48, -150], [1.4, -308.5, 17, -114], [2.25, -317.2, 5.6, -93], [3, -317.45, 4.5, -84.5], [3.75, -317.45, 1.1, -76.4],
           # Round the pier and down the middle of the green escalator.
           [4.05, -317, .7, -74.7], [4.35, -315.3, .8, -74.4], [4.65, -313.1, 1, -73.7], [4.85, -311.9, 1.15, -71.6], [5.02, -310.9, 1, -70.85],
@@ -140,10 +156,8 @@ SQUARE = [[0, -300, 48, -150], [1.4, -308.5, 17, -114], [2.25, -317.2, 5.6, -93]
 DIVE = [
     shot('dive', 15, '15-0', 11600, 12, 12, 70, warm=1, hide=['water'], meet=dict(direction=0, station='Rautatientori', lead=5.6),
          cam=dict(**WORLD, eye=SQUARE, follow=.6)),
-    station('niittykumpu', 1, 'Niittykumpu', [[0, 26, -12, 4.4], [1, 12, -8, 4.2]], [[0, -20, -3, 6.5], [1, -30, -9, 6]], hide=['water']),
-    station('aalto', 1, 'Aalto-yliopisto', [[0, -44, -9, 4.4], [1, -28, -9, 4.4]], [[0, -10, -9, 8.5], [1, 10, -9, 7]], hide=['water']),
-    station('koivusaari', 2, 'Koivusaari', [[0, -40, -14.5, 5], [2, -12, -14, 4.8]], [[0, 4, -8, 6.4], [2, 30, 0, 6.8]], hide=['water']),
-    gag('curling', 'metro', 6, [['asking', 1], ['stunt', 8], ['after', 2, 2.1]], hour=12.5, season='autumn', weather='clear', seed=2),
+    # The question, the empty pockets and the verdict come before the stone.
+    gag('curling', 'metro', 6, [['asking', 2], ['searching', 2], ['holding', 1], ['stunt', 8], ['after', 2, 2.1]], hour=12.5, season='autumn', weather='clear', seed=2),
     station('kamppi', 2, 'Kamppi', [[0, -58, -5, 4], [2, -41, -8.5, 4.2]], [[0, -30, -9, 5], [2, -28, -12, 6.5]], hide=['water']),
 ]
 
@@ -151,8 +165,8 @@ SNOW = dict(season='winter', weather='snow')
 EVEN = dict(season='summer', weather='overcast')
 RAIN = dict(season='autumn', weather='rain')
 NIGHT = [
-    shot('alex', 8, '4-0', 1640, 7, 23, 58, sky=RAIN, effect='lamps', effectArgs={'from': [205, 104], 'to': [-205, 116]},
-         cam=dict(**WORLD, eye=[[0, 212, 7, 105], [8, 40, 4.6, 108]], look=[[0, 90, 8, 106], [8, -80, 8, 111]])),
+    shot('alex', 4, '4-0', 1640, 7, 23, 58, sky=RAIN, effect='lamps', effectArgs={'from': [205, 104], 'to': [-205, 116]},
+         cam=dict(**WORLD, eye=[[0, 190, 6.6, 105], [4, 90, 5, 107]], look=[[0, 70, 8, 106], [4, -30, 8, 110]])),
     shot('mannerheim', 2, '4-0', 2150, 9, 23.1, 56, sky=RAIN, effect='lamps', effectArgs={'from': [-215, 118], 'to': [-560, -190], 'width': 30, 'gap': 6, 'rate': 2, 'first': -.5},
          cam=dict(eye=[[0, 46, 7, 9], [2, 34, 5.6, 5.5]], look=[[0, 0, 0, 2]])),
     shot('wetcab', 2, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
@@ -160,38 +174,55 @@ NIGHT = [
     # From the road beside the bridge, then under the warm roof.
     station('kalasatama', 2, 'Kalasatama', [[0, -62, 27, 3.4], [2, -26, 24, 3.1]], [[0, -10, 2, 4], [2, 16, 0, 4]], 19.7, 58, sky=RAIN),
     station('siilitie', 2, 'Siilitie', [[0, -36, -3.7, 4.2], [2, -8, -3.7, 4.2]], [[0, 0, -5, 4.4], [2, 28, -5, 3.8]], 22.3, sky=RAIN),
-    # Four stations of the airport line. Under an even sky no sun falls through their roofs.
+    station('koivusaari', 2, 'Koivusaari', [[0, -40, -14.5, 5], [2, -12, -14, 4.8]], [[0, 4, -8, 6.4], [2, 30, 0, 6.8]], hide=['water']),
+    platform('aviapolis', 2, 24835, 18, [[0, 50, 6.6, 3], [2, 44, 6, 2.7]], [[0, 8, 0, 3.6], [2, 22, 0, 3]], sky=EVEN),
+    # Three stations of the airport line. Under an even sky no sun falls through their roofs.
     platform('lentoasema', 2, 26280, 19, [[0, 37, 8.6, 2], [2, 64, 8, 2.3]], [[0, -6, 0, 3.2], [2, 34, 0, 3]], sky=EVEN),
     platform('kivisto', 2, 17905, 18, [[0, 62, 9, 4.4], [2, 54, 6.5, 3]], [[0, 10, 0, 3], [2, 30, 1, 3]], sky=EVEN),
     # Between two trains, then out from under the roof.
     platform('pasila', 2, 47336, 18, [[0, 8, 4.2, 2.7], [2, 33, 4.2, 2.7]], [[0, 60, 6, 2.6], [2, 90, 7, 3.2]], sky=EVEN),
-    platform('malminkartano', 2, 10436, 14, [[0, 62, 9, 3.6], [2, 52, 5, 2.6]], [[0, 10, 0, 3], [2, 22, 0, 2.8]], sky=EVEN),
-    # Banaani sets off on Monday at 23:43 and grinds the rails.
-    shot('banaani', 4, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
-         cam={'in': 'work', 'eye': [[0, 12, 3.6, 1.5], [2, 5.5, 2.9, .7], [4, 1.6, 2.5, .4]], 'look': [[0, 3, 0, 1.4], [2, .2, .5, .6], [4, -.1, .6, .25]], 'fov': [[0, 44], [2, 40], [4, 25]]}),
-    shot('rave', 4, '15-0', 11600, 12, 20.4, 52, warm=5,
-         cam=dict(**WORLD, eye=[[0, -307, 13, -1311], [4, -304, 12.1, -1316.2]], look=[[0, -304.5, 10, -1321], [4, -304, 10.6, -1323]], whip={'in': [60, 0]})),
+    shot('ipasila', 2, '9-0', 7560, 8, 13, 56, sky=CLOUDS, cam=dict(eye=[[0, 29, 6, 2.6], [2, 18, 5, 2.1]], look=[[0, 0, 0, 3]])),
+    # Four things at once: the first fills the picture until the last has arrived.
+    dict(name='split', kind='split', frames=8*BEAT, panels=[['banaani', 0], ['rave', 1], ['balloon', 2], ['parked', 3]]),
 ]
 
-AVENUE = shot('avenue', 16, '4-0', 6880, 9, 12.2, 46,
-              cam=dict(eye=[[0, 40, 2.6, 2.4], [6, 28, 3.4, 3.4], [10, 21, 2.4, 3], [16, 18.6, 2.6, 3.4]], look=[[0, 4, 0, 2.4]]))
+AVENUE = shot('avenue', 18, '4-0', 6880, 9, 12.2, 46,
+              cam=dict(eye=[[0, 40, 2.6, 2.4], [6, 28, 3.4, 3.4], [10, 21, 2.4, 3], [18, 18.6, 2.6, 3.4]], look=[[0, 4, 0, 2.4]]))
 SEASONS = [
     part_of(AVENUE, 0, 6.5, 'spring', sky=dict(season='spring', weather='clear')),
     part_of(AVENUE, 5.5, 5, 'summer', sky=SUN),
     part_of(AVENUE, 9.5, 5, 'autumn', sky=dict(season='autumn', weather='clear')),
-    part_of(AVENUE, 13.5, 1.5, 'winter', sky=dict(season='winter', weather='clear')),
-    gag('launch', 'tram', 14, [['windup', 1], ['stunt', 4], ['after', 4, 2.1]], key='10-0', hour=13, season='winter', weather='overcast'),
-    shot('plough', 4, '4-0', 4000, 0, 11.5, 48, sky=SNOW, scene='plough',
-         cam={'in': 'plough', 'eye': [[0, 11, 5.5, 1.5], [4, 5.5, 5, 2.4]], 'look': [[0, 0, .4, .9]]}),
-    # The tram is 23 m short, which leaves the driver a good view of the sauna robe.
-    shot('parked', 4, '12-0', 23, 0, 11.6, 50, sky=SNOW, scene='parked', warm=0, pace=[[0, 2]],
-         cam={'in': 'track', 'eye': [[0, 37, -1, 1.9], [4, 33.5, -1.6, 1.6]], 'look': [[0, 25.5, 4, 1.2], [4, 24.5, 2, 1]]}),
+    part_of(AVENUE, 13.5, 4.5, 'winter', sky=dict(season='winter', weather='clear')),
+    shot('brass', 4, '15-0', 11600, 12, 14, 50, sky=CLOUDS, warm=8,
+         cam=dict(**WORLD, eye=[[0, 52, 4, 116], [4, 54, 3.4, 114.5]], look=[[0, 67, 3, 111]])),
+    shot('lucia', 4, '15-0', 11600, 12, 17.5, 44, sky=dict(season='winter', weather='clouds'), warm=8,
+         cam=dict(**WORLD, eye=[[0, 322, 8.6, 70], [4, 325, 8.1, 68]], look=[[0, 332, 7.7, 62]])),
+    shot('rink', 2, '15-0', 11600, 12, 17, 50, sky=dict(season='winter', weather='clouds'), warm=8,
+         cam=dict(**WORLD, eye=[[0, -74, 5, -38], [2, -71, 4.4, -40]], look=[[0, -57, 2.6, -50]])),
+    gag('launch', 'tram', 14, [['asking', 3], ['windup', 1], ['stunt', 4], ['after', 3, 2.1]], key='10-0', hour=13, season='winter', weather='overcast'),
+    shot('plough', 2, '4-0', 4000, 0, 11.5, 48, sky=SNOW, scene='plough',
+         cam={'in': 'plough', 'eye': [[0, 9, 5.4, 1.7], [2, 6, 5, 2.3]], 'look': [[0, 0, .4, .9]]}),
+    shot('snowtram', 3, '4-0', 4300, 9, 8.8, 46, sky=SNOW,
+         cam=dict(eye=[[0, 40, 5, 2.2], [3, 24, 4.2, 2]], look=[[0, 6, 0, 2.6]])),
+    dict(name='title', kind='title', season='winter', weather='clouds', hour=16.2, frames=4*BEAT, fps=FPS, seed=7),
 ]
 END = [
     # The cathedral stays below the address.
     shot('home', 8, '2-0', 1000, 8, 17.2, 46, sky=dict(season='winter', weather='clear'),
          cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 262, 196, 0], [8, 285, 141, 0]])),
 ]
-ORDER = dict(opening=OPENING, tour=TOUR, build=BUILD, dive=DIVE, night=NIGHT, seasons=SEASONS, end=END)
+PANELS = [
+    # Banaani sets off on Monday at 23:43 and grinds the rails.
+    shot('banaani', 8, '15-0', 11600, 12, 23.7222, 44, sky=RAIN, warm=6, scene='work',
+         cam={'in': 'work', 'eye': [[0, 12, 3.6, 1.5], [3, 5.5, 2.9, .7], [8, 2.4, 2.6, .5]], 'look': [[0, 3, 0, 1.4], [3, .2, .5, .6], [8, 0, .6, .3]], 'fov': [[0, 44], [3, 40], [8, 32]]}),
+    shot('rave', 7, '15-0', 11600, 12, 20.4, 52, warm=5,
+         cam=dict(**WORLD, eye=[[0, -307, 13, -1311], [7, -304, 12.1, -1316.2]], look=[[0, -304.5, 10, -1321], [7, -304, 10.6, -1323]])),
+    shot('balloon', 6, '15-0', 11600, 12, 14, 62, warm=5,
+         cam=dict(**WORLD, eye=[[0, -565.5, 10.3, -507.5], [6, -556, 9.7, -507]], look=[[0, -552, 11.8, -498]])),
+    # The tram is 23 m short, which leaves the driver a good view of the sauna robe.
+    shot('parked', 5, '12-0', 23, 0, 11.6, 50, sky=SNOW, scene='parked', warm=0, pace=[[0, 2]],
+         cam={'in': 'track', 'eye': [[0, 37, -1, 1.9], [5, 33.5, -1.6, 1.6]], 'look': [[0, 25.5, 4, 1.2], [5, 24.5, 2, 1]]}),
+]
+ORDER = dict(opening=OPENING, tour=TOUR, build=BUILD, dive=DIVE, night=NIGHT, seasons=SEASONS, end=END, panels=PANELS)
 PARTS = list(ORDER)
 SHOTS = {s['name']: dict(s, part=part) for part, rows in ORDER.items() for s in rows}

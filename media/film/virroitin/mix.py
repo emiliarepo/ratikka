@@ -37,10 +37,11 @@ RIDE = dict(
 
 
 def ramp(points):
-    """Interpolate bar-numbered points over the piece."""
+    """Interpolate points numbered by written bar over the piece."""
     bars, values = zip(*points)
     marks = np.arange(0, LENGTH+480, 480)
-    y = np.interp(marks/BAR+1, np.array(bars)+np.arange(len(bars))*1e-6, values)
+    bar = np.array([score.written(int(m//BAR)+1) for m in marks])+marks % BAR/BAR
+    y = np.interp(bar, np.array(bars)+np.arange(len(bars))*1e-6, values)
     return np.interp(np.arange(LENGTH), marks, y)
 
 
@@ -106,7 +107,7 @@ def perform(name):
     x = x*(LEVEL[name]*10**(ramp(RIDE[name])/20))[:, None]
     # A breath before each drop, and silence by the last frame.
     for bar in (7, 39):
-        stop = place(bar)
+        stop = score.played(place(bar))[0]
         cut = stop-BEAT//2
         x[cut-240:cut] *= np.linspace(1, 0, 240)[:, None]
         # Reopen just before the bar so a player who leans ahead keeps the start of the note.

@@ -25,7 +25,8 @@ SCRIPTS = ['media/film/camera.js', 'media/film/trailer/effects.js', 'media/film/
 # A JPEG holds full-range BT.601 colour. The film is BT.709.
 HD = 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709'
 TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
-GRAB = dict(wait='()=>wait.frame()', stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
+PAGES = {'drive', 'board', 'title'}  # Filmed as the page itself, controls and all.
+GRAB = dict(board='()=>board.frame()', title='()=>opening.frame()', wait='()=>wait.frame()', stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
 # Crowds, clouds and encounters repeat when the same shot is filmed again.
 SEEDED = """(()=>{let s=1;window.reseed=n=>{s=n>>>0||1}
   Math.random=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
@@ -60,7 +61,7 @@ def stamp(shot, city, width):
 
 def start(page, shot):
     page.evaluate('n=>reseed(n)', shot['seed'])
-    info = page.evaluate("sh=>({gag:window.gag,drive:window.shift,wait:window.wait}[sh.kind]??take).start(sh)", shot)
+    info = page.evaluate("sh=>({gag:window.gag,drive:window.shift,wait:window.wait,board:window.board,title:window.opening}[sh.kind]??take).start(sh)", shot)
     assert not page.errors, page.errors
     return info
 
@@ -73,8 +74,7 @@ def film(page, shot, folder, step=1, only=None):
     wanted = range(0, n, step) if only is None else only
     for k, i in enumerate(wanted):
         data = page.evaluate(GRAB[shot['kind']], [i, step])
-        # The driver's shot is the page itself, controls and all.
-        image = page.screenshot(type='jpeg', quality=95) if shot['kind'] == 'drive' else b64decode(data)
+        image = page.screenshot(type='jpeg', quality=95) if shot['kind'] in PAGES else b64decode(data)
         assert image and not page.errors, page.errors
         (folder/f'{k:04}.jpg').write_bytes(image)
     return len(wanted)
@@ -109,7 +109,7 @@ def main():
     unknown = set(args.names)-set(board.SHOTS)
     if unknown:
         parser.error('Unknown shot '+', '.join(sorted(unknown)))
-    chosen = [s for s in board.SHOTS.values() if s['kind'] != 'blender' and
+    chosen = [s for s in board.SHOTS.values() if s['kind'] != 'split' and
               (s['name'] in args.names or not args.names and args.part in (None, s['part']))]
     folder = OUT/str(args.width)
     (folder/'shots').mkdir(parents=True, exist_ok=True)
@@ -126,7 +126,7 @@ def main():
         page = None
         for n, (shot, mark, key) in enumerate(todo):
             # A long session holds more of the city than one shot needs.
-            if n % 6 == 0 or {'gag', 'drive', 'wait'} & {shot['kind'], todo[n-1][0]['kind']}:
+            if n % 6 == 0 or {shot['kind'], todo[n-1][0]['kind']} != {'stage'}:
                 if page:
                     page.close()
                 page = pages()
