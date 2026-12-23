@@ -472,6 +472,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
   const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear})
+  /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
+  const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
   // Phones keep the few drops of old.
   const weatherFX=showers(scene,sky,display,optics.cover,mobileBoot)
   const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
@@ -753,7 +755,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     track.update(eye,outdoor)
     if(draw){
       marine.update(outdoor,eye.position)
-      weatherFX(outdoor,{view:'exterior'},0,eye)
+      weatherFX(outdoor,{view:'exterior'},0,eye,vehicles)
       sky.reflect(eye,false,false)
       lastMirror=false
       // Old street actors have no place at the new eye or service time.
@@ -948,7 +950,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
-    weatherFX(ctx,game,quality,camera)
+    weatherFX(ctx,game,quality,camera,vehicles)
     rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
