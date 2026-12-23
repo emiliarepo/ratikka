@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {ClippingGroup,IndirectStorageBufferAttribute,MeshBasicNodeMaterial,MeshPhongNodeMaterial} from 'three/webgpu'
-import {bufferAttribute,color,texture,uniform,uniformGroup} from 'three/tsl'
+import {bufferAttribute,color,texture,uniform,uniformGroup,vec2} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 bePage()
@@ -54,12 +54,18 @@ async function world(short:boolean,record:boolean){
     m.colorNode=color(0xffffff).mul(node)
     return m
   })
-  const paints={eyed,screen:steady(screen),listed,thin,early,late,glimpse,apart,twin:new T.MeshLambertMaterial({color:0x336699}),vivid:new T.MeshLambertMaterial({vertexColors:true}),poster:new T.MeshBasicMaterial({map:map()}),plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
+  // Painted anew in every picture, as the lamps of a street are.
+  const lamps=map(),lamplit=new MeshBasicNodeMaterial()
+  lamplit.colorNode=texture(lamps,vec2(0,0)).rgb
+  // One that has not arrived yet, for which Three shows a stand-in.
+  const coming=new T.DataTexture(new Uint8Array(16).fill(77),2,2),awaited=new MeshBasicNodeMaterial()
+  awaited.colorNode=texture(coming,vec2(0,0)).rgb
+  const paints={awaited,lamplit,eyed,screen:steady(screen),listed,thin,early,late,glimpse,apart,twin:new T.MeshLambertMaterial({color:0x336699}),vivid:new T.MeshLambertMaterial({vertexColors:true}),poster:new T.MeshBasicMaterial({map:map()}),plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
     glass:new T.MeshPhongMaterial({transparent:true,opacity:.5}),both:new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide}),lit:steady(lit,own.level),spun}
   const box=new T.BoxGeometry(2,2,2),shapes:Shape[]=[]
   // The first shapes are those the changes below name.
-  const {eyed:_e,screen:_s,listed:_l,thin:_t,early:_a,late:_z,glimpse:_g,apart:_r,twin:_w,vivid:_v,poster:_p,...first}=paints
-  for(const [i,m] of [...Object.values(first),paints.eyed,paints.screen,paints.listed,paints.thin,paints.early,paints.late,paints.glimpse,paints.apart,paints.twin,paints.poster].entries())for(const j of [0,1,2]){
+  const {awaited:_q,lamplit:_p2,eyed:_e,screen:_s,listed:_l,thin:_t,early:_a,late:_z,glimpse:_g,apart:_r,twin:_w,vivid:_v,poster:_p,...first}=paints
+  for(const [i,m] of [...Object.values(first),paints.eyed,paints.screen,paints.listed,paints.thin,paints.early,paints.late,paints.glimpse,paints.apart,paints.awaited,paints.lamplit,paints.twin,paints.poster].entries())for(const j of [0,1,2]){
     const mesh:Shape=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box,m)
     // Those that are not named first stand behind the others, so that they are drawn later.
     if(i<7)mesh.position.set(i*3-9,1,j*4-6)
@@ -120,7 +126,7 @@ async function world(short:boolean,record:boolean){
   for(let i=0;i<5;i++)crowd.setMatrixAt(i,new T.Matrix4().setPosition(i*2,8,0))
   scene.add(...shapes,striped,crowd,tram.group)
   const inner=new T.RenderTarget(64,64)
-  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,cut,shown,tints,between,second:undefined as T.Camera|undefined,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
+  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
     draw(){
       scene.updateMatrixWorld()
       for(const camera of [eye,mirror])camera.updateMatrixWorld()
@@ -148,6 +154,8 @@ type World=Awaited<ReturnType<typeof world>>
 /** All that moves, a little further. */
 function step(w:World){
   w.time+=.05
+  w.lamps.image.data!.fill(Math.round(w.time*20)%256)
+  w.lamps.needsUpdate=true
   for(const [i,o] of w.shapes.entries())if(i%4){
     o.position.y=1+Math.sin(w.time+i)*.4
     o.rotation.y=w.time*i*.1
@@ -186,6 +194,8 @@ const changes:Record<string,(w:World)=>void>={
   'the shine and opacity of materials':w=>{w.paints.shiny.shininess=90;w.paints.glass.opacity=.8},
   'a number of a steady material':w=>{w.own.level.value=.9},
   'another picture on a material':w=>{w.paints.sign.map=w.map()},
+  'a picture that arrives':w=>{w.coming.needsUpdate=true},
+  'a picture that always changes, made anew':w=>{w.lamps.dispose()},
   'a picture painted again':w=>{w.paints.shiny.map!.needsUpdate=true},
   'a picture shifted on its shape':w=>{w.paints.sign.map!.offset.set(.25,.5)},
   'a material without its picture':w=>{w.paints.shiny.map=null;w.paints.shiny.needsUpdate=true},
@@ -357,6 +367,28 @@ for(const record of [false,true])
     if(record)assert.ok(d<=c*1.5,'what moves is not recorded: '+d+' recordings, not '+c)
     assert.deepEqual(both.map(w=>w.display.faults),[[],[]])
   })
+
+test('a texture that changes in every picture leaves the short way open',async()=>{
+  const w=await world(true,false),{_objects}=w.display as unknown as {_objects:{get(object:unknown,material:unknown,...rest:unknown[]):unknown}},{get}=_objects
+  let looked=0
+  _objects.get=(...all)=>{
+    if(all[1]===w.paints.lamplit)looked++
+    return get.apply(_objects,all)
+  }
+  // Three shapes in two views. A draw that goes the long way looks its record up twice.
+  const picture=()=>{
+    step(w)
+    looked=0
+    w.draw()
+    return looked
+  }
+  for(let i=0;i<9;i++)picture()
+  assert.equal(picture(),4,'only the first draw in each view goes the long way')
+  w.lamps.dispose()
+  assert.ok(picture()>=8,'every shape gets the new texture')
+  picture()
+  assert.equal(picture(),4)
+})
 
 test('the short way is only taken with the version of Three it was written for',()=>{
   assert.equal(T.REVISION,KNOWN,'Read RenderObjects.get, NodeMaterialObserver.needsRefresh, Bindings._update and WebGPUBackend.needsRenderUpdate again, and compare them with src/render/gpu/moved.ts')

@@ -6,7 +6,7 @@ export const KNOWN='187'
 
 interface Node {getUpdateType():string;getUpdateBeforeType():string;getUpdateAfterType():string}
 interface Uniforms {isUniformBuffer?:boolean;isNodeUniformsGroup?:boolean;isSampledTexture?:boolean;isSampler?:boolean
-  groupNode?:{updateType:string|null;shared:boolean};textureNode?:{value:Texture};texture?:Texture|null;version?:number
+  groupNode?:{updateType:string|null;shared:boolean};textureNode?:{value:Texture};texture?:Texture|null;version?:number;generation?:number|null
   updateRanges:unknown[];update():boolean;clearUpdateRanges():void}
 interface State {updateNodes:Node[];updateBeforeNodes:Node[];updateAfterNodes:Node[];nodeAttributes:{node?:{attribute?:unknown}|null}[]}
 /** Three's own record of a draw. */
@@ -19,7 +19,7 @@ export interface Steps {
   _renderObjectDirect:Draw;_currentRenderContext:object;_currentRenderBundle:object|null;_currentSourceMaterial:Material|null
   _nodes:{nodeFrame:{renderId:number};needsRefresh(drawn:Drawn):number;getNodeFrameForRender(drawn:Drawn):{updateNode(node:Node):void}}
   _objects:{get(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,context:object,clipping:object|null,pass:string|null):Drawn}
-  _attributes:{disposeVersion:number};_pipelines:{isReady(drawn:Drawn):boolean}
+  _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number};_pipelines:{isReady(drawn:Drawn):boolean}
   backend:{draw(drawn:Drawn,info:object):void;updateBinding(binding:Uniforms):void}
   info:object;getRenderTarget():RenderTarget|null;getOutputRenderTarget():RenderTarget|null
 }
@@ -163,7 +163,16 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
     drawn.ahead=true
     const frame=_nodes.getNodeFrameForRender(drawn)
     for(const node of nodes)frame.updateNode(node)
-    for(const p of pictures)if(p.textureNode&&p.texture!==p.textureNode.value||p.version!==p.texture?.version)return false
+    for(const p of pictures){
+      const {texture}=p
+      if(p.textureNode&&texture!==p.textureNode.value)return false
+      if(p.version===texture?.version)continue
+      // The lamps are painted anew in every picture. Once an earlier draw has sent that to
+      // the same texture on the graphics card, there is nothing left to do for this shape.
+      const sent=texture&&three._textures.get(texture)
+      if(!sent||sent.version!==texture.version||sent.generation!==p.generation)return false
+      p.version=texture.version
+    }
     let moved=false
     for(const list of uniforms){
       if(!list.update())continue
