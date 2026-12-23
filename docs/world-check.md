@@ -10,7 +10,7 @@ python -m qa.world STAGE/city --against .local/live.json --strict          # aga
 python -m qa.world.sheet STAGE/city .local/new.json .local/sheet.png --kind 'closed by wall' --count 8
 ```
 
-Pass `--map` when the source cache is elsewhere. The survey is read from the same cache. Without the map only doors and the room of vehicles are measured, and without the survey the heights are left out.
+Pass `--map` when the source cache is elsewhere: the `features.jsonl` inside its `extent/osm`, because the survey and its manifest are read from beside it. Without the map only doors and the room of vehicles are measured, and without the survey the heights are left out.
 
 ## What it measures
 
@@ -48,5 +48,6 @@ Thirty random findings of each group were drawn and looked at in December 2026, 
 - Stations and tunnels below ground, and the open Metro beyond Itäkeskus, where the client clears the way itself.
 - Overlapping faces, gaps between faces and anything that only the renderer draws. Use the [picture checks](../.agents/skills/visual-check/SKILL.md).
 - Underpasses are measured for ground that fills them, but nobody walks through them.
+- Where the survey itself holds part of a bridge as ground, as at Ilmala, the bank under the bridge counts as the right height.
 - A path whose whole length lies under another level is not walked.
 - The map can be wrong or older than the survey. A path drawn through a real wall is reported.

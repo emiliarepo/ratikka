@@ -109,6 +109,8 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
   // A way under a deck may really lie on it. That is so when the ground behind the step has the height of the deck.
   const belongs=(p:Point,q:Stop,s:number)=>{
     if(q.why!=='step'&&q.why!=='barrier')return false
+    // The floor of a station over uneven ground. People walk on the floor, and the ground below it is no path.
+    if([p,q.at].every(([x,,z])=>[1.5,3].some(up=>{const f=world.ground.surface(x,z,p[1]+up);return f.kind==='platform'&&!f.blocked&&f.y>p[1]+.5})))return true
     const top=[p,q.at].map(([x,,z])=>world.ground.surface(x,z)).find(t=>t.object&&t.y>p[1]+1.5)
     if(!top)return false
     return q.why==='barrier'||[1,2,3,5].some(d=>{const [x,z]=line.at(Math.min(line.length,s+d),0);return Math.abs(world.bare(x,z)-top.y)<1})
@@ -133,7 +135,9 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     if(q.why==='edge'){p=null;s+=3;continue}
     const end=Math.min(line.length,s+LOOK)
     if(!decked&&belongs(p,q,s)){s+=LOOK;p=null;continue}
-    const near=q.why==='house'&&(s<DOOR||line.length-s<DOOR)
+    const inside=q.why==='house'||q.why==='step'&&world.outline(q.at[0],q.at[2])?.startsWith('b')
+    // A link of a stride or two that ends in a wall leads to a door in it.
+    const near=(inside||q.why==='wall'&&line.length<DOOR)&&(s<DOOR||line.length-s<DOOR)
     const past:ReturnType<typeof around>=near?null:around(line,s,end,p,reach,go)
     if(past&&!lane){p=past.p;lane=past.k;s=end;metres+=LOOK;continue}
     if(past){p=past.p;lane=past.k;s=end;continue}

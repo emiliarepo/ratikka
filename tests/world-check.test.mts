@@ -65,6 +65,29 @@ test('a platform behind railings has no way out, one with a gap has',()=>{
   assert.equal(escape(plain(box.slice(0,3)),street,[0,4,0],new Set()).out,true)
 })
 
+test('a short link to a door in a wall is open, a longer path into the wall is closed',()=>{
+  const world=plain([]),surface=world.ground.surface.bind(world.ground)
+  Object.assign(world,{outline:(x:number)=>x>1?'rw0_0_1':undefined})
+  Object.assign(world.ground,{surface:(x:number,z:number)=>({...surface(x,z),blocked:x>1}),move:(p:{x:number;z:number},dx:number,dz:number)=>p.x+dx<=1&&(p.x+=dx,p.z+=dz,true)})
+  const count=(from:number)=>{let n=0;walk(world,['w','footway',0,1,[from,0,1.2,0]],()=>n++);return n}
+  assert.equal(count(0),0)
+  assert.equal(count(-10),1)
+})
+
+test('uneven ground below the floor of a station is no path',()=>{
+  const count=(floor:boolean)=>{
+    const world=plain([],x=>x>0?6:4),surface=world.ground.surface.bind(world.ground)
+    Object.assign(world.ground,{surface:(x:number,z:number,y=NaN)=>floor&&Math.abs(y-6.5)<1.1?{x,z,y:6.6,kind:'platform',blocked:false}:surface(x,z),
+      move(p:{x:number;y:number;z:number},dx:number,dz:number){
+        const {y}=world.ground.surface(p.x+dx,p.z+dz,p.y)
+        return Math.abs(y-p.y)<=.41&&(p.x+=dx,p.y=y,p.z+=dz,true)
+      }})
+    let n=0;walk(world,['w','footway',0,1,[-10,0,10,0]],()=>n++);return n
+  }
+  assert.equal(count(false),1)
+  assert.equal(count(true),0)
+})
+
 test('a path that ends at the shore is open, one that runs into the sea is not',()=>{
   const world=plain([]),surface=world.ground.surface.bind(world.ground)
   Object.assign(world.ground,{surface:(x:number,z:number)=>({...surface(x,z),kind:x>8?'water':'pavement'}),move:(p:{x:number;z:number},dx:number,dz:number)=>p.x+dx<=8&&(p.x+=dx,p.z+=dz,true)})
