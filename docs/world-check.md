@@ -40,7 +40,7 @@ Random findings were drawn and looked at in December 2026, each time at places n
 | `structure`, severe | 30, before corrections | 25 | 5, most beside the landing of a bridge | 0 |
 | `looks` | 30, before corrections | 7 | 0 | 23 leaning walls that nobody can judge from above |
 
-Use only severe findings of the first two groups as a bar for publishing. They were judged from drawings and measurements, not from pictures of the game. Compare two cities in `height` rather than count it. Leaning walls and steep banks are never more than `minor`.
+Use only severe findings of the first two groups as a bar for publishing. They were judged from drawings and measurements, not from pictures of the game. Compare two cities in `height` rather than count it. `has a step at its edge` also counts a retaining wall that stands beside a path where it should, so more of them is not worse by itself. Leaning walls and steep banks are never more than `minor`.
 
 ## Read the result
 
