@@ -163,6 +163,7 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     for(const d of [-1,1])for(const h of [.52,1.02])
       m.beam(xyz(p,-.2+d*1.78,22.45+h,-58),xyz(p,-.2+d*1.78,18.2+h,-113),.08,.08,steel)
     underpass(p,'w19835389',-115,18.2,-33,22)
+    route(p,'w19835389 länteen',3.6,0,[-33,18.2,-115],[-38.4,17.66,-115])
     m.axis(p,.25,19.86,-117.52,5.55,3.54,.22,cream)
     platformBoard(root,m,p,-.2,20.23,-117.34,'↔','Ulos','Ut')
     m.axis(p,.25,21.67,-115,5.55,.29,5.3,steel)
