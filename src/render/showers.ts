@@ -69,8 +69,12 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
       // sideways changes the wind slope, looking up shortens the streak.
       const trail=cameraViewMatrix.mul(vec4(vec3(-1.43,seed.w.mul(.26).add(.83).mul(11.9),.64).mul(.019),0)).xyz.toVar()
       const axis=trail.xy.sub(mv.xy.mul(trail.z).div(min(mv.z,-.25))).toVar(),extent=max(.0001,length(axis)).toVar()
-      const width=seed.w.mul(.009).add(.007).mul(smoothstep(1,8,range).mul(.15).add(.85)).mul(mix(1,grown,wide))
-      mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(.064).div(extent))).mul(corner.y)))
+      // Right before the eye a drop is a thin faint streak, or a lamp would turn it into a white blob.
+      const close=one.sub(smoothstep(1.5,7,range)).toVar()
+      lit.mulAssign(one.sub(close.mul(.8)))
+      alpha.mulAssign(one.sub(close.mul(.5)))
+      const width=seed.w.mul(.009).add(.007).mul(one.sub(close.mul(.6))).mul(smoothstep(1,8,range).mul(.15).add(.85)).mul(mix(1,grown,wide))
+      mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(close.mul(.07).add(.064)).div(extent))).mul(corner.y)))
       alpha.mulAssign(smoothstep(.04,.21,extent).mul(.30).add(.70))
     }).Else(()=>{
       mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)).mul(mix(1,grown,wide.mul(flakes))).mul(blurred.mul(.7).add(1)))
