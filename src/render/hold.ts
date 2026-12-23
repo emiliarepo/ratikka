@@ -19,14 +19,15 @@ function kind(list:T.BufferAttribute|T.InterleavedBuffer){
 }
 
 /** The same material needs another shader for another kind of shape. A shape that is
- * mirrored, or that packs its numbers in another way, needs one of its own too. */
+ * mirrored, that packs its numbers in another way or that can change its form, needs one of its own too. */
 export function shapeKey(o:Drawn){
   const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
   const formats=Object.entries(o.geometry.attributes).map(([name,a])=>{
     const list=a instanceof T.InterleavedBufferAttribute?a.data:a
     return [name,a.itemSize,a.normalized?1:0,kind(list),list instanceof T.BufferAttribute?0:list.stride].join(':')
   })
-  return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats].join()
+  const morphs=Object.entries(o.geometry.morphAttributes).map(([name,targets])=>name+targets.length)
+  return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats,'morphs',...morphs].join()
 }
 
 /** The pictures of a material that are not on the graphics chip yet. */
