@@ -1,0 +1,106 @@
+[
+  {
+    "name": "somebody stops where the others can no longer leave",
+    "file": "life/traffic/index.js",
+    "from": "return !those;",
+    "to": "return true;",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "drivers at a real junction"
+  },
+  {
+    "name": "a stop is rounded up on every tick",
+    "file": "life/traffic/index.js",
+    "from": "ahead = speed * step + brakingTravel(speed), at = actor.stop;",
+    "to": "ahead = speed * step + brakingTravel(speed), at = actor.stop && Math.ceil(actor.stop);",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "Hz"
+  },
+  {
+    "name": "a permission can shorten a move without a look at the order",
+    "file": "life/traffic/index.js",
+    "from": "    keepOrder(requests, approaches, requests.filter(a => a.reason === 'grant'));\n",
+    "to": "",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "Hz"
+  },
+  {
+    "name": "a driver wakes up in a circle",
+    "file": "life/traffic/index.js",
+    "from": "wakesIntoCircle(a, near, grid) || ",
+    "to": "",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "Hz"
+  },
+  {
+    "name": "drivers in a roundabout look only 36 m ahead",
+    "file": "life/traffic/index.js",
+    "from": "clamp(end + 2 * a.h, lookahead, 3 * lookahead)",
+    "to": "lookahead",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "the road up to somebody's stop is not theirs",
+    "file": "life/traffic/index.js",
+    "from": "if (theirs <= 0)",
+    "to": "if (true)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "Hz"
+  },
+  {
+    "name": "courtesy and the order hold each other",
+    "file": "life/traffic/index.js",
+    "from": "    breakOrderCycles(requests, approaches);\n",
+    "to": "",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "a full roundabout never lets out who stands across its exit",
+    "file": "life/traffic/index.js",
+    "from": "a.reason !== 'exit' && a.reason !== 'capacity'",
+    "to": "a.reason !== 'exit'",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "trams keep the track beyond the queue they wait for",
+    "file": "life/traffic/index.js",
+    "from": "if (u !== t)\n            continue;",
+    "to": "continue;",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "two trams"
+  },
+  {
+    "name": "the corner of a turning car is not seen between two points",
+    "file": "life/traffic/index.js",
+    "from": "for (const f of [.25, .5, .75])",
+    "to": "for (const f of [])",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "a stop may be too close to somebody",
+    "file": "life/traffic/index.js",
+    "from": "tight || overlaps(a.p, p, .45)",
+    "to": "tight || overlaps(from.p, p, .45)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "cyclists who already stand close have no order",
+    "file": "life/traffic/index.js",
+    "from": "for (tight of [false, true])",
+    "to": "for (tight of [false])",
+    "check": "tests/traffic-rejoin.test.mjs",
+    "fails": "Korppaanm"
+  },
+  {
+    "name": "only one round of leaving is tried",
+    "file": "life/traffic/order.js",
+    "from": "for (let found = true; found;)",
+    "to": "for (let found = true, n = 0; found && !n++;)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "always have somebody"
+  }
+]
