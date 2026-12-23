@@ -1,6 +1,9 @@
+import os
+
 import numpy as np
 
 from qa.world import land, probe, report, ways
+from qa.world.__main__ import stamp
 
 
 def row(x, kind='footway closed by wall', severity='severe', seen=1., group='get through'):
@@ -89,3 +92,13 @@ def test_rails_up_a_bank_are_found():
     rails = lambda grade: {'rails': [['w1', [[float(n), grade*max(0, n-10), 0., 1., 0.] for n in range(20)]]]}
     assert list(land.climbing(rails(.06))) == []
     assert [r['severity'] for r in land.climbing(rails(.5))] == ['severe']
+
+
+def test_a_city_that_is_written_during_a_run_is_noticed(tmp_path):
+    (tmp_path/'tiles').mkdir()
+    tile = tmp_path/'tiles/0_0.rc'
+    tile.write_bytes(b'a')
+    before = stamp(tmp_path)
+    assert stamp(tmp_path) == before
+    os.utime(tile, ns=(1, 1))
+    assert stamp(tmp_path) != before

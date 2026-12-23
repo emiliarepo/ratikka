@@ -312,9 +312,11 @@ def scan(city, source, cells=None, workers=3, say=print, survey=True):
     paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
     read = None
     if survey:
-        from compiler.regional_ground import Survey
+        from compiler import regional_ground
         from compiler.geo import GEODATA
-        read = Survey() if (GEODATA/'helsinki/raw/terrain.tif').exists() else None
+        # The manifest names its sheets from the folder above, which is not this checkout's own with another map.
+        regional_ground.CACHE = GEODATA.parent
+        read = regional_ground.Survey() if (GEODATA/'helsinki/raw/terrain.tif').exists() else None
     _job.update(area=area, survey=read, apart=apart(mapped, gs.deck_shapes(paths)))
     with tempfile.TemporaryDirectory(dir=os.environ.get('RATIKKA_SCRATCH')) as folder:
         lat = gs.Lattice(city, Path(folder), workers, keys, tile)

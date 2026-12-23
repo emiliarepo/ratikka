@@ -8,6 +8,7 @@
 See docs/world-check.md for what each check does and what it leaves out.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,12 +25,18 @@ def say(city, what, start):
     print(f'{city}: {what}, {time.monotonic()-start:.0f} s', file=sys.stderr, flush=True)
 
 
+def stamp(city):
+    """Changes with every file that is written. A release list may be written later than the tiles."""
+    times = sorted((p.as_posix(), p.stat().st_mtime_ns) for p in city.rglob('*') if p.is_file())
+    return hashlib.sha256(json.dumps(times).encode()).hexdigest()
+
+
 def measure(city, args, cells):
     """Findings of a city, or of an earlier report."""
     if city.suffix == '.json':
         data = json.loads(city.read_text())
         return data['findings'], data['totals'], {tuple(c) for c in data['cells']}, report.Players(data['points'])
-    start = time.monotonic()
+    start, first = time.monotonic(), stamp(city)
     known = {tuple(map(int, k.split('_'))) for k in json.loads((city/'city.json').read_bytes())['cells']}
     from . import probe
     found, totals = [], {}
@@ -42,6 +49,11 @@ def measure(city, args, cells):
         found, totals = found+more, {**totals, **about}
         say(city, 'measured heights, structure and shapes', start)
     found = [r for r in found if r['group'] in args.groups]
+    if stamp(city) != first:
+        sys.exit(f'{city} changed while it was measured. Measure it again.')
+    release = city.resolve().parent/'release.json'
+    if release.exists():
+        totals['release'] = hashlib.sha256(release.read_bytes()).hexdigest()
     totals['seconds'] = round(time.monotonic()-start)
     return found, totals, known if cells is None else known & cells, report.Players.of(city)
 

@@ -41,6 +41,7 @@ Use only severe findings of the first two groups as a bar for publishing. They w
 
 ## Read the result
 
+- A run stops when the city changes while it is measured. `release` in the totals names the version that was measured.
 - The table never adds groups together. Look at WORSE before BETTER.
 - `--strict` ends with 1 when players would meet more of any severe kind than in the other city.
 - A finding is a lead. Draw a sample with `qa.world.sheet`, then look in the game before you change anything.
