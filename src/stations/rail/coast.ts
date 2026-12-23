@@ -151,6 +151,10 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
   return signs
 }
 
+/** Cuts of neighbours end a hand's width apart. Steep ground would stand as a splinter between them. */
+const JOIN=.15
+const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
+
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[]
@@ -234,7 +238,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
-  return {links,lifts,cuts,clocks,
+  return {links,lifts,cuts:cuts.map(joined),clocks,
     surface(x:number,z:number,y:number){
       for(const room of rooms){
         const hit=room.surface(x,z,y)

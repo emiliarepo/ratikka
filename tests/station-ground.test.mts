@@ -5,6 +5,8 @@ import {gunzipSync} from 'node:zlib'
 import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {footprint} from '../web/stations/parts/access/footprint.js'
+import {walked} from '../web/stations/rail/coast-clearance.js'
+import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
 import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
@@ -208,6 +210,14 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     for(let i=Math.floor((x-420)/192);i<=Math.floor((x+420)/192);i++)
       for(let k=Math.floor((z-420)/192);k<=Math.floor((z+420)/192);k++)tiles.add(i+'_'+k)
   }
+  // The level floors of the coast stations. A bank that is not cut away would stand on them.
+  const islands=record(paths.routes)&&paths.routes['A-0']?paths.rata.islands as {ids:string[],points:[number,number,number][]}[]:[]
+  const floors=islands.length?coastPlan.flatMap(s=>{
+    const decks=s.decks.flatMap(id=>islands.filter(i=>i.ids.includes(id))),corners=decks.flatMap(d=>d.points)
+    return walked(s,decks,([x,z,y])=>y??corners.reduce((a,b)=>Math.hypot(b[0]-x,b[2]-z)<Math.hypot(a[0]-x,a[2]-z)?b:a)[1])
+      .filter(f=>f.high-f.low<.05).map(f=>({...f,name:s.name}))
+  }):[]
+  const buried=new Map<string,number>()
   let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
   for(const key of tiles){
@@ -219,6 +229,18 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     const {removed,floor,cuts,faces}=rata.fitGround(tile)
     slowest=Math.max(slowest,performance.now()-start)
     if(tile.h.some((v,i)=>v!==natural[i]))sunk++
+    for(const {name,outline,low} of floors){
+      const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1])
+      for(let x=Math.max(tile.x,Math.ceil(Math.min(...xs)));x<Math.min(tile.x+192,Math.max(...xs));x+=.5)
+        for(let z=Math.max(tile.z,Math.ceil(Math.min(...zs)));z<Math.min(tile.z+192,Math.max(...zs));z+=.5){
+          const h=heightAt(tile,x,z)
+          const inside=outline.filter((a,i)=>{
+            const b=outline[(i+1)%outline.length]
+            return (a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]
+          }).length%2===1
+          if(inside&&h>low+.3&&h<low+2.2&&!removed(x,z))buried.set(name,(buried.get(name)??0)+1)
+        }
+    }
     if(!cuts.length)continue
     cut++
     quads+=floor.count
@@ -230,6 +252,8 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
   assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
+  // A bank covers more than a point or two, half a metre apart. Today's city has one such point at Tuomarila.
+  assert.deepEqual([...buried].filter(([,n])=>n>2),[])
 })
 
 test('distant ground learns of the airport in steps and is cut the same',t=>{
