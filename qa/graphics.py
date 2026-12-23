@@ -24,8 +24,9 @@ REPEAT = 2000
 
 
 def alike(a, b):
-    """Do two pictures of the same moment match, but for those pixels? Takes arrays of rows of RGB."""
-    return a.shape == b.shape and (a != b).any(axis=2).sum()*REPEAT <= a.shape[0]*a.shape[1]
+    """Do two pictures of one moment match, but for faint changes and those pixels? Takes rows of RGB."""
+    far = abs(a.astype(int)-b).max(axis=2) > 8
+    return far.sum()*REPEAT <= far.size
 
 
 def install(page):

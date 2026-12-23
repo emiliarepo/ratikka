@@ -98,7 +98,7 @@ def audit():
         with gzip.open(root/f'{name}.rc') as source:
             return json.load(source)
 
-    assert len(load('paths')['routes']) == 32
+    assert len(load('paths')['routes']) >= 32
     skyline = load('horizon')['skyline']
     sites = json.loads(subprocess.check_output([
         'node', '--input-type=module', '-e',

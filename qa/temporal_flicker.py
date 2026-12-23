@@ -36,7 +36,8 @@ SHADOWS = COMPARE + """
     }
     const shadow=display.shadowMap
     const start=game.train.s
-    for(let i=0;i<8;i++) stage.frame(1/hz,{})
+    // The shadows of distant streets follow a jump after 20 pictures, see render/optics/distance.ts.
+    for(let i=0;i<24;i++) stage.frame(1/hz,{})
     function compare() {
       const actual=capture()
       const draw=()=>{display.beginFrame();shadow.autoUpdate=true;optics.render(stage.ctx,2)}

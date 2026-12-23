@@ -86,7 +86,7 @@ SETUP = """async()=>{
     let fov=69
     if(view==='cab'){
       const lens=new Lens(eye,city.ground)
-      lens.train({view,route,elapsed:0,stock:'x34',train:{...state,s,direction:1}},fleet,1/hz,{fov:66,touch:false,reduced:false})
+      lens.train({view,route,elapsed:0,stock:'x34',interior,train:{...state,s,direction:1}},fleet,1/hz,{fov:66,touch:false,reduced:false})
       fov=eye.fov
       if(fov!==66||!(eye.position.distanceTo(point(0,1.92,-3.335))<.001))throw Error('cab')
     }
