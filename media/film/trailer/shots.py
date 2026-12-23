@@ -110,7 +110,7 @@ TOUR = [
     shot('sauna', 2, '15-0', 11600, 12, 19.5, 54, sky=dict(season='summer', weather='clear'), warm=8,
          cam=dict(**WORLD, eye=[[0, 1275.7, 2.4, -879.4], [2, 1276.8, 2.1, -882.4]], look=[[0, 1283.6, 2.1, -887.4]])),
     # The page itself: a stop, the map, a tram on its way, and a seat in it.
-    dict(name='board', kind='board', key='4-0', index=8, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=11,
+    dict(name='board', kind='board', key='4-0', index=8, hour=15.4, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
          cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
     shot('pylon', 2, '12-0', 4050, 12, 17, 58,
@@ -175,7 +175,7 @@ NIGHT = [
     shot('wetcab', 2, '4-0', 1300, 9, 23.2, 66, sky=RAIN, view='cab', angle=[0, -.02], pan=[0, .03], effect='lamps',
          effectArgs={'from': [560, 80], 'to': [-205, 112], 'width': 16, 'rate': 2, 'first': -.5}, pace=[[0, 1.4], [2, 2.4]]),
     # From the road beside the bridge, then under the warm roof.
-    station('kalasatama', 2, 'Kalasatama', [[0, -62, 27, 3.4], [2, -26, 24, 3.1]], [[0, -10, 2, 4], [2, 16, 0, 4]], 19.7, 58, sky=RAIN),
+    station('kalasatama', 2, 'Kalasatama', [[0, -43, 25.5, 3.2], [2, -14, 23.5, 3]], [[0, 4, 1, 4], [2, 24, 0, 4]], 19.7, 58, sky=RAIN),
     station('siilitie', 2, 'Siilitie', [[0, -36, -3.7, 4.2], [2, -8, -3.7, 4.2]], [[0, 0, -5, 4.4], [2, 28, -5, 3.8]], 22.3, sky=RAIN),
     station('koivusaari', 2, 'Koivusaari', [[0, -40, -14.5, 5], [2, -12, -14, 4.8]], [[0, 4, -8, 6.4], [2, 30, 0, 6.8]], hide=['water']),
     platform('aviapolis', 2, 24835, 18, [[0, 50, 6.6, 3], [2, 44, 6, 2.7]], [[0, 8, 0, 3.6], [2, 22, 0, 3]], sky=EVEN),

@@ -77,6 +77,14 @@ type BoardShot={
     }
     return waited
   }
+  /** Finish the rooms of the station ahead between two frames, so the cover stays down. */
+  async function ready(){
+    const {works}=await import(new URL('core/works.js',document.querySelector<HTMLScriptElement>('script[type=module]')!.src).href) as {works:{idle:boolean;run(ms:number):void}}
+    for(let i=0;i<4000&&!works.idle&&!app.loading;i++){
+      works.run(24)
+      await rest()
+    }
+  }
   async function until(event:GagPhase[0],limit=260){
     for(let i=0;i<limit*15;i++){
       // The inspectors get off when it does, so ask for them again.
@@ -86,6 +94,7 @@ type BoardShot={
         return
       }
       step(1/15);look()
+      await ready()
       if(i%6===5)await rest()
     }
     throw Error('The inspectors never reached '+event)
@@ -314,6 +323,7 @@ type BoardShot={
       // The game clamps long steps, so a quick clock takes several short ones.
       const n=Math.max(1,Math.ceil(rate/2))
       for(let k=0;k<n;k++)step(rate/60/n)
+      await ready()
       if(await covered())step(0)
       look(.1);left--
       return stage.display.domElement.toDataURL('image/jpeg',.95).split(',')[1]
