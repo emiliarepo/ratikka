@@ -22,6 +22,8 @@ COUNT = """()=>{
   const chain=(w,h,d,mips)=>{let n=0;for(let i=0;i<mips;i++)n+=Math.max(1,w>>i)*Math.max(1,h>>i)*d;return n}
   wrap(globalThis.GPUDevice?.prototype,'createTexture',(_,[d],t)=>{
     const [w,h=1,z=1]=d.size.width?[d.size.width,d.size.height,d.size.depthOrArrayLayers]:d.size
+    // A temporary picture lives on the chip while a pass runs.
+    if(d.usage&32)return
     put(t,chain(w,h,z,d.mipLevelCount??1)*texel(d.format)*(d.sampleCount??1),(d.sampleCount>1?'samples ':d.usage&16&&(d.mipLevelCount??1)===1?'target ':'picture ')+d.format)
   })
   wrap(globalThis.GPUDevice?.prototype,'createBuffer',(_,[d],b)=>put(b,d.size,'buffer '+(d.usage&16?'index':d.usage&32?'vertex':d.usage&64?'uniform':d.usage&128?'storage':'staging')))
