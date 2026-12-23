@@ -24,6 +24,7 @@ from rasterio.transform import Affine
 from scipy.ndimage import binary_closing, binary_opening, maximum_filter
 from scipy.spatial import cKDTree
 import shapely as sh
+import shapely.affinity
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -223,6 +224,20 @@ def burned(shapes, i, k):
                      default_value=1, dtype='u1') > 0
 
 
+def parted(wall, gaps):
+    """The stretches of a wall outside the gaps."""
+    line = sh.LineString(wall[:, :2])
+    rest = sh.line_merge(line.difference(sh.union_all(gaps)))
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(wall[:, :2], axis=0).T))]
+    out = []
+    for part in sh.get_parts(rest):
+        if part.length > .5:
+            xz = np.array(part.coords)
+            at = line.project(sh.points(xz))
+            out.append(np.column_stack((xz, np.interp(at, along, wall[:, 2]), np.interp(at, along, wall[:, 3]))))
+    return out
+
+
 def opened(stage, i, k):
     """Walls and ground of a tile as `build` returns them, with openings for the ways through, and the paint."""
     h, paint, free = stage.window(i, k)
@@ -234,6 +249,13 @@ def opened(stage, i, k):
         if not gaps:
             break
         free = free & ~burned(gaps, i, k)
+    else:
+        # A steep bank keeps bringing the wall back. Then the wall alone opens.
+        walls = []
+        for wall in found[0]:
+            gaps = [sh.affinity.translate(g, *-origin[:2]) for g in stage.ways.through(wall+origin)]
+            walls += parted(wall, gaps) if gaps else [wall]
+        found = walls, *found[1:]
     return h, paint, found
 
 

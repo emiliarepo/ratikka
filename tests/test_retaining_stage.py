@@ -148,3 +148,13 @@ def test_a_wall_stays_away_from_a_station_door(stage):
     a = tiles(stage)[0]
     assert np.array_equal(rw.layers(a)[52:69, 97:106], before[52:69, 97:106])
     assert not any(sh.Polygon(rings[0]).dwithin(sh.Point(101, 60), 8) for name, rings in a['walls'] if name.startswith('rw'))
+
+
+def test_a_wall_that_keeps_coming_back_is_cut_at_the_way(stage, ways, monkeypatch):
+    ways(('w1', dict(highway='steps'), [(90, 50), (112, 50)]))
+    monkeypatch.setattr(rw, 'burned', lambda shapes, i, k: np.zeros((rw.SIZE, rw.SIZE), bool))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    a = tiles(stage)[0]
+    bodies = sh.union_all([sh.Polygon(rings[0]) for name, rings in a['walls'] if name.startswith('rw')])
+    stair = sh.LineString([(90, 50), (112, 50)]).buffer(.9)
+    assert not bodies.intersects(stair) and bodies.distance(stair) < 1
