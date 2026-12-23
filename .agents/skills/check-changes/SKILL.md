@@ -9,19 +9,19 @@ Changes that pass alone can break each other. Test the exact combination that `m
 
 **Work in batches.** Put small related fixes into one pull request. Run City checks once for a batch, not for each change, and do not repeat locally what GitHub runs. A visible change still needs its picture, and a change to stations, traffic or the compiler still needs its focused tests with the city.
 
-## Keep few pull requests open
+## Land pull requests
 
-An open pull request costs everybody: it goes stale, conflicts and gets checked again.
+Several open pull requests are fine. An open one that nobody lands is not: it goes stale, conflicts and gets checked again. Aim to merge each one.
 
-- **Look first.** Run `gh pr list --search "WORDS"`. If an open pull request covers the same files or fault, add your commit there or ask its owner.
-- **At most three open for each agent**, stacks included. Finish, hand over or close one before you open a fourth. Small fixes of one area share one.
-- **A draft needs a reason.** Its text has one line `Waiting for: ...` that names the picture, run, decision or pull request. Mark it ready when that is done, and tell the lead the head and the evidence once.
-- **Stack no more than two deep.** If the parent changes, merge it into the child the same day.
-- **Your conflict is yours.** Merge `main` as soon as yours conflicts, before you ask for a review or start City checks.
-- **Close what does not win.** An experiment without a measured gain, or work that another branch contains, is closed the same day with one sentence. The branch stays.
-- **Changes for the next city go into one shared branch**, not into a pull request each. The one who bakes owns it.
+- **Merge small and early.** When one is good, it lands. It does not wait for the next idea or for the rest of a stack.
+- **Land a stack from the bottom.** Each step works by itself. Run City checks once on the top, which holds the others, then merge them one by one in order.
+- **Do not swallow other pull requests.** If your branch needs open work, stack on it or ask for it to land first. Close one only when its idea lost, such as a speed-up without a measured gain, and say why.
+- **Look first.** `gh pr list --search "WORDS"` shows whether somebody already works on the same fault. Add to theirs or ask.
+- **A draft says why.** One line `Waiting for: ...` names the picture, run, decision or pull request. When that is done, mark it ready and tell the lead the head and the evidence.
+- **Your conflict is yours.** Merge `main` as soon as yours conflicts, before you ask for a review or start City checks. In a stack, start from the bottom.
+- **Land before you open more.** With several ready or nearly ready, finish those first.
 
-`python3 qa/open_prs.py` lists the open ones that break these rules. The lead runs it each day and before a release.
+`python3 qa/open_prs.py` lists the open ones that need somebody. The lead runs it each day and before a release, and merges what is ready.
 
 ## Review and merge
 

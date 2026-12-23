@@ -1,7 +1,7 @@
 """List the open pull requests that need somebody: python3 qa/open_prs.py
 
 Finds conflicts, drafts that do not say what they wait for, work that another one or its target already contains,
-deep stacks and those that nobody touched for a day. Needs the GitHub command line, signed in. Changes nothing.
+and those that nobody touched for a day. Needs the GitHub command line, signed in. Changes nothing.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -40,9 +40,6 @@ def problems(pulls, now, held):
             wrong.append('conflicts with '+p['baseRefName'])
         if p['isDraft'] and not re.search(r'^Waiting for: *\S', p['body'], re.M):
             wrong.append('draft that does not say what it waits for')
-        depth = len(below(p, heads))
-        if depth > 1:
-            wrong.append(f'{depth} others below it')
         holders = [q['number'] for q in pulls if q['headRefOid'] != p['headRefOid']
                    and p['headRefName'] not in below(q, heads) and p['headRefOid'] in held[q['number']]]
         if holders:
