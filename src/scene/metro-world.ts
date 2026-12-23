@@ -22,6 +22,7 @@ import {works} from '../core/works.js'
 import {createStations} from '../stations/parts/platforms/index.js'
 import {metroCamera} from './metro-camera.js'
 import {createExchange} from '../life/metro-exchange/index.js'
+import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
 import {M300_WIDTH} from '../vehicles/m300/geometry.js'
 import {cars as trainCars} from '../travel/step-aside.js'
@@ -120,17 +121,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   for(const place of [branch,east,...scenery])stations.obstacles.push(...place?.obstacles??[])
   const tunnels=createBores(data,quality)
   const people=metroPeople()
-  const crowd=createCrowd(data.stations,[
-    ...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[]),
-  ],quality,seed,people,places,stations.deferred)
+  const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
+  const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed,people)
+  const wheels=createWheels(service,seed,people,freeFloor(data.stations,fixtures,stations.deferred,places))
   let mix:ReturnType<typeof audioMix>|undefined
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
   ])
-  layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,people.group)
+  layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,wheels.group,people.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()
   traffic.name='Metro trains'
@@ -142,7 +143,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]],data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
-    const actors:T.Object3D[]=[displays.group,exchange.group,people.group]
+    const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
     if(settings.quality>1)actors.push(crowd.group)
     for(const car of cars.values())if(car.near)actors.push(car.model.group)
     return actors
@@ -220,6 +221,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     people.begin()
     for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
     exchange.update(j.clock,eye,near,settings.season)
+    wheels.update(j.clock,eye,near,settings.season)
     let light=own?fleet.desk(own,view,dt,previousSpeed):1
     const {daylight,cover,covered}=openSky(eye)
     const sun=clamp((daylight+26)/32,0,1)
@@ -302,7 +304,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     approach.dispose()
     if(branch)stage.scene.add(branch.group)
     for(const west of westRooms){stage.scene.add(west.group);west.group.visible=true}
-    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();people.dispose();mix?.dispose()
+    stations.dispose();tunnels.dispose();crowd.dispose();displays.dispose();exchange.dispose();wheels.dispose();people.dispose();mix?.dispose()
     floors?.dispose();fleet.dispose();layer.clear()
     network.surface=undefined
     stage.game.passing=[]
@@ -326,6 +328,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     people.begin()
     for(const car of near)car.riders?.update(car.model,clock,people,eye,settings.season)
     exchange.update(clock,eye,near,settings.season)
+    wheels.update(clock,eye,near,settings.season)
     updateStationTraffic(eye,false,!!concourseAudio,aboard)
   }
   return {journey,camera,stations,render,reset,silence,dispose,advance,attachAudio,
