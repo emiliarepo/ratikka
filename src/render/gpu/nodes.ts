@@ -19,9 +19,6 @@ export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
 interface Drawn {material?:Material|null;object?:Object3D|null}
 const own=<M>({material,object}:Drawn)=>(material&&'isShadowPassMaterial' in material?(object as Mesh).material:material) as M
 
-// The nodes of a material can serve every material of its kind. Three then builds
-// the shader once and shares it, where nodes of their own cost each tile a build.
-// What differs from tile to tile comes from the material, looked up as it is drawn.
 /** Stands in for a drawing until the first real one is known. The shader is built
  * from it. Three never smooths a texture that asks for the nearest texel, as a
  * `DataTexture` does by itself, and lettering would be jagged for good. */
@@ -33,6 +30,10 @@ export function blankDrawing(){
   map.needsUpdate=true
   return map
 }
+
+// The nodes of a material can serve every material of its kind. Three then builds
+// the shader once and shares it, where nodes of their own cost each tile a build.
+// What differs from tile to tile comes from the material, looked up as it is drawn.
 /** `stand` only shows the format and filter that the real textures have. */
 export const ownTexture=<M>(stand:Texture,get:(material:M)=>Texture)=>{
   const node=texture(stand).onObjectUpdate(frame=>get(own(frame)))
