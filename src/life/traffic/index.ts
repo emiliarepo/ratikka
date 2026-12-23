@@ -69,7 +69,7 @@ type Contact=(p:Box,margin:number)=>boolean
 type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
 const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
-function add<T>(grid:Grid<T>,key:number,value:T){
+function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
   const row=grid.get(key)
   if(row)row.push(value)
   else grid.set(key,[value])
@@ -1130,11 +1130,41 @@ function strandedAt(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
     return near.filter(c=>b!==a&&c===full||inWay(path,from,stop(c).p))
   })
 }
-function requested(approaches:Map<Actor,Request>){
+/** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
+function wayOut(a:Actor){
+  const ring=approach(a)?.ring
+  if(!ring)return {length:lookahead}
+  plan(a,3*lookahead+4)
+  let end=-a.s,entered=false
+  for(const segment of a.path){
+    if((segment.dest??segment).ring===ring)entered=true
+    else if(entered)break
+    end+=segment.length
+  }
+  return {ring,length:Math.ceil(clamp(end+2*a.h,lookahead,3*lookahead))}
+}
+function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
+  const rings=new Map<Ring,Actor[]>(),ways=new Map<Actor,Way>()
+  for(const {actor} of requests){
+    const ring=approach(actor)?.ring
+    if(ring)add(rings,ring,actor)
+  }
   return (b:Actor):Way=>{
     const a=approaches.get(b)!
-    corridor(a)
-    return {path:a.path,near:a.near,full:a.reason==='capacity'&&a.blocker&&'id' in a.blocker?a.blocker:undefined}
+    let own=ways.get(b)
+    if(!own){
+      corridor(a)
+      const {ring,length}=wayOut(b)
+      own={path:a.path,near:a.near}
+      if(ring){
+        own.path=a.path.slice()
+        while(own.path.length<=length)own.path.push(sample(b,own.path.length))
+        own.near=[...new Set([...a.near,...rings.get(ring)??[]])].filter(c=>c!==b)
+      }
+      ways.set(b,own)
+    }
+    own.full=a.reason==='capacity'&&a.blocker&&'id' in a.blocker?a.blocker:undefined
+    return own
   }
 }
 // Everybody has a stop that they are committed to, just beyond the point where
@@ -1149,7 +1179,7 @@ function requested(approaches:Map<Actor,Request>){
 // keeps the order. After that they go on to the one they are committed to,
 // before anybody else. Returns those drivers.
 function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requests){
-  const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],way=requested(approaches)
+  const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],way=requested(requests,approaches)
   const stand=(a:Request,d:number):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p})
   for(const a of requests){
     stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),a.actor.stop??0)))
@@ -1190,7 +1220,7 @@ function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>){
   const ways=new Map<Actor,Way>()
   function way(b:Actor){
     let own=ways.get(b)
-    if(!own)ways.set(b,own={path:Array.from({length:lookahead+1},(_,d)=>d?sample(b,d):b.p),near:b===a?near:[...neighbours(grid,b),a],
+    if(!own)ways.set(b,own={path:Array.from({length:wayOut(b).length+1},(_,d)=>d?sample(b,d):b.p),near:b===a?near:[...neighbours(grid,b),a],
       full:b.reason==='capacity'&&b.blockedBy&&'id' in b.blockedBy?b.blockedBy:undefined})
     return own
   }
@@ -1220,7 +1250,7 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
         // exit. Nobody can leave until they go, so let one through who can
         // then get away, if need be after the others.
         winner??=cycle.filter(r=>r.reason==='capacity'&&r.solidLimit>Math.max(2,r.exit)&&
-          !strandedAt(r.actor,requested(approaches),b=>{
+          !strandedAt(r.actor,requested(requests,approaches),b=>{
             const d=b===r.actor?Math.min(r.solidLimit-2,lookahead):0
             return {d,p:d?sample(b,d):b.p}
           }))
