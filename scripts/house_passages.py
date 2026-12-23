@@ -1,0 +1,162 @@
+"""Open the mapped passages through the houses of a finished stage. See compiler/house_passages.py.
+
+It runs on the ground that every other pass has left behind, before the houses get their feet. A passage that is
+open already stays as it is.
+
+    python scripts/house_passages.py STAGE TILE...      # or --all
+"""
+from base64 import b64decode, b64encode
+from collections import defaultdict
+from functools import lru_cache
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+
+import numpy as np
+import shapely as sh
+import shapely.affinity
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
+
+from compiler.facades import RENDER_EXCLUDED  # noqa: E402
+from compiler.geo import GEODATA  # noqa: E402
+from compiler.house_passages import SHORT, cut  # noqa: E402
+from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
+from compiler.perustus import FITTED, SPECIAL  # noqa: E402
+from compiler.walls import outlines  # noqa: E402
+from scripts.city_release_v3 import marker  # noqa: E402
+from scripts.compact_tiles import unpack_heights  # noqa: E402
+from scripts.house_feet import named, read  # noqa: E402
+
+T = 192
+FAR = 200.  # A house belongs to the tile of its middle, which can lie this far from the passage
+
+
+def passages(source):
+    """Mapped passages through buildings at street level, as (line, half width, whether cars use it)."""
+    out = []
+    with Path(source).open() as rows:
+        for row in rows:
+            if row[2] != 'w' or '"building_passage"' not in row and '"covered"' not in row:
+                continue
+            _, tags, points = json.loads(row)
+            kind = tags.get('highway', '').removesuffix('_link')
+            if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or tags.get('area') == 'yes' or
+                    tags.get('tunnel') != 'building_passage' and tags.get('covered', 'no') == 'no' or
+                    tags.get('tunnel', 'no') not in ('no', 'building_passage') or tags.get('bridge', 'no') != 'no' or
+                    tags.get('layer', '0') != '0' or tags.get('level', '0') != '0' or tags.get('indoor', 'no') != 'no'):
+                continue
+            line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+            out.append((line, width(tags, kind)/2, kind in ROAD_WIDTH))
+    return out
+
+
+def open_houses(tile, i, k, ways, tree, ground):
+    """Cut the houses of one tile. Returns what is open now, as {house: areas}."""
+    solid, out = defaultdict(list), {}
+    for name, rings in tile.get('walls', ()):
+        solid[name].append(sh.make_valid(sh.Polygon(rings[0], rings[1:])))
+    middle = np.array([i*T+T/2, k*T+T/2])
+    for house in tile['buildings']:
+        if (house['id'] not in solid or house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house['id'] in named() or
+                house.get('ratu') in FITTED or house.get('landmark')):
+            continue
+        plan = sh.union_all(solid[house['id']])
+        found = [ways[n] for n in tree.query(plan, predicate='intersects')]
+        if not any(line.intersection(plan).length > SHORT for line, *_ in found):
+            continue
+        near = [(sh.affinity.translate(line, *-middle), half, car) for line, half, car in found]
+        kind = '<i4' if house.get('wide') else '<i2'
+        done = cut(np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3), sh.affinity.translate(plan, *-middle),
+                   near, lambda p: ground(p+middle))
+        if done is None:
+            continue
+        house['tri'] = b64encode(done[0].astype(kind).tobytes()).decode()
+        out[house['id']] = [sh.affinity.translate(area, *middle) for area in done[1]]
+    return out
+
+
+def outline(tile, opened):
+    """Take the open areas out of the outlines that stop people. Returns whether anything changed."""
+    walls, changed = [], False
+    for row in tile.get('walls', ()):
+        if row[0] in opened:
+            shape = sh.make_valid(sh.Polygon(row[1][0], row[1][1:]))
+            areas = [a for a in opened[row[0]] if a.intersects(shape)]
+            if areas:
+                walls += [[row[0], rings, *row[2:]] for rings in outlines(shape.difference(sh.union_all(areas)))]
+                changed = True
+                continue
+        walls.append(row)
+    if changed:
+        tile['walls'] = walls
+    return changed
+
+
+def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
+    """Open the passages of the named tiles in a stage. Returns the number of houses and of tiles changed."""
+    stage = Path(stage)
+    ways = passages(source)
+    tree, changed = sh.STRtree([line for line, *_ in ways]), {}
+
+    def path(i, k):
+        return stage/f'city/tiles/{i}_{k}.rc'
+
+    @lru_cache(maxsize=60)
+    def grid(i, k):
+        return unpack_heights(read(path(i, k))['hPlanes']) if path(i, k).exists() else None
+
+    def ground(points):
+        out = np.full(len(points), np.nan)
+        for n, (x, z) in enumerate(points):
+            i, k = int(x//T), int(z//T)
+            if (h := grid(i, k)) is not None:
+                out[n] = h[round(z-k*T), round(x-i*T)]
+        return out
+    allowed = {tuple(map(int, n.split('_'))) for n in names}-set(keep)
+    opened = {}
+    for i, k in sorted(allowed):
+        if not len(tree.query(sh.box(i*T, k*T, i*T+T, k*T+T), predicate='dwithin', distance=FAR)) or not path(i, k).exists():
+            continue
+        tile = read(path(i, k))
+        if found := open_houses(tile, i, k, ways, tree, ground):
+            opened.update(found)
+            changed[i, k] = tile
+    # Every tile near a house repeats its outline.
+    beside = set()
+    for area in (a for areas in opened.values() for a in areas):
+        x0, z0, x1, z1 = area.buffer(1).bounds
+        beside |= {(i, k) for i in range(int(x0//T), int(x1//T)+1) for k in range(int(z0//T), int(z1//T)+1)}
+    for i, k in sorted((beside | set(changed)) & (allowed | set(changed))):
+        tile = changed.get((i, k)) or (read(path(i, k)) if path(i, k).exists() else None)
+        if tile and outline(tile, opened):
+            changed[i, k] = tile
+    release = json.loads((stage/'release.json').read_bytes())
+    for (i, k), tile in changed.items():
+        data = gzip.compress(json.dumps(tile, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
+                             compresslevel=7, mtime=0)
+        # A trial shares its files with the stage, so never write into one.
+        part = path(i, k).with_suffix('.part')
+        part.write_bytes(data)
+        os.replace(part, path(i, k))
+        release['files'][f'tiles/{i}_{k}.rc'] = hashlib.sha256(data).hexdigest()
+    part = stage/'release.part'
+    part.write_bytes(marker(release['files']))
+    os.replace(part, stage/'release.json')
+    return len(opened), len(changed)
+
+
+def main():
+    stage, names = Path(sys.argv[1]), sys.argv[2:]
+    if names == ['--all']:
+        names = json.loads((stage/'city/city.json').read_bytes())['cells']
+    print('{} houses opened in {} tiles'.format(*apply(stage, names)))
+
+
+if __name__ == '__main__':
+    main()
