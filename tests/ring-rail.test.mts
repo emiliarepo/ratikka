@@ -143,12 +143,22 @@ test('local city resolves every scheduled Sm5 berth without a crossover',t=>{
     for(const [index,stop] of routes[key].stops.slice(0,-1).entries()){
       const departures=table.nextAt(berth(routes[key],stop),28800,4)
       assert.equal(departures.length,4)
-      assert(departures.every(d=>d.key===key&&d.index===index))
+      // Other lines and the variants of this one share the platform.
+      assert(departures.some(d=>routes[d.key].line===routes[key].line&&d.index===index),stop.name)
+      for(const d of departures){
+        const there=routes[d.key],call=there.stops[d.index]
+        assert.equal(berth(there,call),berth(routes[key],stop))
+        assert.equal(call.side,stop.side)
+        const at=routes[key].pose(stop.s)
+        assert(there.nearest(at.x,at.z).distance<.3,d.key+' leaves from another track at '+stop.name)
+      }
     }
     const session=new Session(routes,table)
     session.start({mode:'ride',key,time:run.start-10})
     assert.equal(session.stock,'sm5')
-    assert.equal(session.train.doorSide,routes[key].stops[0].side)
+    // The next train can be the variant of the line that leaves from the platform beside.
+    assert.equal(routes[session.key].line,routes[key].line)
+    assert.equal(session.train.doorSide,routes[session.key].stops[0].side)
   }
 })
 

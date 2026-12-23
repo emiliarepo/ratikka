@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {resolve,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gunzipSync} from 'node:zlib'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,routesFrom,wholeRoutes} from '../web/core/route.js'
 import {DutyTable,dutyRoutes,bodySections,type DutyRun} from '../web/travel/duties.js'
 import {Session,stopPoint} from '../web/travel/session.js'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
@@ -12,7 +12,10 @@ import {lengths} from '../web/vehicles/saloon/layout.js'
 import {fleetFor} from '../web/vehicles/artic/livery.js'
 import {record} from '../web/core/rc.js'
 
-export const readRC=(dir:string,name:string):unknown=>JSON.parse(gunzipSync(readFileSync(join(dir,name+'.rc'))).toString())
+export function readRC(dir:string,name:string):unknown {
+  const data:unknown=JSON.parse(gunzipSync(readFileSync(join(dir,name+'.rc'))).toString())
+  return name==='paths'?wholeRoutes(data):data
+}
 const last=<T,>(values:readonly T[])=>values[values.length-1]
 const penultimate=<T,>(values:readonly T[])=>values[values.length-2]
 type Point={x:number;y:number;z:number}

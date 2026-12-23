@@ -42,7 +42,7 @@ test('Pages routes one exact immutable key and never falls back to legacy',async
       root+'tiles/a.rc',root+'tiles/%2e%2e',root+'tiles//0_0.rc','release.json'])
       assert.equal((await route(path)).status,404)
     assert.equal(keys.length,0)
-    for(const name of ['city.json','metro.rc','tiles/-27_3.rc','release.json','service.rc',
+    for(const name of ['city.json','metro.rc','minimap.rc','tiles/-27_3.rc','release.json','service.rc',
       'matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json','trunk/city.json',
       'trunk/metro.rc','trunk/metro-world.rc','trunk/release.json','trunk/tiles/-41_-3.rc']){
       const response=await route(root+name)

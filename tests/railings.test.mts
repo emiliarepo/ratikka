@@ -79,3 +79,13 @@ test('secondary bridges retire railings separately and rebuild the same deck aft
   assert.deepEqual(fine.instanceMatrix.array,matrices)
   assert.equal(next.castShadow,true)
 })
+
+test('bridges are looked at again only after some metres',()=>{
+  const deck={way:'fixture',axis:[0,0,1,0,10,5,5,0],outline:[[0,0],[10,0],[10,4]],
+    faces:[[7,0,[0,5,0,10,5,0,10,5,4]]],rim:[[0,5,0,1],[10,5,0,1]]}
+  const {root,update}=otherBridges({crossings:[deck]})
+  const seen=(z:number)=>{update({x:5,z});return root.getObjectByName('railings fixture')?.visible}
+  assert.equal(seen(304),true)
+  assert.equal(seen(308),true)
+  assert.equal(seen(313),false)
+})

@@ -94,7 +94,7 @@ for(const hz of [15,60])test('Pasila upper and lower paths at '+hz+' Hz',{skip:!
     }
   }
   for(const [id,extension,below] of [
-    ['w15242092',6.5,[2.5,14,25,30.5,37]],
+    ['w15242092',6.5,[2.5,14,25,30.5,36]],
     ['w358243282',1.48,[3,7.6,13,19,26,35.6]]
   ] as const){
     const [x,z,u,v,L,y]=crossingAxis(id)
