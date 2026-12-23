@@ -64,8 +64,8 @@ export function centralTrains(routes:Readonly<Record<string,Pick<RouteData,'line
 const share=[.45,.75,1]
 /** Where the trains of the timetable stand at Helsinki, with their doors. */
 export function terminusStands(routes:unknown):Stand[]{
-  return ringBerths({routes}).filter(b=>b.name==='Helsinki').map(({track,keys,stop,index,line,at:pose})=>({
-    track:Number(track),keys,stop,leaves:index===0,ends:index>0,
+  return ringBerths({routes}).filter(b=>b.name==='Helsinki').map(({track,marks,stop,index,line,at:pose})=>({
+    track:Number(track),keys:Object.keys(marks),stop,leaves:index===0,ends:index>0,
     doors:trains[trainStock(line)].doorCentres.map(d=>{const [x,,z]=xyz(pose(d));return local(x,z)})
   }))
 }

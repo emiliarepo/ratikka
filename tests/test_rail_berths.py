@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from compiler.rail_berths import Yard, carry_on, joined, lead, meets, plan, shared_calls, variants
+from compiler.rail_berths import Yard, apart, carry_on, joined, lead, meets, opposed, plan, same_way, shared_calls, variants
 
 DAY = '2026-12-15'
 
@@ -86,6 +86,27 @@ def test_ways_out_and_in_meet_only_where_they_are_close():
     assert len(list(meets(routes))) == 1
     assert (start, end) == (398, 1000)
     assert (theirs, last) == (0, 600)
+
+
+def test_long_distance_trains_share_track_with_the_lines_that_go_the_same_way():
+    # Their keys name tracks before the direction.
+    assert same_way('N32-0', 'R-0') and same_way('N52-1b', 'Z-1') and same_way('M62-0', 'N33-0')
+    assert not same_way('N32-0', 'R-1') and not same_way('M62-0', 'N51-1')
+    assert same_way('P-0', 'K-1')
+
+
+def test_trains_that_run_towards_each_other_on_one_track_are_listed_once():
+    def way(x, step):
+        return dict(points=[[x(z), 3, z] for z in range(0, -4001, -2)][::step], length=4000, stops=[])
+    # For 400 m in the middle, the one coming in uses the track of the one going out.
+    routes = {'N51-1': way(lambda z: 0 if -2000 < z < -1600 else 6, -1), 'M62-0e': way(lambda z: 0, 1),
+              'R-0': way(lambda z: 0, 1)}
+    found = list(opposed(routes))
+    assert [(a, b) for a, b, *_ in found] == [('N51-1', 'M62-0e'), ('N51-1', 'R-0')]
+    start, end, theirs, last = found[0][2:]
+    assert (start, end, theirs, last) == (2002, 2398, 1602, 1998)
+    known = [('M62-0e', 'N51-1', 1500, 1700, 2300, 2500)]
+    assert apart(found, known) == [found[1]]
 
 
 def test_train_that_goes_on_past_the_map_keeps_one_run_after_the_other():
