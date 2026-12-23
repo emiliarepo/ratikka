@@ -31,10 +31,10 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
   edges:['south','north'],
   ways:[{id:'w1417983366',top:[-9191.6,-5353.3],foot:[-9210.3,-5349.1,FLOOR],width:2.6,steps:33,vault:true,to:['Kilontori','Kilotorget']}],
   vaults:[{from:spot(-18.9,-1.05,DECK),to:spot(15,-1.05,DECK),width:6.2,arch:at(-.05,LIFT)}],
-  walks:[{id:'w1545484286',line:[at(-1.35,LIFT),[-9190.6,-5350.6]],width:2.4},
-    {id:'w1417983365',line:path,width:2.5},
+  walks:[{id:'w1545484286',line:[at(-1.35,LIFT),[-9190.6,-5350.6]],width:2.4,rail:true},
+    {id:'w1417983365',line:path,width:2.5,rail:true},
     {id:'w1421675957',line:[path[4],street],width:2.6,steps:40,dug:true,glass:true},
-    {id:'w771056481',line:[[-8966.7,-5385.2],[-8958.5,-5384.8,20.2]],width:2.4}],
+    {id:'w771056481',line:[[-8966.7,-5385.2],[-8958.5,-5384.8,20.2]],width:2.4,rail:true}],
   shafts:[{id:'n13111739204',at:at(-.05,LIFT),lower:FLOOR,door:at(-1.8,LIFT),to:['Raide 3','Kilontori']}],
   roofs:[{id:'w1419903489',width:4.4,from:[-9093.8,-5371.7],to:[-9189.8,-5350.9],wood:{lean:'left',post:'slab'}},
     {id:'w1419903490',width:4,from:[-9093.1,-5357.5],to:[-9189.2,-5336.5],wood:{lean:'right',post:'slab'}}],
@@ -73,7 +73,8 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
       return [{line:[by(0),by(8)] as const,low:13,high:19.3,width:.3},{line:[by(8),by(13.5)] as const,low:12.8,high:17.7,width:.3},
         {line:[by(13.5),by(19)] as const,low:12.8,high:15.4,width:.3}]
     })],
-  fences:[[[-8968,-5389.8,19.75],[-9190,-5341.4,19.95]]],
+  // Halfway between the two tracks.
+  fences:[[[-8968.4,-5391.6,19.75],[-9190.4,-5343.2,19.95]]],
   screens:[{room:'w1311219557',side:3,at:11.5},{room:'north',side:3,at:11.5}],
   signs:[
     {at:spot(MIDDLE,NORTH+.12,19.2),towards:at(MIDDLE,40),width:3.6,text:'Kilo',flat:true},

@@ -111,6 +111,9 @@ command and its own directory.
 The 2.3.0 city `bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4`
 adds bridges, banks and clear railways. Follow [the rebuilding guide](rebuilding.md) and check it the same way.
 
+The 2.8.0 city `4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206`
+adds the coast railway to Kauklahti, long-distance trains and level streets. Check it the same way.
+
 The stage holds `release.json` beside `city/`. The marker is compact,
 sorted UTF-8 JSON with `format` equal to 3 and `files` mapping paths
 relative to `city/` to SHA-256 digests. Serve these paths and the marker

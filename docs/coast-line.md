@@ -319,14 +319,14 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Station parts
 
-[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
+[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast-crossings.ts`](../src/stations/rail/coast-crossings.ts) drops the city's copy of a bridge that a station draws, and opens the railing of a road bridge where a station walk joins it. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
 
 Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 
 **These heights are estimates.** Check them first in the finished city:
 
 - Ring I at Leppävaara: 16.35 m, the height of the bridge in the city. The 53 steps suggest about 17.6 m.
-- The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The city has no footbridge at Pitäjänmäki, so the plan draws it.
+- The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The plan draws the one at Pitäjänmäki.
 - The hall floor at Espoo: 16.4 m, from the clearance over the rails.
 - The map joins Valimo's stairs to the middle of the path. The plan starts them at the east wall, 3.2 m from there, behind the lift, as in the photos. The stairs also end 8 m earlier than on the map, because 30 steps need no more length.
 - Mäkkylä's west stairs start at the wall for the same reason, and the lift moves 1.9 m east, out of the path. Its walls, ceilings and lights are guesses, because no photo shows them.
@@ -360,6 +360,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `screens` | A screen on the wall of a room with the next five trains from all tracks, metres along a side of `rooms`. It shares the picture of the platform displays. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
+| `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |
 | `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |
 
 A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
@@ -379,7 +380,7 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 
 - The roofs: their ends are measured on HSL's map, which is a drawing, against the paths under the bridge. They can be about 5 m off. The widths follow the platforms.
 - The passages: 2.9 m high. The photo of the work site gives the board-marked concrete.
-- The landings and ramps from the southern stairs to Kauniaistenraitti.
+- The landings and the ramp from the southern stairs to Kauniaistenraitti. The stairs at the western end are mapped, and their steps follow from the height.
 - The banks beside the street under the bridges are ground. The real ones are probably walls.
 - Platform 1 and its stairs are left out until trains call there.
 
@@ -417,7 +418,7 @@ These are estimates too:
 - The cycle path under Hansatie climbs evenly to the street on the far side, 7.9 %.
 - The letters A to D: where they stand.
 
-At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
+At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there. The landings before the eastern lifts, up on Ring I, are 2.5 m deep, so the mapped stairs beside them end about 2.5 m earlier.
 
 What gives each place its look, from the [photos](#photos):
 

@@ -3,16 +3,19 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Group} from 'three'
+import {list,numbers,record} from '../web/core/rc.js'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
+import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {doorways,stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {carries,openSides} from '../web/stations/rail/walk-rails.js'
 import {woodRoofs} from '../web/stations/rail/wood-roof.js'
 
 // Both ends and the width of every platform in use, from a trial bake of the coast line.
@@ -164,6 +167,29 @@ test('lifts stand clear of the stairs beside them, with room for both doors',()=
   }
 })
 
+test('no gap stays open between a wall and the frame of a lift behind it',()=>{
+  let seen=0
+  for(const {name,shafts=[],rooms=[],walls=[]} of coastPlan)for(const {id,at:[x,z],door} of shafts){
+    const l=Math.hypot(door[0]-x,door[1]-z),u=(door[0]-x)/l,v=(door[1]-z)/l
+    // Metres from the middle of the lift: out through its doors, and to the side.
+    const local=(a:number,b:number)=>[(a-x)*u+(b-z)*v,(b-z)*u-(a-x)*v]
+    for(const {rim,open={}} of rooms)for(const i of Object.keys(open).map(Number)){
+      const a=rim[i],b=rim[(i+1)%rim.length],[p,q]=[local(a[0],a[2]),local(b[0],b[2])]
+      // An opening of the wall right before the frame, which is 1.94 m wide and 2.27 m high.
+      if(Math.abs(p[0]-q[0])>.3||Math.abs(p[0])>1.6||p[1]*q[1]>0||Math.min(Math.abs(p[1]),Math.abs(q[1]))<1.03)continue
+      seen++
+      const closed=(side:number,y:number)=>walls.some(({line:[c,d],low,high,width})=>{
+        const [r,s]=[local(c[0],c[1]),local(d[0],d[1])]
+        return low<=y&&high>=y&&Math.abs(r[1]-side)<=width/2+.001&&[r,s].every(([out])=>out*p[0]>0&&Math.abs(out)>1.2&&Math.abs(out)<Math.abs(p[0]))
+      })
+      const top=typeof open[i]==='number'?open[i]:a[1]+2.8
+      for(const side of [p[1],q[1]])for(const y of [a[1],a[1]+1.2,top])assert(closed(side,y)&&closed(Math.sign(side)*.98,y),`${name} ${id}: beside the door at ${y}`)
+      for(const y of [a[1]+2.28,top])assert(closed(0,y),`${name} ${id}: over the door`)
+      assert([-.95,.95].every(side=>!closed(side,a[1]+1.2)),`${name} ${id}: the door is free`)
+    }
+  }
+  assert.equal(seen,2)
+})
 test('every opening of a room leads to another room, to stairs or to the street',()=>{
   // Streets lie at the end of a room without a ceiling.
   for(const {name} of coastPlan)for(const {room,stairs,a,b} of mouths(name))
@@ -194,7 +220,7 @@ for(const [name,streets,stairs] of [
   ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1],['Tuomarila',['south','north'],1]] as const)
   test(`${name}: one can walk from the street to all stairs and lifts`,()=>{
     const plan=station(name),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
-      ...(plan.walks??[]).flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
+      ...(plan.walks??[]).flatMap(w=>w.steps&&w.dug?[{id:w.id,at:w.line[0]}]:[])]
     const places=streets.flatMap(id=>{
       const {rim:[a,b,,d]}=plan.rooms!.find(r=>r.id===id)!
       return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1],a[1])
@@ -306,6 +332,48 @@ test('the yellow line runs only along the sides of a platform where a train pass
   assert.deepEqual(plainSides(rim,[track(-1.8),track(9.8)]),[1,2,3,5,7])
 })
 
+test('railings stand where a walk ends over a drop, and leave the way to other floors open',()=>{
+  const bridge={points:[[0,5,0],[10,5,0]] as Point[],width:2},stairs={points:[[4,5,1],[4,1,9]] as Point[],width:2}
+  const beside=carries(stairs),long=(rails:[Point,Point][])=>rails.reduce((sum,[a,b])=>sum+flat(a,b),0)
+  assert(Math.abs(long(openSides(bridge,()=>false))-20)<.01)
+  assert(Math.abs(long(openSides(bridge,()=>false,true))-24)<.01)
+  const rails=openSides(bridge,beside)
+  assert(Math.abs(long(rails)-18)<.3)
+  assert(rails.every(([a,b])=>a[2]<0||Math.max(a[0],b[0])<=3.1||Math.min(a[0],b[0])>=4.9))
+  // A path far below is no way on.
+  assert.equal(carries({...bridge,points:[[0,1,0],[10,1,0]]})(5,0,5),false)
+})
+
+test('the railing of a bridge opens where a walk of a station joins it',()=>{
+  const rim=[[0,16,0,1],[10,16,0,1],[10,16,20,0],[0,16,0,0]]
+  const railed=(points:readonly number[][])=>points.reduce((sum,a,i)=>a[3]&&points[i+1]?sum+Math.hypot(points[i+1][0]-a[0],points[i+1][2]-a[2]):sum,0)
+  const join=(z:number,y=16)=>openRailing(rim,[[7,-5,7,z,1.3,y]])
+  assert(Math.abs(railed(rim)-30)<1e-6)
+  assert(Math.abs(railed(join(.2))-27.4)<1e-6)
+  // A walk far below it, or one that ends before it, changes nothing.
+  assert.deepEqual(join(.2,9),rim)
+  assert.deepEqual(join(-2),rim)
+  // A station has its own walks, so the city's copy goes.
+  const [id]=station('Leppävaara').walks!.map(w=>w.id)
+  assert.deepEqual(coastCrossings([{way:id+'/0',rim},{way:'w1',rim}]).map(d=>d.way),['w1'])
+})
+
+test('Leppävaara: the landing before the eastern lifts is clear of the stairs beside them',()=>{
+  const {walks=[],shafts=[]}=station('Leppävaara')
+  for(const id of ['n6909017826','n3820791599','n3820791600']){
+    const {at:[x,z],door:[a,b]}=shafts.find(s=>s.id===id)!,l=Math.hypot(a-x,b-z),u=(a-x)/l,v=(b-z)/l
+    // Glass stands .12 m outside the steps.
+    for(const {line,width} of walks.filter(w=>w.glass)){
+      const [foot,top]=line,d=Math.hypot(top[0]-foot[0],top[1]-foot[1])
+      for(let s=0;s<=d;s+=.25)for(const r of [-1,1]){
+        const p=[foot[0]+(top[0]-foot[0])*s/d-r*(width/2+.12)*(top[1]-foot[1])/d,foot[1]+(top[1]-foot[1])*s/d+r*(width/2+.12)*(top[0]-foot[0])/d]
+        const out=(p[0]-x)*u+(p[1]-z)*v,side=(p[1]-z)*u-(p[0]-x)*v
+        assert(out<0||out>3.7||Math.abs(side)>1.1,`${id}: glass ${out.toFixed(1)} m before the door`)
+      }
+    }
+  }
+})
+
 test('no post of a roof stands right before stairs or the door of a lift',()=>{
   const well=wells[0],{pose}=wellPose(well),blocked=doorways([well],[])
   const at=(s:number)=>{const [x,,z]=xyz(pose,0,0,s);return blocked(x,z)}
@@ -412,6 +480,48 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     if((at[0]-cx)*u+(at[2]-cz)*v<0){u=-u;v=-v}
     const y=ground(at[0]+.8*u,at[2]+.8*v)
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
+  }
+  assert.deepEqual(wrong,[])
+})
+
+test('every walk at Leppävaara goes on to the bridge of a city',{skip:!city&&'set RATIKKA_CITY'},()=>{
+  const paths:unknown=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
+  assert(record(paths)&&list(paths.crossings))
+  const decks=coastCrossings(paths.crossings.map(d=>{
+    assert(record(d)&&typeof d.way==='string'&&list(d.rim)&&d.rim.every(numbers))
+    return {way:d.way,rim:d.rim.map(p=>[...p])}
+  }))
+  const railings=decks.flatMap(({rim})=>rim.slice(1).flatMap((b,i)=>rim[i][3]?[[rim[i],b] as const]:[]))
+  const blocked=station('Leppävaara').walks!.filter(w=>!w.steps).flatMap(({id,line})=>line.slice(1).flatMap((b,i)=>{
+    const a=line[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
+    return railings.some(([p,q])=>{
+      const s=(r:readonly number[])=>(r[0]-a[0])*u+(r[2]-a[1])*v,r=(n:readonly number[])=>(n[2]-a[1])*u-(n[0]-a[0])*v
+      if(a[2]===undefined||Math.abs(p[1]-a[2])>1||r(p)*r(q)>0)return false
+      const at=s(p)+(s(q)-s(p))*r(p)/(r(p)-r(q)||1)
+      return at>0&&at<l+2
+    })?[id]:[]
+  }))
+  assert.deepEqual(blocked,[])
+  assert(railings.length>1000)
+})
+
+test('fences and railings leave room for the trains of a city',{skip:!city&&'set RATIKKA_CITY'},()=>{
+  const paths:unknown=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
+  assert(record(paths)&&record(paths.rata)&&list(paths.rata.lines))
+  const tracks=paths.rata.lines.flatMap(line=>{
+    assert(record(line)&&list(line.points)&&line.points.every(numbers))
+    const {points}=line
+    return points.slice(1).map((b,i)=>[points[i],b] as const)
+  })
+  const wrong:string[]=[]
+  for(const {name,fences=[],rails=[]} of coastPlan)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
+    const x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k,y=a[2]===undefined||b[2]===undefined?undefined:a[2]+(b[2]-a[2])*k
+    for(const [c,d] of tracks){
+      const u=d[0]-c[0],v=d[2]-c[2],t=Math.max(0,Math.min(1,((x-c[0])*u+(z-c[2])*v)/(u*u+v*v||1)))
+      const gap=Math.hypot(c[0]+t*u-x,c[2]+t*v-z),rail=c[1]+t*(d[1]-c[1])
+      // Railings of a bridge high above the rails do not count.
+      if(gap<1.9&&(y===undefined||y-rail<5.5&&y-rail>-2))wrong.push(`${name}: ${gap.toFixed(2)} m from a track at ${x.toFixed(0)}, ${z.toFixed(0)}`)
+    }
   }
   assert.deepEqual(wrong,[])
 })

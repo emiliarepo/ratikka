@@ -54,7 +54,8 @@ export const espoo:CoastStation={name:'Espoo',sv:'Esbo',decks:['w34007202','w340
     ...[1,24.8].flatMap(a=>[NORTH+.3,23.4,SOUTH,38.2].map(b=>block([a-.3,b],[a+.3,b],9,15.95,.5,white))),
     // The roof of platform 4, where no train stops yet.
     block([-56.9,34.7],[-.6,35.3],12.9,13.15,5.5,roof)],
-  roofs:[{id:'w1418293043',width:9,from:spot(-1,.3),to:spot(-61,.1)},{id:'w1418293044',width:9.2,from:spot(-1,18.4),to:spot(-61,17.6)}],
+  // Platform 1 gets narrower to the east, and its roof stays over it: the track runs along the south side.
+  roofs:[{id:'w1418293043',width:8.2,from:spot(-1,.3),to:spot(-61,-.8)},{id:'w1418293044',width:9.2,from:spot(-1,18.4),to:spot(-61,17.6)}],
   screens:[{room:'w1454417226',side:1,at:7}],
   signs:[
     {at:[...at(TOP+1.9,8),18.95],towards:at(TOP+1.9,-10),width:2.3,text:'Raiteet 2–3',sv:'Spår 2–3',arrow:'up',back:{text:'Raide 1',sv:'Spår 1',arrow:'up'}},

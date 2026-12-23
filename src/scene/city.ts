@@ -10,6 +10,7 @@ import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
+import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
@@ -232,6 +233,7 @@ export class CityView {
       paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
     }
     if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
+    if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers

@@ -1,0 +1,172 @@
+"""Give paths and streets of a stage a ramp where the ground jumps. See compiler/ramps.py.
+
+It runs before scripts/retaining_walls.py, which then holds up the sides of a ramp.
+
+    python scripts/ramp_ground.py STAGE TILE...      # or --all
+"""
+from concurrent.futures import ProcessPoolExecutor
+import hashlib
+import json
+from multiprocessing import get_context
+import os
+from pathlib import Path
+import sys
+
+import numpy as np
+from rasterio.features import rasterize
+from rasterio.transform import Affine
+import shapely as sh
+import shapely.affinity
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
+
+from compiler.geo import GEODATA  # noqa: E402
+from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
+from compiler.ramps import REACH, ramps  # noqa: E402
+from compiler.regional_ground import reseat  # noqa: E402
+from scripts.city_release_v3 import marker  # noqa: E402
+from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.retaining_walls import RAIL, WET, packed, read, seams, write  # noqa: E402
+
+T = 192
+SIDE = 4      # Tiles worked on together, each way, with one more around them
+TRAM = 2.2    # The ground under a tram stays
+NEAR = 1.     # The ground of a stair, a tunnel and a covered way stays, this far beside it
+DECK = .7     # and so does what a bridge or a slab covers, this far around
+WALL = .8     # The foot of a retaining wall and of a house stay, this far around
+HOUSE = 2.    # and the ground this far from a house stays nearly as it is
+WAYS = SOLID = None
+
+
+def mapped(source):
+    """Streets and paths on the ground as (tree of lines, half widths, whether each is a street, ids), and around
+    those that pass above, below or by a stair the area that a ramp must leave alone."""
+    lines, half, road, ids, apart = [], [], [], [], []
+    with source.open() as rows:
+        for row in rows:
+            if row[2] != 'w' or '"highway"' not in row:
+                continue
+            ident, tags, points = json.loads(row)
+            kind = tags.get('highway', '').removesuffix('_link')
+            if len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH and kind != 'bridleway' or tags.get('area') == 'yes':
+                continue
+            line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+            if (kind == 'steps' or tags.get('layer', '0') != '0' or
+                    any(tags.get(k, 'no') != 'no' for k in ('bridge', 'indoor', 'tunnel', 'covered'))):
+                apart.append(line.buffer(width(tags, kind)/2+NEAR))
+                continue
+            lines.append(line)
+            half.append(width(tags, kind)/2)
+            road.append(kind in ROAD_WIDTH)
+            ids.append(ident)
+    return (sh.STRtree(lines), np.array(half), np.array(road), ids), apart
+
+
+def convert(job):
+    """New bytes of the tiles of one block that get a ramp, and the ramps in them."""
+    city, names, keep, doors = job
+    city, cells = Path(city), [tuple(map(int, n.split('_'))) for n in names]
+    lo = np.min(cells, axis=0)-1
+    size = (np.max(cells, axis=0)+2-lo)[::-1]*T+1
+    h, solid, houses = np.full(size, WET/100), [], []
+    for k in range(size[0]//T):
+        for i in range(size[1]//T):
+            path = city/f'tiles/{lo[0]+i}_{lo[1]+k}.rc'
+            if path.exists():
+                tile = read(path)
+                h[k*T:k*T+T+1, i*T:i*T+T+1] = unpack_heights(tile['hPlanes'])/100
+                solid += [(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).buffer(WALL), 1) for r in tile.get('retaining') or ()]
+                houses += [sh.Polygon(p[0]) for b in tile['buildings'] for p in b.get('rings') or () if len(p[0]) > 2]
+            else:
+                # The world ends here, which is no cliff.
+                a, b = (lo+(i, k))*T
+                solid.append((sh.box(a, b, a+T, b+T).buffer(REACH), 1))
+    x, z = lo*T
+    area = sh.box(x, z, x+size[1]-1, z+size[0]-1)
+
+    def burn(rows):
+        rows = [q for q in rows if not q[0].is_empty]
+        if not rows:
+            return np.zeros(size, 'i4')
+        return rasterize(rows, out_shape=tuple(size), transform=Affine.translation(x-.5, z-.5), fill=0, dtype='i4')
+    tree, half, road, ids = WAYS
+    solid += [(q.buffer(WALL), 1) for q in houses]
+    found = np.sort(tree.query(area, predicate='intersects'))
+    solid += [(layer.geometries[n], 1) for layer in SOLID for n in layer.query(area, predicate='intersects')]
+    solid += [(sh.Point(a, b).buffer(r), 1) for a, b, r in doors if area.contains(sh.Point(a, b))]
+    solid += [(sh.box(i*T, k*T, i*T+T, k*T+T).buffer(1), 1) for i, k in keep if area.intersects(sh.box(i*T, k*T, i*T+T, k*T+T))]
+    free = (burn(solid) == 0) & (h > .3)
+    held = burn([(tree.geometries[n].buffer(half[n], cap_style='flat'), int(n)+1) for n in found if road[n]])
+    found = sorted(found, key=lambda n: (not road[n], n))
+    rows = [(shapely.affinity.translate(tree.geometries[n], -x, -z), half[n], int(n)+1 if road[n] else 0) for n in found]
+    fresh, places = ramps(h, rows, held, free, burn([(q.buffer(HOUSE), 1) for q in houses]) > 0)
+    out = {}
+    for name, (i, k) in zip(names, cells):
+        a, b = (i-lo[0])*T, (k-lo[1])*T
+        part = np.s_[b:b+T+1, a:a+T+1]
+        if (np.abs(fresh[part]-h[part]) < .005).all():
+            continue
+        tile = read(city/f'tiles/{name}.rc')
+        before = unpack_heights(tile['hPlanes'])
+        ground = np.where(np.abs(fresh[part]-h[part]) < .005, before, np.rint(fresh[part]*100)).astype('<i2')
+        reseat(i, k, before/100, ground/100, tile['plants'], tile['props'])
+        tile['hPlanes'] = fold(ground)
+        out[name] = packed(tile)
+    own = set(cells)
+    return out, [(round(a+x), round(b+z), round(rise, 1), slope, long, ids[found[n]], bool(road[found[n]]))
+                 for a, b, rise, slope, long, n in places if (int((a+x)//T), int((b+z)//T)) in own]
+
+
+def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
+    """Write the ramps of the named tiles into a stage. Returns the number of tiles and every ramp as
+    (x, z, metres moved, slope, length, way, whether it is a street)."""
+    global WAYS, SOLID
+    stage = Path(stage)
+    WAYS, apart = mapped(source)
+    paths = read(stage/'city/paths.rc')
+    decks = [sh.Polygon(c['outline']).buffer(DECK) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
+    tracks = []
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
+        for q in lines:
+            at = np.asarray(q['points'])[:, [0, 2]]
+            # Short pieces keep the search near a block small.
+            tracks += [sh.LineString(at[n:n+41]).buffer(reach) for n in range(0, len(at)-1, 40)]
+    SOLID = sh.STRtree(decks), sh.STRtree(tracks), sh.STRtree(apart)
+    groups = {}
+    for name in names:
+        i, k = map(int, name.split('_'))
+        if (i, k) not in keep:
+            groups.setdefault((i//SIDE, k//SIDE), []).append(name)
+    release = json.loads((stage/'release.json').read_bytes())
+    with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
+        # Read everything before the first write, since blocks read their neighbours.
+        results = list(pool.map(convert, [(str(stage/'city'), g, tuple(keep), tuple(doors)) for g in groups.values()]))
+
+    def put(name, data):
+        write(stage/f'city/tiles/{name}.rc', data)
+        release['files'][f'tiles/{name}.rc'] = hashlib.sha256(data).hexdigest()
+    changed = {name: data for out, _ in results for name, data in out.items()}
+    for name, data in changed.items():
+        put(name, data)
+    beside = {f'{i+a}_{k+b}' for i, k in (map(int, n.split('_')) for n in changed) for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    beside = {n for n in beside if (stage/f'city/tiles/{n}.rc').exists()}
+    for name, data in seams(stage/'city', beside, jobs, keep).items():
+        put(name, data)
+    part = stage/'release.part'
+    part.write_bytes(marker(release['files']))
+    os.replace(part, stage/'release.json')
+    return [place for _, places in results for place in places], len(changed)
+
+
+def main():
+    stage, names = Path(sys.argv[1]), sys.argv[2:]
+    if names == ['--all']:
+        names = json.loads((stage/'city/city.json').read_bytes())['cells']
+    places, count = apply(stage, names, jobs=3)
+    print(len(places), 'ramps in', count, 'tiles')
+
+
+if __name__ == '__main__':
+    main()

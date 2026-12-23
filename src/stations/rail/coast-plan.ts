@@ -34,6 +34,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
 export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
   /** Below ground, so the ground gives way. */
   dug?:true
+  /** Above a drop: railings stand along both sides, or all around, except where another floor joins them. */
+  rail?:true|'round'
   /** Under a glass roof, on white steel or on steel of this colour. */
   glass?:true|number}
 
@@ -80,7 +82,11 @@ export interface CoastStation {
   /** Footbridges and stairs between steel trusses, with a roof. */
   trusses?:readonly {line:readonly [from:Spot,to:Spot],width:number}[]
   /** Steel towers around stairs and a lift. */
-  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]}[]
+  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]
+    /** Metres between two posts, about 3 if not given. */
+    bay?:number
+    /** Another tower stands on it, or people do. */
+    open?:true}[]
   /** Black fences between the tracks. */
   fences?:readonly (readonly [from:Spot,to:Spot])[]
   /** Other solid houses that stand where these parts are. */
