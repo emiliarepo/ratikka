@@ -142,6 +142,29 @@ test('lifts stand clear of the stairs beside them, with room for both doors',()=
   }
 })
 
+test('no gap stays open between a wall and the frame of a lift behind it',()=>{
+  let seen=0
+  for(const {name,shafts=[],rooms=[],walls=[]} of coastPlan)for(const {id,at:[x,z],door} of shafts){
+    const l=Math.hypot(door[0]-x,door[1]-z),u=(door[0]-x)/l,v=(door[1]-z)/l
+    // Metres from the middle of the lift: out through its doors, and to the side.
+    const local=(a:number,b:number)=>[(a-x)*u+(b-z)*v,(b-z)*u-(a-x)*v]
+    for(const {rim,open={}} of rooms)for(const i of Object.keys(open).map(Number)){
+      const a=rim[i],b=rim[(i+1)%rim.length],[p,q]=[local(a[0],a[2]),local(b[0],b[2])]
+      // An opening of the wall right before the frame, which is 1.94 m wide and 2.27 m high.
+      if(Math.abs(p[0]-q[0])>.3||Math.abs(p[0])>1.6||p[1]*q[1]>0||Math.min(Math.abs(p[1]),Math.abs(q[1]))<1.03)continue
+      seen++
+      const closed=(side:number,y:number)=>walls.some(({line:[c,d],low,high,width})=>{
+        const [r,s]=[local(c[0],c[1]),local(d[0],d[1])]
+        return low<=y&&high>=y&&Math.abs(r[1]-side)<=width/2+.001&&[r,s].every(([out])=>out*p[0]>0&&Math.abs(out)>1.2&&Math.abs(out)<Math.abs(p[0]))
+      })
+      const top=typeof open[i]==='number'?open[i]:a[1]+2.8
+      for(const side of [p[1],q[1]])for(const y of [a[1],a[1]+1.2,top])assert(closed(side,y)&&closed(Math.sign(side)*.98,y),`${name} ${id}: beside the door at ${y}`)
+      for(const y of [a[1]+2.28,top])assert(closed(0,y),`${name} ${id}: over the door`)
+      assert([-.95,.95].every(side=>!closed(side,a[1]+1.2)),`${name} ${id}: the door is free`)
+    }
+  }
+  assert.equal(seen,2)
+})
 test('every opening of a room leads to another room, to stairs or to the street',()=>{
   // Streets lie at the end of a room without a ceiling.
   for(const {name} of coastPlan)for(const {room,stairs,a,b} of mouths(name))
