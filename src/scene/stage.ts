@@ -407,7 +407,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const joinedDoors=new Set(doors.filter(d=>nativeCenter&&portals&&d.join?.(portals,scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
-    return portals?.pavement(from,x,z)
+    return sourceEast?.blocks(from,x,z)?false:portals?.pavement(from,x,z)
   }
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value

@@ -9,6 +9,8 @@ import {HERTSI,type AccessRoute} from './geometry.js'
 import {releasedEast,type MetroReleaseFiles,type RegionalTerrain} from './release.js'
 import type {EasternScene} from './scene.js'
 import {easternRooms} from './rooms.js'
+import {hertsiGlassC} from '../hertsi/access.js'
+import {meetsWall,type StreetWalls} from '../../parts/access/street-walls.js'
 import {itisDLeaves} from '../itakeskus/d-native.js'
 import {doors,ITAKESKUS,itisLocal,itisWorld} from '../itakeskus/layout.js'
 import {itisStreetRoute} from '../itakeskus/street-proof.js'
@@ -115,6 +117,10 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
       ...hertsiMounted?.leaves.map(x=>x.route)??[],...(siili||[]),...itis.values(),
     ])
     const admitted=new Set(access.gates.map(g=>g.route.id))
+    // The door frames stand where the usable width of a door ends.
+    const walls:StreetWalls[]=access.gates.map(({threshold:{point,outward,halfWidth:w}})=>
+      ({door:point,outward,walls:[[[0,w+.02],[0,w+.6]],[[0,-w-.02],[0,-w-.6]]]}))
+    if(hertsiMounted)walls.push(hertsiGlassC())
     const live=()=>inWorld(atlas,landmarks)&&ground.eastAccess===surface
     const mounted=(station:string)=>live()&&nested(atlas,station===ITAKESKUS?atlas.itisArtwork:
       station===SIILITIE?atlas.siiliArtwork:atlas.hertsiArtwork)
@@ -131,6 +137,8 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
         if(route&&route.station!==HERTSI&&mounted(route.station))return route
       },
       canEnter:(id:string)=>admitted.has(id)&&live(),
+      /** Whether somebody on the street walks into a door frame or the glass of a hall. */
+      blocks:(from:Point,x:number,z:number)=>live()&&meetsWall(walls,from,x,z),
       hasSiiliOwner:(stage:Object3D|null,group:Group)=>selected.siili&&stage===scene&&group===atlas.siiliArtwork&&
         nested(atlas,group)&&inWorld(atlas,landmarks)&&ground.eastAccess===surface,
       hertsi:hertsiMounted,
