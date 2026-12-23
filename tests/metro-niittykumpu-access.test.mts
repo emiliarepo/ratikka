@@ -18,7 +18,8 @@ import {buildingKit} from '../web/town/buildings/index.js'
 import {occupied} from '../web/town/buildings/walls.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/stations/metro/niittykumpu/openings.js'
 import {westHall} from '../web/stations/metro/niittykumpu/room.js'
-import {createNiittykumpuAccess,createUnderpassCovers,underpassShells} from '../web/stations/metro/niittykumpu/access-view.js'
+import {createNiittykumpuAccess} from '../web/stations/metro/niittykumpu/access-view.js'
+import {createUnderpassCovers,underpassShells} from '../web/stations/metro/niittykumpu/underpass.js'
 
 const city=process.env.MATINKYLA_CITY
 function groundForMall(){
