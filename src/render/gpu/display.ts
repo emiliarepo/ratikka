@@ -75,6 +75,8 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
 export interface Order {readonly done:boolean}
 
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
+const shadowMasks=new WeakMap<Node,Node>()
+
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
   declare shadowMap:WebGPURenderer['shadowMap']&{autoUpdate:boolean;needsUpdate:boolean}
@@ -137,11 +139,24 @@ export class Display extends WebGPURenderer {
     backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
   /** Three colours every shadow to find holes in it, with the whole paint of a
-   * house. Only what can have holes needs that. */
+   * house. Only what tests alpha or transmits light needs that; a mask node alone
+   * only needs its own discard. */
   _getShadowNodes(material:Material):ShadowNodes{
     const nodes=(super['_getShadowNodes' as never] as (m:Material)=>ShadowNodes).call(this,material)
-    const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
-    return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
+    const {maskNode,maskShadowNode,castShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode'|'castShadowNode',Node|null>>
+    if(material.alphaTest||castShadowNode)return nodes
+    const mask=maskShadowNode??maskNode
+    if(!mask)return {...nodes,colorNode:null}
+    let colorNode=shadowMasks.get(mask)
+    if(!colorNode){
+      const solid=vec4(0,0,0,1)
+      colorNode=Fn(()=>{
+        (mask as unknown as {not():{discard():void}}).not().discard()
+        return solid
+      })()
+      shadowMasks.set(mask,colorNode)
+    }
+    return {...nodes,colorNode}
   }
   /** The four samples of a pixel are of no use once they are mixed. Three then need not write them
    * out, and a browser that knows of temporary pictures gives them no memory on a phone. */

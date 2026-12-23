@@ -1,0 +1,142 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,RedFormat,Scene} from 'three'
+import type {Node} from 'three/webgpu'
+import {positionWorld,texture,uv,vec4} from 'three/tsl'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {Display} from '../web/render/gpu/display.js'
+import {scenePicture} from '../web/render/gpu/passes.js'
+import {createShadows} from '../web/render/shadows.js'
+
+bePage()
+
+interface RecordedPipeline {targets:(string|undefined)[]|undefined;depth:string|undefined;fCode:string}
+interface RecordedPass {depthStore:string|null}
+
+async function setup(){
+  const card=createCard()
+  card.plug()
+  const pipelines:RecordedPipeline[]=[],passes:RecordedPass[]=[]
+  let submits=0
+  const ask=navigator.gpu.requestAdapter
+  navigator.gpu.requestAdapter=async()=>{
+    const adapter=await ask.call(navigator.gpu)
+    if(!adapter)return null
+    const make=adapter.requestDevice.bind(adapter)
+    adapter.requestDevice=async()=>{
+      const dev=await make()
+      const pipe=dev.createRenderPipeline.bind(dev)
+      dev.createRenderPipeline=((desc:GPURenderPipelineDescriptor)=>{
+        const fragment=desc.fragment as ({module?:{code?:string};targets?:({format?:string}|null)[]})|undefined
+        pipelines.push({
+          targets:fragment?.targets?.map(t=>t?.format),
+          depth:desc.depthStencil?.format,
+          fCode:fragment?.module?.code??'',
+        })
+        return pipe(desc)
+      }) as typeof dev.createRenderPipeline
+      const enc=dev.createCommandEncoder.bind(dev)
+      dev.createCommandEncoder=((desc?:GPUCommandEncoderDescriptor)=>{
+        const cmd=enc(desc),begin=cmd.beginRenderPass.bind(cmd)
+        cmd.beginRenderPass=((d:GPURenderPassDescriptor)=>{
+          passes.push({depthStore:d.depthStencilAttachment?.depthStoreOp??null})
+          return begin(d)
+        }) as typeof cmd.beginRenderPass
+        return cmd
+      }) as typeof dev.createCommandEncoder
+      const sub=dev.queue.submit.bind(dev.queue)
+      dev.queue.submit=(list)=>{submits++;return sub(list)}
+      return dev
+    }
+    return adapter
+  }
+  const display=new Display(card.canvas,false)
+  await display.init()
+  display.adjust(false)
+  display.setSize(320,180,false)
+  display.shadowMap.enabled=true
+  return {display,pipelines,passes,submits:()=>submits,reset(){pipelines.length=0;passes.length=0;submits=0}}
+}
+
+test('a masked opaque material drops its colour graph in the shadow pass, while alphaTest keeps it',async()=>{
+  const {display,pipelines,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const map=new DataTexture(new Uint8Array(16),2,2,RedFormat)
+  map.needsUpdate=true
+  const paint=vec4(texture(map,uv()).rgb,texture(map,uv()).r)
+  const mask=positionWorld.x.greaterThan(0) as unknown as Node<'bool'>
+
+  const masked=Object.assign(new MeshLambertMaterial(),{colorNode:paint,maskNode:mask})
+  const maskedOther=Object.assign(new MeshLambertMaterial(),{colorNode:vec4(1,0,0,1),maskNode:mask})
+  const tested=Object.assign(new MeshLambertMaterial({alphaTest:.4}),{colorNode:paint,maskNode:mask})
+  const scene=new Scene()
+  const a=new Mesh(new BoxGeometry(),masked),b=new Mesh(new BoxGeometry(),tested),c=new Mesh(new BoxGeometry(),maskedOther)
+  a.castShadow=b.castShadow=c.castShadow=true
+  a.receiveShadow=b.receiveShadow=c.receiveShadow=true
+  b.position.x=3;c.position.x=-3
+  scene.add(sun,a,b,c)
+
+  reset()
+  display.beginFrame()
+  display.render(scene,cam)
+
+  const shadowPipes=pipelines.filter(p=>p.depth==='depth24plus')
+  const readsTex=(code:string)=>/textureSample|textureLoad/.test(code)
+  const maskedShadows=shadowPipes.filter(p=>p.fCode.includes('discard')&&!readsTex(p.fCode))
+  const testedShadows=shadowPipes.filter(p=>p.fCode.includes('discard')&&readsTex(p.fCode))
+  assert.equal(maskedShadows.length,1,'materials sharing a maskNode without alphaTest should share one shadow pipeline without colorNode textures')
+  assert.equal(testedShadows.length,1,'alphaTest shadow shader should keep sampling colorNode alpha')
+})
+
+test('layered shadows skip the empty live-map allocation pass on subsequent refreshes',async()=>{
+  const {display,passes,submits,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,5,15);cam.lookAt(0,0,0)
+  const sun=new DirectionalLight(0xffffff,2)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const box=new Mesh(new BoxGeometry(),new MeshLambertMaterial())
+  box.castShadow=box.receiveShadow=true
+  const scene=new Scene()
+  scene.add(sun,box)
+  const shadows=createShadows(display,sun)
+
+  // First frame allocates still and live maps: still pass + empty live allocation pass + scene + output.
+  reset()
+  display.beginFrame()
+  display.render(scene,cam)
+  const firstPasses=passes.length,firstSubmits=submits()
+
+  // Subsequent static refresh copies still -> live directly without an empty live pass.
+  shadows.refresh()
+  reset()
+  display.beginFrame()
+  display.render(scene,cam)
+  assert.equal(passes.length,firstPasses-1,'subsequent refresh should skip the empty live pass')
+  assert.equal(submits(),firstSubmits-1,'subsequent refresh should submit one fewer command buffer')
+})
+
+test('scenePicture discards MSAA depth unless a depthTexture is requested',async()=>{
+  const {display,passes,reset}=await setup()
+  const cam=new PerspectiveCamera(50,16/9,.5,200)
+  cam.position.set(0,0,5);cam.lookAt(0,0,0)
+  const scene=new Scene()
+  scene.add(new Mesh(new BoxGeometry(),new MeshBasicMaterial()))
+
+  const noDepth=scenePicture(64,64)
+  reset()
+  display.setRenderTarget(noDepth)
+  display.beginFrame()
+  display.render(scene,cam)
+  assert.equal(passes.at(-1)?.depthStore,'discard')
+
+  const withDepth=scenePicture(64,64,{depthTexture:new DepthTexture(64,64,FloatType)})
+  reset()
+  display.setRenderTarget(withDepth)
+  display.beginFrame()
+  display.render(scene,cam)
+  display.setRenderTarget(null)
+  assert.equal(passes.at(-1)?.depthStore,'store')
+})
