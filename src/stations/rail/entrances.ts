@@ -1,0 +1,115 @@
+import {Mesh,PlaneGeometry,type Group} from 'three'
+import {group,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
+import {clearance} from './coast-clearance.js'
+import {boardMaterial} from './platform-boards.js'
+
+/** A way in from the street: its threshold, the direction out of the station, and where its sign stands. */
+interface Entrance {at:Point,out:readonly [x:number,z:number],sign?:Point}
+interface Named {name:string,sv:string,ways:readonly Entrance[]}
+const way=(x:number,y:number,z:number,u:number,v:number,sign?:Point):Entrance=>({at:[x,y,z],out:[u,v],...sign&&{sign}})
+
+/** The entrances of the Ring Rail stations that have no name on the building. The signs stand on open ground beside the way. */
+export const entrances:readonly Named[]=[
+  {name:'Puistola',sv:'Parkstad',ways:[
+    way(4983,17.78,-11711.3,.215,-.977,[4986.1,18.02,-11710.6]),
+    way(4959.9,17.7,-11711.4,.215,-.977,[4965.3,17.69,-11722.2]),
+    way(5013.5,13.45,-11678.6,.977,.215,[5015.1,13.57,-11681.1]),
+    way(5083.6,13.95,-11955.9,.975,.224,[5084.2,14.15,-11958.6]),
+    way(5035.9,14.1,-11976.3,-.975,-.224,[5036.5,14.1,-11979])]},
+  {name:'Tikkurila',sv:'Dickursby',ways:[
+    way(5545.6,19.55,-13694.7,.975,.224,[5546.2,19.55,-13697.4]),
+    way(5475.7,15.15,-13582.5,.975,.224,[5476.3,15.19,-13585.2]),
+    way(5547.9,14.95,-13896.8,.975,.224,[5547.3,15.04,-13894.1])]},
+  {name:'Hiekkaharju',sv:'Sandkulla',ways:[
+    way(5687.3,24.94,-14770.8,-.224,.975,[5684.6,24.83,-14771.4]),
+    way(5732.9,21.32,-15042.8,-.975,-.224,[5733.5,21.37,-15045.5]),
+    way(5733.5,20.3,-14778.7,.975,.224,[5734.1,20.9,-14781.4])]},
+  {name:'Tapanila',sv:'Mosabacka',ways:[way(4677.4,17.5,-10436.1,-.51,.86,[4675,17.79,-10437.5])]},
+  {name:'Oulunkylä',sv:'Åggelby',ways:[way(1027.9,18.2,-6338.6,.715,.699,[1025.9,18.57,-6336.6])]},
+  {name:'Pukinmäki',sv:'Bocksbacka',ways:[
+    way(2566.2,8.35,-8005.4,-.725,-.688,[2563.5,8.45,-8004.1]),
+    way(2669.7,7.75,-8041.8,.725,.688,[2669.1,7.76,-8036.8]),
+    way(2740.1,10.15,-8117.4,.725,.688,[2738.2,10.05,-8115.4])]},
+  {name:'Malmi',sv:'Malm',ways:[
+    way(3626.2,17.4,-9114,-.738,-.675,[3624.3,17.12,-9111.9]),
+    way(3661.6,16.4,-9081.6,.738,.675,[3659.7,16.41,-9079.5])]},
+  {name:'Pohjois-Haaga',sv:'Norra Haga',ways:[
+    way(-3434.6,22.94,-6739.4,.92,.393,[-3430.7,22.94,-6740.8]),
+    way(-3470.5,22.94,-6754.7,-.92,-.393,[-3469.4,22.74,-6757.3])]},
+  {name:'Kannelmäki',sv:'Gamlas',ways:[
+    way(-3793.2,25.12,-7784.1,.541,-.841,[-3795.6,25.36,-7785.6]),
+    way(-3792.3,24.76,-7740.4,-.541,.841,[-3796.8,24.83,-7738.6]),
+    way(-3906.4,19,-7845.8,.541,-.841,[-3908.2,18.91,-7848.2])]},
+  {name:'Malminkartano',sv:'Malmgård',ways:[
+    way(-4610.6,23.31,-8730.2,.432,.902,[-4608.1,23.38,-8731.4]),
+    way(-4625,23.31,-8723.3,.432,.902,[-4627.5,23.27,-8722.1]),
+    way(-4784.6,22.85,-9111.5,-.432,-.902,[-4788.2,22.93,-9109.8]),
+    way(-4809.2,22.85,-9099.7,-.432,-.902,[-4806.7,22.67,-9100.9])]},
+  {name:'Huopalahti',sv:'Hoplax',ways:[
+    // Two doors side by side share a sign.
+    way(-2962.6,16.96,-5419.7,-.584,.812,[-2960.5,16.93,-5418.2]),
+    way(-2970.9,17.23,-5425.6,-.584,.812),
+    way(-2848.6,21.74,-5342,.584,-.812,[-2845.5,21.78,-5340.7]),
+    way(-2810.2,18.92,-5371.3,.584,-.812,[-2811.9,18.58,-5373.7]),
+    way(-3051,19.04,-5548.1,.584,-.812,[-3048.1,19.68,-5546]),
+    way(-3093.7,22.1,-5515.6,-.812,-.584,[-3092.1,21.78,-5517.9])]},
+  {name:'Louhela',sv:'Klippsta',ways:[way(-5162.2,31.4,-11444,-.245,-.97,[-5164.9,31.54,-11443.3])]},
+  {name:'Martinlaakso',sv:'Mårtensdal',ways:[way(-5137,34.9,-12216.4,.062,-.998,[-5134.1,34.87,-12217.2])]},
+  {name:'Myyrmäki',sv:'Myrbacka',ways:[
+    way(-5034.5,31.19,-10338,0,-1,[-5031.7,30.65,-10338]),
+    way(-5053.5,31.45,-10338,0,-1,[-5056.3,31.52,-10338])]}
+]
+
+/** Metres that stay free of plants, inwards and outwards from the threshold and across the way. */
+const INSIDE=4,AHEAD=12,ACROSS=7
+/** Tells which plants would hide a way in or stand in it. */
+export function openWays(){
+  return clearance(entrances.flatMap(({ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>{
+    const spot=(s:number,r:number)=>[x+u*s-v*r,z+v*s+u*r] as const,r=ACROSS/2
+    return {outline:[spot(-INSIDE,-r),spot(AHEAD,-r),spot(AHEAD,r),spot(-INSIDE,r)],low:y,high:y,floor:()=>y}
+  }))).plant
+}
+
+/** An entrance belongs to the station with a platform this near. */
+const NEAR=140
+const blue=0x1c3f8f,steel=0x8b9195
+/** The blue station sign of the railway: a train above both names, on a post beside the way. */
+export function entranceSigns(islands:readonly {points:readonly Point[]}[],m:Batch,root:Group){
+  const near=({at:[x,,z]}:Entrance)=>islands.some(i=>i.points.some(p=>Math.hypot(p[0]-x,p[2]-z)<NEAR))
+  for(const {name,sv,ways} of entrances){
+    const signs=ways.filter(w=>w.sign&&near(w))
+    if(!signs.length)continue
+    const face=new PlaneGeometry(1.02,1.44),board=group(name+' · sisäänkäynnit')
+    const print=boardMaterial(256,362,c=>{
+      c.fillStyle='#1c3f8f';c.fillRect(0,0,256,362)
+      c.fillStyle='white'
+      // A train that comes out of the corner, on its rails.
+      c.beginPath()
+      c.moveTo(40,74);c.lineTo(150,42);c.quadraticCurveTo(206,50,216,112);c.lineTo(214,150)
+      c.quadraticCurveTo(200,176,164,180);c.lineTo(112,150);c.lineTo(40,112);c.closePath();c.fill()
+      c.lineWidth=9;c.strokeStyle='white'
+      for(const [a,b] of [[96,60],[168,120]] as const){c.beginPath();c.moveTo(a+18,176);c.lineTo(b,222);c.stroke()}
+      c.beginPath();c.moveTo(82,206);c.lineTo(156,210);c.stroke()
+      c.fillStyle='#1c3f8f'
+      c.beginPath();c.moveTo(126,70);c.lineTo(178,64);c.lineTo(198,108);c.lineTo(136,116);c.closePath();c.fill()
+      for(const x of [52,76,100])c.fillRect(x,84-(x-52)*.2,16,22)
+      c.fillStyle='white';c.textAlign='center'
+      c.font='bold 42px Arial';c.fillText(name,128,284,236)
+      c.font='38px Arial';c.fillText(sv,128,334,236)
+    })
+    for(const {sign,out:[tx,tz]} of signs)if(sign){
+      const p:LinePose={x:sign[0],y:sign[1],z:sign[2],tx,tz}
+      m.post(xyz(p,0,-.3,0),.055,4.75,steel)
+      m.axis(p,0,3.7,.09,1.08,1.5,.07,blue)
+      for(const side of [-1,1]){
+        const mesh=new Mesh(face,print)
+        mesh.position.set(...xyz(p,0,3.7,.09+side*.038))
+        mesh.rotation.y=Math.atan2(side*tx,side*tz)
+        board.add(mesh)
+      }
+    }
+    const clean:unknown=board.userData.dispose
+    board.userData.dispose=()=>{if(typeof clean==='function')clean();face.dispose();print.map?.dispose();print.dispose();board.clear()}
+    root.add(board)
+  }
+}
