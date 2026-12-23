@@ -11,7 +11,7 @@ python -m qa.street_scan CITY --pause .local/one-lane       # wait while that fi
 python -m qa.street_scan.sheet CITY .local/looks.json .local/sheet.png --kind 'gap under a house' --count 10 --seed 1
 ```
 
-Pass `--map` when the source cache is elsewhere, as for the world check. `node --test tests/street-scan.test.mjs` tests the shader on a made-up house. It is skipped without the library.
+Pass `--map` when the source cache is elsewhere, as for the world check. After a change of the shader run `node qa/street_scan/check.mjs`, which tests it on a made-up house. That needs a graphics chip and the library, so GitHub only runs the tests of the rest.
 
 ## How it works
 
