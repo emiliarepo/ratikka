@@ -34,7 +34,7 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
   for(const [i,r] of rooms.entries()){
     if(branch.surroundings){group.add(r.group);continue}
     const {station,world,local,base,ends,length,approach}=layouts[i],walk=mapped.get(station.id)!
-    const entries=ends.flatMap(e=>e.entries)
+    const entries=ends.flatMap(e=>e.entries.map(d=>({...d,stairs:d.side?undefined:e.stairs,under:d.y<base?e.streetLift:undefined})))
     const corner=(u:number,v:number):[number,number]=>{
       const [x,,z]=world([u,0,v])
       return [x,z]
@@ -48,7 +48,7 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
       for(const d of entries){
         const along=(d.side?v-d.z:u-d.x)*d.out,across=d.side?u-d.x:v-d.z
         const [depth,left,right]=d.apron??[7,-1.45,1.45]
-        if(Math.abs(from[1]-d.y)<.2&&along>=0&&along<=depth&&across>=left&&across<=right)return d.y
+        if(Math.abs(from[1]-d.y)<.2&&along>=-.15&&along<=depth&&across>=left&&across<=right)return d.y
       }
       const level=approachFloor(approach,u,h,v)
       if(level!==undefined)return base+level
@@ -59,11 +59,16 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
     }
     for(const d of entries){
       // Vuosaari B opens on the lower lift apron, under the upper hall.
-      const point=world([d.x,d.y-base,d.y<base?d.z-2.6:d.z])
-      const streetStart=world([d.x+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.y<base?5.3:2.7):0)])
+      // It is open for the whole width between the lift and the end of the paving.
+      const middle=d.under?d.under.x+4.52:d.x
+      const point=world([middle,d.y-base,d.under?d.z-2.6:d.z])
+      const streetStart=world([middle+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.under?5.3:2.7):0)])
       const outward=Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
+      // The long stair from Vuosaari B comes up beside A.
+      const top=d.stairs&&world([d.x,d.y-base,d.stairs.z])
+      const secondOffset=top&&(top[0]-point[0])*Math.cos(outward)+(top[2]-point[2])*Math.sin(outward)
       doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,residency:r.residency,
-        threshold:{point,outward,halfWidth:1.45},streetReach:62,streetStart,streetStartBearing:outward+Math.PI,
+        threshold:{point,outward,halfWidth:d.under?3.7:1.45,secondOffset},streetReach:62,streetStart,streetStartBearing:outward+Math.PI,
         ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose:r.dispose})
     }
   }

@@ -1,6 +1,8 @@
 """Catch passengers in the real client and check that each can walk on.
 
 .venv/bin/python -m qa.inspectors STAGE [--web web] [--stops 60] [--seed 1]
+
+With --cover it only rides the Metro without a ticket while the next station is not ready.
 """
 from argparse import ArgumentParser
 from pathlib import Path
@@ -80,6 +82,55 @@ SURFACE = """async([stops,seed])=>{
   return out
 }"""
 
+# A room that takes a while under the loading cover, as on a slow device.
+LATE = """async()=>{
+  const {works}=await import('/core/works.js')
+  let left=20
+  works.late.add({get settled(){return left<=0},hurry(){left--},finish(){}})
+}"""
+
+
+def cover(page):
+    """The cover comes up during a check and a removal, and the inspectors are there when it lifts."""
+    playing = 'player.playing&&!player.loading&&!!player.metro'
+    ride = "player.subway.launch({mode:'ride',index:%d,direction:0,time:43200})"
+    # Start from the menu, like a player, with nothing bought.
+    page.evaluate("""()=>{player.settings.inspectors=true;player.settings.live=false
+      Object.assign(player.tickets.wallet,{bought:null});player.tickets.summoned=true}""")
+    page.evaluate(ride % 5)
+    page.wait_for_function(playing)
+    page.wait_for_function('!!player.tickets.patrol')
+    page.evaluate('window.covers=0,window.patrol=player.tickets.patrol')
+    page.evaluate("""()=>{const load=player.loadJourney
+      player.loadJourney=async function(...a){await load.apply(this,a);covers++}}""")
+    # Between two stations, so that nobody can be seen out yet.
+    page.wait_for_function('player.metro.journey.train.speed>5')
+    for phase, change in (('asking', "patrol.phase='asking',patrol.patience=1e9"), ('holding', 'patrol.patience=0')):
+        page.evaluate(change)
+        page.wait_for_function('phase=>patrol.phase===phase', arg=phase)
+        if phase == 'holding':
+            # The ride runs faster now, which is how a player gets to a station before it is built.
+            page.wait_for_function('player.metro.journey.rate===8')
+        before = page.evaluate('covers')
+        page.evaluate(LATE)
+        page.wait_for_function('n=>covers>n', arg=before)
+        page.wait_for_function(playing)
+        assert page.evaluate('player.tickets.patrol===patrol'), f'The inspectors vanished while {phase}'
+        assert page.evaluate('patrol.phase') == phase, page.evaluate('patrol.phase')
+        print('the inspectors stay while', phase, flush=True)
+    # The next platform is the end of the ride, with the player on it.
+    page.wait_for_function('player.metro.journey.walking&&!player.tickets.patrol', timeout=60000)
+    print('the player is seen out at', page.evaluate('player.metro.journey.station.fi'), flush=True)
+    # Another journey does start without them.
+    page.evaluate('player.tickets.summoned=true')
+    page.evaluate(ride % 9)
+    page.wait_for_function('n=>covers>n', arg=page.evaluate('covers'))
+    page.wait_for_function('!!player.tickets.patrol')
+    page.evaluate(ride % 12)
+    page.wait_for_function(playing)
+    assert page.evaluate('!player.tickets.patrol'), 'A new journey has the inspectors of the last one'
+    print('a new journey starts without them', flush=True)
+
 
 def main():
     parser = ArgumentParser()
@@ -87,6 +138,7 @@ def main():
     parser.add_argument('--web', type=Path, default=Path('web'))
     parser.add_argument('--stops', type=int, default=60)
     parser.add_argument('--seed', type=int, default=1)
+    parser.add_argument('--cover', action='store_true', help='only the loading cover during a check')
     args = parser.parse_args()
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 480, 'height': 320})
@@ -94,6 +146,8 @@ def main():
         expose_player(page)
         page.goto(url)
         page.wait_for_function('window.player?.subway?.cityJourney')
+        if args.cover:
+            return cover(page)
         page.evaluate(SETUP)
         results = [*page.evaluate(METRO, 0), *page.evaluate(METRO, 1),
                    *page.evaluate(SURFACE, [args.stops, args.seed])]

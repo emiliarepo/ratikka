@@ -32,8 +32,8 @@ export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:numb
 
 /** A walk outside the platforms. One with steps can wind around corners. */
 export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
-  /** Below ground, so the ground gives way. */
-  dug?:true
+  /** Below ground, so the ground gives way. A number is the width of a stairwell with its walls. */
+  dug?:true|number
   /** Above a drop: railings stand along both sides, or all around, except where another floor joins them. */
   rail?:true|'round'
   /** Under a glass roof, on white steel or on steel of this colour. */

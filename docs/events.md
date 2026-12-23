@@ -426,6 +426,7 @@ RATIKKA_CITY=STAGE/city node --test tests/kohtaukset-city.test.mjs   # places ag
 ```sh
 node qa/landings.mjs web/city 1500 7                  # random stops, all seasons, no browser
 .venv/bin/python -m qa.inspectors STAGE --stops 60    # every Metro platform and random stops in the client
+.venv/bin/python -m qa.inspectors STAGE --cover       # the loading cover comes up during a check on the Metro
 ```
 
 To see an inspection in a local session, set `player.tickets.summoned = true` before starting a ride.
