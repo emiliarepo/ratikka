@@ -3,6 +3,7 @@ import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMat
 import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
+import {steady} from '../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
 import {glowing} from './station-batch.js'
@@ -112,12 +113,12 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
   transmission.colorSpace=SRGBColorSpace
   if(sky){
     const {sunDir,sunBright:daylight}=sky.u,across=vec2(-p.tz,p.tx),along=vec2(p.tx,p.tz)
-    dress(paving,{},({directDiffuse})=>{
+    steady(dress(paving,{},({directDiffuse})=>{
       const deck=uv().sub(.5).mul(vec2(16,-256)),ray=sunDir.xz.mul(positionLocal.y.negate().add(y+top)).div(max(.001,sunDir.y)).toVar()
       const pane=deck.add(vec2(dot(ray,across),dot(ray,along))).div(vec2(roof.width,len)).add(.5).toVar(),edge=min(pane,vec2(1).sub(pane))
       const share=smoothstep(.08,.38,daylight).mul(smoothstep(0,.08,sunDir.y)).mul(from(0,min(edge.x,edge.y)))
       directDiffuse.mulAssign(mix(vec3(1),vec4(texture(transmission,pane)).rgb,share))
-    })
+    }))
   }
   const mesh=floor.add(groupRoot,paving,'Laiturikiveys')
   if(mesh){
