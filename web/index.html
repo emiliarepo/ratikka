@@ -60,6 +60,11 @@
   <section id="touch" hidden aria-label="Touch controls"></section>
   <section id="inspection" hidden aria-label="City inspection"></section>
   <section id="notice" role="status" hidden></section>
+  <section id="missing" role="status" hidden>
+    <p>A part of the game is missing. A new version may have just come out, or the connection was lost.</p>
+    <button onclick="location.reload()">Try again</button>
+    <button id="later">Later</button>
+  </section>
   <div id="speech-caption" role="status" aria-atomic="true" hidden></div>
   <section id="screen" hidden>
     <div id="page" role="dialog" aria-modal="true" aria-labelledby="heading"></div>
@@ -78,6 +83,21 @@
     <div id="problem" hidden><h2>Journey interrupted</h2><p id="reason"></p><button onclick="location.reload()">Try again</button></div>
     <noscript>RATIKKA requires JavaScript and WebGL 2.</noscript>
   </div>
+  <script>
+    // A script of the game is gone when a new version has just replaced it. Nothing in the game itself
+    // can notice that. A fresh page names the new files, so fetch it once. See src/core/part.ts.
+    document.addEventListener('error',event=>{
+      if(event.target.tagName!=='SCRIPT')return
+      try{
+        if(!sessionStorage.getItem('ratikka.refetched')){
+          sessionStorage.setItem('ratikka.refetched','1')
+          return location.reload()
+        }
+      }catch{}
+      document.getElementById('reason').textContent=document.querySelector('#missing p').textContent
+      document.getElementById('problem').hidden=false
+    },true)
+  </script>
   <script type="module" src="../main.js"></script>
 </body>
 </html>

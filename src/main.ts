@@ -7,6 +7,7 @@ import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from
 import {releaseGraphics,releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {askToCollect} from './core/collect.js'
+import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -211,7 +212,7 @@ export class Player{
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
-    return this.connecting??=import('./scene/metro-client.js').then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -446,7 +447,7 @@ export class Player{
     if(!this.playing||this.loading)return
     const {journeys}=this
     try{
-      const {createAntics}=await import('./scene/antics/index.js')
+      const {createAntics}=await part(import('./scene/antics/index.js'))
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
@@ -722,8 +723,9 @@ export class Player{
       return
     }
     if(!this.inspector){
-      const {Inspector}=await import('./ui/inspect.js')
-      this.inspector=new Inspector(this)
+      const file=await part(import('./ui/inspect.js')).catch(()=>undefined)
+      if(!file)return
+      this.inspector=new file.Inspector(this)
     }
     if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
@@ -1018,6 +1020,8 @@ async function boot(){
   player.frame(performance.now())
   await nextPaint()
   reveal()
+  ready(()=>{get('missing').hidden=false})
+  get('later').addEventListener('click',()=>{get('missing').hidden=true})
   // Loading leaves as much behind as it keeps.
   if(coarse)askToCollect()
   player.note('menu')
