@@ -1,6 +1,12 @@
-"""Estimate only unmeasured registry extrusions from nearby surveyed peers."""
+"""Heights of buildings that have no surveyed shell.
+
+First the height on the map, then the storeys of the map or the register, then nearby
+surveyed peers, and only then a guess by floor area.
+"""
 from bisect import bisect_right
 from collections import defaultdict
+from math import ceil
+import re
 from statistics import median
 
 from .perustus import FITTED, SPECIAL
@@ -19,7 +25,7 @@ def construction_year(feature):
 def fallback(feature):
     floors = storeys(feature)
     if floors:
-        return 1.65 + floors*(3.58 if (construction_year(feature) or 1980)<1945 else 3.08)
+        return 1.65 + floors*(3.58 if (construction_year(feature) or feature.get('register_year') or 1980)<1945 else 3.08)
     if feature.get('tyyppi') in ('Asuinrakennus','Asuin- ja liikerakennus'):
         return 15.8 if feature.g.area>300 else 7.
     if feature.g.area > 650:
@@ -32,6 +38,55 @@ def building_height(feature):
     if type(height) in (float, int) and 1.5 < height < 230:
         return float(height)
     return fallback(feature)
+
+
+def mapped_heights(source=None):
+    """The height tag of every OpenStreetMap building, by building ID. The common extract omits it."""
+    from .geo import GEODATA
+    source = source or GEODATA/'osm/Helsinki.osm.pbf'
+    if not source.is_file():
+        return {}
+    import osmium
+    found = {}
+    rows = osmium.FileProcessor(source, osmium.osm.WAY | osmium.osm.RELATION)
+    for row in rows.with_filter(osmium.filter.KeyFilter('building')):
+        text = re.fullmatch(r'\s*(\d+(?:[.,]\d+)?)\s*m?\s*', row.tags.get('height', ''))
+        if text:
+            found[('bw' if row.is_way() else 'br')+str(row.id)] = float(text[1].replace(',', '.'))
+    return found
+
+
+def whole_storeys(floors, area, footprint):
+    """Storeys for one flat roof over the whole footprint.
+
+    A register and a map count the highest part. When the registered floor area fills far fewer
+    storeys, as in a mall with one tower, take those and one more."""
+    if floors and area:
+        return min(floors, ceil(area/footprint)+1)
+    return floors
+
+
+def record(buildings, register, heights):
+    """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
+    from .leikkaus import named
+    from .objects import CUSTOM
+    counts = defaultdict(int)
+    for f in buildings:
+        if f.get('mesh_count') or f.id in SPECIAL or f.id in named() or f.get('ratu') in FITTED or f.get('ratu') in CUSTOM:
+            continue
+        known = storeys(f)
+        floors, area = register.size(f.g)
+        n = whole_storeys(known or floors, area, f.g.area)
+        if n and n != known:
+            f.p['floors'] = n
+            counts['cappedStoreys' if known else 'registeredStoreys'] += 1
+            f.p['register_year'] = register.match(f.g)[0]
+        height = heights.get(f.id)
+        # A height below two metres a storey is a slip, such as the height of the roof alone.
+        if height and 1.5 < height < 230 and height >= 2*known:
+            f.p['height_m'] = height
+            counts['mappedHeight'] += 1
+    return counts
 
 
 def supported(use, floors):
