@@ -15,8 +15,8 @@ import score
 from mix import BAR, LENGTH, OUT, RATE, STEMS, measure, np, signal
 from PIL import Image, ImageDraw
 
-SECTIONS = {'intro': (1, 6), 'tour': (7, 20), 'build': (21, 26), 'dive': (27, 31), 'curling': (32, 33), 'return': (34, 34),
-            'lamps': (35, 40), 'lift': (41, 42), 'finale': (43, 50), 'launch': (51, 51), 'landing': (52, 54), 'logo': (55, 56)}
+SECTIONS = {'intro': (1, 6), 'tour': (7, 24), 'build': (25, 30), 'dive': (31, 35), 'curling': (36, 37), 'return': (38, 38),
+            'lamps': (39, 44), 'lift': (45, 46), 'finale': (47, 54), 'launch': (55, 55), 'landing': (56, 58), 'logo': (59, 60)}
 BANDS = [(20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]
 
 
@@ -91,7 +91,7 @@ def main(references):
     mix = read(OUT/'virroitin-mix.wav')
     stems = {name: read(OUT/f'virroitin-{name}.wav') for name in STEMS}
     report = {}
-    assert len(mix) == LENGTH == 6272*800 and all(len(x) == LENGTH for x in stems.values())
+    assert len(mix) == LENGTH == 6720*800 and all(len(x) == LENGTH for x in stems.values())
     error = np.abs(sum(stems.values())-mix).max()
     report['stem sum error, dB'] = round(20*np.log10(error+1e-12), 1)
     assert error < 2e-6*len(stems)

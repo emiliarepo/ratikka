@@ -19,46 +19,43 @@ from shoot import TAGS  # noqa: E402
 
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
-TOTAL = 56*BAR
+TOTAL = 60*BAR
 ADDRESS = 'ratikka.emiliarepo.dev'
 # The seasons overlap by a beat, and the change crosses the street in half of one.
 WIPES = ('spring', 'summer', 'autumn', 'winter')
 
 
-def bar(number, beat=1):
-    return round(((number-1)*4+beat-1)*BEAT)
-
-
-# (first frame, frames, kind, text, smaller text). Few, plain, and only where they tell the viewer something.
-TITLES = [
-    (bar(5, 2), 6*BEAT, 'line', 'A tram game set in Helsinki', ''),
-    (bar(7)-BEAT//2, BEAT//2, 'black', '', ''),
-    (bar(10), 2*BEAT, 'place', 'Helsinki Central', ''),
-    (bar(11), 2*BEAT, 'line', 'Ride', ''),
-    (bar(12, 3), 2*BEAT, 'place', 'Kauniainen', ''),
-    (bar(13), 2*BEAT, 'place', 'Tuomarila', ''),
-    (bar(13, 3), 4*BEAT-6, 'line', 'Walk', ''),
-    (bar(15), 6*BEAT, 'side', 'Tap a tram on the map to board it', ''),
-    (bar(17), 2*BEAT, 'top', 'Drive', ''),
-    (bar(20), 4*BEAT, 'photo', 'Photo mode', ''),
-    (bar(21, 2), 6*BEAT, 'line', 'Helsinki, Espoo and Vantaa', 'built from open map data'),
-    (bar(30, 4), 2*BEAT, 'line', 'Matkalippu?', 'Ticket?'),
-    (bar(31, 2), 3*BEAT, 'line', 'No ticket', ''),
-    (bar(34, 3), 2*BEAT, 'place', 'Kamppi', ''),
-    (bar(37), 2*BEAT, 'place', 'Kalasatama', ''),
-    (bar(37, 3), 2*BEAT, 'place', 'Siilitie', ''),
-    (bar(38), 2*BEAT, 'place', 'Koivusaari', ''),
-    (bar(38, 3), 2*BEAT, 'place', 'Aviapolis', ''),
-    (bar(39), 2*BEAT, 'place', 'Lentoasema', ''),
-    (bar(39, 3), 2*BEAT, 'place', 'Kivistö', ''),
-    (bar(40), 2*BEAT, 'place', 'Pasila', ''),
-    (bar(40, 3), 2*BEAT, 'place', 'Itä-Pasila', ''),
-    (bar(43)-BEAT//2, BEAT//2, 'black', '', ''),
-    (bar(43), 8*BEAT, 'line', 'Four seasons', ''),
-    (bar(48), 4*BEAT-6, 'line', 'Lucia procession', 'Senate Square'),
-    (bar(49), 4*BEAT, 'line', 'Lux Helsinki', 'after dark in winter'),
-    (bar(50), 3*BEAT, 'line', 'Matkalippu?', ''),
-    (bar(55), 8*BEAT, 'end', '', ''),
+# (shot, beats after its start, beats long or 0 for the whole shot, kind, text, smaller text). Few, plain, and only where they tell the viewer something.
+WORDS = [
+    ('power', 1, 6, 'line', 'Real Helsinki, by rail', ''),
+    ('drop', -.5, .5, 'black', '', ''),
+    ('central', 0, 0, 'place', 'Helsinki Central', ''),
+    ('seat', 0, 3.5, 'line', 'Ride', ''),
+    ('kauniainen', 0, 0, 'place', 'Kauniainen', ''),
+    ('tuomarila', 0, 0, 'place', 'Tuomarila', ''),
+    ('faces', 0, 4, 'line', 'Walk', ''),
+    ('board', 0, 6, 'side', 'Tap a tram on the map to board it', ''),
+    ('cab', 0, 4, 'top', 'Drive', ''),
+    ('gables', 0, 7.5, 'line', 'Over 170,000 buildings', ''),
+    ('photo', 0, 4, 'photo', 'Photo mode', ''),
+    ('build', 1, 6, 'line', 'Helsinki, Espoo and Vantaa', 'built from open map data'),
+    ('curling', 0, 2, 'line', 'Matkalippu?', 'Ticket?'),
+    ('curling', 2, 3, 'line', 'No ticket', ''),
+    ('kamppi', 0, 0, 'place', 'Kamppi', ''),
+    ('kalasatama', 0, 0, 'place', 'Kalasatama', ''),
+    ('siilitie', 0, 0, 'place', 'Siilitie', ''),
+    ('koivusaari', 0, 0, 'place', 'Koivusaari', ''),
+    ('aviapolis', 0, 0, 'place', 'Aviapolis', ''),
+    ('lentoasema', 0, 0, 'place', 'Lentoasema', 'Airport'),
+    ('kivisto', 0, 0, 'place', 'Kivistö', ''),
+    ('pasila', 0, 0, 'place', 'Pasila', ''),
+    ('ipasila', 0, 0, 'place', 'Itä-Pasila', ''),
+    ('spring', -.5, .5, 'black', '', ''),
+    ('spring', 0, 8, 'line', 'Four seasons', ''),
+    ('lucia', 0, 3.75, 'line', 'Lucia procession', 'Senate Square'),
+    ('lux', 0, 4, 'line', 'Lux Helsinki', 'after dark in winter'),
+    ('launch', 0, 3, 'line', 'Matkalippu?', 'Ticket?'),
+    ('home', 0, 8, 'end', '', ''),
 ]
 PAGE = '''<!doctype html><style>
 @font-face{font-family:Manrope;src:url(identity/fonts/Manrope.ttf);font-weight:100 900}
@@ -88,7 +85,7 @@ DRAW = '''async titles=>{
     if(kind==='end'){
       add('img',at).src='identity/ratikka.svg'
       add('h1',at,ADDRESS)
-      add('h2',at,'Play in the browser')
+      add('h2',at,'Free in your browser')
       const p=add('p',at,'Map data © OpenStreetMap contributors · HSL · City of Helsinki · National Land Survey of Finland')
       add('br',p);p.append('openstreetmap.org/copyright · '+ADDRESS+'/data')
     }else if(kind!=='black'){
@@ -242,7 +239,8 @@ def main():
     listing = folder/'cut.txt'
     listing.write_text(''.join(f"file '{p.resolve()}'\n" for p in order))
     words = folder/'titles.mov'
-    titles(args.web.resolve(), args.width, TITLES, words)
+    starts = {name: at for name, at, _ in rows}
+    titles(args.web.resolve(), args.width, [(starts[n]+round(b*BEAT), round(l*BEAT) or board.SHOTS[n]['frames'], *t) for n, b, l, *t in WORDS], words)
     music = args.music or ROOT/'.local/trailer-score/virroitin-mix.wav'
     if not music.exists():
         music = folder/'clicks.wav'

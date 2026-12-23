@@ -1,4 +1,4 @@
-"""Virroitin: 48 written bars of tram funk in E, lifted to F sharp for the landing. Eight of them play twice.
+"""Virroitin: 48 written bars of tram funk in E, lifted to F sharp for the landing. Twelve of them play twice.
 
 The hook is the game's opening call, A-D-E-B-A, pushed across the beat. One bar is 112 picture frames.
 Steps are sixteenths, 0 to 15. Melodic tokens read step:pitch[+pitch]:length:touch[:f], where f is a brass fall,
@@ -15,7 +15,7 @@ BEAT = RATE*28//60
 STEP = BEAT//4
 BAR = BEAT*4
 WRITTEN = 48
-REPEATS = ((11, 14), (39, 42))  # These bars play twice: the tour and the finale.
+REPEATS = ((7, 10), (11, 14), (39, 42))  # These bars play twice: the tour and the finale.
 BARS = WRITTEN+sum(last-first+1 for first, last in REPEATS)
 LENGTH = BAR*BARS
 STEMS = ('drums', 'bass', 'harmony', 'lead', 'effects')
