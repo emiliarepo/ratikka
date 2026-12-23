@@ -232,6 +232,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         taken += [sh.Polygon(d['outline']) for d in paths.get('crossings', ()) if d.get('lining')]
         passages = list(rail_passages.find(rail_passages.mapped(pbf), branches, ground(base), taken))
         paths.setdefault('crossings', []).extend(rail_passages.slabs(passages, branches))
+        rail_passages.lift(paths.get('crossings', ()), branches)
     for line, track in data['routes'].items():
         for key in (line+'-0', line+'-1'):
             if key not in paths['routes']:
@@ -261,6 +262,7 @@ def build(base, output, data, pbf, north=False, outer=False, haaga=False, terrai
         strip(output, pbf.parents[1], terrain, branches)
     if branches:
         open_below = ring_north.lower_tracks(paths, branches)+[rail_passages.trench(row[1], row[2]) for row in passages]
+        open_below += rail_passages.mouths(paths.get('crossings', ()))
         ring_north.grade(output, branches, links, paths['rata']['spans'], open_below,
                          paths['rata'].get('tunnels', ()), [axis for axis, _ in earth])
     if terrain is not None:

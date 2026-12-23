@@ -48,6 +48,32 @@ def test_the_way_out_of_a_short_tunnel_stays_open_too(tmp_path):
     assert part.length < 9
 
 
+def test_the_bed_leaves_an_opened_tunnel_mouth_and_its_street_free(tmp_path):
+    deck = dict(way='w9-mouth-0', axis=[90, Z-6, 0, 1, 18., 12, 12, 0],
+                outline=[(85, Z-6), (95, Z-6), (95, Z+12), (85, Z+12)])
+    other = dict(deck, way='w10')
+    (tmp_path/'tiles').mkdir()
+    pack(tmp_path/'tiles/0_-25.rc', dict(h=base64.b64encode(np.full((193, 193), 500, '<i2').tobytes()).decode()))
+    ring_north.grade(tmp_path, TRACKS, [], [], preserved=rail_passages.mouths([deck, other]))
+    with gzip.open(tmp_path/'tiles/0_-25.rc') as f:
+        h = np.frombuffer(base64.b64decode(json.load(f)['h']), '<i2').reshape(193, 193)/100
+    row = Z+25*192
+    assert (h[row-17:row+12, 86:95] == 5).all()
+    assert h[row, 60] == pytest.approx(11.62, abs=.01)
+    assert rail_passages.mouths([other]) == []
+
+
+def test_the_roof_of_a_tunnel_mouth_carries_the_track():
+    def roof(way, y):
+        return dict(way=way, faces=[[1, '', [90, y, Z, 90, y, Z+12, 92, y, Z]]], rim=[[90, y, Z, 1]],
+                    walls=[[[90, y, Z], [90, y, Z+12], 5]])
+    low, deep, other = roof('w9-mouth-0', 11), roof('w8-mouth-0', 4), roof('w7', 11)
+    rail_passages.lift([low, deep, other], TRACKS)
+    assert low['faces'][0][2][1::3] == pytest.approx([11.615, 11, 11.615])
+    assert low['rim'][0] == [90, 11.615, Z, 1] and low['walls'][0][0][1] == 11.615 and low['walls'][0][2] == 5
+    assert deep['rim'][0][1] == 4 and other['rim'][0][1] == 11
+
+
 def test_the_slab_carries_every_track_and_reaches_both_banks():
     deck, = rail_passages.slabs(found(), TRACKS)
     shape = sh.Polygon(deck['outline'])
