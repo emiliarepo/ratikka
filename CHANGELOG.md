@@ -9,6 +9,10 @@
 - Platforms are clear of old earth banks and bushes, and guard rails stand on their bridges instead of in the way of trams and streets.
 - Lakes, large parks and bare rock show where they should, on the map and on the shores. The front page’s map has the coast line too.
 
+## 2.7.1 · 2026-12-23
+
+- The game can load the larger map that comes with version 2.8.0.
+
 ## 2.7.0 · 2026-12-23
 
 - One map does it all: open it with M or the minimap during a trip, then drive, ride or walk from any stop or spot. Tap a tram or train to see its next stops and free seats, and to board it on its way.

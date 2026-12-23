@@ -18,6 +18,13 @@ export const releases:readonly [Release,...Release[]]=[
     ]
   },
   {
+    version:'2.7.1',
+    date:'2026-12-23',
+    notes:[
+      'The game can load the larger map that comes with version 2.8.0.'
+    ]
+  },
+  {
     version:'2.7.0',
     date:'2026-12-23',
     notes:[
