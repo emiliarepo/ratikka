@@ -1,0 +1,10 @@
+from draw import *
+F='Archivo';R,Y='#e4002f','#fff04a';d=Doc(R)
+d.poly([(0,0),(1200,0),(1200,1040),(0,1200)],Y)
+d.text('SÄÄSTÄ',56,300,F,1088/width('SÄÄSTÄ',F,1,-.03,wdth=125,wght=900),'#16130f',track=-.03,wdth=125,wght=900)
+d.open(transform='rotate(-7.6 600 760)');k=1130/width('–100 %',F,1,-.05,wdth=88,wght=900);d.text('–100 %',600,880,F,k,R,'c',track=-.05,wdth=88,wght=900);d.close()
+d.lines(['Jätä','ostamatta.'],56,1330,F,186,176,'#ffffff',track=-.04,wdth=100,wght=900)
+d.rect(56,1574,1088,5,'#ffffff')
+d.text('Ei-kauppa',56,1676,F,72,Y,track=-.02,wdth=112,wght=900)
+d.lines(['Rajoitus 0 kpl / asiakas.','Tarjous on voimassa kaikkialla.'],1144,1642,F,39,52,'#ffffff',anchor='r',wdth=100,wght=600)
+d.save('eikauppa')
