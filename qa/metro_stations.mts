@@ -75,17 +75,23 @@ export async function wholeMetro(stage:string){
     tiles.set(key,tile)
     return tile
   }
-  const landmarks=new Group()
-  scene.add(landmarks,...portals.components.map(d=>d.group),...halls.flatMap(h=>h.group??[]))
+  const landmarks=new Group(),bridges=new Group()
+  scene.add(landmarks,bridges,...portals.components.map(d=>d.group),...halls.flatMap(h=>h.group??[]))
   landmarks.add(atlas.group)
   const parts=new Set([...portals.doors.flatMap(d=>d.parts??[]),...eastPrep.parts])
   const scenery=modules.flatMap(m=>m.scenery?.({metro,ground,quality,parts})??[])
   const sourceEast=eastPrep.mount(atlas,ground,landmarks)
   ground.eastAccess=sourceEast.surface
+  for(const {group,room,bridge} of scenery){
+    for(const model of [group,room])if(model)landmarks.add(model)
+    if(bridge)bridges.add(bridge)
+  }
   Object.assign(metro,west,tracks)
 
   ground.passageContact=(from,x,z)=>portals.pavement(from,x,z)
   ground.passageSurface=portals
+  // Some doors, such as Tapiola H, open only once they stand in the city.
+  for(const door of portals.doors)door.join?.(portals,scene,metro,{ground,layers:{bridges,landmarks}} as Parameters<NonNullable<typeof door.join>>[3])
   const westRooms:StationRoom[]=[],reader={read:async(key:string)=>load(key)}
   for(const {open} of modules)if(open)
     westRooms.push(await open({stations:metro.stations,quality,ground,reader,suppressed:new Set()}))
