@@ -50,6 +50,7 @@ import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {stopCalls} from '../audio/speech.js'
+import {createWetness,wetness} from '../render/wetness.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
 import {stationList} from '../stations/list.js'
@@ -548,6 +549,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const settled=new T.Vector3(Infinity,0,0)
   let below=0,platform=0,tick=0,lastMirror=false,titleTime=0,titleRead=0,titleNow=0,time=0
   let ctx:SceneFrame
+  const damp=createWetness()
   const cadence=createCadence()
   let adaptive=false,fewer=false,paced=''
   /** Parts of the picture left out for now. None of them needs new shaders. */
@@ -556,7 +558,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function costly(){
     const parts=new Set<Cut>()
     if(settings.optics!==false&&settings.quality>1)parts.add('light')
-    if(settings.reflections&&(lastMirror||ctx.weather==='rain'))parts.add('reflections')
+    if(settings.reflections&&(lastMirror||wetness(ctx)>.01))parts.add('reflections')
     if(!adaptive&&settings.resolution>.55)parts.add('pixels')
     if(settings.shadows&&sky.sun.intensity>.02)parts.add('shadows')
     return parts
@@ -640,6 +642,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    damp.reset()
     scenes.reset()
     yard.reset()
     works.season=settings.season
@@ -686,6 +689,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
+    damp.reset()
     scenes.reset()
     yard.reset()
     works.season=settings.season
@@ -814,8 +818,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
       weather,wind:seasonalWind(season,weather,time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:farDoors(game.traffic)}
+    // The menu and pictures show each weather as it is after hours of it.
+    if(menu)damp.reset()
+    ctx.wet=damp.step(elapsed,{weather,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=lens.bird?.sky
-    if(preview)Object.assign(ctx,preview,{wind:seasonalWind(preview.season,preview.weather,time)})
+    if(preview)Object.assign(ctx,preview,{wet:undefined,wind:seasonalWind(preview.season,preview.weather,time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.

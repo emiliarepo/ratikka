@@ -35,7 +35,7 @@ export function paving(shader:Shader){
     .replace('albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);',`
       float rlFootprint=max(fwidth(p.x),fwidth(p.y));
       float rlWet=(id!=20. && moisture>.0 && distance(rlViewer,cameraPosition)<.01)
-        ? rain*(1.-snow)*(1.-smoothstep(46.,96.,reach)) : .0;
+        ? smoothstep(0.,.35,rain)*(1.-snow)*(1.-smoothstep(46.,96.,reach)) : .0;
       albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity*(1.-rlWet));`)
     .replace('#include <opaque_fragment>',`
       if(rlWet>.0){
@@ -48,7 +48,7 @@ export function paving(shader:Shader){
         vec2 fleck=textureLod(grains,(p*vec2(4.2,8.7)+patina*.43)/256.,lod).gb-.5;
         vec2 cut=mat2(.91,-.415,.415,.91)*p;
         float basin=.39*patina+.17*scatter+.18*speck+.11*fleck.x+
-          .26*textureLod(grains,(cut*vec2(.78,2.1)+speck*.21)/256.,lod).a;
+          .26*textureLod(grains,(cut*vec2(.78,2.1)+speck*.21)/256.,lod).a-.42*(1.-rain);
         float pool=smoothstep(.51,.68,basin)*mix(.46,.79,road);
         float film=smoothstep(.28,.72,basin+.12*(tile-.5));
         float grit=clamp(.82-.71*pool+.25*(.5-tile),.06,1.);
@@ -57,7 +57,7 @@ export function paving(shader:Shader){
         warp.y+=(tile-.5)*.021*nearBlend;
         // A short expanding capillary ring refracts the sky only where
         // water collects. The cell, time offset and centre are world-locked.
-        if(pool>.01&&rlFootprint<.06){
+        if(falling>.0&&pool>.01&&rlFootprint<.06){
           vec2 pos=p*1.63;
           vec3 seed=textureLod(grains,(floor(pos)+.5)/256.,0.).rgb;
           vec2 offset=fract(pos)-.5-(seed.xy-.5)*.43;

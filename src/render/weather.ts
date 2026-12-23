@@ -1,3 +1,4 @@
+import {wetness} from './wetness.js'
 import {lampUniforms} from './lamplight.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
@@ -12,6 +13,8 @@ export interface SkyTime {
   hour:number
   season:Season
   weather:Weather
+  /** How wet the ground is, from 0 to 1. Left out, it is wet while it rains. */
+  wet?:number
   wind?:number
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
@@ -377,7 +380,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     grains:{value:noiseTexture()},reflection:{value:mirror.texture},
     mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
     sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),cloudPhase:scalar(),night:scalar(),dusk:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
+    t:scalar(),cloudPhase:scalar(),night:scalar(),dusk:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),falling:scalar(),snow:scalar(),
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
@@ -474,12 +477,15 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
   }
 
-  function update({time,hour,season,weather,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,weather,wet,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
     water.position.z=Math.round(camera.position.z/200)*200
     u.t.value=mod(time,18000)
+    // `rain` is water on the ground. Drops make rings in it only while they fall.
+    u.rain.value=wetness({weather,wet})
+    u.falling.value=weather==='rain'?1:0
     // Keep cloud travel on its own shared clock: neither scene time jumps
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
@@ -490,7 +496,6 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       last=key
       const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
       const mist=u.mist.value=weather==='mist'?.94:weather==='rain'?.49:weather==='snow'?.6:0
-      u.rain.value=weather==='rain'?1:0
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
       const sunVec=sunPosition(hour,season)

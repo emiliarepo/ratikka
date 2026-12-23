@@ -38,7 +38,7 @@ const head=`
   uniform sampler2D rcLand, grains, rcTint;
   uniform vec3 rcOrigin;
   uniform bool rcHigh;
-  uniform float t, night, rain, snow, autumn, sunBright, cloud, wind;
+  uniform float t, night, rain, falling, snow, autumn, sunBright, cloud, wind;
   uniform vec3 skyMid,skyTop,sunDir,sunlight;
   float rcRough=.88, rcSpec=0.;
   float rcGGX(vec3 n,vec3 v,vec3 l,float rough){
@@ -332,7 +332,9 @@ ${rockResolve}  vec2 p=worldPos.xz;
 ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
   if(!rcHigh)albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
-  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
+  // After rain the raised parts dry first, and water stays longest in the hollows.
+  float water=smoothstep(0.,.35,rain),dried=.45*(1.-rain);
+  float reflectivity=water*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24-dried);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
   albedo*=1.-rain*.18;
   bool pond=inlandWater(id);
@@ -375,7 +377,7 @@ ${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
       rcRough=.86;rcSpec=.06;
     }
     if((!vegetation||rockCover>.5)&&!pond){
-      float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
+      float puddle=water*smoothstep(.26,.62,patina+speck*.22-dried)*(1.-snow);
       float damp=max(puddle,wet*.85);
       rcRough=mix(rcRough,.09,damp);
       rcSpec=mix(rcSpec,.92,damp);
@@ -441,7 +443,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         if(surfN.y<0.)surfN=-surfN;
         if(rcBent)surfN=rcNormal;
         vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
-        if(rain>.05&&rcRough<.26&&nearBlend>.05){
+        if(falling>.0&&rcRough<.26&&nearBlend>.05){
           vec2 rip=rcRipple(worldPos.xz,t);
           micro+=rip*(.085*rain*nearBlend*(1.-rcRough*3.2));
         }
@@ -454,7 +456,7 @@ function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,e
         totalEmissiveRadiance+=skyRefl*fresnel*rcSpec*(1.-rcRough*.84)*(.18+.22*(1.-night));
       }else if(moisture>.15||wet>.05){
         vec3 viewDir=normalize(cameraPosition-worldPos);
-        float damp=max(rain*smoothstep(.28,.64,patina)*(1.-snow),wet*.75);
+        float damp=max(water*smoothstep(.28,.64,patina-dried)*(1.-snow),wet*.75);
         float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
         float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
         vec3 halfV=normalize(viewDir+sunDir);

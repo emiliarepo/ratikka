@@ -125,7 +125,7 @@ export function railFinish(){
       .replace('#include <normal_fragment_maps>',finish+'\nspecularStrength*=gloss;')
   }
   material.addEventListener('dispose',()=>noise.dispose())
-  return {material,update(ctx:{weather:string,season:string}){
-    weather.set(ctx.weather==='rain'?1:0,ctx.season==='winter'?1:0)
+  return {material,update(ctx:{weather:string,wet?:number,season:string}){
+    weather.set(ctx.wet??(ctx.weather==='rain'?1:0),ctx.season==='winter'?1:0)
   }}
 }

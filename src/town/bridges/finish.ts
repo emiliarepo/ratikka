@@ -11,6 +11,7 @@ export interface DeckUniforms {
   sunBright?:{value:number}
   night?:{value:number}
   rain:{value:number}
+  falling:{value:number}
   snow:{value:number}
   t:{value:number}
 }
@@ -38,6 +39,7 @@ export function studyWeather(){
     sunBright:{value:.8},
     night:{value:0},
     rain:{value:0},
+    falling:{value:0},
     snow:{value:0},
     t:{value:0}
   }
@@ -46,7 +48,7 @@ export function studyWeather(){
 const head=`
 varying vec3 worldPos,deckLane;
 uniform sampler2D grains;
-uniform float rain,snow,t,sunBright,night;
+uniform float rain,falling,snow,t,sunBright,night;
 uniform vec3 skyMid,skyTop,sunDir,sunlight;
 float grain(vec2 p){return texture2D(grains,p/256.).x;}
 float rcHash(vec2 q){return textureLod(grains,(mod(floor(q),256.)+.5)/256.,0.).y;}
@@ -154,7 +156,9 @@ const finish=`
     albedo=mix(albedo,vec3(.76,.74,.66)*(.76+.26*speck),clamp(line,0.,1.));
   }
   vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
-  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
+  // Dries as the ground beside it does, in terrain.ts.
+  float water=smoothstep(0.,.35,rain),dried=.45*(1.-rain);
+  float reflectivity=water*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24-dried);
   albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
   albedo*=1.-rain*.18*step(.01,moisture);
   diffuseColor.rgb=albedo;
@@ -163,7 +167,7 @@ const finish=`
 const deckSheen=`
   if(moisture>.15){
     vec3 viewDir=normalize(cameraPosition-worldPos);
-    float damp=rain*smoothstep(.28,.64,patina)*(1.-snow);
+    float damp=water*smoothstep(.28,.64,patina-dried)*(1.-snow);
     float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
     float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
     vec3 halfV=normalize(viewDir+sunDir);

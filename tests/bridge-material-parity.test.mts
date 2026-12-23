@@ -29,12 +29,15 @@ test('bridge deckFinish shader maintains terrain parity and rainlight reflected 
   // Winter snow coverage must be applied so bridge decks do not look bare next to snowy streets.
   assert.match(finishSrc, /snow\s*\*\s*cover\s*\*\s*snowCover/, 'deckFinish must apply snow coverage')
   // Rain reflectivity and sunlit sheen must match terrain.ts.
-  assert.match(finishSrc, /rain\s*\*\s*\(\.16\s*\+\s*moisture\)/, 'deckFinish rain reflectivity must match terrain')
+  for(const line of [/float water=.*/,/float reflectivity=.*/]){
+    const ground=src('town/ground/terrain.ts').match(line)?.[0]
+    assert.ok(ground&&finishSrc.includes(ground), 'deckFinish rain reflectivity must match terrain')
+  }
   assert.match(finishSrc, /totalEmissiveRadiance\s*\+=\s*sunlight\s*\*\s*sunBright/, 'deckFinish must include sunlit deck sheen')
 
   // Verify studyWeather supplies all uniforms deckFinish expects.
   const u = studyWeather()
-  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'snow', 't'] as const) {
+  for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'falling', 'snow', 't'] as const) {
     assert.ok(key in u, `studyWeather missing uniform ${key}`)
   }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true})

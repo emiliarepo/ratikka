@@ -1,8 +1,9 @@
+import {wetness} from '../wetness.js'
 import * as T from 'three'
 import {viewDepth} from './shaders.js'
 import type {Weather} from '../weather.js'
 
-export interface LightTime {night:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+export interface LightTime {night:number,weather:Weather,wet?:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
@@ -292,7 +293,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     }
   }
   function draw(ctx:LightTime,w:number,h:number){
-    const wet=ctx.weather==='rain'?1:0
+    const wet=wetness(ctx)
     count=found=0
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
@@ -316,7 +317,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     params.wet.value=wet
     // Metres of car beside the eye. The road starts just past the windscreen.
     params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
-    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:wet||ctx.weather==='snow'?.0007:.0003):0
+    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:ctx.weather==='rain'||ctx.weather==='snow'?.0007:.0003):0
     renderer.setRenderTarget(map)
     const old=renderer.getClearColor(vColor),alpha=renderer.getClearAlpha()
     renderer.setClearColor(0,0)
