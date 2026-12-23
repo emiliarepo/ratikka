@@ -35,7 +35,6 @@ export const valimo:CoastStation={name:'Valimo',sv:'Gjuteriet',decks:['w12582851
   roofs:[{id:'w1556189193',width:4.5,from:at(-37,-.75),to:at(-3.5,-1)},{id:'stairs',width:6.6,from:at(-1.8,0),to:at(23.6,0),glass:true},
     {id:'w1556189194',width:5.3,from:at(26.2,-.1),to:at(69.3,0)}],
   // Where the platform ends above the ground.
-  fences:[[[-3741.85,-5819.26],[-3742.23,-5829.46]],[[-4017.57,-5802.35],[-4018.6,-5808.25]]],
   signs:[
     {at:spot(-.9,NORTH-.45,19.75),towards:at(-.9,-40),width:3.4,text:'Valimo',sv:'Gjuteriet',flat:true},
     {at:spot(-.9,SOUTH+.45,20.15),towards:at(-.9,40),width:3.4,text:'Valimo',sv:'Gjuteriet',flat:true},

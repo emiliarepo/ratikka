@@ -157,7 +157,7 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     e.block([1.9,-1.2],[3.7,-1.2],STREET-.35,STREET-.02,6.1,roof),e.block([WALL-.4,-1.2],[2.4,-1.2],14.45,14.7,6.6,roof),
     e.block([WALL-.4,-19.05],[2.6,-19.05],11,11.25,6.8,roof),
     // The gravel of the station pit would show in the corner beside the stairs.
-    e.block([WALL-.06,2.13],[WALL+.1,2.13],2.4,ROOF,.16),
+    e.block([WALL-.1,2.22],[WALL+.1,2.22],2.4,ROOF,.36),
     // Hansatie over the mouth of the tunnel, and the low wall between the cycle path and the road.
     e.block([FENCE-.6,-3],[WALL-.1,-3],ROOF+.05,10.6,3.2),e.block([-22.4,-37.5],[-22.4,2.2],1.4,3.5,.6),
     e.block([-22.4,-4.6],[-22.4,2.2],1.4,10.4,.6),e.block([24.8,47.1],[26.5,47.1],FAR+2.85,FAR+3.7,6),
@@ -165,9 +165,7 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     ...[-89.4,-79.6].flatMap(a=>[...[-23.2,-20.9].map(n=>w.block([a-.1,n],[a+.1,n],TOP-.1,TOP+2.75,.2,red)),
       w.block([a-.1,-22.05],[a+.1,-22.05],TOP+2.55,TOP+2.75,2.5,red)]),
     w.block([-89.5,-22.05],[-79.5,-22.05],TOP+2.75,TOP+2.85,2.8,0xd4dadb)],
-  fences:[...w.beside(-190,-26,-12).map(([[x,z],[u,v]])=>[[x,z,6.95],[u,v,6.95]] as const),
-    // Where platform 1 ends above the ground.
-    [[-19296.03,-2168.53],[-19294.29,-2164.7]],[[-19072.12,-2320.35],[-19075.7,-2324.03]]],
+  fences:w.beside(-190,-26,-12).map(([[x,z],[u,v]])=>[[x,z,6.95],[u,v,6.95]] as const),
   signs:[
     {at:w.spot(7.2,SOUTH-.02,6.3),towards:w.at(7.2,-60),width:3.6,text:'Kauklahti',sv:'Köklax',flat:true},
     {at:w.spot(7.2,-26,LOW+2.3),towards:w.at(7.2,-60),...two,width:2.3,arrow:'right',back:{text:'Hyttimestarintie',arrow:'up'}},
