@@ -1,5 +1,6 @@
 // Long-distance trains, seen from outside. Loaded once one is near.
 import * as T from 'three'
+import {keepDry} from '../../render/dry.js'
 import {batch,type Batch,type Rect} from '../commuter/batch.js'
 import {rubber,slate,steel} from '../commuter/cab.js'
 import {GLASS,SALOON,STRIP,finish} from '../commuter/finish.js'
@@ -334,6 +335,7 @@ export function createStock(){
       if(turned)mesh.rotation.y=Math.PI
       group.add(mesh)
       group.rotation.order='YXZ'
+      keepDry(group,v.length,3.2,5.2)
       return {group,pose,shadow(on:boolean){mesh.castShadow=on},
         /** side: right (1) or left (-1) of the way it goes. */
         doors(side:1|-1,on:boolean){

@@ -29,16 +29,19 @@ export function createCasters(display:Display,city:CasterCity|undefined){
   return {
     /** What stands in the city, for `draw`. */
     all:()=>city?[city.layers.buildings,city.layers.bridges,city.layers.landmarks]:[],
-    /** Draws `shapes`. Those in `whole` count even if they cast no shadow. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole:readonly T.Object3D[]=[]){
+    /** Draws `shapes`. `whole` is for rain: what is in it counts even if it casts no shadow, and so does every mesh with
+     * `userData.roof`. */
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole?:readonly T.Object3D[]){
       if(!city)return
-      casters.children=shapes.filter(o=>o instanceof T.Object3D)
+      const roots=shapes.filter(o=>o instanceof T.Object3D),within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
+      // Railway stations hang below the bridges, and once is enough.
+      casters.children=roots.filter(o=>!within(o.parent))
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
-      for(const room of whole)room.traverse(part=>houses.add(part))
+      for(const room of whole??[])room.traverse(part=>houses.add(part))
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
       display.setRenderObjectFunction((...drawing)=>{
-        if(drawing[0].castShadow||houses.has(drawing[0]))display.renderObject(...drawing)
+        if(drawing[0].castShadow||houses.has(drawing[0])||whole&&drawing[0].userData.roof)display.renderObject(...drawing)
       })
       display.setRenderTarget(map)
       try{display.render(casters,eye)}
