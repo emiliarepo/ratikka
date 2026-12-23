@@ -9,6 +9,7 @@ import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
+import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
@@ -298,6 +299,20 @@ test('railings stand where a walk ends over a drop, and leave the way to other f
   assert.equal(carries({...bridge,points:[[0,1,0],[10,1,0]]})(5,0,5),false)
 })
 
+test('the railing of a bridge opens where a walk of a station joins it',()=>{
+  const rim=[[0,16,0,1],[10,16,0,1],[10,16,20,0],[0,16,0,0]]
+  const railed=(points:readonly number[][])=>points.reduce((sum,a,i)=>a[3]&&points[i+1]?sum+Math.hypot(points[i+1][0]-a[0],points[i+1][2]-a[2]):sum,0)
+  const join=(z:number,y=16)=>openRailing(rim,[[7,-5,7,z,1.3,y]])
+  assert(Math.abs(railed(rim)-30)<1e-6)
+  assert(Math.abs(railed(join(.2))-27.4)<1e-6)
+  // A walk far below it, or one that ends before it, changes nothing.
+  assert.deepEqual(join(.2,9),rim)
+  assert.deepEqual(join(-2),rim)
+  // A station has its own walks, so the city's copy goes.
+  const [id]=station('Leppävaara').walks!.map(w=>w.id)
+  assert.deepEqual(coastCrossings([{way:id+'/0',rim},{way:'w1',rim}]).map(d=>d.way),['w1'])
+})
+
 test('Leppävaara: the landing before the eastern lifts is clear of the stairs beside them',()=>{
   const {walks=[],shafts=[]}=station('Leppävaara')
   for(const id of ['n6909017826','n3820791599','n3820791600']){
@@ -422,6 +437,27 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
   }
   assert.deepEqual(wrong,[])
+})
+
+test('every walk at Leppävaara goes on to the bridge of a city',{skip:!city&&'set RATIKKA_CITY'},()=>{
+  const paths:unknown=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
+  assert(record(paths)&&list(paths.crossings))
+  const decks=coastCrossings(paths.crossings.map(d=>{
+    assert(record(d)&&typeof d.way==='string'&&list(d.rim)&&d.rim.every(numbers))
+    return {way:d.way,rim:d.rim.map(p=>[...p])}
+  }))
+  const railings=decks.flatMap(({rim})=>rim.slice(1).flatMap((b,i)=>rim[i][3]?[[rim[i],b] as const]:[]))
+  const blocked=station('Leppävaara').walks!.filter(w=>!w.steps).flatMap(({id,line})=>line.slice(1).flatMap((b,i)=>{
+    const a=line[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
+    return railings.some(([p,q])=>{
+      const s=(r:readonly number[])=>(r[0]-a[0])*u+(r[2]-a[1])*v,r=(n:readonly number[])=>(n[2]-a[1])*u-(n[0]-a[0])*v
+      if(a[2]===undefined||Math.abs(p[1]-a[2])>1||r(p)*r(q)>0)return false
+      const at=s(p)+(s(q)-s(p))*r(p)/(r(p)-r(q)||1)
+      return at>0&&at<l+2
+    })?[id]:[]
+  }))
+  assert.deepEqual(blocked,[])
+  assert(railings.length>1000)
 })
 
 test('fences and railings leave room for the trains of a city',{skip:!city&&'set RATIKKA_CITY'},()=>{

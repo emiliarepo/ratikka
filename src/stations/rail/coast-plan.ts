@@ -81,6 +81,8 @@ export interface CoastStation {
   trusses?:readonly {line:readonly [from:Spot,to:Spot],width:number}[]
   /** Steel towers around stairs and a lift. */
   towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]
+    /** Metres between two posts, about 3 if not given. */
+    bay?:number
     /** Another tower stands on it, or people do. */
     open?:true}[]
   /** Black fences between the tracks. */

@@ -319,14 +319,14 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Station parts
 
-[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
+[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast-crossings.ts`](../src/stations/rail/coast-crossings.ts) drops the city's copy of a bridge that a station draws, and opens the railing of a road bridge where a station walk joins it. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
 
 Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 
 **These heights are estimates.** Check them first in the finished city:
 
 - Ring I at Leppävaara: 16.35 m, the height of the bridge in the city. The 53 steps suggest about 17.6 m.
-- The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The city has no footbridge at Pitäjänmäki, so the plan draws it.
+- The footbridge at Pitäjänmäki (29.6 m) and the one at Kera (35.2 m), from their step counts. The plan draws the one at Pitäjänmäki.
 - The hall floor at Espoo: 16.4 m, from the clearance over the rails.
 - The map joins Valimo's stairs to the middle of the path. The plan starts them at the east wall, 3.2 m from there, behind the lift, as in the photos. The stairs also end 8 m earlier than on the map, because 30 steps need no more length.
 - Mäkkylä's west stairs start at the wall for the same reason, and the lift moves 1.9 m east, out of the path. Its walls, ceilings and lights are guesses, because no photo shows them.
