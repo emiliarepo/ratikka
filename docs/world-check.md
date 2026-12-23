@@ -5,12 +5,13 @@
 ```sh
 export PYTHONPATH=.
 python -m qa.world STAGE/city --against LIVE/city --json .local/new.json   # the whole of both cities
+python -m qa.world STAGE/city --against LIVE/city --groups 'get through' 'vehicle clearance'   # 5 to 8 minutes for each city
 python -m qa.world STAGE/city --against LIVE/city --cells -2_-2 5_-8       # four tiles of both take a minute
 python -m qa.world STAGE/city --against .local/live.json --strict          # against a kept report
 python -m qa.world.sheet STAGE/city .local/new.json .local/sheet.png --kind 'closed by wall' --count 8
 ```
 
-Pass `--map` when the source cache is elsewhere: the `features.jsonl` inside its `extent/osm`, because the survey and its manifest are read from beside it. Without the map only doors and the room of vehicles are measured, and without the survey the heights are left out.
+The other three groups take about 14 minutes for each city on a busy Mac. Pass `--map` when the source cache is elsewhere: the `features.jsonl` inside its `extent/osm`, because the survey and its manifest are read from beside it. Without the map only doors and the room of vehicles are measured, and without the survey the heights are left out.
 
 ## What it measures
 

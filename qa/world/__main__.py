@@ -33,7 +33,7 @@ def measure(city, args, cells):
     known = {tuple(map(int, k.split('_'))) for k in json.loads((city/'city.json').read_bytes())['cells']}
     from . import probe
     found, totals = [], {}
-    if {'get through', 'vehicle clearance', 'structure'} & set(args.groups):
+    if set(report.GROUPS[:2]) & set(args.groups):
         found, totals = probe.scan(city, args.map, cells, args.workers)
         say(city, 'walked, driven and measured the room of vehicles', start)
     if set(report.GROUPS[2:]) & set(args.groups):
