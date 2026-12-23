@@ -218,10 +218,11 @@ for (const detail of ['low', 'high'] as const)
     car.group.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       const mesh: T.Mesh = o;
+      if (!mesh.layers.mask) return;
       assert.ok(mesh.geometry.index);
       for (const a of Object.values(mesh.geometry.attributes)) assert.ok(a.array.every(Number.isFinite));
       draws++;
-      triangles += mesh.geometry.index.count / 3;
+      triangles += Math.min(mesh.geometry.index.count, mesh.geometry.drawRange.count) / 3;
     });
     console.log({ detail, draws, triangles });
     const wheels = car.group.getObjectsByProperty('name', 'Bogie');
@@ -243,7 +244,17 @@ for (const detail of ['low', 'high'] as const)
     car.update({ doors: 1, wireHeight: 5.82, line: '10', destination: 'Pikku Huopalahti' });
     assert.ok(atlas.version > version);
     for (const leaf of leaves) assert.ok(Math.abs(leaf.position.z) > 0.75);
-    const bounds = new T.Box3().setFromObject(car.group, true);
+    // Without the shut doors, which are not drawn now.
+    const bounds = new T.Box3();
+    car.group.updateMatrixWorld(true);
+    car.group.traverse((o) => {
+      if (!(o instanceof T.Mesh) || !o.layers.mask || !(o.geometry instanceof T.BufferGeometry)) return;
+      const { index, drawRange, attributes } = o.geometry,
+        v = new T.Vector3();
+      assert.ok(index);
+      for (let i = drawRange.start; i < Math.min(index.count, drawRange.start + drawRange.count); i++)
+        bounds.expandByPoint(v.fromBufferAttribute(attributes.position, index.getX(i)).applyMatrix4(o.matrixWorld));
+    });
     close(bounds.max.y, 5.82, 0.003);
     close(bounds.max.z - bounds.min.z, spec.length, 0.004);
     car.update({ doors: 0 });
