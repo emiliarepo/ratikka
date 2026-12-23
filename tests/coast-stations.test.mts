@@ -10,9 +10,9 @@ import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
-import {edgeBands} from '../web/stations/rail/platform-edge.js'
+import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
-import {stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {doorways,stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
 import {woodRoofs} from '../web/stations/rail/wood-roof.js'
 
 // Both ends and the width of every platform in use, from a trial bake of the coast line.
@@ -274,6 +274,20 @@ test('roofs with a wooden ceiling leave room for people, and the paving bands st
     const middle=(deck.points[0][2]+deck.points[2][2])/2,mean=m.p.filter((_,i)=>i%3===2).reduce((s,z)=>s+z,0)/(m.p.length/3)
     assert(m.p.length>0&&(mean<middle)===north,deck.ids[0])
   }
+})
+
+test('the yellow line runs only along the sides of a platform where a train passes',()=>{
+  // A platform with a notch for stairs in its west side. Tracks run along x = -1.8 and, further away, x = 12.
+  const rim:Point[]=[[0,0,0],[0,0,40],[1.5,0,40],[1.5,0,50],[0,0,50],[0,0,100],[8,0,100],[8,0,0],[0,0,0]]
+  const track=(x:number):Point[]=>[[x,0,-50],[x,0,30],[x,0,150]]
+  assert.deepEqual(plainSides(rim,[track(-1.8),track(12)]),[1,2,3,5,6,7])
+  assert.deepEqual(plainSides(rim,[track(-1.8),track(9.8)]),[1,2,3,5,7])
+})
+
+test('no post of a roof stands right before stairs or the door of a lift',()=>{
+  const well=wells[0],{pose}=wellPose(well),blocked=doorways([well],[])
+  const at=(s:number)=>{const [x,,z]=xyz(pose,0,0,s);return blocked(x,z)}
+  assert(at(-3)&&at(0)&&!at(-3.5))
 })
 
 test('Espoo: the hall joins the stairs and lifts of both platforms, and railings close the openings in its floor',()=>{
