@@ -16,7 +16,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
 | Espoo, HSY and Finnish Transport Infrastructure Agency | Regional samples and line 15 building footprints | The [extent assembler](surveys.md#line-15-and-the-metro-corridor) uses five HSY building windows from the [regional survey](surveys.md#regional-samples). |
-| HSY building register | Storeys, age and cladding of unsurveyed buildings | 154,154 buildings from the [open WFS](buildings.md), CC BY 4.0. The client holds a 384 m summary. Page hashes go to the local manifest. |
+| HSY building register | [Storeys, age and cladding](#building-register) of unsurveyed buildings | `pks_rakennukset_paivittyva`, CC BY 4.0. The client holds a 384 m summary. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
@@ -89,6 +89,12 @@ The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 - Bollards, floodlights and lights set in the ground are skipped.
 
 To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.streetlamps` with the line profile and geodata of that bake.
+
+## Building register
+
+[`compiler/sources/buildings/fetch.py`](../compiler/sources/buildings/fetch.py) caches the [buildings of the capital region](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) from Helsinki Region Environmental Services (HSY), listed by Helsinki Region Infoshare as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit HSY. It reads the layer `asuminen_ja_maankaytto:pks_rakennukset_paivittyva` of `https://kartta.hsy.fi/geoserver/wfs` in EPSG:3879, sorted by permanent building ID, 8,000 at a time. The copy of 23 December 2026 has 154,154 buildings in 20 pages, 182 MB, and SHA-256 `257123993b3fa9469ac5ef93b13d982bbdd1ffa1d0a5140061600aae9562c7ce` over the pages in order. The register is updated all the time, so a new copy has another hash. A manifest beside it keeps the hash of each page, and pages that are there are not fetched again.
+
+The compiler reads storeys, floor area, construction year and cladding. See [building heights](buildings.md).
 
 ## Kerbs
 
