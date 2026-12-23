@@ -84,11 +84,11 @@ def main():
         until('a new choice restores the picture', 'd.width>full.width*.95&&d.shadow===1&&d.mirror===1', 3)
         until('and slows down again', 'd.mirror===0', 20)
 
-        # A lost graphics device does not come back by itself. The page offers to reload.
-        page.evaluate("ratikka.stage.display.onDeviceLost({api:'check',message:'lost on purpose'})")
-        page.wait_for_function('ratikka.interrupted')
-        page.reload()
+        # A lost graphics device does not come back. The page starts again by itself and goes on.
+        with page.expect_navigation(wait_until='commit'):
+            page.evaluate("setTimeout(()=>ratikka.stage.display.onDeviceLost({api:'check',message:'lost on purpose'}))")
         page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+        page.wait_for_function("ratikka.playing&&!ratikka.loading&&ratikka.game.mode==='drive'")
 
         saved = page.evaluate("JSON.parse(localStorage['ratikka.v1.preferences'])")
         assert saved['shadows'] and saved['reflections'] and saved['quality'] == 1, saved

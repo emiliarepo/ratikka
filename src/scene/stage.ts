@@ -627,6 +627,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
+    // Make room for the next streets behind the loading cover.
+    display.idle?.release()
     signals.reset()
     calls.reset()
     winter.reset()
