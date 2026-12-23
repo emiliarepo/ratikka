@@ -312,7 +312,7 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Client
 
-- `src/stations/rail/berths.ts` reads only I and P. It should take every route with `vehicle: 'sm5'` when the new stations get their boards.
+- `signedBerths` in `src/stations/rail/berths.ts` gives every track where a coast line train stops a sign. The timetable says "2-3" where it only knows the island, so `nameTracks` finds the number: that of another line on the same track, or else the next free one from the north.
 - `src/stations/rail/index.ts` builds the station sites only when routes `I-0` and `P-0` exist.
 - Trains need two or three coupled units.
 - Trains that only pass use the normal timetable with a [`passing` route](#trains-past-tikkurila).
@@ -342,6 +342,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
 - The steel mesh round the stairs and lift at Valimo, which have glass instead.
 - The ways past the temporary fences.
+- Lists of trains at the ways in of Kera and Huopalahti. The footbridge at Kera has no walls for one. At the other ten stations the places of the lists are estimates: at the foot of the stairs, as at similar stations.
 - Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 
 #### Finish a station with data
@@ -356,6 +357,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `roofs` with `wood` | Dark roofs with a wooden ceiling, on slabs or round posts. They lean up to the track, or up to both sides, and can have a line of light, glass panes or light metal along the edge. |
 | `trusses`, `towers` | Footbridges and stairs between dark steel trusses with glass and a roof, and lattice towers around stairs and a lift |
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
+| `screens` | A screen on the wall of a room with the next five trains from all tracks, metres along a side of `rooms`. It shares the picture of the platform displays. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks, or straight across the end of a platform that drops to the ground over its whole width. Ends with paving behind them have no fence. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
 | `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |

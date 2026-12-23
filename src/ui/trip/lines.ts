@@ -43,12 +43,6 @@ export function lineRows<T extends Direction>(directions:readonly T[]){
   return [...grouped.values()]
 }
 
-// Keep each variant listed until its own service and street checks pass.
-const betaLines=new Set(['M1','M2'])
-export function isBeta(d:Pick<Direction,'line'|'ride'>){
-  return d.ride&&betaLines.has(d.line)
-}
-
 export function runningDays(line:string){
   if(line==='1T'||line==='5T')return 'Sat–Sun'
   if(line==='1'||line==='5')return 'Mon–Fri'

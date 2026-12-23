@@ -54,7 +54,7 @@ Passengers riding fast (8×) skip road detail far from the route. Trams always k
 
 ## Accepting a line
 
-A line leaves Beta after whole rides pass in both directions at 15 and 60 Hz, on a weekday and a weekend day where it runs, with boarding at every stop, the turn, a transfer and the side streets. All tram lines have left Beta. The Metro lines still carry it.
+A line is ready for players after whole rides pass in both directions at 15 and 60 Hz, on a weekday and a weekend day where it runs, with boarding at every stop, the turn, a transfer and the side streets.
 
 ```sh
 node qa/service_acceptance.mjs web/city --list
