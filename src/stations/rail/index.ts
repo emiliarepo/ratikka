@@ -437,7 +437,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
     yield
   }
-  barriers.push(...woodRoofs(wooden,station,panes,root))
+  woodRoofs(wooden,station,panes,root)
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
     stairwell(well,station,panes,underCanopy(well,[...i.canopy?[i.canopy]:[],...i.roofs??[]]),tiled[i.canopy?.name??'']))??[])
@@ -473,7 +473,6 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const hill=ilmala(data.islands,station,panes,paving,root)
   yield
   const west=coast(data.islands,station,root,panes)
-  barriers.push(west.blocked)
   // The K and T trains take nobody along yet, so the platforms where only they stop have no furniture. People still walk there.
   if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)barriers.push(openLamps(i.canopy,
     (x,z,y)=>{for(const sample of islands){const hit=sample(x,z,y);if(hit)return hit}return null},
@@ -521,7 +520,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
-        hit.blocked=barriers.some(blocks=>blocks(x,z))
+        hit.blocked=station.solid.meets(x,z,hit.y)||barriers.some(blocks=>blocks(x,z))
         if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
         // The hall walls are at street level below the Myyrmäki platforms.
         if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
@@ -593,6 +592,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
+      if(station.solid.stops(from,x,z))return false
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])

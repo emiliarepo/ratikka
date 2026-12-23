@@ -1,0 +1,73 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group} from 'three'
+import {Batch,type Point} from '../web/render/mesh.js'
+import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {trackFrame} from '../web/stations/rail/coast-parts.js'
+import {trackFence} from '../web/stations/rail/platform-edge.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
+import {stairwell} from '../web/stations/rail/stairwell.js'
+import {woodRoofs} from '../web/stations/rail/wood-roof.js'
+import {DrawnSolids} from '../web/town/ground/drawn-solids.js'
+
+const pen:unknown=new Proxy({},{get:()=>()=>undefined,set:()=>true})
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+const pose={x:0,y:10,z:0,tx:1,tz:0}
+
+test('what is drawn as solid looks the same and stops people at its height',()=>{
+  const plain=new Batch(),batch=new Batch(),solid=new DrawnSolids(batch)
+  for(const m of [plain,solid]){
+    m.axis(pose,0,.5,0,1,1,4,0xffffff)
+    m.beam([10,11,0],[20,16,0],.1,.1,0xffffff)
+    m.beam([30,10,0],[30,14,0],.1,.1,0xffffff)
+    m.post([40,10,0],.2,3,0xffffff)
+  }
+  assert.deepEqual([batch.p,batch.c,batch.i],[plain.p,plain.c,plain.i])
+  assert(solid.meets(1.9,.6,10)&&!solid.meets(1.9,.8,10)&&!solid.meets(2.3,0,10))
+  // Above it on a bridge, and below it in an underpass.
+  assert(!solid.meets(0,0,11)&&!solid.meets(0,0,7))
+  // A sloping handrail stops people at its low end. They walk under its high end.
+  assert(solid.meets(11,0,10)&&!solid.meets(18,0,10))
+  assert(solid.meets(30.2,0,10)&&solid.meets(40.3,0,10)&&!solid.meets(40.5,0,10))
+  // In only stops: whoever stands in it can leave.
+  assert(solid.stops([0,10,.8],0,.6)&&!solid.stops([0,10,.6],0,.4)&&!solid.stops([0,10,.6],0,.8))
+})
+
+test('a step and a roof stop nobody',()=>{
+  const solid=new DrawnSolids(new Batch())
+  solid.axis(pose,0,.1,0,1,.2,1,0xffffff)
+  solid.axis(pose,0,2.6,0,1,.2,1,0xffffff)
+  assert(!solid.meets(0,0,10))
+})
+
+test('nobody walks through a fence, a frame, a bench or a stair house that is drawn',()=>{
+  const across=(m:StationBatch,[a,b]:readonly [Point,Point],what:string)=>{
+    const l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=(b[2]-a[2])/l,v=(a[0]-b[0])/l
+    for(let k=.02;k<1;k+=.02)for(const side of [-1,1]){
+      const y=a[1]+(b[1]-a[1])*k,x=a[0]+(b[0]-a[0])*k,z=a[2]+(b[2]-a[2])*k
+      let stopped=false
+      // Slower than 15 steps a second at a run.
+      for(let d=1;d>-1&&!stopped;d-=.35)stopped=m.solid.stops([x+u*side*d,y,z+v*side*d],x+u*side*(d-.35),z+v*side*(d-.35))
+      assert(stopped,`${what} at ${k.toFixed(2)}`)
+    }
+  }
+  let fences=0
+  for(const {name,fences:lines=[]} of coastPlan)for(const [from,to] of lines){
+    const m=new StationBatch(),line:[Point,Point]=[[from[0],from[2]??10,from[1]],[to[0],to[2]??10,to[1]]]
+    trackFence(line,m,new Batch())
+    across(m,line,name)
+    fences++
+  }
+  assert(fences>0)
+  const frame=new StationBatch()
+  trackFrame([0,10,0],[8,10,0],frame)
+  assert(frame.solid.meets(.3,0,10)&&!frame.solid.meets(4,0,10))
+  const roof=new StationBatch()
+  woodRoofs([{roof:{id:'r',name:'',width:6,axis:[[0,10,0],[40,10,0]],wood:{post:'round'}}}],roof,new Batch(),new Group())
+  assert.equal(roof.seats.length,2)
+  for(const [x,y,z] of roof.seats)across(roof,[[x-1.5,y,z],[x+1.5,y,z]],'bench')
+  const house=new StationBatch()
+  stairwell({id:'w',house:'h',points:[[0,10,0],[20,4,0]],width:3,steps:33,open:14},house,new Batch(),true)
+  for(const z of [-1.6,1.6])across(house,[[0,10,z],[14,10,z]],'stair house')
+  assert(!house.solid.meets(.5,0,9.9)&&house.solid.meets(14.1,0,10))
+})
