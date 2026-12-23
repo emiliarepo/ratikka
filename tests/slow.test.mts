@@ -24,3 +24,13 @@ test('only the slowest five are kept, and a pause is not one of them',()=>{
   assert.equal(facts['slow frames'],'7 over 50 ms, 2 over 100 ms')
   assert.deepEqual(facts['slowest frames'].split(' | ').map(line=>parseInt(line)),[120,110,90,80,70])
 })
+
+test('a frame that built shaders itself names what they were for',()=>{
+  const slow=createSlow(),built=['maa 1_2 / ground','maa 1_2 / ground','Pasilansilta']
+  slow.frame(16,8,spent,given(),'')
+  slow.frame(16,900,spent,given(105),' at 9142 m, 1x',built)
+  // The renderer clears its list for the next frame.
+  built.length=0
+  slow.frame(910,8,spent,given(105),'')
+  assert.match(slow.facts()['slowest frames'],/new: 5 shaders; waited for shaders of maa 1_2 \/ ground, Pasilansilta$/)
+})
