@@ -8,13 +8,20 @@ import mapbox_earcut as earcut
 import numpy as np
 import shapely as sh
 
+from .canopies import STEP, places
+from .objects import prism
+
 PATH, CAR = 2.6, 3.6  # Clear height of a passage for people and for cars
+ROOM = .38  # From the middle of a path to a post, so that people get past
 NARROW, LANE, WIDE = 1., 1.5, 3.5  # Least half width of an opening for people and for cars, and the most
 OUT = .6    # The outline of a house and its shell can differ by this much
 REST = 2.   # The map can end a passage this far inside the surveyed wall. Deeper ends are garages and halls
 SHORT = 1.  # A way that only touches a corner is no passage
 ABOVE = .4  # A house must go on this far above the ceiling. Otherwise it is a roof on posts
 FOOT = 10   # Side walls end this many centimetres below the ground
+BARE = .35  # A house that keeps less of its ground floor than this has lost its walls, and its roof stands on posts
+FAR = 3.    # Posts stand where nothing else within this distance carries the roof
+POST = .1
 
 
 def reaching(line, start, end):
@@ -161,12 +168,33 @@ def lining(plan, rooms):
     return np.concatenate(out) if out else np.empty((0, 3, 3))
 
 
+def posts(plan, rooms):
+    """Where a roof that lost its walls to passages needs posts, as squares clear of the way through.
+
+    `rooms` are rows of (area, middle line, whether cars use it)."""
+    left = plan.difference(sh.union_all([area for area, *_ in rooms]))
+    left = left.buffer(-POST/2, join_style='mitre').buffer(POST/2, join_style='mitre')
+    if left.area >= BARE*plan.area:
+        return []
+    out = []
+    for p in (p for p in sh.get_parts(plan) if p.geom_type == 'Polygon'):
+        # Corners first. Where a way takes one, the next free place along the rim carries the roof.
+        rim = sh.get_coordinates(p.buffer(-POST/2-.01).boundary.segmentize(.5))
+        for n, at in enumerate((*(corners := list(places(p, POST/2+.01))), *rim)):
+            spot = sh.Point(at)
+            if ((left.is_empty or left.distance(spot) > FAR) and
+                    all(middle.distance(spot) > (LANE+POST if car else ROOM) for _, middle, car in rooms) and
+                    all(spot.distance(o) > (1.4 if n < len(corners) else STEP*.7) for o in out)):
+                out.append(spot)
+    return [sh.orient_polygons(p.buffer(POST/2, cap_style='square')) for p in out]
+
+
 def cut(tri, plan, ways, ground):
     """A house with its passages, as (triangles in centimetres, areas that are open), or None.
 
     `tri` holds whole centimetres, `plan` and `ways` metres from the same middle. `ground` gives the height of
     places in centimetres."""
-    faces, rooms = tri.astype(float)*[.01, 1, .01], []
+    faces, rooms, middles = tri.astype(float)*[.01, 1, .01], [], []
     top = faces[:, :, 1].max()
     for area, middle, car in openings(plan, ways):
         levels = ground(sh.get_coordinates(sh.segmentize(middle, 1.)))
@@ -183,8 +211,12 @@ def cut(tri, plan, ways, ground):
         hit = (low[:, 0] < x1) & (high[:, 0] > x0) & (low[:, 1] < z1) & (high[:, 1] > z0) & (faces[:, :, 1].min(1) < ceiling)
         faces = np.concatenate([faces[~hit], *(without(f, area, ceiling) for f in faces[hit])])
         rooms.append((area, levels.min()-FOOT, ceiling))
+        middles.append((area, middle, car))
     if not rooms:
         return None
-    out = np.rint(np.concatenate((faces, lining(plan, rooms)))*[100, 1, 100]).astype(np.int64)
+    stand = posts(plan, middles)
+    low, high = min(r[1] for r in rooms), max(r[2] for r in rooms)
+    sides = [side[side[:, :, 1].min(1) < high] for side in (prism(p, low, high) for p in stand)]
+    out = np.rint(np.concatenate((faces, lining(plan, rooms), *sides))*[100, 1, 100]).astype(np.int64)
     flat = (np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0]) == 0).all(axis=1)
-    return out[~flat], [area for area, *_ in rooms]
+    return out[~flat], [area.difference(sh.union_all(stand)) for area, *_ in rooms]
