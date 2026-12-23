@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,PerspectiveCamera,Scene,Vector3,type Object3D} from 'three'
+import {Group,Mesh,PerspectiveCamera,Scene,Vector3,WebGLRenderTarget,OrthographicCamera,type Object3D} from 'three'
+import {createCasters} from '../web/render/optics/distance.js'
 import {dryRooms,keepDry,MOST_BODIES} from '../web/render/dry.js'
 import {createStock} from '../web/vehicles/long-distance/models.js'
 import {vehiclesOf} from '../web/vehicles/long-distance/spec.js'
@@ -75,4 +76,17 @@ test('the rain asks where the vehicles are now, also for somebody on foot',()=>{
   assert.equal(asked,1)
   update({time:1,night:0,weather:'clear',cabin:null},{view:'exterior'},2,camera,{*[Symbol.iterator](){asked++;yield train}})
   assert.equal(asked,1,'nothing to do in dry weather')
+})
+
+test('the roof map holds the canopies of a railway station, once',()=>{
+  const layer=()=>new Group(),bridges=layer(),station=new Group(),canopy=new Mesh(),fence=new Mesh(),hall=new Mesh()
+  station.add(canopy)
+  bridges.add(station,fence)
+  let paint:((...drawing:unknown[])=>void)|null=null
+  const drawn:unknown[]=[]
+  const display={getRenderTarget:()=>null,setRenderTarget(){},getRenderObjectFunction:()=>paint,setRenderObjectFunction(next:typeof paint){paint=next},
+    renderObject:(o:unknown)=>drawn.push(o),render(scene:Object3D){scene.traverse(o=>{if(o instanceof Mesh)paint?.(o)})}}
+  const casters=createCasters(display as unknown as Parameters<typeof createCasters>[0],{layers:{buildings:layer(),bridges,landmarks:layer()},active:new Map()})
+  casters.draw(new WebGLRenderTarget(),new OrthographicCamera(),[],[station,hall])
+  assert.deepEqual(drawn,[canopy,hall],'what casts no shadow and is no roof stays out')
 })

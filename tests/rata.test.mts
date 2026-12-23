@@ -174,6 +174,11 @@ try{
     assert.equal(stations.group.children.length,empty)
     stations.update({},{x,z:10})
     assert.equal(stations.group.children.length,empty+1)
+    // Rain stops at the roof of the station that somebody stands in.
+    const [here,...others]=stations.near({x,z:10},60)
+    assert.ok(here.getObjectByName('Stop '+x))
+    assert.equal(others.length,0)
+    assert.equal(stations.near({x:x+300,z:10},60).length,0)
     const stop=stations.group.getObjectByName('Stop '+x)
     assert.ok(stop)
     const sign=stop.children.find(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial)

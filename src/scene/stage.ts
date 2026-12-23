@@ -465,10 +465,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const platformRooms=()=>metroNetwork?.root.children.flatMap(layer=>layer.children).filter(room=>room.userData.stationId)??[]
-  /** The station halls and Metro platforms around the eye. A door can be 100 m from the far end of a hall. */
+  /** The stations around the eye, with their halls and platforms. A door can be 100 m from the far end of a hall. */
   function roomsNear(eye:T.Vector3){
-    if(!metro?.stations.some(s=>s.entrances.some(e=>Math.hypot(e.x-eye.x,e.z-eye.z)<130)))return stationsNear.near(eye,130)
-    return [...stationsNear.near(eye,130),...platformRooms(),...city.scenery.flatMap(({room,group})=>[room,group]),city.east?.group,eastern?.scenery.group]
+    const near=[...stationsNear.near(eye,130),...city.rata?.near(eye,60)??[]]
+    if(!metro?.stations.some(s=>s.entrances.some(e=>Math.hypot(e.x-eye.x,e.z-eye.z)<130)))return near
+    return [...near,...platformRooms(),...city.scenery.flatMap(({room,group})=>[room,group]),city.east?.group,eastern?.scenery.group]
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
   const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear})

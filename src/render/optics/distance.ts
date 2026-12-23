@@ -25,7 +25,10 @@ export function createCasters(display:Display,city:CasterCity|undefined){
     draw(map:T.RenderTarget,eye:T.OrthographicCamera,more:readonly T.Object3D[]=[],whole:readonly T.Object3D[]=[]){
       if(!city)return
       const {buildings,bridges,landmarks}=city.layers
-      casters.children=[buildings,bridges,landmarks,...more,...whole].filter(o=>o instanceof T.Object3D)
+      const roots=[buildings,bridges,landmarks,...more].filter(o=>o instanceof T.Object3D)
+      const within=(o:T.Object3D|null):boolean=>!!o&&(roots.includes(o)||within(o.parent))
+      // Railway stations hang below the bridges, and once is enough.
+      casters.children=[...roots,...whole.filter(o=>!within(o))]
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
       for(const room of whole)room.traverse(part=>houses.add(part))
