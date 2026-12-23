@@ -156,7 +156,9 @@ def test_compiled_shared_turn_reservation_and_release():
     cases = [Turn(first=i) for i in range(12)]
     cases += [Turn(limit=2), Turn(opposed=False), Turn(stopped=False),
               Turn(shared=False), Turn(rail_overlap=False), Turn(crossing=True), Turn(exit=4)]
+    # These drivers have no road network, so leave out the order. It has its own tests.
     probe = """
+keepOrder = () => []
 const results = inputs.map(c => {
   function request(id, crossing, pose) {
     const path = Array.from({length:lookahead+1}, (_, i) => ({...pose(i), y:0, h:2.4, w:.97}))
@@ -176,7 +178,7 @@ const results = inputs.map(c => {
       reserve(a,c.limit,b.actor,'body')
       if(phase === 'waiting')reserve(b,0,{key:'tram'},c.opposed?'opposing':'rail')
     }
-    arbitrate(phase === 'gone' ? [a] : [a,b], {cells:0,peakCells:0,pairs:0}, {occupied:() => false,lines:[]})
+    arbitrate(phase === 'gone' ? [a] : [a,b], {cells:0,peakCells:0,pairs:0})
     return [a.limit,a.independentLimit,a.reason,a.blocker?.id,phase === 'gone' ? null : b.limit]
   }
   return [decide('waiting'),decide('turning'),decide('gone')]

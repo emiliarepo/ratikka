@@ -18,7 +18,7 @@
   {
     "name": "a permission can shorten a move without a look at the order",
     "file": "life/traffic/index.js",
-    "from": "    keepOrder(requests, approaches, requests.filter(a => a.reason === 'grant'));\n",
+    "from": "    keepOrder(requests, approaches, tracks, requests.filter(a => a.reason === 'grant'));\n",
     "to": "",
     "check": "tests/order-protocol.test.mjs",
     "fails": "Hz"
@@ -26,7 +26,7 @@
   {
     "name": "a driver wakes up in a circle",
     "file": "life/traffic/index.js",
-    "from": "wakesIntoCircle(a, near, grid) || ",
+    "from": "wakesIntoCircle(a, near, grid, here, tracks) || ",
     "to": "",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "Hz"
@@ -50,7 +50,7 @@
   {
     "name": "courtesy and the order hold each other",
     "file": "life/traffic/index.js",
-    "from": "    breakOrderCycles(requests, approaches);\n",
+    "from": "    breakOrderCycles(requests, approaches, tracks);\n",
     "to": "",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
