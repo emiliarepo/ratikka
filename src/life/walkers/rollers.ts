@@ -18,6 +18,8 @@ export interface Room {
   mid:number;past:number
   /** Where the pram or the wheelchair stands. */
   x:number;z:number
+  /** How far behind the middle of a pram its owner stands, when it isn't right beside the handle. */
+  back?:number
 }
 /** Metres from the sill to those who wait, and from the door along the platform. */
 const deep=1.3,beside=1.7
@@ -25,22 +27,30 @@ const deep=1.3,beside=1.7
 export function parkedIn(aid:Wheels,bay:Room):Stand{
   const load=rigid('chair',bay.x,bay.z,0,bay.z).load,inner=-Math.sign(bay.x)
   // The owner of a pram stands beside the handle and faces it.
-  return {load,person:aid==='chair'?load:{x:bay.x+inner*.56,z:bay.z-Math.sign(bay.z)*.56,yaw:inner*Math.PI/2}}
+  return {load,person:aid==='chair'?load:{x:bay.x+inner*.56,z:bay.z-Math.sign(bay.z)*(bay.back??.56),yaw:inner*Math.PI/2}}
 }
 /** In the car, clear of the screens beside the door. */
 const turned=(aid:Wheels,bay:Room)=>rigid(aid,bay.mid,Math.sign(bay.z)*bay.past,0,bay.z)
+/** In front of narrow screens they turn on the spot first. The owner of a pram steps close to the handle, so that both fit. */
+function onSpot(aid:Wheels,{mid,z,past}:Room,side:number):Stand[]{
+  if(past<=1)return []
+  const way=Math.sign(z)
+  if(aid==='chair')return [rigid(aid,mid,0,0,way)]
+  const yaw=Math.atan2(side,-way)
+  return [{load:{x:mid,z:way*.2,yaw},person:{x:mid+side*.35,z:-way*.45,yaw}},rigid(aid,mid,way*.3,0,way)]
+}
 /** Beside the door, facing it. `lane` is the side of the door along the platform. */
 export const homeOf=(aid:Wheels,{sill}:Pick<Room,'sill'>,side:number,lane:Lane)=>rigid(aid,side*(sill+deep),lane*beside,0,-lane)
 export function boarding(aid:Wheels,bay:Room,side:number,lane:Lane,home=homeOf(aid,bay,side,lane)):Stand[]{
   const {sill,mid}=bay
   return [home,rigid(aid,side*(sill+1.15),lane*.35,-side*.3,-lane),rigid(aid,side*(sill+.85),0,-side,0),rigid(aid,mid,0,-side,0),
-    turned(aid,bay),parkedIn(aid,bay)]
+    ...onSpot(aid,bay,side),turned(aid,bay),parkedIn(aid,bay)]
 }
 export function leaving(aid:Wheels,bay:Room,side:number,lane:Lane):Stand[]{
   // A pram goes backwards over the sill, as most people do it.
   if(aid==='pram')return boarding(aid,bay,side,lane).reverse()
   const {sill,mid}=bay,out=side*(sill+deep),along=lane*beside
-  return [parkedIn(aid,bay),turned(aid,bay),rigid(aid,mid,0,side,0),rigid(aid,side*(sill+.85),0,side,0),
+  return [parkedIn(aid,bay),turned(aid,bay),...onSpot(aid,bay,side),rigid(aid,mid,0,side,0),rigid(aid,side*(sill+.85),0,side,0),
     rigid(aid,out,along,0,lane),rigid(aid,out,along,-side,0),homeOf(aid,bay,side,lane)]
 }
 /** When the first part comes to the doorway and when the last part is through it, in seconds of the ride. */
