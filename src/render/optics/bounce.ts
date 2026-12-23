@@ -18,6 +18,8 @@ const RAYS=32,STEPS=26,GROUP=4
 const TURNS=[8,16] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
 const CALM=14,HASTY=5
+/** Looks around from every point after a jump, and pictures in which their light then comes in. */
+const LOOKS=6,GROW=10
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
 
@@ -173,6 +175,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const open=mix(1,eye.element(int(0)).x,surroundings.share)
 
   let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0,since=0
+  /** Looks around that each grid still has to take after a jump, and how far its light is in the picture since. */
+  const looks=[0,0]
+  let placed=false,grown=0
   const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
@@ -187,7 +192,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     display.compute(gather,size)
     display.compute(keep,size)
   }
-  /** Bring a grid to the eye. Says whether all of it had to be filled. */
+  /** Bring a grid to the eye. */
   function follow(k:number,{x,y,z}:T.Vector3){
     const gap=GAPS[k],corner=corners[k].value,size=[WIDE,HIGH,WIDE]
     old.copy(corner)
@@ -195,39 +200,46 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const moved=low.toArray().map((v,i)=>v-old.getComponent(i))
     corner.copy(low)
     if(!filled[k]||moved.some(v=>Math.abs(v)>3)){
-      // Elsewhere: no ride moves this far in one picture. A few looks on everything, and some hasty turns to follow.
+      // Elsewhere: no ride moves this far in one picture. A few looks on everything, one in each picture, and some hasty turns to follow.
       filled[k]=true
-      for(let look=0;look<6;look++)fill(k,low,WIDE,HIGH,WIDE,1,!look)
-      hasty=TURNS[1]*4
-      return true
-    }
-    moved.forEach((v,i)=>{
+      looks[k]=LOOKS
+    }else moved.forEach((v,i)=>{
       if(!v)return
       const from=low.clone(),block=[...size]
       if(v>0)from.setComponent(i,low.getComponent(i)+size[i]-v)
       block[i]=Math.abs(v)
       fill(k,from,block[0],block[1],block[2],1,true)
     })
+    if(looks[k]){
+      fill(k,low,WIDE,HIGH,WIDE,1,looks[k]===LOOKS)
+      looks[k]--
+      hasty=TURNS[1]*4
+      return
+    }
     const turns=TURNS[k]
     low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
-    return false
   }
   /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. */
   function update(camera:T.Camera,share:number,fine:boolean){
     // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
-    surroundings!.share.value=fine?share:share*.5
-    surroundings!.fine.value=fine?1:0
+    const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
     if(!fine)filled[0]=false
-    if(!share){filled=[false,false];return}
-    const {position}=camera,far=Math.hypot(position.x-middle.value.x,position.z-middle.value.z)
+    if(!share){filled=[false,false];grown=0;show();return}
+    const {position}=camera,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
-    if(!filled[1]||far>40||built||Math.abs(position.y+160-middle.value.y)>25){
+    // The maps end 384 m away. Beyond half of that they are of no use at the new place.
+    if(far>190)placed=false
+    if(!above.next()&&(!placed||far>40||built||Math.abs(position.y+160-ahead.y)>25)||far>190){
       drawn=0
-      if(built)hasty=TURNS[1]*2
       changed=city!.changed??0
-      above.draw(position)
+      above.start(position)
+    }else if(above.step()){
+      placed=true
+      hasty=Math.max(hasty,TURNS[1]*2)
     }
+    // After a jump the plain light from above stands in until there are maps and a first look.
+    if(!placed){filled=[false,false];grown=0;show();return}
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
@@ -243,11 +255,17 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     memory.value=hasty>0?HASTY:CALM
     hasty--
     picture++
-    const fresh=follow(1,position)
-    if(fine)follow(0,position)
+    const early=looks[1]>0||!filled[1]
+    follow(1,position)
+    // One grid at a time has all of its points look around.
+    const settled=!early&&!looks[1]
+    if(fine&&settled)follow(0,position)
+    surroundings!.fine.value=fine?1:0
+    grown=!settled||fine&&looks[0]?0:Math.min(1,grown+1/GROW)
+    show()
     const now=performance.now()
     // Right after a jump the light still settles, and the eye with it.
-    since=fresh?0:since+1
+    since=grown<1?0:since+1
     pace.value=since<40?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
     then=now
     eyeAt.value.copy(position)
