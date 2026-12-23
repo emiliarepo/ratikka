@@ -80,7 +80,7 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
 }
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
-import {stranded} from './order.js'
+import {stranded,type Track as Ahead} from './order.js'
 import {createClearance} from './clearance.js'
 import {awake} from './flow/day.js'
 import {bodySections} from '../../travel/duties.js'
@@ -1140,6 +1140,49 @@ function blockers(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop,tight=false){
     return inWay(course,end,from,p,tight||overlaps(a.p,p,.45)?.32:.45)
   })
 }
+/** The tracks that trams are about to use, for one tick. */
+interface Tracks {
+  occupied(p:RoadSample):boolean
+  lines:readonly {touch(p:Box,margin:number):number;met:Map<Actor,[number,number][]>}[]
+}
+function tracksAhead(trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance):Tracks{
+  const lines=[]
+  for(const t of trams){
+    const touch=timed(t)&&!t.parked&&clearance.touches(t)
+    if(touch)lines.push({touch,met:new Map<Actor,[number,number][]>()})
+  }
+  return {occupied:rail.occupied,lines}
+}
+/** How far a tram can go before it stops short of a driver who stands there. */
+function standsAt(line:Tracks['lines'][number],tracks:Tracks,p:RoadSample){
+  return tracks.occupied(p)?Math.max(.25,line.touch(p,.13)-3):Infinity
+}
+/** Who stands on each track, and where the others meet it on their way out. */
+function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
+  return tracks.lines.map(line=>{
+    const stands=new Map<Actor,number>()
+    for(const b of actors){
+      const d=standsAt(line,tracks,stop(b).p)
+      if(d<Infinity)stands.set(b,d)
+    }
+    return {line,stands,meets(b:Actor){
+      const {course:{at,points},end}=way(b),from=stop(b).d
+      let met=line.met.get(b)
+      if(!met){
+        met=[]
+        for(let i=0;i<points.length&&at+i<=end;i++){
+          const p=points[i]
+          if(!tracks.occupied(p))continue
+          // Driving along the track needs less room than crossing it.
+          const d=line.touch(p,.15)
+          if(d<Infinity)met.push([at+i,d])
+        }
+        line.met.set(b,met)
+      }
+      return met.reduce((least,[i,d])=>i>=from?Math.min(least,d):least,Infinity)
+    }}
+  })
+}
 /** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
 function wayOut(a:Actor){
   const ring=approach(a)?.ring
@@ -1188,11 +1231,21 @@ function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
 // Courtesy can hold a driver only while they can still brake at a stop that
 // keeps the order. After that they go on to the one they are committed to,
 // before anybody else. Returns those drivers.
-function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requests){
+function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests){
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],way=requested(requests,approaches)
   const stand=(a:Request,d:number):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p})
   for(const a of requests){
     stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),a.actor.stop??0)))
+  }
+  const standing=(b:Actor)=>stops.get(b)!
+  const rails=occupancy(requests.map(a=>a.actor),tracks,way,standing)
+  const move=(b:Actor,to:Stop)=>{
+    stops.set(b,to)
+    for(const {line,stands} of rails){
+      const d=standsAt(line,tracks,to.p)
+      if(d<Infinity)stands.set(b,d)
+      else stands.delete(b)
+    }
   }
   drivers:for(const a of changed){
     const {actor}=a,least=brakingTravel(actor.speed),to=Math.max(least,wanted(a))
@@ -1201,10 +1254,23 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
     // A stop that stays where it was cannot break the order.
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
     let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined,tight=false
-    const standing=(b:Actor)=>stops.get(b)!
+    const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[[t,t.stands.get(actor)!] as const]:[])
+    const cornered=(b:Actor)=>stranded(b,c=>blockers(c,way,standing,tight),rails)
     const keeps=(d:number)=>{
-      stops.set(actor,stand(a,d))
-      const those=stranded(actor,b=>blockers(b,way,standing,tight))
+      const to=stand(a,d)
+      move(actor,to)
+      let those=cornered(actor)
+      // A tram follows as soon as the driver in front of it moves up. That must
+      // not shut in somebody who would still cross the track beyond them.
+      if(!those)for(const [t,from] of shields)for(const {actor:b} of requests){
+        const d=b===actor?Infinity:t.meets(b)
+        if(d<from||d===Infinity||!(those=cornered(b)))continue
+        move(actor,old)
+        const before=cornered(b)
+        move(actor,to)
+        if(!before)break
+        those=undefined
+      }
       stuck??=those
       return !those
     }
@@ -1247,7 +1313,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
       stop=held()
       if(stop!==undefined)break
     }
-    if(stop===undefined)stops.set(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
+    if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
       a.limit=stop+2
       a.reason=undefined
@@ -1256,7 +1322,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
     }else if(stop<to){
       // Wait for somebody who can leave before this driver moves up. If that
       // is the driver, then whoever holds them already still does.
-      const next=taken??[...stuck??[]].find(b=>!blockers(b,way,standing,tight).some(c=>stuck!.has(c)))
+      const next=taken??[...stuck??[]].find(b=>!blockers(b,way,standing,tight).some(c=>stuck!.has(c))&&
+        !rails.some(t=>t.meets(b)<Math.min(...[...t.stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
       const limit=stop+2<=a.exit?0:stop+2
       if(next&&next!==actor)reserve(a,limit,next,'order')
       else a.limit=limit
@@ -1266,7 +1333,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
   return first
 }
 // Somebody who joins must be able to leave as well.
-function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>){
+function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>,awake:readonly Actor[],tracks:Tracks){
   const ways=new Map<Actor,Way>()
   function way(b:Actor){
     let own=ways.get(b)
@@ -1280,7 +1347,7 @@ function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>){
     const d=Math.max(b.stop??0,brakingTravel(b.speed))
     return {d,p:d?sample(b,d):b.p}
   }
-  return !!stranded(a,b=>blockers(b,way,stop))
+  return !!stranded(a,b=>blockers(b,way,stop),occupancy([...awake,a],tracks,way,stop))
 }
 /** Every circle of drivers who wait for each other's next metres. */
 function* waitCircles(requests:readonly Request[],approaches:Map<Actor,Request>){
@@ -1319,7 +1386,7 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
 // Keeping the order can hold a driver for somebody who waits for them out of
 // courtesy, or because the roundabout is full. Neither would ever go. The one
 // who is only held by courtesy goes, if the order allows it.
-function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>){
+function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks){
   for(const cycle of waitCircles(requests,approaches))for(const a of requests){
     if(!cycle.includes(a)||a.reason!=='exit'&&a.reason!=='capacity')continue
     const {limit,reason,blocker}=a,least=Math.max(2,a.exit),enters=a.independentLimit<=least
@@ -1327,7 +1394,7 @@ function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>){
     if(a.limit>least){
       a.reason=undefined
       a.blocker=undefined
-      keepOrder(requests,approaches,[a])
+      keepOrder(requests,approaches,tracks,[a])
       if(a.limit>2){
         // Keep the place in the roundabout until they have left it.
         if(enters)a.actor.admission=approach(a.actor)?.ring
@@ -1340,7 +1407,7 @@ function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>){
   }
 }
 
-function arbitrate(requests:Request[],work:Work){
+function arbitrate(requests:Request[],work:Work,tracks:Tracks){
   const approaches=new Map(requests.map(a=>[a.actor,a]))
   for(const a of requests)approachStop(a,approaches)
   const before=work.cells
@@ -1393,8 +1460,8 @@ function arbitrate(requests:Request[],work:Work){
   requests.sort(movementOrder)
   admit(requests,approaches)
   breakExitCycles(requests,approaches)
-  const first=keepOrder(requests,approaches)
-  breakOrderCycles(requests,approaches)
+  const first=keepOrder(requests,approaches,tracks)
+  breakOrderCycles(requests,approaches,tracks)
   const grants=new Map<Actor,Request>()
   // A grant can block a driver several places ahead in its own queue.
   // Visit each dependency first, starting with the highest priority
@@ -1420,7 +1487,7 @@ function arbitrate(requests:Request[],work:Work){
     }
     while(queue.length)grantMove(queue.pop()!)
   }
-  keepOrder(requests,approaches,requests.filter(a=>a.reason==='grant'))
+  keepOrder(requests,approaches,tracks,requests.filter(a=>a.reason==='grant'))
   function grantMove(a:Request){
     for(const b of a.near){
       // Somebody whose turn has not come yet keeps the road up to the stop
@@ -1550,7 +1617,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
   const requests=actors.map(a=>request(a,neighbours(grid,a),trams,locks,rail,clearance,grid,draining))
   work.requests+=requests.length
   work.ticks++
-  arbitrate(requests,work)
+  arbitrate(requests,work,tracksAhead(trams,rail,clearance))
   if(others.length)for(const a of requests)yieldTo(a,others)
   for(const {actor:a,near,path,rails,limit,blocker,exit,reason,horizon} of requests){
     let target=Math.min(a.p.v*a.factor,Math.sqrt(6*Math.max(0,limit-2-a.speed*.42)))
@@ -1756,7 +1823,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
     const admitPlacement=placements(here)
-    let locks:Reservation[]|undefined
+    let locks:Reservation[]|undefined,tracks:Tracks|undefined
     for(const a of waiting){
       const near=neighbours(grid,a)
       if(near.some(b=>conflict(a,b,true))||others.some(b=>(b.x-a.p.x)**2+(b.z-a.p.z)**2<20**2&&overlaps(a.p,b,2))||
@@ -1781,7 +1848,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       }
       a.stop=undefined
       a.course=undefined
-      if(wakesIntoCircle(a,near,grid)||!admitPlacement(a))continue
+      tracks??=tracksAhead(trains,rail,clearance)
+      if(wakesIntoCircle(a,near,grid,here,tracks)||!admitPlacement(a))continue
       a.sleeping=false
       here.push(a)
       insert(grid,a)

@@ -316,6 +316,29 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
       }
     }
   }
+  /**
+   * How far a tram drives until its body touches a box, or Infinity if it does
+   * not on the road ahead. Nothing for a tram that is nowhere near anybody.
+   */
+  function touches(t:Train){
+    const v=t.speed??0,dir=t.claim??(v<0?-1:1),horizon=Math.abs(v)*4.8+ahead
+    const start=Math.round(t.s/pitch),size=Math.floor(horizon/pitch)+1,origin=routes[t.key]?.pose(t.s)
+    const far=60+horizon
+    if(!origin||origin.x+far<west||origin.x-far>east||origin.z+far<north||origin.z-far>south)return
+    const spans:Sweep[]=[]
+    return (p:Box,margin:number)=>{
+      if((p.x-origin.x)**2+(p.z-origin.z)**2>far**2)return Infinity
+      for(let j=0,index=0;j<size;index++){
+        const i=start+dir*j,block=spans[index]??=sweep(t,i),offset=i-block.first
+        const count=Math.min(size-j,dir>0?span-offset:offset+1)
+        if(within(p,block,margin))for(let k=0;k<count;k++){
+          for(const b of block.rows[offset+dir*k])if(contact(p,b,margin))return (j+k)*pitch
+        }
+        j+=count
+      }
+      return Infinity
+    }
+  }
   function occupied(t:Train,p:Box){
     if(!routes[t.key]?.pose||!Number.isFinite(t.s))return false
     // Seed and rejoin against one second of motion along the track.
@@ -326,5 +349,5 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
     }
     return false
   }
-  return {room,refresh,protect,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
+  return {room,refresh,protect,touches,occupied,contactAtRest,blocker:(t:Train,dir=1)=>constraint(t,dir).actor}
 }
