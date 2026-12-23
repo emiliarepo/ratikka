@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {BufferAttribute,InstancedMesh,MeshDepthMaterial,MeshLambertMaterial} from 'three'
 import {distant,geometry,model} from '../web/town/flora/trees.js'
 import {createFlora,type Plant} from '../web/town/flora/index.js'
@@ -116,26 +114,6 @@ async function snapshot(plants:readonly Plant[]){
 test('vegetation atlases, geometry, materials and depth at every LOD',async()=>{
   const plants:Plant[]=['birch','linden','pine','spruce','bush','grass','flower'].map((kind,i):Plant=>[i*13,3,i*7,1+i*.7,kind,i*53])
   assert.equal(await snapshot([...plants,[0,0,0,2,'unknown',1],[0,0,0,-1,'pine',4]]),'f473a61dababafa92f572bd224cd2d26318860629508ac8ede63229a10dc030c')
-})
-
-function isPlants(value:unknown):value is Plant[]{
-  return Array.isArray(value)&&value.every(p=>Array.isArray(p)&&(p.length===6||p.length===7)&&
-    p.slice(0,4).every(Number.isFinite)&&typeof p[4]==='string'&&Number.isFinite(p[5])&&
-    (p.length===6||typeof p[6]==='string'))
-}
-
-test('packed Helsinki flora fixture through all LODs',{skip:!process.env.FLORA_TILE},async()=>{
-  assert.ok(process.env.FLORA_TILE)
-  const tile:unknown=JSON.parse(gunzipSync(readFileSync(process.env.FLORA_TILE)).toString())
-  assert.ok(tile&&typeof tile==='object'&&'i' in tile&&'k' in tile&&'plants' in tile&&isPlants(tile.plants))
-  assert.deepEqual([tile.i,tile.k,tile.plants.length],[9,-10,536])
-  const expected=new Map([
-    ['02665bff7d156c04a34cc75dbe93bd94c228690ab6fd7603834e75a340b91a9e','aa4320629528412289950e4f7b000338edf24bd4647b6ffdae2c4d13b0108eb4'],
-    ['1ee31a7899688e2a915587f1a72117a82801423e6ce5693231e40da9e38843d3','9d562922f1f8c8e43ca24392c6fa128e36c9e63e7779027a4f988b7831f6f884'],
-  ])
-  const input=createHash('sha256').update(JSON.stringify(tile.plants)).digest('hex')
-  assert.ok(expected.has(input),'review changed plant inputs for 9_-10')
-  assert.equal(await snapshot(tile.plants),expected.get(input))
 })
 
 

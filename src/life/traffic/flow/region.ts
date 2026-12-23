@@ -1,8 +1,6 @@
-import type {Glide} from '../../people/glide.js'
 import {asset} from '../../../core/city-url.js'
 import type {Ground} from '../../../town/ground/spatial.js'
 import {Flow,type Body,type Door,type FlowCar,type Offer,type Reach} from './index.js'
-import {createFleet,type FleetCar} from './fleet.js'
 import {flatWays} from './map.js'
 import type {Net} from './net.js'
 import {drivenLanes,loadRoads,surveyed,type RoadRequest} from './roads.js'
@@ -59,22 +57,21 @@ const lengths:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6
 /** Joins the flow layer to the street: what it sees, and how it is drawn. */
 export class RegionTraffic {
   readonly flow:Flow
-  readonly fleet:ReturnType<typeof createFleet>
   boxes:Loose[]=[]                 // vehicles the interacting layer must stay behind
   near:FlowCar[]=[]                // vehicles close enough for the detailed bodies
-  drawn=0
   private seen:readonly FlowCar[]=[]
-  private rest:FlowCar[]=[]
+  rest:FlowCar[]=[]                // all others in view
   private bodies:Body[]=[]
   private pool:Body[]=[]
   private boxPool:Loose[]=[]
   private level=-1
   private offers:Offer[]=[]
 
-  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,glide?:Glide){
-    this.fleet=createFleet(glide)
+  /** `seen` says that the player already looks at these roads, so that all cars have to drive in. */
+  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,seen=false){
     reserveMotorway(net,city.ground)
     this.flow=new Flow(net,createSite(city.ground,city.horizon,city.bounds))
+    this.flow.seen=seen
   }
   private scale(detail:number,mobile:boolean){
     const level=detail+(mobile?4:0)
@@ -86,6 +83,8 @@ export class RegionTraffic {
     this.flow.begin()
   }
   holds(id:number){return this.flow.holds(id)}
+  /** Opens the side roads into these streets, once for each new set of streets. */
+  join(streets:Streets){if(this.flow.door!==streets)this.exchange(streets)}
   exchange(streets:Streets){exchange(this.flow,streets,this.offers)}
   private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number){
     const n=this.bodies.length,b=this.pool[n]??={x,y,z,tx,tz,h,w,speed}
@@ -124,13 +123,5 @@ export class RegionTraffic {
       if(a.d<110*110&&a.type!=='lorry'&&a.type!=='artic')this.near.push(a)
       else this.rest.push(a)
     }
-  }
-  draw(others:readonly FleetCar[],eye:Frame['eye'],night:number){
-    const {fleet}=this
-    fleet.reset()
-    for(const a of others)fleet.add(a,eye,night)
-    for(const a of this.rest)fleet.add(a,eye,night)
-    fleet.flush()
-    this.drawn=fleet.count
   }
 }

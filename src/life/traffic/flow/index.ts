@@ -30,6 +30,7 @@ export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
 const green=80        // ticks a movement keeps a contested junction
+const settling=.87              // what is left after a tick of the way to a lane that moved
 function hash(a:number,b:number,c=0){
   let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^(b>>>15),0xc2b2ae35)^Math.imul(c+0x27d4eb2f,0x165667b1)
   h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39)
@@ -51,6 +52,8 @@ export class Flow{
   private ease=1            // drivers stay away from an area already full of queues
   private started=false
   private settle=0
+  /** Somebody already looks at the empty roads, so the first cars may not appear in view either. */
+  seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
   // Links. A lane belongs to a road section and a turn to a junction.
@@ -94,6 +97,7 @@ export class Flow{
   private won=new Int32Array(0)      // tick it was granted
   private beside=new Int32Array(0)   // car that left the last lane before this one
   private wait=new Float32Array(0)
+  private drift=new Map<number,[x:number,y:number,z:number]>()  // from a car's lane to where it is drawn, while it eases onto a lane that moved
   private arcs=new Uint8Array(0)     // arcs of a roundabout driven so far
   private barred=new Uint8Array(0)   // the way on is full, whoever has priority
   private free:number[]=[]
@@ -499,7 +503,7 @@ export class Flow{
     this.unlink(i);this.release(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
-    this.cars.link[i]=-1;this.free.push(i);this.population--
+    this.cars.link[i]=-1;this.free.push(i);this.population--;this.drift.delete(i)
   }
   private view(e:number){return this.net.rank[e]>2?this.reach.fast:this.reach.street}
   private beyond(x:number,z:number,far:number){
@@ -625,7 +629,7 @@ export class Flow{
     out.length=0
     for(const key of this.doors)if(!(key&1)){
       const k=this.lanes.get(key>>1),i=k===undefined?-1:this.head[k]
-      if(k!==undefined&&i>=0&&l.length[k]-c.s[i]-c.half[i]-this.lap[k]<7)
+      if(k!==undefined&&i>=0&&!this.drift.has(i)&&l.length[k]-c.s[i]-c.half[i]-this.lap[k]<7)
         out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i],wait:this.wait[i]})
     }
     return out
@@ -749,7 +753,9 @@ export class Flow{
     const c=course(this.net,e,this.site,this.survey),l=this.links,a=this.trim(e,false),b=this.trim(e,true)
     if(!c.open)return
     row.course=c
-    const touched=new Set<number>()
+    const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
+    for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)
+      for(let i=this.head[on];i>=0;i=this.behind[i])if(!was.some(w=>w.i===i))was.push({i,at:this.placed(i)})
     for(const k of row.links){
       const lane=this.owner[k],line=laneLine(this.net,e,c,!!(lane&4),lane&3,a,b)
       if(line.x.length!==l.count[k]+1)continue
@@ -769,7 +775,16 @@ export class Flow{
         l.z[at+i]=line.z[j]+(line.z[j+1]-line.z[j])*u
       }
     }
+    // The lane may lie elsewhere now. Cars on it are not to jump there.
+    if(!this.settle)for(const {i,at} of was){
+      const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
+      this.drift.set(i,[d[0]+at[0]-p[0],d[1]+at[1]-p[1],d[2]+at[2]-p[2]])
+    }
     this.openDoors(e)
+  }
+  private placed(i:number):[number,number,number]{
+    pose(this.links,this.cars.link[i],this.cars.s[i],this.spot,0)
+    return [this.spot[0],this.spot[1],this.spot[2]]
   }
 
   private road(k:number){return this.owner[this.kind[k]===TURN?this.source[k]:k]>>3}
@@ -1169,6 +1184,10 @@ export class Flow{
     if(this.now%10===0||this.settle===1)this.refresh()
     const next=this.laid.pop()
     if(next)this.ground(next.e)
+    for(const [i,d] of this.drift){
+      for(let j=0;j<3;j++)d[j]*=settling
+      if(Math.hypot(...d)<.02)this.drift.delete(i)
+    }
     for(const way of this.ways)this.feed(way)
     const c=this.cars
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
@@ -1183,7 +1202,7 @@ export class Flow{
     this.cars.link.fill(-1)
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
-    this.blocks.clear()
+    this.blocks.clear();this.drift.clear()
     this.used=this.high=this.population=0
     this.ease=1
     this.started=false
@@ -1192,7 +1211,12 @@ export class Flow{
     const goal=Math.floor(clock/tick+1e-6),jump=!this.started||goal<this.now||goal-this.now>60||
       (x-this.last.x)**2+(z-this.last.z)**2>120**2
     this.bodies=bodies
-    if(jump){
+    if(jump&&this.seen){
+      this.begin()
+      this.started=true;this.seen=false
+      this.now=goal;this.focus={x,z}
+      this.refresh()
+    }else if(jump){
       this.begin()
       this.started=true
       // A few settled seconds sort out the junctions before anyone sees them.
@@ -1231,7 +1255,8 @@ export class Flow{
         if(f<0)break
         s-=l.length[k];k=f
       }
-      pose(l,k,Math.max(0,Math.min(s,l.length[k])),to,0)
+      // Straight on past a lane that ends here, or a car would seem to stop short of its place.
+      pose(l,k,Math.max(0,Math.min(s,l.length[k]+8)),to,0)
     }
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
@@ -1253,12 +1278,13 @@ export class Flow{
       locate(i,s-base,q)
       if(!Number.isFinite(fy+q[1]))continue
       const dx=fx-q[0],dy=fy-q[1],dz=fz-q[2],flat=Math.hypot(dx,dz)||1
-      const px=joined?.x??(fx+q[0])/2,pz=joined?.z??(fz+q[2])/2
+      const off=this.drift.get(i),late=off?settling**(-lag/tick):0
+      const px=(joined?.x??(fx+q[0])/2)+(off?off[0]*late:0),pz=(joined?.z??(fz+q[2])/2)+(off?off[2]*late:0)
       d=(px-x)**2+(pz-z)**2
       if(d>far*far)continue
       const row=this.spareRows[n]??={} as FlowCar
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
-      row.x=px;row.y=joined?.y??(fy+q[1])/2;row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
+      row.x=px;row.y=(joined?.y??(fy+q[1])/2)+(off?off[1]*late:0);row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
       row.bend=joined?.bend??0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row

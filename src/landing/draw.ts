@@ -25,7 +25,7 @@ const css=(c:Rgb,alpha=1)=>`rgba(${c.map(Math.round).join()},${alpha})`
 
 const trams=['','#926634','#205da2','#b83865','#603fa6','#007794','#c04f27','#407039','#a02d8a','#a67006','#425686','#a23f32','#007055','#007d87','','#5c4086']
 /** The colours the game gives the lines. */
-export const colour=(line:string)=>/^[IP]$/.test(line)?'#8c4799':line[0]==='M'?'#cf3915':trams[parseInt(line)]
+export const colour=(line:string)=>/^[IPL]$/.test(line)?'#8c4799':line[0]==='M'?'#cf3915':trams[parseInt(line)]
 /** Side, roof and the number of cars. */
 const vehicles:Readonly<Record<string,readonly [string,string,number]>>={
   12:['#007a50','#f7f6ee',5],4:['#0a5a3c','#f2bf45',3],I:['#8c4799','#fbfaf4',4],M1:['#cf3915','#f0693a',4]
@@ -192,10 +192,19 @@ export function painter(canvas:HTMLCanvasElement,chart:Chart,theme:{readonly mat
     if(alpha<=0)return
     g.save()
     g.globalAlpha=alpha
+    // Metres between two Metro trains. It fits a whole number of times into both lines, there and back,
+    // and half of it lies between M1 and M2 all along the track they share, so that they never run in pairs.
+    const metro=W<=760?7520:3760
     for(const [n,{line,track:way}] of lines.entries()){
-      const count=Math.max(1,Math.round(way.length*k/330)),turn=way.length*2,rail=/^[IPM]/.test(line)
-      for(let i=0;i<count*2;i++){
-        const gone=(turn*i/(count*2)+n*977+time*(rail?17:9)/k)%turn
+      // I and P run the same loop, one each way round. A train that turns back at Helsinki already stands for the other line.
+      if(line==='P')continue
+      // L shares its track with I as far as Huopalahti. A quarter of their gap keeps it clear of I in both directions.
+      const turn=way.length*2,gap=/^[IL]$/.test(line)?2*metro:line[0]==='M'?metro:165/k,count=Math.max(1,Math.round(turn/gap))
+      const rail=/^[IML]/.test(line),ahead=!rail?n*977:line==='L'||line==='M2'&&W>760?metro/2:0
+      // Both Metro lines cover one gap in the same time, or their trains would drift together.
+      const pace=rail?17*turn/(count*gap):9
+      for(let i=0;i<count;i++){
+        const gone=(turn*i/count+ahead+time*pace/k)%turn
         const [x,y]=screen(at(way,gone<way.length?gone:turn-gone))
         g.fillStyle='#fffef9'
         g.beginPath()

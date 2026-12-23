@@ -36,8 +36,8 @@ def pairs(points, tolerance):
 
 def metro(city):
     """The two Metro branches as whole lines, and the stations of M1 from the east."""
-    parts = {name: read(city / (name + '.rc' if name == 'metro' else name + '.json'))
-             for name in ('metro', 'kivenlahti', 'matinkyla', 'vuosaari', 'mellunmaki')}
+    parts = {name: read(city / (name + '.json')) for name in ('kivenlahti', 'matinkyla', 'vuosaari', 'mellunmaki')}
+    parts['metro'] = read(next(path for path in (city / 'metro.rc', city / 'trunk/metro.rc') if path.exists()))
 
     def track(name):
         part = parts[name]
@@ -139,6 +139,8 @@ def main():
     net, atlas = read(city / 'network.rc')['routes'], read(city / 'kartta.rc')
     m1, m2, stations = metro(city)
     names = [*(str(n) for n in range(1, 14)), '15', 'I', 'P']
+    # The L train calls everywhere on the coast line. The others share its track.
+    names += [name for name in ('L',) if name + '-0' in net]
     lines = [[name, pairs(net[name + '-0']['shape'], 6)] for name in names]
     lines += [[name, pairs(track.coords, 6)] for name, track in (('M1', m1), ('M2', m2))]
     trip = rides(net, m1, stations)

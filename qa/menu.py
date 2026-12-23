@@ -54,9 +54,9 @@ def check(browser, engine, url):
     assert find('.line-group').evaluate_all('g=>g.map(e=>e.getAttribute("aria-label"))')[0]=='Trams'
     # Every line on offer has one tile, and depot runs have none.
     # The Metro joins the page when its data arrives.
-    page.wait_for_function('''()=>{const kind=l=>l[0]==='M'?1:/^[IP]$/.test(l)?2:0
-        const lines=[...new Set(ratikka.pages.directions.filter(d=>d.ride).map(d=>d.line))]
-          .sort((a,b)=>kind(a)-kind(b)||a.localeCompare(b,'fi',{numeric:true}))
+    page.wait_for_function('''()=>{const rides=ratikka.pages.directions.filter(d=>d.ride)
+        const kind=new Map(rides.map(d=>[d.line,d.metro?1:d.vehicle?2:0]))
+        const lines=[...kind.keys()].sort((a,b)=>kind.get(a)-kind.get(b)||a.localeCompare(b,'fi',{numeric:true}))
         return String([...document.querySelectorAll('.line-tile')].map(b=>b.textContent))===String(lines)}''')
     find('[data-sub=when]').tap()
     assert not find('#real').is_checked()

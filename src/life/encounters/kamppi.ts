@@ -5,7 +5,7 @@ import type {Anchor} from './figures.js'
 export const simonkatu={code:'H0232',along:-8,from:0,to:24,spacing:1.15,
   cast:[['kamppi',0,0],['kamppi',0,0],['kamppi',0,0],['kamppi',0,0]]} as const
 
-const choices=['escape','clock','disco',null] as const
+export const choices=['escape','clock','disco',null] as const
 export function pickMoment<T>(pool:readonly T[],key:string,hour:number){
   let salt=Math.floor(hour*2)
   for(const letter of key)salt=Math.imul(salt,31)+letter.charCodeAt(0)

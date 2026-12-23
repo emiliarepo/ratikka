@@ -29,7 +29,6 @@ import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
 import {hertsiPublicLabel,hertsiRoute} from '../web/stations/metro/hertsi/access.js'
 import {createHerttoniemiStudy} from '../web/stations/metro/hertsi/model.js'
 
-const archive=process.env.RATIKKA_METRO_PRIVATE_PACK
 const names=Object.values(HERTSI_PORTALS)
 type Pose={x:number;y:number;z:number;bearing:number;pitch:number}
 const xyz=(p:Pose):Point=>[p.x,p.y,p.z]
@@ -54,8 +53,7 @@ function stubDom(){
   return ()=>{for(const restore of callbacks.reverse())restore()}
 }
 async function fixture(quality:'high'|'light'){
-  assert(archive)
-  const read=(name:string)=>readFileSync(join(archive,name==='release.json'?name:'city/'+name))
+  const read=(name:string)=>readFileSync(join(geometryDir!,name))
   const revision=createHash('sha256').update(read('release.json')).digest('hex')
   const source=JSON.parse(String(read('metro-world.rc'))).core.appSourceSha256
   const files=await releasedMetroFiles(revision,source,async n=>Uint8Array.from(read(n)).buffer)
@@ -80,7 +78,7 @@ function foot(f:Awaited<ReturnType<typeof fixture>>,q:Point):Point{
   assert(!h.missing&&!h.blocked&&h.kind!=='water')
   return [q[0],h.y,q[2]]
 }
-test('exact archive, original contact, active Stage and four finite directions fail closed',{skip:!archive},async()=>{
+test('exact archive, original contact, active Stage and four finite directions fail closed',{skip:!geometryDir},async()=>{
   const f=await fixture('high'),{files,data,scene,landmarks,east,binder,mounted}=f
   try{
     assert.deepEqual(mounted.leaves.map(l=>l.route.id),names.map(e=>e.id))

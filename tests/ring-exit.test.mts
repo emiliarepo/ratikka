@@ -35,13 +35,14 @@ for(const offset of [-.1,0,.1])for(const full of [true,false]){
     // Enable distance culling without adding any local traffic.
     while(starts.length<320)starts.push({id:starts.length+10,kind:'car',edge:2,s:starts.length*10,speed:0})
     const sim=createTraffic({version:1,modes},{surface:()=>null},routes,starts)
-    const focus={x:0,z:0},inspect=()=>sim.inspect(focus,180)
+    // Drivers return only at the edge of the view, so the player looks on from there.
+    const focus={x:0,z:0},player={x:250,z:200},inspect=()=>sim.inspect(focus,180)
     sim.advance(0,[],{x:0,z:385})
     assert.equal(inspect().length,count-1)
-    sim.advance(0,[],focus)
+    sim.advance(0,[],player)
     if(!full)assert.ok(inspect().some(a=>a.id===1),'free slot at rejoin')
     for(let i=0;i<360;i++){
-      sim.advance(.1,[],focus)
+      sim.advance(.1,[],player)
       const rows=inspect().map(a=>({...a,y:0,h:a.kind==='cycle'?1:2.4,w:a.kind==='cycle'?.38:.97}))
       for(const a of rows)for(const b of rows)if(a.id<b.id)assert.ok(!overlaps(a,b,.2),'body clearance')
     }

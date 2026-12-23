@@ -108,7 +108,7 @@ export function cabDesk(sections:CarSection[],back=0){
       const board=new T.Mesh(cabinet,frame)
       board.rotation.set(-.31,-s*.55,0,'YXZ')
       board.position.set(s*.855,2.012,1.225+Math.abs(s)*.241)
-      const lcd=new T.Mesh(plane,display)
+      const lcd=panel.watch(new T.Mesh(plane,display))
       lcd.position.z=.056
       board.add(lcd)
       desk.add(board)

@@ -74,7 +74,11 @@ def main():
             assert page.evaluate("document.querySelector('#recovery').hidden")
             facts = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace'])")
             facts = facts[-1]['facts'] if isinstance(facts, list) else facts['facts']
-            assert facts['starts cut short'] == 0 and facts['reduced'] is False, facts
+            # A machine that dropped the shadows during the ride starts without them, which is not a crash.
+            slow = page.evaluate("'ratikka.v1.flat' in localStorage")
+            assert facts['starts cut short'] == 0 and facts['reduced'] is slow, facts
+            if slow:
+                print('the ride was slow, so this start has lighter graphics', flush=True)
 
         # A page kept for the Back button has to go on as it was. WebKit did not
         # keep this one in a check, so send the events of a browser that does.

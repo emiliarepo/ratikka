@@ -43,7 +43,19 @@ def build_equipment(pbf: Path, city: Path, lines: list):
         obstacles.append(sh.Polygon(np.asarray(row['points'])[:, ::2]).buffer(2))
     for row in rata['portals']:
         obstacles.append(sh.LineString([(x, row['z']) for x in row['posts']]).buffer(24))
-    return layout(lines, obstacles, signals)
+    rows = layout(lines, obstacles, signals)
+    refoot(rows['gantries'])
+    return rows
+
+
+def refoot(gantries):
+    """Move the feet that would stand in a station's stairs or ramp. Returns how many moved."""
+    feet = json.loads((Path(__file__).parent/'overrides/mast_feet.json').read_text())['feet']
+    moved = [(row, foot['right']) for row in gantries for foot in feet
+             if np.hypot(row[0]-foot['at'][0], row[2]-foot['at'][1]) < .5]
+    for row, right in moved:
+        row[6] = right
+    return len(moved)
 
 
 def layout(lines, obstacles, signals):

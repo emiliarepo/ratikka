@@ -8,6 +8,11 @@ import shutil
 import subprocess
 import tempfile
 
+if __package__:
+    from . import city_release_v3 as v3
+else:
+    import city_release_v3 as v3
+
 ROOT = Path(__file__).resolve().parents[1]
 VENDOR = ('LICENSE','build/three.core.js','build/three.module.js')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
@@ -297,7 +302,7 @@ def assemble(destination, revision, include_city=True):
                     from compact_tiles import compact
                 meta['tileHeights'] = 'hPlanes'
             meta['attribution']='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright · © HSL 2026-12-12 · City of Helsinki · HSY and contributing municipalities · National Land Survey of Finland · CC BY 4.0 · ../data.html'
-            if set(meta.get('extras',[])) - {'signals.rc','metro.rc','minimap.rc'} != {'piers.rc', 'traffic.rc', 'walkers.rc', 'marine.rc'}:
+            if set(meta.get('extras',[])) - {'signals.rc','metro.rc'} - v3.optional(meta.get('extras',[])) != v3.EXTRAS - {'signals.rc'}:
                 raise ValueError('Run scripts/build.py --extras-only to regenerate city extensions.')
             meta['extras'] = city_extras(meta['extras'], (base / 'scene/metro-client.js').is_file())
             for name in (*BUNDLES, *meta['extras']):

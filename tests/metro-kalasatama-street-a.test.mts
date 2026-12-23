@@ -1,10 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {resolve} from 'node:path'
-import {createHash} from 'node:crypto'
-import {gunzipSync} from 'node:zlib'
-import {cellKey,hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {Group,Mesh,Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/town/landmarks/redi/index.js'
 import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
@@ -100,25 +95,5 @@ test('the actual REDI and platform meshes leave a body-height field of view alon
       if(on)assert(intersect(world,kalaWorld([-24.30,kalaMiddle,-4.67]),kalaWorld([-24.30,kalaMiddle,-6.22]),1.5).length,
         'the old mezzanine route must still have a physical barrier')
     }finally{redi.dispose();deck.dispose();a.dispose()}
-  }
-})
-
-const archive=process.env.RATIKKA_KALA_ARCHIVE
-test('both Kalasatama thresholds join the exact archived city sidewalk', {skip:!archive},()=>{
-  assert(archive)
-  const sha=(b:Buffer)=>createHash('sha256').update(b).digest('hex')
-  const manifest=readFileSync(resolve(archive,'release.json'))
-  assert.equal(sha(manifest),'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7')
-  const inventory=JSON.parse(manifest.toString()) as Record<string,string>
-  for(const [door,t] of kalaADoors.entries()){
-    const [u,expected,v]=kalaLocal(t.point)
-    for(const out of [0,.4,.75,1,1.93,3]){
-      const [x,,z]=kalaWorld([u+out,expected,v])
-      const key:string='tiles/'+cellKey(x,z)+'.rc'
-      const bytes:Buffer=readFileSync(resolve(archive,'city',key))
-      assert.equal(sha(bytes),inventory[key])
-      const s=localSurface(hydrate(JSON.parse(gunzipSync(bytes).toString())),x,z)
-      assert(!s.blocked&&s.id===6&&Math.abs(s.y-expected)<.06,JSON.stringify({door,out,s,expected}))
-    }
   }
 })

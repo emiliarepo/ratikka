@@ -31,6 +31,7 @@ from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import unpack_heights  # noqa: E402
 
 T = 192
+TRACK = 1.9  # Half the room of a train: no base stands in it
 WAYS = None
 
 
@@ -45,7 +46,8 @@ def paths_below(source):
             tunnel = tags.get('tunnel', 'no')
             if len(points) > 1 and tunnel in ('no', 'building_passage') and tags.get('area') != 'yes' and \
                     tags.get('railway') not in ('platform', 'station', 'abandoned', 'razed', 'proposed'):
-                out.append(sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1)))
+                line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+                out.append(line.buffer(TRACK) if tags.get('railway') in ('rail', 'subway', 'light_rail') else line)
     return sh.STRtree(out)
 
 
