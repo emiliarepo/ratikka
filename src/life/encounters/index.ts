@@ -2,7 +2,7 @@ import type {Ground,Platform} from '../../town/ground/spatial.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Land
-interface Scene {
+export interface Scene {
   code:string;along:number;from:number;to:number;spacing:number
   season?:string;seasons?:readonly string[];weather?:readonly string[]
   cast:readonly (readonly [role:string,inset:number,turn:number])[]
@@ -35,7 +35,7 @@ import {castId,company} from './company.js'
 // Offsets are measured along the physical platform, independent of turnback
 // routing. Keep the centre, boarding lanes and tapered ends unobstructed.
 // Each cast entry specifies the role, inset from the back row and turn in radians.
-const scenes:readonly Scene[]=[
+export const scenes:readonly Scene[]=[
   simonkatu,
   ...street,
   ...seasonalStreet,
