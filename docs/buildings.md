@@ -5,10 +5,9 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 ## Where a building comes from
 
 - **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. That level bends a round wall every metre or less, too narrow for a window, so its corners move along the curve until the pieces are about 2.6 m wide. A wall moves by at most 25 cm. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and otherwise never moves a measured wall, floor or roof to hide a defect.
+- **Open roof.** A `building=roof`, `canopy` or `carport` without a survey is a thin roof on posts, and a house with a `min_height` or `building:min_level` above 2.2 m starts there ([`canopies.py`](../compiler/canopies.py)). Posts keep clear of every mapped way and of the houses beside. Only posts more than 30 cm wide stop people. A roof with railway tracks below stays solid until `raise_halls` lifts it above them. Shells that the client names by ID keep their old shape.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
-
-- **Open roof.** A `building=roof`, `canopy` or `carport` without a survey is a thin roof on posts, and a house with a `min_height` or `building:min_level` above 2.2 m starts there ([`canopies.py`](../compiler/canopies.py)). Posts keep clear of every mapped way and of the houses beside. Only posts more than 30 cm wide stop people. A roof with railway tracks below stays solid until `raise_halls` lifts it above them. Shells that the client names by ID keep their old shape.
 
 An extrusion without a height takes the median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m ([`building_heights.py`](../compiler/building_heights.py)). It is an estimate, not the true height.
 

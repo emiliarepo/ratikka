@@ -8,11 +8,11 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
+from . import canopies
 from .building_heights import storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register
-from . import canopies
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import CROOKED, collapsed, distant, leaning, named, replacement, straighter
 
