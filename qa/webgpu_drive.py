@@ -50,6 +50,8 @@ METRO = """async ([line,direction,index,view,hz,hour])=>{
   let worst=0
   for(const seconds of [0,45]){
     for(let i=0;i<seconds*10;i++)j.advance(.1,{},1)
+    // The game shows its cover when the next station is not ready after such a jump.
+    await a.subway.settle()
     for(let i=0;i<hz*2;i++){
       if(i%4===0)await wait()
       const t=performance.now()
