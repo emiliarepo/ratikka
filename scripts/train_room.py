@@ -23,7 +23,7 @@ from scripts.retaining_walls import packed, read, write  # noqa: E402
 
 ROOM = 4.45   # Metres from the rails to the underside of a bridge
 THIN = .3     # A deck is at least this thick
-LIFT = .6     # and moves up at most this much
+LIFT = 1.     # and moves up at most this much
 SIDE = 1.5    # Half the width of a train
 BELOW = 1.5   # Tracks this far below the deck pass under it
 

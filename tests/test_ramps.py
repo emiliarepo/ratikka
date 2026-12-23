@@ -73,3 +73,25 @@ def test_the_ground_beside_a_house_stays(cliff):
     tender[46, 40:47] = True
     h, places = ramps(cliff, [(PATH, 1.2, 0)], np.zeros(cliff.shape, int), np.ones(cliff.shape, bool), tender)
     assert np.abs(h-cliff)[tender].max() < .31
+
+
+def test_a_narrow_slot_or_ridge_across_a_way_goes_whatever_its_height():
+    for level in (4., 20.):
+        h = np.full((SIZE, SIZE), 12.)
+        h[:, 47:50] = level
+        fresh, places = run(h, (PATH, 1.2, 0))
+        assert places and np.abs(fresh[48]-12).max() < .05
+        assert np.array_equal(fresh[56:], h[56:])
+
+
+def test_a_wide_trench_and_a_street_in_a_slot_stay():
+    h = np.full((SIZE, SIZE), 12.)
+    h[:, 44:53] = 5
+    fresh, places = run(h, (PATH, 1.2, 0))
+    assert not places and np.array_equal(fresh, h)
+    h[:, 44:53] = 12
+    h[:, 47:50] = 5
+    held = np.zeros(h.shape, int)
+    held[:, 47:50] = 7
+    fresh, places = run(h, (PATH, 1.2, 0), held=held)
+    assert np.array_equal(fresh[:, 47:50], h[:, 47:50])

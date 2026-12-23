@@ -5,6 +5,7 @@ a pit, the ground can jump by metres within one step. This pass spreads such a j
 slope that people can walk. A street that crosses keeps its level, and so do tracks and what a bridge covers.
 """
 import numpy as np
+from scipy.ndimage import grey_closing, grey_opening
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -22,6 +23,7 @@ GAIN = .8     # A ramp must leave no more than this part of the harm on all ways
 WORSE = 1., .2  # and may not make a climb this high in a metre that was lower by this much before
 TENDER = .3   # Ground beside a house moves no more than this
 SIDE = .7     # It is this much wider than the way on both sides
+SLOT = 4.     # A gap or a ridge across a way that is narrower than this is a fault of the survey
 BANK = 2.5    # and then slopes to the ground beside it
 
 
@@ -52,6 +54,17 @@ def eased(y, held, slope):
         out = np.where(torn, middle, np.clip(out, floor, top))
         out = np.where(held, y, out)
     return out, not torn.any()
+
+
+def plain(y):
+    """A profile without its narrow gaps and ridges. Its ends stay, since a gap has two sides."""
+    n = 2*int(SLOT/STEP/2)+1
+    padded = np.pad(y, n, 'edge')
+    filled = grey_closing(padded, n)[n:-n]
+    cut = grey_opening(padded, n)[n:-n]
+    out = np.where(filled-y > JUMP, filled, np.where(y-cut > JUMP, cut, y))
+    out[:2], out[-2:] = y[:2], y[-2:]
+    return out
 
 
 def samples(line):
@@ -97,6 +110,23 @@ def ramps(h, ways, held, free, tender=None):
     inner = ((np.minimum(a, b) >= 0) & (np.maximum(a, b) <= (cols-1, rows-1))).all(axis=1)
     a, b = a[inner], b[inner]
     everyone = cKDTree((a+b)/2) if len(a) else None
+
+    def trial(at, fresh, moved, half, own):
+        """The points that a change of a way moves, their heights and the harm before and after. None if it may not be."""
+        x, z, level = lay(out, at, fresh, moved, half, own, held, free)
+        if not len(x):
+            return None
+        q = np.unique(np.concatenate(everyone.query_ball_point(at[moved], half+SIDE+BANK+1)).astype(int))
+        old = out[z, x].copy()
+        if tender is not None and (tender[z, x] & (np.abs(level-old) > TENDER)).any():
+            return None
+        was = np.abs(height(out, a[q])-height(out, b[q]))
+        out[z, x] = level
+        climb = np.abs(height(out, a[q])-height(out, b[q]))
+        out[z, x] = old
+        if ((climb > WORSE[0]) & (climb > was+WORSE[1])).any():
+            return None
+        return x, z, level, harm(was), harm(climb)
     for _ in range(ROUNDS):
         count = len(places)
         for number, (at, (_, half, own)) in enumerate(zip(tracks, ways)):
@@ -112,6 +142,15 @@ def ramps(h, ways, held, free, tender=None):
                 if len(part) < 4 or not good[part[0]]:
                     continue
                 y = height(out, at[part])
+                fresh = plain(y)
+                bad = np.flatnonzero((np.abs(fresh-y) > .03) & ~fixed[part])
+                for moved in np.split(bad, np.flatnonzero(np.diff(bad) > 2)+1) if len(bad) else ():
+                    tried = trial(at[part], fresh, moved, half, own)
+                    if tried and tried[4] < GAIN*tried[3]:
+                        x, z, level = tried[:3]
+                        out[z, x] = level
+                        places.append((*at[part[moved[len(moved)//2]]], float(np.abs(fresh-y)[moved].max()), 0., len(moved)*STEP, number))
+                y = height(out, at[part])
                 jumps = np.flatnonzero(np.abs(y[2:]-y[:-2]) > JUMP)+1
                 # One ramp for each cliff.
                 for jump in np.split(jumps, np.flatnonzero(np.diff(jumps) > APART/STEP)+1) if len(jumps) else ():
@@ -124,20 +163,10 @@ def ramps(h, ways, held, free, tender=None):
                         rise = float(np.abs(fresh-y).max())
                         if not len(moved) or rise > STOREY or len(moved)*STEP > ROOM and slope != slopes[-1]:
                             continue
-                        x, z, level = lay(out, at[part], fresh, moved, half, own, held, free)
-                        if not len(x):
+                        tried = trial(at[part], fresh, moved, half, own)
+                        if not tried:
                             continue
-                        q = np.unique(np.concatenate(everyone.query_ball_point(at[part[moved]], half+SIDE+BANK+1)).astype(int))
-                        old = out[z, x].copy()
-                        if tender is not None and (tender[z, x] & (np.abs(level-old) > TENDER)).any():
-                            continue
-                        was = np.abs(height(out, a[q])-height(out, b[q]))
-                        out[z, x] = level
-                        climb = np.abs(height(out, a[q])-height(out, b[q]))
-                        out[z, x] = old
-                        before, after = harm(was), harm(climb)
-                        if ((climb > WORSE[0]) & (climb > was+WORSE[1])).any():
-                            continue
+                        x, z, level, before, after = tried
                         if after < GAIN*before and (best is None or after-before < best[0]):
                             best = after-before, x, z, level, rise, slope, len(moved)*STEP
                     if best:
