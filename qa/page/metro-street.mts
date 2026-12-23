@@ -108,7 +108,10 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const threshold=row.home.legs.at(-1)!
   if(threshold.kind!=='walk')throw Error('the way ends in a lift')
   // The pavement starts where the way leaves the station. At Finnoo A that is 19 metres before the door on the map.
-  const [gx,gy,gz]=threshold.path.at(-1)!,places=[{x:gx,y:gy,z:gz,bearing:t,pitch:0},...pavementsAt(ground,row)]
+  // Go on a little, or the pavement could lead along the wall behind the line of the door.
+  const [gx,gy,gz]=threshold.path.at(-1)!,past:MetroWalker={x:gx,y:gy,z:gz,bearing:t,pitch:0}
+  for(let i=0;i<8;i++)if(!ground.move(past,.05*Math.sin(t),-.05*Math.cos(t)))break
+  const places=[past,...pavementsAt(ground,row)]
   game.startOnFoot(43200,{...places[0]})
   let steps=0
   const street=onStreet(game,ground,()=>{
