@@ -353,6 +353,7 @@ class City:
         self.roads = Roads(self.ways,self.tracks,self.platforms,carriageways(self.streets),
                            getattr(self,'road_details',None))
         out.extend(self.roads.surfaces(self.land.obsolete))
+        out.extend(self.roads.newer(self.streets,self.land.obsolete))
         for f in self.ways:
             if f.id in self.land.obsolete or f.id in self.roads.of:
                 continue
