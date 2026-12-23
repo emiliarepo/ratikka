@@ -44,3 +44,27 @@ def test_a_low_bridge_rises_in_the_middle_and_carries_its_lanes():
 
 def test_tracks_on_the_bridge_itself_do_not_count():
     assert fitted(city(1.)) == ({}, {})
+
+
+def test_a_bridge_that_goes_on_in_another_meets_it():
+    paths = city(5.)
+    paths['crossings'] = [slab(f'w1/{n}', 20.*n, 0) for n in range(3)]
+    for deck, a, b in zip(paths['crossings'], (9., 7, 4), (7, 4, 1.)):
+        deck['axis'][5:7] = a, b
+    paths['crossings'].append(dict(slab('w2', 60., 9.6), source='outline', ties=True))
+    fresh, moved = fitted(paths)
+    assert [round(v, 2) for n in range(3) for v in fresh[f'w1/{n}']['axis'][5:7]] == [9, 9.2, 9.2, 9.4, 9.4, 9.6]
+    assert fresh['w1/2']['rim'][0][1] == pytest.approx(9.4-4, abs=.01)  # The rim rises as much as the deck
+
+
+def test_a_street_below_another_bridge_stays_on_its_level():
+    paths = city(1.)
+    paths['crossings'].append(dict(slab('w2', 60., 9.), source='outline', ties=True))
+    assert fitted(paths) == ({}, {})
+
+
+def test_a_slab_hidden_by_another_bridge_stays():
+    paths = city(1.)
+    paths['crossings'][-1]['axis'][5:7] = 1., 5.
+    paths['crossings'].append(dict(slab('w2', 45., 9.), source='outline', ties=True))
+    assert fitted(paths) == ({}, {})

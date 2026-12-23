@@ -1,7 +1,8 @@
 """Give trains room below the bridges of a stage.
 
 The survey gives the top of a bridge and the compiler guesses how thick it is, so a deck can hang into the
-trains below it. This pass makes such a deck thinner, and lifts its middle when that is not enough.
+trains below it. This pass makes such a deck thinner, and lifts its middle when that is not enough. A bridge that
+goes on as another, mapped with its outline, first gets the height of that one: the survey sees only the ground there.
 
     python scripts/train_room.py STAGE
 """
@@ -25,6 +26,7 @@ ROOM = 4.45   # Metres from the rails to the underside of a bridge
 THIN = .3     # A deck is at least this thick
 LIFT = 1.     # and moves up at most this much
 SIDE = 1.5    # Half the width of a train
+JUMP = 1.     # Metres between two bridges that go on in one another
 BELOW = 1.5   # Tracks this far below the deck pass under it
 
 
@@ -40,7 +42,7 @@ def raised(deck, a, b):
 
     def up(x, z):
         return a+(b-a)*float(np.clip(((x-axis[0])*axis[2]+(z-axis[1])*axis[3])/axis[4], 0, 1))
-    out = dict(deck, axis=[*deck['axis'][:5], round(axis[5]+a, 3), round(axis[6]+b, 3), *deck['axis'][7:]])
+    out = dict(deck, axis=[*deck['axis'][:5], round(float(axis[5]+a), 3), round(float(axis[6]+b), 3), *deck['axis'][7:]])
     out['rim'] = [[p[0], round(p[1]+up(p[0], p[2]), 2), *p[2:]] for p in deck['rim']]
     out['supports'] = [[p[0], round(p[1]+up(p[0], p[2]), 3), *p[2:]] for p in deck['supports']]
     out['faces'] = [[*f[:2], [v if n % 3 != 1 else round(v+up(f[2][n-1], f[2][n+1]), 2) for n, v in enumerate(f[2])]]
@@ -75,17 +77,51 @@ def fit(chain, points, tree):
     return out, lift
 
 
+def ends(chain):
+    """First and last point of a street bridge."""
+    a, b = chain[0]['axis'], chain[-1]['axis']
+    return (a[0], a[1]), (b[0]+b[2]*b[4], b[1]+b[3]*b[4])
+
+
+def joined(chain, others, tree):
+    """How far each joint of a street bridge moves so that it meets the bridge it goes on in. None if it does already."""
+    joints = np.array([chain[0]['axis'][5], *(d['axis'][6] for d in chain)], float)
+    along = np.r_[0, np.cumsum([d['axis'][4] for d in chain])]
+    new = joints[[0, -1]].copy()
+    for n, (end, deck) in enumerate(zip(ends(chain), (chain[0], chain[-1]))):
+        plan = sh.Polygon(deck['outline']).buffer(0)
+        for m in tree.query(sh.Point(end), predicate='dwithin', distance=1):
+            if plan.intersection(tree.geometries[m]).area > .3*plan.area:
+                continue  # It lies below the other one and does not go on in it.
+            axis = np.asarray(others[m]['axis'], float)
+            y = grade(axis, np.array([end]))[0]
+            if abs(np.dot(axis[2:4], deck['axis'][2:4])) > .9 and y-new[n] > JUMP:
+                new[n] = y
+    line = np.interp(along, along[[0, -1]], new)
+    # Where the bridge would get steeper, the other one is a storey above it.
+    if (new == joints[[0, -1]]).all() or abs(new[1]-new[0]) > abs(joints[-1]-joints[0]):
+        return None
+    return line-joints
+
+
 def fitted(paths):
     """New slabs by name, and those of them that moved."""
     points = tracks(paths)
     tree, chains = sh.STRtree(sh.points(points[:, [0, 2]])), {}
+    others = [d for d in paths['crossings'] if d.get('source') == 'outline']
+    around = sh.STRtree([sh.Polygon(d['outline']).buffer(0) for d in others])
     for deck in paths['crossings']:
         if deck.get('source') == 'road' and '/ramp' not in deck['way'] and not deck['ties']:
             chains.setdefault(deck['way'].split('/')[0], []).append(deck)
     fresh, moved = {}, {}
     for chain in chains.values():
         chain.sort(key=lambda d: int((d['way'].split('/')+[0])[1]))
-        for old, new, a, b in zip(chain, *(lambda o, q: (o, q, q[1:]))(*fit(chain, points, tree))):
+        first = joined(chain, others, around)
+        if first is None:
+            first = np.zeros(len(chain)+1)
+        decks, lift = fit([raised(d, a, b) if a or b else d for d, a, b in zip(chain, first, first[1:])], points, tree)
+        lift = first+lift
+        for old, new, a, b in zip(chain, decks, lift, lift[1:]):
             if new != old:
                 fresh[old['way']] = new
             if a or b:
