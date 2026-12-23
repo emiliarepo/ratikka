@@ -79,11 +79,11 @@ for (const detail of ['high', 'low'] as const) {
       const surfaces = new Set();
       let draws = 0, triangles = 0;
       car.group.traverse(o => {
-        if (!(o instanceof Mesh)) return;
-        const { index, attributes: { position, color, surfaceId, uv } } = o.geometry;
+        if (!(o instanceof Mesh) || !o.layers.mask) return;
+        const { index, drawRange, attributes: { position, color, surfaceId, uv } } = o.geometry;
         draws++;
         assert.ok(index);
-        triangles += index.count / 3;
+        triangles += Math.min(index.count, drawRange.count) / 3;
         assert.ok(position.array.every(Number.isFinite));
         if (o.name === 'print') assert.equal(uv.count, position.count);
         if (o.name !== 'paint') return;

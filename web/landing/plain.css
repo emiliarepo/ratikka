@@ -1,4 +1,4 @@
 /* Without scripts the trip is a plain list of its texts. */
 #map,.shot,#dim,#line,#road,#sign,#osm,.next,button[data-film],.lang{display:none!important}
-.say{position:static!important;transform:none!important;opacity:1!important;visibility:visible!important;color:var(--ink)!important;width:auto!important;max-width:640px;margin:0 auto;padding:36px 20px}
-#end li a{border-color:#122f3240}
+.say{position:static!important;transform:none!important;opacity:1!important;visibility:visible!important;color:var(--fg)!important;width:auto!important;max-width:640px;margin:0 auto;padding:36px 20px}
+#end li a{border-color:color-mix(in srgb,var(--fg) 25%,transparent)}
