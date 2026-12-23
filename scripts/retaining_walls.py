@@ -34,9 +34,11 @@ from compiler.crossings import grade  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.layout import (ASPHALT_CYCLE, ASPHALT_WALK, CROSSING, CYCLE, PATH_WIDTH, PAVE, ROAD_WIDTH, ROCK,  # noqa: E402
                              ROADSETTS, SETT, STONE, STOP, width)
+from compiler.pasilansilta import world as pasila  # noqa: E402
 from compiler.platform_sides import mapped, terminal, zones  # noqa: E402
 from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flatten_specks, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
+from compiler.sornainen import world  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 
@@ -50,7 +52,9 @@ FRONT, BACK = .3, .3  # The body of a wall, from its line
 WET = -160
 STAIR = 2.5   # Ground beside a stair that belongs to it
 UNDER = .2    # A wall that runs under a deck ends this far below its surface
-DROP = .7     # A mapped fence above a drop of this much is a guard
+DROP = .7     # A mapped fence above a drop of this much is a guard. Nobody falls off a lower step
+OVER = 1.1    # A deck this far above the top still meets a railing
+SILL = .3     # A top that stands out of the road by less ends below it
 FOOT = 1.     # A walkway without one has a guard above this much
 WHEEL = 2.    # and a street or a yard above this much
 TRENCH = 1.9  # and a concrete parapet where a street runs in a trench below it
@@ -189,6 +193,54 @@ class Ways:
         return out
 
 
+def ahead(wall):
+    """The points of a wall moved a metre to its open side."""
+    u = np.gradient(wall[:, :2], axis=0)
+    out = wall.copy()
+    out[:, :2] += np.column_stack((-u[:, 1], u[:, 0]))/np.maximum(np.hypot(*u.T), 1e-6)[:, None]
+    return out
+
+
+def modelled(paths):
+    """Decks that the client builds from sections of its own, as (outline, axis) for each stretch."""
+    strips = []
+    for bridge in paths.get('bridges', ()):
+        p = np.asarray(bridge['points'], float)
+        right = np.column_stack((-p[:, 4], p[:, 3]))
+        mid = p[:, [0, 2]]
+        strips.append((mid-right*bridge['left'], mid+right*bridge['right'], p[:, 1]))
+    for name in ('road', 'ramp', 'spur'):
+        # Each row has the way along, the height and the offsets across.
+        rows = np.asarray(paths.get('junatie', {}).get(name, ()), float)
+        if len(rows):
+            strips.append((world(rows[:, [0, 2]]), world(rows[:, [0, -1]]), rows[:, 1]))
+    # The way along, then fourteen offsets across and their heights.
+    rows = np.asarray(paths.get('pasila', {}).get('rows', ()), float)
+    if len(rows):
+        strips += [(pasila(rows[:, [0, n]]), pasila(rows[:, [0, n+1]]), (rows[:, n+13]+rows[:, n+14])/2) for n in range(1, 13)]
+    out = []
+    for deck in paths['crossings']:
+        # A wide deck bends in ways that its axis does not tell.
+        for shape in np.concatenate([np.reshape(f[2], (-1, 3, 3)) for f in deck['faces']]) if deck.get('meshLevels') else ():
+            up = np.cross(shape[1]-shape[0], shape[2]-shape[0])
+            if abs(up[1]) > .9*np.linalg.norm(up) > 0:
+                fall = -up[[0, 2]]/up[1]
+                slope = np.hypot(*fall)
+                u = fall/slope if slope > 1e-9 else np.array([1., 0.])
+                t = (shape[:, [0, 2]]-shape[0, [0, 2]]) @ u
+                low, high = t.min(), t.max()
+                out.append((sh.Polygon(shape[:, [0, 2]]), [*(shape[0, [0, 2]]+u*low), *u, high-low,
+                                                           shape[0, 1]+slope*low, shape[0, 1]+slope*high, 0]))
+    for a, b, y in strips:
+        mid = (a+b)/2
+        for n, step in enumerate(np.diff(mid, axis=0)):
+            length = np.hypot(*step)
+            if length > 1e-6:
+                out.append((sh.Polygon([a[n], a[n+1], b[n+1], b[n]]).convex_hull,
+                            [*mid[n], *step/length, length, y[n], y[n+1], 0]))
+    return out
+
+
 class Stage:
     def __init__(self, city, keep=(), doors=(), ways=None, railway=((), (), ()), bridges=None):
         self.city = Path(city)
@@ -208,9 +260,11 @@ class Stage:
         self.rails = sh.STRtree(rails)
         # No wall comes between a platform and its track, nor beside a track that the lines leave out.
         self.berths = sh.STRtree([*zones(paths, *railway), *(line.buffer(RAIL) for line in (*terminal(paths), *railway[0]))])
-        decks = [c for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
-        self.decks = sh.STRtree([sh.Polygon(c['outline']) for c in decks])
-        self.axes = [np.asarray(c['axis'], float) for c in decks]
+        decks = [(sh.Polygon(c['outline']), c['axis']) for c in paths['crossings']
+                 if len(c.get('outline') or ()) > 2 and not c.get('meshLevels')]
+        decks += modelled(paths)
+        self.decks = sh.STRtree([shape for shape, _ in decks])
+        self.axes = [np.asarray(axis, float) for _, axis in decks]
 
     def load(self, i, k):
         path = self.city/f'tiles/{i}_{k}.rc'
@@ -230,19 +284,23 @@ class Stage:
                   for s in tile.get('steps') or ()]
         return unpack_heights(tile['hPlanes']), np.pad(paint, ((0, 1), (0, 1)), 'edge'), solid, houses
 
-    def over(self, wall, reach):
+    def over(self, wall, reach, low=1):
         """Points of a wall near a deck that carries on from its top, with the height of the deck there."""
         at, deck = self.decks.query(sh.points(wall[:, :2]), predicate='dwithin', distance=reach)
         for n in np.unique(deck):
             p = at[deck == n]
             y = grade(self.axes[n], wall[p, :2])
-            near = np.abs(y-wall[p, 3]) < 1
+            near = (y-wall[p, 3] > -low) & (y-wall[p, 3] < OVER)
             yield p[near], y[near]
+
+    def onward(self, wall):
+        """Points of a wall where a deck carries on in front of its top, with the height of the deck there."""
+        return self.over(ahead(wall), .05, DROP)
 
     def crossed(self, wall):
         """Points of a wall where a deck carries on from its top."""
         out = np.zeros(len(wall), bool)
-        for p, _ in self.over(wall, .6):
+        for p, _ in (*self.over(wall, .6), *self.onward(wall)):
             out[p] = True
         d, n = self.tram.query(wall[:, :2], distance_upper_bound=TRACK)
         near = np.isfinite(d)
@@ -423,6 +481,8 @@ def finish(stage, i, k):
         crossed = stage.crossed(wall+origin)
         for p, y in stage.over(wall+origin, BACK):
             wall[p, 3] = np.minimum(wall[p, 3], y-UNDER)
+        for p, y in stage.onward(wall+origin):
+            wall[p, 3] = np.where(wall[p, 3]-y < SILL, np.minimum(wall[p, 3], y-UNDER), wall[p, 3])
         # Granite goes with setts, concrete with the rest. The whole wall decides, so it is one material.
         at = np.clip(np.rint(wall[:, :2]).astype(int), 1, SIZE-2)
         kind = int(np.mean([stone[z-1:z+2, x-1:x+2].any() for x, z in at]) > .5)
