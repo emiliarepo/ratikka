@@ -388,8 +388,12 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   yield
-  const islands=joinIslands(data.islands).map(island=>platform(northIsland(island,data.islands),station,
-    data.kivisto||data.airport?.terminal===false||atIlmala(island)||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+  const islands:ReturnType<typeof platform>[]=[]
+  for(const island of joinIslands(data.islands)){
+    yield
+    islands.push(platform(northIsland(island,data.islands),station,
+      data.kivisto||data.airport?.terminal===false||atIlmala(island)||coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')?paving:station))
+  }
   function level(x:number,z:number,y:number){
     for(const sample of islands){
       const hit=sample(x,z,y)
@@ -398,11 +402,18 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     throw Error('Station fixture outside platform')
   }
   yield
-  const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
+  const barriers:ReturnType<typeof shelter>[]=[]
+  for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
+    barriers.push(i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells))
+    yield
+  }
   const panes=new Batch()
   const wooden:WoodRoof[]=[]
-  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
-  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):shelter(roof,root,station,level,true,i.wells))
+  for(const i of data.islands)for(const roof of i.roofs??[]){
+    if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
+    else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):shelter(roof,root,station,level,true,i.wells))
+    yield
+  }
   barriers.push(...woodRoofs(wooden,station,panes,root))
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
