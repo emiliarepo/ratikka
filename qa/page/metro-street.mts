@@ -51,9 +51,10 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
 }
 
 type Ground=Game['stage']['city']['ground']
-/** The first place outside the door where somebody can stand. */
-function pavementAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
-  return [.4,.7,1,1.4,1.9].map((k):MetroWalker=>({x:x+k*Math.sin(t),y,z:z-k*Math.cos(t),bearing:t,pitch:0})).find(p=>{
+/** The places outside the door where somebody can stand, nearest first and the middle before the sides. */
+function pavementsAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
+  const s=Math.sin(t),c=Math.cos(t)
+  return [.4,.7,1,1.4,1.9,2.5,3.1].flatMap(k=>[0,1,-1].map((side):MetroWalker=>({x:x+k*s+side*c,y,z:z-k*c+side*s,bearing:t,pitch:0}))).filter(p=>{
     const under=ground.surface(p.x,p.z,p.y)
     if(under.blocked||Math.abs(under.y-y)>.6)return false
     p.y=under.y
@@ -75,7 +76,7 @@ export async function changeToTrain(a:Game,rows:readonly Row[]){
   a.loading=true
   b.world=undefined
   await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
-  const outside=pavementAt(ground,row)
+  const outside=pavementsAt(ground,row)[0]
   if(!outside)throw Error('no pavement outside the door')
   game.startOnFoot(43200,{...outside})
   let steps=0
@@ -103,18 +104,21 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   b.world=undefined
   await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
 
-  // The pavement in front of the door, and fourteen metres on.
-  const outside=pavementAt(ground,row)
-  if(!outside)throw Error('no pavement outside the door')
-  game.startOnFoot(43200,{...outside})
+  const threshold=row.home.legs.at(-1)!
+  if(threshold.kind!=='walk')throw Error('the way ends in a lift')
+  // The pavement starts where the way leaves the station. At Finnoo A that is 19 metres before the door on the map.
+  const [gx,gy,gz]=threshold.path.at(-1)!,places=[{x:gx,y:gy,z:gz,bearing:t,pitch:0},...pavementsAt(ground,row)]
+  game.startOnFoot(43200,{...places[0]})
   let steps=0
   const street=onStreet(game,ground,()=>{
     if(++steps%hz===0)stage.frame(0,{})
     b.surface()
   })
-  const away:Door={entrance:'street',label:'street',at:Array.from({length:80},(_,i):Point=>[x+15*Math.sin(t+i*Math.PI/8),y+(i%5-2)*.9,z-15*Math.cos(t+i*Math.PI/8)]),
-    leaves:(_,p)=>Math.hypot(p.x-x,p.z-z)>14}
-  const pavement=scout(street,spot(outside),[away],'any').ways.get('street')
+  // Fourteen metres on, on a slope of up to five metres.
+  const away:Door={entrance:'street',label:'street',at:Array.from({length:208},(_,i):Point=>[x+15*Math.sin(t+i*Math.PI/8),y+(Math.floor(i/16)-6)*.9,z-15*Math.cos(t+i*Math.PI/8)]),
+    leaves:(_,p)=>Math.hypot(p.x-x,p.z-z)>14&&Math.hypot(p.x-gx,p.z-gz)>14}
+  let outside=places[0],pavement:Way|undefined
+  for(outside of places)if(pavement=scout(street,spot(outside),[away],'any').ways.get('street'))break
   if(!pavement)throw Error('the pavement outside leads nowhere')
 
   const metro:OnFoot<MetroJourney['station']>={
@@ -145,8 +149,6 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const far14=pavement.legs[0].kind==='walk'?pavement.legs[0].path.at(-1)!:spot(outside)
   game.startOnFoot(43200,{x:far14[0],y:far14[1],z:far14[2],bearing:t+Math.PI,pitch:0})
   b.surface()
-  const threshold=row.home.legs.at(-1)!
-  if(threshold.kind!=='walk')throw Error('the way ends in a lift')
   const last=pavement.legs[0]
   if(last.kind!=='walk')throw Error('a lift on the pavement')
   if(save)shots.push({name:'street-door',inside:false,pose:{...outside,x:x+7*Math.sin(t),z:z-7*Math.cos(t),y:ground.surface(x+7*Math.sin(t),z-7*Math.cos(t),y).y,bearing:t+Math.PI,pitch:.05}})
