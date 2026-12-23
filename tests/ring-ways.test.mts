@@ -64,7 +64,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Tapanila, lift to the street and over the cycle lane':[moss,27.41,27.35,[1.1,-83.5],[.6,-86],[-.4,-90],[-14,-91]],
   'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]],
   'Koivukylä, underpass in the west and up the escalator':[koivu,22.4,27.35,[-50,25.1],[-22.3,25.4],[-1.7,25.8],[-1.7,43],[0,46]],
-  'Koivukylä, underpass to the lift':[koivu,22.2,22.2,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
+  'Koivukylä, underpass to the lift':[koivu,22.27,22.27,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
   'Koivukylä, bridge to the lift':[koivu,33.55,33.55,[30,18.2],[-1.5,18.2],[-1.5,20]],
   'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
   'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],

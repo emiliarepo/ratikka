@@ -18,6 +18,8 @@ export interface Room {
   /** From the floor to the ceiling, or how high the walls of a room without a ceiling reach (N2000). */
   height:number|{walls:number}
   finish:Finish
+  /** The side that the tiles follow, by its first corner. Without it, the longest one. */
+  along?:number
   /** Rows of lamps in the ceiling. */
   lamps?:readonly (readonly [from:Flat,to:Flat])[]
   pillars?:readonly Pillar[]
@@ -112,12 +114,12 @@ export class Clad {
   }
 }
 
-/** The direction of the longest side, which the tiles follow. */
-export function roomPose({rim}:Pick<Room,'rim'>):LinePose{
+/** The direction of the side that the tiles follow. */
+export function roomPose({rim,along}:Pick<Room,'rim'|'along'>):LinePose{
   let best:LinePose={x:0,y:0,z:0,tx:1,tz:0},length=0
   rim.forEach((a,i)=>{
     const b=rim[(i+1)%rim.length],dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
-    if(d>length){length=d;best={x:a[0],y:0,z:a[2],tx:dx/d,tz:dz/d}}
+    if(along===undefined?d>length:i===along){length=d;best={x:a[0],y:0,z:a[2],tx:dx/d,tz:dz/d}}
   })
   return best
 }

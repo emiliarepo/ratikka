@@ -23,7 +23,7 @@ const room:Room={id:'w26843675',height:HIGH,finish:tiles,
   rim:[at(SOUTH,WEST),at(NORTH,WEST),at(NORTH,s0),at(NORTH,s1),at(NORTH,EAST),at(SOUTH,EAST),at(SOUTH,r1),at(SOUTH,r0)],
   open:{0:true,2:true,4:true,6:true},
   lamps:[[k.at(12.3,WEST+1),k.at(12.3,EAST-1)],[k.at(14.7,WEST+1),k.at(14.7,EAST-1)]]}
-const yard:Room={id:'w26843676',height:{walls:24.9},finish:tiles,
+const yard:Room={id:'w26843676',height:{walls:24.9},finish:tiles,along:1,
   rim:[at(SOUTH,EAST),at(NORTH,EAST),at(NORTH,YARD),at(SOUTH,YARD)],open:{0:true,2:true}}
 const pale=0xe9e7e0,blue=0x8fb4c8
 const front=(r:number,out:number)=>[
@@ -37,6 +37,8 @@ export const rekola:CoastStation={name:'Rekola',sv:'Räckhals',decks:['w47989334
   feet:{w294779063:[...k.at(SOUTH,RAMP.r),floor(RAMP.r)],w294779064:[...k.at(NORTH,STAIRS.r),floor(STAIRS.r)]},
   rooms:[room,yard],
   walls:[...front(WEST,-.5),...front(EAST,.5),
+    // The bridge of the western tracks hangs lower than the ceiling beside it. White boards cover it.
+    k.block([(SOUTH+NORTH)/2,-18.45],[(SOUTH+NORTH)/2,-12.2],25.83,25.88,NORTH-SOUTH-.02,0xf4f2ec),
     // Between the ceiling and the platform over both openings.
     ...([[SOUTH-.1,RAMP],[NORTH+.1,STAIRS]] as const).map(([s,{r,half}])=>k.block([s,r-half-.1],[s,r+half+.1],floor(r)+HIGH-.03,27.1,.2,pale))],
   signs:[

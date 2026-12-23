@@ -26,7 +26,7 @@ interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],cano
 /** People need this much between the stairs and the paving above them, and the paving is .4 m thick. */
 const HEADROOM=2.8
 /** Across an escalator, and across its opening in the paving. */
-const BELT=1.42,SLOT=1.9
+const BELT=1.42,SLOT=1.9,UNDER=.62
 /** Lifts and stairs stand up to 18 m past the end of a platform. Farther away there is no platform height. */
 const REACH=20
 
@@ -254,6 +254,8 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       belts.push(moving(belt,ends[0],ends[1],root))
       if(open){
         const {pose,length}=wellPose({points:[ends[0],ends[1]]})
+        // The ground gives way over a floor of the station, and moving treads do not count.
+        m.beam([ends[0][0],ends[0][1]-UNDER,ends[0][2]],[ends[1][0],ends[1][1]-UNDER,ends[1][2]],SLOT,.1,0x8b8d8c)
         cuts.push(cutAround(pose,0,length/2,SLOT+.2,length))
       }
     }

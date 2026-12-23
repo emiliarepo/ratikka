@@ -7,13 +7,13 @@ import type {Finish} from './passages.js'
 /** Metres north along the platform, and east of its middle. */
 const k=placing([6340,-17140],[.43,-.903])
 /** The path in the west, the floor of the bridge over the overhead wires, and the path at its eastern end. */
-export const LOW=22.2,HIGH=33.55,HILL=31.85
+export const LOW=22.27,HIGH=33.55,HILL=31.85
 /** The bridge runs along this line, covered from its western end to HOUSE. */
 export const BRIDGE=18.2,WEST=-3.2,HOUSE=41.3
 const END=71.4,LIFT={s:21.4,r:-1.5}
 /** Both escalators start here on the platform, one up and one down. */
 export const START=41.5,UP={r:2.1,top:24.5},DOWN={r:-1.7,foot:28.65,open:8.2}
-const MOUTH=-21.8,EAST=1,SOUTH=22.95,NORTH=28.7,CEILING=2.6
+const MOUTH=-21.8,OUT=-26.6,EAST=1,SOUTH=22.95,NORTH=28.7,CEILING=2.6
 const brick:Finish={ceiling:0xdedcd5,lamp:'line',
   floor:{size:[.24,.12],joint:'#8d7a70',rows:['#a86a58','#a2614f','#ae7261','#a56553'],grain:12},
   wall:{size:[1.2,.3],joint:'#a9a59d',rows:['#d7d3ca'],grain:7}}
@@ -34,8 +34,12 @@ export const koivukyla:CoastStation={name:'Koivukylä',sv:'Björkby',decks:['w47
     rim:[k.corner(SOUTH,MOUTH,LOW),k.corner(NORTH,MOUTH,LOW),k.corner(NORTH,DOWN.r-.85,LOW),k.corner(NORTH,DOWN.r+.85,LOW),
       k.corner(NORTH,EAST,LOW),k.corner(SOUTH,EAST,LOW),k.corner(SOUTH,LIFT.r+1.1,LOW),k.corner(SOUTH,LIFT.r-1.1,LOW)],
     open:{0:true,2:true,6:true},
-    lamps:[[k.at(24.6,MOUTH+1.5),k.at(24.6,EAST-.5)],[k.at(27.2,MOUTH+1.5),k.at(27.2,EAST-.5)]]}],
+    lamps:[[k.at(24.6,MOUTH+1.5),k.at(24.6,EAST-.5)],[k.at(27.2,MOUTH+1.5),k.at(27.2,EAST-.5)]]},
+    {id:'w27063623 pihalla',height:{walls:24.55},finish:brick,along:0,
+      rim:[k.corner(23.35,OUT,LOW),k.corner(SOUTH,MOUTH,LOW),k.corner(NORTH,MOUTH,LOW),k.corner(27.25,OUT,LOW)],open:{1:true,3:true}}],
   walls:[
+    // The ground outside is held by walls that spread from the front.
+    ...([[SOUTH,23.35],[NORTH,27.25]] as const).map(([a,b],i)=>k.block([a+(i?.14:-.14),MOUTH-.1],[b+(i?.14:-.14),OUT],LOW-.5,24.62,.24,0xd7d3ca)),
     // Beside and over the escalator from the underpass, and behind its upper end.
     ...[-.95,.95].map(d=>k.block([NORTH-.05,DOWN.r+d],[START+.1,DOWN.r+d],LOW-.3,27.3,.2,0xd7d3ca)),
     k.block([NORTH-.1,DOWN.r],[START-DOWN.open,DOWN.r],25.75,26.1,1.9,0xdedcd5),

@@ -422,7 +422,7 @@ At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of
 
 - Koivukylä's middle entrance: the underpass from the west, two escalators, a lift with three stops and the covered bridge to the east. OpenStreetMap has their lines, and the counted heights fit the survey. The size of the windows, the lamps and the mesh are estimates from the photos.
 - The escalators move. People stand on them or walk, and one goes up from the platform while the other goes down.
-- Rekola's underpass between the stairs, the ramp and both streets. Its floor falls from the west to 23.3 m near the eastern yard. The yard's walls hide a step between the survey and the floor.
+- Rekola's underpass between the stairs, the ramp and both streets. Its floor falls from the west to 23.3 m near the eastern yard. The yard’s walls hide a step between the survey and the floor. The bridge of the western tracks leaves 2.1 m there, because the city’s bridge hangs that low.
 
 What gives each place its look, from the [photos](#photos):
 
