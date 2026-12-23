@@ -1,4 +1,4 @@
-import {Box3,ShapeUtils,Triangle,Vector2,Vector3,type Group} from 'three'
+import {Box3,Triangle,Vector3,type Group} from 'three'
 import type {Tile} from '../../../town/ground/spatial.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {connectHall} from '../../metro/west/registration.js'
@@ -7,6 +7,7 @@ import {footprint} from '../access/footprint.js'
 import type {StreetPortal} from '../access/street-portal.js'
 import type {Point,Station} from '../platforms/frame.js'
 import type {HallAxis} from './axis.js'
+import {planTriangles} from './deck.js'
 import {hallRoom,requireStation} from './room.js'
 
 type Corner=[number,number]
@@ -36,11 +37,6 @@ export function doorFrame({u,v,along=0,normal:[a,b],level,toe,apronEnd}:GlazedDo
     doorway:(p:number,q:number)=>({d:(p-x)*a+(q-z)*b,lateral:(q-z)*a-(p-x)*b}),
     apronHeight:(d:number)=>level-grade*Math.max(0,Math.min(apronEnd,d)),
   }
-}
-
-/** Triangles over a floor outline. */
-export function planTriangles(plan:readonly Corner[]){
-  return ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])
 }
 
 interface GlazedEntrance {

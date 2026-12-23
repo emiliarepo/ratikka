@@ -11,7 +11,7 @@ import type {Point,Station} from '../../parts/platforms/frame.js'
 import {hallView} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {kaitaaView} from './view.js'
-import {apronEnd,apronWidth,besideDoor,door,entrance,flight,halfWidth,pavement,
+import {apronEnd,apronWidth,besideDoor,door,flight,halfWidth,pavement,
   bank,cars,depth,doorway,floors,hall,liftU,lower,opening,platform,readers,underpass,upper} from './plan.js'
 
 const streetTile='-74_11',shell='bw989146920'

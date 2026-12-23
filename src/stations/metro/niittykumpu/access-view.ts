@@ -1,11 +1,14 @@
 import type {HallFloor} from '../west/contact.js'
-import {Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Group,SRGBColorSpace} from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
+import {flightModel} from '../../parts/hall/flights.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {hallStrip,liftPair,signSymbol} from '../../parts/platforms/wayfinding.js'
-import {angle,banks,hall,lifts,passageFixtures,platform,portals,roof,street,turn,world,type Exit,type Plan} from './access.js'
+import {axis,banks,hall,lifts,passageFixtures,platform,portals,roof,street,turn,type Exit,type Plan} from './access.js'
 
 const stripes=[0x05678c,0x243b76,0x058990,0x09739e,0x324d88,0x52a99d,0x0e4980]
 // Original geometric forest and striped okapi motifs for the cycle passage.
@@ -60,11 +63,10 @@ function underpassWalls(batch:Batch,plan:Plan[],closed:(p:Point,yaw:number)=>voi
   }
 }
 
-export function createNiittykumpuAccess(quality:'light'|'high',live=false){
+export function createNiittykumpuAccess(quality:'light'|'high'){
   const floors:HallFloor[]=[]
   const group=new Group(),batch=new Batch(p=>p),glass=new Batch(p=>p)
-  group.position.set(...world([0,0],0))
-  group.rotation.y=-angle
+  axis.place(group)
   const signs:(()=>void)[]=[]
   function sign(at:Point,yaw:number,width:number,letter?:Exit|'B'|'lift'|'←'|'→'|'mall'|'platform'|'closed'){
     if(typeof document==='undefined')return
@@ -89,11 +91,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
       }else hallStrip(paint,0,128,'Niittykumpu','Ängskulla',letter,{lift:true})
     })
     map.colorSpace=SRGBColorSpace
-    const mesh=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-    mesh.position.set(...at)
-    mesh.rotation.y=yaw
-    group.add(mesh)
-    signs.push(()=>{mesh.geometry.dispose();mesh.material.dispose();map.dispose()})
+    signs.push(hangSign(group,map,at,yaw,width))
   }
   function wall(a:Point,b:Point,h:number,color:number){
     batch.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],color,[.69,.69,1,1])
@@ -101,10 +99,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
   function room(y:number,plan:Plan[],open:number[],blue:number[]=[]){
     floors.push({y,plan,open})
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      batch.quad(at(a),at(b),at(c),at(c),y===street?0x736f6a:0xd9d3c9)
-      batch.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),0xf4f3ef)
-    }
+    layDeck(plan,at,roof,batch,y===street?0x736f6a:0xd9d3c9,batch,0xf4f3ef)
     for(let i=0;i<plan.length;i++){
       if(open.includes(i))continue
       const a=at(i),b=at((i+1)%plan.length)
@@ -324,12 +319,8 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
   }
   batch.box(-3.95,hall+2.7,6,6.65,.85,.16,0x394251)
   for(const side of [-1,1])sign([-3.95,hall+3.12,6+side*.1],side>0?0:Math.PI,6.58)
-  const belts=banks.map(({run,low,high,at,yaw})=>{
-    const rise=high-low
-    const bank=createEscalator({run,rise,width:5.4,lanes:3,quality})
-    const [x,z]=at(0,-.9)
-    bank.group.position.set(x,low,z)
-    bank.group.rotation.y=yaw
+  const belts=banks.map(flight=>{
+    const {run,rise,low,at}=flight,bank=flightModel(flight,quality)
     group.add(bank.group)
     const count=Math.ceil(run/1.1)
     for(let j=0;j<count;j++){
@@ -362,7 +353,7 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
     const [a,b]=[ends[i],ends[i+1]]
     wall([a[0],y,a[1]],[b[0],y,b[1]],roof,0xb7bdbe)
   }
-  const cars=lifts.map((pair,i)=>pair.map(([x,z])=>{
+  const shafts=lifts.flatMap((pair,i)=>pair.map(([x,z])=>{
     const shaft=new Group(),frame=new Batch(p=>p)
     const low=i?hall:platform,high=i?street:hall
     shaft.position.set(x,0,z)
@@ -389,21 +380,12 @@ export function createNiittykumpuAccess(quality:'light'|'high',live=false){
       const side=i&&y===high?1:-1
       frame.box(side*1.21,y-.08,0,.32,.073,1.9,0x808689)
     }
-    const disposeFrame=frame.finish(shaft)
-    if(live)return {dispose:disposeFrame}
-    const car=new Group(),cab=new Batch(p=>p)
-    shaft.add(car)
-    for(const side of [-1,1])cab.box(0,0,side*1.07,2.3,2.36,.05,0xb6bfc2)
-    cab.box(0,-.09,0,2.3,.09,2.12,0x9fa7a9)
-    cab.box(0,2.36,0,2.3,.09,2.12,0xfffdf4)
-    car.position.y=low
-    const disposeCab=cab.finish(car)
-    return {dispose(){disposeCab();disposeFrame()},move(y:number){car.position.y=Math.max(low,Math.min(high,y))}}
+    return frame.finish(shaft)
   }))
   const release=batch.finish(group),releaseGlass=glass.finish(group,.34)
-  return {group,floors,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index].move?.(y)},
+  return {group,floors,
     update(seconds:number){for(const b of belts)b.update(seconds)},
-    dispose(){group.removeFromParent();release();releaseGlass();releaseScreen();for(const releaseSign of signs)releaseSign();for(const b of belts)b.dispose();for(const car of cars.flat())car.dispose()}}
+    dispose(){group.removeFromParent();release();releaseGlass();releaseScreen();for(const releaseSign of signs)releaseSign();for(const b of belts)b.dispose();for(const free of shafts)free()}}
 }
 
 // The local city keeps the packed collision rings under these three covers.
