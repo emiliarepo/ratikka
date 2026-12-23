@@ -690,8 +690,8 @@ def empty(land, decks):
         shave(h, was, near & ~wet & ~(high & ~left))
 
 
-def settle(land, deck):
-    """Bring the ground up to a bridge end, and keep it out of the slab elsewhere."""
+def settle(land, deck, dry=None):
+    """Bring the ground up to a bridge end, and keep it out of the slab elsewhere. dry tells which ends have a bank."""
     x0, z0, x1, z1 = deck.g.bounds
     west, north = land.x0, land.z0
     rows, cols = land.h.shape
@@ -715,7 +715,7 @@ def settle(land, deck):
     h, wet = land.h[k, i], land.water[k, i]
     top = grade(axis, p)-SEAT
     out = h.copy()
-    for on, past in zip(deck.ends, (-along, along-axis[4])):
+    for on, past in zip(dry or deck.ends, (-along, along-axis[4])):
         if on:
             # The bank meets the slab at its end and fades within 8 m on every side.
             w = smooth((past+1.5)/1.5)*smooth((8-np.maximum(d, past))/6)

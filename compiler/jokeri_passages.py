@@ -7,6 +7,7 @@ from .crossings import grade, lanes, vector, walkway_width
 from .geo import Feature, Layer
 from .landings import Patch, ease
 from .layout import GRASS, TRAM
+from .road_decks import settle
 from .terrain import project_rail
 from .vallila import frame, span
 
@@ -122,7 +123,7 @@ def tunnel(city, pair, sides, area):
 def banks(city, main, org, u, length):
     """Height of the ground past both ends of a bridge, on the street that goes on from it.
 
-    Where another bridge goes on there is no ground to meet, so the other bank decides."""
+    Where another bridge goes on there is no ground to meet, so the other bank decides. Also tells which ends have a bank."""
     from .underpasses import ahead
     out = []
     for end, away in ((org, -1), (org+u*length, 1)):
@@ -140,7 +141,7 @@ def banks(city, main, org, u, length):
                 points = sh.get_coordinates(sh.line_interpolate_point(line, np.minimum(BANK, line.length)))
         out.append(float(np.median(city.land.height(points))))
     known = [y for y in out if y is not None] or [float(np.median(city.land.height(np.array([org, org+u*length]))))]
-    return [known[0] if y is None else y for y in out]
+    return [known[0] if y is None else y for y in out], [y is not None for y in out]
 
 
 def profile(ends, org, u, length, rails):
@@ -174,13 +175,15 @@ def overhead(city, pair, area):
         org, u, _, length = frame(poly, direction)
         rails = np.concatenate([np.column_stack((r.xy[:, 0], r.h, r.xy[:, 1]))[sh.contains_xy(poly.buffer(1.5), *r.xy.T)]
                                 for r, _ in pair])
-        if any(f.get('railway') == 'rail' for f in members):
-            # Trains have their own height, so their bridge stays level.
+        dry = [False, False]
+        if any(f.get('railway') in ('rail', 'subway') for f in members):
+            # Trains and the metro have their own height, so their bridge stays level.
             level = float(np.median(city.land.height(np.array([org, org+u*length]))))
             level = max(rails[:, 1].max()+CLEAR+DEPTH if len(rails) else level, level)
             axis = [*org, *u, length, level, level, 0.]
         else:
-            axis = profile(banks(city, main, org, u, length), org, u, length, rails)
+            levels, dry = banks(city, main, org, u, length)
+            axis = profile(levels, org, u, length, rails)
         model = span(main.id, main.get('name') or main.id, poly, axis, DEPTH,
                      lanes(poly, city.streets, members), members, True)
         model.p['wire'] = True  # The contact wire hangs below it
@@ -191,7 +194,7 @@ def overhead(city, pair, area):
             for point in (part.coords[0], part.coords[-1]):
                 if area.distance(sh.Point(point)) > 2.4:
                     model.p['supports'].append([point[0], float(grade(axis, np.array([point[:2]]))[0]), point[1], *u, True])
-        yield model
+        yield model, dry
 
 
 def ramp(city, member, k, area, level):
@@ -261,9 +264,12 @@ def prepare(city):
             models.append(tunnel(city, pair, sides, area))
         else:
             spans = list(overhead(city, pair, area))
-            for model in spans:
+            for model, dry in spans:
                 landings(city, model, area)
-            models.extend(spans)
+                if any(dry):
+                    # The survey smears the last metre of the bank into the cut.
+                    settle(city.land, model, dry)
+                models.append(model)
         beds.append(floor(city.land, pair, area))
     city.surfaces = Layer([*city.surfaces, *beds])
     city.crossings = Layer([*city.crossings, *models])
