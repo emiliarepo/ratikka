@@ -21,10 +21,11 @@ for (const detail of ['near', 'far'] as const) {
     close(bounds.min.x, 10 - M300_LENGTH / 2);
     close(bounds.max.x, 10 + M300_LENGTH / 2);
     close(bounds.min.y, 0);
-    // Up close the ribs stand 4 mm proud of the roof.
-    close(bounds.max.y, detail === 'near' ? 3.704 : 3.7);
-    close(bounds.min.z, -M300_WIDTH / 2);
-    close(bounds.max.z, M300_WIDTH / 2);
+    // Up close the ribs stand proud of the roof, and the door buttons of the sides.
+    const [ribs, buttons] = detail === 'near' ? [.004, .006] : [0, 0];
+    close(bounds.max.y, 3.7 + ribs);
+    close(bounds.min.z, -M300_WIDTH / 2 - buttons);
+    close(bounds.max.z, M300_WIDTH / 2 + buttons);
     assert.equal(M300_DOORS.length, 12);
     for (const [i, s] of M300_DOORS.entries()) {
       const p = train.door(i, 'right');
