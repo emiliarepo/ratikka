@@ -262,7 +262,7 @@ export function createFronts(data:unknown={}){
       shut.value=closedShops(hour)
       intensity=.31+.55*night
       shining.value=night
-      print.emissiveIntensity=.31+1.0*night
+      print.emissiveIntensity=.31+3*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

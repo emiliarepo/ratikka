@@ -21,7 +21,7 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,8,wide*8,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,8,wide*8,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,6.5,wide*5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
