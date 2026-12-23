@@ -380,6 +380,8 @@ class Audience:
     def __init__(self, paths, tracks, doors, at):
         lines, stops, eyes = [], list(doors), []
         for r in paths['routes'].values():
+            if 'of' in r:  # A train that runs only part of a line
+                continue
             p = np.asarray(r['points'])
             lines.append(p[::8, [0, 2]])
             eyes.append(p[::12, :3]+(0, 2.4, 0))
