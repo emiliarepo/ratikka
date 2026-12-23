@@ -29,6 +29,8 @@ export interface Steps {
 /** What a draw was made of when it last went through all of Three's steps. */
 interface Known {
   drawn:Drawn;next:Known|undefined
+  /** The material of the shape itself, where a shadow is drawn with another. */
+  source:Material|null;sourced:number
   /** Undefined for what can change in ways that are not looked for here. */
   own:{state:State;nodes:Node[];uniforms:Uniforms[];pictures:Uniforms[]}|undefined
   version:number;look:number;shadow:boolean;flipped:boolean;dropped:number;surface:string
@@ -43,7 +45,7 @@ interface Known {
 /** All of a material that a pipeline is built for, and that Three compares in every draw. */
 const LOOKS=['transparent','blending','premultipliedAlpha','blendSrc','blendDst','blendEquation','blendSrcAlpha','blendDstAlpha','blendEquationAlpha',
   'colorWrite','depthWrite','depthTest','depthFunc','stencilWrite','stencilFunc','stencilFail','stencilZFail','stencilZPass','stencilFuncMask','stencilWriteMask',
-  'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','side','alphaToCoverage','wireframe'] as const satisfies (keyof Material|'wireframe')[]
+  'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','side','shadowSide','alphaToCoverage','wireframe'] as const satisfies (keyof Material|'wireframe')[]
 /** Two of Three's own marks. */
 const ALL=2,VERTEX=1
 interface Look {turn:number;edition:number;values:unknown[]}
@@ -141,7 +143,9 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
     }
     if(!k.own)return
     begun.add(k.own.state)
-    k.version=material.version;k.look=lookOf(material);k.surface=surface
+    const source=three._currentSourceMaterial
+    k.source=source;k.sourced=source?.version??0
+    k.version=material.version;k.look=lookOf(source??material);k.surface=surface
     k.shadow=object.receiveShadow;k.flipped=flips(object.matrixWorld);k.dropped=three._attributes.disposeVersion
     k.geometry=geometry
     k.names=Object.keys(geometry.attributes)
@@ -155,7 +159,9 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
   }
   /** Is this the draw we know, apart from the place and the numbers of the shape? */
   function same(k:Known,{geometry,matrixWorld,receiveShadow,instanceMatrix,instanceColor}:Shape,material:Material){
-    if(k.geometry!==geometry||k.version!==material.version||k.shadow!==receiveShadow||k.surface!==surface||k.look!==lookOf(material)
+    // Three gives the one material of all shadows the settings of each shape that it draws, so those of the shape count.
+    const source=three._currentSourceMaterial
+    if(k.geometry!==geometry||k.version!==material.version||k.shadow!==receiveShadow||k.surface!==surface||k.source!==source||source&&k.sourced!==source.version||k.look!==lookOf(source??material)
       ||k.spots!==instanceMatrix||k.tints!==instanceColor
       ||k.dropped!==three._attributes.disposeVersion||k.index!==geometry.index||geometry.index&&k.indexed!==geometry.index.version)return false
     const {names,lists,versions}=k
@@ -215,8 +221,8 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
 
   if(own.on)three._renderObjectDirect=(object,material,scene,camera,lights,group,clipping,pass)=>{
     enter()
-    // Only a plain shape with a material of its own. Three swaps the settings of an override for every shape.
-    const plain=own.on&&!group&&!clipping?.cacheKey&&!pass&&!three._currentRenderBundle&&!three._currentSourceMaterial
+    // Only a plain shape with a material of its own, or its shadow. Other overrides are rare.
+    const plain=own.on&&!group&&!clipping?.cacheKey&&!pass&&!three._currentRenderBundle&&(!three._currentSourceMaterial||'isShadowPassMaterial' in material)
     let k:Known|undefined
     if(plain){
       const context=three._currentRenderContext

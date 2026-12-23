@@ -273,7 +273,24 @@ const changes:Record<string,(w:World)=>void>={
   'a part of a striped shape':w=>{w.striped.geometry.groups[0].count=3;w.striped.position.x=2},
   'the light':w=>{w.sun.intensity=.7;w.sun.color.setHex(0xffaa66)},
   'one more light':w=>{const lamp=new T.PointLight(0xff0000,30);lamp.position.set(0,6,3);w.scene.add(lamp)},
+  'a side that only the shadow has':w=>{w.paints.plain.shadowSide=T.FrontSide;w.paints.spun.shadowSide=T.DoubleSide},
+  'the side of what casts it':w=>{w.paints.shiny.side=T.DoubleSide;w.paints.glass.side=T.BackSide},
+  'the side that the shadow no longer has':w=>{w.paints.plain.shadowSide=w.paints.spun.shadowSide=null},
+  'holes in a shadow':w=>{w.paints.shiny.map=w.map();w.paints.shiny.alphaTest=.5;w.paints.shiny.needsUpdate=true},
+  'larger holes in a shadow':w=>{w.paints.shiny.alphaTest=.8},
+  'other holes in a shadow':w=>{w.paints.shiny.map=w.map()},
+  'holes painted again':w=>{(w.paints.shiny.map as T.DataTexture).image.data!.fill(200);w.paints.shiny.map!.needsUpdate=true},
+  'holes with a picture of their own':w=>{w.paints.shiny.alphaMap=w.map();w.paints.shiny.needsUpdate=true},
+  'another of these':w=>{w.paints.shiny.alphaMap=w.map()},
+  'no more holes':w=>{w.paints.shiny.alphaMap=null;w.paints.shiny.alphaTest=0;w.paints.shiny.needsUpdate=true},
+  'a caster that turns to glass':w=>{w.paints.plain.transparent=true},
+  'a caster with another material':w=>{w.shapes[2].material=w.paints.spun},
+  'and with its old one':w=>{w.shapes[2].material=w.paints.plain},
+  'casters that cast no more, and others that begin':w=>{w.shapes[4].castShadow=false;w.crowd.castShadow=true;for(const m of [...w.people,...w.trees])m.castShadow=true},
+  'a caster thrown away':w=>{w.paints.spun.dispose();w.shapes[5].geometry.dispose()},
+  'the sun moved':w=>{w.sun.position.x=-30},
   'no shadows':w=>{w.sun.castShadow=false},
+  'shadows again':w=>{w.sun.castShadow=true},
   'fog':w=>{w.scene.fog=new T.Fog(0x99aabb,10,200)},
   'thicker fog':w=>{(w.scene.fog as T.Fog).far=90},
   'a larger picture':w=>{w.display.setSize(480,270,false)},
@@ -424,7 +441,7 @@ for(const record of [false,true])
         compare('after '+what)
         taken.push(short.moved.shortened-shortened)
       }
-      if(!record)assert.ok(taken[3]<taken[1]*.7,'Three passes over what is steady and stands still: '+taken.join())
+      if(!record)assert.ok(taken[1]-taken[3]>30,'Three passes over what is steady and stands still: '+taken.join())
       assert.ok(short.moved.shortened-before>200,'too few took the short way')
       const {kept}=short.moved
       for(const w of both){step(w);w.draw()}
@@ -462,6 +479,27 @@ test('people whose places change in every picture go the short way',async()=>{
   w.draw()
   assert.equal(looked,4)
   assert.ok(!sent.has(w.people[2].instanceMatrix))
+})
+
+test('shadows go the short way',async()=>{
+  const w=await world(true,false),{_objects}=w.display as unknown as {_objects:{get(...all:unknown[]):unknown}},{get}=_objects
+  for(const mesh of w.shapes.slice(0,21))Object.assign(mesh,{castShadow:true,material:w.paints.plain})
+  let looked=0
+  _objects.get=(...all)=>{
+    if('isShadowPassMaterial' in (all[1] as object))looked++
+    return get.apply(_objects,all)
+  }
+  const [long,shorter]=[false,true].map(on=>{
+    w.moved.on=on
+    for(let i=0;i<9;i++){step(w);w.draw()}
+    looked=0
+    step(w)
+    w.draw()
+    // The short way looks a draw up once more, to keep it.
+    return on?looked/2:looked
+  })
+  assert.ok(long>30,'many shadows: '+long)
+  assert.ok(shorter<long*.6,shorter+' of '+long+' take the long way')
 })
 
 test('people who stand do not have the street around them recorded again and again',async()=>{
