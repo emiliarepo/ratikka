@@ -8,7 +8,17 @@ RATIKKA is a Helsinki transit game. The Python compiler builds the city. The sha
 - Record owner requests, defects you won't fix now and corrections as issues. Issues are only for things a player would notice or work the owner asked for, and compatibility with old saves is not a goal. Search first, so nothing is listed twice. Say what a player sees, how to reproduce it and when it is done. Issues are public: no names, private notes or local paths.
 - Put `Fixes #N` at the end of a pull request that solves an issue completely, so that merging closes it. Use `Part of #N` for a step. Keep no task lists or logs in `docs/`.
 - Check `git status -sb`. Preserve unrelated edits and use isolated worktrees for independent changes. Keep each pull request focused.
-- Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort. Run GPU timings one at a time. Check machine load and memory before starting more agents or builds.
+- Group related tasks into substantial assignments. Use Claude Opus 5.6 for all agents, at medium effort, or Sonnet for very repetitive work. Only the traffic controller rewrite warrants high effort.
+
+## Share the computer
+
+Many agents work on one computer. Its processor and memory run out long before its GPU.
+
+- Check load, free memory and disk before a build, a bake or a new agent. Run heavy work with `nice -n 15` and one or two processes. Stop what you no longer need.
+- Start every browser through `.local/one-browser.sh` where it exists, for a few minutes at a time. `BROWSER_FIRST=1` is for urgent work only. Time the GPU alone, on a quiet computer.
+- Work in batches. Put small related fixes into one pull request, run City checks once per batch, and leave to GitHub what it runs anyway. Take the pictures of a batch in one browser turn.
+- Send long tests and rides to GitHub. Encode video with the hardware encoder and keep `libx264` for the final file.
+- On battery, only read, write and run tests under a minute.
 
 ## Skills
 
