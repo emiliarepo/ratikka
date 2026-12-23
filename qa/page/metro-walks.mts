@@ -436,7 +436,7 @@ export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolea
 }
 
 /** Wait for the next train of this track, walk to its nearest open door and in through it with the keys. */
-export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run:string)=>boolean=()=>true){
+export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run:string)=>boolean=()=>true,missed=0):Walk&{run:string}{
   for(let tries=0;;tries++){
     if(tries>20||!j.wait(direction))throw Error('no train towards the '+(direction?'west':'east'))
     const next=j.next(direction)
@@ -456,16 +456,22 @@ export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run
   })
   if(!spots.length)throw Error('no open door')
   const goal:Door={entrance:'train',label:'train',at:spots.map(s=>s.at),leaves:(_,to)=>spots.some(s=>far(s.at,spot(to))<.2)}
-  const way=scout(j,spot(j.person),[goal],'any').ways.get('train')
+  // The search tries places with the person itself, so put them back where they stand.
+  const stands={...j.person},way=scout(j,spot(j.person),[goal],'any').ways.get('train')
+  Object.assign(j.person,stands)
   if(!way)throw Error('no way to the train from '+text(spot(j.person)))
-  // The doors stay open for this train while somebody walks up to it, or the next one comes.
   const walk=follow(j,way,dt,false,()=>false,.1),near=spots.reduce((a,b)=>far(a.at,spot(j.person))<far(b.at,spot(j.person))?a:b)
-  for(let t=0;t<240&&j.walking;t+=dt){
+  for(let t=0;t<20&&j.walking;t+=dt){
     const turn=Math.atan2(Math.sin(near.inward-j.person.bearing),Math.cos(near.inward-j.person.bearing))
     j.advance(dt,{turn:Math.max(-turnRate,Math.min(turnRate,turn/dt)),forward:Math.abs(turn)<.3?1:0})
   }
   for(let t=0;t<5&&j.crossing;t+=dt)j.advance(dt,{})
-  if(j.walking||!j.train)throw Error('cannot step on at '+text(spot(j.person)))
+  if(j.walking||!j.train){
+    // The train left on the way there. The next one can have its doors in other places.
+    if(missed>=2)throw Error('cannot step on at '+text(spot(j.person)))
+    const next=board(j,direction,dt,wanted,missed+1)
+    return {...next,seconds:next.seconds+walk.seconds,metres:next.metres+walk.metres}
+  }
   return {...walk,run:j.train.run.id}
 }
 
