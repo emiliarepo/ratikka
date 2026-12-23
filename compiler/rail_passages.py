@@ -13,6 +13,7 @@ from shapely.ops import substring
 from .geo import xz
 from .layout import TRAM, width
 from .sources.hsl.convert import PROJECT
+from .ring_north import REACH as FORMATION
 from .under_tracks import BED, BESIDE, JOIN, tiles
 from .underpasses import PATHS, ROADS, kind
 
@@ -21,6 +22,7 @@ ROOM = 2.3       # A passage lower than this is no passage
 SIDE = .7        # From the edge of the way to the foot of the trench
 SEAT = 1.9       # The slab lies this far on both banks
 DEPTH = .35
+LIFT = 1.8       # The roof of a tunnel mouth rises this far to a track at most
 
 
 def mapped(pbf):
@@ -80,6 +82,41 @@ def find(ways, branches, land, taken=()):
 
 def trench(line, half):
     return line.buffer(half+SIDE, cap_style='flat', join_style='mitre')
+
+
+def mouths(crossings):
+    """The openings that `tunnel_mouths` made, and the street right in front of each.
+
+    A track may run over the roof of an opening, and its bed must not fill the way below."""
+    out = []
+    for deck in crossings:
+        if '-mouth-' in str(deck.get('way')):
+            shape = sh.Polygon(deck['outline'])
+            x, z, u, v, length = deck['axis'][:5]
+            front = sh.LineString([(x-u*REACH, z-v*REACH), (x, z)])
+            # One shape, or the points on the line between the two would belong to neither.
+            out.append(sh.union_all([shape, front.buffer(shape.area/length/2, cap_style='flat')]).buffer(.05))
+    return out
+
+
+def lift(crossings, branches):
+    """Raise the roof of an opening to the bed of a track that runs over it, as the bed raises the ground beside it."""
+    rail = np.vstack(branches)[:, :3]
+    tree = cKDTree(rail[:, ::2])
+
+    def raised(points):
+        q = np.asarray(points, float).reshape(-1, 3)
+        distance, at = tree.query(q[:, ::2])
+        up = rail[at, 1]-BED-q[:, 1]
+        # A track much higher has a bridge of its own.
+        q[:, 1] += np.where((up > 0) & (up < LIFT), up, 0)*np.clip((FORMATION-distance)/4, 0, 1)
+        return q.round(3)
+    for deck in crossings:
+        if '-mouth-' in str(deck.get('way')):
+            for face in deck['faces']:
+                face[2] = raised(face[2]).reshape(-1).tolist()
+            deck['rim'] = [[*p.tolist(), old[3]] for p, old in zip(raised([q[:3] for q in deck['rim']]), deck['rim'])]
+            deck['walls'] = [[*raised(w[:2]).tolist(), w[2]] for w in deck['walls']]
 
 
 def slabs(rows, branches):
