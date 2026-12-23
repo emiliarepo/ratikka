@@ -28,6 +28,7 @@ HIGH = {True: 4.8, False: 3.}    # A hill with more to spare gets a thicker head
 SLAB = .35       # The thinnest roof
 COVER = 1.2      # Lower ground than this is no roof
 SLACK = 8.       # The map can put a mouth this far in front of the hill
+COVER = 1.2      # Ground this far above a street lies on a tunnel. Lower ground is the street itself
 SHOULDER = .5    # From the edge of the street to the side wall
 SEAL = 1.9       # The roof reaches past the wall, over the slope of the metre lattice
 GRADE = .08      # A street keeps its grade under the hill, up to this
@@ -182,6 +183,37 @@ def covered(land, m):
     return out
 
 
+def lower(f):
+    """A way that the map puts in a tunnel or a storey down, so the ground is drawn without it."""
+    return (not main_surface(f) and f.get('bridge') in (None, 'no') and f.get('tunnel') != 'building_passage' and
+            kind(f) in (*ROADS, *PATHS) and kind(f) != 'steps' and f.get('indoor') in (None, 'no') and
+            f.get('area') != 'yes' and f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.length > 2)
+
+
+def exposed(city, opened=()):
+    """Streets that lie in the open all the same, such as below a railway bridge that the survey leaves out.
+
+    A street that goes on at both ends, with the ground no higher between them, has nothing on top of it."""
+    land = city.land
+    for f in city.ways:
+        if not lower(f) or f.id in opened or f.id in getattr(city, 'underpass_ways', ()) or not BOUND.contains(f.g):
+            continue
+        # A longer one is a tunnel below level ground.
+        ends = [leads(city.ways, g) for g in (f.g, sh.reverse(f.g))] if f.g.length <= THROUGH else [None]
+        if None in ends:
+            continue
+        m = Mouth(f.id+'-open', f.g, f.p)
+        m.outside, m.far = ends
+        s = np.linspace(0, f.g.length, max(3, int(f.g.length)+1))
+        p = sh.get_coordinates(sh.line_interpolate_point(f.g, s))
+        if (land.height(p)-floor(land, m)(s)).max() > COVER:
+            continue
+        surface = osm_surface(Feature(f.id, f.g, {a: b for a, b in f.p.items() if a not in ('tunnel', 'layer', 'level')}))
+        if surface is not None:
+            # Above the greenery of the city survey, and below its paving.
+            yield Feature(m.id, surface.g, dict(surface.p, priority=12.5))
+
+
 def cells(land, shape):
     """Lattice points inside a shape: rows and columns of land.h, and their positions."""
     x0, z0, x1, z1 = shape.bounds
@@ -310,7 +342,8 @@ def prepare(city):
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     city.crossings = Layer([*city.crossings, *decks])
-    city.surfaces = Layer([*city.surfaces, *floors])
+    opened = {f.id.rsplit('-mouth-', 1)[0] for f in decks}
+    city.surfaces = Layer([*city.surfaces, *floors, *exposed(city, opened)])
     for deck in decks:
         for name in deck.get('members'):
             city.shore.by_way.setdefault(name, deck)
