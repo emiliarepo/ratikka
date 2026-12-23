@@ -221,7 +221,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
     wall.mulAssign(mix(select(finer,.42,.46),1,smoothstep(-.05,select(finer,.42,.36),rise)))
     wall.mulAssign(one.sub(one.sub(smoothstep(0,.24,headRoom)).mul(.11)))
     wall.mulAssign(noise(surface.xz.mul(.19).add(surface.y.mul(.11))).mul(u.wallGrain.y).add(u.wallGrain.x))
-    const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar()
+    const metres=vec2(dot(surface.xz,vec2(n.z.negate(),n.x)),surface.y).toVar(),metre=fwidth(metres).toVar()
     If(finer.and(style.notEqual(11)),()=>{weathered(wall,metres,n,seed,dist,headRoom.mul(3.2),rise.mul(3.2),brick.or(wood).or(newbuild))})
     If(house.z.lessThan(-2.5),()=>{
       wall.assign(clad(wall,metres,one,dist).mul(mix(vec3(.62,.64,.66),vec3(1),smoothstep(.10,.18,wp.y))))
@@ -245,7 +245,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
     }).ElseIf(mall.and(cell.y.greaterThanEqual(2)),()=>{
       const strip=hash(vec2(floor(wp.x.mul(2)),seed)),f=fract(wp.x.mul(2)).toVar()
       const seam=line(min(f,one.sub(f)),.02,dd.x.mul(2))
-      const weave=sin(surface.y.mul(42)).mul(.5).mul(one.sub(smoothstep(.02,.09,fwidth(surface.y)))).add(.5)
+      const weave=sin(surface.y.mul(42)).mul(.5).mul(one.sub(smoothstep(.02,.09,metre.y))).add(.5)
       const panel=mix(vec3(.27,.255,.235).mul(weave.mul(.3).add(.82)),vec3(.70,.70,.68),step(.5,strip))
       wall.assign(panel.mul(one.sub(seam.mul(.35))).mul(mix(.45,1,smoothstep(0,.05,wp.y.sub(2)))).mul(one.sub(line(headRoom,.05,dd.y).mul(.3))))
     }).ElseIf(style.equal(15),()=>{halls(wall,metres,rise,headRoom,n,v,refl,dist,seed)}).Else(()=>{

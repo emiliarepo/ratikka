@@ -3,6 +3,7 @@ import argparse
 import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
+from graphics import install
 
 # Direction, view, offset from the matching stop or walking x, seat or walking z,
 # local x/y/z target. Normal cab cameras have no override.
@@ -49,29 +50,24 @@ TAKE = """async ([key,view,at,seat,u,h,v])=>{
   }
   const start=s.camera.position.clone()
   for(let i=0;i<8;i++)s.frame(1/fps,walk?{forward:1}:{})
-  const gl=s.gl,w=gl.drawingBufferWidth,H=gl.drawingBufferHeight
   const pixels=()=>s.display.domElement.toDataURL().split(',')[1]
-  const read=()=>{
-    const buf=new Uint8Array(w*H*4)
-    gl.readPixels(0,0,w,H,gl.RGBA,gl.UNSIGNED_BYTE,buf)
-    return buf
-  }
-  const result=pixels(),a=read(),groups=[]
+  const result=pixels(),a=graphics.pixels(s.display),groups=[]
   s.city.layers.objects.traverseVisible(obj=>{if(obj.isGroup&&obj.name.startsWith('Karhupuisto '))groups.push(obj)})
   if(!groups.length)throw Error('No Karhupuisto meshes')
   for(const obj of groups)obj.visible=false
+  s.display.beginFrame()
   s.optics.render(s.ctx,settings.quality)
-  const before=pixels(),b=read()
+  const before=pixels(),b=graphics.pixels(s.display)
   for(const obj of groups)obj.visible=true
   let changed=0
   for(let i=0;i<a.length;i+=4)
     if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
-  if(gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
+  if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
   const travel=s.camera.position.distanceTo(start)
   if(!bird&&travel<.08)throw Error('Stationary camera '+[view,key,travel])
   if(changed<100)throw Error('Park hidden '+[view,key,changed])
   return {pixels:result,before,changed,travel:travel.toFixed(2),cellCount:groups.length,
-          camera:s.camera.position.toArray().map(n=>n.toFixed(2)),width:w,height:H}
+          camera:s.camera.position.toArray().map(n=>n.toFixed(2)),width:s.gl.drawingBufferWidth,height:s.gl.drawingBufferHeight}
 }"""
 
 
@@ -90,6 +86,7 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        install(page)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS'), errors
