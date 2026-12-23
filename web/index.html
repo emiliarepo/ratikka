@@ -84,19 +84,34 @@
     <noscript>RATIKKA requires JavaScript and WebGL 2.</noscript>
   </div>
   <script>
-    // A script of the game is gone when a new version has just replaced it. Nothing in the game itself
-    // can notice that. A fresh page names the new files, so fetch it once. See src/core/part.ts.
-    document.addEventListener('error',event=>{
-      if(event.target.tagName!=='SCRIPT')return
-      try{
-        if(!sessionStorage.getItem('ratikka.refetched')){
-          sessionStorage.setItem('ratikka.refetched','1')
-          return location.reload()
-        }
-      }catch{}
-      document.getElementById('reason').textContent=document.querySelector('#missing p').textContent
-      document.getElementById('problem').hidden=false
-    },true)
+    // Nothing in the game itself can tell that it did not start, so this plain script does. See src/core/part.ts.
+    (()=>{
+      const say=text=>{
+        let times=1
+        // The game writes this into its own record when it starts again.
+        try{localStorage.setItem('ratikka.v1.unopened',times+=Number(localStorage.getItem('ratikka.v1.unopened')))}catch{}
+        document.getElementById('reason').textContent=text+(times>1?' If this goes on, close the browser completely and open it again.':'')
+        document.getElementById('problem').hidden=false
+      }
+      // Safari can also leave a script waiting without an error. A slow connection looks the same, so never reload for that.
+      const wait=setTimeout(say,20000,'The game has not started yet. The connection may be slow.')
+      addEventListener('ratikka-arrived',()=>{
+        clearTimeout(wait)
+        document.getElementById('problem').hidden=true
+      })
+      // A script is gone when a new version has just replaced it. A fresh page names the new ones, so fetch it once.
+      document.addEventListener('error',event=>{
+        if(event.target.tagName!=='SCRIPT')return
+        clearTimeout(wait)
+        try{
+          if(!sessionStorage.getItem('ratikka.refetched')){
+            sessionStorage.setItem('ratikka.refetched','1')
+            return location.reload()
+          }
+        }catch{}
+        say(document.querySelector('#missing p').textContent)
+      },true)
+    })()
   </script>
   <script type="module" src="../main.js"></script>
 </body>

@@ -8,18 +8,27 @@ const script=/<script>(.*?)<\/script>/s.exec(page)?.[1]??''
 /** What a tab remembers. A browser can also refuse to remember anything. */
 const memory=(refuses=false)=>{
   const kept=new Map<string,string>(),use=()=>{if(refuses)throw Error('No storage')}
-  return {getItem:(key:string)=>{use();return kept.get(key)??null},setItem:(key:string,value:string)=>{use();kept.set(key,value)},
+  return {getItem:(key:string)=>{use();return kept.get(key)??null},setItem:(key:string,value:string)=>{use();kept.set(key,String(value))},
     removeItem:(key:string)=>{use();kept.delete(key)}}
 }
-/** Load the page with one file missing, and tell what it did. */
-function load(sessionStorage:ReturnType<typeof memory>,tagName='SCRIPT'){
-  let heard:((event:object)=>void)|undefined,reloads=0
+/** A page before its scripts have loaded. */
+function open(sessionStorage:ReturnType<typeof memory>,localStorage=memory()){
+  let heard:((event:object)=>void)|undefined,arrived:(()=>void)|undefined,late:(()=>void)|undefined,reloads=0
   const problem={hidden:true},reason={textContent:''}
   const document={addEventListener:(type:string,listener:typeof heard,capture:boolean)=>{assert.deepEqual([type,capture],['error',true]);heard=listener},
     getElementById:(id:string)=>id==='problem'?problem:reason,querySelector:()=>({textContent:'A part is missing.'})}
-  runInNewContext(script,{document,sessionStorage,location:{reload(){reloads++}}})
-  heard?.({target:{tagName}})
-  return [reloads,problem.hidden,reason.textContent]
+  runInNewContext(script,{document,sessionStorage,localStorage,location:{reload(){reloads++}},
+    addEventListener:(type:string,listener:typeof arrived)=>{assert.equal(type,'ratikka-arrived');arrived=listener},
+    setTimeout:(say:(text:string)=>void,ms:number,text:string)=>{assert.equal(ms,20000);late=()=>{say(text)};return 1},
+    clearTimeout:()=>{late=undefined}})
+  return {fail:(tagName:string)=>heard?.({target:{tagName}}),wait:()=>late?.(),arrive:()=>arrived?.(),
+    get state(){return [reloads,problem.hidden,reason.textContent]}}
+}
+/** Load the page with one file missing, and tell what it did. */
+function load(sessionStorage:ReturnType<typeof memory>,tagName='SCRIPT'){
+  const page=open(sessionStorage)
+  page.fail(tagName)
+  return page.state
 }
 
 test('a page without one of its scripts fetches itself again once, and then says so',()=>{
@@ -30,6 +39,24 @@ test('a page without one of its scripts fetches itself again once, and then says
   // Without a memory it could go round for ever, and a picture is no reason to reload.
   assert.deepEqual(load(memory(true)),[0,false,'A part is missing.'])
   assert.deepEqual(load(memory(),'IMG'),[0,true,''])
+})
+
+test('a page whose game does not start says so, and more the second time, but never reloads by itself',()=>{
+  const tab=memory(),device=memory(),slow='The game has not started yet. The connection may be slow.'
+  const first=open(tab,device)
+  first.wait()
+  assert.deepEqual(first.state,[0,false,slow])
+  // It was only slow.
+  first.arrive()
+  assert.equal(first.state[1],true)
+  const second=open(tab,device)
+  second.wait()
+  assert.deepEqual(second.state,[0,false,slow+' If this goes on, close the browser completely and open it again.'])
+  assert.equal(device.getItem('ratikka.v1.unopened'),'2')
+  const quick=open(tab,device)
+  quick.arrive()
+  quick.wait()
+  assert.deepEqual(quick.state,[0,true,''])
 })
 
 test('a part that loads later is fetched again before the game starts, and only told after that',async()=>{

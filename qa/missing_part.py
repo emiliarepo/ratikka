@@ -3,6 +3,7 @@
     python -m qa.missing_part [webkit|chromium] [--web WEB] [--city CITY]
 
 The first load is cured by one reload, is never cured, or misses a part that loads during a ride.
+A file can also never answer, without any error.
 WEB can also be a packaged site from scripts/package_site.py, where the scripts are joined.
 """
 import argparse
@@ -29,6 +30,7 @@ class Visit:
         self.page = browser.new_page(viewport=dict(width=1280, height=800))
         self.page.set_default_timeout(90000)
         self.base, self.missing, self.cured, self.loads = base, None, False, 0
+        self.silent, self.held = None, []
         self.page.on('request', self.count)
         self.page.route('**/*.js', self.answer)
 
@@ -36,6 +38,8 @@ class Visit:
         self.loads += request.is_navigation_request()
 
     def answer(self, route):
+        if self.silent and route.request.url.endswith('/'+self.silent):
+            return self.held.append(route)
         gone = self.missing and route.request.url.endswith('/'+self.missing) and not (self.cured and self.loads > 1)
         return route.fulfill(status=404, headers={'Cache-Control': 'no-store'}) if gone else route.continue_()
 
@@ -43,10 +47,10 @@ class Visit:
         self.missing, self.cured = missing, cured
         self.page.goto(self.base+'?qa', wait_until='commit')
 
-    def told(self, box, loads):
+    def told(self, box, loads, words='A part of the game is missing'):
         """The page says so in plain words, and stays as it is."""
         self.page.wait_for_selector(box, state='visible')
-        assert 'A part of the game is missing' in self.page.inner_text(box), self.page.inner_text(box)
+        assert words in self.page.inner_text(box), self.page.inner_text(box)
         self.page.wait_for_timeout(4000)
         assert self.loads == loads, f'{self.loads} loads instead of {loads}'
 
@@ -98,9 +102,35 @@ def check(browser, base, out, start, station, later):
     page.close()
 
 
+def silent(browser, base, out, start):
+    """One file never answers. The page waits 20 seconds before it says so."""
+    tab, again = Visit(browser, base), 'close the browser completely'
+    page = tab.page
+    tab.silent = start
+    tab.open(None)
+    page.wait_for_timeout(15000)
+    assert page.is_hidden('#problem'), 'Too early'
+    tab.told('#problem', 1, 'has not started yet')
+    assert again not in page.inner_text('#problem')
+    page.click('#problem button')
+    page.wait_for_function('performance.now()<4000')
+    tab.told('#problem', 2, again)
+    page.screenshot(path=out/'silent.png')
+    # The file comes after all.
+    tab.silent = None
+    tab.held[-1].continue_()
+    page.wait_for_selector('#problem', state='hidden')
+    page.wait_for_function(READY)
+    record = page.evaluate("localStorage['ratikka.v1.trace']")
+    assert tab.loads == 2 and '2x that the game did not start' in record, record
+    print('a file that never answers:', start, flush=True)
+    page.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('browser', choices=['webkit', 'chromium'], nargs='?', default='webkit')
+    parser.add_argument('--silent', action='store_true', help='only the file that never answers')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--city', type=Path, help='a city to use instead of the one in web/')
     args = parser.parse_args()
@@ -117,7 +147,9 @@ def main():
         path, *names = files(web)
         with serve(web) as base, sync_playwright() as pw:
             browser = getattr(pw, args.browser).launch()
-            check(browser, base+path, out, *names)
+            if not args.silent:
+                check(browser, base+path, out, *names)
+            silent(browser, base+path, out, names[0])
             browser.close()
 
 

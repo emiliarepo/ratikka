@@ -1,3 +1,4 @@
+import './core/arrived.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
@@ -982,6 +983,11 @@ async function boot(){
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
+  const unopened=getItem('unopened')
+  if(finite(unopened)&&unopened>0){
+    trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
+    putItem('unopened',0)
+  }
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
