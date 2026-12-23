@@ -8,8 +8,9 @@ import {stationPlans,type Escalator,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {coastSigns,type Sign} from './coast-signs.js'
+import {LIST,WIDTH} from './departures.js'
 import {cutAround,type Cut} from './ground-cuts.js'
-import {passages,railing,windows} from './passages.js'
+import {passages,railing,windows,type Room} from './passages.js'
 import {platformBoard} from './platform-boards.js'
 import {edgeBands,trackFence} from './platform-edge.js'
 import {heightOn} from './platform-ground.js'
@@ -140,6 +141,20 @@ function climb(decks:readonly Deck[],line:readonly Spot[]){
   return line.map(([x,z,y],i):Point=>[x,y??lerp3(from,to,run[i]/run[last])[1],z])
 }
 
+/** Metres from the floor to the middle of a list of trains, and its width. */
+const EYES=1.95,SCREEN=1.2
+
+/** A flat screen on a wall of a room, which looks into it. */
+export function wallScreen({rim}:Pick<Room,'rim'>,side:number,at:number,m?:Batch):Clock{
+  const a=rim[side],b=rim[(side+1)%rim.length],length=Math.hypot(b[0]-a[0],b[2]-a[2]),[x,y,z]=lerp3(a,b,at/length)
+  const middle=[0,2].map(i=>rim.reduce((sum,p)=>sum+p[i],0)/rim.length)
+  let tx=-(b[2]-a[2])/length,tz=(b[0]-a[0])/length
+  if((middle[0]-x)*tx+(middle[1]-z)*tz<0){tx=-tx;tz=-tz}
+  const p={x,y:y+EYES,z,tx,tz},size=SCREEN
+  m?.axis(p,0,0,.04,size+.06,size*LIST/WIDTH+.06,.08,0x1d2126)
+  return {centre:xyz(p,0,0,.085),right:[tz,-tx],out:[tx,tz],size}
+}
+
 /** A line in straight pieces that keep to the floor. Some platforms slope from one track to the other. */
 function onFloor(decks:readonly Deck[],[from,to]:readonly [Spot,Spot]):[Point,Point][]{
   const n=Math.max(1,Math.round(Math.hypot(to[0]-from[0],to[1]-from[1])/.5))
@@ -221,7 +236,7 @@ function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
 
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -287,6 +302,10 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       rooms.push(own)
       cuts.push(...own.cuts)
     }
+    for(const {room,side,at} of station.screens??[]){
+      const place=station.rooms?.find(r=>r.id===room)
+      if(place)screens.push(wallScreen(place,side,at,m))
+    }
     for(const {line:[a,b],low,high,width,colour=0xa7a39a} of station.walls??[]){
       const y=(low+high)/2
       m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
@@ -314,7 +333,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
   let clock=0
-  return {links,lifts,cuts:cuts.map(joined),clocks,
+  return {links,lifts,cuts:cuts.map(joined),clocks,screens,
     surface(x:number,z:number,y:number){
       for(const room of rooms){
         const hit=room.surface(x,z,y)
