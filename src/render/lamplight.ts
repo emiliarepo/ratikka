@@ -157,14 +157,15 @@ export function createLamplight(display:Display,city:LightCity){
   const halos=new T.Mesh(glow,haloMaterial)
   halos.name='Lamp glow'
   halos.frustumCulled=halos.visible=false
-  const old=new T.Color(),towards=new T.Vector3(),open=sightline(city)
+  const old=new T.Color(),towards=new T.Vector3()
   const ease=easedLamps()
   let clock=0
   function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number}){
     wet.value=ctx.weather==='rain'&&ctx.season!=='winter'?ctx.night:0
     mirrorCount.value=0
     if(!wet.value)return
-    const eye=camera.position
+    // A new one in every frame, for it holds on to a tile that may be let go.
+    const eye=camera.position,open=sightline(city)
     camera.getWorldDirection(towards)
     const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>eachLamp(city,ctx,eye,true,visit),(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
     clock=time
