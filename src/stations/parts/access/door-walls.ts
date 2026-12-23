@@ -4,7 +4,7 @@ import {MeshSolids} from '../../../town/ground/drawn-solids.js'
 import type {Ground} from '../../../town/ground/spatial.js'
 import type {StationHall,StationRoom,StationScenery} from '../../room.js'
 import type {Point} from '../platforms/frame.js'
-import {inDoorway,type StreetPortals,type StreetThreshold} from './street-portal.js'
+import {hitsDoorFrame,inDoorway,type StreetPortals,type StreetThreshold} from './street-portal.js'
 
 /** Metres round a door within which what the stations draw is solid. */
 const REACH=14,HEIGHT=2.5
@@ -65,8 +65,11 @@ export function doorWalls(ground:Ground,doors:readonly StreetThreshold[],models:
       free||=here&&inDoorway(door,to)
     }
     if(!close||free)return false
-    return row.some(({door:{point:[a,b,c]},solids})=>
-      Math.abs(x-a)<REACH&&Math.abs(z-c)<REACH&&Math.abs(from[1]-b)<HEIGHT&&solids?.stops(from,x,z))
+    return row.some(({door,solids})=>{
+      const [a,b,c]=door.point
+      return Math.abs(x-a)<REACH&&Math.abs(z-c)<REACH&&Math.abs(from[1]-b)<HEIGHT&&
+        (hitsDoorFrame(door,from,to)||solids?.stops(from,x,z))
+    })
   }
   ground.passageContact=(from,x,z)=>{
     const row=cells.get(cell(x,z))

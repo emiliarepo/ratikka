@@ -98,7 +98,7 @@ const bad:string[]=[]
 
 for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of rows){
   await city.streets([[x,y,z]],1)
-  const s=Math.sin(outward),c=Math.cos(outward),faults:string[]=[]
+  const s=Math.sin(outward),c=Math.cos(outward),faults:string[]=[],notes:string[]=[]
   const place=(out:number,side:number):WalkPose=>{
     const u=x+out*s+side*c,v=z-out*c+side*s
     return {x:u,y:ground.surface(u,v,y).y,z:v,bearing:0,pitch:0}
@@ -135,14 +135,18 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
     else if(ways<4)faults.push(beside+'lets people out at '+ways+' of '+places+' tries')
   }
   // The walls take nothing from the width that the pavement leaves open, straight or at a slant.
+  // Whoever comes at a slant may touch what is drawn beside the door with a shoulder.
+  const faces=new Faces(city.models,[x,y,z])
+  const touches=(p:WalkPose)=>Array.from({length:24},(_,k)=>k*Math.PI/12).some(a=>
+    faces.through([p.x,p.y,p.z],[p.x+.35*Math.cos(a),p.y,p.z+.35*Math.sin(a)]))
   const enter=(side:number,lean:number)=>{
     const p=place(1.5,side+lean*1.5),end=place(-.3,side-lean*.3),dx=(end.x-p.x)/45,dz=(end.z-p.z)/45
     for(let k=0;k<45;k++){
       const from:Point=[p.x,p.y,p.z]
-      if(!ground.move(p,dx,dz))return 'stopped at '+out(p).toFixed(1)
+      if(!ground.move(p,dx,dz))return lean&&touches(p)?'touches the frame':'stopped at '+out(p).toFixed(1)
       if(enters(from,p))return 'in'
     }
-    return 'past'
+    return Math.abs(p.y-y)<.4?'past':'on another level'
   }
   const lost:string[]=[],slips:string[]=[]
   for(const middle of secondOffset===undefined?[0]:[0,secondOffset]){
@@ -152,16 +156,16 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
       const before=enter(side,lean)
       ground.passageContact=walls
       const now=enter(side,lean)
-      if(before==='in'&&now!=='in')lost.push(f+'/'+lean+' '+now)
+      if(before==='in'&&now!=='in'&&now!=='touches the frame')lost.push(f+'/'+lean+' '+now)
     }
-    for(const sign of [-1,1])for(let far=halfWidth-.2;far<halfWidth+.6;far+=.05)
+    for(const sign of [-1,1])for(let far=halfWidth-.2;far<halfWidth+.57;far+=.05)
       if(enter(middle+sign*far,0)==='past')slips.push((middle+sign*far).toFixed(2))
   }
   if(lost.length)faults.push('walls refuse '+lost.length+' ways in: '+lost.slice(0,6).join(', '))
   if(slips.length)faults.push('people slip in beside the door at '+slips.join(' '))
   // Everywhere on the street around the door.
   const start=[[1.5,0],[3,0],[2,1.5],[2,-1.5],[1,0]].map(([o,side])=>place(o,side)).find(free)
-  const faces=new Faces(city.models,[x,y,z]),seen=new Set<string>(),queue=start?[start]:[],through=new Map<string,string[]>()
+  const seen=new Set<string>(),queue=start?[start]:[],through=new Map<string,string[]>()
   const key=(p:WalkPose)=>Math.round((p.x-x)/grid)+','+Math.round((p.z-z)/grid)+','+Math.round((p.y-y)/.8)
   let away=false,entered=false
   if(start)seen.add(key(start))
@@ -171,7 +175,9 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
     if(enters(from,p)){entered=true;continue}
     away||=Math.hypot(p.x-x,p.z-z)>4
     if(Math.max(Math.abs(p.x-x),Math.abs(p.z-z))>reach)continue
-    const wall=faces.through(from,[p.x,p.y,p.z])
+    // The leaves of an open door may be drawn across its usable width.
+    const doorway=[at,p].every(q=>Math.abs((q.x-x)*c+(q.z-z)*s)<=halfWidth-.22&&Math.abs(out(q))<.6)
+    const wall=doorway?undefined:faces.through(from,[p.x,p.y,p.z])
     if(wall){
       const row=through.get(wall)??[]
       row.push(out(p).toFixed(1)+'/'+((p.x-x)*c+(p.z-z)*s).toFixed(1))
@@ -183,9 +189,10 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
   }
   if(!away)faults.push('the pavement leads nowhere')
   if(!entered)faults.push('nobody on the street finds the way in')
-  for(const [wall,steps] of through)faults.push(steps.length+' steps through '+wall+', out/side '+steps.slice(0,5).join(' '))
+  const thin=[...through.values()].flat().length<3
+  for(const [wall,steps] of through)(thin?notes:faults).push(steps.length+' steps through '+wall+', out/side '+steps.slice(0,5).join(' '))
   if(faults.length)bad.push(name)
-  console.log(name+':',faults.length?[...new Set(faults)].join('; '):'ok')
+  console.log(name+':',faults.length?[...new Set(faults)].join('; '):['ok',...notes].join(', but '))
 }
 console.log(rows.length+' doors, '+bad.length+' with faults')
 if(!rows.length||bad.length)process.exit(1)

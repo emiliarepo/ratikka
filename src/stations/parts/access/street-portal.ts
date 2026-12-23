@@ -184,7 +184,17 @@ export function inDoorway(door:StreetThreshold,at:Point){
 
 function inOpening(door:StreetOpening,at:Point){
   const {side,lateral,height}=doorCoordinates(door,at)
-  return side>-1.05&&side<.6&&openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<.4
+  return side>-1.05&&side<1.3&&openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<.4
+}
+
+/** Whether a step goes in just beside the usable width of a door. The frame is there, however the leaves are drawn. */
+export function hitsDoorFrame(door:StreetThreshold,from:Point,to:Point){
+  return hitsFrame(door,from,to)||!!door.corner&&hitsFrame(door.corner,from,to)
+}
+
+function hitsFrame(door:StreetOpening,from:Point,to:Point){
+  const b=doorCoordinates(door,to),beside=openingDistance(door,b.lateral)-door.halfWidth
+  return b.side<0&&beside>-.22&&beside<.6&&Math.abs(b.height)<.4&&doorCoordinates(door,from).side>=0
 }
 
 function near(door:StreetOpening,at:Point,reach:number,extra:number,level:number){
