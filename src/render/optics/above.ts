@@ -22,7 +22,9 @@ const WATER=[.76,.8,.82] as const
 /** The city around the eye as seen from above: how high its ground and houses are, how high the decks that one can pass
  * under are, and the colours of its ground and walls. */
 export function createAbove(display:Display,city:CasterCity,casters:Casters,palette:readonly (readonly number[])[]){
-  const solid=lightMap(display),deck=lightMap(display),maps=[solid,deck]
+  // One set is read while the other is drawn, a part in each picture.
+  const sets=[0,1].map(()=>({solid:lightMap(display),deck:lightMap(display),paint:new Uint8Array(ACROSS*2*ACROSS*4)}))
+  const maps=sets.flatMap(({solid,deck})=>[solid,deck])
   for(const map of maps){
     map.setSize(SIZE,SIZE)
     map.depthTexture.compareFunction=null
@@ -31,8 +33,10 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   const eye=new T.OrthographicCamera(-HALF,HALF,HALF,-HALF,0,UP+DOWN),middle=triple(),decks=number(),reversed=!!display.reversedDepthBuffer
   eye.up.set(0,0,-1)
   // The ground on the left and the walls on the right. Square roots, for finer steps in the dark.
-  const paint=new Uint8Array(ACROSS*2*ACROSS*4),colours=new T.DataTexture(paint,ACROSS*2,ACROSS,T.RGBAFormat)
-  const heights=[pictureNode(solid.depthTexture),pictureNode(deck.depthTexture)],tint=pictureNode(colours)
+  const pictures=sets.map(({paint})=>new T.DataTexture(paint,ACROSS*2,ACROSS,T.RGBAFormat))
+  const heights=[pictureNode(sets[0].solid.depthTexture),pictureNode(sets[0].deck.depthTexture)],tint=pictureNode(pictures[0])
+  const next=new T.Vector3()
+  let shown=0,stage=-1,bridged=0
   const read=(k:0|1,at:V2)=>{
     const q=at.sub(middle.xz).div(TEXEL).add(SIZE/2),d=(heights[k].load(ivec2(q.clamp(vec2(0),vec2(SIZE-1)))) as unknown as V4).r
     return middle.y.sub((reversed?float(1).sub(d):d).mul(UP+DOWN))
@@ -43,13 +47,13 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
     return select(y.lessThan(SEA+.02),vec3(...WATER),c.mul(c))
   }
 
-  function put(x:number,z:number,r:number,g:number,b:number){
+  function put(paint:Uint8Array,x:number,z:number,r:number,g:number,b:number){
     const o=(z*ACROSS*2+x)*4
     paint[o]=Math.sqrt(r)*255;paint[o+1]=Math.sqrt(g)*255;paint[o+2]=Math.sqrt(b)*255;paint[o+3]=255
   }
-  function colour(){
+  function colour(paint:Uint8Array){
     paint.fill(0)
-    const west=Math.round((middle.value.x-HALF)/STEP),north=Math.round((middle.value.z-HALF)/STEP)
+    const west=Math.round((next.x-HALF)/STEP),north=Math.round((next.z-HALF)/STEP)
     for(const {tile,house} of city.active.values()){
       if(!tile)continue
       const x0=Math.round(tile.x/STEP)-west,z0=Math.round(tile.z/STEP)-north
@@ -60,11 +64,13 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
         if(x<0||z<0||x>=ACROSS||z>=ACROSS)continue
         const at=k*TILE+i,row=Math.min(Math.round((k+.5)*STEP*factor),(tile.height||dim)-1),id=ground[row*dim+Math.min(Math.round((i+.5)*STEP*factor),dim-1)]
         const [r,g,b]=skyline&&skyline[at]>NOTHING?ROOF:palette[id]??POND
-        put(x,z,r,g,b)
+        put(paint,x,z,r,g,b)
         if(walls?.[at*4+3])for(let c=0;c<4;c++)paint[(z*ACROSS*2+ACROSS+x)*4+c]=walls[at*4+c]
       }
     }
-    // A ray may end a square beside the wall that it met.
+  }
+  /** A ray may end a square beside the wall that it met. */
+  function spread(paint:Uint8Array){
     const from=paint.slice()
     for(let z=0;z<ACROSS;z++)for(let x=0;x<ACROSS;x++){
       const o=(z*ACROSS*2+ACROSS+x)*4
@@ -76,32 +82,53 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
       }
       paint[o]=n?r/n:190;paint[o+1]=n?g/n:180;paint[o+2]=n?b/n:165
     }
-    colours.needsUpdate=true
   }
-  /** Draw the maps again, around `at`. */
-  function draw({x,y,z}:T.Vector3){
+  /** Begin with new maps around a place. `step` draws them. */
+  function start({x,y,z}:T.Vector3){
     // Whole texels and whole squares, so that nothing shifts when the maps are drawn again.
-    middle.value.set(Math.round(x/12)*12,Math.round(y)+UP,Math.round(z/12)*12)
-    eye.position.copy(middle.value)
-    eye.lookAt(middle.value.x,0,middle.value.z)
-    eye.updateMatrixWorld()
-    display.adopt(eye)
-    const {terrain,bridges,landmarks}=city.layers,open=(o:T.Object3D)=>!!o.userData.open
-    const marks=landmarks instanceof T.Object3D&&landmarks.visible?landmarks.children:[]
-    casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain instanceof T.Object3D?[terrain]:[])
-    const above=[bridges,...marks.filter(open)]
-    casters.draw(deck,eye,above)
-    decks.value=above.some(o=>o?.visible)?1:0
-    colour()
+    next.set(Math.round(x/12)*12,Math.round(y)+UP,Math.round(z/12)*12)
+    stage=0
+  }
+  /** One part of the work, so that no picture has to wait for all of it. Says when the new maps are in use. */
+  function step(){
+    if(stage<0)return false
+    const to=1-shown,{solid,deck,paint}=sets[to]
+    if(stage<2){
+      eye.position.copy(next)
+      eye.lookAt(next.x,0,next.z)
+      eye.updateMatrixWorld()
+      display.adopt(eye)
+      const {terrain,bridges,landmarks}=city.layers,open=(o:T.Object3D)=>!!o.userData.open
+      const marks=landmarks instanceof T.Object3D&&landmarks.visible?landmarks.children:[]
+      if(stage)casters.draw(deck,eye,[bridges,...marks.filter(open)])
+      else casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain instanceof T.Object3D?[terrain]:[])
+      if(stage)bridged=[bridges,...marks.filter(open)].some(o=>o?.visible)?1:0
+    }else if(stage===2)colour(paint)
+    else{
+      spread(paint)
+      pictures[to].needsUpdate=true
+      heights[0].value=solid.depthTexture
+      heights[1].value=deck.depthTexture
+      tint.value=pictures[to]
+      middle.value.copy(next)
+      decks.value=bridged
+      shown=to
+      stage=-1
+      return true
+    }
+    stage++
+    return false
   }
   return {
-    draw,middle,colourAt,decks,
+    start,step,middle,colourAt,decks,
+    /** Where the maps that are being drawn will lie. */
+    next:()=>stage<0?undefined:next,
     /** The height of the roof, the ground or the sea at a place. */
     groundAt:(at:V2)=>max(read(0,at),SEA),
     /** The height of the bridge or canopy over a place, or far below the ground. */
     deckAt:(at:V2)=>read(1,at),
     dispose(){
-      colours.dispose()
+      for(const picture of pictures)picture.dispose()
       for(const map of maps){map.dispose();map.depthTexture.dispose()}
     },
   }

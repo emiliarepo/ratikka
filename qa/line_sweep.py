@@ -31,9 +31,13 @@ PLAN = """([lines,step])=>{
     old.push(p)
     return true
   }
+  for(const line of lines){
+    if(!routes[line+'-0']&&!routes[line+'-1'])throw Error('No line '+line+' in '+Object.keys(routes))
+  }
+  // The I and P trains go round the airport and have one direction each.
   for(const line of lines)for(const end of [0,1]){
     const key=line+'-'+end,r=routes[key]
-    if(!r)throw Error('No line '+key+' in '+Object.keys(routes))
+    if(!r)continue
     const from=r.stops[0].s,to=r.stops[r.stops.length-1].s
     for(const t of r.stops)if(fresh('stop',r.pose(t.s),12))shots.push({key,view:'stop',s:t.s,name:t.name})
     let i=0

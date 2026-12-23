@@ -120,8 +120,9 @@ export function meritiePlan(west:West){
       return deck.y
     }
   }
-  /** Level ground at B runs out to the street. The building and its fittings do not. */
+  /** Level ground at B runs out to the street, and the deck at A onto the bridge. The building and its fittings do not. */
   function leavesPlaza([u,v]:Pair,y:number){
+    if(Math.abs(y-A)<.21)return u>50.7&&v>10.44&&v<16.84
     return Math.abs(y-B)<.21&&!(v> -.26&&u<29.5)&&!(u>= -6&&u<=51&&v> -5&&v<=17.19)
   }
   const flights=[

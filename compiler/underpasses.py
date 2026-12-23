@@ -25,6 +25,8 @@ DIP = .6      # The street sags at least this much
 LIP = .25     # and the gap ends where it is back this close to its line
 REACH = 26.   # Read the street this far to both sides
 GAP = 13.     # Widest half of a gap. Longer ones are cuttings with a history of their own
+# How far to read, the widest half and the least depth. The banks of a deep or slanting trench reach further out.
+LOOKS = (REACH, GAP, DIP), (45., 26., 2.4)
 JUMP = 2.     # A lid starts and ends with a face this high
 FACE = 3.     # over this many metres in the survey
 LID = 60.     # and is no longer than this along the street
@@ -48,11 +50,11 @@ def tunnel(f):
             (kind(f) in ROADS or kind(f) in PATHS) and not f.get('indoor') and f.g.length < 90)
 
 
-def ahead(ways, f, end):
-    """The street past one end of a way, up to REACH metres."""
+def ahead(ways, f, end, reach=REACH):
+    """The street past one end of a way, about this many metres."""
     line, seen, out = f.g if end else sh.reverse(f.g), {f.id}, []
     size = 0.
-    while size < REACH:
+    while size < reach:
         tip, u = np.array(line.coords[-1]), np.subtract(line.coords[-1], line.coords[-2])
         best = None
         for g in ways.near(sh.Point(tip), .02):
@@ -72,9 +74,9 @@ def ahead(ways, f, end):
     return out
 
 
-def gap(land, line, at, half):
+def gap(land, line, at, half, reach, widest, least):
     """Where the survey leaves the level of a street around a crossing: start, end and depth. None without a dip."""
-    s = np.arange(max(0, at-REACH), min(line.length, at+REACH)+.01, .5)
+    s = np.arange(max(0, at-reach), min(line.length, at+reach)+.01, .5)
     p = sh.get_coordinates(sh.line_interpolate_point(line, s))
     q = sh.get_coordinates(sh.line_interpolate_point(line, np.minimum(s+.5, line.length)))
     u = q-sh.get_coordinates(sh.line_interpolate_point(line, np.maximum(s-.5, 0)))
@@ -95,7 +97,7 @@ def gap(land, line, at, half):
             return None
     drop = np.polyval(a, s-at)-h.min(axis=0)
     mid = np.abs(s-at) < 2.5
-    if drop[mid].max() < DIP:
+    if drop[mid].max() < least:
         return None
     low = int(np.flatnonzero(mid)[drop[mid].argmax()])
     ends = []
@@ -103,10 +105,17 @@ def gap(land, line, at, half):
         i = low
         while 0 < i < len(s)-1 and drop[i] > LIP:
             i += step
-        if drop[i] > LIP or abs(s[i]-at) > GAP:
+        if drop[i] > LIP or abs(s[i]-at) > widest:
             return None
         ends.append(float(s[i]))
     return (*ends, float(drop[mid].max()))
+
+
+def crossed(ways, f, p, reach):
+    """A street with what it leads to at both ends, and where on it a point lies."""
+    before, after = ahead(ways, f, 0, reach), ahead(ways, f, 1, reach)
+    line = sh.LineString([*before[::-1], *f.g.coords, *after])
+    return line, line.project(p)
 
 
 def find(ways, land):
@@ -122,16 +131,17 @@ def find(ways, land):
             for p in parts(f.g.intersection(t.g)):
                 if p.geom_type != 'Point':
                     continue
-                before, after = ahead(ways, f, 0), ahead(ways, f, 1)
-                line = sh.LineString([*before[::-1], *f.g.coords, *after])
-                at, half = line.project(p), width(f, f.get('highway'))/2
+                half = width(f, f.get('highway'))/2
+                line, at = crossed(ways, f, p, REACH)
                 a, b = (np.array(g.interpolate(g.project(p)+o).coords[0]) for g in (t.g,) for o in (-1, 1))
                 c, d = (np.array(line.interpolate(at+o).coords[0]) for o in (-1, 1))
                 if abs((b-a)@(d-c))/max(np.linalg.norm(b-a)*np.linalg.norm(d-c), .01) > .75:
                     continue
-                found = gap(land, line, at, half)
-                if found:
-                    rows.append((f, half, substring(line, *found[:2]), found[2]))
+                for look in LOOKS:
+                    line, at = crossed(ways, f, p, look[0])
+                    if found := gap(land, line, at, half, *look):
+                        rows.append((f, half, substring(line, *found[:2]), found[2]))
+                        break
         if not rows:
             continue
         made = []
@@ -255,9 +265,14 @@ def hollow(slab):
 
 def floors(city):
     """What lies below the slabs: the path itself, and paved slopes beside it."""
+    # A bridge with an outline of its own is a large one, and the city's records describe the paving below it.
+    known = Layer(Feature(w.id, sh.Polygon(w.g), {}) for w in city.ways if w.get('man_made') == 'bridge' and w.g.is_ring)
+
+    def recorded(f):
+        return any(k.g.intersection(f.g).area > f.g.area/2 for k in known.near(f.g))
     for f in city.underpass_slabs:
         shape, way = hollow(f), city.ways.by_id[f.get('tunnel')]
-        if shape.is_empty:
+        if shape.is_empty or recorded(f):
             continue
         path = osm_surface(Feature(way.id, way.g, {k: v for k, v in way.p.items() if k not in ('tunnel', 'layer', 'level')}))
         yield Feature(f.id, shape, dict(material=STONE, priority=19))

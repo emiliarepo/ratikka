@@ -272,7 +272,12 @@ export function dixi(d:Dixi,flights:Access[],m:StationBatch,root:Group){
   const release=windows.userData.dispose
   windows.userData.dispose=()=>{tint.dispose();release()}
   const openings=[...stairs,...towers]
+  const shops=frame(d.shops),deep=d.shops.width-9
   function surface(x:number,z:number,y:number){
+    // The shops stand behind an arcade that is open to the street. Both underpasses run below them.
+    if(y>p.y-2.6&&y<p.y+5&&Math.abs((z-shops.z)*shops.tx-(x-shops.x)*shops.tz+4.5)<deep/2+.24&&
+      Math.abs((x-shops.x)*shops.tx+(z-shops.z)*shops.tz)<d.shops.length/2+.24)
+      return {x,z,y,blocked:true,kind:'passage',id:d.shops.id,object:p}
     if(!Number.isFinite(y)||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65)return null
     for(const flight of stairs){
       const step=flight.step(x,z,y)

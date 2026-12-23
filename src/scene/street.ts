@@ -3,6 +3,7 @@ import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
+import type {Shine} from '../render/optics/lamp-places.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 
@@ -18,7 +19,7 @@ import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
-import {hangingLamps,hangingLights} from '../town/streets/hanging-lamps.js'
+import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {sideRails} from '../town/track/points/index.js'
@@ -26,6 +27,7 @@ import {localSurface} from '../town/ground/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
 import {createWalkers} from '../life/walkers/index.js'
+import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
 import {Avatar,createLife} from '../life/people/index.js'
 import {Glide} from '../life/people/glide.js'
@@ -141,6 +143,8 @@ const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
 export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
   type==='light'&&!lobby(x,z)?[poleLight(linePose(x,y,z,yaw),size)]:[]),...hangingLights(tile.lamps)]
+/** The same for a lamp in `lamps.rc`. */
+export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mount,x,y,z):lobby(x,z)?undefined:poleLight(linePose(x,y,z,yaw),size)
 
 export function streetScene(tile:Tile,level:number){
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
@@ -213,6 +217,9 @@ export class Neighbours{
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   /** The cast of a street scene. */
   guests:readonly StreetPerson[]=[]
+  /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
+  shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
+  private windows?:ReturnType<typeof createWindows>
   private avatar:Avatar
   private glide=new Glide()
   private previous=NaN
@@ -221,7 +228,7 @@ export class Neighbours{
   private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(private city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
     private carDensity=cityCars,metro:readonly Line[]=[]){
     this.avatar=new Avatar(city.ground)
@@ -244,6 +251,7 @@ export class Neighbours{
     const traffic=createTraffic(roads,ground,this.routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,ground,this.routes,paths)
     this.traffic=traffic
+    this.windows=undefined
     this.lastClock=NaN
     return traffic
   }
@@ -313,7 +321,9 @@ export class Neighbours{
     }
     this.cars=cars.slice(0,most)
     region?.draw(cars.slice(most),focus,ctx.night)
-    this.people=this.walkers.update({clock,focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
+    // The walking routes can load after the journey starts, and nobody may stand on them.
+    if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
+    this.people=this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})
     this.people.push(...cycles.slice(0,4+this.detail*3))

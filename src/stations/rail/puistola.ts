@@ -3,9 +3,10 @@ import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMat
 import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,vec3,vec4} from 'three/tsl'
 import {drawnPicture} from '../../render/drawn.js'
 import {dress} from '../../render/dress.js'
+import {steady} from '../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
-import {glowing} from './station-batch.js'
+import {StationBatch,glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
@@ -112,12 +113,12 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
   transmission.colorSpace=SRGBColorSpace
   if(sky){
     const {sunDir,sunBright:daylight}=sky.u,across=vec2(-p.tz,p.tx),along=vec2(p.tx,p.tz)
-    dress(paving,{},({directDiffuse})=>{
+    steady(dress(paving,{},({directDiffuse})=>{
       const deck=uv().sub(.5).mul(vec2(16,-256)),ray=sunDir.xz.mul(positionLocal.y.negate().add(y+top)).div(max(.001,sunDir.y)).toVar()
       const pane=deck.add(vec2(dot(ray,across),dot(ray,along))).div(vec2(roof.width,len)).add(.5).toVar(),edge=min(pane,vec2(1).sub(pane))
       const share=smoothstep(.08,.38,daylight).mul(smoothstep(0,.08,sunDir.y)).mul(from(0,min(edge.x,edge.y)))
       directDiffuse.mulAssign(mix(vec3(1),vec4(texture(transmission,pane)).rgb,share))
-    })
+    }))
   }
   const mesh=floor.add(groupRoot,paving,'Laiturikiveys')
   if(mesh){
@@ -141,6 +142,7 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     const panel=new PlaneGeometry(width,.58),r=[2.92,-2.92,0][i]
     for(const s of [step,len/2,len-step]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
+      if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
       for(const side of [-1,1]){
         m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
         const face=new Mesh(panel,ink)

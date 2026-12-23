@@ -1,5 +1,6 @@
 import {stationRoom,type Site} from '../../room.js'
 import {crossedStreetPortal} from '../../parts/access/street-portal.js'
+import {wallStreet} from '../../parts/access/street-walls.js'
 import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import {Group} from 'three'
 import type {Ground} from '../../../town/ground/spatial.js'
@@ -46,7 +47,11 @@ export function registeredWestHall(stations:readonly Station[],quality:'light'|'
 }
 
 export async function open({stations,quality,ground}:Site){
-  return stationRoom({...registeredWestHall(stations,quality,ground),street:{cut:urheiluCut}})
+  const room=registeredWestHall(stations,quality,ground)
+  // The glass beside the doors of A.
+  const release=wallStreet(ground,room.points.filter(p=>p.label==='A').map(({x,y,z,bearing})=>
+    ({door:[x,y,z],outward:bearing,walls:[[[-1.2,-3.44],[-1.2,-1.69]]]})))
+  return stationRoom({...room,street:{cut:urheiluCut},dispose(){release();room.dispose()}})
 }
 
 export function westHall(ground:Ground,quality:'light'|'high'){

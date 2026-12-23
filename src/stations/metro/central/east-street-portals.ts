@@ -4,8 +4,8 @@ import {Group} from 'three'
 import {joinStationContact,type StreetPortal} from '../../parts/access/street-portal.js'
 import {centralPavilionDoors,centralStreetStation,rememberFittedPavilionDoor} from './street-runtime.js'
 import {asemaKApron,asemaKThreshold,asemaKTerrainCut,asemaKSeaCut,asemaNorthBalconySocket,
-  asemaLApron,asemaLThreshold,asemaLTerrainCut,asemaJTerrainCut,createEastAsematunneli} from './asematunneli-east.js'
-import {createRailwayFrontage,railwayForecourtHeight,railwayStreetDoors} from './railway-hall-frontage.js'
+  asemaLApron,asemaLThreshold,asemaLTerrainCut,asemaJTerrainCut,asemaStreetHole,createEastAsematunneli} from './asematunneli-east.js'
+import {createRailwayFrontage,railwayForecourtHeight,railwayForecourtStep,railwayStreetDoors} from './railway-hall-frontage.js'
 import {westWell,pSill,pCut,centralPId,centralRId,centralQId,centralQFitFrame,centralQFitRun,centralQFitSill,centralQFitStreetHole,centralQFitSurfaceCut,centralQHalfWidth,centralQOutward} from './asematunneli-q-fit.js'
 import {createEastNorthBalcony} from './east-north-balcony.js'
 
@@ -42,11 +42,12 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
   ]
   const streetSight:StreetPortal['streetSight']=at=>registered.some(({door:{point:[x,y,z]}})=>
     Math.abs(at[1]-y)<1.15&&Math.hypot(at[0]-x,at[2]-z)<3.3)
-  const streetMove:StreetPortal['streetMove']=front||privateQ?(from,x,z)=>{
+  const streetMove:StreetPortal['streetMove']=(from,x,z)=>{
+    if(asemaStreetHole(x,z,from[1],openL))return false
     if(privateQ&&Math.abs(from[1]-4.1095)<.45&&westWell.streetHole(x,z))return false
     if(privateQ&&Math.abs(from[1]-centralQFitSill[1])<.45&&centralQFitStreetHole(x,z))return false
-    return front?railwayForecourtHeight(x,z,from[1]):undefined
-  }:undefined
+    return front?railwayForecourtStep(x,z,from[1]):undefined
+  }
   const streetSurface:StreetPortal['streetSurface']=front?(x,z,near)=>{
     const y=railwayForecourtHeight(x,z,Number.isFinite(near)?near:4.02)
     if(y===undefined)return

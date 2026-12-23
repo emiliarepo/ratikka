@@ -1,0 +1,7 @@
+{
+  "note": "Contact line masts that would stand in the stairs or ramp of a station the client draws. at is the middle of the track the row starts from, right the distance of the right foot from it in metres.",
+  "feet": [
+    {"place": "Mäkkylä, stairs of platforms 3 and 4", "at": [-5808.011, -5631.607], "right": 2.35},
+    {"place": "Kauklahti, ramp to platforms 2 and 3", "at": [-19191.485, -2214.306], "right": 2.3}
+  ]
+}

@@ -9,6 +9,7 @@ import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
+import {browserOf} from './core/browser.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -427,7 +428,6 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
-    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -462,9 +462,11 @@ export class Player{
       if(this.playing)this.stage.sound.resume()?.catch(()=>{})
     },{once:true})
   }
-  /** Every journey starts without them. */
+  /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
+   * and then the inspectors stay. */
   calm(){
     this.journeys++
+    this.tickets.reset()
     this.antics?.reset()
   }
   private async continueMetro(saved:MetroSave){
@@ -663,7 +665,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -902,8 +904,10 @@ export class Player{
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {render,memory}=this.stage.display.info,pace=this.pace.read()
-    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders`
+    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
+    const shadows=shadowTurns?shadowTurns.one?', shadows in one pass':', shadows in two steps':''
+    if(shadowTurns)shadowTurns.one=!shadowTurns.one
+    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}${shadows}`
   }
   private follow(){
     if(this.weighing){
@@ -933,7 +937,7 @@ export class Player{
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
         const {info}=this.stage.display,{city,spent}=this.stage
         this.slow.frame(gap,work,spent,{shaders:info.memory.programs,pictures:info.memory.textures,shapes:info.memory.geometries,tiles:city.budget.tiles},
-          `${this.where()}, ${this.game.rate}x`)
+          `${this.where()}, ${this.game.rate}x`,this.stage.display.built)
       }else this.slow.pause()
       const {free,bird}=this.stage.lens
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)
@@ -980,6 +984,7 @@ export class Player{
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
+        this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
         if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
@@ -1003,7 +1008,7 @@ async function boot(){
     trace.end(document.hidden?'background':'open')
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
-  trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+  trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
   const unopened=getItem('unopened')
   if(finite(unopened)&&unopened>0){

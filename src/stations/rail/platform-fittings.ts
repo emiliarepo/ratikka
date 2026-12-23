@@ -30,6 +30,8 @@ const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 const OWN=160
 // Metres along the platform from the middle of the train, and how far each may move to find room.
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
+/** Metres between a departure board and the name boards. */
+const APART=9
 const BENCH=.98,REACH=150,POSTS=21,LIT=11,WAY=5
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
@@ -160,7 +162,7 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[]){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[]){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
   const clocks:Clock[]=[]
@@ -218,7 +220,10 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     uv.push(u0,low,u1,low,u1,high,u0,high)
   }
   const heads:Point[]=[]
-  for(const options of wanted.boards){
+  /** How near a name board hangs in the same view. Further away than this both can be read. */
+  const beside=({at:[x,y,z]}:Spot)=>names.reduce((d,n)=>Math.abs(n[1]-y-2.8)<1.5?Math.min(d,Math.hypot(n[0]-x,n[2]-z)):d,APART)
+  for(const spots of wanted.boards){
+    const options=spots.toSorted((a,b)=>beside(b)-beside(a))
     const place=yield* choose(options,
       o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+6.5)
     if(!place)continue
@@ -261,6 +266,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     }
     const [u,,v]=xyz(q,0,0,1.32)
+    m.post([u,y-.02,v],.17,.1,post,.17,10)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
     solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})

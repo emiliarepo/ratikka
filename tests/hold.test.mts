@@ -2,24 +2,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
+import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
-function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){
+function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    preparing:false,getRenderTarget:()=>null,
+    preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
     ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
     initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
-    renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,_material:T.Material){drawn.push(o.name)},
+    renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,material:T.Material){drawn.push(o.name+(material.name&&' in '+material.name))},
     render(root:T.Scene,view:T.Camera){
       root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
     },
   }
-  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn,first:o=>o.name.startsWith('ground')})
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -32,7 +34,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     display.render(scene,camera)
     return [...drawn]
   }
-  return {scene,camera,display,hold,mesh,frame,orders,uploaded,wait(ms:number){clock+=ms}}
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,now:()=>clock,wait(ms:number){clock+=ms}}
 }
 
 test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
@@ -218,4 +220,133 @@ test('numbers that are packed away stay so until the shader is built, and are no
   s.frame()
   assert.deepEqual(s.frame(),['wall'])
   assert.equal(s.orders.length,1)
+})
+
+test('what a phone took off its card comes back a few at a time, the first at once',()=>{
+  const s=setup(o=>o.name==='tram'),{display}=s,card=new Set<T.BufferGeometry>()
+  const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>card.delete(shape))
+  Object.assign(display,{idle,missed:0})
+  // Each one takes 3 ms to bring back.
+  display.renderObject=(draw=>function(this:unknown,...args:Parameters<typeof draw>){
+    if(!card.has(args[3])){card.add(args[3]);s.wait(3)}
+    draw.apply(this,args)
+  })(display.renderObject)
+  const paint=new T.MeshBasicMaterial(),meshes=['a','b','c','d','e'].map(name=>s.mesh(name,paint)),tram=s.mesh('tram',paint)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,o=>o===tram,()=>false,s.now)
+  const frame=()=>{
+    Object.assign(display,{missed:0})
+    idle.step(s.now())
+    idle.drawn([...meshes,tram])
+    const names=s.frame().join('')
+    return [names,(display as unknown as {missed:number}).missed]
+  }
+  hold.begin(1)
+  assert.deepEqual(frame(),['abcdetram',0])
+  idle.release()
+  assert.equal(card.size,0)
+  assert.deepEqual(frame(),['abtram',3],'the tram never waits')
+  assert.deepEqual(frame(),['abcdtram',1])
+  assert.deepEqual(frame(),['abcdetram',0])
+  // Another view shows everything at once.
+  idle.release()
+  s.camera.rotation.y=2
+  s.camera.updateMatrixWorld()
+  assert.deepEqual(frame(),['abcdetram',0])
+})
+
+test('what stands near an arriving player is ready behind the cover, and what is far away is not',async()=>{
+  const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
+  map.needsUpdate=true
+  const shelter=s.mesh('shelter',new T.MeshBasicMaterial({map})),tower=s.mesh('tower')
+  shelter.position.z=30
+  tower.position.z=80
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50)
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[shelter]])
+  assert.deepEqual(s.uploaded,[map])
+  s.orders[0].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['shelter'])
+})
+
+test('a shader that never comes does not keep the loading cover up',async()=>{
+  const s=setup()
+  s.mesh('shelter')
+  const gathered=s.hold.gather(50)
+  s.wait(5000)
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),[],'left out until its shader is ready')
+})
+
+test('on a phone, ground without its shader is drawn in one colour and never makes a frame wait',()=>{
+  const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'})
+  const s=setup(()=>false,()=>false,o=>o.name==='ground'?plain:undefined),patient:boolean[]=[],draw=s.display.renderObject
+  s.display.renderObject=(...args)=>{patient.push(s.display.patient);draw(...args)}
+  s.hold.begin(0)
+  s.mesh('ground');s.mesh('tower')
+  assert.deepEqual(s.frame(),['ground in plain'])
+  assert.equal(s.display.makeshifts,1,'no recording keeps it')
+  s.wait(5000)
+  assert.deepEqual(s.frame(),['ground in plain'],'also when the shader takes long')
+  s.orders[0].done=true
+  for(let i=0;i<3;i++){s.frame();for(const order of s.orders)order.done=true}
+  assert.deepEqual(s.frame(),['ground','tower'])
+  assert.equal(s.display.patient,false,'only while the city is drawn')
+})
+
+test('all of the ground is ready behind the cover, first of all, and so is its one colour',async()=>{
+  const plain=Object.assign(new T.MeshBasicMaterial(),{name:'plain'}),ground=(o:T.Object3D)=>o.name==='ground'
+  const s=setup(()=>false,()=>false,o=>ground(o)?plain:undefined)
+  s.mesh('shelter');s.mesh('ground').position.z=900
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50,ground)
+  assert.deepEqual(s.orders[0].shapes.map(o=>[o.name,((o as T.Mesh).material as T.Material).name]),[['','plain'],['ground',''],['shelter','']])
+  s.orders[0].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['shelter','ground'])
+})
+
+test('a crowd counts as near, wherever its shape lies',async()=>{
+  const s=setup(),crowd=s.mesh('crowd')
+  crowd.position.z=900
+  crowd.frustumCulled=false
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50)
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[crowd]])
+  s.orders[0].done=true
+  await gathered
+})
+
+test('a phone sends the pictures of a few shapes first and then nothing until their shaders are there',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  s.hold.begin(0)
+  for(let i=0;i<6;i++){
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    s.mesh('tower '+i,new T.MeshBasicMaterial({map}))
+  }
+  s.frame()
+  assert.equal(s.uploaded.length,4)
+  assert.deepEqual(s.orders.map(order=>order.shapes.length),[4],'one order for all four')
+  s.frame();s.frame()
+  assert.equal(s.uploaded.length,4,'nothing goes out while shaders are being built')
+  s.orders[0].done=true
+  s.frame();s.frame()
+  assert.deepEqual([s.uploaded.length,s.orders.length],[6,2])
+  s.orders[1].done=true
+  s.frame()
+  assert.equal(s.frame().length,6)
+})
+
+test('the ground gets its shader before what is nearer',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  for(let i=0;i<5;i++)s.mesh('clock '+i)
+  s.mesh('ground').position.z=50
+  s.scene.updateMatrixWorld()
+  s.hold.begin(0)
+  s.frame()
+  assert.equal(s.orders[0].shapes[0].name,'ground')
 })

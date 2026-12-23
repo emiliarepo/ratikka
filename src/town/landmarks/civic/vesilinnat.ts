@@ -3,6 +3,7 @@
 import type {MeshLambertMaterial} from 'three'
 import {Fn,If,abs,dot,float,floor,fract,fwidth,max,mod,normalLocal,positionLocal,select,smoothstep,vec2,vec3} from 'three/tsl'
 import {dress,ink,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import type {Point} from '../../../render/mesh.js'
 import {civic,edge,type Fabric,type Plan} from './fabric.js'
 import {first,second,terraces,parapets,steps,tread,inner,east,divider,top,back,turn,
@@ -108,7 +109,7 @@ const courses=Fn(()=>{
   })
   return colour
 })()
-const masonry=(m:MeshLambertMaterial)=>dress(m,{colorNode:courses})
+const masonry=(m:MeshLambertMaterial)=>steady(dress(m,{colorNode:courses}))
 
 function stair(m:Fabric,g:Fabric,detail:boolean){
   for(const [a,b,c,d,lo,hi] of terraces){

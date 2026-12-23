@@ -10,6 +10,7 @@ import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
+import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
@@ -43,6 +44,8 @@ import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
+import {abutments} from '../town/bridges/abutments.js'
+import {list} from '../core/rc.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {createSkyline} from '../town/landmarks/skyline/index.js'
@@ -52,6 +55,7 @@ import {createYmpyra} from '../town/landmarks/ympyra/index.js'
 import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
+import type {LampPlaces} from '../render/optics/lamp-places.js'
 import type {FarGround} from '../render/optics/far-streets.js'
 import {streetLights} from './street.js'
 import type {Pose,RouteData} from '../core/route.js'
@@ -113,6 +117,9 @@ type Active={
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
   props:T.Object3D|null|undefined
+  /** The houses that something else stands in for, and whether the walls have depth. */
+  hidden:ReadonlySet<number|string|null|undefined>
+  deep:boolean
   lights:readonly Lamp[]
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
@@ -129,6 +136,16 @@ const LODS=[
   {radius:380,coarse:1350,high:64,mid:175},
   {radius:490,coarse:1850,high:92,mid:225}
 ]
+/** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
+const NEAR=96
+/** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
+const EARLY=2.5,FARTHEST=384
+/** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
+const RETRY=10000
+/** Metres a second. A train at 4x and more. Its tiles skip the finest detail, which would be gone at once. */
+const FAST=45
+/** Metres. New ground closer than this never waits for its shader. */
+const FAR=200
 const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
 const MOBILE_LODS=[
   {radius:235,coarse:720,high:28,mid:115},
@@ -202,12 +219,17 @@ export class CityView {
   loaded:Map<string,Tile>
   desired:Map<string,Selection>
   failed:Set<string>
+  /** Until then a tile that could not be read is left alone. */
+  private retry=0
   suppressed:Set<string>
   raw:Map<string,unknown>
   origin:Position
   changed:number
   readonly palette=groundColours
   roads?:FarGround
+  /** Every street lamp of the region, and those on the poles of the wires. */
+  places?:LampPlaces
+  poles?:readonly Lamp[]
   busy=false
   generation:number
   budget:{tiles:number; texture:number; peak:number}
@@ -217,7 +239,13 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
-  private readonly unready=new Map<string,readonly T.Object3D[]>()
+  /** Metres a second of the eye, with a train at its chosen speed, and where the eye was when. */
+  private readonly travel={x:0,z:0}
+  private seen?:{x:number;z:number;at:number}
+  private fast=false
+  /** Frames in a row that built nothing because they were busy. */
+  private skipped=0
+  private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   private readonly screen?:CityParts['screen']
@@ -241,6 +269,7 @@ export class CityView {
       paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
     }
     if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
+    if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
@@ -258,8 +287,8 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements)
-    this.flora=createFlora()
+    this.buildings=buildingKit(weather,this.replacements,mobile)
+    this.flora=createFlora(mobile)
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
     this.crossings=otherBridges(paths,weather,mobile)
@@ -385,7 +414,7 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant)
     if(typeof horizon.h!=='string'&&typeof horizon.ground!=='string')
       this.roads={x:meta.bounds[0],z:meta.bounds[1],dim:(meta.bounds[2]-meta.bounds[0])/horizon.step+1,step:horizon.step,h:horizon.h,ground:horizon.ground}
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
     this.eaves=createRoofs(this.terrain.shared)
@@ -459,6 +488,8 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
+  /** Only Ultra pays for walls with depth. */
+  private get deep(){return this.ultra&&!this.mobile}
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
@@ -466,33 +497,39 @@ export class CityView {
     const {radius,high,mid,coarse}=this.lod()
     for(const visit of this.landmarks)visit(this.origin,coarse)
     const wanted:Selection[]=[]
-    const ahead=93
-    const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+ahead)/SIZE)+1
+    const ahead=93,{fast}=this,way=this.way()
+    const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+Math.max(ahead,Math.hypot(way.x,way.z)))/SIZE)+1
     for(let i=ix-n;i<=ix+n;i++)for(let k=kz-n;k<=kz+n;k++){
       const key=i+'_'+k
       if(!this.ground.keys.has(key))continue
       const distance=cellDistance(x,z,i,k)
       const look=cellDistance(x+tx*ahead,z+tz*ahead,i,k)
       const active=this.active.get(key)
-      const d=Math.min(distance,look+43)
+      // The camera can look anywhere. The tiles that the train comes to next go before what it only looks at.
+      let d=Math.min(distance,look+43)
+      if(fast)for(const part of [.25,.5,.75,1])d=Math.min(d,cellDistance(x+way.x*part,z+way.z*part,i,k)+part*20)
       const keep=active&&distance<radius+93
       if(d>radius&&!keep)continue
-      const level=distance<high+(active?.level===0?36:0)?0:distance<mid+(active?.level===1?52:0)?1:2
+      const level=!fast&&distance<high+(active?.level===0?36:0)?0:distance<mid+(active?.level===1||fast&&active?.level===0?52:0)?1:2
       wanted.push({key,distance,level,score:d+Math.hypot((i+.5)*SIZE-x,(k+.5)*SIZE-z)*.08})
     }
     if(this.mobile){
       // A dense V3 cell holds 1.67 MiB of grids before meshes and textures.
       // Keep street detail ahead of the look-ahead and eviction margins.
-      wanted.sort((a,b)=>Number(b.distance<mid)-Number(a.distance<mid)||a.score-b.score)
+      const close=fast?NEAR/2:mid
+      wanted.sort((a,b)=>Number(b.distance<close)-Number(a.distance<close)||a.score-b.score)
       wanted.splice([9,16,25][this.quality])
     }else wanted.sort((a,b)=>a.score-b.score)
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
+    if(this.failed.size&&!this.preparing&&performance.now()>this.retry)this.failed.clear()
     this.renderQueue=wanted.filter(r=>{
       const row=this.active.get(r.key)
-      return row?.level!==r.level
+      return row?.level!==r.level||row.deep!==this.deep
     })
+    // A hole goes before a finer tile.
+    if(this.hurried)this.renderQueue.sort((a,b)=>Number(this.active.has(a.key))-Number(this.active.has(b.key)))
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
@@ -500,10 +537,16 @@ export class CityView {
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
   }
+  /** Drops the walls of houses that gave way, also where a neighbouring tile found that out later. */
+  private openWalls(tile:Tile){
+    const walls=this.rata?.openWalls(tile.walls)
+    if(walls&&walls!==tile.walls)tile.walls=walls
+  }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
-    const limit=(this.mobile?2:8)-this.loaded.size
-    while(this.pending.size<limit&&this.loadQueue.length){
+    // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
+    const limit=(this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
+    while(this.pending.size-Math.min(left,4)<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
@@ -515,16 +558,18 @@ export class CityView {
         const terminal=this.rata?.fitTerminal?.(street)
         const fitted=terminal?await terminal:street
         for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
-        const roofs=this.rata?.roofs
-        if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
-          fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
-        }
+        if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
+        for(const tile of [fitted,...this.loaded.values(),...this.ground.tiles.values()])this.openWalls(tile)
         // Loading may take most of a frame. Play leaves the frame to the city.
-        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.mobile?1.5:2,
-          ()=>pause(this.preparing?0:16))
+        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,
+          ()=>pause(this.preparing?0:16),()=>this.desired.has(key))
+        this.openWalls(fitted)
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
-        if(this.desired.has(key))this.failed.add(key)
+        if(this.desired.has(key)){
+          this.failed.add(key)
+          this.retry=performance.now()+RETRY
+        }
         console.error(key,e)
       }).finally(()=>{
         this.pending.delete(key)
@@ -533,15 +578,26 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
-  /** The distant view of a new tile stays until the tile itself can be drawn. */
-  private settle(){
-    for(const [key,parts] of this.unready){
+  /** Coarse ground can lie below the sea where the real ground does not. Nobody sees that from so far away. */
+  private far({i,k}:Tile){return cellDistance(this.origin.x,this.origin.z,i,k)>FAR}
+  /** Whether the distant view still shows the place of this ground, so that it can wait for its shader. */
+  coveredFor(ground:T.Object3D){
+    for(const [key,{laid}] of this.unready){
       const row=this.active.get(key)
-      if(row&&this.hold&&!this.hold.ready(parts))continue
-      if(row){
+      if(row&&(row.field===ground||row.field===ground.parent))return !laid&&this.far(row.tile)
+    }
+    return false
+  }
+  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near. */
+  private settle(){
+    for(const [key,wait] of this.unready){
+      const row=this.active.get(key),ready=!this.hold||!row||this.hold.ready(wait.parts)
+      if(row&&!wait.laid&&(ready||!this.far(row.tile))){
         this.terrain.mark(row.tile,true)
-        this.horizon.hide(key)
+        wait.laid=true
       }
+      if(!ready)continue
+      if(row)this.horizon.hide(key)
       this.unready.delete(key)
     }
   }
@@ -557,7 +613,7 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
-    let hidden=this.suppressed
+    let hidden:Active['hidden']=row?.hidden??this.suppressed
     const extra=row?.extra??this.scenery.flatMap(station=>{
       const {group,replaced}=station.furnish?.(tile)??{}
       if(!group||!replaced)return []
@@ -566,9 +622,9 @@ export class CityView {
       hidden=new Set([...hidden,...replaced])
       return [group]
     })
-    const house=row?row.house:this.buildings.build(tile,hidden)
+    const {deep}=this,old=row&&row.deep===deep?row.house:undefined,house=old!==undefined?old:this.buildings.build(tile,hidden,deep)
     if(house){
-      if(!row){
+      if(house!==old){
         shareVertices(house.geometry)
         packSurface(house.geometry)
         this.layers.buildings.add(house)
@@ -585,6 +641,7 @@ export class CityView {
       freezeStatic(props)
     }
     if(row){
+      if(row.house!==house)remove(row.house)
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
@@ -600,10 +657,10 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,house,props,extra,lights:row?.lights??streetLights(tile)})
+    this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
-    if(!row)this.unready.set(tile.key,parts)
+    if(!row)this.unready.set(tile.key,{parts,laid:false})
     else this.hold?.ready(parts)
     this.settle()
     this.loaded.delete(tile.key)
@@ -698,22 +755,59 @@ export class CityView {
     const tile=this.active.get(cellKey(x,z))?.tile
     return !tile||y<localSurface(tile,x,z).y
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
+  /** Whether building has to keep up with the eye: on a phone, and at high speed anywhere. */
+  private get hurried(){return this.mobile||this.fast}
+  /** Metres that the eye travels before a tile that is asked for now can stand. */
+  private way(){
+    const {x,z}=this.travel,far=Math.hypot(x,z)*EARLY,share=EARLY*Math.min(1,FARTHEST/(far||1))
+    return {x:x*share,z:z*share}
+  }
+  /** Learn how fast the eye travels. A jump says nothing about speed. */
+  private follow({x,z}:Position,now:number){
+    const {seen,travel}=this
+    if(seen&&now-seen.at<30)return
+    this.seen={x,z,at:now}
+    if(!seen)return
+    const seconds=(now-seen.at)/1000,dx=x-seen.x,dz=z-seen.z
+    if(seconds>1||Math.hypot(dx,dz)>100){travel.x=travel.z=0;return}
+    const share=1-Math.exp(-seconds/.5)
+    travel.x+=(dx/seconds-travel.x)*share
+    travel.z+=(dz/seconds-travel.z)*share
+  }
+  /** Whether the ground here is in the picture as it is, or the map has none. */
+  stands({x,z}:Position){
+    const key=cellKey(x,z)
+    return this.active.has(key)||this.failed.has(key)||!this.ground.keys.has(key)
+  }
+  /** Whether a tile is ready to be built that the eye would miss at once. */
+  private get hole(){
+    return this.renderQueue.some(({key,distance,score})=>!this.active.has(key)&&this.loaded.has(key)&&(distance<NEAR||this.fast&&score<NEAR))
+  }
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now()){
     const p=camera.position
+    this.follow(p,now)
+    const fast=Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
+    this.fast=fast
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
     if(this.unready.size)this.settle()
     let selected=false
-    if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    if(this.force||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
       this.force=false
     }
     // Avoid stacking a skyline rebuild, a street mesh and a reflection
-    // on the same frame at the 34 m streaming boundary.
-    if(selected)this.busy=true
-    else if(!skipProcess)this.process()
+    // on the same frame at the 34 m streaming boundary. At eight times the speed every frame of a phone is
+    // busy, so a hole in the ground does not wait, and nothing waits for more than two frames.
+    if((selected||skipProcess)&&!(this.hurried&&(this.skipped>1||this.hole))){
+      this.skipped++
+      if(selected)this.busy=true
+    }else{
+      this.skipped=0
+      this.process()
+    }
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))

@@ -110,11 +110,13 @@ def test_single_building_cli_counts_both_sides_even_with_green_filter(tmp_path):
     pack(tmp_path/'paths.rc',{'routes':{'12-0':{'line':'12','points':[[0,0,2],[0,0,8]]}}})
     runner = Path(__file__).resolve().parents[1]/'qa/perustus.py'
     command = [sys.executable,str(runner),str(tmp_path),'--tile','0_0','--green']
-    only = subprocess.run(command+['--building','b1','--building','b2'],check=True,capture_output=True,text=True)
+    # Other tests import scripts that choose the full city, which needs its sources.
+    env = {**os.environ,'RATIKKA_LINES':'12'}
+    only = subprocess.run(command+['--building','b1','--building','b2'],env=env,check=True,capture_output=True,text=True)
     assert 'building b1 in 0_0 probes ' in only.stdout
     assert 'max gap/burial/crossfall cm 108.0 -88.0 5.0' in only.stdout
     assert 'protected custom shell b2 in 0_0' in only.stdout
     assert 'b881427' not in only.stdout
-    missing = subprocess.run(command+['--building','b0'],capture_output=True,text=True)
+    missing = subprocess.run(command+['--building','b0'],env=env,capture_output=True,text=True)
     assert missing.returncode == 2
     assert 'Building IDs not found in scanned tiles: b0' in missing.stderr

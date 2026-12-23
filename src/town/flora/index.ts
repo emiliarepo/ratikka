@@ -10,14 +10,15 @@ export interface FloraFrame {time?:number;season?:Season;wind?:number}
 const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
 
-export function createFlora() {
+/** `plain` leaves out what only High shows. */
+export function createFlora(plain=false) {
   let season:Season='summer'
   const models=species.map((_,i)=>model(i)),uniforms=floraUniforms()
   const map=atlas(models,()=>season,()=>uniforms.fine.value>0)
-  const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
-  const near=floraMaterial(map,0,uniforms,'out')
-  const proxy=floraMaterial(map,2,uniforms,'in')
-  const small=floraMaterial(map,2,uniforms,'shrub')
+  const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms,undefined,plain))
+  const near=floraMaterial(map,0,uniforms,'out',plain)
+  const proxy=floraMaterial(map,2,uniforms,'in',plain)
+  const small=floraMaterial(map,2,uniforms,'shrub',plain)
   const shapes=[...models.map(geometry),distant(true),distant(false)]
   const tiles=new Map<Group,{dispose:()=>void,recolour:()=>void}>()
 

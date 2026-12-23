@@ -59,6 +59,21 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
     }
     ready=true
   }
+  // Boxes around the triangles of the cells somebody has walked through, a little too large.
+  const boxes=new Map<Uint32Array,Float32Array>()
+  function boxesOf(cell:Uint32Array){
+    let rows=boxes.get(cell)
+    if(rows)return rows
+    boxes.set(cell,rows=new Float32Array(cell.length*3))
+    for(let i=0;i<cell.length;i+=2){
+      triangle(cell[i],cell[i+1])
+      for(const [k,axis] of (['x','y','z'] as const).entries()){
+        rows[i*3+k]=Math.min(p0[axis],p1[axis],p2[axis])-.01
+        rows[i*3+k+3]=Math.max(p0[axis],p1[axis],p2[axis])+.01
+      }
+    }
+    return rows
+  }
   const ray=new Ray(),cast=new Raycaster(),a=new Vector3(),v=new Vector3(),hit=new Vector3(),down=new Vector3(0,-1,0)
   function floor(from:Point,x:number,z:number){
     prepare()
@@ -68,7 +83,9 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       if(Math.abs(y-from[1])<=.205&&(top===undefined||y>top))top=y
     }
     const cell=grid.get(key(gx(x),gx(z)))
-    if(cell)for(let i=0;i<cell.length;i+=2){
+    const rows=cell&&boxesOf(cell)
+    if(cell&&rows)for(let i=0,k=0;i<cell.length;i+=2,k+=6){
+      if(x<rows[k]||x>rows[k+3]||z<rows[k+2]||z>rows[k+5]||from[1]+.205<rows[k+1]||from[1]-.205>rows[k+4])continue
       triangle(cell[i],cell[i+1])
       if(ray.intersectTriangle(p0,p1,p2,false,hit))tryY(hit.y)
     }
@@ -100,10 +117,14 @@ export function eastMeshProbe(root:Group,dynamicRoot?:Group){
       const length=v.length()+.001, lx=gx(Math.min(a.x,a.x+dx)),hx=gx(Math.max(a.x,a.x+dx))
       const lz=gx(Math.min(a.z,a.z+dz)),hz=gx(Math.max(a.z,a.z+dz))
       v.normalize();ray.set(a,v)
+      const ex=a.x+v.x*length,ey=a.y+v.y*length,ez=a.z+v.z*length
+      const x0=Math.min(a.x,ex),x1=Math.max(a.x,ex),y0=Math.min(a.y,ey),y1=Math.max(a.y,ey),z0=Math.min(a.z,ez),z1=Math.max(a.z,ez)
       for(let x=lx;x<=hx;x++)for(let z=lz;z<=hz;z++){
         const cell=grid.get(key(x,z))
         if(!cell)continue
-        for(let i=0;i<cell.length;i+=2){
+        const rows=boxesOf(cell)
+        for(let i=0,k=0;i<cell.length;i+=2,k+=6){
+          if(x1<rows[k]||x0>rows[k+3]||y1<rows[k+1]||y0>rows[k+4]||z1<rows[k+2]||z0>rows[k+5])continue
           triangle(cell[i],cell[i+1])
           if(ray.intersectTriangle(p0,p1,p2,false,hit)&&hit.distanceToSquared(a)<=length*length){debug=JSON.stringify({normal:[p0.toArray(),p1.toArray(),p2.toArray()],hit:hit.toArray(),origin:a.toArray(),w,h});return true}
         }

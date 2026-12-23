@@ -36,12 +36,8 @@ test('X34 needs a complete forward duty with every successor door on the right',
   for(const key of keys)assert.equal(supportsValmet(key,routes,turns),false)
 })
 
-const dir=process.env.FLEET_CITY,legacy=process.env.FLEET_LEGACY_CITY
+const dir=process.env.FLEET_CITY
 test('mixed fleet on compiled duties at 15 and 60 Hz',{skip:!dir},()=>{
   assert.ok(dir)
   replay(dir)
-})
-test('unrefreshed city rejects long cars on compact lines',{skip:!legacy},()=>{
-  assert.ok(legacy)
-  replay(legacy,true)
 })

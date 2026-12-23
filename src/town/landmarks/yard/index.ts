@@ -9,6 +9,9 @@ export const replacedIds=['b739969']
 const c=Math.cos(.052),s=Math.sin(.052)
 const steel=0x5a4940, ink=0x303638, red=0xc03725
 
+// The house along track 19 stands up to 0.7 m from the edge of the mapped platform. Its paving goes on to the wall.
+const beside=['deck',19,-262,-412,-147.75,-147.4,-147,-147] as const
+
 // Four metres across. Seeded aggregate, staggered paving joints and studs.
 function finish(kind: Finish){
   const n=512,pixels=new Uint8Array(n*n*4)
@@ -75,7 +78,7 @@ export function createYard(data: YardData,ring=false){
     target.quad([l,y,a],[r,y,a],[t,y,b],[m,y,b],color,
       [l,a,r,a,t,b,m,b].map(n=>n/4))
   }
-  for(const [kind,,a,b,l,m,r,t] of data.spans){
+  for(const [kind,,a,b,l,m,r,t] of [...data.spans,...data.tracks.some(({track})=>track===19)?[beside]:[]]){
     if(kind==='deck'){
       const wells=ring?centralWells.filter(w=>w.n<a&&w.b>b&&w.l>=Math.max(l,m)&&w.r<=Math.min(r,t)):[]
       if(!wells.length)strip(deck,a,b,l,m,r,t,4.1,0xcac1b2)
