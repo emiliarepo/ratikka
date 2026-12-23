@@ -45,6 +45,8 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     if(gl.getParameter(disjoint))throw Error('The graphics clock changed')
     return ms
   }
+  // Three can prepare only one shader at a time.
+  let turn:Promise<unknown>=Promise.resolve()
   return Object.assign(window,{graphics:{
     /** The renderer of the game on an otherwise empty page. */
     async stand(width=innerWidth,height=innerHeight):Promise<GraphicsDisplay>{
@@ -104,7 +106,9 @@ type GraphicsRow={draws:number;triangles:number;instanced:number;pipelines:numbe
     /** The code that a material makes for a shape, alike in every run of the same client. */
     async shader(display:GraphicsDisplay,scene:import('three').Scene,camera:import('three').Camera,shape:import('three').Object3D,material:import('three').Material){
       const alone=Object.create(shape,{material:{value:material},children:{value:[]}}) as import('three').Object3D
-      const {vertexShader,fragmentShader}=await display.debug.getShaderAsync(scene,camera,alone)
+      const asked=turn.then(()=>display.debug.getShaderAsync(scene,camera,alone))
+      turn=asked.catch(()=>{})
+      const {vertexShader,fragmentShader}=await asked
       // Three numbers a few names in the order in which their nodes were made.
       const names=new Map<string,string>()
       return `${vertexShader}\n${fragmentShader}`.replace(/\b(\w*[Bb]uffer\w*?_?)(\d+)\b/g,(name,kind:string)=>{
