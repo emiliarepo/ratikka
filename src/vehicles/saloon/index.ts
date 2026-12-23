@@ -32,12 +32,18 @@ type Range=readonly [lo:number,hi:number]
 export interface EyePose extends Position {i:number,f:number,yaw:number,pitch:number}
 export interface SaloonDoor extends Door {sill?:number,entryOffset?:number}
 
+/** Seconds that the doors take. */
+export interface DoorTimes {open:number;close:number}
+/** Trams and commuter trains. */
+const usualDoors:DoorTimes={open:1.38,close:1.75}
+
 /** The floor that passengers walk on inside a train. */
 export interface AisleSpec<D extends SaloonDoor=SaloonDoor> {
   lengths: readonly number[]
   centres: readonly number[]
   /** Continuous z along the vehicle, negative towards cab A. */
   doors: readonly D[]
+  doorTimes?: DoorTimes
   /** Half the length of the floor plate between two sections. */
   joint: number
   reach: Range
@@ -104,7 +110,7 @@ export function aisleGround(reach:(p:Horizontal)=>Range,bounds:(z:number,x:numbe
 
 /** Where a passenger can stand and walk, and which part of the train that is. */
 export function createAisle<D extends SaloonDoor>(spec:AisleSpec<D>){
-  const {lengths,centres,doors,joint,reach,rooms=[reach],bounds,opening,eyeHeight,level=false}=spec
+  const {lengths,centres,doors,doorTimes=usualDoors,joint,reach,rooms=[reach],bounds,opening,eyeHeight,level=false}=spec
   function sectionAt(z:number){
     for(let i=0;i<lengths.length-1;i++){
       const d=z-centres[i]-lengths[i]/2
@@ -122,12 +128,12 @@ export function createAisle<D extends SaloonDoor>(spec:AisleSpec<D>){
   const outside=(z:number,[lo,hi]:Range)=>Math.max(lo-z,z-hi)
   const roomAt=(z:number)=>rooms.reduce((a,b)=>outside(z,b)<outside(z,a)?b:a)
   const standing=(p:Rider):EyePose=>({...sectionAt(p.z),x:p.x,y:eyeHeight(p),z:p.z,yaw:-p.bearing,pitch:p.pitch})
-  return {lengths,centres,doors,joint,level,bounds,sectionAt,beside,roomAt,standing,corridor:aisleGround(p=>roomAt(p.z),bounds)}
+  return {lengths,centres,doors,doorTimes,joint,level,bounds,sectionAt,beside,roomAt,standing,corridor:aisleGround(p=>roomAt(p.z),bounds)}
 }
 
 export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}>(spec:Spec<D,S>){
   const {lengths,centres,doors,seats,halfWidth,joint,reach,bounds,opening,floorAt,eyeHeight,entry}=spec
-  const {sectionAt,beside,standing,corridor,level}=createAisle(spec)
+  const {sectionAt,beside,standing,corridor,level,doorTimes}=createAisle(spec)
   const [minZ,maxZ]=reach,sides=new Set(doors.map(d=>d.side))
   const occupied=spec.occupied??commuters
   const halfTrain=lengths.reduce((sum,n)=>sum+n,0)/2
@@ -256,7 +262,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return {y:a.y,ring:[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,u]):[number,number]=>[a.x+x*c+u*s,a.z-x*s+u*c])}
     })
   }
-  return {lengths,centres,doors,seats,joint,level,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+  return {lengths,centres,doors,doorTimes,seats,joint,level,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
     seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
     // A method, so that a saloon with richer doors still satisfies Saloon.
     enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}

@@ -4,7 +4,7 @@ import {hurry} from '../../core/glide.js'
 import {createAisle,type Rider} from '../saloon/index.js'
 import {M300_DOOR_WIDTH,M300_WIDTH,m300Side,type M300Side} from './geometry.js'
 import {nativeWalkEyeHeight} from './cab-layout.js'
-import {stockGeometry,type MetroStock} from '../metro-stock.js'
+import {doorSeconds,stockGeometry,type MetroStock} from '../metro-stock.js'
 
 const step=(x:number,z:number,angle=0,eye=nativeWalkEyeHeight):Step=>({x,z,eye,angle})
 // Doors stand at a distance along the rails. The shared saloon counts z the other way, from the leading cab.
@@ -17,7 +17,7 @@ function saloon(stock:MetroStock){
   const half:readonly (readonly [number,number])[]=stock==='M100'?[[gap,centres[2]+9.57],[car-9.57,limit]]:[[gap,limit]]
   const vestibule=(z:number)=>doors.some(d=>Math.abs(d+z)<.57)
   const aisle=createAisle({
-    centres:centres.map(c=>-c).reverse(),joint:.4,reach:[-limit,limit],level:true,
+    centres:centres.map(c=>-c).reverse(),joint:.4,reach:[-limit,limit],level:true,doorTimes:{open:doorSeconds,close:doorSeconds},
     // From one car middle to the next.
     lengths:[3,2,1,1].map(i=>centres[i]-centres[i-1]),
     rooms:stock==='M300'?undefined:[...half.map(([a,b])=>[-b,-a] as const).reverse(),...half],
