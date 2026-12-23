@@ -5,7 +5,7 @@ import {Flow,type Body,type FlowCar,type Reach} from './index.js'
 import {createFleet,type FleetCar} from './fleet.js'
 import {flatWays} from './map.js'
 import type {Net} from './net.js'
-import {loadRoads,surveyed,type RoadRequest} from './roads.js'
+import {drivenLanes,loadRoads,surveyed,type RoadRequest} from './roads.js'
 import {createSite,reserveMotorway} from './site.js'
 
 interface Planar {x:number;z:number}
@@ -32,7 +32,7 @@ export function roadRequest(traffic:unknown,{ground,horizon,bounds,routes}:City,
   }
   const ways=flatWays(traffic,streets)
   return {url:asset('kartta.rc').href,ways,known:surveyed(ways?null:traffic),
-    rails:new Float32Array(rails),bounds,streets}
+    rails:new Float32Array(rails),lanes:drivenLanes(traffic,rails),bounds,streets}
 }
 export const regionRoads=(...city:Parameters<typeof roadRequest>)=>loadRoads(roadRequest(...city))
 

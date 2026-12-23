@@ -65,9 +65,9 @@ def check(browser, url):
     shot('above')
     assert js('return Math.hypot(b.x-b.home.x,b.z-b.home.z)>2000')
     key('m')
-    page.wait_for_function("ratikka.pages.type==='map'")
+    page.wait_for_function("ratikka.pages.type==='trip'")
     assert js("""return g.paused&&!s.lens.bird&&g.train===car&&JSON.stringify(g.save())===startSave&&
-      JSON.stringify(JSON.parse(localStorage['ratikka.v1.session-east-both']))===startSave&&
+      JSON.stringify(JSON.parse(localStorage['ratikka.v1.session-'+(a.metroFailed?'rail-unavailable-tram':'east-both')]))===startSave&&
       !s.city.ground.surface(g.pose.x,g.pose.z).missing""")
     key('Escape')
     assert js('return !g.paused&&g.train===car&&g.train.speed>0')
