@@ -111,3 +111,14 @@ def test_a_street_that_climbs_is_no_lid(ground):
     from compiler.underpasses import bumps
     y = np.interp(np.arange(-46, 46, .5), AXIS, ground)
     assert not list(bumps(y, .5))
+
+
+def test_a_wide_trench_gets_a_slab_when_it_is_deep(lay):  # noqa: F811
+    def trench(depth):
+        return 10-depth*np.clip((17-abs(AXIS))/12, 0, 1)
+    h, city = lay(trench(4.), STREET, TUNNEL, *PATHS)
+    assert city.counts['underpasses'] == 1
+    assert 28 < city.underpasses.features[0].g.length < 36
+    assert h[R-12:R+13, R] == pytest.approx(6, abs=.1)
+    # The same width without headroom for a path is a dip in the street.
+    assert lay(trench(2.), STREET, TUNNEL, *PATHS)[1].counts['underpasses'] == 0
