@@ -74,11 +74,27 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
       c.fillStyle=color
       c.fill()
     }
+    /** Broad at the stalk and pointed at the tip, as birch and linden leaves are. */
+    function leaf(x:number,y:number,w:number,h:number,a:number,color:string) {
+      c.save()
+      c.translate(x,y)
+      c.rotate(a)
+      c.beginPath()
+      c.moveTo(0,h)
+      c.bezierCurveTo(-w*.35,h*.45,-w*1.25,h*.1,-w*.85,-h*.5)
+      c.quadraticCurveTo(-w*.45,-h*.95,0,-h*.7)
+      c.quadraticCurveTo(w*.45,-h*.95,w*.85,-h*.5)
+      c.bezierCurveTo(w*1.25,h*.1,w*.35,h*.45,0,h)
+      c.fillStyle=color
+      c.fill()
+      c.restore()
+    }
     if(fine) {
       // Single leaves make the outline on High, and the sky shows between their tufts.
       const tufts=Array.from({length:26},(_,i)=>{
-        const a=i*2.4+r()*.5,d=205*Math.sqrt((i+.5)/26)
-        return {x:256+Math.sin(a)*d,y:256+Math.cos(a)*d,w:20+r()*20}
+        const a=i*2.4+r()*.5,d=212*((i+.5)/26)**.64
+        // The middle stays dense. Further out the tufts are small and the sky shows between them.
+        return {x:256+Math.sin(a)*d,y:256+Math.cos(a)*d,w:(22+r()*20)*(1.1-d/480)}
       }).sort((a,b)=>b.y-a.y)
       for(const front of [false,true])for(const {x,y,w} of tufts) {
         const light=(front?1.2-y*.0011:.5)+r()*.22,leaves=front?34:18
@@ -86,7 +102,7 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
         for(let j=0;j<leaves;j++) {
           const a=j*2.4,d=Math.sqrt((j+.5)/leaves)*w*(front?1:1.25),l=(birch?5.5:7.5)+r()*4
           const lean=birch?(r()-.5)*1.2:Math.sin(a)*.9+(r()-.5)
-          oval(x+Math.sin(a)*d*(birch?.75:1.1),y+Math.cos(a)*d*(birch?1.3:.9),l*.56,l,lean,tint(light*(1-Math.cos(a)*d/w*.16+(r()-.5)*.4)))
+          leaf(x+Math.sin(a)*d*(birch?.75:1.1),y+Math.cos(a)*d*(birch?1.3:.9),l*.72,l*1.12,lean,tint(light*(1-Math.cos(a)*d/w*.16+(r()-.5)*.4)))
         }
       }
     }
