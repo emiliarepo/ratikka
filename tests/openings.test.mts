@@ -45,6 +45,13 @@ const block={id:'stepped',base:0,top:12,floors:3,kind:'office',seed:25,mesh:true
 function shell(parts:Triangle[],depth=0){
   return parts.flatMap(tri=>tri.flatMap(([x,y])=>[x*100,y*100,depth]))
 }
+// The cells of the first wall. A line for the drawn ground follows them when there is terrain.
+function cellsOf(mesh:ReturnType<ReturnType<typeof buildingKit>['build']>){
+  assert.ok(mesh)
+  const data=openingData(mesh.geometry),{fieldInfo:f}=mesh.geometry.attributes
+  assert.ok(data)
+  return data.slice(0,4+4*f.getW(0)*f.getZ(0))
+}
 function build(parts:number[],x=-96,kind=block.kind,postwar=false,id=block.id){
   const kit=buildingKit({})
   const tri=new Int16Array(parts)
@@ -278,8 +285,7 @@ test('only exposed generated sills change, with stable entry, fitted frames and 
     const buildings=[{...block,tri:depth?new Int16Array(shell(rect(0,0,11,12),depth)):tri,...extra}]
     const mesh=kit.build({x:-384,z:-192,buildings,h:grid},new Set())
     assert.ok(mesh)
-    const data=openingData(mesh.geometry)
-    assert.ok(data)
+    const data=cellsOf(mesh)
     mesh.geometry.dispose()
     return data
   }
@@ -310,8 +316,7 @@ test('a shop front the street has climbed past becomes a cellar window, then pla
     const h=height===undefined?undefined:new Int16Array(193**2).fill(height)
     const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
     assert.ok(mesh)
-    const data=openingData(mesh.geometry)
-    assert.ok(data)
+    const data=cellsOf(mesh)
     const all=Array.from(data)
     mesh.geometry.dispose()
     return {street:[4,16,40].map(i=>all.slice(i,i+4)),upper:all.filter((_,i)=>i%12>=8)}
@@ -374,8 +379,7 @@ test('a shallow landing lifts only an existing threshold backed by a measured fl
     const tile={x:-384,z:-192,buildings:[{...block,tri,...extra}],h:grid}
     const mesh=kit.build(tile,new Set())
     assert.ok(mesh)
-    const data=openingData(mesh.geometry)
-    assert.ok(data)
+    const data=cellsOf(mesh)
     if(grid)inspectEntries(tile,kit.fronts,(_,e)=>{
       assert.equal(e.before,3*4/255)
       assert.equal(e.after,data[29]*4/255)
@@ -420,11 +424,12 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
       assert.ok(a&&c)
       const {houseInfo:q,fieldInfo:f}=original.geometry.attributes
       // Dressed buildings choose bays from the soil line stored after their
-      // cells, so only that line can say where an opening may start.
+      // cells, so only that line can say where an opening may start. Other walls keep a
+      // ground line in another format, only for drawing.
       const walls=new Set<number>(),{houseInfo:g,fieldInfo:n}=current.geometry.attributes
       for(let j=0;j<g.count;j+=3){
         const start=Math.floor(Math.abs(g.getW(j))/4)*4,levels=n.getZ(j),bays=n.getW(j)
-        if(g.getY(j)<256||!bays||walls.has(start))continue
+        if(g.getY(j)%512<256||!bays||walls.has(start))continue
         walls.add(start)
         for(let i=0;i<bays;i++){
           const at=start+4*(levels*bays+i),soil=(c[at+1]+c[at+2])/2/255*2.5-1.25
@@ -442,14 +447,20 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
         current.geometry.dispose()
         continue
       }
+      // The ground lines move the cells of later walls along, so line both tables up wall by wall.
+      const aligned=new Uint8Array(a.length)
+      for(let j=0;j<Math.min(q.count,g.count);j+=3){
+        const from=Math.floor(Math.abs(g.getW(j))/4)*4,to=Math.floor(Math.abs(q.getW(j))/4)*4,size=4*f.getZ(j)*f.getW(j)
+        if(to)aligned.set(c.subarray(from,from+size),to)
+      }
       let count=0
       for(let i=4;i<a.length;i+=4){
         if(!a[i])continue
         openings++
-        if(a[i+1]===c[i+1])continue
+        if(a[i+1]===aligned[i+1])continue
         // A shop front below the street becomes a cellar window or plain wall.
-        const below=!c[i]||c[i+3]===85&&a[i+3]!==85
-        if(!below)assert.ok(c[i+1]>a[i+1]&&c[i+1]<c[i+2])
+        const below=!aligned[i]||aligned[i+3]===85&&a[i+3]!==85
+        if(!below)assert.ok(aligned[i+1]>a[i+1]&&aligned[i+1]<aligned[i+2])
         count++
         for(let j=0;j<q.count;j+=3){
           const start=Math.floor(Math.abs(q.getW(j))/4)*4
@@ -458,19 +469,19 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
           if(below){
             assert.equal(row,0,key+' '+b.id+' loses an opening above the ground floor')
             assert.ok([3,26,41].includes(a[i+1]),key+' '+b.id+' loses an opening that is no shop front')
-            assert.ok(!c[i]||c[i+1]<c[i+2])
+            assert.ok(!aligned[i]||aligned[i+1]<aligned[i+2])
             sunk++
             break
           }
           if(a[i+1]===3){
             assert.equal(row,0)
-            assert.equal(a[i],c[i])
-            assert.equal(a[i+2],c[i+2])
+            assert.equal(a[i],aligned[i])
+            assert.equal(a[i+2],aligned[i+2])
             entries++
           }
           if(row)upper++
           else if(a[i+1]===26||a[i+1]===41)shops++
-          if(process.env.UPHILL_DETAIL)console.log(key,b.id,row,i/4,a[i+1],c[i+1])
+          if(process.env.UPHILL_DETAIL)console.log(key,b.id,row,i/4,a[i+1],aligned[i+1])
           break
         }
       }
@@ -523,4 +534,17 @@ test('a foundation can bring an existing door into the vertical threshold survey
   assert.equal(after.reports,1)
   assert.deepEqual(after.survey,before.survey)
   kit.plaster.dispose()
+})
+
+test('only the walls of a house from before 1940 carry the mark for a deep cornice',()=>{
+  const flags=(year:number|null)=>{
+    const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12))),year}]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:h}=mesh.geometry.attributes,found=new Set<number>()
+    for(let i=0;i<h.count;i++)if(h.getX(i)>=0)found.add(h.getY(i))
+    mesh.geometry.dispose()
+    return [...found]
+  }
+  assert.deepEqual(flags(1939),[1024+block.seed])
+  for(const year of [1940,0,null])assert.deepEqual(flags(year),[block.seed])
 })

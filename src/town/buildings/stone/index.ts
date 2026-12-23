@@ -181,6 +181,9 @@ function elevation({p,i,X,Z,top,ground,point,levelEdge,admitted}:Bay,b:KivitaloB
     }
     const topY=arch?head-.175*h:head
     for(const s of sides)box(s*(r+.048),(sill+topY)/2,.106,topY-sill+.035,d+(palace?.127:.078),palace?trim:shade,d-.012)
+    if(classic||jugend){
+      for(const s of sides)box(s*(r-.028),(sill+topY)/2,.048,topY-sill,d+.073,frame,d-.011)
+    }
     if(arch){
       for(let q=0;q<10;q++){
         const a=q*Math.PI/10,t=a+Math.PI/10
