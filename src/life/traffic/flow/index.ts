@@ -25,7 +25,7 @@ export interface Door {
   cede?(drives:(x:number,z:number,tx:number,tz:number)=>boolean):void
 }
 /** The first car on a lane that leads into a tram street. */
-export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number}
+export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number;wait?:number}
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
@@ -330,8 +330,10 @@ export class Flow{
       for(let i=0;i<=n&&!near;i++)for(let j=0;j<=m&&!near;j++)
         near=(l.x[p+i]-l.x[q+j])**2+(l.z[p+i]-l.z[q+j])**2<2.5**2
       if(near){
-        this.clash[t].push(u);this.past[t].push(same?l.length[u]:this.apart(u,t));this.first[t].push(this.apart(t,u,true))
-        this.clash[u].push(t);this.past[u].push(same?l.length[t]:this.apart(t,u));this.first[u].push(this.apart(u,t,true))
+        // A tight turn can sweep over the end of the lane that the other path comes from.
+        const over=this.across(u,a,lap),under=this.across(t,side,back)
+        this.clash[t].push(u);this.past[t].push(same?l.length[u]:Math.max(over,this.apart(u,t)));this.first[t].push(over?0:this.apart(t,u,true))
+        this.clash[u].push(t);this.past[u].push(same?l.length[t]:Math.max(under,this.apart(t,u)));this.first[u].push(under?0:this.apart(u,t,true))
       }
     }
   }
@@ -357,6 +359,14 @@ export class Flow{
       break
     }
     return near?l.length[t]:clear
+  }
+  // The distance along a turn until it is clear of the last metres of a lane, or 0 where they never meet.
+  private across(t:number,a:number,lap:number){
+    const l=this.links,p=l.first[t],n=l.count[t],q=l.first[a]+l.count[a],m=Math.ceil(lap*l.count[a]/l.length[a])
+    let clear=0
+    for(let i=0;i<=n;i++)for(let j=Math.max(l.first[a],q-m);j<q;j++)
+      if((l.x[p+i]-l.x[j])**2+(l.z[p+i]-l.z[j])**2<2.4**2){clear=(i+1)*l.length[t]/n;break}
+    return clear
   }
   private join(t:number,u:number){
     this.merge[t]=this.merge[u]=1
@@ -616,7 +626,7 @@ export class Flow{
     for(const key of this.doors)if(!(key&1)){
       const k=this.lanes.get(key>>1),i=k===undefined?-1:this.head[k]
       if(k!==undefined&&i>=0&&l.length[k]-c.s[i]-c.half[i]-this.lap[k]<7)
-        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i]})
+        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i],wait:this.wait[i]})
     }
     return out
   }
@@ -803,7 +813,7 @@ export class Flow{
       return true
     }
     this.barred[i]=1
-    if(last>=0&&c.v[last]<3&&c.s[last]-c.half[last]<2*c.half[i]+3.5)return false
+    if(this.full(i,b))return false
     if(clash.length&&this.users[t]>0&&last<0&&l.length[b]<2*c.half[i]+9)return false
     if(into&&!this.gap(b,2*c.half[i]+2.5))return false
     // On a stub shorter than itself, a bus gives a junction back with its rear still in it.
@@ -855,6 +865,20 @@ export class Flow{
         const x=o.x+o.tx*o.speed*s-l.x[p+q],z=o.z+o.tz*o.speed*s-l.z[p+q]
         if(Math.abs(x*o.tx+z*o.tz)<o.h+1.6&&Math.abs(x*o.tz-z*o.tx)<o.w+1.4)return true
       }
+    }
+    return false
+  }
+  // Whether the queue on a lane, with everyone who is on the way there, leaves too little room for one more.
+  private full(i:number,b:number){
+    const c=this.cars
+    let need=2*c.half[i]+3.5,j=this.tail[b]
+    const behind=(j:number)=>{need+=2*c.half[j]+2.5}
+    if(j<0)return false
+    for(const g of this.entries[b])for(let k=this.tail[g];k>=0;k=c.ahead[k])if(k!==i)behind(k)
+    for(let k=c.ahead[i];k>=0&&this.held[k]>=0&&this.goal[this.held[k]]===b;k=c.ahead[k])behind(k)
+    for(;j>=0&&need<60;j=c.ahead[j]){
+      if(c.v[j]<3)return c.s[j]-c.half[j]<need
+      behind(j)
     }
     return false
   }
