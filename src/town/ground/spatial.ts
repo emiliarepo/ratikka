@@ -560,7 +560,7 @@ export class Ground{
       let target=this.surface(x+dx,z+dz,y)
       // Independent decks and piers own their barriers on the selected level.
       if(tile?.walls&&!target.object&&target.kind!=='pier'){
-        const q=sweep(tile,x,z,dx,dz,slide)
+        const q=sweep(tile,x,z,dx,dz,slide,y)
         if(!q)return false
         if(q.x!==target.x||q.z!==target.z)target=this.surface(q.x,q.z,y)
       }
