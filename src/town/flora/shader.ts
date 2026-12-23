@@ -1,6 +1,6 @@
 import {DoubleSide,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,log2,
   max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
@@ -11,7 +11,9 @@ type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
-  depth:number()})
+  depth:number(),
+  /** One on High: single leaves and twigs, with the sun behind them. */
+  fine:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
@@ -35,9 +37,12 @@ class LeafLight extends PhongLightingModel {
     const through=saturate(dot(toLight,positionViewDirection).negate()).toVar()
     // Cells 0..4 are birch, linden, pine, spruce and shrub.
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
-    const scatter=leaf.mul(through).mul(through).mul(facing.mul(.56).add(.19))
+    // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
+    const thin=smoothstep(.1,.42,spray),glow=mix(facing.mul(.56).add(.19),thin.mul(facing.mul(.5).add(.75)),u.fine)
+    const scatter=leaf.mul(through).mul(through).mul(glow)
+    const lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(vec3(1,.79,.37).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
-    reflectedLight.directDiffuse.addAssign(colour.mul(vec3(facing).add(vec3(1,.79,.37).mul(scatter))).mul(diffuseColor.rgb).div(Math.PI))
+    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
   override start(builder:NodeBuilder){
     super.start(builder)
@@ -63,6 +68,9 @@ class LeafLight extends PhongLightingModel {
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
       sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
+    // On High the shade of a crown is green light from the leaves around it, most towards the sun.
+    const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf).mul(u.fine)
+    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.95,.3).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
@@ -127,7 +135,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
-    return vec4(bare.mul(colour),texel.a)
+    // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
+    const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
+    const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
+    return vec4(bare.mul(colour),texel.a.mul(lost.mul(.14).add(1)))
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
