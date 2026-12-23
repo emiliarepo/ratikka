@@ -42,14 +42,17 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
   })
 }
 
-/** The bridges of the city beside the coast line stations. The stations have some of them themselves, and the railings
+/** The top of Tapanila's stair, where its hall joins the street on a bridge. */
+const halls:readonly Strip[]=[[4551.6,-10267.4,4549.1,-10263.1,2.4,27.4]]
+
+/** The bridges of the city beside the stations. The coast stations have some of them themselves, and the railings
  * of the others open where a walk of a station joins them. */
 export function coastCrossings<T extends Crossing>(crossings:readonly T[],stations:readonly CoastStation[]=coastPlan):T[]{
   const walks=stations.flatMap(s=>s.walks??[]),own=new Set(walks.map(w=>w.id))
-  const strips=walks.filter(w=>!w.steps).flatMap(({line,width})=>line.slice(1).flatMap((b,i):Strip[]=>{
+  const strips=[...halls,...walks.filter(w=>!w.steps).flatMap(({line,width})=>line.slice(1).flatMap((b,i):Strip[]=>{
     const a=line[i]
     return a[2]===undefined||b[2]===undefined?[]:[[a[0],a[1],b[0],b[1],width/2,(a[2]+b[2])/2]]
-  }))
+  }))]
   const boxes=strips.map(([a,b,c,d])=>[Math.min(a,c)-9,Math.max(a,c)+9,Math.min(b,d)-9,Math.max(b,d)+9])
   return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(deck=>{
     const {rim,flanks}=deck,xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {section} from '../web/town/bridges/profile.js'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
+import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {entrances} from '../web/stations/rail/entrances.js'
 
 // City checks unpack the city in web/city.
@@ -57,7 +58,8 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Pukinmäki, stair to Kehä I':[pukin,16.04,7.45,[1.2,26],[1.2,4.5],[6,2],[14,1]],
   'Tapanila, north ramp and up the western ramp': [moss, 21.6, 19.84, [-.8, 78], [-.8, 86], [-4.5, 150], [-19, 149.5], [-31.2, 148.3], [-33.7, 145.4], [-30.4, 104], [-29.4, 86]],
   'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
-  'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-92],[-18,-92],[-36,-94],[-45,-94.67]],
+  'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-85.3],[-18,-85],[-28,-85.5],[-36,-91],[-45,-94.67]],
+  'Tapanila, lift to the street and over the cycle lane':[moss,27.41,27.35,[1.1,-83.5],[.6,-86],[-.4,-90],[-14,-91]],
   'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
 }
 
@@ -66,8 +68,8 @@ function world(){
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
   const paths=read('paths'),rata=createRata(paths,true)
-  assert.ok(rata)
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths,section)
+  assert.ok(rata&&levelPaths(paths)&&paths.crossings)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
   ground.rata=rata
   function open(x:number,z:number){
     const key=Math.floor(x/192)+'_'+Math.floor(z/192)

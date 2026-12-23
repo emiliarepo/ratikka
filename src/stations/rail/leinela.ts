@@ -6,7 +6,7 @@ import {islandSigns} from './rail-signs.js'
 import {layFloor,slabs} from './slabs.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
-const platforms=['w462399265','w322325718'],steel=0x7a8187,dark=0x596066,tint=0xa6d2bf,lime=0x8fd01f
+const platforms=['w462399265','w322325718'],steel=0x7a8187,dark=0x596066,tint=0x9ad8b0,lime=0x8fd01f
 export const atLeinela=({ids}:{ids:string[]})=>ids.some(id=>platforms.includes(id))
 /** Pale slabs at the edge, the yellow line and a dark row for guide dogs and canes. */
 export const leinelaBands=[[0,.86,0xc3c0b7],[.86,.97,0xe0ab38],[2.05,2.33,0x4d4f51]] as const
@@ -70,7 +70,7 @@ export function leinela({axis:[a,b],width}:Canopy,m:StationBatch,root:Group,pavi
     const s=1+(i+.5)*step,[east,,south]=xyz(p,0,0,s)
     signs({...p,x:east,y:y+floor(s)-.18,z:south},BEAM+.1)
   }
-  const cover=paint({transparent:true,opacity:.46,depthWrite:false}),green=paint({transparent:true,opacity:.6,depthWrite:false})
+  const cover=paint({transparent:true,opacity:.52,depthWrite:false}),green=paint({transparent:true,opacity:.6,depthWrite:false})
   roof.add(details,cover,'Lasikatto')
   boxes.add(details,green,'Vihreät odotustilat')
   const stones=slabs('#6d6a64',(i,j)=>142+(i*5+j*3)%7*4,true),bricks=paint({map:stones}),laid=paving.add(details,bricks,'Laiturikiveys')

@@ -7,7 +7,7 @@ import {brick} from './hiekkaharju.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {tapanilaHouse} from './tapanila.js'
+import {tapanilaHouse,tapanilaStair} from './tapanila.js'
 
 const park={x:5005,y:0,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const parkNorth={x:5063.823,y:0,z:-11963.769,tx:.224,tz:-Math.sqrt(1-.224**2)}
@@ -333,22 +333,16 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     cuts.push(cutAround(sand,-1.3,-126.5,3.2,16.5))
   }
   if(relevant.some(c=>c.name==='Tapanila')){
-    path(moss,'w16087076',2.24,32,[-1.04,21.73,-61],[-1.04,27.15,-87.3])
-    path(moss,'w462150404',2.04,0,[1.25,21.73,-61],[1.25,21.73,-86.06])
-    lift(moss,'Tapanila',1.25,-87.3,27.15,21.73,-1)
-    path(moss,'w462150405',2.24,0,[-1.04,27.15,-87.3],[-1.04,27.15,-94])
-    path(moss,'Ylikulku',2.24,0,[1.25,27.15,-88.54],[1.25,27.15,-94])
-    path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,27.32,-94])
-    path(moss,'w32760503',3.4,0,[-36,27.32,-94],[-41.9,27.45,-94.67])
-    for(const side of [-1,1]){
-      const edge=side*2.1
-      m.beam(xyz(moss,-2.5,28.2,-92+edge),xyz(moss,-18,28.2,-92+edge),.09,.1,blue)
-      m.beam(xyz(moss,-18,28.2,-92+edge),xyz(moss,-36,28.37,-94+edge),.09,.1,blue)
-      for(let i=0;i<17;i++){
-        const r=-3-i*2,t=Math.max(0,(-r-18)/18)
-        m.axis(moss,r,27.64+.17*t,-92+edge-2*t,.08,1.1,.08,steel)
-      }
-    }
+    const {low,high,foot,head,street}=tapanilaStair
+    path(moss,'w16087076',2.24,32,[-1.04,low,foot],[-1.04,high,head])
+    path(moss,'w462150404',2.04,0,[1.25,low,foot],[1.25,low,head+1.24])
+    lift(moss,'Tapanila',1.25,head,high,low,-1)
+    // The street bridge of the map goes on from here. Its railing opens for the hall.
+    path(moss,'w462150405',2.24,0,[-1.04,high,head],[-1.04,high,street])
+    path(moss,'Ylikulku',2.24,0,[1.25,high,head-1.24],[1.25,high,street-.1])
+    path(moss,'w1104113843',3.2,0,[-29.6,19.9,88],[-30.2,19.78,100],[-31.3,19.68,112],[-32,19.55,120],[-32.5,19.2,130],[-32.8,18.85,140],[-32.6,18.25,148.2],[-32.4,18.2,151])
+    // The inner corner of the turn.
+    path(moss,'w1104113843',3.2,0,[-31,18.2,147.3],[-28.3,17.98,147.3])
     path(moss,'w167641348',2.72,0,[-.8,21.58,85.6],[-4.5,17.42,150.8])
     subway(moss,151,17.42,-20,26)
     path(moss,'Pohjoinen alikulku',5,0,[-20,17.42,151],[-35,18.36,151])
