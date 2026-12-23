@@ -361,7 +361,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     if(lamps.end())display.initTexture(lamps.picture)
     distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
   }
-  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500)
+  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
   /** The air also glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
