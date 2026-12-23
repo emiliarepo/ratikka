@@ -8,6 +8,7 @@ from scipy.spatial import cKDTree
 import shapely as sh
 from shapely.ops import substring
 
+from .anchors import clear_walls
 from .geo import T, pack
 from .rail_tunnels import keep_cover
 from .ring_access import carve
@@ -338,4 +339,5 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), t
         h += weight*(target-h)
         carve(access, x, z, h)
         tile['h'] = base64.b64encode(np.rint(h*100).astype('<i2')).decode()
+        clear_walls(i, k, h, tile.get('plants'))
         pack(path, tile)

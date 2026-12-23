@@ -6,6 +6,7 @@ from .perustus import triangle_height
 
 
 FURNITURE = {'light', 'signal', 'seat', 'rack', 'bin'}
+WALL = 1.5  # metres a cell of one metre climbs
 
 
 def source_matches(terrain, x, z, old):
@@ -30,6 +31,17 @@ def source_matches(terrain, x, z, old):
     ok[missed] = ((old[missed] >= np.minimum.reduce(samples)-.010001) &
                   (old[missed] <= np.maximum.reduce(samples)+.010001))
     return ok
+
+
+def clear_walls(i, k, terrain, plants):
+    """Drop the plants whose ground cell is the face of a wall, where they would hang in the air."""
+    if not plants:
+        return
+    x, z = (np.array([(p[0], p[2]) for p in plants]) - np.array([i, k])*T).T
+    inside = (x >= 0) & (x <= T) & (z >= 0) & (z <= T)
+    u, v = np.clip([x, z], 0, T-1).astype(int)
+    climb = np.ptp([terrain[v,u], terrain[v,u+1], terrain[v+1,u], terrain[v+1,u+1]], axis=0)
+    plants[:] = [p for p, bare in zip(plants, inside & (climb > WALL)) if not bare]
 
 
 def seat_anchors(i, k, terrain, plants, props):
