@@ -220,3 +220,40 @@ def test_a_passenger_platform_keeps_the_same_gap_along_its_whole_length():
     assert near['seams'] and all(abs(p[k:k+2,0]-5).max()<.002 for k in near['seams'])
     area = sum(Polygon(p[f][:,::2]).area for f in near['faces'])
     assert area==pytest.approx(Polygon(p[:,::2]).area,rel=1e-3)
+
+
+def test_tracks_with_other_passenger_trains_count_too():
+    from shapely import LineString, Polygon
+    from compiler.regional_rail import EDGE, fit_edges
+    def city():
+        rim = [[2.4,10.55,20],[2.4,10.55,220],[7,10.55,220],[7,10.55,20],[2.4,10.55,20]]
+        return dict(lines=[dict(id='w7',points=[[0,10,0],[0,10,240]])],islands=[dict(ids=['w1'],points=rim)])
+    freight, passengers = city(), city()
+    fit_edges(freight,{'w8'})
+    fit_edges(passengers,{'w7'})
+    assert freight==city()
+    deck = Polygon(np.array(passengers['islands'][0]['points'])[:,::2])
+    assert deck.distance(LineString([[0,30],[0,210]]))==pytest.approx(EDGE,abs=.002)
+
+
+def test_platforms_of_the_bridge_model_follow_its_own_tracks():
+    from shapely import LineString, Polygon
+    from compiler.regional_rail import EDGE, fit_edges
+    # The bridge model has its own frame. The mapped sides lie 3.4 m and 1.5 m from the tracks.
+    track = lambda u,key: dict(ids=[key],kind='rail',points=[[u,23,-98],[u,22.8,48]])
+    outline = [[3.4,-90],[3.4,35],[8.5,36],[8.5,-90],[3.4,-90]]
+    def model():
+        return dict(lines=[track(0,'w7'),track(10,'w8'),dict(ids=['w9'],kind='tunnel',points=[[6,11,-98],[6,11,48]])],
+                    islands=[dict(ids=['w1'],plane=[23.56,-.003],outline=outline)])
+    data, unused = model(), model()
+    fit_edges(dict(lines=[],islands=[]),{'w7'},data)
+    fit_edges(dict(lines=[],islands=[]),{'w9'},unused)
+    assert unused==model()
+    island, = data['islands']
+    deck = Polygon(island['outline'])
+    assert deck.is_valid and island['plane']==[23.56,-.003]
+    for u in (0,10):
+        for v in range(-88,34,4):
+            assert deck.intersection(LineString([[-20,v],[30,v]])).distance(LineString([[u,-98],[u,48]]))==pytest.approx(EDGE,abs=.003)
+    # The ends stay where the platforms beyond the bridge begin.
+    assert deck.bounds[1]==pytest.approx(-90,abs=.002) and deck.bounds[3]==pytest.approx(36,abs=.002)
