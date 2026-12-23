@@ -44,23 +44,32 @@ test('events stand on clear ground in a whole city',{skip:!city},t=>{
 
 test('animals keep off roads, rails, buildings and the edge of a whole city, also when they flee',{skip:!city},t=>{
   const {ground,around,routes}=openCity(folder),cells=[...ground.keys],keys=new Set(cells)
-  const land={surface:ground.surface.bind(ground),tiles:ground.tiles,meta:ground.meta,tracks:trackIndex(routes)}
-  // Measured from the lines themselves, without the index that the animals use.
+  // Trams, the railway and the open Metro, as the game lays them.
+  const read=(name:string)=>{
+    const bytes=readFileSync(folder+'/'+name)
+    return JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString()) as {rata?:{lines:{points:number[][]}[]};directions?:{points:number[][]}[]}
+  }
+  const metro=['trunk/metro.rc','mellunmaki.json','vuosaari.json'].filter(name=>existsSync(folder+'/'+name)).flatMap(name=>read(name).directions??[])
+  const lines=[...Object.values(routes),...read('paths.rc').rata?.lines??[],...metro].map(line=>line.points)
+  const land={surface:ground.surface.bind(ground),tiles:ground.tiles,meta:ground.meta,tracks:trackIndex(lines)}
   const rails=new Map<string,[number,number,number][]>()
-  for(const route of Object.values(routes))for(let s=0;s<route.length;s++){
-    const {x,y,z}=route.pose(s),key=cellKey(x,z),list=rails.get(key)
-    if(list)list.push([x,y,z])
-    else rails.set(key,[[x,y,z]])
+  for(const line of lines)for(let n=1;n<line.length;n++){
+    const [ax,ay,az]=line[n-1].slice(-3),[bx,by,bz]=line[n].slice(-3),parts=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)))
+    for(let p=0;p<parts;p++){
+      const t=p/parts,x=ax+(bx-ax)*t,z=az+(bz-az)*t,key=cellKey(x,z),list=rails.get(key),at:[number,number,number]=[x,ay+(by-ay)*t,z]
+      if(list)list.push(at)
+      else rails.set(key,[at])
+    }
   }
   const edge=(key:string)=>{
     const [x,z]=key.split('_').map(Number)
     return [[1,0],[-1,0],[0,1],[0,-1]].some(([i,k])=>!keys.has((x+i)+'_'+(z+k)))
   }
   const edges=cells.filter(edge),tracks=cells.filter(key=>rails.has(key))
-  // Grass tram tracks on line 12, and two houses whose blocked cells miss a strip by the wall.
-  const known=[cellKey(2591,-712),cellKey(-3251,-5370),cellKey(-3153,-5747)],times=[['summer',12],['summer',22],['winter',12]] as const
+  // Grass tram tracks on line 12, the open Metro and the railway, and two houses whose blocked cells miss a strip by the wall.
+  const known=[cellKey(2591,-712),cellKey(2734,-1817),cellKey(8844,-7566),cellKey(-736,-2601),cellKey(-3251,-5370),cellKey(-3153,-5747)],times=[['summer',12],['summer',22],['winter',12]] as const
   const picks=new Set([...known,...lawns.map(([x,z])=>cellKey(x,z))].filter(key=>keys.has(key)))
-  for(const [list,count] of [[cells,30],[edges,15],[tracks,25]] as const)
+  for(const [list,count] of [[cells,30],[edges,15],[tracks,40]] as const)
     for(let i=0;i<count;i++)picks.add(list[Math.floor((i+.5)*list.length/count)])
   let animals=0,checks=0
   const visits=[...picks].sort().flatMap((key,n)=>(known.includes(key)?times:[times[n%3]]).map(time=>({key,time})))

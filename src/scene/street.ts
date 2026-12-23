@@ -29,6 +29,7 @@ import {playerId} from '../town/ground/solids.js'
 import {Avatar,createLife} from '../life/people/index.js'
 import {Glide} from '../life/people/glide.js'
 import {createWildlife,type WildlifeThreat} from '../life/wildlife/index.js'
+import type {Line} from '../life/wildlife/tracks.js'
 import {RegionTraffic} from '../life/traffic/flow/region.js'
 import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
@@ -211,9 +212,9 @@ export class Neighbours{
   private threats:WildlifeThreat[]=[]
 
   // Standalone stock inspection supplies only paths and still gets stop groups.
-  constructor(city:{ground:Ground},routes:Routes,paths:Parameters<typeof createWalkers>[3],
+  constructor(city:{ground:Ground;rata?:{tracks:readonly Line[]}|null},routes:Routes,paths:Parameters<typeof createWalkers>[3],
     traffic?:Parameters<typeof createTraffic>[0]|null,walkers:Parameters<typeof createWalkers>[0]={version:1,loops:[]},
-    private carDensity=cityCars){
+    private carDensity=cityCars,metro:readonly Line[]=[]){
     this.avatar=new Avatar(city.ground)
     this.routes=routes
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
@@ -221,7 +222,7 @@ export class Neighbours{
     this.vaihto=createVaihto(paths,city.ground)
     this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
     this.life=createLife(this.glide)
-    this.wildlife=createWildlife(city.ground,routes)
+    this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.group.add(this.wildlife.group)
     this.motorway=createItavayla(city.ground.junatie)

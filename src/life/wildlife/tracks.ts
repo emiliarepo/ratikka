@@ -1,9 +1,11 @@
-import {SIZE,cellKey} from '../../town/ground/spatial.js'
-import type {Route} from '../../core/route.js'
-
-export type Lines=Readonly<Record<string,Pick<Route,'points'|'step'>>>
+/** The middle of a track: x, y and z last in each point. Points stand at most 32 m apart. */
+export type Line=readonly (readonly number[])[]
+/** Blocks of 32 m hold cells of 2 m. Small blocks keep each build short. Animals act within
+ * three by three tiles, or 400 blocks with the edges, so none is built twice on one street. */
+const BLOCK=32,KEPT=512
 /** Cells of 2 m, and the room a passing vehicle needs beside the middle of its track. */
 const CELL=2,BESIDE=1.9,STOREY=2.5
+const block=(x:number,z:number)=>Math.floor(x/BLOCK)*65536+Math.floor(z/BLOCK)
 const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
 
 /**
@@ -11,40 +13,36 @@ const cell=(x:number,z:number)=>Math.floor(x/CELL)*65536+Math.floor(z/CELL)
  * soil in the ground data, so the material alone does not tell. A track on a bridge
  * or in a tunnel leaves the ground above or below it free.
  */
-export function trackIndex(lines:Lines){
-  // Which points of each line lie in a tile, read once when the first animal asks.
-  let ranges:Map<string,[Lines[string],number,number][]>|undefined
-  function survey(){
-    const found=new Map<string,[Lines[string],number,number][]>()
-    for(const line of Object.values(lines)){
-      const {points}=line
-      let from=0,i=NaN,k=NaN
-      for(let n=0;n<=points.length;n++){
-        const p=points[n],a=p?Math.floor(p[0]/SIZE):NaN,b=p?Math.floor(p[2]/SIZE):NaN
-        if(a===i&&b===k)continue
-        if(n){
-          const key=i+'_'+k,list=found.get(key)
-          if(list)list.push([line,from,n-1])
-          else found.set(key,[[line,from,n-1]])
-        }
-        from=n;i=a;k=b
+export function trackIndex(lines:readonly Line[]){
+  // Which points of each line lie in a block, read once while the city loads.
+  const ranges=new Map<number,[Line,number,number][]>()
+  for(const line of lines){
+    let from=0,at=NaN
+    for(let n=0;n<=line.length;n++){
+      const p=line[n],key=p?block(p[p.length-3],p[p.length-1]):NaN
+      if(key===at)continue
+      if(n){
+        const list=ranges.get(at)
+        if(list)list.push([line,from,n-1])
+        else ranges.set(at,[[line,from,n-1]])
       }
+      from=n;at=key
     }
-    return found
   }
-  const tiles=new Map<string,Map<number,number[]>>()
+  const blocks=new Map<number,Map<number,number[]>>()
   function cells(x:number,z:number){
-    const key=cellKey(x,z)
-    let found=tiles.get(key)
+    const key=block(x,z)
+    let found=blocks.get(key)
     if(found)return found
-    ranges??=survey()
     found=new Map()
-    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)for(const [line,from,to] of ranges.get(cellKey(x+i*SIZE,z+k*SIZE))??[]){
-      const {points,step}=line,parts=Math.max(1,Math.ceil(step/CELL))
+    const left=Math.floor(x/BLOCK)*BLOCK,top=Math.floor(z/BLOCK)*BLOCK
+    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)for(const [line,from,to] of ranges.get(block(x+i*BLOCK,z+k*BLOCK))??[]){
       for(let n=from;n<=to;n++){
-        const a=points[n],b=points[n+1]??a
+        const [ax,ay,az]=line[n].slice(-3),[bx,by,bz]=(line[n+1]??line[n]).slice(-3)
+        const parts=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/CELL))
         for(let p=0;p<parts;p++){
-          const t=p/parts,u=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,v=a[2]+(b[2]-a[2])*t
+          const t=p/parts,u=ax+(bx-ax)*t,y=ay+(by-ay)*t,v=az+(bz-az)*t
+          if(u<left-CELL||u>left+BLOCK+CELL||v<top-CELL||v>top+BLOCK+CELL)continue
           for(const du of [-BESIDE,0,BESIDE])for(const dv of [-BESIDE,0,BESIDE]){
             const id=cell(u+du,v+dv),heights=found.get(id)
             if(!heights)found.set(id,[y])
@@ -53,8 +51,8 @@ export function trackIndex(lines:Lines){
         }
       }
     }
-    if(tiles.size>=16)tiles.delete(tiles.keys().next().value!)
-    tiles.set(key,found)
+    if(blocks.size>=KEPT)blocks.delete(blocks.keys().next().value!)
+    blocks.set(key,found)
     return found
   }
   return (x:number,z:number,y:number)=>!!cells(x,z).get(cell(x,z))?.some(h=>Math.abs(h-y)<STOREY)

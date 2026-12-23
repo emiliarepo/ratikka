@@ -180,9 +180,9 @@ test('a pigeon reacts on the same level and lands without a jump at 15 or 60 Hz'
 })
 
 test('animals keep off grass tracks and out of houses, but may stand under a tram bridge', () => {
-  const line = (y: number) => ({step: 4, points: Array.from({length: 40}, (_, i): [number, number, number] => [i * 4, y, 20])})
+  const line = (y: number) => Array.from({length: 10}, (_, i) => [i * 16, y, 20])
   const grass = flatGround('meadow')
-  const on = {...grass, tracks: trackIndex({a: line(2.1)})}, under = {...grass, tracks: trackIndex({a: line(9)})}
+  const on = {...grass, tracks: trackIndex([line(2.1)])}, under = {...grass, tracks: trackIndex([line(9).map((p, i) => [i, ...p])])}
   assert.equal(isSafeWildlifeSpot(on, 50, 20).ok, false)
   assert.equal(isSafeWildlifeSpot(on, 50, 30).ok, true)
   assert.equal(isSafeWildlifeSpot(under, 50, 20).ok, true)
