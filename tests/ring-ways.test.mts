@@ -1,0 +1,110 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {section} from '../web/town/bridges/profile.js'
+import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {createRata} from '../web/stations/rail/index.js'
+import {entrances} from '../web/stations/rail/entrances.js'
+
+// City checks unpack the city in web/city.
+const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
+const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${name}.rc`)).toString())
+const skip=!existsSync(city+'/paths.rc')&&'No local city'
+/** Metres across and along a platform from its lift. */
+type Spot=[across:number,along:number]
+interface Frame {x:number,z:number,tx:number,tz:number}
+const at=({x,z,tx,tz}:Frame,[r,s]:Spot)=>({x:x-tz*r+tx*s,z:z+tx*r+tz*s})
+const hill:Frame={x:-1383.35,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
+const park:Frame={x:5005,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
+const hoplax:Frame={x:-2965.52,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)}
+const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
+
+/** Each way from a platform with its two heights. */
+const ways:Record<string,[Frame,number,number,...Spot[]]>={
+  'Ilmala, north stair to Hakamäentie':[hill,24.8,33.85,[2.5,-104],[2.5,-117.5],[-.05,-117.5],[-.05,-110.15],[2.2,-110],[10,-109]],
+  'Ilmala, track 3 to Ilmalanrinne':[hill,25.6,19.96,[-3.6,27],[-.3,27],[-.3,4],[-2.65,3.2],[-2.65,-3],[0,-3],[0,-12.6]],
+  'Ilmala, track 4 to Ilmalanrinne':[hill,25.6,19.96,[3.5,27],[-.3,27],[-.3,4]],
+  'Ilmala, middle stair to Hakamäentie':[hill,25.6,35.05,[-.3,38],[-.3,5.3],[-2.8,2.3],[-3,-5.7]],
+  'Ilmala, between the tracks at the lift':[hill,25.45,25.57,[-3.6,3.5],[3.5,3.5]],
+  'Ilmala, south stair to Televisiokatu':[hill,25.13,30.71,[-2.38,120],[-2.38,125.3],[-2.19,152],[-2.18,155.4],[-32,153.7]],
+  'Puistola, stair at the near side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-24.95,-14.8],[-24.95,11],[-25.1,13],[-27.4,20]],
+  'Puistola, stair at the far side of Tapulikaupungintie':[park,18.98,17.7,[-3.63,12.6],[-3.63,-14.8],[-47.4,-14.8],[-47.4,7],[-47.4,18.5]],
+  'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
+  'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
+  'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
+  'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
+}
+
+function world(){
+  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  const paths=read('paths'),rata=createRata(paths,true)
+  assert.ok(rata)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths,section)
+  ground.rata=rata
+  function open(x:number,z:number){
+    const key=Math.floor(x/192)+'_'+Math.floor(z/192)
+    if(ground.tiles.has(key)||!existsSync(`${city}/tiles/${key}.rc`))return
+    const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
+    // Houses that the map draws over stairs give way, as in the game.
+    rata!.inTheWay(tile)
+    tile.walls=tile.walls?.filter(([id])=>!rata!.roofs.has(id))
+    ground.tiles.set(key,tile)
+  }
+  return {rata,ground,open}
+}
+
+test('every way at Ilmala, Puistola, Huopalahti and Vehkala is open',{skip},t=>{
+  const {rata,ground,open}=world(),faults:string[]=[]
+  for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
+    for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}
+    const route=back?spots.toReversed():spots,p={...at(frame,route[0]),y:back?to:from}
+    for(const spot of route.slice(1)){
+      const q=at(frame,spot),dx=q.x-p.x,dz=q.z-p.z,n=Math.ceil(Math.hypot(dx,dz)/.1)
+      for(let i=0;i<n;i++)if(!ground.move(p,dx/n,dz/n)){faults.push(`${name}${back?', back':''} stops before ${spot} at ${p.y.toFixed(2)}`);break}
+    }
+    if(Math.abs(p.y-(back?from:to))>.25)faults.push(`${name} ends at ${p.y}`)
+  }
+  assert.deepEqual(faults,[])
+  // From the platforms a step in any direction stays on paving, on a stair, or stops.
+  for(const [frame,starts,low,high,ends] of [
+    [hill,[[-4,30,25.6],[4,30,25.6]],24.5,26.1,[-125,60]],
+    [field,[[-4,10,40.7],[4,60,40.7]],40.2,41.2,[-20,90]]
+  ] as [Frame,[number,number,number][],number,number,[number,number]][]){
+    const seen=new Set<string>(),queue=starts
+    while(queue.length){
+      const [r,s,y]=queue.pop()!
+      for(const [u,v] of [[.25,0],[-.25,0],[0,.25],[0,-.25]]){
+        const a:Spot=[r+u,s+v],key=a.join()
+        // A stair passes above the platform, and here only the platform counts.
+        if(seen.has(key)||Math.abs(a[0])>5||a[1]<ends[0]||a[1]>ends[1])continue
+        const p={...at(frame,[r,s]),y},q=at(frame,a)
+        if(!ground.move(p,q.x-p.x,q.z-p.z)||p.y>high||p.y<low)continue
+        seen.add(key)
+        queue.push([...a,p.y])
+        const hit=rata.surface(p.x,p.z,p.y)
+        assert.ok(hit&&Math.abs(hit.y-p.y)<.05,`No floor at ${a}`)
+      }
+    }
+    assert.ok(seen.size>8000,'The walk covers the platform')
+    t.diagnostic(seen.size+' places')
+  }
+})
+
+test('every named entrance can be walked, and its sign stands beside the way',{skip},()=>{
+  const {rata,ground,open}=world(),faults:string[]=[]
+  for(const {name,ways} of entrances)for(const {at:[x,y,z],out:[u,v],sign} of ways){
+    for(const d of [-20,0,20]){open(x+d,z);open(x,z+d)}
+    const p={x,y,z}
+    for(let i=0;i<20;i++)if(!ground.move(p,u*.1,v*.1)){faults.push(`${name} ${x} ${z} stops after ${i/10} m`);break}
+    if(rata.keepPlant([x+u*3,y,z+v*3,2]))faults.push(`${name} ${x} ${z}: plants in the way`)
+    if(!sign)continue
+    const beside=Math.abs((sign[0]-x)*v-(sign[2]-z)*u)
+    if(beside<2.4)faults.push(`${name} ${x}: the sign stands in the way`)
+    const foot=ground.surface(sign[0],sign[2],sign[1]+.3)
+    if(!foot||foot.blocked||Math.abs(foot.y-sign[1])>.35)faults.push(`${name} ${x}: the sign stands at ${sign[1]} and the ground at ${foot?.y}`)
+  }
+  assert.deepEqual(faults,[])
+})
