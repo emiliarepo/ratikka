@@ -185,21 +185,22 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   assert.equal(s.orders.length,2)
 })
 
-test('a mirrored shape and one with other numbers wait for shaders of their own',()=>{
+test('a mirrored shape, one with other numbers and one that changes its form wait for shaders of their own',()=>{
   const s=setup(),paint=new T.MeshBasicMaterial()
   s.hold.begin(1)
   s.mesh('car',paint)
   assert.deepEqual(s.frame(),['car'])
-  const mirrored=s.mesh('mirrored',paint),small=s.mesh('small',paint)
+  const mirrored=s.mesh('mirrored',paint),small=s.mesh('small',paint),door=s.mesh('door',paint)
   mirrored.scale.x=-1
   mirrored.updateMatrixWorld()
   small.geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(small.geometry.attributes.position.count*4),4,true))
+  door.geometry.morphAttributes.position=[door.geometry.attributes.position.clone()]
   assert.deepEqual(s.frame(),['car'])
   s.frame()
-  assert.equal(s.orders.length,2)
+  assert.equal(s.orders.length,3)
   for(const order of s.orders)order.done=true
   s.frame()
-  assert.deepEqual(s.frame(),['car','mirrored','small'])
+  assert.deepEqual(s.frame(),['car','mirrored','small','door'])
 })
 
 test('numbers that are packed away stay so until the shader is built, and are not asked for twice',()=>{
