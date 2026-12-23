@@ -147,3 +147,10 @@ def test_normals_point_right_of_travel():
     assert np.allclose(normals(np.array([(0., 0.), (5., 0.), (10., 0.)])), (0, 1))
     assert RANK['motorway'] > RANK['primary'] > RANK['residential']
     assert ROAD == 7
+
+
+def test_workers_give_the_same_lines():
+    ways = [way(f'w{n}', [(0, n*40), (90, n*40+9), (400, n*40)], lanes='2') for n in range(90)]
+    ways += [way('x', [(200, -20), (200, 3700)], lanes='2')]
+    one, many = (roads(*ways).tiles(city(ways), {}, workers) for workers in (1, 2))
+    assert len(one) > 40 and list(one.items()) == list(many.items())

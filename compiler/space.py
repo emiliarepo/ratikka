@@ -275,7 +275,7 @@ class Space:
         exclude(self.forbid, self.ground)
         self.greens = self.generate_trees()
         city.counts['empty_grates'] = fill_grates(city.surfaces, self.greens)
-        self.place_furniture()
+        self.place_furniture(workers)
         self.traffic()
 
     def make_beds(self):
@@ -408,7 +408,7 @@ class Space:
                 tile_plants.append([round(x,2),round(float(h[j]),2),round(z,2),round(scale,2),plant,int(seed[j])])
         return tile_plants
 
-    def place_furniture(self):
+    def place_furniture(self,workers=1):
         ways = self.city.ways
         road = Layer(f for f in ways if f.get('highway') in ROAD_WIDTH and main_surface(f))
         walk = Layer(f for f in ways if f.get('highway') in PATH_WIDTH and main_surface(f))
@@ -457,7 +457,7 @@ class Space:
         self.furniture = Layer(tracked)
         self.forbid |= stencil([self.city.corridor.approaches()]).astype(bool)
         self.fill_offroute_streetlife(road, walk)
-        self.streets = self.city.roads.tiles(self.city, self.props)
+        self.streets = self.city.roads.tiles(self.city, self.props, workers)
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
