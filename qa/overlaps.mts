@@ -84,11 +84,29 @@ export function audit(root:Object3D){
   const buckets=new Map<string,Bucket>()
   triangles.sort((a,b)=>a.min.x-b.min.x)
   const e=limits.nearM
-  for(const [i,a] of triangles.entries()){
-    for(let j=i+1;j<triangles.length;j++){
-      const b=triangles[j]
-      if(b.min.x>a.max.x+e)break
-      if(a.max.y+e<b.min.y||b.max.y+e<a.min.y||a.max.z+e<b.min.z||b.max.z+e<a.min.z)continue
+  // Nearly all pairs end at their boxes, so those are in one plain list. Sweep along the axis on which the
+  // triangles are shortest: a long floor overlaps everything above it on the others.
+  const total=[0,0,0]
+  for(const {min,max} of triangles){
+    total[0]+=max.x-min.x
+    total[1]+=max.y-min.y
+    total[2]+=max.z-min.z
+  }
+  const spans=(['x','y','z'] as const).map((axis,k)=>total[k]/(triangles.reduce((far,f)=>Math.max(far,f.max[axis]),-Infinity)-
+    triangles.reduce((far,f)=>Math.min(far,f.min[axis]),Infinity)||1e-9))
+  const s=spans.indexOf(Math.min(...spans)),u=(s+1)%3,v=(s+2)%3
+  const rank=triangles.map((f,i)=>[f.min.getComponent(s),i]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,i])=>i)
+  const boxes=new Float64Array(triangles.length*6)
+  for(const [i,r] of rank.entries()){
+    const {min,max}=triangles[r]
+    boxes.set([min.getComponent(s),min.getComponent(u),min.getComponent(v),max.getComponent(s),max.getComponent(u),max.getComponent(v)],i*6)
+  }
+  for(const [i,first] of rank.entries()){
+    const [,u0,v0,s1,u1,v1]=[...boxes.subarray(i*6,i*6+6)]
+    for(let j=i+1,k=j*6;j<rank.length;j++,k+=6){
+      if(boxes[k]>s1+e)break
+      if(u1+e<boxes[k+1]||boxes[k+4]+e<u0||v1+e<boxes[k+2]||boxes[k+5]+e<v0)continue
+      const a=triangles[Math.min(first,rank[j])],b=triangles[Math.max(first,rank[j])]
       const dot=a.n.dot(b.n)
       if(Math.abs(dot)<limits.normalCos)continue
       const gapM=Math.max(...b.p.map(p=>Math.abs(a.n.dot(p.clone().sub(a.p[0])))),

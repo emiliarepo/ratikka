@@ -1,4 +1,5 @@
-import {BufferAttribute,CanvasTexture,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Mesh} from 'three'
+import {BufferAttribute,CanvasTexture,LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group,type Mesh} from 'three'
+import {paint,type Batch,type Point} from '../../render/mesh.js'
 
 /** A repeating floor of stones, each two by one, with this many in a row. The tone gives each stone a grey level from its place. */
 export function slabs(joint:string,tone:(i:number,j:number)=>number,bond=false,row=16){
@@ -35,4 +36,17 @@ export function layFloor({geometry}:Mesh,tx:number,tz:number,size:number){
     uv[i*2+1]=(x*tx+z*tz)/size
   }
   geometry.setAttribute('uv',new BufferAttribute(uv,2))
+}
+
+/** Concrete slabs of 60 by 30 cm on platforms without paving of their own, in line with the longest side. */
+export function plainFloor(floors:Batch,root:Group,islands:readonly {points:readonly Point[]}[]){
+  if(!floors.i.length)return
+  const map=slabs('#bdb9b1',(i,j)=>240+(i*5+j*3)%7*2,true),mat=paint({map}),laid=floors.add(root,mat,'Laiturilaatat')
+  let along:readonly [number,number]=[1,0],longest=0
+  for(const {points} of islands)for(let i=1;i<points.length;i++){
+    const x=points[i][0]-points[i-1][0],z=points[i][2]-points[i-1][2],l=Math.hypot(x,z)
+    if(l>longest){longest=l;along=[x/l,z/l]}
+  }
+  if(laid)layFloor(laid,along[0],along[1],9.6)
+  return ()=>{map.dispose();mat.dispose()}
 }
