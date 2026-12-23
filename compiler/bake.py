@@ -22,7 +22,7 @@ from .edges import compile_edges
 from .objects import Buildings,centimetres,encode
 from .space import Space
 from .spread import spread
-from .anchors import seat_anchors
+from .anchors import clear_walls, seat_anchors
 from .walls import building_walls
 from .pointwork import local_lines, protect_railheads
 from .terrain import SEA_LEVEL, smooth
@@ -169,6 +169,7 @@ def tile(space,blocks,rails,i,k,bounds,distance,crowns):
     karhupuisto.attach(raw,space.city)
     niemi.detail(space.city,raw)
     meilahti.detail(space.city, raw)
+    clear_walls(i,k,terrain,plants)
     seat_anchors(i,k,terrain,plants,raw["props"])
     raw.update(compile_edges(space,i,k,factor,surface))
     # Compact centimetres relative to the cell origin. A sparse distant stand

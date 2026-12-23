@@ -2,7 +2,7 @@
 import numpy as np
 import shapely as sh
 
-from compiler.anchors import seat_anchors
+from compiler.anchors import clear_walls, seat_anchors
 from compiler.geo import T, compact, pack, write
 from compiler.objects import building_data, encode, prism
 from qa.burial import PackedCity, classify, context_kind, scan
@@ -20,6 +20,16 @@ def test_ground_anchors_use_triangle_at_final_position_and_leave_decks_alone():
     seat_anchors(-1, 0, terrain, plants, props)
     assert [p[1] for p in plants] == [2., 4.]
     assert [p[2] for p in props] == [1., 9., 12., 8.]
+
+
+def test_plants_leave_the_face_of_a_wall_and_stay_on_a_steep_bank():
+    terrain = np.full((T+1, T+1), 2.)
+    terrain[:, 51:] = 5.  # a wall in the cells of column 50
+    terrain[:, :11] = 2.+1.4*np.arange(11)[::-1]  # a bank at 54 degrees
+    foot, face, top, bank, beyond = plants = [
+        [-T+x, 2., 20.5, .5, 'bush', n] for n, x in enumerate((49.9, 50.5, 51.1, 5.5, T+.5))]
+    clear_walls(-1, 0, terrain, plants)
+    assert plants == [foot, top, bank, beyond]
 
 
 def test_neighbour_owned_coordinates_are_not_extrapolated_across_a_seam():
