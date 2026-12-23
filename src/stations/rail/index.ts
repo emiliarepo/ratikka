@@ -987,7 +987,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     mat.dispose()
     lit.dispose()
   }
-  return {group:root,get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  return {group:root,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[]}){

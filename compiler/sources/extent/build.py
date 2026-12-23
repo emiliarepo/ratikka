@@ -267,7 +267,7 @@ def osm(area, extra=None):
                 continue
             tags = {k:v for k,v in obj.tags if k in extract.KEEP or k in LINE_FEATURES}
             output.write((json.dumps([uid,tags,points],ensure_ascii=False,separators=(',',':'))+'\n').encode())
-    write(folder/'manifest.json',dict(bbox=area.bounds, source=dict(url=LAND[source],sha256=PINS[source]),
+    write(folder/'manifest.json',dict(bbox=area.bounds, source=dict(url=LAND[source],sha256=digest(pbf)),
                                      strip=STRIP_HASH if extra else None,
                                      sha256=digest(folder/'features.jsonl')))
     return footprints,coasts,lakes

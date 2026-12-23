@@ -37,9 +37,13 @@ The front page and the news page load before the game and keep small sheets of t
 ## Title and pause
 
 - The title shows live 3D views, 28 seconds each, starting at the bridge, under the sky and clock a new trip would start with. Loading uses five drawn prints that change every 5.5 seconds. Reduced motion stops the changes.
+- The bar under the contact wire holds **Continue** when a trip is saved, then **Choose a trip** and **Settings**. The other pages are in the small row. Drive, Ride and Walk are chosen on the trip page.
 - The title stops responding behind Settings, Controls, Credits and What's new. Closing returns to the button that opened them.
-- Pause opens on Resume. **Change trip** opens the trip page at the current line, time and nearest stop. The map never opens by itself.
-- Back goes up one step and lands on the button that led there. Close leaves the menu. Every page uses `open`, `back` and `close` in `src/main.ts`.
+- Pause opens on Resume, with **Change trip** as the second large button. **Bird** and **Photo** share a row. Change trip opens the trip page at the current line, time and nearest stop. The map never opens by itself.
+- A tram or train chosen on the map shows its line, up to four next stops by the timetable and its taken seats. In the Metro, **Stops and times** opens from Pause and from the trip page, and Back returns to the one that opened it.
+- Every page has the head from `src/ui/head.ts`: Back, title and Close. Back goes up one step and lands on the button that led there. Close returns straight to the trip or the title. When both would do the same, only Close shows. The logic is in `open`, `back` and `close` in `src/main.ts`.
+- A change applies at once, so there is no Done or Save. A page has one main button, or none.
+- The arrow keys and the gamepad move to the nearest control in the direction pressed, through `src/ui/spatial.ts`. In a slider, list or time field left and right change the value.
 - Touch targets are at least 44 CSS pixels.
 
 The prints in `web/prints` are our own vector drawings on a 1600 × 900 canvas, with no linked images or fonts. The bottom 15% sits under the interface. A phone shows only about x 592–1008, so keep the tram and one landmark inside that strip.
@@ -61,7 +65,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 ## Choosing a trip
 
-Drive, Ride and Walk on the title and **Change trip** during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the map of every line on the other. The brief from the owner:
+**Choose a trip** on the title and **Change trip**, **M** or the minimap during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the only full map on the other. The brief from the owner:
 
 - Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
 - From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
@@ -69,22 +73,27 @@ Drive, Ride and Walk on the title and **Change trip** during a trip open the sam
 - Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
 - The ring round a chosen or focused tile must stay clear of the heading and the next tile.
 
-On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view. Arrow keys and the gamepad move to the nearest control in that direction, through `src/ui/trip/spatial.ts`.
+On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view.
 
-The live map still uses the line list in `src/ui/lines`. Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Only a confirmed choice starts a walk or boards a tram. Browsing leaves the trip running.
+During a trip the map opens around the player and shows every tram and train on its way, frozen with the trip. One can be tapped or found by its number, and **Ride** boards it where it is. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
 
-The finder in `src/ui/finder` searches trams, stops and named places. It accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
+Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Browsing leaves the trip as it was.
+
+The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
 - Check the duty, day and actual car again when the player boards. The same displayed number can appear twice.
-- A walking pin must pass the same ground and movement checks as walking there. Water, buildings and areas outside the city give no pin.
+- A walking pin must pass the same ground and movement checks as walking there. In water or inside a building **Walk** goes away, and areas outside the city give no pin.
 
 ## The map
 
 `src/ui/map` draws the atlas `kartta.rc`, with north up. It uses the city's local metres and never asks a tile server. `python -m compiler.cartography` builds the atlas from the OpenStreetMap extract, the horizon and the paths. Rebuild it when one of those changes. Without it the map falls back to `map.webp` and loses street names and platforms.
 
-- **Whole network** draws exactly the rows of the line list, through `drawnLines` in [`src/ui/map/network.ts`](../src/ui/map/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
+- The map draws exactly the lines on offer, through `drawnLines` in [`src/ui/map/network.ts`](../src/ui/map/network.ts). A line on offer without a path is an error, so a new line cannot be forgotten.
 - The shaded **Map only** area is outside the installed city. A bridge can still carry trams across a missing water tile.
 - Vehicle positions come from the timetable on the game clock, so pausing stops them.
+- **Stops move apart.** [`spread.ts`](../src/ui/map/spread.ts) keeps different stops 5 to 16 pixels apart, depending on the zoom. The platforms of one stop share a dot, and a thin line ties a moved dot to its place. A tap that falls between two stops zooms in there.
+- **Every line in view has its number.** The number sits on its line where there is room. Otherwise it stands beside the line on a short stem. `qa/phone_map.py` fails when a line has none at the zooms where stops show.
+- **Lines join from far out.** Parallel lines up to 11 m apart are drawn side by side close up, and up to 40 m apart from far away, so that they stay in order through a junction.
 - On phones the client streams the atlas and frees it when the map closes.
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
@@ -115,7 +124,7 @@ Measured on a busy M-series Mac on 22 December 2026 with `qa.minimap_memory`, th
 
 ## On phones
 
-A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left. The live map has **More map**, which folds the finder into a strip and keeps the selection.
+A tall phone raises the cab camera and tilts it to the screens. Power and brake sit together on the right, bell and reverse on the left.
 
 ## Icon
 
@@ -147,7 +156,8 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 | Title, pause and dialogs | `.venv/bin/python qa/menu.py` |
 | A driver shift from the trip page to its result | `.venv/bin/python -m qa.shift STAGE` |
 | Photo mode by keyboard, gamepad and touch | `.venv/bin/python -m qa.photo STAGE` |
-| Trip page, finder and map | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
+| Trip page, boarding from the map, and the map itself | `.venv/bin/python qa/linjat.py`, `qa/finder.py` and `qa/kartasto.py` |
+| Stops on a phone: a tap on each one in the centre and Pasila, and pictures | `.venv/bin/python -m qa.phone_map STAGE` |
 | Phone framing and controls | `.venv/bin/python qa/puhelin.py chromium controls 12-0` |
 | Logic without a browser | `node --test tests/{guidance,trip,linjat,finder,kartasto}.test.mjs` |
 | Dark mode and release notes | `.venv/bin/python qa/appearance.py` and `qa/release_history.py` |
@@ -157,6 +167,5 @@ Preview a Mac style with the tool inside Xcode's Icon Composer. Check `Default`,
 ## Known gaps
 
 - Phone layouts are checked by emulation. Physical reach, memory and WebKit crashes on opening the map need a real iPhone.
-- At phone scale nearby stops merge on the map, and lines bunch at junctions.
-- The atlas leaves out some courtyards, parks and lakes, and shows buildings and minor paths only in the centre.
+- The atlas leaves out some courtyards, and shows buildings and minor paths only in the centre.
 - A long Finnish name can wrap when space is tight.

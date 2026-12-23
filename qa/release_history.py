@@ -15,7 +15,7 @@ def check(page, url, folder):
     page.locator('#load').wait_for(state='hidden')
     menu = page.locator('#menu')
     button = page.locator('#changes')
-    back = page.locator('#page [data-do=back]')
+    back = page.locator('#page [data-do=close]')
     title = page.locator('#heading')
     version = re.search(r'^## \D*(\d+\.\d+\.\d+)', (ROOT / 'CHANGELOG.md').read_text(), re.M).group(1)
     folder.mkdir(exist_ok=True, parents=True)
@@ -27,14 +27,14 @@ def check(page, url, folder):
         assert menu.is_visible() and menu.evaluate('el => el.inert')
         assert page.locator('.releases').evaluate('el => el.scrollWidth <= el.clientWidth')
 
-    page.locator('[data-do=ride]').first.focus()
+    page.locator('#journeys [data-do=trip]').first.focus()
     button.focus()
     page.keyboard.press('Enter')
     verify()
     assert title.evaluate('el => el === document.activeElement')
     page.keyboard.press('Escape')
     assert button.evaluate('el => el === document.activeElement')
-    assert page.locator('#journeys .on').get_attribute('data-do') == 'ride'
+    assert page.locator('#journeys .on').get_attribute('data-do') == 'trip'
     page.evaluate("ratikka.start({mode:'ride',key:'12-0',time:43200,index:0})")
     page.locator('#load').wait_for(state='hidden')
     page.keyboard.press('KeyP')

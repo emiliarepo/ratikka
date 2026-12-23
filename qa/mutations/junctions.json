@@ -1,0 +1,50 @@
+[
+  {
+    "name": "a turn may sweep over the end of another lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "const over = this.across(u, a, lap), under = this.across(t, side, back);",
+    "to": "const over = 0, under = 0;",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  },
+  {
+    "name": "a junction is entered while somebody crosses",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.crossing(clash[n], this.past[t][n], (Math.sqrt(v * v + 4 * d) - v) / 2 - 1.5))",
+    "to": "if (false)",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  },
+  {
+    "name": "a side road never gets its turn",
+    "file": "life/traffic/flow/index.js",
+    "from": "return 12 + (this.id[j] & 7) +",
+    "to": "return Infinity +",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  },
+  {
+    "name": "a full roundabout lets more cars in",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (into && !this.gap(b, 2 * c.half[i] + 2.5))",
+    "to": "if (false)",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  },
+  {
+    "name": "a car stops across the junction",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (this.full(i, b))",
+    "to": "if (false)",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  },
+  {
+    "name": "only standing cars count as a queue",
+    "file": "life/traffic/flow/index.js",
+    "from": "if (c.v[j] < 3)\n                return c.s[j] - c.half[j] < need;\n",
+    "to": "if (c.v[j] < 3) return c.s[j] - c.half[j] < 2 * c.half[i] + 3.5;\n",
+    "check": "tests/junction-protocol.test.mjs",
+    "fails": "no junction jams"
+  }
+]

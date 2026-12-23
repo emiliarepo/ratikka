@@ -3,6 +3,7 @@ import {helsinkiTime,type SessionSave} from '../travel/session.js'
 import {clock} from '../core/route.js'
 import type {MetroSave} from '../travel/metro/journey.js'
 import type {IconName} from './art.js'
+import {step,type Way} from './spatial.js'
 import type {Weather} from '../render/weather.js'
 
 const prints:readonly (readonly [string,string,string])[]=[
@@ -73,8 +74,8 @@ export function tell(message:string,ms=2400){
   clear=setTimeout(()=>{n.hidden=true},ms)
 }
 export const skyNames:Readonly<Record<Weather,string>>={clear:'Clear',clouds:'Partly cloudy',overcast:'Overcast',mist:'Sea mist',rain:'Rain',snow:'Snowfall'}
-const choices:readonly (readonly [IconName,string])[]=[['drive','Drive'],['ride','Ride along'],['walk','Explore on foot']]
-// The wordmark's pantograph, which follows the selected journey along the wire.
+const ways:Partial<Record<string,Way>>={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'}
+// The wordmark's pantograph, which follows the selected button along the wire.
 const pantograph='<svg class="collector" viewBox="200 0 69 28" aria-hidden="true"><path d="M201 28 238 15 216 4H200V0h68v4h-42l22 10 1 4-28 10Z"/></svg>'
 interface TitlePlayer {
   hasMetro?:boolean
@@ -97,15 +98,15 @@ export class Title{
   buttons:HTMLButtonElement[]=[]
   selected=0
   constructor(private readonly app:TitlePlayer){
-    if(app.hasMetro)write('menu-title','Helsinki trams & metro')
-    requireNode('foot').innerHTML=button('settings','Settings','settings','text tool')+
-      button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
+    if(app.hasMetro)write('menu-title','Helsinki’s trams, Metro and trains')
+    requireNode('foot').innerHTML=button('help','Controls','key','text tool')+button('about','Credits','info','text tool')+
       button('mute','Mute audio','speaker')+(document.fullscreenEnabled?button('full','Full screen','full'):'')
   }
   show(){
     requireNode('menu').hidden=false
     const saved=this.app.saved
-    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=choices.map(([key,name])=>({key,name,glyph:key,detail:''}))
+    const actions:Array<{key:string;name:string;glyph:IconName;detail:string}>=[
+      {key:'trip',name:'Choose a trip',glyph:'map',detail:''},{key:'settings',name:'Settings',glyph:'settings',detail:''}]
     if(saved)actions.unshift({key:'continue',name:'Continue',glyph:'play',detail:this.app.describe(saved)})
     const dock=requireNode('journeys')
     dock.style.setProperty('--n',String(actions.length))
@@ -139,11 +140,11 @@ export class Title{
     m.setAttribute('aria-label',m.title=still?'Play scene':'Pause scene')
   }
   key(key:string){
-    const d=['ArrowUp','KeyW','ArrowLeft','KeyA'].includes(key)?-1:['ArrowDown','KeyS','ArrowRight','KeyD'].includes(key)?1:0
+    const way=ways[key],menu=requireNode('menu'),at=document.activeElement
     if(!this.buttons.length)return false
-    if(d){
-      const n=this.buttons.length
-      this.buttons[(this.selected+n+d)%n].focus()
+    if(way){
+      if(menu.contains(at))step(menu,way)
+      else this.buttons[this.selected].focus()
     }else if(key==='Enter'&&document.activeElement?.tagName!=='BUTTON'){
       this.buttons[this.selected].click()
     }else return false

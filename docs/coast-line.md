@@ -241,29 +241,40 @@ The pairs and stays come from the actual tracks of every train on 15 and 19 Dece
 
 A line that uses several tracks has one route for each pair of them. The most common pair keeps the key, such as `I-0`. The others are `I-0b`, `I-0c` and so on, with `of: 'I-0'`. They only store their own metres near Helsinki, and `wholeRoutes` in `src/core/route.ts` fills in the rest. Lists, maps and boards show the line once. `Timetable.next` counts all its trains, and `nextAt` only those at that platform.
 
-Trains keep their distance in three ways:
+Trains keep their distance in these ways:
 
 - `sharing.spans` lists where two lines run on the same rails, as for trams. The routes with a letter follow from the ones they come from.
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
-- A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7.
-- A late or early train, such as a player's, uses `sharing.meets` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
+- `sharing.opposed` lists the other places where two trains would run towards each other on one track. Long-distance trains change sides in some places between Pasila and Tikkurila. It also lists where two trains that go the same way cross each other's track, mostly outside Helsinki. The stored timetable keeps them apart in all these places, so only late and early trains look at it.
+- A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7. At the end of a line it waits outside the switches, because the train at the platform leaves over them.
+- A late or early train, such as a player's, uses `sharing.meets` and `sharing.opposed` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits 10 m before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch. The same holds for 60 m after the point where two lines part.
+- A late or early train only enters switches that it can leave again, or whose platform is free (`clearOfSwitches`). Before that it waits outside, where no other line needs the track. Otherwise a queue behind it could block the train that it waits for, and all of them stood still for the rest of the day. The player's train follows the same rule. [`verify-traffic-protocol`](../.agents/skills/verify-traffic-protocol/SKILL.md) has the check that tries every order of moves.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
 Still open:
 
-- Between Ilmala and Valimo two mapped tracks are only 3.26 m apart for about 45 m. A train is 3.2 m wide.
+- Between Ilmala and Valimo two mapped tracks are only 3.26 m apart for about 45 m, and north of Pasila the tracks of E and I less than 3.2 m for 20 m. A train is 3.2 m wide.
 
 ### Real delays
 
-I and P run as the real trains do now, because every one of them passes the airport and one request covers them all. `LiveService` in `src/travel/live-service.ts` matches a real trip to a run by line and departure time, whichever track the run has.
+Every train runs as the real one does now, also those that nobody can board. `LiveService` in `src/travel/live-service.ts` asks for whole trips at Pasila, which every train passes, or at the airport on the tracks that only I and P use. It finds the real trip of a run by line and departure time, whichever track the run has, and that of a long-distance train by its number.
 
-- A delay passes on to the next run of the same train, and to the K after a P. The train takes 120 seconds to turn, and makes up time at the stops.
+- A delay passes on to the next run of the same train, on other lines and past Kauklahti too. The train takes 120 seconds to turn, and makes up time at the stops.
+- A train less than a minute late keeps its stored times, which hold trains apart in the switches. A run at other times has `live`, and then `crossingDistance` checks them.
+- A stop that the answer lacks, such as the edge of the map, is as late as the nearest stop that it has.
 - When a run is cancelled, the next one starts at its platform 3 minutes before it leaves.
 - A trip that is cancelled for part of its way runs the rest. The train goes on past its last station until nobody sees it, and joins the line before its first one.
-- A real train that the timetable lacks gets the route with its tracks at Helsinki.
-- The stored timetable keeps trains apart in the switches. A run at other times has `live`, and then `crossingDistance` checks them.
-- K itself has no news of its own, because it doesn't pass the airport.
+- A real train that the timetable lacks gets the route with the most of its stops, so a night train that loads cars at Pasila waits beside the main line and not on it. Then come a platform at Helsinki where no other train stands, and the real tracks. It gets a second run past Kauklahti when it goes on there.
+- Long-distance trains get the vehicles and length of the day, asked four times an hour, as long as they fit their track at Helsinki. The next run of a train has the same vehicles. They change only out of sight.
+- News moves a train at once only when the game begins to follow the real ones, and never within 1500 m of the player. Later it leaves its next stop late, wherever it is.
+
+`node qa/live-trains.mjs CITY [MINUTES]` runs a city beside the real trains and prints how far apart they are. With the recorded trains of 22 December 2026 in a city for the week before, 1,000 arrivals at Pasila between 5 and 24 o'clock were 19 seconds from the real ones in the middle, nine in ten within 41 seconds, and the worst 287 seconds. No two trains touched. The longest wait between two stops was 376 seconds, for a platform at Helsinki that another train still had.
+
+Still wrong:
+
+- Two trains that come in side by side and cross each other's way at Helsinki don't know of each other. That did not happen on the recorded day, only once or twice on days with made-up delays of up to 27 minutes for a third of the trains.
+- A train stays on its stored track at Helsinki when the real one gets another. The boards show the real track.
 
 ### Trains past Kauklahti
 
