@@ -1,5 +1,5 @@
 # Tests that City checks skips even with the pinned city: file and count. The list may only shrink.
-# They need private archives or local sources. qa/city_skips.mts fails the run when a count changes.
+# They need private archives, local sources or, for street-scan, a graphics library for Node. qa/city_skips.mts fails the run when a count changes.
 tests/ajot.test.mjs 1
 tests/coast-stations.test.mjs 3
 tests/fleet-acceptance.test.mjs 2
@@ -86,6 +86,7 @@ tests/pohjolanaukio-exit.test.mjs 1
 tests/receiving.test.mjs 1
 tests/redi.test.mjs 2
 tests/ritarihuone-exit.test.mjs 1
+tests/street-scan.test.mjs 1
 tests/tapiola-drive.test.mjs 6
 tests/tapiola-interlocking.test.mjs 3
 tests/terminal-road-loop.test.mjs 1
