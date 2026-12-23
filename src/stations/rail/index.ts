@@ -413,8 +413,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   if(data.myyrmaki)barriers.push(myyrmaki(data.myyrmaki,station,root))
   yield
   const eastern=mainLine(data.islands.flatMap(i=>i.canopy?[i.canopy]:[]),station,root,!!data.dixi)
-  for(const island of data.islands)if(atHiekkaharju(island)){
-    trackBands(island,station,hiekkaBands)
+  for(const [i,{seams=[]}] of joinIslands(data.islands).entries()){
+    const island=data.islands[i]
+    if(!atHiekkaharju(island))continue
+    trackBands({...island,plain:[...island.plain??[],...seams]},station,hiekkaBands)
     brickLines(island.points,station,(x,z,y)=>eastern.surface(x,z,y)?.blocked?undefined:islands.map(sample=>sample(x,z,y)).find(Boolean)?.y)
   }
   const platformIds=new Set(data.islands.flatMap(i=>i.ids))

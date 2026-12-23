@@ -56,8 +56,9 @@ export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:G
       for(const r of [-.22,.22])m.axis(p,r,ground+.2,centre+d,.05,.42,.05,red)
     }
   }
-  for(const i of [1,bays-1])for(const side of [-1,1]){
-    const s=2.5+step*i+.4
+  // Departure boards hang under the inner half of the roof.
+  for(const side of [-1,1]){
+    const s=2.5+step+.4
     platformBoard(root,m,p,side*1.94,2.77,s,side*p.tz>0?'3':'4',name,'Sandkulla')
     for(const d of [-.9,.9])m.axis(p,side*1.94+d,3.32,s,.04,.5,.04,steel)
   }
@@ -67,6 +68,8 @@ export function hiekkaharju({axis:[a,b],width,name}:Canopy,m:StationBatch,root:G
   }
 }
 
+/** The lines on both halves of the platform count from here. */
+const middle=[5742,-14905] as const
 /** Pale lines across the bricks, from one row of edge slabs to the other. */
 export function brickLines(points:readonly (readonly [number,number,number])[],m:StationBatch,level:(x:number,z:number,y:number)=>number|undefined){
   // The long axis of the platform.
@@ -75,9 +78,9 @@ export function brickLines(points:readonly (readonly [number,number,number])[],m
     const dx=points[i][0]-points[i-1][0],dz=points[i][2]-points[i-1][2],l=Math.hypot(dx,dz)
     if(l>best){best=l;ax=dx/l;az=dz/l}
   }
-  const [ox,oy,oz]=points[0],rim=points.map(([x,y,z])=>({s:(x-ox)*ax+(z-oz)*az,r:(z-oz)*ax-(x-ox)*az,y}))
+  const [,oy]=points[0],[ox,oz]=middle,rim=points.map(([x,y,z])=>({s:(x-ox)*ax+(z-oz)*az,r:(z-oz)*ax-(x-ox)*az,y}))
   const from=Math.min(...rim.map(q=>q.s)),to=Math.max(...rim.map(q=>q.s))
-  for(let s=from+6;s<to-3;s+=6.4){
+  for(let s=Math.ceil((from+3)/6.4)*6.4;s<to-3;s+=6.4){
     const hits:number[]=[]
     for(let i=1;i<rim.length;i++){
       const a=rim[i-1],b=rim[i]

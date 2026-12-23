@@ -45,10 +45,10 @@ export function malmiHall(p:LinePose,m:Batch,root:Group,blocks:(r:number,s:numbe
     m.axis(p,(r[0]+r[1])/2,(h[0]+h[1])/2,(s[0]+s[1])/2,r[1]-r[0],h[1]-h[0],s[1]-s[0],c)
   box([r0+.9,r1-.9],[30.75,30.98],[s0+.9,s1-.9],floor)
   // Ceiling, walls and shop fronts around the ways to the trains.
-  box([r0+.3,r1-.3],[29.55,29.8],[s0+.3,s1-.3],inside)
+  box([r0+.5,r1-.5],[29.55,29.8],[s0+.5,s1-.5],inside)
   for(const r of [-2.6,3.6])box([r-.07,r+.07],[29.48,29.55],[s0+1,s1-1],0xffffff)
   for(const s of [66,72,78,84,90,96,102])m.axis(p,.6,29.5,s,5,.06,.14,glowing)
-  for(const [a,b] of [[s0+.35,bridge.from],[bridge.to,s1-.35]] as const){
+  for(const [a,b] of [[s0+.9,bridge.from],[bridge.to,s1-.9]] as const){
     box([r0+.3,hall.shop],[25,25.95],[a,b],concrete)
     box([hall.shop-.2,hall.shop],[25.95,29.55],[a,b],inside)
     box([r1-.5,r1-.3],[25.2,29.55],[a,b],inside)
@@ -58,8 +58,14 @@ export function malmiHall(p:LinePose,m:Batch,root:Group,blocks:(r:number,s:numbe
     }
   }
   for(const s of [bridge.from,bridge.to])box([r0,hall.shop],[25.6,29.55],[s-.1,s+.1],inside)
-  box([hall.shop,r1-.4],[25.3,29.55],[s0+.15,s0+.35],inside)
-  box([hall.shop,r1-.4],[25,29.55],[s1-.35,s1-.15],inside)
+  box([hall.shop,r1-.7],[25.3,29.55],[s0+.15,s0+.35],inside)
+  for(const r of [[hall.shop,-3.45],[-1.15,1.15],[3.45,r1-.4]] as const)box(r,[25.6,29.55],[100.2,100.4],inside)
+  // Glass around the stairwell. The stairs arrive at its north end.
+  for(const r of [-.9,3.2]){
+    m.axis(p,r,27.06,(s0+91.5)/2,.07,.07,91.5-s0-1,steel)
+    for(let s=s0+.7;s<91.5;s+=1.9)m.axis(p,r,26.5,s,.05,1.06,.05,steel)
+    m.axis(p,r,26.02,(s0+91.5)/2,.08,.1,91.5-s0-1,steel)
+  }
   // Plant room with a sloping end, and the round tower at the east bridge.
   const top=35.2
   box([-13,-3],[30.9,top],[84,96],white)

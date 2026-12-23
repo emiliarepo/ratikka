@@ -215,9 +215,10 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'w462333761',1.5,53,[0,18.25,60],[0,26,92.2])
     route(p,'Ylä-Malmi',7,0,[-54,26,80.2],[-1,26,80.2])
     route(p,'Ala-Malmi',7,0,[3.2,26,80.2],[51,26,80.2])
-    route(p,'Malmin Nova',3.3,0,[4.9,26,80.2],[4.9,26,92.2],[2.3,26,92.2])
-    route(p,'Asemahalli',3.45,0,[-2.8,26,80.2],[-2.8,26,99.9])
-    route(p,'Hissiaula',4,0,[-3.4,26,92.2],[2.3,26,92.2])
+    // The floor goes round the stairwell to the lifts.
+    route(p,'Malmin Nova',3.3,0,[4.88,26,62.8],[4.88,26,100.1])
+    route(p,'Asemahalli',4.3,0,[-3.08,26,62.8],[-3.08,26,100.1])
+    route(p,'Hissiaula',7.9,0,[1.14,26,92.2],[1.14,26,100.1])
     for(const [r,id] of [[-2.3,4577379410],[2.3,4577379409]]){
       car(p,'n'+id,r,101.5,-1,26,18.25,['Malmin Nova','Raiteet 3–4'])
       route(p,'Hissi '+id,2.4,0,[r,26,92.2],[r,26,100.5])
