@@ -5,7 +5,7 @@ import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,tex
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
 import {Idle,type Shapes} from './idle.js'
-import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
@@ -48,9 +48,9 @@ class SignMaterial extends MeshBasicNodeMaterial {
 }
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
-interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
+interface Internals {_precompilationState:object|null;_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
-  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
+  _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
@@ -116,12 +116,10 @@ export class Display extends WebGPURenderer {
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
-  private kept:[RenderTarget|null,number,number]|undefined
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
-    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
-      powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,powerPreference:POWER})
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
@@ -243,24 +241,13 @@ export class Display extends WebGPURenderer {
   }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
-  get preparing(){return !!this.kept}
-  _beginPreCompile(state:{item:unknown}){
-    // Three starts on the first shape while its caller still has a target of its own set.
-    this.kept=state.item?[null,0,0]:this.target();
-    (super['_beginPreCompile' as never] as (state:{item:unknown})=>void).call(this,state)
-  }
-  /** Three would leave its own target in place, and the next frame would be drawn into that. */
-  _finishPreCompile(){
-    (super['_finishPreCompile' as never] as ()=>void).call(this)
-    if(this.kept)this.setRenderTarget(...this.kept)
-    this.kept=undefined
-  }
+  get preparing(){return !!(this as unknown as Internals)._precompilationState}
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
@@ -289,7 +276,6 @@ export class Display extends WebGPURenderer {
       if(!links&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
       createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
     }
-    if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh
@@ -304,15 +290,6 @@ export class Display extends WebGPURenderer {
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
     this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
-    // The caller has put its target back by the time this first waits.
-    _nodes.getForRenderAsync=async drawn=>{
-      const own=this.target()
-      await undefined
-      this.setRenderTarget(...own)
-      // Three would let frames run between the steps of a build. All materials share the
-      // node of `map`, so a frame could swap the texture halfway, for one without a filter.
-      return getForRenderAsync.call(_nodes,drawn,()=>undefined)
-    }
     // The canvas is opaque. Three would divide the colours by the alpha, which
     // leaves use as a mark and which glass in front of them then changes.
     _nodes.getOutputNode=picture=>renderOutput(vec4(texture(picture,screenUV).rgb,1),this.toneMapping,this.currentColorSpace)

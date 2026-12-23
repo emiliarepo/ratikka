@@ -2,7 +2,7 @@ import {DynamicDrawUsage,REVISION,type BufferAttribute,type BufferGeometry,type 
 import {editionOf} from './nodes.js'
 
 /** The version of Three whose steps `drawMoved` leaves out. Read them again before changing this. */
-export const KNOWN='187'
+export const KNOWN='188'
 
 interface Node {getUpdateType():string;getUpdateBeforeType():string;getUpdateAfterType():string}
 interface Uniforms {isUniformBuffer?:boolean;isNodeUniformsGroup?:boolean;isSampledTexture?:boolean;isSampler?:boolean
@@ -82,7 +82,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
     begun.clear()
     // The rest that a pipeline needs to know about a target is in Three's context.
     const target=three.getRenderTarget()??three.getOutputRenderTarget(),depth=target?.depthTexture
-    surface=[target?.texture.colorSpace,depth?.format,depth?.type].join()
+    surface=[target?.texture?.colorSpace,depth?.format,depth?.type].join()
   }
   function drop(drawn:Drawn){
     let before:Known|undefined
@@ -111,7 +111,8 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
     const {geometry,instanceMatrix,instanceColor}=object
     const state=drawn.getNodeBuilderState(),bindings=drawn.getBindings().flatMap(group=>group.bindings)
     const separate=bindings.filter(b=>!b.groupNode?.shared)
-    if(geometry.indirect||Object.values(geometry.attributes).some(a=>'isInterleavedBufferAttribute' in a)
+    // The bones lie in a picture that Three fills anew as it looks at the shape.
+    if('isSkinnedMesh' in object||geometry.indirect||Object.values(geometry.attributes).some(a=>'isInterleavedBufferAttribute' in a)
       ||state.nodeAttributes.some(({node})=>{
         if(!node?.attribute)return false
         const list=node.getObjectAttribute(object),whole=list&&'data' in list?list.data:list

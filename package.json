@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "scripts": {
     "ignores:sync": "python3 qa/check_ignores.py --sync",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@types/node": "20.19.43",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "esbuild": "0.28.2",
     "resedit": "3.1.1",
     "typescript": "7.0.2"

@@ -1,6 +1,7 @@
+import './fixtures/halves.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Frustum,InterleavedBufferAttribute,Matrix4,Mesh,Object3D,PerspectiveCamera,Raycaster,Vector3} from 'three'
+import {DataUtils,DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float32BufferAttribute,Frustum,InterleavedBufferAttribute,Matrix4,Mesh,Object3D,PerspectiveCamera,Raycaster,Vector3} from 'three'
 import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
 import {canSharpen,createCadence} from '../web/render/cadence.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
@@ -187,10 +188,11 @@ test('station lighting saves a third of its storage without clipping highlights 
   const packed=geometry.attributes.color
   assert.equal(packed.array.byteLength,rgb.byteLength*2/3)
   assert.equal(packed.itemSize,4,'WebGPU has no format for three halves')
-  assert.equal(packed.getW(0),1)
-  assert.ok(Math.abs(packed.getX(0)-.03)<.0001)
-  assert.ok(Math.abs(packed.getY(0)-.82)<.001)
-  assert.ok(Math.abs(packed.getZ(0)-1.24)<.001)
+  const [r,g,b,a]=Array.from(new Uint16Array(packed.array.buffer,0,4),DataUtils.fromHalfFloat)
+  assert.equal(a,1)
+  assert.ok(Math.abs(r-.03)<.0001)
+  assert.ok(Math.abs(g-.82)<.001)
+  assert.ok(Math.abs(b-1.24)<.001)
   packStationLighting(mesh)
   assert.equal(geometry.attributes.color,packed)
   assert.equal(geometry.attributes.position,position)
@@ -211,7 +213,9 @@ test('cold Metro panels restore their exact arrays on first use and keep subsequ
   assert.ok(Object.getOwnPropertyDescriptor(position,'array')?.get)
   assert.deepEqual(position.array,xyz)
   assert.deepEqual(geometry.index?.array,new Uint16Array(indices))
-  assert.equal(geometry.attributes.color.getX(14),1.25)
+  const {array}=geometry.attributes.color
+  assert.equal(array.constructor.name,'Float16Array')
+  assert.equal(DataUtils.fromHalfFloat(new Uint16Array(array.buffer)[14*4]),1.25)
   position.setX(0,37)
   assert.equal(position.getX(0),37)
   assert.equal(position.array,position.array)

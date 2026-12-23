@@ -88,7 +88,7 @@ test('a near crown and its far stand-in share every pixel while one fades into t
   for(const floraFade of [0,.2,.5,.9,1]){
     let shown=0
     for(let x=0;x<16;x++)for(let y=0;y<16;y++){
-      const given={floraFade,ScreenNode:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
+      const given={floraFade,screenCoordinate:[x+.5,y+.5]},[a]=valueOf(near,given),[b]=valueOf(far,given)
       assert.equal(a+b,1)
       shown+=b
     }
