@@ -1,6 +1,5 @@
 # Tests that City checks skips even with the pinned city: file and count. The list may only shrink.
-# They need private archives, local sources or the graphics library of the street scan. qa/city_skips.mts fails the run when a count changes.
+# They need private archives or local sources. qa/city_skips.mts fails the run when a count changes.
 tests/ajot.test.mjs 1
 tests/olympia.test.mjs 2
-tests/street-scan.test.mjs 1
 tests/vanhahalli.test.mjs 4
