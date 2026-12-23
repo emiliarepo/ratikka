@@ -146,15 +146,17 @@ const vehicles:Record<string,()=>Object3D[]>={
 }
 export const vehicleNames=Object.keys(vehicles)
 
-export function flushOn(name:string){
+/** The vehicles are drawn without a page, so their pictures go to a canvas that only listens. */
+export function offPage<A>(draw:()=>A,fillText:(text:string,x:number,y:number,width?:number)=>void=()=>{}){
   const gradient=()=>({addColorStop(){}})
-  const context=new Proxy({measureText:()=>({width:100}),createLinearGradient:gradient,createRadialGradient:gradient},{
+  const context=new Proxy({measureText:()=>({width:100}),fillText,createLinearGradient:gradient,createRadialGradient:gradient},{
     get:(target,k)=>Reflect.get(target,k)??(()=>{}),
   })
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  try{return vehicles[name]().flatMap(root=>flush(root))}
+  try{return draw()}
   finally{Reflect.deleteProperty(globalThis,'document')}
 }
+export const flushOn=(name:string)=>offPage(()=>vehicles[name]().flatMap(root=>flush(root)))
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const names=process.argv.slice(2)

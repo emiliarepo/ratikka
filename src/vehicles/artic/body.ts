@@ -133,8 +133,10 @@ export function body(
       for (let j = 0; j < 5; j++)
         box(j === 0 ? dark : steel, s * 1.209, 2.925 + j * 0.076, mid, 0.014, 0.026, d - 0.035);
     if (end) {
-      box(dark, s * 1.173, 2.096, tip + 3.49, 0.056, 0.321, 1.19);
-      side(0xffffff, 1.214, 1.948, tip + 3.49, 0.297, 1.16, sign);
+      // Behind the place where the open front door stands.
+      const board = tip + 4.35;
+      box(dark, s * 1.173, 2.096, board, 0.056, 0.321, 1.19);
+      side(0xffffff, 1.214, 1.948, board, 0.297, 1.16, sign);
     }
     function wall(start: number, stop: number) {
       const l = stop - start,
