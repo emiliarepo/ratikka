@@ -1,22 +1,9 @@
 import {AHEAD,clockAt,type LiveTrain,type LiveTrains} from '../../travel/live-trains.js'
 import type {Timetable} from '../../travel/service.js'
+import {stationCodes,towns as ends} from '../../travel/live-stations.js'
 import type {Call} from './berths.js'
 import type {Departures} from './departures.js'
 
-/** Fintraffic's codes of the stations in the game. */
-export const stationCodes:Partial<Record<string,string>>={
-  Helsinki:'HKI',Pasila:'PSL',Käpylä:'KÄP',Oulunkylä:'OLK',Pukinmäki:'PMK',Malmi:'ML',Tapanila:'TNA',Puistola:'PLA',
-  Tikkurila:'TKL',Hiekkaharju:'HKH',Leinelä:'LNÄ',Lentoasema:'LEN',Aviapolis:'AVP',Kivistö:'KTÖ',Vehkala:'VEH',
-  Vantaankoski:'VKS',Martinlaakso:'MRL',Louhela:'LOH',Myyrmäki:'MYR',Malminkartano:'MLO',Kannelmäki:'KAN',
-  'Pohjois-Haaga':'POH',Huopalahti:'HPL',Ilmala:'ILA'
-}
-
-/** Where real trains end beyond the stations of the game. */
-const ends:Partial<Record<string,Call['to']>>={
-  KE:['Kerava','Kervo'],RI:['Riihimäki','Riihimäki'],HL:['Hämeenlinna','Tavastehus'],TPE:['Tampere','Tammerfors'],
-  LH:['Lahti','Lahtis'],KV:['Kouvola','Kouvola'],LPV:['Leppävaara','Alberga'],EPO:['Espoo','Esbo'],KLH:['Kauklahti','Köklax'],
-  KKN:['Kirkkonummi','Kyrkslätt'],STI:['Siuntio','Sjundeå']
-}
 /** Where each line and each long-distance train of the stored timetable goes when it leaves Helsinki. */
 export function onwardTowns({routes,byId}:Pick<Timetable,'routes'|'byId'>){
   const towns=new Map<string,Call['to']>()

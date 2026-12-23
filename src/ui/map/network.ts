@@ -1,7 +1,7 @@
 import {mapColours} from './palette.js'
 import type {Location,MapStop,Network,Projection,XY} from './data.js'
 import {colour} from './palette.js'
-import type {Direction} from '../lines/model.js'
+import type {Direction} from '../trip/lines.js'
 
 const offsets={a:0,b:0,dx:0,dz:0,shared:false}
 type Node=typeof offsets & {line:string;x:number;z:number;tx:number;tz:number}
@@ -38,9 +38,10 @@ const family=(line:string)=>parseInt(line,10)
 
 // Resample the display lines on a common metre grid. A second pass matches
 // parallel neighbours, even if the HSL paths have opposite travel directions.
-function bundle(main:readonly Path[],hero:string){
+// `reach` is how many metres apart they may run and still lie side by side.
+function bundle(main:readonly Path[],hero:string,reach:number){
   const active=family(hero)
-  const grid=new Map<number,Node[]>(),cell=(x:number,z:number)=>Math.floor(x/24)*10000+Math.floor(z/24)
+  const grid=new Map<number,Node[]>(),size=Math.max(24,reach),cell=(x:number,z:number)=>Math.floor(x/size)*10000+Math.floor(z/size)
   const paths=main.map(({line,shape})=>{
     const nodes:Node[]=[]
     for(let i=1;i<shape.length;i++){
@@ -67,7 +68,7 @@ function bundle(main:readonly Path[],hero:string){
           const other=family(m.line)
           if(other===own||Math.abs(n.tx*m.tx+n.tz*m.tz)<.93)continue
           const d=(n.x-m.x)**2+(n.z-m.z)**2
-          if(d<120&&d<(near.get(other)?.d??Infinity))near.set(other,{n:m,d})
+          if(d<reach*reach&&d<(near.get(other)?.d??Infinity))near.set(other,{n:m,d})
         }
       }
       const lines=[...near.keys()].sort((a,b)=>a-b)
@@ -139,10 +140,10 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
   const routes=Object.values(network.routes)
   const get=(line:string)=>routes.filter(r=>r.line===line)
   let numbered='',badges:XY[][]=[]
-  const prepare=(rows:readonly DrawnLine[],active:string)=>{
+  const prepare=(rows:readonly DrawnLine[],active:string,reach:number)=>{
     const rails=rows.filter(r=>r.rail),id=String(rails.map(r=>r.key))
     if(id!==numbered){numbered=id;badges=railBadges(rails)}
-    const trams=bundle(rows.filter(r=>!r.rail),active).map(({nodes,line})=>{
+    const trams=bundle(rows.filter(r=>!r.rail),active,reach).map(({nodes,line})=>{
       const stops=rows.find(r=>r.line===line)!.stops
       return {line,nodes,index:badgeIndex(nodes.length,i=>[nodes[i].a,nodes[i].b],stops,covered)}
     })
@@ -150,19 +151,21 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
   }
   let bundles:ReturnType<typeof prepare>={trams:[],rails:[]},anchor:string|undefined
   /** Every line as the overview shows it, with the width of its stroke. */
-  function drawing({k,screen,w}:Pick<Projection,'k'|'screen'|'w'>,active:string,rows:readonly DrawnLine[]){
-    const id=active+' '+rows.map(r=>r.key)
+  function drawing({k,screen,w}:Pick<Projection,'k'|'screen'|'w'>,active:string,rows:readonly DrawnLine[],reach=11){
+    const id=active+' '+reach+' '+rows.map(r=>r.key)
     if(anchor!==id){
       anchor=id
-      bundles=prepare(rows,active)
+      bundles=prepare(rows,active,reach)
     }
     const width=Math.min(4.5,Math.max(1.6,k*9)),hero=Math.min(7,Math.max(4,w*.005))
     // Lanes side by side would cover whole districts when the region fills the screen.
     const spread=Math.min(1,Math.max(.3,k/.12))
+    // From the middle zooms on, no line may cover the next one.
+    const least=(width+.3)*Math.min(1,Math.max(0,(k-.02)/.025))
     const trams=bundles.trams.map(({line,nodes,index})=>{
       const points=nodes.map((n):XY=>{
         const [u,v]=screen(n.a,n.b)
-        const gap=(width+1.2+(n.shared?(hero-width)/2+1:0))*spread
+        const gap=Math.max(least,(width+1.2)*spread)+(n.shared?(hero-width)/2+1:0)*Math.max(spread,least&&.7)
         return [u+n.dx*gap,v+n.dz*gap]
       })
       const step=Math.max(1,Math.floor(points.length/24))
@@ -172,8 +175,13 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
       ({line,points:shape.map(p=>screen(...p)),badges:spots.map(p=>screen(...p))}))
     return {trams,rails,width}
   }
-  function overview(c:CanvasRenderingContext2D,view:Projection,active:string,rows:readonly DrawnLine[],colours=mapColours()){
-    const {trams,rails,width}=drawing(view,active,rows)
+  // Lines on both sides of a wide street are one bundle from afar and two close up. Joining
+  // them takes a moment, so a hand that moves the map keeps the bundles it has.
+  let joined=11
+  const joining=(k:number)=>k>.6?11:k>.3?18:k>.12?28:40
+  function overview(c:CanvasRenderingContext2D,view:Projection,active:string,rows:readonly DrawnLine[],moving=false,colours=mapColours()){
+    if(!moving)joined=joining(view.k)
+    const {trams,rails,width}=drawing(view,active,rows,joined)
     for(const [group,size] of [[trams,width],[rails,Math.max(2.6,width)]] as const){
       for(const {points} of group){linePath(c,points);stroke(c,colours.paper,size+2.2)}
       for(const {line,points} of group){linePath(c,points);stroke(c,colours.route(line),size)}
