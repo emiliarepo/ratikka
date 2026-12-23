@@ -86,7 +86,8 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
     const lump=(size:number)=>cut.sample(p.div(size)).level(float(0)).b
     const small=crisp?mix(lump(900),lump(290),.35):lump(900)
     const bite=mix(float(1).sub(small),small.oneMinus().mul(.6).add(.2),lift(f.mul(4))).mul(fine).mul(mix(.6,.24,flat))
-    return lift(remap(body,bite,1))
+    // Behind the lumps of a closed sky lies an even sheet, so that no blue shows between them.
+    return max(lift(remap(body,bite,1)),smoothstep(.1,.3,f).mul(float(1).sub(smoothstep(.45,.65,f))).mul(flat).mul(.2))
   }
   const draw=Fn(()=>{
     const cell=vec2(float(globalId.x),float(globalId.y).add(row)).toVar(),d=unfold(cell.add(.5).div(ACROSS)).toVar()
