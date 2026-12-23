@@ -221,7 +221,7 @@ SEASONS = [
 END = [
     # The cathedral stays below the address.
     shot('home', 8, '2-0', 1000, 8, 16.1, 46, sky=dict(season='winter', weather='clear'),
-         cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 275, 152, 0], [8, 300, 102, 0]])),
+         cam=dict(**WORLD, eye=[[0, 345, 104, 510], [8, 325, 76, 360]], look=[[0, 104, 157, 0], [8, 177, 104, 0]])),
 ]
 
 

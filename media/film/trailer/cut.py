@@ -10,6 +10,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import playwright.sync_api
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT/'qa'), str(HERE)]
@@ -170,6 +172,12 @@ def titles(web, width, rows, path):
 
         def picture(frame):
             page.evaluate('f=>draw(f)', frame)
+            # The browser now and then hangs on one of thousands of pictures. The next try gets it.
+            for _ in range(3):
+                try:
+                    return page.screenshot(type='png', omit_background=True, timeout=5000)
+                except playwright.sync_api.TimeoutError:
+                    pass
             return page.screenshot(type='png', omit_background=True)
         blank = picture(-1)
         for frame in range(TOTAL):
