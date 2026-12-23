@@ -1,5 +1,6 @@
 import {Group,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck,planTriangles} from '../../parts/hall/deck.js'
 import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide} from '../../parts/platforms/floor-guide.js'
@@ -85,7 +86,7 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
           const [d,v]=plan[i]
           return p(d,v,height(v)-door.y+h)
         }
-        for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(q=>new Vector2(...q)),[])){
+        for(const [a,b,c] of planTriangles(plan)){
           solid.quad(edge(a),edge(b),edge(c),edge(c),0xbeb9ae)
           solid.quad(edge(a,-.42),edge(b,-.42),edge(c,-.42),edge(c,-.42),0x726e69)
         }
@@ -191,11 +192,7 @@ export function* endView(west:boolean,layout:EndPlan,quality:'light'|'high'){
     const {plan,y,open}=f
     const height=(w:number)=>f.height?.(w)??y
     const at=(i:number,h=0):Point=>[plan[i][0],height(plan[i][1])+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      mall.floor.quad(at(a),at(b),at(c),at(c),y===platform?0xe2e0da:0xc6c4bf)
-      mall.ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
-    }
+    layDeck(plan,at,roof,mall.floor,y===platform?0xe2e0da:0xc6c4bf,mall.ceiling,white)
     if(y===hall){
       const [[u,w],[v,z]]=passage,end=junction+7
       const bays=Math.ceil((end-(u+v)/2)/3)

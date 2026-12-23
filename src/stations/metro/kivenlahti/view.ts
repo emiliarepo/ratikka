@@ -1,5 +1,6 @@
-import {Group,ShapeUtils,Vector2} from 'three'
+import {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck,planTriangles} from '../../parts/hall/deck.js'
 import {flightModel} from '../../parts/hall/flights.js'
 import {batchArtwork,signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
@@ -102,11 +103,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
   for(const {plan,y,open} of floors){
     yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      tiles.quad(at(a),at(b),at(c),at(c),0xd0cec9)
-      ceiling.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),white)
-    }
+    layDeck(plan,at,roof,tiles,0xd0cec9,ceiling,white)
     for(let i=0;i<plan.length;i++){
       yield
       if(open.includes(i))continue
@@ -212,7 +209,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
     const rim=[...exterior.outline,exterior.tip]
     const at=(i:number,y:number):Point=>[rim[i][0],y,rim[i][1]]
     const top=15.05
-    for(const [a,b,c] of ShapeUtils.triangulateShape(exterior.outline.map(p=>new Vector2(...p)),[]))
+    for(const [a,b,c] of planTriangles(exterior.outline))
       ballast.quad(at(a,top),at(b,top),at(c,top),at(c,top),0xbcbebc)
     ballast.quad(at(0,top),at(1,top),at(8,top),at(8,top),0xbcbebc)
     // A pressed metal kerb closes the roof edge, including the canopy tip.
@@ -234,7 +231,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
     }
     // ALA's long section sets the tall screened plant back from the low entrance.
     const screen=[2,3,4,5,6,7]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(screen.map(i=>new Vector2(...rim[i])),[]))
+    for(const [a,b,c] of planTriangles(screen.map(i=>rim[i])))
       solid.quad(at(screen[a],21.93),at(screen[b],21.93),at(screen[c],21.93),at(screen[c],21.93),steel)
     for(const [i,a] of screen.entries()){
       const b=screen[(i+1)%screen.length]

@@ -1,5 +1,6 @@
-import {Group,ShapeUtils,Vector2} from 'three'
+import type {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -26,11 +27,7 @@ export function* soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
     lay(axis)
     const ceiling=y===B||y===B+.9?lowerRoof:roof
     const at=(i:number,h=0)=>axis.world(plan[i][0],y+h,plan[i][1])
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      paving.quad(at(a),at(b),at(c),at(c),0xd3d1cd)
-      soffit.quad(at(a,ceiling),at(b,ceiling),at(c,ceiling),at(c,ceiling),soffitTone)
-    }
+    layDeck(plan,at,ceiling,paving,0xd3d1cd,soffit,soffitTone)
     for(let i=0;i<plan.length;i++){
       yield
       if(open.includes(i))continue

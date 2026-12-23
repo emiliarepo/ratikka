@@ -1,5 +1,6 @@
-import {Group,ShapeUtils,Vector2} from 'three'
+import {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
 import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -43,11 +44,7 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
   for(const {plan,y,open} of floors){
     yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      solid.quad(at(a),at(b),at(c),at(c),0xbab5af)
-      solid.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),dark)
-    }
+    layDeck(plan,at,roof,solid,0xbab5af,solid,dark)
     for(let i=0;i<plan.length;i++){
       yield
       if(open.includes(i))continue

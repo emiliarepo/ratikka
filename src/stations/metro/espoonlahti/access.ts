@@ -1,5 +1,5 @@
 import {stationRoom,type GroundCut,type Site} from '../../room.js'
-import {Group,ShapeUtils,Vector2} from 'three'
+import {Group} from 'three'
 import {localSurface,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {footprint} from '../../parts/access/footprint.js'
@@ -8,6 +8,7 @@ import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import type {orientedLift} from '../../parts/access/lift-car.js'
 import {islandEnd} from '../../parts/hall/axis.js'
+import {planTriangles} from '../../parts/hall/deck.js'
 import {movingStairs} from '../../parts/hall/flights.js'
 import {hallLift,hallRoom,requireStation} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
@@ -189,8 +190,7 @@ export async function open({stations,quality,ground,reader,onApproach}:Site){
         const [x,,z]=world(u,0,v)
         return [x,z]
       })
-      const faces=ShapeUtils.triangulateShape(rim.map(p=>new Vector2(...p)),[])
-      cuts.push(footprint(faces.map(face=>face.map(i=>rim[i])),low,top))
+      cuts.push(footprint(planTriangles(rim).map(face=>face.map(i=>rim[i])),low,top))
     }
     for(const f of layout.floors)if(f.y!==platform)cut(cutOutline(f,.34),f.y-1,Math.max(hall,f.y)+roof)
     // The hillside also reaches into the banks and lift shafts.

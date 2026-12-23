@@ -1,4 +1,4 @@
-import {Box3,ShapeUtils,Triangle,Vector2,Vector3} from 'three'
+import {Box3,Triangle,Vector3} from 'three'
 import {cellKey,localSurface,SIZE,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {cutStreetShell} from '../../parts/access/shell-opening.js'
@@ -6,6 +6,7 @@ import {footprint} from '../../parts/access/footprint.js'
 import type {SoukkaOpenings} from '../../parts/platforms/ala.js'
 import {stationFrame,type Station,type Point} from '../../parts/platforms/frame.js'
 import {hallAxis,type HallAxis} from '../../parts/hall/axis.js'
+import {planTriangles} from '../../parts/hall/deck.js'
 import {threeLanes,type Flight} from '../../parts/hall/flights.js'
 import type {HallFloor} from '../west/contact.js'
 
@@ -215,7 +216,7 @@ export function soukkaFit(plan:SoukkaPlan,tiles:readonly Tile[]){
     [at(0,leftEdge),at(length,leftEdge),at(length,apron),at(0,apron)].map(xz))
   for(const {axis,floor:{plan,y}} of floors){
     if(y<C)continue
-    for(const tri of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[]))
+    for(const tri of planTriangles(plan))
       rims.push(tri.map(i=>xz(axis.world(plan[i][0],y,plan[i][1]))))
   }
   function rectangle(axis:SoukkaPlan['east'],a:number,b:number,l:number,r:number){
