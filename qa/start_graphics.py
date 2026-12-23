@@ -61,8 +61,9 @@ def main():
             if name == 'lost while loading':
                 before = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace.past'])[0].steps")
                 assert 'starting again with WebGL 2 in this tab' in before[-1], before
-                # The choice ends with the tab. The page that loses its graphics is this one only.
+                # The choice ends with the tab. All tabs write to one log, so close this one first.
                 fresh = page.context.new_page()
+                page.close()
                 fresh.goto(base+'/?qa', wait_until='commit')
                 fresh.wait_for_function('window.__ratikkaSmoke', timeout=90000)
                 steps = fresh.evaluate(STEPS)
