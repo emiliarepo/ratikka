@@ -21,7 +21,7 @@ export interface Steps {
   _renderObjectDirect:Draw;_currentRenderContext:object;_currentRenderBundle:object|null;_currentSourceMaterial:Material|null
   _nodes:{nodeFrame:{renderId:number};needsRefresh(drawn:Drawn):number;getNodeFrameForRender(drawn:Drawn):{updateNode(node:Node):void}}
   _objects:{get(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,context:object,clipping:object|null,pass:string|null):Drawn}
-  _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number;update(list:BufferAttribute,kind:number):void};_pipelines:{isReady(drawn:Drawn):boolean}
+  _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number;update(list:BufferAttribute,kind:number):void}
   backend:{draw(drawn:Drawn,info:object):void;updateBinding(binding:Uniforms):void}
   info:object;getRenderTarget():RenderTarget|null;getOutputRenderTarget():RenderTarget|null
 }
@@ -58,10 +58,11 @@ const flips=({elements:m}:Matrix4)=>m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]
  * which brings up to date what all of them share, such as the eye and the lights.
  * Three keeps a shader for each set of lights, fog, shadows and kind of target. One that
  * is in use in this picture therefore fits all of these, and they need no look here.
- * `changed` hears of a shape that does not stand still. */
-export function drawMoved(three:Steps,changed:(drawn:object)=>void){
+ * `changed` hears of a shape that does not stand still. `isReady` tells whether a shader
+ * is built, and does not count those that are not. */
+export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(drawn:object)=>boolean){
   const own={on:REVISION===KNOWN,shortened:0,kept:0}
-  const {_nodes,_pipelines,backend}=three,all=three._renderObjectDirect
+  const {_nodes,backend}=three,all=three._renderObjectDirect
   const known=new WeakMap<Object3D,Known>(),looks=new WeakMap<Material,Look>(),begun=new Set<State>()
   let turn=-1,surface=''
   const {needsRefresh}=_nodes
@@ -126,7 +127,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
   /** Keep what the draw that just went through all the steps was made of. */
   function keep(k:Known|undefined,drawn:Drawn,object:Shape){
     const {geometry}=object,{material}=drawn
-    if(!_pipelines.isReady(drawn))return
+    if(!isReady(drawn))return
     if(!k||k.drawn!==drawn){
       if(k)drop(k.drawn)
       k={drawn,own:partsOf(drawn,object),next:known.get(object),place:new Float64Array(16)} as Known

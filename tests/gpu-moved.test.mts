@@ -340,10 +340,16 @@ const changes:Record<string,(w:World)=>void>={
     w.sun.shadow.map=null
   },
   'a shader that is not ready':w=>{
-    const {_pipelines}=w.display as unknown as {_pipelines:{isReady(drawn:{object:unknown}):boolean}},{isReady}=_pipelines
-    // The one in front has the same shader and is ready.
+    const {_pipelines}=w.display as unknown as {_pipelines:{get(of:{object?:unknown}):object;getForRender(...all:unknown[]):unknown}},{get,getForRender}=_pipelines
+    // The one in front has the same shader and is ready. Who builds the shader sees the truth.
     for(const i of [13,14])w.shapes[i].material=new T.MeshLambertMaterial({color:0x224466})
-    _pipelines.isReady=drawn=>(w.ready||drawn.object!==w.shapes[13])&&isReady.call(_pipelines,drawn)
+    let building=false
+    _pipelines.getForRender=(...all)=>{
+      building=true
+      try{return getForRender.apply(_pipelines,all)}
+      finally{building=false}
+    }
+    _pipelines.get=of=>!building&&!w.ready&&of.object===w.shapes[13]?{}:get.call(_pipelines,of)
   },
   'a shader that is ready at last':w=>{w.ready=true},
   'a mirror drawn inside a picture':w=>{w.inside=true},
