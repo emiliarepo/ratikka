@@ -465,8 +465,10 @@ export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run
 export function getOff(j:MetroJourney,service:MetroService,station:string,direction:DirectionId,line?:string):Point{
   const branch=line==='M1'?1:service.corridors.findIndex(pair=>pair[direction].stops.some(s=>s.station===station))
   const route=service.corridors[branch][direction],index=route.stops.findIndex(s=>s.station===station),first=index===0
-  const from=first?0:index-1,run=route.runs.find(r=>r.first<=from&&r.last>=Math.max(index,1)&&callAt(r,from).depart>43200)!
-  j.start({mode:'ride',direction,index:from,line:branch?'M1':undefined,time:callAt(run,from).depart-9})
+  // A journey keeps the line it rode last, so always name one.
+  const name=service.corridors.length>1?branch?'M1':'M2':undefined
+  const from=first?0:index-1,run=route.runs.find(r=>(!name||r.trip.line===name)&&r.first<=from&&r.last>=Math.max(index,1)&&callAt(r,from).depart>43200)!
+  j.start({mode:'ride',direction,index:from,line:name,time:callAt(run,from).depart-9})
   if(!first)j.advance(callAt(run,index).arrive+5-callAt(run,from).depart+8,{})
   const {doors}=stockGeometry(run.stock)
   j.rider={x:m300Side(route.stops[index].side)*.9,z:-doors[Math.floor(doors.length/2)],bearing:0,pitch:0}

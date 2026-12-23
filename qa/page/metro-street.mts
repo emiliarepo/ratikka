@@ -112,7 +112,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
     if(++steps%hz===0)stage.frame(0,{})
     b.surface()
   })
-  const away:Door={entrance:'street',label:'street',at:[[x+16*Math.sin(t),y,z-16*Math.cos(t)]],
+  const away:Door={entrance:'street',label:'street',at:Array.from({length:80},(_,i):Point=>[x+15*Math.sin(t+i*Math.PI/8),y+(i%5-2)*.9,z-15*Math.cos(t+i*Math.PI/8)]),
     leaves:(_,p)=>Math.hypot(p.x-x,p.z-z)>14}
   const pavement=scout(street,spot(outside),[away],'any').ways.get('street')
   if(!pavement)throw Error('the pavement outside leads nowhere')
@@ -170,7 +170,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   game.startOnFoot(j.clock,{...j.person})
   Object.assign(j.person,{x:start[0],y:start[1],z:start[2]})
   level=j.person.y
-  const up=follow(metro,row.out,dt,false,()=>!b.world)
+  const up=follow(metro,row.out,dt,false,()=>!b.world,.03)
   if(b.world)throw Error('the door does not lead out')
   const at=game.walker
   if(!at)throw Error('nobody on the street')
