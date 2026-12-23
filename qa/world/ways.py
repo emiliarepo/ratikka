@@ -64,6 +64,44 @@ def load(source=OSM):
     return kept('network', source, network)
 
 
+def first(p, reach):
+    """The first metres of a line."""
+    along = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    n = np.searchsorted(along, reach)
+    if n >= len(p):
+        return p
+    return np.vstack((p[:n], p[n-1]+(p[n]-p[n-1])*(reach-along[n-1])/(along[n]-along[n-1])))
+
+
+def mouths(rows, cells, before=8, inside=6):
+    """Where an open way goes into an underpass: rows as from `pieces`, with the metres before the mouth at the end.
+
+    The line comes from the way that leads in most directly and goes on a little below the ground."""
+    ends, out = {}, []
+    for w in rows:
+        if w[2] is None and not w[3]:
+            p = np.reshape(w[6], (-1, 2))
+            for q in (p, p[::-1]):
+                ends.setdefault(tuple(q[0].tolist()), []).append((w, q))
+    for ident, kind, below, _, half, name, flat in rows:
+        if below != 'underpass':
+            continue
+        p = np.reshape(flat, (-1, 2))
+        for q in (p, p[::-1]):
+            at = tuple(q[0].tolist())
+            if at not in ends or (int(at[0]//T), int(at[1]//T)) not in cells:
+                continue
+            u = q[1]-q[0]
+            straight = lambda e: -float(u @ (e[1][1]-e[1][0]))/max(np.hypot(*(e[1][1]-e[1][0])), 1e-6)
+            way, back = max(ends[at], key=straight)
+            if straight((way, back)) <= 0:
+                continue
+            back = first(back, before)
+            line = np.vstack((back[::-1], first(q, inside)[1:]))
+            out.append([ident, kind, 0, min(half, way[4]), line.ravel().tolist(), 0, float(np.hypot(*np.diff(back, axis=0).T).sum())])
+    return out
+
+
 def pieces(rows, cells):
     """Ways cut to at most 400 m and sorted by place, without those away from the cells (i, k)."""
     out = []

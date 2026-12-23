@@ -102,3 +102,16 @@ test('a path that ends at the shore is open, one that runs into the sea is not',
   assert.ok(count(10,0)>0)
   assert.ok(count(30,2)>0)
 })
+
+test('a wall at the mouth of an underpass is found, one before it belongs to the way outside',()=>{
+  const found=(x:number,height?:(x:number)=>number)=>{
+    const out:{mouth?:boolean}[]=[]
+    walk(plain(x?[rail(x,-9,9)]:[],height),['w','footway',0,1,[-8,0,6,0],0,8],row=>out.push(row))
+    return out
+  }
+  assert.equal(found(0).length,0)
+  assert.equal(found(.2).length,1)
+  assert.equal(found(.2)[0].mouth,true)
+  assert.equal(found(-5).length,0)
+  assert.equal(found(0,x=>x>1?9:4).length,1)
+})

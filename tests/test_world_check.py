@@ -102,3 +102,15 @@ def test_a_city_that_is_written_during_a_run_is_noticed(tmp_path):
     assert stamp(tmp_path) == before
     os.utime(tile, ns=(1, 1))
     assert stamp(tmp_path) != before
+
+
+def test_the_mouth_of_an_underpass_starts_on_the_way_that_leads_in():
+    def way(ident, below, *p, bridge=0):
+        return [ident, 'road', below, bridge, 3., '', [float(v) for v in p]]
+    rows = [way('in', None, -50, 0, 0, 0), way('aside', None, 0, 0, 0, 40), way('under', 'underpass', 0, 0, 90, 0)]
+    (ident, kind, _, _, line, _, mouth), = ways.mouths(rows, {(0, 0)})
+    assert (ident, kind, line, mouth) == ('under', 'road', [-8, 0, 0, 0, 6, 0], 8)
+    assert ways.mouths(rows, {(5, 5)}) == []
+    assert ways.mouths(rows[2:], {(0, 0)}) == []
+    found = list(probe.walked([dict(way='under', kind='road', why='wall', size=1, at=[0, 0, 0], mouth=True)], {'under': 'underpass'}))
+    assert [(r['kind'], r['severity']) for r in found] == [('road into an underpass closed by wall', 'severe')]

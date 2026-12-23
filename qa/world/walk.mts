@@ -1,7 +1,8 @@
-// Walk and drive a mapped way of a city: [id, kind, bridge, half width, [x, z, x, z, ...], open ends].
+// Walk and drive a mapped way of a city: [id, kind, bridge, half width, [x, z, x, z, ...], open ends, mouth].
+// `mouth` is for a short line into an underpass: the metres before it. What stops people earlier belongs to the way outside.
 import {World,type Point} from './ground.mjs'
 
-export type Way=[id:string,kind:string,bridge:0|1,half:number,line:number[],open?:number]
+export type Way=[id:string,kind:string,bridge:0|1,half:number,line:number[],open?:number,mouth?:number]
 export interface Stop {why:string;id?:string;size:number;at:Point}
 
 const PACE=.35,LANE=.4,LOOK=3
@@ -10,6 +11,7 @@ const REACH=2.4
 const CAR=.85
 // Paths end at doors, so a house that starts this close to the end of one is where the path leads.
 const DOOR=2.6,SHORE=6
+const MOUTH=new Set(['wall','step','railing','quay railing','road barrier'])
 
 /** One stride of a person: the new place, or what is in the way. */
 export function stride(world:World,p:Point,x:number,z:number):Point|Stop{
@@ -91,7 +93,7 @@ function around(line:Line,from:number,to:number,start:Point,reach:number,go:(p:P
   return {p:lanes.get(k)!,k,aside}
 }
 
-export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:(row:object)=>void){
+export function walk(world:World,[id,kind,bridge,half,points,open=0,mouth]:Way,report:(row:object)=>void){
   const line=new Line(points),road=kind==='road'||kind==='service road'
   const go=(p:Point,x:number,z:number)=>road?drive(world,p,x,z):stride(world,p,x,z)
   const reach=road?Math.max(0,half-CAR-.2):REACH
@@ -135,7 +137,7 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     if(!stopped(q)){metres+=next-s;p=q;s=next;continue}
     if(q.why==='edge'){p=null;s+=3;continue}
     const end=Math.min(line.length,s+LOOK)
-    if(!decked&&belongs(p,q,s)){s+=LOOK;p=null;continue}
+    if(!decked&&mouth===undefined&&belongs(p,q,s)){s+=LOOK;p=null;continue}
     const inside=q.why==='house'||q.why==='step'&&world.outline(q.at[0],q.at[2])?.startsWith('b')
     // A link of a stride or two that ends in a wall leads to a door in it.
     const near=(inside||q.why==='wall'&&line.length<DOOR)&&(s<DOOR||line.length-s<DOOR)
@@ -151,6 +153,12 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     if(lane){const fresh=land(s);lane=0;if(fresh&&!world.ground.surface(fresh[0],fresh[2],fresh[1]).blocked){p=fresh;continue}}
     // A path that ends at the shore leads to a boat, a swim or the winter ice. Bit 1 and bit 2 of `open` mark ends without another way.
     const shore=q.why==='water'&&((open&1)&&s<SHORE||(open&2)&&line.length-s<SHORE)
+    if(mouth!==undefined){
+      // Outlines of houses have no height, so only the ground and what stands on it can close a mouth.
+      if(s<mouth-1||!MOUTH.has(q.why))return metres
+      report({t:'stop',way:id,kind,why:q.why,by:q.id,size:+q.size.toFixed(2),at:q.at.map(v=>+v.toFixed(2)),s:+s.toFixed(1),of:+line.length.toFixed(1),bridge,mouth:true})
+      return metres
+    }
     if(!near&&!shore)report({t:'stop',way:id,kind,why:q.why,by:q.id,size:+q.size.toFixed(2),at:q.at.map(v=>+v.toFixed(2)),s:+s.toFixed(1),of:+line.length.toFixed(1),bridge})
     s+=LOOK
     p=null
