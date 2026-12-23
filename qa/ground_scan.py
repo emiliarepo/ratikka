@@ -99,7 +99,8 @@ class Lattice:
     `read` may return more than tile() does, which is kept in `extra`. The tile is then unpacked only once."""
     def __init__(self, city, folder, workers, keys=None, read=tile):
         meta = json.loads((city/'city.json').read_bytes())
-        self.keys = keys or meta['cells']
+        # Row by row, because neighbours in a row share the pages of the files.
+        self.keys = sorted(keys or meta['cells'], key=lambda k: tuple(map(int, k.split('_')))[::-1])
         self.x0, self.z0, x1, z1 = meta['bounds']
         self.shape = z1-self.z0+1, x1-self.x0+1
         for name, kind in (('h', '<i2'), ('g', 'u1')):
