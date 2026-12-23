@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pytest
+import shapely as sh
 
 from compiler.layout import PAVE, ROAD
 from scripts import retaining_walls as rw
@@ -13,7 +14,20 @@ from scripts.compact_tiles import fold, unpack_heights
 
 
 @pytest.fixture
-def stage(tmp_path):
+def ways(tmp_path, monkeypatch):
+    """Puts the ways on the map, as (id, tags, points)."""
+    source = tmp_path/'features.jsonl'
+    monkeypatch.setattr(rw.apply, '__defaults__', (*rw.apply.__defaults__[:-1], source))
+
+    def put(*rows):
+        source.write_text(''.join(json.dumps([name, tags, [(25497000+x, 6673000-z) for x, z in points]])+'\n'
+                                  for name, tags, points in rows))
+    put()
+    return put
+
+
+@pytest.fixture
+def stage(tmp_path, ways):
     """Two tiles with one four metre drop from north to south across both."""
     city = tmp_path/'city'
     (city/'tiles').mkdir(parents=True)
@@ -96,3 +110,41 @@ def test_a_wall_ends_below_the_deck_of_a_bridge(stage):
     points = np.concatenate([np.reshape(r[1], (-1, 4)) for r in tiles(stage)[0]['retaining']])
     top = np.interp([40, 51, 52, 53, 64], *points[np.argsort(points[:, 1])][:, [1, 3]].T)
     assert top[1:4].max() < 10 and top[[0, 4]].min() > 10.05
+
+
+def test_two_tiles_agree_at_every_shared_point(stage):
+    path = stage/'city/tiles/0_0.rc'
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    want = rw.layers(rw.read(path))
+    tile, other = tiles(stage)
+    grid = want.copy()
+    grid[-1, 8], grid[-1, 100] = (59, 0, 0), grid[-1, 100]+(0, 2, 0)
+    tile.update(hPlanes=fold(grid[..., 0].copy()), shift=rw.encode(grid[..., 1]/100, grid[..., 2]/100))
+    path.write_bytes(rw.packed(tile))
+    changed = rw.seams(stage/'city', ['0_0', '0_1'], 1)
+    assert list(changed) == ['0_0']
+    fixed = rw.layers(json.loads(gzip.decompress(changed['0_0'])))
+    assert np.array_equal(fixed, want) and np.array_equal(fixed[-1], rw.layers(other)[0])
+    assert not rw.seams(stage/'city', ['0_0', '0_1'], 1, keep={(0, 0)})
+
+
+def test_a_wall_opens_for_the_ways_that_go_through_it(stage, ways):
+    ways(('w1', dict(highway='steps'), [(90, 50), (112, 50)]), ('w2', dict(highway='steps', bridge='yes'), [(90, 90), (112, 90)]),
+         ('w3', dict(highway='footway'), [(101.2, 120), (102, 160)]), ('w4', dict(highway='residential'), [(80, 192), (120, 192)]))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    a, b = tiles(stage)
+    bodies = sh.union_all([sh.Polygon(rings[0]) for t in (a, b) for name, rings in t['walls'] if name.startswith('rw')])
+    assert not bodies.intersects(sh.LineString([(90, 50), (112, 50)]).buffer(.9))
+    assert not bodies.intersects(sh.LineString([(80, 192), (120, 192)]).buffer(2))
+    # A bridge goes over the wall and the footway runs along it.
+    assert bodies.intersects(sh.LineString([(90, 90), (112, 90)]))
+    assert bodies.intersection(sh.box(90, 122, 112, 158)).bounds[1::2] == pytest.approx((122, 158))
+    assert np.array_equal(rw.layers(a)[-1], rw.layers(b)[0])
+
+
+def test_a_wall_stays_away_from_a_station_door(stage):
+    before = rw.layers(tiles(stage)[0])
+    rw.apply(stage, ['0_0', '0_1'], jobs=1, doors=[(101, 60, 10)])
+    a = tiles(stage)[0]
+    assert np.array_equal(rw.layers(a)[52:69, 97:106], before[52:69, 97:106])
+    assert not any(sh.Polygon(rings[0]).dwithin(sh.Point(101, 60), 8) for name, rings in a['walls'] if name.startswith('rw'))

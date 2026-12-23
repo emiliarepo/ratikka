@@ -2,7 +2,8 @@
 
 It runs last, on the heights that every other pass has left behind. A tile gets
 `shift` (sideways moves of ground points), `retaining` (the walls to draw) and an
-outline per wall that stops walkers.
+outline per wall that stops walkers. A wall has an opening where a mapped street, path or
+stair goes through it. The survey is a slope there, and people walk on that.
 
     python scripts/retaining_walls.py STAGE TILE...      # or --all
 """
@@ -12,6 +13,7 @@ from functools import lru_cache
 import gzip
 import hashlib
 import json
+from multiprocessing import get_context
 import os
 from pathlib import Path
 import sys
@@ -25,15 +27,18 @@ import shapely as sh
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler.crossings import grade  # noqa: E402
-from compiler.layout import ROCK, ROADSETTS, SETT  # noqa: E402
+from compiler.geo import GEODATA  # noqa: E402
+from compiler.layout import PATH_WIDTH, ROAD_WIDTH, ROCK, ROADSETTS, SETT, width  # noqa: E402
 from compiler.retaining import HALO, PAVED, build, clear_houses, flatten_specks, straighten, trim, within  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 
 T = 192
+WAYS = None
 SIZE = T+1+2*HALO
 CUT = 25.     # A railway cutting can leave fins of ground this far from a track
 RAIL = 2.6    # Beside a track the cutting or the platform has a face of its own
@@ -44,6 +49,9 @@ UNDER = .2    # A wall that runs under a deck ends this far below its surface
 DROP = .7     # A walkway above a drop of this much has a guard
 TRENCH = 2.4  # and a concrete parapet where a street runs in a trench below it
 RAILING, PARAPET, PAINTED = 1, 2, 3
+ACROSS = .35  # Sine of the angle from which a way goes through a wall and not along it
+REACH = 4.    # An opening takes this much of the way to both sides of a wall
+CLEAR = .6    # and this much room beside the way
 EAST_PASILA = sh.box(-600, -3640, -80, -2950)  # Handrails in the colour of each block
 
 
@@ -65,9 +73,52 @@ def encode(dx, dz):
     return b64encode(out.tobytes()).decode()
 
 
+class Ways:
+    """Streets, paths and stairs on the ground, with half their width."""
+    def __init__(self, lines=(), half=()):
+        self.half, self.tree = np.asarray(half, float), sh.STRtree(list(lines))
+
+    @classmethod
+    def mapped(cls, source):
+        lines, half = [], []
+        with source.open() as rows:
+            for row in rows:
+                if row[2] != 'w' or '"highway"' not in row:
+                    continue
+                _, tags, points = json.loads(row)
+                kind = tags.get('highway', '').removesuffix('_link')
+                if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or tags.get('area') == 'yes' or
+                        tags.get('layer', '0') != '0' or tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
+                        tags.get('tunnel', 'no') not in ('no', 'building_passage')):
+                    continue
+                lines.append(sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1)))
+                half.append(width(tags, kind)/2)
+        return cls(lines, half)
+
+    def through(self, wall):
+        """The parts of ways that go through a wall."""
+        line, out = sh.LineString(wall[:, :2]), []
+
+        def heading(way, p):
+            at = way.project(p)
+            u = np.subtract(way.interpolate(at+.5).coords[0], way.interpolate(max(0, at-.5)).coords[0])
+            return u/max(np.hypot(*u), 1e-6)
+        for n in self.tree.query(line, predicate='intersects'):
+            way = self.tree.geometries[n]
+            for p in sh.get_parts(way.intersection(line)):
+                p = p.centroid
+                if abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
+                    near = way.intersection(p.buffer(REACH+self.half[n]))
+                    out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
+        return out
+
+
 class Stage:
-    def __init__(self, city, keep=()):
+    def __init__(self, city, keep=(), doors=(), ways=None):
         self.city = Path(city)
+        self.ways = ways or Ways()
+        # Fitted station doors keep the ground around them, as (x, z, metres).
+        self.doors = [sh.Point(x, z).buffer(r) for x, z, r in doors]
         # Tiles that must stay as they are, and the strip beside them where a change would reach over.
         self.keep = {(i, k): sh.box(i*T, k*T, i*T+T, k*T+T).buffer(6, join_style='mitre') for i, k in keep}
         self.tile = lru_cache(maxsize=60)(self.load)
@@ -138,9 +189,10 @@ class Stage:
                 houses += found[3]
         x, z = i*T-HALO, k*T-HALO
         area = sh.box(x, z, x+SIZE, z+SIZE)
+        kept += [d for d in self.doors if d.intersects(area)]
+
         def burn(shapes):
-            return rasterize(shapes, out_shape=h.shape, transform=Affine.translation(x-.5, z-.5), fill=0,
-                             default_value=1, dtype='u1') > 0
+            return burned(shapes, i, k)
         cut = [self.rails.geometries[n].buffer(CUT-RAIL) for n in self.rails.query(area, predicate='dwithin', distance=CUT)]
         if cut:
             near = burn(cut) & ~maximum_filter(h == WET, 15)
@@ -163,6 +215,26 @@ class Stage:
         if solid:
             free &= ~burn(solid)
         return h/100, paint, free
+
+
+def burned(shapes, i, k):
+    """Points in the window of a tile that lie in one of the shapes."""
+    return rasterize(shapes, out_shape=(SIZE, SIZE), transform=Affine.translation(i*T-HALO-.5, k*T-HALO-.5), fill=0,
+                     default_value=1, dtype='u1') > 0
+
+
+def opened(stage, i, k):
+    """Walls and ground of a tile as `build` returns them, with openings for the ways through, and the paint."""
+    h, paint, free = stage.window(i, k)
+    origin = np.array([i*T-HALO, k*T-HALO, 0, 0])
+    # The ends of a wall can move when it opens, so look again.
+    for _ in range(4):
+        found = build(h, paint, free)
+        gaps = [g for wall in found[0] for g in stage.ways.through(wall+origin)]
+        if not gaps:
+            break
+        free = free & ~burned(gaps, i, k)
+    return h, paint, found
 
 
 def guards(wall, paint, open_=None):
@@ -195,8 +267,7 @@ def outline(points):
 
 def finish(stage, i, k):
     """`shift`, `retaining`, the outlines of a tile, and its ground in centimetres where that changes."""
-    h, paint, free = stage.window(i, k)
-    walls, dx, dz, fresh = build(h, paint, free)
+    h, paint, (walls, dx, dz, fresh) = opened(stage, i, k)
     inner = np.s_[HALO:-HALO, HALO:-HALO]
     origin = np.array([i*T-HALO, k*T-HALO, 0, 0])
     rows, blocks = [], []
@@ -239,8 +310,8 @@ def finish(stage, i, k):
 
 def convert(job):
     """New bytes of the tiles that change."""
-    city, names, keep = job
-    stage, out = Stage(city, keep), {}
+    city, names, keep, doors = job
+    stage, out = Stage(city, keep, doors, WAYS), {}
     for name in names:
         shift, rows, blocks, ground = finish(stage, *map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
@@ -260,26 +331,82 @@ def convert(job):
     return out
 
 
-def apply(stage, names, jobs=2, keep=()):
+def layers(tile):
+    """Heights and sideways moves of a tile, both in centimetres, as one grid of three values."""
+    out = np.zeros((T+1, T+1, 3), '<i2')
+    out[..., 0] = unpack_heights(tile['hPlanes'])
+    moves = np.frombuffer(b64decode(tile.get('shift') or ''), dtype=[('n', '<u2'), ('x', 'i1'), ('z', 'i1')])
+    out.reshape(-1, 3)[moves['n'], 1:] = np.column_stack((moves['x'], moves['z']))
+    return out
+
+
+def edges(job):
+    """The four edges of tiles, as (north, west, south, east)."""
+    city, names = job
+    found = ((name, layers(read(city/f'tiles/{name}.rc'))) for name in names)
+    return {name: (g[0].copy(), g[:, 0].copy(), g[-1].copy(), g[:, -1].copy()) for name, g in found}
+
+
+def seams(city, names, jobs, keep=()):
+    """New bytes of the tiles whose south or east edge differs from the next tile.
+
+    Two tiles can round a wall differently at a shared point. The tile that paints the point decides."""
+    names = sorted(names)
+    with ProcessPoolExecutor(jobs) as pool:
+        found = {}
+        for part in pool.map(edges, [(city, names[n:n+200]) for n in range(0, len(names), 200)]):
+            found.update(part)
+    out = {}
+    for name, (_, _, south, east) in found.items():
+        i, k = map(int, name.split('_'))
+        below, right, corner = (found.get(f'{i+a}_{k+b}') for a, b in ((0, 1), (1, 0), (1, 1)))
+        want = [below[0].copy() if below else south.copy(), right[1].copy() if right else east.copy()]
+        for edge in want:
+            edge[-1] = corner[0][0] if corner else below[3][0] if below else right[2][0] if right else edge[-1]
+        if (i, k) in keep or (np.array_equal(want[0], south) and np.array_equal(want[1], east)):
+            continue
+        tile = read(city/f'tiles/{name}.rc')
+        grid = layers(tile)
+        grid[-1], grid[:, -1] = want
+        tile['hPlanes'] = fold(grid[..., 0])
+        tile['shift'] = encode(grid[..., 1]/100, grid[..., 2]/100)
+        if not tile['shift']:
+            del tile['shift']
+        out[name] = packed(tile)
+    return out
+
+
+def write(path, data):
+    """Replace a tile. A trial shares its files with the stage, so never write into one."""
+    part = path.with_suffix('.part')
+    part.write_bytes(data)
+    os.replace(part, path)
+
+
+def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
     """Write the walls of the named tiles into a stage. Returns metres of wall and bytes added.
 
-    Walls stay clear of the tiles in `keep`, which are left as they are."""
+    Walls stay clear of the tiles in `keep`, which are left as they are, and of `doors` as (x, z, metres)."""
+    global WAYS
+    WAYS = Ways.mapped(source)
     stage = Path(stage)
     release = json.loads((stage/'release.json').read_bytes())
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
-    blocks = [(str(stage/'city'), names[n:n+64], tuple(keep)) for n in range(0, len(names), 64)]
+    blocks = [(str(stage/'city'), names[n:n+64], tuple(keep), tuple(doors)) for n in range(0, len(names), 64)]
     length = size = 0
-    with ProcessPoolExecutor(min(jobs, len(blocks) or 1)) as pool:
+    with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
         # Read everything before the first write, since tiles read their neighbours.
         results = [row for out in pool.map(convert, blocks) for row in out.items()]
     for name, (data, metres) in results:
         path = stage/f'city/tiles/{name}.rc'
         size += len(data)-path.stat().st_size
         length += metres
-        # A trial shares its files with the stage, so never write into one.
-        part = path.with_suffix('.part')
-        part.write_bytes(data)
-        os.replace(part, path)
+        write(path, data)
+        release['files'][f'tiles/{name}.rc'] = hashlib.sha256(data).hexdigest()
+    beside = {f'{i+a}_{k+b}' for i, k in (map(int, n.split('_')) for n in names) for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    beside = {n for n in beside if (stage/f'city/tiles/{n}.rc').exists()}
+    for name, data in seams(stage/'city', beside, jobs, keep).items():
+        write(stage/f'city/tiles/{name}.rc', data)
         release['files'][f'tiles/{name}.rc'] = hashlib.sha256(data).hexdigest()
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
