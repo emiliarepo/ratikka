@@ -6,7 +6,7 @@ import {crossingDistance,dutyDistance,Separation,spacingTo} from '../web/travel/
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/trip/lines.js'
-import {signedBerths,terminalPlatforms,terminals,type Platform} from '../web/stations/rail/berths.js'
+import {signedBerths,terminalPlatforms,terminals,trackSign,type Platform} from '../web/stations/rail/berths.js'
 import {timetabled} from '../web/stations/rail/departures.js'
 import {onwardTowns} from '../web/stations/rail/live-departures.js'
 
@@ -447,4 +447,12 @@ test('a platform of any train line with passengers gets a sign, and one of a tra
   assert.deepEqual(names(),[['Huopalahti','1','E']])
   assert.deepEqual(names({passing:true}),[])
   assert.deepEqual(names({vehicle:'artic'}),[])
+})
+
+test('the signs over the tracks at Helsinki name the train that leaves there',()=>{
+  const route=(line:string,platform:string,destination:string,destinationSV:string)=>({vehicle:'sm5',line,destination,destinationSV,stops:[{name:'Helsinki',platform}]})
+  const ring=(line:string,platform:string)=>route(line,platform,'Helsinki','Helsingfors')
+  const today={'I-0':ring('I','1'),'P-0':ring('P','17')},coast={'I-0':ring('I','3'),'P-0':ring('P','19'),'A-0':route('A','17','Leppävaara','Alberga')}
+  assert.deepEqual([trackSign(today,'1'),trackSign(today,'17')],[['I  Lentoasema','Tikkurila'],['P  Lentoasema','Myyrmäki']])
+  assert.deepEqual([trackSign(coast,'1'),trackSign(coast,'17')],[['Saapuvat junat','Ankommande tåg'],['A  Leppävaara','Alberga']])
 })

@@ -367,7 +367,7 @@ function platform({points,ids,seams,wells,faces:packed}:Island,m:Batch,deck=m){
 }
 
 type StationData=Pick<RataData,'islands'|'myyrmaki'|'dixi'|'dixiFlights'|'lift'|'rockStation'|'kivisto'> & {
-  access:Access[],berths:Berth[],central?:boolean,airport?:{tunnel:AirportTunnel,terminal:boolean}
+  access:Access[],berths:Berth[],central?:{routes:unknown},airport?:{tunnel:AirportTunnel,terminal:boolean}
 }
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
@@ -376,7 +376,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const central=data.central?centralPassage(root,station):null
   yield
-  if(central)helsinki(root,station)
+  if(data.central)helsinki(root,station,data.central.routes)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
   const paving=new Batch()
   yield
@@ -546,7 +546,7 @@ type Site={x0:number,x1:number,z0:number,z1:number,data:StationData,live?:Statio
   /** Compiles its shaders and uploads it. */
   priming?:ReturnType<typeof works.add>,primed?:boolean}
 
-function stationSites(data:RataData,central:boolean,berths:readonly Berth[]){
+function stationSites(data:RataData,central:StationData['central'],berths:readonly Berth[]){
   const sites:Site[]=[]
   // Join adjacent halves of a station before computing seams and access.
   function site(points:Point[]){
@@ -564,7 +564,7 @@ function stationSites(data:RataData,central:boolean,berths:readonly Berth[]){
   }
   for(const island of data.islands)site(island.points).islands.push(island)
   for(const path of data.access??[])site(path.points).access.push(path)
-  if(central)site([[-200,0,-100],[-340,0,-490]]).central=true
+  if(central)site([[-200,0,-100],[-340,0,-490]]).central=central
   if(data.myyrmaki)site([data.myyrmaki.hall.center]).myyrmaki=data.myyrmaki
   if(data.dixi){
     const row=site([data.dixi.hall.center])
@@ -705,7 +705,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
-  const sites=stationSites(data,!!(record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard),
+  const sites=stationSites(data,record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?{routes:paths.routes}:undefined,
     signedBerths(paths))
   const bridge=new Batch(),walk=crossing(data.footbridge,bridge)
   structures.push(bridge)

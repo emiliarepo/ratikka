@@ -158,6 +158,18 @@ export function terminals(routes:unknown):Terminal[]{
     sum+1/all.filter(o=>o.leaves===t.leaves&&o.lines.has(line)).length,0))}))
 }
 
+/** What a fixed sign over a track at Helsinki says, in two rows. Trains that only end there are not going anywhere. */
+export function trackSign(routes:unknown,track:string):readonly [string,string]{
+  for(const route of record(routes)?Object.values(routes):[]){
+    if(!record(route)||route.vehicle!=='sm5'||route.passing===true||route.far===true||typeof route.line!=='string'||!list(route.stops))continue
+    const [first]=route.stops,{line,destination,destinationSV=destination}=route
+    if(!record(first)||first.name!=='Helsinki'||first.platform!==track||typeof destination!=='string')continue
+    // The Ring Rail trains come back to Helsinki. The way round tells them apart.
+    return destination==='Helsinki'?[`${line}  ${airport}`,line==='I'?'Tikkurila':'Myyrmäki']:[`${line}  ${destination}`,String(destinationSV)]
+  }
+  return ['Saapuvat junat','Ankommande tåg']
+}
+
 /** The platforms of Helsinki with the trains that leave from each track. */
 export function terminalPlatforms(routes:Readonly<Record<string,Route>>):Platform[]{
   const platforms=new Map<string,Call[]>()
