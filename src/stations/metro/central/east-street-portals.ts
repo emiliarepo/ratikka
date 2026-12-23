@@ -5,7 +5,7 @@ import {joinStationContact,type StreetPortal} from '../../parts/access/street-po
 import {centralPavilionDoors,centralStreetStation,rememberFittedPavilionDoor} from './street-runtime.js'
 import {asemaKApron,asemaKThreshold,asemaKTerrainCut,asemaKSeaCut,asemaNorthBalconySocket,
   asemaLApron,asemaLThreshold,asemaLTerrainCut,asemaJTerrainCut,asemaStreetHole,createEastAsematunneli} from './asematunneli-east.js'
-import {createRailwayFrontage,railwayForecourtHeight,railwayStreetDoors} from './railway-hall-frontage.js'
+import {createRailwayFrontage,railwayForecourtHeight,railwayForecourtStep,railwayStreetDoors} from './railway-hall-frontage.js'
 import {westWell,pSill,pCut,centralPId,centralRId,centralQId,centralQFitFrame,centralQFitRun,centralQFitSill,centralQFitStreetHole,centralQFitSurfaceCut,centralQHalfWidth,centralQOutward} from './asematunneli-q-fit.js'
 import {createEastNorthBalcony} from './east-north-balcony.js'
 
@@ -46,7 +46,7 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
     if(asemaStreetHole(x,z,from[1],openL))return false
     if(privateQ&&Math.abs(from[1]-4.1095)<.45&&westWell.streetHole(x,z))return false
     if(privateQ&&Math.abs(from[1]-centralQFitSill[1])<.45&&centralQFitStreetHole(x,z))return false
-    return front?railwayForecourtHeight(x,z,from[1]):undefined
+    return front?railwayForecourtStep(x,z,from[1]):undefined
   }
   const streetSurface:StreetPortal['streetSurface']=front?(x,z,near)=>{
     const y=railwayForecourtHeight(x,z,Number.isFinite(near)?near:4.02)
