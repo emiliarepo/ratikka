@@ -8,7 +8,7 @@ import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
-import {underLamps,WINDOW} from '../gpu/lamplight.js'
+import {headGlare,underLamps,WINDOW} from '../gpu/lamplight.js'
 
 export interface LightTime {
   /** How far the eye is into a station deep underground, from 0 to 1. */
@@ -315,6 +315,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
+    headGlare.value=shared.film.value>0?10:1
     lamps.begin(camera.position)
     last=undefined
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
@@ -376,6 +377,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     // The street is dark without this chain.
     if(display.lamps)display.lamps.lit.value=false
     underLamps.wet.value=underLamps.snow.value=0
+    headGlare.value=1
     clearTimeout(timer)
     timer=undefined
     map.dispose()

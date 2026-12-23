@@ -199,7 +199,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   const lampLight=(at:V2)=>select(u.spill.greaterThan(.5),look(spill,at).rgb,vec3(0))
   const extract=Fn(()=>{
     const bright=(uv:V2)=>{
-      const c=min(look(image,uv).rgb.add(lampLight(uv)),vec3(8)).toVar(),l=luminance(c).mul(u.exposure).toVar()
+      const c=min(look(image,uv).rgb.add(lampLight(uv)),mix(8,24,night)).toVar(),l=luminance(c).mul(u.exposure).toVar()
       const threshold=mix(1.05,.42,dusk),knee=clamp(l.sub(threshold).add(.22),0,.44).toVar()
       return c.mul(max(knee.mul(knee).div(.88),l.sub(threshold)).div(max(l,.001)))
     }

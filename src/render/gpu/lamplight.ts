@@ -33,6 +33,8 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
+/** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
+export const headGlare=number(1)
 
 /** Every lamp around the eye, sorted into squares of the ground. A shader looks up its
  * square and lights itself with the few lamps in it. That holds for any view of the
