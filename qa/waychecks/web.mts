@@ -16,7 +16,9 @@ export function initialize(data:unknown):void{
 }
 
 export const resolve:ResolveHook=async(specifier,context,next)=>{
-  const mapped=root&&three&&specifier==='three'&&context.parentURL?.startsWith(root)?three:specifier
+  // `three/webgpu` and `three/tsl` lie beside it as three.webgpu.js and three.tsl.js.
+  const mapped=!root||!three||!context.parentURL?.startsWith(root)?specifier:specifier==='three'?three:
+    /^three\/(webgpu|tsl)$/.test(specifier)?new URL(specifier.replace('/','.')+'.js',three).href:specifier
   const result=await next(mapped,context)
   if(root&&result.url.startsWith(root)&&result.url.endsWith('.js'))result.format='module'
   return result

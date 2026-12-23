@@ -12,100 +12,73 @@ import threading
 import time
 from pathlib import Path
 
-from qa.browser import OUT, ROOT, sync_playwright
+from qa.browser import OUT, ROOT, asked, sync_playwright
+from qa.graphics import COUNT_BYTES, PICTURE, install
 from qa.regional_selector import pinned_city
 from qa.trip import choose, go
 
 LIBC = ctypes.CDLL('/usr/lib/libSystem.dylib')
 
-# Counts what the page asks WebGL to hold. Drivers add padding and copies.
-COUNT = """(()=>{
-  const total={buffer:0,texture:0,target:0,peak:0,sent:0},big=[]
-  window.__gpu=total;window.__gpuBig=big
-  window.__shaders={count:0,ms:0,worst:0};window.__long=[];window.__lost=0
-  addEventListener('webglcontextlost',()=>__lost++,true)
-  const sizes=new WeakMap(),bound=new WeakMap()
-  const set=(o,kind,n)=>{
-    if(!o)return
-    total.sent+=n;total[kind]+=n-(sizes.get(o)?.[1]??0);sizes.set(o,[kind,n])
-    total.peak=Math.max(total.peak,total.buffer+total.texture+total.target)
-    if(n>8e6)big.push([kind,Math.round(n/1e5)/10,Math.round(performance.now())])
-  }
-  const drop=o=>{const s=o&&sizes.get(o);if(s){total[s[0]]-=s[1];sizes.delete(o)}}
-  const P=WebGL2RenderingContext.prototype
-  const wrap=(name,fn)=>{const old=P[name];P[name]=function(...a){const r=old.apply(this,a);fn.call(this,a,r);return r}}
-  const state=gl=>{let s=bound.get(gl);if(!s)bound.set(gl,s={unit:0,buffer:{},tex:{}});return s}
-  wrap('activeTexture',function([u]){state(this).unit=u})
-  wrap('bindBuffer',function([t,b]){state(this).buffer[t]=b})
-  wrap('bindTexture',function([t,o]){const s=state(this);s.tex[s.unit+':'+t]=o})
-  wrap('bufferData',function([t,d]){
-    const b=t===this.ELEMENT_ARRAY_BUFFER?this.getParameter(this.ELEMENT_ARRAY_BUFFER_BINDING):state(this).buffer[t]
-    set(b,'buffer',typeof d==='number'?d:d?.byteLength??0)})
-  const bytes=(gl,f)=>({[gl.RGBA16F]:8,[gl.RGBA32F]:16,[gl.RGB16F]:6,[gl.RG16F]:4,[gl.R8]:1,[gl.RED]:1,[gl.RG]:2,[gl.RG8]:2,[gl.R16F]:2,[gl.R32F]:4,[gl.RG32F]:8})[f]??4
-  const texture=(gl,t)=>{const s=state(gl);return s.tex[s.unit+':'+(t>=0x8515&&t<=0x851A?0x8513:t)]}
-  wrap('texStorage2D',function([t,l,f,w,h]){set(texture(this,t),'texture',w*h*bytes(this,f)*(l>1?4/3:1)*(t===0x8513?6:1))})
-  wrap('texStorage3D',function([t,l,f,w,h,d]){set(texture(this,t),'texture',w*h*d*bytes(this,f)*(l>1?4/3:1))})
-  wrap('texImage2D',function(a){if(a[1])return
-    const s=a.length>6?[a[3],a[4]]:[a[5]?.width,a[5]?.height]
-    if(s[0])set(texture(this,a[0]),'texture',s[0]*s[1]*bytes(this,a[2]))})
-  wrap('texImage3D',function(a){if(!a[1])set(texture(this,a[0]),'texture',a[3]*a[4]*a[5]*bytes(this,a[2]))})
-  wrap('renderbufferStorage',function([,f,w,h]){set(this.getParameter(this.RENDERBUFFER_BINDING),'target',w*h*bytes(this,f))})
-  wrap('renderbufferStorageMultisample',function([,n,f,w,h]){set(this.getParameter(this.RENDERBUFFER_BINDING),'target',Math.max(1,n)*w*h*bytes(this,f))})
-  for(const n of ['deleteBuffer','deleteTexture','deleteRenderbuffer'])wrap(n,function([o]){drop(o)})
-  for(const n of ['linkProgram','getProgramParameter','getProgramInfoLog']){const old=P[n]
-    P[n]=function(...a){const t=performance.now(),r=old.apply(this,a),d=performance.now()-t
-      __shaders.ms+=d;__shaders.worst=Math.max(__shaders.worst,d);if(n==='linkProgram')__shaders.count++;return r}}
+# Shaders, long waits, and every frame of the first seconds of a ride with what it compiled and uploaded.
+WATCH = """(()=>{
+  window.__shaders={count:0,ms:0,worst:0};window.__long=[]
+  const time=(owner,names,makes)=>{for(const name of names){const own=owner?.prototype[name]
+    if(own)owner.prototype[name]=function(...a){const t=performance.now(),r=own.apply(this,a),d=performance.now()-t
+      __shaders.ms+=d;__shaders.worst=Math.max(__shaders.worst,d);if(name.startsWith(makes))__shaders.count++;return r}}}
+  time(globalThis.GPUDevice,['createShaderModule','createRenderPipeline','createRenderPipelineAsync'],'createRenderPipeline')
+  time(globalThis.WebGL2RenderingContext,['linkProgram','getProgramParameter','getProgramInfoLog'],'linkProgram')
   let last=performance.now();const beat=()=>{const n=performance.now();if(n-last>250)__long.push([Math.round(last),Math.round(n-last)]);last=n;setTimeout(beat,20)};beat()
-  // Every frame with what it compiled and uploaded, for the first seconds of a ride.
   window.__beats=[];let mark=performance.now(),old=[0,0,0]
-  const each=()=>{const n=performance.now(),now=[__shaders.count,__shaders.ms,total.sent]
+  const each=()=>{const n=performance.now(),now=[__shaders.count,__shaders.ms,graphicsBytes.log.made]
     __beats.push([Math.round(n),Math.round(n-mark),now[0]-old[0],Math.round(now[1]-old[1]),Math.round((now[2]-old[2])/1e4)/100]);mark=n;old=now;requestAnimationFrame(each)};requestAnimationFrame(each)
 })()"""
 
-# Frame costs over a few seconds. Reading one pixel back makes the page wait for
-# the graphics chip, so `chip` is the wait left after the page has submitted.
-FRAMES = """async([seconds,sync])=>{
-  const stage=ratikka.stage,display=stage.display,gl=stage.gl,rows=[],passes={},pixel=new Uint8Array(4)
-  const frame=stage.frame,render=display.render,play=ratikka.step
-  let shadowed=0,count=0
+# Frame costs over a few seconds. `chip` is graphics time.
+FRAMES = """async seconds=>{
+  const stage=ratikka.stage,{display}=stage,rows=[],passes={},{frame}=stage,render=display.render
   display.render=function(scene,camera){
-    const t=this.getRenderTarget(),k=t?`${t.width}x${t.height}`:'screen',before=this.info.render.calls,tri=this.info.render.triangles,at=performance.now()
+    const t=this.getRenderTarget(),k=t?`${t.width}x${t.height}`:'screen',before=graphics.counts(this),at=performance.now()
     render.call(this,scene,camera)
-    const r=passes[k]??={n:0,calls:0,triangles:0,ms:0};r.n++;r.calls+=this.info.render.calls-before;r.triangles+=this.info.render.triangles-tri;r.ms+=performance.now()-at}
+    const after=graphics.counts(this),r=passes[k]??={n:0,draws:0,triangles:0,ms:0}
+    r.n++;r.draws+=after.draws-before.draws;r.triangles+=after.triangles-before.triangles;r.ms+=performance.now()-at}
   let last=0
   stage.frame=function(...a){
-    const t=performance.now()
-    frame.apply(this,a)
-    const cpu=performance.now()-t
-    if(sync)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-    rows.push([last?t-last:0,cpu,performance.now()-t-cpu,display.info.render.calls,display.info.render.triangles]);last=t}
+    const t=performance.now(),spent=graphics.timed(display,()=>{frame.apply(this,a)}),{draws,triangles}=graphics.counts(display)
+    rows.push([last?t-last:0,spent.script,spent.graphics,draws,triangles]);last=t}
   await new Promise(r=>setTimeout(r,seconds*1000))
   stage.frame=frame;display.render=render
+  for(const row of rows)row[2]=await row[2]
   const col=i=>rows.slice(1).map(r=>r[i]).sort((a,b)=>a-b),q=(a,f)=>Math.round((a[Math.floor((a.length-1)*f)]??0)*10)/10
   const say=i=>[q(col(i),.5),q(col(i),.95),q(col(i),1)]
-  return {fps:Math.round(rows.length/seconds*10)/10,gap:say(0),page:say(1),chip:say(2),calls:say(3),triangles:say(4),
-    passes:Object.fromEntries(Object.entries(passes).map(([k,r])=>[k,{'per frame':Math.round(r.n/rows.length*100)/100,calls:Math.round(r.calls/r.n),triangles:Math.round(r.triangles/r.n),ms:Math.round(r.ms/r.n*10)/10}])),
-    pixels:[display.domElement.width,display.domElement.height],programs:display.info.memory.programs}
+  return {fps:Math.round(rows.length/seconds*10)/10,gap:say(0),page:say(1),chip:rows[0]?.[2]===null?null:say(2),draws:say(3),triangles:say(4),
+    passes:Object.fromEntries(Object.entries(passes).map(([k,r])=>[k,{'per frame':Math.round(r.n/rows.length*100)/100,draws:Math.round(r.draws/r.n),triangles:Math.round(r.triangles/r.n),ms:Math.round(r.ms/r.n*10)/10}])),
+    pixels:[display.domElement.width,display.domElement.height],shaders:graphics.counts(display).shaders}
 }"""
 
 # A Mac keeps compiled shaders between runs. A new constant in each makes them
 # as new to it as they are to a phone on its first ride.
 COLD = """(()=>{
-  const P=WebGL2RenderingContext.prototype,old=P.shaderSource,n=(Math.random()*1e-9).toExponential(6)
-  P.shaderSource=function(s,text){
-    const out=text.includes('pc_fragColor')?'pc_fragColor.a':text.includes('gl_Position')?'gl_Position.x':'',end=text.lastIndexOf('}')
-    return old.call(this,s,out&&end>0?text.slice(0,end)+out+'+='+n+';'+text.slice(end):text)}
+  const n=(Math.random()*1e-9).toExponential(6),{GPUDevice:device,WebGL2RenderingContext:gl}=globalThis
+  if(device){const old=device.prototype.createShaderModule
+    device.prototype.createShaderModule=function({code,...rest}){
+      return old.call(this,{...rest,code:code.replace(/return output;/,`output.color.a+=${n};return output;`).replace(/return varyings;/,`varyings.builtinClipSpace.x+=${n};return varyings;`)})}}
+  if(gl){const old=gl.prototype.shaderSource
+    gl.prototype.shaderSource=function(s,text){
+      const out=text.includes('fragColor')?'fragColor.a':text.includes('gl_Position')?'gl_Position.x':'',end=text.lastIndexOf('}')
+      return old.call(this,s,out&&end>0?text.slice(0,end)+out+'+='+n+';'+text.slice(end):text)}}
 })()"""
 
-LAYERS = """()=>{
+LAYERS = """async ()=>{
+  const picture=PICTURE
   const {scene,city,display}=ratikka.stage,seen=new Set(),rows={},images=new Map()
   const add=(k,kind,b,n)=>{if(!b||seen.has(b))return;seen.add(b);(rows[k]??={mesh:0,texture:0})[kind]+=n}
   const walk=(o,k)=>{
     const g=o.geometry
     if(g)for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])if(a){
       const x=a.isInterleavedBufferAttribute?a.data.array:a.array;add(k,'mesh',x?.buffer,x?.buffer.byteLength??0)}
-    for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture&&v.image?.width)
-      add(k,'texture',v.image,v.image.width*v.image.height*(v.image.depth??1)*4)
+    for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture){
+      const image=picture(v)
+      if(image?.width)add(k,'texture',image,image.width*image.height*(image.depth??1)*4)}
     for(const c of o.children)walk(c,k)
   }
   scene.children.forEach((c,i)=>{
@@ -115,14 +88,16 @@ LAYERS = """()=>{
   })
   const live=[],known=new Set(),path=o=>{const p=[];for(;o&&o!==scene;o=o.parent)if(o.name)p.unshift(o.name.slice(0,34));return p.join(' / ')}
   scene.traverse(o=>{for(const m of [o.material].flat())if(m)for(const v of Object.values(m))
-    if(v?.isTexture&&!known.has(v.source)&&v.image?.width&&display.properties.get(v).__webglTexture){
-      known.add(v.source);live.push([Math.round(v.image.width*v.image.height*(v.image.depth??1)*4/1e5)/10,v.image.width,v.image.height,path(o)])}})
+    if(v?.isTexture&&!known.has(v.source)&&display.holds(v)){
+      const image=picture(v)
+      if(!image?.width)continue
+      known.add(v.source);live.push([Math.round(image.width*image.height*(image.depth??1)*4/1e5)/10,image.width,image.height,path(o)])}})
   const mb=n=>Math.round(n/1e5)/10
   return {rows:Object.entries(rows).map(([k,v])=>[k,mb(v.mesh),mb(v.texture)]).filter(r=>r[1]+r[2]>1.5).sort((a,b)=>b[1]+b[2]-a[1]-a[2]),
     mesh:mb(Object.values(rows).reduce((n,r)=>n+r.mesh,0)),texture:mb(Object.values(rows).reduce((n,r)=>n+r.texture,0)),
     uploaded:live.sort((a,b)=>b[0]-a[0]).slice(0,40),tiles:city.active.size,geometries:display.info.memory.geometries,textures:display.info.memory.textures,
-    pixels:[display.domElement.width,display.domElement.height],programs:display.info.memory.programs,gl:ratikka.stage.gl.getError()}
-}"""
+    pixels:[display.domElement.width,display.domElement.height],shaders:display.info.memory.programs,gl:ratikka.stage.gl.getError()}
+}""".replace('PICTURE', PICTURE)
 
 
 def footprint(pid):
@@ -189,7 +164,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
     before = set(processes(engine))
     with sync_playwright() as pw:
         options = dict(channel='chromium', args=['--enable-gpu', '--use-angle=metal']) if engine == 'chromium' else {}
-        browser = getattr(pw, engine).launch(**options)
+        browser = asked(getattr(pw, engine).launch(**options))
         sampler = Sampler(engine, before)
         sampler.start()
         result = {'engine': engine, 'key': key, 'errors': []}
@@ -200,7 +175,9 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
             page.on('crash', lambda _: result['errors'].append('page crashed'))
             page.on('pageerror', lambda e: result['errors'].append(str(e)))
             page.on('console', lambda m: result['errors'].append(m.text[:300]) if m.type in ('error', 'warning') else None)
-            page.add_init_script(COUNT)
+            page.add_init_script(f'({COUNT_BYTES})()')
+            page.add_init_script(WATCH)
+            install(page)
             if cold:
                 page.add_init_script(COLD)
             if preferences:
@@ -214,11 +191,11 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
 
             def note(name):
                 pids = {k: p for p, k in sampler.pids.items() if (footprint(p) or [0])[0] > 5e7}
-                result[name] = {'gpu': page.evaluate('({...__gpu,shaders:{...__shaders}})'), 'scene': page.evaluate(LAYERS)}
+                result[name] = {'gpu': page.evaluate('({...graphicsBytes.log,shaders:{...__shaders}})'), 'scene': page.evaluate(LAYERS)}
                 if detail:
                     result[name]['split'] = {k: split(p) for k, p in pids.items()}
             note('at menu')
-            page.evaluate('__gpu.peak=0;__gpuBig.length=0;__long.length=0;__beats.length=0')
+            page.evaluate('graphicsBytes.log.peak=graphicsBytes.log.total;__long.length=0;__beats.length=0')
             page.locator('#menu [data-do=trip]').tap()
             page.locator('.line-tile').first.wait_for()
             choose(page, key, stop, touch=True)
@@ -238,7 +215,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
 
             def cost(name):
                 if frames:
-                    result['frames'][name] = [page.evaluate(FRAMES, [frames, sync]) for sync in (False, True)]
+                    result['frames'][name] = page.evaluate(FRAMES, frames)
             cost('ride')
             for change in then:
                 # The way a player does it: the page stops the ride and covers the picture.
@@ -257,7 +234,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
             sampler.phase = 'settled'
             page.wait_for_timeout(1500)
             note('after ride')
-            result.update(stalls=page.evaluate('__long'), big=page.evaluate('__gpuBig'), beats=page.evaluate('__beats'), lost=page.evaluate('__lost'),
+            result.update(stalls=page.evaluate('__long'), beats=page.evaluate('__beats'), lost=page.evaluate('ratikka.stage.gl.isContextLost()'),
                           state=page.evaluate('({key:ratikka.game.key,mode:ratikka.game.mode,s:Math.round(ratikka.game.train.s)})'))
         except Exception as error:
             result['failed'] = str(error)[:600]
