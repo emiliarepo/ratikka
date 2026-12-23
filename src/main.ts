@@ -1017,7 +1017,8 @@ async function boot(){
     trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
     // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
-    if(!avoidWebGPU(tab)&&strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
+    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
   }
