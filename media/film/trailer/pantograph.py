@@ -24,6 +24,7 @@ def export(web):
     sys.path[:0] = [str(ROOT/'qa'), str(ROOT/'media/film')]
     from browser import serve, chromium
     from export import EXPORT
+    from graphics import IMPORTS
     poses = """
  const parts=[];tram.group.traverse(o=>{if(!o.isMesh)parts.push(o)})
  const read=o=>[...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray()]
@@ -37,8 +38,7 @@ def export(web):
     OUT.mkdir(parents=True, exist_ok=True)
     with serve(web) as url, chromium() as browser:
         page = browser.new_page()
-        imports = '{"imports":{"three":"./vendor/build/three.module.js"}}'
-        page.route('**/studio.html', lambda r: r.fulfill(content_type='text/html', body='<script type="importmap">'+imports+'</script>'))
+        page.route('**/studio.html', lambda r: r.fulfill(content_type='text/html', body=IMPORTS))
         page.route('**/exporter.js', lambda r: r.fulfill(content_type='text/javascript',
                                                          path=ROOT/'node_modules/three/examples/jsm/exporters/GLTFExporter.js'))
         page.goto(url+'/studio.html')

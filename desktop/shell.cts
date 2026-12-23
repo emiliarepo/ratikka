@@ -22,7 +22,8 @@ const index = root + 'play/index.html'
 const credits = root + 'data.html'
 const links = ['https://github.com/emiliarepo/ratikka', 'https://tramdle.emiliarepo.dev/']
 // The only outside addresses the game may ask: today's weather in Helsinki and the real trains.
-const today = ['https://opendata.fmi.fi/wfs?', 'https://rata.digitraffic.fi/api/v1/live-trains/station/']
+const today = ['https://opendata.fmi.fi/wfs?', 'https://rata.digitraffic.fi/api/v1/live-trains/station/',
+  'https://rata.digitraffic.fi/api/v2/graphql/graphql']
 const types:Readonly<Record<string,string>> = {
   '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css',
   '.json':'application/json', '.webp':'image/webp', '.svg':'image/svg+xml',

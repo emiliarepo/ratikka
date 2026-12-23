@@ -45,11 +45,10 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture){
       col.addAssign(vec3(.86,.95,1).mul(dark).mul(exp(l.mul(-136)).mul(.06)
         .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
     })
-    const veil=float(1).toVar()
+    const veil=float(1).toVar(),slope=d.xz.div(h.add(.125)).toVar(),across=fwidth(slope).toVar()
     If(cloud.greaterThan(.25).and(h.greaterThan(.006)),()=>{
       // Six samples through a bank, bottom to top. Perspective is softened
       // near the sea line to integrate distant banks into the air colour.
-      const slope=d.xz.div(h.add(.125)).toVar()
       const drift=vec2(.00091,.00036).mul(u.cloudPhase).toVar()
       const base=slope.mul(.266).add(drift).add(vec2(.33,.72)).toVar()
       const erosion=noise(base.mul(116)).sub(.5).mul(.065).add(noise(base.mul(284)).sub(.5).mul(.034))
@@ -60,7 +59,7 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture){
       // Backlit banks scatter into the view, especially at their thin edges.
       const scatter=vec3(.39,.135,.038).mul(amber).mul(exp(distSun.mul(-5))).toVar()
       // The banks have no mipmaps. Fade the detail out where it gets finer than a pixel.
-      const span=fwidth(slope).mul(.266*4.68*64),fine=float(1).sub(smoothstep(.5,2,max(span.x,span.y))).toVar()
+      const span=across.mul(.266*4.68*64),fine=float(1).sub(smoothstep(.5,2,max(span.x,span.y))).toVar()
       const bank=vec3(0).toVar()
       Loop(6,({i})=>{
         const f=float(i).add(.5).div(6).toVar()

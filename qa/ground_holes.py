@@ -37,7 +37,7 @@ PLACES = """([rail,metro])=>{
 }"""
 
 DOWN = """async p=>{
-  const T=await import('three'),s=player.stage,c=s.city,r=s.gl?.setRenderTarget?s.gl:s.display.renderer??s.display,n=900
+  const T=await import('three'),s=player.stage,c=s.city,r=s.display,n=900
   await c.prepare({x:p.x,z:p.z,tx:0,tz:1},()=>{},true)
   const y=c.ground.surface(p.x,p.z,p.y).y
   player.game.startOnFoot(13*3600,{x:p.x,y,z:p.z,bearing:0,pitch:0})
@@ -58,10 +58,11 @@ DOWN = """async p=>{
   const hide=['Taivas','Itämeri','Aurinko','trees','Street life','Vesiliikenne','Sade'],was=[]
   if(p.under)hide.push('buildings')
   for(const o of s.scene.children)if(hide.includes(o.name)){was.push([o,o.visible]);o.visible=false}
-  const target=new T.WebGLRenderTarget(n,n),fog=s.scene.fog,background=s.scene.background,tone=r.toneMapping
+  const size=r.getSize(new T.Vector2()),ratio=r.getPixelRatio(),fog=s.scene.fog,background=s.scene.background,tone=r.toneMapping
   s.scene.fog=null;s.scene.background=new T.Color(1,0,1);r.toneMapping=T.NoToneMapping
-  const auto=r.autoClear,px=new Uint8Array(n*n*4),bare=new Uint8Array(n*n)
-  r.autoClear=true
+  const bare=new Uint8Array(n*n)
+  let px
+  r.setDrawingBufferSize(n,n,1)
   // From above, or in slices at head height, where no roof or house can hide a hole.
   const tops=[]
   if(p.under)for(let top=low+.4;top<high+2;top+=1.4)tops.push(top)
@@ -70,15 +71,15 @@ DOWN = """async p=>{
   for(const top of tops){
     const camera=new T.OrthographicCamera(-p.half,p.half,p.half,-p.half,.01,400)
     camera.position.set(p.x,Math.min(top,y+250),p.z);camera.up.set(0,0,-1);camera.lookAt(p.x,-999,p.z);camera.updateMatrixWorld(true)
-    r.setRenderTarget(target);r.render(s.scene,camera)
-    r.readRenderTargetPixels(target,0,0,n,n,px)
+    graphics.draw(r,s.scene,camera)
+    px=graphics.pixels(r)
     for(let i=0;i<n*n;i++){
       if(px[4*i]<250||px[4*i+1]>4||px[4*i+2]<250)continue
       if(p.under&&!(land[i]>top-1.7&&land[i]<=top-.3)||Number.isNaN(land[i])||bare[i])continue
       bare[i]=1;holes++;sum[0]+=east(i);sum[1]+=south(i)
     }
   }
-  r.setRenderTarget(null);r.autoClear=auto;s.scene.fog=fog;s.scene.background=background;r.toneMapping=tone;target.dispose()
+  r.setDrawingBufferSize(size.x,size.y,ratio);s.scene.fog=fog;s.scene.background=background;r.toneMapping=tone
   for(const [o,v] of was)o.visible=v
   const area=holes*(2*p.half/n)**2,result={area:+area.toFixed(2),at:holes?sum.map(v=>+(v/holes).toFixed(1)):null}
   if(area>p.limit){

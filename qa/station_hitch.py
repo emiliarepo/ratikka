@@ -10,11 +10,13 @@ from pathlib import Path
 import re
 
 from qa.browser import ROOT, chromium
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
 # Time the graphics calls that can stall, without counting a nested call twice.
 OBSERVE = """
+{
 window.hitch={frame:{},depth:0,log:[]}
 window.timed=(kind,call,name)=>{
   if(hitch.depth++)try{return call()}finally{hitch.depth--}
@@ -26,12 +28,16 @@ window.timed=(kind,call,name)=>{
     if(ms>(hitch.note??250))hitch.log.push([name??kind,Math.round(ms),Error().stack.split('\\n').slice(3,13).map(l=>l.trim().replace(/http.*?\\d\\//,'')).join(' < ')])
   }
 }
-for(const [kind,names] of Object.entries({
-  upload:['bufferData','bufferSubData','texImage2D','texSubImage2D','texStorage2D','generateMipmap'],
-  shader:['compileShader','linkProgram','getProgramParameter','getProgramInfoLog','getShaderInfoLog','getShaderParameter','getActiveUniform','getActiveAttrib','getUniformLocation'],
-}))for(const name of names){
-  const own=WebGL2RenderingContext.prototype[name]
-  WebGL2RenderingContext.prototype[name]=function(...args){return timed(kind,()=>own.apply(this,args),name)}
+const {GPUDevice:device,GPUQueue:queue,WebGL2RenderingContext:gl}=globalThis
+for(const [kind,owner,names] of [
+  ['upload',queue,['writeBuffer','writeTexture','copyExternalImageToTexture']],
+  ['upload',device,['createTexture','createBuffer']],
+  ['shader',device,['createShaderModule','createRenderPipeline','createRenderPipelineAsync']],
+  ['upload',gl,['bufferData','bufferSubData','texImage2D','texSubImage2D','texStorage2D','generateMipmap']],
+  ['shader',gl,['compileShader','linkProgram','getProgramParameter','getProgramInfoLog','getShaderInfoLog','getShaderParameter','getActiveUniform','getActiveAttrib','getUniformLocation']],
+])for(const name of owner?names:[]){
+  const own=owner.prototype[name]
+  owner.prototype[name]=function(...args){return timed(kind,()=>own.apply(this,args),name)}
 }
 // Builds report their own name, so a frame can say which rooms it paid for.
 window.built=(name,call)=>{
@@ -45,6 +51,7 @@ window.built=(name,call)=>{
     if(ms>3||name!=='step')(hitch.frame.rooms??=[]).push(name+' '+ms.toFixed(1))
     if(ms>8||ms>hitch.note/2)hitch.log.push([name,Math.round(ms),start??'',window.pause??''])
   }
+}
 }
 """
 
@@ -82,7 +89,7 @@ HOOKS = {
 # call that needs an answer waits for a queue that no player has.
 LOOP = """
 window.rideFrames=async (step,station,limit)=>{
-  const gl=player.stage.display.getContext(),rows=[],link=new MessageChannel(),wall=performance.now()
+  const {gl,display}=player.stage,rows=[],link=new MessageChannel(),wall=performance.now()
   const pause=()=>new Promise(done=>{link.port1.onmessage=done;link.port2.postMessage(0)})
   hitch.log.length=0
   while(performance.now()-wall<limit*1000){
@@ -91,11 +98,9 @@ window.rideFrames=async (step,station,limit)=>{
     if(step()===false)break
     const total=performance.now()-from,{geometry=0,upload=0,shader=0,paint=0,rooms}=hitch.frame
     rows.push({station:station(),total,geometry,upload,shader,paint,rooms})
-    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
-    gl.flush()
+    await graphics.done(display)
     do await pause()
-    while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED||player.loading&&!player.held)
-    gl.deleteSync(fence)
+    while(player.loading&&!player.held)
   }
   return {rows,slow:hitch.log.splice(0),error:gl.getError(),failed:player.stage.city.failed.size}
 }
@@ -217,6 +222,7 @@ def open_city(browser, url, slow, trace=False):
     page.add_init_script(OBSERVE + LOOP)
     hooked(page, trace)
     expose_player(page)
+    install(page)
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     page.locator('#load').wait_for(state='hidden')

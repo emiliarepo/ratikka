@@ -7,6 +7,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from qa.browser import ROOT, chromium
+from qa.graphics import PICTURE, install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
@@ -19,6 +20,7 @@ HASH = """async sliced=>{
   a.loading=true
   const {works}=await import('/core/works.js').catch(()=>({}))
   const {paintPending}=await import('/stations/parts/platforms/frame.js')
+  const picture=PICTURE
   const digest=async parts=>{
     const all=await new Blob(parts).arrayBuffer()
     return [...new Uint8Array(await crypto.subtle.digest('SHA-256',all))].slice(0,8).map(v=>v.toString(16).padStart(2,'0')).join('')
@@ -35,11 +37,10 @@ HASH = """async sliced=>{
       for(const k of Object.keys(attributes).sort())parts.push(k,attributes[k].array)
       if(index)parts.push('index',index.array)
       for(const m of [o.material].flat()){
-        parts.push([m.type,m.color?.getHex(),m.opacity,m.transparent,m.side,m.depthWrite,m.clipIntersection,m.customProgramCacheKey().slice(0,4000),
-          JSON.stringify(m.clippingPlanes)].join())
+        parts.push([m.type,m.color?.getHex(),m.opacity,m.transparent,m.side,m.depthWrite,await graphics.shader(s.display,s.scene,s.camera,o,m)].join())
         if(!m.map)continue
         paintPending?.(m.map)
-        const image=m.map.image
+        const image=picture(m.map)
         if(image instanceof HTMLCanvasElement)parts.push(image.getContext('2d').getImageData(0,0,image.width,image.height).data)
         else if(image?.data)parts.push(image.data)
       }
@@ -104,7 +105,7 @@ HASH = """async sliced=>{
     }
   }
   return out
-}"""
+}""".replace('PICTURE', PICTURE)
 
 
 def hashes(stage, web, sliced=False):
@@ -118,6 +119,7 @@ def hashes(stage, web, sliced=False):
             return own.call(this,kind,kind==='2d'?{...options,willReadFrequently:true}:options)
           }''')
         expose_player(page)
+        install(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         page.locator('#load').wait_for(state='hidden')
