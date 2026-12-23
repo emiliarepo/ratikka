@@ -25,6 +25,8 @@ const moss:Frame={x:4593,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const malm:Frame={x:3585.39,z:-9021.2,tx:.67504241,tz:-Math.sqrt(1-.67504241**2)}
 const pukin:Frame={x:2650.51,z:-8054.95,tx:.68837551,tz:-Math.sqrt(1-.68837551**2)}
 const oulu:Frame={x:1092.58,z:-6436.15,tx:.69930172,tz:-Math.sqrt(1-.69930172**2)}
+const koivu:Frame={x:6340,z:-17140,tx:.43,tz:-Math.sqrt(1-.43**2)}
+const rekola:Frame={x:6790,z:-18145,tx:.34,tz:-Math.sqrt(1-.34**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
 /** Each way from a platform with its two heights. */
@@ -60,7 +62,16 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
   'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-85.3],[-18,-85],[-28,-85.5],[-36,-91],[-45,-94.67]],
   'Tapanila, lift to the street and over the cycle lane':[moss,27.41,27.35,[1.1,-83.5],[.6,-86],[-.4,-90],[-14,-91]],
-  'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
+  'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]],
+  'Koivukylä, underpass in the west and up the escalator':[koivu,22.4,27.35,[-50,25.1],[-22.3,25.4],[-1.7,25.8],[-1.7,43],[0,46]],
+  'Koivukylä, underpass to the lift':[koivu,22.27,22.27,[-20,25.5],[-1.5,25.5],[-1.5,23.3]],
+  'Koivukylä, bridge to the lift':[koivu,33.55,33.55,[30,18.2],[-1.5,18.2],[-1.5,20]],
+  'Koivukylä, platform to the lift':[koivu,27.31,27.35,[4.5,10],[4.5,14],[-1.5,16],[-1.5,20]],
+  'Koivukylä, bridge from the east and down the escalator':[koivu,31.84,27.35,[76.4,18.3],[41.3,18.2],[2.1,18.2],[2.1,43],[.2,46]],
+  'Koivukylä, south stair':[koivu,21.99,27.31,[-38.4,-64],[.1,-63],[.1,-61.1],[-.2,-41],[2.5,-37],[2.5,0]],
+  'Rekola, stair from the west':[rekola,24.06,28.3,[-45.6,13.3],[-20.2,13.4],[1.1,13.4],[1.1,34],[4,38],[4,50]],
+  'Rekola, ramp from the west':[rekola,23.81,27.9,[-29,13],[1,13.4],[1,-35],[4,-40],[4,-60]],
+  'Rekola, under the tracks':[rekola,26.22,23.81,[29.6,13.2],[19.9,12.8],[13.8,13.1],[-20,13.4],[-29,13]]
 }
 
 function world(){
@@ -77,7 +88,7 @@ function world(){
     const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
     // Houses that the map draws over stairs give way, as in the game.
     rata!.inTheWay(tile)
-    tile.walls=tile.walls?.filter(([id])=>!rata!.roofs.has(id))
+    tile.walls=rata!.openWalls(tile.walls)
     ground.tiles.set(key,tile)
   }
   return {rata,ground,open}

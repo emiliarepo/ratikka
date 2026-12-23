@@ -88,6 +88,7 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     [[-12127.93,-4669.94],[-12125.72,-4667.21]]],
   // Kauniaistenraitti beside the passage to platform 4 is mapped a metre too wide.
   trims:[{way:'w1299858203',line:[at(20,-21.5),at(-20,-21.5)]}],
+  screens:[{room:'w1545216864',side:1,at:3},{room:'w1545216854',side:1,at:3},{room:'w1545216860',side:1,at:4.4}],
   signs:[
     {at:spot(-11.4,-.5,24.85),towards:at(20,-.5),...three,arrow:'up',flat:true},
     {at:spot(14.4,.7,24.85),towards:at(-20,.7),...three,arrow:'up',flat:true},

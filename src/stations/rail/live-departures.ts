@@ -25,9 +25,8 @@ export const liveDepartures=(source:Pick<LiveTrains,'at'>,stored:Departures,town
     const to=bound(t)
     return to&&(whole?t.track===number:t.line===own&&to[0]===way[0])?[{...t,to}]:[]
   })
-  if(!found.length)return stored(platform,clock,count)
   const next=found.slice(0,count).map(({line,to,track,scheduled,expected,cancelled})=>({line,to,track:track||number,
     scheduled:clockAt(scheduled,clock),expected:clockAt(expected,clock),cancelled}))
-  // The stored timetable knows the trains after those.
+  // The stored timetable knows the trains after those. Before that it can name another track than the real train has.
   return next.length<count?[...next,...stored(platform,clock+AHEAD,count-next.length)]:next
 }

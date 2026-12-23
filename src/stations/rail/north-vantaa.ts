@@ -35,6 +35,8 @@ export const stations:Station[]=[
     entrance('Leinelän puistotie',5273.3,-16978.5,34.54,.924,.382,20,41.65)]},
   {ids:['w320317137','w462050776'],name:'Kivistö',sv:'Kivistö',shells:['320317131','320317134','452947236'],entries:kivistoEntries}
 ]
+/** Clear glass, and a warm ceiling that shows from the platform at night. */
+const dusk={glass:0xc3cfcd,ceiling:0xe3bf6a,frame:0x7a8187,pane:0xa9bcc0}
 const vehkala=['w462393193','w311774580']
 export const atVehkala=({ids}:{ids:string[]})=>ids.some(id=>vehkala.includes(id))
 /** White slabs, a row of granite and the yellow line on the asphalt. */
@@ -262,6 +264,9 @@ export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky)
           coveredBridge(p,cross,rise,reach,index?undefined:18.4,m,glass)
           liftTower(p,1.35,shaft,0,rise+4.9,m,glass)
           if(!index)liftTower(p,20,cross+3.6,36.3-p.y,rise+4.6,m,glass)
+        }else{
+          coveredBridge(p,cross,rise,reach,undefined,m,glass,dusk)
+          liftTower(p,1.35,shaft,0,rise+4.9,m,glass,dusk)
         }
       }
       if(hall)for(const side of [-1,1])walls.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0xa5a29b)

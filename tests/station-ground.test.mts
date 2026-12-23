@@ -6,7 +6,7 @@ import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeo
 import {hydrate} from '../web/town/ground/spatial.js'
 import {footprint} from '../web/stations/parts/access/footprint.js'
 import {walked} from '../web/stations/rail/coast-clearance.js'
-import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {stationPlans} from '../web/stations/rail/coast-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
 import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
@@ -212,11 +212,18 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   }
   // The level floors of the coast stations. A bank that is not cut away would stand on them.
   const islands=record(paths.routes)&&paths.routes['A-0']?paths.rata.islands as {ids:string[],points:[number,number,number][]}[]:[]
-  const floors=islands.length?coastPlan.flatMap(s=>{
+  const floors=islands.length?stationPlans.flatMap(s=>{
     const decks=s.decks.flatMap(id=>islands.filter(i=>i.ids.includes(id))),corners=decks.flatMap(d=>d.points)
     return walked(s,decks,([x,z,y])=>y??corners.reduce((a,b)=>Math.hypot(b[0]-x,b[2]-z)<Math.hypot(a[0]-x,a[2]-z)?b:a)[1])
       .filter(f=>f.high-f.low<.05).map(f=>({...f,name:s.name}))
   }):[]
+  // Escalators that go down through a platform. Their moving treads do not hold the ground back.
+  const slopes=islands.length?stationPlans.flatMap(({name,escalators=[]})=>escalators.filter(e=>e.open).map(({foot,head})=>{
+    const top=islands.flatMap(i=>i.points).reduce((a,b)=>Math.hypot(b[0]-head[0],b[2]-head[1])<Math.hypot(a[0]-head[0],a[2]-head[1])?b:a)[1]
+    return {name:name+', escalator',foot,head,low:foot[2]??top,high:head[2]??top}
+  })):[]
+  // Trains of other lines stop at some of these stations.
+  for(const [x,z] of [...floors.flatMap(f=>f.outline),...slopes.flatMap(({foot,head})=>[foot,head])])tiles.add(Math.floor(x/192)+'_'+Math.floor(z/192))
   const buried=new Map<string,number>()
   let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
@@ -240,6 +247,11 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
           }).length%2===1
           if(inside&&h>low+.3&&h<low+2.2&&!removed(x,z))buried.set(name,(buried.get(name)??0)+1)
         }
+    }
+    for(const {name,foot,head,low,high} of slopes)for(let k=.03;k<1;k+=.01){
+      const x=foot[0]+(head[0]-foot[0])*k,z=foot[1]+(head[1]-foot[1])*k
+      if(x<tile.x||x>=tile.x+192||z<tile.z||z>=tile.z+192||removed(x,z))continue
+      if(heightAt(tile,x,z)>low+(high-low)*k)buried.set(name,(buried.get(name)??0)+1)
     }
     if(!cuts.length)continue
     cut++
