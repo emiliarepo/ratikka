@@ -80,7 +80,7 @@ At [platform H0232](#simonkatu-timing), you can see one of three performances or
 
 **Can a player meet everybody?** `node qa/encounters.mjs CITY` answers that for every performer: at the stops, in the street, on the lawns, in the Metro, on the ice, the ticket inspectors and the animals. It uses the game's own functions and goes through each season, weather and half-hour, and at a stop through 20 queues for each kind of tram and time of day. A scene fails when it never comes, stands in a house or on a track, cannot be seen or reached, is missing at a quality level, or is hidden by somebody else in more than a third of the looks. A scene that comes less than 28 half-hours a week needs a reason in `rare`. Add a family name to look at one part. `encounters-city.test` and `encounters-ride.test` run it all in City checks. New files with performers have to join a family there, or `encounters.test` fails.
 
-**Places of the performers.** Nobody waits for a tram within 1.15 m of a performer at a stop. The walkers get these places from `performers()`, so a new scene keeps its own place free. Before this rule, people in the queue hid 14 scenes for more than a third of the visits on some kind of tram, and four of them always.
+**Places of the performers.** Nobody waits for a tram within 1.15 m of a performer at a stop. The walkers get these places from `performers()`, so a new scene keeps its own place free. Before this rule, people in the queue hid 14 scenes for more than a third of the visits on some kind of tram, and six of them in every visit tried.
 
 ## Winter lights outside the centre
 
