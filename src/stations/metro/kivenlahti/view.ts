@@ -1,11 +1,12 @@
 import {Group,ShapeUtils,Vector2} from 'three'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {flightModel} from '../../parts/hall/flights.js'
 import {batchArtwork,signPanels} from '../../parts/platforms/finishes.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {signSymbol} from '../../parts/platforms/symbols.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../../parts/platforms/wayfinding.js'
-import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,vestibule,back,banks,barriers,columns,columnV,floors,front,hall,middle,pitch,platform,readers,readerV,roof} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,canopyDepth,facade,entrance,halfWidth,vestibule,back,banks,barriers,columns,columnV,floors,front,hall,middle,platform,readers,readerV,roof} from './plan.js'
 
 const white=0xf2f1e9,stone=0xc8c3ba,black=0x252629,steel=0x82898c
 
@@ -309,11 +310,11 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
     solid.box(x,hall,columnV,.38,.16,.38,steel)
   }
   const stairs:{update(t:number):void;dispose():void}[]=[]
-  for(const {u,v,y,run,rise,turn} of banks){
+  for(const bank of banks){
     yield
-    const stair=createEscalator({run,rise,width:3*pitch,lanes:3,skirt:'glass',quality})
-    // Shared three-lane model puts its origin between lanes one and two.
-    stair.group.position.z=-pitch/2
+    const {u,v,low:y,run,rise,up:[,turn]}=bank
+    // The shaft carries the flight, so the model starts at its foot.
+    const stair=flightModel({...bank,u:0,v:0,low:0,up:[1,0]},quality,'glass')
     const shaft=new Group(),shell=new Batch(p=>p)
     const soffit=new Batch(p=>p,ceilingMap,undefined,([s,,t])=>[s/4,t/4])
     shaft.position.set(u,y,v)

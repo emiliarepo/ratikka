@@ -144,7 +144,7 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     clear()
   }
   function ride(upper:boolean,lane:number){
-    const up=lane>=0,{run,y,rise}=banks[upper?1:0]
+    const up=lane>=0,{run,low:y,rise}=banks[upper?1:0]
     const approach=(s:number)=>upper?walk(34.5-lane,banks[1].v+s):walk(s,-5+lane)
     approach(up?-.6:run+.6)
     approach(up?.01:run-.01)
@@ -407,7 +407,7 @@ test('Monday M1 arrival, through lift and opposite-side departure',{skip:!supple
     const ray=new Raycaster()
     const bank=banks[0]
     for(let i=1;i<=40;i++){
-      const u=i*.25,y=bank.y+escalatorHeight(u,bank.run,bank.rise)
+      const u=i*.25,y=bank.low+escalatorHeight(u,bank.run,bank.rise)
       const point=(v:number)=>room.group.localToWorld(new Vector3(u,y+.45,v))
       const origin=point(bank.v-1.8)
       ray.set(origin,point(bank.v-2.9).sub(origin).normalize())
