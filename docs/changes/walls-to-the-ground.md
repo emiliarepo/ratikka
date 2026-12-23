@@ -1,0 +1,1 @@
+- Walls of many houses no longer flicker or stop above the ground beside a door.
