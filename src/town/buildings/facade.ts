@@ -209,8 +209,8 @@ export function createFacade(u:SkyUniforms,grains:Texture){
     const x=abs(uv.x.sub(.5)).toVar(),y=uv.y,floorNo=max(.1,field.z).toVar(),headRoom=floorNo.sub(wp.y).toVar()
     // Grounding and the separate, often rusticated granite plinth.
     // Dressed buildings carry the ground line outside each wall.
-    const soil=float(0).toVar(),finer=u.film.greaterThan(0)
-    If(known.and(grounded.or(finer)).and(field.w.greaterThan(.9)),()=>{
+    const soil=float(0).toVar(),finer=high.greaterThan(0),carved=u.film.greaterThan(0)
+    If(known.and(grounded.or(carved)).and(field.w.greaterThan(.9)),()=>{
       const at=clamp(wp.x,0,field.w.sub(.001)).toVar()
       const l=openingAt(table,offset.add(int(field.w.add(.5)).mul(int(floorNo.add(.5)))).add(int(at))).toVar(),part=fract(at).mul(3).toVar()
       If(grounded.not(),()=>{soil.assign(mix(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w),fract(at)).div(257).sub(.5).mul(16))}).Else(()=>{
@@ -267,7 +267,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
       const size=fwidth(metres).div(max(fwidth(wp),vec2(1e-6))).clamp(vec2(.8,2),vec2(12,6)).toVar(),fine=max(fwidth(metres).mul(.68),vec2(.0004)).toVar()
       const sunny=max(dot(n,sunDir),0).toVar(),ray=vec2(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y).div(max(sunny,.12)).clamp(vec2(-4),vec2(4)).toVar()
       const inSun=smoothstep(.02,.12,sunny).mul(sunBright).toVar()
-      const detailed=finer.and(tower.not()).and(dist.lessThan(140)).toVar()
+      const detailed=carved.and(tower.not()).and(dist.lessThan(140)).toVar()
       // The depth fades in over a stretch of street, so nothing pops as a tram comes near.
       const nearby=one.sub(smoothstep(95,138,dist)).toVar()
       const occupied=ground.and(flags.greaterThan(int(1))).and(cell.x.lessThan(23)).and(cell.x.greaterThanEqual(0))
@@ -435,7 +435,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
           })
           const ang=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.21,dot(v,n))).toVar()
           const deep=mix(.09,select(shop,.3,.24),select(detailed,nearby,0)).toVar()
-          const inset=vec2(uv.x,y).sub(ang.mul(select(finer,vec2(deep).div(size),vec2(.034,.025)))).toVar()
+          const inset=vec2(uv.x,y).sub(ang.mul(select(carved,vec2(deep).div(size),vec2(.034,.025)))).toVar()
           const reveal=vec2(halfW.sub(abs(inset.x.sub(.5))),min(inset.y.sub(sill),lintel.sub(inset.y))).toVar()
           const pane=smoothstep(dd.x.negate(),dd.x,reveal.x.sub(.016)).mul(smoothstep(dd.y.negate(),dd.y,reveal.y.sub(.015))).toVar()
           const room=hash(cell.add(seed).add(27)).toVar(),tint=hash(cell.add(seed).add(53)).toVar()
@@ -497,13 +497,13 @@ export function createFacade(u:SkyUniforms,grains:Texture){
           const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           const frame=select(wood.or(classic),vec3(.62,.54,.42),select(funz.or(style.equal(8)),vec3(.54,.51,.46),vec3(.064,.062,.06)))
-          const reveal2=wall.mul(.36).toVar(),shaded=float(1).toVar(),mirrored=float(1).toVar()
-          If(finer,()=>{
+          const lining=wall.mul(.36).toVar(),shaded=float(1).toVar(),mirrored=float(1).toVar()
+          If(carved,()=>{
             // The four sides of the opening: the head lies in shade, the sill is a pale ledge, and one jamb takes the sun.
             const over=lintel.sub(inset.y),under=inset.y.sub(sill),left=inset.x.sub(.5).add(halfW),right=halfW.sub(inset.x.sub(.5)),least=min(min(over,under),min(left,right)).toVar()
             const bed=mix(mix(trim,wall,.4).mul(.92),vec3(.74,.78,.84),snow)
             const jamb=wall.mul(select(left.lessThan(right),max(ray.x,0),max(ray.x.negate(),0)).mul(inSun).mul(.45).add(.56))
-            reveal2.assign(select(least.equal(over),wall.mul(.34),select(least.equal(under),bed,jamb)))
+            lining.assign(select(least.equal(over),wall.mul(.34),select(least.equal(under),bed,jamb)))
             // The wall in front throws its edge onto the frame and the curtain.
             const from=inset.add(ray.mul(deep).div(size)).toVar()
             const open=smoothstep(dd.x.negate(),dd.x,halfW.sub(abs(from.x.sub(.5)))).mul(smoothstep(dd.y.negate(),dd.y,min(from.y.sub(sill),lintel.sub(from.y))))
@@ -515,7 +515,7 @@ export function createFacade(u:SkyUniforms,grains:Texture){
             mirrored.assign(mix(1,shaded,.5))
             shaded.mulAssign(mix(1,mix(.72,1,open),inSun))
           })
-          const result=mix(mix(wall,mix(reveal2,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
+          const result=mix(mix(wall,mix(lining,frame.mul(shaded),pane),inner),glass.mul(shaded),aperture).toVar()
           glow.assign(reflected.mul(fresnel).mul(fullRow.mul(.26).add(.67)).mul(mirrored).add(warmth.mul(lit)).mul(aperture))
           const bounce=one.sub(smoothstep(0,2.2,wp.y))
           glow.addAssign(sunlight.mul(sunBright.mul(.032)).add(vec3(1,.68,.36).mul(night.mul(.028))).mul(bounce).mul(one.sub(aperture)).mul(wall))
