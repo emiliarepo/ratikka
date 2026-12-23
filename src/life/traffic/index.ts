@@ -58,7 +58,7 @@ interface RouteState {
 }
 interface Actor extends RouteState {
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
-  reason?:Constraint;grant?:number
+  reason?:Constraint;grant?:number;stop?:number
   admission?:Ring
   exits?:WeakMap<RoadSample,Bounds>
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
@@ -1103,65 +1103,70 @@ function approachStop(a:Request,approaches:Map<Actor,Request>){
 // by releasing the highest-priority cycle member held solely by a courtesy
 // `'exit'` reservation that has a physically, rail-, and capacity-clear path
 // past its own crossing exit. `grantMove()` still enforces mutual exclusion.
-/** Whether a body at `p` stands on this path, from `from` metres along. */
-function inWay(path:readonly RoadSample[],p:RoadSample,from=0){
+/** Where a driver would stand, `d` metres ahead. */
+interface Stop {d:number;p:RoadSample}
+/** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
+function inWay(path:readonly RoadSample[],{d:from,p:own}:Stop,p:RoadSample){
   // Two who already stand close can still slip past at the physical margin.
-  const range=reach(path[0],p,.45),margin=path[from]&&overlaps(path[from],p,.45)?.32:.45
-  for(let d=from;d<path.length;d++){
+  const range=reach(path[0],p,.45),margin=overlaps(own,p,.45)?.32:.45
+  if(overlaps(own,p,margin))return true
+  for(let d=Math.ceil(from);d<path.length;d++){
     const clear=spare(path[d],p,range)
     if(clear>=0)d+=clear
     else if(overlaps(path[d],p,margin))return true
   }
   return false
 }
-// If `a` went on to `stop` and stood there, who could never leave? Only those
-// who stand still count, since the others can still be held before they get in
-// the way. Take away everybody with a clear way ahead, then those who had
-// waited for them, and so on. Whoever is left waits in a circle, or behind one.
+// If everybody stood at their stop, could this driver never leave? Take away
+// everybody with a clear way ahead, then those who had waited for them, and so
+// on. Whoever is left waits in a circle, or behind one. Returns who holds them.
 const most=24
-function stranded(a:Request,stop:number,approaches:Map<Actor,Request>){
-  const stand=(b:Request)=>b===a?stop:b.actor.speed?Infinity:0
+function stranded(a:Request,approaches:Map<Actor,Request>,stops:Map<Actor,Stop>){
   const waits=new Map<Actor,Actor[]>(),drivers=[a.actor]
   for(const b of drivers){
-    const own=approaches.get(b)!,from=stand(own),on:Actor[]=[]
+    const own=approaches.get(b)!,from=stops.get(b)!
     if(drivers.length>most)break
     corridor(own)
-    if(from<own.path.length)for(const c of own.near){
-      const other=approaches.get(c)!,at=other.path[stand(other)]
-      if(at&&(own!==a&&own.reason==='capacity'&&own.blocker===c||inWay(own.path,at,from)))on.push(c)
-    }
+    const on=own.near.filter(c=>own!==a&&own.reason==='capacity'&&own.blocker===c||inWay(own.path,from,stops.get(c)!.p))
     waits.set(b,on)
     for(const c of on)if(!drivers.includes(c))drivers.push(c)
-    // Those who would have to wait for `a` there matter as well.
-    if(own===a)for(const c of a.near)if(!drivers.includes(c))drivers.push(c)
   }
   for(let found=true;found;){
     found=false
     for(const [b,on] of waits)if(!on.some(c=>waits.has(c))){waits.delete(b);found=true}
   }
-  return waits
+  return waits.get(a.actor)?.find(b=>waits.has(b))
 }
-// Pair by pair everybody at a junction can have a way past, and together
-// still end up in a circle. So nobody drives up to a stop where they would
-// close one. They stop before they get in anybody's way instead.
-function keepClear(a:Request,approaches:Map<Actor,Request>){
-  const stop=a.limit-2,here=a.actor.p,at=a.path[stop]
-  // Whoever has a place in a roundabout has to keep going round.
-  if(stop<1||!at||a.actor.admission)return
-  const shut=a.near.filter(b=>{
-    const {path}=approaches.get(b)!
-    return inWay(path,at)&&!inWay(path,here)
-  })
-  if(!shut.length)return
-  const left=stranded(a,stop,approaches)
-  if(!left.has(a.actor))return
-  const held=shut.filter(b=>left.has(b))
-  for(let d=1;d<=stop;d++){
-    const b=held.find(b=>inWay(approaches.get(b)!.path,a.path[d]))
-    if(!b)continue
-    if(!stranded(a,Math.max(0,d-2),approaches).has(a.actor))reserve(a,d<=a.exit?0:d,b,'exit')
-    return
+// Everybody has a stop that they have been let go to. As long as all could
+// leave from those stops one after the other, nobody can wait in a circle. So
+// a driver gets a further stop only where that stays true, whatever the number
+// of drivers. A new circle always includes the driver who moved, so it is
+// enough to look at them. The stop is a fixed point on the road. Rounding it
+// up on every tick would let a creeping driver past it.
+function keepOrder(requests:Request[],approaches:Map<Actor,Request>){
+  const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead))
+  const stand=(a:Request,d:number):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p})
+  for(const a of requests){
+    if(a.near.length)corridor(a)
+    stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),Math.min(a.actor.stop??0,wanted(a)))))
   }
+  for(const a of requests){
+    const from=stops.get(a.actor)!,to=wanted(a)
+    let stop=from,blocked:Actor|undefined
+    for(let d=to;d>from.d;d--){
+      const next=stand(a,d)
+      stops.set(a.actor,next)
+      const holds=stranded(a,approaches,stops)
+      if(!holds){stop=next;break}
+      stops.set(a.actor,from)
+      // No order lets this driver out already, so holding them does not help.
+      if(!blocked&&stranded(a,approaches,stops)){stop=next;break}
+      blocked=holds
+    }
+    stops.set(a.actor,stop)
+    if(blocked)reserve(a,stop.d+2<=a.exit?0:stop.d+2,blocked,'exit')
+  }
+  for(const [a,{d}] of stops)a.stop=d
 }
 function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
   const rank=new Map<Request,number>()
@@ -1184,7 +1189,10 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
         // exit. Nobody can leave until they go, so let one through who can
         // then get away, if need be after the others.
         winner??=cycle.filter(r=>r.reason==='capacity'&&r.solidLimit>Math.max(2,r.exit)&&
-          !stranded(r,r.solidLimit-2,approaches).has(r.actor))
+          !stranded(r,approaches,new Map(requests.map(b=>{
+            const d=b===r?Math.min(r.solidLimit-2,lookahead):0
+            return [b.actor,{d,p:d?sample(r.actor,d):b.actor.p}]
+          }))))
           .sort((a,b)=>rank.get(a)!-rank.get(b)!)[0]
         if(winner){
           // Keep the place in the roundabout until they have left it.
@@ -1255,7 +1263,6 @@ function arbitrate(requests:Request[],work:Work){
   }
   requests.sort(movementOrder)
   admit(requests,approaches)
-  for(const a of requests)if(a.limit>2)keepClear(a,approaches)
   breakExitCycles(requests,approaches)
   const grants=new Map<Actor,Request>()
   // A grant can block a driver several places ahead in its own queue.
@@ -1278,6 +1285,7 @@ function arbitrate(requests:Request[],work:Work){
     }
     while(queue.length)grantMove(queue.pop()!)
   }
+  keepOrder(requests,approaches)
   function grantMove(a:Request){
     for(const b of a.near){
       const grant=grants.get(b)
@@ -1423,6 +1431,7 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       a.exits=undefined
       a.s+=ds
       a.remaining-=ds
+      if(a.stop)a.stop=Math.max(0,a.stop-ds)
       while(a.s>a.path[0].length){
         a.s-=a.path[0].length
         a.path.shift()
