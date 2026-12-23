@@ -2,14 +2,12 @@ import {isTrain,trainNames,trainStock} from '../../vehicles/train-type.js'
 import {lineStock} from '../../vehicles/metro-stock.js'
 import {lineKey,type Routes} from '../../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../../travel/session.js'
-import type {Tile} from '../../town/ground/spatial.js'
 import type {Direction} from './lines.js'
 import type {MetroLine} from '../map/index.js'
 import {assertDirectory,checkStop,type Location,type MapStop} from '../map/data.js'
-import {numberFor,stopPoint} from '../../travel/session.js'
+import {numberFor} from '../../travel/session.js'
 import {isNonRevenueLine} from '../../travel/depot.js'
-import {cellKey,Ground,hydrate} from '../../town/ground/spatial.js'
-import {file} from '../../town/ground/files.js'
+import {cellKey} from '../../town/ground/spatial.js'
 import {interior,isScenery} from '../../vehicles/stock.js'
 
 export interface CatalogueStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
@@ -108,36 +106,6 @@ export function search(rows:readonly SearchRow[],query:string,filter:string|unde
     else if(!platforms.has(code)||dir.ride&&!platforms.get(code)?.row.dir.ride)platforms.set(code,match)
   }
   return result.concat([...platforms.values()]).sort((a,b)=>a.rank-b.rank||a.d-b.d).map(r=>r.row)
-}
-
-// Validate without evicting scenery under the current player or mutating the session.
-export async function landing(row:StopRow|Pin,g:Pick<Session,"routes"|"ground">,read:(key:string)=>Tile|Promise<Tile>=async key=>hydrate(await file('tiles/'+key+'.rc'))){
-  const p=row.dir&&g.routes[row.dir.key]?stopPoint(g.routes[row.dir.key],row.index):row
-  const key=cellKey(p.x,p.z),ground=g.ground
-  if(!(ground instanceof Ground))throw Error("Missing city ground")
-  // The deck index also spans water cells where there is no terrain file.
-  let probe=ground
-  if(ground.keys.has(key)){
-    const tile=ground.tiles.get(key)??await read(key)
-    probe=new Ground(ground.meta,{bridges:[],platforms:[]},ground.levels.section)
-    probe.levels=ground.levels
-    probe.tiles.set(key,tile)
-  }
-  const origin=probe.surface(p.x,p.z)
-  if(origin.kind==='water')return null
-  // Prefer a nearby footway over the road or track centre in HSL stop coordinates.
-  let fallback:(Location & {bearing:number})|undefined
-  for(let i=0;i<8*18**2;i++){
-    const a=2.39996323*i,r=Math.sqrt(i/8),x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a)
-    if(cellKey(x,z)!==key)continue
-    const s=probe.surface(x,z)
-    if(s.blocked||!Number.isFinite(s.y)||['tracks','track','ballast','water'].includes(s.kind))continue
-    if(![[.38,0],[-.38,0],[0,.38],[0,-.38]].every(([dx,dz])=>probe.move({x,y:s.y,z},dx,dz)))continue
-    const spot={x,z,bearing:p.bearing??Math.atan2(p.x-x,z-p.z)}
-    if(!['asphalt','cycle','roadsetts','crossing'].includes(s.kind))return spot
-    fallback??=spot
-  }
-  return fallback??null
 }
 
 export function rideOptions(g:Pick<Session,"traffic"|"table"|"clock"|"meters"|"seat">,{entry}:Pick<VehicleRow,"entry">):StartOptions|null{
