@@ -233,6 +233,16 @@ function spare(a:Box,b:Box,range:number){
   const x=a.x-b.x,z=a.z-b.z,d=x*x+z*z
   return d>range*range?Math.floor(Math.sqrt(d)-range):-1
 }
+/** The first point of a path within the planning margin of a body, or -1. */
+function meeting(path:readonly RoadSample[],p:RoadSample,from=0){
+  const range=reach(path[0],p,.45)
+  for(let d=from;d<path.length;d++){
+    const clear=spare(path[d],p,range)
+    if(clear>=0)d+=clear
+    else if(overlaps(path[d],p,.45))return d
+  }
+  return -1
+}
 function tramBox(t:Tram,seconds:number){
   const d=(t.speed||0)*seconds
   return {...t,x:t.x+t.tx*d/2,z:t.z+t.tz*d/2,h:18+Math.abs(d)/2,w:1.75}
@@ -639,6 +649,8 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
   let end=Math.max(opposed?29:near.length?16:0,Math.ceil(horizon))
   if(!crossing&&onRail(sample(actor,step*Math.min(actor.p.v*actor.factor,actor.speed+(actor.kind==='cycle'?.11:.19)))))a.exit=1
   let clear=0
+  // Where the path can first touch each neighbour, as far as is known.
+  const apart=near.map(()=>0)
   for(let d=1;d<=end;d++){
     const p=forecast?(forecast[d]??=sample(actor,d)):sample(actor,d)
     a.path.push(p)
@@ -648,7 +660,12 @@ function request(actor:Actor,near:Actor[],trams:readonly Tram[],locks:readonly R
       a.exit=d
       if(clear<3&&d<27)end=Math.max(end,d+1)
     }
-    for(const b of near)if(overlaps(p,b.p,.32))reserve(a,d,b,'body')
+    for(let k=0;k<near.length;k++){
+      if(d<apart[k])continue
+      const b=near[k],free=spare(p,b.p,reach(p,b.p,.32))
+      if(free>=0)apart[k]=d+free+1
+      else if(overlaps(p,b.p,.32))reserve(a,d,b,'body')
+    }
     if(d<horizon||d<=a.exit){
       for(const {test,train} of a.rails)if(test(p,.15))reserve(a,d,train,'rail')
     }
@@ -766,7 +783,7 @@ interface Bounds {trapped:boolean;stopA:number;stopB:number;gapA:number;gapB:num
 const unbounded:Bounds={trapped:false,stopA:Infinity,stopB:Infinity,gapA:0,gapB:0}
 function exits(a:Approach,b:Approach,work:Work):Bounds{
   const left=a.path,right=b.path
-  if(!left.some(p=>overlaps(p,right[0],.45))&&!right.some(q=>overlaps(q,left[0],.45)))return unbounded
+  if(meeting(left,right[0])<0&&meeting(right,left[0])<0)return unbounded
   work.conflicts++
   const n=lookahead,m=lookahead
   work.cells+=(n+1)*(m+1)
@@ -775,8 +792,8 @@ function exits(a:Approach,b:Approach,work:Work):Bounds{
   // Only a crossing gate can need clearance beyond the grid. Seed
   // its next contact from the tail without adding any reachable cells.
   function tail(path:RoadSample[],p:RoadSample){
-    for(let d=lookahead+1;d<path.length;d++)if(overlaps(path[d],p,.45))return d
-    return path.length
+    const d=meeting(path,p,lookahead+1)
+    return d<0?path.length:d
   }
   const nextA=new Uint8Array(m+1).fill(n+1)
   if(left.length>n+1)for(let j=0;j<=m;j++)nextA[j]=tail(left,right[j])
@@ -826,7 +843,7 @@ function firstStep(a:Request,b:Request,stop:number){
 // extends a stop line beyond the ordinary two metres of clear road.
 function crossingExit(turn:Request,approach:Request){
   const next=approach.path[2]
-  const contact=turn.path.findIndex(p=>overlaps(p,next,.45))
+  const contact=meeting(turn.path,next)
   if(contact<0)return
   const lines=stopLines(turn)
   for(let i=0;i<contact-2;i++){
