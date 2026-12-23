@@ -68,7 +68,7 @@ FRAMES, HZ = 17, 60
 # Brightness steps of 255 that count as a jump, and the share of the body that may flicker.
 JUMP, LIMIT = 20, .003
 # Faults that players see and an issue describes. They may not get worse than this.
-KNOWN = {'cab valmet, midday, phone': (1052, .015)}
+KNOWN: dict[str, tuple[int, float]] = {}
 
 
 def script():
