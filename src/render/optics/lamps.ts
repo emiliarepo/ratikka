@@ -50,7 +50,7 @@ export interface LightCity {
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3
+  high:N;film:N;skyFill:V3;haze:N
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -359,7 +359,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   if(dots&&sheets)dots.add(...sheets.map(one=>one.dots.mesh))
   /** A map of light and the dots of its lamps, drawn again when the eye has gone `apart` metres or the city has changed. */
   function sheet(map:LampMap,apart:number,most:number,lamps:(x:number,z:number)=>(readonly [lamp:Lamp,dot:boolean])[]){
-    const dots=createLampDots(most)
+    const dots=createLampDots(most,shared.haze)
     let drawn=-1,since=0,left:(readonly [lamp:Lamp,dot:boolean])[]|undefined
     return {dots,update(x:number,z:number,changed:number){
       const moved=map.off(x,z),jumped=drawn<0||moved>apart*4
