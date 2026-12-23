@@ -463,6 +463,8 @@ class Trial:
 
 def finish(stage, output, results):
     """Link the stage and write the tiles and decks that changed."""
+    # The key of a kept result names the code on disk, so load all rules at once, before an edit can part them.
+    import scripts.stage_region  # noqa: F401
     trial = Trial(stage, output)
     rows, deck_changes, changed = [], [], set()
     trial.fresh = fresh = set()

@@ -2,6 +2,9 @@ import copy
 import gzip
 import hashlib
 import json
+import os
+import subprocess
+import sys
 
 import numpy as np
 import pytest
@@ -149,6 +152,17 @@ def test_a_trial_finishes_only_the_tiles_around_a_change(tmp_path, flat, monkeyp
     release = json.loads((tmp_path/'new/release.json').read_text())['files']
     assert all(hashlib.sha256((tmp_path/'new/city'/n).read_bytes()).hexdigest() == d for n, d in release.items())
     assert before == {p: p.read_bytes() for p in stage.rglob('*') if p.is_file()}
+
+
+def test_a_trial_loads_every_rule_before_it_starts():
+    # A fresh process, because the other tests have loaded them already.
+    script = """import sys
+from scripts import area_bake
+area_bake.Trial = lambda *args: sys.exit('early' if 'scripts.stage_region' in sys.modules else 'late')
+area_bake.finish(None, None, [])"""
+    run = subprocess.run([sys.executable, '-c', script], cwd=area_bake.ROOT, capture_output=True, text=True,
+                         env={**os.environ, 'RATIKKA_LINES': '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8'})
+    assert run.stderr.strip() == 'early'
 
 
 def test_areas_take_points_and_tile_names():
