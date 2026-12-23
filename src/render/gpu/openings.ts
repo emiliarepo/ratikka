@@ -153,6 +153,18 @@ const operators:Readonly<Record<string,string>>={'||':'or','&&':'and','|':'bitOr
   '+':'add','-':'sub','*':'mul','/':'div','%':'mod'}
 const call=(node:Any,method:string,...args:Any[])=>(node[method] as Build).apply(node,args) as Any
 
+/** Do all of these hold, or with `any`, does one? In a shader `&&` and `||` are branches, one inside
+ * the other. Metal took half a minute to build the ground of a station whose outline has 20 edges,
+ * and one second without the branches. So only the first two of `all`, often a range of heights,
+ * spare the pixel the rest. */
+function together(tests:readonly Any[],any=false):Any{
+  const lead=tests.length<4?tests.length:any?0:2,flat=tests.slice(lead).map(t=>uint(t as unknown as Node<'float'>) as unknown as Any)
+  const all=flat.length?[...tests.slice(0,lead),call(flat.reduce((a,b)=>call(a,any?'bitOr':'bitAnd',b)),'equal',uint(1) as unknown as Any)]:tests
+  return all.reduce((a,b)=>call(a,any?'or':'and',b))
+}
+/** The parts of `a&&b&&c`. */
+const chain=(e:Expr,op:string):Expr[]=>e.kind==='binary'&&e.op===op?[...chain(e.a,op),...chain(e.b,op)]:[e]
+
 /** A shader copies an array to every pixel before it looks up one entry. A small picture stays put.
  * All tables of a text share it, since WebGL 2 may read no more than 16 pictures in a shader. */
 function bitTables(tables:readonly (readonly number[])[]){
@@ -187,7 +199,8 @@ function write(program:readonly Statement[],known:Known,keep:Any){
         const inner=of(e.of)
         return e.op==='-'?call(inner,'negate'):e.op==='!'?call(inner,'not'):inner
       }
-      case 'binary':return call(of(e.a),operators[e.op],of(e.b))
+      case 'binary':if(e.op==='&&'||e.op==='||')return together(chain(e,e.op).map(of),e.op==='||')
+        return call(of(e.a),operators[e.op],of(e.b))
       case 'choice':return (select as unknown as Build)(of(e.test),of(e.a),of(e.b)) as Any
       case 'part':return of(e.of)[e.name] as Any
       case 'item':{
@@ -244,8 +257,7 @@ export function openings(known:Known={}){
 
 /** True outside all of these rooms. A room is what lies behind each of its planes. */
 export const outside=(rooms:readonly (readonly Plane[])[],place:V3=positionWorld):Keep=>
-  rooms.map(room=>room.map(({normal:n,constant})=>dot(place,vec3(n.x,n.y,n.z)).add(constant).lessThan(0)).reduce((a,b)=>a.and(b)))
-    .reduce((a,b)=>a.or(b)).not()
+  (together(rooms.map(room=>together(room.map(({normal:n,constant})=>dot(place,vec3(n.x,n.y,n.z)).add(constant).lessThan(0) as unknown as Any))),true) as unknown as Keep).not()
 
 /** Cut a hole in one material, besides those it already has. */
 export function cutOpening(material:Material,keep:Keep){

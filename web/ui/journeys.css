@@ -38,7 +38,6 @@
 .explain,.hint,.guide p{font-size:var(--text-3);font-weight:var(--regular);line-height:1.6}
 .hint{font:var(--regular) var(--text-3)/1.3 var(--title);margin-top:clamp(-25px,-1.7vh,-4px)}
 .when .hint{margin-top:0}
-.prefs .other-graphics{display:inline-flex;align-items:center;padding:0;color:var(--jade)}
 .explain{color:var(--grey)}
 .trace summary{min-height:var(--tap);display:flex;align-items:center;color:var(--grey);font-size:var(--text-3);cursor:pointer}
 .trace pre{margin-top:var(--space-4);font-size:var(--text-1);line-height:1.5;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
