@@ -6,7 +6,7 @@ import type {ActiveRun,Timetable} from './service.js'
 import type {Route,Routes} from '../core/route.js'
 import type {DutyRun,Turns} from './duties.js'
 import {interpolate,type RailSharing} from './sharing/index.js'
-import {inPlace,type Crossings} from './trains.js'
+import {HALF,inPlace,type Crossings} from './trains.js'
 import {LONGEST,ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 import {isTrain,trainLength,trains} from '../vehicles/train-type.js'
 
@@ -122,18 +122,47 @@ function throat({routes,crossings}: Places,key: string){
   }
   return start
 }
+const yards=new WeakMap<Crossings,Map<string,[from:number,to:number][]>>()
+/** The parts of a line with switches that others need too. No train can wait between two places of one part. */
+function yardsOf(crossings: Crossings,key: string,route: Route){
+  let known=yards.get(crossings)
+  if(!known)yards.set(crossings,known=new Map())
+  let parts=known.get(key)
+  if(!parts){
+    known.set(key,parts=[])
+    const length=2*(route.far?LONGEST:HALF)+2*NOSE
+    for(const [from,to] of [...crossings.get(key)?.values()??[]].flat().map(([mine])=>mine).sort((a,b)=>a[0]-b[0])){
+      const last=parts.at(-1)
+      if(last&&from-last[1]<length)last[1]=Math.max(last[1],to)
+      else parts.push([from,to])
+    }
+  }
+  return parts
+}
+/** Where the last switches of a line begin for a train that comes in. One past this is on its way to the platform. */
+function yardStart(table: Places,key: string){
+  const route=table.routes![key],last=table.crossings&&yardsOf(table.crossings,key,route).at(-1),inner=throat(table,key)
+  return last&&last[1]>=inner?Math.min(last[0],inner):inner
+}
 /** The way from an incoming train to the one that stands or leaves on the track where its route ends. */
 function berthDistance(table: Places,a: Car,b: Car){
   const routes=table.routes!,from=routes[a.key],to=routes[b.key]
   if(from?.vehicle!=='sm5'||to?.vehicle!=='sm5')return Infinity
   const gone=b.s-to.first,left=from.last-a.s
   if(gone<=LEFT&&sameEnd(from,-1,to,0))return left+Math.max(0,gone)
-  // One that came in late over other switches can still stand there.
-  const theirs=to.last-b.s,gap=left-theirs
-  if(gap<=0||theirs>=Math.max(LEFT,to.last-throat(table,b.key))||!sameEnd(from,-1,to,-1))return Infinity
+  if(!sameEnd(from,-1,to,-1))return Infinity
+  // One that came in late over other switches can still stand there, or be on its way through them.
+  const [we,they]=[a,b].map(car=>{
+    const route=routes[car.key]
+    return inPlace(route,car,[Math.min(route.last-LEFT,yardStart(table,car.key)),route.last])
+  })
+  const gap=left-(to.last-b.s),first=a.key<b.key
+  if(they.before>0){
+    if(!they.committed||we.before<=0||we.committed&&(we.before<they.before||we.before===they.before&&first))return Infinity
+  }else if(we.before<=0&&(gap<0||gap===0&&first))return Infinity
   // It leaves over the same switches, so the next one waits before them.
-  const {before}=inPlace(from,a,[throat(table,a.key),from.last])
-  return before>0?Math.min(gap,Math.max(0,before-NOSE)+spacingTo(routes,a,b)):gap
+  const {before}=inPlace(from,a,[throat(table,a.key),from.last]),wait=Math.max(0,before-NOSE)+spacingTo(routes,a,b)
+  return before<=0?Math.max(0,gap):they.before<=0&&gap>0?Math.min(gap,wait):wait
 }
 const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined||!!car.run?.live
 /**
@@ -152,6 +181,23 @@ export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'cros
     room=Math.min(room,Math.max(0,we.before-NOSE))
   }
   return room+spacingTo(table.routes,a,b)
+}
+/**
+ * How far a train goes when it has `room` ahead. It stays out of switches that it can't leave again, or it could
+ * block a train that others wait for. So every train that waits stands where no other line needs the track.
+ */
+export function clearOfSwitches({routes,crossings}: Partial<Pick<TrafficTable,'routes'|'crossings'>>,car: Car,room: number){
+  const route=routes?.[car.key]
+  if(!route||!crossings||!isRail(route))return room
+  const {s}=car,v=Math.abs(car.speed??0),nose=s+ahead(route,car.run),tail=behind(route,car.run)
+  for(const [from,to] of yardsOf(crossings,car.key,route)){
+    if(s-tail>to)continue
+    if(nose>=from&&(v>.05||!route.stops.some(stop=>Math.abs(stop.s-s)<3)))continue
+    const out=Math.min(to+tail,route.last)-s,left=Math.max(0,from-nose)
+    // One that comes too fast to stop has to go on.
+    if(out>0&&room<out&&left>=v*v/2)room=Math.min(room,Math.max(0,left-NOSE))
+  }
+  return room
 }
 /** Two trains that stand on one track at the end of the line, whichever way they go. */
 export function sameBerth(routes: Routes,a: Car,b: Car){
@@ -279,10 +325,11 @@ function observeWait<K extends object|string>(
 const HELD_MARGIN=40
 /** Moves the cab. Returns true while other traffic keeps the driver from going faster. */
 export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: readonly Car[],project: Projection=distance,roadRoom?:RoadRoom,stock?:Stock,
-  gapTo:(car:Car,other:Car,dir:number)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing):boolean{
+  gapTo:(car:Car,other:Car,dir:number)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing,
+  signals:(car:Car,room:number)=>number=(_,room)=>room):boolean{
   const dir=cab.direction,v=Math.abs(cab.speed)
   const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
-  const rail=clearance(car,traffic,project,dir,other=>gapTo(car,other,dir))
+  const free=clearance(car,traffic,project,dir,other=>gapTo(car,other,dir)),rail=dir>0?signals(car,free):free
   const road=roadRoom?.(car,dir)??Infinity
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock
   const demand=move&&road<=2&&rail>road&&rail>.05
@@ -343,13 +390,16 @@ export function turnbackOccupied(table:TrafficTable,incoming:Car,outgoing:Car){
   return fromSwitch<shared+spacing&&toSwitch<shared+spacing
 }
 
-function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
+export function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,live: Map<string,TrafficEntry>){
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
     if(turnbackOccupied(table,other,e)||sameBerth(table.routes,e,other))return true
     // One that is already in the switches on its way to this platform comes first.
     const into=table.routes[other.key]
-    if(isRail(into)&&sameEnd(into,-1,table.routes[e.key],0)&&inPlace(into,other,[throat(table,other.key),into.last]).before<=0)return true
+    if(isRail(into)&&sameEnd(into,-1,table.routes[e.key],0)){
+      const {before,committed}=inPlace(into,other,[yardStart(table,other.key),into.last])
+      if(before<=0||committed)return true
+    }
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacingTo(table.routes,e,other,s<e.s?-1:1)
     if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
@@ -428,8 +478,8 @@ export class Separation{
         min=-Infinity
         max=theirs.first+LEFT
       }
-      if(sameEnd(own,-1,theirs,-1)&&throat(this.table,key)<hi){
-        min=Math.min(min,theirs.last-LEFT,throat(this.table,other))
+      if(sameEnd(own,-1,theirs,-1)&&yardStart(this.table,key)<hi){
+        min=Math.min(min,theirs.last-LEFT,yardStart(this.table,other))-LONGEST-trainBraking
         max=Infinity
       }
       for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
@@ -562,7 +612,7 @@ export class Separation{
       for(const e of this.previous){
         if(e.uid===displaced)continue
         const held=this.held.get(e.uid)
-        let rail=Infinity
+        let rail=Infinity,leader:Car|undefined
         const need=e.speed*dt+(e.speed+1.2*dt)**2/2,train=isRail(this.table.routes[e.key])
         if(indexed&&need<(train?trainBraking:brakingRange)){
           // Room beyond the need changes nothing for a tram on time, nor beside a road that is taken within 2 m.
@@ -570,11 +620,15 @@ export class Separation{
           for(const {group,min,max} of this.approaches(e.key,e.s,reach)){
             for(const other of group){
               if(other===e||other.s<min||other.s>max)continue
-              const d=this.project(e,other,1)
-              if(d>=0)rail=Math.min(rail,Math.max(0,d-spacingTo(this.table.routes,e,other)))
+              const d=this.project(e,other,1),room=d<0?Infinity:Math.max(0,d-spacingTo(this.table.routes,e,other))
+              if(room>=rail)continue
+              rail=room
+              leader=other
             }
           }
         }else rail=clearance(e,held?traffic:leaders,this.project,1,other=>spacingTo(this.table.routes,e,other))
+        // The timetable already keeps trains on time out of each other's way.
+        if(train&&rail<Infinity&&(offTimetable(e)||leader&&offTimetable(leader)))rail=clearOfSwitches(this.table,e,rail)
         const tram=roadRoom&&this.stockFor?
           {key:e.key,uid:e.uid,s:e.s,speed:e.speed,flip:e.flip,stock:this.stockFor(e)}:e
         const road=roadRoom?.(tram)??Infinity
@@ -626,7 +680,7 @@ export class Separation{
     for(const [uid,e] of this.held)live.set(uid,e)
     // A depot start has no predecessor. Admit it to the network once its
     // first berth is free. Never withdraw a car which is already in play.
-    if(own||this.staged.size||this.held.size||all.some(halfway)){
+    if(own||this.staged.size||this.held.size||all.some(e=>e.run?.live)){
       for(const [uid,e] of live){
         const joins=halfway(e)
         if(!e.run||!joins&&(e.run.previousId||e.stop!==0||time-e.offset-e.run.arrive[0]>dt+1e-6)||
