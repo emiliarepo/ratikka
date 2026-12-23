@@ -5,7 +5,7 @@ import type {Display} from '../gpu/display.js'
 import {MOVING,WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import {SEA,type Sky} from '../weather.js'
+import type {Sky} from '../weather.js'
 import {createAbove} from './above.js'
 import type {Casters,CasterCity} from './distance.js'
 
@@ -106,7 +106,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         })
         const seen=skyAt(d).toVar()
         If(hit.greaterThan(.5),()=>{
-          const n=vec3(0,1,0).toVar(),albedo=vec3(.3).toVar(),wall=float(0).toVar(),glint=float(0).toVar(),q=p.add(d.mul(t)).toVar()
+          const n=vec3(0,1,0).toVar(),albedo=vec3(.3).toVar(),wall=float(0).toVar(),q=p.add(d.mul(t)).toVar()
           If(hit.greaterThan(1.5),()=>{
             // The top or the underside of a bridge.
             n.y.assign(select(d.y.greaterThan(0),-1,1))
@@ -125,11 +125,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
               If(dot(n,d).greaterThan(0),()=>{n.assign(vec3(d.x,0,d.z).negate().div(max(length(d.xz),.01)))})
             })
             albedo.assign(colourAt(met,wall.greaterThan(.5),groundAt(met)))
-            // Waves throw the sun on, up under the edge of a bridge.
-            If(groundAt(met).lessThan(SEA+.02),()=>{glint.assign(pow(max(dot(d,towards.mul(vec3(1,-1,1))),0),5).mul(1.6))})
           })
           albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
-          const off=q.add(n.mul(.6)).toVar(),light=beam.mul(max(0,dot(n,towards)).add(glint)).toVar()
+          const off=q.add(n.mul(.6)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
           If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
           light.addAssign(lamplit(off,n))
           const around=surroundings.at(off,n)
