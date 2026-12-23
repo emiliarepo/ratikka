@@ -29,7 +29,8 @@ document.createElement=((tag:string)=>{
 async function setup(){
   const card=createCard()
   card.plug()
-  const display=new Display(card.canvas,false)
+  const device=await (await navigator.gpu.requestAdapter())?.requestDevice()
+  const display=new Display(card.canvas,device)
   await display.init()
   display.adjust(false)
   display.setSize(320,180,false)
