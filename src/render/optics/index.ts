@@ -47,10 +47,13 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
+  // The grids only load texels. A node that some pass compares with asks for another sampler, also in shaders built before.
+  const loaded={sun:pictureNode(noSun),distantSun:pictureNode(distance.depth)}
+  loaded.sun.mergeable=loaded.distantSun.mergeable=false
   const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
-  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far},cover):undefined
-  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{sun,distantSun:far,distant:distance.matrix}):undefined
+  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,loaded,cover):undefined
+  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{...loaded,distant:distance.matrix}):undefined
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
@@ -148,7 +151,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       lights.light(ctx)
       const {shadow}=sky.sun,depth=shadow.map?.depthTexture
       const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
-      sun.value=active?depth:noSun
+      sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
       bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
       display.setRenderTarget(hdr)
