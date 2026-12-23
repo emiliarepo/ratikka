@@ -85,7 +85,7 @@ export interface CoastStation {
     bay?:number
     /** Another tower stands on it, or people do. */
     open?:true}[]
-  /** Black fences between the tracks. */
+  /** Black fences between the tracks, and where a platform ends above the ground. Those stand on the platform and need no height. */
   fences?:readonly (readonly [from:Spot,to:Spot])[]
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]

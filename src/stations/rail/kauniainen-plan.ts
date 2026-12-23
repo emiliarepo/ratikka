@@ -83,7 +83,9 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     block([8.5,-21.35],[46.5,-21.25],21.2,28.2,.3),block([23.9,-18.6],[40.3,-18.6],21.2,27,.3),
     block([-39.8,-19.4],[-46.4,-19.4],25,26.95,3.4),block([40.4,-19.4],[46.4,-19.4],25,26.95,3.4)],
   fences:[...beside(EAST+1,105,-9.7,60).map(([[x,z],[u,v]])=>[[x,z,26.55],[u,v,26.45]] as const),
-    ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5))],
+    ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5)),
+    // Where platform 1 ends above the slope.
+    [[-12127.93,-4669.94],[-12125.72,-4667.21]]],
   // Kauniaistenraitti beside the passage to platform 4 is mapped a metre too wide.
   trims:[{way:'w1299858203',line:[at(20,-21.5),at(-20,-21.5)]}],
   signs:[

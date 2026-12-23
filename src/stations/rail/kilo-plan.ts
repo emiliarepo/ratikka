@@ -75,7 +75,7 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
         {line:[by(13.5),by(19)] as const,low:12.8,high:16.2,width:.3}]
     })],
   // Halfway between the two tracks.
-  fences:[[[-8968.4,-5391.6,19.75],[-9190.4,-5343.2,19.95]]],
+  fences:[[[-8968.4,-5391.6,19.75],[-9190.4,-5343.2,19.95]],[[-9192.2,-5338.05],[-9191.22,-5333.7]]],
   signs:[
     {at:spot(MIDDLE,NORTH+.12,19.2),towards:at(MIDDLE,40),width:3.6,text:'Kilo',flat:true},
     {at:spot(MIDDLE,SOUTH-.12,19.2),towards:at(MIDDLE,-40),width:3.6,text:'Kilo',flat:true},
