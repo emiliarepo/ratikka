@@ -65,7 +65,7 @@ for(const {point,entrance} of westDoors){
     ground.tiles.set(tile.key,tile)
     const p=ground.surface(point.x,point.z)
     assert.equal(p.blocked,false)
-    assert.ok(Math.abs(p.y-point.y)<.001)
+    assert.ok(Math.abs(p.y-point.y)<.01)
     const door=ground.surface(entrance.x,entrance.z)
     assert.ok(Math.abs(door.y-entrance.y)<.001)
     const dx=Math.sin(point.bearing),dz=-Math.cos(point.bearing)

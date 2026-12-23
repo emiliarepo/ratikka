@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferAttribute,DynamicDrawUsage} from 'three'
-import {uploadChanges} from '../web/render/gpu/uploads.js'
+import {sendWithoutWaiting,uploadChanges} from '../web/render/gpu/uploads.js'
 
 /** Three's own rule, with a card that counts. */
 function setup(){
@@ -29,4 +29,19 @@ test('a list of numbers is sent when it is new and when it has changed, but not 
   house.needsUpdate=true
   update(house)
   assert.deepEqual(sent,['new people','new house','people','house'])
+})
+
+test('a new shape reaches the card without a question that Safari would answer late',()=>{
+  const asked:object[]=[],sent:[number,number[]][]=[],given={getMappedRange(){throw Error('this waits')},unmap(){throw Error('nothing is mapped')}}
+  const device={createBuffer(wanted:object){asked.push(wanted);return {...given}},
+    queue:{writeBuffer(_buffer:unknown,at:number,numbers:ArrayBuffer){sent.push([at,[...new Uint8Array(numbers)]])}}}
+  sendWithoutWaiting(device as unknown as Parameters<typeof sendWithoutWaiting>[0])
+  const own=device as unknown as GPUDevice
+  const buffer=own.createBuffer({label:'shape',size:4,usage:32,mappedAtCreation:true})
+  new Uint8Array(buffer.getMappedRange()).set([1,2,3])
+  buffer.unmap()
+  assert.deepEqual(asked,[{label:'shape',size:4,usage:40}],'it can be copied to')
+  assert.deepEqual(sent,[[0,[1,2,3,0]]])
+  own.createBuffer({size:8,usage:1})
+  assert.deepEqual(asked[1],{size:8,usage:1},'others stay as they are')
 })

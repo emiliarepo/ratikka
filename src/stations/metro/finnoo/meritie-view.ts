@@ -357,13 +357,9 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
       street.mesh.quad([x,A+lo,z],[u,A+lo,v],[u,A+hi,v],[x,A+hi,z],steel)
     for(let j=0;j<n;j++)slab(x+(u-x)*j/n,A+.21,z+(v-z)*j/n,.032,.84,.032,steel)
   }
-  // The packed Meritie has no bridge at this height, so the deck ends at a rail.
-  for(const [x,z,u,v] of [[49.86,10.16,50.9,10.16],[50.9,10.16,50.9,17.12]]){
-    yield
-    const n=Math.ceil(Math.hypot(u-x,v-z)/.16)
-    for(const h of [.12,1.08])street.mesh.quad([x,A+h,z],[u,A+h,v],[u,A+h+.07,v],[x,A+h+.07,z],steel)
-    for(let i=0;i<=n;i++)slab(x+(u-x)*i/n,A,z+(v-z)*i/n,.032,1.1,.032,steel)
-  }
+  // The side of the deck is closed up to its end, where it meets the bridge.
+  for(const h of [.12,1.08])street.mesh.quad([49.86,A+h,10.16],[50.9,A+h,10.16],[50.9,A+h+.07,10.16],[49.86,A+h+.07,10.16],steel)
+  for(let i=0;i<=7;i++)slab(49.86+1.04*i/7,A,10.16,.032,1.1,.032,steel)
   slab(40.13,A,17.12,21.75,.16,.12,steel)
   slab(40.13,A+1.05,17.12,21.75,.07,.08,steel)
   for(let x=29.4;x<51;x+=.16)slab(x,A+.16,17.12,.032,.89,.032,steel)

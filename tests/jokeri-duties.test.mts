@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {createSharing} from '../web/travel/sharing/index.js'
-import {assertPaths} from '../web/core/route.js'
+import {assertPaths,wholeRoutes} from '../web/core/route.js'
 import test from 'node:test'
 import {Cab} from '../web/travel/drive.js'
 import {bodySections,dutyRoutes,DutyTable} from '../web/travel/duties.js'
@@ -22,7 +22,7 @@ test('a fresh cab owns the shared approach when the reciprocal car is arriving',
   const dir=new URL('../web/city/',import.meta.url)
   if(!existsSync(new URL('paths.rc',dir)))return t.skip('No city installed')
   const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(name+'.rc',dir))).toString())
-  const paths=read('paths')
+  const paths=wholeRoutes(read('paths'))
   assertPaths(paths)
   if(!paths.routes['15-0'])return t.skip('No line 15')
   const routes=dutyRoutes(routesFrom(paths),paths.turns)

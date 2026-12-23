@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/life/encounters/index.js'
 import {castPose} from './fixtures/cast.mjs'
 import {street,jokeriStreet,onStage} from '../web/life/encounters/street.js'
@@ -18,7 +18,7 @@ const url=(name:string)=>new URL('../web/city/'+name,import.meta.url)
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))).toString())
 const city=existsSync(url('paths.rc'))
 function fixture(){
-  const paths=read('paths')
+  const paths=wholeRoutes(read('paths'))
   assertPaths(paths)
   const ground=new Ground(JSON.parse(readFileSync(url('city.json'),'utf8')),paths)
   const routes=routesFrom(paths)

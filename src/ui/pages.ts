@@ -199,6 +199,10 @@ export class Pages{
       }
     }
   }
+  /** Runs with every frame while a page is open. */
+  tick(dt:number){
+    if(this.type==='trip')this.trip.tick(dt)
+  }
   update(){
     if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
     if(this.type==='trip')this.trip.update()
