@@ -2,9 +2,9 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,uv,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {blankDrawing,ownTexture} from '../../../render/gpu/nodes.js'
+import {blankDrawing,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,visibleStreetRows,type StreetRow} from './model.js'
+import {displayPanels,frontsOf,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {Tile} from '../../ground/spatial.js'
@@ -180,7 +180,6 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
 }
 
 export function createFronts(data:unknown={}){
-  const records=record(data)?data:{}
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
@@ -191,7 +190,7 @@ export function createFronts(data:unknown={}){
     print.emissiveIntensity=intensity
     print.colorNode=glass?paneColour:sheetColour
     print.emissiveNode=glass?paneGlow:inkGlow
-    return print
+    return steady(print)
   }
   const print=material(atlas.texture,true)
   function release(sign:PrintMaterial){
@@ -203,7 +202,7 @@ export function createFronts(data:unknown={}){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:visibleStreetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined),b))
+    const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
     const a=batch(),b=batch()

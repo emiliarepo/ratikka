@@ -132,6 +132,8 @@ def test_a_guard_stands_where_people_walk_above_a_drop():
     assert [g for _, g in guards(wall, paint)] == [PARAPET]
     low = wall-np.array([0, 0, 0, 3.5])
     assert [g for _, g in guards(low, paint)] == [0]
+    # The wall is a metre high, of which half a metre shows above the ground.
+    assert [g for _, g in guards(wall-np.array([0, 0, 0, 3.]), paint)] == [0]
     # A bridge goes on over the middle.
     parts = guards(wall, paint, np.abs(wall[:, 1]-70) < 2)
     assert [g for _, g in parts] == [PARAPET, 0, PARAPET]
