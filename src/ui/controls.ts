@@ -16,7 +16,7 @@ export interface ControlSettings extends PadPreferences {
   invert:boolean
   touch:boolean
 }
-export type ControlCommand=PadAction|DeskCommand|'escape'|'ticket'|'inspect'|'photo'|`cam${0|1|2|3|4|5}`
+export type ControlCommand=PadAction|DeskCommand|'escape'|'close'|'ticket'|'inspect'|'photo'|`cam${0|1|2|3|4|5}`
 export interface ControlPlayer extends PadPlayer {
   stage:DeskStage&{lens:InputLens}
   settings:ControlSettings
@@ -29,7 +29,7 @@ export interface ControlPlayer extends PadPlayer {
 
 const endEvents:readonly ('pointerup'|'pointercancel'|'lostpointercapture')[]=['pointerup','pointercancel','lostpointercapture']
 const commands:Partial<Record<string,ControlCommand>>={
-  KeyG:'bird',KeyN:'photo',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'map',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
+  KeyG:'bird',KeyN:'photo',KeyO:'orbit',Escape:'escape',KeyP:'pause',KeyM:'trip',KeyC:'camera',KeyH:'hud',KeyV:'reset',KeyK:'seats',
   KeyE:'transfer',KeyT:'wait',KeyB:'bell',KeyR:'reverse',KeyX:'rate',KeyQ:'take',Space:'doors',KeyL:'ticket',F2:'inspect',
   Digit1:'cam0',Digit2:'cam1',Digit3:'cam2',Digit4:'cam3',Digit5:'cam4',Digit6:'cam5'
 }
@@ -142,7 +142,7 @@ export class Controls{
       return
     }
     if(a.pages.type==='pause'){
-      if(command==='bird'||command==='photo'||command==='map'||(command==='take'&&(a.metro?.journey.mode??a.game.mode)==='ride')||(command==='seats'&&!a.game.walking)){
+      if(command==='bird'||command==='photo'||command==='trip'||(command==='take'&&(a.metro?.journey.mode??a.game.mode)==='ride')||(command==='seats'&&!a.game.walking)){
         a.action(command);e.preventDefault();return
       }
       if(c==='ArrowUp'||c==='ArrowDown'){
@@ -169,8 +169,10 @@ export class Controls{
           e.preventDefault()
           return
         }
-        if(c==='Escape'||(c==='KeyP'&&a.pages.type==='pause')||(c==='KeyM'&&a.pages.type==='map'&&!target?.matches('select,input'))){
-          a.back();e.preventDefault()
+        if(c==='Escape'||(c==='KeyP'&&a.pages.type==='pause')||(c==='KeyM'&&a.pages.type==='trip'&&!target?.matches('select,input'))){
+          if(c==='KeyM')a.action('close')
+          else a.back()
+          e.preventDefault()
         }
       }else if(a.title.key(c))e.preventDefault()
       return

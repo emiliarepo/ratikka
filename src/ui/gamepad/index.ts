@@ -39,16 +39,14 @@ function highlight(element:Element|null){
 
 function navigate(app:PadPlayer,action:PadNavigation){
   const page=app.pages.type
-  const directory=document.querySelector('dialog.line-book[open]')
   if(action==='back'){
-    if(directory instanceof HTMLDialogElement)directory.close()
-    else if(page)app.back()
+    if(page)app.back()
     return
   }
-  const root=directory??document.getElementById(page?'screen':'menu')
+  const root=document.getElementById(page?'screen':'menu')
   if(!root)return
   if(action==='main'){
-    const main=root.querySelector('[data-main],footer .confirm,.line-list button')
+    const main=root.querySelector('[data-main],footer .confirm')
     if(main instanceof HTMLButtonElement)main.click()
     else if(!page)app.title.buttons[app.title.selected]?.click()
     return

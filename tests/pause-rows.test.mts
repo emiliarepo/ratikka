@@ -4,8 +4,7 @@ import {Pages} from '../web/ui/pages.js'
 
 type Expected=readonly [action:string,label:string,key?:string]
 const resume=['back','Resume','Esc / P'] as const
-const trip=['trip','Change trip'] as const
-const city=['map','City map','M'] as const
+const trip=['trip','Change trip','M'] as const
 const settings=['settings','Settings'] as const
 const seats=['seats','Choose a seat','K'] as const
 const take=['take','Take the controls','Q'] as const
@@ -36,9 +35,9 @@ function check(html:string,expected:readonly Expected[],skin:'desktop'|'touch'){
 }
 
 const tramModes=[
-  ['walk',[resume,trip,city,settings,bird,photo,controls,home]],
-  ['ride',[resume,trip,city,settings,seats,take,bird,photo,controls,home]],
-  ['drive',[resume,trip,city,settings,seats,bird,photo,controls,home]]
+  ['walk',[resume,trip,settings,bird,photo,controls,home]],
+  ['ride',[resume,trip,settings,seats,take,bird,photo,controls,home]],
+  ['drive',[resume,trip,settings,seats,bird,photo,controls,home]]
 ] as const
 for(const [mode,expected] of tramModes){
   for(const touch of [false,true])test(`tram ${mode==='walk'?'Explore':mode} pause preserves ${touch?'touch':'desktop'} button order, labels and hints`,()=>{
@@ -55,6 +54,6 @@ for(const touch of [false,true])test('City Metro pause shares tram actions and o
     const page={app:{metro:{shared:true,journey}},settings:{touch}} as unknown as Pages
     const html=Pages.prototype.pause.call(page)
     assert(html.includes('12:03 · Keilaniemi'))
-    check(html,[resume,trip,['map','Line diagram','M'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
+    check(html,[resume,trip,['metro','Stops and times'],settings,...(canTakeOver?[take]:[]),controls,home],touch?'touch':'desktop')
   }
 })

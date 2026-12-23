@@ -3,7 +3,7 @@ import {asset} from '../../core/city-url.js'
 import type {MetroData} from '../../travel/metro/data.js'
 import type {MetroJourney} from '../../travel/metro/journey.js'
 import type {Session} from '../../travel/session.js'
-import {lineRows,type Direction} from '../lines/model.js'
+import {lineRows,type Direction} from '../trip/lines.js'
 import {requireNode} from '../art.js'
 import {context,type XY} from './data.js'
 import {gold,marker,rim,train,type CityMap} from './index.js'
@@ -76,7 +76,7 @@ export class Minimap {
     const {node,canvas}=this
     node.id='minimap'
     node.type='button'
-    node.dataset.do='map'
+    node.dataset.do='trip'
     node.title='Map (M)'
     node.setAttribute('aria-keyshortcuts','M')
     canvas.setAttribute('aria-hidden','true')
@@ -107,7 +107,7 @@ export class Minimap {
     this.send({setup:{
       // Without the small file, the download alone costs a tablet more memory than the whole map may.
       atlas:asset(small?'minimap.rc':'kartta.rc').href,streets:small||!matchMedia('(pointer:coarse)').matches,network:asset('network.rc').href,
-      rows:lineRows(directions,null).filter(d=>d.ride).map(({key,line,vehicle})=>({key,line,vehicle})),
+      rows:lineRows(directions).filter(d=>d.ride).map(({key,line,vehicle})=>({key,line,vehicle})),
       services:map.services().map(({key,path,stops})=>({key,path,stops:stops.map(({code,name,x,z})=>({code,name,x,z}))})),
       entrances:map.entrances().map(({x,z,label})=>({x,z,label})),
       platforms:stage.metro?.stations.map(s=>s.platform.map(([x,,z]):XY=>[x,z]))??[],

@@ -77,16 +77,12 @@ def run(browser, url, out, profile):
                 page.wait_for_function('ratikka.game.train.speed>.3')
                 page.keyboard.up('w')
                 check('g.train.s>r.first')
-            page.evaluate('ratikka.open("map")')
-            assert page.get_attribute('#find-dir','value')==d['key'],tag
+            page.evaluate('ratikka.open("trip")')
             other=dirs[(index+2)%len(dirs)]
-            click('#find-dir')
-            click('.line-list [data-line="'+other['line']+'"]')
-            if page.get_attribute('#find-dir','value')!=other['key']:
-                click('.line-swap')
-            assert page.get_attribute('#find-dir','value')==other['key']
+            choose(page,other['key'],touch=touch)
             check('g.key==="'+d['key']+'"')
-            action('back')
+            action('close')
+            check('a.playing&&g.key==="'+d['key']+'"')
             print(profile,tag,'ok',flush=True)
     print(profile,len(dirs),'directions',flush=True)
     assert not errors,errors[:3]

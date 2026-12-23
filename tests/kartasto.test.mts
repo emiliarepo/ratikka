@@ -5,9 +5,9 @@ import {cityResponse} from '../web/town/ground/files.js'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {assertAtlas,coverage,streamAtlas} from '../web/ui/map/atlas.js'
 import {drawnLines} from '../web/ui/map/network.js'
-import {lineRows} from '../web/ui/lines/model.js'
+import {lineRows} from '../web/ui/trip/lines.js'
 import {networkFrom,checkRoutes} from '../web/ui/map/data.js'
-import {catalogue,rideOptions,search,vehicles} from '../web/ui/finder/model.js'
+import {catalogue,rideOptions,search,vehicles} from '../web/ui/trip/catalogue.js'
 import {routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
 import {Session} from '../web/travel/session.js'
@@ -129,7 +129,7 @@ if(['kartta','network','paths'].every(name=>existsSync(new URL(name+'.rc',city))
     const routes=dutyRoutes(routesFrom(paths),paths.turns)
     checkRoutes(routes)
     for(const [key,r] of Object.entries(routes))assert.equal(network.routes[key].line,r.line)
-    const offered=lineRows(catalogue({network,routes,meta:{cells:[]}}),null),drawn=drawnLines(offered,network,[])
+    const offered=lineRows(catalogue({network,routes,meta:{cells:[]}})),drawn=drawnLines(offered,network,[])
     assert.deepEqual(drawn.map(d=>d.key),offered.map(d=>d.key))
     for(const [key,r] of Object.entries(routes))assert.ok(drawn.some(d=>d.line===r.line),key)
     const [route]=Object.values(routes)
