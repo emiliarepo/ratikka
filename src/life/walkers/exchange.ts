@@ -8,6 +8,7 @@ import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
 import {centres as offsets} from '../../vehicles/valmet/interior.js'
 import {aidOf} from '../people/aid.js'
+import {performers} from '../encounters/index.js'
 import {holdOf,parked,reachOf,Ride,waitingAt,wayIn,wayOut,type Spot,type Stand,type WheelBay,type Wheels} from './wheels.js'
 
 export interface Layout {
@@ -27,7 +28,7 @@ type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
 type Person={id:number,yaw:number,speed:number,hand:number,grip:number,wheels?:Wheels}
 type Waiting=Person & {home:Point,claimed:boolean,ride?:Ride}
-type Bay={queue:Waiting[],left:PersonAt[],platform:Platform,center:Point,loaded:boolean,visit:number}
+type Bay={queue:Waiting[],left:PersonAt[],acts?:readonly Foot[],platform:Platform,center:Point,loaded:boolean,visit:number}
 type PersonAt=Person & {point:Point,look:number,room?:Point}
 type Rider=Person & {door:Door,from?:Bay}
 type Motion={
@@ -54,6 +55,8 @@ export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
 // A free strip beside each door, where people getting off stop, and how far
 // from the door a waiting person still answers it, in metres.
 const doorRoom=.35,landing={x:2.35,z:1.67},reach=2.9
+// Performers step aside for whoever comes closer than this. Nobody may wait there.
+const stage=1.15
 // Neighbours stand at different depths, from the edge line to the back.
 const rows=[.1,.85,.4,1,.6]
 const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
@@ -135,6 +138,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       }
       if(bay.loaded)continue
       bay.loaded=true
+      bay.acts??=performers(p,ground)
       const route=routes[p.track],stop=route.stops.find(s=>s.code===p.code)
       if(!stop)continue
       const singleEnded=p.side===1&&route.line!=='12'
@@ -158,7 +162,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
   /** The platform at this point when nothing of the stop itself is in the way. */
   function passage(part:Section,o:{x:number;z:number;r:number},bay:Bay){
     const at=platformPoint(part,o,bay),p=bay.platform
-    return at&&(p.s===undefined||passesStop(p.width,p.code,Math.abs(at.lateral??0)-1.35,(at.s??0)+p.start-p.s,o.r-.05))?at:undefined
+    return at&&!bay.acts?.some(q=>gap(q,at)<stage)&&(p.s===undefined||passesStop(p.width,p.code,Math.abs(at.lateral??0)-1.35,(at.s??0)+p.start-p.s,o.r-.05))?at:undefined
   }
   /** Somebody with a pram or a wheelchair, when there is room for their whole way to the door. */
   function wheelsWaiting(bay:Bay,layout:Layout,parts:Section[],d:Door,aid:Wheels,from:number):Point[]{
@@ -237,7 +241,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     for(const spot of spots){
       const deck=platformPoint(part,spot,bay)
       if(!deck||edge&&(Math.abs(deck.y-edge.y)>.1||gap(deck,edge)>=reach))continue
-      if(queue.some(q=>gap(q.home,deck)<1.1)||keep.some(q=>gap(q,deck)<.85))continue
+      if(queue.some(q=>gap(q.home,deck)<1.1)||keep.some(q=>gap(q,deck)<.85)||bay.acts?.some(q=>gap(q,deck)<stage))continue
       if(p.s!==undefined&&!clearOfStop(p.width,p.code,Math.abs(deck.lateral??0)-1.35,(deck.s??0)+p.start-p.s))continue
       if(others.every(o=>{
         const at=local(parts[o.section],deck),oz=opening(layout,o)
