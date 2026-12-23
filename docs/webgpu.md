@@ -233,10 +233,10 @@ What the ported materials already make cheap:
 
 ## Shapes that only moved
 
-`src/render/gpu/moved.ts` keeps what Three found out about each draw. When nothing but the place of a shape and its own numbers has changed, it fills those in and draws. All else takes Three's full path: the first draw of each shader in a picture, another material, geometry, light, fog or size, instances, skins, morphs, groups and shadows.
+`src/render/gpu/moved.ts` keeps what Three found out about each draw. When nothing but the place of a shape and its own numbers has changed, it fills those in and draws. All else takes Three's full path: the first draw of each shader in a picture, another material, geometry or shadow setting, an inside-out shape, instances, skins, groups and shadows. Three keeps a shader for each set of lights, fog and kind of target, so one that is in use in this picture fits all of those.
 
 - It is written for one version of Three and turns itself off with any other. `tests/gpu-moved.test.mts` then fails and names what to read again. Do not just raise the number.
-- That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some forty kinds of change. Add a line there for a new kind.
+- That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some eighty kinds of change. Add a line there for a new kind, and check that it fails without the guard it is for. Use a pair of shapes: the first draw of each shader always takes the full path and hides the fault.
 - `?direct` turns it off too, together with the recorded draws.
 - Eight moving trams with 689 draws take 2.7 ms of script instead of 4.5 in Node, measured on a busy machine on 23 December 2026. Nothing is gained for what stands still.
 

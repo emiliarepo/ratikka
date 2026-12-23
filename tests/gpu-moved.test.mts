@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {MeshPhongNodeMaterial} from 'three/webgpu'
-import {color,uniform} from 'three/tsl'
+import {ClippingGroup,IndirectStorageBufferAttribute,MeshBasicNodeMaterial,MeshPhongNodeMaterial} from 'three/webgpu'
+import {bufferAttribute,color,texture,uniform,uniformGroup} from 'three/tsl'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 bePage()
@@ -26,8 +26,9 @@ async function world(short:boolean,record:boolean){
   const sun=new T.DirectionalLight(0xffffff,2),fill=new T.HemisphereLight(0xffffff,0x334455,1)
   sun.position.set(20,50,10);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
   scene.add(sun,fill)
+  let painted=0
   const map=()=>{
-    const picture=new T.DataTexture(new Uint8Array(16),2,2)
+    const picture=new T.DataTexture(new Uint8Array(16).fill(++painted),2,2)
     picture.needsUpdate=true
     return picture
   }
@@ -35,29 +36,111 @@ async function world(short:boolean,record:boolean){
   const lit=Object.assign(new MeshPhongNodeMaterial(),{own}),spun=new MeshPhongNodeMaterial()
   lit.colorNode=color(0x88aa44).mul(level)
   spun.colorNode=color(0xffffff).mul(uniform(0,'float').onObjectUpdate(({object})=>object?.position.x??0))
-  const paints={plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
+  // Depends on the eye, shape by shape.
+  const eyed=new MeshBasicNodeMaterial(),screen=new MeshBasicNodeMaterial(),listed=new MeshBasicNodeMaterial(),tints=new T.BufferAttribute(new Float32Array(72).fill(.5),3)
+  eyed.colorNode=color(0xffffff).mul(uniform(0,'float').onObjectUpdate(({camera,object})=>(camera?.position.x??0)+(object?.position.z??0)))
+  const shown=new T.RenderTarget(32,32),screens=texture(shown.texture)
+  screen.colorNode=screens
+  listed.colorNode=bufferAttribute<'vec3'>(tints,'vec3')
+  const thin=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,color:0x99ccff})
+  thin.forceSinglePass=false
+  // Nodes that want a turn before and after each draw, as a reflection does.
+  const ahead=uniform(0,'float'),behind=uniform(0,'float'),peek=uniform(0,'float'),between=uniform(0,'float').setGroup(uniformGroup('between'))
+  Object.assign(ahead,{updateBeforeType:'object',updateBefore({object}:{object:T.Object3D}){ahead.value=object.position.y}})
+  Object.assign(behind,{updateAfterType:'object',updateAfter(){behind.value++}})
+  Object.assign(peek,{updateBeforeType:'render',updateBefore(){reflect.now()}})
+  const reflect={now(){}},[early,late,glimpse,apart]=[ahead,behind,peek,between].map(node=>{
+    const m=new MeshBasicNodeMaterial()
+    m.colorNode=color(0xffffff).mul(node)
+    return m
+  })
+  const paints={eyed,screen:steady(screen),listed,thin,early,late,glimpse,apart,twin:new T.MeshLambertMaterial({color:0x336699}),vivid:new T.MeshLambertMaterial({vertexColors:true}),poster:new T.MeshBasicMaterial({map:map()}),plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
     glass:new T.MeshPhongMaterial({transparent:true,opacity:.5}),both:new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide}),lit:steady(lit,own.level),spun}
   const box=new T.BoxGeometry(2,2,2),shapes:Shape[]=[]
-  for(const [i,m] of Object.values(paints).entries())for(const j of [0,1,2]){
+  // The first shapes are those the changes below name.
+  const {eyed:_e,screen:_s,listed:_l,thin:_t,early:_a,late:_z,glimpse:_g,apart:_r,twin:_w,vivid:_v,poster:_p,...first}=paints
+  for(const [i,m] of [...Object.values(first),paints.eyed,paints.screen,paints.listed,paints.thin,paints.early,paints.late,paints.glimpse,paints.apart,paints.twin,paints.poster].entries())for(const j of [0,1,2]){
     const mesh:Shape=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box,m)
-    mesh.position.set(i*3-9,1,j*4-6)
-    mesh.castShadow=mesh.receiveShadow=j>0
+    // Those that are not named first stand behind the others, so that they are drawn later.
+    if(i<7)mesh.position.set(i*3-9,1,j*4-6)
+    else mesh.position.set(i*3-30,7,-12-j*2)
+    mesh.castShadow=mesh.receiveShadow=j>0&&i<7
     shapes.push(mesh)
   }
   const striped:Shape=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box.clone(),box.groups.map((_,i)=>i%2?paints.plain:paints.shiny))
   const crowd=new T.InstancedMesh(new T.BoxGeometry(),paints.plain,5),tram=createTram()
+  // Pairs of each kind that keeps more of its own than a place and some numbers. The
+  // first of a pair always goes the long way, because no other shape has its shader.
+  const {position,normal,uv}=box.attributes,lists=(more={})=>{
+    const g=new T.BufferGeometry()
+    for(const [name,list] of Object.entries({position:position.clone(),normal,uv,...more}))g.setAttribute(name,list as T.BufferAttribute)
+    return g.setIndex(box.index)
+  }
+  const pair=<V,>(make:(i:number)=>V)=>[make(0),make(1)] as const
+  const soft={skinIndex:new T.Uint16BufferAttribute(new Uint16Array(96),4),skinWeight:new T.Float32BufferAttribute(Float32Array.from({length:96},(_,i)=>+(i%4===0)),4)}
+  const skinned=pair(()=>{
+    const mesh=new T.SkinnedMesh(lists(soft),paints.shiny),bones=[new T.Bone(),new T.Bone()]
+    mesh.add(...bones)
+    mesh.bind(new T.Skeleton(bones))
+    return mesh
+  })
+  const bent=new T.BoxGeometry()
+  bent.morphAttributes.position=[bent.attributes.position.clone()]
+  const morphed=pair(()=>new T.Mesh(bent,paints.shiny)),batches=pair(()=>{
+    const batch=new T.BatchedMesh(4,200,300,paints.shiny),at=batch.addGeometry(box)
+    for(let i=0;i<3;i++)batch.addInstance(at)
+    return batch
+  })
+  const drop=new T.SpriteMaterial({color:0xff00ff}),sprites=pair(()=>new T.Sprite(drop))
+  const knits=pair(()=>new T.Mesh(lists({position:new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Float32Array(position.array),3),3,0)}),paints.shiny))
+  const counted=pair(()=>new T.Mesh(lists(),paints.shiny)),few=pair(()=>new T.InstancedMesh(new T.BoxGeometry(),paints.shiny,2)),many=pair(()=>new T.InstancedMesh(new T.BoxGeometry(),paints.shiny,1100))
+  const orders=pair(()=>{
+    const geometry=lists()
+    geometry.setIndirect(new IndirectStorageBufferAttribute(new Uint32Array([36,1,0,0,0]),5))
+    return new T.Mesh(geometry,paints.shiny)
+  })
+  // Their geometries have the same lists. The second pair could take colours from them.
+  const share=lists(),other=new T.BufferGeometry()
+  for(const [name,list] of Object.entries(share.attributes))other.setAttribute(name,list)
+  other.setIndex(share.index)
+  const sharers=[new T.Mesh(share,paints.shiny),new T.Mesh(other,paints.shiny)] as const,vivid=[0,1,2].map(()=>new T.Mesh(lists(),paints.vivid))
+  const cut=new ClippingGroup(),halves=pair(()=>new T.Mesh(box,paints.shiny))
+  cut.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-1)]
+  cut.enabled=false
+  cut.add(...halves)
+  const kinds=[...skinned,...morphed,...batches,...sprites,...knits,...counted,...few,...many,...orders,...sharers,...vivid]
+  const odd=[...kinds,...halves]
+  for(const [i,o] of odd.entries()){
+    o.position.set(i-12,3,-3)
+    o.frustumCulled=false
+    if(o instanceof T.Mesh)o.receiveShadow=true
+  }
+  scene.add(...kinds,cut)
   striped.position.set(0,5,0)
   for(let i=0;i<5;i++)crowd.setMatrixAt(i,new T.Matrix4().setPosition(i*2,8,0))
   scene.add(...shapes,striped,crowd,tram.group)
-  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,target:new T.RenderTarget(64,64),time:0,
+  const inner=new T.RenderTarget(64,64)
+  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,cut,shown,tints,between,second:undefined as T.Camera|undefined,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
     draw(){
       scene.updateMatrixWorld()
       for(const camera of [eye,mirror])camera.updateMatrixWorld()
       display.beginFrame()
+      // As a reflection does, in the middle of the picture that needs it.
+      let busy=!this.inside
+      reflect.now=()=>{
+        if(busy)return
+        busy=true
+        const was=display.getRenderTarget()
+        display.setRenderTarget(inner)
+        display.render(scene,mirror)
+        display.setRenderTarget(was)
+      }
       display.setRenderTarget(this.target)
       display.render(scene,mirror)
       display.setRenderTarget(null)
       display.render(scene,eye)
+      if(this.second)display.render(scene,this.second)
+      this.repeated+=recorder.repeated
       return card.take()
     }}
 }
@@ -69,6 +152,7 @@ function step(w:World){
     o.position.y=1+Math.sin(w.time+i)*.4
     o.rotation.y=w.time*i*.1
   }
+  for(const [i,o] of w.odd.entries())o.position.y=3+Math.sin(w.time+i)*.4
   w.tram.group.position.z=Math.sin(w.time)*8
   w.tram.update({speed:4,time:w.time})
   w.eye.position.x=Math.sin(w.time)
@@ -77,6 +161,27 @@ function step(w:World){
  * no shadow, whose picture would bring its geometry up to date in passing. */
 const changes:Record<string,(w:World)=>void>={
   'nothing else':()=>{},
+  'a shape of many out of the shadow, the nearest':w=>{w.shapes[2].receiveShadow=false},
+  'and back in it':w=>{w.shapes[2].receiveShadow=true},
+  'a shape of many out of the shadow, the next':w=>{w.shapes[1].receiveShadow=false},
+  'and that one back':w=>{w.shapes[1].receiveShadow=true},
+  'a new material with the same shader':w=>{w.shapes[1].material=new T.MeshLambertMaterial({color:0xaa0000})},
+  'a material that leaves a shared shader':w=>{w.paints.twin.flatShading=true;w.paints.twin.needsUpdate=true},
+  'and comes back to it':w=>{w.paints.twin.flatShading=false;w.paints.twin.needsUpdate=true},
+  'a material thrown away that shares its shader':w=>{w.paints.twin.dispose()},
+  'posters go behind signs with the same shader':w=>{for(const o of w.shapes)if(o.material===w.paints.poster)o.position.x=-20},
+  'and are painted again':w=>{
+    for(const {map} of [w.paints.poster,w.paints.sign]){(map as T.DataTexture).image.data!.fill(99);map!.needsUpdate=true}
+  },
+  'another picture, that shares its shader':w=>{w.paints.poster.map=w.map();w.paints.sign.map=w.map()},
+  'a steady shape that was away for the evening only':w=>{
+    w.shapes[16].position.y=2
+    w.own.level.value=.7
+    w.draw()
+    w.shapes[16].position.y=1
+    w.draw()
+    w.own.level.value=.5
+  },
   'the colour of a material':w=>{w.paints.plain.color.setHex(0xff8800)},
   'the shine and opacity of materials':w=>{w.paints.shiny.shininess=90;w.paints.glass.opacity=.8},
   'a number of a steady material':w=>{w.own.level.value=.9},
@@ -128,6 +233,76 @@ const changes:Record<string,(w:World)=>void>={
   'textures made anew':w=>{w.display.rebind()},
   'a geometry thrown away':w=>{w.shapes[3].geometry.dispose()},
   'a material thrown away':w=>{w.paints.lit.dispose()},
+  'yet another picture on a material':w=>{w.paints.sign.map=w.map()},
+  'a target shown on shapes made anew':w=>{w.shown.setSize(48,48);w.display.rebind()},
+  'a target shown on shapes made anew, unannounced':w=>{w.shown.setSize(64,64)},
+  'a list thrown away with another geometry':w=>{w.sharers[0].visible=false;w.sharers[0].geometry.dispose()},
+  'a geometry that adds a list':w=>{
+    for(const mesh of [w.vivid[1]]){
+      const {geometry}=mesh,more=new T.BufferGeometry()
+      for(const [name,list] of Object.entries(geometry.attributes))more.setAttribute(name,list)
+      more.setAttribute('color',new T.BufferAttribute(new Float32Array(72).fill(.3),3))
+      mesh.geometry=more.setIndex(geometry.index)
+    }
+  },
+  'a list taken out of a geometry':w=>{for(const {geometry} of w.vivid)geometry.deleteAttribute('uv')},
+  'a part of a geometry, given anew':w=>{for(const {geometry} of w.vivid)geometry.drawRange={start:3,count:9}},
+  'several of a shape':w=>{for(const mesh of w.counted)(mesh as {count?:number}).count=3},
+  'a small crowd that moved':w=>{for(const [i,m] of w.few.entries()){m.setMatrixAt(1,new T.Matrix4().setPosition(i+3,3,3));m.instanceMatrix.needsUpdate=true}},
+  'a crowd of one':w=>{for(const m of w.few)m.count=1},
+  'a crowd of one that moved':w=>{for(const [i,m] of w.few.entries()){m.setMatrixAt(0,new T.Matrix4().setPosition(i+4,3,3));m.instanceMatrix.needsUpdate=true}},
+  'a large crowd that moved':w=>{for(const [i,m] of w.many.entries()){m.setMatrixAt(1,new T.Matrix4().setPosition(i+3,3,3));m.instanceMatrix.needsUpdate=true}},
+  'bones that turned':w=>{for(const [i,{skeleton}] of w.skinned.entries())skeleton.bones[0].rotation.x=1+i},
+  'faces that changed':w=>{for(const [i,{morphTargetInfluences}] of w.morphed.entries())morphTargetInfluences![0]=.7+i},
+  'pieces of a batch':w=>{for(const [i,b] of w.batches.entries()){b.setMatrixAt(1,new T.Matrix4().setPosition(1+i,2,3));b.setVisibleAt(0,false)}},
+  'sprites that turned':w=>{w.drop.rotation=1;for(const [i,o] of w.sprites.entries())o.center.set(i,1)},
+  'an interleaved list':w=>{for(const [i,{geometry}] of w.knits.entries()){const {data}=geometry.attributes.position as T.InterleavedBufferAttribute;data.array[0]=5+i;data.needsUpdate=true}},
+  'a list that belongs to a material':w=>{w.tints.setX(0,.9);w.tints.needsUpdate=true},
+  'what the graphics card is told to draw':w=>{for(const [i,{geometry}] of w.orders.entries()){const {indirect}=geometry;indirect!.array[0]=12+i*3;indirect!.needsUpdate=true}},
+  'a number in a group of its own':w=>{w.between.value=.4},
+  'a smaller shadow map':w=>{
+    w.sun.shadow.mapSize.set(128,128)
+    w.sun.shadow.map?.dispose()
+    w.sun.shadow.map=null
+  },
+  'a shader that is not ready':w=>{
+    const {_pipelines}=w.display as unknown as {_pipelines:{isReady(drawn:{object:unknown}):boolean}},{isReady}=_pipelines
+    // The one in front has the same shader and is ready.
+    for(const i of [13,14])w.shapes[i].material=new T.MeshLambertMaterial({color:0x224466})
+    _pipelines.isReady=drawn=>(w.ready||drawn.object!==w.shapes[13])&&isReady.call(_pipelines,drawn)
+  },
+  'a shader that is ready at last':w=>{w.ready=true},
+  'a mirror drawn inside a picture':w=>{w.inside=true},
+  'no mirror inside a picture':w=>{w.inside=false},
+  'a group cut by a plane':w=>{w.cut.enabled=true},
+  'a plane that moved':w=>{w.cut.clippingPlanes[0].constant=-2},
+  'a group no longer cut':w=>{w.cut.enabled=false},
+  'a mirror in another colour space':w=>{
+    w.target=new T.RenderTarget(64,64)
+    w.target.texture.colorSpace=T.SRGBColorSpace
+  },
+  'a picture inside it':w=>{w.inside=true},
+  'the old colour space without it, and another shape in front':w=>{
+    w.inside=false
+    w.target=new T.RenderTarget(64,64)
+    w.shapes.find(o=>o.material===w.paints.glimpse)!.position.x+=3
+  },
+  'another mirror in the old one':w=>{w.target=new T.RenderTarget(64,64)},
+  'a second eye on the same target':w=>{
+    const second=new T.PerspectiveCamera(50,16/9,.1,900)
+    second.position.set(-20,15,20)
+    second.lookAt(0,0,0)
+    second.updateMatrixWorld()
+    w.second=second
+  },
+  'an eye put in place of another':w=>{w.second=(w.second as T.PerspectiveCamera).clone();w.second.position.x=-9;w.second.updateMatrixWorld()},
+  'two eyes in one':w=>{w.second=new T.ArrayCamera([-9,9].map((x,i)=>{
+    const eye=(w.eye.clone())
+    eye.position.x=x
+    eye.updateMatrixWorld()
+    return Object.assign(eye,{viewport:new T.Vector4(i*160,0,160,180)})
+  }))},
+  'one eye again':w=>{w.second=undefined},
   'open doors at night, on the way back':w=>{w.tram.update({doors:.6,doorSide:1,night:1,reverse:true,weather:'rain',time:w.time})},
   'another line on the sign':w=>{w.tram.update({line:'13',destination:'Nihti',time:w.time})},
 }
@@ -144,6 +319,8 @@ for(const record of [false,true])
     const full=await world(false,record),short=await world(true,record),both=[full,short]
     const compare=(what:string)=>{
       const [a,b]=both.map(w=>w.draw())
+      // The recorder may take in what came to rest a picture later, and draws it after what still moves.
+      if(record)for(const all of [a,b])all.sort()
       assert.ok(a.length>100,what+': only '+a.length)
       assert.equal(b.length,a.length,what)
       for(let i=0;i<a.length;i++)assert.equal(b[i],a[i],what+', draw '+i)
@@ -157,13 +334,27 @@ for(const record of [false,true])
       for(const w of both){step(w);change(w)}
       compare(what)
       // And after it, while things move and while they stand.
-      for(const moves of [true,true,false,true]){
+      const taken=[]
+      for(const moves of [true,true,false,false,true]){
+        const {shortened}=short.moved
         if(moves)for(const w of both)step(w)
         compare('after '+what)
+        taken.push(short.moved.shortened-shortened)
       }
+      if(!record)assert.ok(taken[3]<taken[1]*.7,'Three passes over what is steady and stands still: '+taken.join())
       assert.ok(short.moved.shortened-before>200,'too few took the short way')
+      const {kept}=short.moved
+      for(const w of both){step(w);w.draw()}
+      // A shape may come into view for the first time.
+      // Three itself starts anew each time it goes from one eye to two.
+      assert.ok(what==='two eyes in one'||short.moved.kept-kept<5,'what stays the same is looked up once, not '+(short.moved.kept-kept)+' times more')
     })
     assert.equal(full.moved.shortened,0)
+    assert.ok(short.card.sent()<=full.card.sent(),'the short way sends no more')
+    const [a,b]=both.map(w=>w.repeated)
+    if(record)assert.ok(a>2000&&b>a*.9,b+' recorded draws, not '+a)
+    const [c,d]=both.map(w=>w.card.recordings())
+    if(record)assert.ok(d<=c*1.1,'what moves is not recorded: '+d+' recordings, not '+c)
     assert.deepEqual(both.map(w=>w.display.faults),[[],[]])
   })
 

@@ -230,7 +230,7 @@ export class Display extends WebGPURenderer {
     }
     forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
     uploadChanges(this as unknown as Uploads)
-    this.moved=drawMoved(this as unknown as Steps,()=>this.epoch,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene))
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
