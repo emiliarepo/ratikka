@@ -19,6 +19,9 @@ import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPa
 import {canSharpen,createCadence} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
+import {lampPlaces} from '../render/optics/lamp-places.js'
+import {hangingLight} from '../town/streets/hanging-lamps.js'
+import {shine} from './street.js'
 import type {Cut,Cuts} from '../core/steady.js'
 import {createSignals} from '../town/streets/signals/index.js'
 import {createSharing} from '../travel/sharing/index.js'
@@ -454,6 +457,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   showDepartures(timetabled(table))
   const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
+  city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
+  if(meta.extras?.includes('lamps.rc'))void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
+    // Without it the streets far off get lamps by guess.
+    .catch(error=>console.warn('Lamp places unavailable',error))
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
@@ -462,8 +469,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
   const optics=createOptics(display,scene,camera,sky,city)
-  const lamplight=mobileBoot?createLamplight(display,city):undefined
-  if(lamplight)scene.add(lamplight.halos)
+  const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
+  if(lamplight)scene.add(lamplight.halos,lamplight.dots)
+  if(optics.dots)scene.add(optics.dots)
   const lighting=createLighting(city.ground,settings,optics.supported,()=>pointer.matches)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
@@ -1013,7 +1021,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    lamplight?.update(p,ctx,lampmap)
+    lamplight?.update(camera,ctx,lampmap)
     const drawBegan=performance.now()
     draw(()=>{
       stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)

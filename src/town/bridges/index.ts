@@ -40,10 +40,10 @@ export function createBridges(bridges:readonly RenderBridge[],weather?:{u:DeckUn
   }
   function update({time=0,night=0,weather:sky}:Lighting={}){
     if(!weather){u.t.value=time;u.rain.value=u.falling.value=sky==='rain'?1:0}
-    materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*1.65
-    materials.pier.emissiveIntensity=night*.059
-    materials.lamp.emissiveIntensity=night*1.36
-    materials.tower.emissiveIntensity=night*.54
+    materials.pitka.lightMapIntensity=materials.grain.lightMapIntensity=materials.pave.lightMapIntensity=night*2.2
+    materials.pier.emissiveIntensity=night*.14
+    materials.lamp.emissiveIntensity=night*2.6
+    materials.tower.emissiveIntensity=night*1.15
     materials.beacon.emissiveIntensity=.2+night*(Math.cos(time*Math.PI)> .78?3:.2)
   }
   function dispose(){
