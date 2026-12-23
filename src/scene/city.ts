@@ -589,7 +589,7 @@ export class CityView {
       hidden=new Set([...hidden,...replaced])
       return [group]
     })
-    const {deep}=this,old=row?.deep===deep?row.house:undefined,house=old!==undefined?old:this.buildings.build(tile,hidden,deep)
+    const {deep}=this,old=row&&row.deep===deep?row.house:undefined,house=old!==undefined?old:this.buildings.build(tile,hidden,deep)
     if(house){
       if(house!==old){
         shareVertices(house.geometry)
