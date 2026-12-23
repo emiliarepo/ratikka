@@ -1,4 +1,4 @@
-"""Ride tram lines and take the same pictures each time, then lay them out on sheets.
+"""Ride tram and train lines and take the same pictures each time, then lay them out on sheets.
 
 Run .venv/bin/python -m qa.line_sweep STAGE --out DIR --lines 1 1T [--seconds 60].
 Each direction gets a cab view, a side view from above and a window view every
@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from qa.immersion import open_game
 from qa.regional_selector import ROOT, chromium, pinned_city
 
-LINES = '12 11 13 1 1T 2 3 4 5 5T 6 7 8 9 10 15'.split()
+LINES = '12 11 13 1 1T 2 3 4 5 5T 6 7 8 9 10 15 I P'.split()
 SKIES = [(13, 'clear', 'summer'), (10, 'clouds', 'summer'), (16, 'clear', 'summer'), (13, 'rain', 'autumn'),
          (12, 'clear', 'summer'), (12, 'snow', 'winter'), (14, 'clouds', 'summer'), (22.8, 'clear', 'autumn')]
 
