@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from qa.browser import ROOT, chromium
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
@@ -30,19 +31,10 @@ RECORD = r"""async()=>{
     if(!bytes.has(data))bytes.set(data,hash(data))
     return bytes.get(data)
   }
-  const library={MeshStandardMaterial:'physical',MeshPhysicalMaterial:'physical',MeshPhongMaterial:'phong',MeshLambertMaterial:'lambert',
-    MeshBasicMaterial:'basic',PointsMaterial:'points',LineBasicMaterial:'basic',SpriteMaterial:'sprite',MeshDepthMaterial:'depth'}
-  function shader(m){
-    if(!shaders.has(m)){
-      const base=T.ShaderLib[library[m.type]],code={uniforms:{},defines:{...m.defines},
-        vertexShader:m.vertexShader??base?.vertexShader??'',fragmentShader:m.fragmentShader??base?.fragmentShader??''}
-      try{m.onBeforeCompile(code,s.display)}catch(error){code.error=String(error)}
-      const planes=(m.clippingPlanes??[]).map(p=>[...p.normal,p.constant])
-      // The order in which the stations open the ground does not matter.
-      const pieces=code.fragmentShader.split(/discard;[\s}]*|(?=if ?\()/).map(piece=>piece.trim()).sort()
-      shaders.set(m,words([m.type,code.vertexShader,pieces,code.defines,code.error,m.customProgramCacheKey(),
-        m.color?.getHex(),m.side,m.transparent,m.opacity,m.depthWrite,m.polygonOffsetFactor,planes]))
-    }
+  // A material is asked once, for the first shape that has it.
+  function shader(m,o){
+    if(!shaders.has(m))shaders.set(m,(async()=>words([m.type,await graphics.shader(s.display,s.scene,s.camera,o,m),
+      m.color?.getHex(),m.side,m.transparent,m.opacity,m.depthWrite,m.polygonOffsetFactor]))())
     return shaders.get(m)
   }
   const moving=new Set([s.life.group,s.fleet.group,s.yard.group,s.marine.group,s.signals.group,...s.shadows.moving])
@@ -60,7 +52,7 @@ RECORD = r"""async()=>{
           for(const name of Object.keys(g.attributes).sort())parts.push(name+await array(g.attributes[name]))
           if(g.index)parts.push('i'+await array(g.index))
           if(o.isInstancedMesh)parts.push('m'+await array(o.instanceMatrix),o.count)
-          const materials=await Promise.all([o.material].flat().map(shader))
+          const materials=await Promise.all([o.material].flat().map(m=>shader(m,o)))
           return label(o)+' | '+await words([o.type,parts,g.drawRange.start,Number.isFinite(g.drawRange.count)?g.drawRange.count:'all',o.renderOrder,
             o.matrixWorld.elements.map(v=>Math.round(v*1e3)),materials])
         })())
@@ -112,8 +104,8 @@ RECORD = r"""async()=>{
       obstacles:await words(network.stations.obstacles.map(String)),tiles,meshes:await lines(x,z)}
     b.world=undefined
   }
-  out.city.sea=await shader(s.sky.water.material)
-  out.city.error=s.display.getContext().getError()
+  out.city.sea=await shader(s.sky.water.material,s.sky.water)
+  out.city.error=s.gl.getError()
   out.city.missing=[...city.failed]
   return out
 }"""
@@ -138,6 +130,7 @@ def record(stage, web, quality, phone):
             assert 'Math.random()' in code
             route.fulfill(body=code.replace('Math.random()', '.5'), content_type='text/javascript')
         page.route('**/scene/metro-client.js', fixed)
+        install(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         found = page.evaluate(RECORD)

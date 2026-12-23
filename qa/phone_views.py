@@ -4,8 +4,7 @@ Run PYTHONPATH=.:qa .venv/bin/python -m qa.phone_views STAGE [--web WEB] [--out 
 
 A look is a set of graphics settings, see LOOKS. The page is 440 by 880 points at three
 pixels a point, like a recent phone, and every picture is enlarged to the whole screen as
-the phone does. Each row says how many pixels were drawn, the draw calls and the time until
-the graphics card was done, as the median of 9 frames on this computer.
+the phone does. Each row says how many pixels were drawn, the draw calls, the shaders and the faults.
 """
 import argparse
 import base64
@@ -15,7 +14,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from qa import readme_pictures
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
@@ -56,18 +54,20 @@ SHOOT = """async ([place,look,pixels])=>{
     s.phoneRatio={times:1};s.display.setPixelRatio=r=>set(Math.min(devicePixelRatio,r*s.phoneRatio.times))
   }
   s.phoneRatio.times=pixels
-  const own={...window.phoneLook,...look,live:false,reduced:true},assign=Object.assign
-  // The picture tool asks for its own graphics settings. Keep these.
-  const resize=s.resize.bind(s)
-  s.resize=()=>{assign(a.settings,own,{season:place.season??'summer',weather:place.weather??'clear'});resize()}
-  const pixelsOf=await window.shootRelative({key,at:found.s+past,hour:place.hour??13,season:place.season??'summer',weather:place.weather??'clear',
-    along:0,right:place.right,up:5,aimAlong:place.look[0],aimRight:place.look[1],aimUp:5,fov:62,frames:50})
-  s.resize=resize
-  const gl=s.display.getContext(),one=new Uint8Array(4),times=[]
-  for(let i=0;i<9;i++){const t=performance.now();s.frame(1/60,{});gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,one);times.push(performance.now()-t)}
-  const {render,programs}=s.display.info
-  return {picture:pixelsOf,size:[gl.drawingBufferWidth,gl.drawingBufferHeight],draws:render.calls,triangles:render.triangles,
-    shaders:programs.length,ms:Math.round(times.sort((x,y)=>x-y)[4]*10)/10,mb:globalThis.graphicsBytes?Math.round(graphicsBytes.log.total/1e5)/10:0}
+  Object.assign(a,{interrupted:true,loading:true,playing:false})
+  Object.assign(a.settings,window.phoneLook,look,{live:false,reduced:true,season:place.season??'summer',weather:place.weather??'clear'})
+  s.resize();a.tickets.reset();s.lens.free=null
+  const at=found.s+past,[along,aside]=place.look
+  await s.prepare({mode:'drive',key,time:(place.hour??13)*3600,s:at,view:'exterior'})
+  const p=route.pose(at),x=p.x-p.tz*place.right,z=p.z+p.tx*place.right,ax=p.x+p.tx*along-p.tz*aside,az=p.z+p.tz*along+p.tx*aside,d=Math.hypot(ax-x,az-z)
+  await s.city.prepare({x,z,tx:(ax-x)/d,tz:(az-z)/d},()=>{},true)
+  s.lens.fly({x,y:p.y+5,z,pitch:0,yaw:Math.atan2(x-ax,z-az),fov:62})
+  // WebGPU links its shaders between frames.
+  for(let i=0;i<50;i++){s.frame(1/60,{});await new Promise(requestAnimationFrame)}
+  s.frame(0,{})
+  const {domElement:canvas,info}=s.display
+  return {picture:canvas.toDataURL('image/png').split(',')[1],api:s.display.api,size:[canvas.width,canvas.height],draws:info.render.drawCalls,
+    triangles:info.render.triangles,shaders:info.memory.programs,faults:s.display.faults?.length??0}
 }"""
 
 
@@ -83,7 +83,6 @@ def take(stage, web, places, looks, count=''):
         expose_player(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
-        page.evaluate(readme_pictures.INSTALL)
         for look in looks:
             name, _, pixels = look.partition('@')
             for place in places:

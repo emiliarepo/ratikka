@@ -1,43 +1,48 @@
 import * as T from 'three'
 import {paintAhead} from './drawn.js'
-import {waiting} from './prime.js'
 import type {Steps} from '../core/works.js'
+import type {Display,Order} from './gpu/display.js'
 
 export type Drawn=T.Mesh|T.Points|T.Line|T.Sprite
-type Program=NonNullable<T.WebGLRenderer['info']['programs']>[number]
 
 export function drawable(o:T.Object3D):o is Drawn{
   return o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line||o instanceof T.Sprite
 }
 
-/** The same material needs another shader for another kind of shape. */
-export function shapeKey(o:Drawn){
-  const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
-  return [o.type,instanced,o.receiveShadow,...Object.keys(o.geometry.attributes)].join()
+const kinds=new WeakMap<object,string>()
+/** A look at numbers that are packed away would unpack them. The first answer
+ * stays, or a shape would ask again when its shader unpacks them. */
+function kind(list:T.BufferAttribute|T.InterleavedBuffer){
+  let name=kinds.get(list)
+  if(!name)kinds.set(list,name=Object.getOwnPropertyDescriptor(list,'array')?.get?'packed':list.array.constructor.name)
+  return name
 }
 
-/** Ask for the shaders of these shapes, and not of what hangs below them. */
-export function compileFor(display:T.WebGLRenderer,scene:T.Scene,view:T.Camera,shapes:readonly Drawn[]){
-  const group=new T.Group()
-  group.traverse=visit=>shapes.forEach(visit)
-  group.traverseVisible=()=>{}
-  display.compile(group,view,scene)
+/** The same material needs another shader for another kind of shape. A shape that is
+ * mirrored, that packs its numbers in another way or that can change its form, needs one of its own too. */
+export function shapeKey(o:Drawn){
+  const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
+  const formats=Object.entries(o.geometry.attributes).map(([name,a])=>{
+    const list=a instanceof T.InterleavedBufferAttribute?a.data:a
+    return [name,a.itemSize,a.normalized?1:0,kind(list),list instanceof T.BufferAttribute?0:list.stride].join(':')
+  })
+  const morphs=Object.entries(o.geometry.morphAttributes).map(([name,targets])=>name+targets.length)
+  return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats,'morphs',...morphs].join()
 }
 
 /** The pictures of a material that are not on the graphics chip yet. */
-function missing(display:T.WebGLRenderer,material:T.Material){
+function missing(display:Pick<Display,'holds'>,material:T.Material){
   const maps:T.Texture[]=[]
   for(const value of Object.values(material) as unknown[]){
     if(!(value instanceof T.Texture)||value.isRenderTargetTexture||!value.version)continue
-    const held=display.properties.get(value) as {__version?:number}
-    if(held.__version!==value.version)maps.push(value)
+    if(!display.holds(value))maps.push(value)
   }
   return maps
 }
 
 interface Wanted {
-  o:Drawn;material:T.Material;key:string;target:T.WebGLRenderTarget|null;planes:T.Plane[]
-  near:number;seen:boolean;programs:Program[];patience:number
+  o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
+  near:number;seen:boolean;order?:Order;patience:number
 }
 
 /** Leaves a shape out of the picture while its shader compiles and its pictures
@@ -46,12 +51,11 @@ interface Wanted {
  * frames it also compiles for what is around the eye but not in view. `never`
  * names what must not be missing for even one frame. Those wait for their
  * shader as usual. What `waits` names does too, but is compiled ahead when it can be. */
-export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now()){
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now()){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
-  let on=false,after=0,target=display.getRenderTarget(),planes=display.clippingPlanes,queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,look:Iterator<undefined>|undefined
-  const programs=()=>display.info.programs??[]
+  let on=false,after=0,target=display.getRenderTarget(),queue:Wanted[]=[],working:Wanted[]=[],place:{x:number;z:number}|undefined,look:Iterator<undefined>|undefined
   const add=(to:WeakMap<T.Material,Set<string>>,material:T.Material,key:string)=>{
     const keys=to.get(material)
     if(keys)keys.add(key)
@@ -68,7 +72,7 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
   }
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
-    ({o,material,key,seen,target,planes,near:distance(o),programs:[],patience:0})
+    ({o,material,key,seen,target,near:distance(o),patience:0})
   function want(o:Drawn,material:T.Material,key:string,seen:boolean){
     const item=asked(material,key)
     if(item)item.seen||=seen
@@ -101,43 +105,20 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
   }
   function finish(item:Wanted,end:number){
     const {material,key}=item
-    // A tile may have gone while it waited, and its shader with it.
-    const programs=item.programs=item.programs.filter(p=>display.info.programs?.includes(p))
-    if(now()<item.patience&&programs.some(waiting))return false
-    // The first use reads a shader's inputs back.
-    while(programs.length){
-      if(now()>end)return false
-      const program=programs.pop()
-      if(program&&!waiting(program))program.getUniforms()
+    // Paint a part at a time first, or the order would paint it all at once.
+    if(!item.order){
+      if(!upload(material,end))return false
+      start([item])
     }
+    if(!item.order?.done&&now()<item.patience)return false
     add(compiled,material,key)
-    // A picture takes memory, so it waits until somebody looks.
-    if(!item.seen)return true
-    if(!upload(material,end))return false
-    add(known,material,key)
+    if(item.seen)add(known,material,key)
     return true
   }
   function start(items:readonly Wanted[]){
-    items=items.filter(item=>!compiled.get(item.material)?.has(item.key))
     if(!items.length)return
-    const {target,planes}=items[0]
-    const before=programs().length,was=display.getRenderTarget(),cuts=display.clippingPlanes
-    try{
-      // Setting even the same target again moves the picture by a pixel at some sizes.
-      if(target!==was)display.setRenderTarget(target)
-      display.clippingPlanes=planes
-      compileFor(display,scene,camera,items.map(item=>item.o))
-    }finally{
-      display.clippingPlanes=cuts
-      if(target!==was)display.setRenderTarget(was)
-    }
-    // Another material may have asked for the same shader a moment ago.
-    const fresh=programs().slice(before)
-    for(const item of items){
-      const {currentProgram}=display.properties.get(item.material) as {currentProgram?:Program}
-      item.programs=[...new Set([...fresh,...currentProgram?[currentProgram]:[]])]
-      item.patience=now()+2500
-    }
+    const order=display.ahead(scene,camera,items.map(item=>item.o),items[0].target)
+    for(const item of items)Object.assign(item,{order,patience:now()+2500})
   }
   /** Walk the shown parts of the scene, a few at a time. */
   function* around():Generator<undefined,void>{
@@ -146,7 +127,10 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
       if(!o.visible||never(o))continue
       if(drawable(o)&&o.layers.test(camera.layers)&&distance(o)<700){
         const key=shapeKey(o)
-        for(const m of [o.material].flat())if(m.visible&&!known.get(m)?.has(key)&&!compiled.get(m)?.has(key))want(o,m,key,false)
+        for(const m of [o.material].flat()){
+          // A picture takes memory, so it waits until somebody looks.
+          if(m.visible&&!known.get(m)?.has(key)&&!compiled.get(m)?.has(key)&&!missing(display,m).length)want(o,m,key,false)
+        }
       }
       stack.push(...o.children)
       yield
@@ -162,7 +146,7 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
-      start([item])
+      if(finish(item,end))continue
       working.push(item)
     }
     if(working.length||queue.length)return
@@ -172,14 +156,17 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     }
     while(look&&now()<began+.5&&!queue.length)if(look.next().done)look=undefined
   }
-  const draw=display.renderBufferDirect,render=display.render
-  display.renderBufferDirect=function(view,root,geometry,material,object,group){
-    if(root!==scene||mayDraw(object,material))draw.call(display,view,root,geometry,material,object,group)
+  const draw=display.renderObject,render=display.render
+  display.renderObject=(...args)=>{
+    const [object,root,,,material]=args
+    // The sun's map draws the city in a material of its own.
+    if(root!==scene||root.overrideMaterial||display.preparing||mayDraw(object,material))draw.apply(display,args)
   }
   display.render=function(root,view){
-    if(root===scene){target=display.getRenderTarget();planes=display.clippingPlanes}
+    const own=root===scene&&!scene.overrideMaterial
+    if(own)target=display.getRenderTarget()
     render.call(display,root,view)
-    if(root!==scene||!on)return
+    if(!own||!on)return
     if(after>0)after--
     else step(view)
   }
@@ -190,8 +177,9 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
     begin(pictures=3){on=true;after=pictures},
     /** Draw everything at once again, as behind a loading cover. */
     end(){on=false},
-    /** Whether all of these can be drawn without a wait. Most new parts of the
-     * city share a shader that is there already. Asks for the others. */
+    /** Whether this has been in the picture as it is now, and so will not be left out. */
+    drawn:(o:T.Mesh)=>last.get(o)===o.material,
+    /** Whether all of these can be drawn without a wait. Asks for the others. */
     ready(objects:readonly T.Object3D[]){
       if(!on||after>0)return true
       const items:Wanted[]=[]
@@ -206,12 +194,11 @@ export function createHold(display:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
           else items.push(wanted(o,material,key,true))
         }
       })
-      start(items)
-      for(const item of items){
-        if(item.programs.some(waiting)||missing(display,item.material).length){working.push(item);ready=false}
-        else add(known,item.material,item.key)
-      }
-      return ready
+      if(!items.length)return ready
+      // Small pictures come along. Painted ones take their turn.
+      start(items.filter(item=>!missing(display,item.material).length))
+      working.push(...items)
+      return false
     },
   }
 }

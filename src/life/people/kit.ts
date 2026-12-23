@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import {diffuseColor,materialEmissive} from 'three/tsl'
+import {dress} from '../../render/dress.js'
 import type {Glide} from './glide.js'
+import type {Shape} from '../../render/gpu/lit.js'
 
 export const pi = Math.PI
 export const sides = [-1, 1]
@@ -119,19 +122,16 @@ export function glideInstances(mesh:THREE.InstancedMesh,owners:readonly number[]
   a.needsUpdate=true
 }
 
-export function batches(group:THREE.Group,glide?:Glide) {
+/** With `light`, the materials take the lamplight of the street too. */
+export function batches(group:THREE.Group,glide?:Glide,light?:Shape) {
   const all:{reset():void;flush():void;step():void;setShadows(on:boolean):void;dispose():void}[]=[], color=new THREE.Color()
   let shadows=true
   const materials={
-    cloth:new THREE.MeshLambertMaterial({vertexColors:true}),
-    paint:new THREE.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x57595c}),
+    // Lamps around people light each colour as it is, like the seats and walls of a saloon.
+    cloth:dress(new THREE.MeshLambertMaterial({vertexColors:true}),{emissiveNode:materialEmissive.mul(diffuseColor.rgb)},light),
+    paint:dress(new THREE.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x57595c}),{},light),
     glass:new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),
     lamp:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
-  }
-  // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  materials.cloth.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      'totalEmissiveRadiance *= diffuseColor.rgb;')
   }
   function part(count:number,build:Builder,material:keyof typeof materials='cloth') {
     const geo=shape(build)

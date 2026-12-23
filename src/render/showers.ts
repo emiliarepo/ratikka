@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {NodeMaterial} from 'three/webgpu'
+import {Fn,If,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,float,length,max,min,mix,mod,positionGeometry,sin,smoothstep,
+  varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {number} from './gpu/nodes.js'
 import type {Sky,Weather} from './weather.js'
 
 // Tile a seeded 30 metre cube about the observer. World-space drift avoids
@@ -13,64 +17,41 @@ export function showers(scene:T.Scene,sky?:Sky){
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=steps
-  const u={tm:{value:0},flakes:{value:0},night:{value:0},roof:{value:0},
-    high:sky?.u.high??{value:0},cover:sky?.u.cover??{value:0}}
-  const mat=new T.ShaderMaterial({
-    uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
-    vertexShader:`
-      #include <common>
-      #include <logdepthbuf_pars_vertex>
-      attribute vec4 seed;
-      uniform float tm,flakes,roof,high,cover;
-      varying float alpha;
-      varying vec2 uv0;
-      void main(){
-        float snow=flakes;
-        vec3 p=seed.xyz+vec3(1.43,-mix(11.9,1.08,snow)*(.83+seed.w*.26),-.64)*tm;
-        p.xz+=snow*.53*vec2(sin(seed.y+.78*tm),cos(seed.z+tm));
-        p=mod(p-cameraPosition+15.,30.)-15.;
-        float range=length(p);
-        alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range)*
-          (1.-smoothstep(10.,15.,range))*(.36+.6*seed.w);
-        vec4 mv=viewMatrix*vec4(p+cameraPosition,1.);
-        if(high>.0&&snow<.5){
-          // Project a short segment of the actual drop trajectory. Looking
-          // sideways changes the wind slope, looking up shortens the streak.
-          vec3 trail=mat3(viewMatrix)*vec3(-1.43,11.9*(.83+seed.w*.26),.64)*.019;
-          vec2 axis=trail.xy-trail.z*mv.xy/min(mv.z,-.25);
-          float extent=max(.0001,length(axis));
-          vec2 across=vec2(axis.y,-axis.x)/extent;
-          float width=(.007+.009*seed.w)*(.85+.15*smoothstep(1.,8.,range));
-          mv.xy+=across*width*position.x+axis*min(1.,.064*range/extent)*position.y;
-          alpha*=.70+.30*smoothstep(.04,.21,extent);
-        }else{
-          mv.xy+=vec2(position.x*mix(.016,.043,snow),position.y*mix(.278,.044,snow))*(.68+seed.w*.76);
-          mv.x-=position.y*(1.-snow)*.044;
-        }
-        alpha*=1.-high*smoothstep(.01,.92,cover);
-        gl_Position=projectionMatrix*mv;
-        #include <logdepthbuf_vertex>
-        uv0=vec2(position.x,position.y-.5);
-      }
-    `,
-    fragmentShader:`
-      #include <logdepthbuf_pars_fragment>
-      uniform float night,flakes,high;
-      varying float alpha;
-      varying vec2 uv0;
-      void main(){
-        #include <logdepthbuf_fragment>
-        float v=alpha*(1.-smoothstep(.15,.55,length(uv0)))*mix(.50,.92,flakes);
-        vec3 tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night);
-        if(high>.0&&flakes<.5){
-          tint=mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night);
-          v*=1.24-.48*uv0.y;
-        }
-        gl_FragColor=vec4(tint,v);
-        #include <colorspace_fragment>
-      }
-    `
-  })
+  const tm=number(),flakes=number(),night=number(),roof=number(),high=sky?.u.high??number(),cover=sky?.u.cover??number()
+  const seed=attribute<'vec4'>('seed','vec4'),one=float(1),corner=positionGeometry
+  const shown=varyingProperty('float','rainShown'),across=varying(vec2(corner.x,corner.y.sub(.5)))
+  const mat=new NodeMaterial()
+  Object.assign(mat,{name:'Rain',transparent:true,depthWrite:false,fog:false,lights:false,side:T.DoubleSide})
+  mat.vertexNode=Fn(()=>{
+    const p=seed.xyz.add(vec3(1.43,mix(11.9,1.08,flakes).negate().mul(seed.w.mul(.26).add(.83)),-.64).mul(tm)).toVar()
+    p.xz.addAssign(flakes.mul(.53).mul(vec2(sin(seed.y.add(tm.mul(.78))),cos(seed.z.add(tm)))))
+    p.assign(mod(p.sub(cameraPosition).add(15),30).sub(15))
+    const range=length(p).toVar(),alpha=smoothstep(mix(.17,2.1,roof),mix(1.3,3.8,roof),range).mul(one.sub(smoothstep(10,15,range))).mul(seed.w.mul(.6).add(.36)).toVar()
+    const mv=cameraViewMatrix.mul(vec4(p.add(cameraPosition),1)).toVar()
+    If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
+      // Project a short segment of the actual drop trajectory. Looking
+      // sideways changes the wind slope, looking up shortens the streak.
+      const trail=cameraViewMatrix.mul(vec4(vec3(-1.43,seed.w.mul(.26).add(.83).mul(11.9),.64).mul(.019),0)).xyz.toVar()
+      const axis=trail.xy.sub(mv.xy.mul(trail.z).div(min(mv.z,-.25))).toVar(),extent=max(.0001,length(axis)).toVar()
+      const width=seed.w.mul(.009).add(.007).mul(smoothstep(1,8,range).mul(.15).add(.85))
+      mv.xy.addAssign(vec2(axis.y,axis.x.negate()).div(extent).mul(width).mul(corner.x).add(axis.mul(min(1,range.mul(.064).div(extent))).mul(corner.y)))
+      alpha.mulAssign(smoothstep(.04,.21,extent).mul(.30).add(.70))
+    }).Else(()=>{
+      mv.xy.addAssign(vec2(corner.x.mul(mix(.016,.043,flakes)),corner.y.mul(mix(.278,.044,flakes))).mul(seed.w.mul(.76).add(.68)))
+      mv.x.subAssign(corner.y.mul(one.sub(flakes)).mul(.044))
+    })
+    shown.assign(alpha.mul(one.sub(high.mul(smoothstep(.01,.92,cover)))))
+    return cameraProjectionMatrix.mul(mv)
+  })()
+  mat.fragmentNode=Fn(()=>{
+    const v=shown.mul(one.sub(smoothstep(.15,.55,length(across)))).mul(mix(.50,.92,flakes)).toVar()
+    const tint=mix(vec3(.81,.88,.95),vec3(.46,.61,.8),night).toVar()
+    If(high.greaterThan(0).and(flakes.lessThan(.5)),()=>{
+      tint.assign(mix(vec3(.74,.82,.92),vec3(.21,.30,.42),night))
+      v.mulAssign(float(1.24).sub(across.y.mul(.48)))
+    })
+    return vec4(tint,v)
+  })()
   const rain=new T.Mesh(g,mat)
   rain.name='Sade'
   rain.renderOrder=9000
@@ -79,9 +60,9 @@ export function showers(scene:T.Scene,sky?:Sky){
   return function update(ctx:{time:number,night:number,weather:Weather},g:{view:string}){
     rain.visible=ctx.weather==='rain'||ctx.weather==='snow'
     if(!rain.visible)return
-    u.tm.value=ctx.time
-    u.night.value=ctx.night
-    u.flakes.value=ctx.weather==='snow'?1:0
-    u.roof.value=['cab','saloon','aisle'].includes(g.view)?1:0
+    tm.value=ctx.time
+    night.value=ctx.night
+    flakes.value=ctx.weather==='snow'?1:0
+    roof.value=['cab','saloon','aisle'].includes(g.view)?1:0
   }
 }

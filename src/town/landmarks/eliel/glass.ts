@@ -1,85 +1,56 @@
 // A continuous reflection across the public faces. The differences between
 // the panes come from the room and blind behind each one, in local space.
 import * as T from 'three'
+import {If,abs,atan,cameraPosition,clamp,dot,float,floor,fract,fwidth,min,mix,normalWorld,normalize,positionWorld,pow,reflect,sin,smoothstep,step,uv,vec3} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {seen} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 
-export function glazing(dusk: T.IUniform<number>){
+const one=float(1)
+export function glazing(evening:ReturnType<typeof number>){
   const mat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,
     specular:0x263031,shininess:47})
-  mat.customProgramCacheKey=()=> 'eliel-office-1'
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.evening=dusk
-    shader.vertexShader=`
-      varying vec3 eWorld;
-      varying vec2 ePane;
-    `+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      eWorld=(modelMatrix*vec4(position,1.)).xyz;
-      ePane=uv;
-    `)
-    shader.fragmentShader=`
-     varying vec3 eWorld;
-     varying vec2 ePane;
-     uniform float evening;
-    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 vToEye=normalize(cameraPosition-eWorld);
-      vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
-      vec3 reflected=reflect(-vToEye,nWorld);
-      float rim=pow(1.-clamp(dot(nWorld,vToEye),0.,1.),3.);
-      float phi=atan(reflected.z,reflected.x);
-      float blocks=floor(phi*9.);
-      float top=.09+.16*fract(sin(blocks*5.4)*917.51)-.003*eWorld.y;
-      float angleY=reflected.y;
-      float sky=smoothstep(top-.019,top+.011,angleY);
-      float horizon=1.-smoothstep(.0,.54,abs(angleY));
-      vec3 elielMirror=mix(vec3(.020,.050,.064),vec3(.155,.285,.37)+vec3(.17,.14,.12)*horizon,sky);
-      float mullion=fract(phi*31.3);
-      float band=fract(5.*angleY-.038*eWorld.y);
-      float grid=smoothstep(.04,.08,min(mullion,band))*(1.-smoothstep(.72,.79,band));
-      elielMirror+=mix(vec3(.033,.030,.023),vec3(.19,.109,.04),evening)*(1.-sky)*grid;
-      float variant=floor(ePane.x*.5);
-      float pane=fract(ePane.x*.5)*2.;
-      float y=ePane.y;
-      float hash=fract(sin(variant*84.2)*4242.8);
-      float blind=1.-smoothstep(.63+.27*hash,.69+.26*hash,y);
-      float interior=mix(.65,1.,blind)*(.64+.36*hash);
-      float cut=smoothstep(.03,.11,min(min(pane,1.-pane),min(y,1.-y)));
-      float slot=smoothstep(.03,.3,y);
-      float lit=step(.51,hash);
-      bool curtain=abs(nWorld.z)>.85&&eWorld.z>-281.5&&eWorld.y>11.4;
-      bool lobby=eWorld.y<10.88;
-      float sunblind=.77+.23*step(.23,hash);
-      float sideDepth=clamp(dot(vToEye,vec3(.998,0.,-.052))*.065,-.076,.076);
-      float rib=(pane+sideDepth)*19.;
-      float phase=1.-smoothstep(.1,.75,fwidth(rib));
-      float fabric=1.+(.071*sin(rib*6.283)+.042*sin(rib*12.566+.42))*phase;
-      float openWidth=step(.81,hash)*.21+smoothstep(.73,.97,hash)*.053;
-      float drape=smoothstep(openWidth,openWidth+.021,abs(pane-.46+sideDepth*.5));
-      float rail=smoothstep(.22,.235,y)*(1.-smoothstep(.784,.81,y));
-      vec3 room=vec3(.52,.265,.092)*lit*evening*(.5+.5*slot);
-      float paneGlow=(.22+rim*.30)+.11*smoothstep(.02,.4,angleY);
-      outgoingLight=(outgoingLight*interior+room)*(.69+.31*cut)+elielMirror*paneGlow*(1.-.91*evening);
-      if(curtain){
-        vec3 fold=vec3(.39,.54,.48)*sunblind*fabric*mix(1.,.33,evening);
-        float diffuseDay=.56+.44*clamp(dot(nWorld,normalize(vec3(.26,.65,.6))),0.,1.);
-        fold+=lit*evening*vec3(.53,.302,.128);
-        vec3 reveal=mix(vec3(.007,.026,.043),fold,drape);
-        outgoingLight=mix(outgoingLight*.66,reveal*diffuseDay*cut,rail*.68);
-        outgoingLight+=elielMirror*vec3(.07,.135,.21)*(.75+.25*grid);
-      }else if(lobby){
-        float p=(pane+sideDepth*.77)+.12*sin(variant*5.3);
-        float mull=step(.087,abs(p-.38));
-        float sale=step(.37,hash);
-        float interiorGrid=step(.71,y)*(.73+.27*step(.17,abs(p-.72)));
-        float bulbs=(1.-smoothstep(.015,.081,abs(y-.795)))*(1.-smoothstep(.006,.129,abs(p-.44)));
-        vec3 sun=vec3(.086,.042,.016);
-        outgoingLight=outgoingLight*.71+sun*(mull+lit)*(.6*interiorGrid+.33*step(y,.305)*sale)
-          +vec3(.74,.50,.246)*bulbs*lit;
-        outgoingLight+=vec3(.07,.074,.059)*grid*(1.-evening)*.4;
-      }
-      #include <opaque_fragment>
-    `)
-  }
-  return mat
+  return steady(dress(mat,{},seen(sum=>{
+    const world=positionWorld,place=uv(),toEye=normalize(cameraPosition.sub(world)).toVar(),n=normalWorld
+    const ray=reflect(toEye.negate(),n).toVar(),rise=ray.y,rim=pow(one.sub(clamp(dot(n,toEye),0,1)),3)
+    const phi=atan(ray.z,ray.x).toVar(),blocks=floor(phi.mul(9))
+    const top=fract(sin(blocks.mul(5.4)).mul(917.51)).mul(.16).add(.09).sub(world.y.mul(.003)).toVar()
+    const sky=smoothstep(top.sub(.019),top.add(.011),rise).toVar(),horizon=one.sub(smoothstep(0,.54,abs(rise)))
+    const mullion=fract(phi.mul(31.3)),band=fract(rise.mul(5).sub(world.y.mul(.038))).toVar()
+    const grid=smoothstep(.04,.08,min(mullion,band)).mul(one.sub(smoothstep(.72,.79,band))).toVar()
+    const mirror=mix(vec3(.020,.050,.064),vec3(.155,.285,.37).add(vec3(.17,.14,.12).mul(horizon)),sky)
+      .add(mix(vec3(.033,.030,.023),vec3(.19,.109,.04),evening).mul(one.sub(sky)).mul(grid)).toVar()
+    const variant=floor(place.x.mul(.5)).toVar(),pane=fract(place.x.mul(.5)).mul(2).toVar(),y=place.y
+    const hash=fract(sin(variant.mul(84.2)).mul(4242.8)).toVar()
+    const blind=one.sub(smoothstep(hash.mul(.27).add(.63),hash.mul(.26).add(.69),y)),interior=mix(.65,1,blind).mul(hash.mul(.36).add(.64))
+    const cut=smoothstep(.03,.11,min(min(pane,one.sub(pane)),min(y,one.sub(y)))).toVar(),lit=step(.51,hash).toVar()
+    const curtain=abs(n.z).greaterThan(.85).and(world.z.greaterThan(-281.5)).and(world.y.greaterThan(11.4))
+    const sideDepth=clamp(dot(toEye,vec3(.998,0,-.052)).mul(.065),-.076,.076).toVar()
+    const rib=pane.add(sideDepth).mul(19).toVar(),phase=one.sub(smoothstep(.1,.75,fwidth(rib)))
+    const room=vec3(.52,.265,.092).mul(lit).mul(evening).mul(smoothstep(.03,.3,y).mul(.5).add(.5))
+    const glow=rim.mul(.30).add(.22).add(smoothstep(.02,.4,rise).mul(.11))
+    sum.assign(sum.mul(interior).add(room).mul(cut.mul(.31).add(.69)).add(mirror.mul(glow).mul(one.sub(evening.mul(.91)))))
+    If(curtain,()=>{
+      const fabric=sin(rib.mul(6.283)).mul(.071).add(sin(rib.mul(12.566).add(.42)).mul(.042)).mul(phase).add(1)
+      const open=step(.81,hash).mul(.21).add(smoothstep(.73,.97,hash).mul(.053)).toVar()
+      const drape=smoothstep(open,open.add(.021),abs(pane.sub(.46).add(sideDepth.mul(.5))))
+      const rail=smoothstep(.22,.235,y).mul(one.sub(smoothstep(.784,.81,y)))
+      const day=clamp(dot(n,normalize(vec3(.26,.65,.6))),0,1).mul(.44).add(.56)
+      const fold=vec3(.39,.54,.48).mul(step(.23,hash).mul(.23).add(.77)).mul(fabric).mul(mix(1,.33,evening))
+        .add(vec3(.53,.302,.128).mul(lit).mul(evening))
+      const reveal=mix(vec3(.007,.026,.043),fold,drape)
+      sum.assign(mix(sum.mul(.66),reveal.mul(day).mul(cut),rail.mul(.68)))
+      sum.addAssign(mirror.mul(vec3(.07,.135,.21)).mul(grid.mul(.25).add(.75)))
+    }).ElseIf(world.y.lessThan(10.88),()=>{
+      const p=pane.add(sideDepth.mul(.77)).add(sin(variant.mul(5.3)).mul(.12)).toVar()
+      const mull=step(.087,abs(p.sub(.38))),sale=step(.37,hash)
+      const shelves=step(.71,y).mul(step(.17,abs(p.sub(.72))).mul(.27).add(.73))
+      const bulbs=one.sub(smoothstep(.015,.081,abs(y.sub(.795)))).mul(one.sub(smoothstep(.006,.129,abs(p.sub(.44)))))
+      sum.assign(sum.mul(.71).add(vec3(.086,.042,.016).mul(mull.add(lit)).mul(shelves.mul(.6).add(step(y,.305).mul(sale).mul(.33))))
+        .add(vec3(.74,.50,.246).mul(bulbs).mul(lit)))
+      sum.addAssign(vec3(.07,.074,.059).mul(grid).mul(one.sub(evening)).mul(.4))
+    })
+  })))
 }
 
 export function signage(){

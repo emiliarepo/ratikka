@@ -16,6 +16,7 @@ import {eastMeshProbe} from '../web/stations/metro/admission/mesh-probe.js'
 import {hertsiRawFoot} from '../web/stations/metro/admission/hertsi-ground.js'
 import {EastWalk} from './fixtures/east-walk.mjs'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
+import {calm} from './calm-sky.mjs'
 
 const city=process.env.HERTSI_HALL_CITY
 const y=11.78
@@ -46,7 +47,7 @@ test('C glazing laps the archived wall rim without changing either doorway or fi
   const read=(n:string)=>{const b=bytes(n);return JSON.parse(String(b[0]===31?gunzipSync(b):b))}
   const meta=read('city.json'),ground=new Ground(meta,read('paths.rc'),section),tile=hydrate(read('tiles/24_-15.rc'))
   ground.tiles.set(tile.key,tile)
-  const layer=terrainKit(meta,read('horizon.rc'),{u:{}}),terrain=layer.create(tile,0)
+  const layer=terrainKit(meta,read('horizon.rc'),calm()),terrain=layer.create(tile,0)
   const restore=canvas()
   const art=createHerttoniemiStudy('high','all',undefined,true),C=HERTSI_HALLS.C
   const plinth=art.group.getObjectByName('Herttoniemi C interior glazing plinth')

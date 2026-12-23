@@ -1,109 +1,119 @@
-interface Shader {fragmentShader:string}
+import {LinearMipmapLinearFilter,type RenderTarget,type Texture} from 'three'
+import type {Node,UniformNode,TextureNode} from 'three/webgpu'
+import {If,cameraPosition,cameraWorldMatrix,clamp,distance,dot,exp,float,floor,fract,fwidth,length,log2,max,min,mix,normalView,pow,smoothstep,
+  step,texture,vec2,vec3,vec4} from 'three/tsl'
+import {colour,matrix,number,triple} from '../gpu/nodes.js'
+import {underLamps} from '../gpu/lamplight.js'
+import {pictureNode,scenePicture} from '../gpu/passes.js'
+import type {SkyUniforms} from '../weather.js'
 
-// Inputs in linear scene colour. The common projection is also used for the
-// side-looking tram camera. Fade guard bands instead of smearing edge pixels.
-const common=`
-  uniform sampler2D rlImage;
-  uniform mat4 rlClip;
-  uniform float rlLive;
-  uniform vec3 rlHorizon,rlTop,rlViewer;
-  vec3 rlSky(vec3 ray){
-    return mix(mix(rlHorizon,skyMid,smoothstep(-.05,.32,ray.y)),
-               rlTop,smoothstep(.22,.96,ray.y));
-  }
-  vec3 rlSample(vec3 fallback,vec3 point,vec2 warp,float blur){
-    if(rlLive<.001||distance(rlViewer,cameraPosition)>.01)return fallback;
-    vec4 projected=rlClip*vec4(point,1.);
-    vec2 uv=.5+.5*projected.xy/max(.01,projected.w)+warp;
-    vec2 edge=min(uv,1.-uv);
-    float valid=smoothstep(.0,.085,min(edge.x,edge.y))*step(.02,projected.w);
-    vec3 image=textureLod(rlImage,clamp(uv,.0,1.),blur).rgb;
-    return mix(fallback,image,valid*rlLive);
-  }
-`
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+const one=float(1)
 
-// Hook into the existing material classification and its staggered paving grid.
-// Keep the original colour treatment on soil, water, ballast and snowy days.
-export function paving(shader:Shader){
-  const input=shader.fragmentShader
-  // Leave unknown variants alone if the terrain kit changes its contract.
-  if(!['float grain(vec2 p)','float stoneTone=.5,recess=0.;',
-       'albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);','#include <opaque_fragment>']
-    .every(token=>input.includes(token)))return
-  shader.fragmentShader=input
-    .replace('float grain(vec2 p)','uniform float rlHigh,rlNight;\n'+common+'\nfloat grain(vec2 p)')
-    .replace('albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);',`
-      float rlFootprint=max(fwidth(p.x),fwidth(p.y));
-      float rlWet=(id!=20. && moisture>.0 && distance(rlViewer,cameraPosition)<.01)
-        ? rain*(1.-snow)*(1.-smoothstep(46.,96.,reach)) : .0;
-      albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity*(1.-rlWet));`)
-    .replace('#include <opaque_fragment>',`
-      if(rlWet>.0){
-        float road=step(.5,moisture);
-        float tile=mix(.5,stoneTone,nearBlend);
-        float joint=recess*nearBlend;
-        // Flood shallow depressions first. Anisotropic breakup at the lip
-        // gives long pools smaller islands of exposed aggregate.
-        float lod=max(.0,log2(max(.001,rlFootprint*8.7)));
-        vec2 fleck=textureLod(grains,(p*vec2(4.2,8.7)+patina*.43)/256.,lod).gb-.5;
-        vec2 cut=mat2(.91,-.415,.415,.91)*p;
-        float basin=.39*patina+.17*scatter+.18*speck+.11*fleck.x+
-          .26*textureLod(grains,(cut*vec2(.78,2.1)+speck*.21)/256.,lod).a;
-        float pool=smoothstep(.51,.68,basin)*mix(.46,.79,road);
-        float film=smoothstep(.28,.72,basin+.12*(tile-.5));
-        float grit=clamp(.82-.71*pool+.25*(.5-tile),.06,1.);
-        float grazing=pow(1.-clamp(reflected.y,0.,1.),3.);
-        vec2 warp=vec2(fleck.x*.015,fleck.y*.061)*grit;
-        warp.y+=(tile-.5)*.021*nearBlend;
-        // A short expanding capillary ring refracts the sky only where
-        // water collects. The cell, time offset and centre are world-locked.
-        if(pool>.01&&rlFootprint<.06){
-          vec2 pos=p*1.63;
-          vec3 seed=textureLod(grains,(floor(pos)+.5)/256.,0.).rgb;
-          vec2 offset=fract(pos)-.5-(seed.xy-.5)*.43;
-          float age=fract(t*1.6+seed.z);
-          float delta=length(offset)-age*.28;
-          float ring=exp(-1700.*delta*delta)*(1.-age)*smoothstep(.0,.11,age);
-          warp+=offset*ring*pool*.17*(1.-smoothstep(.012,.06,rlFootprint));
-        }
-        vec3 env=rlSample(rlSky(reflected)*.61,worldPos,warp,grit*3.25);
-        // Rough wet cobbles spread a window down the reflection. The wider
-        // lobe uses the same guarded mirror and mips as the sharp centre.
-        if(rlHigh>.0&&rlLive>.0){
-          float spread=.007+.033*grit+.015*grazing;
-          vec3 halo=rlSample(env,worldPos,warp+vec2(.0012*fleck.x,spread),2.4+grit);
-          float gloss=rlHigh*(.15+.22*grit+.21*rlNight);
-          env=mix(env,halo,gloss);
-          env+=max(halo-env,vec3(0.))*rlHigh*rlNight*(.53+.47*film);
-        }
-        float shine=mix(.132,.156,road)+.21*grazing+.255*pool;
-        shine*=mix(.36,.98,film)*(1.-.84*joint);
-        shine*=mix(.64+.72*tile,1.,road);
-        shine*=1.+rlHigh*rlLive*(.11+.22*rlNight)*film;
-        float glitter=smoothstep(.78,.96,g)*film*(1.-pool);
-        vec3 damp=outgoingLight*mix(.99,.78,film);
-        vec3 wetLight=mix(damp,env*vec3(.87,.95,1.),shine);
-        // Only glint where the reflected sky or a window carries light.
-        wetLight+=env*glitter*(.22+.33*grazing);
-        outgoingLight=mix(outgoingLight,wetLight,rlWet);
-      }
-      #include <opaque_fragment>`)
+/** A picture of the street from behind a mirror. Only the eye it was made for,
+ * `viewer`, sees it. Pictures from other places show the sky instead. */
+export interface Probe {target:RenderTarget;image:TextureNode;clip:ReturnType<typeof matrix>;viewer:ReturnType<typeof triple>;live:ReturnType<typeof number>}
+const probe=():Probe=>{
+  const target=scenePicture(1,1,{generateMipmaps:true,minFilter:LinearMipmapLinearFilter}),image=pictureNode(target.texture)
+  image.mergeable=false
+  return {target,image,clip:matrix(),viewer:triple(),live:number()}
+}
+// Ground and vehicles each have one shader for all their materials, so these
+// belong to the page and not to a stage.
+export const street=probe(),pane=probe()
+/** Which way the panes of the nearest vehicle face, and the sky they show. */
+export const mirrorNormal=triple(1),tones={horizon:colour(),skyMid:colour(),skyTop:colour()}
+
+type Tones=Record<keyof typeof tones,V3|UniformNode<'vec3',unknown>>
+const skyAt=({horizon,skyMid,skyTop}:Tones,ray:V3)=>
+  mix(mix(horizon,skyMid,smoothstep(-.05,.32,ray.y)),skyTop,smoothstep(.22,.96,ray.y))
+const watched=({viewer}:Probe)=>distance(viewer,cameraPosition).lessThan(.01)
+
+/** What a probe shows at a point of the world. Its outer edge fades into the
+ * fallback instead of smearing its last pixels. */
+function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F){
+  const out=fallback.toVar()
+  If(from.live.greaterThan(.001).and(watched(from)),()=>{
+    const projected=from.clip.mul(vec4(point,1)).toVar()
+    const uv=projected.xy.div(max(.01,projected.w)).mul(.5).add(.5).add(warp??vec2(0)).toVar(),edge=min(uv,one.sub(uv))
+    const valid=smoothstep(0,.085,min(edge.x,edge.y)).mul(step(.02,projected.w))
+    const at=clamp(vec2(uv.x,one.sub(uv.y)),vec2(0),vec2(1))
+    // Main clipped these pictures at white, and lamps would sparkle without it.
+    const image=min((from.image.sample(at) as unknown as TextureNode).level(blur) as unknown as Node<'vec4'>,1).rgb
+    out.assign(mix(fallback,image,valid.mul(from.live)))
+  })
+  return out
 }
 
-export function glazing(shader:Shader){
-  if(!shader.fragmentShader.includes('float az = atan'))return
-  shader.fragmentShader='uniform vec3 skyMid,rlMirror;\n'+common+shader.fragmentShader
-    .replace(/float az = atan[\s\S]*?if \(!gl_FrontFacing\)/,`
-      vec3 pane=cameraPosition-inverseTransformDirection(eye,viewMatrix)*length(vViewPosition);
-      vec3 sky=rlSky(ray);
+/** Share of a place that the live street reflection covers. */
+export const soaked=({rain,snow}:Pick<SkyUniforms,'rain'|'snow'>,reach:F)=>
+  rain.mul(one.sub(snow)).mul(one.sub(smoothstep(46,96,reach))).mul(step(distance(street.viewer,cameraPosition),.01))
 
-      vec3 face=inverseTransformDirection(normal,viewMatrix);
-      float side=smoothstep(.72,.994,abs(dot(rlMirror,face)));
-      // Sample the prefiltered mip level without world-space wobble so low-res
-      // planar street reflections stay steady on moving tram windows.
-      vec3 streets=mix(sky,rlSample(sky,pane+ray*6.,vec2(0.),1.35),side);
-      streets*=mix(.35,1.,smoothstep(-.29,.04,ray.y));
-      outgoingLight=min(outgoingLight,vec3(1.1))*.16+streets*vec3(.78,.89,1.)*(.51+.45*rim);
-      diffuseColor.a=min(.89,.65+rim*.27);
-      if (!gl_FrontFacing)`)
+/** What the wet film needs to know of the paving below. */
+export interface Wet {
+  p:V2;world:V3
+  /** How much of `p` one pixel covers. Take it before any branch. */
+  metre:V2
+  /** Mirrored ray from the eye. */
+  ray:V3
+  moisture:F;patina:F;speck:F;scatter:F
+  /** Fine grain, and the brightness and joint of this stone. */
+  grain:F;tone:F;recess:F;near:F
+}
+/** Water on paving, for the light that already left it. */
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
+  const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
+  const {high,night}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
+  const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near)
+  // Flood shallow depressions first. Anisotropic breakup at the lip
+  // gives long pools smaller islands of exposed aggregate.
+  const lod=max(0,log2(max(.001,footprint.mul(8.7)))).toVar()
+  const fleck=at(p.mul(vec2(4.2,8.7)).add(patina.mul(.43)),lod).gb.sub(.5).toVar()
+  const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
+  const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
+    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).toVar()
+  const pool=smoothstep(.51,.68,basin).mul(mix(.46,.79,road)).toVar()
+  const film=smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12))).toVar()
+  const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
+  const grazing=pow(one.sub(clamp(ray.y,0,1)),3).toVar()
+  const warp=fleck.mul(vec2(.015,.061)).mul(grit).toVar()
+  warp.y.addAssign(tile.sub(.5).mul(.021).mul(near))
+  // A short expanding capillary ring refracts the sky only where
+  // water collects. The cell, time offset and centre are world-locked.
+  If(pool.greaterThan(.01).and(footprint.lessThan(.06)),()=>{
+    const pos=p.mul(1.63).toVar(),seed=at(floor(pos).add(.5),float(0)).rgb.toVar()
+    const offset=fract(pos).sub(.5).sub(seed.xy.sub(.5).mul(.43)).toVar(),age=fract(u.t.mul(1.6).add(seed.z)).toVar()
+    const delta=length(offset).sub(age.mul(.28)).toVar()
+    const ring=exp(delta.mul(delta).mul(-1700)).mul(one.sub(age)).mul(smoothstep(0,.11,age))
+    warp.addAssign(offset.mul(ring).mul(pool).mul(.17).mul(one.sub(smoothstep(.012,.06,footprint))))
+  })
+  const env=seenIn(street,skyAt(u,ray).mul(.61),world,warp,grit.mul(3.25))
+  // Rough wet cobbles spread a window down the reflection. The wider
+  // lobe uses the same guarded mirror and mips as the sharp centre.
+  If(high.greaterThan(0).and(live.greaterThan(0)),()=>{
+    const spread=grit.mul(.033).add(grazing.mul(.015)).add(.007)
+    const halo=seenIn(street,env,world,warp.add(vec2(fleck.x.mul(.0012),spread)),grit.add(2.4))
+    env.assign(mix(env,halo,high.mul(grit.mul(.22).add(night.mul(.21)).add(.15))))
+    env.addAssign(max(halo.sub(env),vec3(0)).mul(high).mul(night).mul(film.mul(.47).add(.53)))
+  })
+  const shine=mix(.132,.156,road).add(grazing.mul(.21)).add(pool.mul(.255)).toVar()
+  shine.mulAssign(mix(.36,.98,film).mul(one.sub(joint.mul(.84))).mul(mix(tile.mul(.72).add(.64),1,road)))
+  shine.mulAssign(high.mul(live).mul(night.mul(.22).add(.11)).mul(film).add(1))
+  const glitter=smoothstep(.78,.96,grain).mul(film).mul(one.sub(pool))
+  const wet=mix(dry.mul(mix(.99,.78,film)),env.mul(vec3(.87,.95,1)),shine).toVar()
+  // The old lamp pass brightened mirrored windows along with the ground.
+  wet.addAssign(env.mul(smoothstep(.1,.55,max(env.r,max(env.g,env.b)))).mul(shine).mul(underLamps.wet).mul(1.5))
+  // Only glint where the reflected sky or a window carries light.
+  return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
+}
+
+/** Street and sky in the glass of a vehicle. `ray` leaves the pane at `world`. */
+export function glazing(ray:V3,world:V3){
+  const sky=skyAt(tones,ray).toVar(),face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
+  const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs())
+  // Sample the prefiltered mip level without world-space wobble so low-res
+  // planar street reflections stay steady on moving tram windows.
+  return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(mix(.35,1,smoothstep(-.29,.04,ray.y)))
 }

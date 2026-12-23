@@ -63,6 +63,8 @@ export interface Spec<D extends SaloonDoor=SaloonDoor,S extends Seat=Seat> {
   /** Never leave through another door while standing in a doorway. */
   ownDoorOnly?: boolean
   occupied?(number:number,index:number): boolean
+  /** Nobody can sit on this seat of this car, although it is free. */
+  blocked?(number:number,index:number): boolean
   seatPose?(seat:S): EyePose
 }
 export type Portal<D extends SaloonDoor=SaloonDoor>=D & {
@@ -98,7 +100,8 @@ export function aisleGround(reach:(p:Horizontal)=>Range,bounds:(z:number,x:numbe
 export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}>(spec:Spec<D,S>){
   const {lengths,centres,doors,seats,halfWidth,joint,reach,bounds,opening,floorAt,eyeHeight,entry}=spec
   const [minZ,maxZ]=reach,sides=new Set(doors.map(d=>d.side))
-  const occupied=spec.occupied??commuters
+  const occupied=spec.occupied??commuters,blocked=spec.blocked??(()=>false)
+  const taken=(number:number,index:number)=>occupied(number,index)||blocked(number,index)
   const halfTrain=lengths.reduce((sum,n)=>sum+n,0)/2
   const corridor=aisleGround(()=>reach,bounds)
 
@@ -131,7 +134,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
   }
 
   function freeSeat(number:number,index:number){
-    return Number.isInteger(index)&&seats[index]&&!occupied(number,index)?index:seats.findIndex((_,i)=>!occupied(number,i))
+    return Number.isInteger(index)&&seats[index]&&!taken(number,index)?index:seats.findIndex((_,i)=>!taken(number,i))
   }
   function seatInSight(p:Rider,number:number){
     const c=Math.cos(p.pitch),eye=eyeHeight(p)
@@ -143,7 +146,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       const dot=(x*dx+y*dy+z*dz)/Math.hypot(x,y,z)
       if(dot>best){best=dot;hit=i}
     }
-    return hit>=0&&!occupied(number,hit)?hit:-1
+    return hit>=0&&!taken(number,hit)?hit:-1
   }
   function pose(p:Rider|null,index=-1):EyePose|null{
     if(index!==-1)return seats[index]&&spec.seatPose?.(seats[index])||null
@@ -240,7 +243,7 @@ export function createSaloon<D extends SaloonDoor,S extends Seat & {yaw?:number}
       return {y:a.y,ring:[[-w,-l],[w,-l],[w,l],[-w,l]].map(([x,u]):[number,number]=>[a.x+x*c+u*s,a.z-x*s+u*c])}
     })
   }
-  return {lengths,centres,doors,seats,joint,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
+  return {lengths,centres,doors,seats,joint,outline,lane:spec.lane,minZ,maxZ,halfWidth,occupied,blocked,freeSeat,sectionAt,floorAt,beside,aisle,stand,stride,
     seatInSight,pose,atDesk,portals,entrance,board,walkingIn,landing,guardBody,
     // A method, so that a saloon with richer doors still satisfies Saloon.
     enter(portal:Entrance<D>,p:Partial<Rider>){return enter(portal,p)}}

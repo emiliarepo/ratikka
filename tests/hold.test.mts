@@ -6,21 +6,20 @@ import {createHold} from '../web/render/hold.js'
 /** A renderer that draws every visible mesh and compiles only when told to. */
 function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
-  const drawn:string[]=[],uploaded:T.Texture[]=[],programs:{done:boolean;isReady():boolean;getUniforms():void}[]=[]
-  const versions=new Map<object,{__version?:number}>()
+  const drawn:string[]=[],uploaded:T.Texture[]=[],orders:{done:boolean;shapes:readonly T.Object3D[]}[]=[]
+  const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    info:{programs},clippingPlanes:[] as T.Plane[],
-    properties:{get(o:object){let v=versions.get(o);if(!v)versions.set(o,v={});return v}},
-    getRenderTarget:()=>null,setRenderTarget(){assert.fail('the target was right already')},
-    compile(){const p={done:false,isReady(){return p.done},getUniforms(){assert(p.done,'waited for a shader')}};programs.push(p)},
-    initTexture(map:T.Texture){uploaded.push(map);versions.set(map,{__version:map.version})},
-    renderBufferDirect(_view:T.Camera,_root:T.Scene|null,_shape:T.BufferGeometry,_material:T.Material,o:T.Object3D){drawn.push(o.name)},
+    preparing:false,getRenderTarget:()=>null,
+    holds:(map:T.Texture)=>versions.get(map)===map.version,
+    ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
+    initTexture(map:T.Texture){uploaded.push(map);versions.set(map,map.version)},
+    renderObject(o:T.Object3D,_root:T.Scene,_view:T.Camera,_shape:T.BufferGeometry,_material:T.Material){drawn.push(o.name)},
     render(root:T.Scene,view:T.Camera){
-      root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderBufferDirect(view,root,o.geometry as T.BufferGeometry,o.material as T.Material,o)})
+      root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
     },
   }
-  const hold=createHold(display as unknown as T.WebGLRenderer,scene,camera,never,waits,()=>clock)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock)
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -33,7 +32,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     display.render(scene,camera)
     return [...drawn]
   }
-  return {scene,camera,display,hold,mesh,frame,programs,uploaded,wait(ms:number){clock+=ms}}
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,wait(ms:number){clock+=ms}}
 }
 
 test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
@@ -45,8 +44,8 @@ test('a new material is left out until its shader is ready, and the rest is draw
   assert.deepEqual(s.frame(),['street'])
   assert.equal(s.hold.busy,true)
   assert.deepEqual(s.frame(),['street'],'still compiling')
-  assert.equal(s.programs.length,1,'asked for once')
-  s.programs[0].done=true
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['street','tower'])
   assert.equal(s.hold.busy,false)
@@ -60,7 +59,7 @@ test('a shader that never reports back does not hide a shape for good',()=>{
   s.hold.begin(0)
   s.mesh('tower');s.frame()
   s.wait(3000)
-  assert.equal(s.programs[0].done,false)
+  assert.equal(s.orders[0].done,false)
   s.frame()
   assert.deepEqual(s.frame(),['tower'])
 })
@@ -75,10 +74,11 @@ test('large pictures are uploaded one a frame before the shape appears',()=>{
   s.display.initTexture=map=>{s.wait(40);slow(map)}
   s.hold.begin(0)
   s.mesh('sign',new T.MeshLambertMaterial({map:maps[0],emissiveMap:maps[1]}))
-  s.frame()
-  s.programs[0].done=true
   assert.deepEqual([s.frame(),s.uploaded.length],[[],1])
+  assert.equal(s.orders.length,0,'the order would paint and upload all that is missing at once')
   assert.deepEqual([s.frame(),s.uploaded.length],[[],2])
+  s.orders[0].done=true
+  s.frame()
   assert.deepEqual(s.frame(),['sign'])
 })
 
@@ -90,7 +90,7 @@ test('vehicles, shadows and a covered picture are never held',()=>{
   const other=new T.Scene(),box=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
   box.name='baked';other.add(box)
   s.display.render(other,s.camera)
-  assert.equal(s.programs.length,0)
+  assert.equal(s.orders.length,0)
   s.hold.end()
   s.mesh('tower')
   assert.deepEqual(s.frame(),['tram','tower'])
@@ -114,48 +114,57 @@ test('a shape that left before its turn is not compiled',()=>{
   gone.position.x=300
   s.scene.updateMatrixWorld()
   s.frame()
-  assert.equal(s.programs.length,4,'the nearest go first')
+  assert.equal(s.orders.length,4,'the nearest go first')
   gone.removeFromParent()
-  for(const p of s.programs)p.done=true
+  for(const order of s.orders)order.done=true
   s.frame();s.frame()
-  assert.equal(s.programs.length,4)
+  assert.equal(s.orders.length,4)
   s.scene.add(gone)
   s.frame()
-  assert.equal(s.programs.length,5,'it can ask again')
+  assert.equal(s.orders.length,5,'it can ask again')
 })
 
-test('a new part of the city with known shaders shows at once',()=>{
+test('a new part of the city appears once all of it is ready',()=>{
   const s=setup()
   s.hold.begin(0)
-  const strange=s.mesh('tile'),compile=s.display.compile
-  assert.equal(s.hold.ready([strange]),false)
-  s.programs[0].done=true
+  const tile=s.mesh('tile'),roof=s.mesh('roof')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.deepEqual(s.orders.map(o=>o.shapes.length),[2],'one order for all')
+  assert.equal(s.hold.ready([tile,roof]),false)
+  assert.equal(s.orders.length,1,'asked for once')
+  s.orders[0].done=true
   s.frame()
-  assert.equal(s.hold.ready([strange]),true)
-  // The renderer finds the same shader for the next tile's own material.
-  s.display.compile=()=>{}
-  const next=s.mesh('next tile')
-  assert.equal(s.hold.ready([next]),true)
-  assert(s.frame().includes('next tile'))
-  s.display.compile=compile
+  assert.equal(s.hold.ready([tile,roof]),true)
+  assert.deepEqual(s.frame(),['tile','roof'])
 })
 
-test('shaders around the eye are prepared before they are seen, without their pictures',()=>{
+test('the map of the sun and shaders built ahead pass through',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  s.mesh('tower')
+  s.scene.overrideMaterial=new T.MeshBasicMaterial()
+  assert.deepEqual(s.frame(),['tower'])
+  s.scene.overrideMaterial=null
+  s.display.preparing=true
+  assert.deepEqual(s.frame(),['tower'])
+})
+
+test('shaders around the eye are prepared before they are seen, unless a picture is missing',()=>{
   const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
   map.needsUpdate=true
   s.hold.begin(0)
-  const behind=s.mesh('behind',new T.MeshBasicMaterial({map})),far=s.mesh('far')
+  const behind=s.mesh('behind'),sign=s.mesh('sign',new T.MeshBasicMaterial({map})),far=s.mesh('far')
   far.position.x=5000
   // Outside the view a renderer never offers a mesh to be drawn.
   const outside=new T.Group()
-  outside.add(behind,far)
+  outside.add(behind,sign,far)
   outside.traverseVisible=()=>{}
   s.scene.add(outside)
   s.scene.updateMatrixWorld()
   s.frame()
-  assert.equal(s.programs.length,0,'looked around in a quiet frame')
+  assert.equal(s.orders.length,0,'looked around in a quiet frame')
   s.frame()
-  assert.deepEqual([s.programs.length,s.uploaded.length,s.hold.busy],[1,0,false])
+  assert.deepEqual([s.orders.flatMap(o=>o.shapes),s.uploaded.length,s.hold.busy],[[behind],0,false])
 })
 
 test('what waits for its shader is never left out, and is compiled ahead when out of view',()=>{
@@ -163,7 +172,7 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   s.hold.begin(0)
   s.mesh('street');s.mesh('ground')
   assert.deepEqual(s.frame(),['street'])
-  s.programs[0].done=true
+  s.orders[0].done=true
   s.frame()
   assert.deepEqual(s.frame(),['street','ground'])
   const outside=new T.Group()
@@ -173,18 +182,40 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   s.camera.position.x=50
   s.camera.updateMatrixWorld()
   for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
-  assert.equal(s.programs.length,2)
+  assert.equal(s.orders.length,2)
 })
 
-test('a shader that was deleted while it compiled is not asked about again',()=>{
+test('a mirrored shape, one with other numbers and one that changes its form wait for shaders of their own',()=>{
+  const s=setup(),paint=new T.MeshBasicMaterial()
+  s.hold.begin(1)
+  s.mesh('car',paint)
+  assert.deepEqual(s.frame(),['car'])
+  const mirrored=s.mesh('mirrored',paint),small=s.mesh('small',paint),door=s.mesh('door',paint)
+  mirrored.scale.x=-1
+  mirrored.updateMatrixWorld()
+  small.geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(small.geometry.attributes.position.count*4),4,true))
+  door.geometry.morphAttributes.position=[door.geometry.attributes.position.clone()]
+  assert.deepEqual(s.frame(),['car'])
+  s.frame()
+  assert.equal(s.orders.length,3)
+  for(const order of s.orders)order.done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['car','mirrored','small','door'])
+})
+
+test('numbers that are packed away stay so until the shader is built, and are not asked for twice',()=>{
   const s=setup()
   s.hold.begin(0)
+  const {geometry}=s.mesh('wall'),list=geometry.attributes.position as T.BufferAttribute,{array}=list
+  let unpacked=0
+  const unpack=()=>{unpacked++;Object.defineProperty(list,'array',{value:array,writable:true,configurable:true});return array}
+  Object.defineProperty(list,'array',{configurable:true,get:unpack})
+  assert.deepEqual(s.frame(),[])
+  assert.equal(unpacked,0)
   s.frame()
-  s.mesh('tile').geometry.computeBoundingSphere()
+  unpack()
+  s.orders[0].done=true
   s.frame()
-  const [gone]=s.programs.splice(0)
-  gone.isReady=gone.getUniforms=()=>assert.fail('the shader is deleted')
-  s.frame()
-  s.frame()
-  assert.equal(s.hold.busy,false)
+  assert.deepEqual(s.frame(),['wall'])
+  assert.equal(s.orders.length,1)
 })

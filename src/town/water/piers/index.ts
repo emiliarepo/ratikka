@@ -1,4 +1,10 @@
 import * as T from 'three'
+import type {Node,UniformNode} from 'three/webgpu'
+import {Fn,If,Loop,abs,attribute,diffuseColor,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,positionGeometry,smoothstep,uniformArray,uv,
+  vec2,vec3} from 'three/tsl'
+import {grain,speck} from '../../../render/gpu/grain.js'
+import {LitMaterial} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,linePose,lerp3,type LinePose,type Point} from '../../../render/mesh.js'
 import {contains,cellKey} from '../../ground/spatial.js'
 import {finite,list,numbers,record} from '../../../core/rc.js'
@@ -12,7 +18,7 @@ type Area=[id:string,outline:Point2[]]
 type Deck={source:string,ring:Point2[],axis:number,profile:Point2[],angle:number,parts:Point2[][],
   edges:Edge[],barriers:Barrier[],fixtures:Fixture[],areas:Area[],obstacle?:Point2[],shed?:Point2[]}
 type PierData={version:1,sea:number,decks:Deck[]}
-type Materials=Record<'deck'|'frame'|'glass'|'light',T.MeshLambertMaterial>
+type Materials={deck:T.Material}&Record<'frame'|'glass'|'light',T.MeshLambertMaterial>
 
 function rows<T>(value:unknown,read:(row:unknown)=>row is T,min=0):value is T[]{
   if(!list(value)||value.length<min)return false
@@ -60,61 +66,39 @@ function height(d:Deck,x:number,z:number){
 
 // Transverse planks, staggered ends, countersunk nails and faded grain.
 // Local metre UVs keep joints continuous over all grade breaks.
-function timber(snow:{value:number},night:{value:number},lamps:T.Vector2[]){
-  const mat=paint()
-  mat.onBeforeCompile=s=>{
-    s.uniforms.pierSnow=snow
-    s.uniforms.pierNight=night
-    s.uniforms.pierLamps={value:lamps}
-    s.vertexShader='varying vec2 board, pierPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nboard=uv; pierPos=position.xz;')
-    s.fragmentShader=`
-      varying vec2 board, pierPos;
-      uniform float pierNight;
-      uniform vec2 pierLamps[${lamps.length}];
-      uniform float pierSnow;
-      float rnd(vec2 p){
-        vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-      }
-      float oak(vec2 p){
-        vec2 i=floor(p),u=fract(p);
-        u=u*u*(3.-2.*u);
-        return mix(mix(rnd(i),rnd(i+vec2(1,0)),u.x),
-                   mix(rnd(i+vec2(0,1)),rnd(i+1.),u.x),u.y);
-      }
-    `+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 p=board;
-      float px=max(.0001,length(fwidth(p)));
-      vec2 cell=p/vec2(.153,4.2);
-      cell.y+=mod(floor(cell.x),3.)/3.;
-      vec2 end=(.5-abs(fract(cell)-.5))*vec2(.153,4.2);
-      float seed=rnd(floor(cell));
-      float joint=1.-smoothstep(.001,.006+px*.4,min(end.x,end.y));
-      float grain=oak(vec2(p.x*260.+oak(p*vec2(16.,1.))*3.,p.y*2.7));
-      float screw=length(vec2(end.x-.032,abs(fract(p.y/.7)-.5)*.7));
-      float pin=1.-smoothstep(.003,.007+px*.25,screw);
-      float wear=oak(p*vec2(3.2,.72));
-      diffuseColor.rgb*=.91+.2*wear+(.23*(seed-.5)-.58*joint)*(1.-smoothstep(.008,.071,px))
-        +(.31*(grain-.5)-.63*pin)*(1.-smoothstep(.004,.045,px));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.8,.86),pierSnow*(.65+.24*wear));
-    `).replace('#include <emissivemap_fragment>',`
-      #include <emissivemap_fragment>
-      if(pierNight>.001){
-        for(int i=0;i<${lamps.length};i++){
-          vec2 offset=pierPos-pierLamps[i];
-          totalEmissiveRadiance+=diffuseColor.rgb*vec3(.69,.46,.23)
-            *pierNight*exp(-.073*dot(offset,offset));
-        }
-      }
-    `)
-  }
-  return mat
+function timber(snow:UniformNode<'float',number>,night:UniformNode<'float',number>,lamps:T.Vector2[]){
+  const mat=new LitMaterial(),one=float(1)
+  mat.side=T.DoubleSide
+  mat.colorNode=Fn(()=>{
+    const p=uv(),px=max(.0001,length(fwidth(p))).toVar(),size=vec2(.153,4.2)
+    const cell=p.div(size).toVar()
+    cell.y.addAssign(mod(floor(cell.x),3).div(3))
+    const end=float(.5).sub(abs(fract(cell).sub(.5))).mul(size).toVar()
+    const joint=one.sub(smoothstep(.001,px.mul(.4).add(.006),min(end.x,end.y)))
+    const fibre=grain(vec2(p.x.mul(260).add(grain(p.mul(vec2(16,1))).mul(3)),p.y.mul(2.7)))
+    const screw=length(vec2(end.x.sub(.032),abs(fract(p.y.div(.7)).sub(.5)).mul(.7)))
+    const pin=one.sub(smoothstep(.003,px.mul(.25).add(.007),screw))
+    const wear=grain(p.mul(vec2(3.2,.72))).toVar()
+    const base=attribute<'vec3'>('color','vec3').mul(wear.mul(.2).add(.91)
+      .add(speck(floor(cell)).sub(.5).mul(.23).sub(joint.mul(.58)).mul(one.sub(smoothstep(.008,.071,px))))
+      .add(fibre.sub(.5).mul(.31).sub(pin.mul(.63)).mul(one.sub(smoothstep(.004,.045,px)))))
+    return mix(base,vec3(.74,.8,.86),snow.mul(wear.mul(.24).add(.65)))
+  })()
+  const posts=uniformArray(lamps,'vec2') as unknown as {element(i:Node<'int'>):Node<'vec2'>}
+  mat.emissiveNode=Fn(()=>{
+    const glow=float(0).toVar(),at=positionGeometry.xz
+    If(night.greaterThan(.001),()=>{
+      Loop(lamps.length,({i})=>{
+        const offset=at.sub(posts.element(i)).toVar()
+        glow.addAssign(exp(dot(offset,offset).mul(-.073)))
+      })
+    })
+    return diffuseColor.rgb.mul(vec3(.69,.46,.23)).mul(night).mul(glow)
+  })()
+  return steady(mat)
 }
 
-function boards(d:Deck,root:T.Group,mat:T.MeshLambertMaterial){
+function boards(d:Deck,root:T.Group,mat:T.Material){
   const top=new Batch(),uv:number[]=[]
   const c=Math.cos(d.angle),s=Math.sin(d.angle),[x0,z0]=d.ring[0]
   for(const part of d.parts){
@@ -243,8 +227,8 @@ export function createPiers(data:unknown){
   if(!record(data)||data.version!==1)throw Error('Expected pier format 1')
   if(!pierData(data))throw Error('Bad RC pier geometry')
   const {sea,decks}=data
-  const root=group('Laiturit'),snow={value:0}
-  const night={value:0}
+  const root=group('Laiturit'),snow=number()
+  const night=number()
   const lamps=decks.flatMap(d=>d.fixtures.filter(f=>f[0]==='lamp').map(([,x,z])=>new T.Vector2(x,z)))
   if(!lamps.length)lamps.push(new T.Vector2(-1e4,-1e4))
   const mats={deck:timber(snow,night,lamps),frame:paint(),

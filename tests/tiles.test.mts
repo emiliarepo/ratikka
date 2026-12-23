@@ -1,3 +1,4 @@
+import {calm} from './calm-sky.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Raycaster,Vector3} from 'three'
@@ -81,7 +82,7 @@ test('ground beside a slanting wall is walked where it is drawn',()=>{
   const encoded=(rows:number[])=>Buffer.from(rows).toString('base64')
   const wall=hydrate({...plain,i:0,k:0,plants:[],h:Buffer.from(h.buffer).toString('base64'),shift:encoded(moved)})
   assert.equal(wall.shift?.points.size,moved.length/4)
-  const mesh=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}}).create(wall,0)
+  const mesh=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm()).create(wall,0)
   mesh.updateMatrixWorld()
   const ray=new Raycaster(),down=new Vector3(0,-1,0)
   for(let i=0;i<400;i++){
@@ -244,18 +245,6 @@ test('the distant view stays until a new tile can be drawn',async()=>{
   assert.deepEqual(hidden,[...view.active.keys()])
   assert.equal(marked[0],first+'true')
   assert.equal(marked.length,2)
-})
-
-test('new ground gets its wet finish before its shader is asked for',async()=>{
-  const {view}=streamingCity(false),order:string[]=[]
-  view.hold={ready:()=>{order.push('ready');return true}}
-  view.finishGround=()=>void order.push('finish')
-  Object.assign(view.terrain,{distant:new Group()})
-  view.select(0,0,1,0)
-  order.length=0
-  await Promise.all(view.pending.values())
-  view.process()
-  assert.deepEqual(order,['finish','ready'])
 })
 
 test('crossing collision indexes follow the walker and rebuild on return',()=>{

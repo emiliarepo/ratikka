@@ -1,5 +1,9 @@
 import * as T from 'three'
-import {Batch, porcelain, xyz, type LinePose} from '../../../render/mesh.js'
+import type {Node} from 'three/webgpu'
+import {Fn,If,abs,attribute,clamp,dot,float,fwidth,max,min,mix,normalView,positionViewDirection,property,smoothstep,texture,varying,vec2,vec3} from 'three/tsl'
+import {GlossMaterial} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
+import {Batch, xyz, type LinePose} from '../../../render/mesh.js'
 
 // Absolute lateral distances from the track axis, then the two edge heights.
 // The legacy linear colours are still used on bridge spans.
@@ -63,69 +67,60 @@ function grain(){
   return map
 }
 
-const profile = /* glsl */ `
-  uniform sampler2D railGrain;
-  uniform vec2 railWeather;
-  // Convolve each long band with a pixel footprint, including across
-  // separate bevel triangles. Fade fine scratches through the mip chain.
-  float stripCoverage(float x,float width,float left,float right){
-    return clamp((min(x+.5*width,right)-max(x-.5*width,left))/width,0.,1.);
-  }
-`
-const finish = /* glsl */ `
-  float x=vColor.r, s=vColor.g;
-  float width=max(1.6,fwidth(x));
-  float rust=texture2D(railGrain,vec2(x*.036,s*1.7)/128.).r;
-  float grit=texture2D(railGrain,vec2(x*.23,s*119.)/128.).r;
-  float score=texture2D(railGrain,vec2(x*.42,s*2.7)/128.).r;
-  float wet=railWeather.x, snowCover=railWeather.y;
-  float gloss=1.;
-  if(vColor.b>=0.){
-    diffuseColor.rgb*=vColor.rgb;
-  }else if(vColor.b< -1.5){
-    // Bitumen seam below the shoulder, darkening into the pavement.
-    diffuseColor.rgb=vec3(.047,.036,.031)*mix(1.,.32,smoothstep(11.,43.,x))*(.69+.62*grit);
-    gloss=.02;
-  }else{
-    float groove=stripCoverage(x,width,468.,500.);
-    float crown=stripCoverage(x,width,510.,559.);
-    float bevel=stripCoverage(x,width,500.,567.)-crown;
-    float lip=stripCoverage(x,width,446.,468.);
-    float seal=stripCoverage(x,width,413.,425.)+stripCoverage(x,width,599.,612.);
-    float contact=stripCoverage(x,width,425.,446.)+stripCoverage(x,width,567.,599.);
-    float rim=stripCoverage(x,width,459.,466.);
-    float bed=stripCoverage(x,width,477.,493.);
-    float facing=abs(dot(normalize(vViewPosition),normal));
-    float sweep=1.-smoothstep(6.,25.,abs(x-532.+(rust-.5)*6.+facing*4.));
-    float detail=1.-smoothstep(4.,14.,width);
-    float wear=mix(.53,sweep,detail);
-    vec3 steel=mix(vec3(.135,.145,.151),vec3(.426,.453,.467),wear);
-    steel*=1.+detail*(.12*(score-.5)+.10*(rust-.5)+.08*(1.-facing));
-    vec3 oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust)*(.69+.62*grit);
-    vec3 seam=vec3(.042,.036,.034)*(.63+.74*grit);
-    vec3 checkFace=mix(oxide,vec3(.134,.13,.119),.64);
-    vec3 colour=seam*seal+oxide*contact+checkFace*lip+vec3(.126,.133,.137)*rim
-      +vec3(.003,.002,.002)*groove+vec3(.005,.004,.003)*bed
-      +vec3(.115,.111,.105)*bevel+steel*crown;
-    colour*=1.-wet*(.28-.22*crown);
-    colour+=vec3(.14,.155,.17)*snowCover*(contact+seal)*smoothstep(.32,.85,rust);
-    diffuseColor.rgb=mix(colour,vec3(.108,.105,.1),smoothstep(14.,52.,width));
-    gloss=(.018+crown*(.32+.19*wet)+.08*lip)*detail;
-  }
-`
+type F=Node<'float'>
+const one=float(1)
 
 export function railFinish(){
-  const material=porcelain(), noise=grain(), weather=new T.Vector2()
-  material.customProgramCacheKey=()=>'ura-1'
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.railWeather={value:weather}
-    shader.uniforms.railGrain={value:noise}
-    shader.fragmentShader=profile+shader.fragmentShader
-      .replace('#include <color_fragment>','')
-      .replace('#include <normal_fragment_maps>',finish+'\nspecularStrength*=gloss;')
-  }
+  const noise=grain(),wet=number(),snowCover=number(),seen=texture(noise)
+  const gloss=property('float','railGloss')
+  const paint=Fn(()=>{
+    const ink=varying(attribute<'vec3'>('color','vec3')),x=ink.r.toVar(),s=ink.g,colour=vec3(ink).toVar()
+    const width=max(1.6,fwidth(x)).toVar()
+    // Convolve each long band with a pixel footprint, including across
+    // separate bevel triangles. Fade fine scratches through the mip chain.
+    const strip=(left:number,right:number)=>clamp(min(x.add(width.mul(.5)),right).sub(max(x.sub(width.mul(.5)),left)).div(width),0,1)
+    const grit=seen.sample(vec2(x.mul(.23),s.mul(119)).div(128)).r.toVar()
+    gloss.assign(1)
+    If(ink.b.lessThan(-1.5),()=>{
+      // Bitumen seam below the shoulder, darkening into the pavement.
+      colour.assign(vec3(.047,.036,.031).mul(mix(1,.32,smoothstep(11,43,x))).mul(grit.mul(.62).add(.69)))
+      gloss.assign(.02)
+    }).ElseIf(ink.b.lessThan(0),()=>{
+      const rust=seen.sample(vec2(x.mul(.036),s.mul(1.7)).div(128)).r.toVar()
+      const score=seen.sample(vec2(x.mul(.42),s.mul(2.7)).div(128)).r
+      const crown=strip(510,559).toVar(),lip=strip(446,468).toVar(),bevel=strip(500,567).sub(crown)
+      const seal=strip(413,425).add(strip(599,612)).toVar(),contact=strip(425,446).add(strip(567,599)).toVar()
+      const facing=abs(dot(positionViewDirection,normalView)).toVar()
+      const sweep=one.sub(smoothstep(6,25,abs(x.sub(532).add(rust.sub(.5).mul(6)).add(facing.mul(4)))))
+      const detail=one.sub(smoothstep(4,14,width)).toVar(),wear=mix(.53,sweep,detail)
+      const steel=mix(vec3(.135,.145,.151),vec3(.426,.453,.467),wear)
+        .mul(detail.mul(score.sub(.5).mul(.12).add(rust.sub(.5).mul(.10)).add(one.sub(facing).mul(.08))).add(1))
+      const oxide=mix(vec3(.065,.056,.052),vec3(.137,.091,.065),rust).mul(grit.mul(.62).add(.69)).toVar()
+      const seam=vec3(.042,.036,.034).mul(grit.mul(.74).add(.63))
+      const part=(tone:Node<'vec3'>,share:F)=>{colour.addAssign(tone.mul(share))}
+      colour.assign(vec3(0))
+      part(seam,seal)
+      part(oxide,contact)
+      part(mix(oxide,vec3(.134,.13,.119),.64),lip)
+      part(vec3(.126,.133,.137),strip(459,466))
+      part(vec3(.003,.002,.002),strip(468,500))
+      part(vec3(.005,.004,.003),strip(477,493))
+      part(vec3(.115,.111,.105),bevel)
+      part(steel,crown)
+      colour.mulAssign(one.sub(wet.mul(float(.28).sub(crown.mul(.22)))))
+      part(vec3(.14,.155,.17),snowCover.mul(contact.add(seal)).mul(smoothstep(.32,.85,rust)))
+      colour.assign(mix(colour,vec3(.108,.105,.1),smoothstep(14,52,width)))
+      gloss.assign(crown.mul(wet.mul(.19).add(.32)).add(lip.mul(.08)).add(.018).mul(detail))
+    })
+    return colour
+  })()
+  const material=new GlossMaterial(light=>{light.directSpecular.mulAssign(gloss)})
+  // The steel of porcelain(), whose vertex colours hold millimetres here.
+  Object.assign(material,{side:T.DoubleSide,shininess:39,specular:new T.Color(0x343737),colorNode:paint})
+  steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
   return {material,update(ctx:{weather:string,season:string}){
-    weather.set(ctx.weather==='rain'?1:0,ctx.season==='winter'?1:0)
+    wet.value=ctx.weather==='rain'?1:0
+    snowCover.value=ctx.season==='winter'?1:0
   }}
 }

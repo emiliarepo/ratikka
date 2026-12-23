@@ -1,9 +1,13 @@
-import {lampUniforms} from './lamplight.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
-import {createLand,landFragment} from './land.js'
-import {cityDepth,copyEye,reversed} from './depth.js'
+import type {Display} from './gpu/display.js'
+import {colour,number,pair,triple} from './gpu/nodes.js'
+import {copyEye} from './depth.js'
+import {scenePicture} from './gpu/passes.js'
+import {createLand} from './land.js'
+import {createSea} from './sea.js'
 import type {Lighting} from './lighting.js'
+import {createDome} from './sky.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
 export type Weather='clear'|'clouds'|'overcast'|'mist'|'rain'|'snow'
@@ -21,31 +25,10 @@ export interface SkyTime {
 type Colour='skyTop'|'skyMid'|'horizon'|'cloudLight'|'cloudShade'
 const color=(h:number)=>new T.Color(h)
 const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
-const scalar=()=>({value:0})
-const tint=()=>({value:new T.Color()})
 const pi=Math.PI
 const UP=v3(0,1,0)
 /** The light of a station deep underground. */
 const ROOM={fill:2.5,develop:1}
-const declaration=`
-  uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber, high;
-  uniform vec3 sunlight, sunDir, skyTop, skyMid, horizon, cloudLight, cloudShade;
-  uniform sampler2D grains;
-  const vec3 moonPos=normalize(vec3(-.64,.53,-.44));
-  float noise(vec2 p){return texture2D(grains,p/256.).x;}
-  vec3 gradient(vec3 d){
-    float y=clamp(d.y,0.,1.);
-    // Interpolate radiance more gently through the blue / amber transition.
-    float air=1.-exp(-y*(5.7+amber*1.6));
-    vec3 a=mix(sqrt(horizon),sqrt(skyMid),air);
-    return mix(a*a,skyTop,smoothstep(.04,.77,y));
-  }
-  vec3 glow(float v){
-    vec3 gold=mix(sunlight,vec3(1.,.67,.24),amber);
-    return gold*sunBright*((.07+.14*amber)*exp(-14.*v)+(.18+1.6*amber)*exp(-109.*v));
-  }
-`
-
 function noiseTexture(){
   let seed=672036
   const pixels=new Uint8Array(256*256*4)
@@ -62,8 +45,9 @@ function noiseTexture(){
   return map
 }
 
-// Share of shops with their lights down. They close between six and ten in
+// The light that a closed shop keeps, and the share of shops that are closed. They close between six and ten in
 // the evening and open between seven and nine. One in five stays open.
+export const closedLight=.2
 export function closedShops(hour:number){
   const h=mod(hour,24)
   return .8*(h<12?1-T.MathUtils.clamp((h-7)/2,0,1):T.MathUtils.clamp((h-18)/4,0,1))
@@ -81,7 +65,7 @@ export function sunPosition(hour:number,season:Season,out=v3(0,0,0)){
   return out.set(east,up,south).normalize()
 }
 
-// One periodic, mipmapped density field. Sampling along the ray gives the
+// One periodic density field. Sampling along the ray gives the
 // cloud banks height without a full-resolution stack of weather textures.
 function cloudTexture(){
   const size=64, field=new Float32Array(size**3)
@@ -112,8 +96,8 @@ function cloudTexture(){
   map.format=T.RedFormat
   map.wrapS=map.wrapT=map.wrapR=T.RepeatWrapping
   map.magFilter=T.LinearFilter
-  map.minFilter=T.LinearMipmapLinearFilter
-  map.generateMipmaps=true
+  // Three has no mipmaps for a texture with depth on WebGPU. See sky.ts.
+  map.minFilter=T.LinearFilter
   map.needsUpdate=true
   return map
 }
@@ -145,278 +129,49 @@ function waveTexture(){
   return map
 }
 
-const skyVertex=`
-  varying vec3 ray;
-  void main(){
-    ray=position;
-    vec4 clip=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);
-    #ifdef USE_REVERSED_DEPTH_BUFFER
-      gl_Position=vec4(clip.xy,0.,clip.w);
-    #else
-      gl_Position=clip.xyww;
-    #endif
-  }
-`
 // Wind controls speed, not the position reached over the whole scene.
 export function cloudTravel(previous:number,seconds:number,wind:number){
   return previous+(seconds>0&&Number.isFinite(seconds)&&wind>0&&Number.isFinite(wind)?seconds*wind:0)
 }
-const skyFragment=declaration+`
-  uniform float cloudPhase;
-  varying vec3 ray;
-  uniform highp sampler3D banks;
-  void main(){
-    vec3 d=normalize(ray);
-    float h=max(.0,d.y),distSun=max(0.,1.-dot(d,sunDir));
-    vec3 col=gradient(d);
-    if(night>.25){
-      float dark=smoothstep(.25,.94,night)*(1.-high*smoothstep(.55,.95,cloud));
-      vec2 uv=d.xz/(1.+h)*690.;
-      vec2 point=fract(uv)-.5;
-      float star=texture2D(grains,(floor(uv)+.5)/256.,-6.).b;
-      col+=vec3(.69,.85,1.)*smoothstep(.997,1.,star)*.57*exp(-dot(point,point)*18.)*dark*smoothstep(.04,.4,h);
-      float l=max(.0,1.-dot(d,moonPos));
-      col+=dark*vec3(.86,.95,1.)*(.06*exp(-136.*l)+1.2*(1.-smoothstep(.00009,.000134,l)));
-    }
-    float veil=1.;
-    if(cloud>.25 && h>.006){
-      // Six samples through a bank, bottom to top. Perspective is softened
-      // near the sea line to integrate distant banks into the air colour.
-      vec2 slope=d.xz/(h+.125);
-      vec2 drift=vec2(.00091,.00036)*cloudPhase;
-      vec2 base=slope*.266+drift+vec2(.33,.72);
-      float erosion=.065*(noise(base*116.)-.5)+.034*(noise(base*284.)-.5);
-      float cover=.565+.037*amber+erosion-.46*(cloud-.59)+.14*(noise(base*6.)-.5);
-      vec3 light=vec3(sunDir.x,max(.23,sunDir.y),sunDir.z);
-      vec3 rim=sunlight*sunBright*(.09+.34*exp(-distSun*6.5));
-      // Backlit banks scatter into the view, especially at their thin edges.
-      vec3 scatter=vec3(.39,.135,.038)*amber*exp(-distSun*5.);
-      vec3 bank=vec3(0.);
-      for(int i=0;i<6;i++){
-        float f=(float(i)+.5)/6.;
-        vec3 p=vec3(base.x,f*.123+.34,base.y);
-        p.xz+=slope*(.056*f);
-        float shape=texture(banks,p).r;
-        float detail=texture(banks,p.zxy*4.68+vec3(drift,0.)).r-.5;
-        float density=shape+.375*detail-cover-.44*(f-.39)*(f-.39);
-        float a=smoothstep(-.017,.09,density)*.79;
-        float shade=texture(banks,p+light*.058).r;
-        float lit=smoothstep(-.106,.198,shape-shade+.16*f-.65*density);
-        vec3 tint=mix(cloudShade,cloudLight,lit);
-        tint+=rim*lit+scatter*(.42+.58*lit);
-        bank+=veil*a*tint;
-        veil*=1.-a;
-      }
-      float aerial=smoothstep(.006,.16,h)*(.81+.19*smoothstep(.03,.46,h));
-      col=mix(col,bank+veil*col,aerial);
-      veil=mix(1.,veil,aerial);
-    }
-    float through=mix(veil,1.,amber*.76);
-    col+=vec3(1.,.89,.36)*amber*through*sunBright*2.55*exp(-distSun*244.);
-    col+=glow(distSun)*mix(.53,1.,through);
-    float disc=1.-smoothstep(.000046,.000081,distSun);
-    col+=sunBright*through*(sunlight*.44*exp(-distSun*340.)+vec3(1.,.98,.96)*disc*6.);
-    col=mix(col,horizon,min(.91,mist*.93)*exp(-h*2.));
-    col=mix(horizon,col,smoothstep(-.034,.022,d.y));
-    gl_FragColor=vec4(col,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    #include <dithering_fragment>
-  }
-`.replace('varying vec3 ray;', '#include <common>\n#include <dithering_pars_fragment>\nvarying vec3 ray;')
-
 /** Still water in metres (N2000). */
 const SEA=.2
-const seaProjection=`
-  uniform mat4 mirrorClip;
-  varying vec3 vSurface, vSun;
-  varying vec4 vMirror, vRay;
-`
-const seaVertex=seaProjection+`
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  uniform mat4 sunClip;
-  void main(){
-    vSurface=(modelMatrix*vec4(position,1.)).xyz;
-    // These projections are linear. Interpolate them over the plane,
-    // leaving perspective division until after rasterisation.
-    vSun=(sunClip*vec4(vSurface,1.)).xyz;
-    vMirror=mirrorClip*vec4(vSurface,1.);
-    vRay=mirrorClip*vec4((vSurface-cameraPosition)*vec3(1.,-1.,1.),0.);
-    gl_Position=projectionMatrix*viewMatrix*vec4(vSurface,1.);
-    #include <logdepthbuf_vertex>
-  }
-`
-const seaFragment=declaration+seaProjection+`
-  #include <logdepthbuf_pars_fragment>
-  uniform sampler2D reflection;
-  uniform highp sampler2D mirrorDepth;
-  uniform highp vec4 mirrorView;
-  uniform highp sampler2DShadow seaShadow;
-  uniform sampler2D land;
-  uniform vec2 landFrom;
-  uniform bool underground;
-  uniform float sunVisibility, clearSea;
-  uniform float showMirror;
-  uniform sampler2D waves;
-  vec2 slope(vec2 p){
-    return texture2D(waves,p,.08).rg-.5;
-  }
-  void main(){
-    #include <logdepthbuf_fragment>
-    vec3 v=cameraPosition-vSurface;
-    float d=length(v);
-    v/=d;
-    mat2 rot=mat2(.84,-.544,.544,.84);
-    vec2 uv=rot*vSurface.xz;
-    float phase=t*(.35+.73*wind);
-    vec2 swell=slope(uv*.017+vec2(.006,-.027)*phase);
-    // A second wave direction breaks up parallel, repeating crests.
-    mat2 fetch=mat2(.938,-.347,.347,.938);
-    vec2 chop=slope(fetch*uv*.059+swell*.038+vec2(-.013,-.044)*phase)*fetch;
-    mat2 crosswind=mat2(.8,.6,-.6,.8);
-    vec2 fine=slope(crosswind*uv*.29+chop*.026+vec2(.03,-.125)*phase)*crosswind;
-    float gust=noise(uv*vec2(.051,.139)+phase*.03);
-    // Short transverse ripples catch the sky between the longer wave fronts.
-    vec2 capillary=slope(uv*vec2(.19,.32)+swell*.025+vec2(-.02,-.11)*phase);
-    vec2 r=(swell*.125+(chop*.285+fine*.145+capillary*.16)*(.46+1.29*gust))*(.51+wind)*rot;
-    vec3 n=normalize(vec3(r.x,1.,r.y));
-    vec3 ref=reflect(-v,n);
-    float c=clamp(dot(v,n),0.,1.);
-    float fresnel=.09+.82*pow(1.-c,3.8);
-    float angle=max(0.,1.-dot(ref,sunDir));
-    vec3 sky=gradient(ref)+glow(angle)*.58;
-    float openSky=1.;
-    if(showMirror>.5){
-      vec4 proj=vMirror;
-      vec2 m=proj.xy/max(.02,proj.w)*.5+.5;
-      // The projected surface tangent accounts for camera heading and roll.
-      vec4 delta=mirrorClip*vec4(ref-vec3(-v.x,v.y,-v.z),0.);
-      float reach=1.;
-      #if defined(USE_LOGARITHMIC_DEPTH_BUFFER)||defined(USE_REVERSED_DEPTH_BUFFER)
-        // At the waterline the reflected object touches the surface, so
-        // normal perturbations have no lever arm. Recover axial distance
-        // from the existing mirror depth, also on skipped mirror frames.
-        float z=texture2D(mirrorDepth,m).r;
-        #ifdef USE_REVERSED_DEPTH_BUFFER
-          // The near end follows the water, so depth also varies over the picture.
-          z=z>0.?mirrorView.w/max(1e-9,z+dot(mirrorView.xyz,vec3(m*2.-1.,1.))):8e3;
-        #else
-          z=exp2(z*2./logDepthBufFC)-1.;
-        #endif
-        reach=clamp(1.-proj.w/max(z,.02),0.,1.);
-        // Reproject along the current ray toward distant scenery. Close
-        // footings stay registered to their world-space water intersection.
-        m=mix(m,vRay.xy/max(.02,vRay.w)*.5+.5,reach);
-      #endif
-      m+=(delta.xy-(m*2.-1.)*delta.w)*(.025+.245*reach);
-      float valid=smoothstep(.0,.065,min(min(m.x,1.-m.x),min(m.y,1.-m.y)))*step(.0,proj.w);
-      vec4 mirrored=texture2D(reflection,clamp(m,.0,1.));
-      float weight=valid;
-      // The linear RGBA8 mirror clips hot red channels first. Keep its
-      // silhouettes, then reconstruct the solar streak below in scene light.
-      vec3 image=mirrored.rgb;
-      image.gb*=1.-vec2(.21,.17)*amber*smoothstep(.79,1.,image.r);
-      sky=mix(sky,image,weight*.95);
-      openSky=mix(1.,smoothstep(.04,.44,image.r),weight);
-    }
-    vec3 deep=mix(vec3(.026,.102,.127),vec3(.009,.058,.081),smoothstep(.04,.51,c));
-    // Clear Baltic water has a cooler, green-blue body below the
-    // reflected horizon. Keep the low sun and storm palette independent.
-    deep=mix(deep,vec3(.008,.137,.155),clearSea*(.56+.36*gust));
-    fresnel*=1.-clearSea*(.12+.17*smoothstep(.04,.44,c));
-    float shade=0.;
-    if(sunVisibility>0.){
-      vec3 q=vSun;
-      vec3 edge=min(q,1.-q);
-      float fade=smoothstep(.0,.13,min(min(edge.x,edge.y),edge.z));
-      if(fade>0.)shade=sunVisibility*fade*(1.-texture(seaShadow,q-vec3(0.,0.,.0004)));
-    }
-    openSky*=1.-shade;
-    deep*=1.-.56*shade;
-    deep*=.78+.38*gust+.31*swell.y;
-    vec3 col=mix(deep*mix(1.-.33*cloud,.054,night),sky,fresnel);
-    // Translucent Baltic turquoise subsurface scatter through sunlit wave crests
-    // and subtle wind-driven whitecap flecks on choppy water.
-    float crest=max(0.,swell.y*.7+chop.y*.65);
-    float sss=pow(max(0.,dot(sunDir,-v)),3.)*.55+.25;
-    col+=vec3(.02,.19,.18)*sunBright*openSky*crest*sss*(1.-fresnel*.65)*(1.-night);
-    float foam=smoothstep(.42,.82,wind)*smoothstep(.34,.68,chop.y*1.2+gust*.55)*smoothstep(650.,40.,d);
-    col=mix(col,mix(skyMid,vec3(.92,.95,.97),.65)*(1.-.55*night),foam*.28);
-    // A wide path of unresolved glints under the sun, crossed by crisp
-    // individual facets. Foreshortening narrows the path toward the horizon.
-    vec2 crossSun=ref.xz-sunDir.xz+vec2(-v.z,v.x)*(.097*swell.y+.064*chop.y);
-    float path=exp(-dot(crossSun,crossSun)*214.-angle*5.);
-    float glitter=.24*exp(-angle*270.)+1.64*exp(-angle*2300.);
-    vec3 gold=mix(sunlight,vec3(1.,.61,.22),amber);
-    col+=gold*sunBright*openSky*(glitter+path*(.06+1.72*amber)*max(0.,.5+1.84*chop.y+1.12*swell.y));
-    if(night>.25){
-      float moon=max(0.,1.-dot(ref,moonPos));
-      float silver=.044*exp(-moon*66.)+.64*exp(-moon*770.);
-      col+=vec3(.64,.83,1.)*silver*smoothstep(.25,.94,night)*(1.-cloud)*(1.-mist);
-    }
-    col=mix(col,horizon,1.-exp(-d*d*haze*haze*.9));
-    gl_FragColor=vec4(col,1.);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`
-
-export interface SkyRenderer extends Partial<Pick<T.WebGLRenderer,'toneMapping'>>,Pick<T.WebGLRenderer,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
-  capabilities?:{reversedDepthBuffer:boolean}
-  shadowMap:Pick<T.WebGLRenderer['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
+export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|'toneMapping'>>,Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
+  shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
-export function seaFragmentWithCut(cut:string){
-  return seaFragment.replace('vec3 v=cameraPosition-vSurface;',landFragment+cut+'\nvec3 v=cameraPosition-vSurface;')
-}
+/** Everything about the sky that a shader may read. */
+export const skyUniforms=()=>({
+  sunDir:triple(0,1,0),
+  sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
+  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),snow:number(),
+  sunBright:number(),haze:number(),showMirror:number(),amber:number(),
+  wallGrain:pair(.96,.086),
+  canopyLight:triple(1.34,1.36,1.38),
+  high:number(),lowSun:number(),air:number(),airTint:colour(),cover:number(),adaptation:number(),film:number(),
+})
+export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
-  const mirror=new T.WebGLRenderTarget(544,312,{depthTexture:cityDepth(renderer,544,312)})
+  const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   const u={
-    grains:{value:noiseTexture()},reflection:{value:mirror.texture},
-    mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
-    sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),cloudPhase:scalar(),night:scalar(),dusk:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
-    sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
-    wallGrain:{value:new T.Vector2(.96,.086)},
-    canopyLight:{value:v3(1.34,1.36,1.38)},
-    high:scalar(),lowSun:scalar(),air:scalar(),airTint:tint(),cover:scalar(),adaptation:scalar(),film:scalar(),
-    around:{value:null as T.Texture|null},aroundDepth:{value:null as T.Texture|null},
-    aroundEye:{value:new T.Vector3()},...renderer.toneMapping===T.CustomToneMapping?lampUniforms():{}
+    grains:{value:noiseTexture()},
+    ...skyUniforms()
   }
-  const skyUniforms={...u,banks:{value:cloudTexture()}}
 
   const sun=new T.DirectionalLight(0xffefd7,2.22)
   sun.name='Aurinko'
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{near:.5,far:333,left:-76,right:76,bottom:-76,top:76})
   sun.shadow.mapSize.set(2048,2048)
-  // Three expects the map itself to be reversed as well. Ours never is.
-  const towards=reversed(renderer)?-1:1
-  sun.shadow.bias=-.00022*towards
+  sun.shadow.bias=-.00022
   sun.shadow.normalBias=.042
   sun.shadow.radius=2.6
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
-  const sky=new T.Mesh(new T.SphereGeometry(1024,48,20),new T.ShaderMaterial({uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyFragment,side:T.BackSide,depthWrite:false,dithering:true}))
-  sky.frustumCulled=false
-  sky.renderOrder=9999
-  sky.name='Taivas'
-  const seaShadow:T.IUniform<T.DepthTexture|null>={value:null}
+  const sky=createDome(u,u.grains.value,cloudTexture())
   const land=createLand(SEA)
-  const seaUniforms={...u,...land.uniforms,waves:{value:waveTexture()},mirrorDepth:{value:mirror.depthTexture},mirrorView:{value:new T.Vector4()},
-    sunClip:{value:sun.shadow.matrix},seaShadow,sunVisibility:scalar(),clearSea:scalar()}
-  // Bound triangle size at grazing angles. Clipping two 20 km triangles
-  // through the eye loses enough depth precision to drown low skerries.
-  const water=new T.Mesh(new T.PlaneGeometry(20000,20000,56,56),new T.ShaderMaterial({uniforms:seaUniforms,vertexShader:seaVertex,fragmentShader:seaFragmentWithCut(seaMask)}))
-  // Three creates the comparison texture during the first shadow pass.
-  water.onBeforeRender=()=>{
-    const depth=sun.shadow.map?.depthTexture
-    seaShadow.value=renderer.shadowMap.enabled&&sun.shadow.intensity>0&&depth?.compareFunction!=null?depth:null
-    seaUniforms.sunVisibility.value=seaShadow.value?u.sunBright.value*u.high.value:0
-  }
+  const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
   water.rotation.x=-pi/2
   water.position.y=SEA
@@ -424,36 +179,31 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   scene.add(sky,water,sun,sun.target,fill)
   let last=''
   const mirrorCamera=new T.PerspectiveCamera()
-  function sharpen(on:boolean){
-    const width=on?1632:544,height=on?936:312
-    if(mirror.width===width)return
-    mirror.setSize(width,height)
-    // The sea may already have bound this texture at its old size, even
-    // before the first mirror pass, so release it here.
-    if(mirror.depthTexture){
-      mirror.depthTexture.dispose()
-      Object.assign(mirror.depthTexture.image,{width,height})
-    }
+  let sharp=false
+  /** The mirror gets its size when it is first drawn. Without reflections it takes no memory. */
+  function sharpen(on:boolean,reflections:boolean){
+    sharp=on
+    if(!reflections)mirror.setSize(1,1)
   }
-  const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane()
+  const mTarget=v3(0,0,0),mUp=v3(0,1,0),mPlane=new T.Plane(),clip=new T.Matrix4()
   function reflect(camera:T.PerspectiveCamera,enable:boolean,draw:boolean,hide?:readonly T.Object3D[]){
     u.showMirror.value=enable&&water.visible&&camera.position.y>=.3?1:0
     if(!u.showMirror.value||!draw)return
+    mirror.setSize(sharp?1632:544,sharp?936:312)
     copyEye(mirrorCamera,camera)
-    const at=mirrorCamera.position
-    at.y=.4-camera.position.y
+    const p=mirrorCamera.position
+    p.y=.4-camera.position.y
     camera.getWorldDirection(mTarget)
     mTarget.y*=-1
     mirrorCamera.up.set(0,1,0).applyQuaternion(camera.quaternion)
     mirrorCamera.up.y*=-1
-    mirrorCamera.lookAt(mTarget.add(at))
+    mirrorCamera.lookAt(mTarget.add(p))
     mirrorCamera.updateMatrixWorld()
-    u.mirrorClip.value.multiplyMatrices(mirrorCamera.projectionMatrix,mirrorCamera.matrixWorldInverse)
+    clip.multiplyMatrices(mirrorCamera.projectionMatrix,mirrorCamera.matrixWorldInverse)
     // Oblique clipping at the actual water surface keeps submerged ground
     // and pier footings out of the planar reflection.
     tiltNear(mirrorCamera,mPlane.set(mUp,-.194).applyMatrix4(mirrorCamera.matrixWorldInverse))
-    const p=mirrorCamera.projectionMatrix.elements
-    seaUniforms.mirrorView.value.set(-p[2]/p[0],-p[6]/p[5],p[10]-p[2]*p[8]/p[0]-p[6]*p[9]/p[5],p[14])
+    follow(clip,mirrorCamera)
     const rt=renderer.getRenderTarget()
     const shadowUpdate=renderer.shadowMap.needsUpdate
     const auto=renderer.shadowMap.autoUpdate
@@ -541,9 +291,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       const daylight=clear?strength*smooth((h-.44)/.19):0
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
-      sun.shadow.bias=(-.00022+.000085*clearDay)*towards
-      sun.shadow.normalBias=.042-.016*clearDay
-      seaUniforms.clearSea.value=clearDay
+      sun.shadow.bias=-.00022+.000085*clearDay
+      // The shadow edge of a moving tram on its own walls jumps by whole texels
+      // of the map. A coarse map hides that with a softer edge and a wider gap.
+      const coarse=Math.max(1,2048/sun.shadow.mapSize.x)
+      sun.shadow.normalBias=(.042-.016*clearDay)*coarse
+      clearSea.value=clearDay
       const noon=smooth((h-.48)/.31)
       u.wallGrain.value.set(.96-.051*clearDay,.086+.102*clearDay)
       u.canopyLight.value.set(1.34-.06*clearDay,1.36-.04*clearDay,1.38-.46*clearDay)
@@ -570,7 +323,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           sun.intensity*=1+.105*clearDay
           // A tighter solar disc reduces screen-space PCF noise on
           // moving railings. Reduce separation from the caster accordingly.
-          sun.shadow.radius-=1.52*clearDay
+          sun.shadow.radius-=(coarse>1?.3:1.52)*clearDay
           const beam=color(0xffd69f).lerp(color(0xfff4e3),noon)
           sun.color.lerp(beam,clearDay)
           u.sunlight.value.lerp(beam,clearDay)
@@ -666,17 +419,18 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,water,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end
  * tilts with it, and still holds the corner that lies furthest behind the plane. */
 export function tiltNear(eye:T.PerspectiveCamera,{normal:n,constant}:T.Plane){
-  const p=eye.projectionMatrix.elements,back=eye.reversedDepth
+  const p=eye.projectionMatrix.elements,half=eye.coordinateSystem===T.WebGLCoordinateSystem&&!eye.reversedDepth
   const corner=n.x*(Math.sign(n.x)+p[8])/p[0]+n.y*(Math.sign(n.y)+p[9])/p[5]-n.z+constant/eye.far
-  // Depth is 1 at the near end when reversed, else -1.
-  const scale=(back?-1:2)/corner,w=back?1:-1
+  // Depth is 1 at the near end when reversed, else 0, or -1 without control over clip space.
+  const scale=(half?2:eye.reversedDepth?-1:1)/corner,w=half?-1:eye.reversedDepth?1:0
   p[2]=n.x*scale;p[6]=n.y*scale;p[10]=n.z*scale-w;p[14]=constant*scale
+  eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
 }
 
 export type Sky=ReturnType<typeof createSky>

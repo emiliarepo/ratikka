@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {ShapeUtils,Vector2} from 'three'
+import {buildingKit} from '../web/town/buildings/index.js'
+import {Lamplight} from '../web/render/gpu/lamplight.js'
+
+// The first part of the picture holds two lamps in each number, 1023 for none.
+const listed=(lamps:Lamplight,point:number)=>[...lamps.picture.image.data!.slice(point*4,point*4+4)].flatMap(n=>[n%1024,Math.floor(n/1024)]).filter(id=>id<1023)
+const square=(x:number,z:number)=>((Math.floor(z/8)+24)*48+Math.floor(x/8)+24)*2
+const direction=(angle:number)=>48*48*2+Math.floor(((angle+2*Math.PI)%(2*Math.PI))/(2*Math.PI)*256)
+const eye={x:0,y:2,z:0}
+
+test('a lamp is listed in every square that it reaches and in no other',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(20,8,4,15,120,1,1,1,0)
+  assert.equal(lamps.end(),true)
+  assert.deepEqual(listed(lamps,square(20,4)),[0])
+  assert.deepEqual(listed(lamps,square(33,4)),[0])
+  assert.deepEqual(listed(lamps,square(44,4)),[])
+  assert.deepEqual(listed(lamps,square(33,17)),[],'the corner of its reach')
+  lamps.begin(eye)
+  assert.equal(lamps.end(),false,'dark by day')
+  assert.equal(lamps.lit.value,false)
+})
+
+test('a beam lights the road ahead and not behind',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  lamps.add(0,1,0,45,400,1,1,1,0,0)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(1,40)),[0])
+  assert.deepEqual(listed(lamps,square(1,-20)),[])
+})
+
+test('wet ground mirrors the nearest lamps in line with the eye',()=>{
+  const lamps=new Lamplight()
+  lamps.wet.value=1
+  lamps.begin(eye)
+  for(let i=0;i<10;i++)lamps.add(0,8,100-i*8,15,120,1,1,1,1)
+  lamps.add(0,8,-20,15,120,1,1,1,0)
+  // A headlight that faces the other way has nothing to mirror.
+  lamps.add(-20,1,0,45,400,1,1,1,1,-Math.PI/2)
+  lamps.add(20,1,0,45,400,1,1,1,1,-Math.PI/2)
+  lamps.end()
+  assert.deepEqual(listed(lamps,direction(0)),[9,8,7,6,5,4,3,2])
+  assert.deepEqual(listed(lamps,direction(Math.PI)),[],'hidden behind a house')
+  assert.deepEqual(listed(lamps,direction(-Math.PI/2)),[])
+  assert.deepEqual(listed(lamps,direction(Math.PI/2)),[12])
+  lamps.wet.value=0
+  lamps.begin(eye)
+  lamps.add(0,8,20,15,120,1,1,1,1)
+  lamps.end()
+  assert.deepEqual(listed(lamps,direction(0)),[],'dry ground')
+})
+
+test('houses report how high they stand, so that they hide the lamps behind',()=>{
+  const ring:[number,number][]=[[-600,-400],[600,-400],[600,400],[-600,400]],tri:number[]=[]
+  for(const face of ShapeUtils.triangulateShape(ring.map(p=>new Vector2(...p)),[]))for(const v of face)tri.push(ring[v][0],781,ring[v][1])
+  ring.forEach(([x,z],i)=>{
+    const [a,c]=ring[(i+1)%4]
+    tri.push(x,0,z,x,781,z,a,781,c,x,0,z,a,781,c,a,0,c)
+  })
+  const house={id:'one',kind:'timber',seed:3,floors:2,base:0,top:7.81,tri:new Int16Array(tri)}
+  const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[house]},new Set())
+  const roofs=mesh?.userData.skyline as Float32Array
+  const at=(x:number,z:number)=>roofs[Math.floor((z+96)/4)*48+Math.floor((x+96)/4)]
+  assert.ok(Math.abs(at(1,1)-7.81)<.01)
+  assert.ok(at(10,1)<0)
+  assert.ok(at(1,9)<0)
+})

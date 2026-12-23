@@ -163,6 +163,9 @@ jobs:
         run: |
           python -u -m qa.moving_flicker "${{ steps.city.outputs.stage }}" --settings balanced ultra phone \
             --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars' 'far tram'
+      - name: Colours of Metro walls on a phone
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.phone_walls "${{ steps.city.outputs.stage }}"
 
   views:
     name: Street views

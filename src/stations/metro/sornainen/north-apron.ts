@@ -5,6 +5,7 @@ import {add,dist,dot,mix,normal,point,section as rim,sub,unit} from '../../parts
 import {Group} from 'three'
 import {Batch,stationFrame,stationRoom,type Point,type Station} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
+import {apronGleam} from './gleam.js'
 
 export const longTop=[804.85,-1992.72] as const
 export const bankLanes=[-1,-1,1] as const
@@ -358,23 +359,7 @@ export function createSornainenNorthApron(station:Station){
     art.quad(pt(a.left,2.97),pt(a.right,2.97),pt(a.right,head),pt(a.left,head),soffit)
   }
   drawLanding(sill,mouth)
-  const polish=polished(slabs,group,[...axis],`
-    vec2 p = vMapUv*1.93;
-    float grain = texture2D(map,vMapUv).g;
-    vec2 ray = eyeRay.xz/max(-eyeRay.y,.09);
-    vec2 hit = p+ray*(3.28+(grain-.72)*.75);
-    float strip = 1.-smoothstep(.06,.68,abs(mod(hit.x-.52+1.02,2.04)-1.02));
-    float reach = smoothstep(-1.,1.,hit.x)*(1.-smoothstep(3.,4.7,abs(hit.y)));
-    vec2 signal = (p+ray*(2.49+.42*(grain-.72)))-vec2(.36,0.);
-    vec3 lamps = vec3(.115,.102,.091)*strip*reach;
-    for(int i=-1;i<=1;i++){
-      vec2 d = (signal-vec2(0.,1.60*float(i)))*vec2(.39,1.04);
-      lamps += (i==1?vec3(.31,.038,.027):vec3(.025,.206,.113))*(1.-smoothstep(.05,.96,length(d)));
-    }
-    float falloff = .67+.33*smoothstep(.04,1.95,p.x);
-    outgoingLight *= falloff*(.83+.17*smoothstep(.0,.18,abs(fract(p.y*.59)-.5)));
-    outgoingLight += lamps*(.42+.64*grain)*pow(1.-abs(normalize(eyeRay).y),1.6);
-  `)
+  const polish=polished(slabs,group,[...axis],apronGleam)
   const release=[prints.finish(group),tactile.finish(),polish,art.finish(group),reflections.finish(group,.32)]
   const result=Object.freeze({group,contact,headroom:head-.035,wallHalf:width,
     floorY:y,stations:[comb,mouth.a],sections:rows,toeSection:Object.freeze({left,right}),contains:owns,canStand,supports,

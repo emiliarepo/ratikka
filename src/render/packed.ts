@@ -2,7 +2,8 @@ import {complete,type Steps} from '../core/works.js'
 import {BufferAttribute, Float16BufferAttribute, Mesh, MeshBasicMaterial, type Object3D, type BufferGeometry,InterleavedBuffer, InterleavedBufferAttribute, StaticDrawUsage} from 'three'
 
 // Static scenery only, before first render. Pack signed unit normals and
-// linear colour together in one 12-byte stride. Never quantise positions,
+// linear colour together in one 16-byte stride. WebGPU has no format of three
+// 16-bit values, so each has a spare fourth. Never quantise positions,
 // UVs, procedural IDs, HDR tints or data that can be animated in place.
 export function packSurface(geometry:BufferGeometry){
   const {normal,color}=geometry.attributes
@@ -12,18 +13,18 @@ export function packSurface(geometry:BufferGeometry){
       !(a.array instanceof Float32Array))return
   }
   const n=normal.array,c=color.array
-  const values=new Int16Array(n.length*2)
-  for(let i=0,j=0;i<n.length;i+=3,j+=6){
+  const values=new Int16Array(normal.count*8)
+  for(let i=0,j=0;i<n.length;i+=3,j+=8){
     for(let k=0;k<3;k++){
       const v=n[i+k],t=c[i+k]
       if(!(v>=-1&&v<=1&&t>=0&&t<=1))return
       values[j+k]=Math.round(v*32767)
-      values[j+3+k]=Math.round(t*32767)
+      values[j+4+k]=Math.round(t*32767)
     }
   }
-  const buffer=new InterleavedBuffer(values,6)
+  const buffer=new InterleavedBuffer(values,8)
   geometry.setAttribute('normal',new InterleavedBufferAttribute(buffer,3,0,true))
-  geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,3,true))
+  geometry.setAttribute('color',new InterleavedBufferAttribute(buffer,3,4,true))
 }
 
 // Share repeated vertices of flat-shaded scenery. Every float of every
@@ -76,11 +77,14 @@ export function packStationLighting(root:Object3D){
       color.count<512||color.normalized||color.usage!==StaticDrawUsage||
       !(color.array instanceof Float32Array))return
     const values=color.array
-    const packed=new Float16BufferAttribute(values.length,3)
+    // WebGPU has no format for three halves, so an alpha of one comes along.
+    const packed=new Float16BufferAttribute(color.count*4,4)
+    // For `false` Three takes the halves for whole numbers and widens them. Green is then lost on WebGPU.
+    Object.assign(packed,{normalized:0})
     for(let i=0;i<values.length;i+=3){
       const r=values[i],g=values[i+1],b=values[i+2]
       if(!(Math.max(Math.abs(r),Math.abs(g),Math.abs(b))<=65504))return
-      packed.setXYZ(i/3,r,g,b)
+      packed.setXYZW(i/3,r,g,b,1)
     }
     geometry.setAttribute('color',packed)
     storeCold(packed)

@@ -16,6 +16,7 @@ import {createUniversityPublicPortals,opintoputkiArchive} from '../web/stations/
 import {universityNativeOwner} from '../web/stations/metro/university/native-frame.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import {universityWaterContains,universityWaterShader,universityStageWaterY} from '../web/stations/metro/university/native-water.js'
+import {calm} from './calm-sky.mjs'
 
 const archive=process.env.UNIVERSITY_OPINTOPUTKI_CITY
 test('exact archived C/G/F retain all physical routes and one mounted body/room/Stage authority', {skip:!archive},t=>{
@@ -188,7 +189,7 @@ test('the live C skirt rays are removed by one render-only tile fragment, not a 
   }
   const meta=JSON.parse(readFileSync(archive+'/city.json').toString()),horizon=rc('horizon')
   const tile=hydrate(rc('tiles/0_-1')),other=hydrate(rc('tiles/0_-2'))
-  const stock=terrainKit(meta,horizon,{u:{}}),fitted=terrainKit(meta,horizon,{u:{}},undefined,'',fenniaNativeCNearFragment)
+  const stock=terrainKit(meta,horizon,calm()),fitted=terrainKit(meta,horizon,calm(),undefined,'',fenniaNativeCNearFragment)
   assert.match(fenniaNativeCNearFragment(0,-192,192),/uniSkirtN=cross\(dFdx\(worldPos\),dFdy\(worldPos\)\)/)
   for(const [x,z,size] of [[0,-384,192],[-192,-192,192],[0,-192,96],[0,0,192]])
     assert.equal(fenniaNativeCNearFragment(x,z,size),'')
@@ -199,7 +200,7 @@ test('the live C skirt rays are removed by one render-only tile fragment, not a 
       assert.deepEqual(base.geometry.index?.array,fixed.geometry.index?.array)
       for(const a of ['position','normal'])
         assert.deepEqual(base.geometry.getAttribute(a).array,fixed.geometry.getAttribute(a).array)
-      assert.equal(base.material.customProgramCacheKey()===fixed.material.customProgramCacheKey(),input===other)
+      assert.equal(base.material.userData.cuts===fixed.material.userData.cuts,input===other)
       base.userData.dispose();fixed.userData.dispose()
     }
   }

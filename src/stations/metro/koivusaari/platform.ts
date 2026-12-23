@@ -4,6 +4,7 @@ import {signSymbol} from '../../parts/platforms/symbols.js'
 import {batchArtwork,paint,polished} from '../../parts/platforms/finishes.js'
 import {islandDirectory} from '../../parts/platforms/information.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
+import {platformGleam} from './gleam.js'
 
 const sides=[-1,1],crown=8.05,ink=0x1b1c22,steel=0xc4c6cb
 const plinths=[9,23,37,54,68,82],directories=[12.3,33.9,45.5,57.1,78.7]
@@ -312,28 +313,7 @@ function* furniture({frame:{world},block,solid,station,line,group}:PlatformInter
 
 export function* interior(room:PlatformInterior){
   const {floor,map,axis}=yield* paving(room)
-  const nearest=(s:string)=>plinths.map(x=>`abs(${s}-${x}.)`).reduce((a,b)=>`min(${a},${b})`)
-  const release=polished(floor,room.group,axis,`
-    vec2 p = vMapUv*3.;
-    vec2 ray = eyeRay.xz / max(.06,-eyeRay.y);
-    float scatter = .035*sin(p.x*21.)+.037*sin(p.y*18.-p.x*7.);
-    vec2 hit = p+ray*(2.68+scatter);
-    float edge = 8.44-hit.x*.0048;
-    float depth = abs(hit.y)-edge;
-    float strip = 1.-smoothstep(.06,.68,abs(depth));
-    float glow = (1.-smoothstep(.1,2.1,abs(depth)))*.82;
-    vec3 fascia = mix(vec3(1.,.96,.89),vec3(.86,.06,.03),smoothstep(-.18,.18,depth));
-    vec3 sheen = (strip*fascia+vec3(.14,.37,.98)*glow)*step(0.,hit.x)*step(hit.x,96.);
-    vec2 lamp = p+ray*(4.54+scatter);
-    float drum = length(vec2(${nearest('lamp.x')},lamp.y));
-    sheen += vec3(.79,.88,1.)*(1.-smoothstep(.25,1.66,drum))*step(0.,lamp.x)*step(lamp.x,96.);
-    vec2 rail = p+ray*(2.46+scatter);
-    float bench = ${nearest('rail.x')};
-    sheen += vec3(1.,.83,.56)*(1.-smoothstep(.05,.46,abs(abs(rail.y)-.8)))*(1.-smoothstep(1.3,1.65,bench));
-    float lampBeam = smoothstep(5.41,7.17,abs(p.y));
-    outgoingLight *= mix(vec3(1.),vec3(1.15,1.08,.82),lampBeam);
-    outgoingLight += sheen*(.25+.46*pow(1.-abs(normalize(eyeRay).y),2.))*outgoingLight.r;
-  `)
+  const release=polished(floor,room.group,axis,platformGleam(plinths))
   for(const s of sides)yield* relief(room,s)
   yield* ceiling(room)
   const free=yield* furniture(room)

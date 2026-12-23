@@ -21,8 +21,8 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 A phone has no memory for the final pass, so its shaders do part of that work themselves:
 
 - [`film.ts`](../src/render/film.ts) gives them the film curve of High, and `src/render/lighting.ts` the light balance of High.
-- [`lamplight.ts`](../src/render/lamplight.ts) draws the pools of all lamps from above into one map of 256 × 256. The ground, walls, road paint and street furniture look their light up in it. A new street material takes part through `lampLit`.
-- Sun shadows are on. Trees far enough away to be one card cast the shadow of a card that faces the sun. Fill light is lower, because nothing darkens the corners.
+- [`lamplight.ts`](../src/render/lamplight.ts) draws the pools of all lamps from above into one map of 256 × 256. The ground, walls, road paint and street furniture look their light up in it. A new street material takes part through `lampLit`. Stops and their platforms do too. People, animals, cars and street scenes take it through `streetLight`. Right under a lamp it lights little more than heads and shoulders, as a real lamp does; whoever sits in a tram or stands in a Metro station does not.
+- Sun shadows are on. People, animals and near cars cast them too, because whatever moves is drawn into the map every frame. Trees far enough away to be one card cast the shadow of a card that faces the sun. Fill light is lower, because nothing darkens the corners.
 - [`cadence.ts`](../src/render/cadence.ts) starts at twice the pixels of before and goes up to three times as many while the ride holds about 60 frames a second. It falls back within a second. A step that fails twice is over for the session.
 
 All of it hangs on the sun shadows setting. Without them a phone keeps the earlier drawing size and road pattern. `steady.ts` leaves the shadows out below 27 frames a second. If that happens more than once, the next start leaves them out from the beginning, until a new version. A session that ends in a crash does the same.
@@ -35,7 +35,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 | --- | --- |
 | Sky, clouds, water and its mirror | `src/render/weather.ts` |
 | Sun, shade and showers | `src/render/lighting.ts`, `src/render/showers.ts` |
-| Lit windows | `src/town/buildings/windows.ts` |
+| Lit windows | `src/town/buildings/facade.ts` |
 | The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/render/optics` |
 | Wet streets and tram glass | `src/render/rainlight` |
 | Trees, seasons and grass | `src/town/flora` |
@@ -44,11 +44,11 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 
 ## How the light works
 
-- **Depth.** On computers depth is reversed and in floating point, from `src/render/depth.ts`. The card then skips hidden surfaces. Logarithmic depth, still used on phones and in browsers without `EXT_clip_control`, has every shader write its own depth and shades hidden surfaces in full. Give each new picture of the city `cityDepth` and copy its camera with `copyEye`. Shadow maps are never reversed. Add `?depth=log` to the address to rule reversed depth out of a bug, or `?depth=reversed` to try it on a phone.
+- **Depth.** Depth is reversed and in floating point on every device. The card then skips hidden surfaces. In a browser without WebGPU and without `EXT_clip_control` it runs the other way, so ask `display.reversedDepthBuffer`. Copy the camera of a new picture of the city with `copyEye` and cull with `frustumOf`, both from `src/render/depth.ts`.
 - **Tone.** High uses its own film curve instead of Three's neutral one, which turned blue shade into navy and night streets nearly black. `sky.u.film` holds its exposure, and zero means the neutral curve.
 - **Sun shadows.** The detailed shadow map follows the camera in whole texels so edges do not crawl. A second map covers 920 m of buildings and bridges. It is redrawn after 48 m of travel or a visible change of sun angle, so it can be seconds old. Vehicles are left out of it for that reason, and distant trees cast nothing.
 - **Contact shade.** It uses only what is on screen, within 1.45 m and 78 pixels, and fades from 42 to 105 m. There is no frame history, so camera cuts leave no trail.
-- **Lamps.** On High the final pass lights the ground from scene depth, up to 160 lamps within 150 m. No lamp has its own shadow map.
+- **Lamps.** With WebGPU on a computer, `src/render/gpu/lamplight.ts` hands every lamp around the eye to all lit materials: street lamps, headlight beams, tail lamps and shop windows. Lamps are sorted into 8 m squares of the ground, 16 to a square, so a shader looks at only the few in reach. Wet ground also mirrors the 8 nearest lamps in line with the eye as long streaks, unless a house hides them. No lamp has its own shadow map. Phones and WebGL 2 keep the older pass on High, which lights the ground from scene depth, up to 160 lamps within 150 m.
 - **Tunnels.** A crossing above the eye fades rain and lets the eye adapt to the dark. The bright exit keeps its exposure.
 - **Clouds.** Cloud cover dims the sun everywhere at once.
 
@@ -97,7 +97,7 @@ People everywhere come from [`life/people/body`](../src/life/people/body/figure.
 - **Body.** `figure.ts` and `head.ts` make one closed mesh per person in code. `pose.ts` bends it with 27 bones. Knees, elbows, hips, shoulders, waist and neck have a bone at half the bend, which keeps their thickness.
 - **Detail.** The nearest 10 people within 5 m get 6,300 triangles on average, the next 26 within 24 m get 2,300, and everybody else gets 930. On phones and Light it is 3 and 10, in smaller meshes. A new scene starts with plain bodies and gets its details in the next updates. After that one body is built per update, the closest first.
 - **Drawing.** `skin.ts` holds all the shader code. People at one level of detail share a mesh, and each has one row of a texture with place and bones. Bicycles, phones and caps are instanced.
-- **Aids.** `aidOf` in `aid.ts` gives some old people a walking stick, and some people on street walks a pram or a wheelchair. Street walks have no stairs. `life/walkers/wheels.ts` holds the way of a pram and a wheelchair through the middle door of Artic and X34 trams to the free bay across from it. It is drawing only, so the timetable never waits for them. The folding seats of a Valmet fill that bay, so nobody rolls in there. Stations only get sticks or nothing. Old people and small children walk slower.
+- **Aids.** `aidOf` in `aid.ts` gives some old people a walking stick, and some people on street walks a pram or a wheelchair. Street walks have no stairs. `life/walkers/wheels.ts` holds the way of a pram and a wheelchair through the middle door of a tram to the free bay across from it. It is drawing only, so the timetable never waits for them. In a Valmet the bay is where the three folding seats are. They are up, and nobody can choose them, in the trams where none of the three is taken (`foldedUp` in `vehicles/valmet/interior.ts`). The other Valmets take no wheels. In the Metro, `life/metro-exchange/wheels.ts` does the same at one door of the front car and one of the rear car, on every platform with room beside those doors. In commuter trains, `life/walkers/train-wheels.ts` does it at the inner door of the third car, beside the accessible toilet. Both share `life/walkers/rollers.ts`. Long-distance trains have steps and take nobody with wheels. Other people in stations only get sticks or nothing. Old people and small children walk slower.
 - **Metro.** Platforms, doors, trains and scenes share one crowd, `metro-crowd/bodies.ts`, under an even light. A scene gives the points of the hands in metres for somebody of 1.76 m, and `metro-crowd/rig.ts` draws what they hold.
 - **Encounters.** `life/encounters/company.ts` holds the cast of all scenes. A role keeps its id, so it is the same person every time. Things in hand were made for shoulders at 1.24 m, and `fitted` scales them to the person. `Dress` in `people/index.ts` lists gowns, suits, overalls, kits and vests, and `worn` puts something on the head.
 - **Room for a scene.** `keepClear` in `clear.ts` hides bystanders, for example in the lane of the curling exit.
@@ -106,13 +106,15 @@ People everywhere come from [`life/people/body`](../src/life/people/body/figure.
 
 ## Sun shadows
 
-The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
+The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. One texel of the 1024 map of phones is 15 cm wide. Its soft edge calms the walls of moving trams, and is narrower on level ground, or a person would cast no visible shadow. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
 Light and phones update cars and people in every second frame. `src/life/people/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
 
 ## Checks
 
 `.venv/bin/python -m qa.immersion STAGE` takes the High and Ultra review views. Add `--against OLD_WEB` to alternate timings with another build, and `--motion` for shimmer on line 12. Look at day, dusk, night, rain and snow, and at Light as well as High.
+
+Ask the graphics card through [`qa/graphics.py`](../qa/graphics.py), not through a WebGL context. `install(page)` gives a page `graphics` with pixels, counts of draws and shaders, graphics time and a lost device, on WebGPU and on the WebGL 2 fallback alike. `kit(page, url)` opens an empty page for a check without the city. Add `?webgl` to an address to test the fallback. Errors and the size of the picture are in `stage.gl`. An older build to compare with has to use the same renderer, so take one from after the move to WebGPU.
 
 ## Known limits
 

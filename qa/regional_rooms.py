@@ -17,7 +17,7 @@ def expose_player(page):
 def check_rooms(page):
     page.wait_for_function('window.player?.subway?.cityJourney')
     print(page.evaluate("""async()=>{
-      const a=window.player,s=a.stage,b=a.subway,j=b.cityJourney,p=s.streetAccess.portals,gl=s.display.getContext()
+      const a=window.player,s=a.stage,b=a.subway,j=b.cityJourney,p=s.streetAccess.portals,gl=s.gl
       a.loading=true
       if(s.meta.cells.length<18298||s.nativeRoomFailures.size||!s.sourceEast?.live())throw Error('Missing regional rooms')
       const absent=s.metro.stations.filter(st=>!j.hasRoom(st.id))
@@ -88,7 +88,7 @@ def check_rooms(page):
           if(!crossed)throw Error('Missing crossing '+st.fi+JSON.stringify({pin,entry}))
         }
       }
-      if(gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
+      if(gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure '+JSON.stringify([gl.getError(),[...s.city.failed].slice(0,3),s.display.faults?.slice(0,3)]))
       return {stations:s.metro.stations.length,gates:gates.length,westernRooms:s.westRooms.length,westernGates,line12:['12-0','12-1']}
     }"""))
 
@@ -116,7 +116,7 @@ def check_missing_room(page, url, blocked):
           await a.start({key,mode:'ride',index:0,time:30600})
           for(const hz of [15,60])for(let i=0;i<hz;i++)a.stage.frame(1/hz,{})
           a.save()
-          const ok=a.playing&&g.key===key&&!a.stage.display.getContext().getError()&&!a.stage.city.failed.size
+          const ok=a.playing&&g.key===key&&!a.stage.gl.getError()&&!a.stage.city.failed.size
           a.menu()
           return ok
         }""", key), key

@@ -1,4 +1,24 @@
 import type {MeshLambertMaterial,MeshPhongMaterial} from 'three'
+import {cameraViewMatrix,diffuseColor,dot,float,materialEmissive,mix,normalView,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
+import {dress} from '../../render/dress.js'
+import type {Shape} from '../../render/gpu/lit.js'
+import {number,ownNumber} from '../../render/gpu/nodes.js'
+
+export interface Room {roomTop:{value:number}}
+const roof=ownNumber<Room>(m=>m.roomTop.value),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
+// Halls of one kind share a shader.
+const shapes=new Map<string,Shape>()
+function shapeOf(level:number,fade:number,above:number){
+  const name=level+'/'+fade+'/'+above,known=shapes.get(name)
+  if(known)return known
+  const shape:Shape=({directDiffuse,indirectDiffuse})=>{
+    const room=float(1).sub(smoothstep(roof.sub(fade),roof,positionWorld.y)).toVar()
+    directDiffuse.mulAssign(float(1).sub(room))
+    indirectDiffuse.assign(mix(indirectDiffuse,diffuseColor.rgb.mul(dot(normalView,up).mul(above).add(level)),room))
+  }
+  shapes.set(name,shape)
+  return shape
+}
 
 /**
  * Light rooms below `top` evenly. Without this an underground hall takes the
@@ -6,32 +26,11 @@ import type {MeshLambertMaterial,MeshPhongMaterial} from 'three'
  * `shape` is how much more light comes from above than from below.
  */
 export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M,top:number|{value:number},level=.52,fade=3,shape=.2){
-  const prepare=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'|room'+level+'/'+fade+'/'+shape
-  material.onBeforeCompile=(shader,renderer)=>{
-    prepare.call(material,shader,renderer)
-    shader.uniforms.roomTop=typeof top==='number'?{value:top}:top
-    shader.vertexShader='varying float roomHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nroomHeight=(modelMatrix*vec4(position,1.)).y;')
-    shader.fragmentShader='varying float roomHeight;\nuniform float roomTop;\n'+shader.fragmentShader.replace(
-      '#include <lights_fragment_end>',`#include <lights_fragment_end>
-      float room=1.-smoothstep(roomTop-${fade.toFixed(1)},roomTop,roomHeight);
-      float facing=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
-      reflectedLight.directDiffuse*=1.-room;
-      reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*(${level.toFixed(2)}+${shape.toFixed(2)}*facing),room);`)
-  }
-  return material
+  const room:Room={roomTop:typeof top==='number'?{value:top}:top}
+  return dress(Object.assign(material,room),{},shapeOf(level,fade,shape))
 }
 
 /** Surfaces that lamps inside a glass hall keep bright after dark. */
-export function eveningLight<M extends MeshLambertMaterial>(material:M,night:{value:number},level=.42){
-  const prepare=material.onBeforeCompile,key=material.customProgramCacheKey()
-  material.customProgramCacheKey=()=>key+'|evening'+level
-  material.onBeforeCompile=(shader,renderer)=>{
-    prepare.call(material,shader,renderer)
-    shader.uniforms.eveningNight=night
-    shader.fragmentShader='uniform float eveningNight;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.93,.8)*(eveningNight*${level.toFixed(2)});`)
-  }
-  return material
+export function eveningLight<M extends MeshLambertMaterial>(material:M,night:ReturnType<typeof number>=number(),level=.42){
+  return dress(material,{emissiveNode:materialEmissive.add(diffuseColor.rgb.mul(vec3(1,.93,.8)).mul(night.mul(level)))})
 }

@@ -33,6 +33,7 @@ import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
 import {terrainKit} from '../town/ground/terrain.js'
+import type {Screen} from '../render/screen.js'
 import type {Hold} from '../render/hold.js'
 import {createBanks} from '../life/winter/banks.js'
 import {createRoofs} from '../life/winter/roofs.js'
@@ -91,6 +92,8 @@ export interface CityParts {
   parts?:StationParts
   /** Builds what the stations add to the city. */
   stations?:readonly NonNullable<StationModule['scenery']>[]
+  /** Leaves out what the houses hide. */
+  screen?:Pick<Screen,'behind'|'keep'>
 }
 type Selection={key:string; distance:number; level:Quality; score:number}
 type Position=Pick<Pose,'x'|'z'>
@@ -209,16 +212,16 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
-  /** Told of every new ground material before its shader is asked for, because a later change compiles it again. */
-  finishGround?:(material:T.Material)=>void
   private readonly unready=new Map<string,readonly T.Object3D[]>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
+  private readonly screen?:CityParts['screen']
   private readonly weather:Sky
   private readonly fit:CityFit
   private readonly regional?:MetroData
 
-  constructor({scene,meta,paths,horizon,weather,quality=1,mobile=false,metro,regional,fit={},parts=new Set(),stations=[]}:CityParts){
+  constructor({scene,meta,paths,horizon,weather,quality=1,mobile=false,metro,regional,fit={},parts=new Set(),stations=[],screen}:CityParts){
+    this.screen=screen
     this.weather=weather
     this.fit=fit
     this.regional=regional
@@ -289,6 +292,7 @@ export class CityView {
     const [terrain,buildings,landmarks,trees,bridges,objects]=keys.map(key=>layer(scene,key))
     for(const layer of [terrain,buildings,landmarks,trees,bridges,objects])layer.matrixAutoUpdate=false
     this.layers={terrain,buildings,landmarks,trees,bridges,objects}
+    screen?.behind(buildings)
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
@@ -540,7 +544,6 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
-    if(!retained)this.finishGround?.(field.material)
     let hidden=this.suppressed
     const extra=row?.extra??this.scenery.flatMap(station=>{
       const {group,replaced}=station.furnish?.(tile)??{}
@@ -557,6 +560,7 @@ export class CityView {
         packSurface(house.geometry)
         this.layers.buildings.add(house)
         freezeStatic(house)
+        this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
       house.castShadow=level===0
       house.receiveShadow=level<2
