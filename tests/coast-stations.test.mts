@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Group} from 'three'
+import {list,numbers,record} from '../web/core/rc.js'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
@@ -419,6 +420,27 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     if((at[0]-cx)*u+(at[2]-cz)*v<0){u=-u;v=-v}
     const y=ground(at[0]+.8*u,at[2]+.8*v)
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
+  }
+  assert.deepEqual(wrong,[])
+})
+
+test('fences and railings leave room for the trains of a city',{skip:!city&&'set RATIKKA_CITY'},()=>{
+  const paths:unknown=JSON.parse(gunzipSync(readFileSync(city+'/paths.rc')).toString())
+  assert(record(paths)&&record(paths.rata)&&list(paths.rata.lines))
+  const tracks=paths.rata.lines.flatMap(line=>{
+    assert(record(line)&&list(line.points)&&line.points.every(numbers))
+    const {points}=line
+    return points.slice(1).map((b,i)=>[points[i],b] as const)
+  })
+  const wrong:string[]=[]
+  for(const {name,fences=[],rails=[]} of coastPlan)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
+    const x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k,y=a[2]===undefined||b[2]===undefined?undefined:a[2]+(b[2]-a[2])*k
+    for(const [c,d] of tracks){
+      const u=d[0]-c[0],v=d[2]-c[2],t=Math.max(0,Math.min(1,((x-c[0])*u+(z-c[2])*v)/(u*u+v*v||1)))
+      const gap=Math.hypot(c[0]+t*u-x,c[2]+t*v-z),rail=c[1]+t*(d[1]-c[1])
+      // Railings of a bridge high above the rails do not count.
+      if(gap<1.9&&(y===undefined||y-rail<5.5&&y-rail>-2))wrong.push(`${name}: ${gap.toFixed(2)} m from a track at ${x.toFixed(0)}, ${z.toFixed(0)}`)
+    }
   }
   assert.deepEqual(wrong,[])
 })
