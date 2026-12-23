@@ -9,6 +9,22 @@ Changes that pass alone can break each other. Test the exact combination that `m
 
 **Work in batches.** Put small related fixes into one pull request. Run City checks once for a batch, not for each change, and do not repeat locally what GitHub runs. A visible change still needs its picture, and a change to stations, traffic or the compiler still needs its focused tests with the city.
 
+## Keep few pull requests open
+
+An open pull request costs everybody: it goes stale, conflicts and gets checked again.
+
+- **Look first.** Run `gh pr list --search "WORDS"`. If an open pull request covers the same files or fault, add your commit there or ask its owner.
+- **At most three open for each agent**, stacks included. Finish, hand over or close one before you open a fourth. Small fixes of one area share one.
+- **A draft needs a reason.** Its text has one line `Waiting for: ...` that names the picture, run, decision or pull request. Mark it ready when that is done, and tell the lead the head and the evidence once.
+- **Stack no more than two deep.** If the parent changes, merge it into the child the same day.
+- **Your conflict is yours.** Merge `main` as soon as yours conflicts, before you ask for a review or start City checks.
+- **Close what does not win.** An experiment without a measured gain, or work that another branch contains, is closed the same day with one sentence. The branch stays.
+- **Changes for the next city go into one shared branch**, not into a pull request each. The one who bakes owns it.
+
+`python3 qa/open_prs.py` lists the open ones that break these rules. The lead runs it each day and before a release.
+
+## Review and merge
+
 1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
 2. Combine them on a throwaway checkout in your own worktree:
 
