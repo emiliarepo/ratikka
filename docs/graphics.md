@@ -84,7 +84,7 @@ Two faces in the same place fight for the same pixels, and which one wins change
 | --- | --- |
 | Overlapping faces inside models | `node qa/overlaps.mjs`, `node qa/coplanar.mjs` |
 | Depth ties along a route or in stations | `.venv/bin/python qa/depth_ties.py`, `qa/station_depth.py` |
-| Light that jumps on moving vehicles and people | `.venv/bin/python -m qa.moving_flicker CITY` |
+| Light that jumps on moving vehicles and people, and on the ground beside the tracks | `.venv/bin/python -m qa.moving_flicker CITY` |
 | Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |
 
 A tie in these reports can be hidden or intended. Confirm it in motion before you change anything. Software rendering on GitHub does not show the same ties as a real GPU.
