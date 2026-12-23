@@ -88,7 +88,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
     display.adopt(eye)
     const {terrain,bridges,landmarks}=city.layers,open=(o:T.Object3D)=>!!o.userData.open
     const marks=landmarks instanceof T.Object3D&&landmarks.visible?landmarks.children:[]
-    casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain)
+    casters.draw(solid,eye,[city.layers.buildings,terrain,...marks.filter(o=>!open(o))],terrain instanceof T.Object3D?[terrain]:[])
     const above=[bridges,...marks.filter(open)]
     casters.draw(deck,eye,above)
     decks.value=above.some(o=>o?.visible)?1:0
