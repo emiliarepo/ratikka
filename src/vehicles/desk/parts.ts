@@ -67,7 +67,8 @@ export function instruments(section:DeskSection){
   const x=new T.Vector3(1,0,0),v=new T.Vector3(),local=new T.Vector3()
   const targets:(Part|Target)[]=[...parts]
   for(const mesh of body.children){
-    if(mesh.name!=='paint'&&mesh.name!=='glow')continue
+    // What is drawn with shut doors shares its buffers with the body.
+    if(mesh.name!=='paint'&&mesh.name!=='glow'||mesh.userData.joined)continue
     if(!('geometry' in mesh)||!(mesh.geometry instanceof T.BufferGeometry))throw Error('Expected cab geometry')
     const {attributes,index}:T.BufferGeometry=mesh.geometry
     const {position,color,normal,surfaceId}=attributes
