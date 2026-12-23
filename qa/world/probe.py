@@ -88,6 +88,13 @@ def cleared(rows):
                           f"line {r['line']}, {name}" if mode != 'lorry' else f"{r['line']}, {name}", at[n, 1], length=int(2*near.sum()))
 
 
+def unreadable(ends):
+    """Tiles that the game cannot open. A player sees a hole of 192 m."""
+    for key, why in sorted(dict(row for e in ends for row in e['broken']).items()):
+        i, k = map(int, key.split('_'))
+        yield finding('get through', 'tile that the game cannot open', 'severe', (i+.5)*T, (k+.5)*T, 1, '', f'{key}: {why}')
+
+
 def scan(city, source, cells=None, workers=3):
     """Groups 1 and 2 of a city, and whether stops can be reached, as findings and totals. `cells` limits it to a few tiles."""
     city = Path(city).resolve()
@@ -112,5 +119,6 @@ def scan(city, source, cells=None, workers=3):
     totals = {'ways': len({w[0] for w in todo}), 'doors': sum(e['doors'] for e in ends), 'places to get out from': sum(e['places'] for e in ends),
               'missing': ends[0]['missing'], 'walked km': {k: round(v, 1) for k, v in total('km').items()},
               'clearance km': {k: round(v*2/1000) for k, v in total('samples').items()}, 'spent': [e['spent'] for e in ends]}
-    out = [*walked(sort['stop'], below), *stepped(sort['door']), *cleared(sort['clear']), *trapped(sort['reach'])]
+    totals['tiles never opened'] = len({f'{i}_{k}' for i, k in area}-{k for e in ends for k in e['opened']}-{k for e in ends for k, _ in e['broken']})
+    out = [*unreadable(ends), *walked(sort['stop'], below), *stepped(sort['door']), *cleared(sort['clear']), *trapped(sort['reach'])]
     return [f for f in out if (int(f['x']//T), int(f['z']//T)) in area], totals

@@ -45,4 +45,4 @@ clock('clearance',()=>{
   samples=all.count
 })
 spent.all=Math.round((performance.now()-start)/1000)
-say({t:'done',km,doors,places,samples,missing:world.missing,spent})
+say({t:'done',km,doors,places,samples,missing:world.missing,spent,broken:[...world.broken],opened:[...world.opened]})

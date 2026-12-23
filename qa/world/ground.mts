@@ -98,6 +98,9 @@ export class World{
   readonly models:Object3D[]=[]
   /** Parts of the game that could not be built here, so that a report can say what it left out. */
   readonly missing:string[]=[]
+  /** Tiles that the game cannot open, with the reason, and those that it can. */
+  readonly broken=new Map<string,string>()
+  readonly opened=new Set<string>()
   private readonly outlines=new WeakMap<Tile,{id:string;one:Pick<Tile,'walls'>;box:number[]}[]>()
   private readonly fenced=new Map<string,Fences>()
   constructor(readonly city:string,private readonly room=60){
@@ -145,7 +148,13 @@ export class World{
     if(!keys.has(key))return
     let tile=tiles.get(key)
     if(!tile){
-      tile=hydrate(this.read('tiles/'+key+'.rc'))
+      try{tile=hydrate(this.read('tiles/'+key+'.rc'))}catch(error){
+        // The game cannot open it either. Go on without it, so that one bad tile does not hide the rest.
+        this.broken.set(key,error instanceof Error?error.message:String(error))
+        keys.delete(key)
+        return
+      }
+      this.opened.add(key)
       // The game takes away what stands on platforms, stairs and passages when it loads a tile, as in src/scene/city.ts.
       for(const id of this.rata?.inTheWay(tile as Parameters<NonNullable<typeof this.rata>['inTheWay']>[0])??[])this.own.add(id)
       const rata=this.rata,roofs=rata?.roofs

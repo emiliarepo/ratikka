@@ -17,7 +17,7 @@ The other three groups take about 14 minutes for each city on a busy Mac. Pass `
 
 | Group | Checks |
 | --- | --- |
-| `get through` | Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop, and walks from platforms and Metro entrances to a street |
+| `get through` | Opens the tiles with the code of the game and names those it cannot open. Walks every footway, cycle path, stair and passage and drives every street, with the ground and collision code of the game. Walls, railings and guard rails count even where the game lets people walk through them. A path is closed only when nobody gets past within 2.4 m. Steps from the platform to every open door of every tram, train and Metro stop, and walks from platforms and Metro entrances to a street |
 | `vehicle clearance` | Room for trams, commuter trains, the Metro and lorries, every two metres |
 | `height` | Ground against the survey at its own resolution, without bridges, tunnels, cuttings and houses. The totals give the whole distribution, not only outliers. Streets that tilt or climb too much, and rails that run up a bank |
 | `structure` | Bridges without a deck, with a step at the end or too low, filled underpasses, ground over tracks, steps at the edge of a path, and water on a slope or above its shore |

@@ -37,6 +37,11 @@ def test_one_obstacle_along_a_track_is_one_finding():
     assert [(f['kind'], f['size'], f['length']) for f in found] == [('wall in the way of a tram', .7, 16)]
 
 
+def test_a_tile_that_does_not_open_is_named_once():
+    ends = [{'broken': [['-2_3', 'Bad RC edge run']]}, {'broken': [['-2_3', 'Bad RC edge run']]}]
+    assert [(f['x'], f['z'], f['what']) for f in probe.unreadable(ends)] == [(-288., 672., '-2_3: Bad RC edge run')]
+
+
 def test_cellars_are_left_out_and_long_ways_are_cut():
     assert ways.under({'tunnel': 'building_passage'}) == 'passage'
     assert ways.under({'tunnel': 'yes'}) == 'underpass'
