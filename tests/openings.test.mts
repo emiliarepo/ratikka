@@ -537,16 +537,19 @@ test('a foundation can bring an existing door into the vertical threshold survey
 })
 
 test('only the walls of a house from before 1940 carry the mark for a deep cornice',()=>{
-  const flags=(year:number|null)=>{
-    const mesh=buildingKit({}).build({x:-96,z:-96,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12))),year}]},new Set())
+  const heights=new Int16Array(193**2).fill(110)
+  const flags=(year:number|null,deep=true)=>{
+    const mesh=buildingKit({}).build({x:-96,z:-96,h:heights,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12))),year}]},new Set(),deep)
     assert.ok(mesh)
     const {houseInfo:h}=mesh.geometry.attributes,found=new Set<number>()
     for(let i=0;i<h.count;i++)if(h.getX(i)>=0)found.add(h.getY(i))
     mesh.geometry.dispose()
     return [...found]
   }
-  assert.deepEqual(flags(1939),[1024+block.seed])
-  for(const year of [1940,0,null])assert.deepEqual(flags(year),[block.seed])
+  assert.deepEqual(flags(1939),[1024+512+block.seed])
+  for(const year of [1940,0,null])assert.deepEqual(flags(year),[512+block.seed])
+  // Only Ultra draws them, and nobody else carries the lines and marks that they need.
+  for(const year of [1939,1940])assert.deepEqual(flags(year,false),[block.seed])
 })
 
 test('a phone builds no walls for what only High shows',()=>{
@@ -558,6 +561,7 @@ test('a phone builds no walls for what only High shows',()=>{
     mesh.geometry.dispose()
     return [drawn,!!mesh.userData.walls]
   }
-  assert.deepEqual(walls(false),[true,true])
+  // High asks for the colours of its walls, for the light they throw back. The deep marks are Ultra's.
+  assert.deepEqual(walls(false),[false,true])
   assert.deepEqual(walls(true),[false,false])
 })
