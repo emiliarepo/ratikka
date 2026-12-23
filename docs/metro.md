@@ -106,7 +106,7 @@ Output is byte-identical for the same inputs. The compiler checks both raw archi
 | The same entrances in the running game, from the pavement through the door onto a train and back, with pictures | `node qa/metro_entrances.mjs STAGED_CITY --routes --out ways.json`, then `python -m qa.metro_walks STAGED_CITY ways.json --minutes 4` as often as needed. It goes on where it stopped |
 | Every lift to each of its floors, and out of the car there | `node qa/metro_entrances.mjs STAGED_CITY --lifts` |
 | Timetable, holding and spacing | `node qa/metro_service.mjs PATH/metro.rc` |
-| Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |
+| Module tests | `RATIKKA_GEOMETRY_DIR=PATH node --test tests/metro-*.test.mjs`, with the previous public release that [city checks](city-checks.md) also use |
 | Outside views of a station | `python -m qa.metro_outer_views STAGE Finnoo --out DIR` |
 | Ground and buildings around stations | `python -m qa.metro_neighbourhoods CITY` |
 | Sound and announcements | `python qa/metro_sound.py` and `PYTHONPATH=.:qa python -m qa.metro_speech STAGE` |

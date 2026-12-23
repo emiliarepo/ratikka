@@ -176,6 +176,9 @@ jobs:
           RATIKKA_WALKER_CITY: web/city
           RATIKKA_MESSUKESKUS_CITY: web/city
           RATIKKA_JAAHALLI_CITY: web/city
+          RATIKKA_CITY: web/city
+          RATIKKA_JUNONKATU_WEB: web
+          FLEET_CITY: web/city
           METRO_WEST_FILE: web/city/matinkyla.json
           METRO_KIVENLAHTI_FILE: web/city/kivenlahti.json
           METRO_KIVEN_FILE: web/city/kivenlahti.json
