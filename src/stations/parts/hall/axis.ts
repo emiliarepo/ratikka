@@ -7,10 +7,11 @@ export function hallAxis([x,,z]:Point,dx:number,dz:number,mirror:1|-1=1){
   return {dx,dz,mirror,
     world:(u:number,y:number,v:number):Point=>[x+dx*u-dz*v*mirror,y,z+dz*u+dx*v*mirror],
     local:(X:number,Z:number):[number,number]=>[(X-x)*dx+(Z-z)*dz,((Z-z)*dx-(X-x)*dz)*mirror],
-    /** Turn a model that is drawn along +x and +z onto the axis. */
+    /** Move a model from the metres of the hall, drawn along +x and +z, to its place on the ground. */
     place(model:Object3D){
-      model.position.set(x,0,z)
-      model.rotation.y=Math.atan2(-dz,dx)
+      const {x:u,y,z:v}=model.position
+      model.position.set(x+dx*u-dz*v,y,z+dz*u+dx*v)
+      model.rotation.y+=Math.atan2(-dz,dx)
     }}
 }
 export type HallAxis=ReturnType<typeof hallAxis>

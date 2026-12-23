@@ -71,7 +71,7 @@ export function* soukkaView(group:Group,plan:SoukkaPlan,closed:boolean){
       solid.quad(p(3),p(4),p(5),p(0),light)
     }
   }
-  for(const {axis,start,run,rise,low,centre} of flights){
+  for(const {axis,u:start,run,rise,low,v:centre} of flights){
     yield
     lay(axis)
     const p=(s:number,v:number,h:number)=>axis.world(start+s,low+escalatorHeight(s,run,rise)+h,centre+v)

@@ -5,28 +5,24 @@ import {cutStreetShell} from '../../parts/access/shell-opening.js'
 import {footprint} from '../../parts/access/footprint.js'
 import type {SoukkaOpenings} from '../../parts/platforms/ala.js'
 import {stationFrame,type Station,type Point} from '../../parts/platforms/frame.js'
+import {hallAxis,type HallAxis} from '../../parts/hall/axis.js'
+import {threeLanes,type Flight} from '../../parts/hall/flights.js'
 import type {HallFloor} from '../west/contact.js'
 
 export const soukkaOpenings:SoukkaOpenings={west:[-5.1,4.7],east:[-3,5]}
 
 type Pair=[number,number]
-function axis([x,,z]:Point,dx:number,dz:number){
-  const world=(u:number,y:number,v:number):Point=>[x+dx*u-dz*v,y,z+dz*u+dx*v]
-  const local=(X:number,Z:number):Pair=>[(X-x)*dx+(Z-z)*dz,(Z-z)*dx-(X-x)*dz]
-  return {world,local,dx,dz}
-}
-
 export function soukkaPlan(station:Station){
   if(station.id!=='2000109')throw Error('Expected Soukka')
   const frame=stationFrame(station)
   function end(x:number,sign:number){
     const origin=frame.world([x,0,0]),p=frame.world([x,0,sign])
-    return axis(origin,p[2]-origin[2],origin[0]-p[0])
+    return hallAxis(origin,p[2]-origin[2],origin[0]-p[0])
   }
   const west=end(0,-1),east=end(frame.length,1)
   const M=station.platform[0][1],V=M+5.8,A=31.72,B=28.19,C=25.59
   const run=Math.hypot(27.9,70.7)
-  const long=axis([-15403.4,V,3084.3],-27.9/run,-70.7/run)
+  const long=hallAxis([-15403.4,V,3084.3],-27.9/run,-70.7/run)
   // The glazed bays end at the hall returns. Glass deeper inside the shell is opaque.
   // The wider bronze skin follows the packed wall.
   const fronts={
@@ -39,7 +35,7 @@ export function soukkaPlan(station:Station){
   function door(label:'A'|'B'|'C',entrance:string,streetName:string,hall:typeof east,
     point:Point,[x,z]:Pair,height:number){
     const dx=x-point[0],dz=z-point[2],length=Math.hypot(dx,dz)
-    const approach=axis(point,dx/length,dz/length)
+    const approach=hallAxis(point,dx/length,dz/length)
     const halfWidth=1.35,secondOffset=label==='C'?-4:undefined
     const lanes=secondOffset?[0,secondOffset]:[0]
     const apron=label==='B'?3.25:2.4,leftEdge=(secondOffset??0)-apron,depth=label==='B'?.65:1.55
@@ -69,9 +65,9 @@ export function soukkaPlan(station:Station){
     const [x,,z]=long.world(0,V,v)
     return west.local(x,z)
   }
-  const flights=[
-    {axis:west,start:1,run:11.5,low:M,rise:V-M,centre:-2},
-    {axis:long,start:0,run,low:V,rise:C-V,centre:0},
+  const flights:(Flight&{axis:HallAxis})[]=[
+    {axis:west,u:1,v:-2,low:M,run:11.5,rise:V-M,up:[1,0],lanes:threeLanes,tread:.42},
+    {axis:long,u:0,v:0,low:V,run,rise:C-V,up:[1,0],lanes:threeLanes,tread:.42},
   ]
   const floors:{axis:typeof west;floor:HallFloor;glass?:number[];mirror?:number}[]=[]
   function deck(axis:typeof west,y:number,plan:Pair[],open:number[],glass?:number[],mirror?:number){
@@ -89,8 +85,8 @@ export function soukkaPlan(station:Station){
   deck(east,B,[[1,-9.6],[2,-9.6],[6.4,-9.6],[9,-9.6],[9,-5],[17,-3.8],[19.4,-3.8],
     b.left,b.right,[20,-1.1],[1,-1.1]],[1,5,7],[6,8])
   const stairs=[
-    {axis:axis(east.world(18.2,B,-3.8),east.dz,-east.dx),low:B,rise:.9,run:2.4,count:5},
-    {axis:axis(east.world(17,B+.9,-7.4),-east.dx,-east.dz),low:B+.9,rise:A-B-.9,run:7,count:15},
+    {axis:hallAxis(east.world(18.2,B,-3.8),east.dz,-east.dx),low:B,rise:.9,run:2.4,count:5},
+    {axis:hallAxis(east.world(17,B+.9,-7.4),-east.dx,-east.dz),low:B+.9,rise:A-B-.9,run:7,count:15},
   ]
   deck(east,B+.9,[[17,-8.6],[19.4,-8.6],[19.4,-6.2],[17,-6.2]],[2,3])
   return {west,east,long,M,V,A,B,C,run,flights,stairs,floors,doors,pavement}
