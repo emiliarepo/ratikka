@@ -156,7 +156,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   usePhoneLamps(mobileBoot)
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
-  const earlyDisplay=mobileBoot?undefined:await createDisplay(canvas,lost)
+  const note=(step:string)=>story?.step(step)
+  const earlyDisplay=mobileBoot?undefined:await createDisplay(canvas,lost,note)
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}
@@ -344,7 +345,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     console.warn('Held the hall of station '+id,error)
   }
   if(mobileBoot)await horizonP
-  const display=earlyDisplay??await createDisplay(canvas,lost)
+  const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(mobileBoot)installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))
@@ -1004,7 +1005,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   resize()
   progress(.65)
   await nextPaint()
-  await prepare({mode:'menu'},v=>progress(.65+v*.27),false,step=>story?.step(step))
+  await prepare({mode:'menu'},v=>progress(.65+v*.27),false,note)
   story?.step('skyline')
   showSkyline()
   // A desktop has room to fetch the street ahead of the first journey.
