@@ -1,9 +1,9 @@
-import type {BufferGeometry,Material} from 'three'
+import type {BufferGeometry,Material,Object3D} from 'three'
 
 /** Three's record of one drawn shape, as far as letting go of it needs. */
 interface Kept {
-  geometry:BufferGeometry;material:Material;_sourceMaterial:Material|null;_bindings:object[]|null
-  initialCacheKey:number;onGeometryDispose:()=>void;onDispose:(()=>void)|null;dispose():void
+  object:Object3D;geometry:BufferGeometry;material:Material;_sourceMaterial:Material|null;_bindings:object[]|null
+  initialCacheKey:number;onGeometryDispose:()=>void;onObjectDispose:()=>void;onDispose:(()=>void)|null;dispose():void
 }
 interface Counted {usedTimes:number}
 interface Pipeline extends Counted {vertexProgram:Counted;fragmentProgram:Counted}
@@ -48,9 +48,11 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
   }
   _objects.createRenderObject=(...args)=>{
     const record=createRenderObject.apply(_objects,args)
-    // Three moves this listener along when a shape gets another geometry.
+    // Three moves the first listener along when a shape gets another geometry.
+    // Repeated shapes let go of their places before their geometry, and tell only the second.
     record.geometry.removeEventListener('dispose',record.onGeometryDispose)
-    record.onGeometryDispose=()=>{
+    record.object.removeEventListener('dispose',record.onObjectDispose)
+    record.onGeometryDispose=record.onObjectDispose=()=>{
       gone(record)
       keepShader(record)
       // A shape that was made ready and never drawn is no user of its bindings yet. Three would
@@ -60,6 +62,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometrie
     }
     ours.add(record.onGeometryDispose)
     record.geometry.addEventListener('dispose',record.onGeometryDispose)
+    record.object.addEventListener('dispose',record.onObjectDispose)
     const {onDispose}=record
     record.onDispose=()=>{
       onDispose?.call(record)

@@ -46,7 +46,7 @@ class Encoder {
 
 export function createCard(){
   const waiting:Bound[]=[],notes:string[]=[],pipelines:string[]=[]
-  let sent=0
+  let sent=0,building:Promise<unknown>|undefined
   const seen=({resource:{buffer,picture}}:Entry)=>buffer?contents(buffer):picture?picture.kind+'×'+picture.writes:'sampler'
   // A shader reads the buffers as they are when the work is handed over.
   function submit(){
@@ -63,6 +63,12 @@ export function createCard(){
     maxTextureArrayLayers:256,maxVertexAttributes:16,maxVertexBuffers:8,minUniformBufferOffsetAlignment:256}
   const nothing=()=>({})
   type Stage={module:{code:string};targets?:unknown}
+  function createRenderPipeline({vertex,fragment,primitive,depthStencil,multisample}:{vertex:Stage;fragment?:Stage;primitive:unknown;depthStencil:unknown;multisample:unknown}){
+    const all=[vertex.module.code,fragment?.module.code,JSON.stringify([fragment?.targets,primitive,depthStencil,multisample])].join('\n')
+    let at=pipelines.indexOf(all)
+    if(at<0)at=pipelines.push(all)-1
+    return {name:'pipeline '+at,getBindGroupLayout:nothing}
+  }
   const device={features,limits,lost:new Promise(()=>{}),addEventListener(){},pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),destroy(){},
     createBuffer({size}:{size:number}){
       const store={bytes:new Uint8Array(size),stamp:1,hash:'',hashed:0,size,getMappedRange:()=>store.bytes.buffer,unmap(){store.stamp++},destroy(){}}
@@ -71,16 +77,17 @@ export function createCard(){
     createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:nothing,createQuerySet:nothing,
     createBindGroup:({entries}:{entries:Entry[]})=>entries.map(({resource})=>({resource})),
     createShaderModule:({code}:{code:string})=>({code,getCompilationInfo:()=>Promise.resolve({messages:[]})}),
-    createRenderPipeline({vertex,fragment,primitive,depthStencil,multisample}:{vertex:Stage;fragment?:Stage;primitive:unknown;depthStencil:unknown;multisample:unknown}){
-      const all=[vertex.module.code,fragment?.module.code,JSON.stringify([fragment?.targets,primitive,depthStencil,multisample])].join('\n')
-      let at=pipelines.indexOf(all)
-      if(at<0)at=pipelines.push(all)-1
-      return {name:'pipeline '+at,getBindGroupLayout:nothing}
+    createRenderPipeline,
+    createRenderPipelineAsync:async(plan:Parameters<typeof createRenderPipeline>[0])=>{
+      // Three takes the plan apart again before this is done.
+      const made=createRenderPipeline(plan)
+      await building
+      return made
     },
     createRenderBundleEncoder:()=>new Encoder(),
     createCommandEncoder:()=>({beginRenderPass:()=>new Encoder(waiting),finish:nothing,
       copyTextureToTexture(){},copyBufferToTexture(){},copyBufferToBuffer(){},copyTextureToBuffer(){}}),
-    queue:{submit,
+    queue:{submit,onSubmittedWorkDone:()=>Promise.resolve(),
       writeBuffer(store:Store,offset:number,data:ArrayBuffer|ArrayBufferView,from=0,size?:number){
         const step='BYTES_PER_ELEMENT' in data?Number(data.BYTES_PER_ELEMENT):1
         const part=view(data).subarray(from*step,size===undefined?undefined:(from+size)*step)
@@ -96,6 +103,8 @@ export function createCard(){
     canvas:canvas as unknown as HTMLCanvasElement,
     /** What was drawn since the last call. */
     take:()=>notes.splice(0),
+    /** Shaders that are built ahead are not ready before this is. */
+    slow(until:Promise<unknown>){building=until},
     /** Bytes sent to buffers so far. */
     sent:()=>sent,
     /** The next renderer that asks for a graphics card gets this one. */

@@ -79,10 +79,7 @@ def check_map(page):
       }
     }""")
 
-    def click(action):
-        page.locator(f'[data-do="{action}"]:visible').first.click()
-
-    click("trip")
+    page.click("#journeys [data-do=trip]")
     page.evaluate("""() => {
       ratikka.pages.form.key='12-0'
       ratikka.pages.form.index=0
@@ -90,7 +87,7 @@ def check_map(page):
     }""")
     go(page, "drive")
     page.wait_for_function("!ratikka.loading && ratikka.game.mode==='drive'")
-    click("map")
+    page.keyboard.press("m")
     page.wait_for_function("window.atlasReady")
     result = page.evaluate(COMPARE + """
       await document.fonts.ready
@@ -116,7 +113,7 @@ def check_map(page):
         back:changed(original,back),secondZoom:changed(zoom,secondZoom),
         wheel:changed(zoom,wheel),wheelBack:changed(zoom,wheelBack)}
     }""")
-    click("back")
+    page.keyboard.press("Escape")
     return result
 
 

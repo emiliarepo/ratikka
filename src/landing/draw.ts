@@ -192,10 +192,18 @@ export function painter(canvas:HTMLCanvasElement,chart:Chart,theme:{readonly mat
     if(alpha<=0)return
     g.save()
     g.globalAlpha=alpha
+    // Metres between two Metro trains. It fits a whole number of times into both lines, there and back,
+    // and half of it lies between M1 and M2 all along the track they share, so that they never run in pairs.
+    const metro=W<=760?7520:3760
     for(const [n,{line,track:way}] of lines.entries()){
-      const count=Math.max(1,Math.round(way.length*k/330)),turn=way.length*2,rail=/^[IPM]/.test(line)
-      for(let i=0;i<count*2;i++){
-        const gone=(turn*i/(count*2)+n*977+time*(rail?17:9)/k)%turn
+      // I and P run the same loop, one each way round. A train that turns back at Helsinki already stands for the other line.
+      if(line==='P')continue
+      const turn=way.length*2,gap=line==='I'?2*metro:line[0]==='M'?metro:165/k,count=Math.max(1,Math.round(turn/gap))
+      const rail=/^[IM]/.test(line),ahead=!rail?n*977:line==='M2'&&W>760?metro/2:0
+      // Both Metro lines cover one gap in the same time, or their trains would drift together.
+      const pace=rail?17*turn/(count*gap):9
+      for(let i=0;i<count;i++){
+        const gone=(turn*i/count+ahead+time*pace/k)%turn
         const [x,y]=screen(at(way,gone<way.length?gone:turn-gone))
         g.fillStyle='#fffef9'
         g.beginPath()

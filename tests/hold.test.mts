@@ -184,3 +184,38 @@ test('what waits for its shader is never left out, and is compiled ahead when ou
   for(let i=0;i<3;i++)assert.deepEqual(s.frame(),['street','ground'])
   assert.equal(s.orders.length,2)
 })
+
+test('a mirrored shape, one with other numbers and one that changes its form wait for shaders of their own',()=>{
+  const s=setup(),paint=new T.MeshBasicMaterial()
+  s.hold.begin(1)
+  s.mesh('car',paint)
+  assert.deepEqual(s.frame(),['car'])
+  const mirrored=s.mesh('mirrored',paint),small=s.mesh('small',paint),door=s.mesh('door',paint)
+  mirrored.scale.x=-1
+  mirrored.updateMatrixWorld()
+  small.geometry.setAttribute('normal',new T.BufferAttribute(new Int8Array(small.geometry.attributes.position.count*4),4,true))
+  door.geometry.morphAttributes.position=[door.geometry.attributes.position.clone()]
+  assert.deepEqual(s.frame(),['car'])
+  s.frame()
+  assert.equal(s.orders.length,3)
+  for(const order of s.orders)order.done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['car','mirrored','small','door'])
+})
+
+test('numbers that are packed away stay so until the shader is built, and are not asked for twice',()=>{
+  const s=setup()
+  s.hold.begin(0)
+  const {geometry}=s.mesh('wall'),list=geometry.attributes.position as T.BufferAttribute,{array}=list
+  let unpacked=0
+  const unpack=()=>{unpacked++;Object.defineProperty(list,'array',{value:array,writable:true,configurable:true});return array}
+  Object.defineProperty(list,'array',{configurable:true,get:unpack})
+  assert.deepEqual(s.frame(),[])
+  assert.equal(unpacked,0)
+  s.frame()
+  unpack()
+  s.orders[0].done=true
+  s.frame()
+  assert.deepEqual(s.frame(),['wall'])
+  assert.equal(s.orders.length,1)
+})

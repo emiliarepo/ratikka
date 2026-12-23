@@ -507,6 +507,7 @@ export class CityView {
         const street=this.fit.fitTile?await this.fit.fitTile(tile):tile
         const terminal=this.rata?.fitTerminal?.(street)
         const fitted=terminal?await terminal:street
+        for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
         const roofs=this.rata?.roofs
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))

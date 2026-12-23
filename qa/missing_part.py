@@ -1,0 +1,165 @@
+"""Open the game while one of its files is missing, as when a new version has just replaced it.
+
+    python -m qa.missing_part [webkit|chromium] [--web WEB] [--city CITY]
+
+The first load is cured by one reload, is never cured, or misses a part that loads during a ride.
+A file can also never answer, without any error.
+WEB can also be a packaged site from scripts/package_site.py, where the scripts are joined.
+"""
+import argparse
+from contextlib import contextmanager
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+
+from qa.browser import ROOT, chromium, serve, sync_playwright
+
+READY = 'window.__ratikkaSmoke?.startsWith("PASS")'
+
+
+@contextmanager
+def webkit():
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        try:
+            yield browser
+        finally:
+            browser.close()
+
+
+def files(web):
+    """The page, and a script that it names, one that it loads before the menu and one that a ride can ask for."""
+    if not (web/'app').is_dir():
+        return '/', 'core/route.js', 'stations/metro/kulosaari/scenery.js', 'ui/inspect.js'
+    named = re.findall(r'modulepreload" href="\.\./(app/chunk-[^"]+)"', (web/'play/index.html').read_text())
+    return '/play/', named[-1], *(next((web/'app').glob(name)).relative_to(web).as_posix() for name in ('scenery-*.js', 'inspect-*.js'))
+
+
+class Visit:
+    """A tab, with the times it loaded the page and the files that answer 404."""
+    def __init__(self, browser, base):
+        self.page = browser.new_page(viewport=dict(width=1280, height=800))
+        self.page.set_default_timeout(90000)
+        self.base, self.missing, self.cured, self.loads = base, None, False, 0
+        self.silent, self.held = None, []
+        self.page.on('request', self.count)
+        self.page.route('**/*.js', self.answer)
+
+    def count(self, request):
+        self.loads += request.is_navigation_request()
+
+    def answer(self, route):
+        if self.silent and route.request.url.endswith('/'+self.silent):
+            return self.held.append(route)
+        gone = self.missing and route.request.url.endswith('/'+self.missing) and not (self.cured and self.loads > 1)
+        return route.fulfill(status=404, headers={'Cache-Control': 'no-store'}) if gone else route.continue_()
+
+    def open(self, missing, cured=False):
+        self.missing, self.cured = missing, cured
+        self.page.goto(self.base+'?qa', wait_until='commit')
+
+    def told(self, box, loads, words='A part of the game is missing'):
+        """The page says so in plain words, and stays as it is."""
+        self.page.wait_for_selector(box, state='visible')
+        assert words in self.page.inner_text(box), self.page.inner_text(box)
+        self.page.wait_for_timeout(4000)
+        assert self.loads == loads, f'{self.loads} loads instead of {loads}'
+
+
+def check(browser, base, out, start, station, later):
+    for file in (start, station):
+        tab = Visit(browser, base)
+        tab.open(file, cured=True)
+        tab.page.wait_for_function(READY)
+        assert tab.loads == 2 and tab.page.is_hidden('#problem'), tab.loads
+        assert tab.page.evaluate("sessionStorage.getItem('ratikka.refetched')") is None
+        print('cured by one reload:', file, flush=True)
+        tab.page.close()
+
+        tab = Visit(browser, base)
+        tab.open(file)
+        tab.told('#problem', 2)
+        tab.page.screenshot(path=out/f'never-{'start' if file == start else 'part'}.png')
+        tab.page.click('#problem button')
+        tab.page.wait_for_function('performance.now()<4000')
+        tab.told('#problem', 3)
+        tab.missing = None
+        tab.page.click('#problem button')
+        tab.page.wait_for_function(READY)
+        print('never cured, then back:', file, flush=True)
+        if file == start:
+            tab.page.close()
+
+    page = tab.page
+    page.evaluate("ratikka.start({key:'12-0',mode:'ride',time:36000,index:0})")
+    page.wait_for_function('ratikka.playing&&!ratikka.loading')
+    page.wait_for_selector('#load', state='hidden')
+    tab.missing, tab.cured = later, False
+    loads, clock = tab.loads, page.evaluate('ratikka.game.clock')
+    page.evaluate("void ratikka.action('inspect')")
+    tab.told('#missing', loads)
+    page.screenshot(path=out/'ride.png')
+    assert page.evaluate('ratikka.playing&&ratikka.game.clock') > clock+2, 'The ride stopped'
+    page.click('#later')
+    assert page.is_hidden('#missing')
+    page.evaluate("void ratikka.action('inspect')")
+    page.wait_for_selector('#missing', state='visible')
+    tab.missing = None
+    page.click('#missing button')
+    page.wait_for_function('performance.now()<4000')
+    page.wait_for_function(READY)
+    assert tab.loads == loads+1 and page.evaluate('!!ratikka.saved'), 'The ride is not saved'
+    print('a ride goes on without a part, and only the button reloads', flush=True)
+    page.close()
+
+
+def silent(browser, base, start):
+    """One file never answers. The page waits 20 seconds before it says so."""
+    tab, again = Visit(browser, base), 'close the browser completely'
+    page = tab.page
+    tab.silent = start
+    tab.open(None)
+    page.wait_for_timeout(15000)
+    assert page.is_hidden('#problem'), 'Too early'
+    tab.told('#problem', 1, 'has not started yet')
+    assert again not in page.inner_text('#problem')
+    page.click('#problem button')
+    page.wait_for_function('performance.now()<4000')
+    tab.told('#problem', 2, again)
+    # The file comes after all.
+    tab.silent = None
+    tab.held[-1].continue_()
+    page.wait_for_selector('#problem', state='hidden')
+    page.wait_for_function(READY)
+    record = page.evaluate("localStorage['ratikka.v1.trace']")
+    assert tab.loads == 2 and '2x that the game did not start' in record, record
+    print('a file that never answers:', start, flush=True)
+    page.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('browser', choices=['webkit', 'chromium'], nargs='?', default='webkit')
+    parser.add_argument('--silent', action='store_true', help='only the file that never answers')
+    parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--city', type=Path, help='a city to use instead of the one in web/')
+    args = parser.parse_args()
+    out = ROOT/'.local/captures/missing-part'/args.browser
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as tmp:
+        web = args.web.resolve()
+        if args.city:
+            for file in web.iterdir():
+                if file.name != 'city':
+                    (Path(tmp)/file.name).symlink_to(file)
+            (Path(tmp)/'city').symlink_to(args.city.resolve())
+            web = Path(tmp)
+        path, *names = files(web)
+        with serve(web) as base, (webkit if args.browser == 'webkit' else chromium)() as browser:
+            if not args.silent:
+                check(browser, base+path, out, *names)
+            silent(browser, base+path, names[0])
+
+
+if __name__ == '__main__':
+    main()
