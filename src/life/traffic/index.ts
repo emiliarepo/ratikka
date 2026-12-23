@@ -59,8 +59,8 @@ interface RouteState {
 interface Actor extends RouteState {
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
   reason?:Constraint;grant?:number
-  /** Metres to the stop they are committed to. */
-  stop?:number
+  /** Metres to the stop they are committed to, and the roundabout in view when they chose it. */
+  stop?:number;lap?:Ring
   /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead. */
   course?:{at:number;points:RoadSample[]}
   admission?:Ring
@@ -1105,7 +1105,22 @@ function approachStop(a:Request,approaches:Map<Actor,Request>){
 }
 
 /** Where a driver would stand, `d` metres ahead. */
-interface Stop {d:number;p:RoadSample}
+interface Stop {
+  d:number;p:RoadSample
+  /** The roundabout ahead that was in view when they chose this stop. */
+  lap?:Ring
+}
+/** Whether a driver touches a body at one of their points, or just after it. */
+function brushes(points:readonly RoadSample[],i:number,p:RoadSample,margin:number){
+  const a=points[i],b=points[i+1]
+  if(overlaps(a,p,margin))return true
+  // The corner of a turning car can swing past between two points.
+  if(b&&overlaps(a,p,margin+.5))for(const f of [.25,.5,.75]){
+    const mix=(k:'x'|'z'|'tx'|'tz')=>a[k]+(b[k]-a[k])*f,tx=mix('tx'),tz=mix('tz'),l=Math.hypot(tx,tz)||1
+    if(overlaps({...a,x:mix('x'),z:mix('z'),tx:tx/l,tz:tz/l},p,margin))return true
+  }
+  return false
+}
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
 function inWay({at,points}:NonNullable<Actor['course']>,end:number,{d:from,p:own}:Stop,p:RoadSample,margin:number){
   const range=reach(own,p,margin)
@@ -1113,26 +1128,22 @@ function inWay({at,points}:NonNullable<Actor['course']>,end:number,{d:from,p:own
   if((p.x-own.x)*own.tx+(p.z-own.z)*own.tz>0&&overlaps(own,p,margin))return true
   for(let i=Math.max(0,Math.ceil(from-at));i<points.length&&at+i<=end;i++){
     const clear=spare(points[i],p,range)
-    if(clear>=0){i+=clear;continue}
-    const a=points[i],b=points[i+1]
-    if(overlaps(a,p,margin))return true
-    // The corner of a turning car can swing past between two points.
-    if(b&&overlaps(a,p,margin+.5))for(const f of [.25,.5,.75]){
-      const mix=(k:'x'|'z'|'tx'|'tz')=>a[k]+(b[k]-a[k])*f,tx=mix('tx'),tz=mix('tz'),l=Math.hypot(tx,tz)||1
-      if(overlaps({...a,x:mix('x'),z:mix('z'),tx:tx/l,tz:tz/l},p,margin))return true
-    }
+    if(clear>=0)i+=clear
+    else if(brushes(points,i,p,margin))return true
   }
   return false
 }
 interface Way {
   near:readonly Actor[]
   course:NonNullable<Actor['course']>
-  /** How far to look, in metres. */
-  end:number
+  /** The next roundabout, and how far the way out of it goes. */
+  ring?:Ring;length:number
 }
+/** How far to look for others, in metres. */
+const view=(way:Way,stop:Stop)=>way.ring&&stop.lap===way.ring?way.length:lookahead
 /** Everybody in this driver's way if all stand at their stops. */
 function blockers(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop,tight=false){
-  const {course,end,near}=way(a),from=stop(a)
+  const own=way(a),{course,near}=own,from=stop(a),end=view(own,from)
   return near.filter(b=>{
     const {p}=stop(b)
     // Two who are already close can still slip past at the physical margin.
@@ -1167,11 +1178,11 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
     }
     // On the way out from their stop, or on the way there.
     const least=(b:Actor,there:boolean)=>{
-      const {course:{at,points},end}=way(b),from=stop(b).d
+      const own=way(b),{course:{at,points}}=own,end=view(own,stop(b)),from=stop(b).d
       let met=line.met.get(b)
       if(!met){
         met=[]
-        for(let i=0;i<points.length&&at+i<=end;i++){
+        for(let i=0;i<points.length;i++){
           const p=points[i]
           if(!tracks.occupied(p))continue
           const d=line.touch(p,true)
@@ -1179,13 +1190,17 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
         }
         line.met.set(b,met)
       }
-      return met.reduce((least,[i,d])=>i<from===there?Math.min(least,d):least,Infinity)
+      return met.reduce((least,[i,d])=>i<=end&&i<from===there?Math.min(least,d):least,Infinity)
     }
     return {line,stands,meets:(b:Actor)=>least(b,false),takes:(b:Actor)=>least(b,true),
       reach:()=>Math.min(Infinity,...stands.values())}
   })
 }
-/** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
+/**
+ * How far the way out goes. Whoever drives into a roundabout looks until they
+ * have left it. One that comes into view counts from the next stop they choose,
+ * because a stop that was safe has to stay so.
+ */
 function wayOut(a:Actor){
   const ring=approach(a)?.ring
   if(!ring)return {length:lookahead}
@@ -1216,7 +1231,7 @@ function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
     let own=ways.get(b)
     if(!own){
       const {ring,length}=wayOut(b)
-      own={near:ring?[...new Set([...a.near,...rings.get(ring)??[]])].filter(c=>c!==b):a.near,course:courseOf(b,length),end:length}
+      own={near:ring?[...new Set([...a.near,...rings.get(ring)??[]])].filter(c=>c!==b):a.near,course:courseOf(b,length),ring,length}
       ways.set(b,own)
     }
     return own
@@ -1235,10 +1250,13 @@ function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
 // before anybody else. Returns those drivers.
 function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests){
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],way=requested(requests,approaches)
-  const stand=(a:Request,d:number):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p})
-  for(const a of requests){
-    stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),a.actor.stop??0)))
+  // A stop they already have keeps the view it was chosen with.
+  const stand=(a:Request,d:number,lap=way(a.actor).ring):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p,lap})
+  const present=(a:Request)=>{
+    const {speed,stop=0,lap}=a.actor
+    return {...stand(a,Math.max(brakingTravel(speed),stop)),...a.actor.stop===undefined?{}:{lap}}
   }
+  for(const a of requests)stops.set(a.actor,present(a))
   const standing=(b:Actor)=>stops.get(b)!
   const rails=occupancy(requests.map(a=>a.actor),tracks,way,standing)
   const move=(b:Actor,to:Stop)=>{
@@ -1275,23 +1293,24 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       }
     }
     const keeps=(d:number)=>{
-      const to=stand(a,d)
+      const to=d===at?{...stand(a,d),lap:actor.lap}:stand(a,d)
       move(actor,to)
       const those=cornered(actor)??cutOff()
       stuck??=those
       return !those
     }
     // The road up to somebody else's stop is theirs until they have been there.
+    // At the stop itself there has to be a little more room than they may be
+    // passed at, since nobody drives exactly over the points.
     const {course,near}=way(actor)
     let free=to
     for(const b of near){
-      const other=way(b).course,theirs=stops.get(b)!.d
-      if(theirs<=0)continue
-      const range=reach(actor.p,b.p,.45)
+      const other=way(b).course,theirs=standing(b),range=reach(actor.p,b.p,.45)
+      const close=overlaps(actor.p,theirs.p,.36)
       for(let i=Math.max(0,Math.ceil((at??0)-course.at));course.at+i<=free;i++){
         const p=course.points[i]
-        let hit=false
-        for(let j=0;other.at+j<=theirs&&!hit;j++){
+        let hit=!close&&spare(p,theirs.p,range)<0&&brushes(course.points,i,theirs.p,.36)
+        for(let j=0;other.at+j<=theirs.d&&!hit;j++){
           const clear=spare(p,other.points[j],range)
           if(clear>=0)j+=clear
           else hit=overlaps(p,other.points[j],.45)
@@ -1336,7 +1355,10 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       else a.limit=limit
     }
   }
-  for(const [a,{d}] of stops)a.stop=d
+  for(const [a,{d,lap}] of stops){
+    a.stop=d
+    a.lap=lap
+  }
   return first
 }
 // Somebody who joins must be able to leave as well.
@@ -1345,14 +1367,14 @@ function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>,awake:readonly Ac
   function way(b:Actor){
     let own=ways.get(b)
     if(!own){
-      const {length}=wayOut(b)
-      ways.set(b,own={near:b===a?near:[...neighbours(grid,b),a],course:courseOf(b,length),end:length})
+      const {ring,length}=wayOut(b)
+      ways.set(b,own={near:b===a?near:[...neighbours(grid,b),a],course:courseOf(b,length),ring,length})
     }
     return own
   }
   const stop=(b:Actor)=>{
     const d=Math.max(b.stop??0,brakingTravel(b.speed))
-    return {d,p:d?sample(b,d):b.p}
+    return {d,p:d?sample(b,d):b.p,lap:b.stop===undefined?way(b).ring:b.lap}
   }
   return !!stranded(a,b=>blockers(b,way,stop),occupancy([...awake,a],tracks,way,stop))
 }
