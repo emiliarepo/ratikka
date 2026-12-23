@@ -54,7 +54,10 @@ def run(browser, url, touch):
           await new Promise(requestAnimationFrame)
           const hidden=pixels()
           pages.map.show({frame:'keep'})
-          await new Promise(requestAnimationFrame)
+          // A phone also frees the map data while the map is closed, and reads it again.
+          const limit=performance.now()+6000
+          do await new Promise(requestAnimationFrame)
+          while(!pixels().every(Boolean)&&performance.now()<limit)
           return {shown,hidden,reopened:pixels()}
         }""")
         print('map pixels',sizes,flush=True)

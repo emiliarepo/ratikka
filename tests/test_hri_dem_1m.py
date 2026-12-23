@@ -90,3 +90,17 @@ def test_apply_lidar_1m_sharpens_cliffs_guards_outliers_and_checks_hash(tmp_path
     tif.with_suffix('.manifest.json').write_text(json.dumps({'sha256': '0' * 64}))
     with pytest.raises(ValueError, match='1 m LiDAR DEM changed'):
         terrain.apply_lidar_1m(base, path=tif)
+
+
+def test_apply_lidar_1m_has_no_seams_between_strips(tmp_path, monkeypatch):
+    monkeypatch.setattr(terrain, 'PROJECTED', Affine.translation(-0.5, 2100.5) @ Affine.scale(1, -1))
+    rng = np.random.default_rng(1)
+    base = rng.uniform(5, 6, (2100, 12)).astype(np.float32)
+    lidar = base + rng.uniform(-1.8, 1.8, base.shape).astype(np.float32)
+    tif = tmp_path / 'dem_1m.tif'
+    _write_tif(tif, lidar, -0.5, 2100.5)
+
+    valid = np.abs(lidar - base) <= 1.5
+    res = np.where(valid, lidar - base, 0).astype(np.float32)
+    detail = np.clip(res - terrain.gaussian_filter(res, sigma=1.5), -.75, .75)
+    assert np.array_equal(terrain.apply_lidar_1m(base, path=tif), np.where(valid, base + detail, base))
