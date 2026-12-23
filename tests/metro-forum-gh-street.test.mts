@@ -8,6 +8,7 @@ import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {createForumCrossingStreetPortals,cutForumGroundFrontage} from '../web/stations/metro/central/forum-crossing-street-portals.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('G/H loopback controls and D/F gating preserve one physical owner and stable independent labels',()=>{
   const a=createCentralStreetPortals('light',true,true,true,true,false,false,true)
@@ -24,10 +25,10 @@ test('G/H loopback controls and D/F gating preserve one physical owner and stabl
   }finally{for(const p of new Set([...a,...b].map(p=>p.group))) [...a,...b].find(a=>a.group===p)?.dispose()}
 })
 test('Cut exactly the 555-face Forum identity without touching any neighboring buildings or source walls', {
-  skip:!process.env.RATIKKA_FORUM_PRIVATE_PACK,
+  skip:!geometryDir,
 },async()=>{
-  const root=process.env.RATIKKA_FORUM_PRIVATE_PACK!
-  const tile=(key:string)=>hydrate(JSON.parse(gunzipSync(readFileSync(join(root,'city','tiles',key+'.rc'))).toString()))
+  const root=geometryDir!
+  const tile=(key:string)=>hydrate(JSON.parse(gunzipSync(readFileSync(join(root,'tiles',key+'.rc'))).toString()))
   const west=tile('-3_0'),east=tile('-2_0'),north=tile('-2_-1')
   assert.equal(await cutForumGroundFrontage(east),east)
   assert.equal(await cutForumGroundFrontage(north),north)
@@ -48,10 +49,10 @@ test('Cut exactly the 555-face Forum identity without touching any neighboring b
 })
 
 test('D and Forum share a packed tile without taking one another’s owner; K stays independent',{
-  skip:!process.env.RATIKKA_FORUM_PRIVATE_PACK,
+  skip:!geometryDir,
 },async()=>{
-  const root=process.env.RATIKKA_FORUM_PRIVATE_PACK!
-  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(join(root,'city','tiles','-3_0.rc'))).toString()))
+  const root=geometryDir!
+  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(join(root,'tiles','-3_0.rc'))).toString()))
   const doors=createCentralStreetPortals('light',true,true,true,true,true,true,true)
   const r=new StreetPortals(doors,new Set([centralStreetStation]),new Set(['12-0']))
   try{

@@ -88,7 +88,8 @@ def check_rooms(page):
           if(!crossed)throw Error('Missing crossing '+st.fi+JSON.stringify({pin,entry}))
         }
       }
-      if(gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure '+JSON.stringify([gl.getError(),[...s.city.failed].slice(0,3),s.display.faults?.slice(0,3)]))
+      const fault=gl.getError()
+      if(fault||s.city.failed.size)throw Error('Rendering or streaming failure '+JSON.stringify([fault,[...s.city.failed].slice(0,3),s.display.faults?.slice(0,3)]))
       return {stations:s.metro.stations.length,gates:gates.length,westernRooms:s.westRooms.length,westernGates,line12:['12-0','12-1']}
     }"""))
 

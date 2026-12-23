@@ -232,6 +232,8 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
       }
       m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
     }
+    // The paving goes on to the wall of the southern stair.
+    path('w852607669',1.36,0,at(2.47,-114.7),at(2.47,-134))
     lift(p,'n3522511513',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
     path('w345608056',2.6,0,at(.2,-136.7),at(.2,-139),at(3.9,-139))
     path('w21088383',2.35,25,at(-11.8,-134.75,17.4),at(-11.1,-149,21.7))

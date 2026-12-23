@@ -1,7 +1,8 @@
 // Compile the calls shared by the trip page, the map and live service lookup.
 import {createMap,type MapSelection} from '../../src/ui/map/index.js'
 import {networkFrom,type MapMeta} from '../../src/ui/map/data.js'
-import {catalogue,landing,rideOptions,search,vehicles,type CatalogueStage} from '../../src/ui/trip/catalogue.js'
+import {landing} from '../../src/ui/trip/landing.js'
+import {catalogue,rideOptions,search,vehicles,type CatalogueStage} from '../../src/ui/trip/catalogue.js'
 import {lineRows,reverse} from '../../src/ui/trip/lines.js'
 import type {Session} from '../../src/travel/session.js'
 

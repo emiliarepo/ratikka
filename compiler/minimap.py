@@ -55,8 +55,10 @@ def line(path, move):
     return points(sh.LineString(path).simplify(move).coords)
 
 
-def polygons(ways):
-    shapes = sh.simplify([sh.Polygon(way[1]) for way in ways if len(way[1]) > 3], 2)
+def polygons(ways, move=2):
+    shapes = np.array([sh.Polygon(way[1]) for way in ways if len(way[1]) > 3])
+    if move:
+        shapes = sh.simplify(shapes, move)
     bad = ~sh.is_valid(shapes)
     shapes[bad] = sh.buffer(shapes[bad], 0)
     return shapes[~sh.is_empty(shapes)]

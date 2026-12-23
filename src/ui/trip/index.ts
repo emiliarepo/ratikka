@@ -12,7 +12,8 @@ import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
 import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
-import {landing,outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
+import {landing} from './landing.js'
+import {outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
 import {trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
@@ -34,6 +35,8 @@ export interface Spot {name:string; note:string; point:Location|null; lines:Map<
   car?:VehicleRow
   /** Safe ground beside the point, or null where nobody can stand. */
   ground?:(Location&{bearing?:number})|null
+  /** Settles when the safe ground is known. */
+  search?:Promise<void>
 }
 export interface Form {
   mode:JourneyMode; key:string; index:number; spot:Spot|null; time?:number; real:boolean; trips:number
@@ -414,15 +417,15 @@ export class Trip{
     const near=nearest(this.places,p)
     this.visit({name,note:near?'Nearest stop '+distance(near.metres)+' away':'',point:p,
       lines:near?.place.lines??new Map(),from:near?.place.name??''},undefined,frame)
-    void this.ground()
+    const {spot}=this.form
+    if(spot)spot.search=this.ground(spot,near?.place)
   }
   /** Look for safe ground at the chosen point before anyone starts to walk there. */
-  private async ground(){
-    const {spot}=this.form
-    if(!spot?.point)return
+  private async ground(spot:Spot,stop?:Place){
+    if(!spot.point)return
     let ground:Spot['ground']
     // Without city data the trip itself reports the problem.
-    try{ground=await landing({...spot.point},this.g)}catch{return}
+    try{ground=await landing({...spot.point},this.g,stop)}catch{return}
     if(this.form.spot!==spot)return
     spot.ground=ground
     if(ground)return
@@ -658,6 +661,15 @@ export class Trip{
       const options=now&&rideOptions({table:g.table,meters:g.meters,seat:g.seat,clock,traffic:[now.entry]},now)
       if(options)void go({...options,queue:this.onward?.queue(clock)})
       else tell('This service has ended. Choose another.')
+      return
+    }
+    const {spot}=f
+    if(mode==='walk'&&spot?.search&&spot.ground===undefined){
+      // Pressed before the ground was read. Nobody should start against a wall for being quick.
+      void spot.search.then(()=>{
+        delete spot.search
+        if(this.form.spot===spot&&spot.ground!==null)this.launch(mode)
+      })
       return
     }
     const {time}=this,point=mode==='walk'?f.spot?.ground??f.spot?.point??null:null
