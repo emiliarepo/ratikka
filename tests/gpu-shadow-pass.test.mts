@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,DataTexture,DepthTexture,DirectionalLight,FloatType,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,RedFormat,Scene} from 'three'
 import type {Node} from 'three/webgpu'
 import {positionLocal,positionWorld,texture,uv,vec3,vec4} from 'three/tsl'
-import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {bePage,createCard,GONE} from './fixtures/gpu-card.mjs'
 import {Display} from '../web/render/gpu/display.js'
 import {scenePicture} from '../web/render/gpu/passes.js'
 import {createShadows} from '../web/render/shadows.js'
@@ -180,4 +180,34 @@ test('scenePicture discards MSAA depth unless a depthTexture is requested',async
   display.render(scene,cam)
   display.setRenderTarget(null)
   assert.equal(passes.at(-1)?.depthStore,'store')
+})
+
+test('the sun map comes back in the first frame after its memory was given up, and nothing reads the old one',async()=>{
+  const card=createCard()
+  card.plug()
+  const display=new Display(card.canvas,await (await navigator.gpu.requestAdapter())?.requestDevice())
+  await display.init()
+  display.adjust(true)
+  display.setSize(320,180,false)
+  const eye=new PerspectiveCamera(50,16/9,.5,200),scene=new Scene(),sun=new DirectionalLight(0xffffff,2)
+  eye.position.set(0,5,15);eye.lookAt(0,0,0)
+  sun.position.set(5,10,5);sun.castShadow=true;sun.shadow.mapSize.set(256,256)
+  const shadows=createShadows(display,sun),house=new Mesh(new BoxGeometry(),new MeshLambertMaterial()),tram=house.clone()
+  for(const o of [house,tram])o.castShadow=o.receiveShadow=true
+  tram.position.x=2
+  shadows.moving.add(tram)
+  scene.add(sun,house,tram)
+  const frame=()=>{
+    display.beginFrame()
+    display.render(scene,eye)
+    return card.take()
+  }
+  for(let i=0;i<5;i++)frame()
+  const before=frame().length
+  display.idle!.rest()
+  shadows.release()
+  display.letGo()
+  const back=frame()
+  assert.ok(back.length>=before,'the ground and both casters are drawn again')
+  for(const notes of [back,frame(),frame()])assert.deepEqual(notes.filter(note=>note.includes(GONE)),[])
 })

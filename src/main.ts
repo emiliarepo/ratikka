@@ -189,6 +189,8 @@ export class Player{
   }):undefined
   nextMap:number
   stale:boolean
+  /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
+  resting=false
   interrupted:boolean
   declare warned?:boolean
   declare inspector?:Inspector
@@ -584,6 +586,8 @@ export class Player{
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     this.mapNote(type)
+    // Before the page, so that the map finds the room.
+    this.resting=type==='trip'&&this.stage.rest()
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -851,6 +855,8 @@ export class Player{
     if(type!=='trip'&&next==='trip')this.note('map opened')
     else if(type==='trip'&&next!=='trip')this.note('map closed',false)
   }
+  /** A phone that closes the page on the map leaves its last step in the report. */
+  mapReached(step:string){trace.extend(', '+step)}
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
     const {display,city}=this.stage,size=display.domElement
@@ -984,7 +990,7 @@ export class Player{
       }else if(this.pages.type){
         this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
-        if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
+        if(this.stale&&!this.resting){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()

@@ -48,3 +48,17 @@ test('a new trip starts with an empty card',()=>{
   idle.release()
   assert.equal(card.size,0)
 })
+
+test('after a rest behind the map, one picture brings all of it back',()=>{
+  const {card,idle,run}=setup(),street=new BoxGeometry()
+  run(1,[street])
+  idle.rest()
+  assert.equal(card.size,0)
+  assert.ok(idle.gone(street))
+  idle.step(5000)
+  idle.back(street,300)
+  assert.ok(!idle.full,'the rest need not wait for the next frame')
+  idle.step(5017)
+  idle.back(street,300)
+  assert.ok(idle.full,'and then it is a few at a time again')
+})

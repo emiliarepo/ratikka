@@ -208,6 +208,11 @@ export class Display extends WebGPURenderer {
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
+  /** Give the picture that the canvas is made from back to the graphics card. The next frame makes it anew. */
+  letGo(){
+    for(const target of (this as unknown as {_frameBufferTargets:Map<object,RenderTarget>})._frameBufferTargets.values())target.dispose()
+    this.rebind()
+  }
   /** Give a camera the clip space of this renderer before its first picture, for
    * code that reads its projection earlier. */
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
