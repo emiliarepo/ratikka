@@ -204,7 +204,26 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(after>0)after--
     else step(view)
   }
+  /** Get everything ready that stands this near to the eye, also behind it. The loading cover must be up. */
+  async function gather(metres:number,patience=4000){
+    const end=now()+patience,items:Wanted[]=[],stack:T.Object3D[]=[scene]
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    for(let o=stack.pop();o;o=stack.pop()){
+      if(!o.visible||never(o))continue
+      stack.push(...o.children)
+      if(!drawable(o)||!o.layers.test(camera.layers)||distance(o)>metres)continue
+      const key=shapeKey(o)
+      for(const m of [o.material].flat())
+        if(m.visible&&!known.get(m)?.has(key)&&!items.some(item=>item.material===m&&item.key===key))items.push(wanted(o,m,key,true))
+    }
+    const ready=items.filter(({material})=>upload(material,Infinity))
+    if(!ready.length)return
+    const order=display.ahead(scene,camera,ready.map(item=>item.o),target)
+    while(!order.done&&now()<end)await new Promise(resolve=>setTimeout(resolve,10))
+    if(order.done)for(const {material,key} of ready)add(known,material,key)
+  }
   return {
+    gather,
     /** Whether something in view is still left out. A paused game must keep drawing. */
     get busy(){return on&&(after>0||[...working,...queue].some(item=>item.seen))},
     /** Start holding once a few whole pictures have been drawn. */

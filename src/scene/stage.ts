@@ -101,6 +101,8 @@ type SceneFrame=SkyTime & {
 type StageStart=StartOptions|{mode:'menu'}
 export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
+/** What stands this near to an arriving player, in metres, is ready before the loading cover goes. */
+const AROUND=50
 const WEATHER_WIND:Record<SkyTime['weather'],number>={clear:.30,clouds:.48,overcast:.56,mist:.24,rain:.86,snow:.78}
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
 function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:number){
@@ -678,7 +680,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastShadowChanged=-1
     note('first picture')
     frame(0,{})
-    if(gameMode!=='menu')hold.begin()
+    if(gameMode!=='menu'){
+      // A computer never leaves these out.
+      if(pointer.matches)await hold.gather(AROUND)
+      hold.begin()
+    }
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
   }
