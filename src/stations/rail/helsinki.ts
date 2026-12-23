@@ -12,13 +12,13 @@ export function helsinki(root:Group,m:Batch,routes:unknown){
     [.46,350,'1','Bergbominkuja','Bergbomsgränden'],
     [-127.9,247,'17','Elielinaukio','Elielplatsen']
   ] as const){
-    const dir=track==='1'?1:-1
     for(const side of [-1,1]){
       const r=x+side*1.73
       m.axis(yard,r,3.54,row,3.46,.13,.18,iron)
       m.beam(xyz(yard,x,4.52,row),xyz(yard,r+side*.93,3.61,row),.09,.09,copper)
       for(const d of [-1,1])m.axis(yard,r+d,3.32,row,.05,.38,.06,iron)
-      if(side===dir)platformBoard(root,m,yard,r,2.88,row,track,...trackSign(routes,track))
+      // Both tracks lie east of their mast.
+      if(side===1)platformBoard(root,m,yard,r,2.88,row,track,...trackSign(routes,track))
       else platformBoard(root,m,yard,r,2.88,row,'i',exit,street)
     }
   }
