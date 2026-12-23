@@ -37,7 +37,7 @@ export function createCover(display:Display,casters:Casters,shelters:T.Object3D,
     eye.updateMatrixWorld()
     display.adopt(eye)
     map.setSize(SIZE,SIZE)
-    casters.draw(map,eye,[shelters],inside)
+    casters.draw(map,eye,[...casters.all(),shelters,...inside],inside)
     ready.value=1
   }
   /** 1 under the open sky and 0 below a roof. Places beyond the map count as open. */

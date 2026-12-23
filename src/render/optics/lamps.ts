@@ -8,7 +8,7 @@ import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
-import {underLamps,WINDOW} from '../gpu/lamplight.js'
+import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 
 export interface LightTime {
   /** How far the eye is into a station deep underground, from 0 to 1. */
@@ -21,14 +21,14 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,11,wide*9,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,11,wide*9,1,.68+cool*.16,.38+cool*.24,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,6.5,wide*5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
   house?:{userData:{shops?:readonly ShopLight[];skyline?:Float32Array}}|null
-  props?:(Visible & {userData:{lamps?:readonly Lamp[]}})|null
+  props?:(Visible & {userData:{lamps?:readonly Lamp[];shops?:readonly ShopLight[]}})|null
 }
 export interface LightCity {
   layers:{landmarks:Visible,buildings:Visible,objects:Visible}
@@ -315,6 +315,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
+    headGlare.value=shared.film.value>0?10:1
     lamps.begin(camera.position)
     last=undefined
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
@@ -325,7 +326,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     })
     if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
       const closed=closedShops(ctx.hour)
-      for(const {house} of city.active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of house?.userData.shops??[]){
+      for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
         if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w),ahead)
       }
@@ -334,16 +335,17 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
   }
-  /** With `misty` the air has its glow from mist.ts, and nothing is left to draw. */
-  function draw(ctx:LightTime,w:number,h:number,misty=false){
+  /** The air also glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
+  function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
     shared.spill.value=0
-    if(misty&&display.lamps?.lit.value)return
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,pooled(send))
+    const give=pooled(send),[,green,blue]=display.lamps?.lit.value?WARM:[1,1,1]
+    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,(x,y,z,reach,watt,r,g,b,ahead)=>
+      ahead===undefined?give(x,y,z,reach,watt,r,g*green,b*blue):give(x,y,z,reach,watt,r,g,b,ahead))
     choose()
     shared.spill.value=count?1:0
     if(!count)return
@@ -376,6 +378,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     // The street is dark without this chain.
     if(display.lamps)display.lamps.lit.value=false
     underLamps.wet.value=underLamps.snow.value=0
+    headGlare.value=1
     clearTimeout(timer)
     timer=undefined
     map.dispose()

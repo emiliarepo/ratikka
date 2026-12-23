@@ -7,6 +7,7 @@ import {localLights,type LightCity,type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {createBounce} from './bounce.js'
 import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createSpace} from './space.js'
@@ -49,10 +50,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far},cover):undefined
+  const bounce=display.api==='WebGPU'?createBounce(display,sky,city,casters,{sun,distantSun:far,distant:distance.matrix}):undefined
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far},sky.u.grains.value)
+    sun,distantSun:far},sky.u.grains.value,bounce)
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
   const settle=new Pass('Bounce, settled',steps.settle),denoise=new Pass('Shade, settled',steps.smooth),highlight=new Pass('Bright spots',steps.extract)
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
@@ -144,6 +146,11 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     try{
       const reach=distance.update(camera,quality>=2&&sky.u.film.value>0&&sky.sun.shadow.intensity>0,quality>=3?4096:2048)
       lights.light(ctx)
+      const {shadow}=sky.sun,depth=shadow.map?.depthTexture
+      const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
+      sun.value=active?depth:noSun
+      // Balanced takes the far grid only.
+      bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
       display.setRenderTarget(hdr)
       display.render(scene,camera)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0
@@ -154,9 +161,6 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.vertical.value.set(world[1],world[5],world[9])
       u.height.value=world[13]
       const sunEye=u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
-      const {shadow}=sky.sun,depth=shadow.map?.depthTexture
-      const active=display.shadowMap.enabled&&shadow.intensity>0&&depth?.compareFunction!=null
-      sun.value=active?depth:noSun
       const fade=T.MathUtils.smoothstep(-sunEye.z,.12,.58)
       u.scattering.value=active?fade*sky.u.sunBright.value*(1-sky.u.mist.value*.75)*(1+.56*sky.u.lowSun.value):0
       u.sunClip.value.multiplyMatrices(shadow.matrix,camera.matrixWorld)
@@ -175,7 +179,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
       if(u.misty.value)mist?.update(camera,ctx.night*(ctx.weather==='mist'?.0065:ctx.weather==='rain'||ctx.weather==='snow'?.0018:.001))
       measure.draw(display,range)
-      lights.draw(ctx,hdr.width,hdr.height,!!u.misty.value)
+      lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)
       own.field.draw(display,raw)
       denoise.draw(display,lighting)
@@ -201,6 +205,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     distance.dispose()
     casters.dispose()
     mist?.dispose()
+    bounce?.dispose()
     cover?.dispose()
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()

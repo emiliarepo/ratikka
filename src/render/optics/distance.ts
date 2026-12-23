@@ -6,10 +6,16 @@ import {lightMap} from '../gpu/passes.js'
 import type {Sky} from '../weather.js'
 
 const HALF=460,REACH=1500,STEP=48
-interface Tile {house?:T.Object3D|null}
+/** `ground` holds what covers each spot, `dim` to a row and `factor` to a metre. */
+interface Tile {
+  tile?:{x:number;z:number;ground:Uint8Array;dim:number;height?:number;factor:number}
+  house?:T.Object3D & {userData:{skyline?:Float32Array;walls?:Uint8Array}}|null
+}
 export interface CasterCity {
-  layers:{buildings?:T.Object3D,bridges?:T.Object3D,landmarks:{visible:boolean}|T.Object3D}
+  layers:{terrain?:T.Object3D,buildings?:T.Object3D,bridges?:T.Object3D,landmarks:{visible:boolean}|T.Object3D}
   active:ReadonlyMap<string,Tile>
+  /** Linear colours of what `ground` names. */
+  palette:readonly (readonly number[])[]
   changed?:number
 }
 
@@ -21,11 +27,12 @@ export function createCasters(display:Display,city:CasterCity|undefined){
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {
-    /** `more` also stops light, or rain. What is in `whole` does so even where it casts no shadow. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,more:readonly T.Object3D[]=[],whole:readonly T.Object3D[]=[]){
+    /** What stands in the city, for `draw`. */
+    all:()=>city?[city.layers.buildings,city.layers.bridges,city.layers.landmarks]:[],
+    /** Draws `shapes`. Those in `whole` count even if they cast no shadow. */
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole:readonly T.Object3D[]=[]){
       if(!city)return
-      const {buildings,bridges,landmarks}=city.layers
-      casters.children=[buildings,bridges,landmarks,...more,...whole].filter(o=>o instanceof T.Object3D)
+      casters.children=shapes.filter(o=>o instanceof T.Object3D)
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
       for(const room of whole)room.traverse(part=>houses.add(part))
@@ -66,7 +73,7 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     display.adopt(shadow.camera)
     shadow.updateMatrices(light)
     map.setSize(shadow.mapSize.x,shadow.mapSize.y)
-    casters.draw(map,shadow.camera)
+    casters.draw(map,shadow.camera,casters.all())
     matrix.copy(shadow.matrix)
     ready=true
   }

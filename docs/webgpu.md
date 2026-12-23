@@ -155,6 +155,8 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - It reads the image of every texture in every frame. `drawnPicture` paints during an upload only.
 - A compute shader has no filter for shadow maps. `sunAt` in `optics/mist.ts` loads four texels and weighs them.
+- A compute shader cannot read and write the same half float picture. `optics/bounce.ts` keeps its light in a buffer and copies it to the picture in a second step.
+- `toReadOnly()` changes the buffer node itself, also for the shader that writes it.
 - A shader that throws away every pixel fails with `missing fragment shader outputs`.
 - Three declares byte and short attributes as whole numbers but binds them as decimals. `Display` corrects this.
 
