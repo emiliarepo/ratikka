@@ -160,7 +160,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
   const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
   const world=positionLocal
-  addLamplight(light,world,vec3(0,1,0))
+  addLamplight(light,world,vec3(0,1,0),undefined,.45)
   const view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar()
   If(moisture.greaterThan(.15),()=>{
     const damp=rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)).toVar()

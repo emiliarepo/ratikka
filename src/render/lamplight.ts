@@ -46,11 +46,10 @@ export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.6
     const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus().toVar(),all=vec3(0).toVar()
     If(edge.greaterThan(0),()=>{
       const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
-      const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)).toVar()
-      if(soft)lamps.divAssign(max(lamps.r,lamps.g).mul(soft).add(1))
-      all.assign(lamps)
+      all.assign(pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)))
     })
     beyond.shine(at,n,length(at.xz.sub(seat)),edge.oneMinus(),more=>{all.addAssign(more)})
+    if(soft)all.divAssign(max(all.r,all.g).mul(soft).add(1))
     light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(all))
   })
 }
