@@ -1,4 +1,4 @@
-import type {CoastStation,Spot} from './coast-plan.js'
+import type {CoastStation,Shaft,Spot,Walk} from './coast-plan.js'
 import type {Finish,Pillar,Tiles} from './passages.js'
 
 // The passages follow the map lines of Leppävaarankäytävä and HSL's station map. The walls, tiles,
@@ -8,6 +8,8 @@ const underpass=['Leppävaarankäytävä','Albergapassagen'] as const
 const FLOOR=4.5,STREET=9.2
 /** The walls over stairs end inside the platform. */
 const DECK=9.1
+/** The bridge of Kehä I over the platforms. */
+const KEHA=16.35
 
 const brown='#8a6f5a',green='#37513f'
 const floor:Tiles={size:[.3,.3],joint:'#6b5a4c',rows:[brown,brown,brown,brown,brown,brown,brown,green],grain:16}
@@ -33,6 +35,24 @@ const frames=[-7255,-7283,-7311,-7338,-7385].flatMap(x=>
   [[on(north,x),on(middle,x)] as const,[on(middle,x),on(south,x)] as const])
 const hang=FLOOR+2.38
 const sello={text:'Sello',sv:'Pikaratikka 15',arrow:'up'} as const
+
+type Flat=readonly [x:number,z:number]
+/** Covered stairs and a lift from a platform to the same landing, and the walk from there back west to the bridge. */
+function gallery(lift:string,at:Flat,door:Flat,track:string,stairs:{id:string,foot:Flat,top:Flat,steps:number},walk:string,bridge:Flat):{walks:Walk[],shaft:Shaft}{
+  const l=Math.hypot(door[0]-at[0],door[1]-at[1]),u=(door[0]-at[0])/l,v=(door[1]-at[1])/l
+  // Metres out from the lift, and to the north.
+  const spot=(out:number,north:number):Spot=>[at[0]+out*u-north*v,at[1]+out*v+north*u,KEHA]
+  // The landing is as deep as people with a pram need to turn, and the stairs end at it.
+  const {foot,top}=stairs,out=(p:Flat)=>(p[0]-at[0])*u+(p[1]-at[1])*v,t=(out(foot)-3.85)/(out(foot)-out(top))
+  return {shaft:{id:lift,at,upper:KEHA,door,sameSide:true,to:['Kehä I',track]},walks:[
+    {id:stairs.id,line:[foot,[foot[0]+t*(top[0]-foot[0]),foot[1]+t*(top[1]-foot[1]),KEHA]],width:2.6,steps:stairs.steps,glass:true},
+    {id:walk,line:[spot(2.62,3.4),spot(2.62,-2.1)],width:2.5,rail:'round'},
+    {id:walk,line:[spot(3.8,-.85),[...bridge,KEHA]],width:2.4,rail:true}]}
+}
+const galleries=[
+  gallery('n6909017826',[-7126.9,-5520],[-7128.2,-5520.2],'Raide 1',{id:'w30926846',foot:[-7152.2,-5525.5],top:[-7127.9,-5522.1],steps:47},'w30926845',[-7144.5,-5521]),
+  gallery('n3820791599',[-7127.2,-5498.4],[-7129,-5498.6],'Raiteet 2–3',{id:'w30926847',foot:[-7153.7,-5504.7],top:[-7128.5,-5500.7],steps:46},'w30926848',[-7145,-5499]),
+  gallery('n3820791600',[-7127.4,-5481.5],[-7129.2,-5481.8],'Raide 4',{id:'w30926849',foot:[-7155.1,-5487.1],top:[-7129,-5483.9],steps:48},'w30926850',[-7145.6,-5482])]
 
 export const leppavaara:CoastStation={name:'Leppävaara',sv:'Alberga',
   decks:['r21301390','r21301391','w225975280'],tracks:['1','2–3','4'],ownRoofs:true,
@@ -79,29 +99,22 @@ export const leppavaara:CoastStation={name:'Leppävaara',sv:'Alberga',
     {id:'w30926835',line:[[-7233.4,-5538.5],[-7211.7,-5535.6,16.35]],width:3,steps:53,glass:true},
     {id:'w30926834',line:[[-7233.7,-5516],[-7212.4,-5513.3,16.35]],width:3,steps:53,glass:true},
     {id:'w30926833',line:[[-7234.2,-5497.2],[-7212.9,-5494.5,16.35]],width:3,steps:53,glass:true},
-    {id:'w1136170700',line:[[-7211.7,-5535.6,16.35],[-7200.8,-5533.4,16.35]],width:3},
-    {id:'w1136170699',line:[[-7212.4,-5513.3,16.35],[-7201,-5511.9,16.35]],width:3},
-    {id:'w1136170698',line:[[-7212.9,-5494.5,16.35],[-7201.7,-5493,16.35]],width:3},
-    {id:'w737871691',line:[[-7206.3,-5531.5,16.35],[-7201,-5530.8,16.35]],width:1.8},
-    {id:'w461412340',line:[[-7207,-5508.8,16.35],[-7201,-5508,16.35]],width:1.8},
-    {id:'w1545398488',line:[[-7208.3,-5490.6,16.35],[-7202,-5490,16.35]],width:1.8},
-    {id:'w30926846',line:[[-7152.2,-5525.5],[-7127.9,-5522.1,16.35]],width:2.6,steps:47,glass:true},
-    {id:'w30926847',line:[[-7153.7,-5504.7],[-7128.5,-5500.7,16.35]],width:2.6,steps:46,glass:true},
-    {id:'w30926849',line:[[-7155.1,-5487.1],[-7129,-5483.9,16.35]],width:2.6,steps:48,glass:true},
-    {id:'w30926845',line:[[-7127.9,-5521.2,16.35],[-7146,-5521,16.35]],width:2.4},
-    {id:'w30926848',line:[[-7128.7,-5499.2,16.35],[-7147,-5499,16.35]],width:2.4},
-    {id:'w30926850',line:[[-7128.6,-5482.4,16.35],[-7147,-5482,16.35]],width:2.4},
+    {id:'w1136170700',line:[[-7211.7,-5535.6,16.35],[-7202.8,-5533.8,16.35]],width:3,rail:true},
+    {id:'w1136170699',line:[[-7212.4,-5513.3,16.35],[-7203.4,-5512.2,16.35]],width:3,rail:true},
+    {id:'w1136170698',line:[[-7212.9,-5494.5,16.35],[-7204,-5493.3,16.35]],width:3,rail:true},
+    {id:'w737871691',line:[[-7206.3,-5531.5,16.35],[-7202.9,-5531.05,16.35]],width:2.6,rail:true},
+    {id:'w461412340',line:[[-7207,-5508.8,16.35],[-7203.5,-5508.35,16.35]],width:2.6,rail:true},
+    {id:'w1545398488',line:[[-7208.3,-5490.6,16.35],[-7204.1,-5490.2,16.35]],width:2.6,rail:true},
+    ...galleries.flatMap(g=>g.walks),
     // The paving stops short of these two lifts.
-    {id:'landing-1',line:[[-7128.2,-5519.8],[-7130,-5520]],width:2.4},
+    {id:'landing-1',line:[[-7128.2,-5519.8],[-7130,-5520]],width:2.4,rail:true},
     {id:'landing-4',line:[[-7346.7,-5507.7],[-7344.7,-5507.4]],width:2.7}],
   shafts:[{id:'n2348129169',at:[-7347.4,-5528.8],lower:FLOOR,door:[-7345.2,-5528.5],sameSide:true,to:['Raiteet 2–3','Leppävaarankäytävä']},
     {id:'n2348129135',at:[-7348,-5507.9],lower:FLOOR,door:[-7345.9,-5507.6],sameSide:true,to:['Raide 4','Leppävaarankäytävä']},
     {id:'n6909017830',at:[-7207.6,-5531.7],upper:16.35,door:[-7201,-5530.8],to:['Kehä I','Raide 1']},
     {id:'n3820791601',at:[-7208.3,-5509],upper:16.35,door:[-7201,-5508],to:['Kehä I','Raiteet 2–3']},
     {id:'n3820791598',at:[-7209.6,-5490.8],upper:16.35,door:[-7202,-5490],to:['Kehä I','Raide 4']},
-    {id:'n6909017826',at:[-7126.9,-5520],upper:16.35,door:[-7128.2,-5520.2],sameSide:true,to:['Kehä I','Raide 1']},
-    {id:'n3820791599',at:[-7127.2,-5498.4],upper:16.35,door:[-7129,-5498.6],sameSide:true,to:['Kehä I','Raiteet 2–3']},
-    {id:'n3820791600',at:[-7127.4,-5481.5],upper:16.35,door:[-7129.2,-5481.8],sameSide:true,to:['Kehä I','Raide 4']}],
+    ...galleries.map(g=>g.shaft)],
   roofs:[{id:'w179049897',width:7.6,from:north[0],to:north[1],glass:true},
     {id:'w179049895',width:7.8,from:middle[0],to:middle[1],glass:true},
     {id:'w179049896',width:7.6,from:south[0],to:south[1],glass:true}],
