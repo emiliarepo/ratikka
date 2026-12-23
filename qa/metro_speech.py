@@ -67,7 +67,7 @@ SETUP = """hz=>{
  ratikka.stage.display.render=()=>{}
  let now=performance.now()
  window.step=seconds=>{
-   for(let i=0;i<Math.round(seconds*hz);i++)frame(now+=1000/hz,1/hz)
+   for(let i=0;i<Math.round(seconds*hz);i++)frame(now+=1000/hz,1/hz,ratikka.input.sample(1/hz))
  }
  const tag=document.querySelector('#speech-caption')
  window.lines=[]
@@ -103,15 +103,24 @@ def exercise(browser, url, hz):
         button = page.locator(f'{root} [data-do="{action}"]').first
         button.tap() if phone else button.click()
 
-    def sign(line):
-        page.wait_for_function("name=>document.querySelector('#stop-title').textContent===name", arg=line.split(' / ')[0], timeout=4000)
+    def ride(seconds):
+        # A call has two real seconds to load, so let the page work between the steps.
+        for _ in range(seconds):
+            page.evaluate('step(1)')
+
+    def aboard(line):
+        # The train's own displays show the stop inside, so there is no sign on the screen to read.
+        assert page.evaluate("""()=>{
+          const {route,train}=ratikka.metro.journey,{fi,sv}=route.stations[train.stop??train.next]
+          return fi+' / '+sv
+        }""") == line
 
     def begin(index, mode='ride'):
         origin = index - 1 if index else 1
         select_metro(page, mode, first+origin, int(index == 0), touch=phone)
         launch_metro(page, mode, touch=phone)
         assert page.evaluate('ratikka.metro.journey.mode') == mode
-        sign(stops[origin][1])
+        aboard(stops[origin][1])
         assert tag.is_hidden()
         page.evaluate('step(1)')
 
@@ -126,8 +135,8 @@ def exercise(browser, url, hz):
         clip, line = stops[index]
         page.evaluate('step(10)')
         assert not clips and tag.is_hidden(), clips
-        page.evaluate('step(3)')
-        sign(line)
+        ride(3)
+        aboard(line)
         tag.wait_for(timeout=4000)
         assert tag.inner_text() == line
         page.wait_for_function('peak()>.01', timeout=2000)
@@ -163,7 +172,7 @@ def exercise(browser, url, hz):
     for key, value in [('calls', False), ('speech', 0), ('captions', False), ('muted', True)]:
         page.evaluate('([k,v])=>ratikka.setting(k,v)', [key, value])
         begin(1)
-        page.evaluate('step(13)')
+        ride(13)
         if key == 'captions':
             page.wait_for_function('peak()>.01', timeout=2000)
             assert clips == [control]
@@ -199,7 +208,7 @@ def exercise(browser, url, hz):
     pending = []
     page.route(lambda url: urlparse(url).path.endswith('/speech/stops/'+control), lambda route: pending.append(route))
     begin(1)
-    page.evaluate('step(13)')
+    ride(13)
     page.wait_for_timeout(100)
     assert len(pending) == 1
     home()
