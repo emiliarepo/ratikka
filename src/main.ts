@@ -1020,11 +1020,6 @@ async function boot(){
   await nextPaint()
   trace.step('cover off')
   reveal()
-  // Loading leaves as much behind as it keeps.
-  if(coarse){
-    trace.step('collecting')
-    askToCollect()
-  }
   trace.step('counting')
   player.note('menu')
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
