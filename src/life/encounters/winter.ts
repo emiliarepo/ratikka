@@ -20,6 +20,12 @@ const walls=[0,1,3].map(i=>{
 // OSM grass island 43365328, beyond Puistola's southern underpass.
 const island={x:4946.8,z:-11762.55}
 
+/** Lights without an audience of their own. */
+export const displays=[
+  {name:'tree',x:island.x,z:island.z,reach:175},
+  ...walls.map(({p},i)=>({name:'feathers-'+(i+1),x:p[0],y:p[1],z:p[2],reach:96}))
+] as const
+
 function christmasTree(part:Part){
   const trunk=part(1,({loft})=>loft(0x513a2c,[[-.25,.21,.21],[1,.17,.17],[10,.025,.025]]))
   // Each whorl reuses one tapered bough with staggered sprays on either side.
