@@ -109,11 +109,14 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,ray,
   return wet.add(env.mul(glitter).mul(grazing.mul(.33).add(.22)))
 }
 
+const dim=(ray:V3)=>mix(.35,1,smoothstep(-.29,.04,ray.y))
+/** The sky alone, for glass in a shader that must not read a picture of the street. */
+export const plainGlazing=(ray:V3)=>skyAt(tones,ray).mul(dim(ray))
 /** Street and sky in the glass of a vehicle. `ray` leaves the pane at `world`. */
 export function glazing(ray:V3,world:V3){
   const sky=skyAt(tones,ray).toVar(),face=cameraWorldMatrix.mul(vec4(normalView,0)).xyz
   const side=smoothstep(.72,.994,dot(mirrorNormal,face).abs())
   // Sample the prefiltered mip level without world-space wobble so low-res
   // planar street reflections stay steady on moving tram windows.
-  return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(mix(.35,1,smoothstep(-.29,.04,ray.y)))
+  return mix(sky,seenIn(pane,sky,world.add(ray.mul(6)),undefined,float(1.35)),side).mul(dim(ray))
 }

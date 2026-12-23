@@ -4,7 +4,7 @@ import { GLASS, LED, SALOON } from './finish.js';
 import { pantograph } from './gear.js';
 import { sm7Interior, type Window } from './interior.js';
 import { panel } from './panel.js';
-import { button, fleet, livery, logoOnGreen, logoOnWhite, pane, printSm7, sign } from './sm7-print.js';
+import { button, doorPane, fleet, livery, logoOnGreen, logoOnWhite, pane, printSm7, sign } from './sm7-print.js';
 import { black, green, grey, sm7Face, sm7Nose } from './sm7-face.js';
 import type { Car, TrainType } from './type.js';
 
@@ -95,7 +95,7 @@ export const sm7Type: TrainType = {
   bogies: { motor: [47.78], trailing: [28.96, 22.5, 3.24], shared: [] },
   gap: { half: 0.38, depth: 0.84, fold: 0.15, ink: 0x26282b },
   lintel: 0.16,
-  leaf: { ink: green, inside: 0x1f4a42, frame: 0.42, glass: 0.33 },
+  leaf: { ink: green, inside: 0x1f4a42, frame: 0.42, glass: 0.33, pane: doorPane },
   print: { button, paint: printSm7 },
   trim: {
     cushion: 0x23493f, cushionSide: 0x1b3a33, fabric: 0x2f6266, headrest: 0xc7a67c, headrestEdge: 0x24433c,

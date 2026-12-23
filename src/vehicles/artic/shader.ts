@@ -1,21 +1,26 @@
 import {DoubleSide,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
+import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
   normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+import type {Node} from 'three/webgpu'
 import {GlossMaterial,seen} from '../../render/gpu/lit.js'
-import {glazing} from '../../render/rainlight/shaders.js'
+import {glazing,plainGlazing} from '../../render/rainlight/shaders.js'
+import {PANE,saloonBehind,type Room} from '../saloon/glass.js'
 import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
-interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3}
+interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3;stable:boolean;room:Room}
+type Sum=Parameters<Parameters<typeof seen>[0]>[0]
 class TramMaterial extends GlossMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof GlossMaterial>[0]){super(shape)}
+  get room(){return this.coat.room}
 }
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
+const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
 
 // Directional sky and distant roof silhouettes when the scene has no environment map.
-const glass=(stable:boolean)=>seen(sum=>{
+const outer=(sum:Sum,stable:boolean,street=(ray:Node<'vec3'>)=>glazing(ray,positionWorld))=>{
   const facing=abs(dot(normalView,positionViewDirection)).toVar()
   const ray=normalize(cameraWorldMatrix.mul(vec4(reflect(positionViewDirection.negate(),normalView),0)).xyz).toVar()
   const {a}=diffuseColor
@@ -33,10 +38,11 @@ const glass=(stable:boolean)=>seen(sum=>{
       return
     }
     // The street beside the nearest vehicle, or the sky.
-    sum.assign(min(sum,vec3(1.1)).mul(.16).add(glazing(ray,positionWorld).mul(vec3(.78,.89,1)).mul(rim.mul(.45).add(.51))))
+    sum.assign(min(sum,vec3(1.1)).mul(.16).add(street(ray).mul(vec3(.78,.89,1)).mul(rim.mul(.45).add(.51))))
     a.assign(min(.89,rim.mul(.27).add(.65)))
   })
-})
+}
+const glass=(stable:boolean)=>seen(sum=>outer(sum,stable))
 const liveGlass=glass(false),stableGlass=glass(true)
 
 // Apply the original at its native aspect ratio, before decals receive
@@ -61,7 +67,15 @@ const saloon=seen((sum,light)=>{
   sum.addAssign(rgb.mul(vec3(.64,.62,.56)).mul(cabin.mul(one.sub(daylight))))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
-  If(surface.greaterThan(1.5),()=>{
+  If(surface.greaterThan(PANE-.5),()=>{
+    // The glass of a light model, with the saloon that would be behind it. It reflects the sky alone,
+    // as the paint is itself drawn into the pictures of the street and may not read them.
+    const room=saloonBehind(light.indirectDiffuse.div(max(rgb,vec3(.001))),vec3(.64,.62,.56).mul(one.sub(daylight))).toVar(),{a}=diffuseColor
+    a.assign(.7)
+    If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,plainGlazing))
+    sum.assign(mix(room,sum,a))
+    a.assign(1)
+  }).ElseIf(surface.greaterThan(1.5),()=>{
     const wash=cos(p.z.mul(4.1).add(p.x.mul(1.7))).mul(.5).add(.5)
     const fill=wash.mul(.12).add(smoothstep(.72,1.58,p.y).mul(.12)).add(.19)
     const grazing=one.sub(abs(dot(normalView,positionViewDirection))).toVar()
@@ -100,8 +114,8 @@ const saloon=seen((sum,light)=>{
 })
 
 /** Paint and glass of one vehicle. `stable` is the calmer glass of the X34. */
-export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean):Record<'paint'|'glass',MeshPhongMaterial|GlossMaterial>{
-  const own:Coat={daylight,atlas,mark:new Vector3(mark.r,mark.g,mark.b)}
+export function tramMaterials(atlas:Texture,mark:Color,daylight:Coat['daylight'],stable:boolean,room:Room):Record<'paint'|'glass',MeshPhongMaterial|GlossMaterial>{
+  const own:Coat={daylight,atlas,stable,room,mark:new Vector3(mark.r,mark.g,mark.b)}
   const paint=new TramMaterial(own,saloon)
   paint.side=DoubleSide
   paint.shininess=47
