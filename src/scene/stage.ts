@@ -612,11 +612,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     for(;o;o=o.parent)if(groups.includes(o))return true
     return false
   }
-  // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only ground, because
-  // the distant view stands in for it. From a tram or the street, the Metro is a part of the view like any other.
+  // Without ground, water, a bridge or rails, a tram would drive on the sea or in the air.
+  const base=(o:T.Object3D)=>within(o,city.layers.terrain,city.layers.bridges,track.railLayer,sky.water)
+  display.urgent=base
+  // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only new ground far away,
+  // while the distant view still stands in for it. From a tram or the street, the Metro is a part of the view like any other.
   let inMetro=false
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group,inMetro?metroNetwork?.root:undefined),
-    o=>!pointer.matches&&!within(o,city.layers.terrain))
+    o=>(!pointer.matches||base(o))&&!city.coveredFor(o))
   city.hold=hold
   screen.trust(hold.drawn)
   const warm=createWarmup(display,scene,()=>{
