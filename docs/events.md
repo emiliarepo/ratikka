@@ -398,7 +398,7 @@ See [Metro crowds](metro.md) for placement, sound and checks.
 
 ## Working on winter
 
-[`src/life/winter`](../src/life/winter/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, one 24 m cell per frame. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
+[`src/life/winter`](../src/life/winter/index.ts) adds the winter to the finished city, without changing compiled data. `banks.ts` lays ploughed snow beside streets and rails from the ground materials, on all loaded ground within 260 m of the eye. Each tile takes under a millisecond per frame until it is done, is one draw, and then rises from the ground in 0.8 seconds. Farther than 62 m on phones and 112 m elsewhere a simple roof shape takes over, and the near banks settle into it on the way. `roofs.ts` hangs snow over open roof edges. `puffs.ts` draws breath, sand and thrown snow in one draw call, and none when the air is clear. `plough.ts` picks the cars that are drawn as tractors.
 
 `parked.ts` holds the parked car as a small state machine. It adds one limit to the driver’s own braking and one box for street traffic to queue behind, so the traffic rules stay as they are. Every path ends with the car gone. To see it, set `player.stage.winter.summoned = true` in a winter drive.
 
