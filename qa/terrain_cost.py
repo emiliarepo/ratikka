@@ -79,7 +79,8 @@ def measure(browser, path):
         page = browser.new_page(viewport=dict(width=960, height=540))
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
+        # The game does without the operator's mark, and not every city has it.
+        page.on('response', lambda r: errors.append(r.url) if r.status >= 400 and 'vehicle-mark' not in r.url else None)
         page.add_init_script("""let seed=224
           Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
           localStorage.setItem('ratikka.v1.preferences',
