@@ -8,7 +8,7 @@ import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
-type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;season?:string;far?:readonly AtPlatform[]}
@@ -34,6 +34,7 @@ import {RegionTraffic} from '../life/traffic/flow/region.js'
 import type {Net} from '../life/traffic/flow/net.js'
 import {createVaihto} from '../life/tripla/index.js'
 import {createWaiting} from '../stations/rail/waiting.js'
+import {createTrainWheels} from '../life/walkers/train-wheels.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=lampLit()
 const stripe=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
@@ -187,6 +188,7 @@ export class Neighbours{
   walkers:ReturnType<typeof createWalkers>
   readonly vaihto:ReturnType<typeof createVaihto>
   readonly waiting:ReturnType<typeof createWaiting>
+  readonly wheels:ReturnType<typeof createTrainWheels>
   readonly life:ReturnType<typeof createLife>
   readonly wildlife:ReturnType<typeof createWildlife>
   readonly group:T.Group
@@ -220,7 +222,9 @@ export class Neighbours{
     this.traffic=traffic&&createTraffic(traffic,city.ground,routes,undefined,this.carDensity)
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
-    this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
+    const surface=(x:number,z:number,y:number)=>city.ground.surface(x,z,y)
+    this.wheels=createTrainWheels(paths,surface)
+    this.waiting=createWaiting(paths,surface,this.wheels.roomAt)
     this.life=createLife(this.glide)
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
@@ -270,7 +274,7 @@ export class Neighbours{
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
-      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,number:game.number,s,speed,doors,doorSide,flip,open,until,player:true})
       const pose=this.routes[game.key].pose(s)
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }
@@ -316,6 +320,7 @@ export class Neighbours{
       walker:game.walking?game.walker:null,people:this.people,cars:this.cars,join:this.waiting.join,far:ctx.far})
     this.waiting.update({dt:elapsed>0&&elapsed<=1?elapsed:0,clock,camera:eye,trains:corridors,
       people:this.people,share:[.45,.75,1][this.detail],far:ctx.far})
+    this.wheels.update({clock,eye:focus,trams,routes:this.routes,walking:game.mode==='walk',people:this.people})
     for(const a of extra.cars)this.cars.push({...a,d:0})
     for(const p of extra.people)this.people.push({...p,d:0})
     for(const p of this.guests)this.people.push({...p,d:0})
