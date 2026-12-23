@@ -471,12 +471,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   const streetCars=mobileBoot||!settings.quality?1:cityCars
+  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars,metroTracks)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers,streetCars)
+    return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined
