@@ -41,6 +41,10 @@ def kit(page, url, query=''):
     page.goto(f'{url}/kit{query}')
 
 
+# A drawn picture is painted for its upload and empty at any other time, see src/render/drawn.ts.
+# In a page `const picture=PICTURE` gives a function that reads the image of a texture as an upload does.
+PICTURE = "await import('/render/drawn.js').then(({paintOnlyFor:read})=>read?.(map=>map.image)??(map=>map.image))"
+
 # `graphicsBytes` then holds every buffer and texture, from the moment the page asks for it until it is destroyed.
 COUNT_BYTES = """()=>{
   const held=new Map(),log={peak:0,total:0,kinds:{},made:0,lost:''}

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 from qa.browser import OUT, ROOT, asked, sync_playwright
-from qa.graphics import COUNT_BYTES, install
+from qa.graphics import COUNT_BYTES, PICTURE, install
 from qa.regional_selector import pinned_city
 from qa.trip import choose, go
 
@@ -68,15 +68,17 @@ COLD = """(()=>{
       return old.call(this,s,out&&end>0?text.slice(0,end)+out+'+='+n+';'+text.slice(end):text)}}
 })()"""
 
-LAYERS = """()=>{
+LAYERS = """async ()=>{
+  const picture=PICTURE
   const {scene,city,display}=ratikka.stage,seen=new Set(),rows={},images=new Map()
   const add=(k,kind,b,n)=>{if(!b||seen.has(b))return;seen.add(b);(rows[k]??={mesh:0,texture:0})[kind]+=n}
   const walk=(o,k)=>{
     const g=o.geometry
     if(g)for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])if(a){
       const x=a.isInterleavedBufferAttribute?a.data.array:a.array;add(k,'mesh',x?.buffer,x?.buffer.byteLength??0)}
-    for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture&&v.image?.width)
-      add(k,'texture',v.image,v.image.width*v.image.height*(v.image.depth??1)*4)
+    for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture){
+      const image=picture(v)
+      if(image?.width)add(k,'texture',image,image.width*image.height*(image.depth??1)*4)}
     for(const c of o.children)walk(c,k)
   }
   scene.children.forEach((c,i)=>{
@@ -86,14 +88,16 @@ LAYERS = """()=>{
   })
   const live=[],known=new Set(),path=o=>{const p=[];for(;o&&o!==scene;o=o.parent)if(o.name)p.unshift(o.name.slice(0,34));return p.join(' / ')}
   scene.traverse(o=>{for(const m of [o.material].flat())if(m)for(const v of Object.values(m))
-    if(v?.isTexture&&!known.has(v.source)&&v.image?.width&&display.holds(v)){
-      known.add(v.source);live.push([Math.round(v.image.width*v.image.height*(v.image.depth??1)*4/1e5)/10,v.image.width,v.image.height,path(o)])}})
+    if(v?.isTexture&&!known.has(v.source)&&display.holds(v)){
+      const image=picture(v)
+      if(!image?.width)continue
+      known.add(v.source);live.push([Math.round(image.width*image.height*(image.depth??1)*4/1e5)/10,image.width,image.height,path(o)])}})
   const mb=n=>Math.round(n/1e5)/10
   return {rows:Object.entries(rows).map(([k,v])=>[k,mb(v.mesh),mb(v.texture)]).filter(r=>r[1]+r[2]>1.5).sort((a,b)=>b[1]+b[2]-a[1]-a[2]),
     mesh:mb(Object.values(rows).reduce((n,r)=>n+r.mesh,0)),texture:mb(Object.values(rows).reduce((n,r)=>n+r.texture,0)),
     uploaded:live.sort((a,b)=>b[0]-a[0]).slice(0,40),tiles:city.active.size,geometries:display.info.memory.geometries,textures:display.info.memory.textures,
     pixels:[display.domElement.width,display.domElement.height],shaders:display.info.memory.programs,gl:ratikka.stage.gl.getError()}
-}"""
+}""".replace('PICTURE', PICTURE)
 
 
 def footprint(pid):

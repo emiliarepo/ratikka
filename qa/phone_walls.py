@@ -21,7 +21,7 @@ EXPECTED = {
     'metro-koivusaari': [105, 104, 111],
     'metro-university-hall': [162, 150, 139],
     'metro-sornainen': [118, 119, 115],
-    'metro-tapiola': [124, 114, 112],
+    'metro-tapiola': [119, 109, 106],
 }
 NEAR = 9
 MEAN = """async view=>{

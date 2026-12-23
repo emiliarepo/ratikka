@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from browser import asked, ROOT, OUT, serve, sync_playwright
-from graphics import COUNT_BYTES
+from graphics import COUNT_BYTES, PICTURE
 from memory import COLLECT
 from stage import station
 
@@ -11,7 +11,8 @@ METER = '()=>{window.documentKey=Math.random()}'
 
 # Only observe resources privately owned by these models. The seven Sm5s
 # share geometry, and some material maps have many users.
-INSPECT = """({watch,weak})=>{
+INSPECT = """async ({watch,weak})=>{
+  const picture=PICTURE
   const {stage:s,game:g}=ratikka,t=s.city.terminus
   const groups=t.group.children.filter(o=>['Elielinaukio · bussiterminaali','Päärautatieaseman laiturikatos',
     'Helsinki Central • Raiteet 1–19','Matkustajat'].includes(o.name))
@@ -22,7 +23,8 @@ INSPECT = """({watch,weak})=>{
     seen.add(o)
     pending[key]++
     if(watch)o.addEventListener('dispose',()=>pending[key]--)
-    if(key==='texture'&&o.image instanceof HTMLCanvasElement)maps.push([o.image.width,o.image.height])
+    const image=key==='texture'&&picture(o)
+    if(image instanceof HTMLCanvasElement)maps.push([image.width,image.height])
   }
   for(const root of [...groups,s.city.university.group])root.traverse(o=>{
     if(o.isInstancedMesh)track(o,'instance')
@@ -36,7 +38,7 @@ INSPECT = """({watch,weak})=>{
       if(!m)continue
       track(m,'material')
       track(m.map,'texture')
-      if(m.map?.image?.height===1262)faces.push(o.rotation.y)
+      if(m.map&&picture(m.map)?.height===1262)faces.push(o.rotation.y)
     }
   })
   if(watch)window.pendingDisposal=pending
@@ -52,7 +54,7 @@ INSPECT = """({watch,weak})=>{
     stock:s.fleet.player.stock,number:s.fleet.player.fleetNumber,
     fleet:s.fleet.group.children.length,pooled:[...s.fleet.pool.values()].flat().length,
     controlled:g.controlled,documentKey}
-}"""
+}""".replace('PICTURE', PICTURE)
 
 
 def exercise(page,url,out,baseline,engine):
