@@ -28,24 +28,24 @@ The map decides who owns a point of the ground, and the owner decides its height
 | 5 | Street, then path, then stair | The street solver | The way |
 | 6 | Soil | Survey, banked to its neighbours | Everything else |
 
-Water keeps its surveyed level. At a level crossing the track wins, and its height is fixed for the street. Walls own nothing. They may move soil close to the wall. House feet change the house and leave the ground alone.
+Water keeps its surveyed level. At a level crossing the track wins, and its height is fixed for the street. Walls own nothing. They may move points sideways onto the wall line, by up to 1 m, also on a way, because that changes no height. They change heights of soil only, close to the wall. House feet change the house and leave the ground alone.
 
 ## The order
 
 1. Read the survey and the water.
 2. Decide, without writing: which tracks are on the ground, where bridges and openings are, and how high each deck must be to clear what is below it.
 3. Lay the track beds and platforms.
-4. Solve streets, paths and stairs together. Tracks, decks and doors are fixed heights. The steepest allowed ramp is a limit in the solver.
+4. Solve streets, paths and stairs together. Tracks, decks and doors are fixed heights. A mapped wall is a break, and each side is solved on its own. The steepest allowed ramp is a limit in the solver.
 5. Cut the openings and lay the decks.
 6. Bank the soil between them.
-7. Set walls, then house feet.
+7. Set walls, then house feet. A wall reads the owner and level on both sides of a step, and decks count as ground there, so no parapet crosses a road that runs on over a bridge.
 
 Three passes work against this today. Tram beds are laid before the streets and again after them. `train_room.py` lifts a deck when its streets can no longer follow. `retaining_walls.py` and `ramp_ground.py` reshape streets that are finished. `train_room.py` and `ramp_ground.py` arrive with the next map.
 
 ## How a pass is stopped
 
 - All writes go through one function, `land.put(points, heights, owner, pass)`. It leaves points of a higher rank alone and counts them.
-- The bake saves the owner and the last writer of each point beside the city, with the hash of the tile. The stage reads them, and they never go into a release. Points on a tile edge have the same owner in both tiles. A tile taken from a published city counts as authored.
+- The bake saves the owner and the last writer of each point beside the city, with the hash of the tile. The stage reads them, and they never go into a release. Each opening is saved too: its mouth line and direction, floor, headroom, the ground above and its owner, the side lines of the cut, the ways that go in and whether a station draws the portal. Points on a tile edge have the same owner in both tiles. A tile taken from a published city counts as authored.
 - After each pass a check lists the points it was refused, and the steps over 1 m that are new on a way. It measures the ground as drawn, with the sideways moves along walls. A fault then names its pass.
 
 ## Steps
@@ -59,7 +59,7 @@ Each step is one pull request. The city can be built after each of them.
 | 2 | The solver reads the untouched survey, with the rail as a fixed height | The first tram bed | Leppävaara (-7340, -5573) |
 | 3 | The railway steps of the stage respect the saved owners | `lower_tracks`, `keep_cover` and other lists of exceptions | Ilmala, Huopalahti, Kivistö |
 | 4 | Ramps become a limit in the solver, 15% on streets and 35% on paths. Decks are lifted before it runs | `ramp_ground.py`, the late lift in `train_room.py` | Linnanrakentajantie |
-| 5 | Walls stop at a way | The part of `retaining_walls.py` that reshapes ways | The 37 ways that a wall closes |
+| 5 | Mapped walls become breaks in the solver, and the wall step stops at a way | The parts of `retaining_walls.py` that reshape ways, level paving beside a wall and guess which side is up | The 37 ways that a wall closes |
 | 6 | Authored places write through `land.put`. Drop each one that the general rules match within 0.2 m | Some of the hand-made patches | One place at a time |
 | 7 | A refused write stops the build | The repairs that then find nothing to do | Whole city |
 
@@ -67,6 +67,8 @@ A step is done when its tiles have no new step over 1 m on a way, ordinary stree
 
 ## Open questions
 
+- The wall step levels points within about 2.2 m of a wall, and often on pavements. Nobody has counted how many. Step 1 will.
+- Nobody has checked yet whether the shore steps write on ways.
 - Railway heights are final only in the stage, after the bake. Step 3 works around that. Moving the railway into the bake would be cleaner, but it is a larger change and can wait.
 - One byte for each point is 0.7 GB for 19,262 tiles before packing. Nobody has measured it packed.
 - Tunnels longer than 60 m open for 18 m only. A drive through them needs a floor under the city and is not part of this plan.
