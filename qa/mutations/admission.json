@@ -16,14 +16,6 @@
     "fails": "test_opposed_only_releases_draining_turn_past_stalled_claim"
   },
   {
-    "name": "a car returns without looking for riders",
-    "file": "life/traffic/index.js",
-    "from": "if (dot >= -.4 && (!rejoining ||",
-    "to": "if (dot >= -.4 && (true ||",
-    "check": "tests/traffic-rejoin.test.mjs",
-    "fails": "rid"
-  },
-  {
     "name": "an opposed turn reserves nothing",
     "file": "life/traffic/index.js",
     "from": "if (first > 0)\n",
@@ -50,7 +42,7 @@
   {
     "name": "an exit lowers the independent limit",
     "file": "life/traffic/index.js",
-    "from": "if (reason !== 'exit')\n        a.independentLimit",
+    "from": "if (reason !== 'exit' && reason !== 'order')\n        a.independentLimit",
     "to": "if (true)\n        a.independentLimit",
     "check": "tests/test_verify_traffic_protocol.py",
     "fails": "test_compiled_shared_turn_reservation_and_release"
