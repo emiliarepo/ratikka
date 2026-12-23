@@ -14,6 +14,7 @@ import pickle
 import random
 import sqlite3
 import sys
+import time
 
 import numpy as np
 import shapely as sh
@@ -213,15 +214,15 @@ class Memory:
                 row = db.execute('select value from result where key=?', (key,)).fetchone()
                 if row:
                     found[key] = pickle.loads(row[0])
-            db.executemany("update result set used=julianday('now') where key=?", [(k,) for k in found])
+            db.executemany('update result set used=? where key=?', [(time.time(), k) for k in found])
         db.close()
         return found
 
     def put(self, rows):
         db = self.open()
         with db:
-            db.executemany("insert or replace into result values(?,julianday('now'),?)",
-                           ((key, pickle.dumps(value, 5)) for key, value in rows.items()))
+            db.executemany('insert or replace into result values(?,?,?)',
+                           ((key, time.time(), pickle.dumps(value, 5)) for key, value in rows.items()))
             total = 0
             old = []
             for key, size in db.execute('select key, length(value) from result order by used desc'):
