@@ -1,0 +1,34 @@
+[
+  {
+    "name": "the street keeps all its roads",
+    "file": "life/traffic/flow/region.js",
+    "from": "streets.cede?.((...at) => flow.drives(...at));",
+    "to": ";",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "one layer drives"
+  },
+  {
+    "name": "roads are only looked up in one cell",
+    "file": "life/traffic/flow/index.js",
+    "from": "new Set([this.cell(x - 9, z - 9), this.cell(x + 9, z - 9), this.cell(x - 9, z + 9), this.cell(x + 9, z + 9)])",
+    "to": "new Set([this.cell(x, z)])",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "one layer drives"
+  },
+  {
+    "name": "the street gives up every road",
+    "file": "life/traffic/index.js",
+    "from": "whole.ceded ??= ",
+    "to": "whole.ceded ??= true || ",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "one layer drives"
+  },
+  {
+    "name": "drivers wake on roads of the other layer",
+    "file": "life/traffic/index.js",
+    "from": "const away = (a) => !!drives &&",
+    "to": "const away = (a) => false &&",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "one layer drives"
+  }
+]

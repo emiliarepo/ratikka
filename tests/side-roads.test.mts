@@ -98,7 +98,7 @@ test('a car that arrives fast at an empty tram street can turn in',()=>{
   assert.ok(traffic.enter(2,{key:2,id:3,type:'car',half:2.25,s:40,v:17}))
 })
 test('only one layer drives a road that both know',()=>{
-  const {entered,left}=run(15,120,town(),known,a=>assert.ok(a.z<45,'two layers on the side road at '+a.z))
+  const {entered,left}=run(15,180,town(),known,a=>assert.ok(a.z<45,'two layers on the side road at '+a.z))
   assert.ok(entered>4,entered+' cars drove out')
   assert.ok(left>1,left+' cars turned in')
 })
