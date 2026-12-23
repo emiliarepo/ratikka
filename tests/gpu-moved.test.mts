@@ -124,6 +124,8 @@ async function world(short:boolean,record:boolean){
   scene.add(...kinds,cut)
   striped.position.set(0,5,0)
   for(let i=0;i<5;i++)crowd.setMatrixAt(i,new T.Matrix4().setPosition(i*2,8,0))
+  // Its shut doors join the body after a second, as parts that have not been drawn before.
+  for(let i=0;i<60;i++)tram.update()
   scene.add(...shapes,striped,crowd,tram.group)
   const inner=new T.RenderTarget(64,64)
   return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
