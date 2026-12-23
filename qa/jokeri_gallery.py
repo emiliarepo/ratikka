@@ -8,6 +8,7 @@ import subprocess
 import numpy as np
 
 from PIL import Image, ImageDraw
+from compiler.platform_ground import heights
 from browser import ROOT, OUT, chromium, serve
 from graphics import install
 
@@ -114,18 +115,17 @@ def audit():
         assert [k for k, rows in skyline.items() for row in rows if row[4] == site['id']] == [cell], name
 
     def grid(i, j):
-        data = load(f'tiles/{i}_{j}')
-        return np.frombuffer(base64.b64decode(data['h']), '<i2').reshape(193, 193)
+        return heights(load(f'tiles/{i}_{j}'))
 
     cells = [tuple(map(int, cell.split('_'))) for cell, _, _ in SITES.values()]
     cells.extend([(-42, -28), (-4, -39), (38, -22)])
     for i, j in cells:
-        heights = grid(i, j)
+        ground = grid(i, j)
         for dx, dz in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
             if not (root/f'tiles/{i+dx}_{j+dz}.rc').exists():
                 continue
             other = grid(i+dx, j+dz)
-            a, b = (heights.T, other.T) if dx else (heights, other)
+            a, b = (ground.T, other.T) if dx else (ground, other)
             if dx+dz < 0:
                 a, b = b, a
             assert np.array_equal(a[-1], b[0]), (i, j, dx, dz)
