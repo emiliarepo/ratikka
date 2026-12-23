@@ -67,7 +67,7 @@ def check(browser, url):
     key('m')
     page.wait_for_function("ratikka.pages.type==='trip'")
     assert js("""return g.paused&&!s.lens.bird&&g.train===car&&JSON.stringify(g.save())===startSave&&
-      JSON.stringify(JSON.parse(localStorage['ratikka.v1.session-east-both']))===startSave&&
+      JSON.stringify(JSON.parse(localStorage['ratikka.v1.session-'+(a.metroFailed?'rail-unavailable-tram':'east-both')]))===startSave&&
       !s.city.ground.surface(g.pose.x,g.pose.z).missing""")
     key('Escape')
     assert js('return !g.paused&&g.train===car&&g.train.speed>0')
