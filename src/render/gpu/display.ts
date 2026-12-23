@@ -133,6 +133,8 @@ export class Display extends WebGPURenderer {
     return {getError:()=>faults.length||(gl?.getError()??0),isContextLost:()=>this.gone,
       get drawingBufferWidth(){return domElement.width},get drawingBufferHeight(){return domElement.height}}
   }
+  /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
+  async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){
