@@ -1,21 +1,22 @@
+.map-controls:not(.located) button:last-child{display:none!important}
+.route-disc{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 var(--space-3);border-radius:var(--round-2);font:var(--heavy) var(--text-4) var(--title);color:var(--ivory);flex:none}
+.line-beta{display:inline-block;vertical-align:.12em;font:var(--heavy) var(--text-1)/1.35 var(--title);letter-spacing:0;background:var(--note);color:var(--note-ink);border:1px solid var(--note);padding:0 var(--space-3);border-radius:var(--round-1);white-space:nowrap}
 /* The trip page: one panel over the whole map, a sheet on a phone held upright. */
 #screen.trip{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;--pad:24px}
 .trip #atlas{position:absolute;inset:0}
 .trip #page{position:absolute;left:max(20px,env(safe-area-inset-left));top:20px;bottom:20px;width:430px;height:auto;padding:0;border-radius:var(--round-3);box-shadow:var(--float);--pad-l:var(--pad)}
-.trip-head{display:flex;flex-wrap:wrap;align-items:center;padding:var(--space-5) var(--space-5) var(--space-4);gap:0 var(--space-2);flex:none}
-.trip-head>div{flex:1;min-width:0}
-#page .trip-head h2{font-size:var(--text-6);line-height:1.12;letter-spacing:-.04em;overflow-wrap:anywhere}
-.trip-head .over{margin:0;font-size:var(--text-2);letter-spacing:0;text-transform:none;padding:0}
-.trip-head .tool{width:var(--tap);height:var(--tap);color:var(--ink);flex:none}
-.trip-head [data-do=close]{background:var(--raised)}
-#page .tool[data-do=back]:hover{background:var(--hover)}
-.trip-search{order:3;flex:1 0 calc(100% - 20px);margin:var(--space-4) var(--space-4) 0;position:relative;display:flex;align-items:center}
+/* A place or a tram needs less room than the whole choice, so more of the map shows. */
+.trip #page.spot{bottom:auto;max-height:calc(100% - 40px)}
+.trip #page header{flex-wrap:wrap;gap:0 var(--space-2);padding:var(--space-5) var(--space-5) var(--space-4)}
+.trip #page header:not(:has([data-do=back])){padding-left:var(--pad)}
+.trip #page header [data-do=back]{margin-left:0}
+.trip #page h2{font-size:var(--text-6)}
+.trip-search{order:3;flex:1 0 100%;margin-top:var(--space-4);position:relative;display:flex;align-items:center}
 .trip-search .icon{position:absolute;left:14px;color:var(--jade);pointer-events:none}
 .trip-search input{width:100%;min-width:0;height:var(--tap);padding:0 var(--space-5) 0 44px;border:1px solid var(--border);border-radius:var(--round-2);background:var(--surface);font:var(--regular) var(--text-4) var(--title);user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}
 .trip-search input::placeholder{color:var(--grey);opacity:1}
 .trip #page .scroll{padding:var(--space-1) var(--pad) var(--space-5);border:0}
-.trip #page .over{display:block}
-#page.deep .trip-head{border-bottom:1px solid var(--faint)}
+#page.deep header{border-bottom:1px solid var(--faint)}
 .trip #page h3{margin:var(--space-5) 0 var(--space-4);font:var(--strong) var(--text-3)/1.2 var(--title);letter-spacing:0;color:var(--jade)}
 .line-groups{display:flex;flex-wrap:wrap;gap:0 var(--space-7)}
 .line-group:first-child,.line-groups>:is(h3,.line-tiles){flex:1 0 100%}
@@ -32,6 +33,7 @@
 .trip-way .line-beta{position:absolute;top:-10px;right:-12px;font-size:var(--text-1);padding:0 var(--space-2)}
 .trip-way .segment{flex:1}
 .trip-way strong{font:var(--strong) var(--text-4)/1.2 var(--title)}
+.segment i{font-style:normal}
 .segment{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:var(--space-1);padding:var(--space-1);border-radius:var(--round-2);background:var(--raised);min-width:0}
 .segment.three{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
 .segment button{min-height:var(--tap);padding:var(--space-1) var(--space-3);border-radius:var(--round-2);font:var(--strong) var(--text-3)/1.15 var(--title);text-align:center}
@@ -54,6 +56,9 @@
 .trip-row .route-disc{min-width:27px;height:27px;padding:0 var(--space-2);border-radius:var(--round-2);font-size:var(--text-3);font-style:normal}
 .stop-dot{width:9px;height:9px;margin:0 .35em;border:2px solid var(--jade);border-radius:50%;flex:none}
 #trip-next{margin:var(--space-4) 0 0;font-variant-numeric:tabular-nums}
+#page .trip-stops{list-style:none;margin:0;padding:0;font:var(--strong) var(--text-4)/1.2 var(--title)}
+.trip-stops li{display:flex;justify-content:space-between;gap:var(--space-5);padding:var(--space-3) 0;border-bottom:1px solid var(--faint)}
+.trip-stops time{font-weight:var(--regular);font-variant-numeric:tabular-nums;color:var(--grey)}
 #trip-next b{font-weight:var(--strong);color:var(--ink)}
 .trip #page .hint{color:var(--grey);margin:var(--space-4) 0}
 .trip-go{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--space-4);padding:var(--space-4) var(--space-6) var(--space-6);border-top:1px solid var(--faint);flex:none}
@@ -73,31 +78,34 @@
  .trip #page{position:relative;inset:auto;width:100%;height:71%;flex:none;border-radius:var(--round-3) var(--round-3) 0 0;padding-bottom:max(10px,env(safe-area-inset-bottom))}
  .trip #page.deep{height:80%}
  .trip #page.spot{height:auto;max-height:71%}
- .trip-search{order:0;flex:1 1 0;margin:0 var(--space-1)}
- .trip-head [data-do=close]{order:1}
- .trip-head{flex-wrap:nowrap;padding:var(--space-4) var(--space-5) var(--space-2) var(--space-4)}
- .trip-head:has(.trip-search)>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .trip-search{order:0;flex:1 1 0;margin:0 var(--space-3) 0 0}
+ .trip #page header [data-do=close]{order:1}
+ .trip #page header{flex-wrap:nowrap;padding:var(--space-4) var(--space-5) var(--space-2) var(--space-4)}
+ .trip #page header:has(.trip-search)>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .line-tiles{gap:var(--space-3)}
  .line-tile{height:var(--tap);min-width:0;font-size:var(--text-4)}
- .line-group:first-child .line-tiles{margin-inline:-4px}
+ /* The gap before a tile belongs to it, so a narrow tile is still easy to hit. */
+ .line-tile{position:relative}
+ .line-tile::after{content:"";position:absolute;inset:0 0 0 calc(-1*var(--space-3))}
  .line-group:not(:first-child) .line-tile,.line-groups>.line-tiles .line-tile,.trip-found .line-tile{min-width:var(--tap)}
  .trip #page h3{margin:var(--space-4) 0 var(--space-4)}
  .trip-row{min-height:var(--tap)}
  .trip-rows{margin-top:var(--space-1)}
  .trip-go{padding:var(--space-4) var(--space-5) var(--space-2)}
- .trip .map-controls button:not(:last-child){display:none!important}
+ .trip .map-controls button:not(:nth-child(n+3)){display:none!important}
 }
 @media(max-height:530px) and (orientation:landscape){
  #screen.trip{--pad:14px}
- .trip #page{left:max(10px,env(safe-area-inset-left));top:10px;bottom:10px;width:386px;max-width:52vw;border-radius:var(--round-3)}
- .trip-search{order:0;flex:1 1 0;margin:0 var(--space-1)}
- .trip-head [data-do=close]{order:1}
- .trip-head{flex-wrap:nowrap;padding:var(--space-3) var(--space-4) var(--space-1) var(--space-3)}
- #page .trip-head h2{font-size:var(--text-5)}
- .trip-head:has(.trip-search)>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .trip #page{left:max(10px,env(safe-area-inset-left));top:10px;bottom:10px;width:452px;max-width:54vw;border-radius:var(--round-3)}
+ .trip #page.spot{max-height:calc(100% - 20px)}
+ .trip-search{order:0;flex:1 1 0;margin:0 var(--space-3) 0 0}
+ .trip #page header [data-do=close]{order:1}
+ .trip #page header{flex-wrap:nowrap;padding:var(--space-3) var(--space-4) var(--space-1) var(--space-3)}
+ .trip #page h2{font-size:var(--text-5)}
+ .trip #page header:has(.trip-search)>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .trip #page h3{margin:var(--space-2) 0 var(--space-1);font-size:var(--text-2)}
  .line-tiles{gap:var(--space-3)}
- .line-tile{height:40px;min-width:0;font-size:var(--text-4)}
+ .line-tile{height:var(--tap);min-width:0;font-size:var(--text-4)}
  .line-group:first-child h3{position:absolute;clip-path:inset(50%)}
  .line-group:not(:first-child){display:flex;align-items:center;gap:var(--space-4);margin-top:var(--space-3)}
  .line-group:not(:first-child) .line-tile,.line-groups>.line-tiles .line-tile,.trip-found .line-tile{min-width:var(--tap)}
@@ -105,7 +113,6 @@
  .trip-way{margin-top:var(--space-3);padding-top:var(--space-3)}
  .trip-way .route-disc{min-width:var(--tap);height:var(--tap)}
  .trip-way .segment{padding:var(--space-1)}
- .trip-way .segment button{min-height:40px}
  .trip #page .scroll{padding-block:var(--space-2) var(--space-2)}
  .trip-row{min-height:var(--tap)}
  .trip-rows{display:grid;grid-template-columns:1fr 1fr;margin:var(--space-1) -8px 0}
@@ -120,4 +127,5 @@
  .trip-go button{min-height:var(--tap);font-size:var(--text-3)}
 }
 @media(max-width:695px) and (orientation:portrait) and (max-height:640px){.trip #page,.trip #page.spot{height:80%;max-height:none}}
-@media(max-width:350px){.trip-search input{padding:0 var(--space-2) 0 38px;font-size:var(--text-3)}.trip-search .icon{left:11px}.line-group:first-child .line-tiles{grid-template-columns:repeat(6,1fr)}.trip-go button{font-size:var(--text-3);gap:.35em}}
+@media(max-width:374px) and (orientation:portrait){.line-group:first-child .line-tiles{grid-template-columns:repeat(7,1fr)}}
+@media(max-width:350px){#page h2{font-size:var(--text-6)}.trip-way{gap:var(--space-4)}.trip-way .segment button{padding-inline:0;font-size:var(--text-2)}.segment[aria-label=Day] i{display:none}.trip-search input{padding:0 var(--space-2) 0 38px;font-size:var(--text-3)}.trip-search .icon{left:11px}.line-group:first-child .line-tiles{grid-template-columns:repeat(6,1fr);gap:var(--space-2);margin-inline:-6px}.trip-go button{font-size:var(--text-3);gap:.35em}}

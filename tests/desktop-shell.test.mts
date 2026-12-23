@@ -7,14 +7,14 @@ import {runInNewContext} from 'node:vm'
 const cjs=(name:string)=>readFileSync(new URL('../desktop/'+name+'.cjs',import.meta.url),'utf8')
 
 test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS',async()=>{
-  let sandbox=false,schemes:unknown,requestHandler:unknown,permission:unknown
+  let sandbox=false,schemes:unknown,requestHandler:unknown,permission:unknown,network:unknown
   let creditsRequested=false,frameHandler:unknown,openHandler:unknown
   let options:unknown,load=''
   const policy="default-src 'none'; script-src 'self'"
   const root='ratikka://app/'
   const ses={
     protocol:{handle:(scheme:string,handle:unknown)=>{assert.equal(scheme,'ratikka');requestHandler=handle}},
-    webRequest:{onBeforeRequest:(handle:unknown)=>{assert.equal(typeof handle,'function')}},
+    webRequest:{onBeforeRequest:(handle:unknown)=>{network=handle}},
     setPermissionCheckHandler:(fn:unknown)=>{permission=fn},
     setPermissionRequestHandler:(fn:unknown)=>{assert.equal(typeof fn,'function')}
   }
@@ -92,6 +92,20 @@ test('desktop shell keeps its offline protocol and sandbox with emitted CommonJS
   assert.equal(JSON.stringify(openHandler({url:root+'data.html'})),JSON.stringify({action:'deny'}))
   assert.equal(creditsRequested,true)
   assert.ok(typeof frameHandler==='function')
+
+  // The game itself may only ask for today's weather and the real trains, whether it reads or posts a question.
+  const stopped=(url:string,method:string)=>{
+    let cancel:boolean|undefined
+    assert.ok(typeof network==='function')
+    network({url,method},(answer:{cancel:boolean})=>{cancel=answer.cancel})
+    return cancel
+  }
+  const trains='https://rata.digitraffic.fi/api/'
+  assert.equal(stopped(trains+'v2/graphql/graphql','POST'),true)
+  await start(false)
+  for(const method of ['OPTIONS','POST'])assert.equal(stopped(trains+'v2/graphql/graphql',method),false)
+  assert.equal(stopped(trains+'v1/live-trains/station/PSL?version=0','GET'),false)
+  for(const url of [trains+'v1/trains/latest','https://rata.digitraffic.fi.example/api/v2/graphql/graphql'])assert.equal(stopped(url,'POST'),true)
 })
 
 test('CommonJS launcher wires close before starting the shell',()=>{

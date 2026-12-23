@@ -54,6 +54,8 @@ export const soaked=({rain,snow}:Pick<SkyUniforms,'rain'|'snow'>,reach:F)=>
 /** What the wet film needs to know of the paving below. */
 export interface Wet {
   p:V2;world:V3
+  /** How much of `p` one pixel covers. Take it before any branch. */
+  metre:V2
   /** Mirrored ray from the eye. */
   ray:V3
   moisture:F;patina:F;speck:F;scatter:F
@@ -61,9 +63,9 @@ export interface Wet {
   grain:F;tone:F;recess:F;near:F
 }
 /** Water on paving, for the light that already left it. */
-export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
+export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
-  const {high,night}=u,{live}=street,footprint=max(fwidth(p.x),fwidth(p.y)).toVar()
+  const {high,night}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near)
   // Flood shallow depressions first. Anisotropic breakup at the lip
   // gives long pools smaller islands of exposed aggregate.

@@ -19,14 +19,18 @@ export function neighbour(from:Box,boxes:readonly Box[],way:Way){
   return best
 }
 
-const controls='button:not(:disabled),input:not(:disabled),select:not(:disabled)'
+const controls='button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]:not(canvas)'
 
 /** Move the focus inside a page of head, scrolling middle and footer. Hidden rows of the middle come before the footer. */
 export function step(page:HTMLElement,way:Way){
   const nodes=Array.from(page.querySelectorAll<HTMLElement>(controls)).filter(n=>n.getClientRects().length)
   const active=document.activeElement
   const current=active instanceof HTMLElement&&nodes.includes(active)?active:null
-  if(!current)return false
+  if(!current){
+    // A page opens on its title. The first press reaches its first control, not Back or Close.
+    (nodes.find(n=>!n.closest('header'))??nodes[0])?.focus()
+    return nodes.length>0
+  }
   const middle=page.querySelector('.scroll')
   const region=(n:Element)=>middle?.contains(n)?1:middle&&middle.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_PRECEDING?0:2
   const own=region(current),delta=way==='down'?1:-1

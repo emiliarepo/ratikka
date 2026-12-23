@@ -34,10 +34,11 @@ function setup(){
     }
     return record
   }}
-  const books={_objects:objects,_bindings:{get:bindings.get,getForRender:(_:object):object[]=>[shared]},_pipelines:{get:pipelines.get,getForRender:(_:object):object|undefined=>shader,delete:release},
+  const held=new Map<object,{onDispose():void}>()
+  const books={_geometries:{has:(of:object)=>held.has(of),get:(of:object)=>held.get(of)},_objects:objects,_bindings:{get:bindings.get,getForRender:(_:object):object[]=>[shared]},_pipelines:{get:pipelines.get,getForRender:(_:object):object|undefined=>shader,delete:release},
     _nodes:{get:nodes.get,delete(of:object){if(nodes.get(of).nodeBuilderState)state.usedTimes--;nodes.delete(of)}}}
-  forgetWithShape(books as unknown as Records,record=>gone.push(record))
-  return {books,objects,alive,gone,shader,state,shared}
+  const letGo=forgetWithShape(books as unknown as Records,record=>gone.push(record))
+  return {letGo,held,books,objects,alive,gone,shader,state,shared}
 }
 
 test('a tile that goes takes its record along, and leaves its shader for the next tile',()=>{
@@ -78,4 +79,15 @@ test('a shape that goes while it is made ready is left alone from then on',()=>{
   assert.deepEqual(books._bindings.getForRender(going),[])
   assert.equal(books._pipelines.getForRender(going),undefined)
   assert.deepEqual(books._bindings.getForRender(staying),[shared])
+})
+
+test('a shape is taken off the card without a word to the city, and keeps its shader',()=>{
+  const {objects,letGo,held,alive,shader}=setup(),geometry=new BoxGeometry(),told:string[]=[]
+  geometry.addEventListener('dispose',()=>told.push('city'))
+  held.set(geometry,{onDispose(){told.push('card');held.delete(geometry)}})
+  objects.createRenderObject(geometry,new MeshBasicMaterial(),true)
+  letGo(geometry)
+  assert.equal(alive.size,0)
+  assert.equal(shader.usedTimes,1)
+  assert.deepEqual(told,['card'])
 })

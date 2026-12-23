@@ -8,12 +8,9 @@ with the one in `EXPECTED`. Where a browser has no WebGPU, the first line of the
 output says so and only the fallback counts.
 """
 import argparse
-import base64
-import io
 from pathlib import Path
 
-from PIL import Image, ImageStat
-
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 from qa.webgpu_views import TAKE, VIEWS
@@ -24,24 +21,32 @@ EXPECTED = {
     'metro-koivusaari': [105, 104, 111],
     'metro-university-hall': [162, 150, 139],
     'metro-sornainen': [118, 119, 115],
-    'metro-tapiola': [124, 114, 112],
+    'metro-tapiola': [119, 109, 106],
 }
 NEAR = 9
+MEAN = """async view=>{
+  const {api}=await (%s)(view),{stage,subway}=player
+  subway.frame(performance.now(),0,{})
+  const pixels=graphics.pixels(stage.display),sum=[0,0,0]
+  for(let i=0;i<pixels.length;i++)if(i%%4<3)sum[i%%4]+=pixels[i]
+  return {api,mean:sum.map(v=>Math.round(v*4/pixels.length)),fault:stage.gl.getError()}
+}""" % TAKE
 
 
 def colours(url, browser, query):
     page = browser.new_context(viewport=dict(width=844, height=390), is_mobile=True, has_touch=True).new_page()
     page.set_default_timeout(150000)
     expose_player(page)
+    install(page)
     page.goto(url + query, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     page.evaluate('player.loading=true')
     found = {}
     for name in EXPECTED:
-        shot = page.evaluate(TAKE, [VIEWS[name], 1, True])
-        if shot['faults']:
+        shot = page.evaluate(MEAN, [VIEWS[name], 1, True])
+        if shot['fault']:
             raise SystemExit(f'{name}: the graphics card complained')
-        found[name] = shot['api'], [round(c) for c in ImageStat.Stat(Image.open(io.BytesIO(base64.b64decode(shot['pixels']))).convert('RGB')).mean]
+        found[name] = shot['api'], shot['mean']
     page.context.close()
     return found
 

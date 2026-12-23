@@ -70,7 +70,7 @@ TAKE = """async ([v,sky,quality])=>{
     look(eye,{x:t.x,y:t.y+2,z:t.z},68)
   }
   for(let i=0;i<8;i++)s.frame(1/30,{})
-  const gl=s.display.getContext()
+  const gl=s.gl
   if(gl.getError())throw Error('Failed scene '+v.key+' '+v.s)
   const c=s.camera.position
   return {x:+p.x.toFixed(1),y:+p.y.toFixed(1),z:+p.z.toFixed(1),eye:[c.x,c.y,c.z].map(n=>+n.toFixed(1)),failed:s.city.failed.size,
