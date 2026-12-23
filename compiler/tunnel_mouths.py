@@ -284,7 +284,7 @@ def fitted(land, whole):
 
 def prepare(city):
     """Open the mouths that the ground above leaves room for."""
-    land, decks, floors, shut = city.land, [], [], 0
+    land, decks, floors, cuts, shut = city.land, [], [], [], 0
     for whole in city.mouths:
         fit = fitted(land, whole)
         if fit is None:
@@ -305,10 +305,13 @@ def prepare(city):
             continue
         deck = roof(city, m, height, round(max(SLAB, room-HIGH[kind(m) in ROADS]), 2), half+SEAL+.5)
         y = base(sh.line_locate_point(m.g, sh.points(p)))
-        land.h[k, i] = np.minimum(land.h[k, i], y)
+        cuts.append((k, i, y))
         decks.append(deck)
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
+    # Only now, because a roof reads the ground above its neighbour too.
+    for k, i, y in cuts:
+        land.h[k, i] = np.minimum(land.h[k, i], y)
     city.crossings = Layer([*city.crossings, *decks])
     city.surfaces = Layer([*city.surfaces, *floors])
     for deck in decks:
