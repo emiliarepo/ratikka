@@ -32,7 +32,7 @@ WORDS = [
     ('power', 1, 6, 'line', 'Real Helsinki, by rail', ''),
     ('drop', -.5, .5, 'black', '', ''),
     ('central', 0, 0, 'place', 'Helsinki Central', ''),
-    ('seat', 0, 3.5, 'line', 'Ride', ''),
+    ('seat', 0, 0, 'line', 'Ride', ''),
     ('kauniainen', 0, 0, 'place', 'Kauniainen', ''),
     ('tuomarila', 0, 0, 'place', 'Tuomarila', ''),
     ('faces', 0, 4, 'line', 'Walk', ''),
@@ -145,6 +145,20 @@ def timeline():
     return rows
 
 
+def captions(rows):
+    """Each caption with its first frame and length. No two may share a corner."""
+    starts = {name: at for name, at, _ in rows}
+    placed = [(starts[n]+round(b*BEAT), round(l*BEAT) or board.SHOTS[n]['frames'], *t) for n, b, l, *t in WORDS]
+    corner = {'top': 'top left', 'side': 'top right'}
+    ends = {}
+    for at, length, kind, text, _ in sorted(placed):
+        if kind not in ('black', 'end'):
+            until, before = ends.get(corner.get(kind), (0, ''))
+            assert at >= until, f'{text} comes before {before} is gone'
+            ends[corner.get(kind)] = at+length, text
+    return placed
+
+
 def split(folder, width, shot):
     """One picture that becomes four: a new corner on each beat, and the first shrinks into its own for the last."""
     out, half, high = folder/'shots'/(shot['name']+'.mp4'), width//2, width*9//32
@@ -255,8 +269,7 @@ def main():
     listing = folder/'cut.txt'
     listing.write_text(''.join(f"file '{p.resolve()}'\n" for p in order))
     words = folder/'titles.mov'
-    starts = {name: at for name, at, _ in rows}
-    titles(args.web.resolve(), args.width, [(starts[n]+round(b*BEAT), round(l*BEAT) or board.SHOTS[n]['frames'], *t) for n, b, l, *t in WORDS], words)
+    titles(args.web.resolve(), args.width, captions(rows), words)
     music = args.music or ROOT/'.local/trailer-score/virroitin-mix.wav'
     if not music.exists():
         music = folder/'clicks.wav'
