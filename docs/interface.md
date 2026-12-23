@@ -67,7 +67,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 **Choose a trip** on the title and **Change trip**, **M** or the minimap during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the only full map on the other. The brief from the owner:
 
-- Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
+- Trams, Metro and trains are separate groups of coloured tiles. A phone has no room for their headings, so all tiles share one grid there, with Metro after the trams and trains on a new row. The chosen line stands out on the map and the others keep their colours.
 - From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
 - Any stop, Metro entrance or spot can be picked on the map or found by name. A line stop starts any journey. Another spot starts a walk, or a trip from the nearest stop.
 - Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
