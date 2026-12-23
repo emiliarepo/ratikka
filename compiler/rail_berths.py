@@ -256,11 +256,14 @@ def _even(line):
     return even, np.column_stack([np.interp(even, along, points[:, i]) for i in range(3)])
 
 
-def opposed(routes, close=3.3):
+def opposed(routes, close=3.3, across=1.5, shared=40):
     """Where two trains would run towards each other on one track, or cross: (a, b, from, to, from, to) in metres.
 
     Long-distance trains change to the other side between stations. The timetable keeps them clear of each other
-    there, but late trains have to wait. The ends of the lines are in `meets`."""
+    there, but late trains have to wait. The ends of the lines are in `meets`.
+
+    Two that go the same way are listed where their tracks come within `across` metres. Where they run on one track
+    for `shared` metres, they follow each other instead, and tracks that lie beside each other are 3 m apart or more."""
     lines = {}
     for key, line in routes.items():
         along, points = _even(line)
@@ -270,9 +273,13 @@ def opposed(routes, close=3.3):
         distance, index = tree.query(at, distance_upper_bound=close)
         hits = np.flatnonzero(np.isfinite(distance))
         other = index[hits]
-        hits = hits[(abs(high[hits]-level[other]) < 3) & ((way[hits]*back[other]).sum(1) < -.5)]
-        for group in np.split(hits, np.flatnonzero(np.diff(s[hits]) > 100)+1):
-            if len(group):
+        flat = abs(high[hits]-level[other]) < 3
+        towards = (way[hits]*back[other]).sum(1) < -.5
+        for facing, some, gap in ((True, hits[flat & towards], 100), (False, hits[flat & ~towards], 20)):
+            for group in np.split(some, np.flatnonzero(np.diff(s[some]) > gap)+1):
+                near = distance[group]
+                if not len(group) or not facing and (near.min() >= across or 2*(near < .2).sum() >= shared):
+                    continue
                 those = t[index[group]]
                 yield [a, b, *(round(float(v), 1) for v in (s[group[0]], s[group[-1]], those.min(), those.max()))]
 
