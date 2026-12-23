@@ -68,6 +68,8 @@ python -m qa.station_exits STAGE
 
 `STAGE` is a staged city. The check gets off a train of the I and P lines at 16 stations. From the platform a walker looks for each listed way out with the steps of the game, in squares of 0.35 m, and never onto the rails. It has to come within 0.6 m of it, on the right level. An exit marked `lift` starts from the lower lift doors. Then it boards the next train of its line and rides the lifts at 15 and 60 Hz.
 
+A second walker goes straight along the platform, both ways from the middle, in lanes 0.6 m apart. Benches, bins and posts stop it, and it goes on behind them. The check fails if it stops where nothing is drawn between 0.15 and 1.8 m above the floor. It names the place in metres from the middle of the platform.
+
 A bench or a post that moves does not fail the check. A station that nobody can leave does. Add station names to check only those. A new station needs its ways out and lifts in `STATIONS`, measured along and across the tracks from one point.
 
 ## Layout audit of the local routes

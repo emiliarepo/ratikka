@@ -3,6 +3,7 @@
 A walker looks for every way out of the station with the steps of the game, never onto the
 rails. Then it boards the next train and rides the lifts.
 Benches and posts may move: only a station with no way past them fails.
+A second walker goes straight along the platform. It fails if something stops it that is not drawn.
 """
 from argparse import ArgumentParser
 from math import sqrt
@@ -123,8 +124,8 @@ def main():
     parser.add_argument('--time', type=int, default=28800, help='Seconds after midnight')
     args = parser.parse_args()
     assert set(args.names) <= set(STATIONS), list(STATIONS)
-    # `npm run build` makes this file.
-    look = Path(__file__).with_name('exits.mjs').read_text()
+    # `npm run build` makes these files.
+    look, stroll = (Path(__file__).with_name(name).read_text() for name in ('exits.mjs', 'platforms.mjs'))
     faults = []
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
         page = browser.new_page(viewport={'width': 800, 'height': 450})
@@ -146,8 +147,9 @@ def main():
                 # The lifts are the same from either train.
                 result = page.evaluate(look, dict(key=f'{line}-0', name=name, time=args.time, exits=exits,
                                                   lifts=lifts, ride=line == 'I'))
-                found = result.pop('faults')
-                print(line, name, f'{len(exits)} exits', found or 'passed', result, flush=True)
+                walk = page.evaluate(stroll, dict(key=f'{line}-0', name=name, **{'from': result['from']}))
+                found = result.pop('faults') + walk.pop('faults')
+                print(line, name, f'{len(exits)} exits', found or 'passed', result, walk, flush=True)
                 faults += [f'{line} {name}: {fault}' for fault in found]
     assert not faults, faults
 

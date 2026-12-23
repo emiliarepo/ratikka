@@ -72,12 +72,18 @@ def check(browser, url, line, mode):
               return {hz,direction,calls:calls.map(i=>j.route.stations[i].fi),run:run.id}
             }""", dict(hz=hz, direction=direction, mode=mode, line=line))
             print(result, flush=True)
-    run = page.evaluate('''({mode,line})=>{
+    page.evaluate('''async({mode,line})=>{
       const j=ratikka.metro.journey
       j.start({mode,direction:1,index:0,time:36000,line})
-      ratikka.save()
-      return j.train.run.id
+      ratikka.game.startOnFoot(j.clock,j.person)
+      for(let i=0;i<5;i++)await new Promise(requestAnimationFrame)
     }''', dict(mode=mode, line=line))
+    # The jump can bring up "Preparing the station". The game saves nothing until that is done.
+    page.wait_for_function('!ratikka.loading')
+    run = page.evaluate('''()=>{
+      ratikka.save()
+      return ratikka.metro.journey.train.run.id
+    }''')
     page.reload(wait_until='commit')
     page.wait_for_function('window.ratikka?.subway')
     page.locator('#menu [data-do=continue]').click()
