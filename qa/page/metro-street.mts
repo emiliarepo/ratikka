@@ -51,6 +51,14 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
   return {...way,legs}
 }
 
+/** Put somebody on the street and finish the station there, as the game does behind its loading cover. What it draws is
+ * solid, so nobody looks for a way before it stands. */
+async function emerge({game,stage,subway}:Game,at:MetroWalker){
+  game.startOnFoot(43200,{...at})
+  stage.frame(0,{})
+  await subway.settle()
+}
+
 type Ground=Game['stage']['city']['ground']
 /** The places outside the door where somebody can stand, nearest first and the middle before the sides. */
 function pavementsAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
@@ -79,7 +87,8 @@ export async function changeToTrain(a:Game,rows:readonly Row[]){
   await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
   const outside=pavementsAt(ground,row)[0]
   if(!outside)throw Error('no pavement outside the door')
-  game.startOnFoot(43200,{...outside})
+  await emerge(a,outside)
+  a.loading=true
   let steps=0
   const street=onStreet(game,ground,()=>{if(++steps%15===0)stage.frame(0,{})})
   const walk=(to:Point,reach:number)=>{
@@ -112,7 +121,8 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const [gx,gy,gz]=threshold.path.at(-1)!,past:MetroWalker={x:gx,y:gy,z:gz,bearing:t,pitch:0}
   for(let i=0;i<8;i++)if(!ground.move(past,.05*Math.sin(t),-.05*Math.cos(t)))break
   const places=[past,...pavementsAt(ground,row)]
-  game.startOnFoot(43200,{...places[0]})
+  await emerge(a,places[0])
+  a.loading=true
   let steps=0
   const street=onStreet(game,ground,()=>{
     if(++steps%hz===0)stage.frame(0,{})

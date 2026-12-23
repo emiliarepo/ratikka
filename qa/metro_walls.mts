@@ -3,6 +3,7 @@
 // node qa/metro_walls.mjs STAGE [--part 1/4] [--only Kontula]
 import {DynamicDrawUsage,InstancedMesh,Matrix4,Mesh,Sphere,Vector3,type BufferGeometry,type Object3D} from 'three'
 import {wholeMetro} from './metro_stations.mjs'
+import {scout,type Door,type OnFoot} from './page/metro-walks.mjs'
 import {openingPoints} from '../web/stations/parts/access/street-portal.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
@@ -171,16 +172,16 @@ for(const {name,station,door} of rows){
   const key=(p:WalkPose)=>Math.round((p.x-x)/grid)+','+Math.round((p.z-z)/grid)+','+Math.round((p.y-y)/.8)
   let away=false,entered=false
   if(start)seen.add(key(start))
+  // The leaves of an open door may be drawn across its usable width.
+  const inside=(...both:WalkPose[])=>both.every(q=>Math.abs(out(q))<.6&&
+    openings.some(([u,,w])=>Math.abs((q.x-u)*c+(q.z-w)*s)<=halfWidth-.22))
   for(const at of queue)for(const [u,v] of [[grid,0],[-grid,0],[0,grid],[0,-grid]]){
     const p={...at},from:Point=[at.x,at.y,at.z]
     if(!ground.move(p,u,v))continue
     if(enters(from,p)){entered=true;continue}
     away||=Math.hypot(p.x-x,p.z-z)>4
     if(openings.every(([u,,w])=>Math.max(Math.abs(p.x-u),Math.abs(p.z-w))>reach)||Math.abs(p.y-y)>2.2)continue
-    // The leaves of an open door may be drawn across its usable width.
-    const doorway=[at,p].every(q=>Math.abs(out(q))<.6&&
-      openings.some(([u,,w])=>Math.abs((q.x-u)*c+(q.z-w)*s)<=halfWidth-.22))
-    const wall=doorway?undefined:faces.through(from,[p.x,p.y,p.z])
+    const wall=inside(at,p)?undefined:faces.through(from,[p.x,p.y,p.z])
     if(wall){
       const row=through.get(wall)??[]
       row.push([out(p),(p.x-x)*c+(p.z-z)*s,p.y-y].map(v=>v.toFixed(1)).join('/'))
@@ -189,6 +190,28 @@ for(const {name,station,door} of rows){
     if(seen.has(key(p)))continue
     seen.add(key(p))
     queue.push(p)
+  }
+  // A way that somebody finds along the street can also be walked, there and back.
+  if(start){
+    const person={...start},street:OnFoot<undefined>={person,clock:0,walking:true,direction:0,station:undefined,traffic:true,
+      move:(p,dx,dz)=>ground.move(p,dx,dz),advance:()=>{},lift:()=>undefined}
+    const goal:Door={entrance:'street',label:'street',leaves:(_,p)=>Math.hypot(p.x-x,p.z-z)>14,
+      at:Array.from({length:208},(_,i):Point=>[x+15*Math.sin(outward+i*Math.PI/8),y+(Math.floor(i/16)-6)*.9,z-15*Math.cos(outward+i*Math.PI/8)])}
+    const way=scout(street,[start.x,start.y,start.z],[goal],'any').ways.get('street')
+    const path=way?.legs.flatMap(leg=>leg.kind==='walk'?leg.path:[])??[]
+    if(!path.length)faults.push('no way along the street')
+    for(const [name,points] of [['out',path],['back',path.toReversed()]] as const){
+      const p={...start}
+      if(points.length)[p.x,p.y,p.z]=points[0]
+      for(const [u,,w] of points.slice(1)){
+        const n=Math.max(1,Math.ceil(Math.hypot(u-p.x,w-p.z)/.05)),dx=(u-p.x)/n,dz=(w-p.z)/n
+        let k=0
+        while(k<n&&ground.move(p,dx,dz))k++
+        if(k===n)continue
+        faults.push('the way along the street sticks on the way '+name+' at '+[out(p),(p.x-x)*c+(p.z-z)*s,p.y-y].map(v=>v.toFixed(1)).join('/'))
+        break
+      }
+    }
   }
   if(!away)faults.push('the pavement leads nowhere')
   if(!entered)faults.push('nobody on the street finds the way in')
