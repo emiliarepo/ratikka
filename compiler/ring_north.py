@@ -9,7 +9,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import T, pack
-from .rail_tunnels import keep_cover
+from .rail_tunnels import FACE, keep_cover
 from .ring_access import carve
 
 # Metres from Pasila along each direction's track, N2000 ground below rail.
@@ -74,18 +74,7 @@ PROFILES = {
                    (1160, 17.6), (1240, 18.2), (1400, 20), (1540, 21.5),
                    (1620, 21.9), (1780, 21.8), (2060, 21.8)]
 }
-VIADUCTS = {30726511, 30726596, 5234477, 19851606, 30726758, 30726867, 5230920, 14434301,
-            25701820, 30707470, 17219354, 16156873, 389604347, 30726924, 389604339, 586078389,
-            30727111, 30727113, 5230960, 5230948, 586078387, 389604329, 26468232, 389604348,
-            30727337, 30727411, 30727513, 22799257, 5231050, 5231015, 30727516, 22799278,
-            25682066, 25682332, 17217516, 17217733, 22799274, 5231066,
-            91611905, 30727686, 4494395, 4494396, 22799337, 91611896,
-            25683053, 25683048, 25683046, 25682830, 46860345, 46860338,
-            30744218, 1106828859, 1106828863, 1106828864, 27378189,
-            47281437, 47461740, 126904266, 126904263, 57966189, 57966183,
-            168725363, 47172286, 178904371, 319927511, 155428406, 168725357,
-            126904259, 177142386, 107586225, 107586217, 177142384, 126904267,
-            47164722, 58744589, 320560984, 320296893, 320296896, 320560979}
+REACH = 7  # The ballast bed fades out this far from the track
 ILMALA_ROOF = 1555932130
 PLATFORMS = {
     ('Ilmala', '4'): [479861045], ('Ilmala', '3'): [724036616],
@@ -174,10 +163,15 @@ def extend(route, platforms, railway):
     rails = np.vstack((rails, seam) if inbound else (seam, rails))
     railway['lines'].append(dict(points=rails.round(3).tolist()))
 
+    built = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(.5) for span in railway['spans'] if span.get('id')]
     for a, b in route['bridges']:
         # Separate concrete deck for each track. Empty axes suppress the
         # yard parapets between parallel railway spans.
         section = substring(axis, a, b).simplify(.05)
+        middle = section.interpolate(.5, normalized=True)
+        # The yard brings its own bridges.
+        if middle.y > -3480 or any(deck.contains(middle) for deck in built):
+            continue
         rim = np.array(section.buffer(2.16, cap_style='flat').exterior.coords)
         h = np.interp(sh.line_locate_point(axis, sh.points(rim)), s, y)-.4
         railway['spans'].append(dict(points=np.column_stack((rim[:, 0], h, rim[:, 1])).round(3).tolist(),
@@ -305,8 +299,12 @@ def lower_tracks(paths, branches):
     return out
 
 
-def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), tunnels=()):
-    """Fit the ballast bed in the output copy, including shared tile boundaries."""
+def grade(output, branches, access, spans, preserved=(), tunnels=(), bores=()):
+    """Fit the ballast bed in the output copy, including shared tile boundaries.
+
+    The track shapes the ground only where the map puts it on the ground. `bores` are the
+    axes of the tracks under earth, and the ground over them keeps its own level.
+    The cut still runs through each mouth."""
     samples = np.vstack(branches)
     tree = cKDTree(samples[:, ::2])
     viaducts = [sh.Polygon(np.array(span['points'])[:, ::2]).buffer(5) for span in spans if span.get('viaduct')]
@@ -314,11 +312,9 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), t
     for dx in (-8, 8):
         for dz in (-8, 8):
             cells.update(map(tuple, np.floor((samples[:, ::2]+[dx, dz])/T).astype(int)))
-    if rock:
-        viaducts.append(sh.LineString(np.array(rock)[:, ::2]).buffer(9, cap_style='flat'))
     viaducts.extend(preserved)
-    for cover in covers:
-        viaducts.append(sh.LineString(np.array(cover)[:, ::2]).buffer(13, cap_style='flat'))
+    viaducts.extend(substring(line, FACE, line.length-FACE).buffer(REACH, cap_style='flat')
+                    for line in bores if line.length > 2*FACE)
     for link in access:
         for x, _, z in link['points']:
             cells.update((int((x+dx)//T), int((z+dz)//T)) for dx in (-6, 6) for dz in (-6, 6))
@@ -330,7 +326,7 @@ def grade(output, branches, access, spans, rock=None, covers=(), preserved=(), t
         z, x = np.mgrid[k*T:k*T+T+1, i*T:i*T+T+1]
         distance, idx = tree.query(np.stack((x,z), axis=-1), distance_upper_bound=8)
         target = samples[idx.clip(max=len(samples)-1), 1]-.385
-        weight = np.clip((7-distance)/4, 0, 1)*np.clip((-3480-z)/8, 0, 1)
+        weight = np.clip((REACH-distance)/4, 0, 1)*np.clip((-3480-z)/8, 0, 1)
         for deck in viaducts:
             if deck.intersects(sh.box(x.min(), z.min(), x.max(), z.max())):
                 weight[sh.contains_xy(deck, x, z)] = 0

@@ -17,6 +17,7 @@ tiles get the same functions from `scripts/stage_smooth_ground.py`.
 | Undrawn walls | `relief.fixed` | A mapped retaining wall holds its step only at the authored quays. Elsewhere nothing draws the wall, so the bank becomes a slope. |
 | Facades | `relief.footings` | A ridge that the survey left along a facade goes, up to 2 m on both sides. Slopes and cellars stay. |
 | Dry bridges | `road_decks.py` | A mapped bridge over land gets a deck between its banks, with piers clear of the ways below. Bridges that would need more than 12% (roads) or 16% (paths) are left out. Those drawn elsewhere are listed in `overrides/drawn_decks.json`. |
+| Track beds | `north.condition`, `ring_north.grade` | A track shapes the ground only where the map puts it on the ground. On a mapped bridge or in a mapped tunnel under earth the survey stays. The cut runs 1.5 m into each tunnel mouth. |
 | Railway beds | `ring_north.lower_tracks` | The Ring Rail bed stays out of tram cuttings below it. |
 | Platforms | `platform_ground.py` | Ground on a railway platform and 1.5 m around it goes down below the paving, on every line. An old survey shows an earlier bank there. Higher ground behind stays and gets a wall. Where the track is covered, the platform keeps its hill. |
 | Tunnel roofs | `under_tracks.py` | A slab of a tunnel or railway bridge that stands above the rails crossing it is lowered below the ballast. |

@@ -18,11 +18,25 @@ def line(key, z):
                            lead=0, tangent=np.tile((1., 0.), (len(xy), 1)))
 
 
-def test_the_approach_of_a_bridge_over_the_line_keeps_its_level(monkeypatch):
+def grid(monkeypatch):
     for module in (geo, terrain):
         for name, value in dict(X0=-R, Z0=-R, X1=R, Z1=R, GRID=(2*R+1, 2*R+1)).items():
             monkeypatch.setattr(module, name, value)
     monkeypatch.setattr(terrain, 'VERTICES', terrain.Affine.translation(-R-.5, -R-.5))
+
+
+def test_a_tunnel_leaves_the_hill_above_it_alone(monkeypatch):
+    grid(monkeypatch)
+    land = SimpleNamespace(routes=[line('12-0', 900), line('12-1', 900), line('15-0', 0)], bridges=[],
+                           water=np.zeros(geo.GRID, bool), h=np.full(geo.GRID, 12.),
+                           jokeri_inventory={'15-0': [dict(kind='tunnel', start=R, end=2*R)]})
+    north.condition(land)
+    assert (land.h[:, R:] == 12).all()
+    assert np.allclose(land.h[R, :R], 4-.035)
+
+
+def test_the_approach_of_a_bridge_over_the_line_keeps_its_level(monkeypatch):
+    grid(monkeypatch)
     routes = [line('12-0', 900), line('12-1', 900), line('9-0', 0)]
     tags = dict(highway='residential')
     ways = Layer([Feature('bridge', sh.LineString([(0, -8), (0, 8)]), dict(tags, bridge='yes')),
