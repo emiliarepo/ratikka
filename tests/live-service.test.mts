@@ -3,6 +3,8 @@ import test from 'node:test'
 import {Route,type Point,type Routes} from '../web/core/route.js'
 import {Timetable,type Run,type Timings} from '../web/travel/service.js'
 import {DutyTable} from '../web/travel/duties.js'
+import {createSharing} from '../web/travel/sharing/index.js'
+import {Separation} from '../web/travel/separation.js'
 import {LiveService} from '../web/travel/live-service.js'
 import {helsinkiTime} from '../web/travel/session.js'
 import type {LiveTrip} from '../web/travel/live-trains.js'
@@ -128,6 +130,22 @@ const loops=(late:[i:number,p:number],i:Partial<LiveTrip>={},p:Partial<LiveTrip>
   [trip(FIRST,late[0],{number:1,...i}),trip(FIRST+2100,late[1],{number:2,line:'P',...p})]
 const times=({a,b,c,d}:ReturnType<typeof chain>)=>structuredClone([a,b,c,d].map(r=>[r.arrive,r.depart,r.previousId,r.vehicle,r.next?.uid]))
 const trains=(table:DutyTable,time:number)=>table.at(time).map(e=>e.run.uid.slice(11)+' '+e.uid)
+
+test('a train that joins the line where a late one stands waits until that place is free',()=>{
+  const {table,runs}=fixture(),[late,joins]=runs,at=late.depart[1]
+  // Both would leave Pasila at the same moment, the second one after a cancelled start.
+  Object.assign(joins,{arrive:[...late.arrive],depart:[...late.depart],part:[2,4],live:true})
+  late.live=true
+  table.changed(joins)
+  const offset=day*86400,trains=new Separation(Object.assign(table,{sharing:createSharing()}),offset+at-60)
+  let near=Infinity
+  for(let t=at-60;t<at+1200;t+=.5){
+    const on=trains.at(offset+t,null,null),[a,b]=[late,joins].map(r=>on.find(e=>e.run.uid===r.uid))
+    if(a&&b)near=Math.min(near,Math.abs(a.s-b.s))
+    if(t===at+1000)assert.ok(a&&b&&a.s>4000&&b.s>4000)
+  }
+  assert.ok(near>=79,`${near} m apart`)
+})
 
 test('a delay passes on to the next runs of the same train, on other lines too',()=>{
   const city=chain(),{table,service,a,b,c,d}=city,before=times(city)

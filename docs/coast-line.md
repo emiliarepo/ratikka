@@ -247,7 +247,7 @@ Trains keep their distance in these ways:
 - `sharing.meets` lists where a way out of Helsinki touches a way in, and the same where A and E turn at Leppävaara and Kauklahti. A departing train waits until the arriving one is past, and makes up the time later. In the week from 14 December 2026, 62 of 6,649 runs wait, for 56 seconds at most. At most 37 trains are out at once.
 - `sharing.opposed` lists the other places where two trains would run towards each other on one track. Long-distance trains change sides in some places between Pasila and Tikkurila. The stored timetable keeps them apart there, so only late and early trains look at it.
 - A train that finds its track taken, for example by a player, stops with 4.8 m between the couplers: 80 m from middle to middle for two Sm5, and 111 m for two Sm7. At the end of a line it waits outside the switches, because the train at the platform leaves over them.
-- A late or early train, such as a player's, uses `sharing.meets` and `sharing.opposed` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits 10 m before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch.
+- A late or early train, such as a player's, uses `sharing.meets` and `sharing.opposed` in live traffic too. `crossingDistance` in `src/travel/separation.ts` lets the train go first that is in the switches or too close to stop, and the other one waits 10 m before them. A train also waits 60 m and that spacing before the point where its track joins another, because the two run less than a train's width apart for the last stretch. The same holds for 60 m after the point where two lines part.
 
 `node qa/trains.mjs CITY [DAY]` checks the whole week in 2-second steps, and fails if two trains ever touch. It finds none. Allow 10 to 20 seconds a day.
 
@@ -272,6 +272,7 @@ Every train runs as the real one does now, also those that nobody can board. `Li
 
 Still wrong:
 
+- Two trains that come in side by side and cross each other's way at Helsinki don't know of each other. That did not happen on the recorded day, only once or twice on days with made-up delays of up to 27 minutes for a third of the trains.
 - A train stays on its stored track at Helsinki when the real one gets another. The boards show the real track.
 
 ### Trains past Kauklahti

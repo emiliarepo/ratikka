@@ -176,7 +176,7 @@ const diamondClearance=29,turnClearance=70,brakingRange=256
 // A train at 160 km/h needs a kilometre.
 const trainBraking=1100
 const endClearance=22 // half a car plus the working margin
-// Train switches are long. This far before two tracks join, there is room for a train on each.
+// Train switches are long. This far from the point where two tracks join, there is room for a train on each.
 const joinClearance=60
 function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spacing,stand=endClearance,train=false){
   let nearest=Infinity
@@ -185,7 +185,9 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spa
     const [exit,split]=dir>0?knots[knots.length-1]:knots[0]
     const approach=dir*(entry-a.s),other=dir*(join-b.s)
     const beyond=dir*(b.s-split)
-    if(dir*(a.s-exit)>0||beyond>space)continue
+    // Just past the point where two tracks part, there is no room for a train on each either.
+    const beside=train?joinClearance:0
+    if(dir*(a.s-exit)>beside||beyond>space+beside)continue
     let gap
     if(other>0){
       if(approach<=0||other>approach+1e-6)continue
@@ -361,6 +363,9 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
   return false
 }
 
+/** A train whose first stations are cancelled joins on the way, whenever that becomes known. */
+const halfway=({run}:TrafficEntry)=>!!run?.live&&!!run.part?.[0]
+
 interface Approach {group:Car[],min:number,max:number}
 
 export class Separation{
@@ -434,11 +439,11 @@ export class Separation{
       }
       for(const knots of sharing.ranges(key,other)){
         const [entry,join]=knots[0],[exit,split]=knots[knots.length-1]
-        if(entry>hi||exit<lo)continue
+        if(entry>hi||exit+(train?joinClearance:0)<lo)continue
         min=Math.min(min,join-Math.max(0,entry-lo)-1e-5)
         // Along a shared track, whoever is past the far end is also too far ahead.
         const end=near&&exit>hi?interpolate(knots,hi):null
-        max=Math.max(max,end===null?split+(train?room:spacing):end+.01)
+        max=Math.max(max,end===null?split+(train?room+joinClearance:spacing):end+.01)
       }
       for(const [at,join] of sharing.diamonds?.get(key)?.get(other)??[]){
         if(at<lo||at>hi)continue
@@ -621,12 +626,13 @@ export class Separation{
     for(const [uid,e] of this.held)live.set(uid,e)
     // A depot start has no predecessor. Admit it to the network once its
     // first berth is free. Never withdraw a car which is already in play.
-    if(own||this.staged.size||this.held.size){
+    if(own||this.staged.size||this.held.size||all.some(halfway)){
       for(const [uid,e] of live){
-        if(!e.run||e.run.previousId||e.stop!==0||this.held.has(uid)||this.staged.has(uid)||
-           time-e.offset-e.run.arrive[0]>dt+1e-6||this.previous.some(p=>p.uid===uid))continue
+        const joins=halfway(e)
+        if(!e.run||!joins&&(e.run.previousId||e.stop!==0||time-e.offset-e.run.arrive[0]>dt+1e-6)||
+           this.held.has(uid)||this.staged.has(uid)||this.previous.some(p=>p.uid===uid))continue
         if(occupied(this.table,e,own,live)){
-          this.staged.set(uid,{...e,local:e.run.arrive[0],speed:0,doors:0})
+          this.staged.set(uid,{...e,local:joins?time-e.offset:e.run.arrive[0],speed:0,doors:0})
         }
       }
       for(const [uid,e] of this.staged){

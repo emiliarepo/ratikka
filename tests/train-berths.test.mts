@@ -272,6 +272,23 @@ for(const leaves of [true,false])test('a player waits for a late train on their 
   assert.ok(game.train.s>=3940,`stands at ${game.train.s} m`)
 })
 
+test('a train waits before the point where two lines part until the other one is clear of it',()=>{
+  // P goes on straight and A turns away slowly, so there is room for both only 60 m on.
+  const line=(key:string,x:(z:number)=>number)=>new Route(key,{length:3000,first:42,last:2958,line:key[0],vehicle:'sm5',
+    points:straight(0,0,2,1501).map(([,y,z]):Point=>[x(z),y,z]),speed:Array<number>(1501).fill(80),stops:[]})
+  const routes:Routes={'P-0':line('P-0',()=>0),'A-0':line('A-0',z=>Math.max(0,z-1000)*3.4/60)}
+  const sharing=createSharing({version:1,spans:[{owner:'P-0',other:'A-0',knots:[[0,0],[1000,1000]]}]},routes)
+  const table={routes,sharing},room=(s:number,ahead:number)=>{
+    const a={key:'P-0',s,speed:9},b={key:'A-0',s:ahead,speed:0}
+    return dutyDistance(table,a,b)-spacingTo(routes,a,b)
+  }
+  // It may close up to the train that stands there, but not run into its side.
+  for(const ahead of [1010,1050,1090])for(const s of [900,ahead-80])assert.ok(Math.abs(s+room(s,ahead)-(ahead-80))<1,`${s} ${ahead}`)
+  assert.equal(room(900,1145),Infinity)
+  // Two that are both past it go on.
+  assert.equal(room(1070,1100),Infinity)
+})
+
 test('a train whose platform is taken waits outside the switches that the other one needs to leave',()=>{
   const line=(key:string,more:object)=>new Route(key,{length:3000,first:42,last:2958,line:key[0],vehicle:'sm5',
     points:straight(0,0,2,1501),speed:Array<number>(1501).fill(80),stops:[stop('Malmi','1',42,1,'H4'),stop('Helsinki','4',2958,1)],...more})
