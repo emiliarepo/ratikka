@@ -904,8 +904,10 @@ export class Player{
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {info:{render,memory},tally}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
-    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}`
+    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
+    const shadows=shadowTurns?shadowTurns.one?', shadows in one pass':', shadows in two steps':''
+    if(shadowTurns)shadowTurns.one=!shadowTurns.one
+    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}${shadows}`
   }
   private follow(){
     if(this.weighing){
