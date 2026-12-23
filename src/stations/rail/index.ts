@@ -390,7 +390,7 @@ const looks:Partial<Record<string,Look>>={Huopalahti:huopalahti,Malmi:malmi,Vant
 
 /** Build a station a part at a time, so that frames can be drawn in between. */
 function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMaterial,sky?:Sky){
-  const root=group('Rautatieasema'),station=new StationBatch(),structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
+  const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
   yield
@@ -474,9 +474,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const west=coast(data.islands,station,root,panes)
   // The K and T trains take nobody along yet, so the platforms where only they stop have no furniture. People still walk there.
-  if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)barriers.push(openLamps(i.canopy,
+  if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)openLamps(i.canopy,
     (x,z,y)=>{for(const sample of islands){const hit=sample(x,z,y);if(hit)return hit}return null},
-    (i.wells??[]).flatMap(({points})=>points.slice(1).flatMap((b,k)=>[0,.25,.5,.75,1].map(t=>lerp3(points[k],b,t)))),station))
+    (i.wells??[]).flatMap(({points})=>points.slice(1).flatMap((b,k)=>[0,.25,.5,.75,1].map(t=>lerp3(points[k],b,t)))),station)
   entranceSigns(data.islands,station,root)
   const windows=panes.i.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
   if(windows)panes.add(root,windows,'Portaikkojen lasit')
@@ -520,7 +520,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
-        hit.blocked=station.solid.meets(x,z,hit.y)||barriers.some(blocks=>blocks(x,z))
+        hit.blocked=drawn.some(s=>s.meets(x,z,hit.y))||barriers.some(blocks=>blocks(x,z))
         if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
         // The hall walls are at street level below the Myyrmäki platforms.
         if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
@@ -545,8 +545,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
   if(fittings){
-    const {batch,details,blocked}=fittings
-    barriers.push(blocked)
+    const {batch,details}=fittings
+    drawn.push(batch.solid)
     batch.add(details,mat,'Kalusteet')
     batch.glow.add(details,lit,'Valaisimet')
     lamps.push(...batch.lamps)
@@ -592,7 +592,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     },
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
-      if(station.solid.stops(from,x,z))return false
+      if(drawn.some(s=>s.stops(from,x,z)))return false
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])

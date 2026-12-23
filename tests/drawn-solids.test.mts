@@ -40,6 +40,23 @@ test('a step and a roof stop nobody',()=>{
   assert(!solid.meets(0,0,10))
 })
 
+test('parts drawn as one thing stop people as one block, and are drawn as before',()=>{
+  const plain=new Batch(),batch=new Batch(),solid=new DrawnSolids(batch),side={x:0,y:10,z:0,tx:0,tz:1}
+  const draw=(m:Batch|DrawnSolids)=>{
+    for(const s of [-.9,.9])m.axis(pose,0,.2,s,.4,.4,.1,0xffffff)
+    m.axis(side,.3,.6,0,.1,.4,.4,0xffffff)
+  }
+  draw(plain)
+  solid.whole(()=>draw(solid))
+  assert.deepEqual([batch.p,batch.c,batch.i],[plain.p,plain.c,plain.i])
+  // Between the legs, too. The turned part reaches from x -.35 to -.25, and from z -.2 to .2.
+  for(const x of [-1.1,-.5,0,.5,1.1])for(const z of [-.35,0,.35])assert(solid.meets(x,z,10),`${x} ${z}`)
+  assert(!solid.meets(1.2,0,10)&&!solid.meets(0,.45,10))
+  const [round]=solid.rounded()
+  assert.equal(solid.rounded().length,1)
+  assert(round.r>=.2&&Math.abs(Math.hypot(round.dx!,round.dz!)+.2-.95)<1e-9)
+})
+
 test('nobody walks through a fence, a frame, a bench or a stair house that is drawn',()=>{
   const across=(m:StationBatch,[a,b]:readonly [Point,Point],what:string)=>{
     const l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=(b[2]-a[2])/l,v=(a[0]-b[0])/l

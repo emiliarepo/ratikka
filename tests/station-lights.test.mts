@@ -26,11 +26,11 @@ test('tubes side by side share their lamps, but floors above each other do not',
 
 test('lamp posts light the open ends of a platform, off its stairs and roof',()=>{
   const station=new StationBatch(),deck=(x:number,z:number)=>Math.abs(x)<=5&&z>=-60&&z<=100?{y:1}:null
-  const blocked=openLamps({name:'Testi',axis:[[0,1,0],[0,1,40]]},deck,[[0,1,-14]],station)
+  openLamps({name:'Testi',axis:[[0,1,0],[0,1,40]]},deck,[[0,1,-14]],station)
   const along=station.lamps.map(l=>l[2]).sort((a,b)=>a-b)
   assert(along.every(z=>z<=-11||z>=51),'none under the roof')
   assert(along.every(z=>Math.abs(z+14)>=5),'none on the stair')
   assert(along[0]<-39&&along[along.length-1]>79,'they reach both ends')
   assert(along.slice(1).every((z,i)=>z-along[i]>=20))
-  assert(blocked(0,along[0])&&!blocked(2,along[0]))
+  assert(station.solid.meets(0,along[0],1)&&!station.solid.meets(2,along[0],1))
 })
