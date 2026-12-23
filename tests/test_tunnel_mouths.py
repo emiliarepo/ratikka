@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import tunnel_mouths
+from compiler import height_owners, tunnel_mouths
 from compiler.geo import Feature, Layer
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
@@ -202,3 +202,19 @@ def test_an_arcade_and_a_tunnel_without_a_street_are_no_mouths(lay):  # noqa: F8
     arcade = way('tunnel', [(0, 0), (40, 0)], highway='footway', tunnel='building_passage')
     for ways in ((OUT, arcade), (LONG,)):
         assert not len(lay(HILL, *ways)[1].mouths)
+
+
+def test_an_opening_is_kept_for_the_passes_after_the_bake(lay):  # noqa: F811
+    _, city = lay(HILL, OUT, LONG)
+    city.crossings, city.surfaces, city.shore = Layer([]), Layer([]), SimpleNamespace(by_way={})
+    heights = city.land.heights = height_owners.Heights(city.land)
+    before = city.land.h.copy()
+    tunnel_mouths.prepare(city)
+    (row,) = heights.openings
+    assert row['way'] == 'tunnel' and 0 <= row['line'][0][0] < 1 and row['above'] == 'soil' and not row['through']
+    assert row['floor'] == pytest.approx([4, 4], abs=.1) and row['room'] == pytest.approx(7, abs=.2)
+    # The trench, but not the street in front of it.
+    assert heights.owner[R, R+9] == height_owners.OPENING and heights.owner[R, R-5] == height_owners.SOIL
+    tally = heights.wrote('tunnel_mouths', height_owners.OPENING)
+    assert tally['refused'] == 0 and tally['points']['opening'] > 50
+    assert (city.land.h <= before).all()

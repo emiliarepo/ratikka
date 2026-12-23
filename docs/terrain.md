@@ -40,6 +40,20 @@ The scan reads the finished tiles and measures cross fall, grade and edge steps 
 
 To try a fix on one of those places, [bake a few tiles](rebuilding.md#bake-a-few-tiles).
 
+### Which pass wrote it
+
+[`height_owners.py`](../compiler/height_owners.py) gives each point of the ground to one owner, from the map: track, platform, opening, street, path, stair or soil, in that order of strength. Authored places outrank all of them and own what they change. After each pass the bake compares the ground with what it was before and prints the passes that changed ground of a stronger owner, the authored places that took a street or a track, and the new steps over 1 m on a way. It only counts. The heights are the same as without it.
+
+The bake saves the owners in `heights.zip` in its own folder, with the last pass that wrote each point, the openings of the tunnels and the streets that have no paving. The file never goes into a release. When you add a pass to `bake.py`, call `wrote` with its name and rank right after it. Otherwise the next pass gets the blame.
+
+To see what a step of the stage did to that ground, compare the city before and after it:
+
+```sh
+.venv/bin/python qa/height_owners.py BAKE/heights.zip BAKE BEFORE/city AFTER/city --as soil
+```
+
+A tile that changed since the bake, or came from a published city, counts as authored.
+
 ## Ground materials
 
 Each tile has a 193 × 193 height lattice and a material raster at one or three samples per metre. Heights are sampled at lattice points and materials at cell centres, with a guard band. [The seam test](../tests/test_material_seams.py) keeps both detail levels aligned.

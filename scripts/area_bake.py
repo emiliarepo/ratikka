@@ -195,13 +195,27 @@ def compile_area(area, store, paths, info):
         from compiler.graded_streets import apply as road_bed
     except ImportError:  # Revisions before the graded streets
         from compiler.streets import road_bed
+    # An older revision to compare with may not book its writes.
+    booked = find_spec('compiler.height_owners')
+
+    def wrote(name, owner):
+        if booked:
+            land.wrote(name, OWNERS.index(owner))
+    if booked:
+        from compiler.height_owners import OWNERS, Heights, mapped
+        land.heights = Heights(land)
+        land.heights.claim(mapped(city))
     road_bed(city)
+    wrote('graded_streets', 'street')
     land.adjust()
+    wrote('tram_bed', 'track')
     raised_streets.apply(land.h, geo.X0, geo.Z0, ways, land.water)
+    wrote('raised_streets', 'authored')
     info('streets on the ground')
     city.shore = crossings.ShoreBridges(city, city.streets)
     decks = list(dry_bridges.models(land.dry_bridges, city.streets))
     dry_bridges.landings(land, decks)
+    wrote('dry_bridges', 'street')
     city.crossings = Layer([*city.shore.layer, *decks])
     for deck in decks:
         city.shore.by_way.update(dict.fromkeys(deck.get('members'), deck))
@@ -212,17 +226,22 @@ def compile_area(area, store, paths, info):
     doors = {n: p for n, p in store.get('doors').items() if a <= p[0] <= c and b <= p[1] <= d}
     city.corridor = corridor.Corridor(city, doors)
     pasila = upper_level(city)
+    wrote('pasila', 'authored')
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
         road_decks.prepare(city)
+        wrote('road_decks', 'street')
         if find_spec('compiler.tunnel_mouths'):
             from compiler import tunnel_mouths
             tunnel_mouths.prepare(city)
+            wrote('tunnel_mouths', 'opening')
     info(len(city.crossings), 'decks')
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
+    wrote('protect_railheads', 'track')
     surface_cover.repair(city)
+    wrote('surface_cover', 'street')
     landcover.complete(city)
     info(len(city.surfaces), 'surfaces')
     path_gaps.complete(city)
@@ -257,7 +276,10 @@ def compile_area(area, store, paths, info):
             bounds = sh.box(i*T, k*T, i*T+T, k*T+T)
             bake.tile(space, blocks, defaultdict(list), i, k, bounds, bounds.distance(city.mainline), {})
     info(len(tiles), 'tiles')
-    return dict(tiles=tiles, decks={f.id: f.p for f in city.crossings})
+    found = dict(tiles=tiles, decks={f.id: f.p for f in city.crossings})
+    if booked:
+        found['passes'] = land.heights.passes
+    return found
 
 
 class SimpleLand:
