@@ -343,6 +343,8 @@ export function mainLine(canopies:Canopy[],m:StationBatch,root:Group,hasDixi:boo
     path(moss,'w1104113843',3.2,0,[-29.6,19.9,88],[-30.2,19.78,100],[-31.3,19.68,112],[-32,19.55,120],[-32.5,19.2,130],[-32.8,18.85,140],[-32.6,18.25,148.2],[-32.4,18.2,151])
     // The inner corner of the turn.
     path(moss,'w1104113843',3.2,0,[-31,18.2,147.3],[-28.3,17.98,147.3])
+    // Just under both parts, where grass showed between them.
+    path(moss,'w1104113843',2,0,[-31.9,18.56,143.6],[-29.6,18.06,147])
     path(moss,'w167641348',2.72,0,[-.8,21.58,85.6],[-4.5,17.42,150.8])
     subway(moss,151,17.42,-20,26)
     path(moss,'Pohjoinen alikulku',5,0,[-20,17.42,151],[-35,18.36,151])

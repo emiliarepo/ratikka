@@ -43,6 +43,8 @@ export interface Tiles {
   joint:string
   /** One colour for each row or column of the pattern. */
   rows?:readonly string[],columns?:readonly string[]
+  /** Rows of single tiles that repeat, a letter for each tile, and the colour of each letter. */
+  pattern?:readonly string[],inks?:Readonly<Record<string,string>>
   /** How much single tiles differ, of 255. */
   grain?:number
 }
@@ -58,10 +60,10 @@ const PART=5
 const SILL=.5
 const PIXELS=512
 
-function tilePicture({size:[w,h],joint,rows=['#999'],columns,grain=10}:Tiles){
+function tilePicture({size:[w,h],joint,rows=['#999'],columns,pattern,inks={},grain=10}:Tiles){
   // The picture repeats after whole tiles in both directions.
-  const across=(columns?.length??1)*Math.max(1,Math.ceil(4/(columns?.length??1)))
-  const down=(columns?1:rows.length)*Math.max(1,Math.ceil(4/(columns?1:rows.length)))
+  const wide=pattern?.[0].length??columns?.length??1,tall=pattern?.length??(columns?1:rows.length)
+  const across=wide*Math.max(1,Math.ceil(4/wide)),down=tall*Math.max(1,Math.ceil(4/tall))
   const map=drawnPicture(PIXELS,PIXELS,c=>{
     const a=PIXELS/across,b=PIXELS/down
     let seed=11
@@ -70,7 +72,7 @@ function tilePicture({size:[w,h],joint,rows=['#999'],columns,grain=10}:Tiles){
     c.fillRect(0,0,PIXELS,PIXELS)
     for(let j=0;j<down;j++)for(let i=0;i<across;i++){
       const g=(PIXELS*.012*Math.min(1,.3/Math.min(w,h)))/2,shade=random()*2-1
-      c.fillStyle=columns?columns[i%columns.length]:rows[j%rows.length]
+      c.fillStyle=pattern?inks[pattern[j%tall][i%wide]]??joint:columns?columns[i%columns.length]:rows[j%rows.length]
       c.fillRect(i*a+g,j*b+g,a-2*g,b-2*g)
       c.fillStyle=shade>0?`rgba(255,255,255,${shade*grain/255})`:`rgba(0,0,0,${-shade*grain/255})`
       c.fillRect(i*a+g,j*b+g,a-2*g,b-2*g)

@@ -286,6 +286,21 @@ Martinkyläntie and the northern footbridge toward Monsaksenraitti.
 The lift positions follow OSM nodes 2274053721 and 4729094486 with
 offsets to clear the stair flights and the train doors.
 
+### Roofs of one platform each
+
+`src/stations/rail/platform-roofs.ts` builds the long roofs from data: posts,
+rafters, ceiling, edge, lamps and waiting boxes. Post spacing and heights are
+estimates from these photos.
+
+- **Huopalahti**: white boards on cream timber rafters over pairs of dark green
+  posts ([May 2026](https://commons.wikimedia.org/wiki/File:Huopalahti_railway_station_in_May_2026.jpg)).
+- **Malmi**: ribbed grey sheet metal on blue-green steel, with panels of light in
+  the roof ([February 2015](https://commons.wikimedia.org/wiki/File:Malmi_railway_station_in_February.jpg)).
+- **Vantaankoski**: grey steel frames across the platform under clear ribbed
+  plastic ([July 2025](https://commons.wikimedia.org/wiki/File:Extreme_northern_end_of_platform_at_Vantaankoski_railway_station_on_a_sunny_evening_in_July_2025.jpg)).
+  The bridge has clear glass and a warm ceiling.
+- **Koivukylä and Rekola** are in the [guide to the main line](coast-line.md#finish-a-station-with-data).
+
 ### Names at the entrances
 
 `src/stations/rail/entrances.ts` lists every way in that has no name on

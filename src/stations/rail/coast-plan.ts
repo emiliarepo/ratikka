@@ -8,12 +8,14 @@ import {kauklahti} from './kauklahti-plan.js'
 import {kauniainen} from './kauniainen-plan.js'
 import {kera} from './kera-plan.js'
 import {kilo} from './kilo-plan.js'
+import {koivukyla} from './koivukyla-plan.js'
 import {koivuhovi} from './koivuhovi-plan.js'
 import {leppavaara} from './leppavaara-plan.js'
 import {makkyla} from './makkyla-plan.js'
 import type {Room} from './passages.js'
 import {pitajanmaki} from './pitajanmaki-plan.js'
 import type {Side} from './platform-edge.js'
+import {rekola} from './rekola-plan.js'
 import {tuomarila} from './tuomarila-plan.js'
 import {valimo} from './valimo-plan.js'
 
@@ -43,7 +45,14 @@ export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,
   /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
   door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]
   /** A landing between the two, on the side of the upper door. */
-  middle?:{y:number,name:string}}
+  middle?:{y:number,name:string}
+  /** The platform is the middle landing, so its paving opens for the shaft. */
+  through?:true}
+
+/** One moving stair, from its lower end to its upper end. */
+export interface Escalator {id:string,foot:Spot,head:Spot,up:boolean
+  /** Metres of the paving that are open, from the upper end on a platform. */
+  open?:number}
 
 export interface CoastStation {
   name:string,sv:string
@@ -51,7 +60,9 @@ export interface CoastStation {
   decks:readonly string[]
   /** Platform numbers, north to south, beside the decks. */
   tracks:readonly string[]
-  ways?:readonly Way[],walks?:readonly Walk[],shafts?:readonly Shaft[]
+  ways?:readonly Way[],walks?:readonly Walk[],shafts?:readonly Shaft[],escalators?:readonly Escalator[]
+  /** Where stairs of the city end instead, by their way. */
+  feet?:Readonly<Record<string,readonly [x:number,z:number,y:number]>>
   /** Roofs that the map has as houses. */
   roofs?:readonly {id:string,width:number,from:Spot,to:Spot
     /** Glass on one row of posts. */
@@ -104,3 +115,7 @@ export const coastPlan:readonly CoastStation[]=[
   espoo,
   kauklahti,
 ]
+
+/** Stations of the main line whose ways in are missing on the map or end in the wrong place. */
+export const mainPlan:readonly CoastStation[]=[koivukyla,rekola]
+export const stationPlans:readonly CoastStation[]=[...coastPlan,...mainPlan]

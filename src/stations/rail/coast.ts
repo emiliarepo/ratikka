@@ -4,8 +4,9 @@ import type {Access} from './access.js'
 import type {Canopy} from './canopy.js'
 import {clearance,strip,walked} from './coast-clearance.js'
 import {rampFloors} from './ramps.js'
-import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
+import {stationPlans,type Escalator,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
+import {createEscalator,escalatorHeight,escalatorSpeed} from '../parts/escalator/index.js'
 import {coastSigns,type Sign} from './coast-signs.js'
 import {cutAround,type Cut} from './ground-cuts.js'
 import {passages,railing,windows} from './passages.js'
@@ -24,6 +25,8 @@ interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],cano
 
 /** People need this much between the stairs and the paving above them, and the paving is .4 m thick. */
 const HEADROOM=2.8
+/** Across an escalator, and across its opening in the paving. */
+const BELT=1.42,SLOT=1.9
 /** Lifts and stairs stand up to 18 m past the end of a platform. Farther away there is no platform height. */
 const REACH=20
 
@@ -56,7 +59,7 @@ function edge(decks:readonly Deck[],x:number,z:number){
 
 /** The stations of the coast line that have every platform here. */
 function present<T extends Deck>(islands:readonly T[]){
-  return coastPlan.flatMap(station=>{
+  return stationPlans.flatMap(station=>{
     const decks=station.decks.flatMap(id=>islands.filter(i=>i.ids.includes(id)))
     return decks.length===station.decks.length?[{station,decks}]:[]
   })
@@ -91,18 +94,27 @@ export function coastIslands<T extends Deck>(islands:readonly T[]):T[]{
       parts(deck).wells.push({id,house:house??id,points:[[top[0],high,top[1]],[x,y,z]],width,steps,
         ...vault&&{vault},open:vault?length:Math.min(length,length*HEADROOM/(high-y))})
     }
-    for(const shaft of station.shafts??[])if(shaft.upper===undefined)
+    for(const {foot,head,open} of station.escalators??[])if(open){
+      const {pose}=wellPose({points:[[head[0],0,head[1]],[foot[0],0,foot[1]]]})
+      parts(beside(head[0],head[1])).shafts.push({pose,r:0,s:open/2,w:SLOT,l:open})
+    }
+    for(const shaft of station.shafts??[])if(shaft.upper===undefined||shaft.through)
       parts(beside(...shaft.at)).shafts.push({pose:shaftPose(shaft),r:0,s:0,w:2.2,l:2.6})
     for(const {id,width,from,to,glass,wood} of station.roofs??[])
       parts(beside(from[0],from[1])).roofs.push({id,name:station.name,width,...glass&&{glass},...wood&&{wood},
         axis:[[from[0],level(decks,from),from[1]],[to[0],level(decks,to),to[1]]]})
   }
+  const feet=new Map(present(islands).flatMap(s=>Object.entries(s.station.feet??{})))
+  const footed=(deck:Deck)=>deck.wells?.map((w):Well=>{
+    const foot=feet.get(w.id)
+    return foot?{...w,points:[w.points[0],[foot[0],foot[2],foot[1]]]}:w
+  })
   const served=new Set<Deck>(present(islands).flatMap(s=>s.decks))
   const bare=new Set<Deck>(present(islands).flatMap(s=>s.station.ownRoofs?s.decks:[]))
   const paved=new Set<Deck>(present(islands).flatMap(s=>s.station.edges?s.decks:[]))
   return islands.map(plain=>{
-    const row=more.get(plain),island=paved.has(plain)?{...plain,paved:true as const}:plain
-    if(!row)return served.has(plain)?{...island,coast:true}:island
+    const row=more.get(plain),wells=footed(plain),island={...plain,...paved.has(plain)&&{paved:true as const},...wells&&{wells}}
+    if(!row)return served.has(plain)?{...island,coast:true}:plain
     const own=bare.has(plain)
     return {...island,coast:true,...own&&{canopy:undefined},shafts:row.shafts,...row.wells.length&&{wells:[...island.wells??[],...row.wells]},
       ...(own||row.roofs.length)&&{roofs:[...own?[]:island.roofs??[],...row.roofs]}}
@@ -175,9 +187,41 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
 const JOIN=.05
 const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
 
+type Walker={x:number,y:number,z:number}
+/** A moving stair that carries whoever stands on it. */
+function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
+  const {pose,length:run}=wellPose({points:[foot,head]}),rise=head[1]-foot[1]
+  const bank=createEscalator({run,rise,width:BELT,quality:'light',lanes:1,singleDirection:up?1:-1}),speed=escalatorSpeed(run,rise)*(up?1:-1)
+  bank.group.position.set(...foot)
+  bank.group.rotation.y=Math.atan2(-pose.tz,pose.tx)
+  root.add(bank.group)
+  const frame=(x:number,z:number)=>({s:(x-foot[0])*pose.tx+(z-foot[2])*pose.tz,r:Math.abs((z-foot[2])*pose.tx-(x-foot[0])*pose.tz)})
+  const on=({x,y,z}:Walker)=>{
+    const {s,r}=frame(x,z)
+    return s>=0&&s<=run&&r<=BELT/2&&Math.abs(foot[1]+escalatorHeight(s,run,rise)-y)<.62?s:undefined
+  }
+  return {bank,
+    surface(x:number,z:number,y:number){
+      const s=on({x,y,z})
+      if(s!==undefined)return {x,z,y:foot[1]+escalatorHeight(s,run,rise),blocked:frame(x,z).r>BELT/2-.14,kind:'steps',id,object:pose}
+      // Railings stand around the opening above.
+      const q=frame(x,z)
+      if(open&&Math.abs(y-head[1])<.6&&q.r<SLOT/2+.25&&q.s>run-open-.25&&q.s<run-.05)return {x,z,y:head[1],blocked:true,kind:'steps',id}
+      return undefined
+    },
+    ride(w:Walker,dt:number){
+      const s=on(w)
+      if(s===undefined)return
+      const to=s+speed*dt
+      w.x+=pose.tx*speed*dt
+      w.z+=pose.tz*speed*dt
+      w.y=foot[1]+escalatorHeight(Math.max(0,Math.min(run,to)),run,rise)
+    }}
+}
+
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -203,6 +247,15 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     for(const {at:[x,z],upper,lower,middle,...shaft} of station.shafts??[]){
       const {tx,tz}=shaftPose({at:[x,z],...shaft})
       for(const y of [upper,lower,middle?.y])if(y!==undefined)strips.push({points:[[x-2*tx,y,z-2*tz],[x+2*tx,y,z+2*tz]],width:2.1})
+    }
+    for(const belt of station.escalators??[]){
+      const {foot,head,open}=belt,ends=[foot,head].map((p):Point=>[p[0],level(decks,p),p[1]])
+      strips.push({points:ends,width:BELT})
+      belts.push(moving(belt,ends[0],ends[1],root))
+      if(open){
+        const {pose,length}=wellPose({points:[ends[0],ends[1]]})
+        cuts.push(cutAround(pose,0,length/2,SLOT+.2,length))
+      }
     }
     const floors=strips.map(carries)
     const joins=(x:number,z:number,y:number)=>floors.some(on=>on(x,z,y))||
@@ -258,14 +311,26 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }
+  let clock=0
   return {links,lifts,cuts:cuts.map(joined),clocks,
     surface(x:number,z:number,y:number){
       for(const room of rooms){
         const hit=room.surface(x,z,y)
         if(hit)return hit
       }
+      for(const belt of belts){
+        const hit=belt.surface(x,z,y)
+        if(hit)return hit
+      }
       return undefined
     },
+    advance(w:Walker,dt:number){
+      clock+=dt
+      for(const {bank,ride} of belts){
+        if(Math.hypot(w.x-bank.group.position.x,w.z-bank.group.position.z)<60)bank.update(clock)
+        ride(w,dt)
+      }
+    },
     blocked:(x:number,z:number)=>posts.some(p=>Math.abs(p[0]-x)<.4&&Math.abs(p[2]-z)<.4),
-    dispose(){for(const room of rooms)room.dispose()}}
+    dispose(){for(const part of [...rooms,...belts.map(b=>b.bank)])part.dispose()}}
 }

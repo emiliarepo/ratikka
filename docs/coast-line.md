@@ -75,8 +75,8 @@ Links only. The Finnish Transport Infrastructure Agency keeps all rights to the 
 | Tuomarila | [From the air, 18 November 2026](https://www.flickr.com/photos/vaylafi/55683760539/in/album-72177720315381709), [underpass being built, 14 November 2025](https://commons.wikimedia.org/wiki/File:Tuomarila_railway_station_%28Espoo%2C_Finland%29_underpass_under_construction_%28Espoo_Rail_Line_project%29_Nov_14%2C_2025.jpg). Photos from 2024 and before show the old side platforms. | The open station at eye level |
 | Espoo | [From the air, 14 August 2026](https://www.flickr.com/photos/vaylafi/55620072338/in/album-72177720315381709), [10 July 2026](https://www.flickr.com/photos/vaylafi/55412244072/in/album-72177720315381709) | Platforms, hall, lifts and Espoonportti at eye level |
 | Kauklahti | [From the air, 22 November 2026](https://www.flickr.com/photos/vaylafi/55683761164/in/album-72177720315381709), [10 August 2026](https://www.flickr.com/photos/vaylafi/55618925177/in/album-72177720315381709), [summer 2025](https://commons.wikimedia.org/wiki/File:Kauklahden-asema-kesa-2025.png). Older ones at eye level: [platforms](https://commons.wikimedia.org/wiki/File:Kauklahti_railway_station_-_Kauklahden_asema_C_IMG_1229.JPG), [the glass over the ramp](https://commons.wikimedia.org/wiki/File:Klh_asema.jpg) | Both underpasses inside, stairs and lifts |
-| Koivukylä | March 2024: [entrance](https://commons.wikimedia.org/wiki/File:Entrance_to_Koivukyl%C3%A4_railway_station_on_a_cloudy_evening_in_March_2024.jpg), [platforms 3 and 4](https://commons.wikimedia.org/wiki/File:View_of_platforms_3_and_4_at_Koivukyl%C3%A4_railway_station_on_an_evening_in_March_2024.jpg). [From the street, 2022](https://commons.wikimedia.org/wiki/File:Koivukyl%C3%A4n_puistotie_%26_Koivukyl%C3%A4_railway_station_in_Vantaa%2C_Finland%2C_2022.jpg) | Enough for a passing train |
-| Rekola | [Underpass, April 2021](https://commons.wikimedia.org/wiki/File:Tunnel_of_Rekola_railway_station_in_Rekola%2C_Vantaa%2C_Finland%2C_2021_April.jpg) | A dated photo of the platform and roof |
+| Koivukylä | March 2024: [entrance](https://commons.wikimedia.org/wiki/File:Entrance_to_Koivukyl%C3%A4_railway_station_on_a_cloudy_evening_in_March_2024.jpg), [platforms 3 and 4](https://commons.wikimedia.org/wiki/File:View_of_platforms_3_and_4_at_Koivukyl%C3%A4_railway_station_on_an_evening_in_March_2024.jpg). [Platform, May 2020](https://commons.wikimedia.org/wiki/File:Koivukyl%C3%A4_railway_station_platform_in_Vantaa,_Finland_in_2020.jpg), [underpass, June 2015](https://commons.wikimedia.org/wiki/File:Koivukyl%C3%A4_railway_station_underpass_-_Koivukyl%C3%A4n_aseman_alikulku_C_IMG_8867.JPG). [From the street, 2022](https://commons.wikimedia.org/wiki/File:Koivukyl%C3%A4n_puistotie_%26_Koivukyl%C3%A4_railway_station_in_Vantaa%2C_Finland%2C_2022.jpg) | The bridge inside, the south stairs |
+| Rekola | [Underpass, April 2021](https://commons.wikimedia.org/wiki/File:Tunnel_of_Rekola_railway_station_in_Rekola%2C_Vantaa%2C_Finland%2C_2021_April.jpg), [underpass, June 2015](https://commons.wikimedia.org/wiki/File:Rekola_railway_station_underpass_C.JPG), [platform, April 2016](https://commons.wikimedia.org/wiki/File:Rekola_railway_station_-_Rekolan_asema_C_IMG_4995.JPG) | The eastern mouth |
 
 Every station still needs its own photo check before it is built, because the [station skill](../.agents/skills/station-work/SKILL.md) asks for several angles of every space.
 
@@ -418,6 +418,12 @@ These are estimates too:
 
 At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there. The landings before the eastern lifts, up on Ring I, are 2.5 m deep, so the mapped stairs beside them end about 2.5 m earlier.
 
+[`koivukyla-plan.ts`](../src/stations/rail/koivukyla-plan.ts) and [`rekola-plan.ts`](../src/stations/rail/rekola-plan.ts) add the ways in that the map lacks at these two stations. They use the same data as the coast stations, in the list `mainPlan`.
+
+- Koivukylä's middle entrance: the underpass from the west, two escalators, a lift with three stops and the covered bridge to the east. OpenStreetMap has their lines, and the counted heights fit the survey. The size of the windows, the lamps and the mesh are estimates from the photos.
+- The escalators move. People stand on them or walk, and one goes up from the platform while the other goes down.
+- Rekola's underpass between the stairs, the ramp and both streets. Its floor falls from the west to 23.3 m near the eastern yard. The yard's walls hide a step between the survey and the floor.
+
 What gives each place its look, from the [photos](#photos):
 
 | Station | Look |
@@ -433,6 +439,8 @@ What gives each place its look, from the [photos](#photos):
 | Tuomarila | One dark roof along the middle of the island, seen only from the air. |
 | Espoo | Grey hall with large windows across the tracks. No photo at eye level. |
 | Kauklahti | Light blue wooden station house from 1903 with white trim. Ribbed glass over the ramp, its foot and the western stairs. Flat roofs on glass houses at Vantinportti. A red-framed shelter, no long roof. |
+| Koivukylä | White steel and pale panels on round posts with grey sleeves, glass along the edges. Red brick paving with rows of white. Wooden slats around the escalators, and a covered bridge. |
+| Rekola | Flat white roof on piers with small black tiles. In the underpass black tiles climb across white ones, and the railings are light blue. |
 
 All the new platforms from Kilo to Tuomarila share light paving, a white edge, a dark band, a yellow line and a grey guide strip.
 
