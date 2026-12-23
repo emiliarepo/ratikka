@@ -1,9 +1,10 @@
 import {wetness} from '../wetness.js'
 import * as T from 'three'
 import {viewDepth} from './shaders.js'
-import type {Weather} from '../weather.js'
+import type {SkyTime} from '../weather.js'
+import {rainfall} from '../wetness.js'
 
-export interface LightTime {night:number,weather:Weather,wet?:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'shower'> {night:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
@@ -204,7 +205,7 @@ const fragmentShader=`
 
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
-  const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
+  const glow=Math.max(ctx.night,rainfall(ctx)*.94)
   if(glow<=.002)return
   for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
   if(city.layers.landmarks.visible)for(const item of city.square)
@@ -317,7 +318,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     params.wet.value=wet
     // Metres of car beside the eye. The road starts just past the windscreen.
     params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
-    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:ctx.weather==='rain'||ctx.weather==='snow'?.0007:.0003):0
+    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:ctx.weather==='snow'?.0007:.0003+.0004*rainfall(ctx)):0
     renderer.setRenderTarget(map)
     const old=renderer.getClearColor(vColor),alpha=renderer.getClearAlpha()
     renderer.setClearColor(0,0)

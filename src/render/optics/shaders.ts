@@ -372,10 +372,10 @@ void main(){
   if(film>.0&&carSide.w<50.){
     vec3 on = paneAt(eyeAt(vUv));
     glass = on.z;
-    if(wetGlass>.5){
+    if(wetGlass>.0){
       drop = raindrops(on.xy);
-      drop.z *= glass;
-      uv = clamp(uv-drop.xy*step(.001,drop.z)*vec2(.055,.085),pixel,1.-pixel);
+      drop.z *= glass*wetGlass;
+      uv = clamp(uv-drop.xy*wetGlass*step(.001,drop.z)*vec2(.055,.085),pixel,1.-pixel);
       // A bead beside the frame still looks out at the street.
       if(paneAt(eyeAt(uv)).z<.5)uv = vUv;
     }

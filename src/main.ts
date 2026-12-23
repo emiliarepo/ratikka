@@ -1016,6 +1016,8 @@ async function boot(){
   const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,trace)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
+  // Checks and their pictures choose every weather themselves.
+  if(qa)stage.passing.chance=0
   trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing

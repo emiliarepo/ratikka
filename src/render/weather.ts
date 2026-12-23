@@ -1,4 +1,5 @@
-import {wetness} from './wetness.js'
+import {rainfall,wetness} from './wetness.js'
+import type {Passing} from './passing.js'
 import {lampUniforms} from './lamplight.js'
 import * as T from 'three'
 import {clamp,mix,smooth,mod,TAU} from '../core/route.js'
@@ -15,6 +16,8 @@ export interface SkyTime {
   weather:Weather
   /** How wet the ground is, from 0 to 1. Left out, it is wet while it rains. */
   wet?:number
+  /** A shower on its way over. Its clouds and rain move between those of the weathers. */
+  shower?:Passing
   wind?:number
   /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
   below?:number
@@ -477,7 +480,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
   }
 
-  function update({time,hour,season,weather,wet,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,weather,wet,shower,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
@@ -485,17 +488,17 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.t.value=mod(time,18000)
     // `rain` is water on the ground. Drops make rings in it only while they fall.
     u.rain.value=wetness({weather,wet})
-    u.falling.value=weather==='rain'?1:0
+    u.falling.value=rainfall({weather,shower})
     // Keep cloud travel on its own shared clock: neither scene time jumps
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,shower?.cloud.toFixed(3),shower?.mist.toFixed(3),lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
     if(last!==key){
       last=key
-      const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
-      const mist=u.mist.value=weather==='mist'?.94:weather==='rain'?.49:weather==='snow'?.6:0
+      const cloud=u.cloud.value=shower?.cloud??({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
+      const mist=u.mist.value=shower?.mist??(weather==='mist'?.94:weather==='rain'?.49:weather==='snow'?.6:0)
       u.snow.value=season==='winter'?1:0
       u.closed.value=closedShops(hour)
       const sunVec=sunPosition(hour,season)
@@ -539,11 +542,11 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       sun.shadow.radius=mix(2.0,2.4,high)+grey*1.1
       // Preserve the approved western summer sky, including its sea and
       // building reflections. Ease out on both sides of the golden hour.
-      const clear=weather==='clear'||weather==='clouds'
-      const sunset=season==='summer'&&clear&&sunVec.x<0?
-        smooth((.48-h)/.14)*smooth((h+.12)/.12):0
+      const clear=shower?1-smooth((cloud-.6)/.3):weather==='clear'||weather==='clouds'?1:0
+      const sunset=season==='summer'&&sunVec.x<0?
+        clear*smooth((.48-h)/.14)*smooth((h+.12)/.12):0
       const strength=u.high.value=lighting?1-sunset:0
-      const daylight=clear?strength*smooth((h-.44)/.19):0
+      const daylight=clear*strength*smooth((h-.44)/.19)
       // Broad daylight only. Retain the low sun profile at either edge.
       const clearDay=weather==='clear'&&season!=='winter'?strength*smooth((h-.34)/.22):0
       sun.shadow.bias=(-.00022+.000085*clearDay)*towards

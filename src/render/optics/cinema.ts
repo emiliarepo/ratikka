@@ -1,10 +1,11 @@
 import * as T from 'three'
-import type {Sky} from '../weather.js'
+import type {Sky,SkyTime} from '../weather.js'
+import {rainfall} from '../wetness.js'
 
 // Where the glass of the player's vehicle is. The tangent and centre describe
 // the car around the eye. Anything beside or ahead of that box is outside.
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D}
-export interface CinemaFrame {time:number;weather:string;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'shower'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 export const cinemaShader=`
@@ -255,7 +256,7 @@ export function createCinema(sky:Sky){
       sunLens.set((p[0]*v.x/facing-p[8])*.5+.5,(p[5]*v.y/facing-p[9])*.5+.5,sky.u.sunBright.value*(1-sky.u.mist.value),0)
 
     const c=ctx.cabin
-    u.wetGlass.value=on&&c&&ctx.weather==='rain'?1:0
+    u.wetGlass.value=on&&c?rainfall(ctx):0
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
