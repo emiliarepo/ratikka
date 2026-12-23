@@ -225,6 +225,14 @@ jobs:
             node qa/wait_circles.mjs web/city "${lines[@]}" "--time=$time" | tee -a "$GITHUB_STEP_SUMMARY" || failed=1
           done
           [ -z "$failed" ]
+      - name: Look for vehicles that appear or vanish in view
+        if: "!cancelled() && steps.city.outcome == 'success'"
+        shell: bash
+        env:
+          LINES: ${{ matrix.lines }}
+        run: |
+          read -ra lines <<< "$LINES"
+          node qa/cars_in_view.mjs web/city "${lines[@]}" --time=16:30 --rate=8 --hz=15 --metres=99999 | tee -a "$GITHUB_STEP_SUMMARY"
 
   ui:
     name: Menus and HUD
