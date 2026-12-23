@@ -297,6 +297,12 @@ def decisions(raw,existing=None):
             yield pair,'safe','fitted',section
 
 
+def load():
+    """Read the cached maps once, before tiles are packed in several processes."""
+    inventory()
+    obstacles()
+
+
 def attach(raw):
     rows = [dict(source=list(pair),**section) for pair,_,_,section in decisions(raw) if section]
     if rows:

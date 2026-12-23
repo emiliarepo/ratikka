@@ -57,7 +57,8 @@ def staged(tmp_path, monkeypatch):
     site, city, here = tmp_path / 'site', tmp_path / 'city', tmp_path / 'here'
     contents = {name: b'notice' for name in DESKTOP['NOTICES']}
     contents['_headers'] = b'web only'
-    contents['index.html'] = (f'<head><meta name="ratikka-app" content="{"a" * 40}">'
+    contents.update({'index.html': b'front page', 'news.html': b'news', 'landing/map.json': b'{}', 'landing/page.css': b'css'})
+    contents['play/index.html'] = (f'<head><meta name="ratikka-app" content="{"a" * 40}">'
                               f'<meta name="ratikka-city" content="{sha(release)}">').encode()
     for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
                           (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'update.cjs': b'update', 'icon.png': b'png'})):
@@ -74,6 +75,9 @@ def test_app_serves_the_site_and_exactly_its_pinned_city(staged):
     manifest = json.loads((app / 'assets.json').read_text())
     served = {p.relative_to(app / 'web').as_posix() for p in (app / 'web').rglob('*') if p.is_file()}
     assert served == manifest['files'].keys() and '_headers' not in served
+    # A download opens the game. It has no use for the page that leads to it.
+    assert 'play/index.html' in served and 'landing/page.css' in served
+    assert not served & {'index.html', 'news.html', 'landing/map.json'}
     assert f'city/r/{revision}/tiles/0_-1.rc' in served and f'city/r/{revision}/release.json' in served
     assert manifest['commit'] == 'a' * 40 and "default-src 'none'" in manifest['policy']
     assert json.loads((app / 'package.json').read_text())['version'] == '2.3.0'

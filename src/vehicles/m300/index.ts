@@ -30,7 +30,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   const geometry=stockGeometry(stock),{cab}=geometry;
   const seatZ=stock==='M300'?5.55:classicRows(stock)[11].z;
   const near = detail === 'near';
-  const { materials, map, setDestination } = finishes(near,stock);
+  const { materials, map, setDestination, lamps } = finishes(near,stock);
   setDestination(line, fi, sv);
   const cars: (Car & {centre:number;doors:number[]})[] = [];
   for (const [i, centre] of geometry.centres.entries()) {
@@ -135,6 +135,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     update,
     setDestination,
     saloonLight,
+    stationLight(level: number) { lamps.value = level; },
     door,
     aisleEye,
     passengerDoorEye(index: number) {

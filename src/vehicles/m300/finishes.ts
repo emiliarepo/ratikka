@@ -47,6 +47,18 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
   map.anisotropy = 4;
   const attrs = { side: T.DoubleSide, vertexColors: true };
   const paint = new T.MeshPhongMaterial({ ...attrs, shininess: 42, specular: 0x303338 });
+  /** How much the lamps of a platform light the train, from 0 to 1. The walls beside it have a fixed brightness. */
+  const lamps = { value: 0 };
+  const lit = (shader: T.WebGLProgramParametersWithUniforms) => {
+    shader.uniforms.stationLamps = lamps;
+    shader.fragmentShader = 'uniform float stationLamps;\n' + shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      float lampward = dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+      reflectedLight.indirectDiffuse = max(reflectedLight.indirectDiffuse, diffuseColor.rgb * stationLamps * (.45 + .14 * lampward));`,
+    );
+  };
+  paint.onBeforeCompile = lit;
   const glass = near
     ? new T.MeshPhongMaterial({
         ...attrs,
@@ -59,6 +71,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     : paint;
   glass.forceSinglePass = true;
   if (near) glass.onBeforeCompile = (shader) => {
+    lit(shader);
     shader.vertexShader = 'varying vec3 paneView;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `
@@ -237,7 +250,7 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     }
     map.needsUpdate = true;
   }
-  return { materials, map, setDestination };
+  return { materials, map, setDestination, lamps };
 }
 export type Materials = ReturnType<typeof finishes>['materials'];
 

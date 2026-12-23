@@ -1,33 +1,33 @@
-#bird{position:fixed;inset:0;pointer-events:none;color:white;text-align:center;font-size:14px;font-weight:650}
-#bird nav,#bird footer,#bird aside,#altitude button{background:var(--night);border-radius:var(--radius);box-shadow:inset 0 0 0 1px var(--rim),var(--soft)}
+#bird{position:fixed;inset:0;pointer-events:none;color:var(--ivory);text-align:center;font-size:var(--text-2);font-weight:var(--heavy)}
+#bird nav,#bird footer,#bird aside,#altitude button{background:var(--night);border-radius:var(--round-2);box-shadow:inset 0 0 0 1px var(--rim),var(--lift)}
 #bird nav,#bird footer,#bird aside{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw}
-#bird nav,#bird footer{display:flex;padding:4px;pointer-events:auto}
+#bird nav,#bird footer{display:flex;padding:var(--space-2);pointer-events:auto}
 #bird nav{top:var(--roof)}
-#bird aside{top:calc(var(--roof) + 58px);padding:10px 16px;font:500 15px/1.5 var(--title);border-radius:var(--radius)}
+#bird aside{top:calc(var(--roof) + 58px);padding:var(--space-4) var(--space-6);font:var(--regular) var(--text-3)/1.5 var(--title);border-radius:var(--round-2)}
 #bird footer{bottom:var(--safe-b)}
-#bird button{min-width:44px;height:44px;border-radius:7px;font:600 16px/1 var(--title)}
-#bird .text,#bird footer button{padding:0 14px}
-#bird .tool.text{font:600 16px/1 var(--title);min-height:44px;border-radius:7px}
-#bird .text .icon{color:var(--glow)}
+#bird button{min-width:var(--tap);height:var(--tap);border-radius:var(--round-2);font:var(--strong) var(--text-3)/1 var(--title)}
+#bird .text,#bird footer button{padding:0 var(--space-5)}
+#bird .tool.text{font:var(--strong) var(--text-3)/1 var(--title);min-height:var(--tap);border-radius:var(--round-2)}
+#bird .text .icon{color:var(--amber)}
 #bird footer button{min-width:78px}
 #bird button[aria-pressed=true],#altitude button.pressed{background:var(--amber);color:var(--petrol)}
-@media(hover:hover){#bird button:hover{box-shadow:inset 0 0 0 2px #ffffff80}}
-#altitude{position:absolute;right:var(--safe-r);bottom:var(--floor);display:grid;gap:8px}
-#altitude button{font:26px var(--title);width:48px;height:48px;display:grid;place-items:center;touch-action:none;touch-action:none}
+@media(hover:hover){#bird button:hover{box-shadow:inset 0 0 0 2px var(--rim-strong)}}
+#altitude{position:absolute;right:var(--safe-r);bottom:var(--floor);display:grid;gap:var(--space-4)}
+#altitude button{font:var(--text-6) var(--title);width:48px;height:48px;display:grid;place-items:center;touch-action:none;touch-action:none}
 @media(max-width:600px){#touch:not([hidden])~#bird footer{bottom:calc(var(--safe-b) + 138px)}}
-@media(max-width:355px){#bird .text.tool{padding:0 6px;font-size:13px}}
+@media(max-width:355px){#bird .text.tool{padding:0 var(--space-3);font-size:var(--text-2)}}
 @media(pointer:coarse){
-#touch:not([hidden])~#bird aside{max-width:min(90vw,370px);line-height:1.35;padding:8px 12px}
-#touch:not([hidden])~#bird button{min-height:44px}
+#touch:not([hidden])~#bird aside{max-width:min(90vw,370px);line-height:1.35;padding:var(--space-4) var(--space-5)}
+#touch:not([hidden])~#bird button{min-height:var(--tap)}
 @media(orientation:landscape) and (min-width:500px){
  #touch:not([hidden])~#bird footer{bottom:var(--safe-b)}
 }
 }
-#bird aside form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;text-align:left;width:min(300px,84vw)}
+#bird aside form{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4) var(--space-5);text-align:left;width:min(300px,84vw)}
 #bird form label{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between}
-#bird form input{width:100%;margin:4px 0 0;accent-color:var(--amber)}
-#bird form select{min-height:38px;padding:0 8px;border-radius:6px;border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
+#bird form input{width:100%;margin:var(--space-2) 0 0;accent-color:var(--amber)}
+#bird form select{min-height:var(--tap);padding:0 var(--space-4);border-radius:var(--round-1);border:1px solid var(--rim);background:var(--petrol);color:inherit;font:inherit}
 #bird.photo aside{pointer-events:auto}
-#bird.photo footer{gap:2px;align-items:center}
-#bird.photo footer button{min-width:52px;font-size:21px}
+#bird.photo footer{gap:var(--space-1);align-items:center}
+#bird.photo footer button{min-width:52px;font-size:var(--text-5)}
 @media(max-width:600px){#touch:not([hidden])~#bird.photo footer{bottom:var(--floor)}}

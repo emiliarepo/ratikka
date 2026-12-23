@@ -9,7 +9,7 @@ def run(browser, url, touch):
     errors, fallback = [], []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: fallback.append(r.url) if r.url.endswith('map.webp') else None)
-    html = (ROOT/'web/index.html').read_text().replace('<script type="module" src="./main.js"></script>', '')
+    html = (ROOT/'web/index.html').read_text().replace('<script type="module" src="../main.js"></script>', '')
     page.route(url+'/', lambda r: r.fulfill(content_type='text/html', body=html))
     page.goto(url+'/')
     page.evaluate("""async () => {
@@ -30,8 +30,9 @@ def run(browser, url, touch):
       game.clock=17*3600+32*60
       game.refresh()
       document.querySelector('#load').hidden=true
-      window.pages=new Pages({stage:{meta,routes,network,table,game}})
-      pages.show('map')
+      window.pages=new Pages({stage:{meta,routes,network,table,game},
+        settings:{time:null,season:'summer',weather:'clear',live:false},today:{label:'',season:'summer'},bests:{},playing:false,setting(){}})
+      pages.show('trip')
     }""")
 
     def click(selector):
@@ -53,7 +54,10 @@ def run(browser, url, touch):
           await new Promise(requestAnimationFrame)
           const hidden=pixels()
           pages.map.show({frame:'keep'})
-          await new Promise(requestAnimationFrame)
+          // A phone also frees the map data while the map is closed, and reads it again.
+          const limit=performance.now()+6000
+          do await new Promise(requestAnimationFrame)
+          while(!pixels().every(Boolean)&&performance.now()<limit)
           return {shown,hidden,reopened:pixels()}
         }""")
         print('map pixels',sizes,flush=True)
@@ -92,48 +96,11 @@ def run(browser, url, touch):
         }""")
         if gap:
             page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
-            box = page.locator('#atlas canvas').last.bounding_box()
-            (page.touchscreen.tap if touch else page.mouse.click)(
-                box['x']+box['width']/2,box['y']+box['height']/2)
-            assert page.evaluate('pages.finder.selected===null')
-        click('#find-dir')
-        click('.line-network')
-        assert page.get_attribute('#find-dir','value') == ''
-        # Five playable lines share three quick buttons. Use the directory
-        # so the test is independent of which lines appear in that strip.
-        click('#find-dir')
-        click('.line-book[open] [data-key="12-0"]')
-        assert page.get_attribute('#find-dir','value') == '12-0'
-        click('.line-swap')
-        assert page.get_attribute('#find-dir','value') == '12-1'
-        click('#find-me')
-        page.fill('#find-place', 'H0303')
-        click('.find-row')
-        page.wait_for_selector('#find-detail button:enabled')
-        click('.connections')
-        click('.line-list [data-key^="3-"]')
-        assert page.get_attribute('#find-dir','value').startswith('3-')
-        click('#find-me')
-        page.fill('#find-place', '')
-        if touch:
-            click('#map-sheet')
-            assert page.get_attribute('#map-sheet','aria-expanded') == 'false'
-        keys = ['12-0','12-1']
-        if page.evaluate('!!pages.stage.routes["15-0"]'):
-            keys += ['15-0','15-1']
-        for key in keys:
-            uid = page.evaluate("""key=>{
-              const car=pages.finder.cars.find(c=>c.dir.key===key&&Math.hypot(
-                c.x-pages.g.pose.x,c.z-pages.g.pose.z)>100)
-              pages.map.line(car.dir.line,key)
-              pages.map.focus(car.x,car.z,260)
-              return car.entry.uid
-            }""", key)
-            page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
-            box = page.locator('#atlas canvas').last.bounding_box()
-            (page.touchscreen.tap if touch else page.mouse.click)(
-                box['x']+box['width']/2,box['y']+box['height']/2)
-            assert page.evaluate('pages.finder.selected?.entry?.uid') == uid
+            x, y = page.evaluate("""()=>{const p=document.querySelector('#page').getBoundingClientRect(),m=document.querySelector('#atlas').getBoundingClientRect()
+              const beside=p.width<innerWidth*.8
+              return [((beside?p.right:0)+m.right)/2,beside?(m.top+m.bottom)/2:(m.top+p.top)/2]}""")
+            (page.touchscreen.tap if touch else page.mouse.click)(x, y)
+            assert page.evaluate('pages.form.spot===null')
         OUT.mkdir(exist_ok=True, parents=True)
         page.screenshot(path=OUT/('kartasto-touch.png' if touch else 'kartasto-desktop.png'))
         assert not fallback, fallback

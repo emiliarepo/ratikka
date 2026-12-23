@@ -21,7 +21,7 @@ const common = viewDepth + `
 varying vec2 vUv;
 uniform sampler2D image, spill;
 uniform vec2 pixel;
-uniform float night, exposure, hasSpill;
+uniform float night, dusk, exposure, hasSpill;
 `
 
 export const field = common + `
@@ -269,7 +269,7 @@ export const extract = common + `
 vec3 high(vec2 uv){
   vec3 c = min(texture2D(image,uv).rgb+(hasSpill>.5?texture2D(spill,uv).rgb:vec3(0.)),vec3(8.));
   float l = dot(c,vec3(.2126,.7152,.0722))*exposure;
-  float threshold = mix(1.05,.42,night);
+  float threshold = mix(1.05,.42,dusk);
   float knee = clamp(l-threshold+.22,0.,.44);
   return c*(max(knee*knee/.88,l-threshold)/max(l,.001));
 }
@@ -420,13 +420,13 @@ void main(){
   }
   if(high>0.){
     vec3 albedo = min(vec3(1.),.37+12.*c);
-    c += high*night*min(.20,1.44*fx.z)*albedo*vec3(1.,.61,.29)*smoothstep(2.,5.,z);
+    c += high*dusk*min(.20,1.44*fx.z)*albedo*vec3(1.,.61,.29)*smoothstep(2.,5.,z);
     c = atmosphere(c,z);
   }
-  c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,night);
+  c += sunlight*fx.y+texture2D(bloom,vUv).rgb*mix(.16,.32+.075*high,dusk);
   if(film>.0){
     // Wide scatter through damp air. Lamps and windows glow into the night.
-    c += texture2D(halo,uv).rgb*(.05+.24*night+.10*wetGlass);
+    c += texture2D(halo,uv).rgb*(.05+.24*dusk+.10*wetGlass);
     c = beaded(c,drop);
     c += glare(vUv,glass);
   }

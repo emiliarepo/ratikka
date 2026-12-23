@@ -124,7 +124,7 @@ def load(stage, windows, cache):
     city.crossings = Layer(Feature(c['way'], sh.Polygon(c['outline']).buffer(0), c) for c in paths['crossings'])
     city.road_details = found['details']
     landcover.relations = lambda: found['relations']
-    landcover.hsy_features = lambda root=None, pattern='*': [
+    landcover.hsy_features = lambda root=None, pattern='*', **_: [
         f for f in found['cover'] if fnmatch(f.id, f'*{pattern}*')]
     return city
 

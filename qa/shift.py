@@ -52,7 +52,7 @@ def main():
             page.wait_for_function('t=>!document.querySelector("#prompt").hidden&&document.querySelector("#prompt-label").textContent===t', arg=label, timeout=30000)
         page.goto(url+('&' if '?' in url else '?')+'qa')
         page.wait_for_function(READY)
-        page.click('#journeys [data-do=drive]')
+        page.click('#journeys [data-do=trip]')
         choose(page, '12-0', 3)
         shift = page.locator('[data-sub=shift]')
         assert shift.locator('b').inner_text() == 'Off'

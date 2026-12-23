@@ -39,10 +39,10 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const [dir='web/city',day,from='0',to='24']=process.argv.slice(2)
   const paths:unknown=wholeRoutes(readRC(dir,'paths'))
-  const meets=record(paths)&&record(paths.sharing)?paths.sharing.meets:undefined
+  const sharing=record(paths)&&record(paths.sharing)?paths.sharing:{}
   assertPaths(paths)
   const table=new DutyTable(surfaceRoutes(routesFrom(paths),paths.turns),readRC(dir,'timetable'),paths.turns,
-    meets)
+    sharing.meets,sharing.opposed)
   const time=(t:number)=>new Date(t*1000).toISOString().slice(11,19)
   let count=0
   for(const d of day===undefined?[0,1,2,3,4,5,6]:[Number(day)]){

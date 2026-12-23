@@ -13,6 +13,10 @@ export interface SkyTime {
   season:Season
   weather:Weather
   wind?:number
+  /** How far the eye is into a tunnel or a station deep underground, from 0 to 1. */
+  below?:number
+  /** How much the eye is used to the bright lamps of a platform, from 0 to 1. Counts after dark. */
+  platform?:number
 }
 type Colour='skyTop'|'skyMid'|'horizon'|'cloudLight'|'cloudShade'
 const color=(h:number)=>new T.Color(h)
@@ -20,6 +24,9 @@ const v3=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const scalar=()=>({value:0})
 const tint=()=>({value:new T.Color()})
 const pi=Math.PI
+const UP=v3(0,1,0)
+/** The light of a station deep underground. */
+const ROOM={fill:2.5,develop:1}
 const declaration=`
   uniform float t, night, cloud, mist, rain, snow, wind, sunBright, haze, amber, high;
   uniform vec3 sunlight, sunDir, skyTop, skyMid, horizon, cloudLight, cloudShade;
@@ -370,7 +377,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     grains:{value:noiseTexture()},reflection:{value:mirror.texture},
     mirrorClip:{value:new T.Matrix4()},sunDir:{value:v3(0,1,0)},
     sunlight:tint(),skyTop:tint(),skyMid:tint(),horizon:tint(),cloudLight:tint(),cloudShade:tint(),
-    t:scalar(),cloudPhase:scalar(),night:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
+    t:scalar(),cloudPhase:scalar(),night:scalar(),dusk:scalar(),closed:scalar(),cloud:scalar(),mist:scalar(),wind:scalar(),rain:scalar(),snow:scalar(),
     sunBright:scalar(),haze:scalar(),showMirror:scalar(),amber:scalar(),
     wallGrain:{value:new T.Vector2(.96,.086)},
     canopyLight:{value:v3(1.34,1.36,1.38)},
@@ -467,7 +474,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     }
   }
 
-  function update({time,hour,season,weather,wind=.57}:SkyTime,camera:Pick<T.Camera,'position'>,
+  function update({time,hour,season,weather,wind=.57,below=0,platform=0}:SkyTime,camera:Pick<T.Camera,'position'>,
                   forward:T.Vector3,lighting?:Lighting,cloudSeconds=0){
     // Keep the sea under every city extent without changing the world grid.
     water.position.x=Math.round(camera.position.x/200)*200
@@ -478,7 +485,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100)].join(' ')
     if(last!==key){
       last=key
       const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
@@ -615,11 +622,22 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
       // Keep the full single layer for direct output and unsupported GPUs.
       if(lighting?.post)density*=1-strength*(.11+.54*mist)
       fog.density=u.haze.value=density
+      const indoors=Math.max(below,platform*night)
+      // Lamps light a station the same at noon and at midnight. Its walls have
+      // their own fixed brightness, so the trains and the exposure must match them.
+      u.dusk.value=night*(1-indoors)
+      if(below>0){
+        sun.intensity*=1-below
+        fill.intensity=mix(fill.intensity,ROOM.fill,below)
+        fill.color.lerp(color(0xfff8ee),below)
+        fill.groundColor.lerp(color(0xcfcac2),below)
+        fill.position.lerp(UP,below)
+      }
       // Exposure of the High film curve. Zero keeps the neutral transform.
-      const develop=mix(1.3-.3*amber,1.12,night)
+      const develop=mix(mix(1.3-.3*amber,1.12,night),ROOM.develop,indoors)
       u.film.value=lighting?.post?develop:0
       // Without the light pass, the shaders of a phone apply the curve themselves.
-      renderer.toneMappingExposure=(.98+.035*amber+.03*grey+.18*night)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
+      renderer.toneMappingExposure=mix(.98+.035*amber+.03*grey+.18*night,1,indoors)*(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post?develop:1)
     }
     u.wind.value=wind
     const d=u.sunDir.value

@@ -8,6 +8,6 @@ test('Only the beta offers a second build',()=>{
   assert.equal(graphicsSwitch(),'')
 })
 test('Each build leads to the other',()=>{
-  assert.match(graphicsSwitch('usual'),/href="\.\/webgpu\/">Try the new graphics \(WebGPU\)</)
-  assert.match(graphicsSwitch('webgpu'),/href="\.\.\/">Go back to the usual graphics</)
+  assert.match(graphicsSwitch('usual'),/href="\.\.\/webgpu\/">Try the new graphics \(WebGPU\)</)
+  assert.match(graphicsSwitch('webgpu'),/href="\.\.\/play\/">Go back to the usual graphics</)
 })

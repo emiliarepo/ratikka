@@ -231,7 +231,7 @@ def main():
         page.on("console", lambda m: errors.append(m.text) if "WebGL: INVALID_" in m.text else None)
         page.goto(url + "/?qa", wait_until="commit")
         page.wait_for_function("window.__ratikkaSmoke")
-        directions = page.evaluate("ratikka.pages.finder.directions.map(d => d.key)")
+        directions = page.evaluate("ratikka.pages.directions.map(d => d.key)")
         keys = ["I-0", "I-1", "P-0", "P-1"] if "I-1" in directions else ["I-0", "P-0"]
         for key in ["12-0", "12-1", *keys]:
             assert key in directions, f"Missing {key}. Build the Ring Rail overlay first."
