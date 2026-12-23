@@ -45,6 +45,7 @@ import {Cab,railAdhesion} from '../travel/drive.js'
 import {shortPlatforms} from '../vehicles/stock.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
+import {part as fetched} from '../core/part.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
@@ -263,7 +264,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // the outer rooms and rails on approach, on every device. The native
   // trunk rooms below stay eager on desktop, where one takes several frames.
   const onApproach=mobileBoot||!!installed
-  const trunkFiles=installed?await (await import('./west-extension.js')).archivedFiles(installed.checked):await releaseP
+  const trunkFiles=installed?await (await fetched(import('./west-extension.js'))).archivedFiles(installed.checked):await releaseP
   if(installed&&trunkFiles)metro=await activateReleasedEast(trunkFiles)
   const exactManifest=eastAsset(metro,'city.json')
   const {meta,paths}=readWorld(!installed&&exactManifest?await decodeEastAsset(exactManifest):cityRaw,pathsRaw)
@@ -280,7 +281,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const continuous=new Set(exactManifest&&metro?.stations.length===16?metro.stations.map(s=>s.id):[])
   const stamp=installed&&trunkFiles?trunkFiles:{revision:cityRevision,appSource:cityProducer}
   const reviewedDoors=nativeStreetAdmission(stamp,nativeStreetPair(metro),stationRooms.contract,metro?.stations??[])
-  const modules=await Promise.all(stationList.filter(station=>installed||!station.regional).map(async({id,load})=>({id,...await load()})))
+  const modules=await Promise.all(stationList.filter(station=>installed||!station.regional).map(async({id,load})=>({id,...await fetched(load())})))
   let westRooms:readonly StationRoom[]=[]
   if(installed){
     // The railway supplement owns both tracks and the deck. The generic
@@ -312,12 +313,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const western=installed?await (async()=>{
     if(!metro||!exactManifest)throw Error('Western service needs the verified trunk')
-    const {westernTracks}=await import('./west-extension.js')
+    const {westernTracks}=await fetched(import('./west-extension.js'))
     const [inner,outer]=await Promise.all([installed.checked('matinkyla.json'),installed.checked('kivenlahti.json')])
     return {base:metro,extension:await westernTracks(metro,inner,outer)}
   })():undefined
     const eastern=western&&installed
-    ?await (await import('./east-extension.js')).prepareEast({...western.base,...western.extension},'both',meta,installed.checked,true):undefined
+    ?await (await fetched(import('./east-extension.js'))).prepareEast({...western.base,...western.extension},'both',meta,installed.checked,true):undefined
   const eastScenery=eastern?.scenery
   if(eastern?.ground)Object.assign(meta,eastern.ground.meta)
   for(const id of eastScenery?.walks.keys()??[])continuous.add(id)
@@ -500,7 +501,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(regionStarted||typeof Worker==='undefined')return
     regionStarted=true
     try{
-      const {regionRoads}=await import('../life/traffic/flow/region.js')
+      const {regionRoads}=await fetched(import('../life/traffic/flow/region.js'))
       const {step,h}=eastern?.horizon??horizon
       const place={ground:city.ground,horizon:{step,h:typeof h==='string'?bytes(h,Int16Array):h},bounds:meta.bounds,routes:paths.routes}
       life.installRegion(await regionRoads(traffic,place,!mobileBoot&&settings.quality>0),place)
