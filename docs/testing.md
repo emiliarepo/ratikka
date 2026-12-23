@@ -35,6 +35,8 @@ The [surface scan](../qa/surface_sanity.py) adds a `sanity` section for steep su
 
 ### Judge a general bake rule
 
+Start with [`qa.world`](world-check.md). It runs these checks together, walks the paths and ranks what players would see.
+
 Run `PYTHONPATH=. .venv/bin/python -m qa.bake_faults STAGE/city --json .local/faults.json` before and after a full bake. It counts leaning walls, steep soft ground, kerb teeth, broken bands of paving, scraps in lawns and empty tree grates over the whole city, and lists the worst places near tram lines. `--before OLD.json` prints the old counts beside the new ones. A lower count is not proof: look at a few of the places.
 
 ### Inspect station neighbourhoods

@@ -1,3 +1,4 @@
+import './fixtures/quick-rays.mjs'
 import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'

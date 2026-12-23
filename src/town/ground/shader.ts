@@ -454,7 +454,8 @@ export function createGround(u:GroundUniforms){
     return (map:Texture,at:Vector3)=>{
       const m=new GroundMaterial(map,at,light)
       m.colorNode=paint
-      return steady(m)
+      // Each tile that loads or goes is marked in the mask. With an old mask the coarse ground flickers through the snow.
+      return steady(m,excluded)
     }
   }
 

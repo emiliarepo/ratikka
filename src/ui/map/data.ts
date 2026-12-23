@@ -18,7 +18,7 @@ type Station=[string,string,number,number,string?]
 export interface Service {line:string; headsign:string; headsign_sv?:string; stops:Station[]}
 export interface Network {routes:Record<string,Service & {shape:XY[]}>}
 export interface Directory {routes:Record<string,Service>}
-export interface MapMeta {bounds:Bounds; cells:readonly string[]}
+export interface MapMeta {bounds:Bounds; cells:readonly string[]; extras?:readonly string[]}
 export interface MapData {routes:Routes; network:unknown; meta:MapMeta}
 
 export function bounds(v:unknown):v is Bounds{

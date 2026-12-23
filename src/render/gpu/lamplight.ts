@@ -2,7 +2,7 @@ import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type 
 import {Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
   normalView,normalWorld,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
-import {FarLamps,over} from './far-lamps.js'
+import {FarLamps,GONE,over} from './far-lamps.js'
 import {grain} from './grain.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
@@ -55,6 +55,7 @@ export class Lamplight {
   /** The car around the eye: its middle, and its direction and half length. Its roof keeps the lamps out. */
   readonly car=four()
   readonly way=four()
+  /** The street lamps beyond those. */
   readonly far=new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(FIRST+Math.ceil(ALL*2/WIDE))*4)
@@ -204,7 +205,8 @@ export class Lamplight {
         sum.assign(before.add(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1))))
         this.streaks(dot(normalView,up))
       },inside.not())
-      this.far.shine(p,normalWorld,this.eye,light=>{
+      const away=distance(p.xz,this.eye.xz).toVar()
+      this.far.shine(p,normalWorld,away,smoothstep(...GONE,away),light=>{
         const more=diffuseColor.rgb.mul(light).div(Math.PI).toVar()
         sum.addAssign(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1)))
       })

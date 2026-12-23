@@ -42,6 +42,8 @@ def audit(city, radius=None, line=None):
         raise ValueError('Choose a radius for a line-specific survey')
     sections_by_route = []
     for key,r in sorted(paths['routes'].items()):
+        if 'of' in r:  # A train that runs only part of a line
+            continue
         p = np.array(r['points'])[:,[0,2]]
         sections_by_route.extend((key,sh.LineString(p[i:i+65])) for i in range(0,len(p)-1,64))
     tracks = sh.STRtree([g for _,g in sections_by_route])

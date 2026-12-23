@@ -1,5 +1,6 @@
 import {Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
+import {StationBatch} from './station-batch.js'
 import {xyz,type Batch,type LinePose} from '../../render/mesh.js'
 
 // Both sides share a picture, painted when a face is first drawn.
@@ -22,6 +23,7 @@ export function platformBoard(root:Group,m:Batch,p:LinePose,r:number,h:number,s:
     c.font='65px Arial'
     c.fillText(sv,202,164,544)
   })
+  if(m instanceof StationBatch)m.names.push(xyz(p,r,h,s))
   const panel=new PlaneGeometry(2.64,.66)
   m.axis(p,r,h,s,2.68,.7,.1,0x29354a)
   for(const side of [-1,1]){

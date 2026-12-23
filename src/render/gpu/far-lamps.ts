@@ -1,6 +1,6 @@
 import {DataTexture,DataUtils,HalfFloatType,LinearFilter,LinearMipmapLinearFilter,RGBAFormat} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
-import {If,abs,distance,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {If,abs,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {number,pair} from './nodes.js'
 
 type F=Node<'float'>
@@ -16,6 +16,8 @@ export const GONE=[120,180] as const
 const LINES=[150,450] as const,STRONGER=2.6,FLOW=.55
 /** A street lamp hangs this share of its reach above the road. */
 const HEIGHT=.525
+/** A lamp is dark this far below itself. The lamps of a high bridge do not shine through its deck on the water. */
+export const DEEP=[17,24] as const
 /** How far a lamp shines in the coarse map, in texels. */
 const SPREAD=2.6
 const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
@@ -53,13 +55,15 @@ export class LampMap {
     this.z=Math.round(z/this.texel)*this.texel
     this.sum.fill(0)
   }
-  add([x,y,z,reach,watt,r,g,b]:Street,[,green,blue]:readonly [number,number,number]){
+  /** `tint` is what the single lamps of this device multiply their colour by. */
+  add([x,y,z,reach,watt,red,green,blue]:Street,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
+    const r=red*tint[0],g=green*tint[1],b=blue*tint[2]
     const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=Math.max(reach,this.least)/texel
     for(let j=Math.max(0,Math.ceil(v-wide));j<=Math.min(ACROSS-1,v+wide);j++)for(let i=Math.max(0,Math.ceil(u-wide));i<=Math.min(ACROSS-1,u+wide);i++){
       const light=watt*this.shape(reach*HEIGHT,Math.hypot(i-u,j-v)*texel,reach)
       if(light<=0)continue
       const o=(j*ACROSS+i)*4
-      sum[o]+=r*light;sum[o+1]+=g*green*light;sum[o+2]+=b*blue*light;sum[o+3]+=r*light*y
+      sum[o]+=r*light;sum[o+1]+=g*light;sum[o+2]+=b*light;sum[o+3]+=r*light*y
     }
   }
   end(){
@@ -79,17 +83,16 @@ export class LampMap {
 export class FarLamps {
   /** How far lamps are on. Zero by day and under ground. */
   readonly level=number()
-  /** The loaded city, 4 m to a texel, and the streets out to the horizon, 16 m to a texel. */
+  /** The streets around the eye, `texel` metres to a texel, and those out to the horizon, 16 m to a texel. */
   readonly near:LampMap
   readonly wide:LampMap
-  constructor(shape:Shape){
-    this.near=new LampMap(4,shape)
+  constructor(shape:Shape,texel=4){
+    this.near=new LampMap(texel,shape)
     this.wide=new LampMap(16,broad(shape),16*SPREAD)
   }
-  /** Light that reaches `p` on a surface that faces `n`, where the lamps around `eye` have faded. */
-  shine(p:V3,n:V3,eye:V3,use:(light:V3)=>void){
+  /** Light that reaches `p` on a surface that faces `n`, `away` metres from the eye. `share` is how far the single lamps have faded there. */
+  shine(p:V3,n:V3,away:F,share:F,use:(light:V3)=>void){
     If(this.level.greaterThan(.004),()=>{
-      const away=distance(p.xz,eye.xz).toVar(),share=smoothstep(...GONE,away).toVar()
       If(share.greaterThan(0),()=>{
         const lines=smoothstep(...LINES,away).toVar(),flat=smoothstep(.3,.7,n.y).toVar()
         // A wall is lit by the street in front of it.
@@ -102,7 +105,7 @@ export class FarLamps {
           pool.addAssign(this.wide.read(w,0).mul(inner.oneMinus()).mul(smoothstep(.98,.8,max(abs(w.x),abs(w.y)))))
         })
         // Roofs stay dark above the lamps, and walls a little higher.
-        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat)
+        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
         use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,STRONGER,lines))).mul(mix(.8,1,flat)))
       })
     })
