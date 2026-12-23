@@ -6,6 +6,14 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.9.1',
+    date:'2026-12-23',
+    notes:[
+      'A walk along the platforms at Malminkartano no longer stops at something you cannot see.',
+      'The front page has a new two-minute trailer, with 14 Metro stations, a dive from the railway square into the Metro, and Helsinki in all four seasons.'
+    ]
+  },
+  {
     version:'2.9.0',
     date:'2026-12-23',
     notes:[
