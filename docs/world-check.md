@@ -13,6 +13,8 @@ python -m qa.world.sheet STAGE/city .local/new.json .local/sheet.png --kind 'clo
 
 The other three groups take about 14 minutes for each city on a busy Mac. Pass `--map` when the source cache is elsewhere: the `features.jsonl` inside its `extent/osm`, because the survey and its manifest are read from beside it. Without the map only doors and the room of vehicles are measured, and without the survey the heights are left out.
 
+Keep the report of the released city as the baseline: `--against REPORT.json` saves measuring it again, also with `--cells`. Measure it again after the check, the map or the client changes.
+
 ## What it measures
 
 | Group | Checks |
@@ -32,6 +34,7 @@ Random findings were drawn and looked at in December 2026, each time at places n
 | Group | Sample | Right | Not a fault | Unclear |
 | --- | --- | --- | --- | --- |
 | `get through`, severe | the third 30, after corrections | 28 | 0 | 2 |
+| `get through`, severe, into an underpass | 29 | 28 | 0 | 1 |
 | `vehicle clearance`, severe | all 46 of one city | 46 | 0 | 0 |
 | `height` | 30, before corrections | 24 | 0 wrong numbers | 6 where the survey shows the ground below a built square |
 | `structure`, severe | 30, before corrections | 25 | 5, most beside the landing of a bridge | 0 |
