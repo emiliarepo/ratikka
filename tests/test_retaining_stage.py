@@ -279,3 +279,13 @@ def test_decks_with_a_shape_of_their_own_have_its_height():
     assert tram[0].bounds == (100, -1, 110, 3) and rw.grade(np.array(tram[1]), np.array([[105., 0.]])) == pytest.approx([3.5])
     middle = rw.world([[5., 16.]])
     assert road[0].contains(sh.Point(*middle[0])) and rw.grade(np.array(road[1]), middle) == pytest.approx([11.5])
+
+
+def test_a_wall_never_runs_up_the_middle_of_a_stair():
+    # The stair turns back on itself, and the wall meets it nearly along its first flight.
+    points = [(0, 0), (3, 3), (4, 2), (1, -1)]
+    wall = np.array([[-3., -3.6, 5, 7], [6., 6.4, 5, 7]])
+    line = sh.LineString(points)
+    assert not rw.Ways([line], [.9]).through(wall)
+    gap, = rw.Ways([line], [.9], stairs=[0]).through(wall)
+    assert gap.contains(line.interpolate(2))
