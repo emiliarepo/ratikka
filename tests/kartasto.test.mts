@@ -74,14 +74,10 @@ test('touch atlas streams plain and gzipped ways across UTF-8 and JSON boundarie
   for(bytes of [json,gzipSync(json)]){
     const response=await cityResponse(new URL('https://example.invalid/kartta.rc'))
     assert.ok(response.body)
-    const layers:Record<string,unknown[]>={}
-    let batches=0
-    const meta=await streamAtlas(response.body,(key,ways)=>{
-      if(key==='street')batches++
-      const layer=layers[key]??=[]
-      layer.push(...ways)
+    const layers:Record<string,unknown[]>=Object.fromEntries(Object.keys(raw.layers).map(key=>[key,[]]))
+    const meta=await streamAtlas(response.body,(key,id,points,count,name)=>{
+      layers[key].push([id,Array.from({length:count},(_,i)=>[points[i*2],points[i*2+1]]),name])
     })
-    assert.ok(batches>1)
     assert.deepEqual({...meta,layers},raw)
     assert.deepEqual(meta.layers.street,[])
   }
@@ -96,12 +92,25 @@ test('touch atlas delivers validated geometry before the response finishes',asyn
       controller.enqueue(new TextEncoder().encode('{"layers":{"street":['+prefix+','))
     },
     pull(controller){
-      assert.ok(delivered>0&&delivered<3000)
+      assert.ok(delivered>0&&delivered<=3000)
       controller.enqueue(new TextEncoder().encode('[1,[],null]]}}'))
       controller.close()
     }
   },{highWaterMark:0})
-  await assert.rejects(streamAtlas(body,(_,ways)=>{delivered+=ways.length}),/Invalid way/)
+  await assert.rejects(streamAtlas(body,()=>{delivered++}),/Invalid way/)
+})
+
+test('numbers of the atlas come out as JSON has them',async()=>{
+  const lines=['[-0,0.5]','[ 1.25e2 , -3E-2]','[12345.678901234567,-99999.9]','[0.1,100000]'],text=JSON.stringify(atlas)
+  const seen:number[]=[]
+  await streamAtlas(new Blob([text.replace('"green":[]','"green":[[7,['+lines.join(',\n')+'],"Töölö \\u0041"]]')]).stream(),
+    (_key,id,points,count,name)=>{
+      assert.deepEqual([id,name],[7,'Töölö A'])
+      seen.push(...points.subarray(0,count*2))
+    })
+  assert.deepEqual(seen,lines.flatMap(line=>JSON.parse(line) as number[]))
+  for(const bad of ['[.5,1]','[1.,1]','[-,1]','[1,2,3]','[1]','[100001,0]','[1e999,0]','["1",0]','[1 2]','[null,0]'])
+    await assert.rejects(streamAtlas(new Blob([text.replace('"green":[]','"green":[[7,[[0,0],'+bad+'],null]]')]).stream(),()=>{}),bad)
 })
 
 test('touch atlas rejects corrupt ways, incomplete metadata and trailing data',async()=>{

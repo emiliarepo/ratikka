@@ -22,6 +22,9 @@ const banks=[
   {id:'w483390435',tracks:'1–2',step:63.7,car:60.35,north:62.6}
 ]
 
+/** One of the names of each platform. */
+export const pasilaPlatforms:ReadonlySet<string>=new Set(banks.map(({id})=>id))
+
 export function insidePasilaRamp([x,,z]:Point){
   return Math.abs((x+700)*c-(z+3133)*s+25)<1.66&&(x+700)*s+(z+3133)*c< -330.49
 }

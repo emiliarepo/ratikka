@@ -18,7 +18,7 @@ function resolveKey(params) {
   const match = /^(?:r\/([a-f0-9]{64})\/)?(.+)$/.exec(key)
   if (!match) return null
   const [, revision, name] = match
-  const bundle = /^(?:paths|timetable|network|horizon|kartta|piers|traffic|walkers|marine|signals|metro)\.rc$/
+  const bundle = /^(?:paths|timetable|network|horizon|kartta|minimap|piers|traffic|walkers|marine|signals|metro)\.rc$/
   const tile = /^tiles\/-?\d+_-?\d+\.rc$/
   const known = ['city.json', 'fronts.json', 'map.webp'].includes(name)
   const regional = /^(?:service\.rc|(?:matinkyla|kivenlahti|vuosaari|mellunmaki)\.json)$/
