@@ -299,7 +299,7 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     updateRails(x,z)
     if(scenery.length)updateScenery(x,z)
     for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
-    routeLamps.emissiveIntensity=ctx.night*2.5
+    routeLamps.emissiveIntensity=ctx.night*6.5
     // Load before signs enter view and keep a little margin on the way out.
     // The logical platform and timetable exist throughout the journey.
     for(const row of furniture){

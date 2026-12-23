@@ -80,6 +80,23 @@ test('houses report how high they stand and what colour their walls are',()=>{
   assert.equal(wall(1,20)[3],0)
 })
 
+test('a full square keeps its brightest lamps, and a window lights nothing behind it',()=>{
+  const lamps=new Lamplight()
+  lamps.begin(eye)
+  for(let i=0;i<16;i++)lamps.add(4,3,4,15,5,1,1,1,0)
+  lamps.add(4,8,4,15,120,1,1,1,0)
+  lamps.add(4,3,4,15,1,1,1,1,0)
+  lamps.end()
+  const ids=listed(lamps,square(4,4))
+  assert.ok(ids.includes(16),'the street lamp has taken the place of a weak one')
+  assert.ok(!ids.includes(17))
+  lamps.begin(eye)
+  lamps.add(4,3,4,15,60,1,1,1,0,WINDOW)
+  lamps.end()
+  assert.deepEqual(listed(lamps,square(4,12)),[0])
+  assert.deepEqual(listed(lamps,square(4,-4)),[])
+})
+
 test('a shop with a name lights the pavement in front, and a café stays open later',()=>{
   const cafe={x:4,y:10,width:6,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
   const [[x,y,z,,,,,,ahead],shuts]=frontLights(row,cafe)[0]
@@ -90,6 +107,7 @@ test('a shop with a name lights the pavement in front, and a café stays open la
   lamps.add(x,y,z,13,120,1,1,1,0,ahead)
   lamps.end()
   assert.deepEqual(listed(lamps,square(4,5)),[0])
+  assert.deepEqual(listed(lamps,square(4,-9)),[])
   assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
   assert.equal(frontLights(row,{...cafe,width:10}).length,2,'a long front has more lamps')
   assert.ok(shuts>closedShops(23))

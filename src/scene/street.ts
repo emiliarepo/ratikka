@@ -241,7 +241,7 @@ export class Neighbours{
     this.group.add(this.region.fleet.group)
   }
   update(game:StreetGame,ctx:StreetTime,eye:T.Camera,fwd:Point){
-    lamp.emissiveIntensity=ctx.night*2.7
+    lamp.emissiveIntensity=ctx.night*7
     const focus=eye.position,clock=game.clock
     this.motorway?.update(clock,ctx.night,focus)
     // On Light mode or mobile (outside third-person walk), update pedestrians
