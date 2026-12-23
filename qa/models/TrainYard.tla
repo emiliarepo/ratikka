@@ -55,7 +55,7 @@ Meets(r, i, q, j) ==
   \/ {r[1], q[1]} = {"in", "out"} /\ Track(r) = Track(q) /\ InLead(r, i) /\ InLead(q, j)
   \/ r[1] = "in" /\ q[1] = "out" /\ Crosses(r, q) /\ InLadder(r, i) /\ InLadder(q, j)
   \/ r[1] = "out" /\ q[1] = "in" /\ Crosses(q, r) /\ InLadder(r, i) /\ InLadder(q, j)
-  \/ r[1] = "in" /\ q[1] = "in" /\ (r[2] = 4) # (q[2] = 4) /\ InLadder(r, i) /\ InLadder(q, j)
+  \/ r[1] = "in" /\ q[1] = "in" /\ <<r[2], q[2]>> \in ({4} \X {2, 3}) \cup ({2, 3} \X {4}) /\ InLadder(r, i) /\ InLadder(q, j)
   \/ {r[1], q[1]} = {"east", "west"} /\ Places(r)[i] = "S" /\ Places(q)[j] = "S"
 
 (* Whether a train at place j of q keeps one at place i of r from its next place. *)

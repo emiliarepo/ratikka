@@ -2,7 +2,7 @@ import shutil
 
 import pytest
 
-from qa.verify_train_protocol import BACK, CODE, FAULTS, LINE, broken, check
+from qa.verify_train_protocol import BACK, BESIDE, CODE, FAULTS, LINE, broken, check
 
 pytestmark = [pytest.mark.skipif(not shutil.which('java'), reason='TLC needs Java'),
               pytest.mark.skipif(not CODE.is_file(), reason='Run npm run build first')]
@@ -14,7 +14,7 @@ def test_no_order_of_moves_stops_the_trains():
 
 
 def test_nobody_waits_for_ever():
-    assert check(kinds=BACK, trains=3, again=True).outcome == 'clean'
+    assert check(kinds=BESIDE, trains=3, again=True).outcome == 'clean'
 
 
 @pytest.mark.parametrize('fault', [f for f in FAULTS if f.rule], ids=lambda f: f.rule)
