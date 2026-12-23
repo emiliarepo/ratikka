@@ -7,7 +7,6 @@ import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.j
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {releaseGraphics,releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
-import {askToCollect} from './core/collect.js'
 import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
@@ -1008,28 +1007,25 @@ async function boot(){
   if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
   // Every tenth of the bar is enough to tell the loading stages apart.
   let tenth=-1
-  // After a reload the old page waits in this process to be collected.
-  if(coarse)askToCollect()
   const load=(share:number)=>{
-    // By now even a slow browser has let go of it.
-    if(coarse&&tenth<3&&share>=.3)askToCollect()
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,trace)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
+  trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
+  trace.step('cover off')
   reveal()
   ready(()=>{get('missing').hidden=false})
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
-  // Loading leaves as much behind as it keeps.
-  if(coarse)askToCollect()
+  trace.step('counting')
   player.note('menu')
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))

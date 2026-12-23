@@ -13,8 +13,8 @@ const data={pads:Array.from({length:19},(_,i)=>({
 const open={surface:()=>({kind:'platform',blocked:false}),blocks:()=>false}
 const doors=(track:number)=>[-20,0,20].map(d=>({u:data.pads[track-1].x,v:data.pads[track-1].z+d}))
 const standing:Stand={track:7,leaves:true,ends:true,doors:doors(7)}
-const leaving:Stand={track:1,leaves:true,ends:false,keys:['I-0'],stop:42,doors:doors(1)}
-const ending:Stand={track:18,leaves:false,ends:true,keys:['I-0'],stop:900,doors:doors(18)}
+const leaving:Stand={track:1,leaves:true,ends:false,marks:{'I-0':42},doors:doors(1)}
+const ending:Stand={track:18,leaves:false,ends:true,marks:{'I-0':900},doors:doors(18)}
 const eye={x:-240,y:0,z:-195}
 const inTrain=(u:number)=>data.pads.some(p=>Math.abs(p.x-u)<1)
 const inHall=(v:number)=>v>-59
@@ -187,4 +187,20 @@ test('station-only rendering, camera culling and disposal',()=>{
   assert.equal(t.group.visible,false)
   t.dispose()
   assert.equal(t.group.children.length,0)
+})
+
+test('a track serves every route that stops there, each at its own mark',()=>{
+  const ends:Stand={track:18,leaves:false,ends:true,marks:{'I-0b':1074,'I-0d':900},doors:doors(18)}
+  const arrivals=(key:string,s:number)=>{
+    const flow=createFlow(open,data,[ends]),seen=new Set<number>()
+    for(let i=0;i<600;i++){
+      flow.update({clock:28800+i/10,hour:8,eye,trains:[{key,s,doors:i>50?1:0}]})
+      for(const p of flow.people)if(p.legs.length===1)seen.add(p.id)
+    }
+    return seen.size
+  }
+  assert(arrivals('I-0b',1074)>5)
+  assert(arrivals('I-0d',900)>5)
+  assert.equal(arrivals('I-0b',900),0)
+  assert.equal(arrivals('I-0',1074),0)
 })
