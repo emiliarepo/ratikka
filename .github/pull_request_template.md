@@ -1,5 +1,8 @@
 <!-- Title: type(scope): subject. Keep the text under about 40 lines and drop empty headings. -->
 
+<!-- Only for a draft: the picture, run, decision or pull request it needs. -->
+Waiting for:
+
 ## Why
 
 ## What changed
