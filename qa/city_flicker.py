@@ -96,7 +96,7 @@ def cameras(city, key):
 
 def views(city, count, shard, tiles):
     paths = json.loads(gzip.decompress(city.read('paths.rc')))
-    routes = {tile_key(x, z, city.size) for route in paths['routes'].values()
+    routes = {tile_key(x, z, city.size) for route in paths['routes'].values() if 'of' not in route
               for x, _, z in route['points']}
     keys = set(select(tiles or city.keys, count, (0, 1)))
     bridges = {}

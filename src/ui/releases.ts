@@ -6,6 +6,25 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.8.0',
+    date:'2026-12-23',
+    notes:[
+      'The map reaches Espoo and Kauklahti along the coast railway, and further north along the main line. You can get on and off the trains at eleven stations from Valimo to Kauklahti.',
+      'InterCity trains, Pendolinos and night trains stand at Helsinki, Pasila and Tikkurila, and a chime warns you before one goes past at speed. Try to board one, and the ticket inspectors explain why not.',
+      'Thousands of houses have straight, upright walls again, with their dormers and bay windows, and houses that hung in the air stand on a stone base.',
+      'Many streets lie level where they used to sag or tilt. They cross pedestrian underpasses on a real slab, and straight concrete or granite walls hold the banks beside them.',
+      'Platforms are clear of old earth banks and bushes, and guard rails stand on their bridges instead of in the way of trams and streets.',
+      'Lakes, large parks and bare rock show where they should, on the map and on the shores. The front page’s map has the coast line too.'
+    ]
+  },
+  {
+    version:'2.7.1',
+    date:'2026-12-23',
+    notes:[
+      'The game can load the larger map that comes with version 2.8.0.'
+    ]
+  },
+  {
     version:'2.7.0',
     date:'2026-12-23',
     notes:[

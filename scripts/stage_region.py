@@ -13,10 +13,12 @@ ground and buildings, and the ground around them eases into the new bake.
 import argparse
 from base64 import b64decode, b64encode
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 import gzip
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,11 +35,13 @@ from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import city_release_v2 as v2, city_release_v3 as v3, house_feet, retaining_walls  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_feet, ramp_ground, retaining_walls, train_room  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
 FADE = 24
+# Metres around a fitted station door that keep the published ground, and where the new ground takes over.
+SILL = 3, 10
 STEP = 8
 # Centimetres. Walls reach far enough into the ground to hide a small shift.
 STILL = 2
@@ -119,8 +123,28 @@ def shell(b):
     return np.frombuffer(b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1, 3).astype(int)
 
 
+@lru_cache(maxsize=1)
+def fitted():
+    """Ids of the mapped doors that a station in the client has a floor and a sill for."""
+    return {name for path in (ROOT/'src/stations').rglob('*.ts')
+            for name in re.findall(r'\bn\d{6,}\b', path.read_text('utf-8'))}
+
+
+def sills(tile, known, fresh, doors):
+    """The new ground, with the published level kept at the doors and fading out around them."""
+    if not len(doors):
+        return fresh
+    z, x = np.mgrid[:T+1, :T+1]
+    gap = np.min([np.hypot(x+tile['i']*T-a, z+tile['k']*T-b) for a, b in doors], axis=0)
+    hold = 1-smooth((gap-SILL[0])/(SILL[1]-SILL[0]))
+    hold[(known == -160) | (fresh == -160)] = 0
+    return np.rint(fresh+(known.astype(int)-fresh)*hold).astype('<i2')
+
+
 def same_shell(old, new, doors):
-    """Whether a building keeps its published record. A station door was fitted to the exact walls around it."""
+    """Whether a building keeps its published record. Station doors and shop fronts were fitted to the exact walls."""
+    if old['id'] in house_feet.named() or 'sompa' in old:
+        return True
     a, b = shell(old), shell(new)
     if a.shape == b.shape and np.abs(a-b).max(initial=0) <= SHELL:
         return True
@@ -129,10 +153,12 @@ def same_shell(old, new, doors):
     return abs(old['base']-new['base']) < .3 and any(walls.distance(sh.Point(d)) < 40 for d in doors)
 
 
-def familiar(tile, old, doors):
-    """Keep published values that barely changed. Rooms and sills were fitted to them. Returns the kept buildings."""
+def familiar(tile, old, doors, own=()):
+    """Keep published values that barely changed, and those at a station's own doors.
+
+    Rooms and sills were fitted to them. Returns the kept buildings."""
     fresh, known = (unpack_heights(t['hPlanes']) for t in (tile, old))
-    move(tile, np.where(np.abs(fresh.astype(int)-known) <= STILL, known, fresh))
+    move(tile, sills(tile, known, np.where(np.abs(fresh.astype(int)-known) <= STILL, known, fresh), own))
     before, kept = {b['id']: b for b in old['buildings']}, []
     for n, b in enumerate(tile['buildings']):
         last = before.get(b['id'])
@@ -149,11 +175,11 @@ def beside(doors, key):
 
 
 def convert(job):
-    source, live, target, doors = job
+    source, live, target, doors, own = job
     data = compact_tile(source.read_bytes())
     tile = v2.body(data)
     # The published stage has no tile where the map has grown.
-    kept = familiar(tile, v2.body(live.read_bytes()), doors) if live.exists() else []
+    kept = familiar(tile, v2.body(live.read_bytes()), doors, own) if live.exists() else []
     data = packed_json(tile)
     target.write_bytes(data)
     return v2.sha(data), kept
@@ -215,6 +241,8 @@ def newest(name, *folders):
 
 def assemble(folders, live, output, doors):
     """Pack a city whose newest files come first in folders. The last folder has all of them."""
+    own = [at for name, at in doors.items() if name in fitted()]
+    doors = list(doors.values())
     city = output/'city'
     (city/'tiles').mkdir(parents=True)
     meta = json.loads((folders[-1]/'city.json').read_text())
@@ -225,7 +253,7 @@ def assemble(folders, live, output, doors):
     names = [f'tiles/{k}.rc' for k in cells]
     with ProcessPoolExecutor(3) as pool:
         done = dict(zip(names, pool.map(convert, [
-            (newest(n, *folders), live/'city'/n, city/n, beside(doors, key)) for n, key in zip(names, cells)], chunksize=32)))
+            (newest(n, *folders), live/'city'/n, city/n, beside(doors, key), beside(own, key)) for n, key in zip(names, cells)], chunksize=32)))
     files = {n: digest for n, (digest, _) in done.items()}
     kept = {b for _, ids in done.values() for b in ids}
 
@@ -272,10 +300,16 @@ def assemble(folders, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
-    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN)
-    print(round(length/1000, 1), 'km of retaining wall', flush=True)
+    still = [(*d, SILL[1]) for d in own]
+    ramps, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    # A wall can move the ground of a way, so look once more.
+    more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
     houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
     print(houses, 'houses brought down to the ground', flush=True)
+    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
+    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
@@ -304,7 +338,7 @@ def main():
         if args.hsl:
             trains(work, args.hsl.resolve(), args.pbf.resolve(), args.long_distance and args.long_distance.resolve())
             folders.insert(0, work/'coast')
-        assemble(folders, args.live, Path(tmp)/'stage', list(entrances(args.pbf).values()))
+        assemble(folders, args.live, Path(tmp)/'stage', entrances(args.pbf))
         (Path(tmp)/'stage').rename(args.output)
 
 

@@ -87,7 +87,7 @@ integration('all weekly journeys stop in order on the matched physical path',()=
   assert(service.length>=4)
   for(const run of t.byId.values()){
     const route=routes[run.key],chart=t.charts[run.key]
-    const top=route.vehicle==='sm5'?120/3.6:23
+    const top=route.vehicle==='sm5'?Math.max(...route.speed)/3.6+.01:23
     let prev=-1
     for(let time=run.arrive[0];time<run.depart.at(-1)!;time+=3){
       const {s,speed}=chart.sample(run,time)
@@ -95,8 +95,10 @@ integration('all weekly journeys stop in order on the matched physical path',()=
       prev=s
     }
     for(const [i,stop] of route.stops.entries()){
+      // A train passes the edge of the map without a stop.
+      if(stop.edge)continue
       const p=chart.sample(run,run.arrive[i]+3)
-      assert(p.doors===1&&p.s===stop.s&&p.doorSide===stop.side)
+      assert(p.doors===(stop.closed?0:1)&&p.s===stop.s&&p.doorSide===stop.side)
     }
   }
   const expected={'12':1691,'13':930,'11':792}
@@ -109,6 +111,8 @@ integration('all weekly journeys stop in order on the matched physical path',()=
       assert(Math.abs(a.grade)<.067)
       assert(Math.abs(a.tx-b.tx)+Math.abs(a.tz-b.tz)<.18)
     }
+    // These few trains run only between one station and the edge of the map, early or late.
+    if(route.stops.length===2&&route.stops.some(stop=>stop.edge))continue
     const ride=t.ride(route.key,1,16*3600)
     assert(ride)
     assert.equal(t.at(ride.time).find(r=>r.uid===ride.uid)?.stop,1)

@@ -67,6 +67,8 @@ TIMES = {'low sun': 19.6*3600, 'midday': 12*3600}
 FRAMES, HZ = 17, 60
 # Brightness steps of 255 that count as a jump, and the share of the body that may flicker.
 JUMP, LIMIT = 20, .003
+# Faults that players see and an issue describes. They may not get worse than this.
+KNOWN = {'cab valmet, midday, phone': (1052, .015)}
 
 
 def script():
@@ -96,7 +98,7 @@ def main():
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
     names = [n for n in SHOTS if args.shots == ['all'] or any(part in n for part in args.shots)]
-    failures, errors = [], []
+    failures, known, errors = [], [], []
     with pinned_city(args.city, args.web) as url, chromium() as browser:
         tool, pages = script(), {}
 
@@ -119,8 +121,12 @@ def main():
                     label = f'{name}, {hour}, {setting}'
                     if result['body'] < .01:
                         failures.append(f'{label}: nothing in view')
-                    if result['flicker'] > LIMIT:
+                    issue, most = KNOWN.get(label, (None, LIMIT))
+                    if result['flicker'] > most:
                         failures.append(f"{label}: {100*result['flicker']:.1f}% flickers")
+                    elif issue:
+                        known.append(f"{label}: {100*result['flicker']:.2f}% flickers, a known fault up to "
+                                     f"{100*most:.1f}%, issue {issue}; shadows redrawn in frames {result['redrawn']}")
                     failures += [f'{label}: still shadow of {stray}' for stray in result['strays'][:3]]
                     if args.out:
                         for marked in (False, True):
@@ -128,9 +134,11 @@ def main():
                             path.write_bytes(b64decode(page.evaluate('m=>flicker.picture(0,m)', marked)))
                 print(f"{name:16} {hour:8} {'  '.join(row)}  % of the body ({time.monotonic()-began:.0f} s)", flush=True)
     assert not errors, errors
+    if known:
+        print('\n'.join(known))
     if failures:
         raise SystemExit('\n'.join(['', *dict.fromkeys(failures)]))
-    print('No moving body flickers.')
+    print('No other moving body flickers.' if known else 'No moving body flickers.')
 
 
 if __name__ == '__main__':

@@ -37,17 +37,25 @@ export interface Tower {
   levels:readonly number[]
   /** People go through the sides here. */
   doors:readonly Point[]
+  /** Metres between two posts, about 3 if not given. */
+  bay?:number
+  /** Without a roof. */
+  open?:boolean
 }
 /** A steel tower around stairs and a lift. */
-export function latticeTower({line,width,levels,doors}:Tower,m:StationBatch,glass:Batch){
+export function latticeTower({line,width,levels,doors,open,bay=3}:Tower,m:StationBatch,glass:Batch){
   const {pose,length}=wellPose({points:[...line]}),half=width/2,last=levels.length-1
   const at=(r:number,y:number,s:number)=>xyz({...pose,y:0},r,y,s)
   const corners=[[-half,0],[half,0],[half,length],[-half,length]] as const
   corners.forEach(([r,s],i)=>{
-    const [u,v]=corners[(i+1)%4],l=Math.hypot(u-r,v-s),n=Math.max(1,Math.round(l/3))
+    const [u,v]=corners[(i+1)%4],l=Math.hypot(u-r,v-s),n=Math.max(1,Math.round(l/bay))
     const spot=(k:number,y:number)=>at(r+(u-r)*k/n,y,s+(v-s)*k/n)
     for(let k=0;k<n;k++)m.beam(spot(k,levels[0]-.3),spot(k,levels[last]),k?.14:.26,k?.14:.26,steel)
-    for(let j=1;j<=last;j++)m.beam(spot(0,levels[j]),spot(n,levels[j]),.16,.24,steel)
+    // A beam under a door lies below its floor.
+    const [a,,b]=spot(0,0),[c,,d]=spot(n,0)
+    const here=doors.filter(([x,,z])=>Math.abs((x-a)*(d-b)-(z-b)*(c-a))/l<.7)
+    const sill=(y:number)=>here.some(door=>Math.abs(door[1]-y)<.2)?y-.15:y
+    for(let j=1;j<=last;j++)m.beam(spot(0,sill(levels[j])),spot(n,sill(levels[j])),.16,.24,steel)
     for(let j=0;j<last;j++)for(let k=0;k<n;k++){
       const [low,high]=[levels[j],levels[j+1]],a=spot(k,low),b=spot(k+1,low)
       if(doors.some(d=>d[1]+1>low&&d[1]+1<high&&Math.hypot((a[0]+b[0])/2-d[0],(a[2]+b[2])/2-d[2])<l/n/2+.5))continue
@@ -56,7 +64,7 @@ export function latticeTower({line,width,levels,doors}:Tower,m:StationBatch,glas
     }
   })
   const p:LinePose={...pose,y:0}
-  m.axis(p,0,levels[last]+.12,length/2,width+.5,.24,length+.5,roof)
+  if(!open)m.axis(p,0,levels[last]+.12,length/2,width+.5,.24,length+.5,roof)
   m.glow.beam(at(0,levels[last]-.05,length/2-.8),at(0,levels[last]-.05,length/2+.8),.14,.06,glowing)
   for(let j=1;j<=last;j++)m.lamp(at(0,levels[j]-.3,length/2),10,40)
 }
