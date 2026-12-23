@@ -39,7 +39,7 @@ def test_an_operation_that_fails_runs_again_and_is_listed(faults, tmp_path):
 
 def test_pairs_that_work_stay_exact(faults):
     third = sh.box(0, 0, 1/3, 1)
-    out = failing(2, 2, sh.intersection.exact)(np.array([A, third]), B.buffer(9))
+    out = failing(2, 2, sh.intersection)(np.array([A, third]), B.buffer(9))
     assert out[1].equals(third) and len(faults) == 1
 
 
