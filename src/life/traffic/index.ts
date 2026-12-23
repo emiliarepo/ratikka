@@ -1131,13 +1131,13 @@ interface Way {
   end:number
 }
 /** Everybody in this driver's way if all stand at their stops. */
-function blockers(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
+function blockers(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop,tight=false){
   const {course,end,near}=way(a),from=stop(a)
   return near.filter(b=>{
     const {p}=stop(b)
     // Two who are already close can still slip past at the physical margin.
     // Nobody may choose a stop that close.
-    return inWay(course,end,from,p,overlaps(a.p,p,.45)?.32:.45)
+    return inWay(course,end,from,p,tight||overlaps(a.p,p,.45)?.32:.45)
   })
 }
 /** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
@@ -1194,17 +1194,17 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
   for(const a of requests){
     stops.set(a.actor,stand(a,Math.max(brakingTravel(a.actor.speed),a.actor.stop??0)))
   }
-  for(const a of changed){
+  drivers:for(const a of changed){
     const {actor}=a,least=brakingTravel(actor.speed),to=Math.max(least,wanted(a))
     // Far enough that the next tick can still end there at any speed.
     const speed=actor.speed+.19,ahead=speed*step+brakingTravel(speed),at=actor.stop
     // A stop that stays where it was cannot break the order.
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
-    let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined
+    let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined,tight=false
     const standing=(b:Actor)=>stops.get(b)!
     const keeps=(d:number)=>{
       stops.set(actor,stand(a,d))
-      const those=stranded(actor,b=>blockers(b,way,standing))
+      const those=stranded(actor,b=>blockers(b,way,standing,tight))
       stuck??=those
       return !those
     }
@@ -1231,27 +1231,36 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
     }
     // Never stop on a tram crossing.
     const need=Math.max(a.exit-1,Math.ceil(ahead))
-    let stop=need
-    while(stop<=free&&!keeps(stop))stop++
-    if(stop<=free)continue
-    // The stop they already have kept the order so far, so it comes first.
-    if(at!==undefined&&at>=least&&at<=to&&keeps(at))stop=at
-    else for(stop=Math.max(least,Math.min(free,need));stop>least&&(stop<a.exit-1||!keeps(stop));stop=Math.max(least,stop-1));
-    if(stop>least||keeps(least)){
-      if(stop<to){
-        // Wait for somebody who can leave before this driver moves up. If that
-        // is the driver, then whoever holds them already still does.
-        const next=taken??[...stuck??[]].find(b=>!blockers(b,way,standing).some(c=>stuck!.has(c)))
-        const limit=stop+2<=a.exit?0:stop+2
-        if(next&&next!==actor)reserve(a,limit,next,'order')
-        else a.limit=limit
-      }
-    }else if(at!==undefined&&at>to&&at<=a.solidLimit-2&&keeps(at)){
-      a.limit=at+2
+    const held=()=>{
+      // The stop they already have kept the order so far, so it comes first.
+      if(at!==undefined&&at>=least&&at<=to&&keeps(at))return at
+      for(let stop=Math.max(least,Math.min(free,need));stop>least;stop--)if(stop>=a.exit-1&&keeps(stop))return stop
+      if(keeps(least))return least
+      if(at!==undefined&&at>to&&at<=a.solidLimit-2&&keeps(at))return at
+    }
+    let stop:number|undefined
+    // Some already stand so close that the usual margin leaves no way out.
+    // They can still leave in order at the physical one.
+    for(tight of [false,true]){
+      stuck=undefined
+      for(let d=need;d<=free;d++)if(keeps(d))continue drivers
+      stop=held()
+      if(stop!==undefined)break
+    }
+    if(stop===undefined)stops.set(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
+    else if(stop>to){
+      a.limit=stop+2
       a.reason=undefined
       a.blocker=undefined
       first.push(a)
-    }else stops.set(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
+    }else if(stop<to){
+      // Wait for somebody who can leave before this driver moves up. If that
+      // is the driver, then whoever holds them already still does.
+      const next=taken??[...stuck??[]].find(b=>!blockers(b,way,standing,tight).some(c=>stuck!.has(c)))
+      const limit=stop+2<=a.exit?0:stop+2
+      if(next&&next!==actor)reserve(a,limit,next,'order')
+      else a.limit=limit
+    }
   }
   for(const [a,{d}] of stops)a.stop=d
   return first
