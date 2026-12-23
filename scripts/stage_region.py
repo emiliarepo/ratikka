@@ -35,7 +35,7 @@ from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import city_release_v2 as v2, city_release_v3 as v3, house_feet, retaining_walls  # noqa: E402
+from scripts import city_release_v2 as v2, city_release_v3 as v3, house_feet, ramp_ground, retaining_walls, train_room  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -300,10 +300,15 @@ def assemble(folders, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
-    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=[(*d, SILL[1]) for d in own])
-    print(round(length/1000, 1), 'km of retaining wall', flush=True)
+    still = [(*d, SILL[1]) for d in own]
+    ramps, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    # A wall can move the ground of a way, so look once more.
+    more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
+    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
     houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
     print(houses, 'houses brought down to the ground', flush=True)
+    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
