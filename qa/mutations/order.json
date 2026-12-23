@@ -26,7 +26,7 @@
   {
     "name": "a driver wakes up in a circle",
     "file": "life/traffic/index.js",
-    "from": "wakesIntoCircle(a, near, grid, here, tracks) || ",
+    "from": "wakesIntoCircle(a, here, tracks) || ",
     "to": "",
     "check": "tests/order-protocol.test.mjs",
     "fails": "nobody wakes up"
@@ -38,14 +38,6 @@
     "to": "lookahead",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
-  },
-  {
-    "name": "the road up to somebody's stop is not theirs",
-    "file": "life/traffic/index.js",
-    "from": "if (theirs.d > 0)",
-    "to": "if (false)",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "Hz"
   },
   {
     "name": "courtesy and the order hold each other",
@@ -74,26 +66,10 @@
   {
     "name": "the corner of a turning car is not seen between two points",
     "file": "life/traffic/index.js",
-    "from": "for (const f of [.25, .5, .75])",
-    "to": "for (const f of [])",
+    "from": "between[i] ??= [.25, .5, .75].map(f => sample(a, d + f));",
+    "to": "between[i] ??= [];",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
-  },
-  {
-    "name": "a stop may be too close to somebody",
-    "file": "life/traffic/index.js",
-    "from": "tight || overlaps(a.p, p, .45)",
-    "to": "tight || overlaps(from.p, p, .45)",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
-  },
-  {
-    "name": "cyclists who already stand close have no order",
-    "file": "life/traffic/index.js",
-    "from": "for (tight of [false, true])",
-    "to": "for (tight of [false])",
-    "check": "tests/traffic-rejoin.test.mjs",
-    "fails": "Korppaanm"
   },
   {
     "name": "only one round of leaving is tried",
@@ -104,25 +80,9 @@
     "fails": "always have somebody"
   },
   {
-    "name": "a driver may pass closer to somebody who stands than they can",
-    "file": "life/traffic/index.js",
-    "from": "let hit = !close && spare(p, theirs.p, range) < 0 && brushes(course.points, i, theirs.p, room);",
-    "to": "let hit = false;",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
-  },
-  {
-    "name": "a roundabout that comes into view undoes an accepted stop",
-    "file": "life/traffic/index.js",
-    "from": "way.ring && stop.lap === way.ring ? way.length",
-    "to": "way.ring ? way.length",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
-  },
-  {
     "name": "trams are left out of the order",
     "file": "life/traffic/index.js",
-    "from": "const rails = occupancy(requests.map(a => a.actor), tracks, way, standing);",
+    "from": "const rails = occupancy(actors, tracks, way, standing);",
     "to": "const rails = [];",
     "check": "tests/order-protocol.test.mjs",
     "fails": "two trams"
@@ -134,5 +94,69 @@
     "to": "cornered(actor)",
     "check": "tests/order-protocol.test.mjs",
     "fails": "two trams"
+  },
+  {
+    "name": "the road up to somebody's stop is not theirs",
+    "file": "life/traffic/index.js",
+    "from": "if (theirs.d > 0 && course.at + i >= (at ?? 0))",
+    "to": "if (false)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "nobody looks at who stands on the road to a stop",
+    "file": "life/traffic/index.js",
+    "from": "let hit = bodies.some(",
+    "to": "let hit = false && bodies.some(",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "who still stands short of their stop is not seen",
+    "file": "life/traffic/index.js",
+    "from": "(theirs.d > 0 ? [theirs.p, b.p] : [b.p])",
+    "to": "[theirs.p]",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "an accepted stop is judged by what comes into view later",
+    "file": "life/traffic/index.js",
+    "from": "stand(a, Math.max(brakingTravel(speed), stop), view)",
+    "to": "stand(a, Math.max(brakingTravel(speed), stop))",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "points are skipped that could touch in between",
+    "file": "life/traffic/index.js",
+    "from": "i += clear - 1;",
+    "to": "i += clear;",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "nobody may drive the way out they had accepted",
+    "file": "life/traffic/index.js",
+    "from": "if (actor.view !== undefined)",
+    "to": "if (false)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "a way out ends after 36 m",
+    "file": "life/traffic/index.js",
+    "from": "if (a.limit === Infinity && !taken)",
+    "to": "if (false)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "a stop is given up within two metres of a body",
+    "file": "life/traffic/index.js",
+    "from": "at < a.solidLimit - 1",
+    "to": "at <= a.solidLimit - 2",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
   }
 ]

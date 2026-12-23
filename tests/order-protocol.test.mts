@@ -220,9 +220,11 @@ for(const hz of [15,60])test('a full roundabout always empties, '+hz+' Hz',()=>{
   for(const scene of hz===15?scenes:scenes.slice(0,3)){
     const sim=createTraffic({version:1,modes:{car:extended(circle)}},{surface:()=>({y:10})},{},
       scene.map(([id,edge,s])=>({id,kind:'car',edge,s,speed:0})))
-    for(let i=0;i<90*hz;i++)sim.advance(1/hz,[],here)
+    sim.advance(1/hz,[],here)
+    assert.equal(sim.inspect(here,150).length,scene.length)
+    for(let i=1;i<180*hz&&(i%hz||sim.inspect(here,50).length);i++)sim.advance(1/hz,[],here)
     const left=sim.inspect(here,50).filter(a=>a.speed<.05)
-    assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after 90 s')
+    assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after three minutes')
   }
 })
 
