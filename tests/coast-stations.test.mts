@@ -1,0 +1,366 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {Group} from 'three'
+import {Batch,xyz,type Point} from '../web/render/mesh.js'
+import {hydrate} from '../web/town/ground/spatial.js'
+import {accessDeck} from '../web/stations/rail/access.js'
+import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
+import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import type {Canopy} from '../web/stations/rail/canopy.js'
+import {edgeBands} from '../web/stations/rail/platform-edge.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
+import {stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {woodRoofs} from '../web/stations/rail/wood-roof.js'
+
+// Both ends and the width of every platform in use, from a trial bake of the coast line.
+const decks:[id:string,x:number,y:number,z:number,u:number,v:number,w:number,width:number][]=[
+  ['w125828512',-3740.8,21.88,-5826.2,-4019.6,21.7,-5808.3,9.7],
+  ['w125828479',-4558.4,20.85,-5904,-4894.5,21.3,-5996.8,7.7],
+  ['w461400195',-5806.5,15.25,-5640.1,-5596.8,18.28,-5813.1,9.3],
+  ['r21301390',-7126.5,8.87,-5520,-7415.6,9.57,-5559.6,6.5],
+  ['r21301391',-7124.3,8.86,-5502.7,-7499.9,9.62,-5547.5,10.2],
+  ['w225975280',-7526.8,9.63,-5531.1,-7124.9,8.83,-5480.7,7.8],
+  ['w479462514',-8964.8,20.35,-5400.6,-9192.2,20.67,-5351.2,5.8],
+  ['w5380921',-8965.7,20.37,-5385.4,-9192.9,20.68,-5335.7,4.8],
+  ['w36842337',-10434.3,27.63,-5254.6,-10652.9,27.98,-5169.1,10.7],
+  ['w27443519',-11902.6,27.41,-4723.9,-12169.6,26.79,-4673.6,5.1],
+  ['w1310745967',-12128.1,26.95,-4668.1,-11900.2,27.5,-4711,3.8],
+  ['w132925890',-13637,26.45,-4195.6,-13411.1,25.09,-4140.4,11.1],
+  ['w34248970',-14800.6,17.19,-4111.7,-14572,18.61,-4060.9,10.9],
+  ['w34007202',-15820.4,9.95,-4077,-16160.5,10.35,-3945.6,6.4],
+  ['w34007203',-16140.4,10.4,-3933.4,-15866.6,10.06,-4038.7,9.3],
+  ['w82662880',-19072.8,8.42,-2323,-19296.5,6.24,-2166.3,5.2],
+  ['w461441829',-18951.2,8.54,-2389.2,-19172.8,7.89,-2234.3,7.5]
+]
+const mapped=decks.map(([id,x,y,z,u,v,w,width])=>{
+  const {pose,length}=wellPose({points:[[x,y,z],[u,v,w]]}),r=width/2
+  const points=([[-r,y,0],[r,y,0],[r,v,length],[-r,v,length],[-r,y,0]] as const).map(([a,h,s])=>xyz(pose,a,h,s))
+  return {ids:[id],points}
+})
+const pen:unknown=new Proxy({},{get:()=>()=>undefined,set:()=>true})
+Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+const islands=coastIslands(mapped),built=coast(islands,new StationBatch(),new Group(),new Batch())
+const wells=islands.flatMap(i=>('wells' in i&&Array.isArray(i.wells)?i.wells:[]).filter(wellData))
+const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.length-1]-b[b.length-1])
+
+const station=(name:string)=>coastPlan.find(s=>s.name===name)!
+/** Every place that someone can reach on foot in the rooms of a station, on a grid. */
+function reached(name:string,[x0,z0]:readonly [number,number],height=station(name).rooms![0].rim[0][1]){
+  const step=.25,seen=new Map<string,Point>()
+  const near=(x:number,z:number,y:number)=>{const hit=built.surface(x,z,y);return hit&&!hit.blocked?hit.y:undefined}
+  const start=near(x0,z0,height)
+  assert(start!==undefined,name)
+  const queue:[number,number,number][]=[[0,0,start]]
+  seen.set('0,0',[x0,start,z0])
+  for(const [i,j,y] of queue)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const key=`${i+a},${j+b}`,x=x0+(i+a)*step,z=z0+(j+b)*step
+    if(seen.has(key))continue
+    const next=near(x,z,y)
+    if(next===undefined||Math.abs(next-y)>.1)continue
+    seen.set(key,[x,next,z])
+    queue.push([i+a,j+b,next])
+  }
+  return [...seen.values()]
+}
+/** The sides of rooms that lead outside: to the street, or to stairs, a lift or a bridge. */
+function mouths(name:string){
+  const rooms=station(name).rooms??[]
+  return rooms.flatMap(room=>Object.entries(room.open??{}).flatMap(([k,side])=>{
+    if(side==='rail'||side==='window')return []
+    const i=Number(k),a=room.rim[i],b=room.rim[(i+1)%room.rim.length]
+    const shared=rooms.some(o=>o!==room&&[a,b].every(p=>beside(o.rim,p)))
+    const at:Point=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]
+    const {ways=[],walks=[],shafts=[]}=station(name)
+    const ends=[...ways.map(w=>w.foot),...walks.flatMap(w=>[w.line[0],w.line[w.line.length-1]]),
+      ...shafts.flatMap(({at:[x,z],door:[u,v],upper,lower,sameSide})=>{
+        const d=Math.hypot(u-x,v-z),door=(e:number,y?:number)=>y===undefined?[]:[[x+e*1.4*(u-x)/d,z+e*1.4*(v-z)/d,y] as const]
+        return [...door(1,upper),...door(sameSide?1:-1,lower)]})]
+    const stairs=ends.some(([x,z,y])=>y!==undefined&&Math.hypot(x-at[0],z-at[2])<.6&&Math.abs(y-at[1])<.05)
+    return shared?[]:[{room,a,b,at,stairs}]
+  }))
+}
+const beside=(rim:readonly Point[],[x,y,z]:Point)=>rim.some((a,i)=>{
+  const b=rim[(i+1)%rim.length],dx=b[0]-a[0],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(dx*dx+dz*dz)))
+  return Math.hypot(a[0]+t*dx-x,a[2]+t*dz-z)<.12&&Math.abs(a[1]+t*(b[1]-a[1])-y)<.05
+})
+
+test('platforms of a city without coast trains stay as they are',()=>{
+  assert.deepEqual(coastHouses(mapped),[])
+  const none=coast(mapped,new StationBatch(),new Group(),new Batch())
+  assert.equal(none.links.length+none.lifts.length+none.cuts.length,0)
+  // Half a station is no station.
+  const [one]=mapped.filter(i=>i.ids[0]==='w34007202')
+  assert.equal(coastIslands([one])[0],one)
+})
+
+test('all eleven stations have a way in, and nothing is listed twice',()=>{
+  assert.equal(coastPlan.length,11)
+  assert.deepEqual(coastPlan.flatMap(s=>s.decks).sort(),decks.map(d=>d[0]).sort())
+  const parts=coastPlan.flatMap(s=>[...s.ways??[],...s.shafts??[]].map(p=>p.id))
+  assert.equal(new Set(parts).size,parts.length)
+  for(const s of coastPlan){
+    assert.equal(s.tracks.length,s.decks.length)
+    assert((s.ways?.length??0)+(s.walks?.length??0)>0,s.name)
+  }
+})
+
+test('steps and ramps are as steep as real ones',()=>{
+  assert.equal(wells.length,coastPlan.flatMap(s=>s.ways??[]).length)
+  for(const {id,points,steps} of [...wells,...built.links]){
+    const a=points[0],b=points[points.length-1],rise=Math.abs(b[1]-a[1])
+    if(steps)assert(rise/steps>.125&&rise/steps<.18,`${id} ${rise/steps}`)
+    else assert(rise<=.09*flat(a,b),`${id} ${rise}`)
+  }
+})
+
+test('a player can walk down every way to the underpass',()=>{
+  for(const well of wells){
+    const {surface}=stairwell(well,new Batch(),new Batch(),false),{pose,length}=wellPose(well)
+    let y=well.points[0][1]
+    for(let s=.1;s<length;s+=.2){
+      const [x,,z]=xyz(pose,0,0,s),hit=surface(x,z,y)
+      assert(hit&&!hit.blocked,`${well.id} at ${s}`)
+      y=hit.y
+    }
+    assert(Math.abs(y-well.points[1][1])<.3,well.id)
+  }
+})
+
+test('lifts stand clear of the stairs beside them, with room for both doors',()=>{
+  const holes=wells.map(w=>({id:w.id,...wellHole(w)}))
+  for(const {id,levels:[upper,lower],center,direction} of built.lifts){
+    assert(upper-lower>2.8,id)
+    assert(Math.abs(Math.hypot(...direction)-1)<1e-9,id)
+    for(const h of holes){
+      const dx=center[0]-h.pose.x,dz=center[1]-h.pose.z
+      const s=dx*h.pose.tx+dz*h.pose.tz,r=dz*h.pose.tx-dx*h.pose.tz
+      assert(Math.abs(s-h.s)>h.l/2+.9||Math.abs(r)>h.w/2+.9,`${id} in ${h.id}`)
+    }
+  }
+})
+
+test('every opening of a room leads to another room, to stairs or to the street',()=>{
+  // Streets lie at the end of a room without a ceiling.
+  for(const {name} of coastPlan)for(const {room,stairs,a,b} of mouths(name))
+    assert(stairs||typeof room.height!=='number',`${name} ${room.id}: ${a} ${b}`)
+})
+
+test('Leppävaara: one can walk from the north mouth to every stair, lift, shop and street',()=>{
+  const plan=station('Leppävaara'),places=reached(plan.name,[-7341.5,-5553])
+  const reach=(name:string,x:number,z:number,within:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<within),name)
+  for(const {id,foot} of plan.ways!)reach(id,foot[0],foot[1],.6)
+  for(const {id,door,lower} of plan.shafts!)if(lower!==undefined)reach(id,door[0],door[1],.6)
+  for(const {line:[a,b]} of plan.fronts!)reach('Sello',(a[0]+b[0])/2,(a[1]+b[1])/2,1)
+  for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
+})
+
+test('Kilo: one can walk from Lansanpurontie to the stairs, the lift and Kilontori',()=>{
+  const plan=station('Kilo'),[{foot}]=plan.ways!,[shaft]=plan.shafts!,places=reached(plan.name,[-9211.7,-5336])
+  const reach=(name:string,x:number,z:number,within:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<within),name)
+  reach('stairs',foot[0],foot[1],.6)
+  // The lower door is on the far side of the lift.
+  reach('lift',2*shaft.at[0]-shaft.door[0],2*shaft.at[1]-shaft.door[1],.6)
+  for(const {room,at} of mouths(plan.name))reach(room.id,at[0],at[2],.5)
+})
+
+for(const [name,streets,stairs] of [
+  ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1],['Tuomarila',['south','north'],1]] as const)
+  test(`${name}: one can walk from the street to all stairs and lifts`,()=>{
+    const plan=station(name),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
+      ...(plan.walks??[]).flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
+    const places=streets.flatMap(id=>{
+      const {rim:[a,b,,d]}=plan.rooms!.find(r=>r.id===id)!
+      return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1],a[1])
+    })
+    assert.equal(up.length,stairs)
+    for(const {id,at} of up)assert(places.some(p=>Math.hypot(p[0]-at[0],p[2]-at[1])<.6),id)
+    for(const {id,at,door,sameSide} of plan.shafts!){
+      const k=sameSide?1:-1,x=at[0]+k*(door[0]-at[0]),z=at[1]+k*(door[1]-at[1])
+      assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),id)
+    }
+  })
+
+/** Every place that someone can reach over the walks of a station, on a grid. */
+function strolled(name:string,[x0,y0,z0]:Point){
+  const ids=new Set(station(name).walks!.map(w=>w.id)),step=.15
+  const decks=built.links.filter(l=>ids.has(l.id)).map(l=>accessDeck(l,new Batch()))
+  const start:Point=[x0,y0,z0],seen=new Map<string,Point>([[`0,0,${Math.round(y0)}`,start]]),queue:[number,number,number][]=[[0,0,y0]]
+  for(const [i,j,y] of queue)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=x0+(i+a)*step,z=z0+(j+b)*step
+    for(const deck of decks){
+      const hit=deck(x,z,y)
+      if(!hit||Math.abs(hit.y-y)>.4)continue
+      const key=`${i+a},${j+b},${Math.round(hit.y)}`
+      if(seen.has(key))continue
+      seen.set(key,[x,hit.y,z])
+      queue.push([i+a,j+b,hit.y])
+    }
+  }
+  const places=[...seen.values()]
+  return (what:string,x:number,z:number,y:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.5&&Math.abs(p[1]-y)<.4),what)
+}
+
+test('Kera: one can walk from both streets over the bridge to the platform and to every lift',()=>{
+  const plan=station('Kera')
+  const [x0,z0,y0]=plan.walks!.find(w=>w.id==='w1304130329'&&w.width===2)!.line[0],reach=strolled(plan.name,[x0,y0!,z0])
+  for(const {id,line} of plan.walks!)for(const [x,z,y] of [line[0],line[line.length-1]])
+    if(y!==undefined)reach(id,x,z,y)
+  const [x,z]=plan.walks!.find(w=>w.id==='w1296442818')!.line[0]
+  reach('platform',x,z,27.7)
+  for(const {id,at:[u,v],door:[s,t],upper,lower} of plan.shafts!){
+    const d=Math.hypot(s-u,t-v),out=(k:number)=>[u+k*1.45*(s-u)/d,v+k*1.45*(t-v)/d] as const
+    reach(id+' up',...out(1),upper!)
+    if(lower!==undefined)reach(id+' down',...out(-1),lower)
+  }
+})
+
+test('Kauklahti: both underpasses join their streets, the ramp, the stairs and the lifts',()=>{
+  const plan=station('Kauklahti'),room=(id:string)=>plan.rooms!.find(r=>r.id===id)!
+  const middle=(id:string):[number,number]=>[0,2].map(k=>room(id).rim.reduce((a,p)=>a+p[k],0)/room(id).rim.length) as [number,number]
+  const west=reached(plan.name,middle('w814859418'),2.9),east=reached(plan.name,middle('w815627726'),2.4)
+  const reach=(places:readonly Point[],what:string,x:number,z:number)=>assert(places.some(p=>Math.hypot(p[0]-x,p[2]-z)<.6),what)
+  const [{foot}]=plan.ways!
+  reach(west,'stairs',foot[0],foot[1])
+  for(const {room:{id},at} of mouths(plan.name))
+    if(['west-river','west-yard','w95237023','ramp-2'].includes(id))reach(west,id,at[0],at[2])
+    else if(!id.startsWith('w464696064'))reach(east,id,at[0],at[2])
+  for(const {id,line} of plan.walks!.filter(w=>w.steps&&w.dug))reach(east,id,line[1][0],line[1][1])
+})
+
+test('Kauklahti: the stairs and lifts at Vantinportti join the street, both platforms and the cycle path',()=>{
+  const plan=station('Kauklahti'),line=(id:string)=>plan.walks!.find(w=>w.id===id)!.line
+  for(const [street,stairs] of [['w122563214',['w122563216','w679289402']],['w679289411',['w122563215']]] as const){
+    const [x,z,y]=line(street)[0],reach=strolled(plan.name,[x,y!,z])
+    for(const id of stairs)for(const [u,v,h] of line(id))reach(id,u,v,h!)
+    const {at:[a,b],door:[c,d],upper,middle}=plan.shafts![street==='w122563214'?0:1],l=Math.hypot(c-a,d-b)
+    for(const h of [upper!,...middle?[middle.y]:[]])reach('lift',a+1.5*(c-a)/l,b+1.5*(d-b)/l,h)
+  }
+  // The path to platform 1 begins below the street.
+  const [x,z,y]=line('w679289405')[1],hit=built.surface(x-.2,z+.14,y!)
+  assert(hit&&!hit.blocked&&Math.abs(hit.y-y!)<.05)
+  assert.deepEqual(built.lifts.filter(l=>l.intermediate).map(l=>[l.id,l.intermediate!.y]),[['lift-1',y]])
+})
+
+test('Kilo: a clock on both sides of the arch, clear of the roofs and the vault',()=>{
+  assert.equal(built.clocks.length,2)
+  const [a,b]=built.clocks
+  assert(a.out[0]*b.out[0]+a.out[1]*b.out[1]<-.99)
+  for(const {centre,size} of built.clocks)assert(centre[1]-size/2>20.67+3.9)
+})
+
+test('roofs with a wooden ceiling leave room for people, and the paving bands stay on the platform',()=>{
+  const roofs=islands.flatMap(i=>('roofs' in i&&Array.isArray(i.roofs)?i.roofs as Canopy[]:[]).flatMap(roof=>roof.wood?[{roof:{...roof,wood:roof.wood}}]:[]))
+  assert.equal(roofs.length,coastPlan.flatMap(s=>s.roofs??[]).filter(r=>r.wood).length)
+  const blocks=woodRoofs(roofs,new StationBatch(),new Batch(),new Group())
+  for(const [i,{roof:{axis:[a,b],width,wood}}] of roofs.entries()){
+    const {pose,length}=wellPose({points:[a,b]})
+    // People walk in front of the posts, and nobody walks through them.
+    let posts=0
+    for(let s=.5;s<length;s+=.25)for(let r=-width/2;r<=width/2;r+=.2){
+      const [x,,z]=xyz(pose,r,0,s)
+      if(blocks[i](x,z)){posts++;assert(wood.lean?Math.abs(r)>width/2-1.4:Math.abs(r)<.9,`${r}`)}
+    }
+    assert(posts>20)
+  }
+  for(const deck of mapped.filter(d=>['w479462514','w5380921'].includes(d.ids[0]))){
+    const m=new Batch(),north=deck.ids[0]==='w5380921'
+    edgeBands(deck.points,north?'north':'south',()=>undefined,m)
+    const middle=(deck.points[0][2]+deck.points[2][2])/2,mean=m.p.filter((_,i)=>i%3===2).reduce((s,z)=>s+z,0)/(m.p.length/3)
+    assert(m.p.length>0&&(mean<middle)===north,deck.ids[0])
+  }
+})
+
+test('Espoo: the hall joins the stairs and lifts of both platforms, and railings close the openings in its floor',()=>{
+  const plan=station('Espoo'),[x,,z]=plan.rooms![2].rim[0],places=reached(plan.name,[x+(plan.rooms![2].rim[2][0]-x)/2,z+(plan.rooms![2].rim[2][2]-z)/2])
+  for(const {id,at:[u,v],door} of plan.shafts!)assert(places.some(p=>Math.hypot(p[0]-door[0],p[2]-door[1])<.4),`${id} ${u} ${v}`)
+  for(const {id,line:[from,to]} of plan.walks!){
+    assert(places.some(p=>Math.hypot(p[0]-to[0],p[2]-to[1])<.8),id)
+    // Halfway up, the stairs lie under an opening. Nobody walks on air there.
+    const middle=[from[0]+(to[0]-from[0])*.7,from[1]+(to[1]-from[1])*.7]
+    assert(!places.some(p=>Math.hypot(p[0]-middle[0],p[2]-middle[1])<1),id)
+  }
+})
+
+/** Everything at the foot of the ways, and the streets, from the middle of a room. */
+function walkAll(name:string,[x,z,y]:readonly [number,number,number],ids:readonly string[]){
+  const places=reached(name,[x,z],y)
+  const reach=(what:string,[u,v]:readonly [number,number,number?],within:number)=>
+    assert(places.some(p=>Math.hypot(p[0]-u,p[2]-v)<within),`${name} ${what}`)
+  for(const {room,at} of mouths(name))if(ids.includes(room.id))reach(room.id,[at[0],at[2]],.6)
+  return reach
+}
+test('Valimo: the underpass joins both streets, the stairs and the lift',()=>{
+  const plan=station('Valimo'),reach=walkAll(plan.name,[-3876.7,-5817.3,16.85],['w5230769','north','south'])
+  reach('stairs',[plan.ways![0].foot[0],plan.ways![0].foot[1]],.6)
+  reach('lift',plan.shafts![0].door,.5)
+})
+test('Pitäjänmäki: both pavements lead to their stairs, and the hall joins the bridge, the stairs and the lift',()=>{
+  const plan=station('Pitäjänmäki')
+  walkAll(plan.name,[-4612.5,-5919.5,16.1],['w47037476','west-north','west-south'])
+  walkAll(plan.name,[-4586.5,-5913.2,15.95],['w125828489','east-north','east-south'])
+  walkAll(plan.name,[-4882.7,-5991.4,29.6],['w36812847'])('lift',plan.shafts![0].door,.5)
+})
+test('Mäkkylä: both underpasses lead from street to street, and to the stairs, the lift and the ramp',()=>{
+  const plan=station('Mäkkylä')
+  walkAll(plan.name,[-5821.9,-5626.1,9.45],['w5369194','west-north','west-south'])
+  walkAll(plan.name,[-5545.1,-5854.7,13.1],['w30728486','east-north','east-south'])
+})
+
+test('rooms are high enough for people, and their ramps are gentle',()=>{
+  for(const {name,rooms=[],signs=[]} of coastPlan){
+    for(const {id,height,rim} of rooms){
+      if(typeof height==='number')assert(height>=2.4,id)
+      const low=Math.min(...rim.map(p=>p[1])),rise=Math.max(...rim.map(p=>p[1]))-low
+      const long=Math.max(...rim.flatMap(a=>rim.map(b=>flat(a,b))))
+      assert(rise<=.085*long,`${name} ${id}`)
+    }
+    // Nobody hits a hanging sign with their head.
+    for(const {at:[x,z,y],width,square,text} of signs){
+      const floor=built.surface(x,z,y-2.2)
+      if(floor)assert(y-width/(square?2:8)-floor.y>2,`${name} ${text}`)
+    }
+  }
+})
+
+test('every closed room has lamps',()=>{
+  for(const {name,rooms=[]} of coastPlan)for(const {id,height,lamps} of rooms)
+    if(typeof height==='number')assert(lamps?.length,`${name} ${id}`)
+})
+
+// Set RATIKKA_CITY to a city with coast trains to compare the streets with its ground.
+const city=process.env.RATIKKA_CITY
+test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'set RATIKKA_CITY'},()=>{
+  const tiles=new Map<string,{x:number,z:number,h:ArrayLike<number>}|null>()
+  const ground=(x:number,z:number)=>{
+    const key=Math.floor(x/192)+'_'+Math.floor(z/192),file=`${city}/tiles/${key}.rc`
+    if(!tiles.has(key))tiles.set(key,existsSync(file)?hydrate(JSON.parse(gunzipSync(readFileSync(file)).toString())):null)
+    const tile=tiles.get(key)
+    return tile?tile.h[Math.floor(z-tile.z)*193+Math.floor(x-tile.x)]/100:undefined
+  }
+  const wrong:string[]=[]
+  for(const {name} of coastPlan)for(const {room,a,b,at,stairs} of mouths(name)){
+    if(stairs)continue
+    // Half a metre outside the opening.
+    const xs=room.rim.map(p=>p[0]),zs=room.rim.map(p=>p[2]),d=Math.hypot(b[0]-a[0],b[2]-a[2])
+    let u=(b[2]-a[2])/d,v=-(b[0]-a[0])/d
+    const cx=xs.reduce((s,q)=>s+q)/xs.length,cz=zs.reduce((s,q)=>s+q)/zs.length
+    if((at[0]-cx)*u+(at[2]-cz)*v<0){u=-u;v=-v}
+    const y=ground(at[0]+.8*u,at[2]+.8*v)
+    if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
+  }
+  assert.deepEqual(wrong,[])
+})
+
+test('passages under the platforms begin at a stair, a lift or another passage',()=>{
+  const dug=coastPlan.flatMap(s=>(s.walks??[]).filter(w=>w.dug&&!w.steps).map(w=>({s,w})))
+  for(const {s,w} of dug){
+    const others=[...(s.ways??[]).map(p=>p.foot),...(s.shafts??[]).map(p=>p.at),
+      ...(s.walks??[]).filter(o=>o!==w).flatMap(o=>o.line)]
+    assert(w.line.some(p=>others.some(o=>Math.hypot(o[0]-p[0],o[1]-p[1])<2)),`${s.name} ${w.id}`)
+  }
+})
