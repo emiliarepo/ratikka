@@ -177,6 +177,16 @@ export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
   return near(door,at,8,3,2)||!!door.corner&&near(door.corner,at,8,3,2)
 }
 
+/** Whether somebody here stands in the usable width of a door, between its leaves or right in front of them. */
+export function inDoorway(door:StreetThreshold,at:Point){
+  return inOpening(door,at)||!!door.corner&&inOpening(door.corner,at)
+}
+
+function inOpening(door:StreetOpening,at:Point){
+  const {side,lateral,height}=doorCoordinates(door,at)
+  return side>-1.05&&side<.6&&openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<.4
+}
+
 function near(door:StreetOpening,at:Point,reach:number,extra:number,level:number){
   const {side,lateral,height}=doorCoordinates(door,at)
   return Math.abs(side)<reach&&openingDistance(door,lateral)<door.halfWidth+extra&&Math.abs(height)<level

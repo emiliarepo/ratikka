@@ -1,6 +1,7 @@
 import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {packStationLighting} from '../render/packed.js'
+import {doorWalls,stationModels,streetDoors} from '../stations/parts/access/door-walls.js'
 import {canReverse,reverseEye} from '../render/depth.js'
 import {nearbyStations,updateVisibleOnly} from './nearby.js'
 import {queueMobileStartup} from '../render/mobile-startup.js'
@@ -408,7 +409,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const joinedDoors=new Set(doors.filter(d=>nativeCenter&&portals&&d.join?.(portals,scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
-    return sourceEast?.blocks(from,x,z)?false:portals?.pavement(from,x,z)
+    return portals?.pavement(from,x,z)
   }
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
@@ -439,6 +440,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return []
   })
   for(const room of westRooms)scene.add(room.group)
+  if(city.ground.passageContact)doorWalls(city.ground,streetDoors(portals,westRooms,sourceEast?.gates),stationModels({
+    portals,halls,westRooms,scenery:city.scenery,groups:[city.east?.group,eastern?.scenery.group]}))
   const rooms=city.scenery.flatMap(({room})=>room??[])
   if(mobileBoot){
     for(const root of [metroNetwork?.root,city.east?.group,...rooms,

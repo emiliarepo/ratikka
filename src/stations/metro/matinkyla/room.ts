@@ -4,8 +4,7 @@ import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import {eastDoors,eastHall} from './east.js'
-import {crossedStreetPortal,joinStationContact} from '../../parts/access/street-portal.js'
-import {wallStreet,type StreetWalls} from '../../parts/access/street-walls.js'
+import {crossedStreetPortal,joinStationContact,type StreetThreshold} from '../../parts/access/street-portal.js'
 import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
@@ -40,23 +39,8 @@ export function matinkylaRoom(stations:readonly Station[],quality:'light'|'high'
   return build(stations,quality,true)
 }
 
-/** A round column, 0.36 m in radius, against the front at A. */
-const column=(side:number):StreetWalls['walls']=>[[[-2.92,side-.24],[-2.45,side]],[[-2.45,side],[-2.92,side+.24]]]
-// The glass, the columns and the front beside the covered path at A, and the door frames of B and C.
-const streetSides:Record<string,StreetWalls['walls']>={
-  A:[[[0,2.45],[-1.77,2.52]],[[-1.77,2.52],[-3.22,2.57]],[[0,-2.45],[-1.77,-2.38]],[[-1.77,-2.38],[-3.22,-2.33]],
-    [[-2.92,2.62],[-2.92,12.2]],[[-2.92,-2.62],[-2.92,-12.2]],
-    ...[-12,-7.6,-3.3,3.3,7.6,12].flatMap(column)],
-  B:[[[.6,1.63],[-.4,1.63]],[[.6,-1.63],[-.4,-1.63]]],
-  C:[[[.6,1.63],[-.4,1.63]],[[.6,-1.63],[-.4,-1.63]]],
-}
-export const matinkylaStreetWalls=eastDoors.map(({point:{x,y,z,bearing,label}}):StreetWalls=>
-  ({door:[x,y,z],outward:bearing,walls:streetSides[label]}))
-
-export async function open({stations,quality,ground}:Site){
-  const room=matinkylaRoom(stations,quality),release=wallStreet(ground,matinkylaStreetWalls)
-  return stationRoom({...room,street:{cut:matinkylaTerrainCut,fitTile:fitMatinkylaTile},
-    dispose(){release();room.dispose()}})
+export async function open({stations,quality}:Site){
+  return stationRoom({...matinkylaRoom(stations,quality),street:{cut:matinkylaTerrainCut,fitTile:fitMatinkylaTile}})
 }
 
 function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boolean){
@@ -109,11 +93,11 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
     contains:p=>contains(p)||east.walk.contains(p),
     contact:joinStationContact(east.walk.contact,walk.contact),
   }:walk
-  return {station:station.id,group:root,residency:east?.residency,openings:[],walk:combined,points:doors.map(d=>d.point),
+  const thresholds=doors.map(({point:p}):StreetThreshold=>({point:[p.x,p.y,p.z],outward:p.bearing,
+    halfWidth:p.label==='D'?2.9:p.label==='E'?2.5:p.label==='A'?2.38:1.65}))
+  return {station:station.id,group:root,residency:east?.residency,openings:[],walk:combined,points:doors.map(d=>d.point),thresholds,
     crossing(from:Point,to:{x:number;y:number;z:number},inward:boolean){
-      return doors.find(({point:p})=>crossedStreetPortal({
-        point:[p.x,p.y,p.z],outward:p.bearing,halfWidth:p.label==='D'?2.9:p.label==='E'?2.5:p.label==='A'?2.38:1.65,
-      },from,[to.x,to.y,to.z],inward))?.entrance
+      return doors.find((_,i)=>crossedStreetPortal(thresholds[i],from,[to.x,to.y,to.z],inward))?.entrance
     },
     streetSight:([,y]:Point)=>y>3,
     update(eye:{x:number;z:number},seconds:number){

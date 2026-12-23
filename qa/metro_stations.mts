@@ -20,6 +20,7 @@ import {createStations} from '../web/stations/parts/platforms/index.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
 import {joinStreets} from '../web/stations/room.js'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
+import {doorWalls,stationModels,streetDoors} from '../web/stations/parts/access/door-walls.js'
 import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
 import {prepareEast} from '../web/scene/east-extension.js'
@@ -95,6 +96,11 @@ export async function wholeMetro(stage:string){
   const westRooms:StationRoom[]=[],reader={read:async(key:string)=>load(key)}
   for(const {open} of modules)if(open)
     westRooms.push(await open({stations:metro.stations,quality,ground,reader,suppressed:new Set()}))
+  for(const room of westRooms)scene.add(room.group)
+  const thresholds=streetDoors(portals,westRooms,sourceEast.gates)
+  const models=stationModels({portals,halls,westRooms,scenery,groups:[atlas.group,branch.group]})
+  const pavement=ground.passageContact
+  doorWalls(ground,thresholds,models)
   const {mappedWalks,openings}=stationRooms(metro.stations,portals,halls,sourceEast.room)
   for(const [id,walk] of branch.walks)mappedWalks.set(id,walk)
   for(const room of westRooms){
@@ -133,5 +139,5 @@ export async function wholeMetro(stage:string){
     const j=journey()
     return {j,start:getOff(j,service,station,direction,line)}
   }
-  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
+  return {release,metro,service,portals,sourceEast,westRooms,thresholds,models,pavement,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
 }

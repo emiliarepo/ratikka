@@ -6,7 +6,6 @@ import {footprint} from '../../parts/access/footprint.js'
 import {cellKey,localSurface,type Ground,type StreetSurface,type Tile} from '../../../town/ground/spatial.js'
 import {occupied} from '../../../town/buildings/walls.js'
 import {StreetPortals} from '../../parts/access/street-portal.js'
-import {wallStreet} from '../../parts/access/street-walls.js'
 import {registerHallDoors} from '../west/registration.js'
 import {orientedLift} from '../../parts/access/lift-car.js'
 import type {StationContact,WalkPose} from '../../parts/access/walk-surface.js'
@@ -223,11 +222,7 @@ export async function open({stations,quality,ground,reader,suppressed,onApproach
   if(!room.points.length)return stationRoom(room)
   const replaced=shells.filter(id=>!suppressed.has(id))
   for(const id of replaced)suppressed.add(id)
-  // The door frame of C stands out from the glass on both sides. Its map point is 3 m from the door.
-  const release=wallStreet(ground,room.points.filter(p=>p.label==='C').map(({x,y,z,bearing})=>
-    ({door:[x,y,z],outward:bearing,walls:[-2.35,2.35].map(side=>[[-3,side],[-1,side]] as const)})))
   return stationRoom({...room,dispose(){
-    release()
     for(const id of replaced)suppressed.delete(id)
     room.dispose()
   }})
@@ -287,7 +282,7 @@ export function finnooWestRoom(stations:readonly Station[],quality:'light'|'high
     obstructed:(p,q)=>contact.obstructed(p,q)||doors.some(d=>d.near(q,.24))}
   const walk={contains,contact:indoor}
   const [x,,z]=station.platform[0]
-  return {station:station.id,group,walk,residency:scene.residency,points:streets?.mapPoints([])??[],
+  return {station:station.id,group,walk,residency:scene.residency,points:streets?.mapPoints([])??[],thresholds:streets?portals.map(p=>p.threshold):[],
     dispose(){restore?.();for(const door of doors)door.release();dispose()},
     crossing(from:Point,to:WalkPose,inward:boolean){
       const door=streets?.crossing(from,to,inward,station.id)
