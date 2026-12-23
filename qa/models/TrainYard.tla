@@ -39,7 +39,7 @@ Rails(r, i) ==
             [] p = "B" -> {<<"berth", Track(r)>>}
             [] p \in {"Y0", "Y1"} -> {<<"in", p, Side(k)>>}
             [] OTHER -> {<<"in", p, Line(k)>>})
-    [] r[1] = "out" -> 
+    [] r[1] = "out" ->
          (CASE p = "B" -> {<<"berth", k>>}
             [] p = "X1" -> {<<"out", p, k>>}
             [] p = "XL" -> {<<"out", p, k>>}
