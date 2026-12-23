@@ -1132,7 +1132,7 @@ interface Stop {
 /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead, or was just passed. */
 interface Course {
   at:number;points:RoadSample[]
-  /** Three more points after each one, for whoever comes close to somebody there. */
+  /** Seven more points after each one, for whoever comes close to somebody there. */
   between:(RoadSample[]|undefined)[]
 }
 /** Whether a driver touches a body at one of their points or before the next, `from` to `end` metres ahead. */
@@ -1141,8 +1141,8 @@ function brushes(a:Actor,{at,points,between}:Course,i:number,p:RoadSample,margin
   if(d>=from&&overlaps(points[i],p,margin))return true
   // The corner of a turning car can swing past between two points.
   if(!overlaps(points[i],p,margin+.5)&&!(points[i+1]&&overlaps(points[i+1],p,margin+.5)))return false
-  between[i]??=[.25,.5,.75].map(f=>sample(a,d+f))
-  return between[i].some((q,k)=>d+(k+1)/4>=from&&d+(k+1)/4<=end&&overlaps(q,p,margin))
+  between[i]??=[1,2,3,4,5,6,7].map(k=>sample(a,d+k/8))
+  return between[i].some((q,k)=>d+(k+1)/8>=from&&d+(k+1)/8<=end&&overlaps(q,p,margin))
 }
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
 function inWay(a:Actor,course:Course,{d:from,p:own,end}:Stop,p:RoadSample,margin:number){
@@ -1178,13 +1178,13 @@ function blockers(a:Actor,actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Act
 /** The tracks that trams are about to use, for one tick. */
 interface Tracks {
   occupied(p:RoadSample):boolean
-  lines:readonly {touch(p:Box,crossing:boolean):number;met:Map<Actor,[number,number][]>}[]
+  lines:readonly {touch(p:Box,crossing:boolean):number;met:Map<Actor,{points:number;at:[number,number][]}>}[]
 }
 function tracksAhead(trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance):Tracks{
   const lines=[]
   for(const t of trams){
     const touch=timed(t)&&!t.parked&&clearance.touches(t)
-    if(touch)lines.push({touch,met:new Map<Actor,[number,number][]>()})
+    if(touch)lines.push({touch,met:new Map<Actor,{points:number;at:[number,number][]}>()})
   }
   return {occupied:rail.occupied,lines}
 }
@@ -1204,42 +1204,40 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
     const least=(b:Actor,there:boolean)=>{
       const {course:{at,points}}=way(b),{d:from,end}=stop(b)
       let met=line.met.get(b)
-      if(!met){
-        met=[]
-        for(let i=Math.max(0,Math.ceil(-at));i<points.length;i++){
-          const p=points[i]
-          if(!tracks.occupied(p))continue
-          const d=line.touch(p,true)
-          if(d<Infinity)met.push([at+i,d])
-        }
-        line.met.set(b,met)
+      if(!met)line.met.set(b,met={points:Math.max(0,Math.ceil(-at)),at:[]})
+      for(;met.points<points.length;met.points++){
+        const p=points[met.points]
+        if(!tracks.occupied(p))continue
+        const d=line.touch(p,true)
+        if(d<Infinity)met.at.push([at+met.points,d])
       }
-      return met.reduce((least,[i,d])=>i<=end&&i<from===there?Math.min(least,d):least,Infinity)
+      return met.at.reduce((least,[i,d])=>i<=end&&i<from===there?Math.min(least,d):least,Infinity)
     }
     return {line,stands,meets:(b:Actor)=>least(b,false),takes:(b:Actor)=>least(b,true),
       reach:()=>Math.min(Infinity,...stands.values())}
   })
 }
 /**
- * How far the way out goes. Whoever drives into a roundabout looks until they
- * have left it.
+ * How far the way out goes. Whoever drives into a roundabout looks as far past
+ * the way out of it as others look ahead.
  */
 function wayOut(a:Actor){
   const ring=approach(a)?.ring
   if(!ring)return {length:lookahead}
-  plan(a,3*lookahead+4)
+  plan(a,4*lookahead+4)
   let end=-a.s,entered=false
   for(const segment of a.path){
     if((segment.dest??segment).ring===ring)entered=true
     else if(entered)break
     end+=segment.length
   }
-  return {ring,length:clamp(end+2*a.h,lookahead,3*lookahead)}
+  return {ring,length:clamp(end+lookahead,lookahead,4*lookahead)}
 }
 // The points stay where they are while the driver moves. Points that moved along
 // would see a near miss on one tick and a touch on the next.
 function courseOf(a:Actor,length:number){
   const course=a.course??={at:0,points:[],between:[]}
+  if(course.at+course.points.length<=length)plan(a,length+4)
   while(course.at+course.points.length<=length)course.points.push(sample(a,course.at+course.points.length))
   return course
 }
@@ -1265,10 +1263,14 @@ function ways(){
 // Courtesy can hold a driver only while they can still brake at a stop that
 // keeps the order. After that they go on to the one they are committed to,
 // before anybody else. Returns those drivers.
-function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests){
+function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests,trapped=false){
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],actors=requests.map(a=>a.actor),way=ways()
   // A stop they already have keeps the view it was chosen with.
-  const stand=(a:Request,d:number,end=way(a.actor).length):Stop=>({d,p:d?a.path[d]??sample(a.actor,d):a.actor.p,end})
+  // From a new one they look as far as from where they are now.
+  const stand=(a:Request,d:number,end=Math.max(way(a.actor).length,d+lookahead)):Stop=>{
+    courseOf(a.actor,end)
+    return {d,p:d?a.path[d]??sample(a.actor,d):a.actor.p,end}
+  }
   const present=(a:Request)=>{
     const {speed,stop=0,view}=a.actor
     return stand(a,Math.max(brakingTravel(speed),stop),view)
@@ -1359,8 +1361,13 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       for(let d=lookahead;d<=free;d++)if(keeps(d))continue drivers
     }
     // The way out that they looked at before is still theirs to drive, also
-    // when somebody waits just beyond it.
-    if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))continue drivers
+    // when somebody waits just beyond it. Behind that they may be stuck, so
+    // this is only for those who would otherwise wait for good.
+    const leaves=()=>{
+      if(actor.view!==undefined)for(let d=need;d<=Math.min(free,actor.view);d++)if(keeps(d,actor.view))return true
+      return false
+    }
+    if(trapped&&leaves())continue
     const stop=held()
     if(stop===undefined)move(actor,stand(a,Math.min(to,need))) // Nothing keeps the order, so holding them does not help.
     else if(stop>to){
@@ -1433,23 +1440,29 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
 // courtesy, or because the roundabout is full. Neither would ever go. The one
 // who is only held by courtesy goes, if the order allows it.
 function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks){
-  for(const cycle of waitCircles(requests,approaches))for(const a of requests){
-    if(!cycle.includes(a)||a.reason!=='exit'&&a.reason!=='capacity')continue
+  for(const cycle of waitCircles(requests,approaches)){
+    const members=requests.filter(a=>cycle.includes(a)),polite=members.filter(a=>a.reason==='exit'||a.reason==='capacity')
+    if(polite.some(a=>frees(a)))continue
+    // With only the order left, somebody sees a driver just beyond their way out.
+    members.some(a=>frees(a,true))
+  }
+  function frees(a:Request,trapped=false){
     const {limit,reason,blocker}=a,least=Math.max(2,a.exit),enters=a.independentLimit<=least
     a.limit=enters?a.solidLimit:a.independentLimit
     if(a.limit>least){
       a.reason=undefined
       a.blocker=undefined
-      keepOrder(requests,approaches,tracks,[a])
+      keepOrder(requests,approaches,tracks,[a],trapped)
       if(a.limit>2){
         // Keep the place in the roundabout until they have left it.
         if(enters)a.actor.admission=approach(a.actor)?.ring
-        break
+        return true
       }
     }
     a.limit=limit
     a.reason=reason
     a.blocker=blocker
+    return false
   }
 }
 
@@ -1550,7 +1563,11 @@ function arbitrate(requests:Request[],work:Work,tracks:Tracks){
         }
         if(!last&&granted?.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue
+        const {solidLimit}=a
         reserve(a,d<=a.exit?0:d,b,'grant')
+        // They should not begin to cross, but they can still get to the stop
+        // that they had accepted before.
+        a.solidLimit=Math.min(solidLimit,d)
         if(granted)b.lease=Math.max(b.lease,last)
         break
       }
