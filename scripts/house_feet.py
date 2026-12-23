@@ -100,6 +100,9 @@ def convert(job):
     return out
 
 
+RULES = code(__file__, 'convert')  # Read with the modules, see scripts/remember.py
+
+
 def apply(stage, names, jobs=2, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Write the bases into a stage. Returns the number of houses and bytes added."""
     global WAYS
@@ -107,7 +110,7 @@ def apply(stage, names, jobs=2, keep=(), source=GEODATA/'osm/features.jsonl'):
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep),
                    key=lambda n: tuple(int(v)//8 for v in n.split('_')))
     known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], Near([(WAYS.geometries, None)], 2),
-                 code(__file__, 'convert'), sorted(named()))
+                 RULES, sorted(named()))
 
     def compute(order):
         blocks = [(str(stage/'city'), [names[n] for n in order[a:a+64]]) for a in range(0, len(order), 64)]
