@@ -82,8 +82,8 @@ export function createGround(u:GroundUniforms){
     const ring=sin(r.sub(phase.mul(.48)).mul(44)).mul(exp(r.mul(-10))).mul(one.sub(phase)).mul(smoothstep(0,.08,phase))
     return d.div(max(r,.001)).mul(ring)
   }
-  function stoneJoint(p:V2,size:V2,width:F){
-    const g=p.div(size).toVar(),dd=fwidth(g).toVar()
+  function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
+    const g=p.div(size).toVar(),dd=pixel.div(size).toVar()
     const f=fract(vec2(g.x.add(fract(floor(g.y).mul(.5))),g.y)).toVar(),edge=min(f,two.sub(f)).mul(size)
     const seam=two.sub(smoothstep(vec2(width.mul(.42)),max(vec2(width),size.mul(dd)),edge)).toVar()
     return max(seam.x,seam.y).mul(one.sub(smoothstep(.055,.4,max(dd.x,dd.y))))
@@ -193,7 +193,7 @@ export function createGround(u:GroundUniforms){
     look.tone.assign(.5)
     look.recess.assign(0)
     painter.resolve(id,second,blend)
-    const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar()
+    const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,155,reach)))
@@ -211,6 +211,12 @@ export function createGround(u:GroundUniforms){
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
+    // Only asphalt shows this, but its change across a pixel has to be known before the branches.
+    const filling=float(0).toVar(),aa=float(.001).toVar()
+    If(high.not(),()=>{
+      filling.assign(noise(p.mul(.5).add(noise(p.mul(1.63)).mul(.2))))
+      aa.assign(max(fwidth(filling),.001))
+    })
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -256,7 +262,7 @@ export function createGround(u:GroundUniforms){
           albedo.mulAssign(mix(vec3(1),stone.colour,near))
         }).Else(()=>{
           const tone=chance(cell).toVar()
-          recess.assign(stoneJoint(q,size,width))
+          recess.assign(stoneJoint(q,pixel,size,width))
           look.tone.assign(tone)
           a.assign(select(slab,tone.mul(.267).add(.861).mul(one.sub(recess.mul(.6))),tone.mul(.54).add(.68).mul(one.sub(recess.mul(.53)))))
         })
@@ -268,11 +274,10 @@ export function createGround(u:GroundUniforms){
           a.assign(repair.mul(.135).add(.92).mul(aggregate.mul(.34).add(1)))
           albedo.mulAssign(vec3(1.04,1.015,.97))
         }).Else(()=>{
-          const filling=noise(p.mul(.5).add(noise(p.mul(1.63)).mul(.2))).toVar(),aa=max(fwidth(filling),.001).toVar()
           const line=one.sub(smoothstep(.003,aa.add(.022),abs(filling.sub(.32)))).div(aa.mul(27).add(1))
           // Rolled asphalt has aggregate and repaired edges rather than paver
           // joints. Preserve the compiled colour and foot/cycle distinction.
-          const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))))
+          const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,max(metre.x,metre.y)))
           const clumps=speck.mul(.28).add(.87).mul(patina.mul(.21).add(.9))
           a.assign(filling.mul(.22).add(.85).mul(mix(1,grit.mul(clumps),near)).mul(one.sub(line.mul(.17))))
           albedo.mulAssign(vec3(1.03,1.01,.975))
@@ -379,8 +384,10 @@ export function createGround(u:GroundUniforms){
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
+    // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
+    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
     If(high.and(spec.greaterThan(.001)),()=>{
-      const flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
+      const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
       const micro=grains.sample(world.xz.mul(41/256)).gb.sub(.5).mul(rough.mul(.085).mul(near)).toVar()
       If(rain.greaterThan(.05).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
@@ -401,7 +408,7 @@ export function createGround(u:GroundUniforms){
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
       // flashes only from its own direction, so they twinkle as the eye moves.
-      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=fwidth(crystal)
+      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=metre.mul(31)
       const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
       const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.962,.99,seed)).mul(smoothstep(.86,1,facet))
       const shine=sun.mul(.5).add(light.directDiffuse.mul(underLamps.snow).mul(5))
@@ -411,7 +418,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })

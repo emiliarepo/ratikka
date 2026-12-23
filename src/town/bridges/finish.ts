@@ -42,8 +42,8 @@ const one=float(1),hold=(name:string)=>property('float',name)
 const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),tone:hold('deckTone'),
   recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain')}
 
-function stoneJoint(p:V2,size:V2,width:F){
-  const q=p.div(size).toVar(),footprint=fwidth(q).toVar()
+function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
+  const q=p.div(size).toVar(),footprint=pixel.div(size).toVar()
   q.x.addAssign(mod(floor(q.y),2).mul(.5))
   const edge=min(fract(q),fract(q).oneMinus()).mul(size)
   const joint=vec2(1).sub(smoothstep(vec2(width.mul(.42)),max(vec2(width),size.mul(footprint)),edge)).toVar()
@@ -76,18 +76,19 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
   recess.assign(0)
   moisture.assign(0)
   const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
+  const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
   If(id.greaterThan(0),()=>{
     // Match the ground's aggregate grain and warm asphalt/stone tone across abutments.
     const stain=scatter.add(patina).mul(.5).toVar()
     const filling=grain(p.mul(.5).add(grain(p.mul(1.63)).mul(.2))).toVar()
     const blotch=grain(p.mul(.135).add(patina.mul(.3))).toVar()
     const paved=()=>{
-      const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),small=among(id,11,13).toVar()
+      const small=among(id,11,13).toVar()
       const size=select(small,select(id.equal(13),vec2(.206,.115),vec2(.163,.129)),
         select(id.equal(10),vec2(.72,.36),select(id.equal(6),vec2(.42),vec2(.45,.3)))).toVar()
       const cell=q.div(size).toVar()
       cell.x.addAssign(mod(floor(cell.y),2).mul(.5))
-      recess.assign(stoneJoint(q,size,select(small,.008,.012)))
+      recess.assign(stoneJoint(q,spread,size,select(small,.008,.012)))
       const stone=(grains.sample(mod(floor(cell),256).add(.5).div(256)) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
       tone.assign(stone.y)
       const detail=tone.sub(.5).mul(select(small,.49,.26)).add(1)
@@ -121,7 +122,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
       apron.mulAssign(mix(1,filling.mul(.22).add(.85).mul(mix(1,grit.mul(clumps),near)),near))
       apron.mulAssign(mix(.77,1.17,blotch))
       albedo.assign(mix(albedo,apron,bank))
-      const dx=fwidth(lane.x).toVar(),ds=fwidth(s)
+      const dx=beside.x,ds=beside.y
       // The centre divider and lane lines share the rail bed's depth.
       line.assign(stripeCoverage(x.sub(.105),.10,dx))
       line.addAssign(stripeCoverage(x.sub(3.25),.10,dx).mul(brokenLine(s,ds)))
@@ -157,7 +158,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
 const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
   const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
-  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar()
+  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar()
   If(moisture.greaterThan(.15),()=>{
     const damp=rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)).toVar()
     const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
@@ -171,7 +172,7 @@ const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   If(look.soaked.greaterThan(0),()=>{
     const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz,ray:V3=reflect(view.negate(),vec3(0,1,0))
     const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar()
-    const film=wetPaving(u,u.grains.value,dry,{p,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near})
+    const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray,moisture,patina,speck,scatter,grain,tone,recess,near})
     directDiffuse.assign(mix(dry,film,look.soaked))
     for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
   })
