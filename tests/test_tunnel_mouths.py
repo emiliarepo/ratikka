@@ -23,7 +23,7 @@ def dig(lay, monkeypatch):  # noqa: F811
     monkeypatch.setattr(tunnel_mouths, 'BOUND', sh.box(-200, -200, 200, 200))
 
     def run(ground, *ways, **more):
-        was, city = lay(ground, *ways)
+        was, city = lay(ground, *ways, streets=more.get('streets', ()))
         was = was.copy()
         city.crossings, city.surfaces = Layer(more.get('decks', [])), Layer([])
         city.shore = SimpleNamespace(by_way={})
@@ -89,6 +89,14 @@ def test_a_path_above_the_mouth_keeps_its_way_over_the_roof(dig):
     _, _, (deck,), city = dig(HILL, OUT, LONG, path)
     assert deck.get('members') == ['path'] and city.shore.by_way['path'] is deck
     assert 'path' in {f[1] for f in deck.get('faces')}
+
+
+def test_the_roof_takes_the_paving_above_but_not_that_of_a_bridge(dig):
+    paved = Feature('s1', sh.box(4, -20, 10, 20), dict(paatyyppi='Kevyt liikenne', alatyyppi='Aukiot'))
+    bridge = Feature('s2', sh.box(10, -20, 14, 20), dict(paatyyppi='Silta', alatyyppi='Ajorata'))
+    _, _, (deck,), _ = dig(HILL, OUT, LONG, streets=[paved, bridge])
+    sources = {f[1] for f in deck.get('faces')}
+    assert 's1' in sources and None not in {f[0] for f in deck.get('faces')}
 
 
 def test_the_opening_stops_before_a_house(dig):

@@ -13,7 +13,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import BOUND, Feature, Layer, area_only
-from .layout import GRASS, STONE, main_surface, osm_surface, width
+from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
 from . import terrain
 from .underpasses import PATHS, ROADS, kind
 from .vallila import paths, span
@@ -184,7 +184,8 @@ def roof(city, m, height, depth, wide):
     shape = strip(line, 0, line.length, half+SEAL-SHOULDER+.5)
     over = [f for f in city.ways.near(shape) if f.get('highway') and f.id != m.get('way') and main_surface(f) and
             f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.crosses(line)]
-    paving = [f.id[1:] for f in city.streets.near(shape)]
+    # The register has no finish for the surface of a bridge.
+    paving = [f.id[1:] for f in city.streets.near(shape) if municipal(f) is not None]
     u = np.subtract(line.coords[-1], line.coords[0])
     u = u/np.linalg.norm(u)
     ends = height(np.array([line.coords[0], line.coords[-1]]))
