@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
+import {Idle} from '../web/render/gpu/idle.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
 function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false){
@@ -32,7 +33,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     display.render(scene,camera)
     return [...drawn]
   }
-  return {scene,camera,display,hold,mesh,frame,orders,uploaded,wait(ms:number){clock+=ms}}
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,now:()=>clock,wait(ms:number){clock+=ms}}
 }
 
 test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
@@ -218,4 +219,36 @@ test('numbers that are packed away stay so until the shader is built, and are no
   s.frame()
   assert.deepEqual(s.frame(),['wall'])
   assert.equal(s.orders.length,1)
+})
+
+test('what a phone took off its card comes back a few at a time, the first at once',()=>{
+  const s=setup(o=>o.name==='tram'),{display}=s,card=new Set<T.BufferGeometry>()
+  const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>card.delete(shape))
+  Object.assign(display,{idle,missed:0})
+  // Each one takes 3 ms to bring back.
+  display.renderObject=(draw=>function(this:unknown,...args:Parameters<typeof draw>){
+    if(!card.has(args[3])){card.add(args[3]);s.wait(3)}
+    draw.apply(this,args)
+  })(display.renderObject)
+  const paint=new T.MeshBasicMaterial(),meshes=['a','b','c','d','e'].map(name=>s.mesh(name,paint)),tram=s.mesh('tram',paint)
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,o=>o===tram,()=>false,s.now)
+  const frame=()=>{
+    Object.assign(display,{missed:0})
+    idle.step(s.now())
+    idle.drawn([...meshes,tram])
+    const names=s.frame().join('')
+    return [names,(display as unknown as {missed:number}).missed]
+  }
+  hold.begin(1)
+  assert.deepEqual(frame(),['abcdetram',0])
+  idle.release()
+  assert.equal(card.size,0)
+  assert.deepEqual(frame(),['abtram',3],'the tram never waits')
+  assert.deepEqual(frame(),['abcdtram',1])
+  assert.deepEqual(frame(),['abcdetram',0])
+  // Another view shows everything at once.
+  idle.release()
+  s.camera.rotation.y=2
+  s.camera.updateMatrixWorld()
+  assert.deepEqual(frame(),['abcdetram',0])
 })
