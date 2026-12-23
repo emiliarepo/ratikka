@@ -131,7 +131,7 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
       [WALK,[WALL,-4.15],[3.4,-4.15]],[WALK,[3.4,-1.55],[3.4,1.75]],[WALK,[WALL,-4.15],[WALL,1.75]],
       [ISLAND,[WALL,-22.1],[2.2,-22.1]],[ISLAND,[WALL,-16],[2.2,-16]],[ISLAND,[2.2,-22.1],[2.2,-20]],[ISLAND,[2.2,-17.5],[2.2,-16]],
       [ISLAND,[WALL,-22.1],[WALL,-16]]])],
-  rails:panes(e,0,[[STREET,[-.1,-1.62],[-11.4,-1.62]],[WALK,[-.1,-1.62],[-8.4,-1.62]],[WALK,[-11.25,1.3],[-11.25,-1.6]],[ISLAND,[-.4,-19.5],[-11.4,-19.5]]])
+  rails:panes(e,0,[[STREET,[0,-1.62],[-11.4,-1.62]],[WALK,[0,-1.62],[-8.4,-1.62]],[WALK,[-11.25,-1.62],[-11.9,-1.62]],[WALK,[-11.25,1.3],[-11.25,-1.6]],[ISLAND,[-.4,-19.5],[-11.4,-19.5]]])
     .map(({line})=>line),
   covers:[{from:w.spot(0,-20.6,LOW),to:w.spot(WEST,-20.6,LOW),width:7.4,top:8.95},
     {from:w.spot(-9.5,-21.6,climb(-9.5)),to:w.spot(END+1.8,-21.6,TOP),width:3.4,top:[9.2,10.5]},

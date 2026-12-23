@@ -106,6 +106,25 @@ test('no look from inside a stepped cut slips past its floor or sides',()=>{
   assert.deepEqual(missed,[])
 })
 
+test('the side of one cut does not reach into the room of the next',()=>{
+  const p={x:96,y:0,z:96,tx:1,tz:0}
+  // Stairs end at a wide room, and overlap it by a hand's breadth.
+  const cuts=[cutAround(p,0,0,2.8,20),cutAround(p,0,14.9,12,10)]
+  const faces=model(cuts,m=>{
+    m.axis(p,0,7,0,2.8,.2,20,0xffffff)
+    m.axis(p,0,7,14.9,12,.2,10,0xffffff)
+  })
+  const {floor,removed}=finish(fitCuts(cuts,faces,flat)),{array}=floor.geometry().attributes.position
+  let above=0
+  for(let i=0;i<array.length;i+=3){
+    const [x,y,z]=[array[i],array[i+1],array[i+2]]
+    if(y<8)continue
+    above++
+    assert.ok(!(x>105.96&&x<115.8&&Math.abs(z-96)<5.9),[x,y,z].map(v=>v.toFixed(2)).join())
+  }
+  assert.ok(above>100&&removed(100,96)&&!removed(100,98))
+})
+
 test('a passage may run on beneath ground outside its cut',()=>{
   const p={x:96,y:0,z:96,tx:1,tz:0}
   const cuts=[cutAround(p,0,0,4,20)],faces=model(cuts,m=>{
@@ -173,7 +192,8 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)
-  const berths=['I-0','P-0'].flatMap(key=>{
+  const lines=record(paths.routes)&&paths.routes['A-0']?['I-0','P-0','A-0','E-0','L-0']:['I-0','P-0']
+  const berths=lines.flatMap(key=>{
     const route=record(paths.routes)?paths.routes[key]:undefined
     assert.ok(record(route)&&Array.isArray(route.stops))
     return route.stops.map((stop:unknown)=>{

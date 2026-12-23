@@ -16,6 +16,7 @@ import {latticeTower,truss} from './steel-bridge.js'
 import {stairVault,type Clock} from './stair-vault.js'
 import type {StationBatch} from './station-batch.js'
 import type {StationLift} from './station-lifts.js'
+import {carries,openSides,type Strip} from './walk-rails.js'
 
 export interface Hole {pose:LinePose,r:number,s:number,w:number,l:number}
 interface Deck {ids:string[],points:Point[],faces?:number[][],wells?:Well[],canopy?:Canopy,roofs?:Canopy[],shafts?:Hole[],coast?:true,paved?:true}
@@ -154,8 +155,11 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
   const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
-    for(const {id,line,width,steps=0,dug,glass:covered} of station.walks??[]){
+    const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
+    for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
       const points=climb(decks,line)
+      strips.push({points,width})
+      if(rail)over.push({points,width,round:rail==='round'})
       if(steps){
         const rise=points[points.length-1][1]-points[0][1]
         let done=0
@@ -171,6 +175,15 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         cuts.push(cutAround(pose,0,length/2,width,length))
       }
     }
+    // People also walk into a lift, on both sides of it.
+    for(const {at:[x,z],upper,lower,middle,...shaft} of station.shafts??[]){
+      const {tx,tz}=shaftPose({at:[x,z],...shaft})
+      for(const y of [upper,lower,middle?.y])if(y!==undefined)strips.push({points:[[x-2*tx,y,z-2*tz],[x+2*tx,y,z+2*tz]],width:2.1})
+    }
+    const floors=strips.map(carries)
+    const joins=(x:number,z:number,y:number)=>floors.some(on=>on(x,z,y))||
+      decks.some(deck=>{const h=paving(deck,x,z);return h!==undefined&&Math.abs(h-y)<.5})
+    for(const walk of over)for(const [a,b] of openSides(walk,joins,walk.round))railing(a,b,m,glass)
     for(const shaft of station.shafts??[]){
       const {id,at,upper,lower,sameSide,middle,to}=shaft,pose=shaftPose(shaft),beside=level(decks,[at[0],at[1],upper??lower])
       const platform=upper===undefined||lower===undefined?level(decks,at):beside
@@ -178,7 +191,11 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         destinations:[to[0],to[1]],...sameSide&&{sameSide},
         ...middle&&{intermediate:{y:middle.y,names:[to[0],to[1],middle.name]}}})
       m.axis(pose,0,(upper??platform)+2.7,0,2.6,.2,3,0x455158)
-      if(lower!==undefined)cuts.push(cutAround(pose,0,0,2.2,2.6))
+      if(lower!==undefined){
+        // No ground stays between the shaft and the room before its lower door.
+        const reach=Math.max(1.3,Math.hypot(shaft.door[0]-at[0],shaft.door[1]-at[1])),mid=(reach-1.3)/2*(sameSide?1:-1)
+        cuts.push(cutAround(pose,0,mid,2.2,reach+1.3))
+      }
     }
     for(const {top,foot:[x,z,y],to:[name,sv]} of station.ways??[]){
       const {pose}=wellPose({points:[[top[0],level(decks,top),top[1]],[x,y,z]]})

@@ -37,9 +37,11 @@ export interface Tower {
   levels:readonly number[]
   /** People go through the sides here. */
   doors:readonly Point[]
+  /** Without a roof. */
+  open?:boolean
 }
 /** A steel tower around stairs and a lift. */
-export function latticeTower({line,width,levels,doors}:Tower,m:StationBatch,glass:Batch){
+export function latticeTower({line,width,levels,doors,open}:Tower,m:StationBatch,glass:Batch){
   const {pose,length}=wellPose({points:[...line]}),half=width/2,last=levels.length-1
   const at=(r:number,y:number,s:number)=>xyz({...pose,y:0},r,y,s)
   const corners=[[-half,0],[half,0],[half,length],[-half,length]] as const
@@ -56,7 +58,7 @@ export function latticeTower({line,width,levels,doors}:Tower,m:StationBatch,glas
     }
   })
   const p:LinePose={...pose,y:0}
-  m.axis(p,0,levels[last]+.12,length/2,width+.5,.24,length+.5,roof)
+  if(!open)m.axis(p,0,levels[last]+.12,length/2,width+.5,.24,length+.5,roof)
   m.glow.beam(at(0,levels[last]-.05,length/2-.8),at(0,levels[last]-.05,length/2+.8),.14,.06,glowing)
   for(let j=1;j<=last;j++)m.lamp(at(0,levels[j]-.3,length/2),10,40)
 }

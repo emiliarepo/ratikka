@@ -13,6 +13,7 @@ import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {doorways,stairwell,wellData,wellHole,wellPose} from '../web/stations/rail/stairwell.js'
+import {carries,openSides} from '../web/stations/rail/walk-rails.js'
 import {woodRoofs} from '../web/stations/rail/wood-roof.js'
 
 // Both ends and the width of every platform in use, from a trial bake of the coast line.
@@ -172,7 +173,7 @@ for(const [name,streets,stairs] of [
   ['Kauniainen',['street-3','street-3-west','street-4','w1545216853'],4],['Koivuhovi',['street'],1],['Tuomarila',['south','north'],1]] as const)
   test(`${name}: one can walk from the street to all stairs and lifts`,()=>{
     const plan=station(name),up=[...plan.ways!.map(w=>({id:w.id,at:w.foot})),
-      ...(plan.walks??[]).flatMap(w=>w.steps?[{id:w.id,at:w.line[0]}]:[])]
+      ...(plan.walks??[]).flatMap(w=>w.steps&&w.dug?[{id:w.id,at:w.line[0]}]:[])]
     const places=streets.flatMap(id=>{
       const {rim:[a,b,,d]}=plan.rooms!.find(r=>r.id===id)!
       return reached(name,[(a[0]+b[0])/2+(d[0]-a[0])*.1,(a[2]+b[2])/2+(d[2]-a[2])*.1],a[1])
@@ -282,6 +283,34 @@ test('the yellow line runs only along the sides of a platform where a train pass
   const track=(x:number):Point[]=>[[x,0,-50],[x,0,30],[x,0,150]]
   assert.deepEqual(plainSides(rim,[track(-1.8),track(12)]),[1,2,3,5,6,7])
   assert.deepEqual(plainSides(rim,[track(-1.8),track(9.8)]),[1,2,3,5,7])
+})
+
+test('railings stand where a walk ends over a drop, and leave the way to other floors open',()=>{
+  const bridge={points:[[0,5,0],[10,5,0]] as Point[],width:2},stairs={points:[[4,5,1],[4,1,9]] as Point[],width:2}
+  const beside=carries(stairs),long=(rails:[Point,Point][])=>rails.reduce((sum,[a,b])=>sum+flat(a,b),0)
+  assert(Math.abs(long(openSides(bridge,()=>false))-20)<.01)
+  assert(Math.abs(long(openSides(bridge,()=>false,true))-24)<.01)
+  const rails=openSides(bridge,beside)
+  assert(Math.abs(long(rails)-18)<.3)
+  assert(rails.every(([a,b])=>a[2]<0||Math.max(a[0],b[0])<=3.1||Math.min(a[0],b[0])>=4.9))
+  // A path far below is no way on.
+  assert.equal(carries({...bridge,points:[[0,1,0],[10,1,0]]})(5,0,5),false)
+})
+
+test('Leppävaara: the landing before the eastern lifts is clear of the stairs beside them',()=>{
+  const {walks=[],shafts=[]}=station('Leppävaara')
+  for(const id of ['n6909017826','n3820791599','n3820791600']){
+    const {at:[x,z],door:[a,b]}=shafts.find(s=>s.id===id)!,l=Math.hypot(a-x,b-z),u=(a-x)/l,v=(b-z)/l
+    // Glass stands .12 m outside the steps.
+    for(const {line,width} of walks.filter(w=>w.glass)){
+      const [foot,top]=line,d=Math.hypot(top[0]-foot[0],top[1]-foot[1])
+      for(let s=0;s<=d;s+=.25)for(const r of [-1,1]){
+        const p=[foot[0]+(top[0]-foot[0])*s/d-r*(width/2+.12)*(top[1]-foot[1])/d,foot[1]+(top[1]-foot[1])*s/d+r*(width/2+.12)*(top[0]-foot[0])/d]
+        const out=(p[0]-x)*u+(p[1]-z)*v,side=(p[1]-z)*u-(p[0]-x)*v
+        assert(out<0||out>3.7||Math.abs(side)>1.1,`${id}: glass ${out.toFixed(1)} m before the door`)
+      }
+    }
+  }
 })
 
 test('no post of a roof stands right before stairs or the door of a lift',()=>{

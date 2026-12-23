@@ -358,6 +358,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
+| `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |
 | `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |
 
 A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
@@ -377,7 +378,7 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 
 - The roofs: their ends are measured on HSL's map, which is a drawing, against the paths under the bridge. They can be about 5 m off. The widths follow the platforms.
 - The passages: 2.9 m high. The photo of the work site gives the board-marked concrete.
-- The landings and ramps from the southern stairs to Kauniaistenraitti.
+- The landings and the ramp from the southern stairs to Kauniaistenraitti. The stairs at the western end are mapped, and their steps follow from the height.
 - The banks beside the street under the bridges are ground. The real ones are probably walls.
 - Platform 1 and its stairs are left out until trains call there.
 
@@ -415,7 +416,7 @@ These are estimates too:
 - The cycle path under Hansatie climbs evenly to the street on the far side, 7.9 %.
 - The letters A to D: where they stand.
 
-At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there.
+At Leppävaara these are estimates: the ceiling of 2.7 m, the slope and shape of both ramps, and the pillar spacing. The way to Ratsusola runs straight along Sello's front, up to 5 m north of the map line, because Sello's walls in the city stand there. The landings before the eastern lifts, up on Ring I, are 2.5 m deep, so the mapped stairs beside them end about 2.5 m earlier.
 
 What gives each place its look, from the [photos](#photos):
 
