@@ -189,7 +189,8 @@ let most=0
 const scanner=new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=>{
   if(!f||f.pixels<3||FAULTS[n]==='nothing below'&&view.covered)return
   const back=.3/Math.max(f.distance,.3)
-  if(FAULTS[n]==='inside of a house'&&!clock('indoors',()=>indoors(world,f.x+(view.x-f.x)*back,f.y+(view.y-f.y)*back,f.z+(view.z-f.z)*back)))return
+  // Somebody who walks through an open hall sees its walls from within anyway.
+  if(FAULTS[n]==='inside of a house'&&!clock('indoors',()=>indoors(world,f.x+(view.x-f.x)*back,f.y+(view.y-f.y)*back,f.z+(view.z-f.z)*back)&&!indoors(world,view.x,view.y,view.z)))return
   const tile=world.ground.tiles.get(Math.floor(f.x/SIZE)+'_'+Math.floor(f.z/SIZE)),ground=tile?localSurface(tile,f.x,f.z):undefined
   process.stdout.write(JSON.stringify({t:'hit',fault:FAULTS[n],pixels:f.pixels,distance:r(f.distance),size:r(f.size),at:[r(f.x),r(f.y),r(f.z)],
     eye:[r(view.x),r(view.y),r(view.z)],way:job.ways[way]?.[0],material:ground?.id,ground:ground&&r(ground.y)})+'\n')

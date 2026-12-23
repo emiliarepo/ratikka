@@ -35,6 +35,7 @@ These are not reported:
 
 - A house at the end of a way or beside a mapped passage, where a door is likely. The distance is the 2.6 m of the world check.
 - Missing ground seen from below or on a deck.
+- The walls of a house around somebody whose way leads through it.
 - A single wall of a house that faces the wrong way. The compiler keeps one side of a sheet that the survey has twice. The game draws both sides of every house wall, so nobody sees a hole.
 
 ## What it costs
@@ -65,7 +66,6 @@ Twenty random findings of the whole city were looked at and compared with the pa
 - Wrong were a low roof edge beside a path and a ragged shore.
 - `thing across` is two thirds of the list. The boxes for racks and cars are rough.
 - `house across` does not know a door in the middle of a way. Use the world check to decide whether a way is closed.
-- `inside of a house` is also reported when a way really leads through an open hall.
 - `nothing below` mostly means that the eye stood under a bank or a deck. Read it as a lead for a wrong height of the way.
 
 ## What finds which fault
