@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from compiler.crossings import grade
-from scripts.train_room import LIFT, ROOM, THIN, carry, fitted
+from scripts.train_room import LIFT, ROOM, THIN, carry, fitted, mark
 
 
 def slab(name, x, y, length=20., depth=1.):
@@ -68,3 +68,16 @@ def test_a_slab_hidden_by_another_bridge_stays():
     paths['crossings'][-1]['axis'][5:7] = 1., 5.
     paths['crossings'].append(dict(slab('w2', 45., 9.), source='outline', ties=True))
     assert fitted(paths) == ({}, {})
+
+
+def test_lane_lines_rise_with_their_bridge():
+    paths = city(4.4)
+    fresh, moved = fitted(paths)
+    line = [0, 0, 300, 300, 1000, 0, 0, 0, 1000, 0, 0, 0, 1000, 0, 0, 0, 1000, 0, 0, 0]
+    tile = dict(i=0, k=0, streets=[[7, 43, 3, 3, 50, 0, line, [], [], [], [440]*5], [7, 43, 3, 3, 50, 0, line],
+                                   [7, 43, 3, 3, 50, 0, line, [], [], [], [0]*5]])
+    assert mark(tile, moved) == 4  # The first one lies at the end that stays
+    for x, y in zip((0, 10, 20, 30, 40), tile['streets'][0][10]):
+        deck = np.array(fresh['w1/0' if x < 20 else 'w1/1']['axis'], float)
+        assert y/100 == pytest.approx(grade(deck, np.array([[x, 0.]]))[0], abs=.011)
+    assert tile['streets'][2][10] == [0]*5

@@ -22,6 +22,7 @@ from compiler.crossings import grade  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.retaining_walls import packed, read, write  # noqa: E402
 
+T = 192
 ROOM = 4.45   # Metres from the rails to the underside of a bridge
 THIN = .3     # A deck is at least this thick
 LIFT = 1.     # and moves up at most this much
@@ -129,19 +130,38 @@ def fitted(paths):
     return fresh, moved
 
 
-def carry(traffic, moved):
-    """Lift the lanes on the slabs that moved."""
-    count = 0
+def lift(x, z, y, moved):
+    """How far a point at height y rises with the slab it lies on. A joint belongs to two slabs, which agree."""
     for deck, a, b in moved.values():
-        shape, axis = sh.Polygon(deck['outline']), np.asarray(deck['axis'], float)
-        for rows in traffic['modes'].values():
-            for row in rows:
-                for p in row['p']:
-                    if abs(p[0]-axis[0]) < 200 and abs(p[2]-axis[1]) < 200 and shape.dwithin(sh.Point(p[0], p[2]), .5):
-                        if abs(grade(axis, np.array([[p[0], p[2]]]))[0]-p[1]) < 1:
-                            s = np.clip(((p[0]-axis[0])*axis[2]+(p[2]-axis[1])*axis[3])/axis[4], 0, 1)
-                            p[1] = round(p[1]+float(a+(b-a)*s), 2)
-                            count += 1
+        axis = np.asarray(deck['axis'], float)
+        if abs(x-axis[0]) < 200 and abs(z-axis[1]) < 200 and sh.Polygon(deck['outline']).dwithin(sh.Point(x, z), .5) and \
+                abs(grade(axis, np.array([[x, z]]))[0]-y) < 1:
+            s = np.clip(((x-axis[0])*axis[2]+(z-axis[1])*axis[3])/axis[4], 0, 1)
+            return float(a+(b-a)*s)
+    return 0.
+
+
+def carry(traffic, moved):
+    """Lift the lanes on the slabs that moved. Returns how many points did."""
+    count = 0
+    for p in (p for rows in traffic['modes'].values() for row in rows for p in row['p']):
+        if up := lift(p[0], p[2], p[1], moved):
+            p[1] = round(p[1]+up, 2)
+            count += 1
+    return count
+
+
+def mark(tile, moved):
+    """Lift the lane lines of a tile on the slabs that moved. Returns how many points did."""
+    count = 0
+    for row in tile.get('streets') or ():
+        if len(row) < 11 or not row[10]:
+            continue
+        points = np.cumsum(np.reshape(row[6], (-1, 4))[:, :2], axis=0)/100+(tile['i']*T, tile['k']*T)
+        for n, (x, z) in enumerate(points):
+            if up := lift(x, z, row[10][n]/100, moved):
+                row[10][n] = round(row[10][n]+100*up)
+                count += 1
     return count
 
 
@@ -162,6 +182,13 @@ def apply(stage):
         traffic = read(stage/'city/traffic.rc')
         if carry(traffic, moved):
             put('traffic.rc', packed(traffic))
+        areas = [sh.Polygon(deck['outline']).bounds for deck, _, _ in moved.values()]
+        for i, k in {(i, k) for x0, z0, x1, z1 in areas for i in range(int(x0//T), int(x1//T)+1) for k in range(int(z0//T), int(z1//T)+1)}:
+            name = f'tiles/{i}_{k}.rc'
+            if (stage/f'city/{name}').exists():
+                tile = read(stage/f'city/{name}')
+                if mark(tile, moved):
+                    put(name, packed(tile))
     part = stage/'release.part'
     part.write_bytes(marker(release['files']))
     os.replace(part, stage/'release.json')
