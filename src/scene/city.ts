@@ -52,6 +52,7 @@ import {createYmpyra} from '../town/landmarks/ympyra/index.js'
 import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
 import type {Lamp} from '../render/optics/lamps.js'
+import type {FarGround} from '../render/optics/far-streets.js'
 import {streetLights} from './street.js'
 import type {Pose,RouteData} from '../core/route.js'
 
@@ -206,6 +207,7 @@ export class CityView {
   origin:Position
   changed:number
   readonly palette=groundColours
+  roads?:FarGround
   busy=false
   generation:number
   budget:{tiles:number; texture:number; peak:number}
@@ -381,6 +383,8 @@ export class CityView {
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
+    if(typeof horizon.h!=='string'&&typeof horizon.ground!=='string')
+      this.roads={x:meta.bounds[0],z:meta.bounds[1],dim:(meta.bounds[2]-meta.bounds[0])/horizon.step+1,step:horizon.step,h:horizon.h,ground:horizon.ground}
     this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
