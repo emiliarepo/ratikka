@@ -1,3 +1,4 @@
+import {numbers} from '../../core/rc.js'
 import type {Point} from '../../render/mesh.js'
 import type {CoastStation,Spot} from './coast-plan.js'
 
@@ -8,6 +9,8 @@ export interface House {id?:unknown,rings?:unknown,base?:unknown,top?:unknown}
 interface Area {outline:readonly Flat[],low:number,high:number,floor(x:number,z:number):number}
 
 const TILE=192
+/** Walls are cut in pieces of this length. */
+const PIECE=.25
 /** People need this much room, and a kerb or a doorstep is lower than this. */
 const HEAD=2.2,KERB=.4
 /** A house that only touches an edge stays, and so does a large one beside or over a way in. */
@@ -89,7 +92,36 @@ export function clearance(areas:readonly Area[]){
     }
     return on>=TOUCH&&on>=SHARE*all
   }
+  /** Whether something from this foot to this top stands on a floor. */
+  const blocks=(floors:readonly {area:Area,box:Box}[],x:number,z:number,foot:number,top:number)=>floors.some(({area,box:b})=>{
+    if(x<b[0]||x>b[1]||z<b[2]||z>b[3]||!inside(area.outline,x,z))return false
+    const y=area.floor(x,z)
+    return foot<y+HEAD&&top>y+KERB/2
+  })
   return {
+    /** Walls that hold up the ground, without the parts that cross a way in. */
+    retaining(tile:string,rows:readonly unknown[]):unknown[]{
+      const floors=near.get(tile)
+      if(!floors)return [...rows]
+      return rows.flatMap(row=>{
+        const points:unknown=Array.isArray(row)?row[1]:undefined
+        if(!Array.isArray(row)||!numbers(points)||points.length%4)return [row]
+        const runs:number[][]=[[]]
+        let cut=false
+        for(let i=0;i+4<points.length;i+=4){
+          const a=points.slice(i,i+4),b=points.slice(i+4,i+8),n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/PIECE)
+          const at=(t:number)=>a.map((v,k)=>v+(b[k]-v)*t)
+          for(let j=0;j<n;j++){
+            const [x,z,foot,top]=at((j+.5)/n),run=runs[runs.length-1]
+            if(blocks(floors,x,z,foot,top)){
+              cut=true
+              if(run.length)runs.push([])
+            }else run.push(...run.length?[]:at(j/n),...at((j+1)/n))
+          }
+        }
+        return cut?runs.filter(run=>run.length>=8).map(run=>[row[0],run,...row.slice(2)]):[row]
+      })
+    },
     /** The ids of the houses of a tile that stand in the way. */
     houses(tile:string,houses:readonly House[]):string[]{
       const floors=near.get(tile)

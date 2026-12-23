@@ -27,6 +27,8 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
   ways:[{id:'w1310469495',top:at(-46.2,0),foot:spot(-29.8,0,FLOOR),width:2.6,steps:38,to:tunnelitie},
     {id:'w1545216873',top:at(48.9,0),foot:spot(32.6,0,FLOOR),width:2.6,steps:38,to:tunnelitie}],
   walks:[
+    // The paving of platform 3 stops short of the lift.
+    {id:'landing-3',line:[at(-27.3,0),at(-29.2,0)],width:3},
     // Stairs in the open air on the south side of platform 4, and their landings.
     {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:true},
     {id:'w1310469494',line:[at(-39.6,-19.9),at(-45.2,-19.9)],width:2.4},

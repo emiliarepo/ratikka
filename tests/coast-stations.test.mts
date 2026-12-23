@@ -336,7 +336,7 @@ test('every closed room has lamps',()=>{
 // Set RATIKKA_CITY to a city with coast trains to compare the streets with its ground.
 test('houses and plants give way where people walk, and their neighbours stay',()=>{
   const deck=[[0,10,0],[60,10,0],[60,10,8],[0,10,8]] as Point[]
-  const {houses,plant}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
+  const {houses,plant,retaining}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
     ways:[{id:'w2',top:[70,4],foot:[90,4,4],width:3,steps:30,to:['Tie','Väg']}]},[{points:deck}],()=>10))
   const house=(id:string,x0:number,x1:number,z0:number,z1:number,base:number,top:number)=>
     ({id,base,top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
@@ -349,6 +349,12 @@ test('houses and plants give way where people walk, and their neighbours stay',(
   assert.equal(plant([80,7,4]),false)
   assert.equal(plant([30,10,9]),true)
   assert.equal(plant([30,18,4]),true,'on a hill over the platform')
+  // A wall across the stairs opens where they are. One under them stays whole.
+  const wall=(foot:number,top:number)=>[0,[80,-4,foot,top,80,12,foot,top],1],[a,b,...more]=retaining('0_0',[wall(6,9)]) as [number,number[],number][]
+  assert.equal(more.length,0)
+  assert(Math.abs(a[1].at(-3)!-2.5)<.3&&Math.abs(b[1][1]-5.5)<.3)
+  assert.equal(b[2],1)
+  assert.deepEqual(retaining('0_0',[wall(2,5)]),[wall(2,5)])
 })
 
 const city=process.env.RATIKKA_CITY

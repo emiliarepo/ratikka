@@ -32,7 +32,7 @@ const STREET=11.2,WALK=8.25,ISLAND=7.75,PATH=2.5
 const FENCE=-22,WALL=-14.6,ROOF=5.3
 /** The middle line of the lift and the corridor beside each flight, and of the flight. */
 const lift={one:-2.8,two:-20.7},stairs={one:.1,two:-17.5}
-const LIFT=-12.95,DOOR=-11.55
+const LIFT=-13.2,DOOR=-11.8
 
 /** The cycle path under Hansatie, which climbs at an even slope to the street on the far side. */
 const tunnel=[[-18.6,2.2],[-18.4,12.7],[-17.2,22.3],[-10.8,35.3],[-2.8,42.9],[14.2,47],[26.6,47.1]] as const

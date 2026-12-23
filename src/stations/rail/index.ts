@@ -396,8 +396,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
   const panes=new Batch()
   const wooden:WoodRoof[]=[]
-  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells})
-  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells):shelter(roof,root,station,level,true,i.wells))
+  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
+  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):shelter(roof,root,station,level,true,i.wells))
   barriers.push(...woodRoofs(wooden,station,panes,root))
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
@@ -989,8 +989,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   return {group:root,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
-    /** Houses of a tile that stand on platforms, stairs or passages. */
-    inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[]}){
+    /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
+    inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
+      if(list(tile.retaining))tile.retaining=clear.retaining(tile.key,tile.retaining)
       const ids=clear.houses(tile.key,tile.buildings.filter(({id})=>typeof id==='string'&&!roofs.has(id)))
       for(const id of ids)roofs.add(id)
       return ids

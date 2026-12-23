@@ -1,11 +1,11 @@
 import {LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group} from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-import {paint,xyz,type Batch,type Point} from '../../render/mesh.js'
+import {paint,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Canopy,Wood} from './canopy.js'
 import {gableRoof} from './gable-roof.js'
 import {Clad} from './passages.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {wellPose,type Well} from './stairwell.js'
+import {doorways,wellPose,type Well} from './stairwell.js'
 
 const dark=0x2a2f34,sheet=0x4a5359,foot=0x9d9a93,seat=0x935e3b
 /** Heights above the paving: the low line of the ceiling, its high line, and the top of the edge. */
@@ -42,14 +42,14 @@ function picture(){
   return map
 }
 
-export type WoodRoof={roof:Canopy & {wood:Wood},wells?:readonly Well[]}
+export type WoodRoof={roof:Canopy & {wood:Wood},wells?:readonly Well[],shafts?:readonly {pose:LinePose}[]}
 
 /** Dark roofs with a wooden ceiling. One that leans stands on posts at its back and rises to the track.
  * The others rise from a middle row of posts to both sides. All roofs of a site share a picture and a draw. */
 export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,root:Group){
   if(!roofs.length)return []
   const clad=new Clad(REPEAT,1)
-  const blocks=roofs.map(({roof,wells=[]})=>{
+  const blocks=roofs.map(({roof,wells=[],shafts=[]})=>{
     const {axis:[a,b],width,wood}=roof
     if(wood.gable)return gableRoof(roof,m,glass)
     const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
@@ -79,10 +79,9 @@ export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,r
     }
     if(lean)m.quad(at(back,LOW,0),at(back,LOW+.5,0),at(back,LOW+.5,length),at(back,LOW,length),dark)
     m.beam(at(row,LOW-.02,0),at(row,LOW-.02,length),.22,.2,dark)
-    const houses=wells.map(w=>({w,at:wellPose(w).at}))
-    const housed=(s:number)=>{
+    const kept=doorways(wells,shafts),housed=(s:number)=>{
       const [x,,z]=at(row,0,s)
-      return houses.some(({w,at})=>{const q=at(x,z);return q.s>-2&&q.s<w.open+.6&&Math.abs(q.r)<w.width/2+.6})
+      return kept(x,z)
     }
     const n=Math.max(1,Math.round((length-1.6)/BAY)),step=(length-1.6)/n,posts:number[]=[],benches:number[]=[]
     for(let i=0;i<=n;i++){
