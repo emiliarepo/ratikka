@@ -1,6 +1,6 @@
 ---
 name: verify-traffic-protocol
-description: Check bounded road progress when changing RATIKKA traffic admission, exit reservations, tram draining, or mixed car and bicycle re-entry. Also check that trains never stand still for good or meet when changing separation.ts, trains.ts, or the switches and platforms that the compiler lists.
+description: Check bounded road progress when changing RATIKKA traffic admission, exit reservations, tram draining, mixed car and bicycle re-entry, or anything that decides who may enter a junction or owns a road. Also check that trains never stand still for good or meet when changing separation.ts, trains.ts, or the switches and platforms that the compiler lists.
 ---
 
 # Verify traffic progress
@@ -13,8 +13,11 @@ Run from the root with Node 20+ and Python 3.11+ with pytest. Use `npm ci` on a 
 npm run build &&
 .venv/bin/python qa/verify_traffic_protocol.py &&
 .venv/bin/python -m pytest -q tests/test_verify_traffic_protocol.py &&
-node --test tests/traffic-rejoin.test.mjs tests/queue-exit.test.mjs tests/receiving.test.mjs tests/road-clearance.test.mjs
+node --test tests/traffic-rejoin.test.mjs tests/queue-exit.test.mjs tests/receiving.test.mjs tests/road-clearance.test.mjs tests/*-protocol.test.mjs &&
+.venv/bin/python qa/mutate_traffic.py
 ```
+
+Each `tests/*-protocol.test.mts` takes one rule through every order of moves, or every scene of a grid, on the compiled code. Its first lines say what it covers. `qa/mutate_traffic.py` breaks copies of the build as listed in `qa/mutations/` and prints the test that noticed. Every fault must be caught.
 
 Check for skipped fixtures. The Leppävaara replay needs `RATIKKA_PERKKAA_FIXTURE` matching the hashes in `tests/receiving.test.mts`.
 
@@ -32,11 +35,11 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 
 ## Investigate a failure
 
-Compare against controller sync commit `c714e4591122062f33f92d9ea44081ad24831766` with `git log -p c714e459..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
+Compare against controller sync commit `fbe07f73528e9f1b321341fcd17e96a03254f6c1` with `git log -p fbe07f73..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
 
 With a prepared city, run the Monday outbound replay from [the Line 9 review](../../../docs/line-9-review.md). Inspect `stalledLoop` separately from arrival. A local fixture pass cannot establish route readiness.
 
-After a controller change, repeat the checks on a scratch build with traversal restricted to exit edges, then with the claimed-tram exemption removed. Each relevant probe must fail. Disable mixed re-entry checks to exercise the rider regression. In separate builds, remove the opposed turn reservation, ignore `turn.onRail`, add two metres to the reservation or let `exit` reduce `independentLimit`. Each must fail the shared turn probe. Discard the mutations and rerun. Advance the sync commit only after confirming the model matches the new code. Use `/maintain-formal-verification-skill` after intervening changes.
+After a controller change, rerun the faults. A fault that is found no times has to follow the new code. Give each new rule a model on the compiled code, and at least one fault that its test must catch. Advance the sync commit only after confirming the model matches the new code. Use `/maintain-formal-verification-skill` after intervening changes.
 
 ## Trains
 
