@@ -1,0 +1,117 @@
+import gzip
+import json
+
+import numpy as np
+import shapely as sh
+import shapely.affinity
+
+from compiler.house_passages import cut
+from compiler.objects import encode, prism
+from scripts import house_passages
+from scripts.compact_tiles import fold
+
+PLAN = sh.box(-10, -5, 10, 5)
+WAY = sh.LineString([(0, -20), (0, 20)])
+
+
+def house(top=12., plan=PLAN):
+    return np.rint(prism(plan, 0., top)*100).astype(int)
+
+
+def level(points):
+    return np.zeros(len(points))
+
+
+def hits(tri, a, b):
+    """Triangles between two points."""
+    a, b = np.array(a, float)*100, np.array(b, float)*100
+    p, u, v = tri[:, 0], tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]
+    d = b-a
+    q = np.cross(d, v)
+    det = np.einsum('ij,ij->i', u, q)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        s = a-p
+        m = np.einsum('ij,ij->i', s, q)/det
+        r = np.cross(s, u)
+        n, t = np.einsum('j,ij->i', d, r)/det, np.einsum('ij,ij->i', v, r)/det
+        return int(((abs(det) > 1e-6) & (m >= 0) & (n >= 0) & (m+n <= 1) & (t >= 0) & (t <= 1)).sum())
+
+
+def area(tri):
+    return np.linalg.norm(np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]), axis=1).sum()/2e4
+
+
+def test_a_mapped_passage_opens_the_house_and_nothing_else():
+    tri, (gap,) = cut(house(), PLAN, [(WAY, 1.5, False)], level)
+    assert hits(house(), (.3, 1.5, -20), (.3, 1.5, 20)) and not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20))
+    for x, y in ((0.3, 3.), (2., 1.5), (-9., 1.5)):
+        assert hits(tri, (x, y, -20), (x, y, 20)) == hits(house(), (x, y, -20), (x, y, 20))
+    # Two side walls and a ceiling for two openings 3 m wide and 2.6 m high.
+    assert abs(area(tri)-area(house())-(2*10*2.7+3*10-2*3*2.6)) < .1
+    assert hits(tri, (0, 1.5, .1), (9, 1.5, .2)) and hits(tri, (.1, 1, 1), (.2, 5, 1.1))
+    assert sh.box(-1.4, -5, 1.4, 5).within(gap)
+
+
+def test_a_passage_for_cars_is_higher_and_wide_enough():
+    tri, _ = cut(house(), PLAN, [(WAY, .9, True)], level)
+    assert not hits(tri, (.3, 3.4, -20), (.3, 3.4, 20))
+    assert not hits(tri, (1.4, 1., -20), (1.4, 1., 20)) and hits(tri, (1.6, 1., -20), (1.6, 1., 20))
+
+
+def test_the_side_walls_look_into_the_passage():
+    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False)], level)
+    normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
+    side = (tri[:, :, 0] == 150).all(axis=1)
+    assert side.any() and (normal[side, 0] < 0).all()
+
+
+def test_a_low_house_or_a_touched_corner_stays_whole():
+    assert cut(house(2.8), PLAN, [(WAY, 1.5, False)], level) is None
+    corner = sh.LineString([(9.5, -20), (9.5, -4.6), (30, -4.6)])
+    assert cut(house(), PLAN, [(corner, 1.5, False)], level) is None
+
+
+def test_two_ways_that_meet_inside_make_one_passage():
+    ways = [(sh.LineString([(0, -20), (0, 0)]), 1.5, False), (sh.LineString([(0, 0), (0, 20)]), 1.5, False)]
+    tri, gaps = cut(house(), PLAN, ways, level)
+    assert len(gaps) == 1 and not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20))
+
+
+def test_the_ceiling_follows_the_highest_ground_in_the_passage():
+    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False)], lambda p: 10*(p[:, 1]+5))
+    assert not hits(tri, (.3, 3.4, -20), (.3, 3.4, 20)) and hits(tri, (.3, 3.8, -20), (.3, 3.8, 20))
+
+
+def test_passages_that_cross_leave_each_other_open():
+    across = sh.LineString([(-20, 0), (20, 0)])
+    tri, _ = cut(house(), PLAN, [(WAY, 1.5, False), (across, 2., True)], level)
+    assert not hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and not hits(tri, (-20, 1.5, .3), (20, 1.5, .3))
+    # From the higher ceiling down to the lower one there is a wall, and beside both the house is closed.
+    assert hits(tri, (.3, 3., .1), (.3, 3., 4)) == 1 and hits(tri, (0, 1.5, 3), (9, 1.5, 3.1)) == 1
+
+
+def test_a_stage_gets_the_opening_in_every_tile_that_knows_the_house(tmp_path):
+    tiles = tmp_path/'city/tiles'
+    tiles.mkdir(parents=True)
+    plan, flat = sh.box(180, 50, 191.5, 60), fold(np.zeros((193, 193), '<i2'))
+    ring = [[list(p) for p in plan.exterior.coords[:-1]]]
+    packed = [dict(id=i, tri=encode(house(plan=sh.affinity.translate(plan, -96, -96)).astype('<i2')), base=0., top=12., mesh=False)
+              for i in ('bw1', 'bw2')]
+    for name, houses in (('0_0', packed[:1]), ('1_0', []), ('5_5', packed[1:])):
+        i = int(name[0])
+        body = dict(i=i, k=int(name[2]), hPlanes=flat, buildings=houses, walls=[['bw1', ring]] if i < 5 else [['bw2', ring]])
+        (tiles/f'{name}.rc').write_bytes(gzip.compress(json.dumps(body).encode()))
+    (tmp_path/'release.json').write_text(json.dumps(dict(files={f'tiles/{n}.rc': 'a' for n in ('0_0', '1_0', '5_5')})))
+    points = [[25497000+x, 6673000-z] for x, z in ((190.8, 40), (190.8, 70))]
+    source = tmp_path/'map'
+    names = ['0_0', '1_0', '5_5']
+    source.write_text(json.dumps(['w1', dict(highway='footway'), points], separators=(',', ':')))
+    assert house_passages.apply(tmp_path, names, (), source) == (0, 0)
+    source.write_text(json.dumps(['w1', dict(highway='footway', tunnel='building_passage'), points], separators=(',', ':')))
+    assert house_passages.apply(tmp_path, names, {(0, 0)}, source) == (0, 0)
+    assert house_passages.apply(tmp_path, names, (), source) == (1, 2)
+    for name in ('0_0', '1_0'):
+        walls = json.loads(gzip.decompress((tiles/f'{name}.rc').read_bytes()))['walls']
+        assert walls and not any(sh.Polygon(r[1][0]).intersects(sh.Point(190.8, 55)) for r in walls)
+    assert json.loads((tmp_path/'release.json').read_bytes())['files']['tiles/5_5.rc'] == 'a'
+    assert house_passages.apply(tmp_path, names, (), source) == (0, 0)

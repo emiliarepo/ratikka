@@ -35,7 +35,7 @@ from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from compiler.relief import smooth  # noqa: E402
-from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_feet, ramp_ground, retaining_walls, train_room  # noqa: E402
+from scripts import bridge_rails, city_release_v2 as v2, city_release_v3 as v3, house_feet, house_passages, ramp_ground, retaining_walls, train_room  # noqa: E402
 from scripts.compact_tiles import compact as compact_tile, fold, planes, unpack_heights  # noqa: E402
 
 FROZEN = {tuple(map(int, k.split('_'))) for k in v2.GUARDS | v2.WEST | {'10_-5'}}
@@ -306,6 +306,8 @@ def assemble(folders, live, output, doors):
     # A wall can move the ground of a way, so look once more.
     more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
     print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
+    # Before the feet, which know a passage by the way that runs through the house.
+    print('{} houses with a passage opened in {} tiles'.format(*house_passages.apply(output, cells, keep=FROZEN)), flush=True)
     houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
     print(houses, 'houses brought down to the ground', flush=True)
     print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
