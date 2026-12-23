@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {restaurantCandidate,assignRestaurants} from '../web/travel/restaurant.js'
 import {dutyRoutes,DutyTable,type DutyRun} from '../web/travel/duties.js'
-import {Route,assertPaths,routesFrom} from '../web/core/route.js'
+import {Route,assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {Session,isSessionSave,type JourneyGround} from '../web/travel/session.js'
 
 function sample(){
@@ -38,7 +38,7 @@ const dir=process.env.RATIKKA_TEST_CITY||'web/city'
 const load=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(dir+'/'+name+'.rc')).toString())
 test('scheduled restaurant can be found on foot, boarded and restored on the same duty',t=>{
   if(!existsSync(dir+'/timetable.rc'))return t.skip('requires a city')
-  const paths=load('paths')
+  const paths=wholeRoutes(load('paths'))
   assertPaths(paths)
   const all=dutyRoutes(routesFrom(paths),paths.turns)
   if(!all['2-0'])return t.skip('requires the southern tram loop')

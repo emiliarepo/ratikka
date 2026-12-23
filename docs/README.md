@@ -62,6 +62,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Bridges](bridges.md) | You change a deck, its supports or what passes below. |
 | [Landmarks](landmarks.md) | You add a landmark or choose the next one. |
 | [Landmark evidence](landmark-evidence.md) | You change a landmark that exists. |
+| [Check a built city](world-check.md) | You compare a new city with the published one before you publish it. |
 | [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
 | [City checks](city-checks.md) | You run the full-city tests on GitHub. |
 
