@@ -61,13 +61,13 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const way=light.w.sub(4+WINDOW)
           shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
         })
-        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(12)).mul(2.8)))
+        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(12)).mul(3.4)))
       })
     })
     return sum
   }
   // Open shade is a little blue by day. At night the city keeps the sky dark blue, so that the lamps read as warm.
-  const skyAt=(d:V3)=>skyFill.mul(mix(1.3,1,max(d.y,0))).mul(mix(vec3(1.06,1.17,1.32),vec3(.62,.74,1),night))
+  const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1.02,1.15,1.3),vec3(1.6,1.45,1.4),night))
 
   /** The points of this order: a block of the grid, or every few layers of it. */
   const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
@@ -124,7 +124,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
               n.assign(select(length(slope).greaterThan(.5),vec3(slope.x,0,slope.y).div(max(length(slope),.01)),d.negate()))
               If(dot(n,d).greaterThan(0),()=>{n.assign(vec3(d.x,0,d.z).negate().div(max(length(d.xz),.01)))})
             })
-            albedo.assign(colourAt(met,wall.greaterThan(.5)))
+            albedo.assign(colourAt(met,wall.greaterThan(.5),groundAt(met)))
           })
           albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
           const off=q.add(n.mul(.6)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
@@ -163,7 +163,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   const adapt=Fn(()=>{
     const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
     const level=max(dot(seen.rgb.div(max(seen.w,.05)),vec3(.2126,.7152,.0722)),.02)
-    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.86,1.25),smoothstep(.1,.6,seen.w))
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w))
     const held=eye.element(int(0))
     held.assign(vec4(mix(held.x,wanted,pace)))
   })().compute(1)
@@ -171,7 +171,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   /** How far the eye is open: 1 as a rule. */
   const open=mix(1,eye.element(int(0)).x,surroundings.share)
 
-  let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0
+  let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0,since=0
   const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
@@ -195,7 +195,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     if(!filled[k]||moved.some((v,i)=>Math.abs(v)>=size[i]/2)){
       // Elsewhere. A few looks on everything, and some hasty turns to follow.
       filled[k]=true
-      for(let look=0;look<4;look++)fill(k,low,WIDE,HIGH,WIDE,1,!look)
+      for(let look=0;look<6;look++)fill(k,low,WIDE,HIGH,WIDE,1,!look)
       hasty=TURNS[1]*4
       return
     }
@@ -233,7 +233,10 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.
     light.set(sun.intensity,even.intensity,night.value*3+snow.value*3).addScaledVector(towards.value,2)
-    if(light.distanceTo(was)>.25){was.copy(light);hasty=TURNS[1]*3}
+    const change=light.distanceTo(was)
+    if(change>.25){was.copy(light);hasty=TURNS[1]*3}
+    // Day light must not linger after a jump into the night.
+    if(change>1)filled=[false,false]
     memory.value=hasty>0?HASTY:CALM
     hasty--
     picture++
@@ -241,7 +244,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     follow(1,position)
     if(fine)follow(0,position)
     const now=performance.now()
-    pace.value=fresh?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
+    // Right after a jump the light still settles, and the eye with it.
+    since=fresh?0:since+1
+    pace.value=since<40?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
     then=now
     eyeAt.value.copy(position)
     camera.getWorldDirection(eyeWay.value)

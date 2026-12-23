@@ -134,7 +134,7 @@ export function cloudTravel(previous:number,seconds:number,wind:number){
   return previous+(seconds>0&&Number.isFinite(seconds)&&wind>0&&Number.isFinite(wind)?seconds*wind:0)
 }
 /** Still water in metres (N2000). */
-const SEA=.2
+export const SEA=.2
 export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|'toneMapping'>>,Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
   shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
