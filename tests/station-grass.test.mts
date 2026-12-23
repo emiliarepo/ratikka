@@ -2,20 +2,25 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
+import {Box3,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
 import {CELL,sow} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
 import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
+import {coastIslands} from '../web/stations/rail/coast.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {alongRim,brinks} from '../web/stations/rail/platform-brinks.js'
+import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${name}.rc`)).toString())
 const skip=!existsSync(city+'/paths.rc')&&'No local city'
-type Paths={rata?:{islands:Parameters<typeof openPlatform>[0][]},yard?:YardData,routes:Record<string,unknown>}
+type Island=Parameters<typeof coastIslands>[0][number]&{seams?:number[]}
+type Paths={rata?:{islands:Island[],lines:{points:[number,number,number][]}[]},yard?:YardData,routes:Record<string,unknown>}
 /** The tallest blade, and a floor this much higher hides it. */
 const TALL=.55
 
@@ -37,7 +42,7 @@ function world(){
     ground.tiles.set(key,tile)
     return tile
   }
-  return {paths,ground,tileAt,cuts}
+  return {paths,rata,ground,tileAt,cuts}
 }
 
 /** Height of a platform over a place. */
@@ -110,4 +115,98 @@ test('no ground stands between the stairs and the walls of a stairwell',{skip},t
   }
   assert(looked>1000)
   assert.deepEqual([...wrong],[])
+})
+
+/** What stands around the platforms of a station, by the square metre. */
+function uprights(rata:NonNullable<ReturnType<typeof createRata>>){
+  const cells=new Map<string,Triangle[]>()
+  rata.group.updateMatrixWorld(true)
+  rata.group.traverse(o=>{
+    if(!(o instanceof Mesh)||o instanceof InstancedMesh)return
+    const {index,attributes:{position}}=o.geometry
+    for(let i=0;i<(index?.count??position?.count??0);i+=3){
+      const [a,b,c]=[0,1,2].map(j=>new Vector3().fromBufferAttribute(position,index?index.getX(i+j):i+j).applyMatrix4(o.matrixWorld))
+      const [x0,x1,z0,z1]=[Math.min(a.x,b.x,c.x),Math.max(a.x,b.x,c.x),Math.min(a.z,b.z,c.z),Math.max(a.z,b.z,c.z)].map(Math.floor)
+      if((x1-x0)*(z1-z0)>4000)continue
+      const t=new Triangle(a,b,c)
+      for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+        const row=cells.get(x+','+z)
+        if(row)row.push(t);else cells.set(x+','+z,[t])
+      }
+    }
+  })
+  const box=new Box3()
+  return (x:number,y:number,z:number)=>{
+    box.min.set(x-.11,y+.45,z-.11);box.max.set(x+.11,y+.95,z+.11)
+    for(let p=Math.floor(x-.11);p<=Math.floor(x+.11);p++)for(let q=Math.floor(z-.11);q<=Math.floor(z+.11);q++)
+      if(cells.get(p+','+q)?.some(t=>box.intersectsTriangle(t)))return true
+    return false
+  }
+}
+const inside=(ring:readonly (readonly number[])[],x:number,z:number)=>ring.reduce((hit,[a,b],i)=>{
+  const [c,d]=ring[(i||ring.length)-1]
+  return (b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a?!hit:hit
+},false)
+
+test('every roof at a station of the coast line is drawn once',{skip},t=>{
+  const {rata,routes}=read('paths') as Paths
+  if(!rata||!routes['A-0'])return t.skip('no city with trains on the coast line')
+  const roofs=coastIslands<Island>(rata.islands).flatMap(({canopy,roofs=[]})=>[...canopy?[canopy]:[],...roofs]).map(r=>r.name+' '+r.id)
+  assert(roofs.length>20)
+  assert.deepEqual(roofs.filter((id,i)=>roofs.indexOf(id)!==i),[])
+})
+
+test('a fence stands where a platform ends high above the ground, and nowhere else',{skip},t=>{
+  const {paths,rata,ground,tileAt,cuts}=world()
+  if(!rata||!paths.rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  // Nobody can step down more than .41 m, so a fence from HIGH closes no way. Under FREE people walk across.
+  const HIGH=.7,FREE=.3
+  const islands=coastIslands<Island>(paths.rata.islands),rails=paths.rata.lines.map(line=>line.points)
+  /** How far below a place on the platform it goes on, a little way out from the edge. */
+  const drop=(x:number,y:number,z:number,u:number,v:number)=>Math.max(...[.3,.6,1].map(out=>{
+    const px=x+u*out,pz=z+v*out,tile=tileAt(px,pz),floor=rata.surface(px,pz,y)
+    if(floor)return y-floor.y
+    return !tile||cuts.get(tile)?.(px,pz)?9:y-localSurface(tile,px,pz).y
+  }))
+  const open:string[]=[],shut:string[]=[]
+  let looked=0,fenced=0
+  for(const {name,decks} of coastPlan){
+    const own=decks.flatMap(id=>islands.filter(i=>i.ids.includes(id))),rim=own.flatMap(i=>i.points)
+    const middle=(k:0|2)=>rim.reduce((sum,p)=>sum+p[k],0)/rim.length
+    rata.update({},{x:middle(0),y:rim[0][1]+2,z:middle(2)})
+    const stands=uprights(rata)
+    for(const [n,{points,seams}] of own.entries()){
+      const plain=new Set(plainSides(points,rails))
+      const turn=Math.sign(points.slice(1).reduce((sum,b,i)=>sum+points[i][0]*b[2]-b[0]*points[i][2],0))
+      let run=0
+      for(const [i,b] of points.slice(1).entries()){
+        const a=points[i],l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=turn*(b[2]-a[2])/l,v=-turn*(b[0]-a[0])/l,parts=Math.max(1,Math.round(l*2))
+        if(l<.01)continue
+        for(let k=0;k<parts;k++){
+          const [x,y,z]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+.5)/parts)
+          looked+=l/parts
+          const closed=()=>Array.from({length:9},(_,j)=>j*.2-.6).some(out=>{
+            const px=x+u*out,pz=z+v*out
+            return stands(px,y,pz)||tileAt(px,pz)?.buildings.some(h=>Number(h.base)<y+.5&&Number(h.top)>y+.9&&h.rings.some(r=>inside(r[0],px,pz)))
+          })
+          run=plain.has(i)&&!seams?.includes(i)&&drop(x,y,z,u,v)>HIGH&&!closed()?run+l/parts:0
+          if(run>=1)open.push(`${name} ${decks[n]} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+        }
+      }
+      let way=0
+      for(const brink of brinks[decks[n]]??[])for(const [a,b] of alongRim(points,brink)){
+        const l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=turn*(b[2]-a[2])/l,v=-turn*(b[0]-a[0])/l,parts=Math.max(1,Math.round(l*2))
+        fenced+=l
+        for(let k=0;k<parts;k++){
+          const [x,y,z]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+.5)/parts)
+          // The fence stands a little inside the edge.
+          way=drop(x+u*.12,y,z+v*.12,u,v)<FREE?way+l/parts:0
+          if(way>=1)shut.push(`${name} ${decks[n]} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+        }
+      }
+    }
+  }
+  t.diagnostic(`${looked.toFixed()} m of edges, ${fenced.toFixed()} m of fences`)
+  assert(looked>5000)
+  assert.deepEqual({open:open.slice(0,20),shut:shut.slice(0,20)},{open:[],shut:[]})
 })

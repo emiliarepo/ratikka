@@ -357,6 +357,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `trusses`, `towers` | Footbridges and stairs between dark steel trusses with glass and a roof, and lattice towers around stairs and a lift |
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
 | `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
+| `brinks` in [`platform-brinks.ts`](../src/stations/rail/platform-brinks.ts) | The same black fence at the ends and backs of the platforms, where nobody can step down and the ground lies 0.7 m or more below. `tests/station-grass.test.mts` finds these places in a city. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
 | `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |
 | `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |

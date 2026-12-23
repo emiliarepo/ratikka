@@ -156,6 +156,8 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
       e.block([WALL+.02,n],[WALL+.18,n],PATH+2.27,5.05,2)]),
     e.block([1.9,-1.2],[3.7,-1.2],STREET-.35,STREET-.02,6.1,roof),e.block([WALL-.4,-1.2],[2.4,-1.2],14.45,14.7,6.6,roof),
     e.block([WALL-.4,-19.05],[2.6,-19.05],11,11.25,6.8,roof),
+    // The gravel of the station pit would show in the corner beside the stairs.
+    e.block([WALL-.06,2.13],[WALL+.1,2.13],2.4,ROOF,.16),
     // Hansatie over the mouth of the tunnel, and the low wall between the cycle path and the road.
     e.block([FENCE-.6,-3],[WALL-.1,-3],ROOF+.05,10.6,3.2),e.block([-22.4,-37.5],[-22.4,2.2],1.4,3.5,.6),
     e.block([-22.4,-4.6],[-22.4,2.2],1.4,10.4,.6),e.block([24.8,47.1],[26.5,47.1],FAR+2.85,FAR+3.7,6),
