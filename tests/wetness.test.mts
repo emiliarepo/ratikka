@@ -40,3 +40,12 @@ test('without a history the ground is wet only while it rains',()=>{
   assert.equal(wetness({weather:'clear'}),0)
   assert.equal(wetness({weather:'clear',wet:.4}),.4)
 })
+
+test('a trip starts as wet as the rain before it left the street, and rain makes it wetter',()=>{
+  const street=createWetness()
+  street.before=()=>.6
+  assert.equal(street.step(0,{weather:'clouds'}),.6)
+  assert.ok(street.step(60,{weather:'clouds'})<.6)
+  street.reset()
+  assert.equal(street.step(0,{weather:'rain'}),1)
+})

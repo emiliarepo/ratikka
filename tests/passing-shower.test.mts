@@ -1,9 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createPassing,passingSky,SHOWER} from '../web/render/passing.js'
-import {createWetness} from '../web/render/wetness.js'
+import {createPassing,LOOKS,passingSky,SHOWER,TURN,turningSky,type Look} from '../web/render/passing.js'
+import {createWetness,rainfall} from '../web/render/wetness.js'
 
 const clouds={weather:'clouds',season:'summer',live:false} as const
+const parts=['cloud','mist','fall','fair','open','wind','air'] as const
+function smooth(a:Look,b:Look,s:number){
+  for(const part of parts)assert.ok(Math.abs(a[part]-b[part])<.002,`${part} at ${s} s`)
+}
 /** Random numbers that repeat. */
 const dice=(...rolls:number[])=>{let i=0;return()=>rolls[i++%rolls.length]}
 
@@ -48,17 +52,15 @@ test('a long jump in time and another trip start afresh',()=>{
 })
 
 for(const weather of ['clouds','overcast'] as const)test(`the sky moves without a jump, from ${weather} back to ${weather}`,()=>{
-  const own=weather==='clouds'?.59:.934
-  let last={cloud:own,mist:0,fall:0}
+  let last:Look=LOOKS[weather]
   for(let s=0;s<SHOWER;s+=1/15){
     const sky=passingSky(s,weather)
     assert.ok(sky)
-    for(const part of ['cloud','mist','fall'] as const)
-      assert.ok(Math.abs(sky[part]-last[part])<.002,`${part} at ${s} s`)
+    smooth(sky,last,s)
     assert.equal(sky.weather==='rain',sky.fall>0)
     last=sky
   }
-  assert.ok(Math.abs(last.cloud-own)<.001&&last.mist<.001&&last.fall===0)
+  smooth(last,LOOKS[weather],SHOWER)
   assert.equal(passingSky(SHOWER,weather),undefined)
 })
 
@@ -70,10 +72,60 @@ test('clouds come first, and the sun finds wet streets',()=>{
     assert.ok(sky)
     if(!sky.fall&&s<400)grey=Math.max(grey,sky.cloud)
     const sun=sky.cloud<.6?.9:.1
-    last=street.step(1/15,{...sky,shower:sky,sun,wind:.5})
+    last=street.step(1/15,{...sky,turning:sky,sun,wind:.5})
     if(!sky.fall&&s>600&&sky.cloud<.6&&last>.15)wetSun+=1/15
   }
   assert.ok(grey>.9,`only ${grey} grey before the first drops`)
   assert.ok(wetSun>150,`${wetSun} s of sun on wet stone`)
   assert.ok(last<.02,`${last} still wet at the end`)
+})
+
+test('a real change turns the sky slowly, between any two weathers',()=>{
+  const weathers=['clear','clouds','overcast','mist','rain','snow'] as const
+  for(const from of weathers)for(const to of weathers){
+    let last:Look=LOOKS[from]
+    for(let s=0;s<TURN;s+=1/15){
+      const sky=turningSky(s,{...LOOKS[from],weather:from},to)
+      assert.ok(sky)
+      smooth(sky,last,s)
+      last=sky
+    }
+    smooth(last,LOOKS[to],TURN)
+  }
+})
+
+for(const hz of [15,60])test(`when the rain stops in Helsinki, the street of a trip dries slowly at ${hz} Hz`,()=>{
+  const passing=createPassing(dice(0)),street=createWetness()
+  let weather:'rain'|'clouds'='rain'
+  const drive=(seconds:number)=>{
+    let level=0,rain=0,look:Look=LOOKS[weather]
+    for(let i=0;i<seconds*hz;i++){
+      const turning=passing.step(1/hz,{weather,season:'autumn',live:true})
+      const sky={weather:turning?.weather??weather,turning}
+      look=turning??LOOKS[weather]
+      rain=rainfall(sky)
+      level=street.step(1/hz,{...sky,wind:.5})
+    }
+    return {level,rain,look}
+  }
+  assert.equal(drive(60).level,1)
+  weather='clouds'
+  const first=drive(1)
+  assert.ok(first.rain>.99&&first.look.cloud>.99,'the rain does not stop at once')
+  assert.equal(drive(180).rain,0)
+  const later=drive(240)
+  assert.ok(later.level>.4&&later.level<.8,`${later.level} wet after four dry minutes`)
+  assert.equal(later.look,LOOKS.clouds)
+  assert.equal(drive(900).level,0)
+})
+
+test('the player picks a sky at once, but a real one goes on from what is shown',()=>{
+  const passing=createPassing(dice(.9)),sky={season:'autumn',live:true} as const
+  passing.step(0,{...sky,weather:'rain'})
+  passing.step(1,{...sky,weather:'clouds'})
+  const shown=passing.step(100,{...sky,weather:'clouds'})
+  const next=passing.step(.01,{...sky,weather:'clear'})
+  assert.ok(shown&&next)
+  smooth(shown,next,0)
+  assert.equal(passing.step(1,{...sky,live:false,weather:'rain'}),undefined)
 })

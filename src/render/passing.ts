@@ -1,65 +1,103 @@
 import {mix,smooth} from '../core/route.js'
 import type {SkyTime,Weather} from './weather.js'
 
-/** The sky of a shower that passes over: what the tables of the weathers would say, but moving. */
-export interface Passing {
+/** What a weather looks like, in numbers that can move from one to another. */
+export interface Look {
   cloud:number
   mist:number
-  /** How hard it rains, from 0 to 1. */
+  /** How hard it rains or snows, from 0 to 1. */
   fall:number
+  /** How much of the high sun gets through, and how much of the deep blue of a clear day. */
+  fair:number
+  open:number
+  wind:number
+  /** How far lamps reach into the air at night. */
+  air:number
 }
-const CLOUD:Partial<Record<Weather,number>>={clouds:.59,overcast:.934}
+/** A sky between two weathers, and the one that it should count as. */
+export interface Turning extends Look {weather:Weather}
+export const LOOKS:Readonly<Record<Weather,Readonly<Look>>>={
+  clear:{cloud:.23,mist:0,fall:0,fair:1,open:1,wind:.30,air:.0003},
+  clouds:{cloud:.59,mist:0,fall:0,fair:1,open:0,wind:.48,air:.0003},
+  overcast:{cloud:.934,mist:0,fall:0,fair:0,open:0,wind:.56,air:.0003},
+  mist:{cloud:.58,mist:.94,fall:0,fair:0,open:0,wind:.24,air:.0011},
+  rain:{cloud:1,mist:.49,fall:1,fair:0,open:0,wind:.86,air:.0007},
+  snow:{cloud:.94,mist:.6,fall:1,fair:0,open:0,wind:.78,air:.0007}
+}
 /** Seconds into the shower. The clouds gather first, and the sky keeps a gap for the sun after it. */
 const GATHER=240,RAIN=[190,330],EASE=[500,620],BREAK=[540,860],REST=[1320,1680]
 /** How long one shower takes, with its clouds before and its sun after. */
 export const SHOWER=REST[1]
+/** How long the sky takes to follow a real change of the weather. */
+export const TURN=300
 /** One in five trips, and later one in five hours of the same trip. */
 const CHANCE=.2,AGAIN=3600
 /** Longer than this between two moments is a jump, not a wait. */
 const JUMP=600
 
 const ramp=(t:number,[from,to]:number[])=>smooth((t-from)/(to-from))
+const showery=(weather:Weather)=>weather==='clouds'||weather==='overcast'
+function between(a:Look,b:Look,k:number,fall:number):Look{
+  return {cloud:mix(a.cloud,b.cloud,k),mist:mix(a.mist,b.mist,k),fair:mix(a.fair,b.fair,k),
+    open:mix(a.open,b.open,k),wind:mix(a.wind,b.wind,k),air:mix(a.air,b.air,k),fall}
+}
 
 /** The sky at a moment of a shower that starts and ends at the player's own sky. */
-export function passingSky(seconds:number,chosen:Weather):Passing&{weather:Weather}|undefined{
-  const own=CLOUD[chosen]
-  if(own===undefined||!(seconds>=0&&seconds<SHOWER))return
-  const gather=ramp(seconds,[0,GATHER]),clearing=ramp(seconds,BREAK),rest=ramp(seconds,REST)
-  const cloud=mix(mix(mix(own,1,gather),.46,clearing),own,rest)
+export function passingSky(seconds:number,chosen:Weather):Turning|undefined{
+  if(!showery(chosen)||!(seconds>=0&&seconds<SHOWER))return
+  const own=LOOKS[chosen],after={...LOOKS.clouds,cloud:.46}
   const fall=ramp(seconds,RAIN)*(1-ramp(seconds,EASE))
-  return {cloud,fall,mist:.42*ramp(seconds,[GATHER/2,RAIN[1]])*(1-clearing),
-    weather:fall>0?'rain':cloud>.8?'overcast':'clouds'}
+  const gathered=between(own,{...LOOKS.rain,mist:.42},ramp(seconds,[0,GATHER]),fall)
+  const look=between(between(gathered,after,ramp(seconds,BREAK),fall),own,ramp(seconds,REST),fall)
+  return {...look,weather:fall>0?'rain':look.cloud>.8?'overcast':'clouds'}
+}
+
+/** The sky on its way to another weather. What falls stops before anything else starts to fall. */
+export function turningSky(seconds:number,from:Turning,to:Weather):Turning|undefined{
+  if(!(seconds>=0&&seconds<TURN))return
+  const half=TURN/2,late=seconds>=half
+  const fall=late?LOOKS[to].fall*ramp(seconds,[half,TURN]):from.fall*(1-ramp(seconds,[0,half]))
+  return {...between(from,LOOKS[to],ramp(seconds,[0,TURN]),fall),weather:late?to:from.weather}
 }
 
 /**
- * Now and then a shower passes over a trip and leaves wet stone in the sun.
+ * Moves the sky during a trip.
  *
- * It only visits a sky of clouds that the player picked. A picked rain stays,
- * and a sky that follows Helsinki never invents weather.
+ * A sky that follows Helsinki turns slowly to the next real weather and never
+ * invents any. Under clouds that the player picked, a shower passes over now and
+ * then and leaves wet stone in the sun. Every other choice of the player counts at once.
  */
 export function createPassing(random:()=>number=Math.random){
-  let at=-Infinity,next=0,chosen=''
+  let at=-Infinity,next=0
+  let last:Pick<SkyTime,'weather'|'season'>&{live:boolean}|undefined
+  let shown:Turning|undefined,turn:{from:Turning;at:number}|undefined
   const roll=()=>{
     at=random()<passing.chance?-(180+720*random()):-Infinity
     next=AGAIN
   }
   const passing={
     chance:CHANCE,
-    step(seconds:number,{weather,season,live}:Pick<SkyTime,'weather'|'season'>&{live?:boolean}){
-      const sky=`${weather} ${season} ${!!live}`
-      if(sky!==chosen||!(seconds>=0&&seconds<JUMP)){
-        // The player's word goes at once.
-        chosen=sky
+    step(seconds:number,{weather,season,live=false}:Pick<SkyTime,'weather'|'season'>&{live?:boolean}){
+      const jump=!(seconds>=0&&seconds<JUMP)
+      if(jump||last?.weather!==weather||last.season!==season||last.live!==live){
+        turn=!jump&&live&&last?.live&&last.season===season?
+          {from:shown??{...LOOKS[last.weather],weather:last.weather},at:0}:undefined
+        last={weather,season,live}
         roll()
       }
-      if(live||season==='winter'||CLOUD[weather]===undefined)return
+      if(turn){
+        shown=turningSky(turn.at+=seconds,turn.from,weather)
+        if(!shown)turn=undefined
+        return shown
+      }
+      if(live||season==='winter'||!showery(weather))return shown=undefined
       at+=seconds
       next-=seconds
       if(next<=0&&!(at<SHOWER&&at>-Infinity))roll()
-      return passingSky(at,weather)
+      return shown=passingSky(at,weather)
     },
     /** Another trip, another sky. */
-    reset(){chosen=''},
+    reset(){last=turn=shown=undefined},
     /** Starts the shower now, as at a given second of it, for pictures. */
     begin(seconds=0){at=seconds}
   }

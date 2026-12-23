@@ -2,9 +2,10 @@ import {wetness} from '../wetness.js'
 import * as T from 'three'
 import {viewDepth} from './shaders.js'
 import type {SkyTime} from '../weather.js'
+import {LOOKS} from '../passing.js'
 import {rainfall} from '../wetness.js'
 
-export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'shower'> {night:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {night:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
@@ -318,7 +319,7 @@ export function localLights(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,
     params.wet.value=wet
     // Metres of car beside the eye. The road starts just past the windscreen.
     params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
-    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:ctx.weather==='snow'?.0007:.0003+.0004*rainfall(ctx)):0
+    params.air.value=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air:0
     renderer.setRenderTarget(map)
     const old=renderer.getClearColor(vColor),alpha=renderer.getClearAlpha()
     renderer.setClearColor(0,0)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Sky,SkyTime} from './weather.js'
-import {rainfall} from './wetness.js'
+import {falling} from './wetness.js'
 
 // Tile a seeded 30 metre cube about the observer. World-space drift avoids
 // gluing the drops to the windscreen. The opaque depth buffer hides indoor rain.
@@ -77,8 +77,8 @@ export function showers(scene:T.Scene,sky?:Sky){
   rain.renderOrder=9000
   rain.frustumCulled=false
   scene.add(rain)
-  return function update(ctx:Pick<SkyTime,'time'|'weather'|'shower'>&{night:number},eye:{view:string}){
-    const amount=ctx.weather==='snow'?1:rainfall(ctx)
+  return function update(ctx:Pick<SkyTime,'time'|'weather'|'turning'>&{night:number},eye:{view:string}){
+    const amount=falling(ctx)
     rain.visible=amount>0
     if(!rain.visible)return
     g.instanceCount=Math.ceil(steps*amount)

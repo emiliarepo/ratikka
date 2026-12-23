@@ -5,7 +5,7 @@ import {rainfall} from '../wetness.js'
 // Where the glass of the player's vehicle is. The tangent and centre describe
 // the car around the eye. Anything beside or ahead of that box is outside.
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D}
-export interface CinemaFrame extends Pick<SkyTime,'weather'|'shower'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 export const cinemaShader=`

@@ -50,7 +50,7 @@ import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
 import {stopCalls} from '../audio/speech.js'
-import {createPassing} from '../render/passing.js'
+import {createPassing,LOOKS,type Look} from '../render/passing.js'
 import {createWetness,rainfall,wetness} from '../render/wetness.js'
 import {createSky,type Sky,type SkyTime} from '../render/weather.js'
 import {createLighting} from '../render/lighting.js'
@@ -103,10 +103,9 @@ type SceneFrame=SkyTime & {
 type StageStart=StartOptions|{mode:'menu'}
 export const nextPaint=()=>new Promise<number>(requestAnimationFrame)
 export const titleStart=4306
-const WEATHER_WIND:Record<SkyTime['weather'],number>={clear:.30,clouds:.48,overcast:.56,mist:.24,rain:.86,snow:.78}
 const SEASON_WIND:Record<SkyTime['season'],number>={spring:1,summer:.88,autumn:1.22,winter:1.12}
-function seasonalWind(season:SkyTime['season'],weather:SkyTime['weather'],t:number,fall=0){
-  const base=T.MathUtils.lerp(WEATHER_WIND[weather],WEATHER_WIND.rain,fall)*SEASON_WIND[season]
+function seasonalWind(season:SkyTime['season'],{wind}:Pick<Look,'wind'>,t:number){
+  const base=wind*SEASON_WIND[season]
   return Math.max(.15,Math.min(1.35,base+.12*Math.sin(t*.19)*Math.sin(t*.07)))
 }
 
@@ -693,7 +692,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     signals.reset()
     calls.reset()
     winter.reset()
-    damp.reset()
     passing.reset()
     scenes.reset()
     yard.reset()
@@ -711,7 +709,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   function surface(eye:T.PerspectiveCamera,clock:number,dt:number,draw:boolean){
     eastScenery?.updateTracks(eye.position)
     const outdoor:SceneFrame={time:clock,clock,hour:mod(clock/3600,24),walker:null,season:settings.season,
-      contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0}
+      contactHeight:track.clearances.height,weather:settings.weather,wind:settings.weather==='rain'?.86:.47,night:0,
+      wet:damp.step(0,settings)}
     eye.getWorldDirection(forward)
     outdoor.night=sky.update(outdoor,eye,forward,lighting(eye.position,dt),dt)
     city.update(eye,forward,outdoor)
@@ -821,15 +820,15 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     time+=elapsed
     const {season}=settings
     if(menu)passing.reset()
-    const shower=menu?undefined:passing.step(elapsed,settings),weather=shower?.weather??settings.weather
+    const turning=menu?undefined:passing.step(elapsed,settings),weather=turning?.weather??settings.weather
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
-      weather,shower,wind:seasonalWind(season,settings.weather,time,shower?.fall),night:sky.u.night.value,
+      weather,turning,wind:seasonalWind(season,turning??LOOKS[weather],time),night:sky.u.night.value,
       trains:game.traffic,own:game.walking?null:{key:game.key,s:game.train.s,doors:game.train.doors},far:farDoors(game.traffic)}
     // The menu and pictures show each weather as it is after hours of it.
     if(menu)damp.reset()
-    ctx.wet=damp.step(elapsed,{weather,shower,wind:ctx.wind,sun:sky.u.sunBright.value})
+    ctx.wet=damp.step(elapsed,{weather,turning,wind:ctx.wind,sun:sky.u.sunBright.value})
     const preview=lens.bird?.sky
-    if(preview)Object.assign(ctx,preview,{wet:undefined,shower:undefined,wind:seasonalWind(preview.season,preview.weather,time)})
+    if(preview)Object.assign(ctx,preview,{wet:undefined,turning:undefined,wind:seasonalWind(preview.season,LOOKS[preview.weather],time)})
     const tramView=!shared&&!metroEye&&(game.mode==='drive'||game.mode==='ride')
     const onTram=!shared&&!metroEye&&!game.walking
     // Place the eye before the environment, then submit actors with current light.
@@ -1032,7 +1031,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.97)
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    scenes,hold,passing,
+    scenes,hold,passing,damp,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,talk,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
