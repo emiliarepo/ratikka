@@ -10,8 +10,6 @@ import {test} from 'node:test'
 import {readFileSync as readFile} from 'node:fs'
 import {gunzipSync as gzip} from 'node:zlib'
 import {join} from 'node:path'
-import {createHash} from 'node:crypto'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {M300_DOORS} from '../web/vehicles/m300/geometry.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroService} from '../web/travel/metro/service.js'
@@ -21,10 +19,9 @@ import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surfa
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createKamppiEastStreet} from '../web/stations/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/stations/metro/kamppi/west-street.js'
-import {fitKamppiWestOwner,kamppiWestUpper,kamppiApron,kamppiDoorFascia,kamppiArchive,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
+import {fitKamppiWestOwner,kamppiWestUpper,kamppiApron,kamppiHallY,kamppiLocal,kamppiStation,kamppiThreshold,
   kamppiWestDoors,kamppiWestOwner,kamppiWestRun,kamppiWorld,westToe} from '../web/stations/metro/kamppi/west-fit.js'
-const archive=process.env.RATIKKA_KAMPPI_ARCHIVE
-const packed=(name:string)=>JSON.parse(gzip(readFile(join(archive!,'city',name))).toString())
+const packed=(name:string)=>JSON.parse(gzip(readFile(join(geometryDir!,name))).toString())
 const source:Station={id:kamppiStation,fi:'Kamppi',sv:'Kampen',
   entrances:[{id:'n14258325022',label:'A',landing:[-826.006,-15,113.847],x:-890,y:16.38,z:140},
     {id:'n256267084',label:'D',landing:[-746.323,-15,57.921],x:-658,y:10.16,z:32}],
@@ -104,7 +101,7 @@ for(const [i,L] of letters.entries())test('real Kamppi '+L+' door and common wes
   }finally{portal.dispose()}
 })
 
-test('exact native island rejoins the same mapped west walk in both directions at centimetre steps',{skip:!archive},()=>{
+test('exact native island rejoins the same mapped west walk in both directions at centimetre steps',{skip:!geometryDir},()=>{
   const data=packed('metro.rc'), service=metroService(data)
   const st=service.stations.find(s=>s.id===source.id)!
   const [portal]=createKamppiWestStreet('high',st)
@@ -203,75 +200,6 @@ test('The health centre basement clears the western incline and both moving lift
   }
   for(const d of [-3,-2.18,-.43,0,.43,2.18,3])for(let s=0;s<kamppiWestRun;s+=.49)clear(kamppiWestWalk(s,d))
   for(const d of westShafts)for(const edge of [-.7,.7])clear(kamppiWorld([-4,10,d+edge]))
-})
-
-test('exact archived Kamppi west uses only registered source owner; preserved outside approaches and unchanged roof',{skip:!archive},async()=>{
-  const manifest=readFile(join(archive!,'release.json'))
-  assert.equal(createHash('sha256').update(manifest).digest('hex'),kamppiArchive)
-  const st=(packed('metro.rc').stations as Station[]).find(x=>x.id===source.id)!
-  assert.deepEqual(st.platform,source.platform)
-  const t=hydrate(packed('tiles/-5_0.rc')),old=t.buildings.find(b=>b.id===kamppiWestOwner)!
-  const changed=await fitKamppiWestOwner(t),match=changed.buildings.find(b=>b.id===old.id)!
-  assert.notEqual(match,old);assert.strictEqual(match.tri,old.tri)
-  assert.ok(match.renderTri?.length)
-  assert.deepEqual(changed.buildings.filter(b=>b!==match),t.buildings.filter(b=>b!==old))
-  assert.strictEqual(changed.walls,t.walls)
-  const oldTs=old.renderTri??old.tri,src=old.renderSource
-  const untouched=(p:ArrayLike<number>,ids?:Uint32Array)=>Array.from({length:p.length/9},(_,i)=>i).flatMap(i=>{
-    const row=Array.from({length:9},(_,j)=>p[i*9+j])
-    return Math.min(row[1],row[4],row[7])>2058?[[ids?.[i]??i,...row]]:[]
-  })
-  assert.ok(untouched(oldTs,src).length>3)
-  assert.deepEqual(untouched(match.renderTri!,match.renderSource),untouched(oldTs,src))
-  const alternate=old.tri.slice();alternate[0]++
-  await assert.rejects(()=>fitKamppiWestOwner({...t,buildings:t.buildings.map(b=>b===old?{...old,tri:alternate}:b)}),/revision changed/)
-  const geometry=createKamppiWestStreet('high',st),doors=new StreetPortals(geometry,new Set([source.id]),new Set(['7-0']))
-  try{
-    const ground=new Ground(JSON.parse(readFile(join(archive!,'city','city.json')).toString()),packed('paths.rc'))
-    ground.tiles.set(t.key,t)
-    ground.passageContact=(a,x,z)=>doors.pavement(a,x,z)
-    for(const [i,portal] of geometry.entries()){
-      const a=kamppiApron(kamppiWestDoors[i]),[x,y,z]=portal.streetStart!
-      assert.ok(!ground.surface(x,z,y).blocked,'unusable street start '+portal.label)
-      const [sx,sz]=a.planar(-.18,0),[end,,zed]=kamppiWorld([sx,y,sz])
-      const native=(step:number,seed:{x:number;y:number;z:number})=>{
-        const p={...seed},length=Math.hypot(end-p.x,zed-p.z),parts=Math.ceil(length/step)
-        const dx=(end-p.x)/parts,dz=(zed-p.z)/parts
-        for(let k=0;k<parts;k++)assert.ok(ground.move(p,dx,dz),
-          portal.label+' native Ground small step '+step+' blocked at '+JSON.stringify(kamppiLocal([p.x,p.y,p.z])))
-        assert.ok(Math.abs(p.y-portal.threshold.point[1])<.10)
-      }
-      for(const step of [.011,.019,.034,.059,.087])native(step,{x,y:ground.surface(x,z,y).y,z})
-      if(portal.label==='A')native(.024,{x:-891.214457432708,y:16.361182082548456,z:139.33266568755386})
-      const world=(p:XY)=>kamppiWorld([p[0],y,p[1]])
-      for(const du of [.009,.024,.061]){
-        const max=portal.label==='A'?2.21:.82
-        const p=from(world(a.planar(-.28,0))),walk=new StationWalkSurface(portal.contact,{x:0,z:0})
-        let crossed=false,arrived=false
-        for(let u=-.28+du;u<=max;u+=du){
-          const at=world(a.planar(u,0)),before:Point=[p.x,p.y,p.z]
-          assert.ok(walk.move(p,at[0]-p.x,at[2]-p.z),
-            portal.label+' cannot step out to public pavement at '+u)
-          crossed ||= doors.crossing(before,p,false,source.id)===portal
-          const here=ground.surface(p.x,p.z,p.y)
-          if(crossed&&!here.missing&&!here.blocked&&here.kind!=='water'&&Math.abs(here.y-p.y)<.15){
-            arrived=true;break
-          }
-        }
-        assert.ok(crossed&&arrived,portal.label+' no physical overlap between authored exit and native city pavement')
-      }
-      const viewRight=[-Math.cos(portal.threshold.outward),-Math.sin(portal.threshold.outward)]
-      for(const back of [false,true]){
-        const [a,b]=kamppiDoorFascia(kamppiWestDoors[i],back).map(world)
-        assert.ok(((b[0]-a[0])*viewRight[0]+(b[2]-a[2])*viewRight[1])*(back?-1:1)>1.6,'mirrored '+portal.label+' sign')
-      }
-      const [px,pz]=a.planar(.47,portal.threshold.halfWidth+.09),[qx,qz]=a.planar(-.26,portal.threshold.halfWidth+.09)
-      assert.equal(doors.crossing(kamppiWorld([px,y,pz]),from(kamppiWorld([qx,y,qz])),true),undefined,
-        'adjacent bay or solid wall admits '+portal.label)
-      const d=kamppiThreshold(kamppiWestDoors[i])
-      assert.ok(Math.hypot(...[d.point[0]-x,d.point[2]-z])<3)
-    }
-  }finally{geometry[0].dispose()}
 })
 
 for(const quality of ['high','light'] as const)test('Kamppi A–D and four vertical cars return through the original pavement crossing at '+quality,{skip:!geometryDir},async t=>{

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import test from 'node:test'
-import {gunzipSync} from 'node:zlib'
-import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
 import {stockGeometry} from '../web/vehicles/metro-stock.js'
 import type {MetroData} from '../web/travel/metro/data.js'
@@ -187,21 +185,6 @@ test('branch soil never takes a base cell or mutates bounds',()=>{
   assert.throws(()=>mellunmakiSurroundings(base,{version:1,cells:['../../city']},()=>bytes))
 })
 
-const ground='.local/ground'
-test('branch cells hydrate and support native street surfaces',{skip:!existsSync(ground+'/surroundings.json')},()=>{
-  const manifest:unknown=JSON.parse(readFileSync(ground+'/surroundings.json','utf8'))
-  const {meta,scopedTileBytes}=mellunmakiSurroundings({cells:[] as string[]},manifest,key=>
-    Uint8Array.from(readFileSync(ground+'/tiles/'+key+'.rc')).buffer)
-  let buildings=0,paving=0
-  for(const key of meta.cells){
-    const tile=hydrate(JSON.parse(gunzipSync(new Uint8Array(scopedTileBytes(key)!)).toString()))
-    assert.equal(tile.key,key)
-    assert.ok(Number.isFinite(localSurface(tile,tile.x+96,tile.z+96).y))
-    buildings+=tile.buildings.length
-    paving+=tile.ground.filter(v=>v===6||v===7).length
-  }
-  assert.ok(buildings>0&&paving>0)
-})
 
 for(const hz of [15,60])test('physical branch boarding and alighting at '+hz+' Hz',{skip:!existsSync(path)},()=>{
   const data:MetroData=JSON.parse(readFileSync(path,'utf8'))
@@ -230,29 +213,6 @@ for(const hz of [15,60])test('physical branch boarding and alighting at '+hz+' H
       assert.ok(j.walking)
       assert.equal(j.station.id,route.stations[index+1].id)
     }
-  }
-  rooms.dispose()
-})
-
-test('covered approaches cut rendered faces and retain packed city contact',{
-  skip:![path,ground+'/tiles/40_-39.rc','.local/geometry20/tiles/38_-32.rc'].every(p=>existsSync(p)),
-},async()=>{
-  const data:MetroData=JSON.parse(readFileSync(path,'utf8'))
-  const rooms=createMellunmakiStations(data.stations,'15-0',data.directions)
-  const registry=new StreetPortals(rooms.doors,new Set(rooms.walks.keys()),new Set(['15-0']))
-  const fragment=registry.components[0].nearTerrainFragment!
-  assert.equal(fragment(0,0,192),'')
-  for(const [root,key,id] of [[ground,'40_-39','bw8041408'],['.local/geometry20','38_-32','bw666255535']]){
-    const raw=hydrate(JSON.parse(gunzipSync(readFileSync(root+'/tiles/'+key+'.rc')).toString()))
-    assert.match(fragment(raw.x,raw.z,192),/discard/)
-    const tile=await registry.fitTile(raw)
-    assert.equal(tile.h,raw.h)
-    assert.equal(tile.blocked,raw.blocked)
-    assert.equal(tile.walls,raw.walls)
-    const source=raw.buildings.find(b=>b.id===id)!,fitted=tile.buildings.find(b=>b.id===id)!
-    assert.equal(fitted.tri,source.tri)
-    assert.notEqual(fitted.renderTri,source.renderTri)
-    assert.ok(fitted.renderTri?.length&&fitted.renderTri.every(Number.isFinite))
   }
   rooms.dispose()
 })

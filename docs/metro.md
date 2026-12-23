@@ -101,7 +101,7 @@ Output is byte-identical for the same inputs. The compiler checks both raw archi
 | Every station room, street door and old save, in a staged regional city | `python -m qa.regional_selector STAGED_CITY --rooms --legacy` |
 | The same without loading a city on this Mac | the `regional` suite in [city checks](city-checks.md) |
 | Timetable, holding and spacing | `node qa/metro_service.mjs PATH/metro.rc` |
-| Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |
+| Module tests | `RATIKKA_GEOMETRY_DIR=PATH node --test tests/metro-*.test.mjs`, with the previous public release that [city checks](city-checks.md) also use |
 | Outside views of a station | `python -m qa.metro_outer_views STAGE Finnoo --out DIR` |
 | Ground and buildings around stations | `python -m qa.metro_neighbourhoods CITY` |
 | Sound and announcements | `python qa/metro_sound.py` and `PYTHONPATH=.:qa python -m qa.metro_speech STAGE` |
