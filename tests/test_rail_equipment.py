@@ -1,6 +1,6 @@
 import shapely as sh
 
-from compiler.rail_equipment import layout
+from compiler.rail_equipment import layout, refoot
 
 
 def track(x, **tags):
@@ -30,3 +30,9 @@ def test_exclusions_break_spans_and_keep_posts_clear():
 def test_legacy_corridor_and_unpowered_tracks():
     old = dict(points=[[-600, 5, -2000], [-600, 5, -2300]])
     assert not layout([old, track(10, electrified=False)], [], [])['gantries']
+
+
+def test_a_mast_leaves_the_stairs_and_its_neighbours_stay():
+    rows = [[-5808.011, 14.604, -5631.607, -.628, -.778, -3.4, 3.4, 0, 0], [-5760, 14.6, -5670, -.628, -.778, -3.4, 3.4, 0, 0]]
+    assert refoot(rows) == 1
+    assert [row[5:7] for row in rows] == [[-3.4, 2.35], [-3.4, 3.4]]

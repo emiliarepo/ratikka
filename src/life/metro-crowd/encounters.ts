@@ -27,7 +27,7 @@ const acts = {
   bakery, soup, yoyo, floorball, pizza, boots, sled, glasses, fan, reflector,
 };
 export type Act = keyof typeof acts;
-const names = Object.keys(acts);
+export const names = Object.keys(acts) as Act[];
 
 export function programme(place: Place, ctx: GateContext): Act | null {
   const { hour, season, weather } = ctx;

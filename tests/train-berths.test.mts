@@ -6,7 +6,7 @@ import {crossingDistance,dutyDistance,Separation,spacingTo} from '../web/travel/
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/trip/lines.js'
-import {signedBerths,terminalPlatforms,type Platform} from '../web/stations/rail/berths.js'
+import {signedBerths,terminalPlatforms,terminals,trackSign,type Platform} from '../web/stations/rail/berths.js'
 import {timetabled} from '../web/stations/rail/departures.js'
 import {onwardTowns} from '../web/stations/rail/live-departures.js'
 
@@ -377,6 +377,36 @@ test('signs show every train from their track, with the name and town of a long-
   assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
 })
 
+test('every coast line platform has a sign with the number of its own track',()=>{
+  const line=(line:string,x:number,step:1|-1,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,speed:Array<number>(count).fill(80),
+    points:straight(0,0,step*2).map(([,y,z]):Point=>[-z,y,x]),...more})
+  const named=(name:string,platform:string,s:number)=>stop(name,platform,s,1)
+  // North to south at Kauklahti: track 1, then 2 and 3, which are both called "2-3".
+  const all={version:1,routes:{
+    'U-0':line('U',0,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','14',42),named('Leppävaara','1',2000),named('Kauklahti','1',3958)]}),
+    'U-0x':line('U',0,-1,{destination:'Kirkkonummi',passing:true,points:straight(0,0,-2).map(([,y,z]):Point=>[3916-z,y,0]),
+      stops:[named('Kauklahti','1',42),{...named('Masala','',3958),edge:true}]}),
+    'U-1':line('U',5,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'E-1':line('E',16,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'A-0':line('A',30,-1,{destination:'Leppävaara',stops:[named('Helsinki','17',42),named('Mäkkylä','4',1000),named('Leppävaara','3-4',2000)]}),
+    'A-1':line('A',30,-1,{destination:'Helsinki',stops:[named('Leppävaara','3-4',2000),named('Helsinki','17',3958)]}),
+    'L-0':line('L',30,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','17',42),named('Leppävaara','4',2010),named('Kauklahti','1',3958)]}),
+    // A tram stop is no platform, and a line that only passes needs no sign of its own.
+    '13-0':line('13',50,-1,{vehicle:undefined,stops:[named('Pasilan asema','34',42),named('Leppävaaran asema','21',2000),named('Kulosaari','1',3958)]}),
+    'K-0':line('K',60,-1,{passing:true,stops:[named('Helsinki','2',42),named('Käpylä','3',2000),{...named('Kerava','',3958),edge:true}]})
+  }}
+  const before=structuredClone(all),signs=signedBerths(all),of=(name:string)=>signs.filter(b=>b.name===name).map(b=>[b.track,b.calls.map(c=>c.key+' '+c.to[0]).join(),b.whole]).sort()
+  assert.deepEqual([...new Set(signs.map(b=>b.name))].sort(),['Kauklahti','Leppävaara','Mäkkylä'])
+  // Trains go on from track 1, although the line ends there for riders.
+  assert.deepEqual(of('Kauklahti'),[['1','U-0x Kirkkonummi',true],['2','U-1 Helsinki',true],['3','E-1 Helsinki',true]])
+  assert.deepEqual(of('Mäkkylä'),[['4','A-0 Leppävaara',true]])
+  assert.deepEqual(of('Leppävaara').map(b=>b[0]).sort(),['1','2','2','4'])
+  // Two stopping places on one track each show the trains of both, their own first.
+  const second=signs.filter(b=>b.name==='Leppävaara'&&b.track==='2')
+  assert.deepEqual(second.map(b=>b.calls.map(c=>c.key)),[['U-1','E-1'],['E-1','U-1']])
+  assert.deepEqual(all,before)
+})
+
 test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{
   const line=(line:string,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,-2),speed:Array<number>(count).fill(80),...more})
   const calls=(ends:string)=>[stop('Helsinki','3',42,1),stop('Ilmala','4',2000,1,'H7'),stop(ends,'1',3958,1,'H8')]
@@ -429,4 +459,30 @@ test('two tracks with one platform name are two tracks',()=>{
   const train={key:'into',s:1000}
   assert.equal(dutyDistance({routes},train,{key:'beside',s:100}),Infinity)
   assert.equal(dutyDistance({routes},train,{key:'same',s:100}),1900)
+})
+
+test('passengers at Helsinki use the track that their train uses',()=>{
+  const whole=wholeRoutes(paths)
+  assert(whole&&typeof whole==='object'&&'routes' in whole)
+  const found=terminals(whole.routes)
+  // K only passes. I shares its people between two tracks.
+  assert.deepEqual(found.map(t=>[t.track,t.leaves,t.marks,t.part]),[[3,true,{'I-0':42},.5],[4,true,{'I-0b':42},.5]])
+  assert.equal(found[1].at(0).x-found[0].at(0).x,6)
+})
+
+test('a platform of any train line with passengers gets a sign, and one of a tram or a passing train does not',()=>{
+  const line=(line:string,x:number,more={})=>({vehicle:'sm5',line,destination:'Kauklahti',length:4000,first:42,last:3900,points:straight(x,0,-2),
+    speed:Array(count).fill(80),stops:[stop('Helsinki','14',42,1),stop('Huopalahti','1',3000,-1,'H4'),stop('Kauklahti','2',3900,1,'H5')],...more})
+  const names=(more={})=>signedBerths({version:1,routes:{'E-0':line('E',30,more)}}).map(b=>[b.name,b.track,b.line])
+  assert.deepEqual(names(),[['Huopalahti','1','E']])
+  assert.deepEqual(names({passing:true}),[])
+  assert.deepEqual(names({vehicle:'artic'}),[])
+})
+
+test('the signs over the tracks at Helsinki name the train that leaves there',()=>{
+  const route=(line:string,platform:string,destination:string,destinationSV:string)=>({vehicle:'sm5',line,destination,destinationSV,stops:[{name:'Helsinki',platform}]})
+  const ring=(line:string,platform:string)=>route(line,platform,'Helsinki','Helsingfors')
+  const today={'I-0':ring('I','1'),'P-0':ring('P','17')},coast={'I-0':ring('I','3'),'P-0':ring('P','19'),'A-0':route('A','17','Leppävaara','Alberga')}
+  assert.deepEqual([trackSign(today,'1'),trackSign(today,'17')],[['I  Lentoasema','Tikkurila'],['P  Lentoasema','Myyrmäki']])
+  assert.deepEqual([trackSign(coast,'1'),trackSign(coast,'17')],[['Saapuvat junat','Ankommande tåg'],['A  Leppävaara','Alberga']])
 })

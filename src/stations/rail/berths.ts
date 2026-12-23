@@ -21,6 +21,7 @@ export interface Platform {
 /** Where a train of one line stands, with positions measured along its track. */
 export interface Berth extends Platform {
   key:string,index:number,line:string,sv:string,stop:number,side:number
+  track:string
   calls:readonly Call[]
   at:(s:number)=>LinePose
   /**
@@ -77,16 +78,32 @@ export function ringBerths(paths:unknown){
   return berths
 }
 
+/** Which of two platforms lies farther north. Tracks beside each other are numbered from there. */
+const northern=(a:Berth,b:Berth)=>a.at(0).z-b.at(0).z
+
 /**
- * The platforms that get furniture and signs. Where long-distance trains call, that is every
- * track, and its sign shows the trains of all lines. Elsewhere it is the platforms of I and P,
- * with every other line that takes passengers at them.
+ * The timetable often names two tracks, such as "2-3", because it only knows the island. The sign needs the one
+ * where the train stands: the number of another line on the same track, or else the next free number of the two.
+ */
+function nameTracks(berths:readonly Berth[]){
+  for(const berth of berths.filter(b=>b.track.includes('-')).sort(northern)){
+    const {x,z}=berth.at(0),here=berths.filter(b=>b.name===berth.name&&!b.track.includes('-'))
+    const same=here.find(b=>acrossFrom(b.at(0),x,z)<2)
+    const [first,second]=berth.track.split('-')
+    berth.track=same?.track??(here.some(b=>b.track===first)?second:first)
+  }
+}
+
+/**
+ * The platforms that get furniture and signs: every track where a line takes passengers, or where
+ * its trains begin. Where long-distance trains call, that is every track. Where several lines share
+ * a track, its sign shows the trains of all of them.
  */
 export function signedBerths(paths:unknown){
   const berths=ringBerths(paths).filter(b=>b.name!=='Helsinki')
   if(!record(paths)||!record(paths.routes))return berths
   const all=paths.routes,routes=Object.entries(all).flatMap(([key,route])=>
-    record(route)&&route.of===undefined&&list(route.stops)&&typeof route.line==='string'?[{key,route,line:route.line,stops:route.stops}]:[])
+    record(route)&&route.vehicle==='sm5'&&route.of===undefined&&list(route.stops)&&typeof route.line==='string'?[{key,route,line:route.line,stops:route.stops}]:[])
   // Long-distance trains know the exact track where others only say "3-4".
   routes.sort((a,b)=>Number(b.route.far===true)-Number(a.route.far===true))
   const names=new Set<string>()
@@ -95,10 +112,10 @@ export function signedBerths(paths:unknown){
   for(const {key,route,line,stops} of routes){
     const along=lineOf(route),last=stops.at(-1),text=(v:unknown)=>typeof v==='string'?v:''
     if(!along||line==='I'||line==='P')continue
-    const open=route.passing!==true
+    const open=route.passing!==true&&route.vehicle==='sm5'
     const inward=record(last)&&last.name==='Helsinki'
     stops.forEach((stop,index)=>{
-      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||stop.name==='Helsinki'||!open&&!names.has(stop.name)||
+      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||stop.name==='Helsinki'||!open&&index>0&&!names.has(stop.name)||
         stop.closed===true||!stop.platform||!finite(stop.s)||!finite(stop.side))return
       const at=along(stop.s),{x,z}=at(0),{name}=stop,call:Call={key,index,line,
         to:inward?home:[text(route.destination),text(route.destinationSV)||text(route.destination)],
@@ -107,15 +124,22 @@ export function signedBerths(paths:unknown){
       const known=berths.find(b=>b.name===name&&Math.hypot(b.at(0).x-x,b.at(0).z-z)<30&&acrossFrom(b.at(0),x,z)<2)
       if(known){
         known.calls=[...known.calls,call]
+        if(known.track.includes('-')&&!text(stop.platform).includes('-'))known.track=text(stop.platform)
         if(open){
           known.marks={...known.marks,...marks}
           known.whole=true
         }
-      }else if(names.has(name))berths.push({key,marks,index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
+      }else berths.push({key,marks,whole:true,index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
         track:text(stop.platform),calls:[call],at})
     })
   }
   for(const b of berths)if(names.has(b.name))b.whole=true
+  nameTracks(berths)
+  // Long and short trains can stop at two places of one track. Both signs show the trains of both.
+  const own=berths.map(b=>b.calls)
+  berths.forEach((b,i)=>{
+    if(b.whole&&b.track)b.calls=[...own[i],...berths.flatMap((o,j)=>j!==i&&o.name===b.name&&o.track===b.track?own[j]:[])]
+  })
   return berths
 }
 /** Of those, the platforms of lines that take passengers. */
@@ -127,6 +151,48 @@ export function openBerths(paths:unknown){
   })
 }
 const acrossFrom=({x,z,tx,tz}:LinePose,u:number,v:number)=>Math.abs((u-x)*tz-(v-z)*tx)
+
+/** Trains with passengers that leave from one track at Helsinki, or end there. */
+export interface Terminal {
+  track:number,leaves:boolean,line:string
+  /** Every route whose trains stand here, and where they stand along it. */
+  marks:Readonly<Record<string,number>>
+  /** How much of the traffic of its lines uses this track, at most 1. */
+  part:number
+  at:(s:number)=>LinePose
+}
+/** A line can use several tracks, and several lines one track. Trains of a track all stand at the same place. */
+export function terminals(routes:unknown):Terminal[]{
+  if(!record(routes))return []
+  const found=new Map<string,Terminal&{marks:Record<string,number>,lines:Set<string>}>()
+  for(const [key,route] of Object.entries(routes)){
+    if(!record(route)||route.vehicle!=='sm5'||route.passing===true||route.far===true||typeof route.line!=='string'||!list(route.stops))continue
+    const {line,stops}=route,along=lineOf(route)
+    if(along)for(const [stop,leaves] of [[stops[0],true],[stops.at(-1),false]] as const){
+      if(!record(stop)||stop.name!=='Helsinki'||!stop.platform||!finite(stop.s))continue
+      const track=Number(stop.platform),id=track+(leaves?' out':' in')
+      let known=found.get(id)
+      if(!known)found.set(id,known={track,leaves,line,marks:{},lines:new Set(),part:1,at:along(stop.s)})
+      known.marks[key]=stop.s
+      known.lines.add(line)
+    }
+  }
+  const all=[...found.values()]
+  return all.map(({lines,...t})=>({...t,part:Math.min(1,[...lines].reduce((sum,line)=>
+    sum+1/all.filter(o=>o.leaves===t.leaves&&o.lines.has(line)).length,0))}))
+}
+
+/** What a fixed sign over a track at Helsinki says, in two rows. Trains that only end there are not going anywhere. */
+export function trackSign(routes:unknown,track:string):readonly [string,string]{
+  for(const route of record(routes)?Object.values(routes):[]){
+    if(!record(route)||route.vehicle!=='sm5'||route.passing===true||route.far===true||typeof route.line!=='string'||!list(route.stops))continue
+    const [first]=route.stops,{line,destination,destinationSV=destination}=route
+    if(!record(first)||first.name!=='Helsinki'||first.platform!==track||typeof destination!=='string')continue
+    // The Ring Rail trains come back to Helsinki. The way round tells them apart.
+    return destination==='Helsinki'?[`${line}  ${airport}`,line==='I'?'Tikkurila':'Myyrmäki']:[`${line}  ${destination}`,String(destinationSV)]
+  }
+  return ['Saapuvat junat','Ankommande tåg']
+}
 
 /** The platforms of Helsinki with the trains that leave from each track. */
 export function terminalPlatforms(routes:Readonly<Record<string,Route>>):Platform[]{

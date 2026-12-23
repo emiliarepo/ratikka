@@ -1,9 +1,23 @@
 import {CanvasTexture,Mesh,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,type Group} from 'three'
-import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
+import {Batch,group,paint,xyz,type Ink,type LinePose,type Point} from '../../render/mesh.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
 
-export type Canopy={id:string,name:string,width:number,axis:[Point,Point]}
+/** Dark sheet metal over a wooden ceiling. */
+export interface Wood {
+  /** Up towards the track on this side of the axis, on posts along the other side. Without it, up to both sides from the middle. */
+  lean?:'left'|'right'
+  post:'slab'|'round'
+  /** Red sheet metal on cream rafters instead, highest in the middle. */
+  gable?:true
+  /** A line of light along the edge. */
+  strip?:true
+  /** Glass panes along the edge. */
+  panes?:true
+  /** Light metal of this colour around the top. */
+  trim?:number
+}
+export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
@@ -14,10 +28,43 @@ export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   })
 }
 
+/** Blue boards with the name of the station, across a platform. They hang from this height. */
+export function nameBoards(name:string,p:LinePose,along:readonly number[],boards:Group,m:StationBatch,from:number){
+  const sign=new PlaneGeometry(1.93,.435),canvas=document.createElement('canvas')
+  canvas.width=512
+  canvas.height=112
+  const c=canvas.getContext('2d')
+  if(!c)throw Error('Station signs require a 2D canvas context')
+  c.fillStyle='#132758'
+  c.fillRect(0,0,512,112)
+  c.fillStyle='white'
+  c.font='600 80px Arial'
+  c.textAlign='center'
+  c.fillText(name,256,86,476)
+  const map=new CanvasTexture(canvas)
+  map.colorSpace=SRGBColorSpace
+  const ink=new MeshBasicMaterial({map})
+  for(const s of along){
+    m.axis(p,0,2.85,s,1.95,.45,.115,0x112658)
+    for(const side of [-1,1]){
+      m.axis(p,side*.675,(3.05+from)/2,s,.034,from-3.05,.034,0x32383c)
+      const face=new Mesh(sign,ink)
+      face.rotation.y=Math.atan2(p.tx*side,p.tz*side)
+      face.position.set(...xyz(p,0,2.85,s+side*.061))
+      boards.add(face)
+    }
+  }
+  const dispose=boards.userData.dispose
+  boards.userData.dispose=()=>{
+    dispose()
+    for(const item of [sign,map,ink])item.dispose()
+  }
+}
+
 export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,named=true,wells:readonly Well[]=[]){
   const [x,y,z]=a,len=Math.hypot(b[0]-x,b[2]-z)
   const p={x,y,z,tx:(b[0]-x)/len,tz:(b[2]-z)/len}
-  const iron=0x32383c,edge=0x595c5d,navy=0x112658
+  const iron=0x32383c,edge=0x595c5d
   const glass=new Batch(),details=group(name),half=width/2
   root.add(details)
   const box=(r:number,h:number,s:number,w:number,t:number,d:number,c:Ink)=>m.axis(p,r,h,s,w,t,d,c)
@@ -79,35 +126,9 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
   }
   const mat=paint({transparent:true,opacity:.28,depthWrite:false})
   glass.add(details,mat,'Tuulensuojat')
-  const sign=new PlaneGeometry(1.93,.435)
-  const canvas=document.createElement('canvas')
-  canvas.width=512
-  canvas.height=112
-  const c=canvas.getContext('2d')!
-  c.fillStyle='#132758'
-  c.fillRect(0,0,512,112)
-  c.fillStyle='white'
-  c.font='600 80px Arial'
-  c.textAlign='center'
-  c.fillText(name,256,86,476)
-  const map=new CanvasTexture(canvas)
-  map.colorSpace=SRGBColorSpace
-  const ink=new MeshBasicMaterial({map})
-  for(const s of named?[spacing,len/2+spacing/2,len-spacing]:[]){
-    box(0,2.85,s,1.95,.45,.115,navy)
-    for(const side of [-1,1]){
-      box(side*.675,3.26,s,.034,.42,.034,iron)
-      const face=new Mesh(sign,ink)
-      face.rotation.y=Math.atan2(p.tx*side,p.tz*side)
-      face.position.set(...xyz(p,0,2.85,s+side*.061))
-      details.add(face)
-    }
-  }
+  if(named)nameBoards(name,p,[spacing,len/2+spacing/2,len-spacing],details,m,3.47)
   const dispose=details.userData.dispose
-  details.userData.dispose=()=>{
-    dispose()
-    for(const item of [mat,sign,map,ink])item.dispose()
-  }
+  details.userData.dispose=()=>{dispose();mat.dispose()}
   return (east:number,south:number)=>{
     const r=Math.abs((south-z)*p.tx-(east-x)*p.tz)
     if(r>.79)return false

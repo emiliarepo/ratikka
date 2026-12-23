@@ -1,18 +1,13 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {readMetro} from '../web/travel/metro/data.js'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {geometry,geometryDir,plainLine,releasedPack} from './fixtures/metro-geometry.mjs'
 import {metroService,flight,week} from '../web/travel/metro/service.js'
 
-const path=process.env.METRO_FILE??'.local/metro/metro.rc'
-function source(){
-  const raw:unknown=JSON.parse(gunzipSync(readFileSync(path)).toString())
-  assert.ok(raw&&typeof raw==='object')
-  // Keep the train and version so malformed fixtures reach the intended check.
-  return {...raw,...readMetro(raw)}
-}
-const packed={skip:!existsSync(path)}
+const source=()=>geometry([]).data
+/** The pack before it is read, to break it. */
+const raw=()=>releasedPack().pack as MetroData
+const packed={skip:!geometryDir}
 
 test('a short slot needs a fast approach and a long interval sustains a slower cruise',()=>{
   for(const [length,seconds] of [[608.201,48],[608.201,108],[472.772,48],[569.618,108]]){
@@ -73,16 +68,12 @@ test('only physically short outer intervals move in the installed week',packed,(
       changes.set(key,(changes.get(key)??0)+1)
     }
   }
-  if(data.stations.length===3)assert.equal(changes.size,0)
-  else assert.deepEqual(Object.fromEntries(changes),{
+  assert.deepEqual(Object.fromEntries(changes),{
     '0/Hakaniemi/16':661,'1/Hakaniemi/-15':1213,'1/Ruoholahti/36':503,
-    ...(data.stations.length>=6?{'0/Sörnäinen/16':1258,'1/Sörnäinen/-16':503}:{}),
-    ...(data.stations.length>=7?{'0/Kalasatama/28':470,'1/Kalasatama/-29':203}:{}),
-    ...(data.stations.length>=8?{'0/Kulosaari/20':470}:{}),
-    ...(data.stations.length>=9?{'0/Lauttasaari/-36':661,'1/Lauttasaari/13':503,'1/Lauttasaari/37':1213}:{}),
-    ...(data.stations.length>=10?{'0/Koivusaari/-16':661,'1/Koivusaari/17':1213}:{}),
-    ...(data.stations.length>=11?{'0/Keilaniemi/-15':199,'1/Keilaniemi/13':706}:{}),
-    ...(data.stations.length>=12?{'1/Aalto-yliopisto/33':194}:{})
+    '0/Sörnäinen/16':1258,'1/Sörnäinen/-16':503,'0/Kalasatama/28':470,'1/Kalasatama/-29':203,'0/Kulosaari/20':470,
+    '0/Lauttasaari/-36':661,'1/Lauttasaari/13':503,'1/Lauttasaari/37':1213,'0/Koivusaari/-16':661,'1/Koivusaari/17':1213,
+    '0/Keilaniemi/-15':199,'1/Keilaniemi/13':706,'1/Aalto-yliopisto/33':194,'1/Herttoniemi/-35':203,
+    '0/Siilitie/34':470,'1/Siilitie/-9':203,'0/Itäkeskus/4':191,'1/Itäkeskus/-4':1213
   })
 })
 
@@ -91,45 +82,44 @@ test('the terminal deck, exit landings and door side agree with the operating tr
   for(const route of service.routes){
     for(const [i,stop] of route.stops.entries()){
       const station=data.stations.find(s=>s.id===stop.station)!,deck=route.stations[i]
-      assert.equal(stop.side,station.platforms?'right':'left')
+      assert.equal(stop.side,station.id==='1000107'||station.id==='1000111'&&!route.id?'right':'left')
       assert.deepEqual(deck.platform,station.platforms?.[route.id]??station.platform)
-      const entrances=data.week==='2026-12-14'&&station.fi==='Hakaniemi'
+      const entrances=station.platforms?station.entrances.filter(e=>e.landings?.[route.id]):data.week==='2026-12-14'&&station.fi==='Hakaniemi'
         ?station.entrances.filter(e=>e.label==='A'||e.label==='B'):station.entrances
       assert.deepEqual(deck.entrances.map(e=>e.id),entrances.map(e=>e.id))
       for(const [j,entry] of entrances.entries())
         assert.deepEqual(deck.entrances[j].landing,entry.landings?.[route.id]??entry.landing)
     }
   }
-  const deck=data.stations.findIndex(s=>s.platforms)
-  if(deck<0)return
+  const deck=data.stations.findIndex(s=>s.id==='1000107')
   const reverse=data.stations.length-1-deck
   const east=data.directions[0],west=data.directions[1]
   assert.equal(east.surface![0],east.bore![1])
   assert.equal(west.surface![1],west.bore![0])
   assert.notDeepEqual(service.routes[0].stations[deck].platform,service.routes[1].stations[reverse].platform)
-  const broken=source()
+  const broken=raw()
   broken.directions[1].stops[reverse].side='left'
-  assert.throws(()=>readMetro(broken),/platform order/)
-  const gap=source()
+  assert.throws(()=>releasedPack().parse(broken),/platform order/)
+  const gap=raw()
   gap.directions[0].bore=[0,east.bore![1]-1]
-  assert.throws(()=>readMetro(gap),/portal intervals/)
-  const missing=source()
+  assert.throws(()=>releasedPack().parse(gap),/portal intervals/)
+  const missing=raw()
   delete missing.stations[deck].entrances[0].landings
-  assert.throws(()=>readMetro(missing),/platform landings/)
+  assert.throws(()=>releasedPack().parse(missing),/platform landings/)
   if(east.underpass){
     assert.equal(east.underpass[0],east.surface![1])
     assert.equal(west.underpass![1],west.surface![0])
-    const partial=source()
+    const partial=raw()
     delete partial.directions[1].bridge
-    assert.throws(()=>readMetro(partial),/eastern intervals/)
-    const split=source()
+    assert.throws(()=>releasedPack().parse(partial),/eastern intervals/)
+    const split=raw()
     split.directions[0].underpass=[east.underpass[0]+1,east.underpass[1]]
-    assert.throws(()=>readMetro(split),/eastern intervals/)
+    assert.throws(()=>releasedPack().parse(split),/eastern intervals/)
   }
 })
 
 test('ride frames stay on the rail through each tunnel with doors locked in motion',packed,()=>{
-  const {routes}=metroService(source())
+  const {routes}=metroService(plainLine())
   for(const route of routes)for(const hz of [15,60]){
     for(const run of [route.runs[0],route.runs.at(-1)!,route.next(0,12*3600).run]){
       let previous=0,lastSpeed=0
@@ -163,7 +153,7 @@ test('ride frames stay on the rail through each tunnel with doors locked in moti
 })
 
 test('mislabelled calls, repeated distances and broken timetable data fail before rendering',packed,()=>{
-  const a=source(),d=a.directions[0]
+  const a=raw(),d=a.directions[0]
   for(const mutate of [
     ()=>{d.points[1][0]=d.points[0][0]},
     ()=>{d.stops[0].station=a.stations[1].id},
@@ -172,7 +162,7 @@ test('mislabelled calls, repeated distances and broken timetable data fail befor
   ]){
     const b=structuredClone(a)
     mutate()
-    assert.throws(()=>readMetro(a),/rail sample|platform order|timetable order|entrance/)
+    assert.throws(()=>releasedPack().parse(a),/rail sample|platform order|timetable order|entrance/)
     Object.assign(d,b.directions[0])
     a.stations=b.stations
   }
@@ -180,7 +170,7 @@ test('mislabelled calls, repeated distances and broken timetable data fail befor
 
 test('a Sunday trip beyond midnight remains available in the next weekly cycle',packed,()=>{
   for(const gap of [0,5400]){
-    const data=source(),trips=data.directions[0].trips,last=trips.at(-1)!
+    const data=plainLine(),trips=data.directions[0].trips,last=trips.at(-1)!
     const shift=86400+trips[0].departures[0]-gap-last.departures[0]
     last.arrivals=last.departures=last.departures.map(n=>n+shift)
     if(!gap){

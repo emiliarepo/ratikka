@@ -1,3 +1,4 @@
+import './core/arrived.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
@@ -6,7 +7,7 @@ import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.j
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {releaseGraphics,releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
-import {askToCollect} from './core/collect.js'
+import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -211,7 +212,7 @@ export class Player{
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
-    return this.connecting??=import('./scene/metro-client.js').then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -431,7 +432,6 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
-    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -447,15 +447,17 @@ export class Player{
     if(!this.playing||this.loading)return
     const {journeys}=this
     try{
-      const {createAntics}=await import('./scene/antics/index.js')
+      const {createAntics}=await part(import('./scene/antics/index.js'))
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
     }
   }
-  /** Every journey starts without them. */
+  /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
+   * and then the inspectors stay. */
   calm(){
     this.journeys++
+    this.tickets.reset()
     this.antics?.reset()
   }
   private async continueMetro(saved:MetroSave){
@@ -723,8 +725,9 @@ export class Player{
       return
     }
     if(!this.inspector){
-      const {Inspector}=await import('./ui/inspect.js')
-      this.inspector=new Inspector(this)
+      const file=await part(import('./ui/inspect.js')).catch(()=>undefined)
+      if(!file)return
+      this.inspector=new file.Inspector(this)
     }
     if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
@@ -956,6 +959,7 @@ export class Player{
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
+        this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
         if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
@@ -981,6 +985,11 @@ async function boot(){
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
+  const unopened=getItem('unopened')
+  if(finite(unopened)&&unopened>0){
+    trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
+    putItem('unopened',0)
+  }
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -1001,26 +1010,25 @@ async function boot(){
   if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
   // Every tenth of the bar is enough to tell the loading stages apart.
   let tenth=-1
-  // After a reload the old page waits in this process to be collected.
-  if(coarse)askToCollect()
   const load=(share:number)=>{
-    // By now even a slow browser has let go of it.
-    if(coarse&&tenth<3&&share>=.3)askToCollect()
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,trace)
   if(halted)return
   canvas.removeEventListener('webglcontextlost',lost)
+  trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
+  trace.step('cover off')
   reveal()
-  // Loading leaves as much behind as it keeps.
-  if(coarse)askToCollect()
+  ready(()=>{get('missing').hidden=false})
+  get('later').addEventListener('click',()=>{get('missing').hidden=true})
+  trace.step('counting')
   player.note('menu')
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))

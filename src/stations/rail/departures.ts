@@ -73,3 +73,39 @@ export function drawBoard(c:CanvasRenderingContext2D,y:number,{track:number,call
   if(notes.length>1)notes.forEach((note,i)=>{c.font='700 32px Arial';c.fillText(note,500,y+76+i*36,126)})
   else{c.font='700 50px Arial';c.fillText(notes[0],500,y+96,126)}
 }
+
+/** The next trains from all tracks of a station, on a screen at a way in. */
+export const LINES=5,LIST=320
+const HEAD=40,LINE=56
+export function drawList(c:CanvasRenderingContext2D,y:number,trains:readonly Departure[]){
+  c.fillStyle=navy;c.fillRect(0,y,WIDTH,LIST)
+  c.fillStyle='#24407e';c.fillRect(0,y,WIDTH,HEAD)
+  const text=(font:string,colour:string,words:string,x:number,y:number,width:number)=>{
+    c.font=font+'px Arial';c.fillStyle=colour;c.fillText(words,x,y,width)
+  }
+  const titles=['Aika Tid','Juna Tåg','Määränpää Destination','Raide Spår']
+  const columns=[[12,86],[106,78],[192,232],[440,62]] as const
+  c.textAlign='left'
+  columns.forEach(([x,width],i)=>{text('600 20','#cfe0f5',titles[i],x,y+27,width)})
+  trains.slice(0,LINES).forEach((train,i)=>{
+    const {time,struck}=status(train),top=y+HEAD+i*LINE,[[at],[line],[to,width],[track]]=columns
+    if(i%2){c.fillStyle='#1b3268';c.fillRect(0,top,WIDTH,LINE)}
+    if(struck){
+      text('400 21','#fff',time,at,top+22,80)
+      c.fillRect(at,top+14,Math.min(80,c.measureText(time).width),2)
+      if(!train.cancelled)text('700 28',amber,timeOf(train.expected),at,top+48,86)
+    }else text('700 30','#fff',time,at,top+39,86)
+    text('700 '+(train.line.length>2?24:34),amber,train.line,line,top+39,78)
+    text('600 28','#fff',train.to[0],to,top+27,width)
+    if(train.cancelled)text('700 21',red,'Peruttu · Inställt',to,top+49,width)
+    else text('400 21','#cfe0f5',train.to[1],to,top+49,width)
+    text('700 34','#fff',train.track,track,top+40,62)
+  })
+}
+/** The next trains from these platforms, soonest first. Several of them can be on one track and know the same train. */
+export function listed(platforms:readonly Platform[],departures:Departures,clock:number){
+  const trains=new Map<string,Departure>()
+  for(const platform of platforms)for(const train of departures(platform,clock,LINES))
+    trains.set([train.scheduled,train.line,train.to[0],train.track].join(),train)
+  return [...trains.values()].sort((a,b)=>a.scheduled-b.scheduled).slice(0,LINES)
+}

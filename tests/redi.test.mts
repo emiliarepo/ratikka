@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {BackSide,Color,DoubleSide,InstancedMesh,Mesh,MeshLambertMaterial,MeshStandardMaterial,Raycaster,Vector3,type Object3D} from 'three'
+import {gunzipSync} from 'node:zlib'
+import {routesFrom} from '../web/core/route.js'
 import {audit} from '../qa/overlaps.mjs'
 import {coplanar} from '../qa/coplanar.mjs'
 import {createRedi,replacedIds,replacedWays} from '../web/town/landmarks/redi/index.js'
@@ -42,19 +44,19 @@ test('REDI suppresses the register shells and keeps both grade crossings open',(
   model.dispose()
 })
 
-for(const [dir,start,end] of [[0,1050,1450],[1,4450,4800]]){
-  const file=new URL(`../.local/sources/pasila/13-${dir}.csv`,import.meta.url)
-  test(`13-${dir} through REDI at 6 m/s sampled at 15 Hz`,{skip:!existsSync(file)},()=>{
-    const points=readFileSync(file,'utf8').trim().split('\n').slice(1).map(l=>l.split(',').map(Number))
+const city=new URL('../web/city/paths.rc',import.meta.url)
+for(const dir of [0,1]){
+  test(`13-${dir} through REDI at 6 m/s sampled at 15 Hz`,{skip:!existsSync(city)},()=>{
+    const route=routesFrom(JSON.parse(gunzipSync(readFileSync(city)).toString()))['13-'+dir]
     const model=createRedi()
-    for(let frame=0;frame<(end-start)*15/6;frame++){
-      const s=start+frame*6/15,j=Math.floor(s)
-      const [,x,z]=points[j],[,a,b]=points[j+1]
-      for(const d of [-1.6,0,1.6]){
-        const u=x+(a-x)*(s-j)+d*(b-z),v=z+(b-z)*(s-j)-d*(a-x)
-        assert.ok(!model.blocks(u,v,3.6),`blocked at ${s} m, offset ${d}`)
-      }
+    let under=0
+    for(let s=0;s<route.length;s+=6/15){
+      const {x,z,tx,tz}=route.pose(s)
+      if(Math.hypot(x-1742,z+1942)>150)continue
+      under++
+      for(const d of [-1.6,0,1.6])assert.ok(!model.blocks(x-d*tz,z+d*tx,3.6),`blocked at ${s} m, offset ${d}`)
     }
+    assert.ok(under>300)
     model.dispose()
   })
 }

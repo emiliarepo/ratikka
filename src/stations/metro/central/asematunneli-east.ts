@@ -41,6 +41,15 @@ function pavilion(code:PavilionSide){
     apron:frame([run+.61,rise+.61*forecourtGrade,0]),code}
 }
 const K=pavilion('K'),L=pavilion('L'),escalatorSide=.714
+/** Where the glazed pavilion over the stairs begins, behind its doors. */
+const capAt=({run,code}:ReturnType<typeof pavilion>)=>run-(code==='L'?5.65:4.62)
+/** Whether the glass pavilions over K and L keep people on the street out of this place. */
+export function asemaStreetHole(x:number,z:number,y:number,openL:boolean){
+  return (openL?[K,L]:[K]).some(door=>{
+    const [s,h,d]=door.local([x,y,z])
+    return Math.abs(h-door.rise)<.9&&s>capAt(door)-.2&&s<door.run-.06&&Math.abs(d)<door.half+.25
+  })
+}
 export const asemaKThreshold=K.threshold,asemaKApron=K.apron,asemaLThreshold=L.threshold,asemaLApron=L.apron
 
 // Local grid drape of the EXISTING floor, K2S / City ak13011 printed p.97
@@ -228,7 +237,7 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
   belt.group.rotation.y=Math.atan2(-ktz,ktx)
   group.add(belt.group)
   const stone=0xbcb4a7,granite=code==='L'?0xa98277:0x9a8175,rail=0x8c9393,light=0xfffefb
-  const cap=krun-(code==='L'?5.65:4.62)
+  const cap=capAt(door)
   // The K well begins under ordinary paving behind the glazing. Preserve
   // the four sampled pavement heights across the small covered rear join,
   // where the raw city terrain would otherwise intersect the stair roof.

@@ -5,6 +5,8 @@ import {gunzipSync} from 'node:zlib'
 import {DoubleSide,Group,Mesh,MeshBasicMaterial,Raycaster,Vector3,type BufferGeometry} from 'three'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {footprint} from '../web/stations/parts/access/footprint.js'
+import {walked} from '../web/stations/rail/coast-clearance.js'
+import {stationPlans} from '../web/stations/rail/coast-plan.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {cutAround,finish,fitCuts,levelFaces,reaches,type Cut,type HeightTile} from '../web/stations/rail/ground-cuts.js'
 import {openPlatform,platformTops,sinkGround} from '../web/stations/rail/platform-ground.js'
@@ -106,6 +108,25 @@ test('no look from inside a stepped cut slips past its floor or sides',()=>{
   assert.deepEqual(missed,[])
 })
 
+test('the side of one cut does not reach into the room of the next',()=>{
+  const p={x:96,y:0,z:96,tx:1,tz:0}
+  // Stairs end at a wide room, and overlap it by a hand's breadth.
+  const cuts=[cutAround(p,0,0,2.8,20),cutAround(p,0,14.9,12,10)]
+  const faces=model(cuts,m=>{
+    m.axis(p,0,7,0,2.8,.2,20,0xffffff)
+    m.axis(p,0,7,14.9,12,.2,10,0xffffff)
+  })
+  const {floor,removed}=finish(fitCuts(cuts,faces,flat)),{array}=floor.geometry().attributes.position
+  let above=0
+  for(let i=0;i<array.length;i+=3){
+    const [x,y,z]=[array[i],array[i+1],array[i+2]]
+    if(y<8)continue
+    above++
+    assert.ok(!(x>105.96&&x<115.8&&Math.abs(z-96)<5.9),[x,y,z].map(v=>v.toFixed(2)).join())
+  }
+  assert.ok(above>100&&removed(100,96)&&!removed(100,98))
+})
+
 test('a passage may run on beneath ground outside its cut',()=>{
   const p={x:96,y:0,z:96,tx:1,tz:0}
   const cuts=[cutAround(p,0,0,4,20)],faces=model(cuts,m=>{
@@ -173,7 +194,8 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)
-  const berths=['I-0','P-0'].flatMap(key=>{
+  const lines=record(paths.routes)&&paths.routes['A-0']?['I-0','P-0','A-0','E-0','L-0']:['I-0','P-0']
+  const berths=lines.flatMap(key=>{
     const route=record(paths.routes)?paths.routes[key]:undefined
     assert.ok(record(route)&&Array.isArray(route.stops))
     return route.stops.map((stop:unknown)=>{
@@ -188,6 +210,21 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     for(let i=Math.floor((x-420)/192);i<=Math.floor((x+420)/192);i++)
       for(let k=Math.floor((z-420)/192);k<=Math.floor((z+420)/192);k++)tiles.add(i+'_'+k)
   }
+  // The level floors of the coast stations. A bank that is not cut away would stand on them.
+  const islands=record(paths.routes)&&paths.routes['A-0']?paths.rata.islands as {ids:string[],points:[number,number,number][]}[]:[]
+  const floors=islands.length?stationPlans.flatMap(s=>{
+    const decks=s.decks.flatMap(id=>islands.filter(i=>i.ids.includes(id))),corners=decks.flatMap(d=>d.points)
+    return walked(s,decks,([x,z,y])=>y??corners.reduce((a,b)=>Math.hypot(b[0]-x,b[2]-z)<Math.hypot(a[0]-x,a[2]-z)?b:a)[1])
+      .filter(f=>f.high-f.low<.05).map(f=>({...f,name:s.name}))
+  }):[]
+  // Escalators that go down through a platform. Their moving treads do not hold the ground back.
+  const slopes=islands.length?stationPlans.flatMap(({name,escalators=[]})=>escalators.filter(e=>e.open).map(({foot,head})=>{
+    const top=islands.flatMap(i=>i.points).reduce((a,b)=>Math.hypot(b[0]-head[0],b[2]-head[1])<Math.hypot(a[0]-head[0],a[2]-head[1])?b:a)[1]
+    return {name:name+', escalator',foot,head,low:foot[2]??top,high:head[2]??top}
+  })):[]
+  // Trains of other lines stop at some of these stations.
+  for(const [x,z] of [...floors.flatMap(f=>f.outline),...slopes.flatMap(({foot,head})=>[foot,head])])tiles.add(Math.floor(x/192)+'_'+Math.floor(z/192))
+  const buried=new Map<string,number>()
   let cut=0,sunk=0,quads=0,slowest=0
   const bad:string[]=[]
   for(const key of tiles){
@@ -199,6 +236,23 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
     const {removed,floor,cuts,faces}=rata.fitGround(tile)
     slowest=Math.max(slowest,performance.now()-start)
     if(tile.h.some((v,i)=>v!==natural[i]))sunk++
+    for(const {name,outline,low} of floors){
+      const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1])
+      for(let x=Math.max(tile.x,Math.ceil(Math.min(...xs)));x<Math.min(tile.x+192,Math.max(...xs));x+=.5)
+        for(let z=Math.max(tile.z,Math.ceil(Math.min(...zs)));z<Math.min(tile.z+192,Math.max(...zs));z+=.5){
+          const h=heightAt(tile,x,z)
+          const inside=outline.filter((a,i)=>{
+            const b=outline[(i+1)%outline.length]
+            return (a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]
+          }).length%2===1
+          if(inside&&h>low+.3&&h<low+2.2&&!removed(x,z))buried.set(name,(buried.get(name)??0)+1)
+        }
+    }
+    for(const {name,foot,head,low,high} of slopes)for(let k=.03;k<1;k+=.01){
+      const x=foot[0]+(head[0]-foot[0])*k,z=foot[1]+(head[1]-foot[1])*k
+      if(x<tile.x||x>=tile.x+192||z<tile.z||z>=tile.z+192||removed(x,z))continue
+      if(heightAt(tile,x,z)>low+(high-low)*k)buried.set(name,(buried.get(name)??0)+1)
+    }
     if(!cuts.length)continue
     cut++
     quads+=floor.count
@@ -210,6 +264,8 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   t.diagnostic(`${names.size} stations, ${cut} tiles with cuts, ${sunk} with platforms above ground, ${quads} floor quads, slowest tile ${slowest.toFixed(0)} ms`)
   assert.ok(cut>=24&&sunk>10)
   assert.deepEqual(bad,[])
+  // A bank covers more than a point or two, half a metre apart. Today's city has one such point at Tuomarila.
+  assert.deepEqual([...buried].filter(([,n])=>n>2),[])
 })
 
 test('distant ground learns of the airport in steps and is cut the same',t=>{

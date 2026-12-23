@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {readRC} from '../qa/ajot.mjs'
-import {assertPaths,routesFrom,type Point} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom,type Point} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
 import {Separation,dutyDistance,spacing,type TrafficEntry} from '../web/travel/separation.js'
 import {createSharing} from '../web/travel/sharing/index.js'
@@ -54,7 +54,7 @@ test('map jumps rejoin a distant street immediately and preserve vehicle identit
 const dir=process.env.CITY??'web/city'
 test('indexed departures and shared track match full scans through clock and service day boundaries',
   {skip:!existsSync(dir+'/timetable.rc')},()=>{
-    const paths=readRC(dir,'paths')
+    const paths=wholeRoutes(readRC(dir,'paths'))
     assertPaths(paths)
     const sharing=createSharing('sharing' in paths?paths.sharing:undefined)
     const routes=dutyRoutes(routesFrom(paths),paths.turns)
@@ -111,7 +111,7 @@ function cachedApproaches(separation:Separation,key:string,s:number){
 // each boundary. An omitted leader inside braking range can change a ride.
 test('approach pruning keeps leaders at merges, diamonds and linked departures',
   {skip:!existsSync(dir+'/timetable.rc')},()=>{
-    const paths=readRC(dir,'paths')
+    const paths=wholeRoutes(readRC(dir,'paths'))
     assertPaths(paths)
     const sharing=createSharing('sharing' in paths?paths.sharing:undefined)
     const routes=dutyRoutes(routesFrom(paths),paths.turns)

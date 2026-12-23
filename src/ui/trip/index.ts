@@ -1,6 +1,6 @@
 import {H_BEARING,H_DECK_START,tapiolaH} from '../../stations/metro/tapiola/h-route.js'
 import {RollingStock,labels,portrait} from '../rolling.js'
-import {isBeta,reverse,runningDays,wayLabel} from './lines.js'
+import {reverse,runningDays,wayLabel} from './lines.js'
 import {DriverShift,dutyLegs,nextDuty,shiftLengths} from '../../travel/driver-shift.js'
 import {tripsLabel,type FinishedShift} from '../shift-page.js'
 import {head} from '../head.js'
@@ -12,10 +12,14 @@ import {helsinkiTime} from '../../travel/session.js'
 import {skyNames,tell} from '../title.js'
 import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
-import {landing,outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
+import {landing} from './landing.js'
+import {outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
 import {trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
+import type {TrafficEntry} from '../../travel/separation.js'
+import {Onward} from '../../travel/onward.js'
+import type {MetroJourney} from '../../travel/metro/journey.js'
 import type {Session,StartOptions,JourneyMode} from '../../travel/session.js'
 import type {DutyTable} from '../../travel/duties.js'
 import type {Routes} from '../../core/route.js'
@@ -31,6 +35,8 @@ export interface Spot {name:string; note:string; point:Location|null; lines:Map<
   car?:VehicleRow
   /** Safe ground beside the point, or null where nobody can stand. */
   ground?:(Location&{bearing?:number})|null
+  /** Settles when the safe ground is known. */
+  search?:Promise<void>
 }
 export interface Form {
   mode:JourneyMode; key:string; index:number; spot:Spot|null; time?:number; real:boolean; trips:number
@@ -45,8 +51,10 @@ export interface TripPages {
   readonly directions:readonly LineDirection[]
   readonly transit?:MetroClient
   readonly finished?:FinishedShift
-  readonly settings:Sky & {time:number|null}
+  readonly settings:Sky & {time:number|null;reduced:boolean}
   readonly app:{
+    /** The Metro trains, wherever the player is. */
+    readonly trains?:MetroJourney
     readonly metro?:MetroClient['world']
     readonly today:{label:string;season:Season}
     readonly bests:Record<string,unknown>
@@ -60,6 +68,8 @@ const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summe
 const skies=Object.entries(skyNames) as [Weather,string][]
 const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
 const verbs:readonly (readonly [JourneyMode,string,IconName])[]=[['drive','Drive','drive'],['ride','Ride','ride'],['walk','Walk','walk']]
+// Seconds between two pictures of the moving vehicles.
+const PACE=.1
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const distance=(metres:number)=>metres<1000?Math.round(metres/10)*10+' m':(metres/1000).toFixed(1)+' km'
 const day=(time:number)=>mod(Math.floor(time/86400),7)
@@ -88,8 +98,13 @@ export class Trip{
   private plan:Pick<Form,'key'|'index'|'trips'>&{time:number}|null=null
   private all:{count:number;places:Place[]}={count:0,places:[]}
   private next=''
-  /** Trams and trains in service around the paused trip. */
-  private cars:VehicleRow[]=[]
+  private card=''
+  /** The vehicles go on from the paused trip on this map alone, for so many seconds until now. */
+  private onward?:Onward
+  private passed=0
+  private wait=0
+  private offered?:ReadonlySet<string>
+  private rows?:{time:number;cars:VehicleRow[]}
   private left:(Location&{bearing:number})|null=null
 
   constructor(private readonly pages:TripPages){
@@ -103,8 +118,25 @@ export class Trip{
   private get person():Pick<Pose,'x'|'z'|'tx'|'tz'>|null{
     return !this.running?null:this.pages.app.metro?this.pages.transit?.pose??null:this.g.pose
   }
-  /** The map shows the paused trip itself until the player picks another time. */
-  private get live(){return this.running&&!this.pages.app.metro&&!this.form.real&&this.form.time===this.g.clock}
+  private get paused(){return this.pages.app.metro?.journey.clock??this.g.clock}
+  /** The map goes on from the paused trip until the player picks another time. */
+  private get following(){return this.running&&!this.form.real&&this.form.time===this.paused}
+  private get live(){return this.following&&!this.pages.app.metro}
+  /** Trams and trains in service around the paused trip, where the map shows them now. */
+  private get cars(){
+    if(!this.live||!this.onward)return []
+    const {time,g}=this
+    if(this.rows?.time!==time)
+      this.rows={time,cars:vehicles(this.pages.directions,{routes:g.routes,controlled:g.controlled,traffic:this.traffic.map(t=>g.dress(t))})}
+    return this.rows.cars
+  }
+  private get traffic(){
+    const {time}=this
+    if(!this.live||!this.onward)return this.pages.stage.table.at(time) as TrafficEntry[]
+    this.offered??=new Set(this.pages.directions.flatMap(d=>d.ride?[d.key]:[]))
+    return this.onward.at(time).filter(t=>t.active&&this.offered!.has(lineKey(this.g.routes,t.key)))
+  }
+  private get metro(){return this.pages.app.trains?.onward(this.time)??[]}
   private get sky():Sky{return this.draft??this.pages.settings}
   /** Time, season and weather all follow Helsinki. */
   private get now(){return this.form.real&&this.sky.live}
@@ -114,7 +146,7 @@ export class Trip{
     if(this.all.count!==directions.length)this.all={count:directions.length,places:places(directions)}
     return this.all.places
   }
-  get time(){return this.form.real?helsinkiTime():this.form.time??helsinkiTime()}
+  get time(){return this.form.real?helsinkiTime():this.form.time===undefined?helsinkiTime():this.form.time+(this.following?this.passed:0)}
 
   /** Start the page from a known stop, such as the platform of a Metro line. */
   private from(line:MetroLine,index:number,time:number){
@@ -132,7 +164,10 @@ export class Trip{
   /** Returns what the map shows first: the player during a trip, the line otherwise. */
   begin(mode?:JourneyMode){
     const f=this.form,{settings,app}=this.pages,{plan}=this
-    this.cars=this.running&&!app.metro?vehicles(this.pages.directions,this.g):[]
+    const {g}=this
+    this.passed=this.wait=0
+    this.rows=this.offered=undefined
+    this.onward=this.running&&!app.metro?new Onward(this.pages.stage.table,g.clock,g.separation,[g.controlled,g.displaced]):undefined
     if(!this.running)this.left=null
     this.sub='';this.query='';this.before=null;this.plan=null;this.draft=null
     f.spot=null
@@ -246,7 +281,7 @@ export class Trip{
   }
   private main(shifts:readonly (readonly [number,string])[]){
     if(this.query)return this.results()
-    if(this.form.spot?.car)return this.vehicle(this.form.spot.car)
+    if(this.form.spot?.car)return this.card=this.vehicle(this.form.spot.car)
     const f=this.form,d=this.direction,{spot}=f
     const top=spot
       ?spot.lines.size?`<h3>${spot.from?'Ride and drive from '+esc(spot.from):'Lines here'}</h3><div class="line-tiles">${this.tiles([...spot.lines.keys()])}</div>`:''
@@ -256,8 +291,7 @@ export class Trip{
     const left=this.left&&!spot?`<button type="button" class="trip-row" data-do="previous">${icon('reset')}<span>Previous location</span></button>`:''
     const plan=this.pages.app.metro&&!spot?`<button type="button" class="trip-row" data-do="metro">${icon('metro')}<span>This trip</span><b>Stops and times</b>${icon('next')}</button>`:''
     const ways=this.pages.directions.filter(o=>o.ride&&o.line===d.line&&(!spot||spot.lines.get(d.line)?.some(c=>c.key===o.key)))
-    const beta=isBeta(d)?'<span class="line-beta">Beta</span>':''
-    const disc=`<span class="route-disc" style="background:${colour(d.line)}">${d.line}${beta}</span>`
+    const disc=`<span class="route-disc" style="background:${colour(d.line)}">${d.line}</span>`
     const way=ways.length>1?`<div class="segment" role="group" aria-label="Direction">${ways.map(o=>
       `<button type="button" data-do="way" data-value="${o.key}" aria-pressed="${o.key===d.key}">${esc(wayLabel(o))}</button>`).join('')}</div>`:
       `<strong>${esc(wayLabel(d))}</strong>`
@@ -382,15 +416,15 @@ export class Trip{
     const near=nearest(this.places,p)
     this.visit({name,note:near?'Nearest stop '+distance(near.metres)+' away':'',point:p,
       lines:near?.place.lines??new Map(),from:near?.place.name??''},undefined,frame)
-    void this.ground()
+    const {spot}=this.form
+    if(spot)spot.search=this.ground(spot,near?.place)
   }
   /** Look for safe ground at the chosen point before anyone starts to walk there. */
-  private async ground(){
-    const {spot}=this.form
-    if(!spot?.point)return
+  private async ground(spot:Spot,stop?:Place){
+    if(!spot.point)return
     let ground:Spot['ground']
     // Without city data the trip itself reports the problem.
-    try{ground=await landing({...spot.point},this.g)}catch{return}
+    try{ground=await landing({...spot.point},this.g,stop)}catch{return}
     if(this.form.spot!==spot)return
     spot.ground=ground
     if(ground)return
@@ -399,12 +433,11 @@ export class Trip{
     this.pages.page.querySelector<HTMLElement>('[data-main]')?.focus({preventScroll:true})
   }
   /** A tram or train on the map, or found by its number. */
-  board(entry:ActiveRun,frame:'local'|'keep'='keep'){
-    const car=this.cars.find(c=>c.entry===entry)
-    if(!car||!this.live)return
+  board({uid}:Pick<ActiveRun,'uid'>,frame:'local'|'keep'='keep'){
+    const car=this.cars.find(c=>c.entry.uid===uid)
+    if(!car)return
     this.sub='';this.query=''
-    this.visit({name:carName(car),note:entry.stop>=0?'At '+clean(car.stop.name):'In service',
-      point:{x:car.x,z:car.z},lines:new Map(),from:'',car},undefined,frame)
+    this.visit({...this.spotOf(car),lines:new Map(),from:''},undefined,frame)
   }
   private enter(id:string,frame:'local'|'keep'='local'){
     const e=this.pages.map.entrances().find(o=>o.entrance===id)
@@ -477,9 +510,19 @@ export class Trip{
     return typeof best==='number'?` Best on ${line}: ${best}.`:''
   }
 
+  /** Move the vehicles on the map, ten times a second. */
+  tick(dt:number){
+    if(this.pages.settings.reduced||!this.following)return
+    this.passed+=dt
+    this.wait-=dt
+    if(this.wait>0)return
+    this.wait=Math.max(this.wait+PACE,0)
+    this.pages.map.move(this.traffic,this.metro)
+  }
   update(){
     const t=this.time,{live}=this
-    this.pages.map.update({key:this.form.key,player:this.person,traffic:live?this.cars.map(c=>c.entry):this.pages.stage.table.at(t),live,clock:t})
+    this.drive()
+    this.pages.map.update({key:this.form.key,player:this.person,traffic:this.traffic,metro:this.metro,live,clock:t,follow:live?this.form.spot?.car?.entry.uid:undefined})
     if(this.now)write('conditions',this.conditions)
     const when=this.pages.page.querySelector('[data-sub=when] b'),next=this.pages.page.querySelector('#trip-next')
     if(when&&when.textContent!==this.when())when.textContent=this.when()
@@ -487,6 +530,20 @@ export class Trip{
       const html=this.departures()
       if(this.next!==html)next.innerHTML=this.next=html
     }
+  }
+  /** The card of a chosen vehicle, as far as it has come. */
+  private drive(){
+    const {spot}=this.form,{page}=this.pages
+    if(!spot?.car||this.sub||this.query)return
+    const {uid}=spot.car.entry,car=this.cars.find(c=>c.entry.uid===uid)
+    if(!car)return
+    Object.assign(spot,this.spotOf(car))
+    const card=page.querySelector('.scroll'),over=page.querySelector('.over'),html=this.vehicle(car)
+    if(over)over.textContent=spot.note
+    if(card&&this.card!==html)card.innerHTML=this.card=html
+  }
+  private spotOf(car:VehicleRow){
+    return {name:carName(car),note:car.entry.stop>=0?'At '+clean(car.stop.name):'In service',point:{x:car.x,z:car.z},car}
   }
   private rememberClock(){
     if(!this.running)this.pages.app.setting('time',this.form.real?null:this.form.time??null)
@@ -598,9 +655,20 @@ export class Trip{
     }
     const car=f.spot?.car
     if(car){
-      const options=rideOptions(g,car)
-      if(options)void go(options)
+      const {uid}=car.entry,clock=this.time,now=this.cars.find(c=>c.entry.uid===uid)
+      // The trip starts at the map's time, so the vehicle is where the player sees it.
+      const options=now&&rideOptions({table:g.table,meters:g.meters,seat:g.seat,clock,traffic:[now.entry]},now)
+      if(options)void go({...options,queue:this.onward?.queue(clock)})
       else tell('This service has ended. Choose another.')
+      return
+    }
+    const {spot}=f
+    if(mode==='walk'&&spot?.search&&spot.ground===undefined){
+      // Pressed before the ground was read. Nobody should start against a wall for being quick.
+      void spot.search.then(()=>{
+        delete spot.search
+        if(this.form.spot===spot&&spot.ground!==null)this.launch(mode)
+      })
       return
     }
     const {time}=this,point=mode==='walk'?f.spot?.ground??f.spot?.point??null:null

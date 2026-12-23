@@ -44,6 +44,8 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [musi
 | Sample measured façade and roof colours | `.venv/bin/python scripts/build.py --colours` |
 | Refresh derived map, fronts, traffic, boats and walking paths | `.venv/bin/python scripts/build.py --extras-only` |
 | Add the minimap's small map to a finished bake | `.venv/bin/python -m compiler.minimap CITY` |
+| Cut the full map of a finished bake into squares, after the line above | `.venv/bin/python -m compiler.map_squares CITY` |
+| List the street lamps of a finished bake, for the light of far streets | `.venv/bin/python -m compiler.lamp_places CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
@@ -95,6 +97,27 @@ The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` i
 Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
+
+## Where the time goes
+
+Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, with three workers. Times from the clock are longer on a busy computer, so compare CPU time.
+
+| Step | Time | What it spends it on |
+| --- | --- | --- |
+| Full bake of the regional city | 104 min | About 210 min before the work was spread over workers |
+| – network, ground and bridges | 18 min | One process |
+| – land cover | 26 min | Shapes, three processes |
+| – path gaps, outer streets and paving | 10 min | One process |
+| – painting and planting | 21 min | Masks and distances |
+| – buildings | 3.5 min | |
+| – tiles | 16 min | Street lines first, in one process, then three |
+| – road joins and lamps | 8 min | |
+| Large map | 16 min | 82% reads the land cover |
+| Traffic and walking routes | 21 min | One process each |
+| Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
+| Release check, network and duties | 4 min | |
+
+Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
 
 ## What to preserve
 

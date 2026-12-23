@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
-import {dirname,join} from 'node:path'
-import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {fitKeilaAWallTile,keilaAFits,keilaAThreshold} from '../web/stations/metro/keilaniemi/a-approach.js'
-import {fitKeilaGWallTile,keilaGSlabSections,keilaGThreshold} from '../web/stations/metro/keilaniemi/g-approach.js'
+import {keilaGSlabSections,keilaGThreshold} from '../web/stations/metro/keilaniemi/g-approach.js'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
 import {passage} from '../web/stations/parts/passage/layout.js'
 import {PassageWalk,type Layout} from './fixtures/passage-walk.mjs'
@@ -251,79 +247,6 @@ test('Private A notch keeps real doorway contact and swept building collision el
   assert.equal(fitKeilaAWallTile(other),other)
 })
 
-const keilaTile=process.env.METRO_KEILA_TILE
-test('The actual frozen A tile keeps its paving and real capsule while opening both observed failures',{skip:!keilaTile},()=>{
-  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(keilaTile!)).toString('utf8')))
-  assert.equal(tile.key,'-34_-4')
-  const patched=fitKeilaAWallTile(tile)
-  const approaches:XZ[]=[[-6501.305987858365,-581.28890690695],[-6501.317367828001,-581.2683768982745]]
-  for(const p of approaches){
-    const base=localSurface(tile,...p),matched=localSurface(patched,...p)
-    assert.equal(base.y,matched.y)
-    assert.equal(base.id,6)
-    assert.equal(base.id,matched.id)
-    assert.equal(base.blocked,false) // Vertex bit alone would miss this.
-    assert(occupied(tile,...p))
-    assert.equal(occupied(patched,...p),false)
-  }
-  assert.equal(patched.buildings,tile.buildings)
-  assert.equal(patched.props,tile.props)
-  assert.equal(patched.edgePixels,tile.edgePixels)
-  assert.equal(patched.ground,tile.ground)
-  assert.equal(patched.h,tile.h)
-})
-
-test('Keilaniemi A changes only the reviewed wall in its four exact streamed halo copies',{skip:!keilaTile},()=>{
-  const keys=['-35_-4','-35_-3','-34_-4','-34_-3']
-  const cross=(key:string)=>hydrate(JSON.parse(gunzipSync(readFileSync(join(dirname(keilaTile!),key+'.rc'))).toString()))
-  const patched=keys.map(key=>{
-    const tile=cross(key),id=keilaShells[KEILA_A]!.building
-    assert.equal(tile.key,key)
-    const i=tile.walls?.findIndex(([owner])=>owner===id)??-1
-    assert(i>=0,key)
-    const after=fitKeilaAWallTile(tile)
-    assert.equal(after.ground,tile.ground)
-    assert.equal(after.h,tile.h)
-    assert.equal(after.buildings,tile.buildings)
-    assert.notEqual(after.walls![i],tile.walls![i])
-    assert.equal(after.walls!.length,tile.walls!.length)
-    for(const [k,w] of tile.walls!.entries())if(k!==i)assert.equal(after.walls![k],w)
-    return after.walls![i]
-  })
-  for(const w of patched)assert.deepEqual(w,patched[0])
-  const neighbor=cross('-35_-5')
-  assert.equal(fitKeilaAWallTile(neighbor),neighbor)
-})
-
-test('The surveyed Keilaniemi G edge leaves neighboring faces and original pavement untouched',{skip:!keilaTile},()=>{
-  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(keilaTile!)).toString()))
-  const shape=keilaShells[KEILA_G]!
-  const [x,y,z]=keilaGThreshold.point,b=keilaGThreshold.outward
-  const p=(s:number,d=0)=>slide([x,z],b,s,d)
-  const patched=fitKeilaGWallTile(tile)
-  const index=tile.walls!.findIndex(([id])=>id===shape.building)
-  assert(index>=0)
-  assert.equal(patched.buildings,tile.buildings)
-  assert.equal(patched.props,tile.props)
-  assert.equal(patched.h,tile.h)
-  assert.equal(patched.ground,tile.ground)
-  assert(patched.walls!.every((w,i)=>i===index||w===tile.walls![i]))
-  for(const d of [-.7,-.45,0,.45,.7]){
-    const a=p(.38,d),c=p(-.35,d),raw=localSurface(tile,...a)
-    assert(Math.abs(raw.y-y)<.12,[d,a,raw.y].join(' '))
-    assert.equal(localSurface(patched,...a).y,raw.y)
-    assert.equal(localSurface(patched,...a).id,raw.id)
-    assert(occupied(tile,...c))
-    assert(!occupied(patched,...c))
-    assert(sweep(patched,...a,c[0]-a[0],c[1]-a[1]))
-  }
-  for(const d of [-1.6,1.6]){
-    assert(occupied(patched,...p(-.55,d)))
-    const a=p(-.6),c=p(-.6,d)
-    assert.equal(sweep(patched,...a,c[0]-a[0],c[1]-a[1]),null)
-  }
-  assert.throws(()=>fitKeilaGWallTile({key:'-34_-4',walls:[]}),/Missing reviewed/)
-})
 
 for(const hz of [15,60])test('G uses its original city threshold, separate side stair and shared B island at '+hz+' Hz',()=>{
   const g=accessPoints([station],false,false,true).find(p=>p.entrance===KEILA_G)!

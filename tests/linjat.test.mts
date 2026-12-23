@@ -22,15 +22,6 @@ test('lines 1 and 5 run on weekdays',()=>{
   for(const line of ['1','5'])assert.equal(runningDays(line),'Mon–Fri')
 })
 
-import {isBeta} from '../web/ui/trip/lines.js'
-test('Only playable Metro lines carry the Beta badge',()=>{
-  for(const line of ['M1','M2']){
-    assert.ok(isBeta({line,ride:true}))
-    assert.equal(isBeta({line,ride:false}),false)
-  }
-  for(const line of ['1','1T','2','3','4','5','5T','6','7','8','9','10','11','12','13','H','N','15'])assert.equal(isBeta({line,ride:true}),false)
-})
-
 test('both Ring Rail arms stay visible and reversing returns to the departure station',()=>{
   const train=(key:string,from:string,destination:string):Direction=>({
     key,line:key[0],ride:true,destination,vehicle:'sm5',
@@ -53,7 +44,7 @@ test('Ring Rail selector follows the stops before the airport on a circular jour
   assert.equal(wayLabel({...d,vehicle:undefined}),'→\u00a0Helsinki')
 })
 
-import {drawnLines,railBadges} from '../web/ui/map/network.js'
+import {drawnLines,passes,railBadges} from '../web/ui/map/network.js'
 import type {XY} from '../web/ui/map/data.js'
 const service=(line:string,extra:Partial<Direction>={}):Direction=>
   ({key:line+'-0',line,ride:true,destination:'End',stops:[{code:'H1',name:'Start'}],...extra})
@@ -89,4 +80,10 @@ test('train numbers sit on their own branch, or apart on a shared track',()=>{
   const loop:XY[]=[[0,0],[-5000,-8000],[5000,-8000],[0,0]]
   const [[a],[b]]=railBadges([line(...loop),line(...loop.toReversed())])
   assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>4000)
+})
+
+test('a path passes a point only within reach, also between its corners',()=>{
+  const path:XY[]=[[0,0],[1000,0],[1000,1000]]
+  for(const near of [[500,150],[500,-150],[-150,0],[1150,500],[1000,1150]] as XY[])assert.ok(passes(path,near,150),String(near))
+  for(const far of [[500,151],[-151,0],[-120,-120],[1151,500],[800,300]] as XY[])assert.ok(!passes(path,far,150),String(far))
 })
