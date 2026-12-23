@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,texture,varyingProperty,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import {smallCrowd} from './budget.js'
 import {boneCount,UNIT,type Form} from './body/clay.js'
 
@@ -14,7 +15,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 
 /** Give a material the shape and colours of people, who stand as `poses` says. */
-function posed(material:T.MeshLambertMaterial,poses:TextureNode){
+function posed(material:T.MeshLambertMaterial,poses:TextureNode,light?:Shape){
   const lamps=varyingProperty('float','personLamps')
   const positionNode=Fn(()=>{
     const skin=attribute<'vec4'>('skin','vec4').toVar(),row=int(skin.w).toVar()
@@ -29,7 +30,7 @@ function posed(material:T.MeshLambertMaterial,poses:TextureNode){
     return at.xyz.add(at.w.mul(turn(vec3(dot(a,q),dot(b,q),dot(c,q)).toVar())))
   })()
   // Lamps around people light each colour as it is, like the seats and walls of a saloon.
-  return Object.assign(dress(material,{colorNode:ink.mul(ink),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb)}),{positionNode})
+  return Object.assign(dress(material,{colorNode:ink.mul(ink),emissiveNode:materialEmissive.add(lamps).mul(diffuseColor.rgb)},light),{positionNode})
 }
 
 interface Room {vertices:number;faces:number;pages:readonly number[];few:readonly number[]}
@@ -117,8 +118,8 @@ export class Skins {
   readonly shelves:readonly Shelf[]
   private rows=0
   private shadows=false
-  constructor(group:T.Group){
-    this.material=posed(new T.MeshLambertMaterial({vertexColors:true}),this.poses)
+  constructor(group:T.Group,light?:Shape){
+    this.material=posed(new T.MeshLambertMaterial({vertexColors:true}),this.poses,light)
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses)

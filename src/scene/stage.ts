@@ -577,7 +577,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.rich=settings.shadows
     sky.sharpen(settings.ultra,settings.reflections)
     life.mobile=coarse
-    const actorShadows=detail>0&&!(coarse&&detail===1)
+    // Moving bodies are in the map of a phone every frame anyway. See shadows.ts.
+    const actorShadows=coarse||detail>0
     life.life.setShadows(actorShadows)
     life.wildlife.setShadows(actorShadows)
     city.force=true

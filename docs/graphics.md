@@ -21,8 +21,8 @@ A device without floating point colour or 4× MSAA falls back to direct drawing.
 A phone has no memory for the final pass, so its shaders do part of that work themselves:
 
 - [`film.ts`](../src/render/film.ts) gives them the film curve of High, and `src/render/lighting.ts` the light balance of High.
-- [`lamplight.ts`](../src/render/lamplight.ts) draws the pools of all lamps from above into one map of 256 × 256. The ground, walls, road paint and street furniture look their light up in it. A new street material takes part through `lampLit`.
-- Sun shadows are on. Trees far enough away to be one card cast the shadow of a card that faces the sun. Fill light is lower, because nothing darkens the corners.
+- [`lamplight.ts`](../src/render/lamplight.ts) draws the pools of all lamps from above into one map of 256 × 256. The ground, walls, road paint and street furniture look their light up in it. A new street material takes part through `lampLit`. Stops and their platforms do too. People, animals, cars and street scenes take it through `streetLight`. Right under a lamp it lights little more than heads and shoulders, as a real lamp does; whoever sits in a tram or stands in a Metro station does not.
+- Sun shadows are on. People, animals and near cars cast them too, because whatever moves is drawn into the map every frame. Trees far enough away to be one card cast the shadow of a card that faces the sun. Fill light is lower, because nothing darkens the corners.
 - [`cadence.ts`](../src/render/cadence.ts) starts at twice the pixels of before and goes up to three times as many while the ride holds about 60 frames a second. It falls back within a second. A step that fails twice is over for the session.
 
 All of it hangs on the sun shadows setting. Without them a phone keeps the earlier drawing size and road pattern. `steady.ts` leaves the shadows out below 27 frames a second. If that happens more than once, the next start leaves them out from the beginning, until a new version. A session that ends in a crash does the same.
@@ -106,7 +106,7 @@ People everywhere come from [`life/people/body`](../src/life/people/body/figure.
 
 ## Sun shadows
 
-The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
+The sun map has two layers, in `src/render/shadows.ts`. Buildings, trees and other still things are redrawn every few frames. Whatever moves is drawn into a copy of that map every frame. One texel of the 1024 map of phones is 15 cm wide. Its soft edge calms the walls of moving trams, and is narrower on level ground, or a person would cast no visible shadow. A moving body that looks up its shadow from an earlier frame flickers, so add the group of anything that moves and casts a shadow to `stage.shadows.moving`.
 
 Light and phones update cars and people in every second frame. `src/life/people/glide.ts` moves what is drawn in the frame between, so nothing on the street should be drawn from an update alone.
 

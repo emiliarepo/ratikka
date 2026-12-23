@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {InstancedMesh,Mesh,Vector3,type BufferAttribute,type DataTexture,type Group} from 'three'
+import {InstancedMesh,Mesh,Vector3,type Material,type BufferAttribute,type DataTexture,type Group} from 'three'
 import {createLife,type StreetPerson} from '../web/life/people/index.js'
 import {setCostumes} from '../web/life/people/costumes.js'
 import {buildFigure,type Detail} from '../web/life/people/body/figure.js'
@@ -10,6 +10,7 @@ import {suitOf} from '../web/life/people/body/suit.js'
 import {keepClear} from '../web/life/people/clear.js'
 import {setSmallCrowd} from '../web/life/people/budget.js'
 import {rooms} from '../web/life/people/skin.js'
+import {streetLight,usePhoneLamps} from '../web/render/lamplight.js'
 
 const seasons=['spring','summer','autumn','winter']
 const person=(id:number,more:Partial<StreetPerson>={}):StreetPerson=>({id,x:0,y:0,z:0,yaw:0,speed:0,pose:'stand',...more})
@@ -198,4 +199,20 @@ test('a scene decides height and colours, and never the person',()=>{
     assert.ok(asked.age>=18&&asked.height===1&&asked.topInk===0x123456&&asked.bottomInk===0x654321)
     assert.deepEqual([asked.face,asked.skin,asked.hair,asked.hairInk],[free.face,free.skin,free.hair,free.hairInk])
   }
+})
+
+test('street lamps light people on the street of a phone, and nobody in a tram or on a computer',()=>{
+  const dressed=(...args:Parameters<typeof createLife>)=>{
+    const life=createLife(...args)
+    life.update({time:0,people:[person(1)],cars:[{id:5,x:3,y:0,z:0,yaw:0,speed:0}]})
+    const keys=life.group.children.map(m=>((m as Mesh).material as Material).customProgramCacheKey())
+    life.dispose()
+    return new Set(keys)
+  }
+  assert.equal(streetLight(),undefined,'a computer has its own lamps')
+  usePhoneLamps()
+  try{
+    const aboard=dressed(),street=dressed(undefined,streetLight())
+    assert.equal([...street].filter(key=>!aboard.has(key)).length,3,'bodies, cloth and paint')
+  }finally{usePhoneLamps(false)}
 })
