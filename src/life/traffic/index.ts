@@ -1840,6 +1840,19 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   // physics on their approaches, and suspend road-only movement well past
   // the 215 m view. Never tie traffic to camera direction, zoom or frame rate.
   // Leave cars in the pool with their route, lane, seed and ID intact.
+  // Whoever is farther off than this sleeps and stays where they are. Go
+  // through the whole city only after the view has moved a good way.
+  let region:{x:number;z:number;actors:Actor[]}|undefined
+  function reachable(actors:Actor[],{x,z}:Planar){
+    if(!region||(x-region.x)**2+(z-region.z)**2>250**2){
+      region={x,z,actors:actors.filter(a=>{
+        if((x-a.p.x)**2+(z-a.p.z)**2<1300**2)return true
+        a.sleeping=true
+        return false
+      })}
+    }
+    return region.actors
+  }
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
     centre=focus
     // Small fleets skip distance culling, but still need admission when
@@ -1852,7 +1865,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const out=local?part:1
     const spared=(a:Actor)=>out<1&&(Math.imul(a.id,0x9e3779b1)>>>0)/2**32>=out
     const here=[],waiting=[]
-    for(const a of actors){
+    for(const a of local?reachable(actors,local):actors){
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
       if(d>(a.sleeping?335:390)**2){
         a.home=spared(a)
@@ -1973,7 +1986,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;part=1;clearance.refresh([])},
+    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=region=undefined;elapsed=phase=0;part=1;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
