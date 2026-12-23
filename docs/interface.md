@@ -75,7 +75,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view.
 
-During a trip the map opens around the player and shows every tram and train on its way, frozen with the trip. One can be tapped or found by its number, and **Ride** boards it where it is. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
+During a trip the map opens around the player and shows every tram and train on its way. They go on from the paused trip by a clock of the map's own (`src/travel/onward.ts`), and closing the map returns to the paused moment. Late ones keep their delay, but on the map they do not wait for each other. Only the vehicles are drawn again, ten times a second, and with reduced motion they stand still. Metro trains can be seen but not tapped. Any other can be tapped or found by its number, and **Ride** boards it where it is and starts the trip at the map's time. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
 
 Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Browsing leaves the trip as it was.
 

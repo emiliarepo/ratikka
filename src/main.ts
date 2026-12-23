@@ -957,6 +957,7 @@ export class Player{
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
+        this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
         if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
