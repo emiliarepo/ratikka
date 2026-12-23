@@ -97,7 +97,8 @@ To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compi
 The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the lamps.
 
 - Three out of four marked places hold a car, always the same ones. Bays for scooters, motorcycles and bicycles, bans and bays at a slant stay empty.
-- A car needs paved, even ground. It keeps 1.95 m from the middle of a track, 5 m from a crossing and clear of platforms, walls, trees, posts, walking routes and traffic lanes.
+- A car needs paved, even ground under all of it. It keeps 1.95 m from the middle of a track, 5 m from a crossing, 12 m from the sign of a stop and 2 m from a platform. It also keeps clear of walls, trees, posts, walking routes, cycle paths and the lines that cars, buses and cyclists follow.
+- Car lanes shift to what these cars leave of the road. They ignore estimated cars, which can stand in a lane of a narrow street.
 - Where the register places a car, estimated cars (`offroute-car:`) within 25 m give way.
 - Bins keep 0.95 m from the middle of a walking route and bollards 0.6 m. Both keep 1.6 m from doors. Ashtrays, recycling bins and movable barriers are skipped.
 

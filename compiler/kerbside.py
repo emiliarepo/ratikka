@@ -17,6 +17,7 @@ from shapely.affinity import rotate, translate
 from .geo import CACHE, OUT, T, Layer, compact, digest, osm, pack, read, write, xz
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CURB, CYCLE, PATH_WIDTH, PAVE, ROAD, ROADSETTS,
                      ROAD_WIDTH, SETT, STONE, TRAM, main_surface)
+from .sources.traffic.extract import lanes
 from .spread import spread
 from .streetlamps import City, Spots, closer, read_tile
 
@@ -37,6 +38,10 @@ KEPT_FREE = (CYCLE, ASPHALT_CYCLE, TRAM)
 PASSING = 2.3                   # Two cars can still meet, from the centre line of a street.
 ONE_WAY = 1.5
 LANE = 1.4                      # Half a bus, from the line that traffic follows.
+CYCLING = .6                    # Half a cyclist and some air, likewise.
+STOP_SIGN = 12.                 # The law's distance from the sign of a bus or tram stop.
+PLATFORM = 2.
+CROSSING = 6.5                  # From the point on the centre line where a mapped crossing is.
 OURS = ('bay:', 'ylre-bin:', 'ylre-bollard:')
 GUESSED = 'offroute-car:'
 BINS = ('roska-astia',)
@@ -85,10 +90,31 @@ def footprint(p, heading, length=LENGTH, width=WIDTH):
     return translate(rotate(sh.box(-length/2, -width/2, length/2, width/2), heading, origin=(0, 0), use_radians=True), *p)
 
 
+def followed(ways, modes):
+    """The lines that street traffic of these kinds follows, by the rule of its own compiler."""
+    for f in ways:
+        if f.g.geom_type != 'LineString' or f.g.length < 1:
+            continue
+        for mode in modes:
+            for sign, offset, *_ in lanes(f.p, mode):
+                line = f.g if sign > 0 else f.g.reverse()
+                # With z to the south, a positive offset is to the right.
+                line = line.offset_curve(offset) if offset else line
+                if not line.is_empty:
+                    yield line
+
+
 class Street:
     """What stands and moves around a place."""
-    def __init__(self, city, ways, nodes, lanes):
-        self.city, self.lanes = city, sh.STRtree(lanes)
+    def __init__(self, city, ways, nodes):
+        self.city = city
+        self.lanes = sh.STRtree(list(followed(ways, ('car', 'bus'))))
+        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+        self.platforms = sh.STRtree([f.g for f in ways if 'platform' in (
+            f.get('public_transport'), f.get('highway'), f.get('railway'))])
+        self.stops = sh.STRtree([f.g for f in nodes if f.get('highway') == 'bus_stop' or f.get('railway') == 'tram_stop'
+                                 or f.get('public_transport') == 'platform'])
+        self.crossings = sh.STRtree([f.g for f in nodes if f.get('highway') == 'crossing'])
         self.road = Layer(f for f in ways if f.get('highway') in ROAD_WIDTH and main_surface(f))
         self.walk = Layer(f for f in ways if f.get('highway') in PATH_WIDTH and main_surface(f))
         self.cars, self.doors = Spots(), Spots()
@@ -113,7 +139,8 @@ class Street:
         """Whether anybody who passes on the road would touch it."""
         if any(lane.distance(shape) < LANE for b in self.blocks(p) for lane in b.lanes):
             return True
-        if self.lanes.query(shape, predicate='dwithin', distance=LANE).size:
+        if (self.lanes.query(shape, predicate='dwithin', distance=LANE).size
+                or self.cycling.query(shape, predicate='dwithin', distance=CYCLING).size):
             return True
         return any(f.g.distance(shape) < (ONE_WAY if f.get('oneway') == 'yes' else PASSING)
                    for f in self.road.near(shape, PASSING) if f.get('highway') != 'service')
@@ -144,8 +171,8 @@ class Street:
         shape = footprint(p, heading)
         c, s = cos(heading), sin(heading)
         heights = []
-        for a in (-LENGTH/2, 0, LENGTH/2):
-            for b in (-WIDTH/2, WIDTH/2):
+        for a in np.linspace(-LENGTH/2, LENGTH/2, 13):
+            for b in np.linspace(-WIDTH/2, WIDTH/2, 6):
                 q = p[0]+a*c-b*s, p[1]+a*s+b*c
                 block = self.block(q)
                 if block is None:
@@ -159,8 +186,12 @@ class Street:
         if self.on_rails(shape, p, RAIL):
             return 'by the rails'
         if self.city.around((floor(p[0]/T), floor(p[1]/T))).zebras.query(
-                shape, predicate='dwithin', distance=ZEBRA).size:
+                shape, predicate='dwithin', distance=ZEBRA).size or self.crossings.query(
+                shape, predicate='dwithin', distance=CROSSING).size:
             return 'by a crossing'
+        if (self.platforms.query(shape, predicate='dwithin', distance=PLATFORM).size
+                or self.stops.query(shape, predicate='dwithin', distance=STOP_SIGN).size):
+            return 'by a stop'
         if self.in_traffic(shape, p):
             return 'in a traffic lane'
         if self.walk.touches(shape, .6):
@@ -208,11 +239,7 @@ def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1):
     """Rewrite the affected tiles in place and return what was placed or left out."""
     report, props, register = Counter(), {}, read(source)
     city = City(root, cells, paths)
-    # A city that is already published has its lanes too.
-    traffic = root/'traffic.rc'
-    modes = read_packed(traffic)['modes'] if traffic.is_file() else {}
-    street = Street(city, ways, nodes, [sh.LineString([(p[0], p[2]) for p in r['p']])
-                                        for kind in ('car', 'bus') for r in modes.get(kind, ()) if len(r['p']) > 1])
+    street = Street(city, ways, nodes)
 
     def put(kind, p, y, yaw, ident):
         props.setdefault(f'{floor(p[0]/T)}_{floor(p[1]/T)}', []).append(

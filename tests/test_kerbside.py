@@ -75,7 +75,8 @@ def test_bans_scooters_and_slanting_bays_stay_empty(tmp_path):
     assert not props and report['bay for something else'] == 4
 
 
-@pytest.mark.parametrize('case', ['rails', 'crossing', 'lane', 'route', 'post', 'pavement edge'])
+@pytest.mark.parametrize('case', ['rails', 'crossing', 'lane', 'route', 'post', 'pavement edge', 'stop', 'platform',
+                                  'mapped crossing', 'cycle path', 'cyclists on the road'])
 def test_a_car_keeps_clear(tmp_path, case):
     options = dict(bays=[bay(1, 60, 103.7, 6.2)])
     assert len(city(tmp_path, **options)[1]) == 1
@@ -89,6 +90,18 @@ def test_a_car_keeps_clear(tmp_path, case):
         options['ways'] = (ROAD_LINE, Feature('w2', sh.LineString([(63, 90), (63, 110)]), dict(highway='footway')))
     elif case == 'post':
         options['props'] = [['light', 63, 5., 106., 0., 1., 'n1']]
+    elif case == 'stop':
+        options['nodes'] = [Feature('n1', sh.Point(75, 107), dict(highway='bus_stop'))]
+    elif case == 'mapped crossing':
+        options['nodes'] = [Feature('n1', sh.Point(69, 100), dict(highway='crossing'))]
+    elif case == 'platform':
+        options['ways'] = (ROAD_LINE, Feature('w3', sh.box(58, 106.5, 70, 109), dict(public_transport='platform')))
+    elif case == 'cycle path':
+        options['ways'] = (ROAD_LINE, Feature('w3', sh.LineString([(4, 106), (188, 106)]), dict(highway='cycleway')))
+    elif case == 'cyclists on the road':
+        # Two lanes one way: cars keep left of the bay, and cyclists follow the right edge.
+        lane = Feature('w1', sh.LineString([(4, 101), (188, 101)]), dict(highway='primary', oneway='yes', lanes='2'))
+        options['ways'] = (lane,)
     else:
         options['bays'] = [bay(1, -3, 103.7, 6.2)]
     assert not [p for p in city(tmp_path, **options)[1] if p[0] == 'parked_car']

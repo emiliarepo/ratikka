@@ -5,10 +5,10 @@ import type {Site} from './lanes.js'
 
 type Cars=readonly (readonly [x:number,z:number,cos:number,sin:number])[]
 const parked=new WeakMap<object,Cars>(),PAVEMENT=10
-/** Whether a parked car, or the gap in front of it, takes this bit of the road. */
-function taken(tile:{props?:readonly (readonly [string,number,number,number,number,...unknown[]])[]},x:number,z:number){
+/** Whether a car in a marked bay, or the gap in front of it, takes this bit of the road. */
+function taken(tile:{props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number){
   let cars=parked.get(tile)
-  if(!cars)parked.set(tile,cars=(tile.props??[]).filter(p=>p[0]==='parked_car').map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)]))
+  if(!cars)parked.set(tile,cars=(tile.props??[]).filter(p=>p[0]==='parked_car'&&p[6].startsWith('bay:')).map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)]))
   return cars.some(([u,v,c,s])=>Math.abs((x-u)*c+(z-v)*s)<3.2&&Math.abs((z-v)*c-(x-u)*s)<1)
 }
 
