@@ -139,11 +139,11 @@ export function crossedStreetPortal(door:StreetThreshold,from:Point,to:Point,inb
 
 // How far some doors, such as Matinkylä A and D, stand back from their threshold.
 const recess=2.4
-/** Whether this step gets into a doorway round its edge, behind the threshold. */
+/** Whether this step gets into a doorway from its side or from behind, past the threshold. */
 function fromBeside(door:StreetOpening,from:Point,to:Point){
   const a=doorCoordinates(door,from),b=doorCoordinates(door,to),usable=door.halfWidth-.22
   return b.side<0&&b.side>-recess&&Math.abs(b.height)<=.17&&
-    openingDistance(door,b.lateral)<=usable&&openingDistance(door,a.lateral)>usable
+    openingDistance(door,b.lateral)<=usable&&(openingDistance(door,a.lateral)>usable||a.side<=-recess)
 }
 
 function crosses(door:StreetOpening,from:Point,to:Point,inbound:boolean){

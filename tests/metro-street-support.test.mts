@@ -104,9 +104,10 @@ test('a doorway takes in whoever comes from its front or round its edge',()=>{
   // Outward 0 looks towards -z, so the hall lies at positive z.
   assert.ok(enters([0,0,-.05],[0,0,.05]),'through the front')
   for(const z of [.1,1,2.3])for(const side of [-1,1])assert.ok(enters([side*1.3,0,z],[side*1.2,0,z]),'round the edge at '+z)
+  assert.ok(enters([0,0,2.45],[0,0,2.35]),'from behind')
   assert.ok(enters([1.3,0,-.02],[1.2,0,.02]),'across the corner of the threshold')
   assert.ok(enters([3.5,0,1.7],[3.5,0,1.8]),'round the edge of the second door')
   for(const [from,to,why] of [[[1.2,0,1],[1.3,0,1],'on the way out'],[[0,0,1],[0,0,1.1],'already in the doorway'],
-    [[1.3,0,2.5],[1.2,0,2.5],'deep in the hall'],[[1.3,-3,1],[1.2,-3,1],'another floor'],[[1.3,0,-1],[1.2,0,-1],'in front of the door']] as const)
+    [[1.3,0,2.5],[1.2,0,2.5],'deep in the hall'],[[0,0,2.35],[0,0,2.45],'on into the hall'],[[1.3,-3,1],[1.2,-3,1],'another floor'],[[1.3,0,-1],[1.2,0,-1],'in front of the door']] as const)
     assert.equal(enters([...from],[...to]),false,why)
 })
