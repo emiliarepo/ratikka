@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
-import {arrange,hanging,posters,SHOWN} from '../web/stations/parts/adverts/choice.js'
+import {arrange,hanging,posters,SHOWN} from '../web/town/adverts/choice.js'
 
 const stations=['1000101','1000102','1000103','1000104','1000109'],now=Date.UTC(2026,11,24)
 

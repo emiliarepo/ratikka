@@ -14,7 +14,7 @@ python3 media/adverts/fonts.py
 .local/adverts/venv/bin/python media/adverts/publish.py
 ```
 
-`publish.py` writes a WebP of 640 × 960 below 46 kB to `web/adverts/` and a sheet of all posters to `.local/adverts/sheet.png`. Add the name to `posters` in `src/stations/parts/adverts/choice.ts`.
+`publish.py` writes a WebP of 640 × 960 below 46 kB to `web/adverts/` and a sheet of all posters to `.local/adverts/sheet.png`. Add the name to `posters` in `src/town/adverts/choice.ts`.
 
 - Give every company its own mark, colours, type and picture style. Two posters must not look like one designer made them.
 - Look at the picture at full size and at 120 pixels high.
@@ -30,7 +30,9 @@ python3 media/adverts/fonts.py
 - All frames of a station are one mesh with one sheet of 1920 × 1936, about 20 MB with mipmaps. Touch devices use half the size, 5 MB. The pictures are fetched when the station is built, and the sheet goes when the station does.
 - If a picture cannot load, the frames hold white paper.
 
-`python -m qa.adverts STAGE --out DIR` takes pictures of the frames in the game. Add `--phone` for the smaller sheet.
+A glass tram shelter has a lit case with two posters at its far end. All shelters draw from the same six posters on one sheet of three quarters of the size, 11 MB, and 5 MB on touch devices. It goes when the last shelter does. The code of the stop picks its posters, so the two sides of a case and the two platforms of a stop differ.
+
+`python -m qa.adverts STAGE --out DIR` takes pictures of the frames in the game. Add `--phone` for the smaller sheet, or `--stops 12-0:3` for a shelter.
 
 ## Screens in the Metro trains
 

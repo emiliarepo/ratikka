@@ -1,9 +1,11 @@
 """Stand in front of the advertising frames of Metro stations, and look along the platform.
 
     python -m qa.adverts STAGE --out DIR [--station ID,ID] [--each 3] [--phone]
+    python -m qa.adverts STAGE --out DIR --stops 12-0:3,12-0:9
 
 Every station gives one picture of a whole platform and a few of single frames. The posters
-come from the station's own mesh, so a frame that moves is found again.
+come from the station's own mesh, so a frame that moves is found again. With --stops it looks
+at the glass shelters of tram stops, by route and number of the stop, by day and by night.
 """
 import argparse
 from base64 import b64decode
@@ -62,6 +64,32 @@ VISIT = """async ([id,each])=>{
     sheet:[...new Set(frames.map(f=>f.cell))].length,textures:s.display.info.memory.textures}
 }"""
 
+STOP = """async ([key,index,hour])=>{
+  const a=player,s=a.stage,g=a.game
+  a.loading=true;a.playing=false
+  Object.assign(a.settings,{season:'autumn',weather:'clear',resolution:1})
+  const stop=g.routes[key].stops[index]
+  await s.prepare({mode:'drive',key,time:hour*3600,s:stop.s,view:'exterior'})
+  const sleep=ms=>new Promise(done=>setTimeout(done,ms)),shots=[],pose=g.routes[key].pose(stop.s)
+  for(let i=0;i<30;i++){s.frame(1/60,{});await sleep(60)}
+  const found=[]
+  s.scene.traverse(o=>{if(o.name==='adverts'&&o.parent.name.startsWith('Pysäkki'))found.push(o)})
+  const near=found.map(o=>{
+    const p=o.geometry.attributes.position,at=i=>o.localToWorld(o.position.clone().fromBufferAttribute(p,i))
+    const c=at(0).add(at(2)).multiplyScalar(.5),r=at(1).sub(at(0)).normalize()
+    return {name:o.parent.name,c,n:[-r.z,r.x],r:[r.x,r.z],d:Math.hypot(c.x-pose.x,c.z-pose.z)}
+  }).sort((a,b)=>a.d-b.d)[0]
+  if(!near)throw Error('No shelter at '+stop.name)
+  const {c,n,r}=near
+  for(const [name,d,along,fov] of [['out',-3.2,.5,50],['in',2.6,.2,50],['street',-9,-4,50]]){
+    const x=c.x-n[0]*d+r[0]*along,z=c.z-n[1]*d+r[1]*along,y=c.y+.35
+    s.lens.fly({x,y,z,pitch:-.05,yaw:Math.atan2(x-c.x,z-c.z),fov})
+    for(let i=0;i<4;i++){s.frame(1/60,{});await sleep(20)}
+    shots.push([name,s.display.domElement.toDataURL('image/jpeg',.9)])
+  }
+  return {name:near.name,shots,calls:s.display.info.render.calls,error:s.display.getContext().getError()}
+}"""
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -70,12 +98,20 @@ def main():
     parser.add_argument('--station', default='1000101,1000102,1000103,1000104,1000109')
     parser.add_argument('--each', type=int, default=4)
     parser.add_argument('--phone', action='store_true')
+    parser.add_argument('--stops', help='Tram stops, such as 12-0:3')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
     with pinned_city(args.stage.resolve(), ROOT/'web') as url, chromium() as browser:
         page = open_game(browser, url, errors, 1280, phone=args.phone)
-        for station in args.station.split(','):
+        for stop in args.stops.split(',') if args.stops else ():
+            key, index = stop.split(':')
+            for hour in (13, 22):
+                result = page.evaluate(STOP, [key, int(index), hour])
+                for name, data in result.pop('shots'):
+                    (args.out/f'{key}-{index}-{hour}-{name}.jpg').write_bytes(b64decode(data.split(',')[1]))
+                print(json.dumps(result, ensure_ascii=False), flush=True)
+        for station in () if args.stops else args.station.split(','):
             try:
                 result = page.evaluate(VISIT, [station, args.each])
             except Exception as error:
