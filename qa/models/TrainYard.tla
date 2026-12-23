@@ -91,6 +91,7 @@ Blocks(r, i, q, j) ==
 (* Whether a train at place j of q keeps a new one from starting at the platform of r. *)
 BlocksStart(r, q, j) ==
   \/ Yard(q) /\ Track(q) = Track(r) /\ Places(q)[j] = "B"
+  \/ Meets(r, 1, q, j)
   \/ Starts /\ q[1] = "in" /\ Track(q) = Track(r) /\ InLadder(q, j)
 
 (* Where the model and the compiled file disagree. Two trains in one place are left out, as Apart forbids them. *)

@@ -394,6 +394,9 @@ export function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undef
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
     if(turnbackOccupied(table,other,e)||sameBerth(table.routes,e,other))return true
+    // One that goes the other way can also stand here, and go on.
+    for(const [mine,theirs] of table.crossings?.get(e.key)?.get(other.key)??[])
+      if(inPlace(table.routes[e.key],e,mine).inside&&inPlace(table.routes[other.key],other,theirs).inside)return true
     // One that is already in the switches on its way to this platform comes first.
     const into=table.routes[other.key]
     if(isRail(into)&&sameEnd(into,-1,table.routes[e.key],0)){
