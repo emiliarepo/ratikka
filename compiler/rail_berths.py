@@ -256,14 +256,14 @@ def _even(line):
     return even, np.column_stack([np.interp(even, along, points[:, i]) for i in range(3)])
 
 
-def opposed(routes, close=3.3, across=1.5, shared=40):
+def opposed(routes, close=3.3, longest=500):
     """Where two trains would run towards each other on one track, or cross: (a, b, from, to, from, to) in metres.
 
     Long-distance trains change to the other side between stations. The timetable keeps them clear of each other
     there, but late trains have to wait. The ends of the lines are in `meets`.
 
-    Two that go the same way are listed where their tracks come within `across` metres. Where they run on one track
-    for `shared` metres, they follow each other instead, and tracks that lie beside each other are 3 m apart or more."""
+    Two that go the same way are listed where one changes to the other side of the other within `longest` metres.
+    Where they run on one track or join it, they follow each other instead."""
     lines = {}
     for key, line in routes.items():
         along, points = _even(line)
@@ -277,9 +277,14 @@ def opposed(routes, close=3.3, across=1.5, shared=40):
         towards = (way[hits]*back[other]).sum(1) < -.5
         for facing, some, gap in ((True, hits[flat & towards], 100), (False, hits[flat & ~towards], 20)):
             for group in np.split(some, np.flatnonzero(np.diff(s[some]) > gap)+1):
-                near = distance[group]
-                if not len(group) or not facing and (near.min() >= across or 2*(near < .2).sum() >= shared):
+                if not len(group):
                     continue
+                if not facing:
+                    ends = group[[0, -1]]
+                    along, off = back[index[ends]], at[ends]-there[index[ends]]
+                    side = along[:, 0]*off[:, 1]-along[:, 1]*off[:, 0]
+                    if s[ends[1]]-s[ends[0]] > longest or min(abs(side)) < 1.5 or side[0]*side[1] > 0:
+                        continue
                 those = t[index[group]]
                 yield [a, b, *(round(float(v), 1) for v in (s[group[0]], s[group[-1]], those.min(), those.max()))]
 
