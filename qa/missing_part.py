@@ -7,13 +7,24 @@ A file can also never answer, without any error.
 WEB can also be a packaged site from scripts/package_site.py, where the scripts are joined.
 """
 import argparse
+from contextlib import contextmanager
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 
-from qa.browser import ROOT, serve, sync_playwright
+from qa.browser import ROOT, chromium, serve, sync_playwright
 
 READY = 'window.__ratikkaSmoke?.startsWith("PASS")'
+
+
+@contextmanager
+def webkit():
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        try:
+            yield browser
+        finally:
+            browser.close()
 
 
 def files(web):
@@ -102,7 +113,7 @@ def check(browser, base, out, start, station, later):
     page.close()
 
 
-def silent(browser, base, out, start):
+def silent(browser, base, start):
     """One file never answers. The page waits 20 seconds before it says so."""
     tab, again = Visit(browser, base), 'close the browser completely'
     page = tab.page
@@ -115,7 +126,6 @@ def silent(browser, base, out, start):
     page.click('#problem button')
     page.wait_for_function('performance.now()<4000')
     tab.told('#problem', 2, again)
-    page.screenshot(path=out/'silent.png')
     # The file comes after all.
     tab.silent = None
     tab.held[-1].continue_()
@@ -145,12 +155,10 @@ def main():
             (Path(tmp)/'city').symlink_to(args.city.resolve())
             web = Path(tmp)
         path, *names = files(web)
-        with serve(web) as base, sync_playwright() as pw:
-            browser = getattr(pw, args.browser).launch()
+        with serve(web) as base, (webkit if args.browser == 'webkit' else chromium)() as browser:
             if not args.silent:
                 check(browser, base+path, out, *names)
-            silent(browser, base+path, out, names[0])
-            browser.close()
+            silent(browser, base+path, names[0])
 
 
 if __name__ == '__main__':
