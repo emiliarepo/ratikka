@@ -4,7 +4,7 @@ The [City checks](../.github/workflows/city-checks.yml) workflow runs the slow c
 
 ```sh
 gh workflow run city-checks.yml --ref BRANCH                  # everything except street views
-gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, ui
+gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, world, ui
 gh workflow run city-checks.yml --ref BRANCH -f suite=views \
   -f stations='Finnoo Kaitaa' -f views='-9000,8,1200,-9020,6,1180'
 gh run list --workflow city-checks.yml --branch BRANCH
@@ -16,6 +16,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | Suite | Runs | Runner |
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy`, `--ring` and `--coast`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` in Chromium | macOS, Metal |
