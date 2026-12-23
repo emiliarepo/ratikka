@@ -22,8 +22,8 @@ const pools=pictureNode(map.texture)
 /** Centre, height of the eye, and one while lamps are lit. */
 const area=four()
 /** The lamps that wet ground mirrors, strongest first, as numbers of `Lamplight.picture`. No texture holds them. */
-const MIRRORED=6
-const blank=()=>Array.from({length:MIRRORED},()=>new T.Vector4())
+const MIRRORED=6,SLOTS=9
+const blank=()=>Array.from({length:SLOTS},()=>new T.Vector4())
 const mirrorPlaces=blank(),mirrorLights=blank()
 const mirrorPlace=uniformArray(mirrorPlaces,'vec4') as unknown as List,mirrorLight=uniformArray(mirrorLights,'vec4') as unknown as List
 const wet=number(),mirrorCount=number()
@@ -89,16 +89,36 @@ export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:L
   let rows:{score:number;lamp:Lamp;seen:number}[]=[]
   each((...lamp)=>{
     const [x,y,z,,watt,r,g,b,ahead]=lamp,dx=x-eye.x,dz=z-eye.z,gap=Math.hypot(dx,dz)
-    if(gap<2||dx*way.x+dz*way.z<.3*gap||!mirrors(dx,dz,ahead))return
+    // Beside the view a lamp fades, and does not go out.
+    const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.3,.6)*T.MathUtils.smoothstep(gap,2,5)
+    if(!side||!mirrors(dx,dz,ahead))return
     // Headlights are dipped. Tail lights are faint, but low over the road and right ahead.
-    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1?60:1)/(gap+12),lamp,seen:1})
+    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1?60:1)/(gap+12),lamp,seen:side})
   })
   const sort=()=>rows.sort((a,b)=>b.score-a.score)
   // Looking past the houses takes time, so only the best are tried.
   rows=sort().slice(0,MIRRORED*2)
-  for(const row of rows)row.score*=row.seen=open(row.lamp[0],row.lamp[1],row.lamp[2])
+  for(const row of rows)row.score*=row.seen*=open(row.lamp[0],row.lamp[1],row.lamp[2])
   const rest=sort()[MIRRORED]?.score??0
   return rows.slice(0,MIRRORED).filter(r=>r.score>rest).map(({score,lamp,seen}):readonly [Lamp,number]=>[lamp,Math.min(1,(score-rest)/score*4)*seen])
+}
+/** Streaks come and go over a third of a second, whether a house, the edge of the view or a stronger lamp takes them away.
+ * `most` is how far a share may change now. Headlights and the faint tail lights move, are new in every frame and take their share at once. */
+export function easedLamps(){
+  let shown=new Map<string,readonly [Lamp,number]>()
+  return (chosen:readonly (readonly [Lamp,number])[],most:number)=>{
+    const next=new Map<string,readonly [Lamp,number]>(),moving:(readonly [Lamp,number])[]=[]
+    const key=([x,,z]:Lamp)=>x+','+z
+    for(const row of chosen)if(row[0][8]!==undefined||row[0][4]<20)moving.push(row);else next.set(key(row[0]),row)
+    for(const [name,[lamp]] of shown)if(!next.has(name))next.set(name,[lamp,0])
+    for(const [name,[lamp,share]] of next){
+      const was=shown.get(name)?.[1]??0,now=was+T.MathUtils.clamp(share-was,-most,most)
+      if(now>0)next.set(name,[lamp,now])
+      else next.delete(name)
+    }
+    shown=next
+    return [...moving,...[...next.values()].sort((a,b)=>b[1]-a[1])].slice(0,SLOTS)
+  }
 }
 export function createLamplight(display:Display,city:LightCity){
   const {g,data:[place,light]}=quads('place','light')
@@ -136,13 +156,16 @@ export function createLamplight(display:Display,city:LightCity){
   halos.name='Lamp glow'
   halos.frustumCulled=halos.visible=false
   const old=new T.Color(),towards=new T.Vector3(),open=sightline(city)
-  function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string}){
+  const ease=easedLamps()
+  let clock=0
+  function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number}){
     wet.value=ctx.weather==='rain'&&ctx.season!=='winter'?ctx.night:0
     mirrorCount.value=0
     if(!wet.value)return
     const eye=camera.position
     camera.getWorldDirection(towards)
-    const chosen=mirroredLamps(eye,towards,visit=>eachLamp(city,ctx,eye,true,visit),(x,y,z)=>open(eye,x,y,z))
+    const time=ctx.time??0,chosen=ease(mirroredLamps(eye,towards,visit=>eachLamp(city,ctx,eye,true,visit),(x,y,z)=>open(eye,x,y,z)),Math.abs(time-clock)*3)
+    clock=time
     chosen.forEach(([[x,y,z,,watt,r,g,b,ahead],share],i)=>{
       const [,green,blue]=ahead===undefined?WARM:[1,1,1]
       mirrorPlaces[i].set(x,y,z,share*.9)
@@ -156,7 +179,7 @@ export function createLamplight(display:Display,city:LightCity){
     area.value.w=wet.value=0
   }
   /** Draw the pools around the eye. Call it outside other passes. */
-  function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string},on:boolean){
+  function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){
     const eye=camera.position
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
