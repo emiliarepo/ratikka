@@ -131,6 +131,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   return {
     group,geometry,
+    cars:cars.map(car=>car.body),
     leadCab:cars[3].partition?{car:cars[3].body,partition:cars[3].partition}:undefined,
     update,
     setDestination,

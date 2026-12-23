@@ -6,6 +6,8 @@ import {createCarriage} from '../life/metro-passengers/index.js'
 import type {DirectionId,MetroJourney} from '../travel/metro/journey.js'
 import {outOfService,type MetroFrame} from '../travel/metro/service.js'
 import type {MetroStock} from '../vehicles/metro-stock.js'
+import {programme} from '../vehicles/metro-screens/programme.js'
+import {trainScreens,type TrainScreens} from '../vehicles/metro-screens/index.js'
 import type {MetroSoundFrame} from '../audio/metro/index.js'
 
 export interface Car {
@@ -38,13 +40,28 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
   const cars=new Map<string,Car>()
   const makings=new Map<string,Making>()
   let last:{x:number;z:number}|undefined
+  /** The screens work in the train that the player rides. */
+  let screens:{model:Car['model'];run:MetroFrame['run'];boarded:number;show:TrainScreens['show'];dispose():void}|undefined
   function* make(near:boolean,stock:MetroStock,frame:MetroFrame,direction:DirectionId,span:number):Work<Car>{
     const {trip,calls}=frame.run,nonRevenue=outOfService(frame)
     const model=yield* trainSteps({stock,detail:near?'near':'far',line:trip.line,fi:nonRevenue?'Ei liikenteessä':trip.fi,sv:nonRevenue?'Ej i trafik':trip.sv})
     const riders=near&&!nonRevenue?createCarriage(quality,seed+calls[0].depart+direction,stock):undefined
     return {model,direction,frame,near,riders,span}
   }
+  function entertain({model,frame}:Car){
+    if(typeof document==='undefined')return
+    const {run,s,next,stop}=frame,route=journey.route,at=stop??next,station=route.stations[at]
+    if(!station||outOfService(frame))return
+    if(screens?.model!==model){
+      screens?.dispose()
+      screens={model,run,boarded:stop??next-1,...trainScreens(model.geometry.stock,model.cars)}
+    }
+    if(screens.run!==run)Object.assign(screens,{run,boarded:stop??next-1})
+    screens.show(programme({s,next,stop,stops:route.stops,first:run.first,last:run.last,clock:journey.clock,boarded:screens.boarded}),
+      {fi:station.fi,sv:station.sv,here:stop!==undefined,last:at===run.last})
+  }
   function discard(car:Car|undefined){
+    if(car&&screens?.model===car.model){screens.dispose();screens=undefined}
     car?.model.dispose()
   }
   function forget(id:string){
@@ -132,6 +149,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
         car.model.update(track,row.s,row.doors,route.stops[row.stop??row.next]?.side??'left')
         if(player){
           own=car
+          entertain(car)
           car.model.leadCab?.partition.setAngle((journey.crossing??journey.settling?.movement)?.angle??0)
         }
         if(span<distance){nearest=car;distance=span}

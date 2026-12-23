@@ -1,3 +1,4 @@
+import {screenCase} from '../metro-screens/index.js'
 import {bicycle,printSide,signUV,type Materials} from './finishes.js'
 import type {MetroStock,StockGeometry} from '../metro-stock.js';
 import {m300CabLayout as cabLayout} from './cab-layout.js';
@@ -32,7 +33,8 @@ export function seatShell(strip:Batch['strip'],x:number,z:number,dir:number,w:nu
   }
 }
 
-function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end: number) {
+function saloon(kit: Batch, doors: number[], start: number, end: number) {
+  const { box, rod, strip } = kit;
   const mid = (start + end) / 2,
     len = end - start;
   box(0x625e58, 0, 1.08, mid, 3.06, 0.04, len, 'glow');
@@ -78,6 +80,7 @@ function saloon({ box, rod, strip }: Batch, doors: number[], start: number, end:
       strip(white, [[side * 1.406, 2.935, z - side * 0.81], [side * 1.406, 2.935, z + side * 0.81]],
         [[side * 1.244, 3.157, z - side * 0.81], [side * 1.244, 3.157, z + side * 0.81]], 'print', [0, 0, 1, 127 / 512]);
       box(0xf1c752, side * 1.43, 1.103, z, 0.09, 0.006, 1.3, 'glow');
+      screenCase(kit, side, z);
     }
     for (const z of [doors[1] - 3.5, doors[1] + 3.5]) {
       for (const dir of sides) for (const offset of [0.42, 1.25, 2.08]) {
