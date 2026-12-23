@@ -142,7 +142,7 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
   finally{for(const o of seen)o.visible=true}
 }
 
-export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:(why:string)=>void){
+export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,lost?:(why:string)=>void,note?:(step:string)=>void){
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
   // forces Three to multiply even the frozen city meshes again.
@@ -155,7 +155,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   usePhoneLamps(mobileBoot)
   // Do not keep a GPU context resident while large mobile startup bundles
   // are being decoded and native entrance geometry is being assembled.
-  const earlyDisplay=mobileBoot?undefined:await createDisplay(canvas,lost)
+  const earlyDisplay=mobileBoot?undefined:await createDisplay(canvas,lost,note)
   const caption=document.getElementById('speech-caption')
   const calls=stopCalls()
   const talk:{on?:(talking:boolean)=>void}={}
@@ -343,7 +343,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     console.warn('Held the hall of station '+id,error)
   }
   if(mobileBoot)await horizonP
-  const display=earlyDisplay??await createDisplay(canvas,lost)
+  const display=earlyDisplay??await createDisplay(canvas,lost,note)
   if(mobileBoot)installFilm(display)
   const seaCut=[...components.map(d=>d.seaCut?.()),...western?modules.map(station=>station.sea?.(western.extension.stations)):[],...halls.map(hall=>hall.sea)]
   const sky=createSky(scene,display,seaCut.join(''))

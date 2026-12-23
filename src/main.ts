@@ -1026,7 +1026,7 @@ async function boot(){
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,step=>trace.step(step))
   if(halted)return
   const player=new Player(stage)
   travelling=()=>player.playing
