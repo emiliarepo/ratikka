@@ -212,7 +212,7 @@ class LampsNode extends LightsNode {
   constructor(private readonly lamps:Lamplight,private readonly around:Surroundings){super()}
   override setupLights(builder:NodeBuilder,nodes:LightingNode[]){
     // Light painted into a map, as the handrails of a bridge throw it on the walkway, comes on top of the light from around.
-    const painted=nodes.filter(node=>node instanceof IrradianceNode)
+    const painted=nodes.filter(node=>(node as object) instanceof IrradianceNode)
     super.setupLights(builder,nodes.filter(node=>!painted.includes(node)))
     const {directDiffuse,directSpecular}=lightOf(builder) as unknown as Record<string,{toStack():void}>
     directDiffuse.toStack()
