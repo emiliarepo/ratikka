@@ -29,9 +29,12 @@ export const pictureNode=(map:Texture)=>texture(map) as TextureNode
  * scene again for every other format, sample count or kind of depth. All pictures of
  * the scene therefore look alike, down to the picture that Three itself makes when
  * it draws straight to the screen. The samples are gone after each drawing, so what
- * draws on top of an earlier one has to ask for `storeMultisampledColorBuffer`. */
-export const scenePicture=(w:number,h:number,options:RenderTargetOptions={})=>
-  new RenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,samples:4,generateMipmaps:false,storeMultisampledColorBuffer:false,...options})
+ * draws on top of an earlier one has to ask for `storeMultisampledColorBuffer`.
+ * Without a depth texture of its own, the depth samples are discarded too. */
+export const scenePicture=(w:number,h:number,options:RenderTargetOptions={})=>{
+  const discardDepth=options.depthTexture?{}:{storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false}
+  return new RenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,samples:4,generateMipmaps:false,storeMultisampledColorBuffer:false,...discardDepth,...options})
+}
 /** A picture made by a pass. */
 export const passPicture=(options:RenderTargetOptions={})=>
   new RenderTarget(1,1,{type:HalfFloatType,depthBuffer:false,...options})
