@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {join} from 'node:path'
-import {isBeta,runningDays} from '../web/ui/trip/lines.js'
+import {runningDays} from '../web/ui/trip/lines.js'
 import {readRC} from './ajot.mjs'
 import {angle,routesFrom} from '../web/core/route.js'
 import {valmetSections} from '../web/vehicles/valmet/spec.js'
@@ -289,7 +289,7 @@ for(const line of lines.length?lines:[...new Set(Object.values(routes).map(r=>r.
       if(values.list){
         const slip=(r:DutyRun)=>r.start-r.trip.departures[0]
         const latest=days.flat().reduce((a,b)=>slip(a)>=slip(b)?a:b)
-        console.log(JSON.stringify({key,beta:isBeta({line,ride:true}),counts,trip:run.uid,start:run.start,
+        console.log(JSON.stringify({key,counts,trip:run.uid,start:run.start,
           published:run.trip.departures[0],turn:run.next?.key,stops:route.serviceCount,
           maxStartSlip:slip(latest),worstTrip:latest.uid}))
         continue

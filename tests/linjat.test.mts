@@ -22,15 +22,6 @@ test('lines 1 and 5 run on weekdays',()=>{
   for(const line of ['1','5'])assert.equal(runningDays(line),'Mon–Fri')
 })
 
-import {isBeta} from '../web/ui/trip/lines.js'
-test('Only playable Metro lines carry the Beta badge',()=>{
-  for(const line of ['M1','M2']){
-    assert.ok(isBeta({line,ride:true}))
-    assert.equal(isBeta({line,ride:false}),false)
-  }
-  for(const line of ['1','1T','2','3','4','5','5T','6','7','8','9','10','11','12','13','H','N','15'])assert.equal(isBeta({line,ride:true}),false)
-})
-
 test('both Ring Rail arms stay visible and reversing returns to the departure station',()=>{
   const train=(key:string,from:string,destination:string):Direction=>({
     key,line:key[0],ride:true,destination,vehicle:'sm5',

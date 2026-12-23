@@ -8,7 +8,7 @@ import {list,numbers,record} from '../web/core/rc.js'
 import {Batch,xyz,type Point} from '../web/render/mesh.js'
 import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
-import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
+import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
@@ -49,6 +49,28 @@ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElem
 const islands=coastIslands(mapped),built=coast(islands,new StationBatch(),new Group(),new Batch())
 const wells=islands.flatMap(i=>('wells' in i&&Array.isArray(i.wells)?i.wells:[]).filter(wellData))
 const flat=(a:readonly number[],b:readonly number[])=>Math.hypot(a[0]-b[0],a[a.length-1]-b[b.length-1])
+
+test('every list of trains hangs flat on a wall of its room, clear of signs, stairs and lifts',()=>{
+  // The footbridge at Kera and its towers have no walls for one.
+  assert.deepEqual(coastPlan.filter(s=>!s.screens?.length).map(s=>s.name),['Kera'])
+  assert.equal(built.screens.length,coastPlan.flatMap(s=>s.screens??[]).length)
+  for(const {name,rooms=[],screens=[],signs=[],ways=[],shafts=[]} of coastPlan)for(const {room:id,side,at} of screens){
+    const room=rooms.find(r=>r.id===id),label=`${name} ${id} ${side}`
+    assert.ok(room&&typeof room.height==='number'&&!room.open?.[side],label)
+    const {rim}=room,a=rim[side],b=rim[(side+1)%rim.length],length=Math.hypot(b[0]-a[0],b[2]-a[2])
+    const {centre:[x,y,z],out:[u,v],size}=wallScreen(room,side,at)
+    assert.ok(at>size/2+.1&&at<length-size/2-.1,`${label} is ${at} m along ${length}`)
+    assert.ok(Math.abs(u*(b[0]-a[0])+v*(b[2]-a[2]))<1e-9*length,label)
+    // Somebody can stand before it, at the height of its middle.
+    const floor=built.surface(x+u*.6,z+v*.6,y-1.9)
+    assert.ok(floor&&!floor.blocked&&y-floor.y>1.6&&y-floor.y<2.2,label)
+    assert.ok(y+.4<floor.y+room.height,label)
+    for(const {at:[p,q,h],width} of signs)assert.ok(Math.hypot(p-x,q-z)>(width+size)/2||Math.abs(h-y)>width/8+.4,`${label} is behind a sign`)
+    for(const {foot} of ways)assert.ok(Math.hypot(foot[0]-x,foot[1]-z)>1.4,`${label} is in the stairs`)
+    for(const {at:[p,q]} of shafts)assert.ok(Math.hypot(p-x,q-z)>2,`${label} is in the lift`)
+    for(const {at:[p,q]} of room.pillars??[])assert.ok(Math.hypot(p-x,q-z)>1,`${label} is behind a pillar`)
+  }
+})
 
 const station=(name:string)=>coastPlan.find(s=>s.name===name)!
 /** Every place that someone can reach on foot in the rooms of a station, on a grid. */

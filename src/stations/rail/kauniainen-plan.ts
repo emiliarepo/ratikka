@@ -84,6 +84,7 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5)),
     // Where platform 1 ends above the slope.
     [[-12127.93,-4669.94],[-12125.72,-4667.21]]],
+  screens:[{room:'w1545216864',side:1,at:3},{room:'w1545216854',side:1,at:3},{room:'w1545216860',side:1,at:4.4}],
   signs:[
     {at:spot(-11.4,-.5,24.85),towards:at(20,-.5),...three,arrow:'up',flat:true},
     {at:spot(14.4,.7,24.85),towards:at(-20,.7),...three,arrow:'up',flat:true},
