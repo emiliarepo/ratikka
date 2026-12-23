@@ -1,0 +1,128 @@
+import {DataTexture,DataUtils,HalfFloatType,LinearFilter,LinearMipmapLinearFilter,RGBAFormat} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {If,abs,float,max,mix,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {number,pair} from './nodes.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+type V4=Node<'vec4'>
+/** Texels to a side of a map. */
+const ACROSS=320
+/** The single lamps are gone from here to there, and the maps take over. */
+export const GONE=[120,180] as const
+/** From here to there pools flow together into a line of light, and get this much stronger. A street is only a few
+ * pixels wide by then, and most of it hides behind its houses. */
+const LINES=[150,450] as const,STRONGER=2.6,FLOW=.55
+/** A street lamp hangs this share of its reach above the road. */
+const HEIGHT=.525
+/** How far a lamp shines in the coarse map, in texels. */
+const SPREAD=2.6
+const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+
+export type Street=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,ahead?:number]
+/** Light over level ground, for a lamp at a height and a distance along the ground. */
+type Shape=(high:number,far:number,reach:number)=>number
+
+/** The light of many street lamps, added up on the ground. A texel holds red, green and blue, and red times the height
+ * of the lamps, so that every step of the mipmap still knows how high its lamps hang. */
+export class LampMap {
+  /** The middle of the map in x and z. */
+  readonly middle=pair()
+  /** The middle of the map being added up, which may take several frames. */
+  private x=0
+  private z=0
+  private readonly sum=new Float32Array(ACROSS*ACROSS*4)
+  private readonly data=new Uint16Array(ACROSS*ACROSS*4)
+  readonly picture=new DataTexture(this.data,ACROSS,ACROSS,RGBAFormat,HalfFloatType)
+  private readonly node=texture(this.picture) as TextureNode
+  readonly half:number
+  /** `least` is the least reach of a lamp, for a map with large texels. */
+  constructor(private readonly texel:number,private readonly shape:Shape,private readonly least=0){
+    this.half=texel*ACROSS/2
+    this.picture.magFilter=LinearFilter
+    this.picture.minFilter=LinearMipmapLinearFilter
+    this.picture.generateMipmaps=true
+    this.node.mergeable=false
+  }
+  /** How far a place is from the middle of the map. */
+  off(x:number,z:number){return Math.max(Math.abs(x-this.middle.value.x),Math.abs(z-this.middle.value.y))}
+  begin(x:number,z:number){
+    // Whole texels, so that no pool changes when the map moves.
+    this.x=Math.round(x/this.texel)*this.texel
+    this.z=Math.round(z/this.texel)*this.texel
+    this.sum.fill(0)
+  }
+  add([x,y,z,reach,watt,r,g,b]:Street){
+    const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=Math.max(reach,this.least)/texel
+    for(let j=Math.max(0,Math.ceil(v-wide));j<=Math.min(ACROSS-1,v+wide);j++)for(let i=Math.max(0,Math.ceil(u-wide));i<=Math.min(ACROSS-1,u+wide);i++){
+      const light=watt*this.shape(reach*HEIGHT,Math.hypot(i-u,j-v)*texel,reach)
+      if(light<=0)continue
+      const o=(j*ACROSS+i)*4
+      sum[o]+=r*light;sum[o+1]+=g*light;sum[o+2]+=b*light;sum[o+3]+=r*light*y
+    }
+  }
+  end(){
+    const {sum,data}=this
+    for(let o=0;o<sum.length;o++)data[o]=sum[o]?DataUtils.toHalfFloat(sum[o]):0
+    this.middle.value.set(this.x,this.z)
+    this.picture.needsUpdate=true
+  }
+  /** From -1 to 1 across the map. */
+  place(at:V2){return at.sub(this.middle).div(this.half)}
+  read(place:V2,level:number|F){
+    return (this.node.sample(place.mul(.5).add(.5)) as unknown as {level(i:number|F):V4}).level(level)
+  }
+}
+
+/** The light of street lamps too far away to be looked up one by one, seen from bridges and from above. */
+export class FarLamps {
+  /** How far lamps are on. Zero by day and under ground. */
+  readonly level=number()
+  /** The streets around the eye, `texel` metres to a texel, and those out to the horizon, 16 m to a texel. */
+  readonly near:LampMap
+  readonly wide:LampMap
+  constructor(shape:Shape,texel=4){
+    this.near=new LampMap(texel,shape)
+    this.wide=new LampMap(16,broad(shape),16*SPREAD)
+  }
+  /** Light that reaches `p` on a surface that faces `n`, `away` metres from the eye. `share` is how far the single lamps have faded there. */
+  shine(p:V3,n:V3,away:F,share:F,use:(light:V3)=>void){
+    If(this.level.greaterThan(.004),()=>{
+      If(share.greaterThan(0),()=>{
+        const lines=smoothstep(...LINES,away).toVar(),flat=smoothstep(.3,.7,n.y).toVar()
+        // A wall is lit by the street in front of it.
+        const at=p.xz.add(n.xz.mul(4)).toVar(),q=this.near.place(at).toVar(),pool=vec4(0).toVar(),inner=smoothstep(.98,.84,max(abs(q.x),abs(q.y))).toVar()
+        If(inner.greaterThan(0),()=>{
+          pool.assign(mix(this.near.read(q,0),this.near.read(q,2),max(lines.mul(FLOW),flat.oneMinus().mul(.6))).mul(inner))
+        })
+        If(inner.lessThan(1),()=>{
+          const w=this.wide.place(at).toVar()
+          pool.addAssign(this.wide.read(w,0).mul(inner.oneMinus()).mul(smoothstep(.98,.8,max(abs(w.x),abs(w.y)))))
+        })
+        // Roofs stay dark above the lamps, and walls a little higher.
+        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat)
+        use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,STRONGER,lines))).mul(mix(.8,1,flat)))
+      })
+    })
+  }
+}
+/** As much light in all, but spread over a few texels of the coarse map. */
+function broad(shape:Shape):Shape {
+  const wide=16*SPREAD,soft=(d:number)=>Math.max(0,1-d*d/(wide*wide))**2
+  const all=(light:(d:number)=>number,reach:number)=>{let n=0;for(let d=.5;d<reach;d++)n+=light(d)*d;return n}
+  const spread=all(soft,wide),known=new Map<number,number>()
+  return (high,far)=>{
+    const reach=high/HEIGHT
+    let share=known.get(reach)
+    if(share===undefined)known.set(reach,share=all(d=>shape(high,d,reach),reach)/spread)
+    return share*soft(far)
+  }
+}
+/** The light of a lamp over level ground, for `FarLamps`. The numbers are those of `Lamplight`. */
+export const over=(power:number,head:number,even:number):Shape=>(high,far,reach)=>{
+  const d=high*high+far*far,left=1-d/(reach*reach)
+  if(left<=0)return 0
+  const up=high/Math.sqrt(d)
+  return left*left*(smooth(-.2,.52,up)*.9+.1)*even/(d+head)*power*up
+}
