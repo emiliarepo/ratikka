@@ -63,10 +63,10 @@ export function easternScenery(name:'vuosaari'|'mellunmaki',branch:MetroData&{su
       const middle=d.under?d.under.x+4.52:d.x
       const point=world([middle,d.y-base,d.under?d.z-2.6:d.z])
       const streetStart=world([middle+(d.side?0:d.out*2.7),d.y-base,d.z+(d.side?d.out*(d.under?5.3:2.7):0)])
-      const outward=Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
-      // The long stair from Vuosaari B comes up beside A.
+      // The long stair from Vuosaari B comes up beside A. One line runs through both openings.
       const top=d.stairs&&world([d.x,d.y-base,d.stairs.z])
-      const secondOffset=top&&(top[0]-point[0])*Math.cos(outward)+(top[2]-point[2])*Math.sin(outward)
+      const outward=top?Math.atan2(point[2]-top[2],point[0]-top[0]):Math.atan2(streetStart[0]-point[0],point[2]-streetStart[2])
+      const secondOffset=top&&-Math.hypot(top[0]-point[0],top[2]-point[2])
       doors.push({station:station.id,label:d.label,entrance:d.id,surfaceKey:'15-0',roomName:station.fi,group:r.group,residency:r.residency,
         threshold:{point,outward,halfWidth:d.under?3.7:1.45,secondOffset},streetReach:62,streetStart,streetStartBearing:outward+Math.PI,
         ...walk,streetMove,streetSurface,terrainCut,update:r.update,dispose:r.dispose})
