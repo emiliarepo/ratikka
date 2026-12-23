@@ -88,7 +88,7 @@ function world(){
     const tile=hydrate(read('tiles/'+key) as Parameters<typeof hydrate>[0])
     // Houses that the map draws over stairs give way, as in the game.
     rata!.inTheWay(tile)
-    tile.walls=tile.walls?.filter(([id])=>!rata!.roofs.has(id))
+    tile.walls=rata!.openWalls(tile.walls)
     ground.tiles.set(key,tile)
   }
   return {rata,ground,open}
