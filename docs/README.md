@@ -13,6 +13,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Next graphics push](graphics-push.md) | You work on street-level looks, dusk, wet streets, clouds or the test corner. |
 | [Cleanup plan](cleanup-plan.md) | You move folders, share code between vehicles or stations, or wonder where new code will go. |
 | [Open branches](open-branches.md) | Your branch started before the folders moved on 22 December 2026. |
+| [One authority over heights](height-order.md) | You change any pass that writes the ground. |
 | [Coast line and the main line north](coast-line.md) | You work on the railway to Kauklahti or north of Hiekkaharju, or on its stations. |
 
 ## Code
@@ -61,6 +62,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Bridges](bridges.md) | You change a deck, its supports or what passes below. |
 | [Landmarks](landmarks.md) | You add a landmark or choose the next one. |
 | [Landmark evidence](landmark-evidence.md) | You change a landmark that exists. |
+| [Check a built city](world-check.md) | You compare a new city with the published one before you publish it. |
 | [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
 | [City checks](city-checks.md) | You run the full-city tests on GitHub. |
 

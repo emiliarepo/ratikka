@@ -34,7 +34,8 @@ export const valimo:CoastStation={name:'Valimo',sv:'Gjuteriet',decks:['w12582851
   // Dark roofs from the map, and between them the glass over the stairs and both sides of the stair house.
   roofs:[{id:'w1556189193',width:4.5,from:at(-37,-.75),to:at(-3.5,-1)},{id:'stairs',width:6.6,from:at(-1.8,0),to:at(23.6,0),glass:true},
     {id:'w1556189194',width:5.3,from:at(26.2,-.1),to:at(69.3,0)}],
-  screens:[{room:'w5230769',side:1,at:16.5},{room:'w5230769',side:3,at:4.2}],
+  screens:[{room:'w5230769',side:1,at:14.4},{room:'w5230769',side:3,at:3.2}],
+  // Where the platform ends above the ground.
   signs:[
     {at:spot(-.9,NORTH-.45,19.75),towards:at(-.9,-40),width:3.4,text:'Valimo',sv:'Gjuteriet',flat:true},
     {at:spot(-.9,SOUTH+.45,20.15),towards:at(-.9,40),width:3.4,text:'Valimo',sv:'Gjuteriet',flat:true},

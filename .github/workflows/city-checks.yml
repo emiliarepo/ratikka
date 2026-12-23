@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, client, ui, views, traffic]
+        options: [all, regional, world, client, ui, views, traffic]
         default: all
       stations:
         description: 'Street views: Finnish station name prefixes, separated by spaces'
@@ -52,6 +52,25 @@ jobs:
           CHECK: ${{ matrix.check }}
         run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
 
+  world:
+    name: Doors and clearance
+    if: "inputs.suite == 'all' || inputs.suite == 'world'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+      # The map and the survey are too large for a runner, so nothing is walked here. See docs/world-check.md.
+      - name: Step out of every door and measure the room of vehicles
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+        run: |
+          set -o pipefail
+          { echo '```'; PYTHONPATH=. python -u -m qa.world "$STAGE/city" --top 40; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
   client:
     name: Client tests ${{ matrix.shard }}/4
     if: "inputs.suite == 'all' || inputs.suite == 'client'"
@@ -89,8 +108,14 @@ jobs:
           node --expose-gc --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
+            --test-reporter=./qa/city_skips.mjs --test-reporter-destination=.local/ci/skips.txt \
             tests/*.test.mjs || failed=1
           tee -a "$GITHUB_STEP_SUMMARY" < .local/ci/summary.md
+          # Tests that skip here run nowhere, so tests/city-skips.txt may only shrink.
+          if [ -s .local/ci/skips.txt ]; then
+            sed 's/^/::error::/' .local/ci/skips.txt
+            failed=1
+          fi
           [ -z "$failed" ]
 
   traffic:

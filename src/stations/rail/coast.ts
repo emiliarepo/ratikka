@@ -2,7 +2,8 @@ import {ShapeUtils,Vector2,type Group} from 'three'
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Access} from './access.js'
 import type {Canopy} from './canopy.js'
-import {clearance,walked} from './coast-clearance.js'
+import {clearance,strip,walked} from './coast-clearance.js'
+import {rampFloors} from './ramps.js'
 import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
@@ -114,9 +115,10 @@ export function coastHouses(islands:readonly Deck[]){
   return present(islands.filter(i=>i.coast)).flatMap(({station})=>(station.houses??[]).map(id=>'b'+id))
 }
 
-/** Tells which houses and plants of the city stand where people walk at these stations. */
+/** Tells which houses and plants of the city stand where people walk at these stations, and on the ramps of every station. */
 export function coastClearance(islands:readonly Deck[]){
-  return clearance(present(islands.filter(i=>i.coast)).flatMap(({station,decks})=>walked(station,decks,p=>level(decks,p))))
+  return clearance([...present(islands.filter(i=>i.coast)).flatMap(({station,decks})=>walked(station,decks,p=>level(decks,p))),
+    ...rampFloors(new Set(islands.flatMap(i=>i.ids))).map(({from,to,width})=>strip(from,to,width))])
 }
 
 /** A walk with its heights. Points between two known heights share the climb by length. */
@@ -139,6 +141,24 @@ export function wallScreen({rim}:Pick<Room,'rim'>,side:number,at:number,m?:Batch
   const p={x,y:y+EYES,z,tx,tz},size=SCREEN
   m?.axis(p,0,0,.04,size+.06,size*LIST/WIDTH+.06,.08,0x1d2126)
   return {centre:xyz(p,0,0,.085),right:[tz,-tx],out:[tx,tz],size}
+}
+
+/** A line in straight pieces that keep to the floor. Some platforms slope from one track to the other. */
+function onFloor(decks:readonly Deck[],[from,to]:readonly [Spot,Spot]):[Point,Point][]{
+  const n=Math.max(1,Math.round(Math.hypot(to[0]-from[0],to[1]-from[1])/.5))
+  const line=Array.from({length:n+1},(_,i):Point=>{
+    const x=from[0]+(to[0]-from[0])*i/n,z=from[1]+(to[1]-from[1])*i/n
+    return [x,from[2]!==undefined&&to[2]!==undefined?from[2]+(to[2]-from[2])*i/n:level(decks,[x,z]),z]
+  })
+  const found:[Point,Point][]=[]
+  for(let i=0;i<n;){
+    let k=i+1
+    const fits=(end:number)=>line.slice(i+1,end).every((p,j)=>Math.abs(lerp3(line[i],line[end],(j+1)/(end-i))[1]-p[1])<.02)
+    while(k<n&&fits(k+1))k++
+    found.push([line[i],line[k]])
+    i=k
+  }
+  return found
 }
 
 /** Metres between two name boards on a platform. */
@@ -253,7 +273,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     for(const {line:[a,b],width} of station.trusses??[])truss([spot(a),spot(b)],width,m,glass)
     for(const {line:[a,b],doors,...tower} of station.towers??[])
       latticeTower({...tower,line:[[a[0],0,a[1]],[b[0],0,b[1]]],doors:doors.map(([x,z,y]):Point=>[x,y,z])},m,glass)
-    for(const [from,to] of station.fences??[])trackFence([spot(from),spot(to)],m,glass)
+    for(const line of station.fences??[])for(const piece of onFloor(decks,line))trackFence(piece,m,glass)
     coastSigns([...(station.signs??[]).map(({at:[x,z,y],...sign}):Sign=>({...sign,at:[x,y,z]})),
       ...decks.flatMap((deck,i)=>(deck.roofs??[]).flatMap(roof=>roof.glass||roof.wood?platformSigns(roof,station.sv,station.tracks[i]):[]))],m,root)
   }

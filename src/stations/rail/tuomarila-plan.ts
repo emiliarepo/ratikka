@@ -45,6 +45,9 @@ export const tuomarila:CoastStation={name:'Tuomarila',sv:'Domsby',decks:['w34248
     block([EAST-.8,SOUTH+.15],[WEST+.8,SOUTH+.15],CEILING+.05,17,.3),
     block([EAST-.45,SOUTH],[EAST-.45,NORTH],12,16.7,.8),
     block([WEST+.45,SOUTH],[WEST+.45,-1.9],12,16.7,.8),block([WEST+.45,3.9],[WEST+.45,NORTH],12,16.7,.8)],
+  // Where the platform ends above the ground.
+  // The floor sags a little below this line, and the posts reach it.
+  fences:[[[-14573.13,-4061.04,18.73],[-14572.75,-4071.14,18.27]]],
   screens:[{room:'w1545515737',side:9,at:4}],
   signs:[
     {at:spot((EAST+WEST)/2,-4,FLOOR+2.4),towards:at(-19,-40),...tracks,arrow:'left',back:{text:'Tuomarilantie',sv:'Domsbyvägen',arrow:'up'}},

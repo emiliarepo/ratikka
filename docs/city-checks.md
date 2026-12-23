@@ -4,7 +4,7 @@ The [City checks](../.github/workflows/city-checks.yml) workflow runs the slow c
 
 ```sh
 gh workflow run city-checks.yml --ref BRANCH                  # everything except street views
-gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, ui
+gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, world, ui
 gh workflow run city-checks.yml --ref BRANCH -f suite=views \
   -f stations='Finnoo Kaitaa' -f views='-9000,8,1200,-9020,6,1180'
 gh run list --workflow city-checks.yml --branch BRANCH
@@ -16,6 +16,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | Suite | Runs | Runner |
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy`, `--ring` and `--coast`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` in Chromium | macOS, Metal |
@@ -43,7 +44,7 @@ TRACE_BASELINES=/tmp/before node --test tests/baseline-rides.test.mjs   # then /
 diff -r /tmp/before /tmp/after
 ```
 
-If the change is wanted, or the pinned city is new, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
+If the change is wanted, or the pinned city is new, link that city as `web/city`, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
 
 ### What the stations put into the city
 
@@ -58,6 +59,6 @@ Repeat both with `--quality 0` and with `--quality 1 --phone`.
 
 ## Runners and fixtures
 
-Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them.
+Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them. `tests/city-skips.txt` counts them for each file, and the run fails when a count changes. Give a new test data that this setup has. Lower the count when you repair an old one.
 
 Standard runners are free for this public repository. Larger runners are always billed, so never use a `-large`, `-xlarge` or GPU label. The account can run 20 jobs at once, at most five on macOS, for up to six hours each. This workflow uses at most two macOS jobs so that a release can still build. GitHub sometimes drops a macOS job after a long queue with “not acquired by Runner”. Rerun it with `gh run rerun RUN_ID --failed`. The repository has 10 GB of cache and 500 MB of artifact storage. Only runs on `main` save the city, once per digest. Street views are kept for one day.

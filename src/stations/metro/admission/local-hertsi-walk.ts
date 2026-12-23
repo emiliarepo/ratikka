@@ -11,7 +11,7 @@ import {crossedStreetPortal,type StreetThreshold} from '../../parts/access/stree
 
 const cell='24_-15',tileRole='tiles/24_-15.rc'
 const leaves=Object.values(HERTSI_PORTALS)
-const bounds=Object.freeze({lateral:.31,exterior:.67})
+const bounds=Object.freeze({lateral:.43,exterior:.67})
 const at=(r:AccessRoute,s:number):Point=>[r.street[0]+s*Math.sin(r.outward),r.street[1],
   r.street[2]-s*Math.cos(r.outward)]
 const threshold=(r:AccessRoute,s:number):StreetThreshold=>({point:at(r,s),outward:r.outward,halfWidth:bounds.lateral+.220001})

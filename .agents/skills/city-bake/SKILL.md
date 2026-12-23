@@ -22,6 +22,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 
 ## 3. Compare
 
+- Run [`qa.world`](../../../docs/world-check.md) on the new city `--against` the published one. Explain every severe kind that grew, and look at the worst places in the game.
 - Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
 - Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
 - Run `qa/wall_openings.py NEW/city`. It lists every street, path and stair that a retaining wall blocks, and fails if there is one.
@@ -31,7 +32,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 
 ## 4. Package
 
-`scripts/city_release_v3.py` accepts one known city. For a new one, update its `CANDIDATE`, and its cell and supplement counts or producer if they changed, in a reviewed commit. Then package and check without uploading, as [the web edition guide](../../../docs/web-edition.md) describes. Run the flicker checks there and the [combined check](../check-changes/SKILL.md) on the new stage.
+`scripts/city_release_v3.py` accepts one known city. For a new one, update its `CANDIDATE`, and its cell and supplement counts or producer if they changed, in a reviewed commit. A file that older cities lack goes into `OPTIONAL` there and nowhere else. Then package and check without uploading, as [the web edition guide](../../../docs/web-edition.md) describes. Run the flicker checks there and the [combined check](../check-changes/SKILL.md) on the new stage.
 
 Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/town/ground/horizon-stream.ts`. Without it the ground waits for the whole skyline file. `stage_region.py` stores the far heights in 5 cm steps as bit planes, which cut that first part from 20 to 9 MB; the client reads this and the older plain grid. The client that understands the new data must be live before or together with the city, and must still load the old one.
 
@@ -39,6 +40,6 @@ Add the line from `qa/horizon_prefix.py STAGE/city/horizon.rc` to `src/town/grou
 
 1. Check line 12, the ring line, every Metro entrance and old saves on the exact digest. Compare its pictures with the live city using the same client.
 2. Upload that digest following the web edition guide. Credentials stay in the Keychain. The upload can be resumed, and never replaces existing files.
-3. Open a pull request that changes both files in `deploy/` together, wait for its checks and merge it.
+3. Open a pull request that changes both files in `deploy/` together, with the baselines recorded again. `python3 -m qa.check_city` names what is missing. Wait for its checks and merge it.
 4. [Release a version](../release/SKILL.md), because players get the city only with a new version. Then check the live site, one late tile and an already open tab. To roll back, deploy the previous version tag. Keep every published city in R2.
 5. Tell the owner what changed, with pictures, the size change and the defects that remain. Record new ones as issues, close those the city fixed, and take the `needs new city` label off the rest.
