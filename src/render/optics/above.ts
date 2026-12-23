@@ -1,9 +1,10 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {float,ivec2,select,vec2} from 'three/tsl'
+import {float,ivec2,max,select,vec2,vec3} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
 import {number,triple} from '../gpu/nodes.js'
 import {lightMap,pictureNode} from '../gpu/passes.js'
+import {SEA} from '../weather.js'
 import type {CasterCity,Casters} from './distance.js'
 
 type V2=Node<'vec2'>
@@ -14,6 +15,9 @@ const HALF=384,SIZE=1024,TEXEL=2*HALF/SIZE,UP=160,DOWN=60
 const STEP=4,ACROSS=2*HALF/STEP,TILE=48
 const NOTHING=-99
 const ROOF=[.2,.19,.185] as const
+/** The sea is dark, but mirrors the sky. */
+const POND=[.15,.18,.18] as const
+const WATER=[.76,.8,.82] as const
 
 /** The city around the eye as seen from above: how high its ground and houses are, how high the decks that one can pass
  * under are, and the colours of its ground and walls. */
@@ -33,10 +37,10 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
     const q=at.sub(middle.xz).div(TEXEL).add(SIZE/2),d=(heights[k].load(ivec2(q.clamp(vec2(0),vec2(SIZE-1)))) as unknown as V4).r
     return middle.y.sub((reversed?float(1).sub(d):d).mul(UP+DOWN))
   }
-  const colourAt=(at:V2,wall:Node<'bool'>)=>{
+  const colourAt=(at:V2,wall:Node<'bool'>,y:Node<'float'>)=>{
     const q=at.sub(middle.xz).div(STEP).add(ACROSS/2).clamp(vec2(0),vec2(ACROSS-1))
     const c=(tint.load(ivec2(q.add(vec2(select(wall,ACROSS,0),0)))) as unknown as V4).rgb.toVar()
-    return c.mul(c)
+    return select(y.lessThan(SEA+.02),vec3(...WATER),c.mul(c))
   }
 
   function put(x:number,z:number,r:number,g:number,b:number){
@@ -55,7 +59,7 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
         const x=x0+i,z=z0+k
         if(x<0||z<0||x>=ACROSS||z>=ACROSS)continue
         const at=k*TILE+i,row=Math.min(Math.round((k+.5)*STEP*factor),(tile.height||dim)-1),id=ground[row*dim+Math.min(Math.round((i+.5)*STEP*factor),dim-1)]
-        const [r,g,b]=skyline&&skyline[at]>NOTHING?ROOF:palette[id]??palette[palette.length-1]
+        const [r,g,b]=skyline&&skyline[at]>NOTHING?ROOF:palette[id]??POND
         put(x,z,r,g,b)
         if(walls?.[at*4+3])for(let c=0;c<4;c++)paint[(z*ACROSS*2+ACROSS+x)*4+c]=walls[at*4+c]
       }
@@ -92,8 +96,8 @@ export function createAbove(display:Display,city:CasterCity,casters:Casters,pale
   }
   return {
     draw,middle,colourAt,decks,
-    /** The height of the roof or the ground at a place. */
-    groundAt:(at:V2)=>read(0,at),
+    /** The height of the roof, the ground or the sea at a place. */
+    groundAt:(at:V2)=>max(read(0,at),SEA),
     /** The height of the bridge or canopy over a place, or far below the ground. */
     deckAt:(at:V2)=>read(1,at),
     dispose(){
