@@ -92,7 +92,8 @@ def encode(dx, dz):
 
 class Ways:
     """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map."""
-    def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=()):
+    def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=()):
+        self.stairs = frozenset(stairs)  # Which of the lines are stairs
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
         self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
@@ -105,7 +106,7 @@ class Ways:
 
     @classmethod
     def mapped(cls, source):
-        lines, half, walls, paths = [], [], [], []
+        lines, half, walls, paths, stairs = [], [], [], [], []
         railings = {'fence': [], 'handrail': [], 'guard_rail': []}
 
         def local(points):
@@ -130,7 +131,9 @@ class Ways:
                 half.append(width(tags, kind)/2)
                 if kind in PATH_WIDTH:
                     paths.append(lines[-1])
-        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'])
+                if kind == 'steps':
+                    stairs.append(len(lines)-1)
+        return cls(lines, half, walls, paths, railings['fence']+railings['handrail'], railings['guard_rail'], stairs)
 
     def above(self, wall):
         """What the map has along the top of a wall, as bits for each of its points."""
@@ -187,7 +190,8 @@ class Ways:
             for p in places:
                 if np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
                     continue
-                if abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
+                # A wall can run along a street and touch it, but never up the middle of a stair.
+                if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
         return out
