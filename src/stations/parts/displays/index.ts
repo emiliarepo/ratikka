@@ -5,8 +5,8 @@ import {tapiolaId,tapiolaScreens} from '../../metro/tapiola/layout.js'
 import {dropOffOnly,dwell,type Adjustments,type MetroRoute,type MetroService} from '../../../travel/metro/service.js'
 import type {BusConnection,DepartureScreen,StreetPortal} from '../access/street-portal.js'
 import {Batch,stationFrame,type Station,type Point} from '../platforms/frame.js'
-import {works} from '../../../core/works.js'
-import {hang} from './overhead.js'
+import {complete,works} from '../../../core/works.js'
+import {hang,Rods} from './overhead.js'
 
 export function departures(route:MetroRoute,index:number,clock:number,changes?:Adjustments,count=2){
   let from=clock
@@ -177,20 +177,12 @@ function screenContext(canvas:HTMLCanvasElement,scale:number){
 }
 
 function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[],
-    next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false,hangers?:()=>(()=>void)|undefined){
-  let lastTime=NaN,lastText='',rods:(()=>void)|undefined,stale=!!hangers
-  // The hall above can be built later than its screens.
-  const built=()=>{stale=!!hangers}
-  works.built.add(built)
+    next:(clock:number,changes?:Adjustments)=>Rows,draw:(rows:Rows,minute:number,swedish:boolean)=>void,alternate=false,rods?:Rods){
+  let lastTime=NaN,lastText=''
   group.visible=false
-  return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
+  return {group,rods,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     group.visible=Math.abs(eye.y-b)<14&&Math.hypot(eye.x-a,eye.z-d)<100
     if(!group.visible)return
-    if(stale){
-      stale=false
-      rods?.()
-      rods=hangers?.()
-    }
     const time=changes?.size||Number.isInteger(clock)?NaN:Math.floor(clock)
     if(time===lastTime)return
     lastTime=time
@@ -203,8 +195,7 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
     draw(rows,minute,swedish)
     map.needsUpdate=true
   },dispose(){
-    works.built.delete(built)
-    rods?.()
+    rods?.dispose()
     for(const free of release)free()
     map.dispose()
     group.removeFromParent();group.clear()
@@ -213,7 +204,7 @@ function monitor(group:Group,map:CanvasTexture,[a,b,d]:Point,release:(()=>void)[
 
 export type DepartureRoom=Pick<StreetPortal,'station'|'group'|'departureScreens'>
 
-function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScreen,quality:'light'|'high',roots:readonly Object3D[]){
+function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScreen,quality:'light'|'high'){
   const {direction,connections,amber}=screen
   const calls=service.corridors.flat().flatMap(route=>{
     if(direction!==undefined&&route.id!==direction)return []
@@ -250,19 +241,19 @@ function hallBoard(service:MetroService,room:DepartureRoom,screen:DepartureScree
     faces.quad([-w,0,v],[w,0,v],[w,height,v],[-w,height,v],0xffffff)
   }
   const release=[shell.finish(group),faces.finish(group)]
-  const hangers=screen.wall?undefined:()=>hang(group,roots,world,[1,0],[-1,1].map(k=>({foot:[k*width*.34,height+.045,0],width:.039})),0x323234)
-  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(context(),connections,minute),false,hangers)
+  const rods=screen.wall?undefined:new Rods(group,world,[1,0],[-1,1].map(k=>({foot:[k*width*.34,height+.045,0],width:.039})),0x323234)
+  if(connections)return monitor(group,map,screen.at,release,()=>[],(_,minute)=>paintConnections(context(),connections,minute),false,rods)
   if(portrait)return monitor(group,map,screen.at,release,
     (clock,changes)=>departures(calls[0].route,calls[0].index,clock,changes,5),
-    (rows,_,sv)=>paintDirection(context(),direction,rows,sv),true,hangers)
+    (rows,_,sv)=>paintDirection(context(),direction,rows,sv),true,rods)
   const count=amber?5:4
   return monitor(group,map,screen.at,release,
     (clock,changes)=>calls.flatMap(({route,index})=>departures(route,index,clock,changes,count))
       .filter(r=>!r.dropOff).sort((a,b)=>a.depart-b.depart).slice(0,count),
-    (rows,minute,sv)=>amber?paintAmber(context(),rows,minute,sv):paintHall(context(),station,next,rows,minute),amber,hangers)
+    (rows,minute,sv)=>amber?paintAmber(context(),rows,minute,sv):paintHall(context(),station,next,rows,minute),amber,rods)
 }
 
-function board(routes:MetroRoute[],index:number,quality:'light'|'high',roots:readonly Object3D[]){
+function board(routes:MetroRoute[],index:number,quality:'light'|'high'){
   const route=routes[0],station=route.stations[index],deck=station.platforms
   const {length,world,half}=stationFrame(station)
   // Even ceiling bays carry the static exit and direction signs.
@@ -293,28 +284,34 @@ function board(routes:MetroRoute[],index:number,quality:'light'|'high',roots:rea
     }
   }
   const release=[shell.finish(group),faces.finish(group)]
-  const hangers=()=>hang(group,roots,world,[0,1],mounts.flatMap(at=>[-1,1].map(k=>
+  const rods=new Rods(group,world,[0,1],mounts.flatMap(at=>[-1,1].map(k=>
     ({foot:[at,2.4+height,z+k*(compact?width*.28:width/2-.47)],width:.05}))),0x767a80)
   return monitor(group,map,world([x,2.85,z]),release,
     (clock,changes)=>routes.flatMap(r=>departures(r,index,clock,changes,3)).sort((a,b)=>a.depart-b.depart).slice(0,3),
-    (rows,minute)=>paint(context(),rows,minute,route.id+1),false,hangers)
+    (rows,minute)=>paint(context(),rows,minute,route.id+1),false,rods)
 }
 
-/** `roots` hold the halls that the screens hang in. */
+/** `roots` hold the halls that the screens hang in, as far as they are built. */
 export function createDisplays(service:MetroService,quality:'light'|'high',rooms:readonly DepartureRoom[]=[],roots:readonly Object3D[]=[]){
   const group=new Group()
   const boards=service.routes.flatMap(({id,stations})=>stations.flatMap((_,i)=>{
     const routes=service.corridors.map(pair=>pair[id])
-    return routes.every(r=>r.stations[i].id===stations[i].id)?[board(routes,i,quality,roots)]:routes.map(r=>board([r],i,quality,roots))
+    return routes.every(r=>r.stations[i].id===stations[i].id)?[board(routes,i,quality)]:routes.map(r=>board([r],i,quality))
   }))
   group.add(...boards.map(b=>b.group))
   for(const room of rooms)for(const screen of room.departureScreens??[]){
-    const hall=hallBoard(service,room,screen,quality,roots)
+    const hall=hallBoard(service,room,screen,quality)
     if(hall)boards.push(hall)
   }
+  // A hall is searched once, as part of building it and before the graphics chip takes its shapes.
+  const rods=boards.flatMap(b=>b.rods??[]),screens=new Set<Object3D>([group,...boards.map(b=>b.group)])
+  const built=(room:Object3D)=>hang(room,rods,screens)
+  for(const root of roots)complete(built(root))
+  works.built.add(built)
   return {group,update(eye:{x:number;y:number;z:number},clock:number,changes?:Adjustments){
     for(const b of boards)b.update(eye,clock,changes)
   },dispose(){
+    works.built.delete(built)
     for(const b of boards)b.dispose()
     group.removeFromParent()
     group.clear()
