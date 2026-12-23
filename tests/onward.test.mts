@@ -1,7 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {Route,type Routes,type Point} from '../web/core/route.js'
 import {Timetable} from '../web/travel/service.js'
 import {Onward} from '../web/travel/onward.js'
@@ -9,8 +7,7 @@ import {Separation,spacing} from '../web/travel/separation.js'
 import {Session,type JourneyGround} from '../web/travel/session.js'
 import {Trip,type TripPages} from '../web/ui/trip/index.js'
 import {rideOptions} from '../web/ui/trip/catalogue.js'
-import {readMetro} from '../web/travel/metro/data.js'
-import {metroService} from '../web/travel/metro/service.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 
 const key='12-0',other='12-1',week='2026-12-07'
@@ -123,9 +120,8 @@ test('the map stands still with reduced motion',()=>{
   assert.equal(trip.time,120)
 })
 
-const file=process.env.METRO_FILE??'.local/metro/metro.rc'
-test('Metro trains go on for the map and the paused trip does not',{skip:!existsSync(file)},()=>{
-  const j=new MetroJourney(metroService(readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString()))),[])
+test('Metro trains go on for the map and the paused trip does not',{skip:!geometryDir},()=>{
+  const j=new MetroJourney(geometry([]).service,[])
   j.start({direction:0,index:0,mode:'ride',time:43200})
   const {clock}=j,s=j.train!.s,all=j.frames(0).length+j.frames(1).length
   assert.equal(j.onward(clock).length,all-1)
