@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {readMetro} from '../web/travel/metro/data.js'
 import {metroService,week} from '../web/travel/metro/service.js'
 import {MetroJourney,berthTolerance} from '../web/travel/metro/journey.js'
 import {stationFrame} from '../web/stations/parts/platforms/frame.js'
 import {M300_LENGTH} from '../web/vehicles/m300/index.js'
+import {plainLine,geometryDir} from './fixtures/metro-geometry.mjs'
 import {alight,board,settle,standAtDoor,takeOver} from './fixtures/metro-doors.mjs'
-const file=process.env.METRO_FILE??'.local/metro/metro.rc'
-const source=()=>metroService(readMetro(JSON.parse(gunzipSync(readFileSync(file)).toString())))
-const packed={skip:!existsSync(file)}
+const source=()=>metroService(plainLine())
+const packed={skip:!geometryDir}
 
 test('step off, reboard the same M300, and finish on foot at either edge of the section',packed,()=>{
   const service=source()
@@ -91,7 +88,7 @@ test('manual M300 obeys doors and safe stops, including delayed departures and a
       for(let n=0;n<Math.max(120,scheduled+15)*hz;n++){
         const f=j.train!
         const rem=targetS-f.s
-        const braking=stop<j.route.stops.length-1&&rem<=f.speed*f.speed/(2*1.1)+4
+        const braking=stop<j.route.stops.length-1&&rem<=f.speed*f.speed/(2*1.1)+2
         j.advance(1/hz,braking?{brake:1}:{power:1})
         if(f.stop===stop)break
         if(f.speed>0){
@@ -122,7 +119,7 @@ test('a driver arriving early can alight and ride the very same train without ro
     const stop1=j.route.stops[1].s
     for(let n=0;n<150*hz&&j.train!.stop!==1;n++){
       const f=j.train!
-      const braking=stop1-f.s<=f.speed*f.speed/(2*1.1)+4
+      const braking=stop1-f.s<=f.speed*f.speed/(2*1.1)+2
       j.advance(1/hz,braking?{brake:1}:{power:1})
     }
     assert.equal(j.train!.stop,1)
@@ -326,7 +323,7 @@ test('Continue keeps the delayed rider and surrounding services in place after a
   const frames=(j:MetroJourney)=>[...j.frames(0),...j.frames(1)].map(({run,...f})=>({id:run.id,...f}))
   for(const direction of [0,1] as const){
     const j=new MetroJourney(service,[]),copy=new MetroJourney(reloaded,[])
-    j.start({mode:'drive',direction,index:Math.min(2,service.stations.length-2),time:43200})
+    j.start({mode:'drive',direction,index:5,time:43200})
     j.advance(270,{})
     const resume=()=>{
       const save=JSON.parse(JSON.stringify(j.save()))

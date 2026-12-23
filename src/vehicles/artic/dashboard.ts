@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { VehicleState } from './index.js';
 import { desk } from './cab.js';
+import { painted } from '../seen.js';
 
 export function dashboard(parent: THREE.Group, tip: number, line: string, destination: string, fleetNumber: number) {
   const panel = document.createElement('canvas');
@@ -36,6 +37,8 @@ export function dashboard(parent: THREE.Group, tip: number, line: string, destin
   mesh.position.set(0, desk.height, tip + desk.depth);
   mesh.rotation.x = -desk.angle;
   parent.add(mesh);
+  const screen = painted();
+  screen.watch(mesh);
   const white = '#f3f8fa',
     aqua = '#6ae6c1',
     muted = '#abbdc8',
@@ -76,89 +79,91 @@ export function dashboard(parent: THREE.Group, tip: number, line: string, destin
     const key = [state.line, state.destination, kph, effort, gap, open === 1, reverse, doorSide, minute, limit, nextStop, metres].join('|');
     if (key === previous) return;
     previous = key;
-    rect(0, 0, 1200, 224, shade);
-    rect(0, 0, 400, 62, '#305773');
-    rect(0, 0, 82, 62, '#d7e8f0');
-    text(state.line ?? line, 41, 49, 49, ink, 76, 'center');
-    text(state.destination ?? destination, 96, 46, 41, white, 290);
-    text('SEURAAVA PYSÄKKI', 14, 98, 25, muted);
-    text(nextStop || '—', 14, 151, 47, white, 372);
-    rect(14, 167, 372, 2, '#597281');
-    const pad = (n: number) => String(n).padStart(2, '0');
-    text(
-      minute === null ? '--:--' : pad(Math.floor(minute / 60)) + ':' + pad(minute % 60),
-      14,
-      211,
-      41,
-      aqua,
-      180,
-      'left',
-      true,
-    );
-    if (metres !== null) text(metres + ' m', 385, 211, 39, white, 190, 'right', true);
+    screen.change(() => {
+      rect(0, 0, 1200, 224, shade);
+      rect(0, 0, 400, 62, '#305773');
+      rect(0, 0, 82, 62, '#d7e8f0');
+      text(state.line ?? line, 41, 49, 49, ink, 76, 'center');
+      text(state.destination ?? destination, 96, 46, 41, white, 290);
+      text('SEURAAVA PYSÄKKI', 14, 98, 25, muted);
+      text(nextStop || '—', 14, 151, 47, white, 372);
+      rect(14, 167, 372, 2, '#597281');
+      const pad = (n: number) => String(n).padStart(2, '0');
+      text(
+        minute === null ? '--:--' : pad(Math.floor(minute / 60)) + ':' + pad(minute % 60),
+        14,
+        211,
+        41,
+        aqua,
+        180,
+        'left',
+        true,
+      );
+      if (metres !== null) text(metres + ' m', 385, 211, 39, white, 190, 'right', true);
 
-    const start = Math.PI * 0.93,
-      span = Math.PI * 1.14;
-    const angle = (n: number) => start + span * Math.min(n / 80, 1);
-    const over = limit !== undefined && limit > 0 && kph > limit;
-    ring(552, 151, 126, start, start + span, 12, '#526776');
-    if (kph) ring(552, 151, 126, start, angle(kph), 12, over ? amber : aqua);
-    for (let n = 0; n <= 80; n += 5) {
-      const a = angle(n);
-      ring(552, 151, 116, a - 0.009, a + 0.009, n % 20 ? 7 : 15, white);
-    }
-    for (const n of [0, 20, 40, 60, 80]) {
-      const a = angle(n);
-      text(n, 552 + 96 * Math.cos(a), 158 + 96 * Math.sin(a), 20, muted, 28, 'center');
-    }
-    text(kph, 552, 159, 101, over ? amber : white, 172, 'center', true);
-    text('km/h', 552, 201, 32, muted, 110, 'center');
-    if (limit !== undefined && limit > 0) {
-      ring(744, 55, 39, 0, 2 * Math.PI, 9, '#fe6252');
-      c.fillStyle = white;
-      c.fill();
-      text(Math.round(limit), 744, 70, 43, ink, 65, 'center');
-    }
-    text(reverse ? 'TAAKSE' : 'ETEEN', 743, 195, 26, aqua, 96, 'center');
-    text(
-      effort < 0 ? 'JARRU' : effort > 0 ? 'VETO' : 'VAPAA',
-      745,
-      136,
-      23,
-      effort < 0 ? amber : muted,
-      95,
-      'center',
-    );
-    rect(697, 146, 94, 10, '#465964');
-    rect(697, 146, (94 * Math.abs(effort)) / 20, 10, effort < 0 ? amber : aqua);
-
-    rect(800, 0, 400, 48, '#354959');
-    text('OVET', 815, 35, 30);
-    text('VAUNU  ' + fleetNumber, 1184, 35, 27, muted, 236, 'right');
-    const active = gap ? amber : aqua;
-    for (let i = 0; i < 5; i++) {
-      const x = 845 + i * 77;
-      rect(x - 32, 68, 64, 76, '#526372');
-      rect(x - 29, 71, 58, 70, ink);
-      for (const s of [-1, 1]) {
-        const left = x + s * (12 + gap * 1.5) - 10;
-        rect(left, 77, 20, 58, active);
-        rect(left + 4, 84, 12, 25, ink);
+      const start = Math.PI * 0.93,
+        span = Math.PI * 1.14;
+      const angle = (n: number) => start + span * Math.min(n / 80, 1);
+      const over = limit !== undefined && limit > 0 && kph > limit;
+      ring(552, 151, 126, start, start + span, 12, '#526776');
+      if (kph) ring(552, 151, 126, start, angle(kph), 12, over ? amber : aqua);
+      for (let n = 0; n <= 80; n += 5) {
+        const a = angle(n);
+        ring(552, 151, 116, a - 0.009, a + 0.009, n % 20 ? 7 : 15, white);
       }
-    }
-    text(
-      gap ? (doorSide === 1 ? 'OIKEA' : 'VASEN') + '  ·  ' + (open === 1 ? 'AUKI' : 'LIIKE') : 'OVET KIINNI',
-      1000,
-      201,
-      40,
-      active,
-      368,
-      'center',
-    );
-    map.needsUpdate = true;
+      for (const n of [0, 20, 40, 60, 80]) {
+        const a = angle(n);
+        text(n, 552 + 96 * Math.cos(a), 158 + 96 * Math.sin(a), 20, muted, 28, 'center');
+      }
+      text(kph, 552, 159, 101, over ? amber : white, 172, 'center', true);
+      text('km/h', 552, 201, 32, muted, 110, 'center');
+      if (limit !== undefined && limit > 0) {
+        ring(744, 55, 39, 0, 2 * Math.PI, 9, '#fe6252');
+        c.fillStyle = white;
+        c.fill();
+        text(Math.round(limit), 744, 70, 43, ink, 65, 'center');
+      }
+      text(reverse ? 'TAAKSE' : 'ETEEN', 743, 195, 26, aqua, 96, 'center');
+      text(
+        effort < 0 ? 'JARRU' : effort > 0 ? 'VETO' : 'VAPAA',
+        745,
+        136,
+        23,
+        effort < 0 ? amber : muted,
+        95,
+        'center',
+      );
+      rect(697, 146, 94, 10, '#465964');
+      rect(697, 146, (94 * Math.abs(effort)) / 20, 10, effort < 0 ? amber : aqua);
+
+      rect(800, 0, 400, 48, '#354959');
+      text('OVET', 815, 35, 30);
+      text('VAUNU  ' + fleetNumber, 1184, 35, 27, muted, 236, 'right');
+      const active = gap ? amber : aqua;
+      for (let i = 0; i < 5; i++) {
+        const x = 845 + i * 77;
+        rect(x - 32, 68, 64, 76, '#526372');
+        rect(x - 29, 71, 58, 70, ink);
+        for (const s of [-1, 1]) {
+          const left = x + s * (12 + gap * 1.5) - 10;
+          rect(left, 77, 20, 58, active);
+          rect(left + 4, 84, 12, 25, ink);
+        }
+      }
+      text(
+        gap ? (doorSide === 1 ? 'OIKEA' : 'VASEN') + '  ·  ' + (open === 1 ? 'AUKI' : 'LIIKE') : 'OVET KIINNI',
+        1000,
+        201,
+        40,
+        active,
+        368,
+        'center',
+      );
+      map.needsUpdate = true;
+    });
   }
   return {
-    mesh,
+    copy: () => screen.watch(mesh.clone()),
     refresh,
     dispose() {
       map.dispose();

@@ -8,6 +8,8 @@ export interface Wood {
   /** Up towards the track on this side of the axis, on posts along the other side. Without it, up to both sides from the middle. */
   lean?:'left'|'right'
   post:'slab'|'round'
+  /** Red sheet metal on cream rafters instead, highest in the middle. */
+  gable?:true
   /** A line of light along the edge. */
   strip?:true
   /** Glass panes along the edge. */

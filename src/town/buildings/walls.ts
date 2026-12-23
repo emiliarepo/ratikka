@@ -1,6 +1,7 @@
 export type Polygon = [number,number][][]
-export interface WallTile {walls?:[id:string,poly:Polygon][]}
-interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number}
+/** A wall counts at every height, unless it has a foot: then it only stops people who walk near that height. */
+export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][]}
+interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number; foot?:number}
 interface Bounds {left:number; right:number; top:number; bottom:number; poly:Polygon}
 interface Bucket {edges:Edge[]; polys:Bounds[]}
 
@@ -8,11 +9,14 @@ interface Bucket {edges:Edge[]; polys:Bounds[]}
 // halo. One starting bin therefore covers even a step across a cell seam.
 export const radius=.32, maxStep=.2
 const margin=radius+maxStep+.001
-const bins=new WeakMap<WallTile,Map<number,Bucket>>()
+/** People pass above or below something that is this far from their floor. */
+export const storey=2.5
+// Kept by list, because a tile gets a new one when a house gives way.
+const bins=new WeakMap<NonNullable<WallTile['walls']>,Map<number,Bucket>>()
 const bin=(x:number)=>Math.floor(x/8)
 const key=(x:number,z:number)=>x+4096*z
 
-function index(tile:WallTile){
+function index(walls:NonNullable<WallTile['walls']>){
   const grid=new Map<number,Bucket>()
   function add(x:number,z:number,u:number,v:number,item:Edge|Bounds){
     for(let i=bin(x-margin);i<=bin(u+margin);i++)for(let j=bin(z-margin);j<=bin(v+margin);j++){
@@ -23,7 +27,7 @@ function index(tile:WallTile){
       else bucket.edges.push(item)
     }
   }
-  for(const [,poly] of tile.walls??[]){
+  for(const [,poly,foot] of walls){
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
     for(const ring of poly){
       let [a,b]=ring[ring.length-1]
@@ -32,18 +36,18 @@ function index(tile:WallTile){
         top=Math.min(top,z);bottom=Math.max(bottom,z)
         const length=Math.hypot(x-a,z-b)
         if(length)add(Math.min(a,x),Math.min(b,z),Math.max(a,x),Math.max(b,z),
-          {a,b,x,z,length,u:(x-a)/length,v:(z-b)/length})
+          {a,b,x,z,length,u:(x-a)/length,v:(z-b)/length,foot})
         a=x;b=z
       }
     }
     add(left,top,right,bottom,{left,right,top,bottom,poly})
   }
-  bins.set(tile,grid)
+  bins.set(walls,grid)
   return grid
 }
 
-function nearby(tile:WallTile,x:number,z:number){
-  return (bins.get(tile)??index(tile)).get(key(bin(x),bin(z)))
+function nearby({walls}:WallTile,x:number,z:number){
+  return walls&&(bins.get(walls)??index(walls)).get(key(bin(x),bin(z)))
 }
 
 export function occupied(tile:WallTile,x:number,z:number){
@@ -97,8 +101,11 @@ function firstHit(edges:Edge[],x:number,z:number,dx:number,dz:number){
   return time<1?{time,nx,nz}:null
 }
 
-export function sweep(tile:WallTile,x:number,z:number,dx:number,dz:number,slide=false){
-  const edges=nearby(tile,x,z)?.edges
+const away=({foot}:Edge,y:number)=>foot!==undefined&&Math.abs(foot-y)>storey
+
+export function sweep(tile:WallTile,x:number,z:number,dx:number,dz:number,slide=false,y?:number){
+  let edges=nearby(tile,x,z)?.edges
+  if(y!==undefined&&edges?.some(e=>away(e,y)))edges=edges.filter(e=>!away(e,y))
   if(!edges?.length)return {x:x+dx,z:z+dz}
   for(let i=0;i<4&&dx*dx+dz*dz>1e-18;i++){
     const hit=firstHit(edges,x,z,dx,dz)

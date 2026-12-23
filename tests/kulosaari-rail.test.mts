@@ -4,6 +4,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Group,Mesh,Ray,Triangle,Vector3} from 'three'
 import {list,numbers,record} from '../web/core/rc.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {hydrate} from '../web/town/ground/spatial.js'
 import {createMetrosilta} from '../web/town/bridges/metro/index.js'
 import {alignment} from '../web/stations/tunnel/alignment.js'
 
@@ -11,8 +13,8 @@ function pack(name:string):unknown{
   const path=new URL('../web/city/'+name+'.rc',import.meta.url)
   return existsSync(path)?JSON.parse(gunzipSync(readFileSync(path)).toString()):null
 }
-const metro=pack('metro'),paths=pack('paths')
-const ready=record(metro)&&list(metro.stations)&&metro.stations.length===8&&record(paths)&&paths.metrosilta
+const metro:unknown=geometryDir&&geometry([]).data,paths=pack('paths')
+const ready=record(metro)&&record(paths)&&paths.metrosilta
 
 // Bin the actual rendered triangles so the half-metre sweep can check
 // every railhead and the space above it in a single pass.
@@ -61,10 +63,7 @@ test('Kulosaari rail contact, bore clearance and open tail road',{skip:!ready},(
   for(const x of [13,14])assert.ok(model.terrainCut(x*192,-1920,192))
   assert.equal(model.terrainCut(15*192,-1920,192),'')
   const height=section(root)
-  const tile=pack('tiles/13_-10')
-  const next=pack('tiles/14_-10')
-  assert.ok(record(tile)&&record(next)&&typeof tile.h==='string'&&typeof next.h==='string')
-  const road=[Buffer.from(tile.h,'base64'),Buffer.from(next.h,'base64')]
+  const road=['13_-10','14_-10'].map(key=>hydrate(pack('tiles/'+key)).h)
   for(const d of directions){
     const {pose,end}=alignment({...d,stops:[]},[])
     const sign=1-2*d.id,start=d.underpass[d.id],limit=d.id?start:end-start
@@ -86,7 +85,7 @@ test('Kulosaari rail contact, bore clearance and open tail road',{skip:!ready},(
           const x=p.x-r*dz/len,z=p.z+r*dx/len
           const index=Math.floor(x/192)-13
           const i=Math.round(x)-(13+index)*192,k=Math.round(z)+1920
-          const ground=road[index].readInt16LE(2*(i+k*193))*.01
+          const ground=road[index][i+k*193]*.01
           assert.ok(ground>8.3&&height(x,ground,z)===Infinity,JSON.stringify({x,z,ground}))
         }
       }

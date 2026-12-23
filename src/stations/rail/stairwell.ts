@@ -31,6 +31,13 @@ export function wellHole(well:Well){
   return {pose:wellPose(well).pose,r:0,s:well.open/2,w:well.width+WALL,l:well.open}
 }
 
+/** Whether a post at a place would stand in a stair house or before the door of a lift. */
+export function doorways(wells:readonly Well[],shafts:readonly {pose:LinePose}[]){
+  const houses=wells.map(w=>({w,at:wellPose(w).at}))
+  return (x:number,z:number)=>houses.some(({w,at})=>{const q=at(x,z);return q.s>-3.2&&q.s<w.open+.6&&Math.abs(q.r)<w.width/2+.6})||
+    shafts.some(({pose:p})=>Math.abs((x-p.x)*p.tx+(z-p.z)*p.tz)<3.8&&Math.abs((z-p.z)*p.tx-(x-p.x)*p.tz)<1.4)
+}
+
 /** Draw a stair house with tiled walls and glass sides. Under a platform canopy it has no roof of its own. */
 export function stairwell(well:Well,m:Batch,glass:Batch,roofed:boolean){
   const {id,points:[a,b],width,steps,open,vault}=well,{pose:p,length,at}=wellPose(well)

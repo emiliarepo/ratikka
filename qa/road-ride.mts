@@ -84,11 +84,10 @@ const region=process.argv.includes('--region')?await regionTraffic():undefined
 function around(focus:{x:number;y:number;z:number},clock:number,trams:Parameters<RegionTraffic['advance']>[0]['trams']){
   if(!region)return
   for(let x=focus.x-340;x<=focus.x+340;x+=170)for(let z=focus.z-340;z<=focus.z+340;z+=170)surface(x,z,focus.y)
+  region.join(traffic)
   region.advance({clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
     actors:traffic.update({dt:0,focus,limit:Infinity,range:320})})
-  // Both layers stand at this clock now, as they do at the start of a frame in the game.
-  region.exchange(traffic)
-  traffic.around(region.boxes)
+  traffic.around(region.boxes,()=>region.exchange(traffic))
 }
 const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38],van:[2.66,1.02],lorry:[4.7,1.28],artic:[8.2,1.28]}
 function ride(key:string,hz:number,period:number){

@@ -75,13 +75,15 @@ that fit. Each car has one owner:
 - A car that turns off stays with the controller until its rear has left the junction. The flow
   layer then takes it if there is room in the lane.
 
-`exchange` in `region.ts` makes every move, before either layer draws, by adding the car on one side
+`exchange` in `region.ts` makes every move at the start of the next step of the streets, when both layers stand at the same time, by adding the car on one side
 and at once taking it off the other. The car keeps its ID, looks, speed and place. Visitors leave the
 controller when they fall asleep out of sight. When one of its own cars turns off, another sets out
 far away. The more visitors there are, the more cars turn off.
 
 Where no turn fits, a road ends at a gate: cars appear and leave only out of sight. While the player
 is near, drivers choose another road and nobody sets out for one that leads only to a gate.
+
+If these roads finish loading when a ride has begun, their cars drive in from beyond the view.
 Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
 The rebuilt motorway at Kalasatama keeps its own cars.
 
@@ -155,5 +157,5 @@ rule out the next few. Both skip only work that cannot change an answer.
 All of the traffic is out from six in the morning until about half past six in the evening. After
 that the clock keeps some drivers at home (`awake` in
 [day.ts](../src/life/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
-beyond 335 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
+beyond 320 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
 night, because the game never moves those out of sight.

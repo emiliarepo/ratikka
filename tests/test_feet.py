@@ -1,10 +1,12 @@
 """Houses that hang above the finished ground."""
+import json
+
 import numpy as np
 import pytest
 import shapely as sh
 
 from compiler import feet
-from scripts.house_feet import named
+from scripts.house_feet import TRACK, named, paths_below
 
 H = np.full((41, 41), 1000, '<i2')
 
@@ -94,3 +96,19 @@ def test_a_second_run_finds_nothing_more():
 def test_houses_the_client_knows_by_id_keep_their_faces():
     # The Metro entrance at Lasipalatsi checks every face of this shell before it opens a doorway.
     assert 'b832738' in named()
+
+
+def test_no_base_stands_beside_a_track_below_a_house(tmp_path):
+    rows = [['w1', {'railway': 'rail'}, [[25497000, 6673000], [25497050, 6673000]]],
+            ['w2', {'highway': 'footway'}, [[25497000, 6673020], [25497050, 6673020]]]]
+    source = tmp_path/'features.jsonl'
+    source.write_text(''.join(json.dumps(r)+'\n' for r in rows))
+    track, path = sorted(paths_below(source).geometries, key=lambda g: -g.area)
+    assert track.bounds[1] == -TRACK and path.length == 50
+    # The cutting is ten metres deep and its track runs one metre in front of the north wall.
+    h = H.copy()
+    h[:12] = 100
+    near = sh.affinity.translate(track, 0, 9)
+    assert lowest(feet.build(house(*BOX, 1050), h, np.zeros(2), PLAN)) < 100
+    faces = feet.build(house(*BOX, 1050), h, np.zeros(2), PLAN, [near])
+    assert faces is None or not ((faces[:, :, 2] == 1000).all(axis=1)).any()

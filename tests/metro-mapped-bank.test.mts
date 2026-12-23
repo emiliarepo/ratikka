@@ -77,6 +77,30 @@ test('a walker beside the main flight cannot see or walk under the moving treads
   }finally{mapped.dispose()}
 })
 
+test('nobody walks through the rails beside the ticket readers',()=>{
+  const mapped=createMappedCentralBank('light',true,new Set(['A','B']),true)
+  const rise=centralBankHead[1]-centralBankFoot[1],end=centralBankRun
+  try{
+    for(const rail of [-1.8,0,1.8])for(const hz of [15,60])for(const [from,to] of [
+      [[end+1,rail-.7],[end+1,rail+.7]],[[end+1,rail+.7],[end+1,rail-.7]],[[end+3,rail],[end,rail]],
+    ]){
+      const [x,y,z]=centralBankWorld([from[0],rise,from[1]]),[tx,,tz]=centralBankWorld([to[0],rise,to[1]])
+      const p={x,y,z,bearing:Math.atan2(tx-x,z-tz),pitch:0},walker=new StationWalkSurface(mapped.contact,{x:0,z:0})
+      for(let i=0;i<3*hz;i++){
+        walker.step(p,{forward:1},1/hz)
+        assert.ok(Math.abs(p.y-y)<.1,'climbed the lower tube')
+      }
+      const [s,,d]=centralBankLocal([p.x,p.y,p.z])
+      assert.ok(s>end+1.9||(d-rail)*(from[1]-rail)>.02,JSON.stringify({rail,hz,s,d}))
+      // The gap to the next rail stays open.
+      const [gx,gy,gz]=centralBankWorld([end+3,rise,rail+.9])
+      const q={x:gx,y:gy,z:gz,bearing:heading+Math.PI,pitch:0}
+      for(let i=0;i<2*hz;i++)walker.step(q,{forward:1},1/hz)
+      assert.ok(centralBankLocal([q.x,q.y,q.z])[0]<end+.1,'the gap is closed')
+    }
+  }finally{mapped.dispose()}
+})
+
 test('off-camera treads resume at the current clock on the first visible frame',()=>{
   const make=()=>createEscalator({run:18,rise:7,width:3,quality:'light'})
   const bank=make(),reference=make(),eye=new PerspectiveCamera(55,1,.1,500)

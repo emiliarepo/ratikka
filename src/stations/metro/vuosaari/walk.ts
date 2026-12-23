@@ -51,7 +51,8 @@ export function walk({local,length,half,base,ends,dx,dz}:Layout):MappedStationWa
       }
       return
     }
-    if(Math.abs(y)>.18||u>2.6)return
+    // Trains stop beside the platform under the halls too, behind the lifts.
+    if(Math.abs(y)>.18||u>2.6&&(x<.6||x>length-.6))return
     const width=x<0||x>length?3.5:half(x)-.45
     if(Math.abs(z)<width)return base
   }
@@ -74,7 +75,8 @@ export function walk({local,length,half,base,ends,dx,dz}:Layout):MappedStationWa
             if(d.side&&(x-e.end)*e.sign>0)continue
             const old=((d.side?b:a)-(d.side?d.z:d.x))*d.out
             const next=((d.side?z:x)-(d.side?d.z:d.x))*d.out
-            if(old>0&&next<=0&&Math.abs(d.side?x-d.x:z-d.z)>1.45&&
+            const across=d.side?Math.max(Math.abs(x-d.x),Math.abs(a-d.x)):Math.max(Math.abs(z-d.z),Math.abs(b-d.z))
+            if(old>0!==next>0&&across>1.23&&
               !(e.stairs&&x>=e.stairs.to&&z<e.north))return true
           }
         }

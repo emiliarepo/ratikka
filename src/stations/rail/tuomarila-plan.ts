@@ -15,7 +15,7 @@ const finish:Finish={floor:{size:[.6,.3],joint:'#8b877f',rows:['#b3aea4'],grain:
 /** The underpass from its east wall to its west wall, and the ends of its roof. */
 const EAST=-23.4,WEST=-14.4,SOUTH=-11,NORTH=24
 /** The floor climbs to the north from here. */
-const BEND=4,TOP=13.75
+const BEND=4,TOP=13.5
 const tracks={text:'Raiteet 3–4',sv:'Spår 3–4',width:2.7} as const
 /** The roof follows the curve of the platform. */
 const ridge=[at(30,.4),at(0,.05),at(-38,1.55),at(-76,5.35)]
@@ -34,9 +34,9 @@ export const tuomarila:CoastStation={name:'Tuomarila',sv:'Domsby',decks:['w34248
       rim:[corner(EAST,BEND,FLOOR),corner(WEST,BEND,FLOOR),corner(WEST,NORTH,TOP),corner(EAST,NORTH,TOP)],
       open:{0:true,2:true},lamps:[[at(-21,BEND+1),at(-21,NORTH-1)],[at(-16.6,BEND+1),at(-16.6,NORTH-1)]]},
     {id:'north',height:{walls:16.9},finish,
-      rim:[corner(EAST,NORTH,TOP),corner(WEST,NORTH,TOP),corner(WEST,26,14.05),corner(EAST,26,14.05)],open:{0:true,2:true}},
+      rim:[corner(EAST,NORTH,TOP),corner(WEST,NORTH,TOP),corner(WEST,26,13.6),corner(EAST,26,13.6)],open:{0:true,2:true}},
     {id:'south',height:{walls:14.9},finish,
-      rim:[corner(EAST,-20,13.05),corner(WEST,-20,13.05),corner(WEST,SOUTH,FLOOR),corner(EAST,SOUTH,FLOOR)],open:{0:true,2:true}}],
+      rim:[corner(EAST,-20,12.75),corner(WEST,-20,12.75),corner(WEST,SOUTH,FLOOR),corner(EAST,SOUTH,FLOOR)],open:{0:true,2:true}}],
   walls:[
     // The bridge that carries the platform, and the roof and the walls of the underpass beside the tracks.
     block([EAST-.8,.6],[WEST+.8,.6],CEILING+.05,17.6,9.4),
@@ -45,6 +45,9 @@ export const tuomarila:CoastStation={name:'Tuomarila',sv:'Domsby',decks:['w34248
     block([EAST-.8,SOUTH+.15],[WEST+.8,SOUTH+.15],CEILING+.05,17,.3),
     block([EAST-.45,SOUTH],[EAST-.45,NORTH],12,16.7,.8),
     block([WEST+.45,SOUTH],[WEST+.45,-1.9],12,16.7,.8),block([WEST+.45,3.9],[WEST+.45,NORTH],12,16.7,.8)],
+  // Where the platform ends above the ground.
+  // The floor sags a little below this line, and the posts reach it.
+  fences:[[[-14573.13,-4061.04,18.73],[-14572.75,-4071.14,18.27]]],
   signs:[
     {at:spot((EAST+WEST)/2,-4,FLOOR+2.4),towards:at(-19,-40),...tracks,arrow:'left',back:{text:'Tuomarilantie',sv:'Domsbyvägen',arrow:'up'}},
     {at:spot((EAST+WEST)/2,3.2,FLOOR+2.4),towards:at(-19,40),...tracks,arrow:'right',back:{text:'Kulovalkeantie',sv:'Bränntorpsvägen',arrow:'up'}},

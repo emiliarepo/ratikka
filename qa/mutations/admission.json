@@ -70,5 +70,29 @@
     "to": "if (false)",
     "check": "tests/wake-protocol.test.mjs",
     "fails": "a way on"
+  },
+  {
+    "name": "nobody looks at the bend before waking",
+    "file": "life/traffic/index.js",
+    "from": "if (rejoining && (pinned(a, b) || pinned(b, a)))",
+    "to": "if (false)",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
+  },
+  {
+    "name": "only whoever wakes in front looks at the bend",
+    "file": "life/traffic/index.js",
+    "from": "if (rejoining && (pinned(a, b) || pinned(b, a)))",
+    "to": "if (rejoining && pinned(b, a))",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
+  },
+  {
+    "name": "a body only swings in the first half metre",
+    "file": "life/traffic/index.js",
+    "from": "for (let d = .25; d <= end; d += .25)",
+    "to": "for (let d = .25; d <= .5; d += .25)",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
   }
 ]

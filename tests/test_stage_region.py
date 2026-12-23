@@ -66,6 +66,27 @@ def test_values_that_barely_changed_and_station_shells_stay_published():
     assert np.all(out[:50] == 300) and np.all(out[50:] == 330)
 
 
+def test_a_station_door_keeps_its_ground_on_both_sides_of_a_tile_edge():
+    door, out = [(T+1, 60)], []
+    for i in (0, 1):
+        grid = np.full((T+1, T+1), 500)
+        tile = dict(i=i, k=0, hPlanes=stage.fold(grid+40), plants=[], props=[], buildings=[])
+        stage.familiar(tile, dict(hPlanes=stage.fold(grid), buildings=[]), [], door)
+        out.append(stage.unpack_heights(tile['hPlanes']))
+    west, east = out
+    np.testing.assert_array_equal(west[:, -1], east[:, 0])
+    assert np.all(east[58:63, :4] == 500) and np.all(east[:, 12:] == 540) and np.all(west[:, :T-10] == 540)
+    assert 500 < east[60, 8] < 540
+
+
+def test_a_house_the_client_knows_stays_published(monkeypatch):
+    monkeypatch.setattr(stage.house_feet, 'named', lambda: {'fitted'})
+    old, new = building('fitted', 40), building('fitted', 40, 60)
+    assert stage.same_shell(old, new, [])
+    assert not stage.same_shell(old | {'id': 'plain'}, new, [])
+    assert stage.same_shell(old | {'id': 'plain', 'sompa': {}}, new, [])
+
+
 def test_the_newest_folder_wins_and_the_first_city_has_everything(tmp_path):
     for folder, names in (('coast', ['paths.rc']), ('rail', ['paths.rc', 'tiles.rc']), ('ring', ['paths.rc', 'tiles.rc', 'map.rc'])):
         (tmp_path/folder).mkdir()
@@ -79,5 +100,5 @@ def test_a_tile_where_the_map_has_grown_keeps_its_bake(tmp_path, monkeypatch):
     raw = tmp_path/'raw.rc'
     raw.write_bytes(b'')
     monkeypatch.setattr(stage, 'compact_tile', lambda data: stage.packed_json({'i': -101, 'k': -10}))
-    digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', []))
+    digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', [], []))
     assert kept == [] and stage.v2.sha((tmp_path/'out.rc').read_bytes()) == digest

@@ -42,7 +42,9 @@ interface RoadTraffic {
   }
   /** Without a clock the streets keep their daytime traffic. */
   advance(dt:number,trams:readonly TramInput[],focus?:Planar|null,clock?:number):void
-  around(vehicles:readonly Foreign[]):void
+  /** The vehicles of the other layer, which has caught up with these streets. `meet` runs once before
+      anybody here moves on again, so that whoever changes layer then loses no time and gains none. */
+  around(vehicles:readonly Foreign[],meet?:()=>void):void
   /** Opens a lane of the flow layer into this street, or out of it. Gives how far before
       its end cars have to stop to be out of the way, or undefined where no turn fits. */
   open(key:number,line:Lane,into:boolean):number|undefined
@@ -1445,7 +1447,22 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
+  let meeting:(()=>void)|undefined
   let others:readonly Foreign[]=[],part=1
+  // Where a lane bends, a body driving off swings back over a driver who
+  // stands right behind. Drivers who pull up keep the room for that, but
+  // one who wakes up may not.
+  function pinned(first:Actor,behind:Actor){
+    const end=first.h+behind.h,p=first.p,q=behind.p
+    if(Math.abs(p.y-q.y)>1.6||(p.x-q.x)**2+(p.z-q.z)**2>(end+2)**2)return false
+    let lane=false
+    for(let d=1;d<=end+2&&!lane;d++){
+      const r=sample(behind,d)
+      lane=r.tx*p.tx+r.tz*p.tz>=0&&(r.x-p.x)**2+(r.z-p.z)**2<.7**2
+    }
+    if(lane)for(let d=.25;d<=end;d+=.25)if(overlaps(sample(first,d),q,.32))return true
+    return false
+  }
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -1468,6 +1485,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         }
       }
     }
+
+    if(rejoining&&(pinned(a,b)||pinned(b,a)))return true
 
     // A dormant driver does not own road space. Keep the remaining
     // swept exit of an active crossing clear when that driver rejoins,
@@ -1553,9 +1572,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     return (i+(s-at[i])/(at[i+1]-at[i]))*length/(at.length-1)
   }
   // The ground under somebody on the road, or nothing where they are not drawn.
+  // Near the end of a bridge a lane can lie a metre below the deck it belongs to.
   function shown({x,y,z}:Planar & {y:number}){
     const s=ground.surface(x,z,y)
-    return s&&!s.blocked&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=.45&&s.kind!=='platform'?s:undefined
+    return s&&!s.blocked&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=1.6&&s.kind!=='platform'?s:undefined
   }
   // Lays a path on the ground. False where a car on it would not be drawn.
   function lay(rows:readonly [number,number,number][]){
@@ -1750,7 +1770,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const here:Actor[]=[],waiting:Actor[]=[],gone:Actor[]=[]
     for(const a of actors){
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
-      if(d>(a.sleeping?335:390)**2){
+      // Whoever found no room at the edge of the view may not appear inside it.
+      // They drive on unseen and come back at the other side.
+      const unseen=moving&&a.sleeping&&!!local&&d<320**2
+      if(unseen||d>(a.sleeping?335:390)**2){
         // Out of sight a visitor is gone, and nobody is still on the way out.
         if(a.visitor&&actors.length>=320){gone.push(a);continue}
         if(!a.sleeping&&a.path.some(road=>road.door!==undefined))stay(a)
@@ -1766,7 +1789,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     }
     for(const a of gone){actors.splice(actors.indexOf(a),1);visitors--}
     if(!waiting.length)return here
-    // Rejoin outside the visible range, once neither a moving vehicle nor
+    // Rejoin at the edge of the view, or anywhere after a cut, once neither a moving vehicle nor
     // the current tram envelope occupies the waiting driver's slot.
     const grid:Grid<Actor>=new Map()
     for(const a of here)insert(grid,a)
@@ -1846,6 +1869,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       active=nearby(actors,focus,trains)
       clearance.refresh(active)
     }
+    if(elapsed+1e-9>=step){
+      meeting?.()
+      meeting=undefined
+    }
     while(elapsed+1e-9>=step){
       active=nearby(actors,focus,trains,true)
       const close=active===actors||!focus?trains:trains.filter(t=>
@@ -1871,9 +1898,9 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();guests.clear();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=visitors=0;part=1;clearance.refresh([])},
+    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=visitors=0;part=1;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
-    around(vehicles){others=vehicles},
+    around(vehicles,meet){others=vehicles;meeting=meet},
     open,close,enter,leaving,release,
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
     inspect(focus,radius){
