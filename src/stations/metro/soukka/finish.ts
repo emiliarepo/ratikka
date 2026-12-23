@@ -2,6 +2,8 @@ import {random} from '../../../core/random.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 
+export const bronze=0x625b58,dark=0x2c2829,light=0xfff1d4,roof=4.19,lowerRoof=3.12
+
 type Hall={local(x:number,z:number):[number,number]}
 
 // Compare the operator's ticket hall and Hagerlund's landing photographs.
