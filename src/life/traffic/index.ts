@@ -81,7 +81,7 @@ function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {stranded,type Track as Ahead} from './order.js'
-import {createClearance} from './clearance.js'
+import {createClearance,sight} from './clearance.js'
 import {awake} from './flow/day.js'
 import {bodySections} from '../../travel/duties.js'
 import {lengths} from '../../vehicles/saloon/layout.js'
@@ -507,7 +507,7 @@ function railIndex(routes:Routes){
       const turning=!t.speed&&actor.tx*far.tx+actor.tz*far.tz<.84&&t.tx*far.tx+t.tz*far.tz<-.85
       const departing=t.doors||a.actor.departing&&gate===t.key
       if(!t.speed&&!turning&&(exit||!departing))continue
-      const range=!t.speed&&!turning?26:Math.abs(t.speed??0)>1?260:70
+      const range=!t.speed&&!turning?26:Math.abs(t.speed??0)>1?sight:70
       if((t.x-actor.x)**2+(t.z-actor.z)**2>(range+35)**2)continue
       const line=lines.find(row=>row.key===t.key)
       if(!line)continue
@@ -1143,7 +1143,7 @@ function blockers(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop,tight=false){
 /** The tracks that trams are about to use, for one tick. */
 interface Tracks {
   occupied(p:RoadSample):boolean
-  lines:readonly {touch(p:Box,margin:number):number;met:Map<Actor,[number,number][]>}[]
+  lines:readonly {touch(p:Box,crossing:boolean):number;met:Map<Actor,[number,number][]>}[]
 }
 function tracksAhead(trams:readonly Tram[],rail:ReturnType<typeof railIndex>,clearance:Clearance):Tracks{
   const lines=[]
@@ -1153,9 +1153,9 @@ function tracksAhead(trams:readonly Tram[],rail:ReturnType<typeof railIndex>,cle
   }
   return {occupied:rail.occupied,lines}
 }
-/** How far a tram can go before it stops short of a driver who stands there. */
+/** How far a tram can go before it stops 3 m short of a driver who stands there, and the metre that is kept free beyond. */
 function standsAt(line:Tracks['lines'][number],tracks:Tracks,p:RoadSample){
-  return tracks.occupied(p)?Math.max(.25,line.touch(p,.13)-3):Infinity
+  return tracks.occupied(p)?Math.max(.25,line.touch(p,false)-2):Infinity
 }
 /** Who stands on each track, and where the others meet it on their way out. */
 function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
@@ -1165,7 +1165,8 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
       const d=standsAt(line,tracks,stop(b).p)
       if(d<Infinity)stands.set(b,d)
     }
-    return {line,stands,meets(b:Actor){
+    // On the way out from their stop, or on the way there.
+    const least=(b:Actor,there:boolean)=>{
       const {course:{at,points},end}=way(b),from=stop(b).d
       let met=line.met.get(b)
       if(!met){
@@ -1173,14 +1174,15 @@ function occupancy(actors:readonly Actor[],tracks:Tracks,way:(b:Actor)=>Way,stop
         for(let i=0;i<points.length&&at+i<=end;i++){
           const p=points[i]
           if(!tracks.occupied(p))continue
-          // Driving along the track needs less room than crossing it.
-          const d=line.touch(p,.15)
+          const d=line.touch(p,true)
           if(d<Infinity)met.push([at+i,d])
         }
         line.met.set(b,met)
       }
-      return met.reduce((least,[i,d])=>i>=from?Math.min(least,d):least,Infinity)
-    }}
+      return met.reduce((least,[i,d])=>i<from===there?Math.min(least,d):least,Infinity)
+    }
+    return {line,stands,meets:(b:Actor)=>least(b,false),takes:(b:Actor)=>least(b,true),
+      reach:()=>Math.min(Infinity,...stands.values())}
   })
 }
 /** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
@@ -1254,23 +1256,28 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     // A stop that stays where it was cannot break the order.
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
     let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined,tight=false
-    const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[[t,t.stands.get(actor)!] as const]:[])
+    const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[{t,from:t.stands.get(actor)!,reach:t.reach()}]:[])
     const cornered=(b:Actor)=>stranded(b,c=>blockers(c,way,standing,tight),rails)
-    const keeps=(d:number)=>{
-      const to=stand(a,d)
-      move(actor,to)
-      let those=cornered(actor)
-      // A tram follows as soon as the driver in front of it moves up. That must
-      // not shut in somebody who would still cross the track beyond them.
-      if(!those)for(const [t,from] of shields)for(const {actor:b} of requests){
-        const d=b===actor?Infinity:t.meets(b)
-        if(d<from||d===Infinity||!(those=cornered(b)))continue
+    // A tram follows as soon as the driver in front of it moves up. That must
+    // not cut off somebody who is already on their way across, nor shut in
+    // somebody who would still cross the track beyond them.
+    const cutOff=()=>{
+      const to=standing(actor)
+      for(const {t,from,reach} of shields)for(const {actor:b} of requests){
+        if(b===actor)continue
+        if(t.reach()>reach&&t.takes(b)<t.reach())return new Set([b])
+        const d=t.meets(b),those=d<from||d===Infinity?undefined:cornered(b)
+        if(!those)continue
         move(actor,old)
         const before=cornered(b)
         move(actor,to)
-        if(!before)break
-        those=undefined
+        if(!before)return those
       }
+    }
+    const keeps=(d:number)=>{
+      const to=stand(a,d)
+      move(actor,to)
+      const those=cornered(actor)??cutOff()
       stuck??=those
       return !those
     }
@@ -1323,7 +1330,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       // Wait for somebody who can leave before this driver moves up. If that
       // is the driver, then whoever holds them already still does.
       const next=taken??[...stuck??[]].find(b=>!blockers(b,way,standing,tight).some(c=>stuck!.has(c))&&
-        !rails.some(t=>t.meets(b)<Math.min(...[...t.stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
+        !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
       const limit=stop+2<=a.exit?0:stop+2
       if(next&&next!==actor)reserve(a,limit,next,'order')
       else a.limit=limit

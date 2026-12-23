@@ -49,6 +49,8 @@ const pitch=.5
 // 3 m ahead. Reserve the next 35 m of a closing vehicle plus a bus length
 // of stopping room. Keep this within the horizon even when starting up.
 const ahead=50
+// Drivers who turn across a track give way to a tram this far off.
+export const sight=260
 export function createClearance<A extends Actor,R extends Path>(routes:Record<string,R>,lengths:readonly number[],
   sections:Sections<R>,contact:Contact,sample:(actor:A,d:number)=>Box){
   const half=lengths.reduce((sum,n)=>sum+n,0)/2
@@ -319,18 +321,27 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   /**
    * How far a tram drives until its body touches a box, or Infinity if it does
    * not on the road ahead. Nothing for a tram that is nowhere near anybody.
+   * Whoever crosses the track keeps the distance that `protect` asks for.
    */
   function touches(t:Train){
-    const v=t.speed??0,dir=t.claim??(v<0?-1:1),horizon=Math.abs(v)*4.8+ahead
-    const start=Math.round(t.s/pitch),size=Math.floor(horizon/pitch)+1,origin=routes[t.key]?.pose(t.s)
-    const far=60+horizon
+    const dir=t.claim??((t.speed??0)<0?-1:1),start=Math.round(t.s/pitch),size=sight/pitch,origin=routes[t.key]?.pose(t.s)
+    const far=60+sight
     if(!origin||origin.x+far<west||origin.x-far>east||origin.z+far<north||origin.z-far>south)return
     const spans:Sweep[]=[]
-    return (p:Box,margin:number)=>{
+    return (p:Box,crossing:boolean)=>{
       if((p.x-origin.x)**2+(p.z-origin.z)**2>far**2)return Infinity
       for(let j=0,index=0;j<size;index++){
         const i=start+dir*j,block=spans[index]??=sweep(t,i),offset=i-block.first
         const count=Math.min(size-j,dir>0?span-offset:offset+1)
+        // No track is shorter than the straight line to the box.
+        const off=Math.hypot(p.x-block.axis.x,p.z-block.axis.z)-Math.hypot(block.h,block.w)-Math.hypot(p.h,p.w)-1
+        const skip=Math.floor(off/span/pitch)-1
+        if(skip>0){
+          j+=count+(skip-1)*span
+          index+=skip-1
+          continue
+        }
+        const margin=!crossing?.13:Math.abs(p.tx*block.axis.tx+p.tz*block.axis.tz)>.98?.15:.4
         if(within(p,block,margin))for(let k=0;k<count;k++){
           for(const b of block.rows[offset+dir*k])if(contact(p,b,margin))return (j+k)*pitch
         }
