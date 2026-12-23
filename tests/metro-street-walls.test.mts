@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {Ground} from '../web/town/ground/spatial.js'
 import {wallStreet} from '../web/stations/parts/access/street-walls.js'
 import {matinkylaStreetWalls} from '../web/stations/metro/matinkyla/room.js'
+import {hertsiGlassC} from '../web/stations/metro/hertsi/access.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 type Spot=[out:number,side:number]
@@ -43,4 +44,20 @@ test('At Matinkylä, people on the street go in by the doors and not through the
   assert.ok(reaches(walk(ground,a,[[0,5],[-6,5]],a.door[1]+4),[-6,5]))
   release()
   assert.equal(ground.passageContact,undefined)
+})
+
+test('The glass hall of Herttoniemi C opens to the street at its two doors only',()=>{
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]}),hall=hertsiGlassC()
+  wallStreet(ground,[hall])
+  // Seen from the north door. The south door is 6.66 m behind it and 0.33 m to the side.
+  for(const side of [-.42,0,.42]){
+    assert.ok(reaches(walk(ground,hall,[[3,side],[-.5,side]]),[-.5,side]),'north door at '+side)
+    assert.ok(reaches(walk(ground,hall,[[-9,side-.329],[-6.2,side-.329]]),[-6.2,side-.329]),'south door at '+side)
+  }
+  for(const side of [-2.5,-1,1,2.5,4])
+    assert.ok(walk(ground,hall,[[3,side],[-3,side]])[0]>.2,'north glass at '+side)
+  for(const side of [-2.5,-1.4,.8,2.5,4])
+    assert.ok(walk(ground,hall,[[-9,side],[-3,side]])[0]<-6.85,'south glass at '+side)
+  assert.ok(walk(ground,hall,[[-3.3,7],[-3.3,0]])[1]>4.4)
+  assert.ok(walk(ground,hall,[[-3.3,-7],[-3.3,0]])[1]<-3.3)
 })
