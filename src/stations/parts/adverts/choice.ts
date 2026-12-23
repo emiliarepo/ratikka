@@ -1,7 +1,8 @@
 import {random} from '../../../core/random.js'
 
 /** Posters by companies that exist only in this game. Each name is a picture in web/adverts. */
-export const posters=['kuvatesti','evasteet','ehdot','paivitys','kotiovi','kaatunut','sateenvarjo','loyly'] as const
+export const posters=['kuvatesti','evasteet','ehdot','paivitys','kotiovi','kaatunut','sateenvarjo','loyly',
+  'kokeilu','tallennustila','salasana','arvio','yhteys','portaat','myotailija','aanetta','ranta','lapanen','kvanttibussi'] as const
 export type Poster=(typeof posters)[number]
 /** What one station shows at a time, and the cells of its sheet. */
 export const SHOWN=6
