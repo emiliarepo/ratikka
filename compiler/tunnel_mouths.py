@@ -203,8 +203,11 @@ def roof(city, m, height, depth, wide):
     u = u/np.linalg.norm(u)
     ends = height(np.array([line.coords[0], line.coords[-1]]))
     axis = [*line.coords[0], *u, float(line.length), *ends.tolist(), 0.]
+    # The surface has to reach the ends of the shape, which lie outside the straight axis.
+    along = (sh.get_coordinates(shape)-line.coords[0])@u
+    beyond = max(-along.min(), along.max()-line.length, 0)
     deck = span(m.id, m.get('name') or '', shape, axis, depth,
-                paths(shape, city.streets, over, paving, grass=True), over, False, height)
+                paths(shape, city.streets, over, paving, grass=True), over, False, height, overhang=beyond)
     # Only the head above an open end needs a rail.
     head = line.interpolate(0), line.interpolate(line.length)
     for p in deck.p['rim']:

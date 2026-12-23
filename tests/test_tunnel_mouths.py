@@ -125,13 +125,24 @@ def test_a_street_climbs_where_the_mouth_stays_shut(dig):
     assert h[R, R-1] > 4.3
 
 
+def surface(deck):
+    faces = np.concatenate([np.reshape(f[2], (-1, 3, 3)) for f in deck.get('faces')])
+    return sh.union_all([sh.Polygon(t) for t in faces[:, :, ::2]])
+
+
 def test_the_roof_covers_the_slope_behind_the_end_wall(dig):
     # The end wall falls between two points of the lattice.
     _, h, (deck,), _ = dig(HILL, way('out', [(-46, 0), (.4, 0)], highway='primary'),
                            way('tunnel', [(.4, 0), (90, 0)], highway='primary', tunnel='yes', layer='-1'))
     s = np.arange(0, 40, .25)
     low = [x for x in s if np.interp(x, AXIS, h[R]) < 10.8]
-    assert max(low) > 18.4 and all(deck.g.covers(sh.Point(x, 0)) for x in low if x > 1)
+    assert max(low) > 18.4 and all(surface(deck).dwithin(sh.Point(x, 0), .02) for x in low if x > 1)
+
+
+def test_the_roof_of_a_bent_tunnel_has_no_holes(dig):
+    bent = way('tunnel', [(0, 0), (8, 0), (15, 9), (60, 60)], highway='primary', tunnel='yes', layer='-1')
+    _, _, (deck,), _ = dig(HILL, OUT, bent)
+    assert deck.g.difference(surface(deck).buffer(.02)).area < .1
 
 
 def test_a_tunnel_that_lies_open_for_a_part_opens_where_the_hill_covers_it(dig):
