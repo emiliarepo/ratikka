@@ -5,7 +5,7 @@ import numpy as np
 import shapely as sh
 import shapely.affinity
 
-from compiler.house_passages import cut, left
+from compiler.house_passages import ROOM, cut, left
 from compiler.objects import encode, prism
 from scripts import house_passages
 from scripts.compact_tiles import fold
@@ -135,3 +135,21 @@ def test_a_stage_gets_the_opening_in_every_tile_that_knows_the_house(tmp_path):
         assert walls and not any(sh.Polygon(r[1][0]).intersects(sh.Point(190.8, 55)) for r in walls)
     assert json.loads((tmp_path/'release.json').read_bytes())['files']['tiles/5_5.rc'] == 'a'
     assert house_passages.apply(tmp_path, names, (), source) == (0, 0)
+
+
+def test_a_roof_that_loses_all_its_walls_stands_on_posts():
+    plan = sh.box(-1.2, -10, 1.2, 10)
+    tri, (area,) = cut(house(3.2, plan), plan, [(WAY, 1.3, False)], level)
+    # Posts stand at the corners and between them, and their squares stop people as well.
+    post = plan.difference(area)
+    assert len(sh.get_parts(post)) >= 8
+    assert all(p.centroid.distance(WAY) > ROOM for p in sh.get_parts(post))
+    x, z = sh.get_coordinates(sh.centroid(sh.get_parts(post)))[0]
+    assert hits(tri, (x-.5, 1.5, z), (x+.5, 1.5, z)) == 2
+    assert not hits(tri, (0, 1.5, -12), (0, 1.5, 12))
+    assert tri[:, :, 1].min() == -10
+
+
+def test_a_house_that_keeps_its_walls_gets_no_posts():
+    _, (area,) = cut(house(), PLAN, [(WAY, 1.3, False)], level)
+    assert area.equals(sh.box(-1.3, -5.6, 1.3, 5.6))
