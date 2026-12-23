@@ -134,8 +134,7 @@ class Ways:
             at = way.project(p)
             u = np.subtract(way.interpolate(at+.5).coords[0], way.interpolate(max(0, at-.5)).coords[0])
             return u/max(np.hypot(*u), 1e-6)
-        # In the order of the map, so that far ways change nothing here.
-        for n in np.sort(self.tree.query(line, predicate='intersects')):
+        for n in self.tree.query(line, predicate='intersects'):
             way = self.tree.geometries[n]
             for p in sh.get_parts(way.intersection(line)):
                 p = p.centroid
@@ -144,7 +143,8 @@ class Ways:
                 if abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
-        return out
+        # The index gives them in an order that ways far away can change.
+        return sorted(out, key=sh.to_wkb)
 
 
 class Stage:
@@ -174,7 +174,10 @@ class Stage:
         """What counts for the tiles near it, and all else that this knows, which counts for every tile."""
         layers, rest = [], []
         for owner in (self, self.ways, self.bridges):
-            values = {'decks': self.axes} if owner is self else {'tree': owner.half}
+            # Every list as long as the ways tells something of each of them.
+            each = {} if owner is self else {name: value.tolist() for name, value in vars(owner).items()
+                                             if isinstance(value, np.ndarray) and value.shape == (len(owner.tree),)}
+            values = {'decks': self.axes, 'tree': list(zip(*each.values()))}
             for name, value in sorted(vars(owner).items()):
                 if isinstance(value, sh.STRtree):
                     layers.append((value.geometries, values.get(name)))
@@ -182,7 +185,7 @@ class Stage:
                     layers.append((list(value.values()), None))
                 elif name == 'doors':
                     layers.append((value, None))
-                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'half', 'tram'):
+                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'tram', *each):
                     rest.append((name, value))
         return Near(layers, CUT), rest
 
@@ -432,6 +435,10 @@ def convert(names):
     return out
 
 
+# Read with the modules, so that an edit during a long stage cannot put old results under the key of new code.
+RULES = code(__file__, 'convert', 'Stage')
+
+
 def layers(tile):
     """Heights and sideways moves of a tile, both in centimetres, as one grid of three values."""
     out = np.zeros((T+1, T+1, 3), '<i2')
@@ -495,7 +502,7 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     near, rest = STAGE.around()
     release = json.loads((stage/'release.json').read_bytes())
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
-    known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, code(__file__, 'convert', 'Stage'), rest)
+    known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, RULES, rest)
 
     def compute(order):
         blocks = [[names[n] for n in order[a:a+64]] for a in range(0, len(order), 64)]

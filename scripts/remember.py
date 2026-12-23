@@ -141,7 +141,9 @@ def reachable(path, names):
 
 
 def code(path, *names):
-    """A digest of all code that these functions of a file can reach, the hand-made data and the libraries."""
+    """A digest of all code that these functions of a file can reach, the hand-made data and the libraries.
+
+    A step takes it while it is imported. Later the files may already differ from the code that runs."""
     import rasterio
     import scipy
     texts = reachable(path, names)

@@ -120,6 +120,9 @@ def convert(job):
                  for a, b, rise, slope, long, n in places if (int((a+x)//T), int((b+z)//T)) in own]
 
 
+RULES = code(__file__, 'convert')  # Read with the modules, see scripts/remember.py
+
+
 def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.jsonl'):
     """Write the ramps of the named tiles into a stage. Returns the number of tiles and every ramp as
     (x, z, metres moved, slope, length, way, whether it is a street)."""
@@ -147,7 +150,7 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
                  ([sh.box(i*T, k*T, i*T+T, k*T+T) for i, k in sorted(keep)], None)], SIDE)
     blocks = [[(i*SIDE+a, k*SIDE+b) for a in range(SIDE) for b in range(SIDE)] for i, k in groups]
     named = list(groups.values())
-    known = keys(stage/'city', blocks, near, code(__file__, 'convert'), jobs=named)
+    known = keys(stage/'city', blocks, near, RULES, jobs=named)
 
     def compute(order):
         with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
