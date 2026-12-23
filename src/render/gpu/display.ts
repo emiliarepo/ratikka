@@ -267,8 +267,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
-  // `?lamps=old` brings back the pass that this replaces, to compare.
-  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches&&asked.get('lamps')!=='old'){
+  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches){
     display.lamps=new Lamplight()
     display.lighting=new LampLighting(display.lamps)
   }

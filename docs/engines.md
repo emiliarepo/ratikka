@@ -1,8 +1,10 @@
 # Renderer choice • 14 December 2026
 
-**Production uses Three.js, WebGL 2 and a shared offline city.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
+**Production uses Three.js and a shared offline city. Since 23 December 2026 it draws with [WebGPU](webgpu.md), and with WebGL 2 where the browser has no WebGPU.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
 
 ## WebGPU and Rust/Wasm trials • 22 December 2026
+
+The move was made on 23 December 2026 after all, and [the WebGPU guide](webgpu.md) describes the result. What follows is the reading from before.
 
 This is a reading of `17bd307b` and Three.js 0.187. Nothing was built, run or timed for it. Line numbers refer to that commit. Rows marked *inferred* are reasoning. The rest is quoted from this repository or a linked source. Thresholds are proposals.
 

@@ -22,8 +22,9 @@ export function footprint(rims:readonly (readonly Plan[])[],low:number,high:numb
     r.every(({p,n})=>(x-p[0])*n[0]+(z-p[1])*n[1]>-pad))
   // A body needs the margin. In the ground it would leave a line of sky along every wall.
   function cut(pos:string,pad:number){
-    const shapes=planes.map(r=>r.map(({p,n})=>
-      `dot(${pos}.xz-vec2(${floats(p)}),vec2(${floats(n)}))>-${pad.toFixed(5)}`).join('&&'))
+    // Behind every wall if the nearest one is. Metal takes half a minute over an outline joined with `&&`.
+    const shapes=planes.map(r=>r.map(({p,n})=>`dot(${pos}.xz-vec2(${floats(p)}),vec2(${floats(n)}))`)
+      .reduce((a,b)=>`min(${a},${b})`)+`>-${pad.toFixed(5)}`)
     const ceiling=high.toFixed(5)+(grade?`+dot(${pos}.xz-vec2(${floats(origin)}),vec2(${floats(grade)}))`:'')
     return `{if(${pos}.y>${low.toFixed(5)}&&${pos}.y<${ceiling}&&(${shapes.map(s=>'('+s+')').join('||')}))discard;}`
   }

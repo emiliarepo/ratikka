@@ -85,7 +85,6 @@ jobs:
             tests/test_city_release.py \
             tests/test_city_release_v2.py \
             tests/test_package_site.py \
-            tests/test_beta_webgpu.py \
             tests/test_desktop_package.py \
             tests/test_audio_integrity.py \
             tests/test_city_flicker.py \

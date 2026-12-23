@@ -21,7 +21,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
-| Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
+| Three.js | WebGPU and WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
 
