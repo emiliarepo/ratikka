@@ -1,1 +1,1 @@
-At Rautatientori, you no longer walk through the glass of entrances K and L and across the open stairs.
+At Rautatientori, you no longer walk through the glass of entrances K and L and across the open stairs. The walls beside the entrances of Matinkylä, Finnoo C and Urheilupuisto A are solid from the street too.
