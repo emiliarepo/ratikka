@@ -229,7 +229,7 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
   // The wall of each trade.
   const wall=vec3(.52,.43,.32).toVar()
   If(is(1).or(is(5)),()=>{wall.assign(vec3(.66,.60,.53))}).ElseIf(is(2),()=>{wall.assign(vec3(.62,.66,.58))})
-    .ElseIf(is(4),()=>{wall.assign(vec3(.38,.47,.36))}).ElseIf(is(6),()=>{wall.assign(vec3(.30,.145,.10))}).ElseIf(is(7),()=>{wall.assign(vec3(.74,.79,.77))})
+    .ElseIf(is(4),()=>{wall.assign(vec3(.38,.47,.36))}).ElseIf(is(6),()=>{wall.assign(vec3(.175,.115,.075))}).ElseIf(is(7),()=>{wall.assign(vec3(.74,.79,.77))})
   wall.mulAssign(seed.mul(.35).add(.8))
   const colour=wall.toVar()
   If(z.equal(flat),()=>{
@@ -252,8 +252,8 @@ export function shopRoom({at,width,height,slope,trade,seed,pixel}:Shop):V3{
     things.mulAssign(float(1).sub(smoothstep(.1,.02,fract(row)).mul(.4).mul(fine)))
     If(is(0).or(is(5)).or(is(6)),()=>{
       const board=hit.y.greaterThan(1.45).and(hit.y.lessThan(2.15)).and(abs(fract(hit.x.div(2.6)).sub(.5)).lessThan(.36))
-      const words=step(.45,fract(hit.y.mul(9))).mul(step(.35,speck(vec2(floor(hit.x.mul(13)),floor(hit.y.mul(9)))))).mul(fine)
-      things.assign(select(board,mix(vec3(.035,.05,.045),vec3(.62,.60,.52),words.mul(.7)),wall))
+      const words=step(.62,fract(hit.y.mul(13))).mul(step(.4,speck(vec2(floor(hit.x.mul(23)),floor(hit.y.mul(13)))))).mul(step(.07,fract(hit.y.mul(13).div(4)).sub(.2))).mul(one(wide.mul(18)))
+      things.assign(select(board,mix(vec3(.035,.05,.045),vec3(.62,.60,.52),words.mul(.42)),wall))
       things.assign(select(hit.y.lessThan(1.06),mix(vec3(.20,.105,.055),vec3(.55,.50,.42),step(1,hit.y)),things))
     }).ElseIf(is(1),()=>{
       const hung=hit.y.greaterThan(speck(vec2(floor(run),5)).mul(.35).add(.62)).and(hit.y.lessThan(1.62))
