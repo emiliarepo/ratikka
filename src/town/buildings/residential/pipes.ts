@@ -21,6 +21,8 @@ const zinc=0x8f9798,brown=0x5a4438,cream=0xd9d2c1,black=0x3c4144,iron=0x43484a
 const OUT=.15,RADIUS=.055
 /** Metres between pipes on a long wall, and from a pipe to a window. */
 const APART=22,CLEAR=.13
+/** Metres between the pipes of one house, also around a corner or along a curved front, and from those of its neighbours. */
+const OWN=8,NEXT=2.6
 
 const up=new T.Vector3(0,1,0)
 function tube(tubes:Tubes,a:Point,b:Point,radius:number,color:number){
@@ -79,7 +81,7 @@ export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fr
   if(roof)gutters(roof.shape,cx,cz,tone,tubes)
   const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
   if(!painted)return
-  const {storey,levels}=painted,rows=streetRows(fronts),others=tile.buildings.filter(o=>o.id!==b.id)
+  const before=placed.length,{storey,levels}=painted,rows=streetRows(fronts),others=tile.buildings.filter(o=>o.id!==b.id)
   for(const wall of painted.walls){
     const width=wall.hi-wall.lo
     if(!wall.upright||width<(roof?3.4:4.6)||wall.bottom>b.base+.6)continue
@@ -119,7 +121,7 @@ export function rainPipes(b:House,shell:unknown,tile:Tile,roof:Roof|undefined,fr
     const near=wall.openings.filter(o=>o.left<u+CLEAR&&o.right>u-CLEAR)
     if(near.length)return
     const {dx,dz}=wall,{x,z}=wall.at(u,b.base+1),X=x-dz*.5,Z=z+dx*.5
-    if(placed.some(([a,c])=>Math.hypot(a-x,c-z)<2.6))return
+    if(placed.some(([a,c],i)=>Math.hypot(a-x,c-z)<(i<before?NEXT:OWN)))return
     const low=localSurface(tile,x-dz*.4,z+dx*.4).y
     if(low>b.base+storey||low<wall.bottom-.5)return
     if(X<tile.x-.5||Z<tile.z-.5||X>tile.x+192.5||Z>tile.z+192.5||inside(b,X,Z)||!inside(b,x+dz*.3,z-dx*.3))return

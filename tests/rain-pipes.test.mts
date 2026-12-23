@@ -56,6 +56,19 @@ test('shops, balconies and other pipes keep their place',()=>{
   assert.ok(pipes(b,undefined,[row]).placed.every(([,c])=>Math.abs(c-z)>1),'a pipe across a shop')
 })
 
+test('a curved front of many short walls carries few pipes',()=>{
+  const arc=(r:number,n:number):Ring=>Array.from({length:n+1},(_,i)=>{const a=(i/n-.5)*1.6;return[Math.round(Math.sin(a)*r),Math.round(Math.cos(a)*r)]})
+  const ring:Ring=[...arc(3000,9),...arc(4200,9).reverse()]
+  let hung=0
+  for(const seed of seeds){
+    const {placed}=pipes(house(seed,{tri:prism(ring,0,1600),rings:[[ring.map(([x,z]):[number,number]=>[x/100,z/100])]]}))
+    // Wide windows in narrow bays can leave a house no strip of plain wall.
+    if(placed.length>1)hung++
+    placed.forEach(([x,z],i)=>assert.ok(placed.slice(0,i).every(([a,c])=>Math.hypot(a-x,c-z)>=8),'two pipes close together'))
+  }
+  assert.ok(hung>seeds.length/2,`${hung} houses with pipes`)
+})
+
 test('flat blocks after the 1950s and landmarks have none',()=>{
   const as=(extra:object)=>drained(house(3,extra) as unknown as Building)
   assert.ok(as({}))
