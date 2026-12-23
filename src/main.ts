@@ -5,6 +5,7 @@ import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
+import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
@@ -14,6 +15,7 @@ import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createComeback} from './core/comeback.js'
+import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
@@ -432,6 +434,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
+      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
       reveal()
     }catch(error){fatal(error)}
     finally{this.loading=false}
@@ -983,7 +986,7 @@ export class Player{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
       }
-      this.stale=this.stage.hold.busy
+      this.stale=this.stage.hold.busy||this.stage.display.missed>0
       if(this.changed){
         this.note('changed '+this.changed)
         this.changed=''
@@ -1015,7 +1018,9 @@ async function boot(){
     halted=true
     trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
-    if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
+    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
+    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
   }
