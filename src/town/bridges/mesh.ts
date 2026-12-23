@@ -37,7 +37,8 @@ export function texture(kind:'glow'|'wash'|'fins'|'grain'|'pave'|'stone') {
     const stops=[[0,46,46,46],[.045,68,68,68],[.105,255,255,255],[.24,182,182,182],[.54,76,76,76],[1,0,0,0]] as const
     for(let x=0;x<size;x++){
       const [,r,g,b]=sampleStops(stops,x/(size-1))
-      const cr=clampByte(r), cg=clampByte(g), cb=clampByte(b)
+      // Warm white, as the strip in the rail.
+      const cr=clampByte(r), cg=clampByte(g*.91), cb=clampByte(b*.76)
       for(let y=0;y<size;y++){
         const i=(y*size+x)*4
         data[i]=cr; data[i+1]=cg; data[i+2]=cb; data[i+3]=255

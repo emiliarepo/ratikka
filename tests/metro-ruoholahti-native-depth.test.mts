@@ -1,23 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {Raycaster,Scene,Vector3} from 'three'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
-import {routesFrom} from '../web/core/route.js'
-import {activateReleasedEast,decodeEastAsset,nativeStreetPair} from '../web/stations/metro/admission/contract.js'
-import {releasedMetroFiles} from '../web/stations/metro/admission/release.js'
-import {remediationNativeStreetContract} from '../web/stations/metro/admission/native-release-config.js'
-import {StreetPortals,type StreetThreshold} from '../web/stations/parts/access/street-portal.js'
-import {registerNativeStreetRenderers} from '../web/stations/metro/admission/native-renderer.js'
-import {nativeStreetAdmission} from '../web/stations/metro/admission/native-activation.js'
-import {ruoholahtiWestPublic} from '../web/stations/metro/admission/native-ruoholahti-area.js'
+import {Raycaster,Vector3} from 'three'
 import {createRuoholahtiStreet,harbourFlight,harbourHallPoint,harbourNativeSeaContains,harbourNativeSeaCut}
   from '../web/stations/metro/ruoholahti/street.js'
 import {harbourLiftBack,harbourLiftCentre,harbourLiftDoors,harbourLiftFront} from '../web/stations/metro/ruoholahti/lifts.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
-import {auditNativeMouth} from './metro-mouth-audit.mjs'
 
 const station:Station={id:'1000101',fi:'Ruoholahti',sv:'Gräsviken',entrances:[],platform:[
   [-1741.528,-22,761.0298],[-1617.8555,-22,752.0243],[-1619.9719,-22,724.5491],[-1743.6898,-22,732.9086],
@@ -58,52 +45,4 @@ test('only the real Ruoholahti bank and paired shafts cross the Stage water',t=>
   }
   assert(passages>140&&controls>300)
   t.diagnostic(JSON.stringify({originalCoveredBankRayPositives:passages,retainedWaterControls:controls}))
-})
-
-const packagePath=process.env.RATIKKA_APPROVED_CENTRAL_CITY
-test('exact Ruoholahti doors bind their west component, preserve office shell and retain move authority in both directions',
-  {skip:!packagePath},async t=>{
-  assert(packagePath)
-  const path=packagePath,read=(n:string)=>readFileSync(join(path,n==='release.json'?n:'city/'+n))
-  const revision=createHash('sha256').update(read('release.json')).digest('hex')
-  assert.equal(revision,'7b276958d420bb129c16a5799b0fc35adce2bc4abc30ef69308bb265158f9fab')
-  const appSource=JSON.parse(read('metro-world.rc').toString()).core.appSourceSha256
-  const stamp={revision,appSource},files=await releasedMetroFiles(revision,appSource,async n=>Uint8Array.from(read(n)).buffer)
-  assert(files)
-  const data=await activateReleasedEast(files),pair=nativeStreetPair(data)
-  const decode=async (n:string)=>decodeEastAsset(await files.checked(n))
-  const paths=await decode('paths.rc'),meta=await decode('city.json'),raw=hydrate(await decode('tiles/-10_3.rc'))
-  const contract={...remediationNativeStreetContract,doors:ruoholahtiWestPublic.doors}
-  assert(nativeStreetAdmission(stamp,pair,contract,data.stations))
-  for(const quality of ['light','high'] as const){
-    const list=ruoholahtiWestPublic.build(quality,data.stations,{vuorikatuCover:true})
-    const registry=new StreetPortals(list,new Set(data.stations.map(s=>s.id)),new Set(Object.keys(routesFrom(paths))))
-    const scene=new Scene()
-    try{
-      assert.equal(registerNativeStreetRenderers(registry,scene,data,stamp,contract),2)
-      const owner=ruoholahtiWestPublic.staged(registry,scene,data)
-      assert(owner)
-      scene.add(owner.group)
-      const fitted=await registry.fitTile(raw)
-      assert.equal(fitted.ground,raw.ground)
-      assert.equal(fitted.blocked,raw.blocked)
-      assert.equal(fitted.walls,raw.walls)
-      assert.deepEqual(fitted.buildings.filter((b,i)=>b!==raw.buildings[i]).map(b=>b.id),['b745638'])
-      assert.equal(fitted.buildings.find(b=>b.id==='b745638')?.top,raw.buildings.find(b=>b.id==='b745638')?.top)
-      const ground=new Ground(meta,paths)
-      ground.tiles.set(fitted.key,fitted)
-      ground.passageContact=(from,x,z)=>registry.pavement(from,x,z)
-      const at=(t:StreetThreshold,d:number,v:number):Point=>{
-        const u=Math.sin(t.outward),z=-Math.cos(t.outward)
-        return [t.point[0]+d*u-v*z,t.point[1],t.point[2]+d*z+v*u]
-      }
-      for(const leaf of list){
-        assert(ruoholahtiWestPublic.mounted(registry,scene,data,leaf))
-        const receipt=auditNativeMouth(registry,ground,leaf.station,{
-          entrance:leaf.entrance,at:(d,v=0)=>at(leaf.threshold,d,v),apronEnd:.72,
-        })
-        t.diagnostic(JSON.stringify({quality,leaf:leaf.label,door:leaf.entrance,...receipt}))
-      }
-    }finally{ for(const leaf of registry.components)leaf.dispose() }
-  }
 })

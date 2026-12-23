@@ -3,6 +3,7 @@ import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
+import type {Shine} from '../render/optics/lamp-places.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 
@@ -18,7 +19,7 @@ import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
-import {hangingLamps} from '../town/streets/hanging-lamps.js'
+import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {sideRails} from '../town/track/points/index.js'
@@ -135,6 +136,16 @@ function stripes(p:LinePose,m:Batch,size:number,tile:Tile){
 
 function hasCrosswalks(tile:Tile):tile is Tile & {crosswalks:unknown}{return !!tile.crosswalks}
 
+const isClassic=(x:number,z:number,size:number)=>size===1&&x<490&&z> -520
+const poleLight=(p:LinePose,size:number):Lamp=>isClassic(p.x,p.z,size)?[p.x,p.y+5.04,p.z,9.7,64,1,.65,.34]:
+  [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68]
+const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
+/** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
+export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
+  type==='light'&&!lobby(x,z)?[poleLight(linePose(x,y,z,yaw),size)]:[]),...hangingLights(tile.lamps)]
+/** The same for a lamp in `lamps.rc`. */
+export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mount,x,y,z):lobby(x,z)?undefined:poleLight(linePose(x,y,z,yaw),size)
+
 export function streetScene(tile:Tile,level:number){
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()
   if(level>1){
@@ -152,13 +163,11 @@ export function streetScene(tile:Tile,level:number){
   const junctions=sideRails({rails:tile.rails},level)
   if(junctions)root.add(junctions)
   for(const [type,x,y,z,yaw,size,id] of tile.props){
-    if(x>81.5&&x<94.5&&z> -165&&z< -150)continue // Vuorikatu lobby and stairs
+    if(lobby(x,z))continue // Vuorikatu lobby and stairs
     const p=linePose(x,y,z,yaw)
     if(type==='light'){
-      const classic=size===1&&x<490&&z> -520
-      light(p,props,lanterns,classic,size)
-      lamps.push(classic?[x,y+5.04,z,9.7,64,1,.65,.34]:
-        [...xyz(p,1.035,7.89*size),15*size,123*size*size,1,.88,.68])
+      light(p,props,lanterns,isClassic(x,z,size),size)
+      lamps.push(poleLight(p,size))
     }
     else if(type==='signal')signal(p,props,lanterns)
     else if(type==='zebra'&&!tile.crosswalks)stripes(p,paint,size,tile)

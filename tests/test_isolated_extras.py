@@ -45,6 +45,7 @@ def read(path):
     write('compiler/minimap.py', """from .geo import OUT
 (OUT/'minimap.rc').write_bytes((OUT/'kartta.rc').read_bytes())
 """)
+    write('compiler/map_squares.py', 'from .geo import OUT\n(OUT/"map-index.rc").write_text("squares")')
     write('compiler/piers.py', 'import sys\nfrom pathlib import Path\nPath(sys.argv[-1]).write_text("pier")')
     write('compiler/signals.py', """from pathlib import Path
 from scripts.compact_tiles import unpack_heights
