@@ -151,7 +151,17 @@ export function* airportAccess(root:Group,structures:Batch[],terminal:boolean){
           const door=run(street[3],street[4])
           for(const r of [-2.56,2.56])m.axis(door,r,1.71,0,.24,3.42,.51,steel)
           m.axis(door,0,3.45,0,5.34,.26,.56,steel)
-          m.axis(door,0,4.42,1.31,7.7,.18,3.5,0xc3b194)
+          // The glass front of the terminal on both sides of the door, under a broad wooden eave.
+          for(const side of [-1,1]){
+            m.axis(door,side*6.6,2.62,.2,7.6,4.6,.3,0x35505e)
+            m.axis(door,side*6.6,.16,.24,7.7,.32,.4,0x5c6166)
+            for(let j=0;j<=5;j++)m.axis(door,side*(2.86+j*1.5),2.5,.38,.09,4.85,.12,0xc9cdcd)
+            for(const h of [2.4,3.7])m.axis(door,side*6.6,h,.37,7.6,.06,.08,0xc9cdcd)
+            for(const h of [2.4,4.9])m.axis(door,side*6.6,h-.1,.4,7.4,.05,.05,light)
+          }
+          m.axis(door,0,5.08,1.7,21.6,.16,4.2,0xc3b194)
+          for(let j=-10;j<=10;j++)m.axis(door,j*1.04,4.94,1.7,.12,.14,4.1,0xa97e59)
+          m.axis(door,0,5.12,3.82,21.7,.3,.1,0xe4e6e4)
           platformBoard(root,m,door,0,3.87,.36,'J','Terminaali','Terminal · Junat')
         }
       }else if(i>0){

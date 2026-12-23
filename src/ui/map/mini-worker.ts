@@ -1,6 +1,7 @@
 import {fetchCity} from '../../town/ground/files.js'
 import {draw,type Prepared} from './atlas.js'
 import {AtlasReader,CompactWays,trace,type Batch} from './compact.js'
+import {GAPS} from './light.js'
 import {dot} from './lettering.js'
 import {networkFrom,type Bounds,type XY} from './data.js'
 import {drawnLines,linePath,networkLayer,stroke,type DrawnLine} from './network.js'
@@ -31,7 +32,7 @@ export type MiniRequest={setup:Setup}|{read:Reading}|{hero:Hero|null}|{frame:Fra
 export type MiniReply={ready:true}|{picture:ImageBitmap;frame:Frame;complete:boolean}
 
 // Metres between the points kept. One pixel is 2.4 m at the closest zoom.
-const gaps:Readonly<Record<string,number>>={main:3,street:3,bridge:3,rail:3,buildings:2.5,water:4,green:5,sea:5}
+const gaps=GAPS
 const sea=new Set(['sea']),near=new Set(Object.keys(gaps).filter(kind=>!sea.has(kind))),far=new Set([...near].filter(kind=>kind!=='buildings'))
 let ways=new CompactWays()
 type Shape=[points:Int16Array,from:number,to:number]

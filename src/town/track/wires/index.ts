@@ -81,14 +81,20 @@ function mast(m:Batch,lamps:Batch,base:Point,pose:LinePose,top:number,median?:bo
   for(const a of [5.92,6.34,6.69,h-.21])m.post(xyz(p,0,a),.116,.074,collar)
   if(median)for(const sign of [-1,1]){
     m.beam(xyz(p,0,h-.37),xyz(p,sign*2.11,h+.05),.091,.10,pole)
-    m.axis(p,sign*2.19,h+.034,0,.98,.134,.356,iron)
-    lamps.axis(p,sign*2.19,h-.036,0,.793,.02,.271,glow)
+    m.axis(p,sign*ARM,h+.034,0,.98,.134,.356,iron)
+    lamps.axis(p,sign*ARM,h-.036,0,.793,.02,.271,glow)
   }
 }
 
+/** Metres of the lamp arms on a pole between the tracks, to each side. */
+const ARM=2.19
+const topOf=(contacts:Point[],median?:boolean)=>Math.max(...contacts.map(p=>p[1]))+.88+(median?3.28:1.08)
+/** The heads of the lamps on such poles. */
+const headsOf=([pose,contacts,bases,median]:PolePart):Point[]=>!median?[]:
+  bases.flatMap(([x,y,z])=>[-ARM,ARM].map(side=>xyz({...pose,x,y,z},side,topOf(contacts,median)-y-.05)))
+
 function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],bases:Point[],median?:boolean){
-  const y=Math.max(...contacts.map(p=>p[1]))+.88
-  const top=y+(median?3.28:1.08)
+  const y=Math.max(...contacts.map(p=>p[1]))+.88,top=topOf(contacts,median)
   for(const base of bases)mast(m,lamps,base,pose,top,median)
   // Hang from the actual straight span even where the tracks curve apart.
   const hang=(pt:Point,a:Point,b:Point)=>{
@@ -123,12 +129,13 @@ function suspension(m:Batch,lamps:Batch,pose:LinePose,contacts:Point[],bases:Poi
 }
 
 export function buildSupports<Layer>(routes:Routes,records:unknown,block:ContactEmit<Layer>,layer:Layer,
-    finish?:Material,lights?:Material,network?:unknown,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null){
+    finish?:Material,lights?:Material,network?:unknown,clearances?:Clearance|null,defer?:ContactDefer<Layer>|null,heads:Point[]=[]){
   const point=network?networkWires(routes,network,block,layer,finish,clearances,defer):null
   // Resolve the shared contact points and collision bases once. Only the
   // expanded render meshes can leave the scene.
   function supports(mid:LinePose,parts:PolePart[]){
     if(!parts.length)return
+    heads.push(...parts.flatMap(headsOf))
     function build(emit:ContactEmit<Layer>){
       const m=new Batch(),lamps=new Batch()
       for(const [pose,contacts,bases,median] of parts)suspension(m,lamps,pose,contacts,bases,median)
