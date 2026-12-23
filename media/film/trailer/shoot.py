@@ -43,7 +43,8 @@ def studio(city, web, width):
             p.errors = []
             p.on('pageerror', lambda e: p.errors.append(str(e)))
             p.add_init_script(SEEDED)
-            p.goto(url+'/?qa', wait_until='domcontentloaded')
+            # `direct` draws every shape anew, so nothing keeps a shader from before an effect.
+            p.goto(url+'/?qa&direct', wait_until='domcontentloaded')
             p.wait_for_function('window.__ratikkaSmoke && (window.ratikka?.subway || window.__ratikkaSmoke.startsWith("FAIL"))')
             assert p.evaluate('window.__ratikkaSmoke').startswith('PASS'), p.errors
             for script in SCRIPTS:

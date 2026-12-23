@@ -22,7 +22,7 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | Bars | Part | |
 | --- | --- | --- |
 | 1–6 | `opening` | The pantograph rises, then the lights come on ahead of a flight from the harbour to the cathedral at sunset |
-| 7–20 | `tour` | Vehicles, Helsinki Central, cab, a Pendolino at speed, two stations of the coast line, people, boarding a tram from the map, bridges, houses, rock, roads and photo mode |
+| 7–20 | `tour` | Vehicles, Helsinki Central, cab, a Pendolino at speed, two stations of the coast line, a concert, a sauna raft, boarding a tram from the map, bridges, houses, rock, roads and photo mode |
 | 21–26 | `build` | The city rises from the sea |
 | 27–34 | `dive` | One take from the square to the train, then the ticket inspectors from the question to the curling stone |
 | 35–42 | `night` | One hanging lamp a beat in the rain, stations of the Metro and the airport line, East Pasila and four scenes at once |

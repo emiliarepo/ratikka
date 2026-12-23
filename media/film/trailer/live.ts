@@ -57,6 +57,7 @@ type TrailerApp=RecorderApp & {
   settings:Record<string,unknown>
   stage:{
     act:{play?(dt:number,ctx:TrailerContext):void}
+    hold:{begin():void;end():void}
     camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
     winter:{summoned:boolean;car?:{phase:string;time:number;s:number}}
     layers:Record<string,{visible:boolean}>
@@ -70,6 +71,8 @@ type TrailerDirector={start(shot:FilmShot):Promise<unknown>;frame(u:number,dt:nu
 async () => {
   const app=window.ratikka as TrailerApp
   const {stage}=app,{city}=stage
+  // A player sees a new material a moment later. A film waits for it.
+  stage.hold.end();stage.hold.begin=()=>{}
   const {director,effects}=window as Window & typeof globalThis & {director:TrailerDirector;effects?:Record<string,TrailerEffect>}
   const BEAT=28
   const paper=document.createElement('canvas'),ink=paper.getContext('2d')

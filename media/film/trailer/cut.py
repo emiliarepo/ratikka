@@ -37,7 +37,7 @@ TITLES = [
     (bar(11), 2*BEAT, 'line', 'Ride', ''),
     (bar(12, 3), 2*BEAT, 'place', 'Kauniainen', ''),
     (bar(13), 2*BEAT, 'place', 'Tuomarila', ''),
-    (bar(13, 3), 6*BEAT-6, 'line', 'Walk', ''),
+    (bar(13, 3), 4*BEAT-6, 'line', 'Walk', ''),
     (bar(15), 6*BEAT, 'side', 'Tap a tram on the map to board it', ''),
     (bar(17), 2*BEAT, 'top', 'Drive', ''),
     (bar(20), 4*BEAT, 'photo', 'Photo mode', ''),

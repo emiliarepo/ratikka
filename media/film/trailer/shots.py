@@ -104,8 +104,11 @@ TOUR = [
     platform('kauniainen', 2, 15655, 17, [[0, 52, 3.3, 2.9], [2, 45, 3, 2.6]], [[0, 8, 0, 2.8], [2, 22, 0, 2.6]], line='U-0'),
     platform('tuomarila', 2, 18519, 17, [[0, 53, -4, 3], [2, 46, -3.6, 2.7]], [[0, 8, 0, 2.8], [2, 22, 0, 2.6]], line='U-0'),
     person('faces', 2, '', '12-0', 260, [[0, 2.6, -.9, 1.62], [2, 1.7, -.8, 1.6]], [[0, 0, 0, 1.5]], fov=34),
-    person('pram', 2, 'pram', '12-0', 200, [[0, 4.6, 1.5, 1.6], [2, 3.7, 2, 1.55]], [[0, .4, 0, .95]]),
-    person('chair', 2, 'chair', '4-0', 1500, [[0, 3, -1.1, 1.3], [2, 2.4, -1.5, 1.25]], [[0, 0, 0, 1]]),
+    # A band in Kaisaniemi, and a sauna afloat in the bay.
+    shot('concert', 2, '15-0', 11600, 12, 19.4, 52, sky=dict(season='autumn', weather='clear'), warm=8,
+         cam=dict(**WORLD, eye=[[0, 169.8, 5.9, -475.6], [2, 167.3, 5.6, -476]], look=[[0, 160.9, 5.3, -477.6]])),
+    shot('sauna', 2, '15-0', 11600, 12, 19.5, 54, sky=dict(season='summer', weather='clear'), warm=8,
+         cam=dict(**WORLD, eye=[[0, 1275.7, 2.4, -879.4], [2, 1276.8, 2.1, -882.4]], look=[[0, 1280, 1.9, -890]])),
     # The page itself: a stop, the map, a tram on its way, and a seat in it.
     dict(name='board', kind='board', key='4-0', index=8, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
          cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),

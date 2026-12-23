@@ -1,13 +1,16 @@
 // Sets that change on the beat: a city that rises out of the sea and street
 // lamps that come on one after another. Both only move or dim what the game
 // already draws, and leave everything as it was when the shot ends.
-type EffectUniform={value:number|number[]}
-type EffectShader={uniforms:Record<string,EffectUniform>;vertexShader:string;fragmentShader:string}
-type EffectMaterial={
-  onBeforeCompile(shader:EffectShader,renderer:unknown):void
-  customProgramCacheKey():string
-  needsUpdate:boolean
+type EffectShade=import('three/webgpu').Node
+type EffectVec=import('three/webgpu').Node<'vec4'>
+type EffectBuilder=import('three/webgpu').NodeBuilder
+type EffectMaterial=import('three').Material&{
+  emissiveNode?:EffectShade|null; emissive?:unknown
+  setupPosition?(builder:EffectBuilder):EffectShade
+  setupOutput?(builder:EffectBuilder,output:EffectVec):EffectVec
 }
+/** What a hook replaces for the length of a shot. */
+type EffectHook=Partial<Pick<EffectMaterial,'setupPosition'|'setupOutput'|'emissiveNode'>>
 type EffectNode={
   name:string; visible:boolean; castShadow:boolean; material?:EffectMaterial|EffectMaterial[]
   userData:Record<string,unknown>; children:EffectNode[]
@@ -25,7 +28,11 @@ type EffectApp={
   }
 }
 
-() => {
+async () => {
+  // The page's own import map finds the copy of Three that the game draws with.
+  const {float,clamp:within,max,min,mix,distance,dot,smoothstep,positionLocal,positionWorld,modelWorldMatrix,materialEmissive,uniform,renderGroup,vec4}=await import('three/tsl')
+  const {Vector2}=await import('three')
+  const number=(value:number)=>uniform(value,'float').setGroup(renderGroup),pair=(x=0,y=0)=>uniform(new Vector2(x,y),'vec2').setGroup(renderGroup)
   const {stage,settings}=(window as unknown as {ratikka:EffectApp}).ratikka
   const clamp=(x:number)=>Math.min(1,Math.max(0,x)),smooth=(x:number)=>x*x*(3-2*x)
   const list=(args:EffectArgs,name:string,rest:number[]):number[]=>{
@@ -39,52 +46,52 @@ type EffectApp={
 
   // Each layer has a front that spreads from the centre. Behind it things stand
   // up with a little too much enthusiasm, then settle.
-  const patched=new Map<EffectMaterial,{compile:EffectMaterial['onBeforeCompile'];key:EffectMaterial['customProgramCacheKey']}>()
-  const layers=new Map<string,{front:EffectUniform;fall:EffectUniform;centre:EffectUniform;wide:EffectUniform}>()
-  function rise(name:string,root:EffectNode){
-    let u=layers.get(name)
-    if(!u)layers.set(name,u={front:{value:0},fall:{value:0},centre:{value:[0,0]},wide:{value:100}})
-    const uniforms=u
-    root.traverse(node=>{
-      for(const material of Array.isArray(node.material)?node.material:node.material?[node.material]:[]){
-        if(patched.has(material))continue
-        const {onBeforeCompile,customProgramCacheKey}=material
-        patched.set(material,{compile:onBeforeCompile,key:customProgramCacheKey})
-        const key=customProgramCacheKey.call(material)
-        material.onBeforeCompile=(shader,renderer)=>{
-          onBeforeCompile.call(material,shader,renderer)
-          if(!shader.vertexShader.includes('#include <project_vertex>'))return
-          Object.assign(shader.uniforms,{riseFront:uniforms.front,riseFall:uniforms.fall,riseCentre:uniforms.centre,riseWide:uniforms.wide})
-          shader.vertexShader='uniform float riseFront,riseFall,riseWide; uniform vec2 riseCentre;\n'+
-            shader.vertexShader.replace('#include <project_vertex>',`{
-              vec4 riseAt=vec4(transformed,1.);
-              #ifdef USE_INSTANCING
-                riseAt=instanceMatrix*vec4(0.,0.,0.,1.);
-              #endif
-              riseAt=modelMatrix*riseAt;
-              float r=clamp((riseFront-distance(riseAt.xz,riseCentre))/riseWide,0.,1.)-1.;
-              float grown=1.+2.2*r*r*r+1.2*r*r;
-              #ifdef USE_INSTANCING
-                transformed*=max(grown,0.);
-              #else
-                transformed.y+=(grown-1.)*riseFall;
-              #endif
-            }
-            #include <project_vertex>`)
-        }
-        material.customProgramCacheKey=()=>key+'|rise'
-        material.needsUpdate=true
-      }
-    })
-    return uniforms
+  type Kept={hook:EffectHook;key:EffectMaterial['customProgramCacheKey']}
+  /** Hang a hook on a material. Three copies it to the node material that it draws with.
+      `mark` keeps shaders with other numbers apart. */
+  function hang(kept:Map<EffectMaterial,Kept>,material:EffectMaterial,mark:string,hook:EffectHook){
+    const before:EffectHook={},{customProgramCacheKey}=material
+    for(const name of Object.keys(hook) as (keyof EffectHook)[])if(Object.hasOwn(material,name))Object.assign(before,{[name]:material[name]})
+    kept.set(material,{hook:before,key:customProgramCacheKey})
+    Object.assign(material,hook)
+    material.customProgramCacheKey=()=>customProgramCacheKey.call(material)+mark
+    material.needsUpdate=true
   }
-  function restore(){
-    for(const [material,{compile,key}] of patched){
-      material.onBeforeCompile=compile
+  function unhang(kept:Map<EffectMaterial,Kept>){
+    for(const [material,{hook,key}] of kept){
+      for(const name of ['setupPosition','setupOutput','emissiveNode'] as const)if(name in hook)Object.assign(material,{[name]:hook[name]})
+        else delete material[name]
       material.customProgramCacheKey=key
       material.needsUpdate=true
     }
-    patched.clear();layers.clear()
+    kept.clear()
+  }
+  /** The method that a hook stands in front of. */
+  const behind=<K extends 'setupPosition'|'setupOutput'>(material:object,name:K)=>(Object.getPrototypeOf(material) as Required<EffectMaterial>)[name]
+  const patched=new Map<EffectMaterial,Kept>()
+  const layers=new Map<string,{front:ReturnType<typeof number>;fall:ReturnType<typeof number>;low:ReturnType<typeof number>;centre:ReturnType<typeof pair>;wide:ReturnType<typeof number>}>()
+  function rise(name:string,root:EffectNode){
+    let u=layers.get(name)
+    if(!u)layers.set(name,u={front:number(0),fall:number(0),low:number(30),centre:pair(),wide:number(100)})
+    const {front,fall,low,centre,wide}=u
+    root.traverse(node=>{
+      for(const material of Array.isArray(node.material)?node.material:node.material?[node.material]:[]){
+        if(patched.has(material))continue
+        hang(patched,material,'|rise '+name,{setupPosition(this:EffectMaterial,builder){
+          behind(this,'setupPosition').call(this,builder)
+          const spot=modelWorldMatrix.mul(vec4(positionLocal,1)).xz
+          const r=within(front.sub(distance(spot,centre)).div(wide),0,1).sub(1).toVar()
+          const grown=r.mul(r).mul(r).mul(2.2).add(r.mul(r).mul(1.2))
+          // Trees and other copies wait just under the street.
+          positionLocal.y.addAssign(grown.mul('isInstancedMesh' in builder.object!?min(low,fall):fall))
+          return positionLocal
+        }})
+      }
+    })
+    return u
+  }
+  function restore(){
+    unhang(patched);layers.clear()
     for(const root of Object.values(stage.layers))root.visible=true
     settings.shadows=true
     stage.display.shadowMap.enabled=true
@@ -92,60 +99,28 @@ type EffectApp={
 
   // Lamp rows are read afresh every frame, so a dimmed copy is enough.
   const full=new Map<EffectLamp,number>()
-  const front:Record<string,EffectUniform>={lampFrom:{value:[0,0]},lampWay:{value:[1,0]},lampFront:{value:-1e6}}
-  const heads=new Map<EffectMaterial,{compile:EffectMaterial['onBeforeCompile'];key:EffectMaterial['customProgramCacheKey']}>()
+  const front={from:pair(),way:pair(1,0),reach:number(-1e6)}
+  const heads=new Map<EffectMaterial,Kept>()
   function wire(material:EffectMaterial){
     if(heads.has(material))return
-    const {onBeforeCompile,customProgramCacheKey}=material,key=customProgramCacheKey.call(material)
-    heads.set(material,{compile:onBeforeCompile,key:customProgramCacheKey})
-    material.onBeforeCompile=(shader,renderer)=>{
-      onBeforeCompile.call(material,shader,renderer)
-      Object.assign(shader.uniforms,front)
-      shader.vertexShader='varying vec2 lampSpot;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nlampSpot=(modelMatrix*vec4(position,1.)).xz;')
-      shader.fragmentShader='varying vec2 lampSpot; uniform vec2 lampFrom,lampWay; uniform float lampFront;\n'+
-        shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-          totalEmissiveRadiance*=smoothstep(0.,2.,lampFront-dot(lampSpot-lampFrom,lampWay));`)
-    }
-    material.customProgramCacheKey=()=>key+'|lamps'
-    material.needsUpdate=true
+    const glow=(material.emissiveNode??materialEmissive) as typeof materialEmissive
+    hang(heads,material,'|lamps',{emissiveNode:glow.mul(smoothstep(0,2,front.reach.sub(dot(positionWorld.xz.sub(front.from),front.way)))) as unknown as EffectShade})
   }
 
   // Without power nothing may be brighter than moonlight, whatever made it glow.
-  const supply:Record<string,EffectUniform>={gridFront:{value:0},gridFrom:{value:[0,0]},gridDark:{value:.05}}
+  const supply={reach:number(0),from:pair(),dark:number(.05)}
   function cut(material:EffectMaterial){
     if(heads.has(material))return
-    const {onBeforeCompile,customProgramCacheKey}=material,key=customProgramCacheKey.call(material)
-    heads.set(material,{compile:onBeforeCompile,key:customProgramCacheKey})
-    material.onBeforeCompile=(shader,renderer)=>{
-      onBeforeCompile.call(material,shader,renderer)
-      if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return
-      Object.assign(shader.uniforms,supply)
-      shader.vertexShader='varying vec2 gridSpot;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-        #ifdef USE_INSTANCING
-          gridSpot=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
-        #else
-          gridSpot=(modelMatrix*vec4(transformed,1.)).xz;
-        #endif`)
-      shader.fragmentShader='varying vec2 gridSpot; uniform vec2 gridFrom; uniform float gridFront,gridDark;\n'+
-        shader.fragmentShader.replace('#include <opaque_fragment>',`{
-          float on=smoothstep(0.,30.,gridFront-distance(gridSpot,gridFrom)),peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
-          outgoingLight*=mix(min(1.,gridDark/max(peak,1e-4)),1.,on);
-        }
-        #include <opaque_fragment>`)
-    }
-    material.customProgramCacheKey=()=>key+'|grid'
-    material.needsUpdate=true
+    hang(heads,material,'|grid',{setupOutput(this:EffectMaterial,builder,output){
+      const {rgb}=output,on=smoothstep(0,30,supply.reach.sub(distance(positionWorld.xz,supply.from))),peak=max(rgb.r,max(rgb.g,rgb.b))
+      const dim=mix(min(float(1),supply.dark.div(max(peak,1e-4))),float(1),on)
+      return behind(this,'setupOutput').call(this,builder,vec4(rgb.mul(dim),output.a))
+    }})
   }
   function unlight(){
     for(const [row,power] of full)row[4]=power
     full.clear()
-    for(const [material,{compile,key}] of heads){
-      material.onBeforeCompile=compile
-      material.customProgramCacheKey=key
-      material.needsUpdate=true
-    }
-    heads.clear()
+    unhang(heads)
   }
 
   Object.assign(window,{effects:{
@@ -160,7 +135,7 @@ type EffectApp={
           const q=clamp((beat-keys[i])/(keys[i+2]-keys[i]))
           reach=keys[i+1]+(keys[i+3]-keys[i+1])*q
         }
-        u.front.value=reach;u.centre.value=centre
+        u.front.value=reach;u.centre.value.set(centre[0],centre[1])
         // How far below its place an unbuilt thing waits. Tall landmarks need more than houses.
         u.fall.value=one(args,name+'Fall',90)
         u.wide.value=one(args,'wide',120)
@@ -187,8 +162,8 @@ type EffectApp={
       for(const s of rows.filter(row=>Math.abs((row[0]-x)*dz-(row[2]-z)*dx)<one(args,'width',12)).map(along).sort((a,b)=>a-b))
         if(s>0&&(!spots.length||s-spots[spots.length-1]>one(args,'gap',8)))spots.push(s)
       const lit=(beat-one(args,'first',0))*one(args,'rate',1)
-      front.lampFrom.value=[x,z];front.lampWay.value=[dx,dz]
-      front.lampFront.value=lit<0?-1e6:(spots[Math.min(spots.length-1,Math.floor(lit))]??-1e6)+3
+      front.from.value.set(x,z);front.way.value.set(dx,dz)
+      front.reach.value=lit<0?-1e6:(spots[Math.min(spots.length-1,Math.floor(lit))]??-1e6)+3
       for(const row of rows){
         const power=full.get(row)??row[4],s=along(row)
         full.set(row,power)
@@ -203,11 +178,12 @@ type EffectApp={
       let reach=keys[1]
       for(let i=0;i+3<keys.length;i+=2)if(beat>=keys[i])
         reach=keys[i+1]+(keys[i+3]-keys[i+1])*smooth(clamp((beat-keys[i])/(keys[i+2]-keys[i])))
-      supply.gridFront.value=reach;supply.gridFrom.value=list(args,'centre',[0,0]);supply.gridDark.value=one(args,'dark',.05)
-      for(const root of Object.values(stage.layers))root.traverse(node=>{
+      const [x,z]=list(args,'centre',[0,0])
+      supply.reach.value=reach;supply.from.value.set(x,z);supply.dark.value=one(args,'dark',.05)
+      // The sea only mirrors, and its surface is drawn by rules of its own.
+      for(const [name,root] of Object.entries(stage.layers))if(name!=='water')root.traverse(node=>{
         for(const material of Array.isArray(node.material)?node.material:node.material?[node.material]:[])cut(material)
       })
-      const [x,z]=supply.gridFrom.value as number[]
       for(const {props} of stage.city.active.values())for(const row of props?.userData.lamps as EffectLamp[]|undefined??[]){
         const power=full.get(row)??row[4]
         full.set(row,power)
