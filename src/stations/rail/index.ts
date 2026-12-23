@@ -45,7 +45,7 @@ import {woodRoofs,type WoodRoof} from './wood-roof.js'
 import {jointsAlong,poseAt,tangent,turnoutPlan,type Plan,type Joint,type Track} from './turnouts.js'
 import {drawJoint,plainRail,tie,type Tie} from './switch-rails.js'
 import {roomLight} from './hall-light.js'
-import {furnish} from './platform-fittings.js'
+import {furnish,openLamps} from './platform-fittings.js'
 import {signedBerths,type Berth} from './berths.js'
 import type {Departures} from './departures.js'
 import type {Lamp} from '../../render/optics/lamps.js'
@@ -474,6 +474,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   yield
   const west=coast(data.islands,station,root,panes)
   barriers.push(west.blocked)
+  // The K and T trains take nobody along yet, so the platforms where only they stop have no furniture. People still walk there.
+  if(!data.berths.length)for(const i of data.islands)if(i.coast&&i.canopy)barriers.push(openLamps(i.canopy,
+    (x,z,y)=>{for(const sample of islands){const hit=sample(x,z,y);if(hit)return hit}return null},
+    (i.wells??[]).flatMap(({points})=>points.slice(1).flatMap((b,k)=>[0,.25,.5,.75,1].map(t=>lerp3(points[k],b,t)))),station))
   entranceSigns(data.islands,station,root)
   const windows=panes.i.length?paint({transparent:true,opacity:.28,depthWrite:false}):null
   if(windows)panes.add(root,windows,'Portaikkojen lasit')

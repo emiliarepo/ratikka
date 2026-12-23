@@ -8,7 +8,7 @@ import type {Finish,Room} from './passages.js'
 const k=placing([6790,-18145],[.34,-.94])
 const WEST=-20,EAST=12.6,YARD=16.2,SOUTH=11.2,NORTH=15.7,HIGH=2.55
 /** The floor falls a little to the east, where low walls hold the ground beside it. */
-const floor=(r:number)=>23.75-.45*(r-WEST)/(YARD-WEST)
+const floor=(r:number)=>23.75-.37*(r-WEST)/(YARD-WEST)
 /** The middle of the ramp and of the stairs, and half the width of their openings. */
 const RAMP={r:1,half:.98},STAIRS={r:1.1,half:.97}
 const tiles:Finish={ceiling:0xe4e3dc,lamp:'line',
