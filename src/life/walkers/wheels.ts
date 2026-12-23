@@ -8,8 +8,9 @@ export interface Spot {x:number;z:number;yaw:number}
 /** A person and what they push. In a wheelchair the two are one. */
 export interface Stand {person:Spot;load:Spot}
 /** The free bay against the wall opposite a door: its distance from the middle of the car,
- * and how far the chair and the pram stand from the middle of the doorway. */
-export interface WheelBay {section:number;wall:number;chair:number;pram:number}
+ * and how far the chair and the pram stand from the middle of the doorway. A pram that has no room to turn
+ * there does so `turn` metres from the middle of the car. */
+export interface WheelBay {section:number;wall:number;chair:number;pram:number;turn?:number}
 
 /** Metres from the person to the middle of the pram, and half the length of either. */
 const ahead=1,half=.5
@@ -31,6 +32,7 @@ export function parked(aid:Wheels,bay:WheelBay,side:number,z:number):Stand{
 /** The way in from the edge of the platform to the bay. */
 function inside(aid:Wheels,bay:WheelBay,side:number,z:number):Stand[]{
   const end=parked(aid,bay,side,z)
+  if(aid==='pram'&&bay.turn)return [rigid(aid,-side*bay.turn,z,-side,0),parked(aid,{...bay,wall:bay.turn},side,z),end]
   return aid==='chair'?
     // Forwards through the door, a turn on the spot, and backwards against the wall.
     [rigid(aid,0,z+side*.3,-side,0),rigid(aid,0,z+side*.3,side,side),end]:
