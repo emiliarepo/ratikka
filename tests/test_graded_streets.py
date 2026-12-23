@@ -152,6 +152,47 @@ def test_the_foot_and_the_top_of_a_stair_keep_their_levels(lay):
     assert at(h, -3, 0) == pytest.approx(6, abs=.2) and at(h, 3, 0) == pytest.approx(9, abs=.2)
 
 
+def test_a_stair_climbs_evenly_between_two_streets(lay):
+    # Without the stair the ground keeps the face of the terrace between the streets.
+    ground = np.interp(AXIS, [8, 11], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 18), (46, 18)], highway='residential')
+    without, _ = lay(ground, STREET, upper)
+    h, _ = lay(ground, STREET, upper, way('stair', [(0, 0), (0, 18)], highway='steps'))
+    assert np.diff(without[R:R+19, R]).max() > 1.5
+    assert np.diff(h[R:R+19, R]).max() < .5
+    assert at(h, 0, 0) == pytest.approx(6, abs=.05) and at(h, 0, 18) == pytest.approx(11, abs=.05)
+    # Away from the stair nothing changes.
+    assert np.allclose(h[:, :R-12], without[:, :R-12]) and np.allclose(h[:, R+13:], without[:, R+13:])
+
+
+def test_a_path_joins_a_stair_at_its_landing(lay):
+    ground = np.interp(AXIS, [0, 10, 14, 30], [6., 9., 9., 15.])[:, None]
+    ways = (STREET, way('upper', [(-46, 30), (46, 30)], highway='residential'),
+            way('side', [(0, 12), (46, 12)], highway='footway'),
+            way('stair', [(0, 0), (0, 12), (0, 30)], highway='steps'))
+    h, _ = lay(ground, *ways)
+    assert at(h, 0, 12) == pytest.approx(9, abs=.15)
+    assert np.abs(np.diff(h[R+12, R:R+12])).max() < .15
+    assert np.diff(h[R:R+31, R]).max() < .6
+
+
+def test_a_stair_too_steep_for_its_length_keeps_the_survey(lay):
+    ground = np.interp(AXIS, [4, 8], [6., 16.])[:, None]
+    ways = STREET, way('upper', [(-46, 12), (46, 12)], highway='residential')
+    plain, _ = lay(ground, *ways)
+    h, _ = lay(ground, *ways, way('stair', [(0, 0), (0, 12)], highway='steps'))
+    assert np.array_equal(h, plain)
+
+
+def test_a_stair_under_a_roof_or_on_a_deck_shapes_no_ground(lay):
+    ground = np.interp(AXIS, [0, 12], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 12), (46, 12)], highway='residential')
+    plain, _ = lay(ground, STREET, upper)
+    for tags in (dict(indoor='yes'), dict(layer='1'), dict(covered='yes')):
+        h, _ = lay(ground, STREET, upper, way('stair', [(0, 0), (0, 12)], highway='steps', **tags))
+        assert np.array_equal(h, plain)
+
+
 def test_the_rail_decides_the_level_of_its_street(lay):
     rail = np.column_stack((np.arange(-46, 47), np.zeros(93)))
     track = SimpleNamespace(line=sh.LineString(rail), tree=cKDTree(rail), h=np.full(len(rail), 6.535))
