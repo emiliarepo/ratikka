@@ -92,7 +92,7 @@ export function* landings(world:World,wanted:(x:number,z:number)=>boolean):Gener
   }
 }
 
-/** The street side of every Metro entrance. */
+/** Free places around every Metro entrance. One of them must lead to a street. */
 export function* metroEntrances(world:World,wanted:(x:number,z:number)=>boolean):Generator<Landing>{
   for(const file of ['trunk/metro.rc','kivenlahti.json','matinkyla.json','mellunmaki.json','vuosaari.json'].filter(f=>existsSync(join(world.city,f)))){
     const data=world.read(file)
@@ -102,9 +102,7 @@ export function* metroEntrances(world:World,wanted:(x:number,z:number)=>boolean)
       // The entrance itself is a door in a house, so begin beside it.
       for(const [a,b] of [[0,0],[2,0],[-2,0],[0,2],[0,-2],[4,0],[-4,0],[0,4],[0,-4],[6,6],[-6,6],[6,-6],[-6,-6]]){
         const g=world.ground.surface(x+a,z+b,world.bare(x+a,z+b))
-        if(g.blocked)continue
-        yield {stop:`${String(s.fi)} ${String(e.label??e.id)}`,mode:'metro',line:'M',at:[x+a,g.y,z+b]}
-        break
+        if(!g.blocked)yield {stop:`${String(s.fi)} ${String(e.label??e.id)}`,mode:'metro',line:'M',at:[x+a,g.y,z+b]}
       }
     }
   }

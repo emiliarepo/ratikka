@@ -1,7 +1,7 @@
 // Get from every door and Metro entrance to a street.
 import type {World,Point} from './ground.mjs'
 import {stride,type Stop} from './walk.mjs'
-import {landings,metroEntrances} from './doors.mjs'
+import {landings,metroEntrances,type Landing} from './doors.mjs'
 
 const STEP=.4,NEAR=8,MOST=60000
 type Cell=[key:string,p:Point]
@@ -75,10 +75,18 @@ export function escape(world:World,streets:Streets,start:Point,free:Set<string>)
 
 /** Stops and entrances from which nobody comes to a street. The doors of one train share their platform. */
 export function* trapped(world:World,streets:Streets,wanted:(x:number,z:number)=>boolean){
-  const free=new Set<string>(),told=new Set<string>()
-  for(const {stop,mode,line,at} of [...landings(world,wanted),...metroEntrances(world,wanted)]){
-    const got=escape(world,streets,at,free),name=[stop,mode,Math.round(at[0]/40),Math.round(at[2]/40)].join()
-    if(got.out||told.has(name)){yield null;continue}
+  const free=new Set<string>(),told=new Set<string>(),doors=new Map<string,Landing[]>()
+  // One platform is reached from any of its doors, but each part of a long one is told about by itself.
+  for(const l of [...landings(world,wanted),...metroEntrances(world,wanted)]){
+    const name=l.mode==='metro'?l.stop:[l.stop,l.mode,...l.at].join(),row=doors.get(name)
+    if(row)row.push(l)
+    else doors.set(name,[l])
+  }
+  for(const row of doors.values()){
+    const tries=row.map(l=>({l,got:null as ReturnType<typeof escape>|null}))
+    const out=tries.some(t=>(t.got=escape(world,streets,t.l.at,free)).out),{l:{stop,mode,line,at},got}=tries[0]
+    const name=[stop,mode,Math.round(at[0]/40),Math.round(at[2]/40)].join()
+    if(out||!got||told.has(name)){yield null;continue}
     told.add(name)
     yield {t:'reach',stop,mode,line,at,spots:got.spots,nearest:got.nearest,why:got.stop?.why,by:got.stop?.id}
   }

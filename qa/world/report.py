@@ -92,6 +92,16 @@ def kinds(rows):
     return out
 
 
+def worst(rows, top, each=4):
+    """The first rows, with only a few of one kind so that a single station does not fill the list."""
+    out, count = [], Counter()
+    for r in rows:
+        count[r['kind']] += 1
+        if count[r['kind']] <= each and len(out) < top:
+            out.append(r)
+    return out
+
+
 def printed(rows, head):
     wide = [max(len(str(r[n])) for r in [head, *rows]) for n in range(len(head))]
     line = lambda r: '  '.join(str(v).ljust(w) if n < 2 else str(v).rjust(w) for n, (v, w) in enumerate(zip(r, wide)))
@@ -112,7 +122,7 @@ def worse(new, old):
 def show(new, old=None, names=('this city', 'other'), top=12, say=print):
     if old is None:
         say(printed(table(new), ('group', 'severity', 'all', 'seen')))
-        for r in new[:top]:
+        for r in worst(new, top):
             say(described(r))
         return
     say(printed(table(new, old), ('group', 'severity', f'{names[1]} all', f'{names[0]} all', f'{names[1]} seen', f'{names[0]} seen', 'new', 'gone')))
@@ -125,5 +135,5 @@ def show(new, old=None, names=('this city', 'other'), top=12, say=print):
         for g, s, k, o, n in found:
             say(f'  {s:7} {k}: {o} to {n}')
     say(f'\nWorst places that only {names[0]} has')
-    for r in unmatched(new, old)[:top]:
+    for r in worst(unmatched(new, old), top):
         say(described(r))
