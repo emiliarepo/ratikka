@@ -4,6 +4,8 @@ import type {BufferAttribute,BufferGeometry,InterleavedBufferAttribute} from 'th
 export interface Shapes {_geometries:{has(shape:BufferGeometry):boolean}}
 /** Seconds without a drawing after which a shape is taken off the card. */
 const REST=30
+/** Milliseconds of a frame for shapes that come back. One shape comes back in any case. */
+const SHARE=4
 /** Seconds between two looks for such shapes. */
 const PAUSE=5
 
@@ -17,14 +19,26 @@ export class Idle {
   private before=NaN
   private due=PAUSE
   private readonly held=new Map<BufferGeometry,number>()
+  private readonly away=new WeakSet<BufferGeometry>()
+  private spent=0
   constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void){}
 
   /** These are drawn or made ready now. */
   drawn(list:readonly {geometry:BufferGeometry}[]){
     for(const {geometry} of list)this.held.set(geometry,this.clock)
   }
+  /** Was this taken off, and has it not come back yet? */
+  gone(shape:BufferGeometry){return this.away.has(shape)}
+  /** Has this frame done enough for shapes that come back? The rest can wait for the next. */
+  get full(){return this.spent>=SHARE}
+  /** This one is back on the card, and took so many milliseconds. */
+  back(shape:BufferGeometry,ms:number){
+    this.away.delete(shape)
+    this.spent+=ms
+  }
   /** Call once a frame, with the time in milliseconds. */
   step(now:number){
+    this.spent=0
     if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
     this.before=now
     if(this.clock<this.due)return
@@ -44,6 +58,7 @@ export class Idle {
       // The parts of a tram share their numbers.
       if(lists(shape).some(list=>used.has(list)))continue
       held.delete(shape)
+      this.away.add(shape)
       this.letGo(shape)
     }
   }

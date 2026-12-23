@@ -10,6 +10,7 @@ import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
+import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
@@ -43,6 +44,8 @@ import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
+import {abutments} from '../town/bridges/abutments.js'
+import {list} from '../core/rc.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {createSkyline} from '../town/landmarks/skyline/index.js'
@@ -125,6 +128,8 @@ const LODS=[
   {radius:380,coarse:1350,high:64,mid:175},
   {radius:490,coarse:1850,high:92,mid:225}
 ]
+/** Metres. New ground closer than this never waits for its shader. */
+const FAR=200
 const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
 const MOBILE_LODS=[
   {radius:235,coarse:720,high:28,mid:115},
@@ -211,7 +216,7 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
-  private readonly unready=new Map<string,readonly T.Object3D[]>()
+  private readonly unready=new Map<string,{parts:readonly T.Object3D[];laid:boolean}>()
   customTile:((tile:Tile,level:Quality)=>T.Object3D|null)|null
 
   private readonly screen?:CityParts['screen']
@@ -235,6 +240,7 @@ export class CityView {
       paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
     }
     if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
+    if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
@@ -370,7 +376,7 @@ export class CityView {
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
     this.eaves=createRoofs(this.terrain.shared)
@@ -500,6 +506,7 @@ export class CityView {
         const terminal=this.rata?.fitTerminal?.(street)
         const fitted=terminal?await terminal:street
         for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
+        if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
         const roofs=this.rata?.roofs
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
@@ -518,15 +525,26 @@ export class CityView {
       this.pending.set(key,task)
     }
   }
-  /** The distant view of a new tile stays until the tile itself can be drawn. */
-  private settle(){
-    for(const [key,parts] of this.unready){
+  /** Coarse ground can lie below the sea where the real ground does not. Nobody sees that from so far away. */
+  private far({i,k}:Tile){return cellDistance(this.origin.x,this.origin.z,i,k)>FAR}
+  /** Whether the distant view still shows the place of this ground, so that it can wait for its shader. */
+  coveredFor(ground:T.Object3D){
+    for(const [key,{laid}] of this.unready){
       const row=this.active.get(key)
-      if(row&&this.hold&&!this.hold.ready(parts))continue
-      if(row){
+      if(row&&(row.field===ground||row.field===ground.parent))return !laid&&this.far(row.tile)
+    }
+    return false
+  }
+  /** The distant view of a new tile stays until the tile itself can be drawn. Its ground goes at once when the tile is near. */
+  private settle(){
+    for(const [key,wait] of this.unready){
+      const row=this.active.get(key),ready=!this.hold||!row||this.hold.ready(wait.parts)
+      if(row&&!wait.laid&&(ready||!this.far(row.tile))){
         this.terrain.mark(row.tile,true)
-        this.horizon.hide(key)
+        wait.laid=true
       }
+      if(!ready)continue
+      if(row)this.horizon.hide(key)
       this.unready.delete(key)
     }
   }
@@ -588,7 +606,7 @@ export class CityView {
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
-    if(!row)this.unready.set(tile.key,parts)
+    if(!row)this.unready.set(tile.key,{parts,laid:false})
     else this.hold?.ready(parts)
     this.settle()
     this.loaded.delete(tile.key)

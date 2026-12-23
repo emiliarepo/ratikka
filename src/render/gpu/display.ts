@@ -1,10 +1,11 @@
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
+import {drawMoved,type Steps} from './moved.js'
 import {Idle,type Shapes} from './idle.js'
-import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
@@ -48,11 +49,17 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _pipelines:{isReady(drawn:object):boolean;get(drawn:object):{pipeline?:object}}
+  _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{get(of:object):{error?:boolean};gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
+/** The name of a shape for the session report, or of what it belongs to. */
+function nameOf({object,material}:Drawn){
+  let named:Object3D|null=object
+  while(named&&!named.name)named=named.parent
+  return [named?.name??object.type,material.name].filter(Boolean).join(' / ')
+}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
 
 /** Three asks in every frame whether a program is linked. It would never hear about
@@ -78,6 +85,8 @@ const POWER='high-performance'
 /** Shapes on their way to the graphics card. */
 export interface Order {readonly done:boolean}
 
+const shadowMasks=new WeakMap<Node,Node>()
+
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
@@ -92,10 +101,18 @@ export class Display extends WebGPURenderer {
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
+  /** Leaves out what Three need not do for a shape that only moved. */
+  moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
+  /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
+  urgent:((shape:Object3D)=>boolean)|undefined
+  /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
+  patient=false
+  /** The shapes that this frame built a shader for. On a phone, one can take a second. */
+  readonly built:string[]=[]
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -146,17 +163,40 @@ export class Display extends WebGPURenderer {
     backend.gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
   /** Three colours every shadow to find holes in it, with the whole paint of a
-   * house. Only what can have holes needs that. */
+   * house. Only what tests alpha or transmits light needs that; a mask node alone
+   * only needs its own discard. */
   _getShadowNodes(material:Material):ShadowNodes{
     const nodes=(super['_getShadowNodes' as never] as (m:Material)=>ShadowNodes).call(this,material)
-    const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
-    return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
+    const {maskNode,maskShadowNode,castShadowNode,alphaTestNode}=material as Partial<Record<'maskNode'|'maskShadowNode'|'castShadowNode'|'alphaTestNode',Node|null>>
+    if(material.alphaTest||alphaTestNode||castShadowNode)return nodes
+    const mask=maskShadowNode??maskNode
+    if(!mask)return {...nodes,colorNode:null}
+    let colorNode=shadowMasks.get(mask)
+    if(!colorNode){
+      const solid=vec4(0,0,0,1)
+      colorNode=Fn(()=>{
+        (mask as unknown as {not():{discard():void}}).not().discard()
+        return solid
+      })()
+      shadowMasks.set(mask,colorNode)
+    }
+    return {...nodes,colorNode}
   }
   /** The four samples of a pixel are of no use once they are mixed. Three then need not write them
    * out, and a browser that knows of temporary pictures gives them no memory on a phone. */
   _getFrameBufferTarget():RenderTarget|null{
     const target=(super['_getFrameBufferTarget' as never] as ()=>RenderTarget|null).call(this)
     return target&&Object.assign(target,{storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
+  }
+  /** The last pass covers the whole canvas and needs no depth. Three would load the old colours
+   * and depth first and store the depth again, which a phone pays for in every picture. */
+  _renderScene(scene:Scene|QuadMesh,camera:Camera,buffered=true){
+    const draw=()=>{(super['_renderScene' as never] as Display['_renderScene']).call(this,scene,camera,buffered)}
+    if(!(scene instanceof QuadMesh)||this.getRenderTarget()||this.getOutputRenderTarget()||buffered&&this.needsFrameBufferTarget)return draw()
+    const {depth,stencil,autoClear}=this
+    Object.assign(this,{depth:false,stencil:false,autoClear:true})
+    try{draw()}
+    finally{Object.assign(this,{depth,stencil,autoClear})}
   }
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
@@ -205,6 +245,12 @@ export class Display extends WebGPURenderer {
       shapes.forEach((o,i)=>Object.assign(o,own[i]))
     }
   }
+  /** This shape was drawn in another way than it should be. A recording must not keep that. */
+  makeshift(){
+    this.missed++
+    const {_currentRenderBundle:bundle,backend}=this as unknown as Host
+    if(bundle)(backend.get(bundle) as {version:number}).version=-1
+  }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
   get preparing(){return !!this.kept}
@@ -236,11 +282,24 @@ export class Display extends WebGPURenderer {
       return all
     }
     _pipelines.isReady=drawn=>{
-      const ready=isReady.call(_pipelines,drawn),{pipeline}=_pipelines.get(drawn)
+      if(isReady.call(_pipelines,drawn))return true
+      const {pipeline}=_pipelines.get(drawn)
       // One that failed never comes.
-      if(!ready&&pipeline&&!backend.get(pipeline).error)this.missed++
-      return ready
+      if(!pipeline||backend.get(pipeline).error)return false
+      // Asked for once more without a list for promises, it is there on return.
+      if(this.urgent?.(drawn.object)){
+        backend.createRenderPipeline(drawn,null)
+        if(isReady.call(_pipelines,drawn))return true
+      }
+      this.missed++
+      return false
     }
+    const {createRenderPipeline}=backend
+    backend.createRenderPipeline=(drawn,links)=>{
+      if(!links&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
+      createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
+    }
+    if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh
@@ -254,6 +313,7 @@ export class Display extends WebGPURenderer {
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -284,6 +344,7 @@ export class Display extends WebGPURenderer {
   beginFrame(){
     this.info.reset()
     this.missed=0
+    this.built.length=0
     this.idle?.step(performance.now())
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
@@ -314,7 +375,10 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps)
   }
   display.adjust(phone)
-  if(display.recorder)display.recorder.on=!asked.has('direct')
+  if(asked.has('direct')){
+    if(display.recorder)display.recorder.on=false
+    if(display.moved)display.moved.on=false
+  }
   return display
 }
 
