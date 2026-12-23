@@ -2,6 +2,9 @@ import {asset} from '../../core/city-url.js'
 import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
+import { roomFragment, roomUniforms, roomVertex, type Behind } from '../saloon/glass.js';
+
+const saloonBehind: Behind = { seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55] };
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -24,10 +27,42 @@ export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
   return true;
 }
 
+// The reflection on a pane, and in `diffuseColor.a` how much of it hides what is behind.
+const reflection = (stable: boolean, opacity = 'opacity') => `
+  vec3 eye = normalize(vViewPosition);
+  vec3 ray = inverseTransformDirection(reflect(-eye,normal), viewMatrix);
+  ${stable ? `
+  // The X34's long panes made a view-dependent Phong contribution
+  // switch visibly on a small camera move. Keep the wash in reflection
+  // space and leave transmission stable as the camera moves.
+  float edge = 1. - clamp(abs(dot(normal, eye)), 0., 1.);
+  float grazing = edge*edge*edge;
+  float horizon = smoothstep(-.17, .27, ray.y);
+  vec3 reflected = mix(vec3(.026,.046,.069), vec3(.23,.36,.49), horizon);
+  outgoingLight = vec3(.042,.061,.084) + daylight*reflected*(.16+.42*grazing);
+  diffuseColor.a = ${opacity};
+  if (!gl_FrontFacing) {
+    outgoingLight = vec3(.064,.103,.119);
+    diffuseColor.a = .105;
+  }` : `
+  float rim = pow(1.0-abs(dot(normal,eye)),3.);
+  float az = atan(ray.x,ray.z);
+  // Continuous multi-harmonic skyline profile so reflections glide smoothly
+  // as the tram moves and turns instead of snapping on discrete azimuth steps.
+  float roof = .105 + .032*sin(az*5.) + .022*cos(az*11. + 1.3) + .012*sin(az*19.);
+  vec3 sky = mix(vec3(.015,.033,.052), vec3(.38,.57,.72), smoothstep(roof-.055,roof+.055,ray.y));
+  sky *= 1.-.55*smoothstep(.15,.64,ray.y);
+  outgoingLight = min(outgoingLight, vec3(1.1))*.16 + daylight*sky*(.15+rim*.52);
+  diffuseColor.a = min(.91,${opacity}+rim*.52);
+  if (!gl_FrontFacing) {
+    outgoingLight = vec3(.064,.103,.119);
+    diffuseColor.a = .105;
+  }`}`;
+
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
 export function finishes(
   line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
-  stableGlazing = false,
+  stableGlazing = false, behind = saloonBehind,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = low ? 512 : 1024;
@@ -95,35 +130,7 @@ export function finishes(
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-      vec3 eye = normalize(vViewPosition);
-      vec3 ray = inverseTransformDirection(reflect(-eye,normal), viewMatrix);
-      ${stableGlazing ? `
-      // The X34's long panes made a view-dependent Phong contribution
-      // switch visibly on a small camera move. Keep the wash in reflection
-      // space and leave transmission stable as the camera moves.
-      float edge = 1. - clamp(abs(dot(normal, eye)), 0., 1.);
-      float grazing = edge*edge*edge;
-      float horizon = smoothstep(-.17, .27, ray.y);
-      vec3 reflected = mix(vec3(.026,.046,.069), vec3(.23,.36,.49), horizon);
-      outgoingLight = vec3(.042,.061,.084) + daylight*reflected*(.16+.42*grazing);
-      diffuseColor.a = opacity;
-      if (!gl_FrontFacing) {
-        outgoingLight = vec3(.064,.103,.119);
-        diffuseColor.a = .105;
-      }` : `
-      float rim = pow(1.0-abs(dot(normal,eye)),3.);
-      float az = atan(ray.x,ray.z);
-      // Continuous multi-harmonic skyline profile so reflections glide smoothly
-      // as the tram moves and turns instead of snapping on discrete azimuth steps.
-      float roof = .105 + .032*sin(az*5.) + .022*cos(az*11. + 1.3) + .012*sin(az*19.);
-      vec3 sky = mix(vec3(.015,.033,.052), vec3(.38,.57,.72), smoothstep(roof-.055,roof+.055,ray.y));
-      sky *= 1.-.55*smoothstep(.15,.64,ray.y);
-      outgoingLight = min(outgoingLight, vec3(1.1))*.16 + daylight*sky*(.15+rim*.52);
-      diffuseColor.a = min(.91,opacity+rim*.52);
-      if (!gl_FrontFacing) {
-        outgoingLight = vec3(.064,.103,.119);
-        diffuseColor.a = .105;
-      }`}
+      ${reflection(stableGlazing)}
       #include <opaque_fragment>`,
       );
   };
@@ -133,16 +140,19 @@ export function finishes(
     shader.uniforms.daylight = daylight;
     shader.uniforms.vehicleAtlas = { value: map };
     shader.uniforms.badgeInk = { value: new THREE.Color(palette.mark) };
+    shader.uniforms.calm = { value: stableGlazing ? 1 : 0 };
+    Object.assign(shader.uniforms, roomUniforms(behind));
     shader.vertexShader =
-      'attribute float surfaceId; varying float vSurface; varying vec3 carPosition;\n' +
+      roomVertex.head + 'attribute float surfaceId; varying float vSurface; varying vec3 carPosition;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      carPosition=position; vSurface=surfaceId;`,
+      carPosition=position; vSurface=surfaceId;${roomVertex.body}`,
       );
     shader.fragmentShader =
-      'varying vec3 carPosition; varying float vSurface; uniform float daylight; uniform sampler2D vehicleAtlas; uniform vec3 badgeInk;\n' +
+      'varying vec3 carPosition; varying float vSurface; uniform float daylight; uniform sampler2D vehicleAtlas; uniform vec3 badgeInk; uniform float calm;\n' +
+      roomFragment +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -166,7 +176,15 @@ export function finishes(
       outgoingLight+=diffuseColor.rgb*vec3(.64,.62,.56)*cabin*(1.-daylight);
       // Interior surface codes travel in the same byte as the exterior print mask.
       // Anchor grain to the car and fade the weave before it aliases at distance.
-      if (vSurface > 1.5) {
+      if (vSurface > 5.5) {
+        // The glass of a light model, with the saloon that would be behind it.
+        vec3 room = saloon(carPosition, reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001)), vec3(.64,.62,.56)*(1.-daylight));
+        if (calm > .5) {${reflection(true, '.7')}
+        } else {${reflection(false, '.7')}
+        }
+        outgoingLight = mix(room, outgoingLight, diffuseColor.a);
+        diffuseColor.a = 1.;
+      } else if (vSurface > 1.5) {
         vec3 p = carPosition;
         float wash = .5+.5*cos(p.z*4.1 + p.x*1.7);
         float fill = .19 + .12*wash + .12*smoothstep(.72,1.58,p.y);
