@@ -63,10 +63,13 @@ export function createGround(u:GroundUniforms){
   const inland=(id:F)=>id.greaterThan(254.5)
   const swatch=(id:F)=>select(inland(id),vec3(.055,.098,.088),as4(tint.load(ivec2(int(min(id,31)),0))).rgb)
   const material=(at:Node<'ivec2'>)=>floor(as4(land.load(at)).r.mul(255).add(.5))
-  const chance=(uv:V2)=>as4(texture(u.grains.value,floor(uv).add(.5).div(256)).bias(float(-4))).y
-  const perimeter=(p:V2)=>{
-    const variation=noise(p.mul(.012)).mul(.35).add(.82)
-    return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p.mul(.08)).mul(.36).add(.78))
+  const chance=(uv:V2)=>as4(texture(u.grains.value,floor(uv).add(.5).div(256)).level(float(0))).y
+  // The same noise inside a branch, where a read cannot tell how large a pixel is.
+  const across=property('vec2','groundAcross'),down=property('vec2','groundDown')
+  const grown=(p:V2,scale:number,shift:V2|F|number=0)=>as4((grains.sample(p.mul(scale).add(shift).div(256)) as unknown as TextureNode).grad(across.mul(scale/256),down.mul(scale/256))).x
+  const perimeter=(p:V2,noise=(p:V2,scale:number)=>grown(p,scale))=>{
+    const variation=noise(p,.012).mul(.35).add(.82)
+    return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p,.08).mul(.36).add(.78))
   }
   function gleam(n:V3,v:V3,l:V3,rough:F){
     const h=normalize(v.add(l)),nh=max(dot(n,h),0),nv=max(dot(n,v),.001).toVar(),nl=max(dot(n,l),0).toVar()
@@ -194,6 +197,8 @@ export function createGround(u:GroundUniforms){
     look.recess.assign(0)
     painter.resolve(id,second,blend)
     const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
+    across.assign(dFdx(p))
+    down.assign(dFdy(p))
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,155,reach)))
@@ -233,8 +238,8 @@ export function createGround(u:GroundUniforms){
       // Unclassified verges should read as one surface from the tram.
       // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
       If(high.not(),()=>{
-        m.assign(noise(p.mul(.71).add(speck.mul(.22))))
-        turf.assign(noise(p.mul(26)))
+        m.assign(grown(p,.71,speck.mul(.22)))
+        turf.assign(grown(p,26))
       })
       If(id.equal(0),()=>{
         albedo.assign(base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)))
@@ -310,7 +315,7 @@ export function createGround(u:GroundUniforms){
       If(vegetation,()=>{
         albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
       }).ElseIf(among(id,13,16).not(),()=>{
-        const torn=noise(p.mul(1.35)).mul(.5).add(noise(p.mul(4.3)).mul(.3)).add(speck.mul(.2)).sub(.5)
+        const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
@@ -337,7 +342,7 @@ export function createGround(u:GroundUniforms){
     const pond=inland(id).toVar()
     If(pond,()=>{
       // Still water: a dark body under broken sky colour. Ice carries snow.
-      const drift=noise(p.mul(.31).add(vec2(.05,-.03).mul(u.t)))
+      const drift=grown(p,.31,vec2(.05,-.03).mul(u.t))
       albedo.assign(mix(mix(base,skyMid.mul(.30),.36).mul(drift.mul(.20).add(.90)),vec3(.74,.79,.84).mul(patina.mul(.12).add(.9)),snow.mul(.85)))
       moisture.assign(1)
     })
@@ -436,7 +441,7 @@ export function createGround(u:GroundUniforms){
       If(id.lessThan(3.5).or(id.equal(14)),()=>{base.assign(mix(base,base.mul(vec3(1.42,.90,.70)),autumn))})
       base.assign(mix(base,vec3(.77,.8,.82),snow.mul(.64)))
       base.mulAssign(noise(world.xz.mul(.018)).mul(.24).add(.88).mul(noise(world.xz.mul(.08)).mul(.36).add(.78)))
-      return select(length(b).greaterThan(0),perimeter(world.xz),base)
+      return select(length(b).greaterThan(0),perimeter(world.xz,(p,scale)=>noise(p.mul(scale))),base)
     })()
     // Fade into the sky beyond the last ground.
     const light=(l:Light)=>{
