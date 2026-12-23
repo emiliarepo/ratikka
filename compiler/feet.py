@@ -76,7 +76,9 @@ def build(tri, h, origin, footprint, ways=(), floor=0):
     low = np.full(len(edges), np.inf)
     np.minimum.at(low, owner, np.where(np.isfinite(ground), ground, -np.inf))
     gap = base-low
-    upper = base > max(tri[:, :, 1].min(), floor)+LOW
+    lowest = tri[:, :, 1].min()
+    # A roof or a house that hangs well above its own ground floor has no walls to bring down.
+    upper = base > (floor if floor and lowest > floor+ARCH else max(lowest, floor))+LOW
     take = (gap > GAP) & (low > WET) & ~(upper & (gap > ARCH))
     if not take.any():
         return None
