@@ -136,8 +136,10 @@ def test_a_wall_opens_for_the_ways_that_go_through_it(stage, ways):
     bodies = sh.union_all([sh.Polygon(rings[0]) for t in (a, b) for name, rings in t['walls'] if name.startswith('rw')])
     assert not bodies.intersects(sh.LineString([(90, 50), (112, 50)]).buffer(.9))
     assert not bodies.intersects(sh.LineString([(80, 192), (120, 192)]).buffer(2))
-    # A bridge goes over the wall and the footway runs along it.
-    assert bodies.intersects(sh.LineString([(90, 90), (112, 90)]))
+    # A bridge goes over the wall, which stops nobody up there, and the footway runs along it.
+    lines = sh.union_all([sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in a['retaining']])
+    over = sh.LineString([(90, 90), (112, 90)])
+    assert lines.intersects(over) and not bodies.intersects(over)
     assert bodies.intersection(sh.box(90, 122, 112, 158)).bounds[1::2] == pytest.approx((122, 158))
     assert np.array_equal(rw.layers(a)[-1], rw.layers(b)[0])
 
@@ -158,3 +160,81 @@ def test_a_wall_that_keeps_coming_back_is_cut_at_the_way(stage, ways, monkeypatc
     bodies = sh.union_all([sh.Polygon(rings[0]) for name, rings in a['walls'] if name.startswith('rw')])
     stair = sh.LineString([(90, 50), (112, 50)]).buffer(.9)
     assert not bodies.intersects(stair) and bodies.distance(stair) < 1
+
+
+def bodies(tile):
+    return sh.union_all([sh.Polygon(rings[0]) for name, rings in tile['walls'] if name.startswith('rw')])
+
+
+def test_no_wall_comes_between_a_platform_and_its_track(stage):
+    # The drop follows a track of the terminal, whose platform stands on the upper side.
+    paths = rw.read(stage/'city/paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[104.6, 6, 0], [104.6, 6, 100]])],
+                         islands=[dict(points=[[95., 10, 20], [102.9, 10, 20], [102.9, 10, 80], [95., 10, 80]])])
+    (stage/'city/paths.rc').write_bytes(rw.packed(paths))
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    assert not bodies(tile).intersects(sh.box(95, 21, 106, 79))
+    # Past the end of the track the wall is still there.
+    assert bodies(tile).intersects(sh.box(95, 110, 106, 180))
+
+
+def test_a_mapped_track_without_a_line_keeps_walls_away(stage, ways):
+    ways(('w1', dict(railway='rail'), [(101, 40), (101, 90)]), ('w2', dict(railway='rail', tunnel='yes'), [(101, 120), (101, 160)]))
+    rw.apply(stage, ['0_0'], jobs=1)
+    wall = bodies(tiles(stage)[0])
+    assert not wall.intersects(sh.box(95, 42, 106, 88)) and wall.intersects(sh.box(95, 125, 106, 155))
+
+
+@pytest.mark.parametrize(('metres', 'opens'), [(4, True), (9, False)])
+def test_a_wall_too_high_to_climb_stays_closed(stage, ways, metres, opens):
+    for k in (0, 1):
+        path = stage/f'city/tiles/0_{k}.rc'
+        tile = rw.read(path)
+        h = unpack_heights(tile['hPlanes']).copy()
+        h[:, 101:] = 1000-100*metres
+        tile['hPlanes'] = fold(h)
+        path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='footway'), [(80, 50), (120, 50)]))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    assert bodies(tiles(stage)[0]).intersects(sh.LineString([(80, 50), (120, 50)])) != opens
+
+
+def test_a_path_that_climbs_through_a_wall_keeps_its_slope(stage, ways):
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    h = unpack_heights(tile['hPlanes']).copy()
+    h[47:54, 90:113] = np.interp(np.arange(90, 113), [92, 95, 99, 102], [1000, 800, 800, 600])
+    tile['hPlanes'] = fold(h)
+    path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='footway'), [(80, 50), (120, 50)]))
+    rw.apply(stage, ['0_0'], jobs=1)
+    assert np.array_equal(unpack_heights(tiles(stage)[0]['hPlanes'])[50, 90:112], h[50, 90:112])
+
+
+def test_a_path_to_a_house_keeps_its_ground(stage, ways):
+    path = stage/'city/tiles/0_0.rc'
+    tile = rw.read(path)
+    # The path climbs a metre behind the door.
+    h = np.full((193, 193), 900, '<i2')
+    h[40:61, 20:41] = np.minimum(900+60*np.arange(21), 1000)
+    tile.update(hPlanes=fold(h), buildings=[dict(base=8.9, rings=[[[[20, 40], [40, 40], [40, 60], [20, 60], [20, 40]]]])])
+    path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='footway'), [(5, 50), (35, 50)]))
+    rw.apply(stage, ['0_0'], jobs=1)
+    assert np.array_equal(unpack_heights(tiles(stage)[0]['hPlanes'])[50, 6:35], h[50, 6:35])
+
+
+def test_no_railing_crosses_a_bridge_that_only_the_map_knows(stage, ways):
+    ways(('w1', dict(highway='footway', bridge='yes', layer='1'), [(80, 50), (100.4, 50), (130, 50)]),
+         ('w2', dict(railway='tram', bridge='yes'), [(80, 90), (130, 90)]),
+         ('w3', dict(highway='footway', tunnel='yes', layer='-1'), [(80, 140), (130, 140)]))
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    fence = sh.union_all([sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in tile['retaining'] if len(r) > 2])
+    wall = sh.union_all([sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]) for r in tile['retaining']])
+    for z in (50, 90):
+        across = sh.LineString([(80, z), (130, z)])
+        assert wall.intersects(across) and not fence.intersects(across) and not bodies(tile).intersects(across)
+    # The railing goes on above a tunnel.
+    assert fence.intersects(sh.LineString([(80, 140), (130, 140)]))
