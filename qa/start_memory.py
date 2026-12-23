@@ -61,7 +61,7 @@ COLD = """(()=>{
   const n=(Math.random()*1e-9).toExponential(6),{GPUDevice:device,WebGL2RenderingContext:gl}=globalThis
   if(device){const old=device.prototype.createShaderModule
     device.prototype.createShaderModule=function({code,...rest}){
-      return old.call(this,{...rest,code:code.replace(/return output;/,`output.color.a+=${n};return output;`).replace(/return varyings;/,`varyings.builtinClipSpace.x+=${n};return varyings;`)})}}
+      return old.call(this,{...rest,code:code.replace(/return output;/,/color ?: ?vec4/.test(code)?`output.color.a+=${n};return output;`:'$&').replace(/return varyings;/,`varyings.builtinClipSpace.x+=${n};return varyings;`)})}}
   if(gl){const old=gl.prototype.shaderSource
     gl.prototype.shaderSource=function(s,text){
       const out=text.includes('fragColor')?'fragColor.a':text.includes('gl_Position')?'gl_Position.x':'',end=text.lastIndexOf('}')
