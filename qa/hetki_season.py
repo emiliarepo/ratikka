@@ -1,8 +1,9 @@
-"""Repeatable player-height WebGL views of the seasonal encounters."""
+"""Repeatable player-height views of the seasonal encounters."""
 import argparse
 import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
+from graphics import install
 
 TAKE = """async ([name,hz,side,view,phase])=>{
   const {stage:s,game:g,settings}=ratikka
@@ -67,17 +68,12 @@ TAKE = """async ([name,hz,side,view,phase])=>{
   const eye=s.camera.position
   const pixels=s.display.domElement.toDataURL().split(',')[1]
   const meshes=s.hetki.group.children.filter(m=>m.visible)
-  const gl=s.gl,wid=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-  const read=()=>{
-    const buf=new Uint8Array(wid*h*4)
-    gl.readPixels(0,0,wid,h,gl.RGBA,gl.UNSIGNED_BYTE,buf)
-    return buf
-  }
-  const a=read()
+  const a=graphics.pixels(s.display)
   s.hetki.group.visible=false
+  s.display.beginFrame()
   s.optics.render(s.ctx,settings.quality)
   s.hetki.group.visible=true
-  const b=read()
+  const b=graphics.pixels(s.display)
   let changed=0
   for(let i=0;i<a.length;i+=4)
     if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
@@ -104,6 +100,7 @@ def main():
                                is_mobile=not args.quality, has_touch=not args.quality)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
+        install(page)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         smoke = page.evaluate('window.__ratikkaSmoke')

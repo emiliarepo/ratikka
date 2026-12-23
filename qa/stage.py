@@ -1,12 +1,9 @@
 """Inspect the city renderer with the game UI and vehicle simulation removed."""
 from browser import ROOT, OUT, chromium, serve, hardware
+from graphics import kit
 import sys
 import time
 
-PAGE="""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
-<style>body{margin:0}</style>
-<script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/webgpu":"./vendor/build/three.webgpu.js","three/tsl":"./vendor/build/three.tsl.js"}}</script>
-<body></body>"""
 def station(p):
     from math import cos,sin
     x,y,z=p
@@ -75,13 +72,9 @@ INIT="""async()=>{
   const [meta,paths,horizon]=await Promise.all(['city.json','paths.rc','horizon.rc'].map(file))
   if(meta.extras?.includes('piers.rc'))paths.piers=await file('piers.rc')
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.07,8000)
-  const display=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
-  display.setSize(innerWidth,innerHeight)
-  document.body.append(display.domElement)
-  display.toneMapping=T.NeutralToneMapping
-  display.shadowMap.enabled=true
-  display.shadowMap.type=T.PCFShadowMap
+  const scene=new T.Scene(),eye=new T.PerspectiveCamera(54,innerWidth/innerHeight,.065,8000)
+  const display=await graphics.stand()
+  display.adopt(eye)
   const sky=createSky(scene,display)
   const city=new CityView({scene,meta,paths,horizon,weather:sky})
   const routes=routesFrom(paths)
@@ -102,14 +95,16 @@ INIT="""async()=>{
     r.ctx=ctx
     const base=performance.now()
     for(let i=0;i<3;i++){
+      display.beginFrame()
       sky.reflect(eye,xyz[0]>760&&xyz[0]<3900,true)
       if(r.draw)r.draw()
       else display.render(scene,eye)
+      if(display.health.getError())throw Error('Drawing failed: '+display.faults.join(' ').slice(0,1500))
       await new Promise(requestAnimationFrame)
     }
     const now=performance.now()
-    return {load:Math.round(base-start),gpu:Math.round(now-base),...display.info.render,
-      ...display.info.memory,tiles:city.active.size,landmarks:city.layers.landmarks.children.length,
+    return {load:Math.round(base-start),gpu:Math.round(now-base),...graphics.counts(display),
+      tiles:city.active.size,landmarks:city.layers.landmarks.children.length,
       worker:!!city.reader.worker,here:city.ground.surface(xyz[0],xyz[2]).y}
   }
 }"""
@@ -125,8 +120,7 @@ def main():
         print(str(text)[:2500], flush=True)
     p.on('pageerror',message)
     p.on('console',lambda m:message(m.text) if m.type=='error' else None)
-    p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-    p.goto(url+'/kit')
+    kit(p,url)
     print(hardware(p))
     print("Started",time.time(),flush=True)
     p.evaluate(INIT)
