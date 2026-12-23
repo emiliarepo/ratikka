@@ -554,7 +554,8 @@ def apply(city, workers=3):
     tunnel_mouths.extend(city)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
-    out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1)
+    out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
+                 lost=((), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
     for cells, h, _, _ in out:

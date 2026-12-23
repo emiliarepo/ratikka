@@ -4,6 +4,7 @@ import shapely as sh
 from .geo import BOUND, T, Feature, Layer, area_only, parts, minus
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, GRASS, GRAVEL, SHRUB, WOOD,
                      main_surface, width)
+from .robust import square
 from .spread import spread
 
 CORE = sh.box(-24*T, -29*T, 37*T, 13*T)
@@ -206,7 +207,7 @@ def enrich(city, extent=None, workers=1):
         i, k = at
         cell = extent.intersection(sh.box(i*T, k*T, (i+1)*T, (k+1)*T))
         return list(patch(city, reserves, cell, f'{i}_{k}')) if cell.area else []
-    additions = [f for found in spread(one, cells, workers, chunk=16) for f in found]
+    additions = [f for found in spread(one, cells, workers, chunk=16, lost=[], at=square) for f in found]
     city.surfaces = Layer([*city.surfaces, *additions])
     trees = list(rows(city, ways, reserves, extent))
     city.trees = Layer([*city.trees, *trees])

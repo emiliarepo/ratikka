@@ -390,6 +390,7 @@ def refit(city, ground, workers=1):
         if out is not h:
             core = np.s_[z-b:w-b, x-a:u-a]
             return np.s_[z-Z0:w-Z0, x-X0:u-X0], out[core].astype('float32')
-    done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers) if d]
+    done = [d for d in spread(one, blocks(X0, Z0, X1, Z1), workers,
+                               lost=None, at=list) if d]
     for area, core in done:
         land.h[area] = core
