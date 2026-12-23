@@ -21,7 +21,7 @@ from shoot import TAGS  # noqa: E402
 
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
-TOTAL = 60*BAR
+TOTAL = 63*BAR
 ADDRESS = 'ratikka.emiliarepo.dev'
 # The seasons overlap by a beat, and the change crosses the street in half of one.
 WIPES = ('spring', 'summer', 'autumn', 'winter')
@@ -36,6 +36,9 @@ WORDS = [
     ('kauniainen', 0, 0, 'place', 'Kauniainen', ''),
     ('tuomarila', 0, 0, 'place', 'Tuomarila', ''),
     ('faces', 0, 4, 'line', 'Walk', ''),
+    ('niittykumpu', 0, 0, 'place', 'Niittykumpu', ''),
+    ('finnoo', 0, 0, 'place', 'Finnoo', ''),
+    ('aalto', 0, 0, 'place', 'Aalto-yliopisto', ''),
     ('board', 0, 6, 'side', 'Tap a tram on the map to board it', ''),
     ('cab', 0, 4, 'top', 'Drive', ''),
     ('gables', 0, 7.5, 'line', 'Over 170,000 buildings', ''),
@@ -44,6 +47,11 @@ WORDS = [
     ('curling', 0, 2, 'line', 'Matkalippu?', 'Ticket?'),
     ('curling', 2, 3, 'line', 'No ticket', ''),
     ('kamppi', 0, 0, 'place', 'Kamppi', ''),
+    ('lauttasaari', 0, 0, 'place', 'Lauttasaari', ''),
+    ('kaitaa', 0, 0, 'place', 'Kaitaa', ''),
+    ('espoonlahti', 0, 0, 'place', 'Espoonlahti', ''),
+    ('matinkyla', 0, 0, 'place', 'Matinkylä', ''),
+    ('tapiola', 0, 0, 'place', 'Tapiola', ''),
     ('kalasatama', 0, 0, 'place', 'Kalasatama', ''),
     ('siilitie', 0, 0, 'place', 'Siilitie', ''),
     ('koivusaari', 0, 0, 'place', 'Koivusaari', ''),

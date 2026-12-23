@@ -1,6 +1,6 @@
 # Virroitin
 
-Music and sound effects for the fast RATIKKA trailer: 60 bars, 6,720 frames, 112 seconds. 48 bars are written, and `REPEATS` in [score.py](score.py) plays 7–10, 11–14 and 39–42 twice. *Virroitin* is the pantograph. Everything is synthesised here. There are no samples.
+Music and sound effects for the fast RATIKKA trailer: 63 bars, 7,056 frames, 117.6 seconds. 48 bars are written, and `REPEATS` in [score.py](score.py) plays 7–10, 11–14, 24, 33–34 and 39–42 twice. *Virroitin* is the pantograph. Everything is synthesised here. There are no samples.
 
 ```sh
 .venv/bin/python media/film/virroitin/mix.py     # about 20 seconds
@@ -19,7 +19,7 @@ You need NumPy, SciPy, Pillow and FFmpeg. The audio goes to the ignored `.local/
 
 At 60 fps a beat is 28 frames or 22,400 samples, and a bar is 112 frames. Bar 1 beat 1 is frame 0. The frame of any position is `((bar - 1) × 4 + beat - 1) × 28`.
 
-The score, `cues.tsv` and the table below count written bars. In the film, written bars 11–14 come 4 bars later, 15–38 come 8 bars later and 43–48 come 12 bars later. `mix.py --cues` prints the frames in the film.
+The score, `cues.tsv` and the table below count written bars. In the film, written bars 11–14 come 4 bars later, 15–24 come 8, 25–34 come 9, 35–42 come 11 and 43–48 come 15. `mix.py --cues` prints the frames in the film.
 
 | Written bars | Music |
 | --- | --- |

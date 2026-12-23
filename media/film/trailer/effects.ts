@@ -1,5 +1,5 @@
-// Sets that change on the beat: a city that rises out of the sea and street
-// lamps that come on one after another. Both only move or dim what the game
+// Sets that change on the beat: a city that rises out of the sea and a power cut
+// that takes one ring of the city at a time. Both only move or dim what the game
 // already draws, and leave everything as it was when the shot ends.
 type EffectShade=import('three/webgpu').Node
 type EffectVec=import('three/webgpu').Node<'vec4'>
@@ -30,7 +30,7 @@ type EffectApp={
 
 async () => {
   // The page's own import map finds the copy of Three that the game draws with.
-  const {float,clamp:within,max,min,mix,distance,dot,smoothstep,positionLocal,positionWorld,modelWorldMatrix,materialEmissive,uniform,renderGroup,vec4}=await import('three/tsl')
+  const {float,clamp:within,max,min,mix,distance,smoothstep,positionLocal,positionWorld,modelWorldMatrix,uniform,renderGroup,vec4}=await import('three/tsl')
   const {Vector2}=await import('three')
   const number=(value:number)=>uniform(value,'float').setGroup(renderGroup),pair=(x=0,y=0)=>uniform(new Vector2(x,y),'vec2').setGroup(renderGroup)
   const {stage,settings}=(window as unknown as {ratikka:EffectApp}).ratikka
@@ -99,13 +99,7 @@ async () => {
 
   // Lamp rows are read afresh every frame, so a dimmed copy is enough.
   const full=new Map<EffectLamp,number>()
-  const front={from:pair(),way:pair(1,0),reach:number(-1e6)}
   const heads=new Map<EffectMaterial,Kept>()
-  function wire(material:EffectMaterial){
-    if(heads.has(material))return
-    const glow=(material.emissiveNode??materialEmissive) as typeof materialEmissive
-    hang(heads,material,'|lamps',{emissiveNode:glow.mul(smoothstep(0,2,front.reach.sub(dot(positionWorld.xz.sub(front.from),front.way)))) as unknown as EffectShade})
-  }
 
   // Without power nothing may be brighter than moonlight, whatever made it glow.
   const supply={reach:number(0),from:pair(),dark:number(.05)}
@@ -149,31 +143,6 @@ async () => {
       stage.display.shadowMap.enabled=lit
     },
     buildEnd:restore,
-    /** One hanging lamp on each beat, in the order they come along the street `from` to `to`. */
-    lamps(beat:number,args:EffectArgs){
-      const [x,z]=list(args,'from',[0,0]),[u,v]=list(args,'to',[1,0]),d=Math.hypot(u-x,v-z),dx=(u-x)/d,dz=(v-z)/d
-      const along=(row:EffectLamp)=>(row[0]-x)*dx+(row[2]-z)*dz
-      const rows=[...stage.city.active.values()].flatMap(({props})=>{
-        props?.traverse(node=>{
-          if(node.name==='lamp heads'&&node.material&&!Array.isArray(node.material))wire(node.material)
-        })
-        return props?.userData.lamps as EffectLamp[]|undefined??[]
-      })
-      // Lamps on the same span share a switch.
-      const spots:number[]=[]
-      for(const s of rows.filter(row=>Math.abs((row[0]-x)*dz-(row[2]-z)*dx)<one(args,'width',12)).map(along).sort((a,b)=>a-b))
-        if(s>0&&(!spots.length||s-spots[spots.length-1]>one(args,'gap',8)))spots.push(s)
-      const lit=(beat-one(args,'first',0))*one(args,'rate',1)
-      front.from.value.set(x,z);front.way.value.set(dx,dz)
-      front.reach.value=lit<0?-1e6:(spots[Math.min(spots.length-1,Math.floor(lit))]??-1e6)+3
-      for(const row of rows){
-        const power=full.get(row)??row[4],s=along(row)
-        full.set(row,power)
-        const n=spots.findIndex(q=>q>=s-one(args,'gap',8)/2),since=lit-(n<0?spots.length:n)
-        // Over, under, on.
-        row[4]=power*(since<0?0:1+1.6*Math.exp(-since*5)*Math.cos(since*16))
-      }
-    },
     /** A power cut that ends one ring of the city at a time. */
     power(beat:number,args:EffectArgs){
       const keys=list(args,'rings',[0,0,1,1e5])
@@ -193,6 +162,5 @@ async () => {
       }
     },
     powerEnd(){unlight()},
-    lampsEnd(){unlight()},
   }})
 }

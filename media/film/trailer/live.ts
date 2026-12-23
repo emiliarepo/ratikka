@@ -22,10 +22,9 @@ type TrailerShot=FilmShot & {
   passes?:number
   /** Whole layers left out, such as the sea in a tunnel below it. */
   hide?:string[]
-  /** Wait for something the game does in winter. `parked` starts the shot with the owner already running,
-      and puts the tram `s` metres short of the car. `plough` lets the camera follow a snow tractor,
+  /** Wait for something the game does. `plough` lets the camera follow a snow tractor,
       and `work` waits for a track maintenance car to set off. */
-  scene?:'parked'|'plough'|'work'|'person'
+  scene?:'plough'|'work'|'person'
   /** A street scene from src/life/sketches to call up. `warm` runs it to the moment the shot needs. */
   play?:string
   /** For `person`, the walker to follow: with a pram, in a wheelchair, or anybody. */
@@ -61,7 +60,6 @@ type TrailerApp=RecorderApp & {
     act:{play?(dt:number,ctx:TrailerContext):void}
     hold:{begin():void;end():void}; scenes:{summon(id:string):void}
     camera:TrailerCamera; city:TrailerCity; life:{region?:unknown;cars:TrailerCar[];people:TrailerWalker[]}
-    winter:{summoned:boolean;car?:{phase:string;time:number;s:number}}
     layers:Record<string,{visible:boolean}>
     table:{at(time:number):{key:string;s:number;speed:number}[]}
     routes:Record<string,{first:number;pose(s:number,lateral?:number):TrailerPose}>
@@ -169,6 +167,8 @@ async () => {
     if(cam){
       const c=stage.camera,[roll]=at(cam.roll,beat,[0])
       c.fov=at(cam.fov,beat,[shot.fov])[0]
+      // Passengers sit within reach of a camera in the aisle.
+      if(shot.meet)c.near=.065
       c.updateProjectionMatrix()
       if(roll)c.rotateZ(roll*Math.PI/180)
       c.updateMatrixWorld()
@@ -221,7 +221,7 @@ async () => {
     return true
   }
   async function stageWinter(next:TrailerShot,along:(u:number)=>number){
-    const {winter,life}=stage,wait=async(ready:()=>boolean,seconds:number,place:(second:number)=>number)=>{
+    const {life}=stage,wait=async(ready:()=>boolean,seconds:number,place:(second:number)=>number)=>{
       for(let i=0;i<seconds*15;i++){
         if(ready())return
         // The street wakes up around the tram, so the tram waits there for its cue.
@@ -231,17 +231,7 @@ async () => {
       }
       throw Error('Nothing came along for '+next.name)
     }
-    if(next.scene==='parked'){
-      winter.summoned=true
-      const short=travel[0]
-      // Try along the line until there is a house to come out of.
-      await wait(()=>!!winter.car,120,second=>300+100*Math.floor(second/2))
-      const {car}=winter
-      if(!car)return
-      car.phase='running';car.time=0
-      next.s=car.s-short
-      travel=travel.map(s=>s-short+next.s)
-    }else if(next.scene==='person'){
+    if(next.scene==='person'){
       // Look down the line until somebody comes towards the tram.
       for(let k=0;k<24&&!walker;k++){
         const s=next.s+70*k,c=stage.routes[next.key].pose(s)

@@ -1,6 +1,6 @@
 # The fast trailer
 
-60 bars, 6,720 frames at 60 fps, 112 seconds, cut to [Virroitin](../virroitin/README.md). Every shot is a row in [shots.py](shots.py), so the film can be made again with another city or a newer client.
+63 bars, 7,056 frames at 60 fps, 117.6 seconds, cut to [Virroitin](../virroitin/README.md). Every shot is a row in [shots.py](shots.py), so the film can be made again with another city or a newer client.
 
 ```sh
 .venv/bin/python media/film/virroitin/mix.py
@@ -29,8 +29,8 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | 47–58 | `seasons` | A year on one street, planets of light, Lucia, four Lux works, a fare dodger, a snow tractor and the title screen |
 | 59–60 | `end` | Wordmark, address and map credits |
 
-The film needs WebGPU. The address holds `?direct`, so every shape is drawn anew, and the recorder waits for each shader instead of leaving a shape out. [effects.ts](effects.ts) has the rising city, the power cut and the lamps. [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. Its `board` opens the map in the page and presses a tram and the Ride button. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](live.ts) is the camera operator. The `panels` are filmed like other shots, and `cut.py` joins them into the split pictures.
+The film needs WebGPU. The address holds `?direct`, so every shape is drawn anew, and the recorder waits for each shader instead of leaving a shape out. [effects.ts](effects.ts) has the rising city and the power cut. [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. Its `board` opens the map in the page and presses a tram and the Ride button. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](live.ts) is the camera operator. The `panels` are filmed like other shots, and `cut.py` joins them into the split pictures.
 
 The rising city, the power cut and the opening are title animation. Everything else is the game, with the camera, time and weather directed.
 
-`cut.py` stops if any second has more than three large flashes. Watch the film as well: it cannot see a camera inside a wall. After a new city, check `dive`, which threads three escalators, a ticket gate and a train door, and the three `lamps` shots. A city without hanging lamps stays dark there. Such shots can be filmed by name in another city.
+`cut.py` stops if any second has more than three large flashes. Watch the film as well: it cannot see a camera inside a wall. After a new city, check `dive`, which threads three escalators, a ticket gate and a train door. `glide` in shots.py makes one sweep of its keys: raise `turn` for calmer bends, and keep `corner` small so that the path stays clear of walls.
