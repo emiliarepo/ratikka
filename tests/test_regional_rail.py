@@ -100,6 +100,22 @@ def test_cut_ground_above_tracks_without_filling_underpass(tmp_path):
     assert result[151,70]==1000 and np.all(result[155:158,62:80]==1700)
 
 
+def test_a_cut_for_a_track_leaves_no_plant_on_its_face(tmp_path):
+    import base64
+    import gzip
+    import json
+    from compiler.regional_rail import T, fit_beds, pack
+
+    (tmp_path/'city.json').write_text(json.dumps(dict(cells=['0_0'])))
+    hill = np.full((T+1,T+1),1800,dtype='<i2')
+    face, beyond = [50.5,18,53.5,12,'spruce',1], [50.5,18,60.5,12,'spruce',2]
+    pack(tmp_path/'tiles/0_0.rc',dict(h=base64.b64encode(hill.tobytes()).decode(),plants=[face,beyond]))
+    fit_beds(tmp_path,tmp_path/'out',dict(lines=[
+        dict(points=[[10,10.385,50],[100,10.385,50]],scenic=True,bridge=False)]))
+    with gzip.open(tmp_path/'out/tiles/0_0.rc') as stream:
+        assert json.load(stream)['plants']==[beyond]
+
+
 def test_a_track_over_a_deeper_one_has_no_hole_and_its_own_copy_stays_out():
     # The covered line runs north. One track crosses above it, one map copy follows it in the cutting.
     deep=dict(points=[[0,10,z] for z in range(-5000,-5401,-5)])

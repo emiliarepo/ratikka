@@ -14,6 +14,7 @@ from shapely.ops import substring
 
 from compiler.sources.hsl.convert import PROJECT
 from scripts.compact_tiles import planes, unpack_heights
+from .anchors import clear_walls
 from .geo import T, pack, xz
 from .rail_profile import fit
 from .rata import LIMIT
@@ -561,6 +562,7 @@ def fit_beds(city, output, rata, decks=()):
             tile['hPlanes']=planes(raw)
         else:
             tile['h']=raw
+        clear_walls(i,k,fitted/100,tile.get('plants'))
         pack(output/name,tile)
 
 
