@@ -65,6 +65,10 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
           assert.ok(j.move(j.person,a-j.person.x,c-j.person.z),label+' blocked at '+pose()+' towards '+[x,z])
         }
       }
+      // The panes beside a door at the end of the hall are solid, so walk up to it from inside.
+      function inside(d:typeof b.doors[number]){
+        return d.du?d.u-d.du:Math.abs(d.u-b.lift)<1.4?b.lift-2:d.u
+      }
       for(const door of b.doors){
         j.start({mode:'walk',index:i+1,direction:0,time,entrance:door.id})
         go(pose()[0],.9)
@@ -72,7 +76,7 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
         go(b.end+b.sign,.9)
         assert.ok(Math.abs(pose()[1]-b.h)<.001,label)
         go(b.end+b.sign,2.4)
-        const aisle=Math.abs(door.u-b.lift)<1.4?b.lift-2:door.u
+        const aisle=inside(door)
         go(aisle,2.4)
         go(aisle,door.v-2*door.dv)
         go(door.u,door.v-2*door.dv)
@@ -102,7 +106,7 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
         const exit=b.lift+b.sign*1.6
         go(exit,-1.35)
         if(target!==0)for(const d of b.doors){
-          const aisle=Math.abs(d.u-b.lift)<1.4?b.lift-2:d.u
+          const aisle=inside(d)
           go(exit,-2.62)
           go(aisle,-2.62)
           go(aisle,d.v-2*d.dv)

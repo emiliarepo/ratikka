@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [rooms, legacy, ring]
+        check: [rooms, legacy, ring, coast]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -232,6 +232,9 @@ jobs:
       - name: Reload after a ride
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.reload
+      - name: Inspectors under the loading cover
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
       - name: Flicker on moving vehicles
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: |

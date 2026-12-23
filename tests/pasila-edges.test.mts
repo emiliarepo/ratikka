@@ -1,0 +1,57 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync,readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {createRata} from '../web/stations/rail/index.js'
+import {fitEdges} from '../web/stations/rail/platform-edge.js'
+import {trains} from '../web/vehicles/train-type.js'
+import type {Point} from '../web/render/mesh.js'
+
+test('the side of a platform moves to its track, and the end stays',()=>{
+  // Two metres and a half from one track, and too near to the other.
+  const deck:Point[]=[[0,1,0],[100,2,0],[100,2,8],[0,1,8],[0,1,0]]
+  const rim=fitEdges(deck,[[[-50,0,-2.5],[150,0,-2.5]],[[-50,0,9.5],[150,0,9.5]]])
+  const side=(z:number)=>rim.filter(p=>Math.abs(p[2]-z)<1e-9)
+  assert.equal(side(-.7).length+side(7.7).length+rim.filter(p=>p[2]>0&&p[2]<7).length,rim.length)
+  assert(side(-.7).every(([x,y])=>Math.abs(y-1-x/100)<1e-9))
+  assert.deepEqual(rim[0],rim.at(-1))
+  assert.deepEqual([Math.min(...rim.map(p=>p[0])),Math.max(...rim.map(p=>p[0]))],[0,100])
+  // Nothing moves without a track beside it.
+  assert(fitEdges(deck,[[[-50,0,-9],[150,0,-9]]]).every(p=>p[2]>=0&&p[2]<=8))
+})
+
+// City checks unpack the city in web/city.
+const file=`${process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname}/paths.rc`
+test('every train at Pasila stops at the same distance from its platform',{skip:!existsSync(file)&&'No local city'},t=>{
+  const pen:object=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
+  interface Route {vehicle?:string,points:Point[],stops:{name:string,s:number,side?:number,platform?:string}[]}
+  const paths=JSON.parse(gunzipSync(readFileSync(file)).toString()) as {routes:Record<string,Route>},rata=createRata(paths,true)
+  assert(rata)
+  const tracks=new Set<string>(),wrong:string[]=[]
+  let doors=0
+  for(const [key,{vehicle,points,stops}] of Object.entries(paths.routes)){
+    const stop=stops.find(s=>s.name==='Pasila')
+    if(vehicle!=='sm5'||!stop)continue
+    tracks.add(stop.platform??'')
+    let run=0
+    const at=[0,...points.slice(1).map((p,i)=>run+=Math.hypot(p[0]-points[i][0],p[2]-points[i][2]))]
+    for(const door of trains.sm5.doorCentres){
+      const s=stop.s+door,i=Math.max(1,at.findIndex(v=>v>s)),a=points[i-1],b=points[i],l=at[i]-at[i-1],f=(s-at[i-1])/l
+      const [x,y,z]=a.map((v,k)=>v+(b[k]-v)*f),u=(b[0]-a[0])/l,v=(b[2]-a[2])/l
+      const reach=(side:number)=>{
+        for(let d=1.2;d<3;d+=.01){
+          const floor=rata.surface(x-v*d*side,z+u*d*side,y+.6)
+          if(floor&&floor.y>y+.2)return floor.blocked?NaN:d
+        }
+        return Infinity
+      }
+      const gap=Math.min(reach(1),reach(-1))
+      doors++
+      if(!(gap>1.78&&gap<1.84))wrong.push(`${key} on track ${stop.platform}: ${gap.toFixed(2)} m at the door ${door} m from the middle`)
+    }
+  }
+  t.diagnostic(`${doors} doors on tracks ${[...tracks].sort().join(', ')}`)
+  assert.deepEqual(wrong,[])
+})
