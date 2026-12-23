@@ -1,6 +1,6 @@
 import {NEED,works} from '../../core/works.js'
 import {centralPassage} from './central-passage.js'
-import {pasila,pasilaOpening,insidePasilaRamp} from './pasila.js'
+import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
 import {northIsland,northOpenings,northVantaa,stations} from './north-vantaa.js'
 import {helsinki} from './helsinki.js'
@@ -10,7 +10,7 @@ import type {Sky} from '../../render/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
-import {plainSides} from './platform-edge.js'
+import {fitEdges,plainSides} from './platform-edge.js'
 import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
@@ -606,8 +606,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const mapped=paths.rata
   if(!rataData(mapped))throw new Error('Bad RC Helsinki–Pasila railway')
-  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(mapped.islands).map(island=>
-    island.coast&&!island.paved?{...island,plain:plainSides(island.points,mapped.lines.map(line=>line.points))}:island):mapped.islands}
+  const rails=mapped.lines.map(line=>line.points)
+  // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
+  const islands=mapped.islands.map(island=>island.ids.some(id=>pasilaPlatforms.has(id))?{...island,points:fitEdges(island.points,rails)}:island)
+  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
+    island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
   const section=(x:number,z:number)=>{
     const key=Math.floor(z/144)*65536+Math.floor(x/192)
