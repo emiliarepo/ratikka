@@ -2,6 +2,7 @@ import {ShapeUtils,Vector2,type Group} from 'three'
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Access} from './access.js'
 import type {Canopy} from './canopy.js'
+import {clearance,walked} from './coast-clearance.js'
 import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
@@ -111,6 +112,11 @@ export function coastHouses(islands:readonly Deck[]){
   return present(islands.filter(i=>i.coast)).flatMap(({station})=>(station.houses??[]).map(id=>'b'+id))
 }
 
+/** Tells which houses and plants of the city stand where people walk at these stations. */
+export function coastClearance(islands:readonly Deck[]){
+  return clearance(present(islands.filter(i=>i.coast)).flatMap(({station,decks})=>walked(station,decks,p=>level(decks,p))))
+}
+
 /** A walk with its heights. Points between two known heights share the climb by length. */
 function climb(decks:readonly Deck[],line:readonly Spot[]){
   const run=[0]
@@ -176,7 +182,8 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     for(const {top,foot:[x,z,y],to:[name,sv]} of station.ways??[]){
       const {pose}=wellPose({points:[[top[0],level(decks,top),top[1]],[x,y,z]]})
-      platformBoard(root,m,pose,0,level(decks,top)+2.75,-.2,'↓',name,sv)
+      // The roof of the stairs reaches almost half a metre out.
+      platformBoard(root,m,pose,0,level(decks,top)+2.75,-.55,'↓',name,sv)
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
     if(station.rooms){

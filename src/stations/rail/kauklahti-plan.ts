@@ -32,11 +32,11 @@ const STREET=11.2,WALK=8.25,ISLAND=7.75,PATH=2.5
 const FENCE=-22,WALL=-14.6,ROOF=5.3
 /** The middle line of the lift and the corridor beside each flight, and of the flight. */
 const lift={one:-2.8,two:-20.7},stairs={one:.1,two:-17.5}
-const LIFT=-12.95,DOOR=-11.55
+const LIFT=-13.2,DOOR=-11.8
 
 /** The cycle path under Hansatie, which climbs at an even slope to the street on the far side. */
 const tunnel=[[-18.6,2.2],[-18.4,12.7],[-17.2,22.3],[-10.8,35.3],[-2.8,42.9],[14.2,47],[26.6,47.1]] as const
-const FAR=8.5
+const FAR=7.7
 function tube(line:readonly (readonly [number,number])[],half:number,from:number,to:number):Room[]{
   const run=[0]
   for(let i=1;i<line.length;i++)run.push(run[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
@@ -91,12 +91,12 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
       rim:[w.corner(0,NORTH,LOW),w.corner(EAST,NORTH,LOW),w.corner(WEST,NORTH,LOW),w.corner(WEST,3.3,LOW),w.corner(WEST,6.5,LOW),
         w.corner(0,6.5,LOW),w.corner(0,1.4,LOW),w.corner(0,-1.4,LOW)],
       open:{1:CEILING,3:true,6:true}},
-    {id:'w95237023',height:{walls:GROUND},finish,
-      rim:[w.corner(WEST,3.3,LOW),w.corner(54,1.2,5.85),w.corner(54,4.4,5.85),w.corner(WEST,6.5,LOW)],open:{1:true,3:true}},
+    {id:'w95237023',height:{walls:7.35},finish,
+      rim:[w.corner(WEST,3.3,LOW),w.corner(64,.7,7.15),w.corner(64,3.9,7.15),w.corner(WEST,6.5,LOW)],open:{1:true,3:true}},
     {id:'w814859418',height:{walls:GROUND},finish,
       rim:[w.corner(EAST,-55,3.1),w.corner(WEST,-55,3.1),w.corner(WEST,SOUTH,LOW),w.corner(EAST,SOUTH,LOW)],open:{0:true,2:CEILING}},
     {id:'west-river',height:{walls:5.4},finish,
-      rim:[w.corner(EAST+1,-70,3.45),w.corner(WEST+1,-70,3.45),w.corner(WEST,-55,3.1),w.corner(EAST,-55,3.1)],open:{0:true,2:true}},
+      rim:[w.corner(EAST+1,-70,3.2),w.corner(WEST+1,-70,3.2),w.corner(WEST,-55,3.1),w.corner(EAST,-55,3.1)],open:{0:true,2:true}},
     // The ramp starts under the ground and ends between glass walls.
     {id:'w36843485',height:CEILING-LOW,finish,
       rim:[w.corner(-9.5,RAMP[0],climb(-9.5)),w.corner(0,RAMP[0],LOW),w.corner(0,RAMP[1],LOW),w.corner(-9.5,RAMP[1],climb(-9.5))],
@@ -165,7 +165,7 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     {at:w.spot(7.2,-15.5,LOW+2.3),towards:w.at(7.2,10),...two,width:2.3,arrow:'left',back:{...one,arrow:'up'}},
     {at:w.spot(7.2,NORTH+.02,6.2),towards:w.at(7.2,20),width:3.6,text:'Kauklahti',sv:'Köklax',flat:true},
     {at:w.spot(-.1,0,LOW+2.85),towards:w.at(10,0),...one,arrow:'up',flat:true},
-    {at:w.spot(54.2,2.8,8.4),towards:w.at(80,0),...one,arrow:'up',ground:5.85},
+    {at:w.spot(64.2,2.3,9.7),towards:w.at(90,-.5),...one,arrow:'up',ground:7.15},
     {at:e.spot(WALL-.15,stairs.two,5.6),towards:e.at(-30,stairs.two),...two,arrow:'up',flat:true},
     {at:e.spot(-18.6,-4.75,5.7),towards:e.at(-18.6,-40),...one,arrow:'right',flat:true},
     {at:e.spot(WALL-.15,-10,5.4),towards:e.at(-30,-10),width:3.6,text:'Kauklahti',sv:'Köklax',flat:true},
