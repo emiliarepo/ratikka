@@ -75,7 +75,7 @@ export function fitEdges(points:readonly Point[],tracks:readonly (readonly Point
 }
 
 const POST=2.5,HIGH=1.25,black=0x1f2326
-/** A black mesh fence between two tracks. */
+/** A black mesh fence between two tracks, or where a platform ends above the ground. */
 export function trackFence([a,b]:readonly [Point,Point],m:Batch,glass:Batch){
   const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/POST)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
   for(let i=0;i<=n;i++){

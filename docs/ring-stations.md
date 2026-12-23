@@ -498,6 +498,12 @@ looks back along the final leg.
   and w672842641 at the north. The northern rock bank remains steep.
   Portal surrounds, retaining walls, seats and finishes are estimates.
 
+## Ramps from the street
+
+The height survey has a point every two metres and misses short ramps, so a public path could end 0.45–1.5 m below a platform. [`ramps.ts`](../src/stations/rail/ramps.ts) lists the 17 places where that happened on the Ring Rail and the coast line: Espoo 7, Leppävaara 3, Myyrmäki 2, Pohjois-Haaga 2, Kannelmäki, Kauklahti and Tikkurila. Each ramp follows a public path of OpenStreetMap that ends at the platform, and falls 8 % where there is room and at most 12.5 %. Width and railings are ours. Paths closed to the public, paths over or under the platform and doors into buildings have none. `tests/station-grass.test.mts` walks each ramp both ways.
+
+Four paths on the east side of Tikkurila (w138160698, w1423819165, w1362782177, w462166782) have no ramp yet, because something blocks the way behind the platform. The footway at Leppävaara's eastern lift to platform 4 (w179049891) ends 1.4 m too low.
+
 ## Helsinki and Pasila
 
 Reopened the HSL directory and downloaded both 7 November diagrams on
