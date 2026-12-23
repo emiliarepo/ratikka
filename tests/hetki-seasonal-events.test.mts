@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh} from 'three'
 import {Ground,cellKey,hydrate} from '../web/town/ground/spatial.js'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {createHetki} from '../web/life/encounters/index.js'
 import {castPose} from './fixtures/cast.mjs'
 import {street,onStage} from '../web/life/encounters/street.js'
@@ -41,7 +41,7 @@ test('32 seasonal/time/weather encounters have unique stops, roles and matching 
 })
 
 test('All 32 seasonal encounters place on real platforms, respect gates, and emit spatial voice',{skip:!city},t=>{
-  const paths=read('paths')
+  const paths=wholeRoutes(read('paths'))
   assertPaths(paths)
   const ground=new Ground(JSON.parse(readFileSync(url('city.json'),'utf8')),paths)
   const routes=routesFrom(paths)

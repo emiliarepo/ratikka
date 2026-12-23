@@ -32,7 +32,8 @@ const flat=(points:readonly Point[]):Flat[]=>points.map(([x,,z])=>[x,z])
 const nearest=(points:readonly Point[])=>(x:number,z:number)=>
   points.reduce((best,p)=>Math.hypot(p[0]-x,p[2]-z)<Math.hypot(best[0]-x,best[2]-z)?p:best)[1]
 
-function strip(a:Point,b:Point,width:number):Area{
+/** A straight floor between two points. */
+export function strip(a:Point,b:Point,width:number):Area{
   const dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz)||1,u=dx/l*width/2,v=dz/l*width/2
   return {outline:[[a[0]-v,a[2]+u],[b[0]-v,b[2]+u],[b[0]+v,b[2]-u],[a[0]+v,a[2]-u]],...heights([a,b]),
     floor:(x,z)=>a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(l*l)))}

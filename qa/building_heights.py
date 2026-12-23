@@ -47,7 +47,7 @@ def check(city, *, packed_tops=False):
     predictions = estimates(buildings.values(), holdout=True)
     with gzip.open(city/'paths.rc') as source:
         routes = json.load(source)['routes']
-    tracks = cKDTree(np.vstack([r['points'] for r in routes.values()])[:, [0, 2]])
+    tracks = cKDTree(np.vstack([r['points'] for r in routes.values() if 'of' not in r])[:, [0, 2]])
     with np.load(HEL/'buildings_lod2.npz') as data:
         elevations = data['triangles'][:, :, 2].astype(float)
     errors = defaultdict(list)

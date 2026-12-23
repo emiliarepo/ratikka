@@ -6,6 +6,7 @@ import {universityBank as bank} from './public-fit.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {brushed,landingCeiling,mirrorGleam,neonGlass,slabGleam,vitrineGleam} from './gleam.js'
 import {dress} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 
 type Draw=CanvasRenderingContext2D
 function grating(c:Draw){
@@ -173,6 +174,6 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
 export function brushedSteel(group:Group){
   group.traverse(mesh=>{
     if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)||mesh.material.transparent||mesh.material.map)return
-    dress(mesh.material,{colorNode:brushed})
+    steady(dress(mesh.material,{colorNode:brushed}))
   })
 }

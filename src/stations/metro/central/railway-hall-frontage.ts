@@ -8,11 +8,11 @@ import type {StationContact} from '../../parts/access/walk-surface.js'
 const steps=[
   {end:3.14,y:4.15},{end:3.59,y:4.022},{end:4.04,y:3.894},{end:4.49,y:3.766},
 ]
-export function railwayForecourtHeight(x:number,z:number,y:number){
+export function railwayForecourtHeight(x:number,z:number,y:number,up=.24){
   const [u,,v]=local([x,y,z])
   if(v<frontage.face||Math.abs(u-frontage.archCenter)>6.24)return
   const top=steps.find(({end})=>v<=end)?.y
-  if(top===undefined||Math.abs(y-top)>.24)return
+  if(top===undefined||y-top>.24||top-y>up)return
   // The compiled Kaivokatu square already covers portions of the two
   // lowest decorative treads. Leave those spots on real pavement rather
   // than lowering the walker through the overlapping street triangles.
@@ -28,6 +28,11 @@ export function railwayForecourtHeight(x:number,z:number,y:number){
     break
   }
   return top
+}
+/** The street falls away beside the portico. A body climbs its low side but never walks in under the stone. */
+export function railwayForecourtStep(x:number,z:number,y:number){
+  const top=railwayForecourtHeight(x,z,y,.9)
+  return top!==undefined&&top-y>.41?false:top
 }
 export const railwayStreetDoors=frontage.leaves.map(({id,x,side})=>({
   id,side,

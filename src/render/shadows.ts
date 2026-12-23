@@ -142,13 +142,14 @@ class LayeredShadow extends ShadowNode {
     if(!live?.depthTexture)return
     this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
-    let {still}=this
+    let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
       this.display.rebind()
       still?.dispose()
       this.still=still=live.clone()
       this.due=true
+      allocated=true
     }
     if(this.due){
       this.due=false
@@ -159,8 +160,10 @@ class LayeredShadow extends ShadowNode {
         renderer.render(scene,camera)
       }finally{for(const root of roots)root.visible=true}
       // The first pass over a new map also allocates it.
-      renderer.setRenderTarget(live)
-      renderer.render(this.casters,camera)
+      if(allocated){
+        renderer.setRenderTarget(live)
+        renderer.render(this.casters,camera)
+      }
     }
     renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
     this.casters.children=[...roots,...joined]

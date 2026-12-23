@@ -61,6 +61,12 @@ function christmasTree(part:Part){
   }
 }
 
+/** Two more groups, at the window and across the street from the ribbons. */
+export const watchers=[
+  {name:'window',x:center[0],y:center[1]-2.3,z:center[2],yaw:Math.atan2(normal[0],normal[2]),depth:1.55},
+  {name:'ribbons',x:-204,y:4.5,z:126,yaw:-3.096,depth:2.4}
+] as const
+
 export function winterLights(part:Part){
   let tree:ReturnType<typeof christmasTree>|undefined
   const lux=sculptures(part)
@@ -130,12 +136,11 @@ export function winterLights(part:Part){
         const f=(t*(.09+.01*(i%4))+i*.618)%1,size=Math.sin(f*Math.PI)
         flake(pane,snow,1.91*Math.sin(i*7)+.09*Math.sin(t+i),1.6-2.37*f,.069,0,0,t+i,size,size,1)
       }
-      audience({x:center[0],y:center[1]-2.3,z:center[2],yaw:Math.atan2(normal[0],normal[2])},
-        1.55,ground,watch,.15*Math.sin(t*.62))
+      audience(watchers[0],watchers[0].depth,ground,watch,.15*Math.sin(t*.62))
     }
     if(hour>=8&&hour<16)return visible
     if(lux(eye,ground,t,watch))visible=true
-    if(near(-204,124))audience({x:-204,y:4.5,z:126,yaw:-3.096},2.4,ground,watch,.18*Math.sin(t*.53))
+    if(near(-204,124))audience(watchers[1],watchers[1].depth,ground,watch,.18*Math.sin(t*.53))
     // Three schools of light fold and unfold around a travelling crest.
     for(const [k,{p,length,base}] of walls.entries()){
       if(!near(p[0],p[2]))continue

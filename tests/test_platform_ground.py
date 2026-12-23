@@ -19,7 +19,7 @@ def city(folder, grid, packed=()):
     """Two tiles side by side, from one lattice in metres."""
     for i in (0, 1):
         raw = b64encode(np.rint(grid[:, i*T:i*T+T+1]*100).astype('<i2').tobytes()).decode()
-        pack(folder/f'tiles/{i}_0.rc', dict(i=i, k=0, plants=[[170, 14, 56, 1, 1]] if i == 0 else [], props=[],
+        pack(folder/f'tiles/{i}_0.rc', dict(i=i, k=0, plants=[[170, 14, 56, 1, 1], [170, 14, 60.5, 1, 1]] if i == 0 else [], props=[],
                                             **(dict(hPlanes=planes(raw)) if i in packed else dict(h=raw))))
 
 
@@ -59,7 +59,8 @@ def test_an_old_bank_leaves_the_platform_and_the_cutting_keeps_its_high_ground(t
     away[50:63, 148:237] = False
     assert np.allclose(new[away], old[away], atol=.006)
     assert np.all(new <= old+.006)
-    # A bush on the old bank comes down with it.
+    # A bush on the paving goes, and the one beside it comes down with the bank.
+    assert [p[2] for p in tile['plants']] == [60.5]
     assert tile['plants'][0][1] < PAVING
 
 

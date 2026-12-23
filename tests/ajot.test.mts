@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {checkService,readRC} from '../qa/ajot.mjs'
-import {assertPaths,Route,type Point,type Routes,type Stop} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,Route,type Point,type Routes,type Stop} from '../web/core/route.js'
 import {Timetable,type Trip} from '../web/travel/service.js'
 import {DutyTable} from '../web/travel/duties.js'
 import {Session,other} from '../web/travel/session.js'
@@ -77,7 +77,7 @@ function fixture(){
   assert.ok(record(loopShape)&&record(loopShape.geometry))
   const loop=loopShape.geometry.coordinates
   assert.ok(list(loop)&&loop.every(xy))
-  const paths=readRC(dir,'paths')
+  const paths=wholeRoutes(readRC(dir,'paths'))
   assertPaths(paths)
   assert.ok(record(paths.turns))
   const turns:Record<string,unknown>=paths.turns
