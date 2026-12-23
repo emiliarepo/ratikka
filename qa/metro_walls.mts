@@ -14,7 +14,7 @@ const city=await wholeMetro(stage),{ground,portals,sourceEast,westRooms,service,
 const walls=ground.passageContact
 const reach=8,grid=.25
 /** Where a body meets a wall, in metres above the feet. */
-const levels=[.35,.6,.85,1.1,1.35,1.6]
+const levels=[.35,.6,.85,1.1,1.35,1.6],shoulders=Array.from({length:18},(_,i)=>.31+i*.08)
 
 /** The upright faces drawn round a door. The game has its own reader, so the two check each other. */
 class Faces {
@@ -62,10 +62,10 @@ class Faces {
     }
   }
   /** The name of what a step goes through between the knees and the head. */
-  through(p:Point,q:Point){
+  through(p:Point,q:Point,heights=levels){
     const dx=q[0]-p[0],dz=q[2]-p[2],c=this.corners
     for(const key of new Set([p,q].map(([x,,z])=>Math.floor(x)+':'+Math.floor(z))))for(const id of this.cells.get(key)??[])
-      for(const level of levels){
+      for(const level of heights){
         const h=(p[1]+q[1])/2+level,ends:number[]=[]
         for(let k=0;k<3;k++){
           const i=9*id+3*k,j=9*id+3*((k+1)%3),s=c[i+1]-h,t=c[j+1]-h
@@ -137,8 +137,8 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
   // The walls take nothing from the width that the pavement leaves open, straight or at a slant.
   // Whoever comes at a slant may touch what is drawn beside the door with a shoulder.
   const faces=new Faces(city.models,[x,y,z])
-  const touches=(p:WalkPose)=>Array.from({length:24},(_,k)=>k*Math.PI/12).some(a=>
-    faces.through([p.x,p.y,p.z],[p.x+.35*Math.cos(a),p.y,p.z+.35*Math.sin(a)]))
+  const touches=(p:WalkPose)=>Array.from({length:48},(_,k)=>k*Math.PI/24).some(a=>
+    faces.through([p.x,p.y,p.z],[p.x+.35*Math.cos(a),p.y,p.z+.35*Math.sin(a)],shoulders))
   const enter=(side:number,lean:number)=>{
     const p=place(1.5,side+lean*1.5),end=place(-.3,side-lean*.3),dx=(end.x-p.x)/45,dz=(end.z-p.z)/45
     for(let k=0;k<45;k++){
@@ -180,7 +180,7 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
     const wall=doorway?undefined:faces.through(from,[p.x,p.y,p.z])
     if(wall){
       const row=through.get(wall)??[]
-      row.push(out(p).toFixed(1)+'/'+((p.x-x)*c+(p.z-z)*s).toFixed(1))
+      row.push([out(p),(p.x-x)*c+(p.z-z)*s,p.y-y].map(v=>v.toFixed(1)).join('/'))
       through.set(wall,row)
     }
     if(seen.has(key(p)))continue
@@ -190,7 +190,7 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
   if(!away)faults.push('the pavement leads nowhere')
   if(!entered)faults.push('nobody on the street finds the way in')
   const thin=[...through.values()].flat().length<3
-  for(const [wall,steps] of through)(thin?notes:faults).push(steps.length+' steps through '+wall+', out/side '+steps.slice(0,5).join(' '))
+  for(const [wall,steps] of through)(thin?notes:faults).push(steps.length+' steps through '+wall+', out/side/up '+steps.slice(0,5).join(' '))
   if(faults.length)bad.push(name)
   console.log(name+':',faults.length?[...new Set(faults)].join('; '):['ok',...notes].join(', but '))
 }
