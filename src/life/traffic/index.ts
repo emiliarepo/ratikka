@@ -1563,11 +1563,10 @@ function arbitrate(requests:Request[],work:Work,tracks:Tracks){
         }
         if(!last&&granted?.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue
-        const {solidLimit}=a
-        reserve(a,d<=a.exit?0:d,b,'grant')
-        // They should not begin to cross, but they can still get to the stop
-        // that they had accepted before.
-        a.solidLimit=Math.min(solidLimit,d)
+        // Nobody gives up an accepted stop because it is a metre from here.
+        const {solidLimit}=a,limit=!granted&&d===(a.actor.stop??0)+1?d+1:d
+        reserve(a,d<=a.exit?0:limit,b,'grant')
+        a.solidLimit=Math.min(solidLimit,limit)
         if(granted)b.lease=Math.max(b.lease,last)
         break
       }
