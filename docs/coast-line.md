@@ -319,7 +319,7 @@ The height model is older than the building work. In 2025 [34,000 m³ of rock wa
 
 ### Station parts
 
-[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and the solid houses that give way to them. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
+[`coast-plan.ts`](../src/stations/rail/coast-plan.ts) lists the stairs, ramps, lifts, passages, footbridges and missing roofs of all eleven stations, and some of the solid houses that give way to them. [`coast-clearance.ts`](../src/stations/rail/coast-clearance.ts) removes every other house, bush and tree that stands where people walk at a coast station, so new map data needs no new list. [`coast.ts`](../src/stations/rail/coast.ts) builds them from the shared parts. They appear only in a city that has the A train, so the city without coast trains is unchanged. A test walks every way down and checks the slopes and lifts without a city.
 
 Positions, step counts and lift doors come from OpenStreetMap, and floors from the height survey. The two agree: all six flights with counted steps between two surveyed heights come out at 14 to 16 cm a step. In a trial city all eleven stations build. Every way in the plan can be walked, except that some stairs start on the street or beside the platform, where only the ground carries you.
 
@@ -340,7 +340,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The road beside the cycle path under Hansatie at Kauklahti, the 50 steps from that path up to the square, and the path from the western underpass to the north-east. The game has the cycle path as a tunnel of its own.
 - The long roof that HSL's map draws on platforms 2 and 3 at Kauklahti. The photo from the air of 22 November 2026, four months after the map, shows none.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
+- The steel mesh round the stairs and lift at Valimo, which have glass instead.
 - The ways past the temporary fences.
 - Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 

@@ -18,8 +18,8 @@
   {
     "name": "a car returns without looking for riders",
     "file": "life/traffic/index.js",
-    "from": "const mixed = rejoining &&",
-    "to": "const mixed = false &&",
+    "from": "if (dot >= -.4 && (!rejoining ||",
+    "to": "if (dot >= -.4 && (true ||",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "rid"
   },
@@ -54,5 +54,45 @@
     "to": "if (true)\n        a.independentLimit",
     "check": "tests/test_verify_traffic_protocol.py",
     "fails": "test_compiled_shared_turn_reservation_and_release"
+  },
+  {
+    "name": "a waking car only checks for a way past when they face each other",
+    "file": "life/traffic/index.js",
+    "from": "if (dot >= -.4 && (!rejoining ||",
+    "to": "if (dot >= -.4 && (!mixed ||",
+    "check": "tests/wake-protocol.test.mjs",
+    "fails": "a way on"
+  },
+  {
+    "name": "a car wakes up in the last moment of a closing gap",
+    "file": "life/traffic/index.js",
+    "from": "if (passage.stopA <= 2)",
+    "to": "if (false)",
+    "check": "tests/wake-protocol.test.mjs",
+    "fails": "a way on"
+  },
+  {
+    "name": "nobody looks at the bend before waking",
+    "file": "life/traffic/index.js",
+    "from": "if (rejoining && (pinned(a, b) || pinned(b, a)))",
+    "to": "if (false)",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
+  },
+  {
+    "name": "only whoever wakes in front looks at the bend",
+    "file": "life/traffic/index.js",
+    "from": "if (rejoining && (pinned(a, b) || pinned(b, a)))",
+    "to": "if (rejoining && pinned(b, a))",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
+  },
+  {
+    "name": "a body only swings in the first half metre",
+    "file": "life/traffic/index.js",
+    "from": "for (let d = .25; d <= end; d += .25)",
+    "to": "for (let d = .25; d <= .5; d += .25)",
+    "check": "tests/bend-protocol.test.mjs",
+    "fails": "drivers who wake up"
   }
 ]
