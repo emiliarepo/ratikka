@@ -1,3 +1,4 @@
+import {part} from '../../core/part.js'
 import type {Minimap,MinimapHost} from './mini.js'
 
 // The menus use their phone layout at these sizes. A phone asked for the desktop
@@ -28,6 +29,6 @@ export class MinimapLoader {
     // Let the city around the player load first.
     if(!on||this.wait===Infinity||(this.wait-=dt)>0)return
     this.wait=Infinity
-    import('./mini.js').then(({Minimap})=>{this.map=new Minimap(this.host)},error=>console.warn('Minimap unavailable',error))
+    part(import('./mini.js')).then(({Minimap})=>{this.map=new Minimap(this.host)},error=>console.warn('Minimap unavailable',error))
   }
 }

@@ -23,6 +23,8 @@ const SIZE=192
 const FINE=3
 // Ground this close above a floor flickers through it.
 const TOUCH=.04
+/** A floor this much above the ground beside it still hides what is below. */
+const STEEP=.1
 // Stairs and posts leave smaller scraps than this many cells. The ground hides those.
 const SCRAP=6
 // A roof this far above a floor makes a passage that people can walk through.
@@ -231,7 +233,13 @@ function* survey({cut,rows,cols,ds,dr}:NonNullable<ReturnType<typeof crop>>,mode
       grid.low[cell]=Math.min(grid.low[cell],low[at])
       grid.high[cell]=Math.max(grid.high[cell],high[at])
     }
-    grid.low[cell]=Math.min(grid.low[cell],least-.06)
+    // Very steep ground falls well below the samples at one corner of the cell.
+    let dip=least
+    for(const k of [i-1,i])for(const n of [j-1,j]){
+      const a=s[0]+k*ds,b=r[0]+n*dr
+      dip=Math.min(dip,ground(p.x-p.tz*b+p.tx*a,p.z+p.tx*b+p.tz*a))
+    }
+    grid.low[cell]=Math.min(grid.low[cell],(dip<least-STEEP?dip:least)-.06)
     if(cut.above!==undefined&&least<=cut.above){
       share[cell]=0
       continue
@@ -364,7 +372,16 @@ export function* fitCuts(cuts:readonly Cut[],faces:readonly Float32Array[],tile:
         const back=inside?.2:.35,x1=back*(di*p.tx-dj*p.tz),z1=back*(di*p.tz+dj*p.tx)
         // Meet the next side round an outer corner.
         const first=gone(i-e,j-f)?0:back,last=gone(i+e,j+f)?0:back,tx=e*p.tx-f*p.tz,tz=e*p.tz+f*p.tx
-        const ux=ax-first*tx,uz=az-first*tz,vx=bx+last*tx,vz=bz+last*tz
+        let ux=ax-first*tx,uz=az-first*tz,vx=bx+last*tx,vz=bz+last*tz
+        if(!inside){
+          // Another cut can begin beside this edge. Nothing stands in the room there.
+          const lx=vx-ux,lz=vz-uz,inRoom=(t:number)=>removed(ux+lx*t+x1,uz+lz*t+z1)
+          let from=0,to=1
+          while(from<1&&inRoom(from))from+=.05
+          while(to>from&&inRoom(to))to-=.05
+          if(to-from<.05)continue
+          vx=ux+lx*to;vz=uz+lz*to;ux+=lx*from;uz+=lz*from
+        }
         // Over a tunnel, stay above its roof however steeply the ground falls.
         const least=over[next]?foot:-Infinity
         const left=Math.max(least,ground(ux,uz)),right=Math.max(least,ground(vx,vz))
