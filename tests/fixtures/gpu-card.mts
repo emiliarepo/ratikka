@@ -7,6 +7,9 @@ interface Entry {resource:{buffer?:Store;picture?:Picture}}
 interface Program {name:string;takes:number;binds:number}
 interface Bound {pipeline:Program|undefined;groups:Entry[][];lists:(Store|undefined)[];index?:Store;how:string}
 
+/** Stands in a note for what was read after it had been thrown away. */
+export const GONE='thrown away'
+
 function digest(bytes:Uint8Array){
   let h=2166136261
   for(const b of bytes)h=Math.imul(h^b,16777619)
@@ -62,7 +65,7 @@ export function createCard(){
   }
   const picture=({size,format,label}:{size:{width?:number;height?:number;depthOrArrayLayers?:number};format:string;label?:string})=>{
     const own:Picture={kind:[label,size.width,size.height,size.depthOrArrayLayers,format].join('/'),writes:0,hash:''}
-    return {picture:own,width:size.width??1,height:size.height??1,format,createView:()=>({picture:own}),destroy(){}}
+    return {picture:own,width:size.width??1,height:size.height??1,format,createView:()=>({picture:own}),destroy(){own.hash=GONE}}
   }
   const features=new Set(['core-features-and-limits','float32-filterable','rg11b10ufloat-renderable'])
   const limits={maxBindGroups:4,maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:2**27,maxSampledTexturesPerShaderStage:16,maxTextureDimension2D:8192,
@@ -71,7 +74,8 @@ export function createCard(){
   type Stage={module:{code:string};targets?:unknown;buffers?:unknown[]}
   const device={features,limits,lost:new Promise(()=>{}),addEventListener(){},pushErrorScope(){},popErrorScope:()=>Promise.resolve(null),destroy(){},
     createBuffer({size}:{size:number}){
-      const store={bytes:new Uint8Array(size),stamp:1,hash:'',hashed:0,size,getMappedRange:()=>store.bytes.buffer,unmap(){store.stamp++},destroy(){}}
+      const store={bytes:new Uint8Array(size),stamp:1,hash:'',hashed:0,size,getMappedRange:()=>store.bytes.buffer,unmap(){store.stamp++},
+        destroy(){Object.assign(store,{hash:GONE,hashed:store.stamp})}}
       return store
     },
     createTexture:picture,createSampler:nothing,createBindGroupLayout:nothing,createPipelineLayout:({bindGroupLayouts}:{bindGroupLayouts:unknown[]})=>({binds:bindGroupLayouts.length}),createQuerySet:nothing,

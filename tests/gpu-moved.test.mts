@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {ClippingGroup,IndirectStorageBufferAttribute,MeshBasicNodeMaterial,MeshPhongNodeMaterial} from 'three/webgpu'
 import {bufferAttribute,color,texture,uniform,uniformGroup,vec2} from 'three/tsl'
-import {bePage,createCard} from './fixtures/gpu-card.mjs'
+import {GONE,bePage,createCard} from './fixtures/gpu-card.mjs'
 
 bePage()
 const {createDisplay}=await import('../web/render/gpu/display.js'),{KNOWN}=await import('../web/render/gpu/moved.js')
@@ -110,11 +110,13 @@ async function world(short:boolean,record:boolean){
   for(const [name,list] of Object.entries(share.attributes))other.setAttribute(name,list)
   other.setIndex(share.index)
   const sharers=[new T.Mesh(share,paints.shiny),new T.Mesh(other,paints.shiny)] as const,vivid=[0,1,2].map(()=>new T.Mesh(lists(),paints.vivid))
+  // The numbers of these are theirs alone.
+  const lone=pair(()=>new T.Mesh(new T.BoxGeometry(),paints.shiny))
   const cut=new ClippingGroup(),halves=pair(()=>new T.Mesh(box,paints.shiny))
   cut.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-1)]
   cut.enabled=false
   cut.add(...halves)
-  const kinds=[...skinned,...morphed,...batches,...sprites,...knits,...counted,...few,...many,...orders,...sharers,...vivid]
+  const kinds=[...skinned,...morphed,...batches,...sprites,...knits,...counted,...few,...many,...orders,...sharers,...vivid,...lone]
   const odd=[...kinds,...halves]
   for(const [i,o] of odd.entries()){
     o.position.set(i-12,3,-3)
@@ -128,7 +130,7 @@ async function world(short:boolean,record:boolean){
   for(let i=0;i<60;i++)tram.update()
   scene.add(...shapes,striped,crowd,tram.group)
   const inner=new T.RenderTarget(64,64)
-  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
+  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,lone,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
     draw(){
       scene.updateMatrixWorld()
       for(const camera of [eye,mirror])camera.updateMatrixWorld()
@@ -248,6 +250,17 @@ const changes:Record<string,(w:World)=>void>={
   'yet another picture on a material':w=>{w.paints.sign.map=w.map()},
   'a target shown on shapes made anew':w=>{w.shown.setSize(48,48);w.display.rebind()},
   'a target shown on shapes made anew, unannounced':w=>{w.shown.setSize(64,64)},
+  'all taken off the card, as for a new trip':w=>{w.display.idle!.release()},
+  'a shape taken off the card, as it was not seen for a while':w=>{
+    const [stays,gone]=w.lone,{idle}=w.display,{_geometries}=w.display as unknown as {_geometries:{has(of:object):boolean}}
+    gone.visible=false
+    for(let i=0;i<40;i++){
+      for(let j=0;j<10;j++)idle!.step(performance.now()+j*100)
+      w.draw()
+    }
+    assert.deepEqual([gone,stays].map(o=>_geometries.has(o.geometry)),[false,true])
+  },
+  'and seen again':w=>{w.lone[1].visible=true},
   'a list thrown away with another geometry':w=>{w.sharers[0].visible=false;w.sharers[0].geometry.dispose()},
   'a geometry that adds a list':w=>{
     for(const mesh of [w.vivid[1]]){
@@ -336,6 +349,9 @@ for(const record of [false,true])
       assert.ok(a.length>100,what+': only '+a.length)
       assert.equal(b.length,a.length,what)
       for(let i=0;i<a.length;i++)assert.equal(b[i],a[i],what+', draw '+i)
+      // With all of Three too, nobody has painted the new target of the first case, and recorded
+      // draws of two eyes in one can read what one eye has thrown away. The game has no such camera.
+      if(!what.endsWith('unannounced')&&!what.endsWith('two eyes in one'))assert.deepEqual(b.filter(note=>note.includes(GONE)),[],what)
     }
     for(let i=0;i<14;i++){
       for(const w of both)step(w)
