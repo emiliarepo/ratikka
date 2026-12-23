@@ -29,7 +29,7 @@ def left(line, plan):
     p = sh.get_coordinates(line)
     along = (p[-1]-p[-2])/np.hypot(*(p[-1]-p[-2]))
     ahead, out = sh.LineString([p[-1], p[-1]+along*(REST+OUT)]).intersection(plan), 0.
-    for a, b in sorted(sorted(((sh.get_coordinates(g)-p[-1]) @ along)[[0, -1]]) for g in sh.get_parts(ahead)):
+    for a, b in sorted(sorted(((sh.get_coordinates(g)-p[-1]) @ along)[[0, -1]]) for g in sh.get_parts(ahead) if not g.is_empty):
         if a > out+OUT:
             break
         out = b

@@ -5,7 +5,7 @@ import numpy as np
 import shapely as sh
 import shapely.affinity
 
-from compiler.house_passages import cut
+from compiler.house_passages import cut, left
 from compiler.objects import encode, prism
 from scripts import house_passages
 from scripts.compact_tiles import fold
@@ -85,6 +85,10 @@ def test_a_passage_that_the_map_ends_just_inside_the_wall_comes_out():
     deep = sh.LineString([(0, -20), (0, 2)])
     tri, (gap,) = cut(house(), PLAN, [(deep, 1.5, False)], level)
     assert hits(tri, (.3, 1.5, -20), (.3, 1.5, 20)) and gap.bounds[3] < 3
+
+
+def test_a_passage_that_is_out_already_goes_no_further():
+    assert left(sh.LineString([(0, -20), (0, 5.01)]), PLAN) == 0 and left(sh.LineString([(0, -20), (0, 5)]), PLAN) == 0
 
 
 def test_a_passage_that_joins_another_near_a_wall_does_not_break_through():
