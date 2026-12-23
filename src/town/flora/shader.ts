@@ -40,7 +40,8 @@ class LeafLight extends PhongLightingModel {
     // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
     const thin=smoothstep(.1,.42,spray),glow=mix(facing.mul(.56).add(.19),thin.mul(facing.mul(.5).add(.75)),u.fine)
     const scatter=leaf.mul(through).mul(through).mul(glow)
-    const lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(vec3(1,.79,.37).mul(scatter))
+    // Real leaves lose some of their green to yellow and white where the sun shines through.
+    const lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(mix(vec3(1,.79,.37),vec3(1.04,.72,.62),u.fine).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
@@ -70,7 +71,7 @@ class LeafLight extends PhongLightingModel {
     })
     // On High the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf).mul(u.fine)
-    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.95,.3).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
+    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.78,.6).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
