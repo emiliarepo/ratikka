@@ -93,15 +93,18 @@ def encode(dx, dz):
 
 
 class Ways:
-    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map."""
+    """Streets, paths and stairs on the ground with half their width, and the retaining walls and railings of the map.
+
+    Its fields are plain numbers, lists, arrays and trees, so that a digest can tell whether any of it changed. An array
+    as long as `tree` has a value for each way."""
     def __init__(self, lines=(), half=(), walls=(), paths=(), fences=(), rails=(), stairs=(), tunnels=None, mouths=()):
-        self.stairs = frozenset(stairs)  # Which of the lines are stairs
-        self.tunnels = tunnels or {}     # Line and half width by name
+        self.stairs = np.zeros(len(half), bool)  # Whether each of the lines is a stair
+        self.stairs[list(stairs)] = True
+        self.tunnels = [(name, *row) for name, row in (tunnels or {}).items()]  # Name, line and half width
         self.mouths = mouths
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
-        self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
-                      (RAIL, 2., sh.STRtree(list(rails)))]
+        self.paths, self.fences, self.rails = (sh.STRtree(list(rows)) for rows in (paths, fences, rails))
 
     def near(self, area):
         """The ground of the ways in an area."""
@@ -146,7 +149,7 @@ class Ways:
         ahead = np.gradient(wall[:, :2], axis=0)
         up = np.column_stack((ahead[:, 1], -ahead[:, 0]))/np.maximum(np.hypot(*ahead.T), 1e-6)[:, None]
         out = np.zeros(len(wall), 'u1')
-        for bit, reach, tree in self.along:
+        for bit, reach, tree in ((PATH, 3., self.paths), (FENCE, 2., self.fences), (RAIL, 2., self.rails)):
             # A path runs behind the edge, a railing on it.
             at = wall[:, :2]+up*2 if bit == PATH else wall[:, :2]
             out[np.unique(tree.query(sh.points(at), predicate='dwithin', distance=reach)[0])] |= bit
@@ -180,11 +183,11 @@ class Ways:
 
     def entered(self, decks):
         """The same ways, with the entrances of the tunnels that have a roof among the decks."""
-        mouths = []
+        mouths, tunnels = [], {name: row for name, *row in self.tunnels}
         for deck in decks:
             name, _, end = str(deck.get('way')).partition('-mouth-')
-            if end in ('0', '1') and name in self.tunnels:
-                line, half = self.tunnels[name]
+            if end in ('0', '1') and name in tunnels:
+                line, half = tunnels[name]
                 line = line if end == '0' else line.reverse()
                 # A wall closes the far end of the room that is dug here.
                 mouths.append((substring(line, 0, min(MOUTH, line.length/2)), half))
@@ -214,7 +217,7 @@ class Ways:
                 if np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
                     continue
                 # A wall can run along a street and touch it, but never up the middle of a stair.
-                if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
+                if self.stairs[n] or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
         return out

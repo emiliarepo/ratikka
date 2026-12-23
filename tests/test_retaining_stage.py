@@ -303,3 +303,12 @@ def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path
     ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
     gap, = ways.through(across)
     assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+
+
+def test_every_field_of_the_ways_can_be_compared(ways, tmp_path):
+    """A set or a dict in here has no fixed order, so nothing could tell whether the map beside a wall changed."""
+    ways(('w1', dict(highway='steps'), [(90, 50), (112, 50)]), ('w2', dict(highway='footway'), [(90, 70), (112, 70)]),
+         ('w3', dict(highway='footway', tunnel='yes'), [(105, 60), (60, 60)]), ('w4', dict(barrier='fence'), [(100, 0), (100, 90)]))
+    found = rw.Ways.mapped(tmp_path/'features.jsonl').entered([dict(way='w3-mouth-0')])
+    assert found.stairs.tolist() == [True, False] and len(found.mouths) == len(found.tunnels) == 1
+    assert {type(value) for value in vars(found).values()} <= {list, np.ndarray, np.float64, sh.STRtree}
