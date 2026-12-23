@@ -90,7 +90,7 @@ function carryOver(){
 }
 
 /** The sun map in two layers. What stands still is drawn now and then into a
- * map of its own. Every frame starts from that map and everything that moves is
+ * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
  * Both layers keep the sun camera of the last still drawing. `showAll` brings back
  * what only the picture leaves out. */
@@ -98,7 +98,7 @@ class LayeredShadow extends ShadowNode {
   due=true
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
-  private readonly standing=carryOver()
+  private standing:ReturnType<typeof carryOver>|undefined
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
@@ -160,7 +160,8 @@ class LayeredShadow extends ShadowNode {
     if(!live?.depthTexture)return
     this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
-    let {still}=this
+    const one=this.display.shadowTurns?.one
+    let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
       this.display.rebind()
@@ -168,8 +169,8 @@ class LayeredShadow extends ShadowNode {
       this.still=still=live.clone()
       // Its numbers are read as they are.
       still.depthTexture!.compareFunction=null
-      this.standing.from.value=still.depthTexture!
       this.due=true
+      allocated=true
     }
     if(this.due){
       this.due=false
@@ -179,11 +180,24 @@ class LayeredShadow extends ShadowNode {
         renderer.setRenderTarget(still)
         renderer.render(scene,camera)
       }finally{for(const root of roots)root.visible=true}
+      // The first pass over a new map also allocates it.
+      if(allocated&&!one){
+        renderer.setRenderTarget(live)
+        renderer.render(this.casters,camera)
+      }
     }
-    this.casters.children=[this.standing.mesh,...roots,...joined]
+    this.casters.children=[...roots,...joined]
+    if(one){
+      this.standing??=carryOver()
+      this.standing.from.value=still.depthTexture!
+      this.casters.children.unshift(this.standing.mesh)
+    }else{
+      renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
+      renderer.autoClear=false
+    }
     this.casters.overrideMaterial=scene.overrideMaterial
     renderer.setRenderTarget(live)
-    try{renderer.render(this.casters,camera)}
+    try{if(this.casters.children.length)renderer.render(this.casters,camera)}
     finally{this.casters.children=[]}
   }
   /** Three drops the shadow whenever it builds a shader without one, as at night.

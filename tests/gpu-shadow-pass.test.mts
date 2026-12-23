@@ -151,6 +151,17 @@ test('the shadows of what moves are drawn in one pass that starts from those tha
   scene.add(sun,cast(),tram)
   const shadows=createShadows(display,sun)
   shadows.moving.add(tram)
+  const usual=()=>{
+    reset()
+    display.beginFrame()
+    display.render(scene,cam)
+    return [copies(),submits()-passes.length]
+  }
+  usual()
+  assert.deepEqual(usual(),[1,1],'two steps unless asked')
+  display.shadowTurns={one:true}
+  reset()
+  shadows.refresh()
   const frame=()=>{
     reset()
     display.beginFrame()
@@ -176,6 +187,11 @@ test('the shadows of what moves are drawn in one pass that starts from those tha
   // Another size of the map needs both anew.
   sun.shadow.mapSize.set(512,512)
   assert.equal(frame().length,count)
+  assert.equal(frame().length,count-1)
+  // And back, as when the two take turns.
+  display.shadowTurns.one=false
+  assert.deepEqual(usual(),[1,1])
+  display.shadowTurns.one=true
   assert.equal(frame().length,count-1)
 })
 
