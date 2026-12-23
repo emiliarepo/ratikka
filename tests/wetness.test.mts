@@ -23,7 +23,7 @@ test('a street starts as its weather is, and rain soaks it in two minutes',()=>{
 test('it dries slowly, sooner in sun and wind, alike at 15 and 60 Hz',()=>{
   const dull=drying(15),bright=drying(15,{sun:1,wind:.5})
   assert.ok(dull>12&&dull<16,`${dull} minutes when dull`)
-  assert.ok(bright>4&&bright<dull/2,`${bright} minutes in the sun`)
+  assert.ok(bright>6&&bright<dull*.6,`${bright} minutes in the sun`)
   assert.ok(Math.abs(drying(60)-dull)<.05)
 })
 

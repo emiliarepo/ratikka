@@ -29,7 +29,7 @@ export function createWetness(){
       const rain=rainfall({weather,turning})
       if(level===undefined)return level=rain?1:street.before()
       if(!(seconds>=0&&seconds<JUMP))return level=rain?1:0
-      return level=rain?Math.min(1,level+seconds*rain/SOAK):Math.max(0,level-seconds*(1+1.4*sun+.6*wind)/DRY)
+      return level=rain?Math.min(1,level+seconds*rain/SOAK):Math.max(0,level-seconds*(1+.8*sun+.4*wind)/DRY)
     },
     /** The next moment starts as wet as its weather. */
     reset(){level=undefined}

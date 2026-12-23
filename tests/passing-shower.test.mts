@@ -76,7 +76,7 @@ test('clouds come first, and the sun finds wet streets',()=>{
     if(!sky.fall&&s>600&&sky.cloud<.6&&last>.15)wetSun+=1/15
   }
   assert.ok(grey>.9,`only ${grey} grey before the first drops`)
-  assert.ok(wetSun>150,`${wetSun} s of sun on wet stone`)
+  assert.ok(wetSun>240,`${wetSun} s of sun on wet stone`)
   assert.ok(last<.02,`${last} still wet at the end`)
 })
 
