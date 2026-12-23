@@ -1,4 +1,5 @@
 // Shows the long-distance trains of the timetable. Nobody drives them or rides in them.
+import {part} from '../../core/part.js'
 import * as T from 'three'
 import type {Routes} from '../../core/route.js'
 import type {Lamp} from '../../render/optics/lamps.js'
@@ -23,7 +24,7 @@ export function createFarTrains(){
   function load(){
     if(loading)return
     loading=true
-    import('./models.js').then(m=>{stock=m.createStock()},error=>console.warn('Long-distance trains unavailable',error))
+    part(import('./models.js')).then(m=>{stock=m.createStock()},error=>console.warn('Long-distance trains unavailable',error))
   }
   return {
     group,

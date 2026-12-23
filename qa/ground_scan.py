@@ -379,9 +379,7 @@ class Audience:
     """How much of a normal game is spent in sight of a point: stops and stations, then the lines, then the rest."""
     def __init__(self, paths, tracks, doors, at):
         lines, stops, eyes = [], list(doors), []
-        for r in paths['routes'].values():
-            if 'of' in r:  # A train that runs only part of a line
-                continue
+        for r in (r for r in paths['routes'].values() if 'points' in r):
             p = np.asarray(r['points'])
             lines.append(p[::8, [0, 2]])
             eyes.append(p[::12, :3]+(0, 2.4, 0))
@@ -466,7 +464,7 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
         say(len(rows), 'street stations')
         kind = np.array([o[1] for o in owners])[owner]
         x, z = rows[:, 0], rows[:, 1]
-        trams = [r for k, r in paths['routes'].items() if r.get('vehicle') != 'sm5']
+        trams = [r for r in paths['routes'].values() if r.get('vehicle') != 'sm5' and 'points' in r]
         rail = cKDTree(np.concatenate([np.asarray(r['points'])[:, [0, 2]] for r in trams]))
         kind = np.where((kind == 'road') & (rail.query(rows[:, :2], distance_upper_bound=6)[0] < 6), 'tram street', kind)
         table, finds = {}, []

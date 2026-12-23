@@ -6,7 +6,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import type {MetroData} from '../web/travel/metro/data.js'
-import {metroService} from '../web/travel/metro/service.js'
+import {callAt,metroService} from '../web/travel/metro/service.js'
+import {MetroJourney} from '../web/travel/metro/journey.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
+import {m300Side} from '../web/vehicles/m300/geometry.js'
 import {alight,board} from './fixtures/metro-doors.mjs'
 
 const file=process.env.VUOSAARI_FILE
@@ -49,6 +52,52 @@ test('HSL step-free entrances and signed daytime bus transfers',{skip:!data},()=
     [{C:null},{A:'11–16',B:null}],
   ])
 })
+/** Stand inside each open door of a train at this stop. */
+function* openDoors(j:MetroJourney,direction:0|1,index:number,stock:string){
+  const route=j.service.routes[direction],from=Math.min(index,route.stops.length-2)
+  const run=route.runs.find(r=>r.stock===stock&&r.first<=from&&r.last>=index)
+  if(!run)return
+  for(const [door,z] of stockGeometry(run.stock).doors.entries()){
+    j.start({mode:'ride',direction,index:from,time:callAt(run,from).depart-9})
+    if(from<index)j.advance(callAt(run,index).arrive-callAt(run,from).depart+22,{})
+    assert.equal(j.train?.stop,index)
+    j.rider={x:m300Side(route.stops[index].side)*.9,z:-z,bearing:0,pitch:0}
+    yield door
+  }
+}
+
+test('whoever steps off at any train door can walk on',{skip:!data},()=>{
+  const {journey:j}=branchGame(data!),seen=new Set<string>()
+  for(const direction of [0,1] as const)for(const [index,{fi}] of j.service.routes[direction].stations.entries())
+    for(const stock of ['M100','M200','M300'])for(const door of openDoors(j,direction,index,stock)){
+      seen.add(fi+direction)
+      const foot=j.doorFoot,at=[fi,direction,stock,door].join(' ')
+      assert.ok(foot&&j.leaveTrain(foot),at)
+      const ways=Array.from({length:16},(_,n)=>n*Math.PI/8).filter(a=>{
+        const p={...foot}
+        for(let i=0;i<8;i++)if(!j.move(p,.05*Math.sin(a),.05*Math.cos(a)))return false
+        return true
+      })
+      assert.ok(ways.length>=4,at+': '+ways.length+' of 16 ways to walk')
+    }
+  assert.equal(seen.size,8)
+})
+
+test('nobody is put down behind a wall that starts beside the train',{skip:!data},()=>{
+  let wall:readonly [number,number]|undefined
+  const j=new MetroJourney(metroService(data!),[],(_id,_deck,_at,to)=>!wall||!to||Math.hypot(to[0]-wall[0],to[2]-wall[1])>.1)
+  let doors=0
+  for(const _ of openDoors(j,0,0,'M300')){
+    wall=undefined
+    const free=j.doorFoot!
+    wall=[free.x,free.z]
+    const foot=j.doorFoot
+    assert.ok(foot&&Math.hypot(foot.x-free.x,foot.z-free.z)>.1)
+    doors++
+  }
+  assert.ok(doors)
+})
+
 for(const hz of [15,60]){
   test('Cab interlocks and braking at '+hz+' Hz',{skip:!data},()=>{
     for(const direction of [0,1] as const){

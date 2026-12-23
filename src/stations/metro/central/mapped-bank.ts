@@ -739,6 +739,14 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
   const backing=upperBacking&&enclosed&&streetSides?.has('A')&&streetSides.has('B')&&
     createKompassUpperBacking(centralBankWorld,{end,floor:rise,half:13.2,open:hallDoor,balconies:through})
   if(backing)group.add(backing.group)
+  // The rails beside the readers are hip high. The body rays pass over the lower tube and around the sign.
+  function intoRail(from:Point,to:Point){
+    const [s,y,d]=centralBankLocal(to),[start,,old]=centralBankLocal(from)
+    const beside=(s:number)=>s>end+.18&&s<end+2
+    // Somebody who stands there already can still walk away from it.
+    return through&&beside(s)&&Math.abs(y-rise)<.5&&readerOffsets.some(rail=>(d-rail)*(old-rail)<0||
+      Math.abs(d-rail)<.24&&(!beside(start)||Math.abs(d-rail)<Math.abs(old-rail)))
+  }
   const contact:StationContact={
     floor(from,x,z){
       const [s,,d]=centralBankLocal([x,from[1],z])
@@ -774,7 +782,7 @@ export function createMappedCentralBank(quality:'light'|'high',enclosed=false,st
       // The lower hall's wall tops lie within a step below the open floor.
       return through&&y!==undefined&&y<hallLevel?westHallSupport(from,x,z)??y:y
     },
-    obstructed(from,to){return sideBanks.some(b=>b.contact.obstructed(from,to))||probe.body(from,to,false)},
+    obstructed(from,to){return sideBanks.some(b=>b.contact.obstructed(from,to))||intoRail(from,to)||probe.body(from,to,false)},
     carry(p){
       for(const b of sideBanks){const carry=b.contact.carry?.(p);if(carry)return carry}
       const [s,,d]=centralBankLocal(p)
