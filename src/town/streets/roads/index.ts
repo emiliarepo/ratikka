@@ -173,6 +173,19 @@ function kerbs(tile:RoadTile,street:Street,batch:Sink){
   }
 }
 
+// One bay of a noise wall. Its ends stand upright whatever the ground does.
+function bay(a:Vertex,b:Vertex,height:number,first:boolean,last:boolean,batch:Pick<Batch,'quad'>){
+  const dx=b[0]-a[0],dz=b[2]-a[2],f=.06/(Math.hypot(dx,dz)||1)
+  const at=(p:Vertex,side:number,h:number):Vertex=>[p[0]-dz*f*side,p[1]+h,p[2]+dx*f*side]
+  const [A,B,C,D]=[at(a,-1,-.2),at(a,1,-.2),at(a,1,height),at(a,-1,height)]
+  const [E,F,G,H]=[at(b,-1,-.2),at(b,1,-.2),at(b,1,height),at(b,-1,height)]
+  batch.quad(B,F,G,C,panel)
+  batch.quad(D,H,E,A,panel)
+  batch.quad(C,G,H,D,panel)
+  if(first)batch.quad(A,B,C,D,panel)
+  if(last)batch.quad(E,H,G,F,panel)
+}
+
 function barrier(tile:RoadTile,row:Barrier,level:number,batch:Pick<Batch,'quad'|'beam'>){
   const world=([x,z,y]:Barrier['points'][number],h:number):Vertex=>[x+tile.x,(y??ground(tile,x,z))+h,z+tile.z]
   const every=row.kind?6:level?16:4
@@ -183,8 +196,10 @@ function barrier(tile:RoadTile,row:Barrier,level:number,batch:Pick<Batch,'quad'|
     for(let j=0;j<n;j++){
       const p=mix(j/n),q=mix((j+1)/n)
       if(row.kind){
-        batch.beam(world(p,row.height/2-.1),world(q,row.height/2-.1),.12,row.height+.2,panel)
-        if(level<2)batch.beam(world(p,-.2),world(p,row.height+.08),.2,.2,frame)
+        const first=i===1&&!j,last=i===row.points.length-1&&j===n-1
+        bay(world(p,0),world(q,0),row.height,first,last,batch)
+        if(level<2)for(const end of last?[p,q]:[p])
+          batch.beam(world(end,-.2),world(end,row.height+.08),.2,.2,frame)
       }else{
         const top=row.height,low=top-.31
         batch.quad(world(p,low),world(p,top),world(q,top),world(q,low),zinc)
