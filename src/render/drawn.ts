@@ -1,4 +1,4 @@
-import {CanvasTexture,type Texture} from 'three'
+import {CanvasTexture,type DataTexture,type Texture} from 'three'
 import {complete,type Steps} from '../core/works.js'
 
 interface Picture {canvas:HTMLCanvasElement;ahead:()=>Steps}
@@ -23,6 +23,18 @@ export function paintOnlyFor<A extends unknown[],R>(upload:(...args:A)=>R){
     uploads=(uploads??0)+1
     try{return upload(...args)}finally{uploads--}
   }
+}
+
+/** Let go of the numbers of a picture as soon as the graphics chip has them, and tell `gone`. For pictures that are
+ * sent once and that the page does not read again. */
+export function sendOnce<M extends DataTexture>(map:M,gone=()=>{}){
+  map.onUpdate=()=>{
+    map.onUpdate=null
+    const {width,height}=map.image
+    map.image={data:null,width,height}
+    gone()
+  }
+  return map
 }
 
 /** A picture drawn by the page. It is painted when somebody reads it, which is
