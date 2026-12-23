@@ -3,7 +3,7 @@ import {colour,painter,type Placed,type Square} from './draw.js'
 import {clamp,last,phase,pictures,sign,stations,steps,type Chart} from './trip.js'
 
 const film='/film/trailer-3'
-const calm=matchMedia('(prefers-reduced-motion:reduce)')
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),theme=matchMedia('(prefers-color-scheme:dark)')
 const all=<T extends Element>(query:string,kind:new()=>T)=>[...document.querySelectorAll(query)].filter((node):node is T=>node instanceof kind)
 
 /** English and Finnish are both in the page. The page's own language says which one shows. */
@@ -93,7 +93,7 @@ async function start(){
 
   const response=await fetch('/landing/map.json')
   if(!response.ok)throw Error('No map')
-  const map=painter(requireNode('map',HTMLCanvasElement),await response.json() as Chart)
+  const map=painter(requireNode('map',HTMLCanvasElement),await response.json() as Chart,theme)
   const born=performance.now(),clock=()=>(performance.now()-born)/1000
   let u=wanted(),before=0,moving=false,trip=0,intro=calm.matches||u>.1?1:0
 
@@ -188,6 +188,7 @@ async function start(){
   }
 
   addEventListener('scroll',wake,{passive:true})
+  theme.addEventListener('change',wake)
   for(const event of ['wheel','touchstart','pointerdown'])addEventListener(event,()=>{trip++},{passive:true})
   addEventListener('keydown',event=>{
     if(film.open||event.altKey||event.ctrlKey||event.metaKey)return

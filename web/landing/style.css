@@ -2,7 +2,7 @@
 @font-face{font-family:Finlandica;src:url(/identity/fonts/Finlandica.woff2) format('woff2');font-weight:400 700;font-display:swap}
 :root{--ink:#102e32;--deep:#062029;--ivory:#fcf9eb;--amber:#ffce4d;--title:Finlandica,sans-serif;--edge:clamp(14px,3vw,44px);--fg:var(--ink)}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;background:#efeee2}
+html{-webkit-text-size-adjust:100%;background:#efeee2;color-scheme:light dark}
 html[lang=fi] span[lang=en],html[lang=en] span[lang=fi]{display:none}
 body{margin:0;color:var(--ink);font:550 17px/1.5 Manrope,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body.dark{--fg:var(--ivory)}
@@ -41,11 +41,11 @@ b.blind{place-items:center}
 
 .say{position:fixed;z-index:4;left:clamp(16px,5vw,84px);bottom:clamp(34px,8vh,84px);max-width:620px;color:var(--ivory);opacity:0;visibility:hidden;--rise:0px;transform:translateY(var(--rise))}
 #hero,#end{bottom:auto;top:50%;transform:translateY(calc(-50% + var(--rise)))}
-#hero{color:var(--ink);width:min(560px,42vw);opacity:1;visibility:visible}
+#hero{color:var(--fg);width:min(560px,42vw);opacity:1;visibility:visible}
 h1{font:660 clamp(34px,4.1vw,62px)/1.02 var(--title);letter-spacing:-.03em;text-wrap:balance}
 h2{font:660 clamp(34px,4.6vw,68px)/1 var(--title);letter-spacing:-.03em;margin-bottom:12px;text-wrap:balance}
 .say p{font-size:19px;line-height:1.48;max-width:31em}
-#hero>img{width:min(440px,36vw);height:auto;display:block;margin:0 0 26px -2px}
+#hero picture img{width:min(440px,36vw);height:auto;display:block;margin:0 0 26px -2px}
 #hero p{margin:16px 0 24px}
 .acts{display:flex;align-items:center;gap:14px}
 .next{min-height:46px;margin-top:20px;padding:0 18px;border-radius:11px;background:#fcf9eb1f;box-shadow:inset 0 0 0 1.5px #fcf9eb73;font:640 18px/1.15 var(--title);transition:background-color .15s,color .15s}
@@ -104,7 +104,7 @@ dialog form button{min-height:44px;padding:0 14px;font-weight:700}
   .say p{font-size:17px}
   .next{margin-top:14px}
   #hero{top:auto;bottom:34px;width:auto;transform:translateY(var(--rise))}
-  #hero>img{width:236px;margin-bottom:14px}
+  #hero picture img{width:236px;margin-bottom:14px}
   #hero p{margin:10px 0 18px}
   .film{margin-top:16px}
   .film img{width:84px}
@@ -115,9 +115,17 @@ dialog form button{min-height:44px;padding:0 14px;font-weight:700}
 @media(max-height:560px) and (min-width:761px){
   h1,h2{font-size:32px}
   .say p{font-size:16px}
-  #hero>img{width:220px;margin-bottom:12px}
+  #hero picture img{width:220px;margin-bottom:12px}
   .film{display:none}
   #end li :is(a,button){padding:5px 0;font-size:17px}
   #line button{height:34px}
+}
+@media(prefers-color-scheme:dark){
+  :root{--fg:var(--ivory)}
+  html{background:#17363f}
+  #sign{background:#193639;color:var(--ivory)}
+  #sign small{color:#aac3c2}
+  #hero .next{background:#fcf9eb1f;box-shadow:inset 0 0 0 1.5px #fcf9eb73}
+  #hero .next:hover{background:var(--ivory);color:var(--deep)}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
