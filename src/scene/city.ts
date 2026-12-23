@@ -51,6 +51,8 @@ import {createBlades} from '../town/flora/blades.js'
 import {createYmpyra} from '../town/landmarks/ympyra/index.js'
 import {createZoo} from '../town/landmarks/zoo/index.js'
 import type {Sky,Season,Weather} from '../render/weather.js'
+import type {Lamp} from '../render/optics/lamps.js'
+import {streetLights} from './street.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
@@ -110,6 +112,7 @@ type Active={
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
   props:T.Object3D|null|undefined
+  lights:readonly Lamp[]
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
 
@@ -592,7 +595,7 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,house,props,extra})
+    this.active.set(tile.key,{tile,level,field,trees,house,props,extra,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
     if(!row)this.unready.set(tile.key,parts)

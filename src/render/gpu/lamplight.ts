@@ -1,7 +1,8 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
 import {Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
-import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
+import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
   normalView,normalWorld,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {FarLamps,over} from './far-lamps.js'
 import {grain} from './grain.js'
 import {flag,four,number,pair,triple} from './nodes.js'
 import {lightOf} from './lit.js'
@@ -48,6 +49,7 @@ export class Lamplight {
   /** The car around the eye: its middle, and its direction and half length. Its roof keeps the lamps out. */
   readonly car=four()
   readonly way=four()
+  readonly far=new FarLamps(over(POWER,HEAD,EVEN))
   private readonly corner=pair()
   private readonly data=new Float32Array(WIDE*(FIRST+Math.ceil(ALL*2/WIDE))*4)
   readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
@@ -196,6 +198,10 @@ export class Lamplight {
         sum.assign(before.add(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1))))
         this.streaks(dot(normalView,up))
       },inside.not())
+      this.far.shine(p,normalWorld,this.eye,light=>{
+        const more=diffuseColor.rgb.mul(light).div(Math.PI).toVar()
+        sum.addAssign(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1)))
+      })
     },'void' as never)()
   }
   /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
