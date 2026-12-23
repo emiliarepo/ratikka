@@ -3,6 +3,7 @@
 // node qa/metro_walls.mjs STAGE [--part 1/4] [--only Kontula]
 import {DynamicDrawUsage,InstancedMesh,Matrix4,Mesh,Sphere,Vector3,type BufferGeometry,type Object3D} from 'three'
 import {wholeMetro} from './metro_stations.mjs'
+import {openingPoints} from '../web/stations/parts/access/street-portal.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
 
@@ -21,7 +22,7 @@ class Faces {
   private readonly cells=new Map<string,number[]>()
   private readonly corners:number[]=[]
   private readonly names:string[]=[]
-  constructor(models:readonly Object3D[],[x,y,z]:Point){
+  constructor(models:readonly Object3D[],[x,y,z]:Point,reach:number){
     const ball=new Sphere(),centre=new Vector3(x,y,z),a=new Vector3(),b=new Vector3(),c=new Vector3(),u=new Vector3(),v=new Vector3()
     const add=(geometry:BufferGeometry,at:Matrix4,name:string)=>{
       const p=geometry.getAttribute('position'),index=geometry.index
@@ -96,7 +97,8 @@ if(open.length!==doors.length)throw Error(open.length+' door lines for '+doors.l
 const rows=open.filter((r,i)=>i%parts===part-1&&(!only||r.name.startsWith(only)))
 const bad:string[]=[]
 
-for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of rows){
+for(const {name,station,door} of rows){
+  const {point:[x,y,z],outward,halfWidth,secondOffset}=door
   await city.streets([[x,y,z]],1)
   const s=Math.sin(outward),c=Math.cos(outward),faults:string[]=[],notes:string[]=[]
   const place=(out:number,side:number):WalkPose=>{
@@ -136,7 +138,7 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
   }
   // The walls take nothing from the width that the pavement leaves open, straight or at a slant.
   // Whoever comes at a slant may touch what is drawn beside the door with a shoulder.
-  const faces=new Faces(city.models,[x,y,z])
+  const openings=openingPoints(door),around=reach+Math.abs(secondOffset??0),faces=new Faces(city.models,[x,y,z],around)
   const touches=(p:WalkPose)=>Array.from({length:48},(_,k)=>k*Math.PI/24).some(a=>
     faces.through([p.x,p.y,p.z],[p.x+.35*Math.cos(a),p.y,p.z+.35*Math.sin(a)],shoulders))
   const enter=(side:number,lean:number)=>{
@@ -174,9 +176,10 @@ for(const {name,station,door:{point:[x,y,z],outward,halfWidth,secondOffset}} of 
     if(!ground.move(p,u,v))continue
     if(enters(from,p)){entered=true;continue}
     away||=Math.hypot(p.x-x,p.z-z)>4
-    if(Math.max(Math.abs(p.x-x),Math.abs(p.z-z))>reach)continue
+    if(openings.every(([u,,w])=>Math.max(Math.abs(p.x-u),Math.abs(p.z-w))>reach)||Math.abs(p.y-y)>2.2)continue
     // The leaves of an open door may be drawn across its usable width.
-    const doorway=[at,p].every(q=>Math.abs((q.x-x)*c+(q.z-z)*s)<=halfWidth-.22&&Math.abs(out(q))<.6)
+    const doorway=[at,p].every(q=>Math.abs(out(q))<.6&&
+      openings.some(([u,,w])=>Math.abs((q.x-u)*c+(q.z-w)*s)<=halfWidth-.22))
     const wall=doorway?undefined:faces.through(from,[p.x,p.y,p.z])
     if(wall){
       const row=through.get(wall)??[]

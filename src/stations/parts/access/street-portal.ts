@@ -38,6 +38,12 @@ export function openingDistance({secondOffset}:StreetOpening,lateral:number){
   return secondOffset===undefined?Math.abs(lateral):Math.min(Math.abs(lateral),Math.abs(lateral-secondOffset))
 }
 
+/** The middle of each opening of a door in its own line. A second one can be far from the first. */
+export function openingPoints({point,outward,secondOffset}:StreetThreshold):Point[]{
+  const [x,y,z]=point
+  return secondOffset===undefined?[point]:[point,[x+secondOffset*Math.cos(outward),y,z+secondOffset*Math.sin(outward)]]
+}
+
 type InteriorEye={x:number;z:number}
 type Interior={update(clock:number):void;dispose():void}
 
@@ -177,14 +183,16 @@ export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
   return near(door,at,8,3,2)||!!door.corner&&near(door.corner,at,8,3,2)
 }
 
-/** Whether somebody here stands in the usable width of a door, between its leaves or right in front of them. */
-export function inDoorway(door:StreetThreshold,at:Point){
-  return inOpening(door,at)||!!door.corner&&inOpening(door.corner,at)
+/** Whether a step stays in the usable width of a door, between its leaves or right in front of them. Nobody comes into
+ * it from the side. */
+export function inDoorway(door:StreetThreshold,from:Point,to:Point){
+  return inOpening(door,from,to)||!!door.corner&&inOpening(door.corner,from,to)
 }
 
-function inOpening(door:StreetOpening,at:Point){
-  const {side,lateral,height}=doorCoordinates(door,at)
-  return side>-1.05&&side<1.3&&openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<.4
+function inOpening(door:StreetOpening,from:Point,to:Point){
+  const {side,lateral,height}=doorCoordinates(door,to),wide=door.halfWidth-.22
+  return side>-1.05&&side<1.3&&openingDistance(door,lateral)<=wide&&Math.abs(height)<.4&&
+    openingDistance(door,doorCoordinates(door,from).lateral)<=wide
 }
 
 /** Whether a step goes in just beside the usable width of a door. The frame is there, however the leaves are drawn. */

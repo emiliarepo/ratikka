@@ -79,6 +79,12 @@ test('Every opening of every door stays free, also when a neighbour drew what st
   for(const side of [-.7,.7,-5.7,-4.3])assert.ok(reaches(walk(ground,door,[[2,side],[-.9,side]]),[-.9,side]),'opening at '+side)
   for(const out of [-3.7,-2.3])assert.ok(reaches(walk(ground,door,[[out,5],[out,3.2]]),[out,3.2]),'corner at '+out)
   assert.ok(walk(ground,door,[[2,-2.5],[-1,-2.5]])[0]>.2,'the wall between the doors')
+  // A railing leads to the door.
+  box(model,.8,0,.85,1,1.1,.05)
+  for(const tell of works.built)tell(model)
+  assert.ok(reaches(walk(ground,door,[[.8,.77],[.8,0]]),[.8,0]),'somebody at the railing can step away')
+  assert.equal(ground.passageContact?.([.8,0,.84],.8,.86),false,'but not to its other side')
+  assert.ok(walk(ground,door,[[.8,2],[.8,0]])[1]>1,'nobody comes into a doorway through its side')
 })
 
 test('Each copy of a repeated part stops people where it stands',()=>{

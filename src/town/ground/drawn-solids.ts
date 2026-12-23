@@ -90,6 +90,16 @@ function apart(t:Float32Array,i:number,low:number,high:number,x:number,z:number)
   return inside?0:best
 }
 
+/** Whether a step goes from one side of an upright triangle to the other, through the part that a person can meet. */
+function crossed(t:Float32Array,i:number,y:number,x:number,z:number,u:number,v:number){
+  const ax=t[i+3]-t[i],ay=t[i+4]-t[i+1],az=t[i+5]-t[i+2],bx=t[i+6]-t[i],by=t[i+7]-t[i+1],bz=t[i+8]-t[i+2]
+  const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,level=(y+(KNEE+HEAD)/2-t[i+1])*ny
+  const from=(x-t[i])*nx+(z-t[i+2])*nz+level,to=(u-t[i])*nx+(v-t[i+2])*nz+level
+  if(from>0===to>0)return false
+  const f=from/(from-to)
+  return apart(t,i,y+KNEE,y+HEAD,x+f*(u-x),z+f*(v-z))<.01
+}
+
 /** The upright faces of finished models near one place. They stop people as DrawnSolids do, for models whose walls come
  * from many drawing calls. */
 export class MeshSolids {
@@ -153,13 +163,14 @@ export class MeshSolids {
     }
     return new MeshSolids(Float32Array.from(faces),cells)
   }
-  /** Whether a step goes into something, or deeper into it. A person who stands too close can always step away. */
+  /** Whether a step goes into something, or deeper into it. A person who stands too close can always step
+   * away, but not to the other side. */
   stops([x,y,z]:Vertex,u:number,v:number){
     const {faces}=this,row=this.cells.get(cell(u,v))
     if(row)for(const i of row){
       if(beyond(faces,i,u,BODY)||beyond(faces,i+2,v,BODY)||beyond(faces,i+1,y+(KNEE+HEAD)/2,(HEAD-KNEE)/2))continue
       const gap=apart(faces,i,y+KNEE,y+HEAD,u,v)
-      if(gap<BODY&&gap<apart(faces,i,y+KNEE,y+HEAD,x,z)-1e-6)return true
+      if(gap<BODY&&(gap<apart(faces,i,y+KNEE,y+HEAD,x,z)-1e-6||crossed(faces,i,y,x,z,u,v)))return true
     }
     return false
   }
