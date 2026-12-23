@@ -52,6 +52,7 @@ def test_only_passages_at_street_level_get_a_floor():
     assert floor(way('a', THROUGH, highway='footway', tunnel='building_passage', layer='1')) is None
     assert floor(way('a', THROUGH, highway='footway', tunnel='building_passage', indoor='yes')) is None
     assert floor(way('a', THROUGH, highway='footway')) is None
+    assert floor(way('a', THROUGH, highway='footway', tunnel='building_passage', railway='platform')) is None
 
 
 def test_the_floor_lies_on_the_grass_and_the_yard_beside_it_stays():
