@@ -142,13 +142,16 @@ test('only a committed turn into the occupied approach needs extra room',()=>{
 })
 
 test('a stopped car on the track cannot reserve a merge through its own queue',()=>{
-  // The seeded cross traffic starts at z=-4.52. The westbound pair at
+  // The cross traffic starts at z=-4.52. The westbound pair at
   // x=4.01 and x=10.81 need it to get across before they can leave.
   const loop=(w:number,v:number,p:Point[]):Edge=>({w,v,p,next:[[w-1,[p[p.length-1],[-130,0,50],[100,0,80],p[0]]]]})
   const car=[loop(1,1,[[0,0,-186],[0,0,74]]),
-    loop(2,4,[[226,0,-1],[-169,0,-1]]),loop(3,4,[[264,0,0],[-76,0,0]])]
+    loop(2,3.9,[[226,0,-1],[-169,0,-1]]),loop(3,3.9,[[264,0,0],[-76,0,0]])]
   const spur=railSpur(11)
-  const sim=createTraffic({version:1,modes:{car}},ground,{spur})
+  const sim=createTraffic({version:1,modes:{car}},ground,{spur},[
+    {id:12000001,kind:'car',edge:0,s:181.475335,speed:.587196},
+    {id:12000003,kind:'car',edge:1,s:221.994716,speed:2.728473},
+    {id:12000006,kind:'car',edge:2,s:253.19024,speed:2.320183}])
   const view=(dt:number)=>sim.update({dt,focus:{x:0,z:0}}).sort((a,b)=>a.id-b.id)
   let rows=view(0)
   const ids=rows.map(a=>a.id)
@@ -982,7 +985,7 @@ test('a rejoining driver waits for a blocked turn before occupying a through tra
   const approaching={key:'through',s:120,speed:7}
   const trams=[{key:'dwell',s:145,speed:0,doors:1},approaching]
   sim.advance(0,trams,{x:-500,z:0})
-  const focus={x:-300,z:0}
+  const focus={x:-332,z:0}
   sim.advance(.1,trams,focus)
   assert.equal(sim.room(approaching),Infinity,'do not place the queue across another service')
   sim.advance(.1,[],focus)

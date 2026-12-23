@@ -166,6 +166,8 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
 }
 
 const platformEndClearance=.55
+// How far outside the train door the platform can begin, for its widest gaps.
+const doorsteps=[.62,.7,.78,.86]
 
 export function berthTolerance(station:Station,direction:DirectionId,stock?:MetroStock){
   const platform=station.platform
@@ -588,6 +590,16 @@ export class MetroJourney {
     for(const out of [1.12,.91,1.35]){
       const x=centre.x+axis.out.x*out,z=centre.z+axis.out.z*out
       if(!this.nativePlatformFoot(this.direction,stop,[x,y,z]))continue
+      // A wall or a railing can start beside the train, with floor behind it. Only a place that
+      // can be walked to from the platform edge is on the passenger's side of it.
+      const beside=(d:number):Point=>[centre.x+axis.out.x*d,y,centre.z+axis.out.z*d]
+      const edge=doorsteps.find(d=>this.nativePlatformFoot(this.direction,stop,beside(d)))??out,n=Math.ceil((out-edge)/.1)
+      let at:Point|undefined=beside(edge)
+      for(let i=1;at&&i<=n;i++){
+        const [u,,w]=beside(edge+(out-edge)*i/n)
+        at=this.stepTo(station,this.direction,at,u,w)?.to
+      }
+      if(!at)continue
       const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
       return {out,side,station,door:nearest?door:undefined,foot:{x,y,z,bearing,pitch:0}}
     }
@@ -704,9 +716,18 @@ export class MetroJourney {
     const f=this.train
     return driverReadout(f?.speed??0,this.turn?50:f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
   }
+  private scheduled(direction:DirectionId,clock:number){
+    const returns=this.service.tapiola?.frames(clock,direction,this.changes)??[]
+    return [...this.service.corridors.flatMap(pair=>pair[direction].at(clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+  }
+  /** Every train but the player's own at another moment, for the map of a paused trip. */
+  onward(clock:number){
+    const own=[this.train?.run.id,this.turn?.input.id,this.turn?.output.id]
+    return ([0,1] as const).flatMap(direction=>this.scheduled(direction,clock).filter(f=>!own.includes(f.run.id))
+      .map(f=>({line:f.run.trip.line,pose:(f.path??this.routeFor(direction,f.run)).pose(f.s)})))
+  }
   frames(direction:DirectionId){
-    const returns=this.service.tapiola?.frames(this.clock,direction,this.changes)??[]
-    const rows=[...this.service.corridors.flatMap(pair=>pair[direction].at(this.clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+    const rows=this.scheduled(direction,this.clock)
     if(this.turn&&this.train){
       const other=rows.filter(row=>row.run!==this.turn!.input&&row.run!==this.turn!.output)
       if(this.direction===direction)other.push(this.train)
@@ -715,9 +736,6 @@ export class MetroJourney {
     const f=this.train
     if(!f||this.direction!==direction||this.mode!=='drive')return rows
     return [...rows.filter(row=>row.run.id!==f.run.id),f]
-  }
-  private usable(x:number,z:number){
-    return this.footing(this.station,this.direction,x,z)==='clear'
   }
   private footing(station:Station,direction:DirectionId,x:number,z:number){
     if(this.mappedWalks.get(station.id)?.blocksNativePlatformAt?.([x,station.platform[0][1],z]))return 'blocked'
@@ -735,29 +753,31 @@ export class MetroJourney {
     if(Math.hypot(px-x,pz-z)>.025)return 'outside'
     return island.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.radius+.25)**2)?'blocked':'clear'
   }
-  move(p:MetroWalker,dx:number,dz:number){
-    const x=p.x+dx,z=p.z+dz
-    const mapped=this.mappedWalk
+  /** Where one step towards x and z leads in a station, if nothing is in the way. */
+  private stepTo(station:Station,direction:DirectionId,[fx,y,fz]:Point,x:number,z:number):{to:Point;mapped:boolean}|undefined{
+    const mapped=this.mappedWalks.get(station.id)
     if(mapped){
-      const inBank=mapped.contains([x,p.y,z]),floor=this.station.platform[0][1]
-      if(inBank||Math.abs(p.y-floor)>.12){
-        const q=stationStep(mapped.contact,p,x,z)
-        if(!q||!inBank&&Math.abs(q[1]-floor)>.12)return false
-        const deck=mapped.platformDeckAt?.(q)
-        if(deck!==undefined&&deck!==this.direction){
-          const station=this.routes[deck].stations[this.index(deck)]
-          if(!station)return false
-          this.direction=deck
-          this.station=station
-        }
-        ;[p.x,p.y,p.z]=q
-        return true
+      const inBank=mapped.contains([x,y,z]),floor=station.platform[0][1]
+      if(inBank||Math.abs(y-floor)>.12){
+        const to=stationStep(mapped.contact,{x:fx,y,z:fz,bearing:0,pitch:0},x,z)
+        return to&&(inBank||Math.abs(to[1]-floor)<=.12)?{to,mapped:true}:undefined
       }
     }
-    if(!this.usable(x,z))return false
-    if(this.eastPlatform&&eastStation(this.station.id)&&
-       !this.eastPlatform(this.station.id,this.direction,[p.x,p.y,p.z],[x,p.y,z]))return false
-    p.x=x;p.z=z
+    if(this.footing(station,direction,x,z)!=='clear')return
+    if(this.eastPlatform&&eastStation(station.id)&&!this.eastPlatform(station.id,direction,[fx,y,fz],[x,y,z]))return
+    return {to:[x,y,z],mapped:false}
+  }
+  move(p:MetroWalker,dx:number,dz:number){
+    const step=this.stepTo(this.station,this.direction,[p.x,p.y,p.z],p.x+dx,p.z+dz)
+    if(!step)return false
+    const deck=step.mapped?this.mappedWalk?.platformDeckAt?.(step.to):undefined
+    if(deck!==undefined&&deck!==this.direction){
+      const station=this.routes[deck].stations[this.index(deck)]
+      if(!station)return false
+      this.direction=deck
+      this.station=station
+    }
+    ;[p.x,p.y,p.z]=step.to
     return true
   }
   private manual(f:MetroFrame,dt:number,input:JourneyInput){

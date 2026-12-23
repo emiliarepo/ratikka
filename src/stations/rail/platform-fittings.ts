@@ -4,10 +4,13 @@ import type {Solid} from '../../town/ground/solids.js'
 import type {Berth} from './berths.js'
 import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
+import type {Clock} from './stair-vault.js'
 import {StationBatch,glowing} from './station-batch.js'
 
 type Surface=(x:number,z:number,y:number)=>{y:number,blocked?:boolean,kind?:string}|null|undefined
-interface Style {post:number,seat:number}
+interface Style {post:number,seat:number
+  /** Lamp posts stand on round concrete. */
+  foot?:true}
 /** A place where something may stand, with the lowest roof above it. */
 export interface Spot {berth:Berth,r:number,s:number,at:Point,box:Box3,hanging:Box3,blocked:boolean,crowded:boolean,roof:number}
 
@@ -16,7 +19,10 @@ const wood=0x935e3b,red=0x9c3733,steel=0x8b9092
 const styles:Partial<Record<string,Partial<Style>>>={
   Ilmala:{post:0x5b6b7c},Huopalahti:{post:0x3c6a58},'Pohjois-Haaga':{post:0x236e70,seat:red},
   Kannelmäki:{post:0x244882,seat:red},Pukinmäki:{post:0x48776b},Hiekkaharju:{post:0x9c9b96},
-  Käpylä:{post:0x245893},Oulunkylä:{post:0x455158},Malmi:{post:0x2b5c93},Tapanila:{post:0x244e8a},Puistola:{post:0x203960}
+  Käpylä:{post:0x245893},Oulunkylä:{post:0x455158},Malmi:{post:0x2b5c93},Tapanila:{post:0x244e8a},Puistola:{post:0x203960},
+  Kilo:{post:0x262b30,foot:true},Kauniainen:{post:0x262b30,foot:true},
+  Koivuhovi:{post:0x262b30,foot:true},Tuomarila:{post:0x262b30,foot:true},
+  Kera:{post:0x262b30,foot:true}
 }
 const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 
@@ -24,6 +30,8 @@ const styleOf=(name:string):Style=>({post:0x46525b,seat:wood,...styles[name]})
 const OWN=160
 // Metres along the platform from the middle of the train, and how far each may move to find room.
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
+/** Metres between a departure board and the name boards. */
+const APART=9
 const BENCH=.98,REACH=150,POSTS=21,LIT=11,WAY=5
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
@@ -154,10 +162,10 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[]){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[]){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
-  const clocks:{centre:Point,right:[number,number],out:[number,number]}[]=[]
+  const clocks:Clock[]=[]
   function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
     const r=deckOf(berth,s,surface,back)
     if(r===undefined)return
@@ -212,7 +220,10 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     uv.push(u0,low,u1,low,u1,high,u0,high)
   }
   const heads:Point[]=[]
-  for(const options of wanted.boards){
+  /** How near a name board hangs in the same view. Further away than this both can be read. */
+  const beside=({at:[x,y,z]}:Spot)=>names.reduce((d,n)=>Math.abs(n[1]-y-2.8)<1.5?Math.min(d,Math.hypot(n[0]-x,n[2]-z)):d,APART)
+  for(const spots of wanted.boards){
+    const options=spots.toSorted((a,b)=>beside(b)-beside(a))
     const place=yield* choose(options,
       o=>!o.crowded&&!heads.some(h=>Math.hypot(h[0]-o.at[0],h[2]-o.at[2])<9),o=>o.roof>=o.at[1]+6.5)
     if(!place)continue
@@ -234,7 +245,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       const shift=(r:number):Point=>{const [a,b,c]=xyz(q,r,2.65,way*.07);return [a,b,c]}
       picturePart(shift(-.42),right,1.6,.4,0,1,row.get(way<0?berth:other??berth)??0)
       picturePart(shift(.78),right,.5,.5,0,ROW/WIDTH,berths.length)
-      clocks.push({centre:shift(.78),right,out})
+      clocks.push({centre:shift(.78),right,out,size:.5})
     }
   }
   yield
@@ -255,6 +266,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     }
     const [u,,v]=xyz(q,0,0,1.32)
+    m.post([u,y-.02,v],.17,.1,post,.17,10)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
     solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
@@ -264,14 +276,20 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     const [x,y,z]=at
     if(blocked||roof<Infinity||taken(at,2.4))continue
     if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0))||(yield* inWay(at)))continue
-    const pose=berth.at(s),q={...pose,x,y,z},{post}=styleOf(berth.name)
+    const pose=berth.at(s),q={...pose,x,y,z},{post,foot}=styleOf(berth.name)
+    if(foot)m.post(at,.27,.36,0xaba79e,.27,14)
     m.post(at,.085,4.75,post,.055)
     m.axis(q,0,4.8,0,1.5,.07,.2,post)
     m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
     m.lamp([x,y+4.6,z],15,85)
-    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.13,w:.13})
+    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:foot?.27:.13,w:foot?.27:.13})
   }
   yield
+  // Clocks that belong to the building.
+  for(const clock of berths.length?dials:[]){
+    picturePart(clock.centre,clock.right,clock.size,clock.size,0,ROW/WIDTH,berths.length)
+    clocks.push(clock)
+  }
   const board=clocks.length?picture(berths):undefined
   const print=board&&new MeshBasicMaterial({map:board.map}),ink=new MeshBasicMaterial({color:0x16191b})
   if(print){
@@ -298,11 +316,11 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     source=departures
     board?.show(berth=>departures?.(berth,time)[0])
     let n=0
-    for(const {centre:[x,y,z],right:[a,b],out:[c,d]} of clocks){
+    for(const {centre:[x,y,z],right:[a,b],out:[c,d],size} of clocks){
       for(const [turn,length,half] of [[now/720,.125,.014],[now/60,.19,.009]]){
         const angle=turn*Math.PI*2,sin=Math.sin(angle),cos=Math.cos(angle)
         for(const [u,v] of [[-half,-.03],[half,-.03],[half,length],[-half,length]]){
-          const across=u*cos+v*sin,up=v*cos-u*sin
+          const k=size*2,across=k*(u*cos+v*sin),up=k*(v*cos-u*sin)
           corners.setXYZ(n++,x+a*across+c*.008,y+up,z+b*across+d*.008)
         }
       }

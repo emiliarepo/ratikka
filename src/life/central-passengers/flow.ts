@@ -18,9 +18,10 @@ export interface Stand {
   /** Whether trains leave from here, end here, or both. */
   leaves:boolean
   ends:boolean
-  /** The routes and the place on them where a train of the timetable stands. Without it, the train always stands here. */
-  keys?:readonly string[]
-  stop?:number
+  /** The routes of the timetable that stand here, with the place on each. Without them, a train always stands here. */
+  marks?:Readonly<Record<string,number>>
+  /** How many people come here, where 1 is a whole line. */
+  part?:number
   /** The long-distance train that stands here now, or stood here last. */
   far?:string
 }
@@ -134,7 +135,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     return found
   }
   /** A model that always stands at its platform with open doors. */
-  const always=(stand:Stand)=>!stand.keys&&!stand.far
+  const always=(stand:Stand)=>!stand.marks&&!stand.far
   const doorNear=({doors}:Stand,v:number)=>doors.reduce((a,b)=>Math.abs(b.v-v)<Math.abs(a.v-v)?b:a)
   function into(stand:Stand,from:Spot,door:Spot){
     const {side,x}=pads.get(stand.track)!
@@ -199,10 +200,10 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       else places.push(placeOf(stand))
     }
   }
-  const openAt=({keys,stop=0,far}:Stand,{trains=[],own,far:standing=[]}:Moment)=>{
+  const openAt=({marks,far}:Stand,{trains=[],own,far:standing=[]}:Moment)=>{
     if(far)return standing.some(t=>t.uid===far&&t.doors.some(d=>d.open>.6))
-    if(!keys)return true
-    const here=(t:Running)=>keys.includes(t.key)&&Math.abs(t.s-stop)<STOPPED&&(t.doors??0)>.6
+    if(!marks)return true
+    const here=(t:Running)=>t.key in marks&&Math.abs(t.s-marks[t.key])<STOPPED&&(t.doors??0)>.6
     return !!own&&here(own)||trains.some(here)
   }
   /** Fill the station as if it had been in use for a while. */
@@ -221,8 +222,8 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       const {stand}=place
       place.open=openAt(stand,now)
       if(stand.leaves&&(!stand.far||place.open)){
-        some(stand.far?FAR_BOARD:BOARD,()=>boarder(place))
-        if(stand.keys)for(let i=0;i<WAITING*.7*level*share;i++)skip(boarder(place),1)
+        some(stand.far?FAR_BOARD:BOARD*(stand.part??1),()=>boarder(place))
+        if(stand.marks)for(let i=0;i<WAITING*.7*level*share*(stand.part??1);i++)skip(boarder(place),1)
       }
       if(stand.ends&&always(stand))some(ALIGHT,()=>alighter(stand))
     }
@@ -242,7 +243,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     meet(now.far)
     for(const place of places){
       const {stand}=place,open=openAt(stand,now)
-      if(stand.leaves&&(!stand.far||open)&&(place.board+=due(stand.far?FAR_BOARD:BOARD))>=1){place.board--;boarder(place)}
+      if(stand.leaves&&(!stand.far||open)&&(place.board+=due(stand.far?FAR_BOARD:BOARD*(stand.part??1)))>=1){place.board--;boarder(place)}
       if(stand.ends){
         if(always(stand))place.alight+=due(ALIGHT)
         else if(open&&!place.open)place.alight=Math.round((stand.far?FAR_ARRIVING:ARRIVING)*level*share)

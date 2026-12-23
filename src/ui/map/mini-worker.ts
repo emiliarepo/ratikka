@@ -1,6 +1,7 @@
 import {fetchCity} from '../../town/ground/files.js'
 import {draw,type Prepared} from './atlas.js'
 import {AtlasReader,CompactWays,trace,type Batch} from './compact.js'
+import {GAPS} from './light.js'
 import {dot} from './lettering.js'
 import {networkFrom,type Bounds,type XY} from './data.js'
 import {drawnLines,linePath,networkLayer,stroke,type DrawnLine} from './network.js'
@@ -27,10 +28,11 @@ export interface Frame {x:number;z:number;k:number;size:number;dpr:number;dark:b
 type Reading=Pick<Setup,'atlas'|'streets'>
 interface Atlas {batches:Batch[];bounds:Bounds}
 export type MiniRequest={setup:Setup}|{read:Reading}|{hero:Hero|null}|{frame:Frame}
-export type MiniReply={ready:true}|{picture:ImageBitmap;frame:Frame}
+/** A picture is complete once every file has been read, or has failed for good. */
+export type MiniReply={ready:true}|{picture:ImageBitmap;frame:Frame;complete:boolean}
 
 // Metres between the points kept. One pixel is 2.4 m at the closest zoom.
-const gaps:Readonly<Record<string,number>>={main:3,street:3,bridge:3,rail:3,buildings:2.5,water:4,green:5,sea:5}
+const gaps=GAPS
 const sea=new Set(['sea']),near=new Set(Object.keys(gaps).filter(kind=>!sea.has(kind))),far=new Set([...near].filter(kind=>kind!=='buildings'))
 let ways=new CompactWays()
 type Shape=[points:Int16Array,from:number,to:number]
@@ -38,6 +40,7 @@ let bounds:Bounds|undefined
 let rows:readonly DrawnLine[]=[],hero:Hero|null=null
 let entrances:readonly Entrance[]=[],platforms:readonly XY[][]=[]
 let lines:ReturnType<typeof networkLayer>|undefined
+let missing=2
 const post=(value:MiniReply,transfer:Transferable[]=[])=>self.postMessage(value,{transfer})
 
 const PIECE=2**20
@@ -160,7 +163,10 @@ async function begin(setup:Setup){
     rows=drawnLines(setup.rows,network,setup.services)
     lines=networkLayer(network,()=>true);sketch=undefined
   }),streets(setup)]
-  for(const part of loaded)part.then(()=>post({ready:true}),error=>console.warn('Minimap incomplete',error))
+  for(const part of loaded)void part.catch(error=>console.warn('Minimap incomplete',error)).then(()=>{
+    missing--
+    post({ready:true})
+  })
 }
 
 function paint(frame:Frame){
@@ -212,7 +218,7 @@ function paint(frame:Frame){
     }
   }
   const picture=canvas.transferToImageBitmap()
-  post({picture,frame},[picture])
+  post({picture,frame,complete:!missing},[picture])
 }
 
 self.onmessage=({data}:MessageEvent<MiniRequest>)=>{

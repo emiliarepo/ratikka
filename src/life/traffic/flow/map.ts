@@ -30,11 +30,6 @@ const counted:Readonly<Record<string,readonly [number,number]>>={
 const motorway=/^(Kehä I{1,3}|Lahdenväylä|Länsiväylä|Hämeenlinnanväylä|Turunväylä|Tuusulanväylä|Porvoonväylä)$/
 
 type Row=readonly [number,readonly (readonly [number,number])[],string|null]
-export function mapRow(v:unknown):v is Row{
-  return list(v)&&finite(v[0])&&list(v[1])&&v[1].length>1&&(v[2]===null||typeof v[2]==='string')&&
-    v[1].every(p=>list(p)&&finite(p[0])&&finite(p[1]))
-}
-
 const cell=64,bin=(x:number,z:number)=>Math.floor(x/cell)+65536*Math.floor(z/cell)
 
 // A steady left bend of a small radius is one arc of a roundabout.

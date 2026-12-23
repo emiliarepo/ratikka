@@ -4,21 +4,27 @@ The [City checks](../.github/workflows/city-checks.yml) workflow runs the slow c
 
 ```sh
 gh workflow run city-checks.yml --ref BRANCH                  # everything except street views
-gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, ui
+gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, world, metro, ui
 gh workflow run city-checks.yml --ref BRANCH -f suite=views \
   -f stations='Finnoo Kaitaa' -f views='-9000,8,1200,-9020,6,1180'
 gh run list --workflow city-checks.yml --branch BRANCH
 gh run download RUN_ID -n street-views
 ```
 
-The branch must contain the workflow, so merge `main` into older branches first. A new run on the same branch cancels the previous one, whatever its suite.
+The branch must contain the workflow, so merge `main` into older branches first. A new run of the same suite on the same branch cancels the previous one.
 
 | Suite | Runs | Runner |
 | --- | --- | --- |
-| `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `regional` | `qa.regional_selector` with `--rooms`, `--legacy`, `--ring` and `--coast`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
+| `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
-| `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` in Chromium | macOS, Metal |
+| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Not part of `all` | Ubuntu, no browser |
+| `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` in Chromium | macOS, Metal |
+| `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for, in 20 parts | Ubuntu, SwiftShader |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
+
+`--coast` walks the coast line stations with the player's own movement: from every platform to the street, on all stairs, and in and out of every lift. There and at Helsinki it also walks through the train doors of every track, boards a train and gets off again. It looks at what is drawn too, because railings, glass and masts do not all stop the player: a fence between a platform and its train fails the check. It passes at once in a city without coast trains.
 
 Each browser job records its WebGL renderer in the log and run summary. Ubuntu reports SwiftShader, a software renderer. macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance and depth ties on a Mac. `qa.moving_flicker` measures shadows that lag behind a moving body, which any GPU shows. Run all its shots on a Mac when you change shadows, vehicles or traffic.
 
@@ -40,7 +46,7 @@ TRACE_BASELINES=/tmp/before node --test tests/baseline-rides.test.mjs   # then /
 diff -r /tmp/before /tmp/after
 ```
 
-If the change is wanted, or the pinned city is new, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
+If the change is wanted, or the pinned city is new, link that city as `web/city`, record again with `RECORD_BASELINES=1` and commit `tests/baselines/`. A pull request that should change nothing never touches that folder.
 
 ### What the stations put into the city
 
@@ -55,6 +61,6 @@ Repeat both with `--quality 0` and with `--quality 1 --phone`.
 
 ## Runners and fixtures
 
-Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. The remaining skips need private archives, earlier Metro packs or `.local/sources`, so run those tests on a machine that has them.
+Each client shard ends with a table of skipped tests and the fixtures their files name. The setup supplies the pinned city and the previous public release, which many Metro tests use as `RATIKKA_GEOMETRY_DIR`. It also supplies the four Metro branch files. Seven tests still skip. They need `.local/sources` or `.local/captures`, so run those on a machine that has them. `tests/city-skips.txt` counts them for each file, and the run fails when a count changes. Give a new test data that this setup has, and never the exact hash of an archive that only one machine keeps. Lower the count when you repair an old one.
 
-Standard runners are free for this public repository. Larger runners are always billed, so never use a `-large`, `-xlarge` or GPU label. The account can run 20 jobs at once, at most five on macOS, for up to six hours each. This workflow uses at most two macOS jobs so that a release can still build. GitHub sometimes drops a macOS job after a long queue with “not acquired by Runner”. Rerun it with `gh run rerun RUN_ID --failed`. The repository has 10 GB of cache and 500 MB of artifact storage. Only runs on `main` save the city, once per digest. Street views are kept for one day.
+Standard runners are free for this public repository. Larger runners are always billed, so never use a `-large`, `-xlarge` or GPU label. The account can run 20 jobs at once, at most five on macOS, for up to six hours each. A matrix with more than eight parts runs eight at a time (`max-parallel: 8`), so that the required checks of other pull requests can start. This workflow uses at most two macOS jobs so that a release can still build. GitHub sometimes drops a macOS job after a long queue with “not acquired by Runner”. Rerun it with `gh run rerun RUN_ID --failed`. The repository has 10 GB of cache and 500 MB of artifact storage. Only runs on `main` save the city, once per digest. Street views are kept for one day.

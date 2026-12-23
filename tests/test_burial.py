@@ -5,7 +5,7 @@ import shapely as sh
 from compiler.anchors import seat_anchors
 from compiler.geo import T, compact, pack, write
 from compiler.objects import building_data, encode, prism
-from qa.burial import PackedCity, classify, context_kind, scan
+from qa.burial import PackedCity, classify, context_kind, profile, scan
 
 
 def test_ground_anchors_use_triangle_at_final_position_and_leave_decks_alone():
@@ -84,3 +84,13 @@ def test_bilinear_source_can_round_across_a_steep_cell_boundary():
              ['seat', 1., 5.90, .25, 0., 1., 'deck']]
     seat_anchors(0, 0, terrain, [], props)
     assert [p[2] for p in props] == [6., 5.90]
+
+
+def test_a_wall_in_the_sea_reports_water():
+    class City:
+        materials = ['ground', 'grass']
+
+        def sample(self, points):
+            return np.array([10., 40.]), np.array([1, 255])
+
+    assert profile(City(), np.array([[0., 0.], [1., 0.]]), 0.)['material'] == 'water'

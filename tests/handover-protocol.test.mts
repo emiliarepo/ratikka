@@ -75,6 +75,54 @@ test('a waiting car gets out from between any two cars on the street, and nobody
     }
   assert.ok(worst<30,'waited '+worst+' s')
 })
+// The bus looks further ahead than its route is usually planned, and the street has only short pieces.
+test('whoever has waited gets out over a long junction, however short the roads behind it are',()=>{
+  const short={version:1,modes:{car:[0,1,2,3,4,5,6,7].map(i=>({p:line(-20+15*i,-6+15*i,3.4,14),v:11,w:1,
+    next:[[(i+1)%8,i<7?line(-6+15*i,-5+15*i,3.4,1):bend(99,3.4,1)]] as [number,Point[]][]}))}}
+  let taken=0
+  for(const z of [18,24,28])for(const type of ['car','bus'] as const)for(const time of [0,25])for(const id of [900,901]){
+    const traffic=createTraffic(short,ground,{},[{id:1,kind:'car',edge:7,s:5,speed:0}])
+    traffic.advance(0,[],focus)
+    if(traffic.open(into,lane(-17,[z+57,z+42,z+27,z+12,z]),true)===undefined)continue
+    if(traffic.enter(into,{key:into,id,type,half:type==='bus'?6:2.25,s:42,v:0,wait:time}))taken++
+  }
+  assert.ok(taken>3,taken+' got out')
+})
+// The side road's lane has pieces of 2, 8 and 36 m, and that layer counts each as a third of it.
+test('a car changes hands exactly where it was, and only on ground that is there',()=>{
+  const z=[60,58,50,14],place=(s:number)=>{const f=s/46*3,i=Math.min(2,Math.floor(f));return z[i]+(z[i+1]-z[i])*(f-i)}
+  for(const s of [20,30,38])for(const there of [true,false]){
+    const traffic=createTraffic(data,{surface:(_,at)=>there||at<13||at>59?{y:10}:null},{},[])
+    traffic.advance(0,[],focus)
+    assert.notEqual(traffic.open(into,lane(1.7,z),true),undefined)
+    assert.equal(traffic.enter(into,{key:into,id:900,type:'car',half:2.25,s,v:0}),there)
+    const [a]=traffic.update({dt:0,focus,limit:Infinity})
+    if(there)assert.ok(Math.abs(a.z-place(s))<.05,'drawn at '+a.z+' instead of '+place(s))
+  }
+  const traffic=createTraffic(data,ground,{},[0,1].flatMap(edge=>[5,45,85,125,165,205].map((s):RoadStart=>({id:s+edge,kind:'car',edge,s,speed:8})))),away=[...z].reverse()
+  traffic.advance(0,[],focus)
+  assert.notEqual(traffic.open(out,lane(-1.7,away),false),undefined)
+  let compared=0
+  for(let i=0;i<900;i++){
+    const seen=traffic.update({dt:.1,focus,limit:Infinity}),[car]=traffic.leaving(),a=seen.find(a=>a.id===car?.id)
+    if(!car||!a)continue
+    const f=car.s/46*3,k=Math.max(0,Math.min(2,Math.floor(f))),at=away[k]+(away[k+1]-away[k])*(f-k)
+    assert.ok(Math.abs(a.z-at)<.05,'handed over at '+at+' instead of '+a.z)
+    compared++
+    if(car.s>30)traffic.release(car.id)
+  }
+  assert.ok(compared>5)
+})
+test('a car stays in view where the ground lies lower than the map of the junction says',()=>{
+  const low={surface:(_:number,z:number)=>({y:10-.7*Math.exp(-(((z-9)/4)**2))})}
+  for(const id of [900,901]){
+    const traffic=createTraffic(data,low,{},[])
+    traffic.advance(0,[],focus)
+    assert.notEqual(traffic.open(into,lane(1.7,[60,45,30,14]),true),undefined)
+    assert.ok(traffic.enter(into,{key:into,id,type:'car',half:2.25,s:42,v:0}))
+    for(let i=0;i<60;i++)assert.ok(traffic.update({dt:.1,focus,limit:Infinity}).some(a=>a.id===id),id+' is gone after '+i/10+' s')
+  }
+})
 for(const side of [false,true])test('an endless stream lets a waiting car out'+(side?', also around those who turn in':''),()=>{
   for(const [gap,id] of [[9,900],[15,901]]){
     const starts=[0,1].flatMap(edge=>Array.from({length:Math.floor(290/gap)},(_,i):RoadStart=>({id:1+edge*200+i,kind:'car',edge,s:3+i*gap,speed:5})))

@@ -1,3 +1,1 @@
-On a phone, nearby stops on the map now stand apart and are easy to tap, and lines stay apart at junctions.
-Lakes and large parks that were missing from the map are now there.
-Every tram line in view on the map now shows its number.
+Opening the full map during a ride no longer makes a phone reload the page. The map now loads only the part you look at, so it opens faster on computers too.

@@ -155,7 +155,7 @@ def test_building_over_passenger_tracks_stands_clear_of_them(tmp_path):
     def house(key,x0,x1):
         ring=[[x0,40],[x1,40],[x1,60],[x0,60]]
         corners=[[(x-96)*100,y,(z-96)*100] for y in (1000,1780) for x,z in ring[:3]]
-        return dict(id=key,rings=[[ring]],base=10.,top=17.8,mesh=False,tri=base64.b64encode(np.array(corners,'<i2').tobytes()).decode())
+        return dict(id=key,rings=[[ring]],base=10.,top=17.8,mesh=False,tri=base64.b64encode(np.array(corners,'<i2').tobytes()).decode(),cuts=[[0]])
 
     walls=[['b1',[]],['b2',[]]]
     pack(tmp_path/'tiles/0_0.rc',dict(buildings=[house('b1',40,60),house('b2',100,120)],walls=walls))
@@ -165,6 +165,7 @@ def test_building_over_passenger_tracks_stands_clear_of_them(tmp_path):
         tile=json.load(stream)
     hall,other=tile['buildings']
     assert (hall['base'],hall['top'])==(16.2,20.2) and other['base']==10
+    assert 'cuts' not in hall and 'cuts' in other
     assert tile['walls']==walls[1:]
     faces=np.frombuffer(base64.b64decode(hall['tri']),'<i2').reshape(-1,3,3)
     assert faces[:,:,1].min()==1620 and len(faces)==4
