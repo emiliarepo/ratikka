@@ -52,7 +52,8 @@ export const scenes:readonly Scene[]=[
     cast:[['model',.94,-.52],['grandad',.27,.68]]}
 ]
 
-function place(d:Platform,scene:Scene,ground:SurfaceGround){
+/** Where the cast of a scene stands at its stop, or nothing when it has no room there. */
+export function place(d:Platform,scene:Scene,ground:SurfaceGround):Anchor[]|undefined{
   if(d.s===undefined)return
   const cast:Anchor[]=[]
   for(const [i,[role,inset,turn]] of scene.cast.entries()){
@@ -69,6 +70,11 @@ function place(d:Platform,scene:Scene,ground:SurfaceGround){
     cast.push({role,i,id:castId(scene.code,i),x,y:hit.y,z,yaw:Math.atan2(-p[3],-p[4])+d.side*Math.PI/2+turn})
   }
   return cast
+}
+
+/** The places at a stop that belong to performers. They step aside for anybody who stands there. */
+export function performers(d:Platform,ground:SurfaceGround):Anchor[]{
+  return scenes.flatMap(scene=>scene.code===d.code?place(d,scene,ground)??[]:[])
 }
 
 function overlaps(a:Point,b:Point|null|undefined,r:number){

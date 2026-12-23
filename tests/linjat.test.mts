@@ -53,7 +53,7 @@ test('Ring Rail selector follows the stops before the airport on a circular jour
   assert.equal(wayLabel({...d,vehicle:undefined}),'→\u00a0Helsinki')
 })
 
-import {drawnLines,railBadges} from '../web/ui/map/network.js'
+import {drawnLines,passes,railBadges} from '../web/ui/map/network.js'
 import type {XY} from '../web/ui/map/data.js'
 const service=(line:string,extra:Partial<Direction>={}):Direction=>
   ({key:line+'-0',line,ride:true,destination:'End',stops:[{code:'H1',name:'Start'}],...extra})
@@ -89,4 +89,10 @@ test('train numbers sit on their own branch, or apart on a shared track',()=>{
   const loop:XY[]=[[0,0],[-5000,-8000],[5000,-8000],[0,0]]
   const [[a],[b]]=railBadges([line(...loop),line(...loop.toReversed())])
   assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])>4000)
+})
+
+test('a path passes a point only within reach, also between its corners',()=>{
+  const path:XY[]=[[0,0],[1000,0],[1000,1000]]
+  for(const near of [[500,150],[500,-150],[-150,0],[1150,500],[1000,1150]] as XY[])assert.ok(passes(path,near,150),String(near))
+  for(const far of [[500,151],[-151,0],[-120,-120],[1151,500],[800,300]] as XY[])assert.ok(!passes(path,far,150),String(far))
 })

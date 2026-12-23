@@ -110,6 +110,7 @@ def extras(metro=False):
     # Commit the manifest before hashing it for traffic and vessel provenance.
     source.write_text(json.dumps(meta, separators=(',', ':'), ensure_ascii=False))
     python('-m', 'compiler.map_squares', 'web/city')
+    python('-m', 'compiler.lamp_places', 'web/city')
     meta = json.loads(source.read_text())
     if 'signals.rc' in meta['extras']:
         python('-m','compiler.signals')

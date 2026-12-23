@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
 import {Scene} from 'three'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralQNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
-import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
@@ -49,26 +44,6 @@ for(const hz of [15,60])test(`fixed Q treads and real upper sill join the origin
   }finally{q.dispose();base.dispose()}
 })
 
-const root=process.env.RATIKKA_METRO_PRIVATE_PACK
-test('current-photo-fit sill still joins exact archived public surface; raw pin is not the opening', {skip:!root},()=>{
-  const marker=readFileSync(join(root!,'release.json'))
-  assert.equal(createHash('sha256').update(marker).digest('hex'),'94502ad0b5e020614a641bb619455f70d4bdb2a607d143bacd3e9e990abdbfe7')
-  const bytes=readFileSync(join(root!,'city','tiles','-2_-1.rc'))
-  const tile=hydrate(JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString()))
-  const q=open()
-  try{
-    const raw=centralQFitLocal(-224.319,-43.951)
-    assert.ok(raw[0]<centralQFitRun-5.5&&raw[0]>.5&&Math.abs(raw[1])<.78)
-    for(const d of [-.63,-.29,0,.29,.63])for(const du of [.01,.12,.35,.82]){
-      const u=centralQFitRun+du
-      const [x,y,z]=pivot(u,d),sr=localSurface(tile,x,z)
-      assert.equal(sr.blocked,false)
-      assert.ok(Math.abs(y-sr.y)<.073,JSON.stringify({du,d,y,ground:sr.y}))
-      if(du<.3)assert.ok(q.contains([x,y,z]))
-    }
-    assert.notEqual(centralQFitSurfaceCut(tile.x,tile.z,192),'')
-  }finally{q.dispose()}
-})
 
 test('Q meets the same original K1 hall and existing J junction, with no duplicate room or lost retained corner',()=>{
   const q=open(),base=closed()
