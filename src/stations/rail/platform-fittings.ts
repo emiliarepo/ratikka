@@ -1,6 +1,7 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
-import {Batch,group,xyz,type Point} from '../../render/mesh.js'
+import {Batch,group,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Berth} from './berths.js'
+import type {Canopy} from './canopy.js'
 import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import type {Clock} from './stair-vault.js'
@@ -32,6 +33,33 @@ const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5
 /** Metres between a departure board and the name boards. */
 const APART=9
 const REACH=150,POSTS=21,LIT=11,WAY=5
+
+function lampPost(m:StationBatch,q:LinePose,{post,foot}:Style){
+  const at:Point=[q.x,q.y,q.z]
+  m.solid.whole(()=>{
+    if(foot)m.solid.post(at,.27,.36,0xaba79e,.27,14)
+    m.solid.post(at,.085,4.75,post,.055)
+  })
+  m.axis(q,0,4.8,0,1.5,.07,.2,post)
+  m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
+  m.lamp([q.x,q.y+4.6,q.z],15,85)
+}
+
+/** Lamp posts along the open ends of a platform where no train with passengers stops yet. Other platforms get theirs from `furnish`. */
+export function openLamps({axis:[a,b],name}:Pick<Canopy,'axis'|'name'>,surface:(x:number,z:number,y:number)=>{y:number}|null|undefined,ways:readonly Point[],m:StationBatch){
+  const length=Math.hypot(b[0]-a[0],b[2]-a[2]),p={x:a[0],y:a[1],z:a[2],tx:(b[0]-a[0])/length,tz:(b[2]-a[2])/length}
+  for(const [from,step] of [[0,-1],[length,1]])for(let d=LIT;d<REACH;d++){
+    const s=from+step*d,width=[]
+    for(let r=-9;r<=9;r+=.5){
+      const [x,,z]=xyz(p,r,0,s)
+      if(surface(x,z,p.y))width.push(r)
+    }
+    if(width.length<7)continue
+    const [x,,z]=xyz(p,(width[0]+width[width.length-1])/2,0,s),hit=surface(x,z,p.y)
+    if(!hit||ways.some(w=>Math.hypot(w[0]-x,w[2]-z)<WAY)||m.lamps.some(l=>Math.abs(l[1]-hit.y)<7&&Math.hypot(l[0]-x,l[2]-z)<(l[1]>hit.y+4.4?POSTS-.5:LIT)))continue
+    lampPost(m,{...p,x,y:hit.y,z},styleOf(name))
+  }
+}
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
 function deckOf(berth:Berth,s:number,surface:Surface,back:number){
@@ -280,14 +308,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     const [x,y,z]=at
     if(blocked||roof<Infinity||taken(at,2.4))continue
     if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0))||(yield* inWay(at)))continue
-    const pose=berth.at(s),q={...pose,x,y,z},{post,foot}=styleOf(berth.name)
-    m.solid.whole(()=>{
-      if(foot)m.solid.post(at,.27,.36,0xaba79e,.27,14)
-      m.solid.post(at,.085,4.75,post,.055)
-    })
-    m.axis(q,0,4.8,0,1.5,.07,.2,post)
-    m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
-    m.lamp([x,y+4.6,z],15,85)
+    lampPost(m,{...berth.at(s),x,y,z},styleOf(berth.name))
     placed.push(at)
   }
   yield
