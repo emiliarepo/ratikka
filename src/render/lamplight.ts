@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,dot,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
+import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,dot,float,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
   select,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
@@ -8,6 +8,7 @@ import {four} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {eachLamp,pooled,type LightCity,type LightTime} from './optics/lamps.js'
 
+type F=Node<'float'>
 type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 // Lamplight for phones, which have no room for the light pass. Every pool is
@@ -22,25 +23,30 @@ let phone=false
 /** Have the materials built from now on look for lamplight. */
 export const usePhoneLamps=(on=true)=>{phone=on}
 
-/** Add the lamplight that reaches a place in the world, on a surface that faces `n`. */
-export function addLamplight(light:Light,at:V3,n:V3){
+/** Add the lamplight that reaches a place in the world, on a surface that faces `n`. An upright one takes a `share` of what falls on the ground.
+ * `soft` holds the brightest light back, for pale concrete that would burn out. */
+export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
   if(!phone)return
   If(area.w.greaterThan(.5),()=>{
     // A wall is lit by the pool in front of it.
     const uv=at.xz.add(n.xz.mul(1.1)).sub(area.xy).div(SIDE).toVar()
     const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus()
     const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
-    const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(.62,1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y))
+    const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)).toVar()
+    if(soft)lamps.divAssign(max(lamps.r,lamps.g).mul(soft).add(1))
     light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(lamps))
   })
 }
-/** The last word on light for whatever stands or moves on the street. Lamps shine from above, so undersides stay dark. */
-const shape=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry)
-export const streetLight=()=>phone?shape:undefined
+/** For fittings of the street. */
+export const fitting=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,undefined,.3)
+/** Where a pool is bright, its lamp is right overhead. It then lights heads and shoulders, and only grazes the rest of a body. */
+const body=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry,pool=>float(.4).div(max(pool.r,pool.g).mul(.25).add(1)))
+/** The last word on light for whatever stands or moves on the street, on phones. */
+export const streetLight=()=>phone?body:undefined
 
 /** A plain material of the street that takes the light too, where there is any. */
 export function lampLit(props:T.MeshLambertMaterialParameters={}){
-  const mat=new LitMaterial(shape)
+  const mat=new LitMaterial(fitting)
   mat.setValues({vertexColors:true,side:T.DoubleSide,...props})
   return mat
 }
