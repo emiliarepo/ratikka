@@ -98,6 +98,18 @@ The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without a
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
 
+### In squares
+
+`kartta.rc` unpacks to 141 MB, more than a phone can spare during a ride. `python -m compiler.map_squares CITY` cuts it into squares of 1,024 m, and [`squares.ts`](../src/ui/map/squares.ts) keeps only what the picture shows.
+
+- **Closer than 0.3 pixels to a metre** the squares under the picture load, the middle one first, four at a time. Farther out the map uses `minimap.rc`, and that also fills in for a square that is still on its way.
+- What leaves the picture is let go. A phone needs at most about 20 squares.
+- **A square** (`map-I-K.rc`) has streets, paths, parks, water and houses in whole metres, as `kartta.rc` has them, and the street names. Parks that overlap are merged. A house is in one square only, because the shadows of two would add up.
+- **`map-index.rc`** has the place names, the sea, the platforms and the relief at half its size. All the files are listed under `extras` in `city.json`.
+- **A city without them** still works: a computer reads `kartta.rc`, and a phone reads `minimap.rc`, which has no street names, footpaths or small houses.
+
+On the city of 23 December 2026 this gives 847 squares with 15.3 MB together, the largest 50 KB, and an index of 2 MB. The script takes about two minutes.
+
 ## The minimap
 
 [`src/ui/map/mini.ts`](../src/ui/map/mini.ts) shows a small part of the map under the tools at the top right. That corner is free in every mode: signs are at the top left, prompts in the middle, and the speed, the cab desk and the touch controls below. The performance monitor moves under the map, and captions wrap beside it.
