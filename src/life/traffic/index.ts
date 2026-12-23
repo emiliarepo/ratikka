@@ -58,7 +58,11 @@ interface RouteState {
 }
 interface Actor extends RouteState {
   id:number;wait:number;factor:number;p:RoadSample;prev:RoadSample;speed:number;
-  reason?:Constraint;grant?:number;stop?:number
+  reason?:Constraint;grant?:number
+  /** Metres to the stop they are committed to. */
+  stop?:number
+  /** The road ahead at fixed points, a metre apart. The first is `at` metres ahead. */
+  course?:{at:number;points:RoadSample[]}
   admission?:Ring
   exits?:WeakMap<RoadSample,Bounds>
   braking?:boolean;steering?:boolean;crossing?:boolean;sleeping?:boolean;home?:boolean;lease:number;blockedBy?:Actor|Tram;gate?:string;departing?:boolean;forecast?:RoadSample[]
@@ -1107,27 +1111,31 @@ function approachStop(a:Request,approaches:Map<Actor,Request>){
 /** Where a driver would stand, `d` metres ahead. */
 interface Stop {d:number;p:RoadSample}
 /** Whether a body at `p` stands in the way of a driver who goes on from their stop. */
-function inWay(path:readonly RoadSample[],{d:from,p:own}:Stop,p:RoadSample){
+function inWay({at,points}:NonNullable<Actor['course']>,end:number,{d:from,p:own}:Stop,p:RoadSample){
   // Two who already stand close can still slip past at the physical margin.
-  const range=reach(path[0],p,.45),margin=overlaps(own,p,.45)?.32:.45
+  const range=reach(own,p,.45),margin=overlaps(own,p,.45)?.32:.45
   // Whoever stands behind is not in the way.
   if((p.x-own.x)*own.tx+(p.z-own.z)*own.tz>0&&overlaps(own,p,margin))return true
-  for(let d=Math.ceil(from);d<path.length;d++){
-    const clear=spare(path[d],p,range)
-    if(clear>=0)d+=clear
-    else if(overlaps(path[d],p,margin))return true
+  for(let i=Math.max(0,Math.ceil(from-at));i<points.length&&at+i<=end;i++){
+    const clear=spare(points[i],p,range)
+    if(clear>=0)i+=clear
+    else if(overlaps(points[i],p,margin))return true
   }
   return false
 }
-interface Way extends Pick<Request,'path'|'near'> {
+interface Way {
+  near:readonly Actor[]
+  course:NonNullable<Actor['course']>
+  /** How far to look, in metres. */
+  end:number
   /** Whoever fills the roundabout that this driver waits to enter. */
   full?:Actor
 }
 /** Who holds this driver for good if everybody stands at their stop. */
 function strandedAt(a:Actor,way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
   return stranded(a,b=>{
-    const {path,near,full}=way(b),from=stop(b)
-    return near.filter(c=>b!==a&&c===full||inWay(path,from,stop(c).p))
+    const {course,end,near,full}=way(b),from=stop(b)
+    return near.filter(c=>b!==a&&c===full||inWay(course,end,from,stop(c).p))
   })
 }
 /** How far to look for others on the way out. Whoever goes round a circle looks until they have left it. */
@@ -1141,7 +1149,14 @@ function wayOut(a:Actor){
     else if(entered)break
     end+=segment.length
   }
-  return {ring,length:Math.ceil(clamp(end+2*a.h,lookahead,3*lookahead))}
+  return {ring,length:clamp(end+2*a.h,lookahead,3*lookahead)}
+}
+// The points stay where they are while the driver moves. Points that moved along
+// would see a near miss on one tick and a touch on the next.
+function courseOf(a:Actor,length:number){
+  const course=a.course??={at:0,points:[]}
+  while(course.at+course.points.length<=length)course.points.push(sample(a,course.at+course.points.length))
+  return course
 }
 function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
   const rings=new Map<Ring,Actor[]>(),ways=new Map<Actor,Way>()
@@ -1153,14 +1168,8 @@ function requested(requests:readonly Request[],approaches:Map<Actor,Request>){
     const a=approaches.get(b)!
     let own=ways.get(b)
     if(!own){
-      corridor(a)
       const {ring,length}=wayOut(b)
-      own={path:a.path,near:a.near}
-      if(ring){
-        own.path=a.path.slice()
-        while(own.path.length<=length)own.path.push(sample(b,own.path.length))
-        own.near=[...new Set([...a.near,...rings.get(ring)??[]])].filter(c=>c!==b)
-      }
+      own={near:ring?[...new Set([...a.near,...rings.get(ring)??[]])].filter(c=>c!==b):a.near,course:courseOf(b,length),end:length}
       ways.set(b,own)
     }
     own.full=a.reason==='capacity'&&a.blocker&&'id' in a.blocker?a.blocker:undefined
@@ -1197,12 +1206,35 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,changed=requ
       holds??=by
       return !by
     }
+    // The road up to somebody else's stop is theirs until they have been there.
+    const {course,near}=way(actor)
+    let free=to
+    for(const b of near){
+      const other=way(b).course,theirs=stops.get(b)!.d
+      if(theirs<=0)continue
+      const range=reach(actor.p,b.p,.45)
+      for(let i=Math.max(0,Math.ceil((at??0)-course.at));course.at+i<=free;i++){
+        const p=course.points[i]
+        let hit=false
+        for(let j=0;other.at+j<=theirs&&!hit;j++){
+          const clear=spare(p,other.points[j],range)
+          if(clear>=0)j+=clear
+          else hit=overlaps(p,other.points[j],.45)
+        }
+        if(hit){
+          holds=b
+          free=course.at+i-1
+        }
+      }
+    }
     // Never stop on a tram crossing.
     const need=Math.max(a.exit-1,Math.ceil(ahead))
     let stop=need
-    while(stop<=to&&!keeps(stop))stop++
-    if(stop<=to)continue
-    for(stop=Math.min(to,need);stop>least&&(stop<a.exit-1||!keeps(stop));stop=Math.max(least,stop-1));
+    while(stop<=free&&!keeps(stop))stop++
+    if(stop<=free)continue
+    // The stop they already have kept the order so far, so it comes first.
+    if(at!==undefined&&at>=least&&at<=to&&keeps(at))stop=at
+    else for(stop=Math.max(least,Math.min(free,need));stop>least&&(stop<a.exit-1||!keeps(stop));stop=Math.max(least,stop-1));
     if(stop>least||keeps(least)){
       if(stop<to)reserve(a,stop+2<=a.exit?0:stop+2,holds!,'exit')
     }else if(at!==undefined&&at>to&&at<=a.solidLimit-2&&keeps(at)){
@@ -1220,8 +1252,11 @@ function wakesIntoCircle(a:Actor,near:Actor[],grid:Grid<Actor>){
   const ways=new Map<Actor,Way>()
   function way(b:Actor){
     let own=ways.get(b)
-    if(!own)ways.set(b,own={path:Array.from({length:wayOut(b).length+1},(_,d)=>d?sample(b,d):b.p),near:b===a?near:[...neighbours(grid,b),a],
-      full:b.reason==='capacity'&&b.blockedBy&&'id' in b.blockedBy?b.blockedBy:undefined})
+    if(!own){
+      const {length}=wayOut(b)
+      ways.set(b,own={near:b===a?near:[...neighbours(grid,b),a],course:courseOf(b,length),end:length,
+        full:b.reason==='capacity'&&b.blockedBy&&'id' in b.blockedBy?b.blockedBy:undefined})
+    }
     return own
   }
   return !!strandedAt(a,way,b=>{
@@ -1354,20 +1389,22 @@ function arbitrate(requests:Request[],work:Work){
   keepOrder(requests,approaches,requests.filter(a=>a.reason==='grant'))
   function grantMove(a:Request){
     for(const b of a.near){
-      const grant=grants.get(b)
-      if(!grant)continue
-      const end=Math.min(grant.limit,grant.horizon+1),range=reach(a.actor.p,b.p,.45)
-      for(let d=1;d<=a.horizon&&d<a.limit;d++){
+      // Somebody whose turn has not come yet keeps the road up to the stop
+      // they are committed to. Only what lies past our own stop can wait.
+      const granted=grants.get(b),grant=granted??approaches.get(b)!
+      if(!granted&&!b.stop)continue
+      const end=granted?Math.min(grant.limit,grant.horizon+1):Math.min(b.stop!+1,grant.path.length),range=reach(a.actor.p,b.p,.45)
+      for(let d=granted?1:Math.floor(a.actor.stop??0)+1;d<=a.horizon&&d<a.limit;d++){
         let last=0
         for(let j=Math.ceil(end)-1;j>0;j--){
           const clear=spare(a.path[d],grant.path[j],range)
           if(clear>=0)j-=clear
           else if(overlaps(a.path[d],grant.path[j],.45)){last=j;break}
         }
-        if(!last&&grant.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
+        if(!last&&granted?.tail?.some(p=>overlaps(p,a.path[d],.45)))last=end-1
         if(!last)continue
         reserve(a,d<=a.exit?0:d,b,'grant')
-        b.lease=Math.max(b.lease,last)
+        if(granted)b.lease=Math.max(b.lease,last)
         break
       }
     }
@@ -1518,6 +1555,14 @@ function tick(actors:readonly Actor[],trams:readonly Tram[],rail:ReturnType<type
       a.s+=ds
       a.remaining-=ds
       if(a.stop)a.stop=Math.max(0,a.stop-ds)
+      if(a.course){
+        a.course.at-=ds
+        while(a.course.at<0&&a.course.points.length){
+          a.course.points.shift()
+          a.course.at++
+        }
+        if(a.course.at<0)a.course=undefined
+      }
       while(a.s>a.path[0].length){
         a.s-=a.path[0].length
         a.path.shift()
@@ -1701,6 +1746,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         if(request(a,near,trains,locks,rail,clearance,grid,undefined,rail.crosses(a.p)).limit<=2)continue
       }
       a.stop=undefined
+      a.course=undefined
       if(wakesIntoCircle(a,near,grid)||!admitPlacement(a))continue
       a.sleeping=false
       here.push(a)

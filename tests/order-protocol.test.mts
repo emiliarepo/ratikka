@@ -5,13 +5,15 @@
 // who wakes up, and can drive past several free places at once. They cover up to three drivers on
 // every route over four places, and four on every route over two of four or three of three places.
 //
-// The last test plays a real junction with the whole controller, where three drivers used to stop
-// in each other's way for good. It starts from many places a little apart.
+// The last tests play real places with the whole controller. At a junction three drivers used to stop
+// in each other's way for good. It starts from many places a little apart. At a roundabout
+// 17 drivers used to fill the circle while one of them stood across its only free exit.
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {stranded} from '../web/life/traffic/order.js'
 import {junction} from './fixtures/three-way-wait.mjs'
+import {roads as circle,scenes} from './fixtures/full-roundabout.mjs'
 
 type Route=readonly number[]
 const outside=-1
@@ -82,9 +84,19 @@ for(const [name,count,all] of maps)test(name+' always have somebody who can go o
 })
 
 const {roads,drivers}=junction
-const far=roads.length,away:[number,number,number][]=[[90000,10,90000],[99000,10,90000]]
-const edges=[...roads.map(r=>({...r,next:r.next.length?r.next:[[far,[r.p[r.p.length-1],away[0]]] as [number,[number,number,number][]]]})),
-  {p:away,v:8,w:-1,next:[[far,[away[1],[95000,10,95000],away[0]]] as [number,[number,number,number][]]]}]
+type Point=[number,number,number]
+interface Lane {p:Point[];v:number;w:number;next:[number,Point[]][]}
+/** Let lanes that end here go straight on for 2 km, so that whoever leaves is gone. */
+function extended(lanes:readonly Lane[]):Lane[]{
+  const far=lanes.length,a:Point=[90000,10,90000],b:Point=[99000,10,90000]
+  return [...lanes.map(r=>{
+    if(r.next.length)return r
+    const [q,p]=r.p.slice(-2),d=Math.hypot(p[0]-q[0],p[2]-q[2])/2000
+    const end:Point=[p[0]+(p[0]-q[0])/d,p[1],p[2]+(p[2]-q[2])/d]
+    return {...r,p:[...r.p,end],next:[[far,[end,a]]] as [number,Point[]][]}
+  }),{p:[a,b],v:8,w:-1,next:[[far,[b,[95000,10,95000],a]]]}]
+}
+const edges=extended(roads)
 function* starts(count:number){
   let n=11
   const next=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}
@@ -105,4 +117,14 @@ for(const hz of [15,60])test('drivers at a real junction never wait for each oth
     assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after 45 s')
   }
   assert.ok(ran>=30,ran+' scenes ran')
+})
+for(const hz of [15,60])test('a full roundabout always empties, '+hz+' Hz',()=>{
+  const here={x:0,z:0}
+  for(const scene of hz===15?scenes:scenes.slice(0,2)){
+    const sim=createTraffic({version:1,modes:{car:extended(circle)}},{surface:()=>({y:10})},{},
+      scene.map(([id,edge,s])=>({id,kind:'car',edge,s,speed:0})))
+    for(let i=0;i<90*hz;i++)sim.advance(1/hz,[],here)
+    const left=sim.inspect(here,50).filter(a=>a.speed<.05)
+    assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after 90 s')
+  }
 })
