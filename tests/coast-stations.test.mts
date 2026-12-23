@@ -11,7 +11,7 @@ import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
 import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
-import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
 import {StationBatch} from '../web/stations/rail/station-batch.js'
@@ -396,7 +396,7 @@ test('Mäkkylä: both underpasses lead from street to street, and to the stairs,
 })
 
 test('rooms are high enough for people, and their ramps are gentle',()=>{
-  for(const {name,rooms=[],signs=[]} of coastPlan){
+  for(const {name,rooms=[],signs=[]} of stationPlans){
     for(const {id,height,rim} of rooms){
       if(typeof height==='number')assert(height>=2.4,id)
       const low=Math.min(...rim.map(p=>p[1])),rise=Math.max(...rim.map(p=>p[1]))-low
@@ -412,7 +412,7 @@ test('rooms are high enough for people, and their ramps are gentle',()=>{
 })
 
 test('every closed room has lamps',()=>{
-  for(const {name,rooms=[]} of coastPlan)for(const {id,height,lamps} of rooms)
+  for(const {name,rooms=[]} of stationPlans)for(const {id,height,lamps} of rooms)
     if(typeof height==='number')assert(lamps?.length,`${name} ${id}`)
 })
 
@@ -504,7 +504,7 @@ test('fences and railings leave room for the trains of a city',{skip:!city&&'set
     return points.slice(1).map((b,i)=>[points[i],b] as const)
   })
   const wrong:string[]=[]
-  for(const {name,fences=[],rails=[]} of coastPlan)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
+  for(const {name,fences=[],rails=[]} of stationPlans)for(const [a,b] of [...fences,...rails])for(let k=0;k<=1;k+=.05){
     const x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k,y=a[2]===undefined||b[2]===undefined?undefined:a[2]+(b[2]-a[2])*k
     for(const [c,d] of tracks){
       const u=d[0]-c[0],v=d[2]-c[2],t=Math.max(0,Math.min(1,((x-c[0])*u+(z-c[2])*v)/(u*u+v*v||1)))

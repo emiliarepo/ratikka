@@ -1,4 +1,4 @@
-import {coastPlan,type CoastStation} from './coast-plan.js'
+import {stationPlans,type CoastStation} from './coast-plan.js'
 
 type Vertex=readonly number[]
 interface Crossing {way:string,rim:number[][],flanks?:number[][][]}
@@ -47,7 +47,7 @@ const halls:readonly Strip[]=[[4551.6,-10267.4,4549.1,-10263.1,2.4,27.4]]
 
 /** The bridges of the city beside the stations. The coast stations have some of them themselves, and the railings
  * of the others open where a walk of a station joins them. */
-export function coastCrossings<T extends Crossing>(crossings:readonly T[],stations:readonly CoastStation[]=coastPlan):T[]{
+export function coastCrossings<T extends Crossing>(crossings:readonly T[],stations:readonly CoastStation[]=stationPlans):T[]{
   const walks=stations.flatMap(s=>s.walks??[]),own=new Set(walks.map(w=>w.id))
   const strips=[...halls,...walks.filter(w=>!w.steps).flatMap(({line,width})=>line.slice(1).flatMap((b,i):Strip[]=>{
     const a=line[i]
