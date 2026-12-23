@@ -18,7 +18,7 @@ const paths:unknown=wholeRoutes(readRC(dir,'paths'))
 assertPaths(paths)
 const sharing=record(paths)?paths.sharing:undefined
 const routes=surfaceRoutes(routesFrom(paths),paths.turns)
-const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns,record(sharing)?sharing.meets:undefined)
+const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns,...record(sharing)?[sharing.meets,sharing.opposed]:[])
 table.sharing=createSharing(sharing,routes)
 const agent={'User-Agent':'model-reference/1.0'}
 const source=new LiveTrains((url,init)=>fetch(url,{...init,headers:{...agent,...init?.headers as Record<string,string>|undefined}}))

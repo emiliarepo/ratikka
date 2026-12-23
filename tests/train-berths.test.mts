@@ -201,6 +201,77 @@ test('a player who leaves Helsinki late and a train that comes in keep clear of 
   }
 })
 
+// A long-distance train that leaves late, and one that comes in over the same track north of Pasila.
+test('late trains that run towards each other on one track wait for each other well before the switches',()=>{
+  const line={vehicle:'sm5',far:true,passing:true,length:8000,first:42,last:7958,speed:Array<number>(4001).fill(120)}
+  const aside=(z:number)=>12*Math.min(1,Math.max(0,Math.abs(z+4000)-200)/60)
+  const way=(x:(z:number)=>number,from:number,step:number)=>straight(0,from,step,4001).map(([,y,z]):Point=>[x(z),y,z])
+  const routes=routesFrom({version:1,routes:{
+    'M62-0':{...line,line:'P',points:way(()=>0,0,-2),stops:[stop('Helsinki','6',42,1),stop('Tikkurila','2',7958,1)]},
+    'N51-1':{...line,line:'IC',points:way(aside,-8000,2),stops:[stop('Tikkurila','1',42,1),stop('Helsinki','10',7958,1)]}
+  }})
+  const opposed=[['N51-1','M62-0',3780,4220,3780,4220]]
+  for(let late=0;late<=200;late+=20)for(const rows of [opposed,[]]){
+    const table=new DutyTable(routes,{week:date,routes:{'M62-0':[row('m',[30000,30400])],'N51-1':[row('n',[30000,30400])]}},{},[],rows)
+    table.sharing=createSharing({version:1,spans:[]},routes)
+    const [out]=table.runs['M62-0'][0],[into]=table.runs['N51-1'][0]
+    into.arrive=into.arrive.map(t=>t+late)
+    into.depart=into.depart.map(t=>t+late)
+    into.live=out.live=true
+    table.changed(into)
+    const trains=new Separation(table,29990),ends=(key:string,s:number)=>Array.from({length:30},(_,i)=>routes[key].pose(s+(i-14.5)*5))
+    let near=Infinity
+    const there=new Set<string>()
+    for(let t=29990;t<31000;t+=.5){
+      const on=trains.at(t,null,null),[a,b]=['M62-0','N51-1'].map(key=>on.find(e=>e.key===key))
+      for(const e of on)if(e.stop===1)there.add(e.key)
+      if(a&&b)for(const p of ends('M62-0',a.s))for(const q of ends('N51-1',b.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+    }
+    if(!rows.length){
+      if(!late)assert.ok(near<3)
+      continue
+    }
+    assert.ok(near>3.3,`${near} m apart when ${late} s late`)
+    assert.equal(there.size,2)
+  }
+})
+
+// The last 300 m to track 4 at Helsinki, over different switches: K straight, and R from the side.
+for(const leaves of [true,false])test('a player waits for a late train on their track at Helsinki and then gets there, when it '+(leaves?'leaves again':'goes to the depot'),()=>{
+  const line={vehicle:'sm5',length:4000,first:42,last:3958,speed:Array<number>(count).fill(80)}
+  const aside=(z:number)=>12*Math.min(1,Math.max(0,(-z-300)/60))
+  const routes=routesFrom({version:1,routes:{
+    'R-1':{...line,line:'R',destination:'Helsinki',points:straight(0,-4000,2).map(([,y,z]):Point=>[aside(z),y,z]),stops:[stop('Malmi','1',42,1,'H4'),stop('Helsinki','4',3958,1)]},
+    'K-1':{...line,line:'K',destination:'Helsinki',points:straight(0,-4000,2),stops:[stop('Malmi','2',42,1,'H5'),stop('Helsinki','4',3958,1)]},
+    'K-0':{...line,line:'K',destination:'Malmi',points:straight(0,0,-2),stops:[stop('Helsinki','4',42,1),stop('Malmi','2',3958,1,'H5')]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'R-1':[row('r',[30000,30300])],
+    'K-1':[row('k',[29600,29900],leaves?{next:date+'/K-0/l'}:{stay:120})],'K-0':leaves?[row('l',[30020,30320])]:[]}},{},[['K-0','R-1',0,360,3640,4000]])
+  table.sharing=createSharing({version:1,spans:[{owner:'R-1',other:'K-1',knots:[[3700,3700],[4000,4000]]}]},routes)
+  // The train that should be gone by now is so late that it stands there when the player comes.
+  const by=150
+  const [late]=table.runs['K-1'][0],[next]=table.runs['K-0'][0]
+  for(const run of next?[late,next]:[late]){
+    run.arrive=run.arrive.map(t=>t+by)
+    run.depart=run.depart.map(t=>t+by)
+    run.live=true
+    table.changed(run)
+  }
+  const game=new Session(routes,table)
+  game.start({mode:'drive',key:'R-1',time:29990})
+  const ends=(key:string,s:number)=>[-39,-20,0,20,39].map(d=>routes[key].pose(s+d))
+  let near=Infinity,held=0
+  for(let t=0;t<1200&&game.train.s<3940;t+=1/15){
+    game.advance(1/15,{power:game.train.s<3700?1:.2})
+    if(game.train.s>3000&&!game.train.speed)held+=1/15
+    for(const e of game.traffic)if(e.key!=='R-1')
+      for(const p of ends('R-1',game.train.s))for(const q of ends(e.key,e.s))near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z))
+  }
+  assert.ok(held>10,`waited ${held} s`)
+  assert.ok(near>4,`${near} m apart`)
+  assert.ok(game.train.s>=3940,`stands at ${game.train.s} m`)
+})
+
 test('two trains at real times check the switches, and two at stored times need not',()=>{
   const t=table(meets),out={key:'I-0',s:200,speed:9},into={key:'K-1b',s:3000,speed:9}
   assert.equal(crossingDistance(t,into,out),Infinity)

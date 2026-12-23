@@ -113,6 +113,8 @@ function berthDistance(routes: Routes,a: Car,b: Car){
   const ahead=left-(to.last-b.s)
   return ahead>0&&to.last-b.s<LEFT&&sameEnd(from,-1,to,-1)?ahead:Infinity
 }
+/** A train that waits at switches keeps its nose this far from them. */
+const NOSE=10
 const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined||!!car.run?.live
 /**
  * The way to switches that a train must leave to another one. The timetable keeps trains apart there,
@@ -127,7 +129,7 @@ export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'cros
     // Two that are both in the switches already can only go on.
     if(we.inside||!Number.isFinite(we.before)||!they.inside&&!they.committed)continue
     if(!they.inside&&we.committed&&(we.before<they.before||we.before===they.before&&a.key<b.key))continue
-    room=Math.min(room,Math.max(0,we.before))
+    room=Math.min(room,Math.max(0,we.before-NOSE))
   }
   return room+spacingTo(table.routes,a,b)
 }
