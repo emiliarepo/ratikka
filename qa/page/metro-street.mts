@@ -1,0 +1,172 @@
+/** Walks a Metro entrance in the running game: street, door, way down, train, and all the way back. */
+import type {MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
+import type {MetroService} from '../../web/travel/metro/service.js'
+import {board,follow,getOff,onStreet,scout,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
+
+/** One line of `metro_entrances --out`. `out` leads from the platform to the door, `home` is walked from the door. */
+export interface Row {
+  station:string;fi:string;entrance:string;label:string;mode:'stairs'|'lift'
+  at:Point;outward:number;out:Way;home:Way
+}
+interface World {
+  readonly journey:MetroJourney
+  advance(dt:number,input:object):void
+  reset():void
+  render(display:unknown,dt:number,paused:boolean):boolean
+}
+interface Game {
+  playing:boolean
+  loading:boolean
+  readonly game:{walker:MetroWalker|null;clock:number;walking:boolean;startOnFoot(time:number,at:MetroWalker):void;advance(dt:number,input:object):void}
+  readonly stage:{
+    readonly display:{getContext():WebGL2RenderingContext}
+    readonly hold:{readonly busy:unknown}
+    readonly city:{readonly failed:{size:number};readonly ground:{move(p:MetroWalker,dx:number,dz:number):boolean;surface(x:number,z:number,y?:number):{y:number;blocked?:boolean}}}
+    prepareEmergence(at:{x:number;z:number;tx:number;tz:number}):Promise<unknown>
+    frame(dt:number,input:object):void
+  }
+  readonly subway:{
+    world?:World
+    readonly network:World
+    readonly service:MetroService
+    surface():void
+    leaveStation(from:Point,world:World):boolean
+    settle():Promise<unknown>
+  }
+}
+interface Shot {name:string;inside:boolean;pose:MetroWalker}
+type Save=(name:string,picture:string)=>Promise<void>
+
+const spot=(p:MetroWalker):Point=>[p.x,p.y,p.z]
+const far=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[2]-b[2])
+
+/** The rest of a way from the place on it that is nearest to here. */
+function rest(way:Way,here:Point,reverse:boolean):Way{
+  const legs=[...way.legs],at=reverse?legs.length-1:0,leg=legs[at]
+  if(leg.kind!=='walk')return way
+  const path=leg.path,near=path.reduce((best,p,i)=>far(p,here)<far(path[best],here)?i:best,0)
+  if(far(path[near],here)>2.5)throw Error('came in '+far(path[near],here).toFixed(1)+' m from the way')
+  legs[at]={kind:'walk',path:reverse?path.slice(0,near+1):path.slice(near)}
+  return {...way,legs}
+}
+
+export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
+  const {stage,game,subway:b}=a,w=b.network,j=w.journey,{ground}=stage.city,dt=1/hz
+  const shots:Shot[]=[],[x,y,z]=row.at,t=row.outward
+  a.playing=true
+  // Keep the game's own frames out of the way. This walk sets the pace.
+  a.loading=true
+  b.world=undefined
+  await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
+
+  // The pavement in front of the door, and fourteen metres on.
+  const outside=[.4,.7,1,1.4,1.9].map((k):MetroWalker=>({x:x+k*Math.sin(t),y,z:z-k*Math.cos(t),bearing:t,pitch:0})).find(p=>{
+    const under=ground.surface(p.x,p.z,p.y)
+    if(under.blocked||Math.abs(under.y-y)>.6)return false
+    p.y=under.y
+    return true
+  })
+  if(!outside)throw Error('no pavement outside the door')
+  game.startOnFoot(43200,{...outside})
+  let steps=0
+  const street=onStreet(game,ground,()=>{
+    if(++steps%hz===0)stage.frame(0,{})
+    b.surface()
+  })
+  const away:Door={entrance:'street',label:'street',at:[[x+16*Math.sin(t),y,z-16*Math.cos(t)]],
+    leaves:(_,p)=>Math.hypot(p.x-x,p.z-z)>14}
+  const pavement=scout(street,spot(outside),[away],'any').ways.get('street')
+  if(!pavement)throw Error('the pavement outside leads nowhere')
+
+  const metro:OnFoot<MetroJourney['station']>={
+    get person(){return j.person},get clock(){return j.clock},get walking(){return j.walking},
+    get direction(){return j.direction},set direction(d){j.direction=d},
+    get station(){return j.station},set station(s){j.station=s},
+    get mappedWalk(){return j.mappedWalk},
+    move:(p,dx,dz)=>j.move(p,dx,dz),
+    lift:apply=>j.lift(apply),
+    advance(dt,input){
+      const from=spot(j.person)
+      w.advance(dt,input)
+      if(j.walking&&b.leaveStation(from,w))return
+      look(false)
+    },
+  }
+  let level=NaN,seen=0
+  /** Look up or down the way, and back, at each new level. */
+  function look(force:boolean,name=''){
+    const p=j.person
+    if(!force&&Math.abs(p.y-level)<6||!save)return
+    level=p.y
+    const key=(name||'level')+'-'+ ++seen
+    shots.push({name:key+'-ahead',inside:true,pose:{...p,pitch:.12}},{name:key+'-back',inside:true,pose:{...p,bearing:p.bearing+Math.PI,pitch:-.12}})
+  }
+
+  // Down: along the pavement, in at the door, and onto a train.
+  const far14=pavement.legs[0].kind==='walk'?pavement.legs[0].path.at(-1)!:spot(outside)
+  game.startOnFoot(43200,{x:far14[0],y:far14[1],z:far14[2],bearing:t+Math.PI,pitch:0})
+  b.surface()
+  const threshold=row.home.legs.at(-1)!
+  if(threshold.kind!=='walk')throw Error('the way ends in a lift')
+  const last=pavement.legs[0]
+  if(last.kind!=='walk')throw Error('a lift on the pavement')
+  if(save)shots.push({name:'street-door',inside:false,pose:{...outside,x:x+7*Math.sin(t),z:z-7*Math.cos(t),y:ground.surface(x+7*Math.sin(t),z-7*Math.cos(t),y).y,bearing:t+Math.PI,pitch:.05}})
+  const arrive:Way={metres:0,lifts:0,legs:[{kind:'walk',path:[...threshold.path.slice(-5),...last.path]}]}
+  follow(street,arrive,dt,true,()=>!!b.world)
+  if(!b.world)throw Error('the door does not lead in')
+  if(j.station.id!==row.station)throw Error('came in at '+j.station.id)
+  look(true,'in')
+  const down=follow(metro,rest(row.home,spot(j.person),true),dt,true,()=>!b.world)
+  if(!b.world)throw Error('left the station on the way down')
+  look(true,'platform')
+  const ends=b.service.corridors.every(pair=>pair[0].stops.at(-1)!.station===row.station||pair[0].stops.every(s=>s.station!==row.station))
+  const aboard=board(j,ends?1:0,dt)
+  for(let s=0;s<40&&j.train&&j.train.speed<1;s+=dt)w.advance(dt,{})
+  if(!j.train||j.train.speed<1)throw Error('the train does not leave')
+
+  // Up again, from the next train that comes in.
+  const start=getOff(j,b.service,row.station,0)
+  b.world=w
+  w.reset()
+  game.startOnFoot(j.clock,{...j.person})
+  Object.assign(j.person,{x:start[0],y:start[1],z:start[2]})
+  level=j.person.y
+  const up=follow(metro,row.out,dt,false,()=>!b.world)
+  if(b.world)throw Error('the door does not lead out')
+  const at=game.walker
+  if(!at)throw Error('nobody on the street')
+  const first=last.path.reduce((best,p,i)=>far(p,spot(at))<far(last.path[best],spot(at))?i:best,0)
+  const off=follow(street,{metres:0,lifts:0,legs:[{kind:'walk',path:last.path.slice(first)}]},dt,false,()=>!!b.world)
+  if(b.world)throw Error('the pavement leads back in')
+  if(Math.hypot(at.x-x,at.z-z)<9)throw Error('did not get away from the door')
+  if(save){
+    shots.push({name:'street-away',inside:false,pose:{...at,bearing:Math.atan2(x-at.x,at.z-z),pitch:.03}})
+    for(const shot of shots)await picture(shot,save)
+  }
+  const gl=stage.display.getContext()
+  if(gl.isContextLost()||gl.getError()||stage.city.failed.size)throw Error('drawing or loading failed')
+  return {metres:Math.round(down.metres+up.metres+off.metres),seconds:Math.round(down.seconds+up.seconds+off.seconds),run:aboard.run}
+
+  async function picture({name,inside,pose}:Shot,save:Save){
+    b.world=inside?w:undefined
+    if(inside){
+      Object.assign(j.person,pose)
+      game.startOnFoot(j.clock,{...pose})
+      await b.settle()
+      a.loading=true
+      w.render(stage.display,0,false)
+    }else{
+      game.startOnFoot(j.clock,{...pose})
+      const until=performance.now()+2500
+      do{
+        stage.frame(0,{})
+        await new Promise(resolve=>setTimeout(resolve,30))
+      }while(stage.hold.busy&&performance.now()<until)
+      stage.frame(0,{})
+    }
+    const canvas=stage.display.getContext().canvas
+    if(!(canvas instanceof HTMLCanvasElement))throw Error('no canvas')
+    await save(name,canvas.toDataURL('image/jpeg',.82))
+    b.world=undefined
+  }
+}

@@ -9,10 +9,10 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, metro, client, ui, views]
+        options: [all, regional, metro, doors, client, ui, views]
         default: all
       stations:
-        description: 'Street views: Finnish station name prefixes, separated by spaces'
+        description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
         type: string
         default: ''
       views:
@@ -21,7 +21,7 @@ on:
         default: ''
 
 concurrency:
-  group: city-checks-${{ github.ref }}
+  group: city-checks-${{ github.ref }}-${{ inputs.suite }}
   cancel-in-progress: true
 
 permissions:
@@ -89,6 +89,42 @@ jobs:
         run: |
           read -ra args <<< "$CHECK"
           node "qa/metro_${args[0]}.mjs" "$STAGE" "${args[@]:1}"
+
+  doors:
+    name: Metro doors ${{ matrix.part }}
+    if: inputs.suite == 'doors'
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/5, 2/5, 3/5, 4/5, 5/5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+        with:
+          browsers: chromium
+      - name: Find the ways without a browser
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          STATIONS: ${{ inputs.stations }}
+          PART: ${{ matrix.part }}
+        run: node qa/metro_entrances.mjs "$STAGE" --routes --part "$PART" --station "${STATIONS// /,}" --out .local/ci/ways.json
+      - name: Walk them in the game
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+        run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --minutes 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metro-doors-${{ strategy.job-index }}
+          path: .local/ci/doors
+          include-hidden-files: true
+          retention-days: 1
 
   client:
     name: Client tests ${{ matrix.shard }}/4
@@ -171,7 +207,7 @@ jobs:
 
   views:
     name: Street views
-    if: inputs.stations != '' || inputs.views != '' || inputs.suite == 'views'
+    if: inputs.suite != 'doors' && (inputs.stations != '' || inputs.views != '' || inputs.suite == 'views')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

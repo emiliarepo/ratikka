@@ -5,7 +5,7 @@ import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {WorkCars} from '../web/travel/workcars.js'
-import {board,follow,onStreet,scout,type Door,type Point} from './page/metro-walks.mjs'
+import {Displaced,board,follow,onStreet,scout,type Door,type Point} from './page/metro-walks.mjs'
 import {wholeMetro} from './metro_stations.mjs'
 
 /** Change between the Metro lines, and between the Metro and the trams, on foot. See docs/metro.md#checks. */
@@ -64,14 +64,27 @@ for(const station of service.stations){
     })
     if(!start)throw Error('no pavement outside the door')
     const g=new Session(routes,table,ground)
-    g.startOnFoot(43200,start)
+    g.startOnFoot(43200,{...start})
     const street=onStreet(g,ground)
-    const goal:Door={entrance:'tram',label:'tram',at:[tram.at],leaves:(_,p)=>Math.hypot(p.x-tram.at[0],p.z-tram.at[2])<3.4&&Math.abs(p.y-tram.at[1])<.6}
-    const way=scout(street,[start.x,start.y,start.z],[goal],'any').ways.get('tram')
-    if(!way)throw Error('no way to the stop')
-    g.startOnFoot(43200,start)
-    const there=follow(street,way,1/15),back=follow(street,way,1/15,true)
-    return Math.round(there.metres)+' m there, '+Math.round(back.metres)+' m back'
+    /** Walk to a place, and look for a new way after stepping aside for a tram. */
+    const walk=(to:Point,reach:number)=>{
+      const goal:Door={entrance:'goal',label:'goal',at:[to],leaves:(_,p)=>Math.hypot(p.x-to[0],p.z-to[2])<reach&&Math.abs(p.y-to[1])<.6}
+      for(let tries=0;;tries++){
+        if(!g.walker)throw Error('nobody on the street')
+        const {x,y,z}=g.walker
+        const way=scout(street,[x,y,z],[goal],'any').ways.get('goal')
+        if(!way)throw Error('no way from '+[x,y,z].map(n=>n.toFixed(1)).join(', '))
+        g.startOnFoot(g.clock,{x,y,z,bearing:0,pitch:0})
+        try{return Math.round(follow(street,way,1/15,false,()=>!g.walking).metres)}
+        catch(error){if(!(error instanceof Displaced)||tries>5)throw error}
+      }
+    }
+    const there=walk(tram.at,3.4)
+    // Whoever walks up to a tram with open doors gets on.
+    if(!g.walking)return there+' m, and onto the tram'
+    const back=walk([start.x,start.y,start.z],.5)
+    if(!g.walking)throw Error('got onto a tram on the way back')
+    return there+' m there, '+back+' m back'
   })
 }
 console.log(count+' changes, '+failed+' failed, city '+city.release.slice(0,8))

@@ -24,10 +24,8 @@ import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/st
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
 import {prepareEast} from '../web/scene/east-extension.js'
 import {MetroJourney,type DirectionId} from '../web/travel/metro/journey.js'
-import {callAt,metroService} from '../web/travel/metro/service.js'
-import {m300Side} from '../web/vehicles/m300/geometry.js'
-import {stockGeometry} from '../web/vehicles/metro-stock.js'
-import type {Door,Point} from './page/metro-walks.mjs'
+import {metroService} from '../web/travel/metro/service.js'
+import {getOff,type Door,type Point} from './page/metro-walks.mjs'
 import {withStationCanvas} from '../tests/fixtures/metro-geometry.mjs'
 
 const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
@@ -125,19 +123,9 @@ export async function wholeMetro(stage:string){
     return doors
   }
 
-  /** Get off a train at the middle of the platform. */
-  function arrive(station:string,direction:DirectionId,line?:string){
-    const j=journey(),branch=line==='M1'?1:service.corridors.findIndex(pair=>pair[direction].stops.some(s=>s.station===station))
-    const route=service.corridors[branch][direction],index=route.stops.findIndex(s=>s.station===station),first=index===0
-    const from=first?0:index-1,run=route.runs.find(r=>r.first<=from&&r.last>=Math.max(index,1)&&callAt(r,from).depart>43200)!
-    j.start({mode:'ride',direction,index:from,line:branch?'M1':undefined,time:callAt(run,from).depart-9})
-    if(!first)j.advance(callAt(run,index).arrive+5-callAt(run,from).depart+8,{})
-    const doors=stockGeometry(run.stock).doors,middle=doors[Math.floor(doors.length/2)]
-    j.rider={x:m300Side(route.stops[index].side)*.9,z:-middle,bearing:0,pitch:0}
-    const foot=j.doorFoot
-    if(!foot)throw Error('cannot get off')
-    j.leaveTrain(foot)
-    return {j,start:[foot.x,foot.y,foot.z] as Point}
+  const arrive=(station:string,direction:DirectionId,line?:string)=>{
+    const j=journey()
+    return {j,start:getOff(j,service,station,direction,line)}
   }
   return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
 }

@@ -103,6 +103,7 @@ Output is byte-identical for the same inputs. The compiler checks both raw archi
 | Whole rides at 15 and 60 Hz on three days, stepping off and on at every stop, and every train door at every platform | `node qa/metro_rides.mjs STAGED_CITY`, with `--only TEXT` for some of them |
 | Every open entrance between the train and the door and back, by stairs and by lift, with the walking keys | `node qa/metro_entrances.mjs STAGED_CITY`, with `--station Hakaniemi,Kamppi` or `--part 1/10`. `--map` draws a plan of each fault |
 | Changing between M1 and M2, and walking from a Metro door to the nearest tram stop and back | `node qa/metro_transfers.mjs STAGED_CITY` |
+| The same entrances in the running game, from the pavement through the door onto a train and back, with pictures | `node qa/metro_entrances.mjs STAGED_CITY --routes --out ways.json`, then `python -m qa.metro_walks STAGED_CITY ways.json --minutes 4` as often as needed. It goes on where it stopped |
 | Every lift to each of its floors, and out of the car there | `node qa/metro_entrances.mjs STAGED_CITY --lifts` |
 | Timetable, holding and spacing | `node qa/metro_service.mjs PATH/metro.rc` |
 | Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |

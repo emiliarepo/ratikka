@@ -1,12 +1,14 @@
+import {writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 import {follow,scout,type Mode,type Point,type Steps,type Way} from './page/metro-walks.mjs'
+import type {Row} from './page/metro-street.mjs'
 import {wholeMetro} from './metro_stations.mjs'
 
 /** Walk every Metro entrance between the train and the door, without a browser. See docs/metro.md#checks. */
 const {values,positionals:[stage]}=parseArgs({allowPositionals:true,options:{
-  station:{type:'string',default:''},part:{type:'string',default:'1/1'},routes:{type:'boolean'},map:{type:'boolean'},lifts:{type:'boolean'},
+  station:{type:'string',default:''},part:{type:'string',default:'1/1'},routes:{type:'boolean'},map:{type:'boolean'},lifts:{type:'boolean'},out:{type:'string'},
 }})
-if(!stage)throw Error('node qa/metro_entrances.mjs STAGE [--station NAMES] [--part 1/4] [--routes] [--map] [--lifts]')
+if(!stage)throw Error('node qa/metro_entrances.mjs STAGE [--station NAMES] [--part 1/4] [--routes] [--map] [--lifts] [--out FILE]')
 const city=await wholeMetro(stage),{service,doorsAt,arrive}=city
 const names=values.station.split(',').filter(Boolean)
 
@@ -33,7 +35,7 @@ function plan(j:ReturnType<typeof arrive>['j'],way:Way){
 function share(){
   const [part,of]=values.part.split('/').map(Number),loads=Array<number>(of).fill(0)
   if(!(part>=1&&part<=of))throw Error('Give a part such as 2/4')
-  const rows=service.stations.map(station=>({station,doors:doorsAt(station.id).length})).sort((a,b)=>b.doors-a.doors)
+  const rows=service.stations.filter(s=>!names.length||names.some(n=>s.fi.toLowerCase().startsWith(n.toLowerCase()))).map(station=>({station,doors:doorsAt(station.id).length})).sort((a,b)=>b.doors-a.doors)
   return new Set(rows.filter(({doors})=>{
     const to=loads.indexOf(Math.min(...loads))
     loads[to]+=doors
@@ -43,22 +45,27 @@ function share(){
 
 const mine=share()
 let failed=0,walks=0,seconds=0
+const rows:Row[]=[]
 for(const station of service.stations){
-  if(!mine.has(station)||names.length&&!names.some(n=>station.fi.toLowerCase().startsWith(n.toLowerCase())))continue
+  if(!mine.has(station))continue
   const doors=doorsAt(station.id),began=Date.now()
   await city.streets(doors.flatMap(d=>d.at))
   if(values.lifts){
-    const {j,start}=arrive(station.id,0),{lifts}=scout(j,start,doors,'any',false,new Map(),true)
+    const {j,start}=arrive(station.id,0),found=scout(j,start,doors,'any',false,new Map(),true).lifts
+    // The same car is found from several floors, sometimes from a place beside its door.
+    const near=(a:Point,b:Point,reach:number)=>Math.hypot(a[0]-b[0],a[2]-b[2])<reach&&Math.abs(a[1]-b[1])<.3
+    const lifts=found.filter((lift,i)=>!found.some((other,k)=>other!==lift&&other.floors.length>0&&(lift.floors.length?
+      k<i&&lift.floors.every(f=>other.floors.some(g=>near(f.at,g.at,.6))):other.floors.some(g=>near(lift.lobby,g.at,3.2)))))
     console.log(station.fi,((Date.now()-began)/1000).toFixed(0)+' s, '+lifts.length+' lifts')
     for(const {lobby,floors} of lifts){
       walks++
       const bad=!floors.length?'CANNOT BE USED':floors.some(f=>!f.free)?'NO WAY OUT':''
       if(bad)failed++
-      const near=(p:Point)=>{
+      const name=(p:Point)=>{
         const door=doors.map(d=>({label:d.label,far:Math.min(...d.at.map(q=>Math.hypot(q[0]-p[0],(q[1]-p[1])*8,q[2]-p[2])))})).sort((a,b)=>a.far-b.far)[0]
         return p[1].toFixed(1)+' m'+(Math.abs(p[1]-start[1])<.3?' platform':door&&door.far<60?' near '+door.label:'')
       }
-      console.log('  '+[lobby,...floors.map(f=>f.at)].map((p,i)=>(i?'to ':'from '+p[0].toFixed(0)+', '+p[2].toFixed(0)+' at ')+near(p)+(i&&!floors[i-1].free?' (no way out)':'')).join(', '),bad)
+      console.log('  '+[lobby,...floors.map(f=>f.at)].map((p,i)=>(i?'to ':'from '+p[0].toFixed(0)+', '+p[2].toFixed(0)+' at ')+name(p)+(i&&!floors[i-1].free?' (no way out)':'')).join(', '),bad)
     }
     continue
   }
@@ -73,6 +80,7 @@ for(const station of service.stations){
       if(!way||!home)continue
       const row=reached.get(door.entrance)!
       row.push(mode+' '+Math.round(way.metres)+' m'+(way.lifts?' '+way.lifts+' lifts':''))
+      rows.push({station:station.id,fi:station.fi,entrance:door.entrance,label:door.label,mode,at:[...door.at[0]],outward:door.outward??0,out:way,home})
       if(values.routes)continue
       for(const hz of [15,60]){
         const go=arrive(station.id,0)
@@ -95,5 +103,7 @@ for(const station of service.stations){
   console.log(station.fi,((Date.now()-began)/1000).toFixed(0)+' s')
   for(const d of doors)console.log('  '+d.label+' '+d.entrance+': '+(reached.get(d.entrance)!.join(', ')||'NO WAY'))
 }
-console.log(walks+' round trips, '+failed+' failed, '+Math.round(seconds/60)+' minutes on foot, city '+city.release.slice(0,8))
+// The ways themselves, for qa/metro_walks.py in the running game.
+if(values.out)writeFileSync(values.out,JSON.stringify({city:city.release,rows}))
+console.log(walks+(values.lifts?' lifts, ':' round trips, ')+failed+' failed, '+Math.round(seconds/60)+' minutes on foot, city '+city.release.slice(0,8))
 if(failed||!walks&&!values.routes)process.exitCode=1
