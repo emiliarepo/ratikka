@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.8.0 · 2026-12-23
+
+- The map reaches Espoo and Kauklahti along the coast railway, and further north along the main line. You can get on and off the trains at eleven stations from Valimo to Kauklahti.
+- InterCity trains, Pendolinos and night trains stand at Helsinki, Pasila and Tikkurila, and a chime warns you before one goes past at speed. Try to board one, and the ticket inspectors explain why not.
+- Thousands of houses have straight, upright walls again, with their dormers and bay windows, and houses that hung in the air stand on a stone base.
+- Many streets lie level where they used to sag or tilt. They cross pedestrian underpasses on a real slab, and straight concrete or granite walls hold the banks beside them.
+- Platforms are clear of old earth banks and bushes, and guard rails stand on their bridges instead of in the way of trams and streets.
+- Lakes, large parks and bare rock show where they should, on the map and on the shores. The front page’s map has the coast line too.
+
 ## 2.7.0 · 2026-12-23
 
 - One map does it all: open it with M or the minimap during a trip, then drive, ride or walk from any stop or spot. Tap a tram or train to see its next stops and free seats, and to board it on its way.
