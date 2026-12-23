@@ -295,7 +295,7 @@ def condition(land):
         closer=d<dist[near]
         if r.key.startswith('15-'):
             for section in land.jokeri_inventory[r.key]:
-                if section['kind'] in ('bridge','lower'):
+                if section['kind'] in ('bridge','lower','tunnel'):
                     closer &= (station<section['start']) | (station>section['end'])
         # The lower roads and valley must not take their height from a tram
         # crossing on the upper deck. The dedicated structure fits the ends.

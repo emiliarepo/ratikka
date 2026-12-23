@@ -68,5 +68,3 @@ def underground(paths, tracks):
         else:
             tunnels.extend(part.round(3).tolist() for part in pair)
     paths['rata']['airportTunnel'] = dict(tubes=tunnels, **halls)
-    return [sh.LineString(np.array(part)[:, ::2]).buffer(16, cap_style='flat')
-            for part in [*tunnels, *halls.values()]]
