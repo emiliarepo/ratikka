@@ -186,18 +186,19 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     display.compute(gather,size)
     display.compute(keep,size)
   }
+  /** Bring a grid to the eye. Says whether all of it had to be filled. */
   function follow(k:number,{x,y,z}:T.Vector3){
     const gap=GAPS[k],corner=corners[k].value,size=[WIDE,HIGH,WIDE]
     old.copy(corner)
     low.set(Math.round(x/gap)-WIDE/2,Math.round((y-(k?30:9))/gap),Math.round(z/gap)-WIDE/2)
     const moved=low.toArray().map((v,i)=>v-old.getComponent(i))
     corner.copy(low)
-    if(!filled[k]||moved.some((v,i)=>Math.abs(v)>=size[i]/2)){
-      // Elsewhere. A few looks on everything, and some hasty turns to follow.
+    if(!filled[k]||moved.some(v=>Math.abs(v)>3)){
+      // Elsewhere: no ride moves this far in one picture. A few looks on everything, and some hasty turns to follow.
       filled[k]=true
       for(let look=0;look<6;look++)fill(k,low,WIDE,HIGH,WIDE,1,!look)
       hasty=TURNS[1]*4
-      return
+      return true
     }
     moved.forEach((v,i)=>{
       if(!v)return
@@ -209,6 +210,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     const turns=TURNS[k]
     low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
     fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
+    return false
   }
   /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. */
   function update(camera:T.Camera,share:number,fine:boolean){
@@ -240,8 +242,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     memory.value=hasty>0?HASTY:CALM
     hasty--
     picture++
-    const fresh=!filled[1]
-    follow(1,position)
+    const fresh=follow(1,position)
     if(fine)follow(0,position)
     const now=performance.now()
     // Right after a jump the light still settles, and the eye with it.
