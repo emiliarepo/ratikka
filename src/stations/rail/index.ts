@@ -715,7 +715,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     for(const f of [data.dixi.north23,data.dixi.north45,data.dixi.east6,data.dixi.east])roofs.add('b'+f.id)
     for(const f of Object.values(data.dixi)){
       shells.add('b'+f.id)
-      if(f.bottom>0)roofs.add('b'+f.id)
+      // The map closes the arcade below the shops with a wall.
+      if(f.bottom>0||f===data.dixi.shops)roofs.add('b'+f.id)
     }
   }
   if(data.myyrmaki){

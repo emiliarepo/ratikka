@@ -303,7 +303,8 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
       }
     }
     tunnel('w30620090',-130.8,15.15,-52,18,south.map(f=>f.r))
-    path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-78.58,18.09,-129.4])
+    path(tik,'w30620090',5,0,[-52,15.15,-130.8],[-80.2,15.5,-129.4])
+    path(tik,'w804932996',2.4,23,[-79.8,15.6,-126.9],[-80,18.8,-114.7])
     cuts.push(cutAround(tik,-65.3,-130.1,26.6,6.4))
     path(tik,'Maalipolku',5,0,[18,15.15,-130.8],[20,15.15,-130.8])
     for(const {id,r,start,end,top} of south){
@@ -318,7 +319,7 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     tunnel('w30619677',191.55,15.1,-52,13,[-46.5,...north.map(f=>f.r)])
     path(tik,'w30619558',5,0,[13,15.1,191.55],[20,14.95,191.68])
     path(tik,'w1109220410',3,0,[-46.5,15.1,191.55],[-46.44,15.1,181.51])
-    path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.3,168.42])
+    path(tik,'w30619580',3,25,[-46.44,15.1,181.51],[-46.26,19.75,168.42])
     cuts.push(cutAround(tik,-46.4,180,3.3,23.2))
     for(const {id,r} of north){
       path(tik,id,3.1,0,[r,20.4,130.5],[r,15.1,191.55])
@@ -363,8 +364,8 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     lift(moss,'Tapanila',1.25,-87.3,27.15,21.73,-1)
     path(moss,'w462150405',2.24,0,[-1.04,27.15,-87.3],[-1.04,27.15,-94])
     path(moss,'Ylikulku',2.24,0,[1.25,27.15,-88.54],[1.25,27.15,-94])
-    path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,26.39,-94])
-    path(moss,'w32760503',3.4,0,[-36,26.39,-94],[-41.37,26.22,-94.61])
+    path(moss,'w43759154',4.3,0,[0,27.15,-92],[-18,27.15,-92],[-36,27.32,-94])
+    path(moss,'w32760503',3.4,0,[-36,27.32,-94],[-41.9,27.45,-94.67])
     pavilion(moss,0,-94,-62,27.15,4.9)
     for(const side of [-1,1]){
       const r=side*2.45
@@ -378,10 +379,10 @@ export function mainLine(canopies:Canopy[],m:Batch,root:Group,hasDixi:boolean){
     for(const side of [-1,1]){
       const edge=side*2.1
       m.beam(xyz(moss,-2.5,28.2,-92+edge),xyz(moss,-18,28.2,-92+edge),.09,.1,blue)
-      m.beam(xyz(moss,-18,28.2,-92+edge),xyz(moss,-36,27.44,-94+edge),.09,.1,blue)
+      m.beam(xyz(moss,-18,28.2,-92+edge),xyz(moss,-36,28.37,-94+edge),.09,.1,blue)
       for(let i=0;i<17;i++){
         const r=-3-i*2,t=Math.max(0,(-r-18)/18)
-        m.axis(moss,r,27.64-.76*t,-92+edge-2*t,.08,1.1,.08,steel)
+        m.axis(moss,r,27.64+.17*t,-92+edge-2*t,.08,1.1,.08,steel)
       }
     }
     path(moss,'w167641348',2.72,0,[-.8,21.58,83],[-4.5,17.42,150.8])

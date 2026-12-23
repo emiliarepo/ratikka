@@ -18,6 +18,9 @@ const at=({x,z,tx,tz}:Frame,[r,s]:Spot)=>({x:x-tz*r+tx*s,z:z+tx*r+tz*s})
 const hill:Frame={x:-1383.35,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park:Frame={x:5005,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const hoplax:Frame={x:-2965.52,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)}
+const dixi:Frame={x:5485.475,z:-13714.488,tx:.2240284,tz:-Math.sqrt(1-.2240284**2)}
+const kapyla:Frame={x:35.87,z:-5597.59,tx:.77657024,tz:-Math.sqrt(1-.77657024**2)}
+const moss:Frame={x:4593,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
 /** Each way from a platform with its two heights. */
@@ -33,6 +36,11 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
   'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
+  'Tikkurila, north underpass to the arcade of Dixi':[dixi,20.4,19.85,[-21.88,129],[-21.88,191.55],[-46.5,191.55],[-46.26,168.42],[-46.26,152]],
+  'Tikkurila, south underpass to Dixi':[dixi,19.89,19.85,[-20,-117],[-20,-130.8],[-36.4,-130.8],[-36.4,-118.1],[-36.4,-112]],
+  'Tikkurila, south underpass under Dixi and up its stair':[dixi,19.89,18.8,[-20,-117],[-20,-130.8],[-52,-130.8],[-78.3,-129.4],[-79.8,-128.2],[-80,-113.5]],
+  'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
+  'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-92],[-18,-92],[-36,-94],[-45,-94.67]],
   'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
 }
 
@@ -56,7 +64,7 @@ function world(){
   return {rata,ground,open}
 }
 
-test('every way at Ilmala, Puistola, Huopalahti and Vehkala is open',{skip},t=>{
+test('every way at the stations with many ways in is open',{skip},t=>{
   const {rata,ground,open}=world(),faults:string[]=[]
   for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
     for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}

@@ -141,7 +141,13 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     platformBoard(root,m,p,-8,36.94,134,'↑','Panuntie','Panuvägen')
     for(const d of [-1,1])m.axis(p,-8+d,37.54,134,.06,.65,.06,blue)
     route(p,'w26504263',3,48,[-7.5,26.94,-123],[-6.2,34,-147.7])
-    route(p,'Lisäpuistonpolku',4,0,[-46,31,-147.7],[-6.2,34,-147.7],[24,33.1,-147.7])
+    route(p,'Lisäpuistonpolku',4,0,[-46,31,-147.7],[-6.2,34,-147.7],[20,31.55,-147.7])
+    // Railings on both sides of the bridge, open where the stair arrives.
+    for(const [s,a,b] of [[-149.6,-46,19.6],[-145.8,-46,-8],[-145.8,-4.4,19.6]] as const){
+      const h=(r:number)=>r<-6.2?34+3*(r+6.2)/39.8:34-2.45*(r+6.2)/26.2,n=Math.round((b-a)/2),at=(i:number)=>a+(b-a)*i/n
+      for(let i=0;i<=n;i++)m.axis(p,at(i),h(at(i))+.55,s,.06,1.1,.06,steel)
+      for(let i=0;i<n;i++)for(const up of [.3,.7,1.1])m.beam(xyz(p,at(i),h(at(i))+up,s),xyz(p,at(i+1),h(at(i+1))+up,s),up>1?.07:.035,up>1?.07:.035,steel)
+    }
     cover(p,-7,-150,-124,34,4.4,blue)
   }
   if(ids.has('w34858640')){
