@@ -115,11 +115,11 @@ TOUR = [
     # Small scenes that anybody on foot may come across. The sixth in line stands too close, and the canoe is on a lawn.
     dict(name='street', kind='split', frames=6*BEAT, panels=[['strangers', 0], ['tango', 1], ['canoe', 2], ['gull', 3]]),
     # The pigeon has landed. The last judge gives it a two.
-    sketch('judges', 4, 'tuomarit', (748, 47.09, -15096, -.7), 13, 19.4, [[0, 2.2, 1.6, -4.2], [4, 1, 1.4, -2.8]], [[0, 0, .86, 1.7]], fov=46),
+    sketch('judges', 4, 'tuomarit', (748, 47.09, -15096, -.7), 13, 19.2, [[0, 1.9, 1.15, -6.3], [4, 1.4, 1, -5.6]], [[0, 0, .7, .6]], fov=42),
     shot('brass', 2, '15-0', 11600, 12, 14, 50, sky=CLOUDS, warm=8,
          cam=dict(**WORLD, eye=[[0, 71.6, 3.8, 109], [2, 70.2, 3.7, 109.6]], look=[[0, 65.5, 3.3, 111.2]])),
     # The page itself: a stop, the map, a tram on its way, and a seat in it.
-    dict(name='board', kind='board', key='4-0', index=8, hour=15.4, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
+    dict(name='board', kind='board', key='4-0', index=6, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
          cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
