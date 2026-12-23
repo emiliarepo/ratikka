@@ -74,4 +74,4 @@ This takes about two minutes. The same checks with fewer trains run in `tests/te
 - Two trains in the same direction that cross each other's way are left out. The compiler does not list those places, so the game can still let them touch.
 - Moves in the model are single steps. Trains that decide in the same moment are only covered by the timed scenes.
 
-Last confirmed to describe the code at commit `SYNC`. See later changes with `git log -p SYNC..HEAD -- src/travel/separation.ts src/travel/trains.ts`. Move the commit forward only after the comparison, the model and the scenes pass and you have read those changes. After changes that skipped this check, use `/maintain-formal-verification-skill`.
+Last confirmed to describe the code at commit `7e0b86940a58`. See later changes with `git log -p 7e0b86940a58..HEAD -- src/travel/separation.ts src/travel/trains.ts`. Move the commit forward only after the comparison, the model and the scenes pass and you have read those changes. After changes that skipped this check, use `/maintain-formal-verification-skill`.
