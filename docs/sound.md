@@ -204,7 +204,7 @@ The first request fetches one optional index per instance. A missing index leave
 | Music selection and scheduling | `node --test tests/music.test.mjs` |
 | Speech lifecycle | `node --test tests/speech.test.mjs` |
 | Installed voices in the game | `.venv/bin/python -B qa/speech_playback.py`, with `--phone` or `--webkit` |
-| Metro sound and calls | `.venv/bin/python qa/metro_sound.py` and `.venv/bin/python qa/metro_speech.py` |
+| Metro sound and calls | `.venv/bin/python qa/metro_sound.py` and `PYTHONPATH=.:qa .venv/bin/python -m qa.metro_speech STAGE` |
 
 ## Known gaps
 

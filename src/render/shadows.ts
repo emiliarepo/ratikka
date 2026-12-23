@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,sqrt,texture,vec2,vec4} from 'three/tsl'
+import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -111,7 +111,11 @@ class LayeredShadow extends ShadowNode {
       const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
       const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
       const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
-      const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar(),ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).toVar()
+      const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar()
+      // The wide edge that calms the walls of a moving tram on the coarse map of a phone is as wide as a person. Level
+      // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape.
+      const narrow=smoothstep(.75,.95,normalWorldGeometry.y).mul(step(1/1536,texel.x)).mul(.6).oneMinus()
+      const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).toVar()
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
       const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()

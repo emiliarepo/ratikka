@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -59,7 +60,7 @@ def staged(tmp_path, monkeypatch):
     contents['_headers'] = b'web only'
     contents.update({'index.html': b'front page', 'news.html': b'news', 'landing/map.json': b'{}', 'landing/page.css': b'css'})
     contents['play/index.html'] = (f'<head><meta name="ratikka-app" content="{"a" * 40}">'
-                              f'<meta name="ratikka-city" content="{sha(release)}">').encode()
+                              f'<meta name="ratikka-city" content="{sha(release)}"><script> guard() </script>').encode()
     for root, entries in ((site, contents), (city, {**files, 'release.json': release}),
                           (here, {'main.cjs': b'main', 'shell.cjs': b'shell', 'update.cjs': b'update', 'icon.png': b'png'})):
         for name, data in entries.items():
@@ -80,6 +81,9 @@ def test_app_serves_the_site_and_exactly_its_pinned_city(staged):
     assert not served & {'index.html', 'news.html', 'landing/map.json'}
     assert f'city/r/{revision}/tiles/0_-1.rc' in served and f'city/r/{revision}/release.json' in served
     assert manifest['commit'] == 'a' * 40 and "default-src 'none'" in manifest['policy']
+    # The page has one plain script of its own, and nothing else may run beside the files.
+    script = hashlib.sha256(b' guard() ').digest()
+    assert f"script-src 'self' 'sha256-{base64.b64encode(script).decode()}'; script-src-attr" in manifest['policy']
     assert json.loads((app / 'package.json').read_text())['version'] == '2.3.0'
 
 

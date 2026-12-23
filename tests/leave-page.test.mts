@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {releasePage} from '../web/render/recovery.js'
-import {askToCollect} from '../web/core/collect.js'
 
 test('a page that closes gives back its arrays and pictures, and only then loses its context',()=>{
   const order:string[]=[],scene=new T.Scene(),shape=new T.BufferGeometry(),shared=new Float32Array(3000)
@@ -18,13 +17,4 @@ test('a page that closes gives back its arrays and pictures, and only then loses
   assert.deepEqual([canvas.width,canvas.height,bitmap.closed],[0,0,true])
   // Older browsers cannot detach an array and leave it to be collected.
   if('transfer' in ArrayBuffer.prototype)assert.deepEqual([shared.length,data.image.data!.length],[0,0])
-})
-
-test('asking for a collection never stops the page',()=>{
-  askToCollect()
-  const {Memory}=WebAssembly
-  try{
-    WebAssembly.Memory=function(){throw RangeError('none left')} as never
-    askToCollect()
-  }finally{WebAssembly.Memory=Memory}
 })

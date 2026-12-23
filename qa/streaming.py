@@ -79,7 +79,7 @@ CHECK = """async ()=>{
   let materials=0,geometries=0
   first.field.material.addEventListener('dispose',()=>materials++)
   first.field.geometry.addEventListener('dispose',()=>geometries++)
-  pages.show('map')
+  pages.show('trip')
   pages.map.focus(east.x,east.z,100)
   pages.hide()
   const second=await move(east)

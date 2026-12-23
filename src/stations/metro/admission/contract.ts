@@ -1,3 +1,4 @@
+import {part} from '../../../core/part.js'
 import type {MetroData} from '../../../travel/metro/data.js'
 import type {NativeStreetPair} from './native-activation.js'
 import {dPlatformTileSha,dStudyCut} from '../itakeskus/d-study-cut.js'
@@ -83,8 +84,8 @@ export async function activateReleasedEast(files:MetroReleaseFiles){
   },files.hashMap['tiles/-41_-3.rc'])
   const [{eastRoutes},{easternAccessScene},{publishedEastDock},{readReleasedLining,createBranchLining},
     {readReleasedTrench,correctItisTrench},{readReleasedFormation},...tiles]=await Promise.all([
-    import('./routes.js'),import('./scene.js'),import('./dock-study.js'),import('../east/branch-lining.js'),
-    import('../itakeskus/trench-receipt.js'),import('../itakeskus/formation-mask.js'),...guards.map(files.checked),
+    part(import('./routes.js')),part(import('./scene.js')),part(import('./dock-study.js')),part(import('../east/branch-lining.js')),
+    part(import('../itakeskus/trench-receipt.js')),part(import('../itakeskus/formation-mask.js')),...guards.map(files.checked),
   ] as const)
   const {fit,rows}=await publishedEastDock()
   const routes=verifyEastInventory(data,eastRoutes(true))
