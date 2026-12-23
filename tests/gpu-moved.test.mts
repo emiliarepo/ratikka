@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {ClippingGroup,IndirectStorageBufferAttribute,MeshBasicNodeMaterial,MeshPhongNodeMaterial} from 'three/webgpu'
-import {bufferAttribute,color,texture,uniform,uniformGroup,vec2} from 'three/tsl'
+import {ClippingGroup,IndirectStorageBufferAttribute,MeshBasicNodeMaterial,MeshPhongNodeMaterial,type Node} from 'three/webgpu'
+import {bufferAttribute,color,referenceAttribute,texture,uniform,uniformGroup,vec2} from 'three/tsl'
 import {GONE,bePage,createCard} from './fixtures/gpu-card.mjs'
 
 bePage()
@@ -60,11 +60,13 @@ async function world(short:boolean,record:boolean){
   // One that has not arrived yet, for which Three shows a stand-in.
   const coming=new T.DataTexture(new Uint8Array(16).fill(77),2,2),awaited=new MeshBasicNodeMaterial()
   awaited.colorNode=texture(coming,vec2(0,0)).rgb
-  const paints={awaited,lamplit,eyed,screen:steady(screen),listed,thin,early,late,glimpse,apart,twin:new T.MeshLambertMaterial({color:0x336699}),vivid:new T.MeshLambertMaterial({vertexColors:true}),poster:new T.MeshBasicMaterial({map:map()}),plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
+  const byMark=new MeshBasicNodeMaterial()
+  byMark.colorNode=referenceAttribute('mark','vec3') as unknown as Node<'vec3'>
+  const paints={marked:byMark,walkers:steady(new T.MeshLambertMaterial({color:0xffeedd})),leaves:steady(new T.MeshLambertMaterial({color:0x44aa33})),awaited,lamplit,eyed,screen:steady(screen),listed,thin,early,late,glimpse,apart,twin:new T.MeshLambertMaterial({color:0x336699}),vivid:new T.MeshLambertMaterial({vertexColors:true}),poster:new T.MeshBasicMaterial({map:map()}),plain:new T.MeshLambertMaterial({color:0x336699}),shiny:new T.MeshPhongMaterial({map:map()}),sign:new T.MeshBasicMaterial({map:map()}),
     glass:new T.MeshPhongMaterial({transparent:true,opacity:.5}),both:new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide}),lit:steady(lit,own.level),spun}
   const box=new T.BoxGeometry(2,2,2),shapes:Shape[]=[]
   // The first shapes are those the changes below name.
-  const {awaited:_q,lamplit:_p2,eyed:_e,screen:_s,listed:_l,thin:_t,early:_a,late:_z,glimpse:_g,apart:_r,twin:_w,vivid:_v,poster:_p,...first}=paints
+  const {marked:_m,walkers:_o,leaves:_i,awaited:_q,lamplit:_p2,eyed:_e,screen:_s,listed:_l,thin:_t,early:_a,late:_z,glimpse:_g,apart:_r,twin:_w,vivid:_v,poster:_p,...first}=paints
   for(const [i,m] of [...Object.values(first),paints.eyed,paints.screen,paints.listed,paints.thin,paints.early,paints.late,paints.glimpse,paints.apart,paints.awaited,paints.lamplit,paints.twin,paints.poster].entries())for(const j of [0,1,2]){
     const mesh:Shape=new T.Mesh<T.BufferGeometry,T.Material|T.Material[]>(box,m)
     // Those that are not named first stand behind the others, so that they are drawn later.
@@ -112,11 +114,26 @@ async function world(short:boolean,record:boolean){
   const sharers=[new T.Mesh(share,paints.shiny),new T.Mesh(other,paints.shiny)] as const,vivid=[0,1,2].map(()=>new T.Mesh(lists(),paints.vivid))
   // The numbers of these are theirs alone.
   const lone=pair(()=>new T.Mesh(new T.BoxGeometry(),paints.shiny))
+  // The people and cars of a street, whose places change in every picture, and trees, whose places do not.
+  const group=(material:T.Material,usage:T.Usage)=>(_:unknown,i:number)=>{
+    const mesh=new T.InstancedMesh(box,material,6)
+    for(let j=0;j<6;j++){
+      mesh.setMatrixAt(j,new T.Matrix4().setPosition(j*2-6,9+i,usage===T.DynamicDrawUsage?2:4))
+      mesh.setColorAt(j,new T.Color(j/6,i/3,.5))
+    }
+    for(const list of [mesh.instanceMatrix,mesh.instanceColor!])list.setUsage(usage)
+    mesh.frustumCulled=false
+    return mesh
+  }
+  const three=[0,1,2],people=three.map(group(paints.walkers,T.DynamicDrawUsage)),trees=three.map(group(paints.leaves,T.StaticDrawUsage))
+  scene.add(...people,...trees)
+  // Each has one more list of its own, which its material looks up on it.
+  const marked=three.map(i=>Object.assign(new T.Mesh(box,paints.marked),{mark:new T.Float32BufferAttribute(new Float32Array(72).fill(i/3),3)}))
   const cut=new ClippingGroup(),halves=pair(()=>new T.Mesh(box,paints.shiny))
   cut.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),-1)]
   cut.enabled=false
   cut.add(...halves)
-  const kinds=[...skinned,...morphed,...batches,...sprites,...knits,...counted,...few,...many,...orders,...sharers,...vivid,...lone]
+  const kinds=[...skinned,...morphed,...batches,...sprites,...knits,...counted,...few,...many,...orders,...sharers,...vivid,...lone,...marked]
   const odd=[...kinds,...halves]
   for(const [i,o] of odd.entries()){
     o.position.set(i-12,3,-3)
@@ -130,7 +147,15 @@ async function world(short:boolean,record:boolean){
   for(let i=0;i<60;i++)tram.update()
   scene.add(...shapes,striped,crowd,tram.group)
   const inner=new T.RenderTarget(64,64)
-  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,lone,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
+  return {card,display,moved,scene,eye,mirror,sun,paints,own,shapes,striped,crowd,tram,map,odd,skinned,morphed,batches,sprites,drop,knits,counted,few,many,orders,sharers,vivid,lone,people,trees,marked,cut,shown,tints,between,second:undefined as T.Camera|undefined,lamps,coming,inside:false,ready:false,repeated:0,target:new T.RenderTarget(64,64),time:0,
+    /** Hear of each time that Three looks up its record of a draw with this material. */
+    watch(material:T.Material,heard:()=>void){
+      const {_objects}=display as unknown as {_objects:{get(...all:unknown[]):unknown}},{get}=_objects
+      _objects.get=(...all)=>{
+        if(all[1]===material)heard()
+        return get.apply(_objects,all)
+      }
+    },
     draw(){
       scene.updateMatrixWorld()
       for(const camera of [eye,mirror])camera.updateMatrixWorld()
@@ -165,10 +190,21 @@ function step(w:World){
     o.rotation.y=w.time*i*.1
   }
   for(const [i,o] of w.odd.entries())o.position.y=3+Math.sin(w.time+i)*.4
+  for(const [i,{instanceMatrix:m,instanceColor:c}] of w.people.entries()){
+    for(let j=0;j<6;j++)m.array[j*16+12]=j*2-6+Math.sin(w.time+i+j)
+    c!.array[0]=Math.abs(Math.sin(w.time))
+    // Only those in use are sent, as for the people in a street.
+    for(const list of [m,c!]){
+      list.clearUpdateRanges()
+      list.addUpdateRange(0,5*list.itemSize)
+      list.needsUpdate=true
+    }
+  }
   w.tram.group.position.z=Math.sin(w.time)*8
   w.tram.update({speed:4,time:w.time})
   w.eye.position.x=Math.sin(w.time)
 }
+const copy=({array,itemSize,usage}:T.InstancedBufferAttribute)=>new T.InstancedBufferAttribute(array.slice(),itemSize).setUsage(usage)
 /** What must reach the graphics card in the very next picture. The fourth shape casts
  * no shadow, whose picture would bring its geometry up to date in passing. */
 const changes:Record<string,(w:World)=>void>={
@@ -277,6 +313,19 @@ const changes:Record<string,(w:World)=>void>={
   'a crowd of one':w=>{for(const m of w.few)m.count=1},
   'a crowd of one that moved':w=>{for(const [i,m] of w.few.entries()){m.setMatrixAt(0,new T.Matrix4().setPosition(i+4,3,3));m.instanceMatrix.needsUpdate=true}},
   'a large crowd that moved':w=>{for(const [i,m] of w.many.entries()){m.setMatrixAt(1,new T.Matrix4().setPosition(i+3,3,3));m.instanceMatrix.needsUpdate=true}},
+  'trees that moved':w=>{for(const [i,m] of w.trees.entries()){m.setMatrixAt(1,new T.Matrix4().setPosition(i,7,3));m.instanceMatrix.needsUpdate=true}},
+  'trees in another colour':w=>{for(const [i,m] of w.trees.entries()){m.setColorAt(2,new T.Color(1,i/3,0));m.instanceColor!.needsUpdate=true}},
+  'trees given other places':w=>{for(const m of w.trees){m.instanceMatrix=copy(m.instanceMatrix);m.instanceMatrix.array[13]=6}},
+  'trees given other colours':w=>{for(const m of w.trees){m.instanceColor=copy(m.instanceColor!);m.instanceColor.array[1]=.9}},
+  'trees that all moved':w=>{for(const [i,m] of w.trees.entries())m.position.x=i+1},
+  'fewer people':w=>{for(const [i,m] of w.people.entries())m.count=4-i},
+  'nobody':w=>{for(const m of w.people)m.count=0},
+  'people again':w=>{for(const m of w.people)m.count=5},
+  'people given other places':w=>{for(const m of w.people)m.instanceMatrix=copy(m.instanceMatrix)},
+  'people given other colours':w=>{for(const m of w.people){m.instanceColor=copy(m.instanceColor!);m.instanceColor.array[4]=.9}},
+  'people all in white':w=>{for(const m of w.people)m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(18).fill(1),3)},
+  'people whose lists are thrown away':w=>{w.people[1].dispose();w.trees[1].dispose()},
+  'a list that a material looks up on each shape':w=>{for(const [i,{mark}] of w.marked.entries()){mark.array[0]=.5+i;mark.needsUpdate=true}},
   'bones that turned':w=>{for(const [i,{skeleton}] of w.skinned.entries())skeleton.bones[0].rotation.x=1+i},
   'faces that changed':w=>{for(const [i,{morphTargetInfluences}] of w.morphed.entries())morphTargetInfluences![0]=.7+i},
   'pieces of a batch':w=>{for(const [i,b] of w.batches.entries()){b.setMatrixAt(1,new T.Matrix4().setPosition(1+i,2,3));b.setVisibleAt(0,false)}},
@@ -386,13 +435,42 @@ for(const record of [false,true])
     assert.deepEqual(both.map(w=>w.display.faults),[[],[]])
   })
 
-test('a texture that changes in every picture leaves the short way open',async()=>{
-  const w=await world(true,false),{_objects}=w.display as unknown as {_objects:{get(object:unknown,material:unknown,...rest:unknown[]):unknown}},{get}=_objects
+test('people whose places change in every picture go the short way',async()=>{
+  const w=await world(true,false),{_attributes}=w.display as unknown as {_attributes:{update(list:unknown,kind:number):void}},{update}=_attributes
+  const sent=new Map<unknown,number>()
   let looked=0
-  _objects.get=(...all)=>{
-    if(all[1]===w.paints.lamplit)looked++
-    return get.apply(_objects,all)
+  w.watch(w.paints.walkers,()=>looked++)
+  for(let i=0;i<9;i++){step(w);w.draw()}
+  looked=0
+  _attributes.update=(list,kind)=>{
+    sent.set(list,(sent.get(list)??0)+1)
+    update.call(_attributes,list,kind)
   }
+  step(w)
+  w.draw()
+  assert.equal(looked,4,'only the first draw in each view goes the long way')
+  for(const {instanceMatrix} of w.people)assert.ok(sent.get(instanceMatrix))
+  // While they stand, they need no upload, but still go the short way.
+  sent.clear()
+  looked=0
+  w.draw()
+  assert.equal(looked,4)
+  assert.ok(!sent.has(w.people[2].instanceMatrix))
+})
+
+test('people who stand do not have the street around them recorded again and again',async()=>{
+  const w=await world(true,true)
+  for(let i=0;i<60;i++)w.draw()
+  const {repeated}=w,made=w.card.recordings()
+  for(let i=0;i<60;i++)w.draw()
+  assert.ok(w.repeated-repeated>60*20,'the street is repeated: '+(w.repeated-repeated))
+  assert.equal(w.card.recordings()-made,0)
+})
+
+test('a texture that changes in every picture leaves the short way open',async()=>{
+  const w=await world(true,false)
+  let looked=0
+  w.watch(w.paints.lamplit,()=>looked++)
   // Three shapes in two views. A draw that goes the long way looks its record up twice.
   const picture=()=>{
     step(w)

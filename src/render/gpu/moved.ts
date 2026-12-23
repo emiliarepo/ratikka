@@ -1,4 +1,4 @@
-import {REVISION,type BufferAttribute,type BufferGeometry,type Camera,type Material,type Matrix4,type Object3D,type RenderTarget,type Scene,type Texture} from 'three'
+import {DynamicDrawUsage,REVISION,type BufferAttribute,type BufferGeometry,type Camera,type InterleavedBufferAttribute,type Material,type Matrix4,type Object3D,type RenderTarget,type Scene,type Texture} from 'three'
 import {editionOf} from './nodes.js'
 
 /** The version of Three whose steps `drawMoved` leaves out. Read them again before changing this. */
@@ -8,18 +8,20 @@ interface Node {getUpdateType():string;getUpdateBeforeType():string;getUpdateAft
 interface Uniforms {isUniformBuffer?:boolean;isNodeUniformsGroup?:boolean;isSampledTexture?:boolean;isSampler?:boolean
   groupNode?:{updateType:string|null;shared:boolean};textureNode?:{value:Texture};texture?:Texture|null;version?:number;generation?:number|null
   updateRanges:unknown[];update():boolean;clearUpdateRanges():void}
-interface State {updateNodes:Node[];updateBeforeNodes:Node[];updateAfterNodes:Node[];nodeAttributes:{node?:{attribute?:unknown}|null}[]}
+interface State {updateNodes:Node[];updateBeforeNodes:Node[];updateAfterNodes:Node[];nodeAttributes:{node?:Listed|null}[]}
+/** What a shader reads from a list. A reference finds it on the shape that is drawn. */
+interface Listed {attribute?:unknown;getObjectAttribute(object:Object3D):BufferAttribute|InterleavedBufferAttribute|null|undefined}
 /** Three's own record of a draw. */
 interface Drawn {object:Object3D;material:Material;context:object;camera:Camera;drawRange:object;/** The short way filled in values that Three has not looked at. */ahead?:boolean
-  onDispose:(()=>void)|null;getNodeBuilderState():State;getBindings():{bindings:Uniforms[]}[]}
-type Shape=Object3D&{geometry:BufferGeometry}
+  onDispose:(()=>void)|null;getNodeBuilderState():State;getMonitor():{hasNode:boolean};getBindings():{bindings:Uniforms[]}[]}
+type Shape=Object3D&{geometry:BufferGeometry;instanceMatrix?:BufferAttribute;instanceColor?:BufferAttribute|null}
 type Draw=(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,group:object|null,clipping:{cacheKey:string}|null,pass:string|null)=>void
 /** The parts of Three's renderer that a draw goes through. */
 export interface Steps {
   _renderObjectDirect:Draw;_currentRenderContext:object;_currentRenderBundle:object|null;_currentSourceMaterial:Material|null
   _nodes:{nodeFrame:{renderId:number};needsRefresh(drawn:Drawn):number;getNodeFrameForRender(drawn:Drawn):{updateNode(node:Node):void}}
   _objects:{get(object:Shape,material:Material,scene:Scene,camera:Camera,lights:object,context:object,clipping:object|null,pass:string|null):Drawn}
-  _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number};_pipelines:{isReady(drawn:Drawn):boolean}
+  _textures:{get(texture:Texture):{version?:number;generation?:number}};_attributes:{disposeVersion:number;update(list:BufferAttribute,kind:number):void};_pipelines:{isReady(drawn:Drawn):boolean}
   backend:{draw(drawn:Drawn,info:object):void;updateBinding(binding:Uniforms):void}
   info:object;getRenderTarget():RenderTarget|null;getOutputRenderTarget():RenderTarget|null
 }
@@ -32,13 +34,18 @@ interface Known {
   version:number;look:number;shadow:boolean;flipped:boolean;dropped:number;surface:string
   geometry:BufferGeometry;names:string[];lists:BufferAttribute[];versions:number[];index:BufferAttribute|null;indexed:number
   place:Float64Array
+  /** The places and colours of a repeated shape, which lie in lists of its own. */
+  spots:BufferAttribute|undefined;tints:BufferAttribute|null|undefined;spotted:number;tinted:number
+  /** Three takes it through all of its steps in every picture, as its material or its lists may change at any time. */
+  restless:boolean
 }
 
 /** All of a material that a pipeline is built for, and that Three compares in every draw. */
 const LOOKS=['transparent','blending','premultipliedAlpha','blendSrc','blendDst','blendEquation','blendSrcAlpha','blendDstAlpha','blendEquationAlpha',
   'colorWrite','depthWrite','depthTest','depthFunc','stencilWrite','stencilFunc','stencilFail','stencilZFail','stencilZPass','stencilFuncMask','stencilWriteMask',
   'polygonOffset','polygonOffsetFactor','polygonOffsetUnits','side','alphaToCoverage','wireframe'] as const satisfies (keyof Material|'wireframe')[]
-const ALL=2
+/** Two of Three's own marks. */
+const ALL=2,VERTEX=1
 interface Look {turn:number;edition:number;values:unknown[]}
 
 const flips=({elements:m}:Matrix4)=>m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5])<0
@@ -99,11 +106,16 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
     }
     return look.edition
   }
-  function partsOf(drawn:Drawn,{geometry}:Shape):Known['own']{
+  function partsOf(drawn:Drawn,object:Shape):Known['own']{
+    const {geometry,instanceMatrix,instanceColor}=object
     const state=drawn.getNodeBuilderState(),bindings=drawn.getBindings().flatMap(group=>group.bindings)
     const separate=bindings.filter(b=>!b.groupNode?.shared)
     if(geometry.indirect||Object.values(geometry.attributes).some(a=>'isInterleavedBufferAttribute' in a)
-      ||state.nodeAttributes.some(({node})=>node?.attribute)
+      ||state.nodeAttributes.some(({node})=>{
+        if(!node?.attribute)return false
+        const list=node.getObjectAttribute(object),whole=list&&'data' in list?list.data:list
+        return whole!==instanceMatrix&&whole!==instanceColor
+      })
       ||state.updateBeforeNodes.some(node=>node.getUpdateBeforeType()==='object')||state.updateAfterNodes.some(node=>node.getUpdateAfterType()==='object')
       ||bindings.some(b=>!b.isNodeUniformsGroup&&!b.isSampledTexture&&!b.isSampler&&!b.groupNode?.shared)
       // Three brings other groups up to date only when it is told to.
@@ -136,10 +148,14 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
     k.versions=k.lists.map(list=>list?.version)
     k.index=geometry.index;k.indexed=geometry.index?.version??0
     k.place.set(object.matrixWorld.elements)
+    k.spots=object.instanceMatrix;k.tints=object.instanceColor
+    k.spotted=k.spots?.version??0;k.tinted=k.tints?.version??0
+    k.restless=drawn.getMonitor().hasNode||[k.spots,k.tints].some(list=>list?.usage===DynamicDrawUsage)
   }
   /** Is this the draw we know, apart from the place and the numbers of the shape? */
-  function same(k:Known,{geometry,matrixWorld,receiveShadow}:Shape,material:Material){
+  function same(k:Known,{geometry,matrixWorld,receiveShadow,instanceMatrix,instanceColor}:Shape,material:Material){
     if(k.geometry!==geometry||k.version!==material.version||k.shadow!==receiveShadow||k.surface!==surface||k.look!==lookOf(material)
+      ||k.spots!==instanceMatrix||k.tints!==instanceColor
       ||k.dropped!==three._attributes.disposeVersion||k.index!==geometry.index||geometry.index&&k.indexed!==geometry.index.version)return false
     const {names,lists,versions}=k
     for(let i=0;i<names.length;i++){
@@ -157,8 +173,8 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
     return true
   }
   /** Fill in what is the shape's own and draw. False if a picture has changed, for which only Three knows what to do. */
-  function short({drawn,own:parts}:Known,{geometry}:Shape,camera:Camera){
-    const {nodes,uniforms,pictures}=parts!
+  function short(k:Known,{geometry}:Shape,camera:Camera){
+    const {drawn,own:parts,spots,tints,restless}=k,{nodes,uniforms,pictures}=parts!
     drawn.camera=camera
     drawn.ahead=true
     const frame=_nodes.getNodeFrameForRender(drawn)
@@ -173,7 +189,16 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
       if(!sent||sent.version!==texture.version||sent.generation!==p.generation)return false
       p.version=texture.version
     }
-    let moved=false
+    // A recording cannot hold what Three looks at every time.
+    let moved=restless
+    if(spots&&spots.version!==k.spotted){
+      three._attributes.update(spots,VERTEX)
+      k.spotted=spots.version
+    }
+    if(tints&&tints.version!==k.tinted){
+      three._attributes.update(tints,VERTEX)
+      k.tinted=tints.version
+    }
     for(const list of uniforms){
       if(!list.update())continue
       moved=true
@@ -198,7 +223,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void){
       while(k&&(k.drawn.material!==material||k.drawn.context!==context))k=k.next
       if(k?.own&&begun.has(k.own.state)){
         // Three passes over what is steady and stands still, which costs less than to look up its numbers.
-        if(editionOf(material)!==undefined&&still(k,object)){
+        if(editionOf(material)!==undefined&&!k.restless&&still(k,object)){
           all.call(three,object,material,scene,camera,lights,group,clipping,pass)
           return
         }
