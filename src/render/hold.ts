@@ -40,6 +40,9 @@ function missing(display:Pick<Display,'holds'>,material:T.Material){
   return maps
 }
 
+/** An eye that moves this many metres, or turns by more than 30 degrees, from one picture to the next has jumped. */
+const JUMP=15,TURN=Math.cos(Math.PI/6)
+
 interface Wanted {
   o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
   near:number;seen:boolean;order?:Order;patience:number
@@ -51,7 +54,7 @@ interface Wanted {
  * frames it also compiles for what is around the eye but not in view. `never`
  * names what must not be missing for even one frame. Those wait for their
  * shader as usual. What `waits` names does too, but is compiled ahead when it can be. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now()){
+export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now()){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -157,14 +160,45 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     while(look&&now()<began+.5&&!queue.length)if(look.next().done)look=undefined
   }
   const draw=display.renderObject,render=display.render
+  // A phone takes shapes off its graphics card that were out of view. When the player turns round, bring them back
+  // a few at a time. Three draws the nearest first, so what waits for the next frame is far away.
+  const looks=new WeakMap<T.Camera,{at:T.Vector3;way:T.Vector3}>(),way=new T.Vector3()
+  let cut=false
+  /** Did the eye jump since its last picture? Then all of it is new, and a gap would show more than a longer frame. */
+  function jumped(view:T.Camera){
+    const before=looks.get(view)
+    at.setFromMatrixPosition(view.matrixWorld)
+    way.setFromMatrixColumn(view.matrixWorld,2)
+    if(!before){looks.set(view,{at:at.clone(),way:way.clone()});return true}
+    const far=before.at.distanceTo(at)>JUMP||before.way.dot(way)<TURN
+    before.at.copy(at)
+    before.way.copy(way)
+    return far
+  }
+  function comeBack(o:T.Object3D,geometry:T.BufferGeometry,show:()=>void){
+    const idle=display.idle!
+    if(idle.full&&on&&after<=0&&!cut&&!never(o)&&!waits(o)){
+      display.missed++
+      return
+    }
+    const from=now()
+    show()
+    idle.back(geometry,now()-from)
+  }
   display.renderObject=(...args)=>{
-    const [object,root,,,material]=args
+    const [object,root,,geometry,material]=args
     // The sun's map draws the city in a material of its own.
-    if(root!==scene||root.overrideMaterial||display.preparing||mayDraw(object,material))draw.apply(display,args)
+    if(root!==scene||root.overrideMaterial||display.preparing)return draw.apply(display,args)
+    if(!mayDraw(object,material))return
+    if(display.idle?.gone(geometry))comeBack(object,geometry,()=>{draw.apply(display,args)})
+    else draw.apply(display,args)
   }
   display.render=function(root,view){
     const own=root===scene&&!scene.overrideMaterial
-    if(own)target=display.getRenderTarget()
+    if(own){
+      target=display.getRenderTarget()
+      if(display.idle)cut=jumped(view)
+    }
     render.call(display,root,view)
     if(!own||!on)return
     if(after>0)after--
