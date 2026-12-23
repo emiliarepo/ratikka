@@ -635,14 +635,19 @@ function stationSites(data:RataData,central:StationData['central'],berths:readon
   return sites
 }
 
+/** Platforms at Huopalahti and Pasila with a side along a stair or a pillar, where no train passes. */
+const walled=new Set(['w852607670','w852607669','w688162493'])
 export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const mapped=paths.rata
   if(!rataData(mapped))throw new Error('Bad RC Helsinki–Pasila railway')
   const rails=mapped.lines.map(line=>line.points)
   // The map fits only the platforms of the Ring Rail trains to their tracks. At Pasila the others stood up to a metre too far away.
-  const islands=mapped.islands.map(island=>island.ids.some(id=>pasilaPlatforms.has(id))?{...island,points:fitEdges(island.points,rails)}:
-    atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island)?{...island,paved:true as const,plain:plainSides(island.points,rails)}:island)
+  const islands=mapped.islands.map(island=>{
+    const {ids}=island,points=ids.some(id=>pasilaPlatforms.has(id))?fitEdges(island.points,rails):island.points
+    if(atIlmala(island)||atVehkala(island)||atLeinela(island)||atTapanila(island))return {...island,paved:true as const,plain:plainSides(points,rails)}
+    return ids.some(id=>walled.has(id))?{...island,points,plain:plainSides(points,rails,3.4)}:{...island,points}
+  })
   const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(islands).map(island=>
     island.coast&&!island.paved?{...island,plain:plainSides(island.points,rails)}:island):islands}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()

@@ -201,9 +201,11 @@ describe the current game. Neither lift, the paired escalators,
 the bus interchange, artwork nor street entrances are ready.
 Tapanila now has the southern overbridge, a through lift and stairs.
 The northern ramp leads to the underpass and the eastern footpath.
-The southern pavement connection uses a simplified bend. The stair house
+The stair house
 has light blue tiles, windows that step up with the stair and one white
-roof from the platform to the bridge, which is covered up to the street.
+roof from the platform to the street bridge. The stair ends at the edge of
+that bridge, whose railing opens there (`coast-crossings.ts`), and a roof
+goes on beside the cycle lane.
 Round steel columns carry the dark platform roof. The northern ramp has
 the same tiles below a glass vault. West of the tracks an open roof covers
 the ramp to the underpass (w1029012028). The map packs that roof as a
