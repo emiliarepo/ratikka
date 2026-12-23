@@ -289,3 +289,17 @@ def test_a_wall_never_runs_up_the_middle_of_a_stair():
     assert not rw.Ways([line], [.9]).through(wall)
     gap, = rw.Ways([line], [.9], stairs=[0]).through(wall)
     assert gap.contains(line.interpolate(2))
+
+
+def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path):
+    source = tmp_path/'features.jsonl'
+    points = [(25497000+x, 6673000) for x in (0, 60)]
+    source.write_text(json.dumps(['w1', dict(highway='primary', tunnel='yes', layer='-1'), points])+'\n')
+    ways = rw.Ways.mapped(source)
+    across, beside, far = (np.array([[*a, 0, 8], [*b, 0, 8]], float) for a, b in (
+        ((3, -9), (3, 9)), ((1, 5), (20, 5)), ((18, -9), (18, 9))))
+    # Without a room behind it, the wall closes a tunnel that the city leaves out.
+    assert not ways.through(across)
+    ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
+    gap, = ways.through(across)
+    assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
