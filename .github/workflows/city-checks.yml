@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [rooms, legacy, ring]
+        check: [rooms, legacy, ring, coast]
     steps:
       - uses: actions/checkout@v4
         with:
