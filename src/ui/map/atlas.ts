@@ -3,6 +3,7 @@ import {mapColours} from './palette.js'
 import {record,list,finite} from '../../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
 import {asset,cityResponse} from '../../town/ground/files.js'
+import {prepareLight} from './light.js'
 
 type Street=[string,number,number,number,number]
 /** A finished path, or a way to draw one that is needed only once. */
@@ -408,7 +409,7 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
 
 export function atlas(meta:MapMeta,refresh:()=>void){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let data:Awaited<ReturnType<typeof prepare>>|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
+  let data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
   const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
@@ -416,7 +417,8 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     if(requested||closed)return
     requested=true
     const controller=pending=touch?new AbortController():undefined
-    prepare(controller?.signal).then(result=>{
+    const light=touch&&meta.extras?.includes('minimap.rc')
+    ;(light?prepareLight(()=>scale,controller?.signal):prepare(controller?.signal)).then(result=>{
       if(closed||controller?.signal.aborted)return
       data=result
       refresh()
@@ -451,6 +453,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
       const g=context(buffer)
       g.scale(dpr,dpr)
+      scale=k
       draw(g,data,x,z,k,bw,bh,palette)
       cache={w:bw,h:bh,x,z,k,dpr,palette}
     }
