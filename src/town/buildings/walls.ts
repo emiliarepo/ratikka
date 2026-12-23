@@ -1,6 +1,7 @@
 export type Polygon = [number,number][][]
-export interface WallTile {walls?:[id:string,poly:Polygon][]}
-interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number}
+/** A wall counts at every height, unless it has a foot: then it only stops people who walk near that height. */
+export interface WallTile {walls?:[id:string,poly:Polygon,foot?:number][]}
+interface Edge {a:number; b:number; x:number; z:number; length:number; u:number; v:number; foot?:number}
 interface Bounds {left:number; right:number; top:number; bottom:number; poly:Polygon}
 interface Bucket {edges:Edge[]; polys:Bounds[]}
 
@@ -8,6 +9,8 @@ interface Bucket {edges:Edge[]; polys:Bounds[]}
 // halo. One starting bin therefore covers even a step across a cell seam.
 export const radius=.32, maxStep=.2
 const margin=radius+maxStep+.001
+/** People pass above or below something that is this far from their floor. */
+const storey=2.5
 const bins=new WeakMap<WallTile,Map<number,Bucket>>()
 const bin=(x:number)=>Math.floor(x/8)
 const key=(x:number,z:number)=>x+4096*z
@@ -23,7 +26,7 @@ function index(tile:WallTile){
       else bucket.edges.push(item)
     }
   }
-  for(const [,poly] of tile.walls??[]){
+  for(const [,poly,foot] of tile.walls??[]){
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
     for(const ring of poly){
       let [a,b]=ring[ring.length-1]
@@ -32,7 +35,7 @@ function index(tile:WallTile){
         top=Math.min(top,z);bottom=Math.max(bottom,z)
         const length=Math.hypot(x-a,z-b)
         if(length)add(Math.min(a,x),Math.min(b,z),Math.max(a,x),Math.max(b,z),
-          {a,b,x,z,length,u:(x-a)/length,v:(z-b)/length})
+          {a,b,x,z,length,u:(x-a)/length,v:(z-b)/length,foot})
         a=x;b=z
       }
     }
@@ -97,8 +100,11 @@ function firstHit(edges:Edge[],x:number,z:number,dx:number,dz:number){
   return time<1?{time,nx,nz}:null
 }
 
-export function sweep(tile:WallTile,x:number,z:number,dx:number,dz:number,slide=false){
-  const edges=nearby(tile,x,z)?.edges
+const away=({foot}:Edge,y:number)=>foot!==undefined&&Math.abs(foot-y)>storey
+
+export function sweep(tile:WallTile,x:number,z:number,dx:number,dz:number,slide=false,y?:number){
+  let edges=nearby(tile,x,z)?.edges
+  if(y!==undefined&&edges?.some(e=>away(e,y)))edges=edges.filter(e=>!away(e,y))
   if(!edges?.length)return {x:x+dx,z:z+dz}
   for(let i=0;i<4&&dx*dx+dz*dz>1e-18;i++){
     const hit=firstHit(edges,x,z,dx,dz)

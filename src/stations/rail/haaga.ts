@@ -221,7 +221,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
       const r=end<0?-11.8:-10.6,s=end<0?-133:134.7
       const inner=end<0?-10.06:-9.03,outer=end<0?-13.07:-12.04
       const finish=end<0?-149:150.5
-      const top=end<0?21.35:22.64
+      const top=end<0?22.05:22.64
       m.axis(p,(inner+outer)/2,17.21-p.y,s,inner-outer,.35,3.82,0xb2aaa0)
       m.axis(p,(inner+outer)/2,(top+17.1)/2-p.y,s-end*1.83,inner-outer,.18+top-17.1,.24,0x969185)
       for(const edge of [inner,outer]){
@@ -234,7 +234,9 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     }
     lift(p,'n3522511513',.2,-135.5,17.4,'Raiteet 3–4','Alikulku',-1)
     path('w345608056',2.6,0,at(.2,-136.7),at(.2,-139),at(3.9,-139))
-    path('w21088383',2.35,24,at(-11.8,-134.75,17.4),at(-11.1,-149,21))
+    path('w21088383',2.35,25,at(-11.8,-134.75,17.4),at(-11.1,-149,21.7))
+    // The path passes beside the top of the stair.
+    path('w21088383 landing',1.9,0,at(-12.2,-149.9,21.7),at(-8.2,-149.9,21.74))
     path('w25423680',2.6,0,at(-10.6,134.7,17.4),at(-10.5,138.8,17.4))
     path('w340001795',2.6,29,at(-10.5,138.8,17.4),at(-10.3,150.5,22.1))
     path('w21056011',3.6,0,at(29,-133,17.4),at(32,-149,18.65),at(38,-164,18.92))
@@ -248,7 +250,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
       m.axis(p,35,18.6-p.y,134.7+side*1.5,12,2.85,.18,0xaba598)
       m.axis(p,35,20.05-p.y,134.7+side*1.5,12,.14,.27,steel)
     }
-    path('w25595808',3.15,0,at(29,134.7,17.4),at(41,134.7,19.8))
+    path('w25595808',3.15,0,at(29,134.7,17.4),at(41,134.7,19.04))
     lift(p,'n4548292513',1.6,0,17.27,'Raiteet 3–4','Pikaraitiolinja 15',1)
     path('w458899750',2.4,0,at(1.6,-1.2,17.27),at(1.6,-1.8,17.27),at(-11.7,-1.8,17.23))
     path('w25423951',2.8,0,at(.4,-18.3,16.96),at(.4,-12,16.96),at(-11.7,-12,16.96))

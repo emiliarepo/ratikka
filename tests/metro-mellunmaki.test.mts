@@ -6,7 +6,9 @@ import {hydrate,localSurface} from '../web/town/ground/spatial.js'
 import {m300DoorFrame} from '../web/vehicles/m300/geometry.js'
 import {stockGeometry} from '../web/vehicles/metro-stock.js'
 import type {MetroData} from '../web/travel/metro/data.js'
-import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {easternScenery} from '../web/scene/east-scenery.js'
+import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {board} from './fixtures/metro-doors.mjs'
 import {metroService} from '../web/travel/metro/service.js'
@@ -63,6 +65,10 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
           assert.ok(j.move(j.person,a-j.person.x,c-j.person.z),label+' blocked at '+pose()+' towards '+[x,z])
         }
       }
+      // The panes beside a door at the end of the hall are solid, so walk up to it from inside.
+      function inside(d:typeof b.doors[number]){
+        return d.du?d.u-d.du:Math.abs(d.u-b.lift)<1.4?b.lift-2:d.u
+      }
       for(const door of b.doors){
         j.start({mode:'walk',index:i+1,direction:0,time,entrance:door.id})
         go(pose()[0],.9)
@@ -70,7 +76,7 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
         go(b.end+b.sign,.9)
         assert.ok(Math.abs(pose()[1]-b.h)<.001,label)
         go(b.end+b.sign,2.4)
-        const aisle=Math.abs(door.u-b.lift)<1.4?b.lift-2:door.u
+        const aisle=inside(door)
         go(aisle,2.4)
         go(aisle,door.v-2*door.dv)
         go(door.u,door.v-2*door.dv)
@@ -100,7 +106,7 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
         const exit=b.lift+b.sign*1.6
         go(exit,-1.35)
         if(target!==0)for(const d of b.doors){
-          const aisle=Math.abs(d.u-b.lift)<1.4?b.lift-2:d.u
+          const aisle=inside(d)
           go(exit,-2.62)
           go(aisle,-2.62)
           go(aisle,d.v-2*d.dv)
@@ -124,6 +130,50 @@ for(const hz of [15,60])test('Mellunmäki stations, lifts and scheduled trains a
   structures.dispose()
 })
 
+
+// The entrances of the packed city in station coordinates, on straight platforms.
+const doorsAt:Record<string,[id:string,label:string,u:number,h:number,v:number][]>={
+  '1000112':[['n418089921','A',-34.77,4.8,-5.56]],
+  '1000113':[['n1989398520','D',16.42,5.3,-.74],['n1989398521','C',66.34,5.3,-9.84],
+    ['n1989398522','A',171.56,5.3,-2.98],['n4733703150','B',144.52,5.3,-12.23]],
+  '1000114':[['n3215374582','A',-29.66,-5.95,-1.47],['n4660514998','B',164.33,3.55,-.24]],
+  '1000115':[['n418035072','B',-31.09,8.7,-.18],['n559697857','A',166.43,7.9,10.11]],
+  '1000116':[['n4733502539','A',-7.97,5,3.93],['n1074855849','B',-30.32,5,-.09],['n1074854670','C',162.62,6.5,.2]],
+  '1000117':[['n1102720649','C',16.64,6.2,1.39],['n583918312','A',179.97,6.5,-1.34],['n583964157','B',159.21,-1.8,-11.58]],
+}
+const stationsNamed=(...ids:string[]):Station[]=>ids.map(id=>({id,fi:id,sv:id,
+  platform:[[0,0,5],[135,0,5],[135,0,-5],[0,0,-5]],
+  entrances:doorsAt[id].map(([entrance,label,x,y,z])=>({id:entrance,label,x,y,z,landing:[x,0,0]}))}))
+test('no way round the doors of the glass halls from Myllypuro and Puotila to the ends of the line',()=>{
+  const halls=createMellunmakiStations(stationsNamed('1000112','1000113','1000114'))
+  const branch={stations:stationsNamed('1000114','1000115','1000116','1000117')} as MetroData
+  const doors=[...halls.doors,...easternScenery('vuosaari',branch,[],[],true).doors]
+  assert.equal(doors.length,15)
+  for(const door of doors){
+    const {threshold,contact}=door,{point:[x,y,z],outward}=threshold,s=Math.sin(outward),c=Math.cos(outward)
+    let left=0
+    for(let lateral=-5;lateral<=5;lateral+=.1)for(const turn of [-.7,0,.7]){
+      let at:Point=[x+lateral*c-1.2*s,y,z+lateral*s+1.2*c]
+      if(contact.floor(at,at[0],at[2])!==y)continue
+      for(let n=0;n<60;n++){
+        const u=at[0]+.05*Math.sin(outward+turn),w=at[2]-.05*Math.cos(outward+turn),level=contact.floor(at,u,w)
+        if(level===undefined||contact.obstructed(at,[u,level,w]))break
+        const from=at
+        at=[u,level,w]
+        if(crossedStreetPortal(threshold,from,at,false)){
+          left++
+          assert.notEqual(door.streetMove?.(from,u,w),false,'glass stops whoever leaves by '+door.entrance)
+          break
+        }
+        assert.ok((at[0]-x)*s-(at[2]-z)*c<.1,'outside '+door.entrance+' without leaving, '+lateral.toFixed(1)+' m from the middle')
+      }
+    }
+    assert.ok(left>20,door.entrance+' lets people out')
+    const [u,h,w]=door.streetStart!
+    assert.equal(typeof door.streetMove?.([u,h,w],u,w),'number')
+  }
+  halls.dispose()
+})
 
 test('branch soil never takes a base cell or mutates bounds',()=>{
   const base={cells:['39_-39'],bounds:[0,-7488,7680,2496] as [number,number,number,number]}

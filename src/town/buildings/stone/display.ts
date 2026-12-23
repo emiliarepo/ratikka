@@ -2,7 +2,7 @@ import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,cameraPosition,clamp,dot,exp,float,floor,fract,instanceColor,length,max,mix,normalize,positionLocal,pow,referenceAttribute,
   smoothstep,sqrt,step,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
-import {number} from '../../../render/gpu/nodes.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 
 // Unlabelled display cases behind the bronze frames. The room is sampled
 // behind the glass and the sky is sampled in front, so the two slip in
@@ -13,7 +13,7 @@ export interface DisplayCase {
 
 export function displays(){
   const plane=new T.PlaneGeometry()
-  const night=number(),mat=new MeshBasicNodeMaterial()
+  const night=number(),mat=steady(new MeshBasicNodeMaterial())
   const ray=varyingProperty('vec3','displayRay'),code=varyingProperty('vec3','displayCode'),pane=varying(uv())
   mat.positionNode=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>

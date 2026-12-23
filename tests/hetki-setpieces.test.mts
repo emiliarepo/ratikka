@@ -229,3 +229,46 @@ test('all gatherings render on local meadows, clear on departure and reject bloc
   }
   assert.deepEqual(sets,new Set(['helios','switchyard','orchid']))
 })
+
+test('stages and rinks light themselves at night only',t=>{
+  const h=makeFixture()
+  t.after(()=>h.dispose())
+  for(const [id,least] of [['outdoor-concert',5],['ice-rink',4]] as const){
+    const site=setPieceSites.find(s=>s.id===id)
+    assert.ok(site)
+    const at=(night:number)=>{
+      h.update({...activeCtx(site,6),hour:20,night},{x:site.x,y:site.y+1.7,z:site.z+9})
+      return h.lamps.map(lamp=>[...lamp] as const)
+    }
+    assert.deepEqual(at(0),[],id+' by day')
+    const lamps=at(1)
+    // The passes hold 80 lamps or more for the whole view.
+    assert.ok(lamps.length>=least&&lamps.length<=8,`${id} lit ${lamps.length} lamps`)
+    for(const [x,y,z,reach,power] of lamps){
+      assert.ok(Math.hypot(x-site.x,z-site.z)<7.5&&y>site.y+4&&y<site.y+6,id+' lamp stands on its scene')
+      assert.ok(reach>0&&reach<=12&&power>0&&power<40)
+    }
+    assert.ok(Math.abs(at(.5)[0][4]/lamps[0][4]-.5)<1e-9,'lamps rise with dusk')
+  }
+  h.update({season:'summer',hour:20,time:0,night:1},{x:30000,y:9,z:30000})
+  assert.deepEqual(h.lamps,[],'no lamp stays on behind the player')
+})
+
+test('light from the front of the stage falls on the band',t=>{
+  const h=makeFixture(),site=setPieceSites.find(s=>s.id==='outdoor-concert')
+  assert.ok(site)
+  t.after(()=>h.dispose())
+  h.update({...activeCtx(site,6),hour:20,night:1},{x:site.x,y:site.y+1.7,z:site.z+9})
+  const s=Math.sin(site.yaw),c=Math.cos(site.yaw)
+  for(const side of [-2.1,0,2.1]){
+    // The chest of each musician, facing the audience.
+    const x=site.x+side*c+.2*s,z=site.z-side*s+.2*c,y=site.y+2.4
+    let light=0
+    for(const [lx,ly,lz,reach,power] of h.lamps){
+      const dx=lx-x,dy=ly-y,dz=lz-z,d=dx*dx+dy*dy+dz*dz
+      if(d>=reach*reach)continue
+      light+=(1-d/reach**2)**2*power/(3.5+d)*Math.max(0,dx*s+dz*c)/Math.sqrt(d)
+    }
+    assert.ok(light>.5,`the musician at ${side} m gets ${light.toFixed(2)}`)
+  }
+})

@@ -548,3 +548,16 @@ test('only the walls of a house from before 1940 carry the mark for a deep corni
   assert.deepEqual(flags(1939),[1024+block.seed])
   for(const year of [1940,0,null])assert.deepEqual(flags(year),[block.seed])
 })
+
+test('a phone builds no walls for what only High shows',()=>{
+  const h=new Int16Array(193**2).fill(110)
+  const walls=(plain:boolean)=>{
+    const mesh=buildingKit({},new Set(),plain).build({x:-96,z:-96,h,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12)))}]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:info}=mesh.geometry.attributes,drawn=Array.from({length:info.count},(_,i)=>info.getY(i)).some(v=>v%1024>=512)
+    mesh.geometry.dispose()
+    return [drawn,!!mesh.userData.walls]
+  }
+  assert.deepEqual(walls(false),[true,true])
+  assert.deepEqual(walls(true),[false,false])
+})

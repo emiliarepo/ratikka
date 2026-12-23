@@ -32,6 +32,28 @@ test('a picture that lacks a shape says so, and the cover waits for it',async()=
   assert.equal(pictures,before)
 })
 
+test('the ground is in every picture, also while its shader is being built ahead',async()=>{
+  bePage()
+  const card=createCard()
+  card.plug()
+  const {Display}=await import('../web/render/gpu/display.js')
+  const adapter=await (navigator as unknown as {gpu:GPU}).gpu.requestAdapter(),display=new Display(card.canvas,await adapter!.requestDevice())
+  await display.init()
+  display.adjust()
+  const scene=new Scene(),camera=new PerspectiveCamera(),ground=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),tree=new Mesh(new BoxGeometry(),new MeshBasicMaterial({transparent:true}))
+  camera.position.z=5
+  scene.add(ground,tree)
+  display.urgent=o=>o===ground
+  card.slow(new Promise(()=>{}))
+  display.ahead(scene,camera,[ground,tree],null)
+  await new Promise(resolve=>setTimeout(resolve,100))
+  const shapes=()=>card.take().filter(note=>note.includes('uint16 36')).length
+  shapes()
+  display.beginFrame();display.render(scene,camera)
+  assert.equal(shapes(),1)
+  assert.equal(display.missed,1,'only the tree')
+})
+
 test('a shader that never comes does not keep the cover up',async()=>{
   let now=0,pictures=0
   await untilWhole({missed:1,drawn:()=>Promise.resolve()},()=>{pictures++;now+=1000},3000,()=>now)

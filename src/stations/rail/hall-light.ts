@@ -2,7 +2,7 @@ import type {MeshLambertMaterial,MeshPhongMaterial} from 'three'
 import {cameraViewMatrix,diffuseColor,dot,float,materialEmissive,mix,normalView,positionWorld,smoothstep,vec3,vec4} from 'three/tsl'
 import {dress} from '../../render/dress.js'
 import type {Shape} from '../../render/gpu/lit.js'
-import {number,ownNumber} from '../../render/gpu/nodes.js'
+import {number,ownNumber,steady} from '../../render/gpu/nodes.js'
 
 export interface Room {roomTop:{value:number}}
 const roof=ownNumber<Room>(m=>m.roomTop.value),up=cameraViewMatrix.mul(vec4(0,1,0,0)).xyz
@@ -27,10 +27,12 @@ function shapeOf(level:number,fade:number,above:number){
  */
 export function roomLight<M extends MeshLambertMaterial|MeshPhongMaterial>(material:M,top:number|{value:number},level=.52,fade=3,shape=.2){
   const room:Room={roomTop:typeof top==='number'?{value:top}:top}
-  return dress(Object.assign(material,room),{},shapeOf(level,fade,shape))
+  const dressed=dress(Object.assign(material,room),{},shapeOf(level,fade,shape))
+  if(typeof top==='number')steady(dressed)
+  return dressed
 }
 
 /** Surfaces that lamps inside a glass hall keep bright after dark. */
 export function eveningLight<M extends MeshLambertMaterial>(material:M,night:ReturnType<typeof number>=number(),level=.42){
-  return dress(material,{emissiveNode:materialEmissive.add(diffuseColor.rgb.mul(vec3(1,.93,.8)).mul(night.mul(level)))})
+  return steady(dress(material,{emissiveNode:materialEmissive.add(diffuseColor.rgb.mul(vec3(1,.93,.8)).mul(night.mul(level)))}))
 }
