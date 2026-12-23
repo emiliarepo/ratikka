@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {layDeck,planTriangles} from '../../parts/hall/deck.js'
@@ -25,8 +26,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
   const ceilingMap=typeof document==='undefined'?undefined:batchArtwork(512,512,c=>{
     c.fillStyle='#fff'
     c.fillRect(0,0,512,512)
-    let seed=711
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(711)
     c.fillStyle='#27272b'
     for(let i=0;i<640;i++){
       c.beginPath()
@@ -38,8 +38,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
   const perforated=typeof document==='undefined'||!exterior?undefined:batchArtwork(1024,512,c=>{
     c.fillStyle='#26343d'
     c.fillRect(0,0,1024,512)
-    let seed=2143
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(2143)
     for(let i=0;i<8;i++){
       const end=230+150*noise()
       for(let y=10;y<end;){
@@ -63,8 +62,7 @@ export function* kivenlahtiView(quality:'light'|'high',exterior?:{outline:[numbe
   const gravel=typeof document==='undefined'||!exterior?undefined:batchArtwork(256,256,c=>{
     c.fillStyle='#c9c6bf'
     c.fillRect(0,0,256,256)
-    let seed=925
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(925)
     for(let i=0;i<5200;i++){
       const tone=Math.floor(150+90*noise())
       c.fillStyle=`rgba(${tone},${tone-3},${tone-9},.6)`

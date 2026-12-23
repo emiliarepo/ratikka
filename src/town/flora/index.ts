@@ -7,7 +7,8 @@ import {
   Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshDepthMaterial,
   MeshLambertMaterial, RGBADepthPacking, ShaderChunk, Vector3
 } from 'three'
-import { atlas, random, type Season } from './atlas.js'
+import { random } from '../../core/random.js'
+import { atlas, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 

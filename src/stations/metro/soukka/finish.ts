@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 
@@ -5,8 +6,7 @@ type Hall={local(x:number,z:number):[number,number]}
 
 // Compare the operator's ticket hall and Hagerlund's landing photographs.
 export function soukkaFinishes(){
-  let seed=2000109
-  const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+  const noise=random(2000109)
   const art=(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void)=>
     typeof document==='undefined'?undefined:batchArtwork(w,h,draw)
   // One sheet runs from skirting to ceiling, with a soft reflection of the lamps.
