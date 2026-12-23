@@ -1,6 +1,6 @@
 """Drive a line both ways on the new renderer, then lose the graphics card.
 
-Run .venv/bin/python -m qa.webgpu_drive STAGE [--webgl] [--line 12] [--points 12] [--out DIR].
+Run .venv/bin/python -m qa.webgpu_drive STAGE [--webgl] [--phone] [--line 12] [--points 12] [--out DIR].
 Each direction is driven in stretches of three seconds spread over the line, at
 15 and 60 steps a second, by day and at night, in the cab and outside. The Metro
 (--line M1) is ridden from every station. No stretch may bring up a fault, a
@@ -83,6 +83,7 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT / 'web')
     parser.add_argument('--webgl', action='store_true')
+    parser.add_argument('--phone', action='store_true', help='A small screen under a finger, with the pictures and shaders of a phone')
     parser.add_argument('--line', default='12')
     parser.add_argument('--points', type=int, default=12)
     parser.add_argument('--out', type=Path, default=ROOT / '.local/webgpu-drive')
@@ -90,7 +91,8 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     said, bad = Counter(), []
     with pinned_city(args.stage, args.web) as url, chromium() as browser:
-        page = browser.new_page(viewport={'width': 960, 'height': 600})
+        page = browser.new_page(**(dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True) if args.phone else
+                                   dict(viewport=dict(width=960, height=600))))
         page.set_default_timeout(120000)
         page.on('console', lambda m: m.type in ('error', 'warning') and said.update([m.text[:220]]))
         page.on('pageerror', lambda e: bad.append(str(e)))
@@ -107,7 +109,7 @@ def main():
                     page.evaluate(DRIVE, [key, (i + .5) / args.points, view, hz, hour])
                 if not row:
                     break
-                (args.out / f'{key}-{i:02}{"-webgl" if args.webgl else ""}.jpg').write_bytes(b64decode(row.pop('picture')))
+                (args.out / f'{key}-{i:02}{"-webgl" if args.webgl else ""}{"-phone" if args.phone else ""}.jpg').write_bytes(b64decode(row.pop('picture')))
                 print(key, view, f"{hz} Hz, {hour}:00, {row.get('at', f"{row['s']:.0f} m")}, slowest frame {row['worst']:.0f} ms", flush=True)
                 if row['faults'] or row['error'] or row['failed']:
                     bad.append(f"{key} {row['s']:.0f} m: {row['error']} {row['failed'][:2]} {row['faults'][:1]}"[:700])

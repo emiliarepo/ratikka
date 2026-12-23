@@ -9,6 +9,7 @@ import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
+import {browserOf} from './core/browser.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -188,6 +189,8 @@ export class Player{
   }):undefined
   nextMap:number
   stale:boolean
+  /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
+  resting=false
   interrupted:boolean
   declare warned?:boolean
   declare inspector?:Inspector
@@ -583,6 +586,8 @@ export class Player{
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     this.mapNote(type)
+    // Before the page, so that the map finds the room.
+    this.resting=type==='trip'&&this.stage.rest()
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -664,7 +669,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -850,6 +855,8 @@ export class Player{
     if(type!=='trip'&&next==='trip')this.note('map opened')
     else if(type==='trip'&&next!=='trip')this.note('map closed',false)
   }
+  /** A phone that closes the page on the map leaves its last step in the report. */
+  mapReached(step:string){trace.extend(', '+step)}
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
     const {display,city}=this.stage,size=display.domElement
@@ -903,8 +910,10 @@ export class Player{
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {render,memory}=this.stage.display.info,pace=this.pace.read()
-    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders`
+    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
+    const shadows=shadowTurns?shadowTurns.one?', shadows in one pass':', shadows in two steps':''
+    if(shadowTurns)shadowTurns.one=!shadowTurns.one
+    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}${shadows}`
   }
   private follow(){
     if(this.weighing){
@@ -983,7 +992,7 @@ export class Player{
       }else if(this.pages.type){
         this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
-        if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
+        if(this.stale&&!this.resting){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
@@ -1005,7 +1014,7 @@ async function boot(){
     trace.end(document.hidden?'background':'open')
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
-  trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+  trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
   const unopened=getItem('unopened')
   if(finite(unopened)&&unopened>0){

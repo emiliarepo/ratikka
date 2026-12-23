@@ -4,8 +4,10 @@ import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diff
   select,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
-import {four} from './gpu/nodes.js'
+import {DEEP,FarLamps} from './gpu/far-lamps.js'
+import {four,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
+import {createDistantLamps} from './optics/distant-lamps.js'
 import {eachLamp,pooled,type LightCity,type LightTime} from './optics/lamps.js'
 
 type F=Node<'float'>
@@ -14,27 +16,41 @@ type V4=Node<'vec4'>
 // Lamplight for phones, which have no room for the light pass. Every pool is
 // drawn from above into one small map around the eye, and the ground and the
 // walls look their own light up in it. Alpha holds the height of the highest lamp.
-const SIDE=160,TEXELS=256,LAMPS=128
+const SIDE=160,TEXELS=256,LAMPS=256
+/** The middle of the map lies this far ahead of the eye, as nobody sees what is behind it. */
+const AHEAD=44
 const map=new T.RenderTarget(TEXELS,TEXELS,{type:T.HalfFloatType,depthBuffer:false})
 const pools=pictureNode(map.texture)
 /** Centre, height of the eye, and one while lamps are lit. */
 const area=four()
+/** Where the eye is on the ground. */
+const seat=pair()
 let phone=false
+/** The street lamps beyond the map. They light the ground there exactly as they do inside it. */
+let far:FarLamps|undefined
 /** Have the materials built from now on look for lamplight. */
-export const usePhoneLamps=(on=true)=>{phone=on}
+export const usePhoneLamps=(on=true)=>{
+  phone=on
+  if(on)far??=lampsFar()
+}
+const lampsFar=()=>new FarLamps((_high,d,reach)=>.42*Math.max(0,1-d*d/(reach*reach))**2/(28.5+d*d),2.5)
 
 /** Add the lamplight that reaches a place in the world, on a surface that faces `n`. An upright one takes a `share` of what falls on the ground.
  * `soft` holds the brightest light back, for pale concrete that would burn out. */
 export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.62),soft=0){
-  if(!phone)return
+  const beyond=far
+  if(!phone||!beyond)return
   If(area.w.greaterThan(.5),()=>{
     // A wall is lit by the pool in front of it.
     const uv=at.xz.add(n.xz.mul(1.1)).sub(area.xy).div(SIDE).toVar()
-    const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus()
-    const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
-    const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)).toVar()
-    if(soft)lamps.divAssign(max(lamps.r,lamps.g).mul(soft).add(1))
-    light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(lamps))
+    const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus().toVar(),all=vec3(0).toVar()
+    If(edge.greaterThan(0),()=>{
+      const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
+      all.assign(pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(smoothstep(...DEEP,below).oneMinus()).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)))
+    })
+    beyond.shine(at,n,length(at.xz.sub(seat)),edge.oneMinus(),more=>{all.addAssign(more)})
+    if(soft)all.divAssign(max(all.r,all.g).mul(soft).add(1))
+    light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(all))
   })
 }
 /** For fittings of the street. */
@@ -63,7 +79,8 @@ function quads(...names:string[]){
   })}
 }
 
-export function createLamplight(display:Display,city:LightCity){
+export function createLamplight(display:Display,city:LightCity,haze:Node<'float'>){
+  const distant=createDistantLamps(display,city,far??=lampsFar(),haze,1500)
   const {g,data:[place,light]}=quads('place','light')
   const poolMaterial=new NodeMaterial()
   {
@@ -96,22 +113,29 @@ export function createLamplight(display:Display,city:LightCity){
   const halos=new T.Mesh(glow,haloMaterial)
   halos.name='Lamp glow'
   halos.frustumCulled=halos.visible=false
-  const old=new T.Color(),towards=new T.Vector3()
+  const old=new T.Color(),towards=new T.Vector3(),ahead=new T.Vector3(),middle=new T.Vector3()
   let ready=false
   function off(){
     halos.visible=false
+    distant.off()
     area.value.w=0
   }
   /** Draw the pools around the eye. Call it outside other passes. */
-  function update(eye:T.Vector3,ctx:LightTime,on:boolean){
+  function update(camera:T.Camera,ctx:LightTime,on:boolean){
+    const eye=camera.position
     // The first frame draws nothing in the dark, so that dusk brings no new shaders.
     const first=!ready
     ready=true
     if(!first&&(!on||ctx.night<=.02))return off()
     let count=0,glows=0
+    const dark=on&&ctx.night>.02&&(ctx.below??0)<=.99
+    distant.update(eye,dark?ctx.night:0)
+    if(first)distant.dots.visible=true
+    seat.value.set(eye.x,eye.z)
+    camera.getWorldDirection(ahead)
     // Whole texels, so that a pool does not shimmer as the eye moves.
-    const texel=SIDE/TEXELS,cx=Math.round(eye.x/texel)*texel,cz=Math.round(eye.z/texel)*texel
-    eachLamp(city,ctx,eye,true,pooled((x,y,z,reach,watt,r,g,b)=>{
+    const texel=SIDE/TEXELS,cx=Math.round((eye.x+ahead.x*AHEAD)/texel)*texel,cz=Math.round((eye.z+ahead.z*AHEAD)/texel)*texel
+    eachLamp(city,ctx,middle.set(cx,eye.y,cz),true,pooled((x,y,z,reach,watt,r,g,b)=>{
       const far=Math.max(Math.abs(x-cx),Math.abs(z-cz))
       if(count===LAMPS||watt<=.004||far>SIDE/2+reach)return
       place.setXYZW(count,x-cx,z-cz,reach,y-eye.y)
@@ -124,7 +148,7 @@ export function createLamplight(display:Display,city:LightCity){
       haloAt.setXYZ(glows,x+towards.x,y+towards.y,z+towards.z)
       haloTint.setXYZ(glows++,r*share,g*share,b*share)
     }))
-    if(!count&&!first)return off()
+    if(!count&&!dark&&!first)return off()
     place.needsUpdate=light.needsUpdate=haloAt.needsUpdate=haloTint.needsUpdate=true
     g.instanceCount=count
     glow.instanceCount=glows
@@ -143,5 +167,5 @@ export function createLamplight(display:Display,city:LightCity){
       Object.assign(display.shadowMap,{autoUpdate,needsUpdate})
     }
   }
-  return {halos,update}
+  return {halos,dots:distant.dots,update}
 }

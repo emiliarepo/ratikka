@@ -27,7 +27,7 @@ const durations = {
   accordion: 20,
 };
 type Act = keyof typeof durations;
-const encounters = Object.keys(durations) as Act[];
+export const encounters = Object.keys(durations) as Act[];
 type Role =
   | { kind: 'wait'; turn: number }
   | { kind: 'walk'; run: number }

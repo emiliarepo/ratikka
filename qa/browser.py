@@ -69,23 +69,46 @@ def asked(browser):
         browser.new_page, browser.new_context = map(without_webgpu, (browser.new_page, browser.new_context))
     return browser
 
+REFUSED = re.compile(r'GPUValidationError|Render pipeline creation failed|is invalid due to a previous error')
+
+def refusals(browser):
+    """Everything that the graphics card refuses in any page of a browser, once each. The game goes on
+    after such a fault, only without part of its picture, so no check would see it otherwise."""
+    heard = {}
+    def listen(make):
+        def made(**options):
+            page = make(**options)
+            getattr(page, 'context', page).on('console',
+                lambda said: REFUSED.search(said.text) and heard.setdefault(said.text.split('\n')[0][:300]))
+            return page
+        return made
+    browser.new_page, browser.new_context = map(listen, (browser.new_page, browser.new_context))
+    return heard
+
+# GitHub's Linux machines have no graphics card. SwiftShader draws there, on the processor.
+GPU = (['--enable-gpu', '--use-angle=metal'] if os.uname().sysname == 'Darwin' else
+       ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader',
+        '--use-vulkan=swiftshader', '--use-angle=swiftshader'] if os.environ.get('CI') else
+       ['--enable-gpu', '--enable-unsafe-webgpu', '--enable-features=Vulkan'])
+
 @contextmanager
 def chromium():
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chromium", headless=True,
-            args=["--enable-gpu","--use-angle=metal"] if os.uname().sysname=='Darwin' else ['--enable-gpu'])
+        browser = pw.chromium.launch(channel="chromium", headless=True, args=GPU)
         try:
+            refused = refusals(browser)
             yield asked(browser)
         finally:
             browser.close()
+        if refused:
+            raise RuntimeError('The graphics card refused: ' + ' | '.join(refused))
 
 def hardware(page):
-    return page.evaluate("""() => {
-        const c = document.createElement('canvas'), gl = c.getContext('webgl2');
-        if(!gl) return {renderer:'WebGL2 unavailable'};
-        const ext=gl.getExtension('WEBGL_debug_renderer_info'), renderer=ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return {renderer,ua:navigator.userAgent};
+    """The graphics card behind a page. A browser tells it only to a page that came from a server."""
+    return page.evaluate("""async () => {
+        const adapter = await navigator.gpu?.requestAdapter({featureLevel:'compatibility'}), info = adapter?.info;
+        if(!info) return {renderer:'WebGPU unavailable'};
+        return {renderer:[info.vendor,info.architecture,info.description].filter(Boolean).join(' '),ua:navigator.userAgent};
     }""")
 
 def meter(page):
@@ -110,8 +133,10 @@ def measure(page, seconds=12):
     return {**result,"samples":len(spans),"fps":round(1000*len(spans)/sum(spans),2),"longTasks":len(values['long']),"over33ms":sum(i>33.4 for i in spans),"longestTasks":sorted(values['long'],key=lambda x:-x[1])[:5]}
 
 if __name__ == '__main__':
-    with chromium() as browser:
-        found = hardware(browser.new_page())
+    with serve(ROOT/'web'/'identity') as url, chromium() as browser:
+        page = browser.new_page()
+        page.goto(url)
+        found = hardware(page)
     print(found['renderer'])
-    if found['renderer'] == 'WebGL2 unavailable':
+    if found['renderer'] == 'WebGPU unavailable':
         raise SystemExit(1)

@@ -35,7 +35,9 @@ class SkylineCell {
 export type {SkylineCell}
 
 export class PackedHorizon {
-  constructor(readonly step:number,readonly h:Int16Array<ArrayBuffer>,readonly ground:Uint8Array<ArrayBuffer>,
+  constructor(readonly step:number,readonly h:Int16Array<ArrayBuffer>,
+    /** Which kind of ground is where. Empty once the graphics chip has it. */
+    public ground:Uint8Array<ArrayBuffer>,
     readonly skyline:Record<string,SkylineCell>,readonly crowns:Record<string,Int16Array<ArrayBuffer>>,
     readonly pages?:HorizonPages|Promise<HorizonPages>){}
 }

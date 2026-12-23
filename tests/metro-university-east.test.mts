@@ -11,6 +11,7 @@ import {createUniversityPublicGeometry,universityAWalk,universityBWalk,universit
 import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
 import {fitUniversityEastThreshold,universityEast as e,universityEastTerrainCut,universityEastCutsTerrain} from '../web/stations/metro/university/east.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 const station:Station={
   id:'1000104',fi:'Helsingin yliopisto',sv:'Helsingfors universitet',
   platform:[[139,-22,-237],[206,-22,-369],[171,-22,-386],[97,-22,-258]],
@@ -75,10 +76,9 @@ test('E traverses two fixed flights to the original hall, then the unchanged pac
   }
 })
 
-const archive=process.env.UNIVERSITY_OPINTOPUTKI_CITY
-test('the exact E fit cuts only b740978 at the recess and negotiates the original street in both directions', {skip:!archive},async()=>{
-  const json=(p:string)=>JSON.parse(readFileSync(archive+'/'+p).toString())
-  const rc=(p:string)=>JSON.parse(gunzipSync(readFileSync(archive+'/'+p)).toString())
+test('the exact E fit cuts only b740978 at the recess and negotiates the original street in both directions', {skip:!geometryDir},async()=>{
+  const json=(p:string)=>JSON.parse(readFileSync(geometryDir+'/'+p).toString())
+  const rc=(p:string)=>JSON.parse(gunzipSync(readFileSync(geometryDir+'/'+p)).toString())
   const tile=hydrate(rc('tiles/0_-2.rc'))
   const src=tile.buildings.find(b=>b.id==='b740978')!
   const out=await fitUniversityEastThreshold(tile)

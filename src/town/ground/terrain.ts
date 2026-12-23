@@ -3,6 +3,7 @@ import {vec2} from 'three/tsl'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
+import {sendOnce} from '../../render/drawn.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
@@ -172,7 +173,8 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   }
   function surface(tile:SurfaceTile,land:T.Texture,skin:RockSkin,cuts:string,relief=false){
     const pixels=relief?undefined:tile.edgePixels
-    const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
+    // A megabyte for each tile that only the shader reads.
+    const edges=pixels?sendOnce(arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat),()=>{tile.edgePixels=null}):null
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
     material.maskNode=ground.mask(cuts)
     if(!relief)dispose(material,land,cuts)
@@ -186,7 +188,9 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
-  const horizonMap=arrayTexture(data.ground,data.dim,data.height)
+  const horizonMap=sendOnce(arrayTexture(data.ground,data.dim,data.height),()=>{
+    data.ground=horizon.ground=new Uint8Array(0)
+  })
   const distantGround=ground.far(mask,vec2(x1-x,z1-z))
   const materials=new Map<string,GroundMaterial>()
   function distantMaterial(sample:HeightField,size:number){

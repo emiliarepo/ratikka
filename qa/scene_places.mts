@@ -73,11 +73,11 @@ export function spaces(){
   return found
 }
 
-type City=ReturnType<typeof openCity>
+type City=Pick<ReturnType<typeof openCity>,'ground'|'routes'>
 type Index=ReturnType<typeof pedestrianIndex>
 const lines=new WeakMap<object,Map<string,[number,number][]>>()
 /** Points of the tracks around a place, two metres apart. */
-function near(routes:City['routes'],x:number,z:number){
+export function near(routes:City['routes'],x:number,z:number){
   let cells=lines.get(routes)
   if(!cells){
     lines.set(routes,cells=new Map())
@@ -185,7 +185,7 @@ export function openIndex(folder:string){
 }
 
 /** The fences of the tiles around a place. */
-function fencesNear(folder:string,x:number,z:number):Fence[]{
+export function fencesNear(folder:string,x:number,z:number):Fence[]{
   return [...new Set([-20,20].flatMap(i=>[-20,20].map(k=>cellKey(x+i,z+k))))].flatMap(key=>{
     const file=resolve(folder,'tiles',key+'.rc')
     if(!existsSync(file))return []

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,attribute,diffuseColor,dot,int,ivec2,materialEmissive,mix,normalGeometry,normalLocal,normalize,positionGeometry,texture,varyingProperty,vec3,vec4} from 'three/tsl'
 import {dress,ink} from '../../render/dress.js'
+import {moving} from '../../render/gpu/nodes.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {smallCrowd} from './budget.js'
 import {boneCount,UNIT,type Form} from './body/clay.js'
@@ -119,7 +120,8 @@ export class Skins {
   private rows=0
   private shadows=false
   constructor(group:T.Group,light?:Shape){
-    this.material=posed(new T.MeshLambertMaterial({vertexColors:true}),this.poses,light)
+    // Everybody walks in one picture, which Three does not see change. It is also made anew when more people come.
+    this.material=moving(posed(new T.MeshLambertMaterial({vertexColors:true}),this.poses,light))
     this.material.name='People'
     this.shelves=rooms.map(room=>new Shelf(room,(room,size)=>{
       const page=new Page(room,size,this.material,this.poses)
