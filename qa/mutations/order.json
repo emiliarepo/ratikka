@@ -42,8 +42,8 @@
   {
     "name": "the road up to somebody's stop is not theirs",
     "file": "life/traffic/index.js",
-    "from": "if (theirs <= 0)",
-    "to": "if (true)",
+    "from": "if (theirs.d > 0)",
+    "to": "if (false)",
     "check": "tests/order-protocol.test.mjs",
     "fails": "Hz"
   },
@@ -102,5 +102,37 @@
     "to": "for (let found = true, n = 0; found && !n++;)",
     "check": "tests/order-protocol.test.mjs",
     "fails": "always have somebody"
+  },
+  {
+    "name": "a driver may pass closer to somebody who stands than they can",
+    "file": "life/traffic/index.js",
+    "from": "let hit = !close && spare(p, theirs.p, range) < 0 && brushes(course.points, i, theirs.p, room);",
+    "to": "let hit = false;",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "a roundabout that comes into view undoes an accepted stop",
+    "file": "life/traffic/index.js",
+    "from": "way.ring && stop.lap === way.ring ? way.length",
+    "to": "way.ring ? way.length",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "a full roundabout"
+  },
+  {
+    "name": "trams are left out of the order",
+    "file": "life/traffic/index.js",
+    "from": "const rails = occupancy(requests.map(a => a.actor), tracks, way, standing);",
+    "to": "const rails = [];",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "two trams"
+  },
+  {
+    "name": "a tram that moves up cuts others off",
+    "file": "life/traffic/index.js",
+    "from": "cornered(actor) ?? cutOff()",
+    "to": "cornered(actor)",
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "two trams"
   }
 ]
