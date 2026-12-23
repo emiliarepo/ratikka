@@ -142,6 +142,9 @@ export function drawSealed(outdoors:readonly Pick<T.Object3D,'visible'>[],draw:(
   finally{for(const o of seen)o.visible=true}
 }
 
+/** Metres of finished street that stay ahead of a ride that waits for more. */
+const SPARE=48
+
 export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,progress:(value:number)=>void,stationRooms:NativeStreetActivation,story?:Pick<ReturnType<typeof createTrace>,'step'|'extend'>){
   const scene=new T.Scene()
   // The world origin never moves. Re-composing this identity every pass
@@ -775,6 +778,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     const {memory,programs}=display.info
     story.extend(`, drawn with ${memory.geometries}/${memory.textures} on the graphics chip and ${programs?.length??0} shaders`)
   }
+  /** How many times faster a ride may go, so that it does not reach a tile before that is there. */
+  function streetsAhead(){
+    if(game.mode!=='ride'||game.rate<=1)return Infinity
+    const {train,route}=game,speed=Math.max(4,Math.abs(train.speed)),way=train.direction===-1?-1:1
+    for(let d=0;d<=speed*game.rate+SPARE;d+=8)if(!city.stands(route.pose(train.s+way*d)))return Math.max(1,(d-SPARE)/speed)
+    return Infinity
+  }
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     if(story&&told<5&&++told<5)story.step('picture '+told)
@@ -802,6 +812,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
         works.season=settings.season
+        game.most=streetsAhead()
         const tAdv=performance.now()
         game.advance(dt,inputs)
         spent.trams=performance.now()-tAdv
@@ -809,7 +820,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
-    const elapsed=step*game.rate
+    const elapsed=step*game.tempo
     time+=elapsed
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,

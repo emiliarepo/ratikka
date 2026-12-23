@@ -125,6 +125,12 @@ const LODS=[
   {radius:380,coarse:1350,high:64,mid:175},
   {radius:490,coarse:1850,high:92,mid:225}
 ]
+/** Metres. Ground that is missing closer than this is built in the next frame, however busy that is. */
+const NEAR=96
+/** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
+const EARLY=2.5,FARTHEST=384
+/** Metres a second. A train at 4x and more. Its tiles skip the finest detail, which would be gone at once. */
+const FAST=45
 const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
 const MOBILE_LODS=[
   {radius:235,coarse:720,high:28,mid:115},
@@ -211,6 +217,12 @@ export class CityView {
   renderQueue:Selection[]
   loadQueue:Selection[]=[]
   hold?:Pick<Hold,'ready'>
+  /** Metres a second of the eye, with a train at its chosen speed, and where the eye was when. */
+  private readonly travel={x:0,z:0}
+  private seen?:{x:number;z:number;at:number}
+  private fast=false
+  /** Frames in a row that built nothing because they were busy. */
+  private skipped=0
   /** Told of every new ground material before its shader is asked for, because a later change compiles it again. */
   finishGround?:(material:T.Material)=>void
   private readonly unready=new Map<string,readonly T.Object3D[]>()
@@ -451,24 +463,27 @@ export class CityView {
     const {radius,high,mid,coarse}=this.lod()
     for(const visit of this.landmarks)visit(this.origin,coarse)
     const wanted:Selection[]=[]
-    const ahead=93
-    const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+ahead)/SIZE)+1
+    const ahead=93,{fast}=this,way=this.way()
+    const ix=Math.floor(x/SIZE),kz=Math.floor(z/SIZE),n=Math.ceil((radius+Math.max(ahead,Math.hypot(way.x,way.z)))/SIZE)+1
     for(let i=ix-n;i<=ix+n;i++)for(let k=kz-n;k<=kz+n;k++){
       const key=i+'_'+k
       if(!this.ground.keys.has(key))continue
       const distance=cellDistance(x,z,i,k)
       const look=cellDistance(x+tx*ahead,z+tz*ahead,i,k)
       const active=this.active.get(key)
-      const d=Math.min(distance,look+43)
+      // The camera can look anywhere. The tiles that the train comes to next go before what it only looks at.
+      let d=Math.min(distance,look+43)
+      if(fast)for(const part of [.25,.5,.75,1])d=Math.min(d,cellDistance(x+way.x*part,z+way.z*part,i,k)+part*20)
       const keep=active&&distance<radius+93
       if(d>radius&&!keep)continue
-      const level=distance<high+(active?.level===0?36:0)?0:distance<mid+(active?.level===1?52:0)?1:2
+      const level=!fast&&distance<high+(active?.level===0?36:0)?0:distance<mid+(active?.level===1||fast&&active?.level===0?52:0)?1:2
       wanted.push({key,distance,level,score:d+Math.hypot((i+.5)*SIZE-x,(k+.5)*SIZE-z)*.08})
     }
     if(this.mobile){
       // A dense V3 cell holds 1.67 MiB of grids before meshes and textures.
       // Keep street detail ahead of the look-ahead and eviction margins.
-      wanted.sort((a,b)=>Number(b.distance<mid)-Number(a.distance<mid)||a.score-b.score)
+      const close=fast?NEAR/2:mid
+      wanted.sort((a,b)=>Number(b.distance<close)-Number(a.distance<close)||a.score-b.score)
       wanted.splice([9,16,25][this.quality])
     }else wanted.sort((a,b)=>a.score-b.score)
     this.desired=new Map(wanted.map(r=>[r.key,r]))
@@ -478,6 +493,8 @@ export class CityView {
       const row=this.active.get(r.key)
       return row?.level!==r.level
     })
+    // A hole goes before a finer tile.
+    if(this.hurried)this.renderQueue.sort((a,b)=>Number(this.active.has(a.key))-Number(this.active.has(b.key)))
     this.loadQueue=wanted.filter(r=>!this.active.has(r.key)&&!this.loaded.has(r.key)&&!this.pending.has(r.key)&&!this.failed.has(r.key))
     this.pump()
     this.horizon.update(x,z,this.active,coarse,this.mobile,horizonBudget)
@@ -487,8 +504,9 @@ export class CityView {
   }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
-    const limit=(this.mobile?2:8)-this.loaded.size
-    while(this.pending.size<limit&&this.loadQueue.length){
+    // What was left behind while it loaded takes no place, or a fast train would wait for tiles it has passed.
+    const limit=(this.mobile?this.fast?4:2:8)-this.loaded.size,left=this.hurried?[...this.pending.keys()].filter(key=>!this.desired.has(key)).length:0
+    while(this.pending.size-Math.min(left,4)<limit&&this.loadQueue.length){
       const next=this.loadQueue.shift()
       if(!next)break
       const {key}=next
@@ -506,8 +524,8 @@ export class CityView {
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
         }
         // Loading may take most of a frame. Play leaves the frame to the city.
-        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.mobile?1.5:2,
-          ()=>pause(this.preparing?0:16))
+        await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.fast?6:this.mobile?1.5:2,
+          ()=>pause(this.preparing?0:16),()=>this.desired.has(key))
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)
@@ -684,22 +702,59 @@ export class CityView {
     const tile=this.active.get(cellKey(x,z))?.tile
     return !tile||y<localSurface(tile,x,z).y
   }
-  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false){
+  /** Whether building has to keep up with the eye: on a phone, and at high speed anywhere. */
+  private get hurried(){return this.mobile||this.fast}
+  /** Metres that the eye travels before a tile that is asked for now can stand. */
+  private way(){
+    const {x,z}=this.travel,far=Math.hypot(x,z)*EARLY,share=EARLY*Math.min(1,FARTHEST/(far||1))
+    return {x:x*share,z:z*share}
+  }
+  /** Learn how fast the eye travels. A jump says nothing about speed. */
+  private follow({x,z}:Position,now:number){
+    const {seen,travel}=this
+    if(seen&&now-seen.at<30)return
+    this.seen={x,z,at:now}
+    if(!seen)return
+    const seconds=(now-seen.at)/1000,dx=x-seen.x,dz=z-seen.z
+    if(seconds>1||Math.hypot(dx,dz)>100){travel.x=travel.z=0;return}
+    const share=1-Math.exp(-seconds/.5)
+    travel.x+=(dx/seconds-travel.x)*share
+    travel.z+=(dz/seconds-travel.z)*share
+  }
+  /** Whether the ground here is in the picture as it is, or the map has none. */
+  stands({x,z}:Position){
+    const key=cellKey(x,z)
+    return this.active.has(key)||this.failed.has(key)||!this.ground.keys.has(key)
+  }
+  /** Whether a tile is ready to be built that the eye would miss at once. */
+  private get hole(){
+    return this.renderQueue.some(({key,distance,score})=>!this.active.has(key)&&this.loaded.has(key)&&(distance<NEAR||this.fast&&score<NEAR))
+  }
+  update(camera:T.Camera,forward:T.Vector3,ctx:Frame,skipProcess=false,now=performance.now()){
     const p=camera.position
+    this.follow(p,now)
+    const fast=Math.hypot(this.travel.x,this.travel.z)>(this.fast?FAST*.7:FAST),paced=fast!==this.fast
+    this.fast=fast
     this.east?.updateStreet(p,ctx.time)
     this.eastTrack?.update(p)
     this.eastLining?.update(p)
     if(this.unready.size)this.settle()
     let selected=false
-    if(this.force||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
+    if(this.force||paced||Math.hypot(this.origin.x-p.x,this.origin.z-p.z)>34){
       selected=!this.force
       this.select(p.x,p.z,forward.x,forward.z,this.force?Infinity:1.5)
       this.force=false
     }
     // Avoid stacking a skyline rebuild, a street mesh and a reflection
-    // on the same frame at the 34 m streaming boundary.
-    if(selected)this.busy=true
-    else if(!skipProcess)this.process()
+    // on the same frame at the 34 m streaming boundary. At eight times the speed every frame of a phone is
+    // busy, so a hole in the ground does not wait, and nothing waits for more than two frames.
+    if((selected||skipProcess)&&!(this.hurried&&(this.skipped>1||this.hole))){
+      this.skipped++
+      if(selected)this.busy=true
+    }else{
+      this.skipped=0
+      this.process()
+    }
     this.weather.land.update(p,this.active,this.changed,this.active.has(cellKey(p.x,p.z))&&this.buried(p))
     for(const station of this.scenery)station.update?.(p,ctx.time)
     this.flora.eye(p.x,p.z,Math.max(1,this.lod().high-34),Math.min(135,this.lod().mid-34))
