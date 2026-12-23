@@ -239,6 +239,33 @@ def newest(name, *folders):
     return next((folder/name for folder in folders if (folder/name).exists()), folders[-1]/name)
 
 
+def last_steps(output, cells, doors, jobs=3):
+    """Ramps, walls, the feet of houses, slabs over trains and guard rails, for the named tiles of a packed stage."""
+    ramps, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    length, _ = retaining_walls.apply(output, cells, jobs, FROZEN, doors)
+    # A wall can move the ground of a way, so look once more.
+    more, _ = ramp_ground.apply(output, cells, jobs, FROZEN, doors)
+    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
+    houses, _ = house_feet.apply(output, cells, jobs, FROZEN)
+    print(houses, 'houses brought down to the ground', flush=True)
+    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
+    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+
+
+def finish(output, cells, doors):
+    """Run the last steps. `before` keeps the files that they replace, so that a trial can run them again on a few tiles."""
+    city, before = output/'city', output/'before'
+    (before/'tiles').mkdir(parents=True)
+    names = [*(f'tiles/{key}.rc' for key in cells), 'paths.rc', 'traffic.rc']
+    for name in names:
+        os.link(city/name, before/name)
+    last_steps(output, cells, doors)
+    for name in names:
+        if (before/name).samefile(city/name):
+            (before/name).unlink()
+    (before/'doors.json').write_text(json.dumps(doors))
+
+
 def assemble(folders, live, output, doors):
     """Pack a city whose newest files come first in folders. The last folder has all of them."""
     own = [at for name, at in doors.items() if name in fitted()]
@@ -300,16 +327,7 @@ def assemble(folders, live, output, doors):
         put(name, (live/'city'/name if kept else newest(name, *folders)).read_bytes())
     raw = v3.marker(files)
     (output/'release.json').write_bytes(raw)
-    still = [(*d, SILL[1]) for d in own]
-    ramps, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    length, _ = retaining_walls.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    # A wall can move the ground of a way, so look once more.
-    more, _ = ramp_ground.apply(output, cells, jobs=3, keep=FROZEN, doors=still)
-    print(round(length/1000, 1), 'km of retaining wall and', len(ramps)+len(more), 'ramps', flush=True)
-    houses, _ = house_feet.apply(output, cells, jobs=3, keep=FROZEN)
-    print(houses, 'houses brought down to the ground', flush=True)
-    print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
-    print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    finish(output, cells, [(*d, SILL[1]) for d in own])
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)

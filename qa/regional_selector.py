@@ -9,17 +9,35 @@ from qa.browser import ROOT, chromium, serve
 from scripts.city_release_v3 import PRODUCER, reviewed
 
 
+def admit(root, web, revision):
+    """Let the client under `root` open a trial. `web` stays as it is."""
+    name = Path('stations/metro/admission/release.js')
+    text = (web / name).read_text()
+    known = 'reviewedRegional = ['
+    assert text.count(known) == 1
+    # Links stand in for all that lies beside the changed file.
+    for folder in reversed(name.parents[:-1]):
+        (root / folder).unlink()
+        (root / folder).mkdir()
+        for path in (web / folder).iterdir():
+            (root / folder / path.name).symlink_to(path)
+    (root / name).unlink()
+    (root / name).write_text(text.replace(known, f"{known}'{revision}', "))
+
+
 @contextmanager
-def pinned_city(stage, web, small=None):
-    """`small` is a minimap.rc that the stage does not have yet."""
+def pinned_city(stage, web, small=None, trial=False):
+    """`small` is a minimap.rc that the stage does not have yet. `trial` opens a stage that nobody has reviewed."""
     stage, web = stage.resolve(), web.resolve()
     revision = sha256((stage / 'release.json').read_bytes()).hexdigest()
-    assert reviewed(revision), 'Stage is not a reviewed release'
+    assert trial or reviewed(revision), 'Stage is not a reviewed release'
     with TemporaryDirectory() as folder:
         root = Path(folder)
         for path in web.iterdir():
             if path.name not in {'city', 'index.html'} and not path.name.startswith('.'):
                 (root / path.name).symlink_to(path)
+        if trial:
+            admit(root, web, revision)
         pin = root / 'city' / 'r' / revision
         pin.mkdir(parents=True)
         for path in (stage / 'city').iterdir():
