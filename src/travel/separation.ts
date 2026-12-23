@@ -84,6 +84,8 @@ export function spacingTo(routes: Partial<Routes>|undefined,a: Car,b: Car,dir=1)
 // Trains come in and leave on the same track at Helsinki, over switches that the
 // lines don't share. One that comes in waits outside until the last one is well away.
 const LEFT=150
+/** A train that waits at switches keeps its nose this far from them. */
+const NOSE=10
 const terminal=(route: Route,end: 0|-1)=>{
   const stop=route.stops.at(end)
   return route.vehicle==='sm5'&&stop&&!stop.edge&&stop.platform?stop.name+'/'+stop.platform:''
@@ -103,18 +105,36 @@ function sameEnd(a: Route,i: 0|-1,b: Route,j: 0|-1){
   }
   return same
 }
+type Places=Partial<Pick<TrafficTable,'routes'|'crossings'>>
+const throats=new WeakMap<Route,number>()
+/** Where a line comes to the switches of its last platform, which a train that leaves from there needs too. */
+function throat({routes,crossings}: Places,key: string){
+  const route=routes![key]
+  let start=throats.get(route)
+  if(start===undefined){
+    start=route.last
+    for(const [other,places] of crossings?.get(key)??[]){
+      const out=routes![other]
+      if(!out||!sameEnd(route,-1,out,0))continue
+      for(const [mine,theirs] of places)if(theirs[0]<=out.first)start=Math.min(start,mine[0])
+    }
+    throats.set(route,start)
+  }
+  return start
+}
 /** The way from an incoming train to the one that stands or leaves on the track where its route ends. */
-function berthDistance(routes: Routes,a: Car,b: Car){
-  const from=routes[a.key],to=routes[b.key]
+function berthDistance(table: Places,a: Car,b: Car){
+  const routes=table.routes!,from=routes[a.key],to=routes[b.key]
   if(from?.vehicle!=='sm5'||to?.vehicle!=='sm5')return Infinity
   const gone=b.s-to.first,left=from.last-a.s
   if(gone<=LEFT&&sameEnd(from,-1,to,0))return left+Math.max(0,gone)
   // One that came in late over other switches can still stand there.
-  const ahead=left-(to.last-b.s)
-  return ahead>0&&to.last-b.s<LEFT&&sameEnd(from,-1,to,-1)?ahead:Infinity
+  const theirs=to.last-b.s,gap=left-theirs
+  if(gap<=0||theirs>=Math.max(LEFT,to.last-throat(table,b.key))||!sameEnd(from,-1,to,-1))return Infinity
+  // It leaves over the same switches, so the next one waits before them.
+  const {before}=inPlace(from,a,[throat(table,a.key),from.last])
+  return before>0?Math.min(gap,Math.max(0,before-NOSE)+spacingTo(routes,a,b)):gap
 }
-/** A train that waits at switches keeps its nose this far from them. */
-const NOSE=10
 const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined||!!car.run?.live
 /**
  * The way to switches that a train must leave to another one. The timetable keeps trains apart there,
@@ -186,8 +206,8 @@ function sharedDistance(sharing: RailSharing,a: Car,b: Car,dir: number,space=spa
   return nearest
 }
 
-export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharedTurns'|'sharing'>>,a: Car,b: Car,direction=1){
-  if(a.key===b.key)return distance(a,b)
+export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'sharedTurns'|'sharing'|'crossings'>>,a: Car,b: Car,direction=1){
+  if(a.key===b.key)return direction>0&&table.routes?Math.min(distance(a,b),berthDistance(table,a,b)):distance(a,b)
   let room=Infinity
   if(table.sharing){
     const theirs=table.routes?.[b.key],train=isRail(table.routes?.[a.key])
@@ -195,7 +215,7 @@ export function dutyDistance(table: Partial<Pick<TrafficTable,'routes'|'turns'|'
     const stand=train&&theirs?(direction>0?front:rear)(theirs,b)+4.9:endClearance
     room=sharedDistance(table.sharing,a,b,direction,spacingTo(table.routes,a,b,direction),stand,train)
   }
-  if(direction>0&&table.routes)room=Math.min(room,berthDistance(table.routes,a,b),crossingDistance(table,a,b))
+  if(direction>0&&table.routes)room=Math.min(room,berthDistance(table,a,b),crossingDistance(table,a,b))
   const diamonds=table.sharing?.diamonds?.get(a.key)?.get(b.key)
   if(diamonds)for(const [s,t] of diamonds){
     const approach=direction*(s-a.s),other=t-b.s
@@ -325,6 +345,9 @@ function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undefined,li
   const same=(other?: Car|null)=>{
     if(!other||other.uid===e.uid)return false
     if(turnbackOccupied(table,other,e)||sameBerth(table.routes,e,other))return true
+    // One that is already in the switches on its way to this platform comes first.
+    const into=table.routes[other.key]
+    if(isRail(into)&&sameEnd(into,-1,table.routes[e.key],0)&&inPlace(into,other,[throat(table,other.key),into.last]).before<=0)return true
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
     if(s!=null)return Math.abs(e.s-s)<spacingTo(table.routes,e,other,s<e.s?-1:1)
     if(table.turns?.[other.key]?.to===e.key||table.sharedTurns?.get(other.key)?.has(e.key)){
@@ -400,8 +423,8 @@ export class Separation{
         min=-Infinity
         max=theirs.first+LEFT
       }
-      if(own.last<hi&&sameEnd(own,-1,theirs,-1)){
-        min=Math.min(min,theirs.last-LEFT)
+      if(sameEnd(own,-1,theirs,-1)&&throat(this.table,key)<hi){
+        min=Math.min(min,theirs.last-LEFT,throat(this.table,other))
         max=Infinity
       }
       for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){

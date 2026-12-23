@@ -272,6 +272,35 @@ for(const leaves of [true,false])test('a player waits for a late train on their 
   assert.ok(game.train.s>=3940,`stands at ${game.train.s} m`)
 })
 
+test('a train whose platform is taken waits outside the switches that the other one needs to leave',()=>{
+  const line=(key:string,more:object)=>new Route(key,{length:3000,first:42,last:2958,line:key[0],vehicle:'sm5',
+    points:straight(0,0,2,1501),speed:Array<number>(1501).fill(80),stops:[stop('Malmi','1',42,1,'H4'),stop('Helsinki','4',2958,1)],...more})
+  const out={points:straight(0,3000,-2,1501),stops:[stop('Helsinki','4',42,1),stop('Malmi','2',2958,1,'H5')]}
+  const routes:Routes={'K-1':line('K-1',{}),'P-1':line('P-1',{}),'K-0':line('K-0',out)}
+  // The way out and the way in use one track for the last 500 m.
+  const table=new DutyTable(routes,{week:date,routes:{'K-1':[],'P-1':[],'K-0':[row('k',[30000,30300])]}},{},
+    [['K-0','K-1',0,500,2500,3000],['K-0','P-1',0,500,2500,3000]])
+  const standing={key:'K-1',s:2958,run:{live:true}}
+  for(const key of ['P-1','K-1']){
+    const s=2000,room=dutyDistance(table,{key,s},standing)-spacingTo(routes,{key,s},standing)
+    assert.ok(s+room+54<=2490&&s+room+54>2470,`${key} stops at ${s+room}`)
+  }
+  // One that is already past them comes as near as it can.
+  assert.equal(dutyDistance(table,{key:'P-1',s:2700},standing),258)
+  // A train from the depot does not appear before one that is in the switches.
+  const trains=new Separation(table,29000)
+  const seen=(own?:{key:string,s:number})=>{
+    const at=trains.at(trains.time+1,own&&{...own,uid:'own',speed:5},null)
+    return at.some(e=>e.key==='K-0')
+  }
+  const appears=table.runs['K-0'][0][0].arrive[0]
+  trains.at(appears-2,null,null)
+  assert.equal(seen({key:'P-1',s:2700}),false)
+  assert.equal(seen({key:'P-1',s:2700}),false)
+  assert.equal(seen({key:'P-1',s:2750}),false)
+  assert.equal(seen(),true)
+})
+
 test('two trains at real times check the switches, and two at stored times need not',()=>{
   const t=table(meets),out={key:'I-0',s:200,speed:9},into={key:'K-1b',s:3000,speed:9}
   assert.equal(crossingDistance(t,into,out),Infinity)
