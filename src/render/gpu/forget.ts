@@ -12,13 +12,15 @@ export interface Records {
   _bindings:{get(of:object):{initialized?:boolean};getForRender(of:object):object[]}
   _pipelines:{getForRender(of:object,links?:unknown):Pipeline|undefined;get(of:object):{pipeline?:Pipeline};delete(of:object):void}
   _nodes:{get(of:object):{nodeBuilderState?:Counted};delete(of:object):void}
+  _geometries:{has(of:object):boolean;get(of:object):{onDispose?:()=>void}}
 }
 
 /** Three keeps a record of every shape it has drawn, with all its arrays, until its
  * material goes. Ours are shared by the whole city, so each tile ever visited would
- * stay in memory. Let go of the record with the shape, and tell `gone` first. */
-export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,gone:(record:object)=>void){
-  const {createRenderObject}=_objects,bind=_bindings.getForRender,build=_pipelines.getForRender,saved=new WeakMap<Material,Set<object>>(),left=new WeakSet<object>()
+ * stay in memory. Let go of the record with the shape, and tell `gone` first.
+ * The result takes a shape off the graphics card that goes on to live. */
+export function forgetWithShape({_objects,_bindings,_pipelines,_nodes,_geometries}:Records,gone:(record:object)=>void){
+  const {createRenderObject}=_objects,bind=_bindings.getForRender,build=_pipelines.getForRender,saved=new WeakMap<Material,Set<object>>(),left=new WeakSet<object>(),ours=new WeakSet<()=>void>()
   // A shape can go while it is made ready. Three would go on with it, and ask for pictures that are gone too.
   _bindings.getForRender=record=>left.has(record)?[]:bind.call(_bindings,record)
   _pipelines.getForRender=(record,links)=>left.has(record)?undefined:build.call(_pipelines,record,links)
@@ -56,6 +58,7 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,g
       if(!_bindings.get(record).initialized)record._bindings=[]
       record.dispose()
     }
+    ours.add(record.onGeometryDispose)
     record.geometry.addEventListener('dispose',record.onGeometryDispose)
     const {onDispose}=record
     record.onDispose=()=>{
@@ -63,5 +66,11 @@ export function forgetWithShape({_objects,_bindings,_pipelines,_nodes}:Records,g
       left.add(record)
     }
     return record
+  }
+  return (shape:BufferGeometry)=>{
+    // Its `dispose` would also tell the city, which then drops pictures and materials.
+    const {_listeners}=shape as {_listeners?:{dispose?:(()=>void)[]}}
+    for(const listener of [..._listeners?.dispose??[]])if(ours.has(listener))listener()
+    if(_geometries.has(shape))_geometries.get(shape).onDispose?.()
   }
 }
