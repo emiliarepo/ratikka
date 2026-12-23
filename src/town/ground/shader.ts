@@ -113,7 +113,8 @@ export function createGround(u:GroundUniforms){
       // Setts are split stone with round shoulders. Sawn slabs only lose their sharp edge.
       const shoulder=two.sub(smoothstep(vec2(0),aa.add(mix(.034,.012,sawn)),edge))
       const slope=sign(face).mul(shoulder).mul(mix(.62,.2,sawn)).add(face.mul(mix(.34,0,sawn))).add(tone.mul(mix(.17,.022,sawn)))
-      look.lean.assign(slope.mul(resolved).mul(near))
+      // A film of water levels the stones, and keeps the long streak below a lamp.
+      look.lean.assign(slope.mul(resolved).mul(near).mul(one.sub(rain.mul(one.sub(snow)).mul(.7))))
       const stone=vec3(variation.mul(tone.x).add(1)).add(vec3(.115,.029,-.074).mul(tone.y))
       colour.assign(mix(mean,mix(vec3(1),stone,weight).mul(one.sub(max(joint.x,joint.y).mul(.68))),resolved))
     })
