@@ -79,6 +79,8 @@ export class FloraMaterial extends LitMaterial {
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
 }
 
+/** How many times wider than a pixel a phone looks at the picture of a tree. */
+const CALM=2.2
 /** The alpha that crowns leave in the picture. */
 const MARK=.01
 /** On High a leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
@@ -140,7 +142,9 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   const paint=Fn(()=>{
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
-    const least=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
+    // A phone draws fewer pixels, and leaves as small as one would sparkle. It takes a softer copy of the picture.
+    const softer=mix(1,CALM,u.depth.mul(u.fine)).toVar()
+    const least=(d:Node<'vec2'>)=>clamp(d.mul(softer),vec2(-.025),vec2(.025))
     const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
     // Mip filtering mixes the cutout with transparent black.
     const bare=texel.rgb.div(max(.35,texel.a)).toVar(),colour=attribute<'vec3'>('color','vec3').mul(tint).toVar()
@@ -151,7 +155,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
-    const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
+    const wide=at.mul(softer.mul(2048)),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
     const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
