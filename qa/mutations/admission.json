@@ -18,8 +18,8 @@
   {
     "name": "a car returns without looking for riders",
     "file": "life/traffic/index.js",
-    "from": "const mixed = rejoining &&",
-    "to": "const mixed = false &&",
+    "from": "if (dot >= -.4 && (!rejoining ||",
+    "to": "if (dot >= -.4 && (true ||",
     "check": "tests/traffic-rejoin.test.mjs",
     "fails": "rid"
   },
@@ -54,5 +54,21 @@
     "to": "if (true)\n        a.independentLimit",
     "check": "tests/test_verify_traffic_protocol.py",
     "fails": "test_compiled_shared_turn_reservation_and_release"
+  },
+  {
+    "name": "a waking car only checks for a way past when they face each other",
+    "file": "life/traffic/index.js",
+    "from": "if (dot >= -.4 && (!rejoining ||",
+    "to": "if (dot >= -.4 && (!mixed ||",
+    "check": "tests/wake-protocol.test.mjs",
+    "fails": "a way on"
+  },
+  {
+    "name": "a car wakes up in the last moment of a closing gap",
+    "file": "life/traffic/index.js",
+    "from": "if (passage.stopA <= 2)",
+    "to": "if (false)",
+    "check": "tests/wake-protocol.test.mjs",
+    "fails": "a way on"
   }
 ]

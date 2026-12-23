@@ -1481,12 +1481,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // headings are not opposing. Only inspect nearby mixed approaches;
     // a same-direction follower can still queue behind a rider.
     const mixed=rejoining&&((a.kind==='cycle')!==(b.kind==='cycle'))
-    if(dot>=-.4&&(!mixed||(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2>18**2))return false
-    // A bend can leave room to start but no way to pass. Check the
-    // same forward paths before placing either driver beside the other.
-    function projection(actor:Actor){
-      const path=[actor.p]
-      for(let d=1;d<=lookahead;d++)path.push(sample(actor,d))
+    if(dot>=-.4&&(!rejoining||(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2>18**2))return false
+    // A bend can leave room to start but no way to pass, and so can a bus
+    // that turns across the end of a road. Check the same forward paths
+    // before placing either driver beside the other, at any angle.
+    function projection(actor:Actor,ahead=0){
+      const path=[ahead?sample(actor,ahead):actor.p]
+      for(let d=1;d<=lookahead;d++)path.push(sample(actor,ahead+d))
       return {path,onRail:rail.occupied}
     }
     const left=projection(a),right=projection(b)
@@ -1499,7 +1500,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     }
     const passage=exits(left,right,work)
     if(passage.trapped)return true
-    if(!mixed)return false
+    if(!rejoining)return false
+    if(!mixed){
+      // Whoever has to wait where they wake up must still leave a way past
+      // once the other has rolled on a metre.
+      if(passage.stopA<=2)for(let d=.25;d<=1;d+=.25)if(exits(left,projection(b,d),work).trapped)return true
+      return false
+    }
     // Coasting assigns a nonzero speed before a vehicle rejoins. Do not
     // admit it if braking would carry its body past the last stop that
     // preserves a route through the crossing. Existing cars keep their

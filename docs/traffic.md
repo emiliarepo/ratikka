@@ -33,6 +33,8 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 3. A driver needs a clear exit for the rear of the vehicle before entering a crossing or the track. On long shared stretches the check moves along with the traffic.
 4. A final check of the real footprint can still stop a move.
 
+Road users far from the player sleep, and wake up when the view comes closer. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre.
+
 The 2 m stopping buffer in the plan must match the one in the speed calculation. If they differ, a plan can look possible while both drivers brake forever.
 
 A tram asks for priority explicitly: the duty must be due, with its doors shut and little room left, or the driver must be applying power with the brakes off. The request is renewed while the tram stands still. A tram serving a stop also protects an opposing turn during its door cycle.
