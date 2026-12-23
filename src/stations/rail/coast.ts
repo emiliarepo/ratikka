@@ -151,8 +151,8 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
   return signs
 }
 
-/** Cuts of neighbours end a hand's width apart. Steep ground would stand as a splinter between them. */
-const JOIN=.15
+/** Cuts of neighbours end a few centimetres apart. Steep ground would stand as a splinter between them. */
+const JOIN=.05
 const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
 
 /** The walks and lifts of the coast line stations among these platforms. */
