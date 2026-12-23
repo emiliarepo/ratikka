@@ -512,3 +512,23 @@ test('passages under the platforms begin at a stair, a lift or another passage',
     assert(w.line.some(p=>others.some(o=>Math.hypot(o[0]-p[0],o[1]-p[1])<2)),`${s.name} ${w.id}`)
   }
 })
+
+test('the walls of a station hold people, and leave every way through open',()=>{
+  const stuck:string[]=[],ways=[...built.links.map(l=>({id:l.id,points:l.points})),...wells.map(w=>({id:w.id,points:w.points}))]
+  for(const {id,points} of ways)for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],n=Math.ceil(flat(a,b)/.25)
+    // A way may start right at a wall.
+    for(let k=i===1?2:0;k<=(i===points.length-1?n-2:n);k++){
+      const [x,y,z]=a.map((v,j)=>v+(b[j]-v)*k/n)
+      if(built.walled(x,z,y))stuck.push(`${id} at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`)
+    }
+  }
+  for(const {name,rooms,walls=[]} of coastPlan){
+    for(const {room,at:[x,y,z]} of rooms?mouths(name):[])if(built.walled(x,z,y))stuck.push(`${name} ${room.id}`)
+    for(const {line:[a,b],low,high} of walls)if(high-low>.6)assert(built.walled((a[0]+b[0])/2,(a[1]+b[1])/2,low),name)
+  }
+  assert.deepEqual(stuck,[])
+  // Someone on a bridge stands above its slab, and someone in the street walks below it.
+  const slab=station('Kauniainen').walls![0],[x,z]=slab.line[0]
+  assert(!built.walled(x,z,slab.high)&&!built.walled(x,z,21.5))
+})

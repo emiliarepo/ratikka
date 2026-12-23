@@ -455,7 +455,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     if(hall)return hall
     for(const link of links){
       const hit=link(x,z,y)
-      if(hit)return hit
+      if(hit)return {...hit,blocked:west.walled(x,z,hit.y)}
     }
     for(const well of wells){
       const hit=well.surface(x,z,y)
@@ -464,7 +464,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     for(const sample of islands){
       const hit=sample(x,z,y)
       if(hit){
-        hit.blocked=barriers.some(blocks=>blocks(x,z))
+        hit.blocked=barriers.some(blocks=>blocks(x,z))||west.walled(x,z,hit.y)
         if(mouths&&mouths.platforms.has(hit.id))return {...hit,blocked:hit.blocked||mouths.blocked(x,z),object:mouths}
         // The hall walls are at street level below the Myyrmäki platforms.
         if(hallBelow&&hit.y>hallBelow.center[1]+hallBelow.top&&
@@ -473,6 +473,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
         return hit
       }
     }
+    // The walls of a station also stand on the ground around it.
+    if(west.walled(x,z,y))return {x,z,y,blocked:true,kind:'wall',id:'station-wall'}
     return null
   }
   for(const batch of structures){

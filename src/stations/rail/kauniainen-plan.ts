@@ -30,10 +30,10 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     // The paving of platform 3 stops short of the lift.
     {id:'landing-3',line:[at(-27.3,0),at(-29.2,0)],width:3},
     // Stairs in the open air on the south side of platform 4, and their landings.
-    {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:2.7},
     {id:'w1310469494',line:[at(-39.6,-19.9),at(-45.2,-19.9)],width:2.4,rail:true},
     {id:'w1547024945',line:[at(-45,-19.9),spot(-57.5,-21.4,26.4)],width:2.4,rail:true},
-    {id:'w1545216872',line:[spot(23.9,-19.9,FLOOR),at(40.3,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'w1545216872',line:[spot(23.9,-19.9,FLOOR),at(40.3,-19.9)],width:2.2,steps:38,dug:2.7},
     {id:'landing-4',line:[at(40.2,-19.9),at(51.1,-20)],width:2.4,rail:true},
     {id:'w1545216867',line:[spot(62.6,-20.1,23.85),at(51,-20)],width:2.4,steps:22},
     {id:'east-4',line:[at(-44.3,-19),at(-44.3,-17.3)],width:2.4,rail:true},

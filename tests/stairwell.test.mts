@@ -22,6 +22,8 @@ test('stairs lead from the platform to the street, and their walls hold',()=>{
       assert(Math.abs(hit.y-y)<.4)
       y=hit.y
       for(const x of [-1.6,1.6])assert(surface(x,z,y)?.blocked,`wall at ${z}`)
+      // Nobody gets so close to a wall that the view cuts into it.
+      for(const x of [-1.35,1.35])assert(surface(x,z,y)?.blocked,`beside the wall at ${z}`)
     }
     assert(y<21.2)
   }

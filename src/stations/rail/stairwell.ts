@@ -17,6 +17,8 @@ export function wellData(v:unknown):v is Well{
 
 // Half of the wall stands in the opening of the paving, half on the paving.
 const WALL=.2
+/** A person needs this much room beside a wall. */
+const CLEAR=.25
 const tile=0xd9dad4,band=0x2b4a7d,frame=0x3c4246,ceiling=0x9a9c99
 
 export function wellPose({points:[a,b]}:Pick<Well,'points'>){
@@ -78,9 +80,9 @@ export function stairwell(well:Well,m:Batch,glass:Batch,roofed:boolean){
     m.axis(p,0,top+2.4,open/2,.16,.05,open-.8,glowing)
   }
   function surface(x:number,z:number,y:number){
-    const hit=deck(x,z,y)
-    if(hit)return hit
-    const {s,r}=at(x,z)
+    const hit=deck(x,z,y),{s,r}=at(x,z)
+    // Closer to a wall the view would cut into it.
+    if(hit)return s>0&&s<length&&Math.abs(r)>width/2-CLEAR?{...hit,blocked:true}:hit
     if(s<0||s>length+.1||Math.abs(r)>side+WALL/2||y>top+1.6)return null
     // Below, the walls hold you in. Above, they stand around the opening.
     const upstairs=y>top-.7&&s>open+WALL+.1
