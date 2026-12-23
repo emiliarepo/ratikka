@@ -13,7 +13,7 @@ import shapely as sh
 from shapely.ops import substring
 
 from .geo import BOUND, Feature, Layer, area_only
-from .layout import GRASS, STONE, main_surface, municipal, osm_surface, width
+from .layout import GRASS, STONE, main_surface, metres, municipal, osm_surface, width
 from . import terrain
 from .underpasses import PATHS, ROADS, kind
 from .vallila import paths, span
@@ -28,7 +28,6 @@ HIGH = {True: 4.8, False: 3.}    # A hill with more to spare gets a thicker head
 SLAB = .35       # The thinnest roof
 COVER = 1.2      # Lower ground than this is no roof
 SLACK = 8.       # The map can put a mouth this far in front of the hill
-COVER = 1.2      # Ground this far above a street lies on a tunnel. Lower ground is the street itself
 SHOULDER = .5    # From the edge of the street to the side wall
 SEAL = 1.9       # The roof reaches past the wall, over the slope of the metre lattice
 GRADE = .08      # A street keeps its grade under the hill, up to this
@@ -190,28 +189,32 @@ def lower(f):
             f.get('area') != 'yes' and f.g.geom_type == 'LineString' and not f.g.is_ring and f.g.length > 2)
 
 
-def exposed(city, opened=()):
-    """Streets that lie in the open all the same, such as below a railway bridge that the survey leaves out.
+def exposed(city, done=()):
+    """Other short streets that lie in the open, such as one with a path on the railway bridge above it.
 
-    A street that goes on at both ends, with the ground no higher between them, has nothing on top of it."""
+    A street that goes on at both ends, with the ground no higher between them, has nothing on top of it. Ground that
+    carries a street of its own is no floor of the one below."""
     land = city.land
     for f in city.ways:
-        if not lower(f) or f.id in opened or f.id in getattr(city, 'underpass_ways', ()) or not BOUND.contains(f.g):
+        if (not lower(f) or f.id in done or f.id in getattr(city, 'underpass_ways', ()) or f.g.length > THROUGH or
+                not BOUND.contains(f.g)):
             continue
-        # A longer one is a tunnel below level ground.
-        ends = [leads(city.ways, g) for g in (f.g, sh.reverse(f.g))] if f.g.length <= THROUGH else [None]
-        if None in ends:
+        ends = [leads(city.ways, g) for g in (f.g, sh.reverse(f.g))]
+        if None in ends or any(over(w, f) for w in city.ways.near(f.g)):
             continue
-        m = Mouth(f.id+'-open', f.g, f.p)
+        m = Mouth(f.id+'-open', f.g, dict(f.p, way=f.id))
         m.outside, m.far = ends
         s = np.linspace(0, f.g.length, max(3, int(f.g.length)+1))
-        p = sh.get_coordinates(sh.line_interpolate_point(f.g, s))
-        if (land.height(p)-floor(land, m)(s)).max() > COVER:
-            continue
-        surface = osm_surface(Feature(f.id, f.g, {a: b for a, b in f.p.items() if a not in ('tunnel', 'layer', 'level')}))
-        if surface is not None:
+        if (land.height(sh.get_coordinates(sh.line_interpolate_point(f.g, s)))-floor(land, m)(s)).max() < COVER:
+            half = width(f, f.get('highway'))/2+SHOULDER
             # Above the greenery of the city survey, and below its paving.
-            yield Feature(m.id, surface.g, dict(surface.p, priority=12.5))
+            yield from (Feature(q.id, q.g, dict(q.p, priority=12.5)) for q in paved(m, f.g.buffer(half), m.id))
+
+
+def over(w, f):
+    """Whether the ground belongs to a street that crosses above. A path gives way to a road below it."""
+    return (kind(w) in (ROADS if kind(f) in ROADS else (*ROADS, *PATHS)) and main_surface(w) and
+            not metres(w.get('layer'), 0) > 0 and w.g.crosses(f.g))
 
 
 def cells(land, shape):
@@ -342,8 +345,8 @@ def prepare(city):
         floors.append(Feature(m.id+'-floor', trench, dict(material=STONE, priority=19)))
         floors += paved(m, trench, m.id+'-way')
     city.crossings = Layer([*city.crossings, *decks])
-    opened = {f.id.rsplit('-mouth-', 1)[0] for f in decks}
-    city.surfaces = Layer([*city.surfaces, *floors, *exposed(city, opened)])
+    done = {f.id.rsplit('-mouth-', 1)[0] for f in floors}
+    city.surfaces = Layer([*city.surfaces, *floors, *exposed(city, done)])
     for deck in decks:
         for name in deck.get('members'):
             city.shore.by_way.setdefault(name, deck)

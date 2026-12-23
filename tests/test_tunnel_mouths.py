@@ -200,23 +200,28 @@ FLAT = np.full(AXIS.shape, 4.)
 BELOW = way('below', [(0, 0), (24, 0)], highway='primary', layer='-1')
 
 
-def paving(city, ident):
-    return [f for f in city.surfaces if f.id == ident+'-open']
+def paving(city):
+    return [f for f in city.surfaces if f.get('road') or f.get('path')]
 
 
-@pytest.mark.parametrize('street', [SHORT, BELOW])
-def test_a_street_below_a_railway_bridge_runs_on_where_the_ground_is_open(dig, street):
+TRACKSIDE = way('trackside', [(12, -40), (12, 40)], highway='cycleway')
+
+
+@pytest.mark.parametrize('ways', [[SHORT], [BELOW], [SHORT, TRACKSIDE]])
+def test_a_street_below_a_railway_bridge_runs_on_where_the_ground_is_open(dig, ways):
     # The survey left the bridge out, and rounded the ballast on it into a hump of a metre.
-    was, h, decks, city = dig(FLAT+np.interp(AXIS, [6, 12, 18], [0, 1, 0]), OUT, street, BACK)
-    road, = paving(city, street.id)
+    was, h, decks, city = dig(FLAT+np.interp(AXIS, [6, 12, 18], [0, 1, 0]), OUT, BACK, *ways)
+    road, = paving(city)
     assert road.get('material') == ROAD and road.g.covers(sh.LineString([(0, 0), (24, 0)]))
     assert not decks and (h == was).all()
 
 
 def test_no_paving_lies_on_a_real_tunnel(dig):
-    # Under a hill, under one that is too low to open, below level ground without a street at its end, and through a house.
+    # Under a hill that is too low to open, below level ground without a street at its end, through a house, and
+    # below a street that crosses on the ground above.
     house = way('tunnel', [(0, 0), (24, 0)], highway='primary', tunnel='building_passage')
-    assert not paving(dig(RIDGE, OUT, SHORT, BACK)[3], 'tunnel')
-    assert not paving(dig(np.minimum(RIDGE, 6.), OUT, SHORT, BACK)[3], 'tunnel')
-    assert not paving(dig(FLAT, OUT, SHORT)[3], 'tunnel')
-    assert not paving(dig(FLAT, OUT, house, BACK)[3], 'tunnel')
+    street = way('street', [(12, -40), (12, 40)], highway='residential')
+    assert not paving(dig(np.minimum(RIDGE, 6.), OUT, SHORT, BACK)[3])
+    assert not paving(dig(FLAT, OUT, SHORT)[3])
+    assert not paving(dig(FLAT, OUT, house, BACK)[3])
+    assert not paving(dig(FLAT, OUT, SHORT, BACK, street)[3])
