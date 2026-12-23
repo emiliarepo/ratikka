@@ -431,7 +431,6 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
-    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -453,9 +452,11 @@ export class Player{
       console.warn('Typed word unavailable',error)
     }
   }
-  /** Every journey starts without them. */
+  /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
+   * and then the inspectors stay. */
   calm(){
     this.journeys++
+    this.tickets.reset()
     this.antics?.reset()
   }
   private async continueMetro(saved:MetroSave){

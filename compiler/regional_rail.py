@@ -603,6 +603,8 @@ def raise_halls(city, output, rata, trains):
             floor=[t if np.cross(np.append(t[1]-t[0],0),np.append(t[2]-t[0],0))[2]>0 else t[::-1] for t in floor]
             floor=np.array([[round((x-(i+.5)*T)*100),round(low*100),round((z-(k+.5)*T)*100)] for t in floor for x,z in t])
             b.update(base=low,top=round(top,2),tri=b64encode(np.vstack((tri,floor)).astype(kind).tobytes()).decode())
+            # Its walls no longer meet those of a neighbour.
+            b.pop('cuts',None)
             found[b['id']]=low
         if not found:
             continue

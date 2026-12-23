@@ -10,6 +10,7 @@ import {createJunatie} from '../town/places/junatie/index.js'
 import {campus} from '../town/buildings/central.js'
 import {packSurface,shareVertices} from '../render/packed.js'
 import {createPasilansilta} from '../town/bridges/pasila/index.js'
+import {coastCrossings} from '../stations/rail/coast-crossings.js'
 import {createRata} from '../stations/rail/index.js'
 import {createRedi,replacedWays} from '../town/landmarks/redi/index.js'
 import type {StationModule,StationScenery,StreetFit} from '../stations/room.js'
@@ -42,6 +43,8 @@ import {createJokeriNeighbours} from '../town/landmarks/jokeri-neighbours/index.
 import {createHameentie} from '../town/landmarks/hameentie/index.js'
 import {buildingKit,makeHorizon} from '../town/buildings/index.js'
 import {otherBridges} from '../town/bridges/raised/index.js'
+import {abutments} from '../town/bridges/abutments.js'
+import {list} from '../core/rc.js'
 import {createBridges,section} from '../town/bridges/index.js'
 import {createSouth} from '../town/landmarks/south.js'
 import {createSkyline} from '../town/landmarks/skyline/index.js'
@@ -232,6 +235,7 @@ export class CityView {
       paths={...paths,crossings:paths.crossings.filter(d=>d.way!=='w1032714874')}
     }
     if(paths.pasila)paths={...paths,crossings:paths.crossings.filter(d=>!replacedWays.includes(d.way))}
+    if(paths.routes?.['A-0'])paths={...paths,crossings:coastCrossings(paths.crossings)}
     this.paths=paths
     this.ground=new Ground(meta,paths,section)
     this.ground.piers=this.piers
@@ -496,6 +500,7 @@ export class CityView {
         const terminal=this.rata?.fitTerminal?.(street)
         const fitted=terminal?await terminal:street
         for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
+        if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
         const roofs=this.rata?.roofs
         if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
           fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
