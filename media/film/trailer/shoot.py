@@ -25,6 +25,8 @@ SCRIPTS = ['media/film/camera.js', 'media/film/trailer/effects.js', 'media/film/
 # A JPEG holds full-range BT.601 colour. The film is BT.709.
 HD = 'scale=in_range=pc:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709'
 TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
+# Clips and cuts are only steps on the way, so a Mac's video engine makes them. The published files get x264.
+STEP = ['-c:v', 'h264_videotoolbox', '-b:v', '80M'] if sys.platform == 'darwin' else ['-c:v', 'libx264', '-preset', 'fast', '-crf', '13']
 PAGES = {'drive', 'board', 'title'}  # Filmed as the page itself, controls and all.
 MENUS = {'board', 'title'}
 GRAB = dict(board='()=>board.frame()', title='()=>opening.frame()', wait='()=>wait.frame()', stage='([i,step])=>take.frame(i,step)', gag='()=>gag.frame()', drive='()=>shift.frame()')
@@ -87,7 +89,7 @@ def film(page, shot, folder, step=1, only=None):
 def encode(folder, out):
     part = out.with_suffix('.part.mp4')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-framerate', str(board.FPS), '-i', folder/'%04d.jpg', '-vf', HD,
-                    '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', '-pix_fmt', 'yuv420p', *TAGS, '-g', '30', '-bf', '0', part], check=True)
+                    *STEP, '-pix_fmt', 'yuv420p', *TAGS, '-g', '30', '-bf', '0', part], check=True)
     part.replace(out)
 
 

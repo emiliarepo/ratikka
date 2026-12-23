@@ -33,4 +33,11 @@ The film needs WebGPU. The address holds `?direct`, so every shape is drawn anew
 
 The rising city, the power cut and the opening are title animation. Everything else is the game, with the camera, time and weather directed.
 
+On a Mac the video engine makes the clips and the cut at 80 Mbit/s. Make the two files for the web from the cut, one after the other:
+
+```sh
+ffmpeg -i trailer.mp4 -c:v libx264 -crf 20 -maxrate 24M -bufsize 48M -pix_fmt yuv420p -c:a copy -movflags +faststart trailer-5.mp4
+ffmpeg -i trailer.mp4 -vf scale=1280:-2 -c:v libx264 -crf 24 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart trailer-5-phone.mp4
+```
+
 `cut.py` stops if any second has more than three large flashes. Watch the film as well: it cannot see a camera inside a wall. After a new city, check `dive`, which threads three escalators, a ticket gate and a train door. `glide` in shots.py makes one sweep of its keys: raise `turn` for calmer bends, and keep `corner` small so that the path stays clear of walls.

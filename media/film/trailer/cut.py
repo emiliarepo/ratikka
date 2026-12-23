@@ -17,7 +17,7 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT/'qa'), str(HERE)]
 from browser import serve, chromium  # noqa: E402
 import shots as board  # noqa: E402
-from shoot import TAGS  # noqa: E402
+from shoot import STEP, TAGS  # noqa: E402
 
 OUT = ROOT/'.local/trailer'
 BEAT, BAR, FPS = board.BEAT, board.BAR, board.FPS
@@ -163,7 +163,7 @@ def split(folder, width, shot):
     chain.append(f'[{last}]drawbox=x=iw/2-{line//2}:y=0:w={line}:h=ih:color=0x011218:t=fill:{bars},'
                  f'drawbox=x=0:y=ih/2-{line//2}:w=iw:h={line}:color=0x011218:t=fill:{bars},format=yuv420p[v]')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', *[x for n in names for x in ('-i', folder/'shots'/(n+'.mp4'))], '-filter_complex', ';'.join(chain),
-                    '-map', '[v]', '-frames:v', str(shot['frames']), '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', *TAGS,
+                    '-map', '[v]', '-frames:v', str(shot['frames']), *STEP, *TAGS,
                     '-g', '30', '-bf', '0', '-r', str(FPS), out], check=True)
 
 
@@ -249,7 +249,7 @@ def main():
     trims = [f'[{i}:v]settb=1/{FPS},trim=start_frame={0 if i == 0 else BEAT//4},setpts=PTS-STARTPTS,fps={FPS}[c{i}]' for i in range(4)]
     fades = [f.replace('[0:v]', '[c0]').replace(f'[{i}:v]', f'[c{i}]') for i, f in enumerate(fades, 1)]
     subprocess.run(['ffmpeg', '-y', '-v', 'error', *[x for n in WIPES for x in ('-i', clips[n])], '-filter_complex', ';'.join(trims+fades),
-                    '-map', f'[{last}]', '-frames:v', str(whole), '-c:v', 'libx264', '-preset', 'fast', '-crf', '13', '-pix_fmt', 'yuv420p', *TAGS,
+                    '-map', f'[{last}]', '-frames:v', str(whole), *STEP, '-pix_fmt', 'yuv420p', *TAGS,
                     '-g', '30', '-bf', '0', '-r', str(FPS), year], check=True)
     order = [year if n == WIPES[0] else clips[n] for n, *_ in rows if n not in WIPES[1:]]
     listing = folder/'cut.txt'
@@ -264,7 +264,7 @@ def main():
     out = args.out or folder/'trailer.mp4'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', listing, '-i', words, '-i', music, '-filter_complex',
                     '[1:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva420p[t];[0:v][t]overlay,format=yuv420p[v]', '-map', '[v]', '-map', '2:a', '-frames:v', str(TOTAL), '-t', str(TOTAL/FPS),
-                    '-r', str(FPS), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', *TAGS, '-c:a', 'aac', '-b:a', '256k',
+                    '-r', str(FPS), *STEP, *TAGS, '-c:a', 'aac', '-b:a', '256k',
                     '-movflags', '+faststart', out], check=True)
     sheet = out.with_name(out.stem+'-sheet.jpg')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-vf', f"select='not(mod(n,{FPS}))',scale=320:-2,tile=6x18:padding=3",
