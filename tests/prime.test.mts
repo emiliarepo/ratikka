@@ -24,7 +24,7 @@ function setup(){
     assert([cab,near,far].every(o=>o.layers.mask===1),'every shape gets its layer back')
     return shown
   }
-  return {primer,sight,drawn}
+  return {primer,sight,drawn,far}
 }
 
 test('a tram or train in a tunnel stays in the picture while far station rooms wait',()=>{
@@ -39,4 +39,11 @@ test('in the Metro the streets above wait until their shaders are ready',()=>{
   const {primer,sight,drawn}=setup()
   primer.hide({...sight,streets:true})
   assert.deepEqual(drawn(),[false,true,false])
+})
+
+test('people underground stay, though the numbers of their shape say nothing about where they are',()=>{
+  const {primer,sight,drawn,far}=setup()
+  far.frustumCulled=false
+  primer.hide({...sight,streets:true})
+  assert.deepEqual(drawn(),[false,true,true])
 })
