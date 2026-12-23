@@ -7,6 +7,7 @@ import {createSharing} from '../web/travel/sharing/index.js'
 import {Separation} from '../web/travel/separation.js'
 import {LiveService} from '../web/travel/live-service.js'
 import {helsinkiTime} from '../web/travel/session.js'
+import {stationCodes} from '../web/travel/live-stations.js'
 import type {LiveTrip} from '../web/travel/live-trains.js'
 
 // A loop with the airport in the middle, on a Tuesday afternoon.
@@ -342,6 +343,55 @@ test('a cancelled InterCity stays away, and the next one starts at its platform'
   assert.equal(into.absent,true)
   assert.equal(out.previousId,undefined)
   assert.equal(out.arrive[0],out.depart[0]-180)
+})
+
+// Night trains load cars beside the main line at Pasila, before or after they stop at the station.
+const LOADER='Pasila autojuna-asema'
+/** A city without night trains in its timetable. A train may stand on track 9 at Helsinki, and track 10 is free. */
+function night(standing=false){
+  const lines={'N61-1':['Imatra','Tikkurila','Pasila','Helsinki'],'M61-1':['Rovaniemi','Tikkurila',LOADER,'Pasila','Helsinki'],
+    'N32-0':['Helsinki','Pasila','Tikkurila','Rovaniemi'],'M62-0':['Helsinki','Pasila',LOADER,'Tikkurila','Kemijärvi']}
+  const spare:Record<string,string[]>=standing?{'M61-1b':lines['M61-1'],'M62-0b':lines['M62-0']}:{}
+  const routes:Routes=Object.fromEntries(Object.entries({...lines,...spare}).map(([key,names])=>{
+    const edge=key[4]==='1'?0:names.length-1,stops=names.map((name,i)=>({s:400+i*3000,side:1 as const,name,
+      ...i===edge?{edge:true}:name===LOADER?{closed:true}:{platform:key.endsWith('b')?'10':'9'}}))
+    const length=stops[stops.length-1].s+400
+    return [key,new Route(key,{length,first:400,last:length-400,line:'PYO',vehicle:'sm5',stops,speed:Array<number>(length+1).fill(120),
+      points:Array.from({length:length+1},(_,i):Point=>[i,0,0]),far:true,passing:true,...key.endsWith('b')?{of:key.slice(0,-1)}:{}})]
+  }))
+  const week='2026-12-21',runs:Record<string,object[]>=Object.fromEntries(Object.keys(routes).map(key=>[key,[]]))
+  if(standing)runs['N32-0']=[{date:week,trip_id:'155',...times4(evening,60,65,80,90),ready:7200,name:'IC 155'}]
+  const table=new DutyTable(routes,{week,routes:runs},{})
+  return {table,service:new LiveService(table,{...stationCodes})}
+}
+const south=['ROI','TKL','PSLT','PSL','HKI'],northward=['HKI','PSL','PSLT','TKL','KJÄ']
+for(const [way,stations,minutes,key] of [
+  ['into Helsinki',south,[-600,0,14,34,42],'M61-1'],['out of Helsinki',northward,[0,5,11,45,700],'M62-0']] as const)
+  test('a night train that we lack loads its cars beside the main line, '+way,()=>{
+    const {table,service}=night(),loader=stations.indexOf('PSLT'),wait=20*60e3,more=real('',262,[...stations],[...minutes])
+    for(const times of [more.scheduled,more.expected])times.departures=times.departures.map((t,i)=>i===loader?t+wait:t)
+    service.update(evening,[more,...others],scene())
+    const [run,...rest]=[...table.byId.values()]
+    assert.deepEqual([run.key,rest.length],[key,0])
+    // It stands there from its real arrival until it really leaves, and only there.
+    const at=(m:number)=>table.at(evening+m*60).find(e=>e.uid===run.uid)
+    for(const m of [1,10,19])assert.equal(at(minutes[loader]+m)?.stop,loader,'after '+m)
+    assert.notEqual(at(minutes[loader]+21)?.stop,loader)
+  })
+test('a train that we lack does not take the platform of another one',()=>{
+  // The city has no way to track 7. On track 9 stands one of our trains that has left in reality.
+  for(const track of ['7','9'])for(const [stations,minutes,key] of [[south,[-600,0,14,34,42],'M61-1b'],[northward,[5,10,16,50,700],'M62-0b']] as const){
+    const {table,service}=night(true),before=new Set(table.byId.keys())
+    service.update(evening,[real('',262,[...stations],[...minutes],0,{tracks:stations.map(()=>track)}),...others],scene())
+    assert.deepEqual([...table.byId].filter(([id])=>!before.has(id)).map(([,r])=>r.key),[key])
+  }
+})
+test('a night train that we lack and that loads no cars keeps to the main line',()=>{
+  for(const [stations,minutes,key] of [[south,[-600,0,14,14,20],'N61-1'],[northward,[0,5,18,18,700],'N32-0']] as const){
+    const {table,service}=night(),without=<T,>(all:readonly T[])=>all.filter((_,i)=>stations[i]!=='PSLT')
+    service.update(evening,[real('',262,without(stations),without(minutes)),...others],scene())
+    assert.deepEqual([...table.byId.values()].map(r=>r.key),[key])
+  }
 })
 
 test('Pasila knows every train, and the airport only its own',()=>{

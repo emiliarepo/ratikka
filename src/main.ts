@@ -1,18 +1,21 @@
+import './core/arrived.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
+import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
-import {askToCollect} from './core/collect.js'
+import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createComeback} from './core/comeback.js'
+import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
@@ -212,7 +215,7 @@ export class Player{
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
-    return this.connecting??=import('./scene/metro-client.js').then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -431,6 +434,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
+      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
       reveal()
     }catch(error){fatal(error)}
     finally{this.loading=false}
@@ -440,7 +444,7 @@ export class Player{
     if(!this.playing||this.loading)return
     const {journeys}=this
     try{
-      const {createAntics}=await import('./scene/antics/index.js')
+      const {createAntics}=await part(import('./scene/antics/index.js'))
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
@@ -736,8 +740,9 @@ export class Player{
       return
     }
     if(!this.inspector){
-      const {Inspector}=await import('./ui/inspect.js')
-      this.inspector=new Inspector(this)
+      const file=await part(import('./ui/inspect.js')).catch(()=>undefined)
+      if(!file)return
+      this.inspector=new file.Inspector(this)
     }
     if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
@@ -981,7 +986,7 @@ export class Player{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
       }
-      this.stale=this.stage.hold.busy
+      this.stale=this.stage.hold.busy||this.stage.display.missed>0
       if(this.changed){
         this.note('changed '+this.changed)
         this.changed=''
@@ -1000,6 +1005,11 @@ async function boot(){
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
+  const unopened=getItem('unopened')
+  if(finite(unopened)&&unopened>0){
+    trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
+    putItem('unopened',0)
+  }
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -1008,7 +1018,9 @@ async function boot(){
     halted=true
     trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
-    if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
+    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
+    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
   }
@@ -1018,25 +1030,24 @@ async function boot(){
   if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
   // Every tenth of the bar is enough to tell the loading stages apart.
   let tenth=-1
-  // After a reload the old page waits in this process to be collected.
-  if(coarse)askToCollect()
   const load=(share:number)=>{
-    // By now even a slow browser has let go of it.
-    if(coarse&&tenth<3&&share>=.3)askToCollect()
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
   if(halted)return
+  trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
+  trace.step('cover off')
   reveal()
-  // Loading leaves as much behind as it keeps.
-  if(coarse)askToCollect()
+  ready(()=>{get('missing').hidden=false})
+  get('later').addEventListener('click',()=>{get('missing').hidden=true})
+  trace.step('counting')
   player.note('menu')
   void player.comeBack(comeback.arrive())
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
