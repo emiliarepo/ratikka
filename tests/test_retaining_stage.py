@@ -238,3 +238,15 @@ def test_no_railing_crosses_a_bridge_that_only_the_map_knows(stage, ways):
         assert wall.intersects(across) and not fence.intersects(across) and not bodies(tile).intersects(across)
     # The railing goes on above a tunnel.
     assert fence.intersects(sh.LineString([(80, 140), (130, 140)]))
+
+
+def test_no_railing_closes_a_tram_line_that_goes_on_over_a_wall(stage):
+    path = stage/'city/paths.rc'
+    paths = rw.read(path)
+    # The line leaves the terrace on a bridge of its own, and another one runs in the street below.
+    paths['routes']['11-0'] = dict(points=[[float(x), 10.3, 60., 1, 0] for x in range(60, 140)])
+    paths['routes']['11-1'] = dict(points=[[float(x), 6.3, 130., 1, 0] for x in range(60, 140)])
+    path.write_bytes(rw.packed(paths))
+    rows = rw.finish(rw.Stage(stage/'city'), 0, 0)[1]
+    guarded = [np.reshape(r[1], (-1, 4))[:, 1] for r in rows if len(r) > 2]
+    assert not any(z.min() < 60 < z.max() for z in guarded) and any(z.min() < 130 < z.max() for z in guarded)

@@ -6,8 +6,9 @@ import pytest
 import shapely as sh
 
 from compiler.layout import GRASS, PAVE, ROAD
-from compiler.retaining import FAR, HALO, LIP, STEP, SUNK, build, clear_houses, flatten_specks, straighten, trim, turned, within
-from scripts.retaining_walls import BACK, FRONT, PARAPET, RAILING, SIZE, encode, guards, outline
+from compiler.retaining import (FAR, HALO, LIP, STEP, SUNK, Lines, build, clear_houses, flatten_specks, straighten,
+                                trim, turned, within)
+from scripts.retaining_walls import BACK, FENCE, FRONT, PARAPET, PATH, RAIL, RAILING, SIZE, Ways, encode, guards, outline
 
 z, x = np.mgrid[:64, :64].astype(float)
 PAVED = np.full(x.shape, PAVE)
@@ -186,3 +187,123 @@ def test_a_speck_in_paving_goes_and_a_terrace_corner_stays():
     out = flatten_specks(h, paint)
     assert (out[8:13, 8:14] == 5).all() and np.array_equal(out[15:], h[15:])
     assert np.array_equal(flatten_specks(h, np.full((30, 30), GRASS)), h)
+
+
+GRASSY = np.full(x.shape, GRASS)
+LINE = np.array([[32., 10.], [32., 50.]])
+
+
+@pytest.mark.parametrize('line', [LINE, LINE[::-1]])
+def test_a_mapped_wall_stands_on_its_line_whichever_way_it_was_drawn(line):
+    # The survey smears three metres of drop over the grass, a metre beside the line.
+    h = np.interp(x, [31.5, 34.5], [10., 13.])+np.random.default_rng(4).normal(0, .04, x.shape)
+    walls, dx, _, out = build(h, GRASSY, FREE, [line])
+    wall, = walls
+    assert np.abs(wall[:, 0]-32).max() < .01 and np.ptp(wall[:, 1]) > 36
+    assert np.median(wall[:, 2]) == pytest.approx(10-SUNK, abs=.15)
+    assert np.median(wall[:, 3]) == pytest.approx(13+LIP, abs=.15)
+    # The higher ground lies on the left of its way, and starts right behind the face.
+    assert (wall[-1, 1]-wall[0, 1])*-1 < 0
+    assert np.median(out[15:45, 33]) > 12.8 and np.median(out[15:45, 31]) < 10.2
+    assert dx[15:45].any()
+
+
+def test_a_mapped_wall_reaches_the_sloping_ground_behind_it():
+    # Three metres of wall, and a meadow that goes on rising above it.
+    h = np.interp(x, [30.5, 33.5, 63.5], [10., 13., 22.])
+    (wall,), _, _, out = build(h, GRASSY, FREE, [LINE])
+    # The ground right behind it does not stand over its top.
+    assert np.median(wall[:, 3]) > np.median(out[15:45, 34])
+
+
+def test_nearest_of_no_points_is_empty():
+    assert [len(v) for v in Lines([LINE]).nearest(np.empty((0, 2)))] == [0]*4
+
+
+def test_a_mapped_line_without_a_drop_gives_no_wall():
+    for h in (np.full(x.shape, 10.), 10+.6*x, step(0, 10, 10+STEP*.6)):
+        walls, dx, dz, out = build(h, GRASSY, FREE, [LINE])
+        assert not walls and not dx.any() and np.array_equal(out, h)
+
+
+def test_a_mapped_wall_takes_the_place_of_a_guess():
+    h = np.where(x > 33, 13., 10.)
+    assert build(h, PAVED, FREE)[0][0][30, 0] == pytest.approx(33.5, abs=.1)
+    # Both faces of a thick wall are on the map, and the guess goes on where the map ends.
+    walls = build(h, PAVED, FREE, [LINE, LINE+(.5, 0)])[0]
+    middle = [w for w in walls if ((w[:, 1] > 20) & (w[:, 1] < 40)).any()]
+    assert len(middle) == 1 and np.abs(middle[0][:, 0]-32).max() < .6
+
+
+def test_the_step_between_two_mapped_walls_joins_them():
+    mapped = [np.array([(32., 4), (32, 28)]), np.array([(32., 33), (32, 60)])]
+    walls, *_ = build(step(0), PAVED, FREE, mapped)
+    ends = sorted(tuple(np.sort(w[[0, -1], 1]).round()) for w in walls)
+    # One goes on past each end of the map too.
+    assert ends == [(0, 4), (4, 28), (28, 33), (33, 60), (60, 63)]
+
+
+def test_an_opening_for_a_guess_leaves_the_mapped_wall_whole():
+    mapped = [np.array([(32., 4), (32, 60)])]
+    free = FREE.copy()
+    free[28:34] = False
+    whole, *_ = build(step(0), PAVED, free, mapped, FREE)
+    cut, *_ = build(step(0), PAVED, free, mapped)
+    long, short = (max(np.ptp(w[:, 1]) for w in walls) for walls in (whole, cut))
+    assert long == 56 and short < 30
+
+
+def test_a_mapped_wall_ends_where_the_ground_belongs_to_something_else():
+    free = z < 30
+    wall, = build(np.where(x > 32, 13., 10.), GRASSY, free, [LINE])[0]
+    assert wall[:, 1].max() < 31
+
+
+def test_a_drop_at_the_very_end_of_a_mapped_line_is_no_wall():
+    h = np.where((x > 32) & (z > 49.2), 13., 10.)
+    assert all(len(w) >= 4 for w in build(h, GRASSY, FREE, [LINE])[0])
+
+
+def test_a_quay_beside_a_mapped_wall_is_not_its_drop():
+    # The wall holds up a bench on the promenade, four metres from the edge of the quay.
+    h = np.where(x > 28, 13., 9.)
+    walls, _, _, out = build(h, GRASSY, FREE, [LINE])
+    assert not walls and np.array_equal(out, h)
+
+
+@pytest.mark.parametrize('kind, above, height, guard', [
+    (PAVE, 0, 1.3, RAILING), (PAVE, 0, .9, 0), (PAVE, FENCE, .9, RAILING), (PAVE, FENCE, .5, 0), (PAVE, RAIL, 3, 0),
+    (ROAD, 0, 1.6, 0), (ROAD, 0, 2.3, RAILING), (GRASS, 0, 4, 0), (GRASS, PATH, 1.3, RAILING)])
+def test_a_railing_needs_a_reason(kind, above, height, guard):
+    wall = np.column_stack((np.full(81, 60.), 40+np.arange(81)*.5, np.full(81, 2-SUNK), np.full(81, 2+height+LIP)))
+    paint = np.full((SIZE, SIZE), GRASS, 'u1')
+    paint[:, 61:] = kind
+    assert [g for _, g in guards(wall, paint, above=np.full(81, above, 'u1'))] == [guard]
+
+
+def test_the_map_tells_what_runs_along_the_top():
+    wall = np.column_stack((np.full(81, 60.), 40+np.arange(81)*.5, np.full(81, 2.), np.full(81, 6.)))
+    line = sh.LineString([(63, 0), (63, 60)])
+    ways = Ways(paths=[line], fences=[sh.LineString([(60, 70), (60, 90)])])
+    found = ways.above(wall)
+    assert (found[:40] == PATH).all() and (found[62:] == FENCE).all()
+    # Below the wall a path is no reason.
+    assert not Ways(paths=[sh.LineString([(57, 0), (57, 99)])]).above(wall).any()
+
+
+def test_a_railing_opens_for_a_bridge_and_leaves_no_stub():
+    wall = np.column_stack((np.full(121, 60.), 40+np.arange(121)*.5, np.full(121, 2.), np.full(121, 6.)))
+    paint = np.full((SIZE, SIZE), PAVE, 'u1')
+    crossed = np.zeros(121, bool)
+    crossed[40:44] = crossed[47:60] = True
+    assert [(len(part), g) for part, g in guards(wall, paint, crossed)] == [(41, PARAPET), (21, 0), (61, PARAPET)]
+
+
+def test_a_wall_that_ends_inside_a_stair_opens_for_it():
+    stair = Ways([sh.LineString([(0, 0), (0, 12)])], [1.])
+
+    def openings(*points):
+        return len(stair.through(np.column_stack((points, np.zeros((len(points), 2))))))
+    assert openings((.5, 5), (4, 5)) == 1 and openings((-4, 5), (4, 5)) == 1
+    # One that stops beside the stair, runs along it or stands behind its end is not in the way.
+    assert not openings((1.5, 5), (5, 5)) and not openings((.5, 3), (.6, 9)) and not openings((-3, 12.3), (.5, 12.3))
