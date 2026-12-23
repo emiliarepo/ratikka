@@ -2,13 +2,13 @@ import {stationRoom,type Site} from '../../room.js'
 import {registerHallDoors} from '../west/registration.js'
 import {hallContact,insideFloor} from '../west/contact.js'
 import {Group} from 'three'
-import {orientedLift} from '../../parts/access/lift-car.js'
 import {eastDoors,eastHall} from './east.js'
 import {crossedStreetPortal,joinStationContact,type StreetThreshold} from '../../parts/access/street-portal.js'
-import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {movingStairs} from '../../parts/hall/flights.js'
+import {hallLift} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Point,Station} from '../../parts/platforms/frame.js'
-import {westBanks,westDoors,westEdge,westLevels,westLifts,westMouths,westPlan,westWorld} from './west.js'
+import {westAxis,westBanks,westDoors,westEdge,westLevels,westLifts,westMouths,westPlan} from './west.js'
 import {createMatinkylaWest} from './west-view.js'
 import {createMatinkylaStreet} from './street-view.js'
 import {fitMatinkylaTile,matinkylaTerrainCut} from './west-openings.js'
@@ -17,19 +17,8 @@ export {fitMatinkylaWestTile,matinkylaWestTerrainCut,fitMatinkylaTile,matinkylaT
 export const sea=()=>'if(vSurface.x < -11560. && vSurface.x > -11660. && vSurface.z > 1115. && vSurface.z < 1175.)discard;'+
   'if(vSurface.x > -11438. && vSurface.x < -11405. && vSurface.z > 1045. && vSurface.z < 1090.)discard;'
 const [platform,,hall,street]=westLevels
-const [x0,,z0]=westWorld([0,0,0]),[x1,,z1]=westWorld([1,0,0])
-const axis:[number,number]=[x1-x0,z1-z0]
-
-function belt(u:number,v:number,y:number){
-  for(const bank of westBanks){
-    const {from,to,low,high}=bank
-    if(u<from||u>to)continue
-    const lane=Math.round((v-bank.v)/1.8)
-    if(Math.abs(lane)>1||Math.abs(v-bank.v-1.8*lane)>.5)continue
-    const height=low+escalatorHeight(u-from,to-from,high-low)
-    if(Math.abs(y-height)<.18)return {height,speed:(lane<0?-1:1)*escalatorSpeed(to-from,high-low)}
-  }
-}
+const [x0,,z0]=westAxis.world(0,0,0)
+const belt=movingStairs(westBanks.map(bank=>({...bank,axis:westAxis})))
 
 export function westHall(stations:readonly Station[],quality:'light'|'high'){
   return build(stations,quality,false)
@@ -46,14 +35,13 @@ export async function open({stations,quality}:Site){
 function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boolean){
   const doors=isoOmena?[...westDoors,...eastDoors]:westDoors
   const station=registerHallDoors(stations,'2000106',doors.map(d=>d.entrance))
-  const view=createMatinkylaWest(quality,true)
+  const view=createMatinkylaWest(quality)
   const {group,floors}=view
   const lifts=westLifts.flatMap((pair,i)=>pair.map(({u,v})=>{
-    const [x,,z]=westWorld([u,0,v])
-    return orientedLift({cx:0,cz:0,width:1.04,depth:1.15,door:.77,upperSide:1,
-      levels:i?[street,hall]:[hall,platform],travel:i?6:14,atBottom:true,
+    return hallLift(westAxis,u,v,{width:1.04,depth:1.15,door:.77,
+      levels:i?[street,hall]:[hall,platform],travel:i?6:14,
       name:'Matinkylä · Hissi',cab:'Hissikori',
-      destinations:i?['D / E','Ticket hall']:['Ticket hall','Metro']},[x,z],axis)
+      destinations:i?['D / E','Ticket hall']:['Ticket hall','Metro']})
   }))
   // The cars use world coordinates. Keep them outside the rotated hall.
   const root=new Group()
@@ -68,7 +56,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
   const walk:MappedStationWalk={contains,contact:hallContact(lifts,contains,
     (from,x,z)=>{
       const y=from[1],[u,v]=westPlan(x,z)
-      const lane=belt(u,v,y)
+      const lane=belt([x,y,z])
       if(lane)return lane.height
       if(Math.abs(y-platform)<.15&&u>westEdge(v)-.85&&u<=westEdge(v)+.01&&v> -5.58&&v<4.86)return platform
       if(Math.abs(y-street)<.25){
@@ -84,11 +72,7 @@ function build(stations:readonly Station[],quality:'light'|'high',isoOmena:boole
         if(floor.y===hall&&[65.6,72,78,84].some(a=>Math.abs(u-a)<.47&&Math.abs(v-25.9)<.47))continue
         if(insideFloor(floor,u,v))return floor.y
       }
-    },
-    ([x,y,z])=>{
-      const lane=belt(...westPlan(x,z),y)
-      if(lane)return {x:axis[0]*lane.speed,z:axis[1]*lane.speed}
-    })}
+    },belt)}
   const combined:MappedStationWalk=east?{
     contains:p=>contains(p)||east.walk.contains(p),
     contact:joinStationContact(east.walk.contact,walk.contact),

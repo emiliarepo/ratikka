@@ -1,4 +1,5 @@
 import type {Group} from 'three'
+import {random} from '../../../core/random.js'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,signPanels,polished} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -98,8 +99,7 @@ function pattern(surface:'water'|'gneiss'|'floor'){
   if(typeof document==='undefined')return
   const size=512,water=surface==='water',wall=surface==='gneiss'
   return batchArtwork(size,size,function*(c){
-    let seed=341
-    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+    const rand=random(341)
     const cells=Array.from({length:64},rand)
     const im=c.createImageData(size,size)
     for(let y=0;y<size;y++)for(let x=0;x<size;x++){
