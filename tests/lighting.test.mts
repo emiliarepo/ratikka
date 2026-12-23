@@ -188,6 +188,17 @@ test('clear High daylight separates sun and shade without bleaching open foliage
   assert.deepEqual(materials(),original)
 })
 
+test('a coarse shadow map keeps soft edges at noon, as soon as the size changes',()=>{
+  const edge=(size:number)=>{
+    sun.shadow.mapSize.set(size,size)
+    sample({...day,weather:'clear'},post)
+    return sun.shadow.radius
+  }
+  const fine=edge(2048),coarse=edge(1024)
+  assert.ok(fine<1.5&&coarse>2.3,`${fine} and ${coarse}`)
+  assert.equal(edge(2048),fine)
+})
+
 test('daylight contact shadows and sea tint reset on a weather or quality switch',()=>{
   const state=()=>{
     const tint:unknown=sky.water.material.uniforms.clearSea.value

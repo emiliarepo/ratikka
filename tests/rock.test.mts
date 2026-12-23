@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {sweep} from '../web/town/buildings/walls.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 
 const GRASS=1,WOOD=2,ROCK=4,ROAD=7
@@ -57,6 +58,11 @@ test('every boulder blocks its own metre and keeps clear of paving',()=>{
   const walled=tile(paint,[]),same=fitBedrock(walled)
   assert.deepEqual(same?.boulders,rock.boulders)
   assert.equal(walled.walls?.length,rock.boulders.length)
+  // It stops whoever walks into it, but nobody in a station deep below or on a bridge high above.
+  for(const [x,y,z] of rock.boulders){
+    const pass=(height:number)=>Array.from({length:20},(_,i)=>sweep(walled,x-2+i/10,z,.1,0,false,height)).every(Boolean)
+    assert.deepEqual([y-20,y,y+20].map(pass),[true,false,true])
+  }
 })
 
 test('near rock adds one instanced mesh and releases it with the ground',()=>{

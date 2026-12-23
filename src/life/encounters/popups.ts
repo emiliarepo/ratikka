@@ -1,6 +1,7 @@
 import {transform,type Part} from '../people/kit.js'
 import type {Anchor} from './figures.js'
 import {castId} from './company.js'
+import type {Shine} from './lamps.js'
 import {clearing,type Land,type Spot,type Ways} from './clearing.js'
 
 // Meadows in the regional city. Each event takes the nearest clear ground around one of these.
@@ -31,7 +32,7 @@ export function programme(site:number,hour:number,seed:number):Act|undefined{
 
 const navy=0x202137,cream=0xffeed2,amber=0xffba47,pink=0xff457e,blue=0x5565ff,mint=0x40ecda
 const colours=[pink,amber,mint,blue,cream]
-function props(part:Part){
+function props(part:Part,shine?:Shine){
   const block=part(72,({box})=>box(0xffffff,0,0,0,1,1,1))
   const bar=part(96,({box})=>box(0xffffff,0,0,0,1,1,1),'lamp')
   const orb=part(60,({ball})=>ball(0xffffff,0,0,0,1,1,1),'lamp')
@@ -57,7 +58,12 @@ function props(part:Part){
           for(const h of [1.22,2.27])ring(blue,s*3,h,-1.25,.39)
           beam(base,s<0?0x7972ff:0x5bcaff,s*3.2,4.28,-1.52,1.02,0,s*.7*Math.sin(t*.61))
           light(cream,s*3.2,4.25,-1.52,.14)
+          // The swinging beams colour the dancers.
+          shine?.(base,s*(3.2-1.4*Math.sin(t*.61)),4.25,1.2,10,14,s<0?[.5,.45,1]:[.35,.8,1])
         }
+        // One plain white lamp for whoever plays the records
+        light(cream,0,4.3,-1.2,.12)
+        shine?.(base,0,4.3,-1.2,6,16,[1,.92,.8])
         for(let i=0;i<24;i++){
           const a=i*.68+t*3
           glow(i%3?blue:pink,(i-11.5)*.27,2.48,-4.55,.14,1.85+1.25*Math.sin(a),.12)
@@ -161,7 +167,7 @@ function props(part:Part){
   }
 }
 
-export function popups(part:Part,seed:number,ways:Ways){
+export function popups(part:Part,seed:number,ways:Ways,shine?:Shine){
   const places=new Map<number,Spot|null>()
   let search:{lawn:number;steps:ReturnType<typeof clearing>}|undefined
   let show:ReturnType<typeof props>|undefined
@@ -183,7 +189,7 @@ export function popups(part:Part,seed:number,ways:Ways){
       if(!place)continue
       const {x,z}=place,hit=ground.surface(x,z)
       if(hit.blocked||hit.kind!=='meadow'||Math.abs(eye.y-hit.y)>28)continue
-      show??=props(part)
+      show??=props(part,shine)
       show(act,x,hit.y,z,t)
       const dancing=act==='rave'
       if(dancing)actor({x,y:hit.y+.56,z:z-2.78,role:'disco',i:1,id:castId('dj',i),yaw:Math.PI},t)

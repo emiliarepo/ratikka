@@ -90,7 +90,8 @@ export type RegionalTerrain=NonNullable<Awaited<ReturnType<typeof cityFiles>>['r
 // Exact inventories that passed the regional release checks. Keep the live one while a successor is staged.
 export const reviewedRegional:readonly string[]=['f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29',
   'b051242118ac7e9b64cc5082553c671f8310754b95c6e996f941e8474fd8ee73',
-  'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4']
+  'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4',
+  '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206']
 const supplements=['matinkyla.json','kivenlahti.json','vuosaari.json','mellunmaki.json']
 const archive=['release.json','city.json','metro.rc','metro-world.rc',...guards].map(name=>'trunk/'+name)
 
