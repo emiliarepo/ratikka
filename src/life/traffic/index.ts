@@ -1301,23 +1301,28 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }
     // The road up to somebody else's stop is theirs until they have been there.
     // At the stop itself there has to be a little more room than they may be
-    // passed at, since nobody drives exactly over the points.
+    // passed at, since the ends of a long vehicle swing between two points.
+    // Two who are already close have next to nothing.
     const {course,near}=way(actor)
     let free=to
-    for(const b of near){
-      const other=way(b).course,theirs=standing(b),range=reach(actor.p,b.p,.45)
-      const close=overlaps(actor.p,theirs.p,.36)
-      for(let i=Math.max(0,Math.ceil((at??0)-course.at));course.at+i<=free;i++){
-        const p=course.points[i]
-        let hit=!close&&spare(p,theirs.p,range)<0&&brushes(course.points,i,theirs.p,.36)
-        for(let j=0;other.at+j<=theirs.d&&!hit;j++){
-          const clear=spare(p,other.points[j],range)
-          if(clear>=0)j+=clear
-          else hit=overlaps(p,other.points[j],.45)
-        }
-        if(hit){
-          taken=b
-          free=course.at+i-1
+    const clearRoad=()=>{
+      free=to
+      taken=undefined
+      for(const b of near){
+        const other=way(b).course,theirs=standing(b),range=reach(actor.p,b.p,.45)
+        const room=tight||overlaps(actor.p,theirs.p,.45)?.33:.32+.015*actor.p.h,close=overlaps(actor.p,theirs.p,room)
+        for(let i=Math.max(0,Math.ceil((at??0)-course.at));course.at+i<=free;i++){
+          const p=course.points[i]
+          let hit=!close&&spare(p,theirs.p,range)<0&&brushes(course.points,i,theirs.p,room)
+          if(theirs.d>0)for(let j=0;other.at+j<=theirs.d&&!hit;j++){
+            const clear=spare(p,other.points[j],range)
+            if(clear>=0)j+=clear
+            else hit=overlaps(p,other.points[j],.45)
+          }
+          if(hit){
+            taken=b
+            free=course.at+i-1
+          }
         }
       }
     }
@@ -1335,6 +1340,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     // They can still leave in order at the physical one.
     for(tight of [false,true]){
       stuck=undefined
+      clearRoad()
       for(let d=need;d<=free;d++)if(keeps(d))continue drivers
       stop=held()
       if(stop!==undefined)break
