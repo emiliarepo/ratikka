@@ -1377,6 +1377,20 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
+  // Where a lane bends, a body driving off swings back over a driver who
+  // stands right behind. Drivers who pull up keep the room for that, but
+  // one who wakes up may not.
+  function pinned(first:Actor,behind:Actor){
+    const end=first.h+behind.h,p=first.p,q=behind.p
+    if(Math.abs(p.y-q.y)>1.6||(p.x-q.x)**2+(p.z-q.z)**2>(end+2)**2)return false
+    let lane=false
+    for(let d=1;d<=end+2&&!lane;d++){
+      const r=sample(behind,d)
+      lane=r.tx*p.tx+r.tz*p.tz>=0&&(r.x-p.x)**2+(r.z-p.z)**2<.7**2
+    }
+    if(lane)for(let d=.25;d<=end;d+=.25)if(overlaps(sample(first,d),q,.32))return true
+    return false
+  }
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -1400,6 +1414,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       }
     }
 
+    if(rejoining&&(pinned(a,b)||pinned(b,a)))return true
+
     // A dormant driver does not own road space. Keep the remaining
     // swept exit of an active crossing clear when that driver rejoins,
     // including turning lanes whose current headings are not opposing.
@@ -1412,12 +1428,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // headings are not opposing. Only inspect nearby mixed approaches;
     // a same-direction follower can still queue behind a rider.
     const mixed=rejoining&&((a.kind==='cycle')!==(b.kind==='cycle'))
-    if(dot>=-.4&&(!mixed||(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2>18**2))return false
-    // A bend can leave room to start but no way to pass. Check the
-    // same forward paths before placing either driver beside the other.
-    function projection(actor:Actor){
-      const path=[actor.p]
-      for(let d=1;d<=lookahead;d++)path.push(sample(actor,d))
+    if(dot>=-.4&&(!rejoining||(a.p.x-b.p.x)**2+(a.p.z-b.p.z)**2>18**2))return false
+    // A bend can leave room to start but no way to pass, and so can a bus
+    // that turns across the end of a road. Check the same forward paths
+    // before placing either driver beside the other, at any angle.
+    function projection(actor:Actor,ahead=0){
+      const path=[ahead?sample(actor,ahead):actor.p]
+      for(let d=1;d<=lookahead;d++)path.push(sample(actor,ahead+d))
       return {path,onRail:rail.occupied}
     }
     const left=projection(a),right=projection(b)
@@ -1430,7 +1447,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     }
     const passage=exits(left,right,work)
     if(passage.trapped)return true
-    if(!mixed)return false
+    if(!rejoining)return false
+    if(!mixed){
+      // Whoever has to wait where they wake up must still leave a way past
+      // once the other has rolled on a metre.
+      if(passage.stopA<=2)for(let d=.25;d<=1;d+=.25)if(exits(left,projection(b,d),work).trapped)return true
+      return false
+    }
     // Coasting assigns a nonzero speed before a vehicle rejoins. Do not
     // admit it if braking would carry its body past the last stop that
     // preserves a route through the crossing. Existing cars keep their

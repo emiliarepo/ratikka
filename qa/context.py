@@ -1,52 +1,85 @@
-"""Interrupt and restore WebGL on a real title, passenger ride and paused game."""
+"""Take the graphics card away on a real title, passenger ride and paused game.
+
+It does not come back, so the page has to start again by itself where it was. A
+second loss within a minute has to stop the clock and leave the reload to the
+player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
+"""
+import sys
+
 from browser import ROOT, OUT, serve, chromium
+from graphics import install
+
+# Three and the browser report the loss that this check causes.
+EXPECTED = ('Device Lost', 'context lost', 'Context Lost', 'CONTEXT_LOST')
 
 
-def check(page,url,profile):
-    errors=[]
-    page.on('pageerror',lambda e: errors.append(str(e)))
-    page.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' or 'WebGL: INVALID_' in msg.text else None)
-    page.goto(url+'/?qa',wait_until='domcontentloaded')
-    page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
-    for step in ('title','moving','paused'):
-        if step=='moving':
+def check(page, url, profile, query):
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not any(word in m.text for word in EXPECTED) else None)
+    install(page)
+    page.goto(url+'/?qa'+query, wait_until='domcontentloaded')
+
+    def lose():
+        """Returns the renderer and the clock at that moment."""
+        page.wait_for_selector('#load', state='hidden')
+        return page.evaluate("""()=>{
+          window.lostHere=true
+          const {display}=ratikka.stage,clock=ratikka.game.clock
+          graphics.lose(display)
+          return [display.api,clock]
+        }""")
+
+    def started():
+        page.wait_for_function('!window.lostHere&&window.__ratikkaSmoke?.startsWith("PASS")')
+
+    def shot(name):
+        page.screenshot(path=OUT/'context'/f'{profile}-{name}{query.replace("&", "-")}.jpg', scale='css', quality=90)
+
+    started()
+    for step in ('title', 'moving', 'paused'):
+        if step != 'title':
             page.evaluate("ratikka.start({mode:'ride',key:'13-0',time:63115,index:3})")
             page.wait_for_function('ratikka.playing&&ratikka.game.train.s>1068')
-        if step=='paused':
+        if step == 'paused':
             page.evaluate("ratikka.open('pause')")
-        page.wait_for_selector('#load',state='hidden')
-        pos=page.evaluate("""()=>{
-          const a=ratikka,s=a.stage
-          window.lost=s.gl.getExtension('WEBGL_lose_context')
-          window.beforeLoss=a.game.ride?.run??a.game.train
-          window.lost.loseContext()
-          return a.game.mode
-        }""")
-        page.wait_for_selector('#recovery',state='visible')
-        page.wait_for_timeout(120)
-        marker=page.evaluate('ratikka.game.clock')
-        page.wait_for_timeout(350)
-        assert page.evaluate('ratikka.game.clock')==marker
-        page.evaluate('window.lost.restoreContext()')
-        page.wait_for_function('!ratikka.interrupted&&!ratikka.stage.gl.isContextLost()')
-        page.wait_for_timeout(600)
+        # Each of these is the first loss for a while.
+        page.evaluate("sessionStorage.removeItem('ratikka.v1.comeback')")
+        api, clock = lose()
+        started()
+        if step == 'title':
+            assert page.evaluate("ratikka.game.mode==='menu'&&!ratikka.playing")
+        else:
+            page.wait_for_function("ratikka.game.mode==='ride'&&!ratikka.loading&&" +
+                                   ('ratikka.playing' if step == 'moving' else "ratikka.pages.type==='pause'"))
+            now = page.evaluate('ratikka.game.clock')
+            assert -1 < now-clock < 60, (step, clock, now)
         assert page.is_hidden('#recovery')
-        assert page.evaluate('ratikka.game.mode')==pos
-        assert page.evaluate('beforeLoss===(ratikka.game.ride?.run??ratikka.game.train)')
-        assert page.evaluate('ratikka.stage.gl.getError()')==0
-        if step=='moving':
-            assert page.evaluate('ratikka.game.clock')>marker
-        if step=='paused':
-            assert page.evaluate('ratikka.game.clock')==marker
-        path=OUT/'context'/(profile+'-'+step+'.jpg')
-        page.screenshot(path=path,scale='css',quality=90)
-        print(profile,step,marker,errors[:2],flush=True)
+        assert page.evaluate('ratikka.stage.gl.getError()') == 0
+        shot(step)
+        print(profile, api, step, errors[:2], flush=True)
         assert not errors
 
+    # The last loss was a moment ago, so the page must not go in a circle.
+    lose()
+    page.wait_for_selector('#retry', state='visible')
+    assert page.evaluate('ratikka.interrupted&&ratikka.stage.gl.isContextLost()')
+    clock = page.evaluate('ratikka.game.clock')
+    page.wait_for_timeout(350)
+    assert page.evaluate('ratikka.game.clock') == clock
+    shot('asked')
+    page.click('#retry')
+    started()
+    assert page.is_hidden('#recovery')
+    assert page.evaluate("ratikka.saved?.mode") == 'ride'
+    assert not errors, errors[:4]
+    print(profile, api, 'asked', flush=True)
 
-if __name__=='__main__':
-    with serve(ROOT/'web') as url,chromium() as browser:
-        for profile,width,height,touch in [('touch',440,956,True),('desktop',1440,900,False)]:
-            p=browser.new_page(viewport=dict(width=width,height=height),has_touch=touch,is_mobile=touch)
-            check(p,url,profile)
-            p.close()
+
+if __name__ == '__main__':
+    with serve(ROOT/'web') as url, chromium() as browser:
+        for query in sys.argv[1:] or ('', '&webgl'):
+            for profile, width, height, touch in [('touch', 440, 956, True), ('desktop', 1440, 900, False)]:
+                p = browser.new_page(viewport=dict(width=width, height=height), has_touch=touch, is_mobile=touch)
+                check(p, url, profile, query)
+                p.close()

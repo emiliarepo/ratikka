@@ -57,11 +57,15 @@ def runtime(target):
     return path
 
 
-def policy():
-    retry = base64.b64encode(hashlib.sha256(b'location.reload()').digest()).decode()
+def policy(html):
+    """Allow the page's own files, and by their contents its one plain script and its reload buttons."""
+    retry, *scripts = (base64.b64encode(hashlib.sha256(text).digest()).decode()
+                       for text in (b'location.reload()', *re.findall(rb'<script>(.*?)</script>', html, re.S)))
+    inline = ''.join(f" 'sha256-{script}'" for script in scripts)
     return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
             "connect-src 'self' blob: https://opendata.fmi.fi https://rata.digitraffic.fi; img-src 'self' blob: data:; font-src 'self'; media-src 'self' blob:; "
-            "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; script-src 'self'; "
+            "style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; "
+            f"script-src 'self'{inline}; "
             f"script-src-attr 'unsafe-hashes' 'sha256-{retry}'")
 
 
@@ -91,7 +95,7 @@ def stage(site, city, version, app):
     for name in ('main.cjs', 'shell.cjs', 'update.cjs', 'icon.png'):
         shutil.copyfile(HERE / name, app / name)
     (app / 'assets.json').write_text(json.dumps(
-        dict(commit=commit, policy=policy(), files=hashes), indent=1))
+        dict(commit=commit, policy=policy(html), files=hashes), indent=1))
     (app / 'package.json').write_text(json.dumps(
         dict(name='ratikka', productName='RATIKKA', version=version, main='main.cjs')))
     print(f'{commit}: {len(hashes)} files, {len(listed)} from city {revision}', flush=True)

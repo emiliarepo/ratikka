@@ -6,7 +6,7 @@ import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { Route, routesFrom } from '../web/core/route.js';
 import { createValmet } from '../web/vehicles/valmet/index.js';
 import {saloonCamera} from '../web/vehicles/saloon/camera.js';
-import {valmet as V} from '../web/vehicles/valmet/interior.js';
+import {foldedUp,valmet as V} from '../web/vehicles/valmet/interior.js';
 
 const context = new Proxy({}, { get: (o, k) => Reflect.get(o,k) ?? (() => {}) });
 Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}});
@@ -41,7 +41,7 @@ test('every native seat, including sideways folding seats, is aimable and faces 
     p.bearing = Math.sign(x) * Math.PI / 2;
     p.pitch = Math.atan2(s.floor + .50 - eyeHeight(p), Math.abs(x));
     const fleet = Array.from({ length: 42 }, (_, k) => 71 + k);
-    const n = fleet.find(k => !V.occupied(k, i));
+    const n = fleet.find(k => !V.occupied(k, i) && !V.blocked(k, i));
     assert.ok(n!==undefined);
     assert.equal(V.freeSeat(n, i), i);
     assert.equal(V.seatInSight(p, n), i);
@@ -139,4 +139,13 @@ test('both bellows follow rendered end planes across a graded curve', () => {
     close(expected.distanceTo(eye.position), 0);
   }
   car.dispose();
+});
+
+test('the folding seats are up, and nobody can sit there, while all three are free', () => {
+  const folding = V.seats.flatMap((s, i) => s.fold ? [i] : []);
+  const fleet = Array.from({ length: 42 }, (_, k) => 71 + k), up = fleet.filter(foldedUp);
+  assert.ok(up.length > 5 && up.length < 35, `${up.length} trams`);
+  for (const n of fleet) for (const [i, s] of V.seats.entries())
+    assert.equal(V.blocked(n, i), s.fold && folding.every(k => !V.occupied(n, k)));
+  for (const n of up) for (const i of folding) assert.notEqual(V.freeSeat(n, i), i);
 });

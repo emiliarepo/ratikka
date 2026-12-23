@@ -9,8 +9,9 @@ import numpy as np
 from PIL import Image
 
 from browser import ROOT, OUT, chromium, serve, hardware
-from building_depth import VIEWS
-from stage import CAMERAS, INIT, PAGE, inside
+from depth_ties import VIEWS
+from graphics import kit
+from stage import CAMERAS, INIT, inside
 
 MODELS = {
     'pot-back': inside((-146.7,4.52,-185.13),(-147.16,4.61,-183.49),50,12)[:3],
@@ -31,7 +32,6 @@ MODELS = {
 SETUP = """async ([name, view]) => {
   const {eye, display, routes, T} = r
   let scene = r.scene
-  eye.near = .065
   if (name === '12-0' || name === '12-1') {
     const route = routes[name]
     const stop = name === '12-0' ? route.stops[0] : route.stops.at(-1)
@@ -62,13 +62,14 @@ SETUP = """async ([name, view]) => {
         materials.add(m)
   })
   const heading = eye.quaternion.clone()
+  // A recording would keep the depth test that it was made with.
+  if (display.recorder) display.recorder.on = false
   window.frame = i => {
     eye.quaternion.copy(heading)
     eye.rotateY((i-12)*.0004)
     function draw(depth) {
       for (const m of materials) m.depthFunc = depth
-      display.render(scene,eye)
-      if (display.getContext().getError()) throw Error('WebGL draw failed')
+      graphics.draw(display,scene,eye)
       return display.domElement.toDataURL().split(',')[1]
     }
     const strict = draw(T.LessDepth)
@@ -127,7 +128,6 @@ def measure():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        page.route(url+'/kit', lambda route: route.fulfill(body=PAGE, content_type='text/html'))
         if args.city:
             def city_file(route):
                 path = (args.city / route.request.url.split('/city/', 1)[1]).resolve()
@@ -135,9 +135,9 @@ def measure():
                     return route.abort()
                 route.fulfill(path=path)
             page.route(url+'/city/**', city_file)
-        page.goto(url+'/kit')
+        kit(page, url)
         print(hardware(page))
-        page.evaluate(INIT.replace('antialias:true', 'antialias:true,logarithmicDepthBuffer:true'))
+        page.evaluate(INIT)
         if args.routes:
             return scan_stops(page, args.routes, out, errors)
         views = MODELS if args.models else {k: VIEWS.get(k) for k in ('clock','12-0','12-1','cathedral','square')}

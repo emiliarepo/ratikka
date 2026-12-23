@@ -25,6 +25,7 @@ The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so 
 
 - **Stations are prepared while the terrain downloads.** Only the city view needs `horizon.rc`, the largest file before the menu. Do not add an earlier wait for it. Phones still create the graphics context after it has arrived.
 - **The terrain has low priority**, so the smaller files that station building needs pass it.
+- **WebKit can keep the page before a reload.** After a ride the closed page often stays in the same process, even after forced collections: 0.6 to 1.8 GB on a Mac on 23 December 2026, and never after the menu alone. Unfinished tile loading, sound, the minimap, speech, the skyline and the stack are not what holds it. `releasePage` leaves about 236 MB of arrays and 76 MB of canvases in such a page. Quick reloads on a phone can therefore still end while loading.
 - **Do not preload city files from the HTML.** WebKit ignores the preloaded copy and downloads them again.
 - Scripts reach players [bundled](web-edition.md#scripts-in-the-packaged-site). A second visit asks for none of them again.
 
@@ -71,7 +72,7 @@ Each ground tile with a Metro or railway opening has its own shader, because the
 
 ## When the graphics context is lost
 
-The game saves the trip, stops the clock, clears input and suspends sound, then rebuilds from the scene. After 12 seconds it also offers a reload. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
+Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.
 
 ## Cab drives on a Mac
 
@@ -92,7 +93,7 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | Which frames stall near stations? | `.venv/bin/python -m qa.station_hitch STAGE --line M2`. Add `--slow 4` for touch, `--walk Kamppi` to come in from the street, or `--web OLD_WEB` for an older build |
 | Is any station drawn before it is finished? | `.venv/bin/python -m qa.station_ready STAGE`. Add `--phone` for touch |
 | Do stations still look the same after a rewrite? | `.venv/bin/python -m qa.station_hashes STAGE --against OLD_WEB` |
-| Does recovery from a lost context work? | `.venv/bin/python qa/context.py` |
+| Does the game go on after it loses the graphics card? | `.venv/bin/python qa/context.py` |
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |
 | Where does a frame go, by system, picture and garbage? | `.venv/bin/python -m qa.frame_budget STAGE cab`. Scenes: `cab`, `rush`, `rain`, `metro`, `train`. Add `--phone` for touch |

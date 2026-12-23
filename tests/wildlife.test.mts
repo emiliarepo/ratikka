@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as THREE from 'three'
-import type {Ground} from '../web/town/ground/spatial.js'
+import type {Ground, Tile} from '../web/town/ground/spatial.js'
 import {ALL_SPECIES, createWildlifeRigs} from '../web/life/wildlife/models.js'
 import {instantiateWildlifeRig, poseWildlife} from '../web/life/wildlife/animate.js'
 import {settle, stepAnimal} from '../web/life/wildlife/motion.js'
 import {isSafeWildlifeSpot, sampleTileHabitats} from '../web/life/wildlife/index.js'
+import {trackIndex} from '../web/life/wildlife/tracks.js'
 
 type MockGround = Pick<Ground, 'surface'>
 
@@ -176,4 +177,18 @@ test('a pigeon reacts on the same level and lands without a jump at 15 or 60 Hz'
     assert.ok(peak > pigeon.y + 1)
     assert.ok(landed)
   }
+})
+
+test('animals keep off grass tracks and out of houses, but may stand under a tram bridge', () => {
+  const line = (y: number) => Array.from({length: 10}, (_, i) => [i * 16, y, 20])
+  const grass = flatGround('meadow')
+  const on = {...grass, tracks: trackIndex([line(2.1)])}, under = {...grass, tracks: trackIndex([line(9).map((p, i) => [i, ...p])])}
+  assert.equal(isSafeWildlifeSpot(on, 50, 20).ok, false)
+  assert.equal(isSafeWildlifeSpot(on, 50, 30).ok, true)
+  assert.equal(isSafeWildlifeSpot(under, 50, 20).ok, true)
+  // The ground says open right up to the middle of this house.
+  const tile = {props: [], plants: [], buildings: [{rings: [[[[60, 60], [80, 60], [80, 80], [60, 80]]]]}]} as unknown as Tile
+  const town = {...grass, tiles: new Map([['0_0', tile]])}
+  assert.equal(isSafeWildlifeSpot(town, 70, 70).ok, false)
+  assert.equal(isSafeWildlifeSpot(town, 40, 40).ok, true)
 })

@@ -1,6 +1,7 @@
 import type {StreetMapApproach} from '../stations/parts/access/street-portal.js'
 import {mountedNativeStreetEntry} from '../stations/metro/admission/native-room-owners.js'
 import {works} from '../core/works.js'
+import {head} from '../ui/head.js'
 import type {Prompt} from '../ui/prompt.js'
 import {eastAccess,eastPortal} from '../stations/metro/admission/contract.js'
 import type {Point as XYZ} from '../stations/parts/platforms/frame.js'
@@ -15,8 +16,6 @@ import {isSessionSave,type JourneyInput} from '../travel/session.js'
 import type {MetroSave,MetroStart} from '../travel/metro/journey.js'
 
 type Walker=NonNullable<Player['game']['walker']>
-const top=(title:string)=>'<header><div class="over">Helsinki Metro</div>'+button('back','Back','close')+
-  '<h2 tabindex="-1" id="heading">'+title+'</h2></header>'
 const safe=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export function connectMetro(app:Player){
   const data=app.stage.metro
@@ -161,9 +160,11 @@ export class MetroClient {
     await this.settle()
     return true
   }
+  /** Draw the station again as it is. */
+  still(){this.world?.render(this.app.stage.display,0,true)}
   /** Finish the station around the player. The loading cover must be up. */
   private settle(){
-    const {app}=this,draw=()=>this.world?.render(app.stage.display,0,true)
+    const {app}=this,draw=()=>{this.still()}
     // Playing starts under the cover. Hold the clock until it lifts.
     app.loading=true
     draw()
@@ -202,7 +203,7 @@ export class MetroClient {
     const a=this.app,w=this.world
     if(!w)return name==='transfer'&&!!this.streetLift(true)
     const j=w.journey
-    if(name==='map')this.diagram(w)
+    if(name==='metro')this.diagram(w)
     else if(name==='metro-stop'&&b){
       const index=Number(b.dataset.index),stop=j.route.stops[index]
       if(stop)this.locate({...j.route.pose(stop.s),index},true)
@@ -239,12 +240,17 @@ export class MetroClient {
     pages.map.show({frame:'keep',selection:{x,z,index}})
     if(focus)pages.map.focus(x,z,850)
   }
+  /** Where the passenger or the train is, for the map. */
+  get pose(){
+    const j=this.world?.journey,f=j?.train
+    if(!j)return null
+    const {x,z,bearing}=j.person
+    return f?(f.path??j.route).pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
+  }
   private diagram(w:Underground){
     const a=this.app,j=w.journey,f=j.train
     const line=f?.run.trip.line??j.next()?.trip.line??'M1'
     const key=(j.routes===j.service.routes?'M2':line)+'-'+j.direction
-    const {x,z,bearing}=j.person
-    const player=f?(f.path??j.route).pose(f.s):{x,z,tx:Math.sin(bearing),tz:-Math.cos(bearing)}
     const current=j.turning?j.index():f?.stop??f?.next??j.index()
     const stops=j.route.stations.map((station,i)=>{
       if(f&&(i<f.run.first||i>f.run.last))return ''
@@ -259,9 +265,9 @@ export class MetroClient {
     a.game.paused=true
     a.hud.refresh()
     w.silence()
-    a.pages.metro(top(line+' → '+safe(to.fi))+'<div class="scroll metro-schedule">'+stops+
-      '</div><footer><button class="confirm" data-do="back">Resume'+icon('play')+'</button></footer>',{key,player})
-    a.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'nearest'})
+    a.pages.metro(head(line+' → '+safe(to.fi),{over:'Helsinki Metro',back:true})+'<div class="scroll metro-schedule">'+stops+
+      '</div><footer><button class="confirm" data-do="close">Resume'+icon('play')+'</button></footer>',{key,player:this.pose!})
+    a.pages.page.querySelector('[aria-current=step]')?.scrollIntoView({block:'center'})
   }
   frame(now:number,dt:number,input:JourneyInput={}){
     const w=this.world,a=this.app

@@ -1,18 +1,21 @@
+import './core/arrived.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
+import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
-import {askToCollect} from './core/collect.js'
+import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createComeback} from './core/comeback.js'
+import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
@@ -30,10 +33,11 @@ import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './travel/driver-shift.js'
 import {Today} from './render/helsinki.js'
-import {LiveTrains} from './travel/live-trains.js'
+import {LiveTrains,type Hub} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
 import {LiveService} from './travel/live-service.js'
-import {liveDepartures,onwardTowns,stationCodes} from './stations/rail/live-departures.js'
+import {liveDepartures,onwardTowns} from './stations/rail/live-departures.js'
+import {stationCodes} from './travel/live-stations.js'
 import {wholeMapNativeStreetRelease} from './stations/metro/admission/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './travel/metro/journey.js'
@@ -54,7 +58,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -211,7 +215,7 @@ export class Player{
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
-    return this.connecting??=import('./scene/metro-client.js').then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -234,19 +238,21 @@ export class Player{
     // Boards draw themselves again when they get a new source.
     trains.onNews=()=>stage.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
-    const service=new LiveService(stage.table,stationCodes,'LEN')
+    const service=new LiveService(stage.table,stationCodes)
     const places=()=>[this.game.pose,stage.camera.position]
-    let asked=NaN,near=false
+    let asked=NaN,hub:Hub|undefined
     this.game.beforeTraffic=clock=>{
       const g=this.game,present=settings.live&&g.mode!=='menu'&&trains.present(clock)
       if(present&&!(Math.abs(clock-asked)<5)){
         asked=clock
-        near=places().some(p=>service.near(p.x,p.z))
+        const near=places().map(p=>service.hub(p.x,p.z))
+        hub=near.includes('PSL')?'PSL':near.find(Boolean)
       }
-      service.update(clock,!present?null:near?trains.through('LEN',clock):undefined,{
+      service.update(clock,!present?null:hub?trains.through(hub,clock):undefined,{
+        carriages:present&&hub==='PSL'&&service.far?trains.carriages(clock):undefined,
         seen:(x,z,reach)=>places().some(p=>Math.hypot(p.x-x,p.z-z)<reach),
         own:uid=>uid===g.controlled||uid===g.displaced||uid===g.assignment?.uid,
-        local:uid=>g.separation.held.get(uid)?.local})
+        local:uid=>(g.separation.held.get(uid)??g.separation.staged.get(uid))?.local},hub)
     }
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
@@ -428,6 +434,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
+      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
       reveal()
     }catch(error){fatal(error)}
     finally{this.loading=false}
@@ -437,7 +444,7 @@ export class Player{
     if(!this.playing||this.loading)return
     const {journeys}=this
     try{
-      const {createAntics}=await import('./scene/antics/index.js')
+      const {createAntics}=await part(import('./scene/antics/index.js'))
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
@@ -573,7 +580,7 @@ export class Player{
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
     const from=this.pages.type
-    this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
+    this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     this.mapNote(type)
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
@@ -581,7 +588,7 @@ export class Player{
       get('menu').inert=true
     }else hideMenu()
     this.pages.screen.className=''
-    this.pages.show(type,mode)
+    this.pages.show(type,mode,!!this.parent)
   }
   /** One step back: inside the page, to the page that opened it, or to the trip. */
   back(){
@@ -597,9 +604,9 @@ export class Player{
       this.opener=null
       return
     }
-    if(this.parent==='map'||this.parent==='shift')return this.open(this.parent)
-    if(this.parent||t==='help'||t==='settings'||t==='about'){
-      this.open('pause')
+    if(this.parent==='shift')return this.open(this.parent)
+    if(this.parent||t==='metro'){
+      this.open(t==='metro'?this.pages.caller:'pause')
       this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
       return
     }
@@ -733,8 +740,9 @@ export class Player{
       return
     }
     if(!this.inspector){
-      const {Inspector}=await import('./ui/inspect.js')
-      this.inspector=new Inspector(this)
+      const file=await part(import('./ui/inspect.js')).catch(()=>undefined)
+      if(!file)return
+      this.inspector=new file.Inspector(this)
     }
     if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
@@ -751,7 +759,7 @@ export class Player{
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
-    if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
+    if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){
@@ -838,8 +846,8 @@ export class Player{
   /** The map and the trip under it are in memory together. */
   private mapNote(next?:Page){
     const {type}=this.pages
-    if(type!=='map'&&next==='map')this.note('map opened')
-    else if(type==='map'&&next!=='map')this.note('map closed',false)
+    if(type!=='trip'&&next==='trip')this.note('map opened')
+    else if(type==='trip'&&next!=='trip')this.note('map closed',false)
   }
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
@@ -978,7 +986,7 @@ export class Player{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
       }
-      this.stale=this.stage.hold.busy
+      this.stale=this.stage.hold.busy||this.stage.display.missed>0
       if(this.changed){
         this.note('changed '+this.changed)
         this.changed=''
@@ -997,6 +1005,11 @@ async function boot(){
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
+  const unopened=getItem('unopened')
+  if(finite(unopened)&&unopened>0){
+    trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
+    putItem('unopened',0)
+  }
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -1005,7 +1018,9 @@ async function boot(){
     halted=true
     trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
-    if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
+    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
+    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
   }
@@ -1015,25 +1030,24 @@ async function boot(){
   if(settings.live)void today.refresh().then(()=>{if(!travelling())followToday()})
   // Every tenth of the bar is enough to tell the loading stages apart.
   let tenth=-1
-  // After a reload the old page waits in this process to be collected.
-  if(coarse)askToCollect()
   const load=(share:number)=>{
-    // By now even a slow browser has let go of it.
-    if(coarse&&tenth<3&&share>=.3)askToCollect()
     if(Math.floor(share*10)>tenth){tenth=Math.floor(share*10);trace.step('loading '+Math.round(share*100)+'%')}
     progress(share)
   }
-  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost)
+  const stage=await makeStage(canvas,graphics.view,load,wholeMapNativeStreetRelease,lost,trace)
   if(halted)return
+  trace.step('controls')
   const player=new Player(stage)
   travelling=()=>player.playing
   if(local&&qa)
     window.ratikka=player
   player.frame(performance.now())
   await nextPaint()
+  trace.step('cover off')
   reveal()
-  // Loading leaves as much behind as it keeps.
-  if(coarse)askToCollect()
+  ready(()=>{get('missing').hidden=false})
+  get('later').addEventListener('click',()=>{get('missing').hidden=true})
+  trace.step('counting')
   player.note('menu')
   void player.comeBack(comeback.arrive())
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))

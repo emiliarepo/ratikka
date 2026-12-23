@@ -51,7 +51,8 @@ export function walk({local,length,half,base,ends,dx,dz}:Layout):MappedStationWa
       }
       return
     }
-    if(Math.abs(y)>.18||u>2.6)return
+    // Trains stop beside the platform under the halls too, behind the lifts.
+    if(Math.abs(y)>.18||u>2.6&&(x<.6||x>length-.6))return
     const width=x<0||x>length?3.5:half(x)-.45
     if(Math.abs(z)<width)return base
   }

@@ -8,6 +8,7 @@ import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
+import {avoidsWebGPU,askForDevice} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 
@@ -48,8 +49,9 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
+  _pipelines:{isReady(drawn:object):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+  backend:{get(of:object):{error?:boolean};gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
@@ -72,6 +74,8 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
   }
 }
 
+const POWER='high-performance'
+
 /** Shapes on their way to the graphics card. */
 export interface Order {readonly done:boolean}
 
@@ -93,14 +97,17 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
+  /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
+  missed=0
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
   private kept:[RenderTarget|null,number,number]|undefined
 
-  constructor(canvas:HTMLCanvasElement,forceWebGL:boolean){
-    super({canvas,forceWebGL,antialias:true,alpha:false,reversedDepthBuffer:true,
-      powerPreference:'high-performance',trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+  /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
+  constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
+    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
+      powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
@@ -129,6 +136,8 @@ export class Display extends WebGPURenderer {
     return {getError:()=>faults.length||(gl?.getError()??0),isContextLost:()=>this.gone,
       get drawingBufferWidth(){return domElement.width},get drawingBufferHeight(){return domElement.height}}
   }
+  /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
+  async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){
@@ -218,7 +227,7 @@ export class Display extends WebGPURenderer {
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
@@ -228,6 +237,12 @@ export class Display extends WebGPURenderer {
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
       return all
+    }
+    _pipelines.isReady=drawn=>{
+      const ready=isReady.call(_pipelines,drawn),{pipeline}=_pipelines.get(drawn)
+      // One that failed never comes.
+      if(!ready&&pipeline&&!backend.get(pipeline).error)this.missed++
+      return ready
     }
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
@@ -272,6 +287,7 @@ export class Display extends WebGPURenderer {
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
     this.info.reset()
+    this.missed=0
     this.idle?.step(performance.now())
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
@@ -279,11 +295,23 @@ export class Display extends WebGPURenderer {
 }
 
 /** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
- * everything anew in every frame. */
-export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost']){
-  const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
+ * everything anew in every frame. `note` hears each step before and after the wait. */
+export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
+  const asked=new URLSearchParams(location.search)
+  note('asking for graphics')
+  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics while loading'}:
+    // The types leave the optional parts of `navigator` out.
+    await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
+  note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
+  const display=new Display(canvas,device)
   display.lost=lost
-  await display.init()
+  try{await display.init()}
+  catch(fault){
+    note('no graphics, '+String(fault).slice(0,160))
+    throw Error('This browser could not open 3D graphics. Close other tabs, restart the browser and try again.',{cause:fault})
+  }
+  if(display.api!=='WebGPU')device?.destroy()
+  note(display.api+' ready')
   const phone=matchMedia('(pointer:coarse)').matches
   if(display.api==='WebGPU'&&!phone){
     display.lamps=new Lamplight()

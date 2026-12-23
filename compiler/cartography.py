@@ -14,6 +14,7 @@ import osmium
 from pyproj import Transformer
 from scipy.ndimage import gaussian_filter
 import shapely as sh
+from shapely.geometry.polygon import orient
 from shapely.ops import polygonize
 
 from .geo import CACHE, OUT, ORIGIN, pack, parts, X0, X1, Z0, Z1
@@ -88,6 +89,56 @@ def coords(g):
     return [[round(x), round(z)] for x, z in g.coords]
 
 
+def keyhole(polygon):
+    """One closed ring around a shape and its islands, joined by slits without width.
+
+    The map files each ring by itself, so an island apart from its lake would be drawn as water.
+    """
+    # Islands run the other way round, so that every fill rule and area agrees.
+    polygon = orient(polygon)
+    ring = list(polygon.exterior.coords)
+    for hole in sorted(polygon.interiors, key=lambda r: r.bounds):
+        inside = list(hole.coords)[:-1]
+        near = np.linalg.norm(np.array(ring)[:, None]-np.array(inside)[None], axis=2)
+        i, j = np.unravel_index(near.argmin(), near.shape)
+        ring[i:i+1] = [ring[i], *inside[j:], *inside[:j+1], ring[i]]
+    return sh.LineString(ring)
+
+
+def lakes_and_parks(source=None):
+    """Lakes, wide rivers, woods and parks that OpenStreetMap stores as several joined ways."""
+    out = []
+    keys = osmium.filter.KeyFilter('natural', 'leisure', 'landuse')
+    stream = osmium.FileProcessor(source or SOURCE).with_areas(keys).with_filter(
+        osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(keys)
+    for obj in stream:
+        if obj.from_way() or (kind := layer(obj.tags)) not in ('water', 'green'):
+            continue
+        for outer in obj.outer_rings():
+            rings = [[project(p.lon, p.lat) for p in ring] for ring in (outer, *obj.inner_rings(outer))]
+            shape = sh.Polygon(rings[0], [r for r in rings[1:] if sh.Polygon(r).area >= 2500]).simplify(5)
+            if shape.is_valid and shape.intersects(FRAME):
+                out.append((kind, obj.orig_id(), shape))
+    return out
+
+
+def uncovered(shapes, ways):
+    """The parts of these shapes that no way covers yet. Two fills on top of each other cancel out."""
+    known = [p if p.is_valid else p.buffer(0) for p in (sh.Polygon(way[1]) for way in ways if len(way[1]) > 3)]
+    tree, rows, added = sh.STRtree(known), [], []
+    for ident, shape in sorted(shapes, key=lambda s: s[0]):
+        found = [known[i] for i in np.sort(tree.query(shape, predicate='intersects'))]
+        found += [p for p in added if p.intersects(shape)]
+        rest = shape.difference(sh.union_all(found, grid_size=.5)) if found else shape
+        # Slivers along a shared edge are not a park.
+        for part in parts(rest.buffer(-4, join_style='mitre').buffer(4, join_style='mitre').simplify(5)):
+            if part.geom_type == 'Polygon' and part.is_valid and part.area >= 2500:
+                part = sh.Polygon(part.exterior, [r for r in part.interiors if sh.Polygon(r).area >= 2500])
+                rows.append([ident, coords(keyhole(part)), None])
+                added.append(part)
+    return rows
+
+
 def relief():
     """Shade the compiler's 8 m terrain and feather the edge of the survey."""
     horizon = json.loads(gzip.decompress((OUT/'horizon.rc').read_bytes()))
@@ -149,6 +200,9 @@ def atlas():
 
     # Enrich off-route map greenery with normalized HSY 2024 land cover when cached locally.
     layers['green'].extend(hsy_atlas_green())
+    joined = lakes_and_parks()
+    for kind in ('water', 'green'):
+        layers[kind].extend(uncovered([(i, shape) for k, i, shape in joined if k == kind], layers[kind]))
 
     # The sea face contains the open water south of Helsinki. Its interior
     # rings include the islands. Drawing this face even-odd preserves them.
