@@ -33,7 +33,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 
 | Part | Code |
 | --- | --- |
-| Sky, clouds, water and its mirror | `src/render/weather.ts` |
+| Sky, clouds, water and its mirror | `src/render/weather.ts`, `src/render/clouds.ts` |
 | Sun, shade and showers | `src/render/lighting.ts`, `src/render/showers.ts` |
 | Lit windows | `src/town/buildings/facade.ts` |
 | The final pass: contact shade, sunbeams, bloom, lamps, lens | `src/render/optics` |
@@ -55,7 +55,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 - **Lamps.** With WebGPU on a computer, `src/render/gpu/lamplight.ts` hands every lamp around the eye to all lit materials: street lamps, headlight beams, tail lamps, the windows of trams and the windows of shops, both generated ones and those with a real name on Kaisaniemenkatu and around it. Shops shut one by one between six and ten in the evening and keep a dim light on. Lamps are sorted into 8 m squares of the ground, 16 to a square, so a shader looks at only the few in reach. Wet ground also mirrors the 8 nearest lamps in line with the eye as long streaks, unless a house hides them. A full square keeps the lamps that are brightest there. On High the head of a street lamp is ten times brighter than white, and the bloom draws it as a star. The older pass still draws the round glow in the air around each lamp there, at half size, because the cells of the mist are too coarse for it. No lamp has its own shadow map. Phones and WebGL 2 keep the older pass on High, which lights the ground from scene depth, up to 160 lamps within 150 m.
 - **Lamps far away.** Single lamps fade between 120 and 180 m from the eye. From there `src/render/gpu/far-lamps.ts` takes over with two maps of the ground that hold the added light of street lamps and the height of the highest one: a near one with texels of 4 m, and a wide one with texels of 16 m that reaches 2.5 km. Far light is 2.6 times as strong as the falloff of a single lamp gives, so that streets read as lines from above. The change comes in evenly between 150 and 450 m. The foot of a wall takes the light of the street in front of it, and roofs above the lamps stay dark. The register of lamps comes with the tiles, so beyond those `optics/far-streets.ts` guesses one lamp to every 32 m of road. Parks and water without lamps stay dark. The maps are added up again as the eye moves on or tiles change, 200 lamps to a frame. Only a jump does it all at once. Lamps on tiles without posts show as small dots (`optics/lamp-dots.ts`), which the haze of the weather hides. Windows, trams and headlights are not in the maps.
 - **Tunnels.** A crossing above the eye fades rain and lets the eye adapt to the dark. The bright exit keeps its exposure.
-- **Clouds.** Cloud cover dims the sun everywhere at once.
+- **Clouds.** With WebGPU on High and Ultra, `src/render/clouds.ts` walks through a layer of cloud from 950 m up, 96 steps to a view, with five more towards the sun. It draws a picture of the whole sky, 1280 texels square, an eightieth in each frame. Finished pictures fade into each other, and each moves with the wind until it is replaced, so the drift stays steady in time-lapse. A new weather draws the sky in one go. The pictures hold how much sun and sky each cloud gets, not its colour, so `sky.ts` colours old and new pictures by the same light. A map of 9 km shows where clouds hide the sun, and the last pass takes that sun from whatever no house shades already. Bounced light does not know of it. Elsewhere the sky has the older clouds of six layers, and cover dims the sun everywhere at once.
 
 ## Lens effects on High
 
@@ -130,7 +130,7 @@ Ask the graphics card through [`qa/graphics.py`](../qa/graphics.py), not through
 
 ## Known limits
 
-- Clouds cast no local shadows and look flat near the horizon.
+- On Medium, Light, phones and WebGL 2, clouds cast no local shadows and look flat near the horizon.
 - Thin wires and fine leaves can shimmer, also at the edge of the shadow map.
 - Wet ground on a slope or a raised deck mirrors the wrong strip of sky or looks dry. The wet square looks too glossy under trees.
 - Reflections leave out most people, cars and some landmarks. The mirrored bridge breaks up on rough water.

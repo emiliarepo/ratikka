@@ -5,6 +5,7 @@ import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,invers
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
 import {look,passes,pictureNode,place} from '../gpu/passes.js'
+import type {Clouds} from '../clouds.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
 import {speckle,type Space} from './space.js'
@@ -16,7 +17,7 @@ type V4=Node<'vec4'>
 
 export const opticsUniforms=()=>({
   spill:number(),exposure:number(1),sunEye:triple(),vertical:triple(),height:number(),sunClip:matrix(),scattering:number(),
-  distantClip:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
+  distantClip:matrix(),world:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),
   /** Is the air in the grid of mist.ts? */
@@ -36,7 +37,7 @@ const turned=(d:V2)=>vec2(d.x.mul(-.73737).sub(d.y.mul(.67549)),d.x.mul(.67549).
 const both=(p:V2)=>min(p,vec2(1).sub(p))
 const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
-export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;share:F}){
+export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;share:F},clouds?:Clouds){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
   const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
   const spill=picture('spill')
@@ -239,11 +240,12 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
   }
   // Share of the light left where a building outside the detailed sun map
   // blocks the sun. Same diffuse terms as the materials, without the albedo.
+  const onSea=(p:V3,z:F,off=.03)=>abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(off)).toVar()
   const farShade=Fn(([p,z]:[V3,F])=>{
     const share=float(1).toVar(),q=u.sunClip.mul(vec4(p,1)).xyz.toVar()
     const rim=min(q,one.sub(q)).toVar(),gap=min(rim.x,rim.y,rim.z).toVar()
     // Still water shades itself inside the detailed map, fading out over this rim.
-    const sea=abs(u.height.add(dot(p,u.vertical)).sub(.2)).lessThan(z.mul(.0002).add(.03)).toVar()
+    const sea=onSea(p,z)
     const part=select(sea,one.sub(smoothstep(0,.13,gap)),step(gap,0)).toVar()
     If(part.greaterThan(0),()=>{
       const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar()
@@ -259,6 +261,22 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           share.assign(mix(1,select(sea,.8,luminance(kept)),part.mul(valid).mul(one.sub(lit.mul(.25))).mul(fog).mul(u.distant)))
         })
       })
+    })
+    return share
+  })
+  /** The share of the light left under a passing cloud. What stands in the shade of a house already loses nothing more. */
+  const cloudShade=Fn(([p,z]:[V3,F])=>{
+    const share=float(1).toVar(),lit=clouds!.through(u.world.mul(vec4(p,1)).xz).toVar()
+    If(lit.lessThan(.99),()=>{
+      const n=normalAt(p,place).toVar(),facing=max(0,dot(n,u.sunEye)).toVar(),q=u.sunClip.mul(vec4(p.add(n.mul(z.mul(.001).add(.06))),1)).xyz.toVar(),near=inwards(q.xy).greaterThan(0).and(min(q.z,one.sub(q.z)).greaterThan(0))
+      // Still water shades itself in the detailed map, so ask no map about water.
+      const free=float(1).toVar(),sea=onSea(p,z,.25)
+      If(sea,()=>{}).ElseIf(near,()=>{free.assign(passes(maps.sun,q))}).Else(()=>{
+        const s=u.distantClip.mul(vec4(p.add(n.mul(z.mul(.0012).add(.35))),1)).xyz.toVar()
+        If(inwards(s.xy).greaterThan(0),()=>{free.assign(passes(maps.distantSun,s.add(vec3(0,0,u.towardsSun))))})
+      })
+      const fill=mix(u.groundFill,u.skyFill,dot(n,u.fillEye).mul(.5).add(.5)).toVar(),kept=luminance(fill.div(fill.add(u.beam.mul(facing))))
+      share.assign(mix(1,select(sea,.85,kept),one.sub(lit).mul(free).mul(exp(z.mul(z).mul(sky.haze).mul(sky.haze).negate())).mul(clouds!.shading)))
     })
     return share
   })
@@ -290,6 +308,7 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     const c=exposed(smear)(place,uv,p,z,aboard.not().or(glass.greaterThanEqual(.5))).add(lampLight(uv)).toVar()
     c.mulAssign(one.sub(fx.x.mul(one.sub(night.mul(.35))).mul(vec3(1,.96,.89))))
     If(u.distant.greaterThan(0).and(z.greaterThan(40)).and(z.lessThan(900)),()=>{c.mulAssign(farShade(p,z))})
+    if(clouds)If(clouds.shading.mul(sky.sunBright).greaterThan(.05).and(u.distant.greaterThan(0)).and(z.lessThan(space.outside)),()=>{c.mulAssign(cloudShade(p,z))})
     If(film.greaterThan(0).and(z.lessThan(170)),()=>{
       const indirect=picture('indirect'),size=sizes.near,at=place.mul(size).sub(.5).toVar(),base=floor(at).toVar(),f=at.sub(base).toVar()
       const near=vec4(0).toVar(),total=float(1e-4).toVar()

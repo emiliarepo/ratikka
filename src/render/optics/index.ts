@@ -57,7 +57,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far},sky.u.grains.value,bounce)
+    sun,distantSun:far},sky.u.grains.value,bounce,sky.clouds)
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
   const settle=new Pass('Bounce, settled',steps.settle),denoise=new Pass('Shade, settled',steps.smooth),highlight=new Pass('Bright spots',steps.extract)
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
@@ -154,6 +154,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       sun.value=loaded.sun.value=active?depth:noSun
       // Balanced takes the far grid only.
       bounce?.update(camera,1-(ctx.below??0),quality>=2&&sky.u.film.value>0)
+      sky.clouds?.update(camera.position,1-(ctx.below??0))
       display.setRenderTarget(hdr)
       display.render(scene,camera)
       const p=camera.projectionMatrix.elements,world=camera.matrixWorld.elements,film=sky.u.film.value>0
@@ -161,6 +162,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       space.outside.value=camera.far*.99
       metresOf(camera,metres.value)
       u.exposure.value=display.toneMappingExposure
+      u.world.value.copy(camera.matrixWorld)
       u.vertical.value.set(world[1],world[5],world[9])
       u.height.value=world[13]
       const sunEye=u.sunEye.value.copy(sky.u.sunDir.value).transformDirection(camera.matrixWorldInverse)
