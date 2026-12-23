@@ -39,6 +39,12 @@ def test_the_floor_is_paved_and_the_path_keeps_its_surface(lay):  # noqa: F811
     assert b0 < z0-1 and b1 > z1+1 and a0 > x0+.4 and a1 < x1-.4
 
 
+def test_recorded_paving_below_a_mapped_bridge_stays(lay):  # noqa: F811
+    outline = way('bridge', [(-12, -9), (12, -9), (12, 9), (-12, 9), (-12, -9)], man_made='bridge')
+    _, city = lay(TRENCH, STREET, TUNNEL, *PATHS, outline)
+    assert len(city.underpass_slabs) == 1 and not list(underpasses.floors(city))
+
+
 @pytest.mark.parametrize('ground', [
     np.full(2*R+1, 10.),                              # The survey kept the street
     10-3.*np.clip((30-abs(AXIS))/4, 0, 1),            # A wide valley is no trench

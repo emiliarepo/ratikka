@@ -255,9 +255,14 @@ def hollow(slab):
 
 def floors(city):
     """What lies below the slabs: the path itself, and paved slopes beside it."""
+    # A bridge with an outline of its own is a large one, and the city's records describe the paving below it.
+    known = Layer(Feature(w.id, sh.Polygon(w.g), {}) for w in city.ways if w.get('man_made') == 'bridge' and w.g.is_ring)
+
+    def recorded(f):
+        return any(k.g.intersection(f.g).area > f.g.area/2 for k in known.near(f.g))
     for f in city.underpass_slabs:
         shape, way = hollow(f), city.ways.by_id[f.get('tunnel')]
-        if shape.is_empty:
+        if shape.is_empty or recorded(f):
             continue
         path = osm_surface(Feature(way.id, way.g, {k: v for k, v in way.p.items() if k not in ('tunnel', 'layer', 'level')}))
         yield Feature(f.id, shape, dict(material=STONE, priority=19))
