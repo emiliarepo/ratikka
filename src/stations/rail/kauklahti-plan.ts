@@ -149,6 +149,9 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     e.block([WALL-.1,1.75],[3.4,1.75],2.2,STREET,.3),e.block([WALL-.1,-4.15],[3.4,-4.15],2.2,WALK,.3),
     e.block([WALL-.1,-22.1],[2.2,-22.1],2.2,ISLAND,.3),e.block([WALL-.1,-16],[2.2,-16],2.2,ISLAND,.3),
     e.block([WALL-.1,-1.2],[WALL+.2,-1.2],5.35,WALK,6),e.block([WALL-.1,-19.05],[WALL+.2,-19.05],5.3,ISLAND,6.1),
+    // The openings in the wall are wider and higher than the frames of the lifts. These close them.
+    ...[lift.one,lift.two].flatMap(n=>[...[-1.17,1.17].map(d=>e.block([WALL+.02,n+d],[WALL+.18,n+d],PATH-.05,5.05,.4)),
+      e.block([WALL+.02,n],[WALL+.18,n],PATH+2.27,5.05,2)]),
     e.block([1.9,-1.2],[3.7,-1.2],STREET-.35,STREET-.02,6.1,roof),e.block([WALL-.4,-1.2],[2.4,-1.2],14.45,14.7,6.6,roof),
     e.block([WALL-.4,-19.05],[2.6,-19.05],11,11.25,6.8,roof),
     // Hansatie over the mouth of the tunnel, and the low wall between the cycle path and the road.
