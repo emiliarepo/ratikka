@@ -59,7 +59,8 @@ function play({bend,kinds,at,speed,block,asleep}:Scene){
     const boxes=rows.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:sizes[a.kind][0],w:sizes[a.kind][1]}))
     for(let a=0;a<boxes.length;a++)for(let b=0;b<a;b++)if(overlaps(boxes[a],boxes[b]))return 'touch'
     const end=path[path.length-1]
-    for(const a of rows)if(Math.hypot(a.x-end[0],a.z-end[2])<90)gone.add(a.id)
+    // The road is straight after the bend, and 25 m on even the back of a bus is out of it.
+    for(const a of rows)if(Math.hypot(a.x-end[0],a.z-end[2])<125)gone.add(a.id)
     if(gone.size===kinds.length)return 'clear'
   }
   return 'stuck'

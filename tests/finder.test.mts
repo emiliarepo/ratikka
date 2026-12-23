@@ -8,7 +8,8 @@ import {Session} from '../web/travel/session.js'
 import {Ground,hydrate,cellKey,type Tile} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {checkRoutes,type MapRoute} from '../web/ui/map/data.js'
-import {catalogue,vehicles,landing,rideOptions,search,type VehicleRow} from '../web/ui/trip/catalogue.js'
+import {landing} from '../web/ui/trip/landing.js'
+import {catalogue,vehicles,rideOptions,search,type VehicleRow} from '../web/ui/trip/catalogue.js'
 
 test('search uses the full stop code, Swedish aliases, route variants and direction',()=>{
   const pose={x:0,z:0}
@@ -55,10 +56,10 @@ if(existsSync(new URL('paths.rc',folder))){
       if(ground.keys.has(cellKey(footway.x,footway.z))||ground.keys.has(cellKey(water.x,water.z)))continue
       const surface=ground.surface(footway.x,footway.z)
       if(surface.blocked||surface.kind!=='walk')continue
-      const spot=await landing(footway,g,noTile)
+      const spot=await landing(footway,g,undefined,noTile)
       assert.ok(spot,'a dry paved bridge is a valid pin even without a terrain tile')
       assert.equal(ground.surface(spot.x,spot.z).kind,'walk')
-      assert.equal(await landing(water,g,noTile),null)
+      assert.equal(await landing(water,g,undefined,noTile),null)
       checked++
     }
     assert.ok(checked>180,checked+' bridge samples')
@@ -73,7 +74,7 @@ if(existsSync(new URL('paths.rc',folder))){
     const rows=[...new Map(stops.map(r=>[r.code,r])).values(),...stops.filter(r=>r.dir.ride)]
     let covered=0,landed=0
     for(const row of rows){
-      const p=await landing(row,g,read)
+      const p=await landing(row,g,undefined,read)
       if(!row.covered){assert.equal(p,null);continue}
       covered++
       if(!p){assert.ok(!row.dir.ride,row.code);continue}
@@ -87,11 +88,11 @@ if(existsSync(new URL('paths.rc',folder))){
     }
     t.diagnostic(landed+' / '+covered+' covered test cases passed landing validation')
     assert.ok(landed>30)
-    assert.equal(await landing({x:1e6,z:0},g,()=>assert.fail('outside tile fetched')),null)
+    assert.equal(await landing({x:1e6,z:0},g,undefined,()=>assert.fail('outside tile fetched')),null)
     const sea={x:480,z:-864}
     ground.tiles.set('2_-5',read('2_-5'))
     assert.equal(ground.surface(sea.x,sea.z).kind,'water')
-    assert.equal(await landing(sea,g,read),null)
+    assert.equal(await landing(sea,g,undefined,read),null)
     ground.tiles.clear()
   })
   for(const key of Object.keys(routes))for(const hz of [15,60]){

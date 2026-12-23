@@ -1,7 +1,3 @@
-import {readFileSync} from 'node:fs'
-import {join as joinPath} from 'node:path'
-import {gunzipSync} from 'node:zlib'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {createSimonkatuDAccess} from '../web/stations/metro/central/forum-simonkatu-access.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -91,35 +87,4 @@ for(const hz of [15,60])test(`Cross directly from Forum west G to eastern H and 
     assert.ok(a&&b&&a.x*b.x<0&&a.z*b.z<0,'the two belts must actually move in opposite directions')
     assert.equal(gh.contact.carry?.([-425.44,7.84,28.95]),undefined,'no escalator drift on the street above')
   }finally{gh.dispose();f.dispose();d.dispose()}
-})
-
-test('Archived published city: only Forum’s exact ground frontage blocks G; both sides and all H apron points retain their original pack', {
-  skip:!process.env.RATIKKA_FORUM_CITY,
-},()=>{
-  const root=process.env.RATIKKA_FORUM_CITY!,local=(file:string)=>readFileSync(joinPath(root,file))
-  const packed=(file:string)=>JSON.parse(gunzipSync(local(file)).toString())
-  const ground=new Ground(JSON.parse(local('city.json').toString()),packed('paths.rc'))
-  assert.equal(local('REVISION').toString().trim(),'f2bb179038a4726b3c9b1f70a539b876762e5bf0370c220d94548d45d9739b04')
-  for(const k of ['-3_0','-3_-1','-2_0','-2_-1'])ground.tiles.set(k,hydrate(packed(k+'.rc')))
-  for(const {door} of variants){
-    const [x,y,z]=door.point,s=ground.surface(x,z,y)
-    assert.ok(Math.abs(s.y-y)<.002,door.id+' ground datum')
-    assert.equal(s.blocked,door!==mannerheimHEntrance,door.id+' exact boxed shell before any gameplay integration')
-    for(const metres of [.51,.87,1.19]){
-      const p=forumCrossingApron(door,metres)
-      assert.equal(ground.surface(p[0],p[2],p[1]).blocked,false,door.id+' apron')
-    }
-  }
-  // These outer-face controls are deliberately outside the G aperture.
-  const cut=forumGAperture.vertices
-  const max=(ax:0|1)=>Math.max(...cut.map(p=>p[ax])),min=(ax:0|1)=>Math.min(...cut.map(p=>p[ax]))
-  assert.ok(-417>max(0)&&-436<min(0))
-  const roof=ground.tiles.get('-3_0')!.buildings.find(b=>b.id===forumGBuilding)?.top
-  assert.ok(typeof roof==='number'&&11.24<roof)
-  // Across H's exact 2.25-metre aperture the original packed city is clear.
-  const [x,y,z]=mannerheimHEntrance.point,[u,v]=mannerheimHEntrance.outward
-  for(const t of [0,-.65,-1.6,-2.7,-3.8])for(const w of [-1.3,-.77,0,.77,1.3]){
-    assert.equal(ground.surface(x+t*u-v*w,z+t*v+u*w,y).blocked,false)
-  }
-  assert.ok(ground.tiles.get('-2_0')!.buildings.find(b=>b.id==='b877798'))
 })

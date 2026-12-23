@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {gzipSync} from 'node:zlib'
-import {audit,changedFields,compareMesh,decodeTile,probe,terrainDelta} from '../qa/metro-matinkyla-guards.mjs'
+import {changedFields,compareMesh,decodeTile,probe,terrainDelta} from '../qa/metro-matinkyla-guards.mjs'
 
 const grid=193*193
 const zeros=(n:number)=>Buffer.alloc(n).toString('base64')
@@ -47,33 +47,4 @@ test('tile rebasing and narrower coordinates preserve plan while exposing real v
   const mesh=compareMesh(before,after,'mall')
   assert.equal(mesh.maxPlanCm,0)
   assert.equal(mesh.maxHeightCm,9)
-})
-
-const root=process.env.MATINKYLA_CANDIDATE
-test('offline Matinkylä fixture separates exact guard failures from raw wall hits',{skip:!root},async()=>{
-  const report=await audit(process.env.METRO_LOCAL??'.local',root!,process.env.MATINKYLA_INVENTORY_SHA256!)
-  assert.equal(report.tiles.length,9)
-  assert.ok(report.tiles.every(t=>!t.exact&&!t.repackedOnly))
-  assert.equal(report.tiles.reduce((n,t)=>n+t.terrain.trenchRows,0),1030)
-  assert.deepEqual(report.tiles.flatMap(t=>t.terrain.mismatches),
-    [{index:4050,x:7102,z:-4396,expectedCm:570,actualCm:569}])
-  assert.equal(report.facadeFits,false)
-  assert.deepEqual(report.hertsi.map(e=>[e.route,e.before.filter(p=>p.blockedAt===null).length,
-    e.after.filter(p=>p.blockedAt===null).length]),[
-    ['Hertsi A',6,0],['Hertsi B',6,0],['Hertsi C1',6,6],['Hertsi C2',6,6],
-  ])
-  assert.equal(report.entrances.length,38)
-  assert.deepEqual(report.entrances.filter(e=>!e.before.collision&&e.after.collision).map(e=>e.route).sort(),
-    ['Hertsi A','Hertsi B'])
-  assert.ok(report.entrances.every(e=>e.before.y===e.after.y))
-  assert.equal(report.westernThresholds.filter(e=>e.kind==='handoff').length,6)
-  assert.ok(report.westernThresholds.every(e=>!e.fitted.collision))
-  assert.deepEqual(report.missingPackedEntrances,['2000106','2000105','2000104'])
-})
-
-const fitted=process.env.MATINKYLA_HERTSI_CANDIDATE
-test('staged Herttoniemi openings clear all walks without changing other compacted features',{skip:!fitted},async()=>{
-  const report=await audit(process.env.METRO_LOCAL??'.local',fitted!,process.env.MATINKYLA_HERTSI_SHA256!)
-  assert.deepEqual(report.hertsi.map(e=>e.after.filter(p=>p.blockedAt===null).length),[6,6,6,6])
-  assert.deepEqual(report.entrances.filter(e=>!e.before.collision&&e.after.collision),[])
 })

@@ -1,3 +1,4 @@
+import './fixtures/quick-rays.mjs'
 import assert from 'node:assert/strict'
 import {after,test} from 'node:test'
 import {Group,InstancedMesh,Raycaster,Vector3,type Object3D} from 'three'
