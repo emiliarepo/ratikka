@@ -64,7 +64,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
         sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(30)).mul(4.1)))
       })
     })
-    return sum
+    // A spot right by a lamp must not outshine the whole street.
+    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
   }
   // Open shade is a little blue by day. At night the city keeps the sky dark blue, so that the lamps read as warm.
   const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1.02,1.15,1.3),vec3(1.6,1.45,1.4),night))
