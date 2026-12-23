@@ -27,7 +27,7 @@ function targets(t:TestContext,coarse:boolean){
       live.add(target)
     }}
   const lights=localLights(renderer as unknown as Parameters<typeof localLights>[0],new T.PerspectiveCamera(),city,{
-    space:createSpace(new T.Texture(),new T.Texture()),spill:{value:0},high:number(1),film:number(1),skyFill:triple(),
+    space:createSpace(new T.Texture(),new T.Texture()),spill:{value:0},high:number(1),film:number(1),skyFill:triple(),haze:number(),
     car:{carSide:four(),carAhead:four(),pane:four()}})
   const frame=(night:number)=>lights.draw({night,hour:23,weather:'clouds',dynamicLamps:night?[[0,0,-9,15,100,1,1,1]]:[]},482,1046)
   const bytes=()=>[...live].reduce((sum,{width,height,texture})=>sum+width*height*(texture.type===T.HalfFloatType?8:4),0)/PIXELS

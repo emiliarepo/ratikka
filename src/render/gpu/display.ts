@@ -108,6 +108,8 @@ export class Display extends WebGPURenderer {
   idle:Idle|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
+  /** Whether what moves is drawn into the shadow map in one pass, or in the usual two steps. Only while they are compared. */
+  shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
@@ -321,7 +323,7 @@ export class Display extends WebGPURenderer {
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
-    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -360,8 +362,9 @@ export class Display extends WebGPURenderer {
   }
 }
 
-/** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
- * everything anew in every frame. `note` hears each step before and after the wait. */
+/** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
+ * everything anew in every frame, or `?shadowturns` to compare two ways to draw
+ * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
@@ -385,6 +388,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps)
   }
   display.adjust(phone)
+  if(asked.has('shadowturns'))display.shadowTurns={one:false}
   if(asked.has('direct')){
     if(display.recorder)display.recorder.on=false
     if(display.moved)display.moved.on=false

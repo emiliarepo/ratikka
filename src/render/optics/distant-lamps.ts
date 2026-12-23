@@ -1,0 +1,72 @@
+import * as T from 'three'
+import type {Node} from 'three/webgpu'
+import type {Display} from '../gpu/display.js'
+import type {FarLamps,LampMap} from '../gpu/far-lamps.js'
+import {farStreets} from './far-streets.js'
+import {createLampDots} from './lamp-dots.js'
+import type {Lamp,LightCity} from './lamps.js'
+
+const TILE=192
+/** Lamps added to a map in one frame. */
+const EACH=200
+
+/** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
+export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number){
+  const guess=city.roads&&farStreets(city.roads),dots=createLampDots(sight>1500?24576:8192,haze)
+  // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
+  const seen=new Map<string,readonly Lamp[]>()
+  /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
+  function* around(x:number,z:number,reach:number):Generator<readonly [lamp:Lamp,far:boolean]>{
+    for(let k=Math.floor((z-reach)/TILE);k<=(z+reach)/TILE;k++)for(let i=Math.floor((x-reach)/TILE);i<=(x+reach)/TILE;i++){
+      const key=i+'_'+k,row=city.active.get(key)
+      if(row?.lights)seen.set(key,row.lights)
+      for(const lamp of city.places?.(key)??seen.get(key)??guess?.(key)??[])yield [lamp,!row||(row.level??0)>1]
+    }
+    // The heads on the poles of the wires are drawn this far.
+    for(const lamp of city.poles??[])yield [lamp,Math.hypot(lamp[0]-x,lamp[2]-z)>550]
+    for(const lamp of [...city.rata?.lamps??[],...city.square.flatMap(({lamps})=>lamps??[])])yield [lamp,false]
+  }
+  /** Draws its lamps again when the eye has gone `apart` metres or the city has changed. */
+  function sheet(map:LampMap,apart:number){
+    let drawn=-1,since=0,left:Lamp[]|undefined
+    return (x:number,z:number,changed:number)=>{
+      const moved=map.off(x,z),jumped=drawn<0||moved>apart*4
+      since++
+      if(!left||jumped){
+        // Tiles come one after another on a ride, so wait for some.
+        if(moved<=apart&&(drawn===changed||since<apart*.6))return
+        drawn=changed
+        since=0
+        map.begin(x,z)
+        left=Array.from(around(x,z,map.half),([lamp])=>lamp)
+      }
+      // A few in each frame, so that a ride never waits for them. After a jump all at once.
+      for(const lamp of left.splice(jumped?0:-EACH))map.add(lamp)
+      if(left.length)return
+      left=undefined
+      map.end()
+      display.initTexture(map.picture)
+    }
+  }
+  const near=sheet(far.near,far.near.half*.075),wide=sheet(far.wide,200)
+  let dotted=-1,x0=0,z0=0
+  return {dots:dots.mesh,
+    /** Call it in every frame. `night` is 0 by day and under ground. */
+    update({x,z}:{x:number;z:number},night:number){
+      far.level.value=dots.night.value=night
+      dots.mesh.visible=night>0
+      if(!night)return
+      // The list of all lamps may come later than the first street.
+      const changed=(city.changed??0)*2+Number(!!city.places)
+      near(x,z,changed)
+      wide(x,z,changed)
+      if(dotted===changed&&Math.hypot(x-x0,z-z0)<48)return
+      dotted=changed;x0=x;z0=z
+      dots.begin()
+      for(const [lamp,alone] of around(x,z,sight))if(alone&&Math.hypot(lamp[0]-x,lamp[2]-z)<sight)dots.add(lamp)
+      dots.end()
+    },
+    off(){far.level.value=0;dots.mesh.visible=false},
+    dispose(){dots.dispose()}}
+}
+export type DistantLamps=ReturnType<typeof createDistantLamps>
