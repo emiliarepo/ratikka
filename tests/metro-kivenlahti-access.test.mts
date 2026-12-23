@@ -140,7 +140,7 @@ for(const hz of [15,60])test('Kivenlahti A to both island sides and back at '+hz
     clear()
   }
   function ride(upper:boolean,lane:number){
-    const up=lane>=0,{run,y,rise}=banks[upper?1:0]
+    const up=lane>=0,{run,low:y,rise}=banks[upper?1:0]
     const approach=(s:number)=>upper?walk(34.5-lane,banks[1].v+s):walk(s,-5+lane)
     approach(up?-.6:run+.6)
     approach(up?.01:run-.01)

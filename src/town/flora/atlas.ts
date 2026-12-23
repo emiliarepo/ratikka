@@ -1,12 +1,8 @@
 import type {TreeModel} from './trees.js'
+import {random} from '../../core/random.js'
 // Original procedural drawings. Coordinates within each atlas cell are in pixels.
 import { SRGBColorSpace } from 'three'
 import {drawnPicture} from '../../render/drawn.js'
-
-export function random(seed:number) {
-  let s = seed >>> 0
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296)
-}
 
 const size = 512
 export type Season='summer'|'autumn'|'spring'|'winter'
