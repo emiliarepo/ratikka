@@ -32,6 +32,7 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / '.local/metro-walks')
     parser.add_argument('--station', default='', help='Finnish names, separated by commas')
     parser.add_argument('--minutes', type=float, default=4)
+    parser.add_argument('--part', default='1/1', help='Every n-th walk, such as 2/20')
     parser.add_argument('--again', action='store_true', help='Repeat what failed before')
     args = parser.parse_args()
     ways = json.loads(args.ways.read_text())
@@ -43,7 +44,8 @@ def main():
         row = json.loads(line)
         if row['city'] == ways['city']:
             done[row['entrance'], row['mode']] = row['ok']
-    rows = [r for r in ways['rows']
+    part, of = map(int, args.part.split('/'))
+    rows = [r for r in ways['rows'][part - 1::of]
             if (not names or any(r['fi'].lower().startswith(n) for n in names))
             and ((r['entrance'], r['mode']) not in done or args.again and not done[r['entrance'], r['mode']])]
     print(len(rows), 'walks to go')
@@ -66,7 +68,7 @@ def main():
         for row in rows:
             if monotonic() - began > args.minutes * 60:
                 break
-            folder = args.out / f"{row['fi']} {row['label']} {row['mode']}".replace('/', '-')
+            folder = args.out / f"{row['fi']} {row['label']} {row['entrance'][-4:]} {row['mode']}".replace('/', '-')
             folder.mkdir(exist_ok=True)
             at = monotonic()
             result = page.evaluate("""async ({row,hz})=>{
@@ -85,8 +87,8 @@ def main():
                 file.write(json.dumps(line, ensure_ascii=False) + '\n')
             print('ok  ' if result['ok'] else 'FAIL', row['fi'], row['label'], row['mode'],
                   {k: v for k, v in line.items() if k in ('metres', 'run', 'error', 'took')}, flush=True)
-        central = [r for r in ways['rows'] if r['fi'] == 'Rautatientori' and r['mode'] == 'stairs']
-        if central and any(r['fi'] == 'Rautatientori' for r in rows) and monotonic() - began < args.minutes * 60:
+        central = part == 1 and [r for r in ways['rows'] if r['fi'] == 'Rautatientori' and r['mode'] == 'stairs']
+        if central and monotonic() - began < args.minutes * 60:
             change = page.evaluate("""async rows=>{
               const {changeToTrain}=await import('/qa/page/metro-street.mjs')
               try{return await changeToTrain(player,rows)??{error:'no train platform near'}}

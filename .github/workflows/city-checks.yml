@@ -94,11 +94,11 @@ jobs:
     name: Metro doors ${{ matrix.part }}
     if: inputs.suite == 'doors'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: [1/10, 2/10, 3/10, 4/10, 5/10, 6/10, 7/10, 8/10, 9/10, 10/10]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -111,17 +111,17 @@ jobs:
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           STATIONS: ${{ inputs.stations }}
-          PART: ${{ matrix.part }}
-        run: node qa/metro_entrances.mjs "$STAGE" --routes --part "$PART" --station "${STATIONS// /,}" --out .local/ci/ways.json
+        run: node qa/metro_entrances.mjs "$STAGE" --routes --station "${STATIONS// /,}" --out .local/ci/ways.json
       - name: Walk them in the game
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         env:
           STAGE: ${{ steps.city.outputs.stage }}
-        run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --minutes 40
+          PART: ${{ matrix.part }}/20
+        run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --part "$PART" --minutes 60
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: metro-doors-${{ strategy.job-index }}
+          name: metro-doors-${{ matrix.part }}
           path: .local/ci/doors
           include-hidden-files: true
           retention-days: 1

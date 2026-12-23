@@ -1,7 +1,7 @@
 /** Walks a Metro entrance in the running game: street, door, way down, train, and all the way back. */
 import type {MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
 import type {MetroService} from '../../web/travel/metro/service.js'
-import {Displaced,board,follow,getOff,onStreet,scout,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
+import {Displaced,board,follow,getOff,onStreet,scout,through,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
 
 /** One line of `metro_entrances --out`. `out` leads from the platform to the door, `home` is walked from the door. */
 export interface Row {
@@ -170,8 +170,8 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   game.startOnFoot(j.clock,{...j.person})
   Object.assign(j.person,{x:start[0],y:start[1],z:start[2]})
   level=j.person.y
-  const up=follow(metro,row.out,dt,false,()=>!b.world,.03)
-  if(b.world)throw Error('the door does not lead out')
+  const up=follow(metro,through(row.out),dt,false,()=>!b.world,.03)
+  if(b.world)throw Error('the door does not lead out at '+spot(j.person).map(n=>n.toFixed(2)).join(', '))
   const at=game.walker
   if(!at)throw Error('nobody on the street')
   const first=last.path.reduce((best,p,i)=>far(p,spot(at))<far(last.path[best],spot(at))?i:best,0)
@@ -180,11 +180,13 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   if(Math.hypot(at.x-x,at.z-z)<9)throw Error('did not get away from the door')
   if(save){
     shots.push({name:'street-away',inside:false,pose:{...at,bearing:Math.atan2(x-at.x,at.z-z),pitch:.03}})
-    for(const shot of shots)await picture(shot,save)
+    // The streets around the door are still loaded, so take the outdoor pictures first.
+    for(const shot of shots.sort((a,b)=>Number(a.inside)-Number(b.inside)))await picture(shot,save)
   }
   const gl=stage.display.getContext()
   if(gl.isContextLost()||gl.getError()||stage.city.failed.size)throw Error('drawing or loading failed')
-  return {metres:Math.round(down.metres+up.metres+off.metres),seconds:Math.round(down.seconds+up.seconds+off.seconds),run:aboard.run}
+  return {metres:Math.round(down.metres+up.metres+off.metres),seconds:Math.round(down.seconds+up.seconds+off.seconds),run:aboard.run,
+    shots:shots.map(({name,pose:{x,y,z,bearing}})=>name+' '+[x,y,z,bearing].map(n=>n.toFixed(2)).join(' '))}
 
   async function picture({name,inside,pose}:Shot,save:Save){
     b.world=inside?w:undefined
@@ -196,11 +198,13 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
       w.render(stage.display,0,false)
     }else{
       game.startOnFoot(j.clock,{...pose})
-      const until=performance.now()+2500
+      const until=performance.now()+20000
+      let frames=0
       do{
         stage.frame(0,{})
+        frames++
         await new Promise(resolve=>setTimeout(resolve,30))
-      }while(stage.hold.busy&&performance.now()<until)
+      }while((stage.hold.busy||frames<8)&&performance.now()<until)
       stage.frame(0,{})
     }
     const canvas=stage.display.getContext().canvas

@@ -1,6 +1,6 @@
 import {writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
-import {follow,scout,type Mode,type Point,type Steps,type Way} from './page/metro-walks.mjs'
+import {follow,scout,through,type Mode,type Point,type Steps,type Way} from './page/metro-walks.mjs'
 import type {Row} from './page/metro-street.mjs'
 import {wholeMetro} from './metro_stations.mjs'
 
@@ -29,6 +29,14 @@ function plan(j:ReturnType<typeof arrive>['j'],way:Way){
   }
   for(const leg of way.legs)rows.push(leg.kind+' '+(leg.kind==='walk'?[leg.path[0],...leg.path.slice(-3)]:[leg.into[0],leg.into.at(-1)!,leg.end]).map(p=>p.map(n=>n.toFixed(2)).join(',')).join('  '))
   return rows.join('\n')
+}
+
+/** Some rooms give the bearing into the station. The way itself shows which side the street is. */
+function outwards(way:Way,bearing:number){
+  const last=way.legs.at(-1)!
+  if(last.kind!=='walk'||last.path.length<2)return bearing
+  const [a,b]=last.path.slice(-2),out=Math.atan2(b[0]-a[0],a[2]-b[2])
+  return Math.cos(out-bearing)<0?bearing+Math.PI:bearing
 }
 
 /** Share the stations out by their number of doors. The shares together always hold every station. */
@@ -80,14 +88,20 @@ for(const station of service.stations){
       if(!way||!home)continue
       const row=reached.get(door.entrance)!
       row.push(mode+' '+Math.round(way.metres)+' m'+(way.lifts?' '+way.lifts+' lifts':''))
-      rows.push({station:station.id,fi:station.fi,entrance:door.entrance,label:door.label,mode,at:[...door.at[0]],outward:door.outward??0,out:way,home})
+      rows.push({station:station.id,fi:station.fi,entrance:door.entrance,label:door.label,mode,at:[...door.at[0]],outward:outwards(way,door.outward??0),out:way,home})
       if(values.routes)continue
       for(const hz of [15,60]){
         const go=arrive(station.id,0)
         walks++
         try{
           Object.assign(go.j.person,{x:start[0],y:start[1],z:start[2]})
-          const down=follow(go.j,way,1/hz)
+          let before:Point=start,left=false
+          const down=follow(go.j,through(way),1/hz,false,()=>{
+            left||=door.leaves(before,go.j.person)
+            before=[go.j.person.x,go.j.person.y,go.j.person.z]
+            return left
+          },.03)
+          if(!left)throw Error('out: the door does not lead out at '+before.map(n=>n.toFixed(2)).join(', '))
           const up=follow(go.j,home,1/hz,true)
           seconds+=down.seconds+up.seconds
         }catch(error){

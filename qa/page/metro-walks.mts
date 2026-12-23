@@ -349,6 +349,14 @@ export function scout<Place>(j:OnFoot<Place>,start:Point,doors:readonly Door[],m
 /** A vehicle made the walker step aside, so the way has to start again from here. */
 export class Displaced extends Error {}
 
+/** The same way with its last step made longer, to be sure of crossing the door. */
+export function through(way:Way):Way{
+  const last=way.legs.at(-1)!
+  if(last.kind!=='walk'||last.path.length<2)return way
+  const [[a,,b],[x,y,z]]=last.path.slice(-2),k=.5/Math.max(.01,Math.hypot(x-a,z-b))
+  return {...way,legs:[...way.legs.slice(0,-1),{kind:'walk',path:[...last.path,[x+k*(x-a),y,z+k*(z-b)]]}]}
+}
+
 export interface Walk {seconds:number;metres:number}
 
 /** Walk a way with the keys held as a player holds them. `reverse` goes from the door to the platform.
