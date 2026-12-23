@@ -201,8 +201,13 @@ describe the current game. Neither lift, the paired escalators,
 the bus interchange, artwork nor street entrances are ready.
 Tapanila now has the southern overbridge, a through lift and stairs.
 The northern ramp leads to the underpass and the eastern footpath.
-The blue frames follow the survey photographs on pages 5–7. The
-southern pavement connection uses a simplified bend.
+The southern pavement connection uses a simplified bend. The stair house
+has light blue tiles, windows that step up with the stair and one white
+roof from the platform to the bridge, which is covered up to the street.
+Round steel columns carry the dark platform roof. The northern ramp has
+the same tiles below a glass vault. West of the tracks an open roof covers
+the ramp to the underpass (w1029012028). The map packs that roof as a
+solid house, so the game removes the house and draws the roof.
 
 ### Puistola and Louhela
 
@@ -304,6 +309,10 @@ and 3196365072 locate the two lift cores. At Leinelä the western
 footbridge has a separate street lift in addition to the island lifts
 at either end (3264182773, 3264164249 and 3264164242). The eastern
 connection leads to Leinelän puistotie.
+Glass on grey steel frames covers the middle of the platform, with lime
+green waiting boxes below. The frames go on without glass to the eastern
+stair. The footbridge is a glazed truss with a green ceiling, the stairs
+have slatted sides, and green glass towers hold the lifts.
 
 ### Kivistö
 
