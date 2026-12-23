@@ -6,22 +6,26 @@ import {centres,doors,lengths,type Door} from '../../vehicles/saloon/layout.js'
 import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
-import {centres as offsets} from '../../vehicles/valmet/interior.js'
-import {aidOf} from '../people/aid.js'
+import {centres as offsets,foldedUp} from '../../vehicles/valmet/interior.js'
+import {owner} from '../people/aid.js'
 import {holdOf,parked,reachOf,Ride,waitingAt,wayIn,wayOut,type Spot,type Stand,type WheelBay,type Wheels} from './wheels.js'
 
 export interface Layout {
   lengths:readonly number[]
   centres:readonly number[]
   doors:readonly Door[]
-  /** Where a pram or a wheelchair stands. The folding seats of a Valmet leave no room for one. */
+  /** Where a pram or a wheelchair stands. */
   bay?:WheelBay
+  /** Whether a car has room there. Without this every car has. */
+  room?:(number:number)=>boolean
 }
 export const x34:Layout={lengths:short.lengths,centres:short.centres,doors:short.doors,bay:{section:1,wall:.6,chair:-.15,pram:0}}
 export const x54:Layout={lengths,centres,doors,bay:{section:2,wall:.74,chair:-.25,pram:.03}}
 export const valmet:Layout={
   lengths:valmetSpec.lengths,centres:offsets,
-  doors:valmetSpec.doors.map(d=>({...d,z:offsets[d.section]+d.z+d.entryOffset}))
+  doors:valmetSpec.doors.map(d=>({...d,z:offsets[d.section]+d.z+d.entryOffset})),
+  // In front of the folding seats, while they are up.
+  bay:{section:1,wall:.48,chair:0,pram:0,turn:.28},room:foldedUp
 }
 type Point={x:number,y:number,z:number}
 type Foot={x:number,z:number}
@@ -47,7 +51,7 @@ type Motion={
 }
 type Lane={rider?:Rider,motion?:Motion,delay:number,served?:Bay}
 type Car={lanes:Lane[],layout:Layout,last:number}
-type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean}
+type Train={s:number,key:string,doors:number,doorSide:number,speed:number,flip?:boolean,until?:number,open?:boolean,number?:number,run?:{number?:number}}
 type Submit=(id:number,p:Point,yaw:number,speed:number,aboard:boolean,hand:number,grip:number,sill?:Sill,wheels?:Rolling)=>void
 /** A pram or a wheelchair, where it is seen from its person, and how much it tilts. */
 export interface Rolling {aid:Wheels;hold?:Spot&{y:number};climb?:number}
@@ -59,12 +63,6 @@ const rows=[.1,.85,.4,1,.6]
 const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
 const face=(a:Foot,b:Foot)=>Math.atan2(a.x-b.x,a.z-b.z)
 const person=(id:number,yaw:number):Person=>({id,yaw,speed:0,hand:0,grip:0})
-/** The first of many ids that belongs to somebody with this pram or wheelchair. */
-function owner(aid:Wheels,from:number){
-  let id=from
-  while(aidOf(id,true)!==aid)id++
-  return id
-}
 
 // Same YXZ chord transform as Fleet. Keep feet at the actual saloon deck,
 // including the vertical change between opposite ends of a sloping section.
@@ -333,12 +331,14 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
     const side=t.flip?-doorSide:doorSide
     const entries=layout.doors.filter(d=>d.side===side)
     if(!entries.length)return
+    const number=t.number??t.run?.number
+    const wheelBay=layout.room&&(number===undefined||!layout.room(number))?undefined:layout.bay
     let car=cars.get(uid)
     if(!car||car.layout!==layout){
       const lanes=entries.map((door,i):Lane=>{
         const id=600000+serial++,part=parts[door.section]
         const rider=layout!==valmet&&door.width>1&&door.section!==Math.floor(layout.lengths.length/2)?{...person(id,part.yaw-side*Math.PI/2),door,grip:layout===x34?0:1,hand:berth(layout,door).hand}:undefined
-        const lot=random(id+7717),aid=layout.bay?.section===door.section&&lot<.2?lot<.14?'pram':'chair':undefined
+        const lot=random(id+7717),aid=wheelBay?.section===door.section&&lot<.2?lot<.14?'pram':'chair':undefined
         if(aid)return {rider:{...person(owner(aid,800000+id%997*90),part.yaw),wheels:aid,door},delay:0}
         return {rider,delay:0}
       })
@@ -360,7 +360,7 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
       const rider=lane.rider,z=opening(layout,d)
       if(open&&bay&&!lane.motion&&lane.served!==bay&&rider?.from!==bay&&lane.delay>.19+random(i+92)*.55&&
         (t.until===undefined||t.until>4.95)){
-        const place=layout.bay?.section===d.section?layout.bay:undefined
+        const place=wheelBay?.section===d.section?wheelBay:undefined
         const rolls=place&&!rider?bay.queue.find(a=>a.wheels&&!a.claimed):undefined
         // Wheels take a little longer than feet.
         const time=t.until===undefined||t.until>8
@@ -411,10 +411,10 @@ export function createExchange(routes:Routes,platforms:Platform[],ground:Ground,
           lane.rider=result.rider
           if(result.rider&&!m.exit)lane.served=bay
         }
-      }else if(rider?.wheels&&layout.bay){
+      }else if(rider?.wheels&&wheelBay){
         const {door}=rider
         rider.speed=0
-        roll(rider,parked(rider.wheels,layout.bay,door.side,opening(layout,door)),part,layout,door,undefined,submit)
+        roll(rider,parked(rider.wheels,wheelBay,door.side,opening(layout,door)),part,layout,door,undefined,submit)
       }else if(rider){
         const spot=berth(layout,rider.door),yaw=part.yaw-rider.door.side*Math.PI/2
         rider.speed=0

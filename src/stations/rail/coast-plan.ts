@@ -1,0 +1,100 @@
+/** The ways in and out of the coast line stations, from OpenStreetMap, the height survey and HSL's station maps.
+ * docs/coast-line.md tells what each part rests on, and what is still missing. */
+
+import type {Wood} from './canopy.js'
+import type {Sign} from './coast-signs.js'
+import {espoo} from './espoo-plan.js'
+import {kauklahti} from './kauklahti-plan.js'
+import {kauniainen} from './kauniainen-plan.js'
+import {kera} from './kera-plan.js'
+import {kilo} from './kilo-plan.js'
+import {koivuhovi} from './koivuhovi-plan.js'
+import {leppavaara} from './leppavaara-plan.js'
+import {makkyla} from './makkyla-plan.js'
+import type {Room} from './passages.js'
+import {pitajanmaki} from './pitajanmaki-plan.js'
+import type {Side} from './platform-edge.js'
+import {tuomarila} from './tuomarila-plan.js'
+import {valimo} from './valimo-plan.js'
+
+/** East and south, and a height in N2000. Without a height the point is level with the platform beside it. */
+export type Spot=readonly [x:number,z:number,y?:number]
+
+/** Stairs or a ramp from a platform down to an underpass. */
+export interface Way {id:string,top:Spot,foot:readonly [x:number,z:number,y:number],width:number
+  /** None for a ramp. Counted on the map, or worked out from the height. */
+  steps:number
+  /** The solid house that the map has over it. */
+  house?:string
+  /** One of `vaults` covers it. */
+  vault?:true
+  to:readonly [name:string,sv:string]}
+
+/** A walk outside the platforms. One with steps can wind around corners. */
+export interface Walk {id:string,line:readonly Spot[],width:number,steps?:number
+  /** Below ground, so the ground gives way. */
+  dug?:true
+  /** Under a glass roof, on white steel or on steel of this colour. */
+  glass?:true|number}
+
+export interface Shaft {id:string,at:readonly [x:number,z:number],upper?:number,lower?:number
+  /** A point outside the upper door. The lower door is opposite, or below it with sameSide. */
+  door:readonly [x:number,z:number],sameSide?:true,to:readonly [upper:string,lower:string]
+  /** A landing between the two, on the side of the upper door. */
+  middle?:{y:number,name:string}}
+
+export interface CoastStation {
+  name:string,sv:string
+  /** One way or relation of each platform in use. */
+  decks:readonly string[]
+  /** Platform numbers, north to south, beside the decks. */
+  tracks:readonly string[]
+  ways?:readonly Way[],walks?:readonly Walk[],shafts?:readonly Shaft[]
+  /** Roofs that the map has as houses. */
+  roofs?:readonly {id:string,width:number,from:Spot,to:Spot
+    /** Glass on one row of posts. */
+    glass?:true,wood?:Wood}[]
+  /** These roofs replace the ones that the city has at the platforms. */
+  ownRoofs?:true
+  /** Passages with floors, walls, ceilings and lamps. */
+  rooms?:readonly Room[]
+  /** Glass walls that belong to no room, such as one beside stairs. */
+  windows?:readonly {line:readonly [from:Spot,to:Spot],height:number}[]
+  /** Railings, such as those of a bridge. */
+  rails?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
+  walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
+  signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
+  /** Lit shop fronts on a wall, seen from the side of `towards`. */
+  fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
+  /** Blue frames over the tracks, each from one platform to the next. */
+  frames?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Glass over a ramp. The top is level, or rises from one end to the other. */
+  covers?:readonly {from:Spot,to:Spot,width:number,top:number|readonly [from:number,to:number]}[]
+  /** Round glass roofs over stairs and lifts, open where they begin. The clock stands in an arch at `arch`. */
+  vaults?:readonly {from:Spot,to:Spot,width:number,arch?:readonly [x:number,z:number]}[]
+  /** New paving with bands along the track, beside the decks. */
+  edges?:readonly Side[]
+  /** Footbridges and stairs between steel trusses, with a roof. */
+  trusses?:readonly {line:readonly [from:Spot,to:Spot],width:number}[]
+  /** Steel towers around stairs and a lift. */
+  towers?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],width:number,levels:readonly number[],doors:readonly (readonly [x:number,z:number,y:number])[]}[]
+  /** Black fences between the tracks. */
+  fences?:readonly (readonly [from:Spot,to:Spot])[]
+  /** Other solid houses that stand where these parts are. */
+  houses?:readonly string[]
+}
+
+export const coastPlan:readonly CoastStation[]=[
+  valimo,
+  pitajanmaki,
+  makkyla,
+  leppavaara,
+  kilo,
+  kera,
+  kauniainen,
+  koivuhovi,
+  tuomarila,
+  espoo,
+  kauklahti,
+]

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,MeshBasicMaterial,type BufferGeometry,type Material} from 'three'
+import {BoxGeometry,InstancedMesh,MeshBasicMaterial,Object3D,type BufferGeometry,type Material} from 'three'
 import {forgetWithShape,type Records} from '../web/render/gpu/forget.js'
 
 /** Three's books, as far as they count who still uses a shader. */
@@ -15,8 +15,8 @@ function setup(){
     if(pipelines.get(of).pipeline)for(const used of [shader,shader.vertexProgram,shader.fragmentProgram])used.usedTimes--
     pipelines.delete(of)
   }
-  const objects={createRenderObject(geometry:BufferGeometry,material:Material,drawn:boolean,ready=drawn){
-    const record={geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey:1,onGeometryDispose(){},onDispose(){},
+  const objects={createRenderObject(geometry:BufferGeometry,material:Material,drawn:boolean,ready=drawn,object=new Object3D()){
+    const record={object,geometry,material,_sourceMaterial:null,_bindings:null as {usedTimes:number}[]|null,initialCacheKey:1,onGeometryDispose(){},onObjectDispose(){},onDispose(){},
       dispose(){
         record.onDispose()
         alive.delete(record)
@@ -54,6 +54,22 @@ test('a tile that goes takes its record along, and leaves its shader for the nex
   material.dispose()
   assert.equal(shader.usedTimes,0)
   assert.equal(state.usedTimes,0)
+})
+
+test('repeated shapes leave their shader too, and are let go of once',()=>{
+  const {objects,alive,gone,shader}=setup(),material=new MeshBasicMaterial(),geometry=new BoxGeometry(),balconies=new InstancedMesh(geometry,material,2)
+  const record=objects.createRenderObject(geometry,material,true,true,balconies),{dispose}=record
+  // Three takes its listeners off here.
+  record.dispose=()=>{
+    balconies.removeEventListener('dispose',record.onObjectDispose)
+    geometry.removeEventListener('dispose',record.onGeometryDispose)
+    dispose()
+  }
+  balconies.dispose()
+  geometry.dispose()
+  assert.equal(alive.size,0)
+  assert.equal(gone.length,1)
+  assert.equal(shader.usedTimes,1)
 })
 
 test('a shape that was never drawn goes without a shader',()=>{

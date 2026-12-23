@@ -46,15 +46,34 @@ def main():
         browser = pw.webkit.launch()
         page = browser.new_page(viewport=dict(width=420, height=746), is_mobile=True, has_touch=True, device_scale_factor=3)
         page.set_default_timeout(90000)
-        errors = []
+        errors, said, starts, opened = [], [], [], monotonic()
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('console', lambda line: line.type in ('error', 'warning') and said.append(f'{monotonic()-opened:.1f} {line.text[:300]}'))
+        page.on('crash', lambda: said.append(f'{monotonic()-opened:.1f} the page crashed'))
+        page.on('domcontentloaded', lambda _: starts.append(round(monotonic()-opened, 1)))
         page.add_init_script(f"localStorage['ratikka.v1.preferences']??={json.dumps(json.dumps(PREFERENCES))}")
 
+        def story():
+            """Everything the page and its last sessions can say about a failure."""
+            print('page starts, in seconds:', starts, flush=True)
+            print('page errors:', errors, *said[-30:], sep='\n  ', flush=True)
+            print(page.evaluate('''()=>{
+              const read=(where,key)=>JSON.parse(where.getItem('ratikka.v1.'+key)??'null')
+              const shown=['problem','recovery','loading'].map(id=>document.getElementById(id)).filter(e=>e&&!e.hidden)
+              return JSON.stringify({smoke:window.__ratikkaSmoke,shown:shown.map(e=>e.id+': '+e.innerText.slice(0,300)),
+                unclean:read(sessionStorage,'unclean'),comeback:read(sessionStorage,'comeback'),
+                steady:read(localStorage,'steady'),flat:read(localStorage,'flat'),
+                sessions:[read(localStorage,'trace'),...read(localStorage,'trace.past')??[]]},null,1)}'''), flush=True)
+
         def menu(what, go):
-            began = monotonic()
+            began, before = monotonic(), len(starts)
             go()
-            page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
+            page.wait_for_function('window.__ratikkaSmoke')
+            smoke = page.evaluate('window.__ratikkaSmoke')
+            assert smoke.startswith('PASS'), smoke
+            assert len(starts) == before+1, f'{what}: the page started again by itself, at {starts[before:]}'
             loaded = monotonic()
+            print(f'{what}: {loaded-began:.1f} s,', page.evaluate('ratikka.stage.display.api'), flush=True)
             page.wait_for_timeout(args.menu*1000)
             print(what, *([f'loading {memory.peak(began)} MB, menu {memory.peak(loaded)} MB'] if memory else ['menu']), flush=True)
 
@@ -65,28 +84,37 @@ def main():
             page.evaluate('ratikka.game.rate=8')
             page.wait_for_timeout(seconds*1000)
 
-        menu('cold open', lambda: page.goto(base+'/?qa'))
-        for _ in range(2):
-            ride(15)
-            menu('reload after a ride', page.reload)
-            text = page.evaluate("(ratikka.lastSession??ratikka.lastSessions).split('\\n\\n')[0]")
-            assert 'Ended: closed normally' in text and 'context lost' not in text, text
-            assert page.evaluate("document.querySelector('#recovery').hidden")
-            facts = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace'])")
-            facts = facts[-1]['facts'] if isinstance(facts, list) else facts['facts']
-            assert facts['starts cut short'] == 0 and facts['reduced'] is False, facts
+        try:
+            menu('cold open', lambda: page.goto(base+'/?qa'))
+            for _ in range(2):
+                ride(15)
+                menu('reload after a ride', page.reload)
+                text = page.evaluate("(ratikka.lastSession??ratikka.lastSessions).split('\\n\\n')[0]")
+                assert 'Ended: closed normally' in text and 'context lost' not in text, text
+                assert page.evaluate("document.querySelector('#recovery').hidden")
+                print('ride before it:', ' | '.join(page.evaluate("JSON.parse(localStorage['ratikka.v1.trace.past'])[0].steps")[-8:]), flush=True)
+                facts = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace'])")
+                facts = facts[-1]['facts'] if isinstance(facts, list) else facts['facts']
+                # A machine that dropped the shadows during the ride starts without them, which is not a crash.
+                slow = page.evaluate("'ratikka.v1.flat' in localStorage")
+                assert facts['starts cut short'] == 0 and facts['reduced'] is slow, facts
+                if slow:
+                    print('the ride was slow, so this start has lighter graphics', flush=True)
 
-        # A page kept for the Back button has to go on as it was. WebKit did not
-        # keep this one in a check, so send the events of a browser that does.
-        ride(3)
-        page.evaluate("for(const type of ['pagehide','pageshow'])dispatchEvent(new PageTransitionEvent(type,{persisted:true}))")
-        start = page.evaluate('ratikka.game.clock')
-        page.wait_for_function(f'ratikka.game.clock>{start}+2')
-        state = page.evaluate('''({lost:ratikka.stage.gl.isContextLost(),error:ratikka.stage.gl.getError(),
-          shapes:ratikka.stage.display.info.memory.geometries,readers:ratikka.stage.city.reader.workers.length})''')
-        assert not state['lost'] and state['error'] == 0 and state['shapes'] > 50 and state['readers'], state
-        print('a kept page goes on', state, flush=True)
-        assert not errors, errors
+            # A page kept for the Back button has to go on as it was. WebKit did not
+            # keep this one in a check, so send the events of a browser that does.
+            ride(3)
+            page.evaluate("for(const type of ['pagehide','pageshow'])dispatchEvent(new PageTransitionEvent(type,{persisted:true}))")
+            start = page.evaluate('ratikka.game.clock')
+            page.wait_for_function(f'ratikka.game.clock>{start}+2')
+            state = page.evaluate('''({lost:ratikka.stage.gl.isContextLost(),error:ratikka.stage.gl.getError(),
+              shapes:ratikka.stage.display.info.memory.geometries,readers:ratikka.stage.city.reader.workers.length})''')
+            assert not state['lost'] and state['error'] == 0 and state['shapes'] > 50 and state['readers'], state
+            print('a kept page goes on', state, flush=True)
+            assert not errors, errors
+        except Exception:
+            story()
+            raise
         browser.close()
     if memory:
         memory.on = False
