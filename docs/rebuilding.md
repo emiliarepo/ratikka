@@ -96,6 +96,27 @@ Fourteen tiles keep the ground and buildings of the published stage, because the
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
 
+## Where the time goes
+
+Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, with three workers. Times from the clock are longer on a busy computer, so compare CPU time.
+
+| Step | Time | What it spends it on |
+| --- | --- | --- |
+| Full bake of the regional city | 104 min | About 210 min before the work was spread over workers |
+| – network, ground and bridges | 18 min | One process |
+| – land cover | 26 min | Shapes, three processes |
+| – path gaps, outer streets and paving | 10 min | One process |
+| – painting and planting | 21 min | Masks and distances |
+| – buildings | 3.5 min | |
+| – tiles | 16 min | Street lines first, in one process, then three |
+| – road joins and lamps | 8 min | |
+| Large map | 16 min | 82% reads the land cover |
+| Traffic and walking routes | 21 min | One process each |
+| Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
+| Release check, network and duties | 4 min | |
+
+Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
+
 ## What to preserve
 
 The acquisition code, survey controls, overrides, validation and game assets live in Git. Raw snapshots stay in `.local/sources`. The city tiles, network, atlas and dependent layers go to `web/city`. Rebuild them together after changing alignments, surfaces or wall geometry. A fresh cache chooses the first complete service week available from HSL. To select a specific Monday covered by that snapshot use `--fetch --week YYYY-MM-DD`.

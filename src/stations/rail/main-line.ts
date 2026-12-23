@@ -42,8 +42,22 @@ export function islandOpenings(ids:string[]){
     return {pose:sand,holes:openings,colour:brick}
 }
 
+type Box={x0:number,x1:number,z0:number,z1:number}
+function around(points:readonly Point[]):Box{
+  const box={x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}
+  for(const [x,,z] of points){
+    if(x<box.x0)box.x0=x
+    if(x>box.x1)box.x1=x
+    if(z<box.z0)box.z0=z
+    if(z>box.z1)box.z1=z
+  }
+  return box
+}
+
 /** Whether a point lies on another platform at the same height. */
-function onPlatform({points}:Platform,x:number,y:number,z:number){
+function onPlatform({points}:Platform,{x0,x1,z0,z1}:Box,x:number,y:number,z:number){
+  // Most platforms of a station are nowhere near, and their outlines are long.
+  if(x<x0||x>x1||z<z0||z>z1)return false
   let inside=false
   for(let i=0,j=points.length-1;i<points.length;j=i++){
     const [a,,b]=points[i],[c,,d]=points[j]
@@ -57,6 +71,7 @@ const TOUCHING=.35
 type Platform={ids:string[],points:Point[],seams?:number[],faces?:number[][]}
 export function joinIslands(islands:Platform[]){
   const pairs=[['w166810743','w462170320'],['w462493915','w30744222'],['w167646258','w462148768']]
+  const boxes=islands.map(({points})=>around(points))
   return islands.map(island=>{
     const pair=pairs.find(ids=>ids.some(id=>island.ids.includes(id)))
     const other=pair&&islands.find(row=>row!==island&&pair.some(id=>row.ids.includes(id)))
@@ -66,7 +81,7 @@ export function joinIslands(islands:Platform[]){
       const a=island.points[i-1],b=island.points[i],length=Math.hypot(b[0]-a[0],b[2]-a[2])
       if(common.has(key(a))&&common.has(key(b))||length>.01&&[-1,1].some(side=>[.1,.5,.9].every(u=>{
         const [x,y,z]=lerp3(a,b,u),dx=side*TOUCHING*(b[2]-a[2])/length,dz=side*TOUCHING*(a[0]-b[0])/length
-        return islands.some(row=>row!==island&&onPlatform(row,x+dx,y,z+dz))
+        return islands.some((row,k)=>row!==island&&onPlatform(row,boxes[k],x+dx,y,z+dz))
       })))seams.add(i-1)
     }
     return seams.size?{...island,seams:[...seams]}:island

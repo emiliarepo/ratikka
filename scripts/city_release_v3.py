@@ -16,6 +16,7 @@ SUPPLEMENTS = {'matinkyla.json': 3, 'kivenlahti.json': 5, 'vuosaari.json': 4, 'm
 ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
     f'tiles/{k}.rc' for k in v2.GUARDS}
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
+# Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
 OPTIONAL = {'minimap.rc'}
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
@@ -32,9 +33,13 @@ OUTER_CITY = 'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4'
 COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
 
 
+def reviewed_cities():
+    """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY
+
+
 def reviewed(revision):
-    """Accept only the exact inventories above, never a pattern or a newer build."""
-    return revision in (CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY)
+    return revision in reviewed_cities()
 
 
 def names(meta):

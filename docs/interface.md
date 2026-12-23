@@ -82,7 +82,7 @@ Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them mov
 The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
 - Check the duty, day and actual car again when the player boards. The same displayed number can appear twice.
-- A walking pin must pass the same ground and movement checks as walking there. In water or inside a building **Walk** goes away, and areas outside the city give no pin.
+- A walking pin must pass the same ground and movement checks as walking there. The walk starts within 28 m of it, at least 2 m from every wall where there is room, and looks along the street or towards the nearest stop with 8 m of free view. In water or inside a building **Walk** goes away, and areas outside the city give no pin.
 
 ## The map
 

@@ -485,6 +485,11 @@ export class CityView {
     // Distant ground is made before it comes into reach. Prepare its shader too.
     this.hold?.ready(this.terrain.distant.children)
   }
+  /** Drops the walls of houses that gave way, also where a neighbouring tile found that out later. */
+  private openWalls(tile:Tile){
+    const walls=this.rata?.openWalls(tile.walls)
+    if(walls&&walls!==tile.walls)tile.walls=walls
+  }
   pump(){
     // A decoded tile keeps its slot until make() consumes it.
     const limit=(this.mobile?2:8)-this.loaded.size
@@ -501,13 +506,11 @@ export class CityView {
         const fitted=terminal?await terminal:street
         for(const id of this.rata?.inTheWay(fitted)??[])this.replacements.add(id)
         if(list(fitted.retaining))fitted.retaining=abutments(fitted.retaining,(x,z,y)=>this.ground.bridge(x,z,y))
-        const roofs=this.rata?.roofs
-        if(roofs&&fitted.walls?.some(([id])=>roofs.has(id))){
-          fitted.walls=fitted.walls.filter(([id])=>!roofs.has(id))
-        }
+        for(const tile of [fitted,...this.loaded.values(),...this.ground.tiles.values()])this.openWalls(tile)
         // Loading may take most of a frame. Play leaves the frame to the city.
         await this.rata?.prepareGround(fitted,()=>this.preparing?12:this.mobile?1.5:2,
           ()=>pause(this.preparing?0:16))
+        this.openWalls(fitted)
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
         if(this.desired.has(key))this.failed.add(key)
