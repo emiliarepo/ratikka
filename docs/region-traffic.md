@@ -51,7 +51,8 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
   lead there pass this on.
 - Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
   metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
-- Nobody enters a road without the space to stop behind the last car on it.
+- Nobody enters a road without space for themselves and everyone already on the way there, behind the
+  first car that stands on it.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
 
@@ -75,6 +76,9 @@ Each car has one owner:
 - The flow layer owns it on the side road, up to the stop line and while it waits there.
 - The controller takes it once the whole turn is clear of road users and trams, and owns it through
   the turn and along the street.
+- After 20 seconds of waiting, drivers on the street who can still stop let the car out, for up to 20
+  seconds at a time and never in front of a tram. They leave room for whoever is turning off.
+- Nobody sets off less than 1.5 seconds ahead of the next car, which would stop it halfway across.
 - A car that turns off stays with the controller until its rear has left the junction. The flow
   layer then takes it if there is room in the lane.
 
@@ -119,7 +123,7 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs
+node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs tests/*-protocol.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region
