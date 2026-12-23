@@ -24,14 +24,17 @@ def width(g):
 
 def beside(f, surfaces, skip=()):
     """Material of the ground around a shape: the one that borders most of it, as painted."""
-    ring, found = sh.difference(f.g.buffer(.4), f.g.buffer(.02)), Counter()
-    for other in sorted(surfaces.near(f.g, .4), key=lambda o: -o.get('priority')):
-        if other is f or other.id in skip:
-            continue
-        found[other.get('material')] += ring.intersection(other.g).area
-        ring = ring.difference(other.g)
-        if ring.is_empty:
-            break
+    found = Counter()
+    # What streets leave of a mapped road surface is thousands of loose strips over kilometres,
+    # so each part of the ring meets only the surfaces that touch it.
+    for ring in sh.get_parts(sh.difference(f.g.buffer(.4), f.g.buffer(.02))):
+        for other in sorted(surfaces.near(ring), key=lambda o: -o.get('priority')):
+            if other is f or other.id in skip:
+                continue
+            found[other.get('material')] += ring.intersection(other.g).area
+            ring = ring.difference(other.g)
+            if ring.is_empty:
+                break
     return max(found, key=found.get) if found else None
 
 

@@ -318,15 +318,19 @@ def build(limit=None,workers=3):
     info('Service',service)
     from .landcover import complete
     complete(city,workers)
+    info('Land cover')
     from .path_gaps import complete as complete_paths
     complete_paths(city,workers)
+    info('Path gaps')
     if JOKERI:
         from .outer_streets import enrich
         enrich(city,workers=workers)
+        info('Outer streets')
     from .geo import Layer
     from .paving import bands
     city.surfaces, found = bands(Layer([*city.surfaces, *city.corridor.forecourts()]))
     city.counts.update(found)
+    info('Narrow paving',found)
     spaces=Space(city,workers)
     info('Surfaces and exclusions',city.counts)
     blocks=Buildings(city)
