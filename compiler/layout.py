@@ -10,7 +10,7 @@ from shapely.ops import substring
 
 from .geo import (BOUND, CACHE, T, X0, Z0, Feature, Layer, area_only, digest, osm, parts,
                   points_at, read, registry, xz)
-from .building_heights import building_height, estimates
+from .building_heights import building_height, estimates, mapped_heights, record
 from .rail import SETTING
 from .terrain import Land
 from .sidewalk import asphalt_sidewalk
@@ -390,6 +390,8 @@ class City:
                     self.issue(f,'trimmed',reason)
                     f = Feature(f.id,cut,{**f.p,'mesh_count':0,'trimmed':True})
             keep.append(f)
+        from .register import shared
+        self.counts.update(record(keep, shared(), mapped_heights()))
         inferred = estimates(keep)
         for f in keep:
             f.p['high'] = building_height(f)

@@ -6,9 +6,10 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates
+from compiler.building_heights import building_height, estimates, record, whole_storeys
 from compiler.geo import Feature, Layer
-from compiler.objects import Buildings
+from compiler.objects import Buildings, style
+from compiler.register import Register
 
 
 @pytest.mark.parametrize('wide',[False,True])
@@ -39,6 +40,8 @@ def test_loader_changes_only_the_extrusion_top(monkeypatch):
     f = house('home')
     rows = [f, *measured([6, 6, 6.5, 7, 8])]
     monkeypatch.setattr(layout, 'registry', lambda name: rows)
+    monkeypatch.setattr(layout, 'mapped_heights', dict)
+    monkeypatch.setattr('compiler.register.shared', Register)
     city = SimpleNamespace(tracks=Layer([]), platforms=Layer([]), counts=Counter(),
                            land=SimpleNamespace(height=lambda coords: np.full(len(coords), 11.)))
     layer = layout.City.collect_buildings(city)
@@ -231,3 +234,60 @@ def test_harbour_design_does_not_follow_the_same_easting_to_the_airport():
         return style(Feature('b123',box(1600,z,1640,z+25),dict(high=18,year=2010)))
     assert at(-1300)=='waterfront'
     assert at(-16000)=='modern'
+
+
+def registered(*rows):
+    """A register that knows (storeys, floor area) of the houses at x = 200, 400 and so on."""
+    register = Register()
+    register.find = lambda g: next((n for n in range(len(rows)) if abs(g.bounds[0]-200*(n+1)) < 1), None)
+    register.sizes, register.facts = list(rows), [(1960, None)]*len(rows)
+    return register
+
+
+def unmeasured(ident='bw1', x=200, width=20, **props):
+    return Feature(ident, box(x, 0, x+width, 10), dict(mesh_count=0, floors=None) | props)
+
+
+def test_a_block_that_the_map_only_outlines_gets_its_registered_storeys():
+    block, unknown = unmeasured(), unmeasured('bw2', x=900)
+    assert building_height(block) == 6.35
+    record([block, unknown], registered((7, 1400)), {})
+    assert block.get('floors') == 7 and building_height(block) == pytest.approx(1.65+7*3.08)
+    assert unknown.get('floors') is None and building_height(unknown) == 6.35
+
+
+@pytest.mark.parametrize('floors, area, footprint, expected', [
+    (4, 1000, 250, 4),       # A plain block fills its storeys
+    (13, 52778, 14558, 5),   # A tower on a mall
+    (8, 87464, 46952, 3),
+    (6, None, 5000, 6),      # No floor area to compare
+    (None, 900, 300, None),
+])
+def test_one_tower_does_not_raise_a_whole_mall(floors, area, footprint, expected):
+    assert whole_storeys(floors, area, footprint) == expected
+
+
+def test_the_height_on_the_map_comes_first_unless_it_is_a_slip():
+    tower, slip = unmeasured(floors=5), unmeasured('bw2', x=900, floors=10)
+    record([tower, slip], Register(), dict(bw1=40., bw2=2.))
+    assert building_height(tower) == 40
+    assert building_height(slip) == pytest.approx(1.65+10*3.08)
+
+
+def test_surveyed_and_client_fitted_buildings_keep_their_height():
+    surveyed, mall = house('b1', height_m=9., mesh_count=12, floors=3), unmeasured('bw8034765', floors=8)
+    record([surveyed, mall], registered((9, 1800)), dict(b1=50., bw8034765=50.))
+    assert surveyed.get('floors') == 3 and building_height(surveyed) == 9
+    assert mall.get('floors') == 8 and mall.get('height_m') is None
+
+
+def test_a_chimney_has_no_windows_and_a_tower_block_has():
+    chimney = Feature('bw1', box(200, 0, 206, 6), dict(mesh_count=0, high=100., building='chimney'))
+    tower = Feature('bw2', box(400, 0, 420, 20), dict(mesh_count=0, high=60., building='apartments'))
+    assert (style(chimney), style(tower)) == ('station', 'apartment')
+
+
+def test_a_house_that_a_station_names_by_number_keeps_its_height():
+    entrance = unmeasured('bw320317131', floors=1)
+    record([entrance], registered((9, 1800)), dict(bw320317131=10.8))
+    assert entrance.get('floors') == 1 and entrance.get('height_m') is None

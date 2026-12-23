@@ -12,7 +12,7 @@ from . import canopies
 from .building_heights import storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
-from .register import Register
+from .register import Register, shared
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import CROOKED, collapsed, distant, leaning, named, replacement, straighter
 
@@ -126,6 +126,9 @@ def style(f):
     use=f.get('tyyppi','') or ''
     size=f.g.area
     x,z = f.g.centroid.coords[0]
+    # A chimney or a mast house has no windows. 'station' is the plain cladding.
+    if not f.get('mesh_count') and f.get('high')>30 and size<100:
+        return 'station'
     if f.get('high')<5.4 or size<28:
         return 'small'
     if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
@@ -167,7 +170,7 @@ class Buildings:
         self.distant={}
         path=CACHE/'colours/colours.json'
         self.colour=read(path) if path.exists() else {}
-        self.register = Register.read()
+        self.register = shared()
         data = np.load(HEL/'buildings_lod2.npz')
         tri = data['triangles'].astype('float64')
         tri += data['origin']-[*ORIGIN,0.]

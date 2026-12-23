@@ -9,7 +9,14 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
-An extrusion without a height takes the median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m ([`building_heights.py`](../compiler/building_heights.py)). It is an estimate, not the true height.
+An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
+
+1. `height` on the map, unless it leaves less than 2 m for each storey.
+2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one.
+3. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
+4. A guess by floor area.
+
+Tested on 9,178 surveyed houses that the register knows, against the average height of the roof. The guess is 6.8 m off in the middle case, and the storeys of the register 1.4 m. For the 382 houses where the floor area fills far fewer storeys, the middle error falls from 4.6 to 2.6 m with the limit. Houses that the client names by ID keep their old height, because station doors were cut to their walls.
 
 [Building colours](surveys.md#building-colours) from the textured city model are estimates from sunlit photos. Do not infer a wall material from colour alone.
 
@@ -70,7 +77,7 @@ Packed heights cannot reveal a buried garage, a planted roof or an outside stair
 
 Larger `apartment` buildings without a mapped use are mostly retail, public and industrial in the register, so a random draw makes them shops, pavilions or halls. The packed base of a skyline building includes its foundation, so no rule reads the height.
 
-[`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building when the city is next baked. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
+[`register.py`](../compiler/register.py) adds the construction year and cladding from the matching register building. An outline must share more than half of the joint area. Until then the period and share of brick come from a 384 m grid of the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset). The grid describes an area, not any one building. To refresh it:
 
 ```sh
 .venv/bin/python compiler/sources/buildings/fetch.py

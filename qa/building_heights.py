@@ -12,9 +12,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from compiler.building_heights import estimates, fallback, supported
+from compiler.building_heights import estimates, fallback, mapped_heights, record, supported
 from compiler.geo import BOUND, HEL, OUT, X0, X1, Z0, Z1, compact, read, registry
 from compiler.rail import SETTING
+from compiler.register import shared
 from compiler.space import tile_key
 
 
@@ -71,6 +72,8 @@ def check(city, *, packed_tops=False):
 
     cells = set(read(city/'city.json')['cells'])
     changes = defaultdict(dict)
+    if packed_tops:
+        record(buildings.values(), shared(), mapped_heights())
     inferred = estimates(buildings.values())
     for ident, height in inferred.items():
         f = buildings[ident]
