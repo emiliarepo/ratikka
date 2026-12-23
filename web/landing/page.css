@@ -20,3 +20,10 @@ p{margin:8px 0 16px}
 a{color:#006644;text-underline-offset:3px}
 :focus-visible{outline:3px solid #ffb62e;outline-offset:3px}
 small{color:#43665e;font-size:14px}
+@media(prefers-color-scheme:dark){
+  html{color-scheme:dark}
+  body{background:#10272b;color:#f3f5ef}
+  header{background:#0c2024}
+  a{color:#73e1bd}
+  small{color:#aac3c2}
+}
