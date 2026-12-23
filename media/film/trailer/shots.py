@@ -96,7 +96,7 @@ TOUR = [
     shot('metro', 2, '15-0', 11600, 12, 9.2, 46, meet=dict(direction=0, s=25800, lead=1),
          cam={'in': 'metro', 'eye': [[0, -50, -17, 20], [2, -34, -12, 11]], 'look': [[0, 20, 0, 2]], 'whip': {'in': [-60, 0]}}),
     # Travellers step aboard through the open doors at noon.
-    beside('central', 2, 'P-0', 42, [[0, 42, -3.2, 2.5], [2, 34, -2.9, 2.3]], [[0, 12, -1.4, 2], [2, 0, -1.4, 2]], 12.6, warm=6),
+    beside('central', 2, 'P-0', 42, [[0, 38, -3.2, 2.5], [2, 22, -3, 2.3]], [[0, 12, -1.5, 2], [2, -4, -1.6, 2]], 12.6, warm=6),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
     shot('seat', 2, '12-0', 4385, 12, 20.2, 62, view='saloon', seat=24, angle=[-2.45, .02], pan=[.35, -.02]),
     # A Pendolino does not stop here.
@@ -194,8 +194,8 @@ SEASONS = [
     part_of(AVENUE, 9.5, 5, 'autumn', sky=dict(season='autumn', weather='clear')),
     part_of(AVENUE, 13.5, 4.5, 'winter', sky=dict(season='winter', weather='clear')),
     shot('brass', 4, '15-0', 11600, 12, 14, 50, sky=CLOUDS, warm=8,
-         cam=dict(**WORLD, eye=[[0, 74.5, 3.9, 108.2], [4, 72.6, 3.7, 109]], look=[[0, 66, 3.1, 111.2]])),
-    shot('lucia', 4, '15-0', 11600, 12, 17.5, 36, sky=dict(season='winter', weather='clouds'), warm=8,
+         cam=dict(**WORLD, eye=[[0, 71.6, 3.8, 109], [4, 70.2, 3.7, 109.6]], look=[[0, 65.5, 3.3, 111.2]])),
+    shot('lucia', 4, '15-0', 11600, 12, 17.5, 27, sky=dict(season='winter', weather='clouds'), warm=8,
          cam=dict(**WORLD, eye=[[0, 341.5, 8.4, 59.6], [4, 340.2, 8.2, 60]], look=[[0, 331, 7.7, 62.4]])),
     shot('rink', 2, '15-0', 11600, 12, 17, 50, sky=dict(season='winter', weather='clouds'), warm=8,
          cam=dict(**WORLD, eye=[[0, -46.5, 6, -56], [2, -48, 5.6, -55.4]], look=[[0, -58, 2.4, -49.4]])),
