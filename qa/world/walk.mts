@@ -65,9 +65,9 @@ class Line{
 }
 
 /** Every way past a place, spreading over lanes side by side. Null when nobody gets through. */
-function around(line:Line,from:number,to:number,start:Point,reach:number,go:(p:Point,x:number,z:number)=>Point|Stop){
+function around(line:Line,from:number,to:number,start:Point,reach:number,go:(p:Point,x:number,z:number)=>Point|Stop,lane=0){
   const count=Math.floor(reach/LANE)
-  let lanes=new Map<number,Point>([[0,start]]),aside=0
+  let lanes=new Map<number,Point>([[lane,start]]),aside=0
   for(let s=from;;s+=PACE){
     const spread=[...lanes.keys()]
     for(let n=0;n<spread.length;n++){
@@ -103,7 +103,8 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     const [x,z]=line.at(s,0)
     if(!world.tile(x,z))return null
     const top=world.ground.surface(x,z),bare=world.bare(x,z)
-    if(decked)return top.object?[x,top.y,z]:null
+    // The game lowers the ground below a platform.
+    if(decked||top.object&&top.kind==='platform')return top.object?[x,top.y,z]:null
     return top.object&&Math.abs(top.y-bare)>1?null:[x,world.ground.surface(x,z,bare).y,z]
   }
   // A way under a deck may really lie on it. That is so when the ground behind the step has the height of the deck.
@@ -138,7 +139,12 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0]:Way,report:
     const inside=q.why==='house'||q.why==='step'&&world.outline(q.at[0],q.at[2])?.startsWith('b')
     // A link of a stride or two that ends in a wall leads to a door in it.
     const near=(inside||q.why==='wall'&&line.length<DOOR)&&(s<DOOR||line.length-s<DOOR)
-    const past:ReturnType<typeof around>=near?null:around(line,s,end,p,reach,go)
+    let past:ReturnType<typeof around>=near?null:around(line,s,end,p,reach,go)
+    // The ragged edge of a shore or a bank can hold somebody who walks right on it. Others pass a step aside.
+    if(!past&&!road&&!near&&(q.why==='water'||q.why==='step'))for(let k=1;k*LANE<=reach&&!past;k++)for(const j of [k,-k]){
+      const [x,z]=line.at(s,j*LANE),beside=world.ground.surface(x,z,p[1])
+      if(!beside.blocked&&beside.kind!=='water'&&Math.abs(beside.y-p[1])<1.2)past??=around(line,s,end,[x,beside.y,z],reach,go,j)
+    }
     if(past&&!lane){p=past.p;lane=past.k;s=end;metres+=LOOK;continue}
     if(past){p=past.p;lane=past.k;s=end;continue}
     // Try again from the middle of the way before calling it closed.

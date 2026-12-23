@@ -74,6 +74,12 @@ test('a short link to a door in a wall is open, a longer path into the wall is c
   assert.equal(count(-10),1)
 })
 
+test('a path on the ragged edge of a bank is open, one across the bank is closed',()=>{
+  const count=(height:(x:number,z:number)=>number)=>{let n=0;walk(plain([],height),['w','footway',0,1,[-10,0,10,0]],()=>n++);return n}
+  assert.equal(count((x,z)=>z>.2?5:Math.abs(x)<1?1:4.4),0)
+  assert.equal(count(x=>x>0?5:4),1)
+})
+
 test('uneven ground below the floor of a station is no path',()=>{
   const count=(floor:boolean)=>{
     const world=plain([],x=>x>0?6:4),surface=world.ground.surface.bind(world.ground)
