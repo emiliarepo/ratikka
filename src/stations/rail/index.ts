@@ -917,7 +917,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const fit=(tile:HeightTile)=>fitted.get(tile)??keep(tile,fitGround(tile))
   let queue=Promise.resolve()
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
-  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>){
+  function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true){
     const job=queue.then(async()=>{
       const work=fitting(tile)
       for(;;){
@@ -926,6 +926,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         while(!step.done&&performance.now()<end)step=work.next()
         if(step.done){keep(tile,step.value);return}
         await rest()
+        // The train has passed it, and the next tile waits.
+        if(!wanted())return
       }
     })
     queue=job.catch(()=>{})

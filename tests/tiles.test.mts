@@ -156,7 +156,7 @@ function streamingCity(mobile:boolean){
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
   const disposed:string[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    ground,mobile,fit:{},scenery:[],landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
+    ground,mobile,travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
     reader:{async read(key:string){
       const [i,k]=key.split('_').map(Number)

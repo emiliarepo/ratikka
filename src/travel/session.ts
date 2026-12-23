@@ -243,6 +243,10 @@ export class Session{
   table:JourneyTable
   ground?:JourneyGround
   rate:number
+  /** The most the city can keep up with. The chosen rate stays, and comes back once the streets ahead are there. */
+  most=Infinity
+  /** Eases towards `most` while that holds the ride back. */
+  private brake=Infinity
   clock:number
   separation:Separation
   roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
@@ -830,11 +834,20 @@ export class Session{
       if(this.aside.far)this.onAside?.(maker)
     }
   }
+  /** How many times faster than the clock the ride goes now. */
+  get tempo(){return this.mode==='ride'?Math.max(1,Math.min(this.rate,this.brake)):1}
+  /** Slows down quickly and speeds up gently, so that the ride never jerks. */
+  private ease(real:number){
+    const {rate,most}=this,from=Math.min(this.brake,rate),to=Math.min(most,rate)
+    const next=from+(to-from)*(1-Math.exp(-real/(to<from?.2:.8)))
+    this.brake=most>=rate&&next>rate*.98?Infinity:next
+  }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
     // Roads have their own 10 Hz clock. At accelerated playback or low
     // frame rates exchange positions at least once per road tick.
-    const rate=this.mode==='ride'?this.rate:1
+    this.ease(real)
+    const rate=this.tempo
     let left=clamp(real,0,.4)
     while(this.roads&&left*rate>.1+1e-9){
       this.move(.1/rate,input)
@@ -844,7 +857,7 @@ export class Session{
   }
   move(real:number,input:JourneyInput){
     const previous=this.walking&&this.walker?{...this.walker}:null
-    const dt=clamp(real,0,.4)*(this.mode==='ride'?this.rate:1)
+    const dt=clamp(real,0,.4)*this.tempo
     this.elapsed+=dt
     if(this.mode==='ride'){
       this.clock+=dt
