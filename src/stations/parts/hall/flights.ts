@@ -16,6 +16,8 @@ export interface Flight {
   readonly lanes:readonly number[]
   /** How far from the middle of a belt a body may stand. */
   readonly tread:number
+  /** How far above or below its step a body may be, 18 cm unless the station says otherwise. */
+  readonly reach?:number
 }
 
 export const pitch=1.8
@@ -25,14 +27,14 @@ export const threeLanes=[-pitch,0,pitch]
 /** The step under a body and how it moves, or nothing beside the stairs. */
 export function movingStairs(flights:readonly (Flight&{readonly axis:HallAxis})[]){
   return ([x,y,z]:Point)=>{
-    for(const {axis,u,v,low,run,rise,up:[a,b],lanes,tread} of flights){
+    for(const {axis,u,v,low,run,rise,up:[a,b],lanes,tread,reach=.18} of flights){
       const [p,q]=axis.local(x,z),along=(p-u)*a+(q-v)*b
       if(along<0||along>run)continue
       const across=((q-v)*a-(p-u)*b)*axis.mirror
       const lane=lanes.findIndex(l=>Math.abs(across-l)<tread)
       if(lane<0)continue
       const height=low+escalatorHeight(along,run,rise)
-      if(Math.abs(y-height)>.18)continue
+      if(Math.abs(y-height)>reach)continue
       const speed=(lane?1:-1)*escalatorSpeed(run,rise),side=b*axis.mirror
       return {height,x:(axis.dx*a-axis.dz*side)*speed,z:(axis.dz*a+axis.dx*side)*speed}
     }

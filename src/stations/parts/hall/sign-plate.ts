@@ -7,5 +7,5 @@ export function hangSign(host:Group,map:Texture,at:Point,yaw:number,width:number
   plate.position.set(...at)
   plate.rotation.y=yaw
   host.add(plate)
-  return ()=>{plate.geometry.dispose();plate.material.dispose();map.dispose()}
+  return ()=>{plate.removeFromParent();plate.geometry.dispose();plate.material.dispose();map.dispose()}
 }
