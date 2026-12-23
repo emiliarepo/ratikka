@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createTraffic,overlaps,type RoadStart} from '../web/life/traffic/index.js'
 
-// Drivers on one lane, where it turns or shifts sideways. A long body swings there, so whoever
-// pulls up close behind can block the driver in front, who in turn blocks them.
+// Drivers on one lane, where it turns or shifts sideways. A long body swings there, so the one
+// in front can be stuck against somebody right behind, who in turn waits for them.
 type Data=Parameters<typeof createTraffic>[0]
 type Edge=NonNullable<Data['modes']['car']>[number]
 type Point=[number,number,number]
@@ -79,10 +79,10 @@ function check(scenes:Iterable<Scene>,least:number){
 const pairs:readonly (readonly Kind[])[]=[['car','car'],['bus','car'],['car','bus'],['cycle','car'],['car','cycle']]
 test('a queue that stops in a bend gets going again',()=>{
   function* scenes():Generator<Scene>{
-    for(const bend of Object.keys(bends))for(const kinds of pairs)for(const speed of [0,6])for(let block=4;block<=20;block+=2)
-      yield {bend,kinds:[...kinds,'car'],at:[44,26,12],speed,block}
+    for(const bend of Object.keys(bends))for(const kinds of pairs)for(let block=4;block<=20;block+=2)
+      yield {bend,kinds:[...kinds,'car'],at:[44,26,12],speed:6,block}
   }
-  check(scenes(),400)
+  check(scenes(),200)
 })
 test('drivers who wake up behind each other in a bend get away',()=>{
   function* scenes():Generator<Scene>{

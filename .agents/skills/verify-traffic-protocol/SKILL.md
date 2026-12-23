@@ -33,6 +33,8 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 - The scheduler explores every order of enabled moves under fixed dependencies. A ring pair must exit in four moves. Three courtesy waits and the road vehicle followed by two trams each get three moves. Assume a clear downstream path and that each enabled move completes. These bounds exclude idle ticks, new arrivals, steering, and later grant conflicts.
 - For `createTraffic`’s `nearby` and `conflict`, replay the Kampintori fixture in `tests/traffic-rejoin.test.mts`. The returning car waits for the active rider. Both must pass z=260 without contact within 15 seconds at 15 and 60 Hz. Check both insertion orders, three offsets per actor, and car speeds of 0, 4, and 5 m/s. Keep the overpass control.
 - `tests/wake-protocol.test.mts` takes `conflict` through a four-way junction without a city. One car, bus or cyclist is under way and another wakes up, on every pair of ways, over a grid of places and at two speeds. Both must leave within 40 seconds without contact. It covers two drivers at one junction. Three at once, trams and other junction shapes are only covered by replays such as Fredrikinkatu in `tests/road-clearance.test.mts`, which needs a city.
+- `tests/bend-protocol.test.mts` does the same on one lane that turns, folds back or shifts sideways. Either the driver in front or the one behind wakes up, with a clear road or somebody in the way ahead. It also stops a queue of three awake drivers at every other metre of each bend. It has no junctions and no trams.
+- `qa/wait_circles.mts` rides a real city and lists every circle of waits it sees. It proves nothing about places or times it does not visit.
 
 ## Investigate a failure
 

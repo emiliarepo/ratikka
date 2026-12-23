@@ -33,7 +33,9 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 3. A driver needs a clear exit for the rear of the vehicle before entering a crossing or the track. On long shared stretches the check moves along with the traffic.
 4. A final check of the real footprint can still stop a move.
 
-Road users far from the player sleep, and wake up when the view comes closer. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre.
+Road users far from the player sleep, and wake up when the view comes closer. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre. Nobody wakes right in front of or behind somebody on the same lane if the one in front would swing over the other on driving off, as on a lane that shifts sideways.
+
+`node qa/wait_circles.mjs <city> 11-0 9-1` rides whole tram lines in the rush hour and lists every circle of road users and trams who each wait for the next. Any that lasts is a lock, also one the tram never meets.
 
 The 2 m stopping buffer in the plan must match the one in the speed calculation. If they differ, a plan can look possible while both drivers brake forever.
 
