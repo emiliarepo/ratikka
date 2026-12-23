@@ -1,7 +1,7 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import { atlas, random, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
-import {floraMaterial,floraUniforms} from './shader.js'
+import {floraMaterial,floraUniforms,softenEdges} from './shader.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
@@ -107,6 +107,7 @@ export function createFlora() {
   function detail(on:boolean) {
     if(on===uniforms.fine.value>0)return
     uniforms.fine.value=on?1:0
+    for(const material of [...materials,near,proxy,small])softenEdges(material,on)
     map.needsUpdate=true
   }
 

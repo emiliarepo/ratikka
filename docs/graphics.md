@@ -79,6 +79,8 @@ Ultra's window reflections draw the street along six axes into one flat texture 
 
 Trees near the camera are full models, middle ones are three slices that face the eye and distant ones are a single picture. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
 
+On High and Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Leaves in the shade take green light from the leaves around them, most towards the sun. Their edges fill a share of the four samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it.
+
 ## Flicker
 
 Two faces in the same place fight for the same pixels, and which one wins changes as the camera moves. Fix the geometry. Do not hide it with a depth offset or a draw order.

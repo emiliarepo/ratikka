@@ -1,6 +1,6 @@
-import {DoubleSide,type Texture} from 'three'
+import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,log2,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
   max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
@@ -79,10 +79,25 @@ export class FloraMaterial extends LitMaterial {
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
 }
 
+/** The alpha that crowns leave in the picture. */
+const MARK=.01
+/** On High a leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
+ * Alpha then says how many, and the blending puts the mark of foliage in its place. */
+export function softenEdges(m:FloraMaterial,on:boolean){
+  m.alphaToCoverage=on
+  m.blending=on?CustomBlending:NormalBlending
+  m.blendSrc=OneFactor
+  m.blendDst=m.blendDstAlpha=ZeroFactor
+  m.blendSrcAlpha=ConstantAlphaFactor
+  m.blendAlpha=MARK
+  m.needsUpdate=true
+}
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
+  const cut=[.38,.29,.2][level],covered=property('float','floraCovered')
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
@@ -138,20 +153,26 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
-    return vec4(bare.mul(colour),texel.a.mul(lost.mul(.14).add(1)))
+    const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
+    // Sharp nearby. Smaller twigs and leaves are more of a haze.
+    const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
+    covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))
+    return vec4(bare.mul(colour),alpha)
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7))
   m.side=DoubleSide
-  m.alphaTest=[.38,.29,.2][level]
+  m.alphaTest=cut
+  // Soft edges reach further out.
+  m.alphaTestNode=mix(cut,.04,u.fine)
   m.positionNode=place
   m.colorNode=paint
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):normalViewGeometry
   // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
   // Three paints it black where it draws straight to the screen.
-  m.outputNode=vec4(output.rgb,.01)
+  m.outputNode=vec4(output.rgb,mix(MARK,covered,u.fine))
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.
