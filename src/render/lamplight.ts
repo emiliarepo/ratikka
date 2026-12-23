@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,Discard,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,distance,dot,float,int,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
-  select,smoothstep,uniformArray,varying,vec2,vec3,vec4} from 'three/tsl'
+  renderGroup,select,smoothstep,uniformArray,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
 import {mirrors,streaksOn,WARM} from './gpu/lamplight.js'
@@ -25,7 +25,9 @@ const area=four()
 const MIRRORED=6,SLOTS=9
 const blank=()=>Array.from({length:SLOTS},()=>new T.Vector4())
 const mirrorPlaces=blank(),mirrorLights=blank()
-const mirrorPlace=uniformArray(mirrorPlaces,'vec4') as unknown as List,mirrorLight=uniformArray(mirrorLights,'vec4') as unknown as List
+// In the group of the whole picture. As values of one object they would never reach ground that stands still.
+const shared=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as List
+const mirrorPlace=shared(mirrorPlaces),mirrorLight=shared(mirrorLights)
 const wet=number(),mirrorCount=number()
 let phone=false
 /** Have the materials built from now on look for lamplight. */
@@ -92,8 +94,8 @@ export function mirroredLamps(eye:T.Vector3,way:T.Vector3,each:(visit:(...lamp:L
     // Beside the view a lamp fades, and does not go out.
     const side=T.MathUtils.smoothstep((dx*way.x+dz*way.z)/Math.max(gap,.01),.3,.6)*T.MathUtils.smoothstep(gap,2,5)
     if(!side||!mirrors(dx,dz,ahead))return
-    // Headlights are dipped. Tail lights are faint, but low over the road and right ahead.
-    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1?60:1)/(gap+12),lamp,seen:side})
+    // Headlights are dipped. Tail lights are faint, but red, low over the road and right ahead. The windows of a tram are as low and get no such help.
+    rows.push({score:watt*Math.max(r,g,b)*(ahead!==undefined?.07:y<eye.y+1&&g<r*.5?60:1)/(gap+12),lamp,seen:side})
   })
   const sort=()=>rows.sort((a,b)=>b.score-a.score)
   // Looking past the houses takes time, so only the best are tried.

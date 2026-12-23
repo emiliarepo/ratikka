@@ -119,11 +119,13 @@ test('a shop with a name lights the pavement in front, and a café stays open la
 test('wet streets of a phone mirror six lamps ahead, a tail light among them, and none behind a house',()=>{
   const street=Array.from({length:10},(_,i):Lamp=>[4,9,20+i*12,18,150,1,1,1]),tail:Lamp=[0,1,30,7,4,1,.14,.08]
   const behind:Lamp=[4,9,-20,18,150,1,1,1],away:Lamp=[0,1,25,45,400,1,1,1,0],hidden:Lamp=[-9,9,14,18,150,1,1,1]
-  const lamps=[...street,tail,behind,away,hidden]
+  const windows=Array.from({length:6},(_,i):Lamp=>[0,2.6,8+i*4,7.5,6,1,.9,.72])
+  const lamps=[...street,...windows,tail,behind,away,hidden]
   const chosen=mirroredLamps(new Vector3(0,2,0),new Vector3(0,0,1),visit=>{for(const lamp of lamps)visit(...lamp)},x=>x<-5?0:1)
   assert.ok(chosen.length<=6)
   assert.ok(chosen.some(([lamp])=>lamp[2]===30&&lamp[6]===.14),'the tail light')
   assert.ok(chosen.some(([lamp])=>lamp[2]===20),'the nearest street lamp')
+  assert.ok(chosen.every(([[,,,reach]])=>reach!==7.5),'no windows of a tram')
   assert.ok(chosen.every(([[x,,z,,watt]])=>z>0&&x>-5&&watt<400))
   assert.ok(chosen.every(([,share])=>share>0&&share<=1))
 })
