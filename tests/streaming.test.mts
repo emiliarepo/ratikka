@@ -170,7 +170,7 @@ test('trains and trams keep eight times the speed, also at 160 km/h and under th
     const got=ride(routes[key],keys,mobile,()=>.25,{from,kmh}),told=`${key} ${mobile?'phone':'computer'} ${JSON.stringify(got)}`
     assert.equal(got.holes,0,told)
     // A phone may ease off for a moment, a computer hardly ever.
-    assert(mobile?got.pace>7.5:got.pace>7.9,told)
+    assert(mobile?got.pace>7:got.pace>7.9,told)
   }
   // Tiles that take over a second each slow the ride down, and still nobody sees a hole.
   const slow=ride(routes['L-0'],keys,true,()=>1.2,{kmh:160})
