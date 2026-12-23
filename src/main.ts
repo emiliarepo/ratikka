@@ -12,6 +12,7 @@ import {heldBy,weigh} from './render/held.js'
 import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createComeback} from './core/comeback.js'
+import {avoidWebGPU} from './render/gpu/device.js'
 import {createFrameGuard,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
@@ -1007,7 +1008,8 @@ async function boot(){
     halted=true
     trace.step('graphics lost while loading, '+why)
     trace.end('graphics lost')
-    if(strain.crashes)return fatal(Error('This device ran out of graphics memory. Close other tabs and reload.'))
+    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
+    if(!avoidWebGPU(tab)&&strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
   }

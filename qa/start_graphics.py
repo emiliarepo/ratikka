@@ -18,6 +18,10 @@ CASES = {
     'a late device': ("""if(globalThis.GPUAdapter){const ask=GPUAdapter.prototype.requestDevice
         GPUAdapter.prototype.requestDevice=async function(...a){const device=await ask.apply(this,a);await new Promise(r=>setTimeout(r,7000))
           device.lost.then(({reason})=>{window.__late=reason});return device}}""", 'no device after 5 s'),
+    'lost while loading': ("""if(globalThis.GPUAdapter){const ask=GPUAdapter.prototype.requestDevice
+        GPUAdapter.prototype.requestDevice=async function(...a){const device=await ask.apply(this,a)
+          const lost=new Promise(r=>setTimeout(()=>r({reason:'unknown',message:'test'}),1500))
+          Object.defineProperty(device,'lost',{value:lost});return device}}""", 'lost in this tab before'),
     'no graphics at all': (f"""{WEBGPU}()=>Promise.resolve(null))
         const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...a){{return /^webg/.test(kind)?null:get.call(this,kind,...a)}}""", None),
 }

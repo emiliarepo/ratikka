@@ -7,7 +7,7 @@ import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
-import {askForDevice} from './device.js'
+import {avoidsWebGPU,askForDevice} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 
@@ -283,7 +283,7 @@ export class Display extends WebGPURenderer {
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
-  const {device,why}=asked.has('webgl')?{why:'as asked'}:
+  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'lost in this tab before'}:
     // The types leave the optional parts of `navigator` out.
     await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
