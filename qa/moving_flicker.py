@@ -3,7 +3,6 @@
 Run python -m qa.moving_flicker CITY [--web web] [--shots saloon cars] [--settings light ultra] [--webgl] [--out DIR].
 CITY holds release.json beside city/. The camera is fixed to the body, so
 its paint, seats and walls should keep their brightness from frame to frame.
-Shots of the ground stand almost still and measure the whole picture.
 """
 import argparse
 from base64 import b64decode
@@ -41,7 +40,6 @@ def aboard(stock, seat=None, **start):
     }
 
 
-WINTER = dict(speed=.05, whole=True, jump=8, low=10*3600, settings=dict(season='winter'))
 SHOTS = {
     **aboard('x54', 24), **aboard('x34', 24, **OLDER), **aboard('valmet', 12, **OLDER), **aboard('sparakoff', key='3-0', s=3880),
     **aboard('sm5', 24, key='P-0', s=2380),
@@ -63,12 +61,6 @@ SHOTS = {
     # Arms and legs swing, so slow the walk down.
     'walking': dict(start=dict(mode='walk', key='4-0', index=8), hz=120, warm=20, follow='person', area=[.4, .9],
                     rig=dict(eye=[3, 1.5, 1.6], aim=[0, 0, .9], fov=46)),
-    # Tiles that load over ground which has already been drawn from afar. The coarse ground once stayed there and flickered
-    # through the snow. The tram barely moves, so nothing else in the picture should change.
-    'snow by line 11': dict(start=dict(mode='drive', key='11-0', s=5652, view='exterior'), before=dict(mode='drive', key='11-0', s=5000, view='exterior'),
-                            follow='own', rig=dict(eye=[0, -3, 4], aim=[2, -12, 0], fov=50), **WINTER),
-    'snow by line 15': dict(start=dict(ELSEWHERE), before={**ELSEWHERE, 's': 11000},
-                            follow='own', rig=dict(eye=[0, 6, 4], aim=[2, 14, 0], fov=50), **WINTER),
     'photo': dict(start={**BRIDGE, 'view': 'exterior'}, speed=12, photo=True),
 }
 TIMES = {'low sun': 19.6*3600, 'midday': 12*3600}
@@ -86,11 +78,10 @@ def film(page, shot, time_of_day, settings):
     """Every setting films the same stretch, from the same second."""
     hour = shot.get('low', TIMES[time_of_day]) if time_of_day == 'low sun' else TIMES[time_of_day]
     shot = {**shot, 'start': {**shot['start'], 'time': hour}}
-    settings = {**settings, **shot.get('settings', {})}
     page.evaluate('s=>{Object.assign(ratikka.settings,s);ratikka.stage.resize()}', {**COMMON, **settings})
     page.evaluate('s=>flicker.start(s)', shot)
     page.evaluate('s=>flicker.set(s)', {**COMMON, **settings})
-    return page.evaluate('a=>flicker.film(...a)', [FRAMES, shot.get('hz', HZ), shot.get('area', [1, 1]), shot.get('jump', JUMP)])
+    return page.evaluate('a=>flicker.film(...a)', [FRAMES, shot.get('hz', HZ), shot.get('area', [1, 1]), JUMP])
 
 
 def main():

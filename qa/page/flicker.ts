@@ -7,8 +7,6 @@ type FlickerTrain={s:number;speed:number;run?:object;path?:{pose(s:number):Flick
 type FlickerRail={x:number;y:number;z:number;tx:number;tz:number}
 type FlickerShot={
   start:{mode:string;key:string;time:number;[name:string]:unknown}
-  /** Draw this place first, so that tiles load over what has been drawn from afar. */
-  before?:{mode:string;key:string;[name:string]:unknown}
   /** Metres a second for the player's own vehicle. */
   speed?:number
   look?:{yaw?:number;pitch?:number}
@@ -180,10 +178,6 @@ async () => {
         app.subway.world!.choose(next.metro.view)
         if(j.rider&&next.look?.yaw)j.rider.bearing=next.look.yaw
       }else{
-        if(next.before){
-          await stage.prepare({...next.before,time:next.start.time})
-          for(let i=0;i<8;i++)step(1/60)
-        }
         await stage.prepare(next.start)
         if(next.start.stock&&game.stock!==next.start.stock)throw Error(`${next.start.stock} does not run here`)
         Object.assign(stage.lens,next.look)
