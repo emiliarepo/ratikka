@@ -4,7 +4,7 @@ The [City checks](../.github/workflows/city-checks.yml) workflow runs the slow c
 
 ```sh
 gh workflow run city-checks.yml --ref BRANCH                  # everything except street views
-gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, ui
+gh workflow run city-checks.yml --ref BRANCH -f suite=client  # or regional, metro, ui
 gh workflow run city-checks.yml --ref BRANCH -f suite=views \
   -f stations='Finnoo Kaitaa' -f views='-9000,8,1200,-9020,6,1180'
 gh run list --workflow city-checks.yml --branch BRANCH
@@ -16,6 +16,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | Suite | Runs | Runner |
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `metro` | `qa/metro_rides.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, and every open entrance walked between train and door, in 13 jobs | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` in Chromium | macOS, Metal |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |

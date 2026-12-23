@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, client, ui, views]
+        options: [all, regional, metro, client, ui, views]
         default: all
       stations:
         description: 'Street views: Finnish station name prefixes, separated by spaces'
@@ -51,6 +51,42 @@ jobs:
           STAGE: ${{ steps.city.outputs.stage }}
           CHECK: ${{ matrix.check }}
         run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
+
+  metro:
+    name: Metro ${{ matrix.check }}
+    if: "inputs.suite == 'all' || inputs.suite == 'metro'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - rides --only 15
+          - rides --only 60
+          - rides --only Doors
+          - entrances --part 1/10
+          - entrances --part 2/10
+          - entrances --part 3/10
+          - entrances --part 4/10
+          - entrances --part 5/10
+          - entrances --part 6/10
+          - entrances --part 7/10
+          - entrances --part 8/10
+          - entrances --part 9/10
+          - entrances --part 10/10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+      - name: Ride and walk without a browser
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+          CHECK: ${{ matrix.check }}
+        run: |
+          read -ra args <<< "$CHECK"
+          node "qa/metro_${args[0]}.mjs" "$STAGE" "${args[@]:1}"
 
   client:
     name: Client tests ${{ matrix.shard }}/4
