@@ -87,6 +87,7 @@ class Sections:
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
         count = 0
+        self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
@@ -99,6 +100,7 @@ class Sections:
                     f.get('level', '0') not in ('0', '0.0') and not (raised or deck) or f.get('covered') == 'yes' or
                     f.g.length < 1.6):
                 continue
+            self.nodes.update(map(tuple, np.rint(sh.get_coordinates(f.g)*100).astype(int)))
             n = max(2, int(np.ceil(f.g.length/STEP))+1)
             along = np.linspace(0, f.g.length, n)
             p = points_at(f.g, along)
@@ -328,7 +330,7 @@ class Sections:
         self.grade = ahead
 
     def stairs(self, block):
-        """Add the stairs, once the streets have their levels. Each climbs evenly between the streets at its ends.
+        """Add the stairs, once the streets have their levels. Each climbs evenly from one street it meets to the next.
 
         Left out, a stair would lie on a cliff wherever the streets above and below it square off their ground."""
         ground = np.flatnonzero(self.known | self.deck)
@@ -340,38 +342,45 @@ class Sections:
                     f.get('area') == 'yes' or f.g.geom_type != 'LineString' or f.g.is_ring or f.g.length < 1 or
                     any(f.get(k) not in (None, 'no') for k in ('bridge', 'tunnel', 'indoor', 'covered', 'conveying'))):
                 continue
-            ends = points_at(f.g, np.array([0, f.g.length]))
-            level = block.city.land.height(np.clip(ends, (X0, Z0), (X1, Z1)))
-            d, near = tree.query(ends, distance_upper_bound=1)
-            met = np.isfinite(d)
-            if not met.any() or (level < WET).any():
+            # The streets at its ends, and those that share a mapped point with it at a landing.
+            nodes = sh.get_coordinates(f.g)
+            place = np.r_[0, np.cumsum(np.hypot(*np.diff(nodes, axis=0).T))]
+            d, near = tree.query(nodes, distance_upper_bound=STEP/2+.05)
+            met = np.array([tuple(q) in self.nodes for q in np.rint(nodes*100).astype(int)])
+            met[[0, -1]] = True
+            met &= np.isfinite(d)
+            if not met.any():
                 continue
-            at = ground[near[met]]
-            level[met] = self.h[at]
-            # The street itself is level to its edge, so the climb starts there.
-            flat = np.zeros(2)
-            flat[met] = self.half[at]
-            flat *= min(1, .5*f.g.length/max(flat.sum(), .1))
-            run = f.g.length-flat.sum()
-            grade = (level[1]-level[0])/run
-            if abs(grade) > CLIMB:
+            level = block.city.land.height(np.clip(nodes, (X0, Z0), (X1, Z1)))
+            half = np.zeros(len(nodes))
+            level[met], half[met] = self.h[ground[near[met]]], self.half[ground[near[met]]]
+            met[[0, -1]] = True
+            place, level, half = place[met], level[met], half[met]
+            if (level < WET).any():
                 continue
+            # A street is level to its edge, so the climb starts there, if the stair is long enough.
+            room = np.diff(place)
+            tight = np.minimum(1, .5*room/np.maximum(half[1:]+half[:-1], .1))
+            before, after = np.r_[0, half[1:]*tight], np.r_[half[:-1]*tight, 0]
+            if (np.abs(np.diff(level)) > CLIMB*(room-before[1:]-after[:-1])).any():
+                continue
+            knots = np.column_stack((place-before, place+after)).ravel()
             n = max(2, int(np.ceil(f.g.length/STEP))+1)
             along = np.linspace(0, f.g.length, n)
-            p = points_at(f.g, along)
-            u = points_at(f.g, along+.6)-points_at(f.g, along-.6)
+            p, fore, back = (points_at(f.g, along+q) for q in (0, .6, -.6))
+            u = fore-back
             u /= np.maximum(.05, np.hypot(*u.T))[:, None]
-            up = np.clip(along-flat[0], 0, run)
-            rows.append((p, u, np.full(n, width(f, 'steps')/2), along, level[0]+grade*up,
-                         np.where((up > 0) & (up < run), grade, 0)))
+            h, up, down = (np.interp(along+q, knots, np.repeat(level, 2)) for q in (0, .1, -.1))
+            rows.append((p, u, np.full(n, width(f, 'steps')/2), along, h, (up-down)/.2))
         if not rows:
             return
         p, u, half, along, h, grade = (np.concatenate(q) for q in zip(*rows))
         chain = np.repeat(np.arange(len(rows)), [len(r[0]) for r in rows])+self.chain[-1]+1
-        zero = np.zeros(len(p))
+        no, yes = np.zeros(len(p), bool), np.ones(len(p), bool)
+        # Like a raised walkway, a stair gives way to every street it touches.
         for name, more in dict(p=p, u=u, normal=np.column_stack((-u[:, 1], u[:, 0])), half=half, along=along, h=h,
-                               grade=grade, chain=chain, fall=zero, known=zero == 0, raised=zero == 0, road=zero > 0,
-                               tunnel=zero > 0, deck=zero > 0, dug=zero > 0, below=zero > 0).items():
+                               grade=grade, chain=chain, fall=np.zeros(len(p)), known=yes, raised=yes, road=no,
+                               tunnel=no, deck=no, dug=no, below=no).items():
             setattr(self, name, np.concatenate((getattr(self, name), more)))
 
 
