@@ -252,3 +252,29 @@ test('what a phone took off its card comes back a few at a time, the first at on
   s.camera.updateMatrixWorld()
   assert.deepEqual(frame(),['abcdetram',0])
 })
+
+test('what stands near an arriving player is ready behind the cover, and what is far away is not',async()=>{
+  const s=setup(),map=new T.DataTexture(new Uint8Array(4),1,1)
+  map.needsUpdate=true
+  const shelter=s.mesh('shelter',new T.MeshBasicMaterial({map})),tower=s.mesh('tower')
+  shelter.position.z=30
+  tower.position.z=80
+  s.scene.updateMatrixWorld()
+  const gathered=s.hold.gather(50)
+  assert.deepEqual(s.orders.map(order=>order.shapes),[[shelter]])
+  assert.deepEqual(s.uploaded,[map])
+  s.orders[0].done=true
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),['shelter'])
+})
+
+test('a shader that never comes does not keep the loading cover up',async()=>{
+  const s=setup()
+  s.mesh('shelter')
+  const gathered=s.hold.gather(50)
+  s.wait(5000)
+  await gathered
+  s.hold.begin(0)
+  assert.deepEqual(s.frame(),[],'left out until its shader is ready')
+})
