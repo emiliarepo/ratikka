@@ -32,8 +32,11 @@ BESIDE = 3.  # The map draws a guard rail up to this far outside the deck
 ON = .6  # And a noise wall this far. Others follow the street beside the bridge
 WITHIN = 1.5  # A rail this close to the railing of the deck is the same one
 ALONG = .9  # Cosine between a rail and the bridge that carries it
+DRIFT = .5  # One that crosses more of the width of a deck than this passes below it
+LEVEL = 1.  # Decks side by side closer in height than this share a railing
 STEP = 2.
 SHORT = .5
+STUB = 3.  # On a deck a shorter piece only fills an opening in the railing
 TRAM = 1.6  # From the middle of a tram track to a rail
 DOOR = 2.7  # At a stop, so that people can get out
 UNDER, OVER = 1., 3.5  # A rail this far below or above the track does not touch the tram
@@ -63,6 +66,11 @@ class Deck:
     def railed(self):
         """Where the deck's own railing replaces a mapped one."""
         return self.railing.buffer(WITHIN).union(self.railing.buffer(BESIDE+WITHIN).difference(self.shape))
+
+    def along(self, line):
+        """Whether a rail runs along the bridge, not below it at a slant."""
+        (x, z), (u, w, length) = np.subtract(line.coords[-1], line.coords[0]), self.axis[2:5]
+        return abs(x*u+z*w) > ALONG*np.hypot(x, z) and abs(x*w-z*u) < DRIFT*self.shape.area/length
 
     def height(self, points):
         """Height of the nearest place on the rim, which is what the game draws."""
@@ -134,19 +142,25 @@ def settle(line, decks, tree, noise=False):
         for deck in (decks[n] for n in near):
             zone, left = deck.zone(wide), []
             for piece in rest:
-                own = [g for g in lines(piece.intersection(zone)) if along(g, deck.axis)]
+                own = [g for g in lines(piece.intersection(zone)) if deck.along(g)]
                 if not own:
                     left.append(piece)
                     continue
                 left += lines(piece.difference(sh.union_all([g.buffer(.01) for g in own])))
-                out += [deck.carry(g) for part in own for g in ([part] if noise else lines(part.difference(deck.railed())))]
+                out += [deck.carry(g) for part in own for g in ([part] if noise else lines(bare(part, deck, near, decks)))]
             rest = left
     return [(sh.get_coordinates(g), None) for g in rest]+out
 
 
-def along(line, axis):
-    u = np.subtract(line.coords[-1], line.coords[0])
-    return abs(u@np.asarray(axis[2:4])) > ALONG*np.hypot(*u)
+def bare(line, deck, near, decks):
+    """What is left of a rail where neither its deck nor one beside it has a railing."""
+    line = line.difference(deck.railed())
+    for other in (decks[n] for n in near):
+        if other is not deck and line.length:
+            spot = sh.get_coordinates(sh.line_interpolate_point(line if line.geom_type == 'LineString' else line.geoms[0], [0]))
+            if abs(other.height(spot)-deck.height(spot))[0] < LEVEL:
+                line = line.difference(other.railing.buffer(WITHIN))
+    return line
 
 
 def same(row, pieces, i, k):
@@ -182,7 +196,7 @@ def once(barriers, i, k, decks, tree, trams):
             out.append(row)
             continue
         for q, y in pieces:
-            if sh.LineString(q).length < SHORT:
+            if sh.LineString(q).length < (SHORT if y is None else STUB):
                 continue
             c = np.rint((q-(i*T, k*T))*100).astype(int)
             c[1:] -= c[:-1].copy()

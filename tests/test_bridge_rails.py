@@ -85,6 +85,20 @@ def test_a_rail_below_a_tram_bridge_stays():
     assert run(barriers, dict(crossings=[], routes={'1-0': TRACK}), land=1.) == barriers
 
 
+def test_a_road_rail_that_passes_below_at_a_slant_stays_on_the_ground():
+    barriers = [rail([(25, 0), (55, 13)])]
+    assert run(barriers) == barriers
+
+
+def test_the_railing_of_the_deck_beside_replaces_a_rail_too():
+    # This one has no railing of its own. It lies .4 m from the deck with one.
+    beside = dict(DECK, way='w2', outline=[[20, 15.4], [80, 15.4], [80, 25], [20, 25]],
+                  rim=[[20, 5., 25, 0], [80, 8., 25, 0], [80, 8., 15.4, 0], [20, 5., 15.4, 0], [20, 5., 25, 0]], axis=[20, 20, 1, 0, 60, 5., 8., 0.])
+    (points, heights), = [(np.cumsum(np.reshape(r[2], (-1, 2)), 0)/100, r[3])
+                          for r in run([rail([(22, 15.6), (78, 15.6)])], dict(crossings=[DECK, beside]))]
+    assert points[:, 0].min() > 50
+
+
 def test_a_height_from_an_older_deck_goes():
     old = [*rail([(50, -20), (50, 40)]), [900, 900]]
     assert run([old]) == [old[:3]]
