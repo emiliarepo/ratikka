@@ -1,3 +1,4 @@
+import type {LampPlaces} from './lamp-places.js'
 import type {Lamp} from './lamps.js'
 
 /** The coarse ground of the whole region: its corner, the points to a row, the metres between them, the heights in
@@ -10,9 +11,9 @@ const TILE=192
 /** Lamps are this many points of the grid apart. */
 const APART=4
 
-/** Lamps for streets beyond the loaded tiles. The register of lamps comes with the tiles, so these are guesses: one lamp
- * to every 32 m of road on the coarse ground. */
-export function farStreets({x:west,z:north,dim,step,h,ground}:FarGround){
+/** Lamps for streets beyond the loaded tiles in a city without `lamps.rc`. These are guesses: one lamp to every 32 m of
+ * road on the coarse ground. */
+export function farStreets({x:west,z:north,dim,step,h,ground}:FarGround):LampPlaces {
   const tiles=new Map<string,Lamp[]>(),deep=ground.length/dim
   function guess(i:number,k:number){
     const lamps:Lamp[]=[],a0=Math.round((i*TILE-west)/step),b0=Math.round((k*TILE-north)/step),n=TILE/step
@@ -29,16 +30,12 @@ export function farStreets({x:west,z:north,dim,step,h,ground}:FarGround){
     }
     return lamps
   }
-  /** The lamps of all tiles within `reach`, but not of those in `loaded`. */
-  return (x:number,z:number,reach:number,loaded:{has(key:string):boolean})=>{
-    const found:Lamp[]=[]
-    for(let k=Math.floor((z-reach)/TILE);k<=(z+reach)/TILE;k++)for(let i=Math.floor((x-reach)/TILE);i<=(x+reach)/TILE;i++){
-      const key=i+'_'+k
-      if(loaded.has(key))continue
-      let lamps=tiles.get(key)
-      if(!lamps)tiles.set(key,lamps=guess(i,k))
-      found.push(...lamps)
+  return key=>{
+    let lamps=tiles.get(key)
+    if(!lamps){
+      const [i,k]=key.split('_').map(Number)
+      tiles.set(key,lamps=guess(i,k))
     }
-    return found
+    return lamps
   }
 }

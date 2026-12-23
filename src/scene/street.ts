@@ -3,6 +3,7 @@ import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
+import type {Shine} from '../render/optics/lamp-places.js'
 import type {Lamp} from '../render/optics/lamps.js'
 import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 
@@ -18,7 +19,7 @@ import {kaarlenkatu} from '../town/places/kaarlenkatu/index.js'
 import {leonkatu,parkedBike} from '../town/places/leonkatu/index.js'
 import * as T from 'three'
 import {Batch,group,xyz,paint,linePose,type LinePose,type Point as Vertex} from '../render/mesh.js'
-import {hangingLamps,hangingLights} from '../town/streets/hanging-lamps.js'
+import {hangingLamps,hangingLight,hangingLights} from '../town/streets/hanging-lamps.js'
 import {crosswalks} from '../town/streets/crosswalks/index.js'
 import {roads} from '../town/streets/roads/index.js'
 import {sideRails} from '../town/track/points/index.js'
@@ -142,6 +143,8 @@ const lobby=(x:number,z:number)=>x>81.5&&x<94.5&&z> -165&&z< -150
 /** The street lamps of a tile, without anything to draw. They light the street far beyond where posts are drawn. */
 export const streetLights=(tile:Tile):Lamp[]=>[...tile.props.flatMap(([type,x,y,z,yaw,size])=>
   type==='light'&&!lobby(x,z)?[poleLight(linePose(x,y,z,yaw),size)]:[]),...hangingLights(tile.lamps)]
+/** The same for a lamp in `lamps.rc`. */
+export const shine:Shine=(mount,size,x,y,z,yaw)=>mount!=='post'?hangingLight(mount,x,y,z):lobby(x,z)?undefined:poleLight(linePose(x,y,z,yaw),size)
 
 export function streetScene(tile:Tile,level:number){
   const props=new Batch(),lanterns=new Batch(),paint=new Batch()

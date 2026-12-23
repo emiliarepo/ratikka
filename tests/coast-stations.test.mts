@@ -1,3 +1,4 @@
+import {sweep,type WallTile} from '../web/town/buildings/walls.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
@@ -418,7 +419,7 @@ test('every closed room has lamps',()=>{
 // Set RATIKKA_CITY to a city with coast trains to compare the streets with its ground.
 test('houses and plants give way where people walk, and their neighbours stay',()=>{
   const deck=[[0,10,0],[60,10,0],[60,10,8],[0,10,8]] as Point[]
-  const {houses,plant,retaining}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
+  const {houses,below,plant,retaining}=clearance(walked({name:'Test',sv:'Test',decks:['w1'],tracks:['1'],
     ways:[{id:'w2',top:[70,4],foot:[90,4,4],width:3,steps:30,to:['Tie','Väg']}]},[{points:deck}],()=>10))
   const house=(id:string,x0:number,x1:number,z0:number,z1:number,base:number,top:number)=>
     ({id,base,top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
@@ -426,6 +427,17 @@ test('houses and plants give way where people walk, and their neighbours stay',(
     house('shelter',10,20,2,6,10,13),house('over the stairs',72,88,1,7,6,10),
     house('touches the edge',10,20,7.8,20,10,20),house('beside the stairs',72,88,7,14,6,10),house('large, reaches over the stairs',72,88,3,30,6,30),
     house('hall above',10,20,2,6,15,20),house('cellar',10,20,2,6,4,10.1)]),['shelter','over the stairs'])
+  // A shed under the platform stays for people on the street, and nobody on the platform meets its walls.
+  const sheds=below('0_0',[house('shed',10,20,2,6,4,8),house('low cellar',30,40,2,6,9,10),house('shelter',10,20,2,6,10,13),house('hall above',10,20,2,6,15,20)])
+  assert.deepEqual(sheds.map(([id])=>id),['shed','low cellar'])
+  for(const [id,foot] of sheds){
+    const tile:WallTile={walls:[[id,[[[10,2],[20,2],[20,6],[10,6]]],foot]]},base=id==='shed'?4:9
+    assert.equal(sweep(tile,15,1.5,0,1,false,base),null,id)
+    assert.deepEqual(sweep(tile,15,1.5,0,1,false,10),{x:15,z:2.5},id)
+    // A new list of walls counts at once.
+    tile.walls=[]
+    assert.deepEqual(sweep(tile,15,1.5,0,1,false,base),{x:15,z:2.5})
+  }
   assert.deepEqual(houses('5_5',[house('far',970,980,970,980,10,13)]),[])
   assert.equal(plant([30,10,4]),false)
   assert.equal(plant([80,7,4]),false)

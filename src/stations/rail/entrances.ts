@@ -17,6 +17,8 @@ export const entrances:readonly Named[]=[
     way(5083.6,13.95,-11955.9,.975,.224,[5084.2,14.15,-11958.6]),
     way(5035.9,14.1,-11976.3,-.975,-.224,[5036.5,14.1,-11979])]},
   {name:'Tikkurila',sv:'Dickursby',ways:[
+    way(5478.1,19.75,-13889,-.224,.975,[5481.4,19.99,-13888.2]),
+    way(5381.8,18.8,-13620.6,.224,-.975,[5384.8,18.87,-13620.2]),
     way(5545.6,19.55,-13694.7,.975,.224,[5546.2,19.55,-13697.4]),
     way(5475.7,15.15,-13582.5,.975,.224,[5476.3,15.19,-13585.2]),
     way(5547.9,14.95,-13896.8,.975,.224,[5547.3,15.04,-13894.1])]},
@@ -24,15 +26,23 @@ export const entrances:readonly Named[]=[
     way(5687.3,24.94,-14770.8,-.224,.975,[5684.6,24.83,-14771.4]),
     way(5732.9,21.32,-15042.8,-.975,-.224,[5733.5,21.37,-15045.5]),
     way(5733.5,20.3,-14778.7,.975,.224,[5734.1,20.9,-14781.4])]},
-  {name:'Tapanila',sv:'Mosabacka',ways:[way(4677.4,17.5,-10436.1,-.51,.86,[4675,17.79,-10437.5])]},
-  {name:'Oulunkylä',sv:'Åggelby',ways:[way(1027.9,18.2,-6338.6,.715,.699,[1025.9,18.57,-6336.6])]},
+  {name:'Käpylä',sv:'Kottby',ways:[way(-66.2,31.55,-5489,.63,.777,[-63.6,31.44,-5491.1])]},
+  {name:'Tapanila',sv:'Mosabacka',ways:[
+    way(4508.7,27.45,-10276.9,-.86,-.51,[4507.2,27.51,-10274.5]),way(4677.4,17.5,-10436.1,-.51,.86,[4675,17.79,-10437.5])]},
+  {name:'Oulunkylä',sv:'Åggelby',ways:[
+    way(1027.9,18.2,-6338.6,.715,.699,[1025.9,18.57,-6336.6]),
+    way(984.7,17.66,-6380.8,-.715,-.699,[982.3,17.65,-6378.4]),
+    way(1161.6,17.3,-6563.1,-.715,-.699,[1159.7,17.3,-6561.1]),
+    way(1205.7,17.6,-6520.9,.715,.699,[1203.8,17.39,-6518.9])]},
   {name:'Pukinmäki',sv:'Bocksbacka',ways:[
     way(2566.2,8.35,-8005.4,-.725,-.688,[2563.5,8.45,-8004.1]),
-    way(2669.7,7.75,-8041.8,.725,.688,[2669.1,7.76,-8036.8]),
+    way(2655.1,8.4,-8058,-.688,.725,[2651.7,8.26,-8058.5]),
     way(2740.1,10.15,-8117.4,.725,.688,[2738.2,10.05,-8115.4])]},
   {name:'Malmi',sv:'Malm',ways:[
-    way(3626.2,17.4,-9114,-.738,-.675,[3624.3,17.12,-9111.9]),
-    way(3661.6,16.4,-9081.6,.738,.675,[3659.7,16.41,-9079.5])]},
+    way(3610.1,17.4,-9096.5,-.675,.738,[3612.2,17.24,-9094.7]),
+    way(3531.8,23.67,-8959.6,-.675,.738,[3532,23.66,-8965]),
+    way(3494.2,17.7,-8927,-.675,.738,[3492.2,17.67,-8928.9]),
+    way(3659.9,17.15,-9085.9,.675,-.738,[3659.1,16.62,-9081.2])]},
   {name:'Pohjois-Haaga',sv:'Norra Haga',ways:[
     way(-3434.6,22.94,-6739.4,.92,.393,[-3430.7,22.94,-6740.8]),
     way(-3470.5,22.94,-6754.7,-.92,-.393,[-3469.4,22.74,-6757.3])]},
@@ -62,12 +72,15 @@ export const entrances:readonly Named[]=[
 
 /** Metres that stay free of plants, inwards and outwards from the threshold and across the way. */
 const INSIDE=4,AHEAD=12,ACROSS=7
-/** Tells which plants would hide a way in or stand in it. */
+/** Metres inwards where the map may draw the wall of the bank across a passage, and the width of the passage. */
+const PASSAGE=14,WIDTH=4.6
+/** Tells which plants would hide a way in or stand in it, and opens the walls of the bank that cross one. */
 export function openWays(){
-  return clearance(entrances.flatMap(({ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>{
-    const spot=(s:number,r:number)=>[x+u*s-v*r,z+v*s+u*r] as const,r=ACROSS/2
-    return {outline:[spot(-INSIDE,-r),spot(AHEAD,-r),spot(AHEAD,r),spot(-INSIDE,r)],low:y,high:y,floor:()=>y}
-  }))).plant
+  const strips=(inside:number,ahead:number,width:number)=>clearance(entrances.flatMap(({ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>{
+    const spot=(s:number,r:number)=>[x+u*s-v*r,z+v*s+u*r] as const,r=width/2
+    return {outline:[spot(-inside,-r),spot(ahead,-r),spot(ahead,r),spot(-inside,r)],low:y,high:y,floor:()=>y}
+  })))
+  return {plant:strips(INSIDE,AHEAD,ACROSS).plant,retaining:strips(PASSAGE,1,WIDTH).retaining}
 }
 
 /** An entrance belongs to the station with a platform this near. */

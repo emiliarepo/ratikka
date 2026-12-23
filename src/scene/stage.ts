@@ -1,3 +1,4 @@
+import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {packStationLighting} from '../render/packed.js'
 import {nearbyStations,updateVisibleOnly} from './nearby.js'
@@ -18,6 +19,9 @@ import {activateReleasedEast,decodeEastAsset,eastAccess,eastAsset,nativeStreetPa
 import {canSharpen,createCadence} from '../render/cadence.js'
 import {installFilm} from '../render/film.js'
 import {createLamplight,usePhoneLamps} from '../render/lamplight.js'
+import {lampPlaces} from '../render/optics/lamp-places.js'
+import {hangingLight} from '../town/streets/hanging-lamps.js'
+import {shine} from './street.js'
 import type {Cut,Cuts} from '../core/steady.js'
 import {createSignals} from '../town/streets/signals/index.js'
 import {createSharing} from '../travel/sharing/index.js'
@@ -450,6 +454,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   showDepartures(timetabled(table))
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
+  city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
+  if(meta.extras?.includes('lamps.rc'))void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
+    // Without it the streets far off get lamps by guess.
+    .catch(error=>console.warn('Lamp places unavailable',error))
   const upright=posts(track.poleMap,track.furniture)
   lens.clearance.stand(upright)
   // On foot only the post counts, not the board above it.
@@ -465,11 +473,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
   const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear})
-  if(optics.dots)scene.add(optics.dots)
   // Phones keep the few drops of old.
   const weatherFX=showers(scene,sky,display,optics.cover,mobileBoot)
-  const lamplight=mobileBoot?createLamplight(display,city):undefined
-  if(lamplight)scene.add(lamplight.halos)
+  const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
+  if(lamplight)scene.add(lamplight.halos,lamplight.dots)
+  if(optics.dots)scene.add(optics.dots)
   const lighting=createLighting(city.ground,settings,optics.supported,()=>pointer.matches)
   const rainlight=createRainlight(display,scene,camera,city,sky,fleet)
   const surroundings=createSurroundings(display,scene,sky.u)
@@ -839,6 +847,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
         works.season=settings.season
+        game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()
         game.advance(dt,inputs)
         spent.trams=performance.now()-tAdv
@@ -846,7 +855,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
-    const elapsed=step*game.rate
+    const elapsed=step*game.tempo
     time+=elapsed
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,
@@ -1010,7 +1019,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     ctx.tracking=aboard&&(game.view==='exterior'||game.view==='chase')||menu
     ctx.cabin=aboard&&(game.view==='cab'||game.view==='saloon'||game.view==='aisle'||game.view==='front')?
       {...nearCar(game.route,game.train.s,camera.position),car:fleet.player.group,front:game.view==='cab'||game.view==='front'}:null
-    lamplight?.update(p,ctx,lampmap)
+    lamplight?.update(camera,ctx,lampmap)
     const drawBegan=performance.now()
     draw(()=>{
       stationsNear(p,()=>surroundings.update(camera,quality===3&&reflective,aboard?3.2:0,aroundHide),metroEye,onTram)
