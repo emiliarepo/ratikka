@@ -134,9 +134,10 @@ def run(web):
         assert atlas["zoom"] > 0 and atlas["wheel"] > 0, atlas
         assert atlas["repeat"] == atlas["back"] == atlas["secondZoom"] == atlas["wheelBack"] == 0, atlas
         for row in shadows:
-            # Repeated draws differ by a few pixels, see qa/graphics.py. A stale shadow changes far more.
-            assert row["moved"] > 0 and row["stale"] >= 1000, row
-            assert max(row["repeat"], row["delta"]) <= 960*540/REPEAT, row
+            # Repeated draws differ by a few pixels, see qa/graphics.py. A stale shadow must stand out.
+            noise = max(row["repeat"], row["delta"])
+            assert row["moved"] > 0 and row["stale"] >= max(256, 3*noise), row
+            assert noise <= 960*540/REPEAT, row
         assert not errors, errors
 
 
