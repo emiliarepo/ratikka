@@ -214,7 +214,7 @@ def test_an_opening_is_kept_for_the_passes_after_the_bake(lay):  # noqa: F811
     assert row['way'] == 'tunnel' and 0 <= row['line'][0][0] < 1 and row['above'] == 'soil' and not row['through']
     assert row['floor'] == pytest.approx([4, 4], abs=.1) and row['room'] == pytest.approx(7, abs=.2)
     # The trench, but not the street in front of it.
-    assert heights.owner[R, R+9] == height_owners.OPENING and heights.owner[R, R-5] == height_owners.SOIL
+    assert heights.owner_at(R, R+9) == height_owners.OPENING and heights.owner_at(R, R-5) == height_owners.SOIL
     tally = heights.wrote('tunnel_mouths', height_owners.OPENING)
     assert tally['refused'] == 0 and tally['points']['opening'] > 50
     assert (city.land.h <= before).all()

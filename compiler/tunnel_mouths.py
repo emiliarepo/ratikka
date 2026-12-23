@@ -292,7 +292,7 @@ def record(land, m, trench, base, room, half):
     end = m.g.length
     heights.openings.append(dict(
         id=m.id, way=m.get('way'), line=np.round(sh.get_coordinates(m.g), 2).tolist(), half=round(half, 2), room=round(float(room), 2),
-        floor=np.round([float(base(0)), float(base(end))], 2).tolist(), above=OWNERS[heights.owner[row, col]],
+        floor=np.round([float(base(0)), float(base(end))], 2).tolist(), above=OWNERS[heights.owner_at(row, col)],
         through=m.far is not None))
     heights.claim([(trench, OPENING)])
 

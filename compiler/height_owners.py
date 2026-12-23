@@ -10,6 +10,7 @@ the city. They are for the stage and for people, and never go into a release.
 import hashlib
 import json
 import zipfile
+import zlib
 
 import numpy as np
 import shapely as sh
@@ -26,7 +27,7 @@ STEP = 1.        # Nobody walks or drives over more than this from one point to 
 SPOT = 32        # Metres. Points this close together are one place in a report
 PATCH = 40       # Unpaved points of a street in one place that are worth a look
 LISTED = 40      # Places listed for a pass
-STRIP = 1024     # Rows compared at a time
+STRIP = 256      # Rows compared at a time
 BED = {True: 1.9, False: 2.8}  # Half the ground of a tram track and of a railway
 AROUND = 1.5     # A platform also owns this much beside it
 RAILS = ('rail', 'subway', 'light_rail', 'tram', 'narrow_gauge')
@@ -97,70 +98,131 @@ class Tally:
                     stepPlaces=len(self.steps), steps=worst(self.steps))
 
 
+class Packed:
+    """A grid kept compressed in strips of rows. Neighbours are alike, so little is left."""
+    def __init__(self):
+        self.strips, self.first = [], []
+
+    def put(self, n, rows):
+        """Replace strip n, or add it at the end."""
+        steps = np.diff(rows, axis=1, prepend=rows[:, :1]*0)
+        # The low bytes hold the noise. Apart from them, the high ones vanish.
+        raw = steps.view('u1').reshape(len(rows), -1, rows.itemsize)
+        data = rows.dtype, rows.shape, zlib.compress(np.moveaxis(raw, 2, 0).tobytes(), 1)
+        if n == len(self.strips):
+            self.strips.append(data)
+            self.first.append(rows[0].copy())
+        else:
+            self.strips[n], self.first[n] = data, rows[0].copy()
+
+    def get(self, n, edge=False):
+        """Strip n, with the first row of the next one if there is one and `edge` asks for it."""
+        dtype, shape, data = self.strips[n]
+        raw = np.frombuffer(zlib.decompress(data), 'u1').reshape(dtype.itemsize, *shape)
+        steps = np.moveaxis(raw, 0, 2).copy().view(dtype)[..., 0]
+        rows = np.cumsum(steps, axis=1, dtype=dtype)
+        return np.vstack((rows, self.first[n+1])) if edge and n+1 < len(self.first) else rows
+
+    def size(self):
+        return sum(len(data) for *_, data in self.strips)
+
+    def all(self):
+        return np.concatenate([self.get(n) for n in range(len(self.strips))])
+
+
 class Heights:
-    """The owner and the last writer of each point of `land.h`."""
+    """The owner and the last writer of each point of `land.h`.
+
+    The grid has 759 million points, so all is packed, and a pass opens only the strips that it changed."""
     def __init__(self, land):
-        self.land = land
-        self.owner, self.writer = (np.zeros(land.h.shape, 'u1') for _ in range(2))
-        self.was = np.empty(land.h.shape, 'i2')
-        for a in range(0, len(land.h), STRIP):
-            self.was[a:a+STRIP] = fine(land.h[a:a+STRIP])
+        self.land, self.width = land, land.h.shape[1]
+        self.owner, self.writer, self.was, self.seen = Packed(), Packed(), Packed(), []
+        for n, (a, b) in enumerate(self.spans()):
+            for grid in (self.owner, self.writer):
+                grid.put(n, np.zeros((b-a, self.width), 'u1'))
+            self.was.put(n, fine(land.h[a:b]))
+            self.seen.append(self.mark(a, b))
         self.passes, self.openings, self.unpaved = [dict(name='survey', owner='soil')], [], []
+
+    def spans(self):
+        return [(a, min(a+STRIP, len(self.land.h))) for a in range(0, len(self.land.h), STRIP)]
+
+    def mark(self, a, b):
+        return zlib.crc32(np.ascontiguousarray(self.land.h[a:b]))
 
     def claim(self, rows):
         """Give the ground under each (shape, owner) to that owner, unless a stronger one holds it."""
         from .terrain import VERTICES
         rows = sorted((q for q in rows if not q[0].is_empty), key=lambda q: q[1])
-        if rows:
-            held = burn(rows, np.zeros(self.owner.shape, 'u1'), VERTICES)
-            np.maximum(self.owner, held, out=self.owner)
+        if not rows:
+            return
+        low, high = sh.bounds([g for g, _ in rows]).T[[1, 3]]-VERTICES.f
+        for n, (a, b) in enumerate(self.spans()):
+            near = np.flatnonzero((low < b+2) & (high > a-2))
+            if len(near):
+                held = burn([rows[q] for q in near], np.zeros((b-a, self.width), 'u1'),
+                            VERTICES @ VERTICES.translation(0, a))
+                self.owner.put(n, np.maximum(self.owner.get(n), held))
+
+    def owner_at(self, row, col):
+        return int(self.owner.get(row//STRIP)[row % STRIP, col])
 
     def wrote(self, name, rank):
         """Book every change since the last call on this pass."""
-        h, n = self.land.h, len(self.passes)
-        if n > 255:
+        number = len(self.passes)
+        if number > 255:
             raise ValueError('Too many passes for one byte')
-        tally = Tally(name, rank)
-        for a in range(0, len(h), STRIP):
-            now = fine(h[a:a+STRIP+1])
-            was, owner = self.was[a:a+STRIP+1], self.owner[a:a+STRIP+1]
-            r, c = tally.add(was, now, owner, FINE, self.land.x0, self.land.z0+a, len(now)-min(STRIP, len(h)-a))
+        tally, spans = Tally(name, rank), self.spans()
+        marks = [self.mark(*q) for q in spans]
+        new = [m != old for m, old in zip(marks, self.seen)]
+        for n, (a, b) in enumerate(spans):
+            # A change in the first row of the next strip can make a step at the seam.
+            if not new[n] and not (n+1 < len(new) and new[n+1]):
+                continue
+            was, owner = self.was.get(n, True), self.owner.get(n, True)
+            now = fine(self.land.h[a:a+len(was)])
+            r, c = tally.add(was, now, owner, FINE, self.land.x0, self.land.z0+a, len(was)-(b-a))
             if len(r):
-                self.writer[r+a, c] = n
+                writer = self.writer.get(n)
+                writer[r, c] = number
+                self.writer.put(n, writer)
+                self.was.put(n, now[:b-a])
                 if rank == AUTHORED:
                     owner[r, c] = AUTHORED
-                was[r, c] = now[r, c]
+                    self.owner.put(n, owner[:b-a])
+        self.seen = marks
         self.passes.append(tally.row())
         return self.passes[-1]
 
     def bare(self, ground, wild):
         """Places where a street on the map is drawn as grass, earth or another of the `wild` surfaces."""
         found = []
-        for a in range(0, len(ground), STRIP):
-            r, c = np.nonzero((self.owner[a:a+STRIP] == STREET) & np.isin(ground[a:a+STRIP], wild) &
-                              ~self.land.water[a:a+STRIP])
+        for n, (a, b) in enumerate(self.spans()):
+            r, c = np.nonzero((self.owner.get(n) == STREET) & np.isin(ground[a:b], wild) & ~self.land.water[a:b])
             found += [q[:3] for q in places(r, c, np.ones(len(r)), self.land.x0, self.land.z0+a) if q[2] >= PATCH]
         self.unpaved = sorted(found, key=lambda q: -q[2])
         return len(found)
 
     def close(self):
         """No pass writes after this. The copy of the ground can go."""
-        self.was = None
+        self.was = self.seen = None
 
     def save(self, folder, keys):
         """Write the tiles `keys` of (i, k), each with the hash of its heights as packed."""
         from .geo import T
         from .objects import centimetres
-        path = folder/FILE
+        path, open_strips = folder/FILE, {}
         with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as out:
             out.writestr('passes.json', json.dumps(dict(owners=OWNERS, passes=self.passes, openings=self.openings,
-                                                        unpaved=self.unpaved),
-                                                   separators=(',', ':')))
-            for i, k in keys:
+                                                        unpaved=self.unpaved), separators=(',', ':')))
+            for i, k in sorted(keys, key=lambda q: q[::-1]):
                 z, x = k*T-self.land.z0, i*T-self.land.x0
-                area = np.s_[z:z+T+1, x:x+T+1]
-                out.writestr(f'{i}_{k}', digest(centimetres(self.land.h[area])) +
-                             self.owner[area].tobytes()+self.writer[area].tobytes())
+                need = range(z//STRIP, (z+T)//STRIP+1)
+                open_strips = {n: open_strips.get(n) or (self.owner.get(n), self.writer.get(n)) for n in need}
+                rows = np.s_[z-need[0]*STRIP:z-need[0]*STRIP+T+1]
+                parts = [np.concatenate([q[part][:, x:x+T+1] for q in open_strips.values()])[rows] for part in (0, 1)]
+                out.writestr(f'{i}_{k}', digest(centimetres(self.land.h[z:z+T+1, x:x+T+1])) +
+                             parts[0].tobytes()+parts[1].tobytes())
         return path.stat().st_size
 
 

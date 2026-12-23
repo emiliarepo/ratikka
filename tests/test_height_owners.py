@@ -17,7 +17,7 @@ spec.loader.exec_module(qa)
 N = T+1
 
 
-@pytest.fixture(params=[1024, 7])
+@pytest.fixture(params=[256, 7])
 def land(request, monkeypatch):
     monkeypatch.setattr(ho, 'STRIP', request.param)
     monkeypatch.setattr(terrain, 'VERTICES', terrain.Affine.translation(-.5, -.5))
@@ -35,10 +35,11 @@ def rows(land):
 def test_a_stronger_owner_keeps_its_ground_whatever_the_order(land):
     street, track = sh.box(-.4, 9.6, 192.4, 14.4), sh.box(49.6, -.4, 52.4, 192.4)
     for claims in ([(track, ho.TRACK), (street, ho.STREET)], [(street, ho.STREET), (track, ho.TRACK)]):
-        land.heights.owner[:] = 0
+        land.heights = ho.Heights(land)
         land.heights.claim(claims)
-        assert land.heights.owner[12, 10] == ho.STREET and land.heights.owner[12, 51] == ho.TRACK
-        assert land.heights.owner[30, 51] == ho.TRACK and land.heights.owner[30, 10] == ho.SOIL
+        owner = land.heights.owner.all()
+        assert owner[12, 10] == ho.STREET and owner[12, 51] == ho.TRACK
+        assert owner[30, 51] == ho.TRACK and owner[30, 10] == ho.SOIL
 
 
 def test_a_pass_is_booked_and_its_heights_stay(land):
@@ -50,10 +51,10 @@ def test_a_pass_is_booked_and_its_heights_stay(land):
     row = rows(land)
     assert row['points'] == dict(soil=85, street=85, track=30)
     assert row['refused'] == 30 and sum(q[2] for q in row['places']) == 30
-    assert (land.heights.writer[10:20, 40:60] == 1).all() and land.heights.writer.sum() == 200
+    assert (land.heights.writer.all()[10:20, 40:60] == 1).all() and land.heights.writer.all().sum() == 200
     # A pass that changes nothing takes nothing.
     land.wrote('idle', ho.SOIL)
-    assert rows(land)['points'] == {} and land.heights.writer.max() == 1
+    assert rows(land)['points'] == {} and land.heights.writer.all().max() == 1
 
 
 def test_an_authored_place_that_spills_over_a_street_is_listed(land):
@@ -65,7 +66,7 @@ def test_an_authored_place_that_spills_over_a_street_is_listed(land):
     assert row['refused'] == 0 and row['points']['street'] == 60
     assert max(q[3] for q in row['places']) == 4 and sum(q[2] for q in row['places']) == 60
     assert [q for q in ho.report([row]) if 'took 60 street up to 4.0 m' in q]
-    assert (land.heights.owner[12:40, 100:120] == ho.AUTHORED).all()
+    assert (land.heights.owner.all()[12:40, 100:120] == ho.AUTHORED).all()
 
 
 def test_a_new_step_on_a_way_is_found_once_and_an_old_one_is_not(land):
@@ -89,7 +90,7 @@ def test_the_records_come_back_and_know_other_heights(land, tmp_path):
     land.heights.save(tmp_path, [(0, 0)])
     saved = ho.Saved(tmp_path/ho.FILE)
     owner, writer = saved.tile('0_0', centimetres(land.h))
-    assert (owner == land.heights.owner).all() and writer[12, 30] == 1 and writer.sum() == 1
+    assert (owner == land.heights.owner.all()).all() and writer[12, 30] == 1 and writer.sum() == 1
     assert [p['name'] for p in saved.about['passes']] == ['survey', 'solver']
     # A tile of a published city, or one that a later step replaced, is left alone.
     for tile in (saved.tile('0_0', centimetres(land.h+1)), saved.tile('5_5')):
@@ -148,3 +149,13 @@ def test_a_step_of_the_stage_is_held_against_the_owners(land, tmp_path):
     assert not unknown and tally.row()['points'] == dict(soil=20, path=20) and tally.row()['refused'] == 20
     # The step crosses the path at both ends of the raised part and along it.
     assert sum(q[2] for q in tally.row()['steps']) == 2*2+10
+
+
+def test_a_packed_grid_comes_back(land):
+    rng = np.random.default_rng(1)
+    for grid in (rng.integers(-32768, 32768, (9, 31), 'i2'), rng.integers(0, 256, (9, 31), 'u1')):
+        packed = ho.Packed()
+        for n in range(3):
+            packed.put(n, grid[n*3:n*3+3])
+        assert (packed.all() == grid).all() and (packed.get(1, True) == grid[3:7]).all()
+        assert len(packed.get(2, True)) == 3
