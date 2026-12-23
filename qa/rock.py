@@ -8,6 +8,7 @@ import argparse
 import json
 from pathlib import Path
 
+from qa.graphics import install
 from qa.metro_outer_views import HIDE, RENDER
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
@@ -29,29 +30,14 @@ PLACES = {
     'zoo-ridge': (2042, 26, -702, 2075, 19, -695),
 }
 TIME = """async count=>{
-  const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const tick=()=>new Promise(requestAnimationFrame),gpu=[],cpu=[]
-  let calls=0,triangles=0
-  s.display.info.autoReset=false
+  const s=player.stage,gpu=[],cpu=[]
   for(let i=-10;i<count;i++){
-    const q=ext&&i>=0?gl.createQuery():null
-    if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
-    s.display.info.reset()
-    const at=performance.now()
-    s.display.render(s.scene,s.camera)
-    if(i>=0)cpu.push(performance.now()-at)
-    if(q)gl.endQuery(ext.TIME_ELAPSED_EXT)
-    calls=s.display.info.render.calls;triangles=s.display.info.render.triangles
-    await tick()
-    if(q){
-      for(let n=0;n<90&&!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);n++)await tick()
-      gpu.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
-      gl.deleteQuery(q)
-    }
+    const spent=graphics.timed(s.display,()=>graphics.draw(s.display,s.scene,s.camera))
+    if(i>=0){cpu.push(spent.script);gpu.push(await spent.graphics)}
+    await new Promise(requestAnimationFrame)
   }
-  s.display.info.autoReset=true
-  const mid=a=>a.length?+a.sort((x,y)=>x-y)[a.length>>1].toFixed(2):null
-  return {gpu:mid(gpu),best:+Math.min(...gpu).toFixed(2),submit:mid(cpu),calls,triangles,...s.display.info.memory,
+  const mid=a=>+a.sort((x,y)=>x-y)[a.length>>1].toFixed(2),known=gpu[0]!==null
+  return {gpu:known?mid(gpu):null,best:known?+Math.min(...gpu).toFixed(2):null,submit:mid(cpu),...graphics.counts(s.display),
     build:+s.city.budget.peak.toFixed(1),heap:Math.round(performance.memory.usedJSHeapSize/1048576)}
 }"""
 
@@ -79,6 +65,7 @@ def main():
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('console', lambda m: errors.append(m.text[:3000]) if m.type == 'error' else None)
         expose_player(page)
+        install(page)
         page.goto(url, wait_until='commit')
         page.wait_for_function('window.player?.subway?.cityJourney')
         page.add_style_tag(content=HIDE)

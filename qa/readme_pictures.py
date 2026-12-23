@@ -59,7 +59,7 @@ INSTALL = """() => {
   };
 
   const snap = () => {
-    const gl = s.display.getContext();
+    const gl = s.gl;
     if (gl.getError() || s.city.failed.size) throw Error('WebGL or city tile error');
     return s.display.domElement.toDataURL('image/png').split(',')[1];
   };

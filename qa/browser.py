@@ -57,13 +57,25 @@ def serve(root):
             server.shutdown()
             worker.join()
 
+def asked(browser):
+    """With FALLBACK=1 in the environment pages have no WebGPU, so any check asks the WebGL 2 fallback."""
+    def without_webgpu(make):
+        def made(**options):
+            page = make(**options)
+            page.add_init_script('delete Navigator.prototype.gpu')
+            return page
+        return made
+    if os.environ.get('FALLBACK'):
+        browser.new_page, browser.new_context = map(without_webgpu, (browser.new_page, browser.new_context))
+    return browser
+
 @contextmanager
 def chromium():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chromium", headless=True,
             args=["--enable-gpu","--use-angle=metal"] if os.uname().sysname=='Darwin' else ['--enable-gpu'])
         try:
-            yield browser
+            yield asked(browser)
         finally:
             browser.close()
 

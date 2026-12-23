@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,REVISION} from 'three'
 import {packStationLighting} from '../web/render/packed.js'
+import {keepNarrow,type Widening} from '../web/render/gpu/uploads.js'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** What src/render/gpu replaces or calls inside Three, and which file of ours does. */
@@ -14,8 +15,9 @@ const PRIVATE={
     '_nodes.updateBefore()','_nodes.updateForRender()','_nodes.updateAfter()','_geometries.updateForRender()','_bindings.updateForRender()',
     '_bindings.updateSharedForRender()','info.update()','backend.get()','backend.beginBundle()','backend.finishBundle()'],
   'forget.ts':['_objects.createRenderObject()','_bindings.get()','_bindings.getForRender()','_pipelines.getForRender()','_pipelines.get()','_pipelines.delete()',
-    '_nodes.get()','_nodes.delete()'],
-  'uploads.ts':['_attributes.get()','_attributes.update()'],
+    '_nodes.get()','_nodes.delete()','_geometries.has()','_geometries.get()'],
+  'idle.ts':['_geometries.has()'],
+  'uploads.ts':['_attributes.get()','_attributes.update()','backend.attributeUtils.createAttribute()'],
 }
 const advice='src/render/gpu relies on private parts of Three. After an upgrade read them again, run the checks in docs/webgpu.md, and only then change this test.'
 
@@ -56,4 +58,17 @@ test('the packed light of a station reaches WebGPU as half floats',async()=>{
   attributeUtils.createAttribute(color,32)
   assert.equal(color.array.constructor,Uint16Array)
   assert.equal(attributeUtils._getVertexFormat(color),'float16x4')
+})
+
+test('small whole numbers stay small when they fill four bytes, and the shader still reads whole numbers',async()=>{
+  const display=await start(),backend=display.backend as unknown as Widening&{attributeUtils:{_getVertexFormat(a:object):string}},{attributeUtils}=backend
+  keepNarrow(backend)
+  const sent=(list:BufferAttribute)=>{
+    attributeUtils.createAttribute(list,32)
+    return [list.array.constructor.name,attributeUtils._getVertexFormat(list),list.normalized]
+  }
+  assert.deepEqual(sent(new BufferAttribute(new Int16Array(8),4)),['Int16Array','sint16x4',false])
+  assert.deepEqual(sent(new BufferAttribute(new Uint16Array(8),4)),['Uint16Array','uint16x4',false])
+  // One number for each vertex does not fill four bytes.
+  assert.deepEqual(sent(new BufferAttribute(new Uint8Array(8),1)),['Uint32Array','uint32',false])
 })

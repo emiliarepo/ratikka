@@ -84,10 +84,10 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     else return
     e.preventDefault();e.stopPropagation();changed()
   }
-  return {stop,step(f:number){const [u,v]=middle();stop();zoom(f,u/2,v/2);changed()}}
+  return {stop,step(f:number,u=middle()[0]/2,v=middle()[1]/2){stop();zoom(f,u,v);changed()}}
 }
 
-export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void){
+export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void,locate:()=>void){
   const panel=document.createElement('div')
   panel.className='map-controls'
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:var(--ink)'
@@ -95,9 +95,10 @@ export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>voi
   const buttons=document.createElement('div')
   buttons.style.cssText=style+'display:grid;overflow:hidden'
   const actions:[string,string,()=>void][]=[
-    ['Lähennä','M5 12h14M12 5v14',()=>step(1.65)],
-    ['Loitonna','M5 12h14',()=>step(1/1.65)],
-    ['Näytä koko linja','M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',fit]
+    ['Zoom in','M5 12h14M12 5v14',()=>step(1.65)],
+    ['Zoom out','M5 12h14',()=>step(1/1.65)],
+    ['Show the whole line','M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',fit],
+    ['Show where I am','M12 2v4M12 18v4M2 12h4M18 12h4M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z',locate]
   ]
   for(const [name,path,action] of actions){
     const b=document.createElement('button')
