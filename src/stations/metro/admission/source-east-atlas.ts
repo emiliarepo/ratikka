@@ -117,9 +117,9 @@ export async function prepareSourceEastAccess(files:MetroReleaseFiles,data:Metro
       ...hertsiMounted?.leaves.map(x=>x.route)??[],...(siili||[]),...itis.values(),
     ])
     const admitted=new Set(access.gates.map(g=>g.route.id))
-    // The door frames stand where the usable width of a door ends.
+    // The door frames overlap the usable width a little, so that nobody slips in between the two.
     const walls:StreetWalls[]=access.gates.map(({threshold:{point,outward,halfWidth:w}})=>
-      ({door:point,outward,walls:[[[0,w+.02],[0,w+.6]],[[0,-w-.02],[0,-w-.6]]]}))
+      ({door:point,outward,walls:[[[0,w],[0,w+.6]],[[0,-w],[0,-w-.6]]]}))
     if(hertsiMounted)walls.push(hertsiGlassC())
     const live=()=>inWorld(atlas,landmarks)&&ground.eastAccess===surface
     const mounted=(station:string)=>live()&&nested(atlas,station===ITAKESKUS?atlas.itisArtwork:

@@ -60,7 +60,7 @@ export function hertsiRoute(name:HertsiEntrance,deck:0|1){
 
 /** The glass round the hall of C, with a gap for a body in the open middle of each door. */
 export const hertsiGlassC=():StreetWalls=>{
-  const {x1,x2,z1,z2}=HERTSI_HALLS.C,open=.67,door=HERTSI_PORTALS.C1.position
+  const {x1,x2,z1,z2}=HERTSI_HALLS.C,open=.65,door=HERTSI_PORTALS.C1.position
   const [u,,v]=hertsiLocal(door),[u2]=hertsiLocal(HERTSI_PORTALS.C2.position)
   // Seen from C1, out runs along the hall's z axis and side runs against its x axis.
   const line=(a:number,b:number,c:number,d:number):StreetWalls['walls'][number]=>[[b-v,u-a],[d-v,u-c]]

@@ -50,7 +50,7 @@ test('The glass hall of Herttoniemi C opens to the street at its two doors only'
   const ground=new Ground({cells:[]},{bridges:[],platforms:[]}),hall=hertsiGlassC()
   wallStreet(ground,[hall])
   // Seen from the north door. The south door is 6.66 m behind it and 0.33 m to the side.
-  for(const side of [-.42,0,.42]){
+  for(const side of [-.4,0,.4]){
     assert.ok(reaches(walk(ground,hall,[[3,side],[-.5,side]]),[-.5,side]),'north door at '+side)
     assert.ok(reaches(walk(ground,hall,[[-9,side-.329],[-6.2,side-.329]]),[-6.2,side-.329]),'south door at '+side)
   }
