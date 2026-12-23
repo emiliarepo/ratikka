@@ -2,7 +2,8 @@
 
 The old road bed spread all roads into one blurred surface, so two streets at
 different levels bent each other. Here each street solves one profile along its
-centre line, with a small steady cross fall. A lattice point belongs to the street
+centre line, with a small steady cross fall. A stair climbs evenly between the streets
+at its ends. A lattice point belongs to the street
 it lies deepest in. Streets on one level blend, streets on two levels keep a clean
 break between them. Verges leave the street edge at a slope that soil can hold.
 
@@ -43,6 +44,7 @@ SHEER = 1.2   # and the rise within one metre that makes it one
 THIN = .3    # A strip under three metres wide that stands up like this was cut free by the streets beside it
 TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
+CLIMB = 1.    # A stair steeper than this from end to end keeps the ground that was measured
 ABUTMENT = 4.  # Before a bridge the survey can show its smeared edge this far
 TRACK = 2.8   # Ground this close to a railway track never rises
 TRAM = 1.9    # nor over a tram track this close
@@ -325,6 +327,53 @@ class Sections:
         ahead[last] = np.r_[0, ahead[:-1]][last]
         self.grade = ahead
 
+    def stairs(self, block):
+        """Add the stairs, once the streets have their levels. Each climbs evenly between the streets at its ends.
+
+        Left out, a stair would lie on a cliff wherever the streets above and below it square off their ground."""
+        ground = np.flatnonzero(self.known | self.deck)
+        if not len(ground):
+            return
+        tree, rows = cKDTree(self.p[ground]), []
+        for f in block.ways:
+            if (f.get('highway') != 'steps' or f.get('layer', '0') != '0' or f.get('level', '0') not in ('0', '0.0') or
+                    f.get('area') == 'yes' or f.g.geom_type != 'LineString' or f.g.is_ring or f.g.length < 1 or
+                    any(f.get(k) not in (None, 'no') for k in ('bridge', 'tunnel', 'indoor', 'covered', 'conveying'))):
+                continue
+            ends = points_at(f.g, np.array([0, f.g.length]))
+            level = block.city.land.height(np.clip(ends, (X0, Z0), (X1, Z1)))
+            d, near = tree.query(ends, distance_upper_bound=1)
+            met = np.isfinite(d)
+            if not met.any() or (level < WET).any():
+                continue
+            at = ground[near[met]]
+            level[met] = self.h[at]
+            # The street itself is level to its edge, so the climb starts there.
+            flat = np.zeros(2)
+            flat[met] = self.half[at]
+            flat *= min(1, .5*f.g.length/max(flat.sum(), .1))
+            run = f.g.length-flat.sum()
+            grade = (level[1]-level[0])/run
+            if abs(grade) > CLIMB:
+                continue
+            n = max(2, int(np.ceil(f.g.length/STEP))+1)
+            along = np.linspace(0, f.g.length, n)
+            p = points_at(f.g, along)
+            u = points_at(f.g, along+.6)-points_at(f.g, along-.6)
+            u /= np.maximum(.05, np.hypot(*u.T))[:, None]
+            up = np.clip(along-flat[0], 0, run)
+            rows.append((p, u, np.full(n, width(f, 'steps')/2), along, level[0]+grade*up,
+                         np.where((up > 0) & (up < run), grade, 0)))
+        if not rows:
+            return
+        p, u, half, along, h, grade = (np.concatenate(q) for q in zip(*rows))
+        chain = np.repeat(np.arange(len(rows)), [len(r[0]) for r in rows])+self.chain[-1]+1
+        zero = np.zeros(len(p))
+        for name, more in dict(p=p, u=u, normal=np.column_stack((-u[:, 1], u[:, 0])), half=half, along=along, h=h,
+                               grade=grade, chain=chain, fall=zero, known=zero == 0, raised=zero == 0, road=zero > 0,
+                               tunnel=zero > 0, deck=zero > 0, dug=zero > 0, below=zero > 0).items():
+            setattr(self, name, np.concatenate((getattr(self, name), more)))
+
 
 def splat(s, block, reach, size=20000):
     """Every lattice point near every section: (point, section, metres outside the street edge, level, side)."""
@@ -384,6 +433,7 @@ def fit(city, x, z):
     s = Sections(block)
     if len(s.p):
         s.solve()
+        s.stairs(block)
     parts = [np.concatenate(q) for q in zip(*splat(s, block, BANK+.5))] if len(s.p) else []
     if not parts or not len(parts[0]):
         return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), 0

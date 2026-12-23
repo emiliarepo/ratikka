@@ -152,6 +152,29 @@ def test_the_foot_and_the_top_of_a_stair_keep_their_levels(lay):
     assert at(h, -3, 0) == pytest.approx(6, abs=.2) and at(h, 3, 0) == pytest.approx(9, abs=.2)
 
 
+def test_a_stair_climbs_evenly_between_two_streets(lay):
+    # The survey shows a slope. Both streets square it off, which used to leave a cliff across the stair.
+    ground = np.interp(AXIS, [0, 12], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 12), (46, 12)], highway='residential')
+    stair = way('stair', [(0, 0), (0, 12)], highway='steps')
+    without, _ = lay(ground, STREET, upper)
+    h, _ = lay(ground, STREET, upper, stair)
+    assert np.diff(without[R:R+13, R]).max() > 1
+    assert np.diff(h[R:R+13, R]).max() < .9
+    assert at(h, 0, 0) == pytest.approx(6, abs=.15) and at(h, 0, 12) == pytest.approx(11, abs=.15)
+    # Away from the stair nothing changes.
+    assert np.allclose(h[:, :R-12], without[:, :R-12]) and np.allclose(h[:, R+13:], without[:, R+13:])
+
+
+def test_a_stair_under_a_roof_or_on_a_deck_shapes_no_ground(lay):
+    ground = np.interp(AXIS, [0, 12], [6., 11.])[:, None]
+    upper = way('upper', [(-46, 12), (46, 12)], highway='residential')
+    plain, _ = lay(ground, STREET, upper)
+    for tags in (dict(indoor='yes'), dict(layer='1'), dict(covered='yes')):
+        h, _ = lay(ground, STREET, upper, way('stair', [(0, 0), (0, 12)], highway='steps', **tags))
+        assert np.array_equal(h, plain)
+
+
 def test_the_rail_decides_the_level_of_its_street(lay):
     rail = np.column_stack((np.arange(-46, 47), np.zeros(93)))
     track = SimpleNamespace(line=sh.LineString(rail), tree=cKDTree(rail), h=np.full(len(rail), 6.535))
