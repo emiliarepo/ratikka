@@ -33,7 +33,7 @@ A stationary queue can block a tram even if the tram eventually serves every sto
 
 ## Investigate a failure
 
-Compare against controller sync commit `fbe07f73528e9f1b321341fcd17e96a03254f6c1` with `git log -p fbe07f73..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
+Compare against controller sync commit `67be5858c3378ed09f2f4f0011538a6146820f1b` with `git log -p 67be5858..HEAD -- src/life/traffic`. Check uncommitted changes too. Trace each witness through the controller in execution order. If a transition cannot occur, correct the model. If the controller reproduces it, record the actor IDs, blockers, and harm before changing production code.
 
 With a prepared city, run the Monday outbound replay from [the Line 9 review](../../../docs/line-9-review.md). Inspect `stalledLoop` separately from arrival. A local fixture pass cannot establish route readiness.
 
