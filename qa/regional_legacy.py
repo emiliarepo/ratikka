@@ -64,7 +64,8 @@ def check_legacy(page, url):
     page.wait_for_function('window.player?.subway?.cityJourney')
     assert page.evaluate('player.saved') == result['example']
     page.click('#menu [data-do=continue]')
-    page.wait_for_function('player.playing && player.subway.cityJourney.train')
+    # The cover stays until the first picture is whole, and nothing is saved before that.
+    page.wait_for_function('player.playing && !player.loading && player.subway.cityJourney.train')
     page.evaluate('player.save()')
     saved = page.evaluate("""()=>['trunk','both'].map(key=>
         JSON.parse(localStorage.getItem('ratikka.v1.session-east-'+key)))""")
