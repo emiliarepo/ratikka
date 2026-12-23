@@ -98,6 +98,8 @@ Look for pigeons, crows and magpies in squares. In woodland, watch for squirrels
 
 The game picks animals when it first samples a tile. Waiting in one place until dusk keeps the same animals. Walk towards a flock to see how it reacts. Nearby trams, cars and pedestrians can also disturb animals.
 
+Animals stay off roads and tracks, out of buildings and inside the loaded city, also when they flee. Grass tracks and some railway beds are meadow or soil in the ground data, so [`tracks.ts`](../src/life/wildlife/tracks.ts) takes them from the tram lines, the railway and the Metro. It builds blocks of 32 m when an animal needs one (under 1 ms each in the centre) and keeps enough for the largest street view. With a compiled city, `node --test tests/scene-places-city.test.mjs` checks animals across the region and all sixteen event lawns. Set `RATIKKA_CITY` to test another city folder.
+
 See [habitat selection](../src/life/wildlife/habitat.ts) and [animal movement](../src/life/wildlife/motion.ts). After building, run `node --test tests/wildlife.test.mjs` to check habitats, seasonal changes and movement.
 
 ## Working on encounters

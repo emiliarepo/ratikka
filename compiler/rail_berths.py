@@ -6,6 +6,7 @@ shortest one through the switches.
 """
 import heapq
 from collections import defaultdict
+from itertools import combinations
 
 import numpy as np
 import osmium
@@ -237,17 +238,75 @@ def shared_calls(routes, runs):
                     yield run['date'], place, run['arrivals'][i], run['departures'][i]
 
 
+def direction(key):
+    """0 away from Helsinki, 1 towards it: 'N32-0b' goes out."""
+    return key.split('-')[1][0]
+
+
+def same_way(a, b):
+    """Whether two lines can run the same way on one track. Only the Ring Rail trains go both out and back."""
+    return direction(a) == direction(b) or a[0] in 'IP' or b[0] in 'IP'
+
+
+def _even(line):
+    """Metres along a route and the points there. Some lines have points too far apart to measure from one to the next."""
+    points = np.asarray(line['points'])
+    along = np.linspace(0, line['length'], len(points))
+    even = np.linspace(0, line['length'], round(line['length']/2)+1)
+    return even, np.column_stack([np.interp(even, along, points[:, i]) for i in range(3)])
+
+
+def opposed(routes, close=3.3, longest=500):
+    """Where two trains would run towards each other on one track, or cross: (a, b, from, to, from, to) in metres.
+
+    Long-distance trains change to the other side between stations. The timetable keeps them clear of each other
+    there, but late trains have to wait. The ends of the lines are in `meets`.
+
+    Two that go the same way are listed where one changes to the other side of the other within `longest` metres.
+    Where they run on one track or join it, they follow each other instead."""
+    lines = {}
+    for key, line in routes.items():
+        along, points = _even(line)
+        lines[key] = along, points[:, ::2], points[:, 1], np.gradient(points[:, ::2], along, axis=0), cKDTree(points[:, ::2])
+    for a, b in combinations(lines, 2):
+        (s, at, high, way, _), (t, there, level, back, tree) = lines[a], lines[b]
+        distance, index = tree.query(at, distance_upper_bound=close)
+        hits = np.flatnonzero(np.isfinite(distance))
+        other = index[hits]
+        flat = abs(high[hits]-level[other]) < 3
+        towards = (way[hits]*back[other]).sum(1) < -.5
+        for facing, some, gap in ((True, hits[flat & towards], 100), (False, hits[flat & ~towards], 20)):
+            for group in np.split(some, np.flatnonzero(np.diff(s[some]) > gap)+1):
+                if not len(group):
+                    continue
+                if not facing:
+                    ends = group[[0, -1]]
+                    along, off = back[index[ends]], at[ends]-there[index[ends]]
+                    side = along[:, 0]*off[:, 1]-along[:, 1]*off[:, 0]
+                    if s[ends[1]]-s[ends[0]] > longest or min(abs(side)) < 1.5 or side[0]*side[1] > 0:
+                        continue
+                those = t[index[group]]
+                yield [a, b, *(round(float(v), 1) for v in (s[group[0]], s[group[-1]], those.min(), those.max()))]
+
+
+def apart(places, known):
+    """The places that are not in the known ones, whichever train comes first there."""
+    taken = defaultdict(list)
+    for a, b, start, end, *_ in known:
+        taken[a, b].append((start, end))
+    for a, b, *_, start, end in known:
+        taken[b, a].append((start, end))
+    return [p for p in places if not any(p[2] <= end and p[3] >= start for start, end in taken[p[0], p[1]])]
+
+
 def meets(routes, close=3.3, reach=3000):
     """Where a train that starts would touch one that comes in: (out, into, from, to, from, to) in metres.
 
     At Helsinki that is any train that ends there. Elsewhere it is any train the other way that calls there."""
     begin, arrive = [], []
     for key, line in routes.items():
-        points = np.asarray(line['points'])[:, ::2]
-        along = np.linspace(0, line['length'], len(points))
-        # The points of some lines are too far apart to measure from one to the next.
-        even = np.linspace(0, line['length'], round(line['length']/2)+1)
-        points, along = np.column_stack([np.interp(even, along, points[:, i]) for i in (0, 1)]), even
+        along, points = _even(line)
+        points = points[:, ::2]
         first, second = line['stops'][:2]
         # The rest of a passing train is no start, and one that comes from outside the map does not stop here.
         if not first.get('edge') and not line.get('passing', False) or first['name'] == 'Helsinki':
@@ -259,7 +318,7 @@ def meets(routes, close=3.3, reach=3000):
                 arrive.append((key, stop['name'], along[near], points[near]))
     for out, place, s, a in begin:
         for into, name, t, b in arrive:
-            if name != place or into[2] == out[2] and place != 'Helsinki':
+            if name != place or direction(into) == direction(out) and place != 'Helsinki':
                 continue
             distance, index = cKDTree(b).query(a, distance_upper_bound=close)
             hits = np.flatnonzero(np.isfinite(distance))

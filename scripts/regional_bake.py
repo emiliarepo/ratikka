@@ -3,8 +3,10 @@
     python scripts/regional_bake.py .local/region-next
 
 Fetches the upright walls of the houses first. The first time that is 155 MB.
-Uses the regional line profile, one low-priority process and single-threaded
-BLAS. The bake stops itself when the machine runs short of disk or memory.
+Uses the regional line profile, low priority and single-threaded BLAS. It
+spreads the work over --workers processes that share the loaded city, with the
+same result for any number. The bake stops itself when the machine runs short of
+disk or memory.
 Logs go next to the output folder. --from extras repeats the later steps.
 """
 import argparse
@@ -51,10 +53,10 @@ def web_folder(output):
     return web
 
 
-def commands(output):
+def commands(output, workers):
     python = sys.executable
     return dict(houses=[python, '-m', 'compiler.leikkaus'],
-                bake=[python, '-Bu', '-m', 'compiler.bake'],
+                bake=[python, '-Bu', '-m', 'compiler.bake', '--workers', str(workers)],
                 extras=[python, 'scripts/isolated_extras.py', str(output)],
                 validate=[python, '-m', 'compiler.validate'],
                 network=['node', 'qa/network.mjs', str(web_folder(output)/'city')],
@@ -85,6 +87,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('output', type=Path)
     parser.add_argument('--from', dest='first', choices=STEPS, default='houses')
+    parser.add_argument('--workers', type=int, default=3)
     args = parser.parse_args()
     output = args.output.resolve()
     if args.first in ('houses', 'bake') and output.exists():
@@ -98,7 +101,7 @@ def main():
                NODE_OPTIONS='--max-old-space-size=12288')
     failed = []
     for step in STEPS[STEPS.index(args.first):]:
-        command = commands(output)[step]
+        command = commands(output, args.workers)[step]
         if run(step, command, env, output):
             failed.append(step)
             # Later checks still say something about a finished city.

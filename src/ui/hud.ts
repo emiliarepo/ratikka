@@ -52,7 +52,7 @@ export class HUD{
       <section id="scorecard" aria-label="Line end scorecard" hidden>
         <b id="card-grade"></b><dl id="card-stats"></dl>
       </section><div id="shift" role="status" hidden></div></div>
-      <div id="hud-tools"><button type="button" id="rate" data-do="rate"></button>${button('camera','Change view (C)','lens')}${button('map','Map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
+      <div id="hud-tools"><button type="button" id="rate" data-do="rate"></button>${button('camera','Change view (C)','lens')}${button('trip','Map (M)','map')}${button('pause','Pause (Esc)','pause')}</div>
       <div id="gauge"><span id="drive-dir">D</span><b id="speed">0</b><span id="unit">km/h</span><span id="limit"></span>
         <div id="effort"><i id="brake"></i><i id="power"></i></div></div>
       <div id="context" aria-live="polite"><button type="button" id="prompt" hidden><kbd id="prompt-key" aria-hidden="true"></kbd><span id="prompt-label"></span></button></div>

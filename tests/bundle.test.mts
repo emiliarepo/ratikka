@@ -18,7 +18,8 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
     await put('package.json','{"type":"module"}')
     await put('index.html','<head><script type="importmap">{"imports":{"three":"./vendor/three.js","three/tsl":"./vendor/tsl.js"}}</script></head>'+
       '<script type="module" src="./main.js"></script>')
-    await put('data.html','<script type="module" src="./ui/data.js"></script>')
+    await put('play/index.html','<script type="module" src="../main.js"></script>')
+    await put('data.html','<script type="module" src="/ui/data.js"></script>')
     await put('404.html','<p>Missing</p>')
     await put('vendor/three.js','export const depth=3')
     await put('vendor/tsl.js','export const nodes=5')
@@ -49,6 +50,9 @@ test('a packaged site keeps its behaviour and addresses in a few hashed scripts'
     assert.doesNotMatch(html,/importmap/)
     const named=[...html.matchAll(/(?:src|href)="\.\/(app\/[^"]+)"/g)].map(match=>match[1])
     assert.ok(named.length>1&&named.every(name=>scripts.includes(name)),'every named script exists')
+    const play=await readFile(path.join(site,'play/index.html'),'utf8')
+    assert.deepEqual([...play.matchAll(/="\.\.\/(app\/[^"]+)"/g)].map(match=>match[1]),named,'a page in a folder gets the same scripts')
+    assert.match(await readFile(path.join(site,'data.html'),'utf8'),/src="\/app\/data-\w+\.js"/)
     const main=await import(root+named.at(-1)) as Record<string,unknown>&{station:()=>Promise<{name:string}>}
     assert.equal(main.depth,3)
     assert.equal(main.nodes,5)

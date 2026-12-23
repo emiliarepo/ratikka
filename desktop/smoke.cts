@@ -43,12 +43,12 @@ async function run() {
   await wait('window.__ratikkaSmoke?.startsWith("PASS")')
   console.log(await js('window.__ratikkaSmoke'), app.getGPUFeatureStatus().webgl)
   assert(await js('isSecureContext && typeof require==="undefined" && typeof process==="undefined"'))
-  assert(await js(`fetch('./city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
+  assert(await js(`fetch('../city/r/'+document.querySelector('meta[name=ratikka-city]').content+'/paths.rc')
     .then(async r=>r.ok && new Uint8Array(await r.arrayBuffer())[0]===31)`))
 
   for (const direction of [0, 1]) {
     wc.setFrameRate(direction ? 15 : 60)
-    await act('#menu [data-do=drive]')
+    await act('#menu [data-do=trip]')
     if (direction) await act('#screen [data-do=way][aria-pressed=false]')
     await act('#screen [data-main]')
     await delay(500)
@@ -60,11 +60,11 @@ async function run() {
     assert(frame.length > 200_000, `The cab view is ${frame.length} bytes`)
     for (const type of ['keyDown', 'keyUp'] as const) wc.sendInputEvent({type, keyCode:'P', modifiers:[]})
     await act('[data-do=home]')
-    await wait(loaded + ' && !!' + shown('#menu [data-do=drive]'))
+    await wait(loaded + ' && !!' + shown('#menu [data-do=trip]'))
   }
   assert.deepEqual(errors, [])
 
-  await js('void window.open("./data.html")')
+  await js('void window.open("../data.html")')
   const credits = BrowserWindow.getAllWindows().find(other => other !== win)
   assert(credits)
   await delay(1500)
@@ -74,7 +74,7 @@ async function run() {
     assert(await js(`fetch('${url}').then(r=>!r.ok,()=>true)`), url)
   await js('window.open("https://example.invalid/"); location.href="https://example.invalid/"')
   await delay(200)
-  assert.equal(wc.getURL(), 'ratikka://app/index.html?qa')
+  assert.equal(wc.getURL(), 'ratikka://app/play/index.html?qa')
   assert.equal(BrowserWindow.getAllWindows().length, 1)
 }
 run().then(() => {console.log('Desktop smoke passed'); app.exit(0)}, error => {console.error(error); app.exit(1)})

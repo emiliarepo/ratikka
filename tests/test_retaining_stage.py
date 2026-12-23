@@ -31,7 +31,7 @@ def stage(tmp_path):
         put(f'tiles/0_{k}.rc', dict(i=0, k=k, factor=1, ground=b64encode(ground.tobytes()).decode(), hPlanes=fold(h),
                                     buildings=[], walls=[['w', [[[0, 0], [1, 0], [1, 1]]]]], plants=[], props=[]))
     track = [[-500., 0., float(z), 0, 1] for z in range(3)]
-    put('paths.rc', dict(routes={'12-0': dict(points=track)}, crossings=[]))
+    put('paths.rc', dict(routes={'12-0': dict(points=track), 'P-0b': dict(of='P-0')}, crossings=[]))
     (tmp_path/'release.json').write_text(json.dumps(dict(format=3, files=files)))
     return tmp_path
 

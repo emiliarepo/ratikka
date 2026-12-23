@@ -56,6 +56,31 @@ def test_a_wider_city_passes_and_a_smaller_one_does_not(regional):
         v3.names({**meta, 'cells': meta['cells'][:-1]})
 
 
+def tables(regional):
+    return [v2.strict(regional['city.json']), *(v2.body(regional[n+'.rc']) for n in ('paths', 'timetable', 'network', 'service'))]
+
+
+def test_more_trains_pass_when_players_can_find_them_or_only_see_them(regional):
+    def add(key, trips, listed=False, **route):
+        meta, paths, timetable, network, service = tables(regional)
+        paths['routes'][key] = {'stops': [0]*26, **route}
+        timetable['routes'][key] = service['routes'][key] = [0]*trips
+        if listed:
+            network['routes'][key] = {}
+        return meta, paths, timetable, network, service
+    v3.check_service(*tables(regional))
+    v3.check_service(*add('U-0', 5, listed=True, vehicle='sm5'))
+    v3.check_service(*add('K-0', 5, passing=True))
+    with pytest.raises(ValueError, match='A train without a line'):
+        v3.check_service(*add('U-0', 5, vehicle='sm5'))
+    # Another choice of tracks belongs to the same line, so the number of trains counts both.
+    with pytest.raises(ValueError, match='Wrong Sm5 service for P-0'):
+        v3.check_service(*add('P-0b', 1, of='P-0'))
+    split = add('P-0b', 47, of='P-0')
+    split[2]['routes']['P-0'] = split[4]['routes']['P-0'] = [0]*700
+    v3.check_service(*split)
+
+
 def test_the_small_map_file_is_optional(regional):
     meta = v2.strict(regional['city.json'])
     meta['extras'] = [*meta['extras'], 'minimap.rc']

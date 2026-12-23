@@ -2,13 +2,13 @@
 from collections import defaultdict
 import math
 import numpy as np
-from rasterio.features import rasterize
 from rasterio.transform import Affine
 from scipy.ndimage import binary_dilation, uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 from shapely import Point, LineString, box
 
+from .burn import burn
 from .geo import BOUND, GRID, T, X0, X1, Z0, Z1, Layer, Feature, digest, parts, points_at
 from .layout import (GROUND,GRASS,WOOD,SHRUB,ROCK,GRAVEL,PAVE,ROAD,ROADSETTS,STONE,SETT,TRAM,
                      CYCLE,ASPHALT_CYCLE,ASPHALT_WALK,CAST_ROAD,STOP,SOIL,FLOWERS,QUAY,CONCRETE,CROSSING,CURB,ROAD_WIDTH,PATH_WIDTH,
@@ -22,12 +22,7 @@ def tile_key(x,z):
 
 
 def burned(entries,shape=GRID,transform=VERTICES):
-    # Rasterio materializes the coordinate tuples and a GDAL copy of every
-    # shape. Keep the same painter order and grid across bounded batches.
-    grid = np.zeros(shape, dtype=np.uint8)
-    for start in range(0, len(entries), 8192):
-        rasterize(entries[start:start+8192], out=grid, transform=transform)
-    return grid
+    return burn(entries, np.zeros(shape, dtype=np.uint8), transform)
 
 
 def street_entries(city):
@@ -193,7 +188,7 @@ def sanitize_props(props_by_tile, height_fn, *, min_y=0.35, max_slope=0.45):
 class Space:
     x0,z0 = X0,Z0
 
-    def __init__(self,city):
+    def __init__(self,city,workers=1):
         self.city = city
         self.props = defaultdict(list)
         self.plants = defaultdict(list)
@@ -202,7 +197,7 @@ class Space:
         self.trackbeds = self.make_beds()
         self.ground = paint(street_entries(city), GRID, VERTICES)
         from .relief import refit
-        refit(city, self.ground)
+        refit(city, self.ground, workers)
         canopy_entries = [(f.g, int(round(f.get('canopy_m'))))
                           for f in sorted(city.surfaces, key=lambda f: f.get('priority'))
                           if f.get('source') == 'hsy' and (f.get('canopy_m') or 0) > 0]
@@ -429,8 +424,9 @@ class Space:
 
     def fill_offroute_streetlife(self, road, walk):
         """Add deterministic streetlamps, bollards, and curbside parked cars on quiet residential streets."""
+        from .streetlamps import Spots
         existing_lights = Layer(f for f in self.furniture if f.get('kind') == 'light')
-        added_lights = []
+        added_lights = Spots()
         for f in road:
             hw = f.get('highway')
             if hw not in ('residential', 'tertiary', 'unclassified', 'living_street') or f.id not in self.city.roads.of:
@@ -461,7 +457,7 @@ class Space:
                         or self.greens.touches(pt, 1.1)
                         or existing_lights.touches(pt, 24.0)):
                     continue
-                if any(math.hypot(lx - ax, lz - az) < 24.0 for ax, az in added_lights):
+                if added_lights.within(lx, lz, 24.0):
                     continue
                 ly = self.city.land.at(lx, lz)
                 if ly < 0.35:
@@ -471,7 +467,7 @@ class Space:
                 self.props[tile_key(lx, lz)].append(['light', round(lx, 2), round(float(ly), 2),
                                                      round(lz, 2), round(yaw, 3), 1.0, lid])
                 self.city.counts['light'] += 1
-                added_lights.append((lx, lz))
+                added_lights.add(lx, lz)
 
                 # Place an occasional curbside parked car along wider residential streets clear of tracks & crossings.
                 if hw == 'residential' and w_half >= 2.75 and (digest(f'car:{f.id}:{int(s)}') % 3 == 0):

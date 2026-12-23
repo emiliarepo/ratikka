@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ORDER = 'core render vehicles travel town stations life audio ui scene'.split()
+ORDER = 'core render vehicles travel town stations life audio ui scene landing'.split()
 IMPORT = re.compile(r"""\b(?:from|import)\s*\(?\s*['"](\.[^'"]+)\.js['"]""")
 EXCEPTIONS = '''
 life/sketches/index.ts audio/index.ts

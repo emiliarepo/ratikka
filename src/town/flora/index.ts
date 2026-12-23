@@ -106,7 +106,7 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           float spray = dot(texel.rgb/max(.35,texel.a), vec3(.3,.59,.11));
           float gap = smoothstep(.03,.2,spray);
           float height = ${level?'fract(vMapUv.y*4.)':'.7'};
-          float open = mix(.7,1.14,gap) * mix(.86,1.06,smoothstep(.12,.85,height));
+          float open = mix(.8,1.12,gap) * mix(.9,1.05,smoothstep(.12,.85,height));
           reflectedLight.directDiffuse *= mix(1., open, floraDepth);
           reflectedLight.indirectDiffuse *= mix(1., open, floraDepth);
         }
@@ -120,6 +120,14 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
           float grey = dot(sky, vec3(.24,.62,.14));
           reflectedLight.indirectDiffuse = mix(sky, vec3(grey), .39-.21*openSky)
               * mix(vec3(.66,.72,.95), canopyLight, openSky);
+          if (floraDepth > 0.) {
+            // Light passes from leaf to leaf, so summer shade stays a deep green.
+            // Needles are darkest and need the most.
+            float cell = floor(vMapUv.x*4.) + 4.*floor((1.-vMapUv.y)*4.) - ${level?'8.':'0.'};
+            float needles = step(2.,cell) * step(cell,3.);
+            vec3 lift = mix(vec3(1.9,2.1,1.4), vec3(4.4,4.6,2.5), needles);
+            reflectedLight.indirectDiffuse *= mix(vec3(1.), lift, floraDepth * step(cell,4.) * max(1.-openSky, .2*needles));
+          }
         #endif
       `)
       // Zero alpha marks foliage for the lamp pass. Nothing blends with it.

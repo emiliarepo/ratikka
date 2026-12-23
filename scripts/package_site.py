@@ -48,6 +48,9 @@ CLOUDFLARE_HEADERS = """/*
 /
   Cache-Control: public, max-age=0, must-revalidate
 
+/play/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -213,6 +216,11 @@ def pinned_html(data, commit, city):
     return data.replace(b'<head>', tags.encode())
 
 
+# In web/ the game has the address / for local play and checks. Players find the front page there.
+MOVES = {'web/index.html': 'web/play/index.html', 'web/landing/index.html': 'web/index.html'}
+FRONT = re.compile(r'web/landing/[a-z-]+\.(webp|json)|web/identity/fonts/(Manrope|Finlandica)\.woff2')
+
+
 def assemble(destination, revision, include_city=True):
     if destination == ROOT:
         raise ValueError('Use a dedicated staging directory.')
@@ -236,10 +244,13 @@ def assemble(destination, revision, include_city=True):
             file = base / name
             file.parent.mkdir(parents=True,exist_ok=True)
             file.write_bytes(data)
-        for f in git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines():
+        tracked = git('ls-tree','-r','--name-only',commit,'web/').decode().splitlines()
+        # Earlier versions have no front page, and their game stays at /.
+        moves = MOVES if 'web/landing/index.html' in tracked else {}
+        for f in tracked:
             if f.endswith('/test.js') or f.startswith(('web/audio/speech/', 'web/audio/tracks/')):
                 continue
-            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'}
+            if ((Path(f).suffix not in {'.js','.css','.html','.txt','.ttf','.svg'} and not FRONT.fullmatch(f)
                 and f not in {'web/identity/ratikka-helsinki.png', 'web/identity/apple-touch-icon.png', 'web/audio/raves/helios.mp3',
                               'web/audio/raves/switchyard.mp3', 'web/audio/raves/orchid.mp3'})
                 or f.startswith(('web/city/','web/vendor/'))):
@@ -249,7 +260,7 @@ def assemble(destination, revision, include_city=True):
                 data = pinned_html(data, commit, pin)
             if f=='web/scene/stage.js':
                 data=public_stage(data)
-            put(f[4:],data)
+            put(moves.get(f, f)[4:],data)
         for name,data in compiled_modules(commit):
             if name.endswith('/test.js'):
                 continue

@@ -101,7 +101,8 @@ def ground(ways, store, paths, box):
         land.water &= ~stencil(land.culverts).astype(bool)
     land.inland = land.lakes()
     near = sh.box(*box)
-    land.routes = [Route(k, r) for k, r in paths['routes'].items() if r.get('vehicle') != 'sm5']
+    land.routes = [Route(k, r) for k, r in paths['routes'].items()
+                   if r.get('vehicle') != 'sm5' and 'of' not in r]
     land.bridges = [b for b in paths['bridges'] if near.intersects(sh.LineString(np.asarray(b['points'])[:, [0, 2]]))]
     north.condition = lambda land: None
     corridor = land.routes[:2]
@@ -128,6 +129,7 @@ def upper_level(city):
     from compiler.geo import Layer
     ways, room = city.ways.by_id, geo.BOUND.buffer(-90)
     east = all(row[1] in ways and room.contains(ways[row[1]].g) for row in kansi.SPANS)
+    city.kansi_blocks = []  # The other models add their railings here, even without the eastern part.
     if east:
         kansi.prepare(city)
     routes = {r.key: r for r in city.routes}
@@ -163,7 +165,7 @@ def compile_area(area, store, paths, info):
     cover = [Feature(ident, g, p) for ident, g, p in
              store.near('cover', (area[0]*T-COVER, area[1]*T-COVER, area[2]*T+COVER, area[3]*T+COVER))]
     landcover.relations = lambda: crop('relations')
-    landcover.hsy_features = lambda root=None, pattern='*': [f for f in cover if fnmatch(f.id, f'*{pattern}*')]
+    landcover.hsy_features = lambda root=None, pattern='*', **_: [f for f in cover if fnmatch(f.id, f'*{pattern}*')]
     # A stage already holds these. Their cells may lie outside the area.
     ajotie.throats = quiet(lambda city, make=ajotie.throats: list(make(city)), list)
     secondary.bryga = quiet(lambda ways, make=secondary.bryga: list(make(ways)), list)

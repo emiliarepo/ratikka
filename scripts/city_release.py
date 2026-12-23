@@ -110,7 +110,7 @@ def validated_pages_preview(origin, project):
 def fetch_public(origin, path):
     url = origin.rstrip('/') + '/' + path
     # Pages redirects data.html to /data. City objects must *never* redirect.
-    allowed = {url, url.removesuffix('.html')} if path == 'data.html' else {url}
+    allowed = {url, url.removesuffix('.html')} if path in ('data.html', 'news.html') else {url}
     request = urllib.request.Request(url, headers={'User-Agent': 'ratikka-ci-smoke/1.0'})
     with urllib.request.urlopen(request, timeout=40) as response:
         require(response.status == 200 and response.url in allowed, 'Bad response: ' + path)
@@ -137,7 +137,7 @@ def check_pages(origin, dist, live):
         require(verify_release(get_city, revision, expected_app=producer)==candidate,
                 'Warmed city inventory drift')
         require(set(legacy['cells']) <= candidate, 'Missing legacy city tiles')
-    for name in ('index.html', 'data.html'):
+    for name in ('play/index.html', 'data.html'):
         html = (dist / name).read_bytes()
         require(f'name="ratikka-app" content="{commit}"'.encode() in html, 'Wrong app commit')
         if revision:
@@ -146,9 +146,9 @@ def check_pages(origin, dist, live):
                     'Wrong Metro client identity')
             require(f'name="ratikka-city-producer" content="{producer}"'.encode() in html,
                     'Wrong city producer identity')
-        if live:
-            require(fetch('' if name == 'index.html' else name) == html, 'Stale ' + name)
     if live:
+        for name in ('index.html', 'play/index.html', 'data.html', 'news.html'):
+            require(fetch(name.removesuffix('index.html')) == (dist / name).read_bytes(), 'Stale ' + name)
         scripts = sorted(path.relative_to(dist).as_posix() for path in (dist / 'app').glob('*.js'))
         require(scripts, 'Missing scripts')
         for name in ('identity/ratikka-helsinki.png', *scripts):
