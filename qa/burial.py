@@ -13,6 +13,10 @@ else:
     from perustus import OUT, PackedCity, SPECIAL, bottom, trace
 
 
+def surface(city, material):
+    return 'water' if material == 255 else city.materials[material]
+
+
 def profile(city, points, base):
     h, material = city.sample(points)
     if not np.isfinite(h).all():
@@ -20,7 +24,7 @@ def profile(city, points, base):
     peak = h.argmax()
     x, z = points[peak]
     return dict(x=round(float(x), 2), z=round(float(z), 2),
-                material=city.materials[material[peak]], base=base,
+                material=surface(city, material[peak]), base=base,
                 low_cm=round(float(h.min()) - 100*base, 1),
                 high_cm=round(float(h.max()) - 100*base, 1))
 
@@ -145,7 +149,7 @@ def scan(city, replay=False):
             worst[kind] = max(worst.get(kind, 0), abs(delta))
             if abs(delta) >= 5:
                 rows.append(dict(kind=kind, x=x, z=z, base=y, id=id_, tile=key,
-                                 high_cm=delta, material=city.materials[material]))
+                                 high_cm=delta, material=surface(city, material)))
     rows.sort(key=lambda r: (r['kind'], -r['high_cm'], str(r['id']), r['x'], r['z']))
     return dict(tiles=len(city.keys), counts=counts, max_abs_cm=worst, rows=rows)
 
