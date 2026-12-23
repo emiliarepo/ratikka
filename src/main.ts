@@ -29,10 +29,11 @@ import {journeyCommand} from './ui/journey-command.js'
 import {finite,record} from './core/rc.js'
 import {DriverShift} from './travel/driver-shift.js'
 import {Today} from './render/helsinki.js'
-import {LiveTrains} from './travel/live-trains.js'
+import {LiveTrains,type Hub} from './travel/live-trains.js'
 import {timetabled} from './stations/rail/departures.js'
 import {LiveService} from './travel/live-service.js'
-import {liveDepartures,onwardTowns,stationCodes} from './stations/rail/live-departures.js'
+import {liveDepartures,onwardTowns} from './stations/rail/live-departures.js'
+import {stationCodes} from './travel/live-stations.js'
 import {wholeMapNativeStreetRelease} from './stations/metro/admission/whole-map-native-roster.js'
 import type {Inspector} from './ui/inspect.js'
 import {isMetroSaveLike,type MetroSave} from './travel/metro/journey.js'
@@ -156,8 +157,6 @@ export class Player{
   playing:boolean
   private opener:HTMLElement|null=null
   private parent:Page|''=''
-  /** The title button that opened the trip page. */
-  private opened:JourneyMode='drive'
   motionPaused:boolean
   last:number
   nextSave:number
@@ -235,19 +234,21 @@ export class Player{
     // Boards draw themselves again when they get a new source.
     trains.onNews=()=>stage.showDepartures((...at)=>(settings.live?live:stored)(...at))
     trains.onNews()
-    const service=new LiveService(stage.table,stationCodes,'LEN')
+    const service=new LiveService(stage.table,stationCodes)
     const places=()=>[this.game.pose,stage.camera.position]
-    let asked=NaN,near=false
+    let asked=NaN,hub:Hub|undefined
     this.game.beforeTraffic=clock=>{
       const g=this.game,present=settings.live&&g.mode!=='menu'&&trains.present(clock)
       if(present&&!(Math.abs(clock-asked)<5)){
         asked=clock
-        near=places().some(p=>service.near(p.x,p.z))
+        const near=places().map(p=>service.hub(p.x,p.z))
+        hub=near.includes('PSL')?'PSL':near.find(Boolean)
       }
-      service.update(clock,!present?null:near?trains.through('LEN',clock):undefined,{
+      service.update(clock,!present?null:hub?trains.through(hub,clock):undefined,{
+        carriages:present&&hub==='PSL'&&service.far?trains.carriages(clock):undefined,
         seen:(x,z,reach)=>places().some(p=>Math.hypot(p.x-x,p.z-z)<reach),
         own:uid=>uid===g.controlled||uid===g.displaced||uid===g.assignment?.uid,
-        local:uid=>g.separation.held.get(uid)?.local})
+        local:uid=>(g.separation.held.get(uid)??g.separation.staged.get(uid))?.local},hub)
     }
     this.unlockAudio=()=>{
       if(document.hidden||this.game.mode!=='menu')return
@@ -568,7 +569,6 @@ export class Player{
     this.hud.refresh()
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
-    if(mode)this.opened=mode
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -601,7 +601,7 @@ export class Player{
   }
   private leaveTrip(){
     this.menu()
-    get('journeys').querySelector<HTMLButtonElement>('[data-do="'+this.opened+'"]')?.focus({preventScroll:true})
+    get('journeys').querySelector<HTMLButtonElement>('[data-do=trip]')?.focus({preventScroll:true})
   }
   async start(options:Start){
     if(this.loading)return
@@ -741,7 +741,6 @@ export class Player{
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
     if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
-    if((a==='drive'||a==='ride'||a==='walk')&&this.game.mode==='menu')return this.open('trip',a)
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){
