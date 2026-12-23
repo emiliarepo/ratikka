@@ -7,6 +7,7 @@ import {localLights,type LightCity,type LightTime} from './lamps.js'
 import type {Sky} from '../weather.js'
 import {createCasters,createDistantSun,type CasterCity} from './distance.js'
 import {cinemaUniforms,createCinema,type CinemaFrame} from './cinema.js'
+import {createCover} from './cover.js'
 import {createMist} from './mist.js'
 import {createSpace} from './space.js'
 import {createSteps,opticsUniforms,stepSizes} from './steps.js'
@@ -27,7 +28,8 @@ function drawsLight(display:Display){
 
 // The stage owns the lights, reflection camera, exposure and drawing buffer.
 // Only the main camera goes through this chain.
-export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity){
+export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,sky:Sky,city?:LightCity&CasterCity,
+  roofs?:{shelters:T.Object3D;rooms:(eye:T.Vector3)=>readonly T.Object3D[]}){
   const size=new T.Vector2(),supported=drawsLight(display)
   const hdr=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,display.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
   // Metres to the surface. Depth has four samples and no filter, and dozens of taps read it.
@@ -44,8 +46,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const casters=createCasters(display,city),distance=createDistantSun(display,sky,city,casters),sun=pictureNode(noSun)
   sun.mergeable=false
   const far=pictureNode(distance.depth)
+  const cover=roofs&&createCover(display,casters,roofs.shelters,roofs.rooms)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
-  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far}):undefined
+  const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far},cover):undefined
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
@@ -198,8 +201,9 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     distance.dispose()
     casters.dispose()
     mist?.dispose()
+    cover?.dispose()
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,casters,render,warmStreet,resize,release,dispose}
+  return {supported,casters,cover,render,warmStreet,resize,release,dispose}
 }

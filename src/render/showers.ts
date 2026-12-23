@@ -16,10 +16,10 @@ const NEAR=30,WIDE=84
 // Tile two seeded cubes about the observer. World-space drift avoids
 // gluing the drops to the windscreen. The opaque depth buffer hides indoor rain,
 // and the map of `cover` ends each drop at the roof above it.
-export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
+export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
-  const rich=!!cover,steps=rich?MOST:FEW, data=new Float32Array(steps*4)
+  const rich=!!cover&&!phone,steps=rich?MOST:FEW, data=new Float32Array(steps*4)
   for(let i=0;i<steps;i++){
     // The first drops are the near cube of old. The rest are mostly far. A negative share marks those.
     const far=i>=FEW&&i%5>1,box=far?WIDE:NEAR
@@ -103,7 +103,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover){
   scene.add(rain)
   return function update(ctx:{time:number,night:number,weather:Weather,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera){
     rain.visible=(ctx.weather==='rain'||ctx.weather==='snow')&&(ctx.below??0)<.98
-    if(eye)cover?.update(eye,rain.visible&&quality>=2)
+    // On High the mist of the open air asks for the roofs of stations too.
+    if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
     const {cabin}=ctx
     g.instanceCount=!rich||quality<2?FEW:quality>2?MOST:MANY

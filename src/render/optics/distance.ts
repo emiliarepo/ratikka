@@ -21,13 +21,14 @@ export function createCasters(display:Display,city:CasterCity|undefined){
   casters.matrixWorldAutoUpdate=false
   casters.overrideMaterial=flat
   return {
-    /** `more` also stops light, or rain. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,...more:T.Object3D[]){
+    /** `more` also stops light, or rain. What is in `whole` does so even where it casts no shadow. */
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera,more:readonly T.Object3D[]=[],whole:readonly T.Object3D[]=[]){
       if(!city)return
       const {buildings,bridges,landmarks}=city.layers
-      casters.children=[buildings,bridges,landmarks,...more].filter(o=>o instanceof T.Object3D)
+      casters.children=[buildings,bridges,landmarks,...more,...whole].filter(o=>o instanceof T.Object3D)
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
+      for(const room of whole)room.traverse(part=>houses.add(part))
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
       display.setRenderObjectFunction((...drawing)=>{
         if(drawing[0].castShadow||houses.has(drawing[0]))display.renderObject(...drawing)

@@ -70,3 +70,9 @@ test('hidden branches catch up with moved parents when shown',()=>{
   assert.equal(s.platform.matrixWorld.elements[13],-6)
   assert.equal(s.lift.matrixWorldNeedsUpdate,false)
 })
+
+test('rain asks for the rooms around the eye by their doors',()=>{
+  const s=station(),draw=nearbyStations([s])
+  assert.deepEqual(draw.near({x:90,z:90},130),[s.root])
+  assert.deepEqual(draw.near({x:131,z:0},130),[])
+})
