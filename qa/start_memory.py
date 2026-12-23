@@ -61,7 +61,7 @@ COLD = """(()=>{
   const n=(Math.random()*1e-9).toExponential(6),{GPUDevice:device,WebGL2RenderingContext:gl}=globalThis
   if(device){const old=device.prototype.createShaderModule
     device.prototype.createShaderModule=function({code,...rest}){
-      return old.call(this,{...rest,code:code.replace(/return output;/,`output.color.a+=${n};return output;`).replace(/return varyings;/,`varyings.builtinClipSpace.x+=${n};return varyings;`)})}}
+      return old.call(this,{...rest,code:code.replace(/return output;/,/color ?: ?vec4/.test(code)?`output.color.a+=${n};return output;`:'$&').replace(/return varyings;/,`varyings.builtinClipSpace.x+=${n};return varyings;`)})}}
   if(gl){const old=gl.prototype.shaderSource
     gl.prototype.shaderSource=function(s,text){
       const out=text.includes('fragColor')?'fragColor.a':text.includes('gl_Position')?'gl_Position.x':'',end=text.lastIndexOf('}')
@@ -72,9 +72,11 @@ LAYERS = """async ()=>{
   const picture=PICTURE
   const {scene,city,display}=ratikka.stage,seen=new Set(),rows={},images=new Map()
   const add=(k,kind,b,n)=>{if(!b||seen.has(b))return;seen.add(b);(rows[k]??={mesh:0,texture:0})[kind]+=n}
+  // Reading a packed shape would unpack it, and keep it unpacked. See src/render/held.ts.
+  const packed=a=>!!Object.getOwnPropertyDescriptor(a,'array')?.get
   const walk=(o,k)=>{
     const g=o.geometry
-    if(g)for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])if(a){
+    if(g)for(const a of [...Object.values(g.attributes),g.index,o.instanceMatrix,o.instanceColor])if(a&&!packed(a)){
       const x=a.isInterleavedBufferAttribute?a.data.array:a.array;add(k,'mesh',x?.buffer,x?.buffer.byteLength??0)}
     for(const m of [o.material].flat())if(m)for(const v of Object.values(m))if(v?.isTexture){
       const image=picture(v)
@@ -189,12 +191,19 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
             sampler.phase = 'menu'
             page.wait_for_timeout(4000)
 
-            def note(name):
+            def note(name, scene=detail):
+                # Counting what the scene holds takes over a gigabyte itself, some of it for a while.
+                # So it waits until the last reading, unless --detail asks for it.
+                phase, sampler.phase = sampler.phase, 'counting'
                 pids = {k: p for p, k in sampler.pids.items() if (footprint(p) or [0])[0] > 5e7}
-                result[name] = {'gpu': page.evaluate('({...graphicsBytes.log,shaders:{...__shaders}})'), 'scene': page.evaluate(LAYERS)}
+                result[name] = {'gpu': page.evaluate('({...graphicsBytes.log,shaders:{...__shaders}})')}
+                if scene:
+                    result[name]['scene'] = page.evaluate(LAYERS)
                 if detail:
                     result[name]['split'] = {k: split(p) for k, p in pids.items()}
+                sampler.phase = phase
             note('at menu')
+            sampler.phase = 'choosing'
             page.evaluate('graphicsBytes.log.peak=graphicsBytes.log.total;__long.length=0;__beats.length=0')
             page.locator('#menu [data-do=trip]').tap()
             page.locator('.line-tile').first.wait_for()
@@ -233,7 +242,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
                 cost(change)
             sampler.phase = 'settled'
             page.wait_for_timeout(1500)
-            note('after ride')
+            note('after ride', scene=True)
             result.update(stalls=page.evaluate('__long'), beats=page.evaluate('__beats'), lost=page.evaluate('ratikka.stage.gl.isContextLost()'),
                           state=page.evaluate('({key:ratikka.game.key,mode:ratikka.game.mode,s:Math.round(ratikka.game.train.s)})'))
         except Exception as error:
@@ -262,7 +271,7 @@ def main():
     parser.add_argument('--frames', type=int, default=0, metavar='SECONDS',
                         help='measure frame costs for this long at each step')
     parser.add_argument('--cold', action='store_true', help='make every shader new to the machine, as on a first visit')
-    parser.add_argument('--detail', action='store_true', help='split each process by kind of memory')
+    parser.add_argument('--detail', action='store_true', help='split each process by kind of memory, and count the scene in every phase')
     parser.add_argument('--out', type=Path, default=OUT / 'start-memory')
     parser.add_argument('--name', default='run')
     args = parser.parse_args()

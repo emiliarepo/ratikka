@@ -4,7 +4,7 @@ import test from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {createMeilahti} from '../web/town/places/meilahti/index.js'
 import {Ground,hydrate,type Platform,type Surface} from '../web/town/ground/spatial.js'
-import {Route,assertPaths,type Point} from '../web/core/route.js'
+import {Route,assertPaths,wholeRoutes,type Point} from '../web/core/route.js'
 import {finite,list,record} from '../web/core/rc.js'
 
 type Kit=ReturnType<typeof createMeilahti>
@@ -49,7 +49,7 @@ const read=(id:string):unknown=>JSON.parse(gunzipSync(readFileSync(new URL(id+'.
 const first=existsSync(new URL('tiles/-13_-15.rc',root))&&read('tiles/-13_-15')
 const built=record(first)&&first.meilahti
 test('Kuusitie terrain, both grass strips, guard collisions and all six platforms',{skip:!built},()=>{
-  const paths=read('paths')
+  const paths=wholeRoutes(read('paths'))
   assert.ok(record(paths)&&list(paths.platforms)&&paths.platforms.every(platformExtent))
   const platforms=paths.platforms
   assertPaths(paths)

@@ -51,7 +51,8 @@ def measure(tiles,sky):
         if r and b.get('refined') and len(r)==11:
             del raw[b['id']]
             r=None
-        if r and (r[8]!=b['tri'] or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
+        # Its underground base is added to the tile alone.
+        if r and (not b['tri'].startswith(r[8]) or bool(len(r)>10 and r[10])!=bool(b.get('wide'))
                   or (r[11] if len(r)>11 else None)!=cuts):
             raise ValueError(f"Different skyline mesh for {b['id']}")
         if 'cuts' in b:

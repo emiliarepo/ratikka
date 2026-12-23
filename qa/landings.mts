@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {fittings} from './waychecks/paths.mjs'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {cellKey,contains,Ground,hydrate} from '../web/town/ground/spatial.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 import {findLanding,flight,type Landing} from '../web/scene/inspectors/landing.js'
@@ -28,7 +28,7 @@ export function openCity(folder:string){
     const bytes=readFileSync(resolve(folder,name))
     return JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString())
   }
-  const raw=read('paths.rc')
+  const raw=wholeRoutes(read('paths.rc'))
   assertPaths(raw)
   const routes=routesFrom(raw),ground=new Ground(read('city.json'),{...raw,bridges:fitBridges(fittings(raw).bridges,routes)},section)
   const loaded:string[]=[]
@@ -41,7 +41,8 @@ export function openCity(folder:string){
     }
     while(loaded.length>60)ground.tiles.delete(loaded.shift()!)
   }
-  return {routes,ground,around}
+  const platforms=[...new Set([...ground.levels.lookup.values()].flatMap(rows=>rows.flatMap(row=>row.platform?[row.obj]:[])))]
+  return {routes,ground,around,platforms}
 }
 
 type Rings=Parameters<typeof contains>[2][]
@@ -74,7 +75,8 @@ function inspect(ground:Ground,{foot,soft,apex}:Landing,door:{x:number;y:number;
 
 export function audit(folder:string,count:number,seed=1,only?:readonly string[]):Report{
   const {routes,ground,around}=openCity(folder),random=seeded(seed)
-  const keys=Object.keys(routes).filter(k=>!only||only.includes(k)),report:Report={catches:[],faults:[],skipped:0}
+  // The client draws the platforms of the trains, so the packed ground has none to stand on.
+  const keys=Object.keys(routes).filter(k=>only?only.includes(k):routes[k].vehicle!=='sm5'),report:Report={catches:[],faults:[],skipped:0}
   // Visit stops in order, so neighbouring catches reuse the loaded ground.
   const picks=Array.from({length:count},(_,i)=>({key:keys[i%keys.length],f:random()})).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:a.f-b.f)
   for(const [i,{key,f}] of picks.entries()){

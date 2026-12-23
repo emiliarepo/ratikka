@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
 import {fittings} from './waychecks/paths.mjs'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {numbers,list} from '../web/core/rc.js'
 import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
 import {stepWalker} from '../web/core/stride.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 
 const dir=process.argv[2]
-const paths=readRC(dir,'paths')
+const paths=wholeRoutes(readRC(dir,'paths'))
 assertPaths(paths)
 const meta:unknown=JSON.parse(readFileSync(join(dir,'city.json'),'utf8'))
 const ground=new class extends Ground{

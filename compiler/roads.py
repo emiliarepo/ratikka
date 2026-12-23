@@ -781,7 +781,9 @@ class Painter:
 
 
 def barrier_rows(city, walls):
-    """Mapped guard rails and noise walls as packed polylines."""
+    """Mapped guard rails and noise walls as packed polylines on the ground.
+
+    scripts/bridge_rails.py gives the rails of bridges to their decks."""
     for f in [*(w for w in city.ways if w.get('barrier') == 'guard_rail'), *walls]:
         kind = 1 if f.get('wall') == 'noise_barrier' else 0
         if level(f) < 0 or f.g.length < 2:
@@ -794,12 +796,6 @@ def barrier_rows(city, walls):
                 if g.geom_type != 'LineString' or g.length < .5:
                     continue
                 p = sh.get_coordinates(g)
-                y = []
-                deck = next((d for d in city.crossings.near(g) if d.get('axis') and not d.get('meshLevels') and
-                             d.g.buffer(.6).covers(g)), None)
-                if deck is not None:
-                    from .crossings import grade
-                    y = np.rint(grade(deck.get('axis'), p)*100).astype(int).tolist()
                 q = np.rint((p-(i*T, k*T))*100).astype(int)
                 q[1:] -= q[:-1].copy()
-                yield (i, k), [kind, round(height*100), q.ravel().tolist(), *([y] if y else [])]
+                yield (i, k), [kind, round(height*100), q.ravel().tolist()]

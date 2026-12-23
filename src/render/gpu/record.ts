@@ -81,6 +81,7 @@ export class Recorder {
   /** Turn it off to compare. */
   on=true
   private readonly views=new WeakMap<Scene,WeakMap<Camera,WeakMap<object,View>>>()
+  private readonly sorted:Item[]=[]
   constructor(private readonly host:Host){}
 
   private view(scene:Scene,camera:Camera,context:object,lights:object){
@@ -137,9 +138,13 @@ export class Recorder {
       if(!cell.next.length)near.push(cell)
       cell.next.push(item)
     }
-    const ready:object[]=[],due:Cell[]=[],own=first.length
+    const ready:object[]=[],due:Cell[]=[],own=first.length,{sorted}=this
     for(const cell of near){
-      const sorted=[...cell.next].sort(byShape),same=sorted.length===cell.items.length&&cell.items.every((copy,i)=>sameShape(copy,sorted[i]))
+      sorted.length=0
+      for(let i=0;i<cell.next.length;i++)sorted.push(cell.next[i])
+      sorted.sort(byShape)
+      let same=sorted.length===cell.items.length
+      if(same)for(let i=0;i<sorted.length;i++)if(!sameShape(cell.items[i],sorted[i])){same=false;break}
       if(!same){
         cell.items=sorted.map(({object,material,group,clippingContext,geometry})=>
           ({object,material,group,clippingContext,count:object.count,instances:geometry.instanceCount}))
@@ -155,6 +160,7 @@ export class Recorder {
         first.push(...cell.next)
       }
     }
+    sorted.length=0
     // Near ones first, so that they hide what is behind them.
     if(first.length>own)first.sort((a,b)=>a.z-b.z)
     if(first.length)direct(first)
@@ -163,7 +169,7 @@ export class Recorder {
       const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
       if(bundleGPU)ready.push(bundleGPU)
     }
-    for(const cell of near)cell.next=[]
+    for(const cell of near)cell.next.length=0
     if(ready.length)this.repeat(context,ready)
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */

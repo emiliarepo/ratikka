@@ -13,6 +13,8 @@ export class StationBatch extends Batch {
   readonly lamps:Lamp[]=[]
   /** Where the station's own seats stand. Its platform then gets no shared benches. */
   readonly seats:Point[]=[]
+  /** Where name boards hang. Departure boards keep away from them. */
+  readonly names:Point[]=[]
   lamp(at:Point,reach:number,power:number){
     const [x,y,z]=at
     if(this.lamps.some(l=>Math.hypot(l[0]-x,(l[1]-y)*1.6,l[2]-z)<SHARED))return

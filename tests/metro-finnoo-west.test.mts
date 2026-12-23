@@ -635,6 +635,27 @@ test('Finnoo requires finished surfaces across all approaches before fitting str
   assert.equal(fitted.finnoonsilta.V,fitted.plan.high)
 })
 
+test('The raised Meritie deck runs out onto the bridge at its end and nowhere else',t=>{
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {meritie:{hall:{world},A}}=scene
+  const streets=new StreetPortals(finnooWestPortals(scene,'15-0'),new Set([station.id]),new Set(['15-0']))
+  const step=(from:[number,number],to:[number,number])=>{
+    const [x,,z]=world(to[0],A,to[1])
+    return streets.pavement(world(from[0],A,from[1]),x,z)
+  }
+  for(const v of [11,14,16.5]){
+    // Undefined leaves the step to the city, which has the bridge there.
+    assert.equal(step([50.7,v],[50.95,v]),undefined)
+    const eye=world(49,A+.8,v),end=world(52,A+.8,v)
+    const along=new Vector3(end[0]-eye[0],0,end[2]-eye[2]).normalize()
+    assert.equal(new Raycaster(new Vector3(...eye),along,0,3).intersectObject(scene.group).length,0,'something stands across the deck at '+v)
+  }
+  for(const [from,to] of [[[45,12.6],[45,12.1]],[[50,16.8],[50,17.2]],[[45,16.8],[45,17.2]]] as const)
+    assert.equal(step([...from],[...to]),false)
+})
+
 for(const hz of [15,60])test('Meritie exterior stair turns between the raised deck and lower plaza at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'light')
   t.after(scene.dispose)

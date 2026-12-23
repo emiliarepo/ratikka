@@ -132,7 +132,8 @@ def test_misread_bank_leaves_the_bridge_out():
     assert not build(*APPROACH, BRIDGE, land=land)
 
 
-def test_catalogue_counts_every_member():
+def test_catalogue_counts_every_member(monkeypatch):
+    monkeypatch.setattr('compiler.corridor.entrances', dict)
     city = SimpleNamespace(ways=Layer([*APPROACH, BRIDGE]), streets=NONE, land=Land(), crossings=NONE, bridges=NONE,
                            shore=SimpleNamespace(runs={}), counts={})
     road_decks.prepare(city)
