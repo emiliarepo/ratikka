@@ -165,7 +165,9 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     ...[-89.4,-79.6].flatMap(a=>[...[-23.2,-20.9].map(n=>w.block([a-.1,n],[a+.1,n],TOP-.1,TOP+2.75,.2,red)),
       w.block([a-.1,-22.05],[a+.1,-22.05],TOP+2.55,TOP+2.75,2.5,red)]),
     w.block([-89.5,-22.05],[-79.5,-22.05],TOP+2.75,TOP+2.85,2.8,0xd4dadb)],
-  fences:w.beside(-190,-26,-12).map(([[x,z],[u,v]])=>[[x,z,6.95],[u,v,6.95]] as const),
+  fences:[...w.beside(-190,-26,-12).map(([[x,z],[u,v]])=>[[x,z,6.95],[u,v,6.95]] as const),
+    // Where platform 1 ends above the ground.
+    [[-19296.03,-2168.53],[-19294.29,-2164.7]],[[-19072.12,-2320.35],[-19075.7,-2324.03]]],
   signs:[
     {at:w.spot(7.2,SOUTH-.02,6.3),towards:w.at(7.2,-60),width:3.6,text:'Kauklahti',sv:'Köklax',flat:true},
     {at:w.spot(7.2,-26,LOW+2.3),towards:w.at(7.2,-60),...two,width:2.3,arrow:'right',back:{text:'Hyttimestarintie',arrow:'up'}},

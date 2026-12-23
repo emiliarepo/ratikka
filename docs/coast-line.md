@@ -356,8 +356,7 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `roofs` with `wood` | Dark roofs with a wooden ceiling, on slabs or round posts. They lean up to the track, or up to both sides, and can have a line of light, glass panes or light metal along the edge. |
 | `trusses`, `towers` | Footbridges and stairs between dark steel trusses with glass and a roof, and lattice towers around stairs and a lift |
 | `vaults`, and `vault` on a way | A round glass roof over stairs and the lift beside them, with a clock in a tall arch round the lift. |
-| `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks. |
-| `brinks` in [`platform-brinks.ts`](../src/stations/rail/platform-brinks.ts) | The same black fence at the ends and backs of the platforms, where nobody can step down and the ground lies 0.7 m or more below. `tests/station-grass.test.mts` finds these places in a city. |
+| `edges`, `fences` | The new light paving with its bands along the track, and a black fence between the tracks, or straight across the end of a platform that drops to the ground over its whole width. |
 | `walks` with `glass` | Stairs under glass on a white lattice. |
 | `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |
 | `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |

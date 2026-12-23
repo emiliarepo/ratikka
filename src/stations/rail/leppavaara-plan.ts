@@ -121,6 +121,8 @@ export const leppavaara:CoastStation={name:'Leppävaara',sv:'Alberga',
   frames,
   covers:[{from:[-7313.2,-5460.5,5.6],to:[-7314.9,-5397.3,9.8],width:7.4,top:13}],
   fronts:[{line:[[-7345,-5470.45,FLOOR],[-7334.9,-5470.45,FLOOR]],towards:[-7340,-5480],height:2.55}],
+  // Where the platform ends above the ground.
+  fences:[[[-7126.05,-5496.75],[-7126.05,-5501.88]],[[-7126.05,-5501.88],[-7135.33,-5503.64]],[[-7498.49,-5549.74],[-7498.97,-5541.24]],[[-7127.14,-5476.96],[-7125.22,-5486.07]]],
   signs:[
     {at:[-7340,-5555.6,8.1],towards:[-7340,-5570],width:4.4,text:'Leppävaara',sv:'Alberga',flat:true},
     {at:[-7341.7,-5552.6,hang],towards:[-7341.7,-5500],width:2.3,text:'Raide 1',sv:'Spår 1',arrow:'left',back:sello},

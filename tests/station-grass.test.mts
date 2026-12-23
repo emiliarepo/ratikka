@@ -11,7 +11,6 @@ import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastIslands} from '../web/stations/rail/coast.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
-import {alongRim,brinks} from '../web/stations/rail/platform-brinks.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
 
@@ -136,8 +135,8 @@ function uprights(rata:NonNullable<ReturnType<typeof createRata>>){
     }
   })
   const box=new Box3()
-  return (x:number,y:number,z:number)=>{
-    box.min.set(x-.11,y+.45,z-.11);box.max.set(x+.11,y+.95,z+.11)
+  return (x:number,y:number,z:number,low=.45,high=.95)=>{
+    box.min.set(x-.11,y+low,z-.11);box.max.set(x+.11,y+high,z+.11)
     for(let p=Math.floor(x-.11);p<=Math.floor(x+.11);p++)for(let q=Math.floor(z-.11);q<=Math.floor(z+.11);q++)
       if(cells.get(p+','+q)?.some(t=>box.intersectsTriangle(t)))return true
     return false
@@ -156,57 +155,79 @@ test('every roof at a station of the coast line is drawn once',{skip},t=>{
   assert.deepEqual(roofs.filter((id,i)=>roofs.indexOf(id)!==i),[])
 })
 
-test('a fence stands where a platform ends high above the ground, and nowhere else',{skip},t=>{
+test('a straight fence stands where a platform ends above the ground, and none closes a way',{skip},t=>{
   const {paths,rata,ground,tileAt,cuts}=world()
   if(!rata||!paths.rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
-  // Nobody can step down more than .41 m, so a fence from HIGH closes no way. Under FREE people walk across.
-  const HIGH=.7,FREE=.3
+  // Nobody can step down more than STEP. A fence must stand where the whole end is that high, and HIGH somewhere.
+  const STEP=.41,HIGH=.7
   const islands=coastIslands<Island>(paths.rata.islands),rails=paths.rata.lines.map(line=>line.points)
-  /** How far below a place on the platform it goes on, a little way out from the edge. */
-  const drop=(x:number,y:number,z:number,u:number,v:number)=>Math.max(...[.3,.6,1].map(out=>{
-    const px=x+u*out,pz=z+v*out,tile=tileAt(px,pz),floor=rata.surface(px,pz,y)
+  /** How far below a place on the platform the ground or the next floor lies. */
+  const drop=(x:number,y:number,z:number)=>{
+    const tile=tileAt(x,z),floor=rata.surface(x,z,y)
     if(floor)return y-floor.y
-    return !tile||cuts.get(tile)?.(px,pz)?9:y-localSurface(tile,px,pz).y
-  }))
-  const open:string[]=[],shut:string[]=[]
-  let looked=0,fenced=0
-  for(const {name,decks} of coastPlan){
+    return !tile||cuts.get(tile)?.(x,z)?9:y-localSurface(tile,x,z).y
+  }
+  const wrong:string[]=[]
+  let ends=0,fences=0
+  for(const {name,decks,fences:lines=[]} of coastPlan){
     const own=decks.flatMap(id=>islands.filter(i=>i.ids.includes(id))),rim=own.flatMap(i=>i.points)
     const middle=(k:0|2)=>rim.reduce((sum,p)=>sum+p[k],0)/rim.length
     rata.update({},{x:middle(0),y:rim[0][1]+2,z:middle(2)})
     const stands=uprights(rata)
-    for(const [n,{points,seams}] of own.entries()){
-      const plain=new Set(plainSides(points,rails))
-      const turn=Math.sign(points.slice(1).reduce((sum,b,i)=>sum+points[i][0]*b[2]-b[0]*points[i][2],0))
-      let run=0
-      for(const [i,b] of points.slice(1).entries()){
-        const a=points[i],l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=turn*(b[2]-a[2])/l,v=-turn*(b[0]-a[0])/l,parts=Math.max(1,Math.round(l*2))
-        if(l<.01)continue
-        for(let k=0;k<parts;k++){
-          const [x,y,z]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+.5)/parts)
-          looked+=l/parts
-          const closed=()=>Array.from({length:9},(_,j)=>j*.2-.6).some(out=>{
-            const px=x+u*out,pz=z+v*out
-            return stands(px,y,pz)||tileAt(px,pz)?.buildings.some(h=>Number(h.base)<y+.5&&Number(h.top)>y+.9&&h.rings.some(r=>inside(r[0],px,pz)))
-          })
-          run=plain.has(i)&&!seams?.includes(i)&&drop(x,y,z,u,v)>HIGH&&!closed()?run+l/parts:0
-          if(run>=1)open.push(`${name} ${decks[n]} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
-        }
+    for(const {points,seams} of own){
+      const plain=new Set(plainSides(points,rails)),turn=Math.sign(points.slice(1).reduce((sum,b,i)=>sum+points[i][0]*b[2]-b[0]*points[i][2],0))
+      // The platform runs between its two points that lie farthest apart.
+      let long=0,ax=0,az=0
+      for(const p of points)for(const q of points){
+        const l=Math.hypot(q[0]-p[0],q[2]-p[2])
+        if(l>long){long=l;ax=(q[0]-p[0])/l;az=(q[2]-p[2])/l}
       }
-      let way=0
-      for(const brink of brinks[decks[n]]??[])for(const [a,b] of alongRim(points,brink)){
-        const l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=turn*(b[2]-a[2])/l,v=-turn*(b[0]-a[0])/l,parts=Math.max(1,Math.round(l*2))
-        fenced+=l
-        for(let k=0;k<parts;k++){
-          const [x,y,z]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+.5)/parts)
-          // The fence stands a little inside the edge.
-          way=drop(x+u*.12,y,z+v*.12,u,v)<FREE?way+l/parts:0
-          if(way>=1)shut.push(`${name} ${decks[n]} at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+      for(const side of [-1,1]){
+        const parts:{at:string,l:number,drop:number,closed:boolean}[]=[]
+        for(const [i,b] of points.slice(1).entries()){
+          const a=points[i],l=Math.hypot(b[0]-a[0],b[2]-a[2]),u=turn*(b[2]-a[2])/l,v=-turn*(b[0]-a[0])/l,n=Math.max(1,Math.round(l*2))
+          if(l<.01||!plain.has(i)||seams?.includes(i)||(u*ax+v*az)*side<.8)continue
+          for(let k=0;k<n;k++){
+            const [x,y,z]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*(k+.5)/n)
+            // Kerbs of the map reach a metre past some platform ends, and the fence stands behind them.
+            const closed=Array.from({length:14},(_,j)=>j*.2-1.6).some(out=>{
+              const px=x+u*out,pz=z+v*out
+              return stands(px,y,pz)||tileAt(px,pz)?.buildings.some(h=>!rata.roofs.has(String(h.id))&&Number(h.base)<y+.5&&Number(h.top)>y+.9&&h.rings.some(r=>inside(r[0],px,pz)))
+            })
+            parts.push({at:`${name} at ${x.toFixed(1)}, ${z.toFixed(1)}`,l:l/n,closed,drop:Math.max(...[.3,.6,1].map(out=>drop(x+u*out,y,z+v*out)))})
+          }
         }
+        if(!parts.length||parts.some(p=>p.drop<STEP)||!parts.some(p=>p.drop>HIGH))continue
+        ends++
+        const open=parts.filter(p=>!p.closed)
+        // Kinks of the map at the corners are shorter.
+        if(open.reduce((sum,p)=>sum+p.l,0)>2)wrong.push('open: '+open[0].at)
       }
     }
+    for(const [a,b] of lines){
+      if(a[2]!==undefined||b[2]!==undefined)continue
+      fences++
+      const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l,n=Math.ceil(l*2),where=`${name} at ${a.join(', ')}`
+      const floor=(x:number,z:number)=>{
+        const near=rim.reduce((p,q)=>Math.hypot(q[0]-x,q[2]-z)<Math.hypot(p[0]-x,p[2]-z)?q:p)[1],hit=rata.surface(x,z,near)
+        return hit?.kind==='platform'?hit.y:undefined
+      }
+      const ys=Array.from({length:n+1},(_,k)=>floor(a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n))
+      // Some fences stand beside a platform.
+      if(ys[0]===undefined||ys[n]===undefined)continue
+      const at=(k:number):[number,number]=>[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]
+      if(ys.some((y,k)=>y===undefined||!stands(at(k)[0],y,at(k)[1],1.2,1.3)||!stands(at(k)[0],y,at(k)[1],.1,.2)))wrong.push('off the floor: '+where)
+      // A long one at the back of a platform may stand on level ground.
+      if(l>14)continue
+      // Behind it nobody can walk on, on one side.
+      const ways=[-1,1].map(side=>Array.from({length:n},(_,k)=>{
+        const x=a[0]+(b[0]-a[0])*(k+.5)/n,z=a[1]+(b[1]-a[1])*(k+.5)/n
+        return Math.max(...[.3,.6,1,1.4,1.8].map(out=>drop(x-v*side*out,ys[k]??0,z+u*side*out)))
+      }).filter(d=>d<STEP).length/2)
+      if(Math.min(...ways)>=1)wrong.push('across a way: '+where)
+    }
   }
-  t.diagnostic(`${looked.toFixed()} m of edges, ${fenced.toFixed()} m of fences`)
-  assert(looked>5000)
-  assert.deepEqual({open:open.slice(0,20),shut:shut.slice(0,20)},{open:[],shut:[]})
+  t.diagnostic(`${ends} ends above the ground, ${fences} fences`)
+  assert(ends>=10)
+  assert.deepEqual(wrong,[])
 })
