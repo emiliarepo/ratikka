@@ -118,6 +118,8 @@ The tile field `walls` holds `[building ID, polygon]` pairs in metres. [`walls.p
 
 Most shells and all extruded outlines are solid, so [`house_passages.py`](../scripts/house_passages.py) cuts the passages of the map on the finished stage. A street or path with `tunnel=building_passage` or `covered` gets an opening of its width through the walls and the outline: at least 2 m for people and 3 m for cars, 2.6 m and 3.6 m high above the highest ground inside. The map can end a passage up to 2 m inside the surveyed wall, and the opening then goes on straight to the outside. Deeper ends are garages and halls, and keep their back wall. A house that ends less than 40 cm above the ceiling stays whole. So do houses that the client knows by ID. A path without such a tag never opens a house.
 
+[`passage_floors.py`](../compiler/passage_floors.py) paves a `building_passage` with its mapped surface, or with the hardest one that it meets at its ends.
+
 The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers.
 
 ## Sources

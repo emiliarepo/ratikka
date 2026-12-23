@@ -364,6 +364,8 @@ class City:
         out.extend(throats(self))
         from .underpasses import floors
         out.extend(floors(self))
+        from .passage_floors import floors as passage_floors
+        out.extend(passage_floors(self))
         from .relief import lakes
         out.extend(lakes(self.land.sea,self.land.inland,self.land.culverts))
         return Layer(out)
