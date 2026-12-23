@@ -23,7 +23,8 @@ with serve(ROOT/'web') as url,chromium() as browser:
   print(hardware(page),flush=True)
   page.evaluate("""async quality=>{
    const {makeStage}=await import('./scene/stage.js')
-   window.s=await makeStage(document.querySelector('canvas'),{quality,shadows:false,resolution:1,reduced:true,fov:57,volume:0,muted:true,season:'summer',weather:'clear'},()=>{})
+   const {wholeMapNativeStreetRelease:rooms}=await import('./stations/metro/admission/whole-map-native-roster.js')
+   window.s=await makeStage(document.querySelector('canvas'),{quality,shadows:false,resolution:1,reduced:true,fov:57,volume:0,muted:true,season:'summer',weather:'clear'},()=>{},rooms)
    window.g=s.game
   }""",quality)
   for key,end in [('2-1',False),('2-0',True),('12-0',False),('12-1',True)]:

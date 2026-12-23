@@ -1,8 +1,12 @@
 """Render matched facade traverses at fixed simulation intervals."""
 import base64
 import sys
+
+import numpy as np
+from PIL import Image
+
 from browser import ROOT, OUT, chromium, serve, hardware
-from graphics import kit
+from graphics import alike, kit
 from stage import INIT
 from facades import SETUP
 
@@ -111,7 +115,7 @@ elif __name__ == '__main__':
                       return display.domElement.toDataURL().split(',')[1]
                     }""",[direction,hz])
                     (out/f'{name}-{direction}-{hz}.png').write_bytes(base64.b64decode(data))
-                    if hz==60 and (out/f'{name}-{direction}-15.png').read_bytes()!=base64.b64decode(data):
+                    if hz==60 and not alike(*(np.asarray(Image.open(out/f'{name}-{direction}-{rate}.png').convert('RGB')) for rate in (15,60))):
                         raise RuntimeError(f'{name} cadence mismatch')
                     if errors:
                         raise RuntimeError(errors[0])

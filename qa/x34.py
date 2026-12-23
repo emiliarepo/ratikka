@@ -1,6 +1,6 @@
 """Repeatable X34 views in the streaming city. No frame timing."""
 from browser import ROOT, OUT, chromium, serve, hardware
-from graphics import kit
+from graphics import REPEAT, kit
 from stage import INIT
 import sys
 
@@ -182,7 +182,8 @@ SETUP = """async()=>{
     result.maxPer32px=Math.max(0,...Object.values(cells))
     reverse()
     sample()
-    if(result.repeat)throw Error(JSON.stringify(result))
+    const few=base.length/4/REPEAT
+    if(result.repeat>few)throw Error(JSON.stringify(result))
     window.roll=()=>{
       // Continue through the fixed street camera at 8 m/s. Compare
       // identical stations from the two update cadences.
@@ -196,12 +197,12 @@ SETUP = """async()=>{
         last.push(sample())
       }
       const diff=changed(last[0],last[1])
-      if(diff)throw Error('Different end frames: '+diff)
+      if(diff>few)throw Error('Different end frames: '+diff)
       return changed(base,last[0])
     }
     return result
   }
-}"""
+}""".replace('REPEAT', str(REPEAT))
 
 
 def main():

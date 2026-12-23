@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from browser import ROOT, OUT, serve, sync_playwright
+from browser import asked, ROOT, OUT, serve, sync_playwright
 from graphics import COUNT_BYTES
 from memory import COLLECT
 from stage import station
@@ -225,7 +225,7 @@ if __name__=='__main__':
     args.out.mkdir(parents=True,exist_ok=True)
     with serve(args.web.resolve()) as url,sync_playwright() as pw:
         options=dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}
-        browser=getattr(pw,args.engine).launch(**options)
+        browser=asked(getattr(pw,args.engine).launch(**options))
         try:
             page=browser.new_page(viewport=dict(width=440,height=956),device_scale_factor=3,is_mobile=True,has_touch=True)
             exercise(page,url,args.out,args.baseline,args.engine)

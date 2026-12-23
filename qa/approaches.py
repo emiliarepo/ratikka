@@ -67,7 +67,7 @@ def main():
             if errors:
                 raise RuntimeError(errors)
             p.screenshot(path=args.out/(name+'.png'))
-            print(name,report[name]['calls'],flush=True)
+            print(name,report[name]['draws'],flush=True)
         (args.out/'report.json').write_text(json.dumps(report,indent=2))
 
 

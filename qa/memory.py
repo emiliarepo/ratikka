@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from browser import ROOT, OUT, serve, sync_playwright
+from browser import asked, ROOT, OUT, serve, sync_playwright
 from trip import choose, go
 
 
@@ -169,7 +169,7 @@ def main():
     parser.add_argument('--rate',type=int,default=8)
     args=parser.parse_args()
     with serve(args.web.resolve()) as url, sync_playwright() as pw:
-        browser=getattr(pw,args.engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {}))
+        browser=asked(getattr(pw,args.engine).launch(**(dict(channel='chromium',args=['--enable-gpu','--use-angle=metal']) if args.engine=='chromium' else {})))
         try:
             exercise(browser,url,args.out,args.engine,args.landscape,args.key,args.start,args.end,args.rate,args.reload_title,args.desktop)
         finally:

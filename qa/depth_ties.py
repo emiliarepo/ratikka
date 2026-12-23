@@ -8,7 +8,7 @@ from PIL import Image
 from scipy.ndimage import label
 
 from browser import ROOT, OUT, chromium, serve, hardware
-from graphics import kit
+from graphics import alike, kit
 from stage import INIT
 
 VIEWS = {
@@ -156,8 +156,8 @@ def measure(names, limit=None, cluster_limit=None):
             normal, strict, repeat = [np.asarray(Image.open(BytesIO(base64.b64decode(data)))
                                       .convert('RGB'), dtype=np.int16) for data in images]
             assert not errors, errors
-            assert np.array_equal(normal, repeat), f'{name} changed with depth state restored'
-            mask = np.max(np.abs(normal - strict), axis=2) >= 4
+            assert alike(normal, repeat), f'{name} changed with depth state restored'
+            mask = (np.max(np.abs(normal - strict), axis=2) >= 4) & (normal == repeat).all(axis=2)
             if name == 'control':
                 mid = mask.shape[1]//2
                 assert mask[:, :mid].sum() > 1000 and not mask[:, mid:].any(), 'depth control failed'

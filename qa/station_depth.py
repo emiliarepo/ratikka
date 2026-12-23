@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from browser import ROOT, OUT, chromium, hardware, serve
-from graphics import kit
+from graphics import alike, kit
 
 
 PROBE = """async ([stations,quality])=>{
@@ -107,10 +107,10 @@ def measure(out, only, moving, oblique, limit):
                             images = probe.evaluate('(fn, args)=>fn(args)', [i, side, view, hz, frame/15])
                             normal, strict, repeat = [np.asarray(Image.open(BytesIO(b64decode(x)))
                                                                  .convert('RGB'), dtype=np.int16) for x in images]
-                            assert np.array_equal(normal, repeat), tag
+                            assert alike(normal, repeat), tag
                             if hz == 15:
                                 original = normal
-                                mask = np.max(np.abs(normal - strict), axis=2) >= 4
+                                mask = (np.max(np.abs(normal - strict), axis=2) >= 4) & (normal == repeat).all(axis=2)
                                 counts.append(int(mask.sum()))
                                 if limit is not None and counts[-1] > limit:
                                     failures.append((tag, counts[-1]))
@@ -119,7 +119,7 @@ def measure(out, only, moving, oblique, limit):
                                 overlay[mask] = (255, 0, 170)
                                 Image.fromarray(overlay.astype(np.uint8)).save(out/f'{tag}-ties.png')
                             else:
-                                assert np.array_equal(original, normal), tag
+                                assert alike(original, normal), tag
                 print(name, quality, counts, sum(counts), flush=True)
             page.close()
     if failures:

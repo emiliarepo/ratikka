@@ -61,8 +61,6 @@ def main():
         p.evaluate(INIT)
         p.evaluate(SETUP)
         for name in sys.argv[1:] or VIEWS:
-            if name=='station':
-                p.evaluate('()=>r.city.loadMonuments()')
             p.evaluate('args=>capture(args)',[*VIEWS[name],16,'summer','clear'])
             if errors:
                 raise RuntimeError(errors[0])

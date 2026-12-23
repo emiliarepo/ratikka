@@ -3,7 +3,8 @@ import json
 import sys
 
 from qa.browser import chromium, serve
-from qa.graphics import install
+from qa.graphics import REPEAT, install
+from qa.trip import go
 
 
 # Compare packed RGBA pixels in the browser so only counts cross Playwright.
@@ -80,13 +81,13 @@ def check_map(page):
     def click(action):
         page.locator(f'[data-do="{action}"]:visible').first.click()
 
-    click("drive")
+    click("trip")
     page.evaluate("""() => {
       ratikka.pages.form.key='12-0'
       ratikka.pages.form.index=0
       ratikka.pages.trip.render()
     }""")
-    page.click("[data-main]")
+    go(page, "drive")
     page.wait_for_function("!ratikka.loading && ratikka.game.mode==='drive'")
     click("map")
     page.wait_for_function("window.atlasReady")
@@ -132,10 +133,9 @@ def run(web):
         assert atlas["zoom"] > 0 and atlas["wheel"] > 0, atlas
         assert atlas["repeat"] == atlas["back"] == atlas["secondZoom"] == atlas["wheelBack"] == 0, atlas
         for row in shadows:
-            # Repeated Metal draws differed by a few pixels at 960 x 540.
-            # Allow 16 differences and require a clear stale-frame signal.
-            assert row["moved"] > 0 and row["stale"] >= 256, row
-            assert max(row["repeat"], row["delta"]) <= 16, row
+            # Repeated draws differ by a few pixels, see qa/graphics.py. A stale shadow changes far more.
+            assert row["moved"] > 0 and row["stale"] >= 1000, row
+            assert max(row["repeat"], row["delta"]) <= 960*540/REPEAT, row
         assert not errors, errors
 
 

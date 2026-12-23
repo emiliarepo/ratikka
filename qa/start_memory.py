@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from qa.browser import OUT, ROOT, sync_playwright
+from qa.browser import OUT, ROOT, asked, sync_playwright
 from qa.graphics import COUNT_BYTES, install
 from qa.regional_selector import pinned_city
 from qa.trip import choose, go
@@ -160,7 +160,7 @@ def run(engine, url, key, stop, seconds, detail, shot, preferences=None, then=()
     before = set(processes(engine))
     with sync_playwright() as pw:
         options = dict(channel='chromium', args=['--enable-gpu', '--use-angle=metal']) if engine == 'chromium' else {}
-        browser = getattr(pw, engine).launch(**options)
+        browser = asked(getattr(pw, engine).launch(**options))
         sampler = Sampler(engine, before)
         sampler.start()
         result = {'engine': engine, 'key': key, 'errors': []}

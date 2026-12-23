@@ -17,6 +17,16 @@ IMPORTS = '<script type="importmap">' + dumps({'imports': {
 PAGE = ('<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">'
         '<style>body{margin:0}</style>' + IMPORTS + '<body></body>')
 
+# Two draws of one picture differ in a few edge pixels on Apple chips: up to 154 of 518,400 in the
+# game with WebGPU. The renderer before it had up to 6 on the line and 85 in the title view
+# (23 December 2026). One in this many may.
+REPEAT = 2000
+
+
+def alike(a, b):
+    """Do two pictures of the same moment match, but for those pixels? Takes arrays of rows of RGB."""
+    return a.shape == b.shape and (a != b).any(axis=2).sum()*REPEAT <= a.shape[0]*a.shape[1]
+
 
 def install(page):
     # `npm run build` makes this file.
