@@ -42,8 +42,9 @@ export class Surroundings {
         const y=clamp(g.y,corner.y.add(.5),corner.y.add(HIGH-.5)).toVar(),row=y.sub(floor(y.div(HIGH)).mul(HIGH)).add(1).toVar()
         const face=(v:F,first:number)=>this.map.sample(vec3(g.x.div(WIDE),row.add(select(v.lessThan(0),first+1,first).add(k*6).mul(LAYER)).div(LAYER*LAYERS),g.z.div(WIDE))).level(float(0))
         const own=face(n.x,0).mul(share.x).add(face(n.y,2).mul(share.y)).add(face(n.z,4).mul(share.z)).toVar()
-        // Points inside walls hold nothing, so weigh by those that are free.
-        const sure=smoothstep(.02,.25,own.w).mul(smoothstep(.5,k?2:5,inside)).mul(sum.w.oneMinus()).toVar()
+        // Points inside walls hold nothing, so weigh by those that are free. The near grid gives way to the far one
+        // slowly, or a wall would show a line where its points go inside.
+        const sure=smoothstep(.02,k?.25:.8,own.w).mul(smoothstep(.5,k?2:5,inside)).mul(sum.w.oneMinus()).toVar()
         sum.addAssign(vec4(own.rgb.div(max(own.w,.001)).mul(sure),sure))
       })
     })
