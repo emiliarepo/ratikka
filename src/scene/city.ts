@@ -31,7 +31,7 @@ import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 import {centralTrains,createTerminus,terminusStands} from './central-station.js'
 import {SIZE,Ground,cellDistance,cellKey,localSurface,type GroundMeta,type Tile,type Crossing} from '../town/ground/spatial.js'
 import {TileReader} from '../town/ground/files.js'
-import {terrainKit} from '../town/ground/terrain.js'
+import {groundColours,terrainKit} from '../town/ground/terrain.js'
 import type {Screen} from '../render/screen.js'
 import type {Hold} from '../render/hold.js'
 import {createBanks} from '../life/winter/banks.js'
@@ -202,6 +202,7 @@ export class CityView {
   raw:Map<string,unknown>
   origin:Position
   changed:number
+  readonly palette=groundColours
   busy=false
   generation:number
   budget:{tiles:number; texture:number; peak:number}
@@ -294,6 +295,8 @@ export class CityView {
     this.layers.buildings.add(this.horizon.root)
     this.layers.trees.add(this.horizon.trees)
     this.layers.landmarks.add(this.terminus.group,this.skyline.group,this.ring.group,this.halli.group,this.university.group,...this.square.map(s=>s.group))
+    // One can walk or ride under parts of these. The rest are solid houses.
+    this.terminus.group.userData.open=true
     this.south=createSouth(this.layers.landmarks,this.ground,quality,mobile,paths.vanhahalli,parts)
     if(mobile&&expanded){
       const sites=jokeriCentres.map(({key,point:[x,z]})=>this.localModel(x,z,()=>{
@@ -325,13 +328,17 @@ export class CityView {
     }
     if(expanded)this.layers.landmarks.add(this.jokeri.group,this.aalto.group,this.neighbours.group)
     this.layers.bridges.add(this.bridges.group,this.crossings.root)
-    if(this.east)this.layers.landmarks.add(this.east.group)
-    if(this.eastTrack)this.layers.landmarks.add(this.eastTrack.group)
-    if(this.eastLining)this.layers.landmarks.add(this.eastLining.group)
+    for(const model of [this.east,this.eastTrack,this.eastLining])if(model){
+      model.group.userData.open=true
+      this.layers.landmarks.add(model.group)
+    }
     const {ground}=this
     this.scenery=metro?stations.flatMap(build=>build({metro,ground,quality:fine?'high':'light',parts})??[]):[]
     for(const {group,room,bridge} of this.scenery){
-      for(const model of [group,room])if(model)this.layers.landmarks.add(model)
+      for(const model of [group,room])if(model){
+        model.userData.open=true
+        this.layers.landmarks.add(model)
+      }
       if(bridge)this.layers.bridges.add(bridge)
     }
     if(paths.pasila){
@@ -350,6 +357,7 @@ export class CityView {
       this.ground.tripla=this.tripla
       this.layers.bridges.add(this.pasila.group)
       if(this.rata)this.layers.bridges.add(this.rata.group)
+      this.redi.group.userData.open=this.tripla.group.userData.open=true
       this.layers.landmarks.add(this.redi.group,this.tripla.group)
       addVallila(this.crossings.root,paths)
       addPassageLights(this.crossings.root,paths)

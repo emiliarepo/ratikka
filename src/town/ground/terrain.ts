@@ -23,6 +23,8 @@ const palette=[
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x84827f,0x938f89
 ]
+/** The same colours as light, and water for all else. */
+export const groundColours:readonly (readonly number[])[]=[...palette.map(v=>new T.Color(v).toArray()),[.055,.098,.088]]
 const perimeterReach=SIZE*1.5
 const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
 // How surely each metre is rock, blended between them.
