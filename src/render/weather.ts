@@ -152,7 +152,7 @@ export const skyUniforms=()=>({
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
 /** Only WebGPU on a computer walks through the clouds. */
-const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).surroundings
+const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).lamps
 
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
