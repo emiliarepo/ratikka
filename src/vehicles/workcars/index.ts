@@ -1,4 +1,5 @@
 // Shows the track maintenance cars that src/travel/workcars.ts sends out.
+import {part} from '../../core/part.js'
 import * as T from 'three'
 import type {Job,WorkRun} from '../../travel/workcars.js'
 import {isWork,type WorkStock} from '../stock.js'
@@ -34,7 +35,7 @@ export function createYard(puffs:Puffs){
   function load(){
     if(loading)return
     loading=true
-    import('./models.js').then(m=>{models=m},error=>console.warn('Maintenance cars unavailable',error))
+    part(import('./models.js')).then(m=>{models=m},error=>console.warn('Maintenance cars unavailable',error))
   }
   function drop(uid:string){
     cars.get(uid)?.dispose()

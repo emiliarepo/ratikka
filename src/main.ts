@@ -1,3 +1,4 @@
+import './core/arrived.js'
 import {installCodes} from './ui/codes.js'
 import {costumesEnabled,setCostumes} from './life/people/costumes.js'
 import {Bird} from './ui/photo/index.js'
@@ -6,6 +7,7 @@ import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.j
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
+import {part,started as ready} from './core/part.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -211,7 +213,7 @@ export class Player{
   streetPrompt(){return this.subway?.streetPrompt()??null}
   get hasMetro(){return !!this.stage.metro}
   private connectMetro(){
-    return this.connecting??=import('./scene/metro-client.js').then(m=>m.connectMetro(this)).then(client=>{
+    return this.connecting??=part(import('./scene/metro-client.js')).then(m=>m.connectMetro(this)).then(client=>{
       this.subway=client
       this.metroFailed=false
       this.stale=true
@@ -439,7 +441,7 @@ export class Player{
     if(!this.playing||this.loading)return
     const {journeys}=this
     try{
-      const {createAntics}=await import('./scene/antics/index.js')
+      const {createAntics}=await part(import('./scene/antics/index.js'))
       if(journeys===this.journeys)(this.antics??=createAntics(this)).toggle(word)
     }catch(error){
       console.warn('Typed word unavailable',error)
@@ -735,8 +737,9 @@ export class Player{
       return
     }
     if(!this.inspector){
-      const {Inspector}=await import('./ui/inspect.js')
-      this.inspector=new Inspector(this)
+      const file=await part(import('./ui/inspect.js')).catch(()=>undefined)
+      if(!file)return
+      this.inspector=new file.Inspector(this)
     }
     if(!this.playing||this.stage.lens.bird)return
     this.inspector.show()
@@ -999,6 +1002,11 @@ async function boot(){
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
     'starts cut short':strain.crashes})
+  const unopened=getItem('unopened')
+  if(finite(unopened)&&unopened>0){
+    trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
+    putItem('unopened',0)
+  }
   window.addEventListener('pageshow',()=>strain.foreground(!document.hidden))
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
@@ -1032,6 +1040,8 @@ async function boot(){
   await nextPaint()
   trace.step('cover off')
   reveal()
+  ready(()=>{get('missing').hidden=false})
+  get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')
   player.note('menu')
   void player.comeBack(comeback.arrive())
