@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
 import {createTrainWheels,trainBays} from '../web/life/walkers/train-wheels.js'
-import {boarding,leaving} from '../web/life/walkers/rollers.js'
+import {boarding,leaving,parkedIn} from '../web/life/walkers/rollers.js'
 import {Ride,type Stand} from '../web/life/walkers/wheels.js'
 import {trains} from '../web/vehicles/train-type.js'
 import type {StreetPerson} from '../web/life/people/index.js'
@@ -18,6 +18,10 @@ for(const stock of stocks)test(`${stock}: wheels fit between the screens, the se
   const bay=trainBays[stock],{doors,seats,floorAt}=trains[stock]
   const left=stock==='sm5'?-.2:-.47,right=stock==='sm5'?.68:.47
   assert.ok(doors.some(d=>d.section===bay.section&&d.z===bay.door))
+  // Whoever sits behind the bay stretches their feet .75 m out.
+  const {person,load}=parkedIn('pram',bay)
+  for(const s of seats)if(s.facing>0&&s.x<0&&s.z-bay.door>bay.z&&s.z-bay.door<0)
+    assert.ok(s.z-bay.door-.68>load.z+.46&&s.z-bay.door-.75>person.z,'knees behind the bay')
   for(const aid of aids)for(const side of [-1,1])for(const lane of [-1,1] as const)for(const way of [boarding,leaving]){
     const ride=new Ride(way(aid,bay,side,lane))
     assert.ok(ride.length<14)

@@ -12,7 +12,7 @@ const sill=1.6
 /** The folding seats beside the accessible toilet, next to the inner door of the third car. */
 export const trainBays:Record<TrainStock,Room&{section:number;door:number}>={
   sm5:{section:2,door:12.45,sill,mid:.2,past:1.4,x:-.82,z:-2.35},
-  sm7:{section:2,door:16.83,sill,mid:0,past:2.75,x:-.82,z:-2.6},
+  sm7:{section:2,door:16.83,sill,mid:0,past:2.75,x:-.82,z:-2.72,back:.28},
 }
 const NEAR=150,STOPPED=4
 interface Hit {y:number;blocked?:boolean;kind?:string}

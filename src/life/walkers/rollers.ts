@@ -18,6 +18,8 @@ export interface Room {
   mid:number;past:number
   /** Where the pram or the wheelchair stands. */
   x:number;z:number
+  /** How far behind the middle of a pram its owner stands, when it isn't right beside the handle. */
+  back?:number
 }
 /** Metres from the sill to those who wait, and from the door along the platform. */
 const deep=1.3,beside=1.7
@@ -25,7 +27,7 @@ const deep=1.3,beside=1.7
 export function parkedIn(aid:Wheels,bay:Room):Stand{
   const load=rigid('chair',bay.x,bay.z,0,bay.z).load,inner=-Math.sign(bay.x)
   // The owner of a pram stands beside the handle and faces it.
-  return {load,person:aid==='chair'?load:{x:bay.x+inner*.56,z:bay.z-Math.sign(bay.z)*.56,yaw:inner*Math.PI/2}}
+  return {load,person:aid==='chair'?load:{x:bay.x+inner*.56,z:bay.z-Math.sign(bay.z)*(bay.back??.56),yaw:inner*Math.PI/2}}
 }
 /** In the car, clear of the screens beside the door. */
 const turned=(aid:Wheels,bay:Room)=>rigid(aid,bay.mid,Math.sign(bay.z)*bay.past,0,bay.z)
