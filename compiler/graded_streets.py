@@ -483,10 +483,13 @@ def fit(city, x, z):
     top = level.copy()
     np.maximum.at(top, group[across], y[across])
     rise = np.where(e+other < APART, old-top, 0)*(np.abs(top-level) < SAME)*block.read(held(block), spot)
-    lump = np.zeros(land.h.shape, 'f4')
-    lump.flat[cells] = rise
+    # Only the block: the whole city has 800 million points.
+    row, col = np.divmod(cells, land.h.shape[1])
+    row, col = row-row.min(), col-col.min()
+    lump = np.zeros((row.max()+1, col.max()+1), 'f4')
+    lump[row, col] = rise
     parts, _ = label(lump > SAME)
-    own = parts.flat[cells]
+    own = parts[row, col]
     heap = (own > 0) & (maximum(lump, parts, np.arange(parts.max()+1))[own] < HEAP)
 
     def survey(at):
