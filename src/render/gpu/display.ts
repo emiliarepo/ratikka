@@ -3,7 +3,8 @@ import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type Buffe
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
-import {uploadChanges,type Uploads} from './uploads.js'
+import {Idle,type Shapes} from './idle.js'
+import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -87,6 +88,8 @@ export class Display extends WebGPURenderer {
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
+  /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
+  idle:Idle|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -140,9 +143,16 @@ export class Display extends WebGPURenderer {
     const {maskNode,maskShadowNode}=material as Partial<Record<'maskNode'|'maskShadowNode',Node|null>>
     return material.alphaTest||maskNode||maskShadowNode?nodes:{...nodes,colorNode:null}
   }
+  /** The four samples of a pixel are of no use once they are mixed. Three then need not write them
+   * out, and a browser that knows of temporary pictures gives them no memory on a phone. */
+  _getFrameBufferTarget():RenderTarget|null{
+    const target=(super['_getFrameBufferTarget' as never] as ()=>RenderTarget|null).call(this)
+    return target&&Object.assign(target,{storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
+  }
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
     const direct=(items:readonly Item[])=>{(super['_renderObjects' as never] as Display['_renderObjects']).call(this,items,camera,scene,lights,pass)}
+    this.idle?.drawn(list)
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
@@ -204,7 +214,7 @@ export class Display extends WebGPURenderer {
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
-  adjust(){
+  adjust(phone=false){
     const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
@@ -225,8 +235,10 @@ export class Display extends WebGPURenderer {
         return need
       }
     }
-    forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
+    const letGo=forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
+    if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
+    if(!backend.gl)keepNarrow(backend as unknown as Widening)
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -256,6 +268,7 @@ export class Display extends WebGPURenderer {
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
     this.info.reset()
+    this.idle?.step(performance.now())
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -267,11 +280,12 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
-  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches){
+  const phone=matchMedia('(pointer:coarse)').matches
+  if(display.api==='WebGPU'&&!phone){
     display.lamps=new Lamplight()
     display.lighting=new LampLighting(display.lamps)
   }
-  display.adjust()
+  display.adjust(phone)
   if(display.recorder)display.recorder.on=!asked.has('direct')
   return display
 }
