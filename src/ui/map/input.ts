@@ -84,7 +84,7 @@ export function gestures(canvas:HTMLCanvasElement,view:Viewport,changed:(active?
     else return
     e.preventDefault();e.stopPropagation();changed()
   }
-  return {stop,step(f:number){const [u,v]=middle();stop();zoom(f,u/2,v/2);changed()}}
+  return {stop,step(f:number,u=middle()[0]/2,v=middle()[1]/2){stop();zoom(f,u,v);changed()}}
 }
 
 export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>void,locate:()=>void){
