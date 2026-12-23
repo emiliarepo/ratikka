@@ -17,11 +17,10 @@ from qa.regional_rooms import expose_player
 from qa.regional_selector import pinned_city
 
 
-def helpers(page, url):
+def helpers(page):
     """The page helpers import the game by its path in the repository."""
-    for name in ('metro-walks', 'metro-street'):
-        page.route(f'**/qa/page/{name}.mjs', lambda route, name=name: route.fulfill(
-            path=ROOT / 'qa/page' / f'{name}.mjs', content_type='text/javascript'))
+    page.route('**/qa/page/*.mjs', lambda route: route.fulfill(
+        path=ROOT / 'qa/page' / route.request.url.split('/qa/page/')[1], content_type='text/javascript'))
     page.route('**/web/**', lambda route: route.fulfill(
         path=ROOT / 'web' / route.request.url.split('/web/')[1], content_type='text/javascript'))
 
@@ -55,7 +54,7 @@ def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(error.stack))
         expose_player(page)
-        helpers(page, url)
+        helpers(page)
         folder = args.out
 
         def save(name, data):
@@ -72,7 +71,8 @@ def main():
             at = monotonic()
             result = page.evaluate("""async ({row,hz})=>{
               const {walkEntrance}=await import('/qa/page/metro-street.mjs')
-              try{return {ok:true,...await walkEntrance(player,row,hz,saveWalk)}}
+              const late=new Promise((_,fail)=>setTimeout(()=>fail(Error('took more than six minutes')),360000))
+              try{return {ok:true,...await Promise.race([walkEntrance(player,row,hz,saveWalk),late])}}
               catch(error){return {ok:false,error:String(error.message),stack:String(error.stack).slice(0,600)}}
             }""", {'row': row, 'hz': 60 if row['mode'] == 'lift' else 15})
             if errors:
