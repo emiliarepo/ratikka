@@ -9,7 +9,7 @@ on:
       suite:
         description: Checks to run
         type: choice
-        options: [all, regional, metro, doors, client, ui, views, traffic]
+        options: [all, regional, world, metro, doors, client, ui, views, traffic]
         default: all
       stations:
         description: 'Street views and Metro doors: Finnish station name prefixes, separated by spaces'
@@ -127,6 +127,25 @@ jobs:
           path: .local/ci/doors
           include-hidden-files: true
           retention-days: 1
+
+  world:
+    name: Doors and clearance
+    if: "inputs.suite == 'all' || inputs.suite == 'world'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/city
+        id: city
+      # The map and the survey are too large for a runner, so nothing is walked here. See docs/world-check.md.
+      - name: Step out of every door and measure the room of vehicles
+        env:
+          STAGE: ${{ steps.city.outputs.stage }}
+        run: |
+          set -o pipefail
+          { echo '```'; PYTHONPATH=. python -u -m qa.world "$STAGE/city" --top 40; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
 
   client:
     name: Client tests ${{ matrix.shard }}/4
