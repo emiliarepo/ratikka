@@ -8,7 +8,7 @@ import re
 import numpy as np
 import shapely as sh
 
-from .leikkaus import named
+from .leikkaus import stations
 
 OPEN = ('roof', 'canopy', 'carport')
 LOW, HIGH = 2.4, 3.2  # Room below a small and a large roof that has no height on the map
@@ -34,7 +34,7 @@ def hangs(f):
 
 def is_open(f):
     """Whether people can walk below, by the tags alone."""
-    if f.get('mesh_count') or f.get('trimmed') or f.id in named():
+    if f.get('mesh_count') or f.get('trimmed') or f.id in stations():
         return False
     if f.get('location') == 'underground' or str(f.get('layer') or '').startswith('-'):
         return False

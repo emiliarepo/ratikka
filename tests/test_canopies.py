@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 from shapely import LineString, Polygon, box
 
-from compiler.canopies import DRIVE, LOW
+from compiler.canopies import DRIVE, LOW, is_open
 from compiler.geo import Feature, Layer
+from compiler.leikkaus import stations
 from compiler.objects import Buildings
 from compiler.walls import footprint
 
@@ -104,3 +105,10 @@ def test_the_last_pass_over_house_feet_does_not_wall_it_in(tags):
     without_posts = tri[tri[:, :, 1].min(axis=1) > 600]
     for faces in (tri, without_posts):
         assert build(faces, ground, np.full(2, -96.), translate(box(0, 0, 40, 20), -96, -96), (), 500) is None
+
+
+@pytest.mark.parametrize('ident', ['bw1418293043', 'bw395613727', 'bw322534936'])
+def test_a_roof_that_a_station_draws_itself_stays_as_it_was(ident):
+    """The client names the first by the number of its outline, the second in full. The rail steps list the third."""
+    assert ident in stations()
+    assert not is_open(Feature(ident, box(0, 0, 40, 20), dict(building='roof')))
