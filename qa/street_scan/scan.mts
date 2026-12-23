@@ -10,6 +10,7 @@ import {occupied} from '../../web/town/buildings/walls.js'
 import {localSurface,type Tile} from '../../web/town/ground/spatial.js'
 import {FACES,FAULTS,Gpu,REACH,VIEWS,type Found,type Run,type View} from './gpu.mjs'
 import {BLOCK,BLOCKS,OUT,Scene} from './scene.mjs'
+import {encloses} from './shell.mjs'
 
 const [,,city,file,library,...pause]=process.argv,ROOM=48,PICTURE=512,EYE=1.6,SIZE=192
 const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;eyes?:number[][];pictures?:string}
@@ -170,20 +171,32 @@ function foot(world:World,x:number,z:number,bridge:0|1){
   return bare.y
 }
 
+/** A wall of the city's own models can face the wrong way. The game draws both sides, so only the back of a wall seen from within is an opening. */
+function indoors(world:World,x:number,y:number,z:number){
+  for(let k=Math.floor(z/SIZE)-1;k<=Math.floor(z/SIZE)+1;k++)for(let i=Math.floor(x/SIZE)-1;i<=Math.floor(x/SIZE)+1;i++){
+    const tile=world.ground.tiles.get(i+'_'+k)
+    if(!tile)continue
+    const at=[(x-tile.x-SIZE/2)*100,y*100,(z-tile.z-SIZE/2)*100]
+    for(const {tri} of tile.buildings)if(encloses(tri,at))return true
+  }
+  return false
+}
 const start=performance.now(),before=process.cpuUsage()
 const world=clock('open',()=>new World(city,ROOM)),scene=clock('open',()=>new Scene(world))
 const gpu=await Gpu.open(ROOM,pathToFileURL(library).href,job.eyes?PICTURE:undefined)
 const r=(v:number)=>+v.toFixed(2)
 let most=0
 const scanner=new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=>{
-  if(!f||f.pixels<3)return
+  if(!f||f.pixels<3||FAULTS[n]==='nothing below'&&view.covered)return
+  const back=.3/Math.max(f.distance,.3)
+  if(FAULTS[n]==='inside of a house'&&!clock('indoors',()=>indoors(world,f.x+(view.x-f.x)*back,f.y+(view.y-f.y)*back,f.z+(view.z-f.z)*back)))return
   const tile=world.ground.tiles.get(Math.floor(f.x/SIZE)+'_'+Math.floor(f.z/SIZE)),ground=tile?localSurface(tile,f.x,f.z):undefined
   process.stdout.write(JSON.stringify({t:'hit',fault:FAULTS[n],pixels:f.pixels,distance:r(f.distance),size:r(f.size),at:[r(f.x),r(f.y),r(f.z)],
     eye:[r(view.x),r(view.y),r(view.z)],way:job.ways[way]?.[0],material:ground?.id,ground:ground&&r(ground.y)})+'\n')
 }))
 await scanner.begin()
 for(const [n,[x,y,z]] of (job.eyes??[]).entries()){
-  await scanner.add({x,y,z,ahead:0,tx:1,tz:0,rise:0,foot:EYE},0)
+  await scanner.add({x,y,z,ahead:0,tx:1,tz:0,rise:0,foot:EYE,covered:false},0)
   await scanner.flush()
   await scanner.done()
   writeFileSync(`${job.pictures}/${n}.bin`,await gpu.picture())
@@ -193,11 +206,11 @@ for(const n of order){
   const [x,z,u,v,way]=all.subarray(5*n,5*n+5),bridge=job.ways[way][1]
   const place=clock('stand',()=>{
     const y=foot(world,x,z,bridge)
-    return y===undefined?undefined:{y,next:foot(world,u,v,bridge)}
+    return y===undefined?undefined:{y,next:foot(world,u,v,bridge),covered:world.ground.bridge(x,z,NaN)!==undefined}
   })
   if(!place)continue
   const length=Math.hypot(u-x,v-z)||1
-  await scanner.add({x,y:place.y+EYE,z,ahead:place.next===undefined?.3:length,tx:(u-x)/length,tz:(v-z)/length,rise:(place.next??place.y)-place.y,foot:EYE},way)
+  await scanner.add({x,y:place.y+EYE,z,ahead:place.next===undefined?.3:length,tx:(u-x)/length,tz:(v-z)/length,rise:(place.next??place.y)-place.y,foot:EYE,covered:place.covered},way)
   if(scanner.seen%4096===0)most=Math.max(most,process.memoryUsage().rss)
 }
 await scanner.flush()

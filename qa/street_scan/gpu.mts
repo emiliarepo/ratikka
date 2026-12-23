@@ -162,7 +162,9 @@ fn report(n:u32,fault:u32,distance:f32,pixel:u32,size:f32){
   }
 }`
 
-export interface View {x:number;y:number;z:number;ahead:number;tx:number;tz:number;rise:number;foot:number}
+export interface View {x:number;y:number;z:number;ahead:number;tx:number;tz:number;rise:number;foot:number
+  /** Under or on a deck, where the edge of the ground is hidden on purpose. */
+  covered?:boolean}
 export interface Found {pixels:number;distance:number;size:number;x:number;y:number;z:number}
 /** One run of triangles: of the ground of a slot, or of a vertex buffer. */
 export interface Run {slice:number;from:number;count:number;slot:number;buffer?:GPUBuffer}

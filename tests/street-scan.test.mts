@@ -5,6 +5,7 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import test from 'node:test'
 import {FACES,FAULTS,Gpu,Kind,LATTICE,type Run} from '../qa/street_scan/gpu.mjs'
+import {encloses} from '../qa/street_scan/shell.mjs'
 
 const library=process.env.RATIKKA_DAWN??resolve('.local/dawn/node_modules/webgpu/index.js')
 
@@ -49,4 +50,18 @@ test('a sound place is silent, and each fault shows',{skip:!existsSync(library)&
   assert.deepEqual(await look(house(96,82,-1),0,8),{})
   assert.deepEqual(Object.keys(await look(house(96,82,-1),0,12)),['house across'])
   gpu.close()
+})
+
+test('a wall that faces the wrong way does not open a house, and a missing one does',()=>{
+  // A block of 10 m without a floor.
+  const at=[[0,0],[10,0],[10,10],[0,10]],walls=at.map(([a,b],i)=>{
+    const [c,d]=at[(i+1)%4]
+    return [a,0,b, c,0,d, c,10,d, a,0,b, c,10,d, a,10,b]
+  }),roof=[0,10,0, 10,10,0, 10,10,10, 0,10,0, 10,10,10, 0,10,10]
+  const turned=walls.map((wall,i)=>i?wall:[5,4,3,2,1,0].flatMap(n=>wall.slice(3*n,3*n+3)))
+  for(const block of [[...walls.flat(),...roof],[...turned.flat(),...roof],[...walls.slice(1).flat(),...roof]]){
+    assert.ok(encloses(block,[4,2,3]))
+    assert.ok(!encloses(block,[4,2,-1]))
+    assert.ok(!encloses(block,[4,11,3]))
+  }
 })
