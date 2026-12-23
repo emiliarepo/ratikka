@@ -147,6 +147,22 @@ function crosses(door:StreetOpening,from:Point,to:Point,inbound:boolean){
   return openingDistance(door,lateral)<=door.halfWidth-.22&&Math.abs(height)<=.17
 }
 
+/** Whether this step outwards ends in the jamb, beside the width a body can use. */
+function intoJamb(door:StreetOpening,from:Point,to:Point){
+  const a=doorCoordinates(door,from),b=doorCoordinates(door,to)
+  if(a.side>0||b.side<=0)return false
+  const t=a.side/(a.side-b.side)
+  const wide=[openingDistance(door,a.lateral),openingDistance(door,b.lateral)]
+  return Math.max(...wide)>door.halfWidth-.22&&Math.min(...wide)<door.halfWidth+.35&&Math.abs(a.height+(b.height-a.height)*t)<=.17
+}
+
+/** Nobody slips out past the edge of a door, where the game would still count them as inside. */
+export function withJambs(contact:StationContact,doors:readonly StreetThreshold[]):StationContact{
+  if(!doors.length)return contact
+  return {...contact,obstructed:(from,to)=>contact.obstructed(from,to)||
+    doors.some(d=>intoJamb(d,from,to)||!!d.corner&&intoJamb(d.corner,from,to))}
+}
+
 export function nearStreetPortal(door:StreetThreshold,pose:WalkPose){
   const at:Point=[pose.x,pose.y,pose.z]
   return near(door,at,8,3,2)||!!door.corner&&near(door.corner,at,8,3,2)

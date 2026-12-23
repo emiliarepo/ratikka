@@ -4,7 +4,7 @@ import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {tramSession} from './fixtures/tram-session.mjs'
 import {MetroClient} from '../web/scene/metro-client.js'
 import {journeyCommand} from '../web/ui/journey-command.js'
-import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {crossedStreetPortal,StreetPortals,withJambs} from '../web/stations/parts/access/street-portal.js'
 import {createHakaniemiMarket} from '../web/stations/metro/hakaniemi/front.js'
 
 test('Walk from Siltasaarenkatu to the shops by lift, Continue below ground and return by escalator',
@@ -69,3 +69,31 @@ test('Walk from Siltasaarenkatu to the shops by lift, Continue below ground and 
       assert.equal(game.walker!.pitch,-.1)
     }finally{hall.dispose()}
   })
+
+test('whoever walks out of a station door reaches the street or stops at the jamb',()=>{
+  const open={floor:()=>0,obstructed:()=>false}
+  const main={point:[0,0,0] as [number,number,number],outward:0,halfWidth:1.45,secondOffset:-6}
+  const corner={point:[4,0,3] as [number,number,number],outward:Math.PI/2,halfWidth:1.45}
+  const contact=withJambs(open,[{...main,corner}])
+  let left=0,stopped=0
+  for(const door of [main,{...main,point:[-6,0,0] as [number,number,number]},corner])
+    for(let lateral=-1.75;lateral<=1.75;lateral+=.05)for(const turn of [-.6,0,.6])for(const step of [.025,.1]){
+      const s=Math.sin(door.outward),c=Math.cos(door.outward),[x,,z]=door.point
+      let at:[number,number,number]=[x+lateral*c-.3*s,0,z+lateral*s+.3*c]
+      for(let n=0;n<40;n++){
+        const to:[number,number,number]=[at[0]+step*Math.sin(door.outward+turn),0,at[2]-step*Math.cos(door.outward+turn)]
+        if(contact.obstructed(at,to)){stopped++;break}
+        if(crossedStreetPortal({...main,corner},at,to,false)){
+          left++
+          assert.equal(contact.obstructed(to,at),false,'the way back in is free')
+          break
+        }
+        at=to
+        const side=(at[0]-x)*s-(at[2]-z)*c,across=Math.abs((at[0]-x)*c+(at[2]-z)*s)
+        assert.ok(side<=0||across>1.6,'past the door without leaving')
+      }
+    }
+  assert.ok(left>200&&stopped>100,left+' left, '+stopped+' stopped')
+  assert.equal(contact.obstructed([0,-4,.1],[1.4,-4,-.1]),false,'another floor')
+  assert.equal(contact.obstructed([3,0,.1],[3,0,-.1]),false,'the hall beside the door')
+})
