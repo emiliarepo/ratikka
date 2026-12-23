@@ -3,7 +3,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
 import {metroLayer,passengerPath} from '../web/ui/map/index.js'
-import {readMetro,type MetroData} from '../web/travel/metro/data.js'
+import type {MetroData} from '../web/travel/metro/data.js'
+import {geometry,geometryDir,trunkStations} from './fixtures/metro-geometry.mjs'
 import {accessPoints} from '../web/stations/parts/entrances/index.js'
 
 test('entrance identity survives repeated letters, omitted tiles and future stations',()=>{
@@ -73,10 +74,9 @@ test('the route stops exactly at the boarding positions between track samples',(
   })
 })
 
-const path=process.env.METRO_FILE??'web/city/metro.rc'
-test('surface pins use the exact packed street approaches and bearings',{skip:!existsSync(path)},()=>{
-  const data=readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
-  const points=accessPoints(data.stations)
+test('surface pins use the exact packed street approaches and bearings',{skip:!geometryDir},()=>{
+  const {data}=geometry([]),stations=trunkStations()
+  const points=accessPoints(stations)
   const {entrances,services}=metroLayer(data,points,()=>true)
   assert.deepEqual(services.map(s=>s.key).sort(),['M1-0','M1-1','M2-0','M2-1'])
   for(const {path,stops} of services){

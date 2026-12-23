@@ -273,6 +273,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
       solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
     }
     const [u,,v]=xyz(q,0,0,1.32)
+    m.post([u,y-.02,v],.17,.1,post,.17,10)
     m.post([u,y+.08,v],.19,.72,steel,.2,10)
     m.post([u,y+.8,v],.21,.05,post,.21,10)
     solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})

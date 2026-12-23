@@ -158,6 +158,15 @@ test('a sign for a whole track shows long-distance trains from it, and no others
   assert.deepEqual(boards({...platform,track:'1'},clock,3).map(d=>[d.line,d.to[0]]),[['I','Lentoasema']])
 })
 
+test('a track without a train in the next hour does not show the stored ones of that hour',async()=>{
+  const source=new LiveTrains(answer([loop('I',7)]),()=>now),boards=liveDepartures(source,stored)
+  source.at('PSL',clock)
+  await new Promise(done=>setTimeout(done,5))
+  const track=(name:string):Berth=>({...berth('Lentoasema'),track:name,whole:true})
+  assert.deepEqual(boards(track('2'),clock,1).map(d=>d.scheduled-clock),[12*60])
+  assert.deepEqual(boards(track('3'),clock,1).map(d=>d.scheduled-clock),[AHEAD])
+})
+
 test('it asks rarely, sends nothing personal and falls back quietly',async()=>{
   let time=now,reply=answer([loop('I',5)])
   const asked:[string,RequestInit|undefined][]=[]

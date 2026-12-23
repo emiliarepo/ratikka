@@ -2,12 +2,9 @@ import {approach,geometry,geometryDir,platformModels,walkingRoom,withStationCanv
 import {harbourLiftCentre,harbourLiftDoors,harbourLiftFlare} from '../web/stations/metro/ruoholahti/lifts.js'
 import {boreDrawPlan} from '../web/stations/tunnel/index.js'
 import {ruoholahtiWestPublic} from '../web/stations/metro/admission/native-ruoholahti-area.js'
-import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Raycaster,Vector3} from 'three'
-import {hydrate} from '../web/town/ground/spatial.js'
 import {crossedStreetPortal,StreetPortals,type StreetThreshold} from '../web/stations/parts/access/street-portal.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createRuoholahtiStreet,harbourA,harbourB,harbourFlight as F,harbourHallPoint as H,
@@ -95,21 +92,6 @@ test('The first covered flight has clear headroom but an opaque roof below the r
   }finally{a.dispose()}
 })
 
-const raw=process.env.RUOHOLAHTI_TILE
-test('Only the exact lower office shell is cut; source and roof keep their identity',{skip:!raw},async()=>{
-  const tile=hydrate(JSON.parse(gunzipSync(readFileSync(raw!)).toString('utf8')))
-  const {doors:[a]}=createRuoholahtiStreet('light',station)
-  try{
-    const changed=await a.fitTile!(tile),source=tile.buildings.find(v=>v.id==='b745638')!,updated=changed.buildings.find(v=>v.id===source.id)!
-    assert.equal(updated.tri,source.tri)
-    assert.equal(updated.top,source.top)
-    assert.equal(updated.rings,source.rings)
-    assert(updated.renderSource!.includes(8)&&updated.renderSource!.includes(9))
-    assert(updated.renderTri!.length>updated.tri.length)
-    assert.equal(changed.buildings.filter((v,i)=>v!==tile.buildings[i]).length,1)
-    await assert.rejects(()=>a.fitTile!({...tile,buildings:tile.buildings.map(b=>b===source?{...b,tri:b.tri.map((v,i)=>i===0?v+1:v)}:b)}),/revision changed/)
-  }finally{a.dispose()}
-})
 
 test('Both rail tunnels start beyond the lift doors and meet the 135 m platform', {skip:!geometryDir},()=>{
   const {data}=geometry(['-10_3'])

@@ -44,9 +44,11 @@ test('Siilitie A and B share a walkable hall, with two up belts, one down and a 
         for(let i=n;i>0;i--){
           const from=at()
           assert.ok(walk.move(p,(x-p.x)/i,(z-p.z)/i),siiliLocal(from)+' to '+[s,d]+' '+model.probe.debug())
-          for(const [name,door] of [['A',siiliAThreshold()],['B',siiliBThreshold()]] as const)
-            for(const entering of [true,false])
-              if(crossedStreetPortal(door,from,at(),entering))cross.push((entering?'in ':'out ')+name)
+          for(const [name,door] of [['A',siiliAThreshold()],['B',siiliBThreshold()]] as const){
+            // The game asks for a way in on the street only, and for a way out inside only.
+            const entering=!cross.at(-1)?.startsWith('in ')
+            if(crossedStreetPortal(door,from,at(),entering))cross.push((entering?'in ':'out ')+name)
+          }
         }
       }
       function ride(){

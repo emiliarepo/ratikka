@@ -85,7 +85,7 @@ export function createTram({
     const rear = new THREE.Group();
     rear.rotation.y = Math.PI;
     sections[sections.length - 1].group.add(rear);
-    rear.add(screen.mesh.clone());
+    rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }
   function update(state: VehicleState = {}) {

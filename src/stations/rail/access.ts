@@ -30,6 +30,8 @@ export function accessDeck({points,width,steps,id,covered}:Access,m:Batch,lift?:
         m.axis(p,0,j*rise/steps-.22,(j-.5)*run,width,.44,run+.002,stone)
         m.axis(p,0,j*rise/steps+.003,(j-1)*run+.022,width,.01,.044,0xf1dfae)
       }
+      // The way down starts with a riser below the edge of the floor.
+      if(rise<0)m.axis(p,0,rise/steps/2-.01,-.02,width,-rise/steps,.04,stone)
       for(const side of [-1,1]){
         const r=side*(width/2-.046),count=Math.ceil(len/1.6)
         for(let j=0;j<=count;j++)m.post(xyz(p,r,j*rise/count-.03,j*len/count),.034,1.04,steel)
