@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {section} from '../web/town/bridges/profile.js'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
+import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
+import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {entrances} from '../web/stations/rail/entrances.js'
 
 // City checks unpack the city in web/city.
@@ -20,6 +21,12 @@ const hill:Frame={x:-1383.35,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park:Frame={x:5005,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const hoplax:Frame={x:-2965.52,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)}
 const halt:Frame={x:-14710,z:-4087.3,tx:-.96373,tz:-.26688}
+const dixi:Frame={x:5485.475,z:-13714.488,tx:.2240284,tz:-Math.sqrt(1-.2240284**2)}
+const kapyla:Frame={x:35.87,z:-5597.59,tx:.77657024,tz:-Math.sqrt(1-.77657024**2)}
+const moss:Frame={x:4593,z:-10337,tx:.51,tz:-Math.sqrt(1-.51**2)}
+const malm:Frame={x:3585.39,z:-9021.2,tx:.67504241,tz:-Math.sqrt(1-.67504241**2)}
+const pukin:Frame={x:2650.51,z:-8054.95,tx:.68837551,tz:-Math.sqrt(1-.68837551**2)}
+const oulu:Frame={x:1092.58,z:-6436.15,tx:.69930172,tz:-Math.sqrt(1-.69930172**2)}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
 /** Each way from a platform with its two heights. */
@@ -39,6 +46,23 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
   'Tuomarila, stair to Tuomarilanportti':[halt,17.49,13.58,[3,24],[3,18],[0,16.5],[0,-2],[2.4,-3.5],[2.4,-10],[0,-19],[20,-19],[25.5,-19]],
+  'Tikkurila, north underpass to the arcade of Dixi':[dixi,20.4,19.85,[-21.88,129],[-21.88,191.55],[-46.5,191.55],[-46.26,168.42],[-46.26,152]],
+  'Tikkurila, south underpass to Dixi':[dixi,19.89,19.85,[-20,-117],[-20,-130.8],[-36.4,-130.8],[-36.4,-118.1],[-36.4,-112]],
+  'Tikkurila, south underpass under Dixi and up its stair':[dixi,19.89,18.8,[-20,-117],[-20,-130.8],[-52,-130.8],[-78.3,-129.4],[-79.8,-128.2],[-80,-113.5]],
+  'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
+  'Malmi, hall and west stair':[malm,18.25,17.4,[1.9,58],[1.9,92.2],[-2.8,92.2],[-2.8,80.2],[-25,80.2],[-25,93],[-32.6,93],[-32.6,71],[-32.6,68]],
+  'Malmi, hall and east stair':[malm,18.25,17.2,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[11.3,80.2],[11.3,101]],
+  'Malmi, south stair and along the road to the east':[malm,18.46,23.4,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-83],[8,-86],[15,-93.5]],
+  'Malmi, south stair and along the road to the west':[malm,18.46,23.65,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-82.5],[-3.4,-80.7],[-18,-72]],
+  'Malmi, lift at the bridge to the footway':[malm,23.9,23.95,[-3.7,-122.5],[-3.7,-117.6],[-8,-112]],
+  'Oulunkylä, ramp to the west':[oulu,22.45,17.7,[-.2,-56],[-.2,-115],[-33,-115],[-42,-115]],
+  'Oulunkylä, ramp to the east':[oulu,22.45,18.7,[-.2,-56],[-.2,-115],[27,-115]],
+  'Oulunkylä, passage under the northern end':[oulu,17.85,17.3,[-46,139],[-20,139.3],[17,139.9],[21.6,139.7],[30,139.7]],
+  'Pukinmäki, stair to Kehä I':[pukin,16.04,7.45,[1.2,26],[1.2,4.5],[6,2],[14,1]],
+  'Tapanila, north ramp and up the western ramp': [moss, 21.6, 19.84, [-.8, 78], [-.8, 86], [-4.5, 150], [-19, 149.5], [-31.2, 148.3], [-33.7, 145.4], [-30.4, 104], [-29.4, 86]],
+  'Tapanila, north ramp to the east': [moss, 21.6, 17.5, [-.8, 78], [-.8, 86], [-4.5, 150], [19, 151], [22, 151], [22, 129]],
+  'Tapanila, west':[moss,21.73,27.2,[-1.04,-60],[-1.04,-85.3],[-18,-85],[-28,-85.5],[-36,-91],[-45,-94.67]],
+  'Tapanila, lift to the street and over the cycle lane':[moss,27.41,27.35,[1.1,-83.5],[.6,-86],[-.4,-90],[-14,-91]],
   'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
 }
 
@@ -47,8 +71,8 @@ function world(){
     String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>pen})}})
   const paths=read('paths'),rata=createRata(paths,true)
-  assert.ok(rata)
-  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),paths,section)
+  assert.ok(rata&&levelPaths(paths)&&paths.crossings)
+  const ground=new Ground(JSON.parse(readFileSync(city+'/city.json','utf8')),{...paths,crossings:coastCrossings(paths.crossings)},section)
   ground.rata=rata
   function open(x:number,z:number){
     const key=Math.floor(x/192)+'_'+Math.floor(z/192)
@@ -62,7 +86,7 @@ function world(){
   return {rata,ground,open}
 }
 
-test('every way at Ilmala, Puistola, Huopalahti, Tuomarila and Vehkala is open',{skip},t=>{
+test('every way at the stations with many ways in is open',{skip},t=>{
   const {rata,ground,open}=world(),faults:string[]=[]
   for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
     for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}
@@ -163,6 +187,23 @@ test('every entrance leads out into the city',{skip},()=>{
       }
     }
     if(best<AWAY)faults.push(`${name} ${x.toFixed(1)} ${z.toFixed(1)}: ${best.toFixed(0)} m, ${queue.length} places`)
+  }
+  assert.deepEqual(faults,[])
+})
+
+test('no wall of the bank stands across a way in',{skip},()=>{
+  const {rata}=world(),faults:string[]=[]
+  for(const {name,ways} of entrances)for(const {at:[x,y,z],out:[u,v]} of ways){
+    for(const key of new Set([-15,15].flatMap(a=>[-15,15].map(b=>Math.floor((x+a)/192)+'_'+Math.floor((z+b)/192))))){
+      if(!existsSync(`${city}/tiles/${key}.rc`))continue
+      const {retaining=[]}=read('tiles/'+key) as {retaining?:[number,number[],number][]}
+      const tile={key,buildings:[],retaining}
+      rata.inTheWay(tile)
+      for(const [,p] of tile.retaining)for(let i=0;i+4<p.length;i+=4)for(let t=0;t<=1;t+=.05){
+        const [a,b,foot,top]=[0,1,2,3].map(k=>p[i+k]+(p[i+4+k]-p[i+k])*t),s=(a-x)*u+(b-z)*v,r=(a-x)*v-(b-z)*u
+        if(s<0&&s>-13&&Math.abs(r)<2&&foot<y+1.8&&top>y+.5){faults.push(`${name} ${x}: a wall ${(-s).toFixed(1)} m inside`);t=2;i=p.length}
+      }
+    }
   }
   assert.deepEqual(faults,[])
 })

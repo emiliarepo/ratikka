@@ -17,7 +17,8 @@ const THINGS:Record<string,readonly [along:number,across:number,high:number]>={l
   seat:[.3,.9,.8],rack:[.35,.8,.8],parked_car:[2.1,.86,1.4]}
 const LOW=new Set(['bush','grass','flower'])
 
-class Soup{
+/** Collects triangles and sorts them into blocks. */
+export class Soup{
   private p=new Float64Array(9*4096)
   private kinds:[kind:number,end:number][]=[]
   private n=0

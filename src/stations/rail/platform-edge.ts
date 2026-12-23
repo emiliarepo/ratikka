@@ -42,8 +42,8 @@ export function trackBands({points,faces,plain}:{points:Point[],faces?:number[][
 const BESIDE=2.6
 /** The sides of a platform where no train passes, as the numbers of their first points.
  * Openings for stairs and lifts, the ends and the side towards a street need no warning line. */
-export function plainSides(points:readonly Point[],tracks:readonly (readonly Point[])[]){
-  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]),[x0,x1,z0,z1]=[Math.min(...xs)-BESIDE,Math.max(...xs)+BESIDE,Math.min(...zs)-BESIDE,Math.max(...zs)+BESIDE]
+export function plainSides(points:readonly Point[],tracks:readonly (readonly Point[])[],beside=BESIDE){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]),[x0,x1,z0,z1]=[Math.min(...xs)-beside,Math.max(...xs)+beside,Math.min(...zs)-beside,Math.max(...zs)+beside]
   const near:(readonly [Point,Point])[]=[]
   for(const line of tracks)for(let i=1;i<line.length;i++){
     const a=line[i-1],b=line[i]
@@ -55,7 +55,7 @@ export function plainSides(points:readonly Point[],tracks:readonly (readonly Poi
       const dx=b[0]-a[0],dz=b[2]-a[2],d=Math.hypot(dx,dz)
       if(!d||!l||Math.abs((q[0]-p[0])*dz-(q[2]-p[2])*dx)>.4*l*d)return false
       const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(d*d)))
-      return Math.hypot(a[0]+t*dx-x,a[2]+t*dz-z)<BESIDE
+      return Math.hypot(a[0]+t*dx-x,a[2]+t*dz-z)<beside
     })?[]:[i]
   })
 }

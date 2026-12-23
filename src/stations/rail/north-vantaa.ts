@@ -7,7 +7,8 @@ import {accessDeck} from './access.js'
 import {islandSigns} from './rail-signs.js'
 import {platformBoard} from './platform-boards.js'
 import type {StationLift} from './station-lifts.js'
-import {glowing} from './station-batch.js'
+import {glowing,type StationBatch} from './station-batch.js'
+import {coveredBridge,liftTower,slattedStair} from './leinela.js'
 import {kivistoHall} from './kivisto-hall.js'
 import {eveningLight} from './hall-light.js'
 
@@ -74,7 +75,7 @@ export function northIsland(island:Island,islands:Island[]){
 }
 
 type Walker={x:number,y:number,z:number}
-export function* northVantaa(ids:Set<string>,m:Batch,root:Group,sky?:Sky){
+export function* northVantaa(ids:Set<string>,m:StationBatch,root:Group,sky?:Sky){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
   const cuts:Cut[]=[],shells:ReturnType<typeof kivistoHall>[]=[]
@@ -232,17 +233,18 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group,sky?:Sky){
           link(at(20,cross+4.84,36.3-p.y),at(20,cross+10,36.3-p.y),2.8)
         }
       }
-      const accent=name==='Leinelä'?0x257561:steel
       if(!down&&!hall){
         for(const edge of [-1,1]){
           const r=edge*2.7
           const end=run+5
-          for(let s=0;s<end;s+=3){
-            const h=rise*s/end
-            m.axis(p,r,h+1.94,s,.095,3.88,.12,accent)
+          if(name!=='Leinelä'){
+            for(let s=0;s<end;s+=3){
+              const h=rise*s/end
+              m.axis(p,r,h+1.94,s,.095,3.88,.12,steel)
+            }
+            glass.quad(at(r,0),at(r,0,3.85),at(r,end,rise+3.85),at(r,end,rise),0x6e9fa8)
+            m.beam(at(r,0,3.9),at(r,run+5,rise+3.9),.22,.23,steel)
           }
-          glass.quad(at(r,0),at(r,0,3.85),at(r,end,rise+3.85),at(r,end,rise),0x6e9fa8)
-          m.beam(at(r,0,3.9),at(r,run+5,rise+3.9),.22,.23,accent)
           {
             const s=cross+edge*1.94
             for(const side of [-1,1]){
@@ -255,6 +257,12 @@ export function* northVantaa(ids:Set<string>,m:Batch,root:Group,sky?:Sky){
           }
         }
         m.beam(at(0,0,4),at(0,run+5,rise+4),5.65,.18,steel)
+        if(name==='Leinelä'){
+          slattedStair(p,run+5,rise,2.7,m)
+          coveredBridge(p,cross,rise,reach,index?undefined:18.4,m,glass)
+          liftTower(p,1.35,shaft,0,rise+4.9,m,glass)
+          if(!index)liftTower(p,20,cross+3.6,36.3-p.y,rise+4.6,m,glass)
+        }
       }
       if(hall)for(const side of [-1,1])walls.axis(p,side*2.7,rise-.83,run/2,.18,1.66,run,0xa5a29b)
       if(down){
