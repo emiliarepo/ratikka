@@ -61,7 +61,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
           const way=light.w.sub(4+WINDOW)
           shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
         })
-        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(12)).mul(3.4)))
+        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(30)).mul(4.1)))
       })
     })
     return sum
