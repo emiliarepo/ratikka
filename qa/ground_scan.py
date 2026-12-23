@@ -56,10 +56,13 @@ def shell(b, i, k):
 
 def tile(job):
     """Unpack one tile into the shared lattice and measure its buildings against its own ground."""
+    city, *rest = job
+    return unpack(json.loads(gzip.decompress((city/f'tiles/{job[-1]}.rc').read_bytes())), *rest)
+
+
+def unpack(t, folder, shape, x0, z0, key):
     from scripts.compact_tiles import unpack_heights
-    city, folder, shape, x0, z0, key = job
     i, k = map(int, key.split('_'))
-    t = json.loads(gzip.decompress((city/f'tiles/{key}.rc').read_bytes()))
     h, f, n = unpack_heights(t['hPlanes']), t['factor'], t['factor']*T+2
     g = np.frombuffer(b64decode(t['ground']), 'u1').reshape(n, n)[1+f//2:-1:f, 1+f//2:-1:f]
     x, z = i*T-x0, k*T-z0
@@ -86,9 +89,12 @@ def tile(job):
 
 
 class Lattice:
-    def __init__(self, city, folder, workers):
+    """Heights and paint of the whole city. `keys` limits it to some tiles.
+
+    `read` may return more than tile() does, which is kept in `extra`. The tile is then unpacked only once."""
+    def __init__(self, city, folder, workers, keys=None, read=tile):
         meta = json.loads((city/'city.json').read_bytes())
-        self.keys = meta['cells']
+        self.keys = keys or meta['cells']
         self.x0, self.z0, x1, z1 = meta['bounds']
         self.shape = z1-self.z0+1, x1-self.x0+1
         for name, kind in (('h', '<i2'), ('g', 'u1')):
@@ -96,9 +102,10 @@ class Lattice:
             with (folder/name).open('wb') as stream:
                 stream.truncate(self.shape[0]*self.shape[1]*np.dtype(kind).itemsize)
         jobs = [(city, folder, self.shape, self.x0, self.z0, key) for key in self.keys]
-        self.buildings, shapes, rims = [], [], {}
+        self.buildings, shapes, rims, self.extra = [], [], {}, []
         with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
-            for key, (rows, rings, rim) in zip(self.keys, pool.map(tile, jobs, chunksize=32)):
+            for key, (rows, rings, rim, *more) in zip(self.keys, pool.map(read, jobs, chunksize=32)):
+                self.extra += more
                 self.buildings += rows
                 shapes += rings
                 rims[tuple(map(int, key.split('_')))] = rim

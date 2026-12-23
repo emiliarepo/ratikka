@@ -1,0 +1,70 @@
+import numpy as np
+
+from qa.world import land, probe, report, ways
+
+
+def row(x, kind='footway closed by wall', severity='severe', seen=1., group='get through'):
+    return dict(group=group, kind=kind, severity=severity, x=x, z=0., y=0., size=1., unit='', what='w1', seen=seen)
+
+
+def test_the_table_keeps_what_got_worse_apart_from_what_got_better():
+    old = [row(0), row(100), row(200, 'footway closed by water')]
+    new = [row(3), row(300), row(400), row(500), row(600, seen=.05)]
+    assert report.table(new, old) == [('get through', 'severe', 3, 5, 3, 4, 3, 2)]
+    assert report.worse(new, old) == {'footway closed by wall': (2, 4)}
+    assert report.worse(old, old) == {}
+
+
+def test_a_fault_is_the_same_only_with_the_same_kind_nearby():
+    assert report.unmatched([row(5)], [row(0)]) == []
+    assert len(report.unmatched([row(5)], [row(0, 'footway closed by water')])) == 1
+    assert len(report.unmatched([row(50)], [row(0)])) == 1
+
+
+def test_one_obstacle_along_a_track_is_one_finding():
+    rows = [dict(mode='tram', line='13', what='wall 0_0/1', size=.1*n, at=[2.*n, 0., 0.]) for n in range(8)]
+    found = list(probe.cleared([*rows, dict(rows[0], what='zebra n1')]))
+    assert [(f['kind'], f['size'], f['length']) for f in found] == [('wall in the way of a tram', .7, 16)]
+
+
+def test_cellars_are_left_out_and_long_ways_are_cut():
+    assert ways.under({'tunnel': 'building_passage'}) == 'passage'
+    assert ways.under({'tunnel': 'yes'}) == 'underpass'
+    assert ways.under({'layer': '-1'}) == 'cellar'
+    assert ways.under({'bridge': 'yes', 'layer': '1'}) is None
+    line = np.column_stack((np.arange(0, 1001, 50), np.full(21, 5))).ravel().tolist()
+    cut = ways.pieces([['w1', 'road', None, 0, 3., '', line]], {(i, 0) for i in range(6)})
+    assert len(cut) == 3 and sorted((c[4][0], c[5]) for c in cut) == [(0, 1), (400, 0), (800, 2)]
+    assert ways.pieces([['w1', 'road', None, 0, 3., '', line]], {(9, 9)}) == []
+
+
+def flat(level=5., paint=7):
+    return np.full((193, 193), level), np.full((192, 192), paint, 'u1')
+
+
+def test_water_above_its_shore_is_a_fault_and_a_bank_above_it_is_not():
+    h, g = flat()
+    g[60:120, 60:120] = 255
+    h[60:121, 60:121] = 4.4
+    assert list(land.wet(h, g, 0, 0)) == []
+    h[60:121, 60:121] = 7
+    assert {r['kind'] for r in land.wet(h, g, 0, 0)} == {'water stands above its shore'}
+
+
+def test_a_railing_with_teeth_is_found_and_a_corner_is_not():
+    def wall(points):
+        return {'retaining': [['stone', [v for x, z in points for v in (x, z, 0., 2.)], 1]]}
+    assert list(land.jagged(wall([(0, 0), (10, 0), (10, 10), (20, 10)]))) == []
+    teeth = [(n, n % 2) for n in range(8)]
+    assert [r['kind'] for r in land.jagged(wall(teeth))] == ['jagged railing']
+
+
+def test_a_house_on_a_slope_is_not_buried():
+    h, _ = flat()
+    house = dict(id='b1', kind='house', rings=[[[[10, 10], [20, 10], [20, 20], [10, 20], [10, 10]]]], base=3., top=15.)
+    assert list(land.buried({'buildings': [house]}, h, 0, 0)) == []
+    assert [r['severity'] for r in land.buried({'buildings': [dict(house, base=-6., top=6.)]}, h, 0, 0)] == ['severe']
+
+
+def test_the_survey_distribution_counts_all_ground():
+    assert land.spread(np.array([50, 25, 0, 0, 0, 0, 25]))['within 0.25 m'] == 75
