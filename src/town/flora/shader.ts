@@ -12,7 +12,7 @@ type V3=Node<'vec3'>
 export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
   depth:number(),
-  /** One on High: single leaves and twigs, with the sun behind them. */
+  /** One on High, and on phones with sun shadows: single leaves and twigs, with the sun behind them. */
   fine:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */

@@ -103,7 +103,7 @@ export function createFlora() {
     }
   }
 
-  /** High draws every leaf and twig, and lets more light through them. */
+  /** Draw every leaf and twig, and let more light through them. */
   function detail(on:boolean) {
     if(on===uniforms.fine.value>0)return
     uniforms.fine.value=on?1:0
