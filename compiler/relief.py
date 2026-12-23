@@ -6,7 +6,8 @@ rules use only local windows, so a full bake and a pass over finished tiles
 give the same vertices on both sides of a tile edge.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, maximum_filter, minimum_filter
+from scipy.ndimage import (binary_dilation, distance_transform_edt, gaussian_filter, grey_closing, maximum_filter,
+                           minimum_filter)
 from scipy.spatial import cKDTree
 import shapely as sh
 
@@ -355,12 +356,15 @@ class Relief:
         fixed, solid, beside = self.fixed(x0, z0, h.shape)
         soil = np.isin(ground, (GROUND, GRASS, WOOD, SHRUB, SOIL, FLOWERS))
         shoreline = soil | np.isin(ground, (ROCK, SAND))
-        soft = clearance((~shoreline & ~wet) | fixed | beside)
+        paved = ~shoreline & ~wet
+        soft = clearance(paved | fixed | beside)
         # Doors hold their sills here too: a sill is never above all ground around it.
         held = kept if doors else fixed
         h = np.where(held | wet, h, footings(h, solid))
         out = banks(h, wet, signed, soft)
-        out = batters(out, soil & ~wet & ~fixed & (signed > 2), solid, beside)
+        # Paving is drawn up to the next vertex, so that one stays level with it.
+        out = batters(out, soil & ~wet & ~fixed & ~binary_dilation(paved, np.ones((3, 3))) & (signed > 2),
+                      solid, beside)
         changed = np.abs(out-source) > 1e-6
         if not changed.any():
             return source

@@ -120,6 +120,17 @@ def test_a_brook_beside_line_15_eases_down_but_its_track_bed_stays():
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
 
 
+def test_paving_above_a_cliff_keeps_its_edge():
+    h = np.full((200, 200), 4.)
+    h[:, 100:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    # The paving is drawn up to vertex 98.
+    assert np.array_equal(out[:, :99], h[:, :99])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+
+
 def test_overlapping_windows_give_the_same_vertices():
     rng = np.random.default_rng(4)
     water = sh.Polygon([(0, 100), (520, 260), (520, 300), (0, 160)])
