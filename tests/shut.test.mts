@@ -41,16 +41,19 @@ function corners(shapes:Shape[]){
 }
 /** The same corners without regard to which triangle comes first. */
 const sorted=(all:Map<Material,number[]>)=>new Map([...all].map(([m,list])=>[m,Float64Array.from(list).sort()]));
+const glass=(shapes:Shape[])=>shapes.filter(o=>o.material.transparent);
 
 for(const [name,make] of [['X54',()=>createTram()],['X34',()=>createX34({number:441})]] as const){
   test(name+' draws shut doors with the body, and open ones apart',()=>{
     const car=make();
     try{
-      const apart=drawn(car.group),before=sorted(corners(apart));
+      const apart=drawn(car.group),before=sorted(corners(apart)),panes=glass(apart);
       for(let i=0;i<70;i++)car.update({doors:0});
       const joined=drawn(car.group);
-      assert.ok(joined.length<apart.length*.65,joined.length+' of '+apart.length);
+      assert.ok(joined.length<apart.length*.75,joined.length+' of '+apart.length);
       assert.deepEqual(sorted(corners(joined)),before);
+      assert.ok(panes.length>9);
+      assert.deepEqual(glass(joined),panes,'glass is sorted pane by pane');
       car.update({doors:1,doorSide:1});
       const open=drawn(car.group);
       assert.ok(open.length>joined.length);

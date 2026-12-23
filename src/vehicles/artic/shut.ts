@@ -63,7 +63,8 @@ export function joinShut(body: T.Object3D, leaves: T.Object3D[]) {
     parts: Shape[] = [];
   for (const base of body.children.filter(isShape)) {
     const same = leaves.flatMap(leaf => leaf.children.filter(isShape).filter(o => o.material === base.material));
-    if (!same.length) continue;
+    // Three sorts glass by how far away each pane is, seen from either side. One shape cannot do that.
+    if (!same.length || base.material.transparent) continue;
     const shapes = [base, ...same];
     const whole = new T.Mesh(share(shapes), base.material);
     whole.name = base.name;
@@ -73,7 +74,6 @@ export function joinShut(body: T.Object3D, leaves: T.Object3D[]) {
     wholes.push(whole);
     parts.push(...shapes);
   }
-  // Three draws what is equally far away in the order it was made, so glass keeps its order.
   if (wholes.length) body.add(...wholes);
   const show = (shapes: Shape[], on: boolean) => {
     for (const o of shapes) o.layers.mask = on ? 1 : 0;
