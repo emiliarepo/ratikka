@@ -5,25 +5,30 @@
 // who wakes up, and can drive past several free places at once. They cover up to three drivers on
 // every route over four places, and four on every route over two of four or three of three places.
 //
+// They also follow who waits for whom. Bodies and the order alone never make a circle, so in every
+// circle somebody waits only out of courtesy, and the controller can let them go.
+//
 // The last tests play real places with the whole controller. At a junction three drivers used to stop
 // in each other's way for good. It starts from many places a little apart. At a roundabout
-// 17 drivers used to fill the circle while one of them stood across its only free exit.
+// 17 drivers used to fill the circle while one of them stood across its only free exit. On two tracks
+// two cars used to stand in front of a tram each and wait for the other tram.
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {stranded} from '../web/life/traffic/order.js'
+import {Route} from '../web/core/route.js'
 import {junction} from './fixtures/three-way-wait.mjs'
 import {roads as circle,scenes} from './fixtures/full-roundabout.mjs'
 
-type Route=readonly number[]
+type Course=readonly number[]
 const outside=-1
 /** Every way to visit `length` different places out of `places`. */
-function routes(places:number,length:number):Route[]{
+function routes(places:number,length:number):Course[]{
   if(!length)return [[]]
   return routes(places,length-1).flatMap(r=>Array.from({length:places},(_,p)=>p).filter(p=>!r.includes(p)).map(p=>[...r,p]))
 }
 /** Every choice of `count` routes, whatever their order. */
-function* groups(all:readonly Route[],count:number,from=0):Generator<Route[]>{
+function* groups(all:readonly Course[],count:number,from=0):Generator<Course[]>{
   if(!count)yield []
   else for(let i=from;i<all.length;i++)for(const rest of groups(all,count-1,i))yield [all[i],...rest]
 }
@@ -31,7 +36,7 @@ function* groups(all:readonly Route[],count:number,from=0):Generator<Route[]>{
  * Try every order of moves. `at[i]` is how far driver i has got: outside, a place on the route, or
  * the end of it. Returns a state from which nobody can move although somebody has not left.
  */
-function standstill(drivers:readonly Route[],keeps:(at:readonly number[],mover:number)=>boolean){
+function standstill(drivers:readonly Course[],keeps:(at:readonly number[],mover:number)=>boolean){
   const start=drivers.map(()=>outside),seen=new Set([start.join()]),queue=[start]
   for(const at of queue){
     const taken=new Set(at.flatMap((k,i)=>drivers[i][k]??[]))
@@ -52,14 +57,38 @@ function standstill(drivers:readonly Route[],keeps:(at:readonly number[],mover:n
     if(!moves&&at.some((k,i)=>k<drivers[i].length))return at
   }
 }
-const blockers=(drivers:readonly Route[],at:readonly number[])=>(i:number)=>
+const blockers=(drivers:readonly Course[],at:readonly number[])=>(i:number)=>
   at.flatMap((k,j)=>j!==i&&k!==outside&&drivers[i].indexOf(drivers[j][k],at[i]+1)>=0?[j]:[])
 /** Whether there is an order in which all can leave, found by trying all of them. */
-function canLeave(drivers:readonly Route[],at:readonly number[]):boolean{
+function canLeave(drivers:readonly Course[],at:readonly number[]):boolean{
   const here=at.map((_,i)=>i).filter(i=>at[i]!==outside&&at[i]<drivers[i].length)
   return !here.length||here.some(i=>!blockers(drivers,at)(i).length&&canLeave(drivers,at.map((k,j)=>j===i?drivers[i].length:k)))
 }
-const maps:[string,number,()=>Generator<Route[]>][]=[
+/**
+ * Everybody who can neither go on nor wait for somebody nearer to leaving. A driver behind a body
+ * waits for it. One who may not move up waits for somebody who could leave before.
+ */
+function circling(drivers:readonly Course[],at:readonly number[]){
+  const on=new Map<number,number>()
+  for(const [i,route] of drivers.entries()){
+    if(at[i]===outside||at[i]===route.length)continue
+    let body:number|undefined,free=false,next:number|undefined
+    for(let k=at[i]+1;k<=route.length&&body===undefined&&!free;k++){
+      const there=at.findIndex((v,j)=>j!==i&&v!==outside&&drivers[j][v]===route[k])
+      if(k<route.length&&there>=0){body=there;break}
+      const stuck=stranded(i,blockers(drivers,at.map((v,j)=>j===i?k:v)))
+      free=!stuck
+      next??=[...stuck??[]].find(b=>!blockers(drivers,at)(b).some(c=>stuck!.has(c)))
+    }
+    if(!free)on.set(i,next!==undefined&&next!==i?next:body!)
+  }
+  return [...on.keys()].filter(i=>{
+    let b:number|undefined=i
+    for(let n=0;n<=drivers.length&&b!==undefined;n++)b=on.get(b)
+    return b!==undefined
+  })
+}
+const maps:[string,number,()=>Generator<Course[]>][]=[
   ['two drivers',2,()=>groups([1,2,3,4].flatMap(n=>routes(4,n)),2)],
   ['three drivers',3,()=>groups([2,3].flatMap(n=>routes(4,n)),3)],
   ['four drivers over two of four places',4,()=>groups(routes(4,2),4)],
@@ -73,6 +102,7 @@ for(const [name,count,all] of maps)test(name+' always have somebody who can go o
       const held=stranded(i,blockers(drivers,at))!==undefined
       // The mover alone tells whether the order still holds, because it held before.
       assert.equal(!held,canLeave(drivers,at),JSON.stringify({drivers,at}))
+      if(!held)assert.deepEqual(circling(drivers,at),[],'nobody to let go '+JSON.stringify({drivers,at}))
       return !held
     })
     assert.equal(lock,undefined,'standstill '+JSON.stringify({drivers,at:lock}))
@@ -120,11 +150,38 @@ for(const hz of [15,60])test('drivers at a real junction never wait for each oth
 })
 for(const hz of [15,60])test('a full roundabout always empties, '+hz+' Hz',()=>{
   const here={x:0,z:0}
-  for(const scene of hz===15?scenes:scenes.slice(0,2)){
+  for(const scene of hz===15?scenes:scenes.slice(0,3)){
     const sim=createTraffic({version:1,modes:{car:extended(circle)}},{surface:()=>({y:10})},{},
       scene.map(([id,edge,s])=>({id,kind:'car',edge,s,speed:0})))
     for(let i=0;i<90*hz;i++)sim.advance(1/hz,[],here)
     const left=sim.inspect(here,50).filter(a=>a.speed<.05)
     assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after 90 s')
+  }
+})
+
+/** A track along z, for trams that drive north or south. */
+const track=(x:number,way:number)=>new Route('track',{length:400,first:0,last:400,
+  points:Array.from({length:401},(_,i):Point=>[x,10,way*(i-200)]),speed:Array<number>(401).fill(45),stops:[]})
+for(const hz of [15,60])test('two trams and the cars between them never wait in a circle, '+hz+' Hz',()=>{
+  const across=(from:number,z:number,w:number):Lane=>({p:[[from,10,z],[-from,10,z]],v:8,w,
+    next:[[w,[[-from,10,z],[-from,10,500],[from,10,500],[from,10,z]]]]})
+  // One car stands on the first track and drives over the second one, the other car the other way.
+  for(const gap of hz===15?[5,7,9,12,16]:[5,12])for(const lane of [3.5,5,7,10])for(const shift of [-1.5,0,1.5]){
+    const first=track(0,-1),second=track(gap,1)
+    const sim=createTraffic({version:1,modes:{car:[across(-300,0,0),across(300,-lane,1)]}},{surface:()=>({y:10})},{first,second},
+      [{id:1,kind:'car',edge:0,s:300+shift,speed:0},{id:2,kind:'car',edge:1,s:300-gap+shift,speed:0}])
+    // Each tram stands just short of its car.
+    const trams=[{key:'first',uid:'a',s:181.5,speed:0},{key:'second',uid:'b',s:181.5-lane,speed:0}]
+    const here={x:0,z:0},scene=JSON.stringify({gap,lane,shift})
+    for(let i=0;i<45*hz;i++){
+      for(const t of trams){
+        sim.room.claim(t,1)
+        t.speed=t.s<380?Math.min(6,t.speed+1.2/hz,Math.sqrt(2*Math.max(0,sim.room(t,1)-.5))):0
+        t.s+=t.speed/hz
+      }
+      sim.advance(1/hz,trams,here)
+    }
+    assert.deepEqual(sim.inspect(here,30).map(a=>a.id),[],scene)
+    assert.ok(trams.every(t=>t.s>250),scene+' trams at '+trams.map(t=>t.s.toFixed(0)))
   }
 })
