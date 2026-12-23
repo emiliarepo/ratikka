@@ -90,7 +90,7 @@ def check(browser, touch):
         page.keyboard.up("w")
         assert page.evaluate("bird.x>90")
         page.keyboard.press("m")
-        assert page.evaluate("app.pages.type==='map' && app.game.paused && app.returned.every(n=>n===0)")
+        assert page.evaluate("app.pages.type==='trip' && app.game.paused && app.returned.every(n=>n===0)")
         assert "could not load" in page.locator("#notice").inner_text()
     assert page.evaluate("bird.speed==='Fast' && !app.stage.lens.bird && app.stage.lens.cut && !app.loading")
     assert page.locator("#bird").count() == 0

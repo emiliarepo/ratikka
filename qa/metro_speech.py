@@ -1,4 +1,7 @@
-"""Replay scheduled M300 departures through the installed client and its Web Audio mix."""
+"""Listen to the calls of real Metro rides, from the timetable to the sound that comes out.
+
+Run PYTHONPATH=.:qa .venv/bin/python -m qa.metro_speech STAGE, or leave STAGE out for the installed city.
+"""
 import argparse
 from pathlib import Path
 from urllib.parse import urlparse
@@ -6,7 +9,9 @@ from urllib.parse import urlparse
 from browser import ROOT, chromium, serve
 from fleet_menu import ready
 from metro_planner import launch_metro, select_metro
+from qa.regional_selector import pinned_city
 
+# These follow each other on M1. The calls of the other stations work the same way.
 STOPS = [
     ('H0010', 'Koivusaari / Björkholmen'),
     ('H0012', 'Lauttasaari / Drumsö'),
@@ -62,7 +67,7 @@ SETUP = """hz=>{
  ratikka.stage.display.render=()=>{}
  let now=performance.now()
  window.step=seconds=>{
-   for(let i=0;i<Math.round(seconds*hz);i++)frame(now+=1000/hz,1/hz)
+   for(let i=0;i<Math.round(seconds*hz);i++)frame(now+=1000/hz,1/hz,ratikka.input.sample(1/hz))
  }
  const tag=document.querySelector('#speech-caption')
  window.lines=[]
@@ -86,28 +91,41 @@ def exercise(browser, url, hz):
     page.wait_for_function('!!ratikka.subway')
     names = page.evaluate("ratikka.subway.data.stations.map(s=>s.fi+' / '+s.sv)")
     stops = [item for item in STOPS if item[1] in names]
-    assert names == [line for _, line in stops], names
+    first = names.index(stops[0][1])
+    assert len(stops) > 2 and names[first:first+len(stops)] == [line for _, line in stops], names
     inventory = page.request.get(url+'/audio/speech/index.json').json()['stops']
     for clip, line in stops:
         assert [row['id'] for row in inventory if row['fi']+' / '+row['sv'] == line] == [clip], line
     page.evaluate(SETUP, hz)
     tag = page.locator('#speech-caption')
 
-    def click(action, root='#screen'):
+    def click(action, root='#page'):
         button = page.locator(f'{root} [data-do="{action}"]').first
         button.tap() if phone else button.click()
 
+    def ride(seconds):
+        # A call has two real seconds to load, so let the page work between the steps.
+        for _ in range(seconds):
+            page.evaluate('step(1)')
+
+    def aboard(line):
+        # The train's own displays show the stop inside, so there is no sign on the screen to read.
+        assert page.evaluate("""()=>{
+          const {route,train}=ratikka.metro.journey,{fi,sv}=route.stations[train.stop??train.next]
+          return fi+' / '+sv
+        }""") == line
+
     def begin(index, mode='ride'):
         origin = index - 1 if index else 1
-        select_metro(page, mode, origin, int(index == 0), touch=phone)
+        select_metro(page, mode, first+origin, int(index == 0), touch=phone)
         launch_metro(page, mode, touch=phone)
         assert page.evaluate('ratikka.metro.journey.mode') == mode
-        assert page.inner_text('#metro-station') == stops[origin][1].split(' / ')[0]
+        aboard(stops[origin][1])
         assert tag.is_hidden()
         page.evaluate('step(1)')
 
     def home():
-        click('pause', '#underground')
+        click('pause', '#hud-tools')
         assert tag.is_hidden()
         click('home')
         page.wait_for_function('!ratikka.metro && ratikka.game.mode==="menu"')
@@ -117,8 +135,8 @@ def exercise(browser, url, hz):
         clip, line = stops[index]
         page.evaluate('step(10)')
         assert not clips and tag.is_hidden(), clips
-        page.evaluate('step(3)')
-        assert page.inner_text('#metro-station') == line.split(' / ')[0]
+        ride(3)
+        aboard(line)
         tag.wait_for(timeout=4000)
         assert tag.inner_text() == line
         page.wait_for_function('peak()>.01', timeout=2000)
@@ -134,7 +152,7 @@ def exercise(browser, url, hz):
         begin(index)
         call(index)
         if index == 1:
-            click('pause', '#underground')
+            click('pause', '#hud-tools')
             assert tag.is_hidden()
             click('back')
             page.evaluate('step(1)')
@@ -154,7 +172,7 @@ def exercise(browser, url, hz):
     for key, value in [('calls', False), ('speech', 0), ('captions', False), ('muted', True)]:
         page.evaluate('([k,v])=>ratikka.setting(k,v)', [key, value])
         begin(1)
-        page.evaluate('step(13)')
+        ride(13)
         if key == 'captions':
             page.wait_for_function('peak()>.01', timeout=2000)
             assert clips == [control]
@@ -172,7 +190,7 @@ def exercise(browser, url, hz):
     begin(1, 'drive')
     page.evaluate('beeps.length=0; step(9)')
     assert page.evaluate('ratikka.metro.journey.train.doors===1 && !beeps.length')
-    click('doors', '#underground')
+    page.keyboard.press('Space')
     page.evaluate('step(2)')
     assert page.evaluate('beeps.length===3 && ratikka.metro.journey.train.doors===0'), page.evaluate('beeps')
     page.keyboard.down('w')
@@ -190,7 +208,7 @@ def exercise(browser, url, hz):
     pending = []
     page.route(lambda url: urlparse(url).path.endswith('/speech/stops/'+control), lambda route: pending.append(route))
     begin(1)
-    page.evaluate('step(13)')
+    ride(13)
     page.wait_for_timeout(100)
     assert len(pending) == 1
     home()
@@ -206,8 +224,9 @@ def exercise(browser, url, hz):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', nargs='?', type=Path)
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     args = parser.parse_args()
-    with serve(args.web.resolve()) as url, chromium() as browser:
+    with pinned_city(args.stage, args.web) if args.stage else serve(args.web.resolve()) as url, chromium() as browser:
         failures = [item for hz in (15, 60) for item in exercise(browser, url, hz)]
         assert not failures, failures

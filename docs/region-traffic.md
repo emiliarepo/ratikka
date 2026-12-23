@@ -8,7 +8,7 @@ streets around tram lines, where cars meet trams, stops and signals. The flow la
 
 The traffic compiler packs every road that cars may use into `traffic.rc`, under `ways`. It takes
 directions, lanes, speed limits, bridges and roundabouts from the source map, and keeps the exact
-points where roads meet. Lanes only for buses or for turning do not count. Daily volumes are the
+points where roads meet. Lines that cross without such a point pass above or below each other. Lanes only for buses or for turning do not count. Daily volumes are the
 medians described below, or estimates by class. The region has 42,110 roads, which add 0.78 MB.
 
 Each row is `[rank, flags, forward lanes, back lanes, km/h, vehicles a day, x, z, dx, dz, …]`, in
@@ -35,15 +35,34 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
   the result is the same at 15 and 60 Hz.
 - Cars enter and leave beyond the view: 900 m on fast roads, 330 m on streets at High, less at
   lower settings. Queues hold new departures back when an area fills up.
-- Junctions grant one movement at a time across each conflict, main roads first. Motorway joins
-  take turns.
+- A lane keeps to the middle of its paving. Sections that run straight on share one cross-section
+  where they meet, so nobody swerves or brakes at a point that only the map knows. Motorways, and
+  roads that part or join at a small angle, keep to the line of the map. The lanes of a roundabout
+  follow the edge of its island, since the arms widen the other side.
+- Junctions grant one movement at a time across each conflict, main roads first. The stop line lies
+  before the point where two paths first touch. After 12 to 31 seconds, longer the larger the main
+  road, a side road takes its turn, and traffic on the main road that is still far enough away stops
+  for it. Whoever wins a busy junction brings along those behind for up to eight seconds, as a green
+  light would.
+- A road whose queue reaches back to the junction before it goes before its equals.
+- Between one-way roads no driver takes a hairpin turn, and nobody goes straight back to the road
+  they came from while there is another way.
+- Fewer drivers set out for a queue whose first cars have waited over 15 seconds. The roads that
+  lead there pass this on.
+- Paths of one-way roads that join take turns by their distance to the join. Every second of waiting counts as five
+  metres, so a steady stream cannot hold the other path. A car too close to stop goes first.
+- Nobody enters a road without space for themselves and everyone already on the way there, behind the
+  first car that stands on it.
 - In a roundabout, cars follow each other round and leave after one lap at most. A car enters only
   when there is still room for one more after it, or the circle would lock up.
 
 ## Between the layers
 
-No vehicle changes layer. The flow layer closes every section within 20 m of a tram track at
-street level. A main road that ends there is a gate: cars appear and leave only out of sight.
+No vehicle changes layer. The flow layer closes a section at street level with a tram track in its
+carriageway, or with a track within 20 m where the controller drives a lane along the same road. A
+road that only runs beside a tram line stays open. A main road that ends at a closed section is a
+gate: cars appear and leave only out of sight. While the player is near, drivers choose another
+road and nobody sets out for one that leads only to a gate.
 Each layer sees the vehicles of the other as bodies to queue behind, and pedestrians look for both.
 The rebuilt motorway at Kalasatama keeps its own cars.
 
@@ -78,10 +97,19 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs
+node --test tests/region-traffic.test.mjs tests/junction-protocol.test.mjs
+node qa/flow_watch.mjs web/city
+node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region
 node qa/flow-bench.mjs [scalar.wasm simd.wasm]
 ```
+
+Roads are looked over once a second, cars ten times. On a busy computer compare the instructions of
+two builds instead of their times: `/usr/bin/time -l node --single-threaded` counts them on macOS.
+
+`flow_watch` stands still in the evening rush and reports the longest waits, cars that overlap by
+more than 0.1 m, jumps over 0.2 m and the time spent. Without a place it watches four busy spots for
+seven minutes. With `--grid` it covers the whole region, one shard per process.
 
 ## Cars on tram streets
 
