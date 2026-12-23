@@ -612,8 +612,9 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return false
   }
   // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only ground, because
-  // the distant view stands in for it.
-  const hold=createHold(display,scene,camera,o=>within(o,fleet.group,metroNetwork?.root),
+  // the distant view stands in for it. From a tram or the street, the Metro is a part of the view like any other.
+  let inMetro=false
+  const hold=createHold(display,scene,camera,o=>within(o,fleet.group,inMetro?metroNetwork?.root:undefined),
     o=>!pointer.matches&&!within(o,city.layers.terrain))
   city.hold=hold
   screen.trust(hold.drawn)
@@ -772,6 +773,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
+    inMetro=shared||metroEye
     if(story&&told<5&&++told<5)story.step('picture '+told)
     if(adaptive){
       const ratio=cadence.sample(dt,relief.spent())
