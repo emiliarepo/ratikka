@@ -27,7 +27,7 @@ const spray=property('float','floraSpray')
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhongLightingModel {
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F){super(false)}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly plain:boolean){super(false)}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -37,10 +37,14 @@ class LeafLight extends PhongLightingModel {
     const through=saturate(dot(toLight,positionViewDirection).negate()).toVar()
     // Cells 0..4 are birch, linden, pine, spruce and shrub.
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
-    // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
-    const thin=smoothstep(.1,.42,spray),glow=mix(facing.mul(.56).add(.19),thin.mul(facing.mul(.5).add(.75)),u.fine)
-    const scatter=leaf.mul(through).mul(through).mul(glow)
-    const lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(vec3(1,.79,.37).mul(scatter))
+    const scatter=leaf.mul(through).mul(through),soft=facing.mul(.56).add(.19)
+    let lit=vec3(facing).add(vec3(1,.79,.37).mul(scatter.mul(soft)))
+    if(!this.plain){
+      // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
+      const thin=smoothstep(.1,.42,spray),glow=mix(soft,thin.mul(facing.mul(.5).add(.75)),u.fine)
+      // Real leaves lose some of their green to yellow and white where the sun shines through.
+      lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(mix(vec3(1,.79,.37),vec3(1.04,.72,.62),u.fine).mul(scatter.mul(glow)))
+    }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
@@ -68,15 +72,16 @@ class LeafLight extends PhongLightingModel {
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
       sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
+    if(this.plain)return
     // On High the shade of a crown is green light from the leaves around it, most towards the sun.
     const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf).mul(u.fine)
-    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.95,.3).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
+    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.78,.6).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
 export class FloraMaterial extends LitMaterial {
-  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F){super()}
-  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
+  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _plain:boolean){super()}
+  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._plain)}
 }
 
 /** The alpha that crowns leave in the picture. */
@@ -93,8 +98,9 @@ export function softenEdges(m:FloraMaterial,on:boolean){
   m.needsUpdate=true
 }
 
-/** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
-export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
+/** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes.
+ * A `plain` one never gets the leaves of High, and a phone pays nothing for them. */
+export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade,plain=false){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const cut=[.38,.29,.2][level],covered=property('float','floraCovered')
@@ -150,6 +156,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
+    if(plain)return vec4(bare.mul(colour),texel.a)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
     const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
@@ -161,18 +168,18 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
-  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7))
+  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7),plain)
   m.side=DoubleSide
   m.alphaTest=cut
   // Soft edges reach further out.
-  m.alphaTestNode=mix(cut,.04,u.fine)
+  if(!plain)m.alphaTestNode=mix(cut,.04,u.fine)
   m.positionNode=place
   m.colorNode=paint
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):normalViewGeometry
   // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
   // Three paints it black where it draws straight to the screen.
-  m.outputNode=vec4(output.rgb,mix(MARK,covered,u.fine))
+  m.outputNode=vec4(output.rgb,plain?MARK:mix(MARK,covered,u.fine))
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.

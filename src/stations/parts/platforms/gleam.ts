@@ -2,6 +2,7 @@ import type {MeshBasicMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {Fn,cameraPosition,dot,modelWorldMatrixInverse,positionLocal,select,uv,varying,vec2,vec3,vec4} from 'three/tsl'
 import {dress,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 
 /** What a finish of floor, wall or ceiling can start from. */
 export interface Sight {
@@ -25,5 +26,5 @@ export const within=<T>(when:Node<'bool'>,value:Node<T>,change:(value:Node<T>)=>
 
 export function gleam(material:MeshBasicMaterial,axis:readonly number[],finish:Finish){
   const {map}=material
-  if(map)dress(material,{colorNode:Fn(()=>finish({place:uv(),eyeRay:varying(turned(axis,fromEye())),map,plain:painted}))() as Node<'vec3'>})
+  if(map)steady(dress(material,{colorNode:Fn(()=>finish({place:uv(),eyeRay:varying(turned(axis,fromEye())),map,plain:painted}))() as Node<'vec3'>}))
 }

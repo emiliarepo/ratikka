@@ -192,6 +192,8 @@ export function createHakaniemiMarket(quality:'high'|'light'){
   }
   return {group,contact,streetMove,streetSurface,fitTile:marketShell,terrainCut:marketTerrainCut,
     seaCut:()=>sea,
+    /** The middle of the doors D and E on the street. */
+    streetDoors:[{x:238,z:-1059},{x:203.22,z:-1047.28}],
     update(clock:number){ramps.update(clock);car.update()},
     dispose(){release();panels();boards();materials();car.dispose();ramps.dispose();group.clear()},
   }

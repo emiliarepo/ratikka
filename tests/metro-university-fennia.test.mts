@@ -13,6 +13,7 @@ import {createUniversityPublicGeometry,universityAWalk,universityBWalk,universit
 import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
 import {appendFennia,fitFenniaThresholds,fenniaPublic,fenniaCutsTerrain} from '../web/stations/metro/university/fennia.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 const station:Station={id:'1000104',fi:'Helsingin yliopisto',sv:'Helsingfors universitet',
   platform:[[139,-22,-237],[206,-22,-369],[171,-22,-386],[97,-22,-258]],
   entrances:[{id:entries.A.id,label:'A',x:87,y:6.28,z:-160,landing:bank.landing},
@@ -107,11 +108,10 @@ test('the visibly open Mikonkatu transom is not two coplanar painted faces',()=>
   }finally{written.dispose()}
 })
 
-const archive=process.env.UNIVERSITY_OPINTOPUTKI_CITY
-test('the exact packed apertures preserve the other Fennia facades and real city movement in each direction',{skip:!archive},async()=>{
-  const city=JSON.parse(readFileSync(archive+'/city.json').toString())
-  const rc=(path:string)=>JSON.parse(gunzipSync(readFileSync(archive+'/'+path+'.rc')).toString())
-  const front=JSON.parse(readFileSync(archive+'/fronts.json').toString())
+test('the exact packed apertures preserve the other Fennia facades and real city movement in each direction',{skip:!geometryDir},async()=>{
+  const city=JSON.parse(readFileSync(geometryDir+'/city.json').toString())
+  const rc=(path:string)=>JSON.parse(gunzipSync(readFileSync(geometryDir+'/'+path+'.rc')).toString())
+  const front=JSON.parse(readFileSync(geometryDir+'/fronts.json').toString())
   const ground=new Ground(city,rc('paths'))
   const ports=createUniversityPublicPortals('light',station,true,true,true,true,true)
   const registry=new StreetPortals(ports,new Set([station.id]),new Set(['3-0']))

@@ -4,14 +4,14 @@ import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {readRC} from './ajot.mjs'
 import {fittings} from './waychecks/paths.mjs'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {DutyTable,dutyRoutes} from '../web/travel/duties.js'
 import {Ground,hydrate,cellKey} from '../web/town/ground/spatial.js'
 import {Session} from '../web/travel/session.js'
 import {fitBridges,section} from '../web/town/bridges/index.js'
 
 const dir=process.argv[2]??'web/city'
-const paths=readRC(dir,'paths')
+const paths=wholeRoutes(readRC(dir,'paths'))
 assertPaths(paths)
 const raw=routesFrom(paths),routes=dutyRoutes(raw,paths.turns)
 const table=new DutyTable(routes,readRC(dir,'timetable'),paths.turns)

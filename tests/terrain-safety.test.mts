@@ -56,6 +56,23 @@ test('far terrain preserves shared strip edges and the last partial row after ev
   }
 })
 
+test('distant ground is drawn anew when a tile loads over it or goes',async()=>{
+  const {terrainKit}=await import('../web/town/ground/terrain.js')
+  const {editionOf}=await import('../web/render/gpu/nodes.js')
+  const {Material,Mesh}=await import('three')
+  const heights=new Int16Array(97*97).fill(500)
+  const kit=terrainKit({bounds:[0,0,768,768]},{step:8,h:Buffer.from(heights.buffer).toString('base64'),ground:''},calm())
+  kit.cull(384,384,1000)
+  const [mesh]=kit.distant.children
+  assert.ok(mesh instanceof Mesh&&mesh.material instanceof Material)
+  const editions=[editionOf(mesh.material)]
+  for(const here of [true,false]){
+    kit.mark({i:1,k:2},here)
+    editions.push(editionOf(mesh.material))
+  }
+  assert.equal(new Set(editions).size,3)
+})
+
 test('a kerb or band of stone that crosses a square of the ground grid slantwise keeps its width',()=>{
   // Crossings on the north, east, south and west side.
   const at=(id:readonly number[],u:number,v=u)=>valueOf(diagonal(vec4(...id),vec4(.6,.4,.4,.6),vec2(u,v)))[0]

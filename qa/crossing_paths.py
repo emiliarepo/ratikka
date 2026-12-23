@@ -198,7 +198,7 @@ def audit(path, pbf, streets=False):
     paths = json.loads(gzip.decompress(payload))
     structures = mask(paths)
     routes = {key: sh.LineString([(x, z) for x, _, z, *_ in r['points']])
-              for key, r in paths['routes'].items()}
+              for key, r in paths['routes'].items() if 'of' not in r}
     tracks = sh.STRtree(list(routes.values()))
     marked = defaultdict(set)
     lanes = []

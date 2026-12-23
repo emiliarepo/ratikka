@@ -39,6 +39,12 @@ def test_the_floor_is_paved_and_the_path_keeps_its_surface(lay):  # noqa: F811
     assert b0 < z0-1 and b1 > z1+1 and a0 > x0+.4 and a1 < x1-.4
 
 
+def test_recorded_paving_below_a_mapped_bridge_stays(lay):  # noqa: F811
+    outline = way('bridge', [(-12, -9), (12, -9), (12, 9), (-12, 9), (-12, -9)], man_made='bridge')
+    _, city = lay(TRENCH, STREET, TUNNEL, *PATHS, outline)
+    assert len(city.underpass_slabs) == 1 and not list(underpasses.floors(city))
+
+
 @pytest.mark.parametrize('ground', [
     np.full(2*R+1, 10.),                              # The survey kept the street
     10-3.*np.clip((30-abs(AXIS))/4, 0, 1),            # A wide valley is no trench
@@ -105,3 +111,14 @@ def test_a_street_that_climbs_is_no_lid(ground):
     from compiler.underpasses import bumps
     y = np.interp(np.arange(-46, 46, .5), AXIS, ground)
     assert not list(bumps(y, .5))
+
+
+def test_a_wide_trench_gets_a_slab_when_it_is_deep(lay):  # noqa: F811
+    def trench(depth):
+        return 10-depth*np.clip((17-abs(AXIS))/12, 0, 1)
+    h, city = lay(trench(4.), STREET, TUNNEL, *PATHS)
+    assert city.counts['underpasses'] == 1
+    assert 28 < city.underpasses.features[0].g.length < 36
+    assert h[R-12:R+13, R] == pytest.approx(6, abs=.1)
+    # The same width without headroom for a path is a dip in the street.
+    assert lay(trench(2.), STREET, TUNNEL, *PATHS)[1].counts['underpasses'] == 0

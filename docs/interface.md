@@ -67,7 +67,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 **Choose a trip** on the title and **Change trip**, **M** or the minimap during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the only full map on the other. The brief from the owner:
 
-- Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
+- Trams, Metro and trains are separate groups of coloured tiles. A phone has no room for their headings, so all tiles share one grid there, with Metro after the trams and trains on a new row. The chosen line stands out on the map and the others keep their colours.
 - From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
 - Any stop, Metro entrance or spot can be picked on the map or found by name. A line stop starts any journey. Another spot starts a walk, or a trip from the nearest stop.
 - Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
@@ -75,14 +75,14 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view.
 
-During a trip the map opens around the player and shows every tram and train on its way, frozen with the trip. One can be tapped or found by its number, and **Ride** boards it where it is. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
+During a trip the map opens around the player and shows every tram and train on its way. They go on from the paused trip by a clock of the map's own (`src/travel/onward.ts`), and closing the map returns to the paused moment. Late ones keep their delay, but on the map they do not wait for each other. Only the vehicles are drawn again, ten times a second, and with reduced motion they stand still. Metro trains can be seen but not tapped. Any other can be tapped or found by its number, and **Ride** boards it where it is and starts the trip at the map's time. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
 
 Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Browsing leaves the trip as it was.
 
 The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without accents, Swedish names, stop codes and fleet numbers. Two rules keep a jump safe:
 
 - Check the duty, day and actual car again when the player boards. The same displayed number can appear twice.
-- A walking pin must pass the same ground and movement checks as walking there. In water or inside a building **Walk** goes away, and areas outside the city give no pin.
+- A walking pin must pass the same ground and movement checks as walking there. The walk starts within 28 m of it, at least 2 m from every wall where there is room, and looks along the street or towards the nearest stop with 8 m of free view. In water or inside a building **Walk** goes away, and areas outside the city give no pin.
 
 ## The map
 
@@ -97,6 +97,18 @@ The search in `src/ui/trip/places.ts` and `catalogue.ts` accepts names without a
 - On phones the client streams the atlas and frees it when the map closes.
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Projection is EPSG:3879 minus the city origin, and records keep their OSM IDs.
+
+### In squares
+
+`kartta.rc` unpacks to 141 MB, more than a phone can spare during a ride. `python -m compiler.map_squares CITY` cuts it into squares of 1,024 m, and [`squares.ts`](../src/ui/map/squares.ts) keeps only what the picture shows.
+
+- **Closer than 0.3 pixels to a metre** the squares under the picture load, the middle one first, four at a time. Farther out the map uses `minimap.rc`, and that also fills in for a square that is still on its way.
+- What leaves the picture is let go. A phone needs at most about 20 squares.
+- **A square** (`map-I-K.rc`) has streets, paths, parks, water and houses in whole metres, as `kartta.rc` has them, and the street names. Parks that overlap are merged. A house is in one square only, because the shadows of two would add up.
+- **`map-index.rc`** has the place names, the sea, the platforms and the relief at half its size. All the files are listed under `extras` in `city.json`.
+- **A city without them** still works: a computer reads `kartta.rc`, and a phone reads `minimap.rc`, which has no street names, footpaths or small houses.
+
+On the city of 23 December 2026 this gives 847 squares with 15.3 MB together, the largest 50 KB, and an index of 2 MB. The script takes about two minutes.
 
 ## The minimap
 

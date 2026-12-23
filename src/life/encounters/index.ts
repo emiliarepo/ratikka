@@ -3,7 +3,7 @@ import {streetLight} from '../../render/lamplight.js'
 type Point=Pick<Anchor,'x'|'y'|'z'>
 export type Speaker=Point & {role:string;visible:boolean}
 type SurfaceGround=Land
-interface Scene {
+export interface Scene {
   code:string;along:number;from:number;to:number;spacing:number
   season?:string;seasons?:readonly string[];weather?:readonly string[]
   cast:readonly (readonly [role:string,inset:number,turn:number])[]
@@ -27,6 +27,7 @@ import {popups,type Rave} from './popups.js'
 import type {Land,Ways} from './clearing.js'
 import {winterLights} from './winter.js'
 import {createSetPieces,type SetPieceSite} from './setpieces.js'
+import {sceneLamps} from './lamps.js'
 import {Group} from 'three'
 import {offset,pathPoint,SIZE,cellKey} from '../../town/ground/spatial.js'
 import {batches} from '../people/kit.js'
@@ -36,7 +37,7 @@ import {castId,company} from './company.js'
 // Offsets are measured along the physical platform, independent of turnback
 // routing. Keep the centre, boarding lanes and tapered ends unobstructed.
 // Each cast entry specifies the role, inset from the back row and turn in radians.
-const scenes:readonly Scene[]=[
+export const scenes:readonly Scene[]=[
   simonkatu,
   ...street,
   ...seasonalStreet,
@@ -52,7 +53,8 @@ const scenes:readonly Scene[]=[
     cast:[['model',.94,-.52],['grandad',.27,.68]]}
 ]
 
-function place(d:Platform,scene:Scene,ground:SurfaceGround){
+/** Where the cast of a scene stands at its stop, or nothing when it has no room there. */
+export function place(d:Platform,scene:Scene,ground:SurfaceGround):Anchor[]|undefined{
   if(d.s===undefined)return
   const cast:Anchor[]=[]
   for(const [i,[role,inset,turn]] of scene.cast.entries()){
@@ -71,6 +73,11 @@ function place(d:Platform,scene:Scene,ground:SurfaceGround){
   return cast
 }
 
+/** The places at a stop that belong to performers. They step aside for anybody who stands there. */
+export function performers(d:Platform,ground:SurfaceGround):Anchor[]{
+  return scenes.flatMap(scene=>scene.code===d.code?place(d,scene,ground)??[]:[])
+}
+
 function overlaps(a:Point,b:Point|null|undefined,r:number){
   return b&&Math.abs(a.y-b.y)<2&&(a.x-b.x)**2+(a.z-b.z)**2<r*r
 }
@@ -84,10 +91,11 @@ function sessionSeed(){
 
 export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()=>[],pieces}:Inputs){
   const group=new Group(),light=streetLight(),pool=batches(group,undefined,light),people=company(group,pool.part,light),draw=figures(pool.part,people)
+  const {lamps,shine,begin:lampsAt}=sceneLamps()
   group.name='Hetki'
   let rave:Rave|undefined
-  const gatherings=popups(pool.part,visitSeed,ways)
-  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces)
+  const gatherings=popups(pool.part,visitSeed,ways,shine)
+  const visit=kamppiVisit(),winter=winterLights(pool.part),setPieces=createSetPieces(pool.part,people,pieces,shine)
   const cells=new Map<string,Site[]>(),empty:Site[]=[]
   let sites=empty
   for(const scene of scenes){
@@ -116,6 +124,7 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
   function update(ctx:HetkiFrame,eye:Point,game?:HetkiGame):Speaker|undefined{
     pool.reset()
     people.begin(ctx.night??0,ctx.season,eye)
+    lampsAt(ctx.night??0)
     let speaker:Speaker|undefined,nearest=18*18
     group.visible=false
     const clock=ctx.clock??ctx.time
@@ -180,5 +189,7 @@ export function createHetki({paths,routes,ground,visitSeed=sessionSeed(),ways=()
   return {group,update,get rave(){return rave},
     /** Everybody in the encounters of the last frame. */
     cast:people.cast,
+    /** What the scenes lit in the last frame. */
+    lamps,
     dispose(){people.dispose();pool.dispose()}}
 }

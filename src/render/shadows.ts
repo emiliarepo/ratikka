@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,vec2,vec4} from 'three/tsl'
+import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
+import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -72,6 +72,23 @@ declare module 'three/webgpu' {
   }
 }
 
+/** Fills the depth of a map with that of another one of the same size, as the first draw of a pass. A copy between two
+ * maps takes a turn of its own on the graphics chip, and the pass after it has to fetch the whole map once more. */
+function carryOver(){
+  const from=texture(new T.DepthTexture(1,1)) as TextureNode,material=new NodeMaterial()
+  // Three orders the shader at once for a pass of shadows. Without it nothing that stands still would have one.
+  Object.assign(material,{name:'Standing shadows',isShadowPassMaterial:true,allowOverride:false,vertexNode:vec4(positionGeometry.xy,.5,1),
+    colorNode:vec4(0,0,0,1),depthNode:from.load(ivec2(screenCoordinate.xy)).x,depthFunc:T.AlwaysDepth,blending:T.NoBlending,fog:false,lights:false})
+  // One triangle, twice as large as the map.
+  const mesh=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)),material)
+  mesh.name=material.name
+  mesh.renderOrder=-Infinity
+  mesh.frustumCulled=false
+  mesh.castShadow=true
+  mesh.layers.enableAll()
+  return {mesh,from}
+}
+
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
@@ -81,6 +98,7 @@ class LayeredShadow extends ShadowNode {
   due=true
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
+  private standing:ReturnType<typeof carryOver>|undefined
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
@@ -142,13 +160,17 @@ class LayeredShadow extends ShadowNode {
     if(!live?.depthTexture)return
     this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
-    let {still}=this
+    const one=this.display.shadowTurns?.one
+    let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
       this.display.rebind()
       still?.dispose()
       this.still=still=live.clone()
+      // Its numbers are read as they are.
+      still.depthTexture!.compareFunction=null
       this.due=true
+      allocated=true
     }
     if(this.due){
       this.due=false
@@ -159,14 +181,22 @@ class LayeredShadow extends ShadowNode {
         renderer.render(scene,camera)
       }finally{for(const root of roots)root.visible=true}
       // The first pass over a new map also allocates it.
-      renderer.setRenderTarget(live)
-      renderer.render(this.casters,camera)
+      if(allocated&&!one){
+        renderer.setRenderTarget(live)
+        renderer.render(this.casters,camera)
+      }
     }
-    renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
     this.casters.children=[...roots,...joined]
+    if(one){
+      this.standing??=carryOver()
+      this.standing.from.value=still.depthTexture!
+      this.casters.children.unshift(this.standing.mesh)
+    }else{
+      renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
+      renderer.autoClear=false
+    }
     this.casters.overrideMaterial=scene.overrideMaterial
     renderer.setRenderTarget(live)
-    renderer.autoClear=false
     try{if(this.casters.children.length)renderer.render(this.casters,camera)}
     finally{this.casters.children=[]}
   }
