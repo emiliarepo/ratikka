@@ -3,6 +3,7 @@ import argparse
 import base64
 
 from browser import ROOT, OUT, chromium, hardware, serve
+from graphics import install
 
 # Physical stop, direction, camera, initial tram centre relative to this
 # direction's stop (or walking offset from the cast), actual Valmet seat index.
@@ -63,21 +64,16 @@ TAKE = """async ([code,key,view,at,seat,hour=12,hz=15,phase=0])=>{
   const pixels=s.display.domElement.toDataURL().split(',')[1]
   // Count actual pixels surviving occlusion, with a second identical render
   // omitting only the encounter. Save the first, unmodified game frame.
-  const gl=s.gl, w=gl.drawingBufferWidth, h=gl.drawingBufferHeight
-  const read=()=>{
-    const buf=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,buf)
-    return buf
-  }
-  const a=read()
+  const a=graphics.pixels(s.display)
   s.hetki.group.visible=false
+  s.display.beginFrame()
   s.optics.render(s.ctx,settings.quality)
   s.hetki.group.visible=true
-  const b=read()
+  const b=graphics.pixels(s.display)
   let changed=0
   for(let i=0;i<a.length;i+=4)
     if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>30)changed++
-  if(gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
+  if(s.gl.getError()||s.city.failed.size||g.key!==key)throw Error('Render failed')
   if(changed<100)throw Error('Encounter hidden '+[code,key,view,changed])
   return {pixels,changed,travel:travel.toFixed(2),parts:after.length/16,
     batches:s.hetki.group.children.filter(m=>m.visible).length}
@@ -98,6 +94,7 @@ def main():
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+        install(page)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS'), errors

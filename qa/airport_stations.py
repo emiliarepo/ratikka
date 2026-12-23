@@ -16,9 +16,8 @@ def check(page, url, output):
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney', timeout=180000)
     print(page.evaluate("""async()=>{
-      const a=player,s=a.stage,g=a.game,gl=s.display.getContext()
+      const a=player,s=a.stage,g=a.game,gl=s.gl
       a.loading=true
-      if(!(gl instanceof WebGL2RenderingContext))throw Error('WebGL 2 required')
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){
         await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
         for(let i=0;i<5;i++)s.frame(1/hz,{})
@@ -30,7 +29,7 @@ def check(page, url, output):
         for key in ('I-0', 'P-0'):
             for door in range(4):
                 result = page.evaluate("""async ([key,hz,door])=>{
-                  const {stage:s,game:g}=player,gl=s.display.getContext()
+                  const {stage:s,game:g}=player,gl=s.gl
                   const {entrances,end}=await import('/stations/rail/airport-plan.js'),{xyz}=await import('/render/mesh.js')
                   const e=entrances[door],f=e.platform
                   const index=g.routes[key].stops.findIndex(v=>v.name===e.station)

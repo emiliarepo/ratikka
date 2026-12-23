@@ -123,6 +123,8 @@ Light and phones update cars and people in every second frame. `src/life/people/
 
 `.venv/bin/python -m qa.immersion STAGE` takes the High and Ultra review views. Add `--against OLD_WEB` to alternate timings with another build, and `--motion` for shimmer on line 12. Look at day, dusk, night, rain and snow, and at Light as well as High.
 
+Ask the graphics card through [`qa/graphics.py`](../qa/graphics.py), not through a WebGL context. `install(page)` gives a page `graphics` with pixels, counts of draws and shaders, graphics time and a lost device, on WebGPU and on the WebGL 2 fallback alike. `kit(page, url)` opens an empty page for a check without the city. Add `?webgl` to an address to test the fallback. Errors and the size of the picture are in `stage.gl`. An older build to compare with has to use the same renderer, so take one from after the move to WebGPU.
+
 ## Known limits
 
 - Clouds cast no local shadows and look flat near the horizon.

@@ -106,7 +106,7 @@ def exercise(browser, url, profile, touch=False):
     page.screenshot(path=OUT/(profile+'-songs.png'))
     page.locator('#score-period[data-setting]').select_option('often')
     assert ev("score.settings.journeys==='often'")
-    tap('#page [data-do="back"]')
+    tap('#page [data-do="close"]')
     tap('#journeys [data-do="trip"]')
     tap('[data-main]')
     wait('app.playing')

@@ -44,7 +44,10 @@ const liveGlass=glass(false),stableGlass=glass(true)
 const coat=Fn(()=>{
   const colour=attribute<'vec3'>('color','vec3').toVar()
   const graphic=vec2(float(.641).sub(place.z).mul(sign(place.x)),place.y.sub(.8305)).toVar()
-  const at=graphic.mul(vec2(.5/.728,.375/.273)).add(vec2(712/1024,233/512)).toVar(),dx=dFdx(at).toVar(),dy=dFdy(at).toVar()
+  const at=graphic.mul(vec2(.5/.728,.375/.273)).add(vec2(712/1024,233/512)).toVar(),dx=vec2(0).toVar(),dy=vec2(0).toVar()
+  // Three writes a variable that only `grad` reads inside the branch, unless it is assigned.
+  dx.assign(dFdx(at))
+  dy.assign(dFdy(at))
   If(surface.greaterThan(.5).and(surface.lessThan(1.5)).and(abs(graphic.x).lessThan(.364)).and(abs(graphic.y).lessThan(.1365)),()=>{
     colour.assign(mix(colour,mark,atlas.sample(at).grad(dx,dy).a))
   })

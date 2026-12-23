@@ -129,7 +129,8 @@ def scan(city, rows, out):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from browser import ROOT, chromium, serve, hardware
     from depth_ties import PROBE
-    from stage import INIT, PAGE
+    from graphics import kit
+    from stage import INIT
 
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as folder, chromium() as browser:
@@ -139,16 +140,13 @@ def scan(city, rows, out):
                 (root/entry.name).symlink_to(entry)
         (root/'city').symlink_to(city)
         with serve(root) as url:
-            page = browser.new_page(viewport={'width': 880, 'height': 510})
             errors = []
-            page.on('pageerror', lambda error: errors.append(str(error)))
-            page.route(url+'/kit', lambda route: route.fulfill(body=PAGE, content_type='text/html'))
             for i, row in enumerate(rows):
                 # Start cold so the preceding camera cannot change LOD selection.
-                page.goto(url+'/kit')
-                page.evaluate(INIT.replace('antialias:true', 'antialias:true,logarithmicDepthBuffer:true'))
-                if not page.evaluate('r.display.capabilities.logarithmicDepthBuffer'):
-                    raise RuntimeError('Expected logarithmic depth')
+                page = browser.new_page(viewport={'width': 880, 'height': 510})
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                kit(page, url)
+                page.evaluate(INIT)
                 if i == 0:
                     print(hardware(page), file=sys.stderr)
                     control, unstable, _ = compare(page.evaluate(PROBE, ['control', None, None]))
@@ -162,6 +160,7 @@ def scan(city, rows, out):
                 if row['pixels'] or row['unstable']:
                     (out/(row['name']+'-normal.png')).write_bytes(base64.b64decode(images[0]))
                     highlight.save(out/(row['name']+'.png'))
+                page.close()
                 yield row
 
 
