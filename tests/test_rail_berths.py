@@ -113,8 +113,9 @@ def test_trains_that_go_the_same_way_are_listed_where_their_tracks_cross():
     def way(x):
         return dict(points=[[x(z), 3, z] for z in range(0, -4001, -2)], length=4000, stops=[])
     routes = {'E-0': way(lambda z: 0), 'N32-0f': way(lambda z: np.clip((-z-1000)/10, 0, 20)-10),
-              # One that joins the first line and follows it, and one that stays beside it.
-              'U-0': way(lambda z: max(0, 20+z/20)), 'R-0': way(lambda z: 3.1)}
+              # One that joins the first line and follows it, one that stays beside it, and one mapped a little off its track.
+              'U-0': way(lambda z: max(0, 20+z/20)), 'R-0': way(lambda z: 3.1),
+              'Y-0': way(lambda z: .6*np.sin(z/300))}
     found = [p for p in opposed(routes) if 'E-0' in p[:2]]
     assert [(a, b) for a, b, *_ in found] == [('E-0', 'N32-0f')]
     start, end, theirs, last = found[0][2:]
