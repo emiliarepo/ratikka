@@ -112,3 +112,14 @@ def test_a_roof_that_a_station_draws_itself_stays_as_it_was(ident):
     """The client names the first by the number of its outline, the second in full. The rail steps list the third."""
     assert ident in stations()
     assert not is_open(Feature(ident, box(0, 0, 40, 20), dict(building='roof')))
+
+
+def test_a_plain_house_on_a_slope_gains_height_and_a_hall_over_tracks_does_not():
+    slope = lambda p: np.where(np.asarray(p)[:, 0] < 5, 5., 9.)  # noqa: E731
+    shape = Polygon([(0, 0), (20, 0), (40, 0), (40, 20), (20, 20), (0, 20)])
+    house, _, model = bake(shape, dict(building='shed', floors=1), ground=slope)
+    assert house['base'] == 5 and house['top'] == pytest.approx(9+3.8*2/3, abs=.01) and house['floors'] == 2
+    assert model.city.counts['hillsideHouses'] == 1
+    hall, _, _ = bake(shape, dict(building='roof'), [Feature('w2', LineString([(20, -5), (20, 25)]), dict(railway='rail'))],
+                      ground=slope)
+    assert hall['top'] == pytest.approx(hall['base']+3.8)

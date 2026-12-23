@@ -9,7 +9,7 @@ from shapely import Polygon
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
 from . import canopies
-from .building_heights import storeys
+from .building_heights import hillside, storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
 from .register import Register, shared
@@ -197,6 +197,7 @@ class Buildings:
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
         far=hung=None
+        floors=f.get('floors')
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
@@ -236,9 +237,17 @@ class Buildings:
             coords=sh.get_coordinates(g)
             samples=self.city.land.height(coords)
             base=footing(samples)
-            top=base+f.get('extrusion_height', f.get('high'))
+            height=f.get('extrusion_height', f.get('high'))
             hung = canopies.model(self.city,f,g,base)
             if hung is None:
+                # The rail steps lift a hall over tracks later, from its plain height.
+                if not canopies.is_open(f):
+                    rim = self.city.land.height(sh.get_coordinates(sh.segmentize(g,2)))
+                    taller,floors = hillside(f,base,height,rim)
+                else:
+                    taller = height
+                self.city.counts['hillsideHouses'] += taller > height
+                top = base+taller
                 low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
                 mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
@@ -254,7 +263,7 @@ class Buildings:
         shaped = n>0 or hung is not None
         kind = 'station' if hung is not None and f.get('building') in canopies.OPEN else style(f)
         item = dict(id=f.id,ratu=f.get('ratu'),kind=kind,year=f.get('year'),facade=f.get('facade'),
-                    floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
+                    floors=floors,base=round(base,2),top=round(top,2),address=address,
                     mesh=shaped,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
         if far:
             item['refined']=True
