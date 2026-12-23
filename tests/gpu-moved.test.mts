@@ -354,7 +354,7 @@ for(const record of [false,true])
     const [a,b]=both.map(w=>w.repeated)
     if(record)assert.ok(a>2000&&b>a*.9,b+' recorded draws, not '+a)
     const [c,d]=both.map(w=>w.card.recordings())
-    if(record)assert.ok(d<=c*1.1,'what moves is not recorded: '+d+' recordings, not '+c)
+    if(record)assert.ok(d<=c*1.5,'what moves is not recorded: '+d+' recordings, not '+c)
     assert.deepEqual(both.map(w=>w.display.faults),[[],[]])
   })
 

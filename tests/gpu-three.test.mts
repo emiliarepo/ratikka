@@ -16,6 +16,9 @@ const PRIVATE={
   'forget.ts':['_objects.createRenderObject()','_bindings.get()','_bindings.getForRender()','_pipelines.getForRender()','_pipelines.get()','_pipelines.delete()',
     '_nodes.get()','_nodes.delete()'],
   'uploads.ts':['_attributes.get()','_attributes.update()'],
+  'moved.ts':['_renderObjectDirect()','_objects.get()','_currentRenderContext','_currentRenderBundle','_currentSourceMaterial','_nodes.nodeFrame.renderId',
+    '_nodes.needsRefresh()','_nodes.getNodeFrameForRender()','_nodes.nodeFrame.updateNode()','_attributes.disposeVersion','_pipelines.isReady()',
+    'backend.draw()','backend.updateBinding()'],
 }
 const advice='src/render/gpu relies on private parts of Three. After an upgrade read them again, run the checks in docs/webgpu.md, and only then change this test.'
 
