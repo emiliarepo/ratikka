@@ -49,7 +49,7 @@ class SignMaterial extends MeshBasicNodeMaterial {
 
 interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node|null}
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
-  _pipelines:{isReady(drawn:object):boolean;get(drawn:object):{pipeline?:object}}
+  _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
   backend:{get(of:object):{error?:boolean};gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
@@ -99,6 +99,8 @@ export class Display extends WebGPURenderer {
   idle:Idle|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
+  /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
+  urgent:((shape:Object3D)=>boolean)|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -239,10 +241,17 @@ export class Display extends WebGPURenderer {
       return all
     }
     _pipelines.isReady=drawn=>{
-      const ready=isReady.call(_pipelines,drawn),{pipeline}=_pipelines.get(drawn)
+      if(isReady.call(_pipelines,drawn))return true
+      const {pipeline}=_pipelines.get(drawn)
       // One that failed never comes.
-      if(!ready&&pipeline&&!backend.get(pipeline).error)this.missed++
-      return ready
+      if(!pipeline||backend.get(pipeline).error)return false
+      // Asked for once more without a list for promises, it is there on return.
+      if(this.urgent?.(drawn.object)){
+        backend.createRenderPipeline(drawn,null)
+        if(isReady.call(_pipelines,drawn))return true
+      }
+      this.missed++
+      return false
     }
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
@@ -257,7 +266,7 @@ export class Display extends WebGPURenderer {
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
-    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn))
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
