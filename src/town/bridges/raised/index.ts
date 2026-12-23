@@ -137,9 +137,13 @@ export function otherBridges(paths:unknown,weather?:{u?:DeckUniforms}|null,compa
       slab:resident(()=>slabMesh(deck,mat),slabRange),
       fine:resident(()=>details(deck,fittings),fineRange)}
   })
-  function update(p:{x:number,z:number}){
+  // There are thousands of them, and all distances here are far longer than this.
+  const step=8,last={x:Infinity,z:Infinity}
+  function update({x,z}:{x:number,z:number}){
+    if(Math.hypot(x-last.x,z-last.z)<step)return
+    Object.assign(last,{x,z})
     for(const item of models){
-      const dist=Math.sqrt((p.x-item.x)**2+(p.z-item.z)**2)-item.L*.53
+      const dist=Math.sqrt((x-item.x)**2+(z-item.z)**2)-item.L*.53
       const slab=item.slab(dist)
       if(slab)slab.castShadow=dist<145
       item.fine(dist)

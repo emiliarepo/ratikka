@@ -521,6 +521,11 @@ export class Ground{
     this.tunnel=tunnelBarriers(paths)
     this.keys=new Set(meta.cells)
   }
+  /** Height of the bridge near a level. Unlike `surface`, it never builds a station just to ask. */
+  bridge(x:number,z:number,y:number):number|undefined{
+    return ((this.junatie&&junatieSurface(this.junatie,x,z,y))||this.levels.at(x,z,y)||
+      this.pasila?.surface(x,z,y)||this.levels.secondary(x,z,y))?.y
+  }
   surface(x:number,z:number,y=NaN):Surface {
     const key=cellKey(x,z)
     const deck=(this.tiles.has(key)&&this.passageSurface?.surface(x,z,y))||this.eastAccess?.surface(x,z,y)||this.tapiola?.surface(x,z,y)||(this.junatie&&junatieSurface(this.junatie,x,z,y))||this.terminus?.surface(x,z,y)||this.piers?.surface(x,z,y)||this.levels.at(x,z,y)||
