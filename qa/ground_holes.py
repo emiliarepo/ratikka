@@ -42,7 +42,9 @@ DOWN = """async p=>{
   const y=c.ground.surface(p.x,p.z,p.y).y
   player.game.startOnFoot(13*3600,{x:p.x,y,z:p.z,bearing:0,pitch:0})
   player.title=false
-  s.frame(1/60);s.frame(1/60)
+  // New ground otherwise stays out of the picture until its shader is ready.
+  s.hold.end()
+  s.frame(1/60,{});s.frame(1/60,{})
   // Highest ground of each pixel's square metre. Open water has no drawn bed, steep ground
   // no single height, and ground beyond the loaded tiles is not ours to judge.
   const land=new Float32Array(n*n).fill(NaN),east=i=>p.x+((i%n+.5)/n*2-1)*p.half,south=i=>p.z-((Math.floor(i/n)+.5)/n*2-1)*p.half

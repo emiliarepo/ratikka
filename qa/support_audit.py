@@ -17,6 +17,8 @@ def routes(path):
         paths = json.load(stream)['routes']
     lines = []
     for key, route in sorted(paths.items()):
+        if 'of' in route:  # A train that runs only part of a line
+            continue
         points = np.asarray(route['points'])[:,[0,2]]
         lines.extend((key,sh.LineString(points[i:i+65])) for i in range(0,len(points)-1,64))
     if not lines:

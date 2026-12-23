@@ -67,7 +67,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 **Choose a trip** on the title and **Change trip**, **M** or the minimap during a trip open the same page, built in `src/ui/trip`. It has the line choice on one side and the only full map on the other. The brief from the owner:
 
-- Trams, Metro and trains are separate groups of coloured tiles. The chosen line stands out on the map and the others keep their colours.
+- Trams, Metro and trains are separate groups of coloured tiles. A phone has no room for their headings, so all tiles share one grid there, with Metro after the trams and trains on a new row. The chosen line stands out on the map and the others keep their colours.
 - From, When, Vehicle and Shift are rows that show the current choice. Each opens one short list.
 - Any stop, Metro entrance or spot can be picked on the map or found by name. A line stop starts any journey. Another spot starts a walk, or a trip from the nearest stop.
 - Drive, Ride and Walk are always in view. The filled one is the main button, which is **X** on a gamepad. Nothing changes in a running trip until one is pressed.
@@ -75,7 +75,7 @@ The result opens when the doors open at the last stop. The best score is kept fo
 
 On a desktop and a phone on its side the page is a panel beside the map. On an upright phone it is a sheet under it. The map centres on the part left in view.
 
-During a trip the map opens around the player and shows every tram and train on its way, frozen with the trip. One can be tapped or found by its number, and **Ride** boards it where it is. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
+During a trip the map opens around the player and shows every tram and train on its way. They go on from the paused trip by a clock of the map's own (`src/travel/onward.ts`), and closing the map returns to the paused moment. Late ones keep their delay, but on the map they do not wait for each other. Only the vehicles are drawn again, ten times a second, and with reduced motion they stand still. Metro trains can be seen but not tapped. Any other can be tapped or found by its number, and **Ride** boards it where it is and starts the trip at the map's time. A round button in the corner shows where the player is, and **Previous location** goes back after a jump. Picking another time shows the traffic of that time instead, which nobody can board.
 
 Lines 1 and 5 run on weekdays and 1T and 5T at weekends. Picking one of them moves the day and keeps the hour. Depot runs such as 3H and H are left out: no trip, shift or save needs one, and traffic still shows those signs. Browsing leaves the trip as it was.
 

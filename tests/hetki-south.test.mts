@@ -4,7 +4,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {InstancedMesh,Matrix4,Vector3} from 'three'
 import {Ground,cellKey,hydrate,type Platform} from '../web/town/ground/spatial.js'
-import {assertPaths,routesFrom} from '../web/core/route.js'
+import {assertPaths,wholeRoutes,routesFrom} from '../web/core/route.js'
 import {createWalkers} from '../web/life/walkers/index.js'
 import {createHetki} from '../web/life/encounters/index.js'
 import {castPose} from './fixtures/cast.mjs'
@@ -106,7 +106,7 @@ const url=(name:string)=>new URL('../web/city/'+name,import.meta.url)
 const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(url(name+'.rc'))).toString())
 function packedPaths(){
   if(!existsSync(url('paths.rc')))return null
-  const data=read('paths')
+  const data=wholeRoutes(read('paths'))
   assertPaths(data)
   return data
 }

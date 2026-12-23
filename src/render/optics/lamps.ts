@@ -106,6 +106,10 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
   })()
 }
 
+/** How many times further away the glow of a lamp in damp air is drawn. Right beside the eye it would fill the picture,
+ * so seen from less than 10 m, it looks as it does from there. */
+export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
+
 // One instanced quad per visible pool. Recover local surface position from the
 // resolved scene depth. These lights neither add shadow passes nor introduce a
 // new shader variant every time the number of nearby lamps changes.
@@ -160,8 +164,9 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     // Light scattered by damp air between the eye and the surface. Closed
     // form along the view ray, so near lamps have a round, soft glow.
     If(air.greaterThan(0),()=>{
-      const far=length(p).toVar(),towards=p.div(far).toVar(),along=dot(source.xyz,towards).toVar()
-      const h2=max(.03,dot(source.xyz,source.xyz).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
+      const range=length(p).toVar(),lamp=source.xyz.mul(glowPush(source.xyz)).toVar()
+      const far=range.mul(glowPush(source.xyz)).toVar(),along=dot(lamp,p.div(range)).toVar()
+      const h2=max(.03,dot(lamp,lamp).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
       out.assign(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)))
     })
     // The tram's own roof keeps street lamps off its desk, seats and floor.

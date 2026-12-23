@@ -65,6 +65,12 @@ export function frontLights({wall:[x0,z0,x1,z1]}:StreetRow,{x,y,width,kind,id}:S
   })
 }
 
+/** The named shops, doors and street signs of a building, from the city's own list or its tile. */
+export function frontsOf(records:unknown,building:Building){
+  if(building.landmark)return []
+  return visibleStreetRows((record(records)?records[building.id]:undefined)||(record(building.sompa)?building.sompa.fronts:undefined),building)
+}
+
 function panel(value:unknown):value is DisplayPanel {
   return list(value)&&value.length===7&&value.slice(0,6).every(finite)&&typeof value[6]==='boolean'
 }

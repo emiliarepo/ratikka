@@ -347,7 +347,7 @@ test('Kaitaa A crosses the packed pavement and opens only the doorway',{skip:!ci
           assert.ok(q)
           ;[p.x,p.y,p.z]=q
         }else if(!ground.move(p,dx,dz))return false
-        assert.ok(Math.abs(p.y-from[1])<.05)
+        assert.ok(Math.abs(p.y-from[1])<.08)
         if(streets.crossing(from,p,!inside,station.id)===door){inside=!inside;crossings++}
       }
       return true

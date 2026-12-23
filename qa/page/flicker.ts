@@ -14,6 +14,8 @@ type FlickerShot={
   follow?:'own'|'car'|'tram'|'person'|'metro'; rig?:FlickerRig; near?:{key:string;s:number}|{x:number;y:number;z:number}
   /** Ride the Metro out into the daylight from this station. */
   metro?:{station:string;view:string;seconds:number}
+  /** Frames to wait after a redraw of the still shadows. */
+  phase?:number
   photo?:boolean
   /** Measure the whole picture, not only what moves. */
   whole?:boolean
@@ -38,7 +40,7 @@ type FlickerApp={
     game:{pose:FlickerRail;stock:string;clock:number;train:FlickerTrain&{holding?:boolean};paused:boolean;traffic:{uid:string;key:string;s:number;speed:number}[]}
     fleet:{group:import('three').Object3D;visible:{entry:{uid:string;speed:number};dist:number}[]}
     life:{group:import('three').Object3D;cars:FlickerActor[];people:FlickerActor[]}
-    shadows?:{moving:ReadonlySet<import('three').Object3D>}
+    shadows:{moving:ReadonlySet<import('three').Object3D>;refresh():void}
     routes:Record<string,{pose(s:number):FlickerRail}>
     frame(dt:number,input:object):void;prepare(o:object):Promise<void>;resize():void
   }
@@ -69,7 +71,27 @@ async () => {
     const p=body?.()??spot
     if(p)place(p,shot.rig)
   }
+  // Frames since the shadows of still things were redrawn, and that count before the last redraw.
+  let since=0,gap=0
+  const {refresh}=stage.shadows
+  stage.shadows.refresh=()=>{
+    gap=since
+    since=0
+    refresh()
+  }
+  /** How much a body flickers depends on where the redraws fall in the film, so begin right after one.
+   * Two equal gaps in a row belong to the steady rhythm, not to a tile that arrived. */
+  function align(extra:number){
+    for(let i=0,last=-1;i<200;i++){
+      step(0)
+      if(since)continue
+      if(gap===last)break
+      last=gap
+    }
+    for(let i=0;i<extra;i++)step(0)
+  }
   function step(dt:number){
+    since++
     if(shot?.metro)app.subway.frame(performance.now(),dt,{})
     else{
       if(shot?.speed)Object.assign(game.train,{speed:shot.speed,holding:false})
@@ -150,7 +172,7 @@ async () => {
       if(was===undefined||was===now)return
       const names:string[]=[]
       for(let a:import('three').Object3D|null=o;a;a=a.parent){
-        if(stage.shadows?.moving.has(a))return
+        if(stage.shadows.moving.has(a))return
         names.push(a.name||a.type)
       }
       found.add(names.join(' < '))
@@ -198,6 +220,7 @@ async () => {
         if(!stage.lens.bird)throw Error('No photo mode')
         app.loading=true
       }
+      if(app.settings.shadows&&!next.metro)align(next.phase??0)
     },
     set(settings:Record<string,unknown>){
       Object.assign(app.settings,settings)
@@ -207,10 +230,11 @@ async () => {
     },
     /** `area` keeps to the middle of the picture, where the followed body is. */
     film(count:number,hz:number,area:[w:number,h:number],threshold:number){
-      const frames:Uint8Array[]=[],strays=new Set<string>(),began=game.train.s
+      const frames:Uint8Array[]=[],strays=new Set<string>(),redrawn:number[]=[],began=game.train.s
       for(let i=0;i<count;i++){
         step(1/hz)
         if(i)stray(strays);else stray(new Set())
+        if(!since)redrawn.push(i)
         frames.push(grab())
       }
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):outline()
@@ -235,7 +259,7 @@ async () => {
       for(let i=w+1;i<w*h-w-1;i++)if(turns[i]>=again&&around.reduce((n,d)=>n+ +(turns[i+d]>=again),0)>6)patch++
       if(gl.getError()||stage.city.failed.size)throw Error('Failed scene '+[...stage.city.failed,...(display as {faults?:string[]}).faults??[]].join(' ').slice(0,1500))
       film={frames,turns,mask,w,h}
-      return {body:size/(w*h),flicker:patch/Math.max(1,size),moved:game.train.s-began,strays:[...strays]}
+      return {body:size/(w*h),flicker:patch/Math.max(1,size),moved:game.train.s-began,strays:[...strays],redrawn}
     },
     /** One filmed frame, with the flicker in red on request. */
     picture(frame:number,marked:boolean){
