@@ -138,8 +138,9 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
   path('w25361757',kerb-far,0,[west,18,(far+kerb)/2],[east,18.2,(far+kerb)/2])
   path('w38326181',near-kerb,0,[west,18.02,(kerb+near)/2],[-4.3,road,(kerb+near)/2],[1.6,road,(kerb+near)/2],[east,18.32,(kerb+near)/2])
   m.quad(xyz(p,west,18.012,far),xyz(p,east,18.212,far),xyz(p,east,18.212,kerb-.1),xyz(p,west,18.012,kerb-.1),0x58595b)
-  for(const [r,w] of [[(west-4.25)/2,-4.25-west],[(1.52+east)/2,east-1.52]] as const)m.axis(p,r,21.2,near-.1,w,6.8,.2,concrete)
-  m.axis(p,(west+east)/2,21.2,far+.1,east-west,6.8,.2,concrete)
+  // The walls end inside the railway bridge. East of it they hold the bank.
+  for(const [a,b,s,top] of [[west,-4.25,near-.1,24],[1.52,10.4,near-.1,24],[10.4,east,near-.1,24.6],
+    [west,10.4,far+.1,24],[10.4,east,far+.1,24.6]] as const)m.axis(p,(a+b)/2,(17.8+top)/2,s,b-a,top-17.8,.2,concrete)
   // A wall with a handrail along the footway, which climbs to the station in the middle.
   for(const [a,b] of [[[west,18.02],[-4.3,road]],[[-4.3,road],[1.6,road]],[[1.6,road],[east,18.32]]] as const){
     const n=Math.ceil((b[0]-a[0])/2),at=(i:number,h:number)=>xyz(p,a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n+h,kerb-.02)
@@ -147,8 +148,9 @@ export function ilmala(islands:readonly Deck[],m:Batch,glass:Batch,paving:Batch,
     for(let i=0;i<=n;i++)m.beam(at(i,0),at(i,1.05),.05,.05,steel)
     for(const h of [.55,1.05])m.beam(at(0,h),at(n,h),.05,.05,steel)
   }
-  for(let r=west+2.5;r<east;r+=5)m.axis(p,r,23.6,near-.24,2.2,.12,.1,glowing)
+  for(let r=west+2.5;r<10;r+=5)m.axis(p,r,23.32,near-.4,2.2,.12,.1,glowing)
   platformBoard(root,m,{...p,tx:-p.tx,tz:-p.tz},1.37,22.72,12.95,'↑','Ilmala','Raiteet 3–4 · Hakamäentie')
+  platformBoard(root,m,p,-1.37,22.72,-12.84,'↔','Ilmalanrinne','Ulos · Ut')
 
   // Rantaradan varsiraitti spans the railway from Televisiokatu and runs down beside the tracks.
   const [lane,end,top,turn]=[-32.3,58.6,33,31.2]
