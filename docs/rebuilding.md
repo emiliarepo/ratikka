@@ -117,6 +117,8 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 
 Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
 
+Ramps, walls and house feet keep what they made of each tile in `.local/stage-cache.sqlite`, up to 3 GB. A later stage uses a result again if the code of the step, the tile, its neighbours and the map near it are all the same. Every run also computes 12 of the reused blocks again and stops if one differs. `RATIKKA_STAGE_CACHE` names another file, for example to share it between checkouts, and an empty value turns the reuse off.
+
 ## What to preserve
 
 The acquisition code, survey controls, overrides, validation and game assets live in Git. Raw snapshots stay in `.local/sources`. The city tiles, network, atlas and dependent layers go to `web/city`. Rebuild them together after changing alignments, surfaces or wall geometry. A fresh cache chooses the first complete service week available from HSL. To select a specific Monday covered by that snapshot use `--fetch --week YYYY-MM-DD`.

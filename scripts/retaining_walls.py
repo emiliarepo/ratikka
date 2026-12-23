@@ -38,6 +38,7 @@ from compiler.retaining import HALO, LIP, PAVED, SUNK, build, clear_houses, flat
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 
 T = 192
 STAGE = None
@@ -87,7 +88,7 @@ class Ways:
     def near(self, area):
         """The ground of the ways in an area."""
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
-                for n in self.tree.query(area, predicate='intersects')]
+                for n in np.sort(self.tree.query(area, predicate='intersects'))]
 
     @classmethod
     def mapped(cls, source):
@@ -133,7 +134,8 @@ class Ways:
             at = way.project(p)
             u = np.subtract(way.interpolate(at+.5).coords[0], way.interpolate(max(0, at-.5)).coords[0])
             return u/max(np.hypot(*u), 1e-6)
-        for n in self.tree.query(line, predicate='intersects'):
+        # In the order of the map, so that far ways change nothing here.
+        for n in np.sort(self.tree.query(line, predicate='intersects')):
             way = self.tree.geometries[n]
             for p in sh.get_parts(way.intersection(line)):
                 p = p.centroid
@@ -167,6 +169,22 @@ class Stage:
         decks = [c for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
         self.decks = sh.STRtree([sh.Polygon(c['outline']) for c in decks])
         self.axes = [np.asarray(c['axis'], float) for c in decks]
+
+    def around(self):
+        """What counts for the tiles near it, and all else that this knows, which counts for every tile."""
+        layers, rest = [], []
+        for owner in (self, self.ways, self.bridges):
+            values = {'decks': self.axes} if owner is self else {'tree': owner.half}
+            for name, value in sorted(vars(owner).items()):
+                if isinstance(value, sh.STRtree):
+                    layers.append((value.geometries, values.get(name)))
+                elif name == 'keep':
+                    layers.append((list(value.values()), None))
+                elif name == 'doors':
+                    layers.append((value, None))
+                elif name not in ('city', 'tile', 'ways', 'bridges', 'axes', 'half', 'tram'):
+                    rest.append((name, value))
+        return Near(layers, CUT), rest
 
     def load(self, i, k):
         path = self.city/f'tiles/{i}_{k}.rc'
@@ -391,13 +409,14 @@ def finish(stage, i, k):
     return encode(dx[inner], dz[inner]), rows, blocks, ground
 
 
-def convert(job):
-    """New bytes of the tiles that change."""
-    stage, out = STAGE, {}
-    for name in job:
+def convert(names):
+    """For each tile its new bytes and metres of wall, or none if it stays."""
+    stage, out = STAGE, []
+    for name in names:
         shift, rows, blocks, ground = finish(stage, *map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
         if not shift and not rows and ground is None and 'shift' not in tile:
+            out.append(None)
             continue
         for key, value in (('shift', shift), ('retaining', rows)):
             tile.pop(key, None)
@@ -409,7 +428,7 @@ def convert(job):
             tile['hPlanes'] = fold(ground)
         tile['walls'] = [w for w in tile.get('walls', []) if not w[0].startswith('rw')]+blocks
         length = sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in rows)
-        out[name] = packed(tile), float(length)
+        out.append((packed(tile), float(length)))
     return out
 
 
@@ -473,14 +492,23 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     stage = Path(stage)
     # The workers fork, so they share what is built here.
     STAGE = Stage(stage/'city', keep, doors, Ways.mapped(source), mapped(source), Ways.bridges(source))
+    near, rest = STAGE.around()
     release = json.loads((stage/'release.json').read_bytes())
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
-    blocks = [names[n:n+64] for n in range(0, len(names), 64)]
+    known = keys(stage/'city', [[tuple(map(int, n.split('_')))] for n in names], near, code(__file__, 'convert', 'Stage'), rest)
+
+    def compute(order):
+        blocks = [[names[n] for n in order[a:a+64]] for a in range(0, len(order), 64)]
+        with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
+            for out in pool.map(convert, blocks):
+                yield from out
     length = size = 0
-    with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
-        # Read everything before the first write, since tiles read their neighbours.
-        results = [row for out in pool.map(convert, blocks) for row in out.items()]
-    for name, (data, metres) in results:
+    # Read everything before the first write, since tiles read their neighbours.
+    results = reuse(default(), 'Retaining walls', known, compute)
+    for name, row in zip(names, results):
+        if row is None:
+            continue
+        data, metres = row
         path = stage/f'city/tiles/{name}.rc'
         size += len(data)-path.stat().st_size
         length += metres

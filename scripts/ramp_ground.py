@@ -28,6 +28,7 @@ from compiler.ramps import REACH, ramps  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
+from scripts.remember import Near, code, default, keys, reuse  # noqa: E402
 from scripts.retaining_walls import RAIL, WET, packed, read, seams, write  # noqa: E402
 
 T = 192
@@ -140,9 +141,19 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
         if (i, k) not in keep:
             groups.setdefault((i//SIDE, k//SIDE), []).append(name)
     release = json.loads((stage/'release.json').read_bytes())
-    with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
-        # Read everything before the first write, since blocks read their neighbours.
-        results = list(pool.map(convert, [(str(stage/'city'), g, tuple(keep), tuple(doors)) for g in groups.values()]))
+    tree, half, road, ids = WAYS
+    near = Near([(tree.geometries, list(zip(half.tolist(), road.tolist(), ids))), *((layer.geometries, None) for layer in SOLID),
+                 ([sh.Point(x, z).buffer(r) for x, z, r in doors], [tuple(d) for d in doors]),
+                 ([sh.box(i*T, k*T, i*T+T, k*T+T) for i, k in sorted(keep)], None)], SIDE)
+    blocks = [[(i*SIDE+a, k*SIDE+b) for a in range(SIDE) for b in range(SIDE)] for i, k in groups]
+    named = list(groups.values())
+    known = keys(stage/'city', blocks, near, code(__file__, 'convert'), jobs=named)
+
+    def compute(order):
+        with ProcessPoolExecutor(jobs, mp_context=get_context('fork')) as pool:
+            yield from pool.map(convert, [(str(stage/'city'), named[n], tuple(keep), tuple(doors)) for n in order])
+    # Read everything before the first write, since blocks read their neighbours.
+    results = reuse(default(), 'Ramps', known, compute)
 
     def put(name, data):
         write(stage/f'city/tiles/{name}.rc', data)
