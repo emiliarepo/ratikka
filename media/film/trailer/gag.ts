@@ -245,6 +245,7 @@ type BoardShot={
       Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
       stage.resize()
       stage.display.setPixelRatio(1)
+      tickets.wallet.bought=next.hour*3600-60
       await app.start({key:next.key,mode:'walk',index:next.index,time:next.hour*3600})
       await playing()
       app.interrupted=false

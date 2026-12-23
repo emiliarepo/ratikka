@@ -18,7 +18,7 @@ type TrailerShot=FilmShot & {
   warm?:number
   /** Meet a Metro train `lead` seconds after the first frame, passing a chainage or standing with open doors. */
   meet?:{direction:0|1;s?:number;station?:string;lead?:number}
-  /** Meet a train of the surface timetable `lead` seconds after the first frame, as its middle passes `path`. */
+  /** Start this many seconds before a timetable train reaches `path`. The front of a long train comes up to 2.5 seconds earlier. */
   passes?:number
   /** Whole layers left out, such as the sea in a tunnel below it. */
   hide?:string[]
