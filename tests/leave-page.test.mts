@@ -12,9 +12,8 @@ test('a page that closes gives back its arrays and pictures, and only then loses
   const data=new T.DataTexture(new Uint8Array(4096),32,32)
   const pictures=[new T.Texture(canvas as never),new T.Texture(bitmap as never),data]
   for(const map of pictures)scene.add(new T.Mesh(shape,new T.MeshBasicMaterial({map})))
-  releasePage({dispose:()=>order.push('renderer'),forceContextLoss:()=>order.push('context'),
-    getContext:()=>({flush:()=>order.push('flush')})},scene)
-  assert.deepEqual(order,['shape','renderer','flush','context'])
+  releasePage({close:()=>{order.push('renderer')}},scene)
+  assert.deepEqual(order,['shape','renderer'])
   assert.deepEqual([canvas.width,canvas.height,bitmap.closed],[0,0,true])
   // Older browsers cannot detach an array and leave it to be collected.
   if('transfer' in ArrayBuffer.prototype)assert.deepEqual([shared.length,data.image.data!.length],[0,0])

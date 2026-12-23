@@ -3,6 +3,7 @@
 // the six-storey glass curtain above the square have separate rhythms.
 import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
+import {number} from '../../../render/gpu/nodes.js'
 import {glazing,signage} from './glass.js'
 
 const iron=0x46525b, bronze=0x524847,metal=0xa7b0ae,dark=0x343e45,
@@ -14,7 +15,7 @@ export function createEliel(supports: readonly (readonly [x: number,z: number,ra
   group.name='Elielinaukio 5'
   group.position.set(-200,0,-100)
   group.rotation.y=.052
-  const dusk={value:0}
+  const dusk=number()
   const enamel=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:7,specular:0x15181b})
   const light=new T.MeshBasicMaterial({vertexColors:true})
   const print=signage()

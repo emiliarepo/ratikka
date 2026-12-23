@@ -2,8 +2,10 @@ import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {localLights} from '../web/render/optics/lamps.js'
+import {createSpace} from '../web/render/optics/space.js'
+import {four,number,triple} from '../web/render/gpu/nodes.js'
 
-const city={layers:{landmarks:{visible:false},objects:{visible:false}},square:[],active:new Map<string,never>()}
+const city={layers:{landmarks:{visible:false},objects:{visible:false},buildings:{visible:false}},square:[],active:new Map<string,never>()}
 const PIXELS=482*1046
 // Draw one lit lamp against a renderer that only records its targets.
 function targets(t:TestContext,coarse:boolean){
@@ -16,20 +18,20 @@ function targets(t:TestContext,coarse:boolean){
     if(before)Object.defineProperty(globalThis,'matchMedia',before)
     else Reflect.deleteProperty(globalThis,'matchMedia')
   })
-  const live=new Set<T.WebGLRenderTarget>()
-  const renderer={render(){},setClearColor(){},getClearAlpha:()=>1,getClearColor:(c:T.Color)=>c,
-    setRenderTarget(target:T.WebGLRenderTarget){
+  const live=new Set<T.RenderTarget>(),drawn=new Set<T.Material>()
+  let into:T.RenderTarget|undefined
+  const renderer={api:'WebGPU',hasFeature:()=>true,render(o:T.Object3D){if(o instanceof T.Mesh&&into?.texture.format===T.RGBFormat)drawn.add(o.material as T.Material)},setClearColor(){},getClearAlpha:()=>1,getClearColor:(c:T.Color)=>c,
+    setRenderTarget(target:T.RenderTarget){
+      into=target
       if(!live.has(target))target.addEventListener('dispose',()=>live.delete(target))
       live.add(target)
     }}
-  const value=<V,>(v:V)=>({value:v}),vector=()=>value(new T.Vector4(1,1,0,0))
-  const lights=localLights(renderer as unknown as T.WebGLRenderer,new T.PerspectiveCamera(),city,{
-    image:value(new T.Texture()),depthMap:value(null),spill:value(null),hasSpill:value(0),pixel:value(new T.Vector2()),
-    clipRange:value(new T.Vector2()),frustum:vector(),high:value(1),film:value(1),skyFill:value(new T.Color()),
-    carSide:vector(),carAhead:vector(),pane:vector()})
-  const frame=(night:number)=>lights.draw({night,weather:'clouds',dynamicLamps:night?[[0,0,-9,15,100,1,1,1]]:[]},482,1046)
+  const lights=localLights(renderer as unknown as Parameters<typeof localLights>[0],new T.PerspectiveCamera(),city,{
+    space:createSpace(new T.Texture(),new T.Texture()),spill:{value:0},high:number(1),film:number(1),skyFill:triple(),
+    car:{carSide:four(),carAhead:four(),pane:four()}})
+  const frame=(night:number)=>lights.draw({night,hour:23,weather:'clouds',dynamicLamps:night?[[0,0,-9,15,100,1,1,1]]:[]},482,1046)
   const bytes=()=>[...live].reduce((sum,{width,height,texture})=>sum+width*height*(texture.type===T.HalfFloatType?8:4),0)/PIXELS
-  return {frame,bytes,wait(ms:number){now+=ms;t.mock.timers.tick(ms)}}
+  return {frame,bytes,drawn,wait(ms:number){now+=ms;t.mock.timers.tick(ms)}}
 }
 
 for(const [coarse,most] of [[true,8],[false,12]] as const)
@@ -48,3 +50,10 @@ for(const [coarse,most] of [[true,8],[false,12]] as const)
     frame(1)
     assert.equal(bytes(),most)
   })
+
+test('a phone adds lamplight to its picture without reading an alpha that is not there',t=>{
+  const {frame,drawn}=targets(t,true)
+  frame(1)
+  assert.equal(drawn.size,1)
+  for(const {blending,premultipliedAlpha} of drawn)assert.deepEqual([blending,premultipliedAlpha],[T.AdditiveBlending,true])
+})

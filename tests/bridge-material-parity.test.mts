@@ -22,27 +22,13 @@ function parsePalette(terrainSource:string):number[]{
   return [...m[1].matchAll(/0x[0-9a-fA-F]+/g)].map(x => Number(x[0]))
 }
 
-test('bridge deckFinish shader maintains terrain parity and rainlight reflected contract', () => {
-  const finishSrc = src('town/bridges/finish.ts')
-  // Rainlight injects reflections that read `reflected`; dropping it breaks WebGL compilation.
-  assert.match(finishSrc, /vec3\s+reflected\s*=\s*reflect\(/, 'deckFinish must declare vec3 reflected for rainlight')
-  // Winter snow coverage must be applied so bridge decks do not look bare next to snowy streets.
-  assert.match(finishSrc, /snow\s*\*\s*cover\s*\*\s*snowCover/, 'deckFinish must apply snow coverage')
-  // Rain reflectivity and sunlit sheen must match terrain.ts.
-  for(const line of [/float water=.*/,/float reflectivity=.*/]){
-    const ground=src('town/ground/terrain.ts').match(line)?.[0]
-    assert.ok(ground&&finishSrc.includes(ground), 'deckFinish rain reflectivity must match terrain')
-  }
-  assert.match(finishSrc, /totalEmissiveRadiance\s*\+=\s*sunlight\s*\*\s*sunBright/, 'deckFinish must include sunlit deck sheen')
-
-  // Verify studyWeather supplies all uniforms deckFinish expects.
+test('a study without a sky has all that a deck reads', () => {
   const u = studyWeather()
   for (const key of ['grains', 'skyMid', 'skyTop', 'sunDir', 'sunlight', 'sunBright', 'night', 'rain', 'falling', 'snow', 't'] as const) {
     assert.ok(key in u, `studyWeather missing uniform ${key}`)
   }
   const mat = new THREE.MeshStandardMaterial({vertexColors: true})
   assert.equal(deckFinish(mat, 'GRAIN', u), mat)
-  assert.equal(typeof mat.onBeforeCompile, 'function')
 })
 
 test('bridge profile and secondary deck swatches match terrain palette', () => {
@@ -137,16 +123,4 @@ test('fallback zebra stripes stay on carriageway surfaces and never twist over k
     }
     assert.ok(maxY - minY < 0.141, `zebra quad twisted vertically by ${(maxY - minY).toFixed(3)} m`)
   }
-})
-
-test('off-route terrain and distant skyline shaders retain kerb AO, shoreline, and cornice polish', () => {
-  const terrainSrc = src('town/ground/terrain.ts')
-  assert.match(terrainSrc, /coarseAO\s*=\s*edgeBlend/, 'off-route streets should apply coarse kerb AO')
-  assert.match(terrainSrc, /coarseBevel\s*=\s*1\.\+edgeBlend/, 'off-route sidewalks should apply coarse kerb bevel')
-  assert.match(terrainSrc, /#ifndef RC_EDGES[\s\S]*swatch\(4\.\)/, 'off-route shorelines should blend turf toward coastal granite')
-  assert.match(terrainSrc, /farFragment[\s\S]*autumn/, 'distant horizon terrain should tint vegetation in autumn')
-
-  const distantSrc = src('town/ground/distant.ts')
-  assert.match(distantSrc, /float\s+cornice\s*=/, 'distant skyline walls should include roof-cornice AO')
-  assert.match(distantSrc, /float\s+plinth\s*=/, 'distant skyline walls should include ground-level plinth grounding')
 })

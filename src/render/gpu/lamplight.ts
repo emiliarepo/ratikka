@@ -1,0 +1,211 @@
+import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
+import {Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode} from 'three/webgpu'
+import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
+  normalView,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
+import {grain} from './grain.js'
+import {flag,four,number,pair,triple} from './nodes.js'
+import {lightOf} from './lit.js'
+
+type F=Node<'float'>
+type V4=Node<'vec4'>
+/** Squares of the ground, in metres, and how many there are along a side around the eye. */
+const SIDE=8,ACROSS=48
+/** Most lamps in one square, and in reach of the eye altogether. */
+const MOST=16,ALL=1000
+/** Four lamps to a point of the picture, as each number holds two of them. */
+const PACK=8,WIDE=256,CELLS=ACROSS*ACROSS*(MOST/PACK)/WIDE,FIRST=CELLS+1,NONE=1023
+/** Lamps that mirror in wet ground lie along the line of sight, however far off. They
+ * are sorted by their direction from the eye, 8 to each of 256, nearest first. */
+/** How strongly the materials take the light, and the wet ground its mirror. */
+const POWER=2.8,STREAK=.36
+/** A street lamp fades as if it hung this much higher, squared, so that a tram roof half
+ * way up is not much brighter than the road. `EVEN` keeps the road 8 m below as it was. */
+const HEAD=30,EVEN=(64+HEAD)/67.5
+/** How early pale surfaces stop getting brighter. */
+const SHOULDER=.9
+/** Added to the direction of a lamp that is a window. */
+export const WINDOW=8
+const TURN=Math.PI*2,SPREAD=.16,SHINE=130
+
+/** How strongly wet and snowy ground answer to these lamps. Zero without them. */
+export const underLamps={wet:number(),snow:number()}
+
+/** Every lamp around the eye, sorted into squares of the ground. A shader looks up its
+ * square and lights itself with the few lamps in it. That holds for any view of the
+ * street, also a mirror, and costs no draw. One picture holds it all: the squares
+ * first, then each lamp's place and reach, and its colour. */
+export class Lamplight {
+  readonly lit=flag()
+  readonly wet=number()
+  /** The car around the eye: its middle, and its direction and half length. Its roof keeps the lamps out. */
+  readonly car=four()
+  readonly way=four()
+  private readonly corner=pair()
+  private readonly data=new Float32Array(WIDE*(FIRST+Math.ceil(ALL*2/WIDE))*4)
+  readonly picture=new DataTexture(this.data,WIDE,this.data.length/WIDE/4,RGBAFormat,FloatType)
+  private readonly cells=new Uint16Array(ACROSS*ACROSS*MOST)
+  private readonly filled=new Uint8Array(ACROSS*ACROSS)
+  private readonly ways=new Uint16Array(WIDE*PACK)
+  private readonly gaps=new Float32Array(WIDE*PACK)
+  private readonly eye=triple()
+  private readonly node=texture(this.picture) as TextureNode
+  private count=0
+
+  constructor(){
+    this.picture.minFilter=this.picture.magFilter=NearestFilter
+    this.node.mergeable=false
+  }
+  /** Begin the list for an eye at this place. */
+  begin({x,y,z}:Pick<PerspectiveCamera['position'],'x'|'y'|'z'>){
+    this.eye.value.set(x,y,z)
+    this.corner.value.set(Math.floor(x/SIDE)-ACROSS/2,Math.floor(z/SIDE)-ACROSS/2)
+    this.filled.fill(0)
+    this.gaps.fill(Infinity)
+    this.ways.fill(NONE)
+    this.count=0
+  }
+  /** `mirrored` is the share that wet ground may show, and `ahead` is the direction of a beam, as an angle around the vertical, plus `WINDOW` for
+   * a window. A lamp without one shines down. */
+  add(x:number,y:number,z:number,reach:number,watt:number,r:number,g:number,b:number,mirrored:number,ahead?:number){
+    if(this.count===ALL)return
+    const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
+    data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
+    data[o+4]=r*watt;data[o+5]=g*watt;data[o+6]=b*watt;data[o+7]=ahead===undefined?0:ahead+4
+    if(ahead===undefined||ahead>4)this.spread(id,x,z,reach)
+    else this.spread(id,x+Math.sin(ahead)*reach*.5,z+Math.cos(ahead)*reach*.5,reach*.55)
+    if(this.wet.value>0&&mirrored>0)this.mirror(id,x,z,ahead)
+  }
+  /** Enter a lamp in the squares that its light can reach. */
+  private spread(id:number,x:number,z:number,reach:number){
+    const {x:west,y:north}=this.corner.value,{cells,filled}=this
+    const x0=Math.max(0,Math.floor((x-reach)/SIDE)-west),x1=Math.min(ACROSS-1,Math.floor((x+reach)/SIDE)-west)
+    const z0=Math.max(0,Math.floor((z-reach)/SIDE)-north),z1=Math.min(ACROSS-1,Math.floor((z+reach)/SIDE)-north)
+    for(let i=z0;i<=z1;i++)for(let j=x0;j<=x1;j++){
+      // Leave out the corners that a round reach does not touch.
+      const dx=x-Math.min(Math.max(x,(j+west)*SIDE),(j+west+1)*SIDE),dz=z-Math.min(Math.max(z,(i+north)*SIDE),(i+north+1)*SIDE)
+      const cell=i*ACROSS+j
+      if(dx*dx+dz*dz<reach*reach&&filled[cell]<MOST)cells[cell*MOST+filled[cell]++]=id
+    }
+  }
+  private mirror(id:number,x:number,z:number,ahead?:number){
+    const dx=x-this.eye.value.x,dz=z-this.eye.value.z,gap=Math.hypot(dx,dz),{ways,gaps}=this
+    if(gap>SHINE||ahead!==undefined&&dx*Math.sin(ahead)+dz*Math.cos(ahead)>-.3*gap)return
+    const turn=Math.atan2(dx,dz),step=WIDE/TURN
+    for(let k=Math.floor((turn-SPREAD)*step);k<=(turn+SPREAD)*step;k++){
+      const from=(k+WIDE)%WIDE*PACK
+      let i=PACK-1
+      if(gaps[from+i]<=gap)continue
+      for(;i>0&&gaps[from+i-1]>gap;i--){gaps[from+i]=gaps[from+i-1];ways[from+i]=ways[from+i-1]}
+      gaps[from+i]=gap
+      ways[from+i]=id
+    }
+  }
+  end(){
+    this.lit.value=this.count>0
+    if(!this.count)return false
+    const {cells,filled,data,ways}=this
+    // Most squares hold no lamp.
+    data.fill(NONE*1025,0,CELLS*WIDE*4)
+    for(let cell=0;cell<filled.length;cell++)for(let k=0,n=filled[cell];k<n;k+=2)
+      data[(cell*MOST+k)/2]=cells[cell*MOST+k]+1024*(k+1<n?cells[cell*MOST+k+1]:NONE)
+    for(let k=0;k<ways.length;k+=2)data[CELLS*WIDE*4+k/2]=ways[k]+1024*ways[k+1]
+    this.picture.needsUpdate=true
+    return true
+  }
+
+  private at(i:Node<'int'>){return this.node.load(ivec2(i.mod(WIDE),i.div(WIDE))) as unknown as V4}
+  /** Mirrored lamps on wet ground. They lie on top of whatever the material makes of its light. */
+  readonly gleam=property('vec3','lampGleam')
+  /** Run through the lamps of a list, eight to a point of the picture, that starts at `from`. */
+  private each(from:Node<'int'>,most:number,use:(place:V4,light:V4)=>void){
+    const four=vec4(0).toVar()
+    Loop(most,({i}:{i:Node<'int'>})=>{
+      If(i.mod(PACK).equal(0),()=>{four.assign(this.at(from.add(i.div(PACK))))})
+      const both=(four as unknown as {element(i:Node<'int'>):F}).element(i.div(2).mod(4)).toVar()
+      const id=i.mod(2).equal(0).select(mod(both,1024),floor(both.div(1024))).toVar()
+      If(id.greaterThanEqual(NONE),()=>{Break()})
+      const o=int(id).mul(2).add(FIRST*WIDE).toVar()
+      use(this.at(o).toVar(),this.at(o.add(1)).toVar())
+    })
+  }
+  /** Add the light of all lamps in reach to what the material has so far. */
+  shine(builder:NodeBuilder,lights:LampsNode){
+    const {directDiffuse:sum}=lightOf(builder)
+    const p=positionWorld,up=normalize3(cameraViewMatrix.mul(vec4(0,1,0,0)).xyz)
+    Fn(()=>{
+      const square=floor(p.xz.div(SIDE)).sub(this.corner).toVar(),off=p.xz.sub(this.car.xz).toVar(),{way}=this
+      const inside=way.z.greaterThan(0).and(abs(off.x.mul(way.y).sub(off.y.mul(way.x))).lessThan(1.5)).and(abs(dot(off,way.xy)).lessThan(way.z))
+        .and(p.y.greaterThan(this.car.y.add(.25))).and(p.y.lessThan(this.car.y.add(3.9)))
+      If(this.lit.and(square.x.greaterThanEqual(0)).and(square.y.greaterThanEqual(0)).and(max(square.x,square.y).lessThan(ACROSS)).and(inside.not()),()=>{
+        const before=sum.toVar()
+        this.each(int(square.y.mul(ACROSS).add(square.x)).mul(MOST/PACK).toVar(),MOST,(place,light)=>{
+          const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=float(1).sub(d.div(reach.mul(reach))).toVar()
+          If(left.greaterThan(0),()=>{
+            const l=delta.mul(inverseSqrt(max(d,.00001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).mul(EVEN).toVar(),near=float(HEAD).toVar()
+            // A beam is wide to the sides, and cut off a little above the lamp.
+            If(light.w.greaterThan(0),()=>{
+              const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(select(pane,4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate().toVar()
+              // It stays near the road, and does not reach a station below.
+              const level=smoothstep(-.16,-.02,l.y).mul(smoothstep(6,3,delta.y))
+              shape.assign(select(pane,smoothstep(.02,.7,ahead),smoothstep(.72,.98,ahead).mul(level)))
+              // A dipped beam is spread evenly over the road, and not brightest by the nose.
+              near.assign(select(pane,3.5,65))
+            })
+            const lightDirection=cameraViewMatrix.mul(vec4(l,0)).xyz.toVar()
+            lights.setupDirectLight(builder,lights,{lightDirection,lightColor:light.rgb.mul(left.mul(left).mul(shape).div(d.add(near)).mul(POWER)).toVar()})
+          })
+        })
+        // Snow and white paint keep their shape right under a lamp.
+        const more=sum.sub(before).toVar()
+        sum.assign(before.add(more.div(max(more.r,max(more.g,more.b)).mul(SHOULDER).add(1))))
+        this.streaks(dot(normalView,up))
+      })
+    },'void' as never)()
+  }
+  /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
+   * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
+   * each lamp draws a long narrow streak towards the eye. */
+  private streaks(level:F){
+    const p=positionWorld,flat=smoothstep(.9,.985,level).mul(this.wet).toVar()
+    If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
+      const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
+      const turn=atan(flatWay.x,flatWay.y),way=int(floor(turn.div(TURN).add(1).mul(WIDE))).mod(WIDE)
+      // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
+      const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
+      const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=rough.mul(rough).toVar()
+      const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
+      this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>{
+        const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
+        const slope=half.xz.div(max(half.y,.05)).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
+        const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
+        const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
+        // Headlights are dipped, so little of them reaches the eye by way of the road.
+        sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),.07,1).mul(fract(place.w).div(.9))).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+      })
+      // Bright streaks keep their colour.
+      const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
+      this.gleam.addAssign(bright.div(max(bright.r,max(bright.g,bright.b)).mul(.7).add(1)))
+    })
+  }
+}
+const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
+
+class LampsNode extends LightsNode {
+  constructor(private readonly lamps:Lamplight){super()}
+  override setupLights(builder:NodeBuilder,nodes:LightingNode[]){
+    super.setupLights(builder,nodes)
+    const {directDiffuse,directSpecular}=lightOf(builder) as unknown as Record<string,{toStack():void}>
+    directDiffuse.toStack()
+    directSpecular.toStack()
+    this.lamps.shine(builder,this)
+  }
+  override setup(builder:NodeBuilder){
+    const out=super.setup(builder) as Node<'vec3'>
+    return (builder.context as {lightingModel?:unknown}).lightingModel?out.add(this.lamps.gleam):out
+  }
+}
+/** Three's lights and all the lamps. */
+export class LampLighting extends Lighting {
+  constructor(private readonly lamps:Lamplight){super()}
+  override createNode(lights:Lamp3[]=[]){return new LampsNode(this.lamps).setLights(lights)}
+}

@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {NodeMaterial} from 'three/webgpu'
+import {vec4} from 'three/tsl'
+import type {Display} from '../gpu/display.js'
+import {lightMap} from '../gpu/passes.js'
 import type {Sky} from '../weather.js'
 
 const HALF=460,REACH=1500,STEP=48
@@ -12,54 +16,53 @@ export interface CasterCity {
 // The detailed sun map follows the eye and ends 76 m away. This one covers the
 // streets beyond it with buildings, landmarks and bridges only, and is redrawn
 // when the eye has moved a block. The last pass applies it from scene depth, so
-// no city material gains a sampler or a shader variant.
-export function createDistantSun(renderer:T.WebGLRenderer,sky:Sky,city:CasterCity|undefined){
-  const light=new T.DirectionalLight()
-  const {shadow}=light
+// no city material gains a texture or another shader.
+export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefined){
+  const light=new T.DirectionalLight(),{shadow}=light
   Object.assign(shadow.camera,{near:1,far:REACH*2,left:-HALF,right:HALF,bottom:-HALF,top:HALF})
   shadow.camera.updateProjectionMatrix()
   shadow.mapSize.set(2048,2048)
-  shadow.autoUpdate=false
-  const casters=new T.Group()
-  casters.matrixAutoUpdate=false
+  // The same kind of picture and material as Three's own sun map, so that both share their shaders.
+  const map=lightMap(display),depth=map.depthTexture
+  const casters=new T.Scene(),flat=new NodeMaterial()
+  Object.assign(flat,{name:'ShadowMaterial',colorNode:vec4(0,0,0,1),isShadowPassMaterial:true,blending:T.NoBlending,fog:false})
+  casters.matrixWorldAutoUpdate=false
+  casters.overrideMaterial=flat
   const forward=new T.Vector3(),centre=new T.Vector3(),wanted=new T.Vector3(),direction=new T.Vector3(),drawn=new T.Vector3()
   const right=new T.Vector3(),up=new T.Vector3()
-  const matrix=new T.Matrix4()
-  let changed=-1,age=0,ready=false,due=false
-  const map=renderer.shadowMap,render=map.render
-  // Three's shadow pass needs the live render state, so join the one it runs
-  // at the start of the main draw.
-  map.render=function(lights,scene,camera){
-    render.call(map,lights,scene,camera)
-    if(!due||!lights.includes(sky.sun)||!city)return
-    due=false
+  const matrix=new T.Matrix4(),houses=new Set<T.Object3D>()
+  let changed=-1,age=0,ready=false
+  function draw(){
+    if(!city)return
     const {buildings,bridges,landmarks}=city.layers
     casters.children=[buildings,bridges,landmarks].filter(o=>o instanceof T.Object3D)
     // Tiles past the near ring normally cast nothing.
-    const houses:T.Object3D[]=[]
-    for(const {house} of city.active.values())if(house&&!house.castShadow){house.castShadow=true;houses.push(house)}
-    const {autoUpdate}=map
-    try{
-      map.autoUpdate=true
-      shadow.needsUpdate=true
-      render.call(map,[light],casters as unknown as T.Scene,camera)
-      matrix.copy(shadow.matrix)
-      ready=true
-    }finally{
-      map.autoUpdate=autoUpdate
+    for(const {house} of city.active.values())if(house)houses.add(house)
+    const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
+    display.adopt(shadow.camera)
+    shadow.updateMatrices(light)
+    map.setSize(shadow.mapSize.x,shadow.mapSize.y)
+    display.setRenderObjectFunction((...drawing)=>{
+      if(drawing[0].castShadow||houses.has(drawing[0]))display.renderObject(...drawing)
+    })
+    display.setRenderTarget(map)
+    try{display.render(casters,shadow.camera)}
+    finally{
       casters.children=[]
-      for(const house of houses)house.castShadow=false
+      houses.clear()
+      display.setRenderObjectFunction(paint)
+      display.setRenderTarget(target)
     }
+    matrix.copy(shadow.matrix)
+    ready=true
   }
   function update(camera:T.Camera,enabled:boolean,size=2048){
     if(shadow.mapSize.x!==size){
       shadow.mapSize.set(size,size)
-      shadow.map?.dispose()
-      shadow.map=null
       ready=false
     }
     const strength=sky.u.sunBright.value*(1-sky.u.mist.value)
-    if(!enabled||!city||!map.enabled||strength<.02){ready=due=false;return 0}
+    if(!enabled||!city||!display.shadowMap.enabled||strength<.02){ready=false;return 0}
     age++
     camera.getWorldDirection(forward)
     forward.y=0
@@ -75,7 +78,6 @@ export function createDistantSun(renderer:T.WebGLRenderer,sky:Sky,city:CasterCit
       drawn.copy(direction)
       changed=city.changed??0
       age=0
-      due=true
       // Whole texels in the light's own axes keep edges still between redraws.
       const texel=2*HALF/shadow.mapSize.x
       right.crossVectors(shadow.camera.up,direction).normalize()
@@ -86,17 +88,19 @@ export function createDistantSun(renderer:T.WebGLRenderer,sky:Sky,city:CasterCit
       light.position.copy(light.target.position).addScaledVector(direction,REACH)
       light.updateMatrixWorld()
       light.target.updateMatrixWorld()
+      draw()
     }
-    return ready?strength:0
+    return strength
   }
   function release(){
-    shadow.map?.dispose()
-    shadow.map=null
-    ready=due=false
+    map.dispose()
+    ready=false
   }
   function dispose(){
-    map.render=render
+    map.dispose()
+    depth.dispose()
+    flat.dispose()
     light.dispose()
   }
-  return {update,release,dispose,matrix,get map(){return ready?shadow.map?.depthTexture??null:null}}
+  return {update,release,dispose,matrix,depth}
 }

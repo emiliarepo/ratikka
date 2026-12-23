@@ -20,7 +20,7 @@ Players arrive at the front page `/` and the game is at `/play/`. In `web/` the 
 | `landing/index.html` | `/` |
 | `news.html`, `data.html` | the same place |
 
-- **Write addresses that work at every place.** The game page and links in its scripts start with `../`, which is right at `/`, `/play/`, the beta's `/webgpu/` and in the desktop apps. The front page starts everything with `/`.
+- **Write addresses that work at every place.** The game page and links in its scripts start with `../`, which is right at `/`, `/play/` and in the desktop apps. The front page starts everything with `/`.
 - **One address holds one player's saves.** Saves and settings belong to the origin, so the move kept them. A new hostname would not.
 - **Old doors still lead to the game.** A home screen icon, `?qa` and `?depth` go straight on to `/play/`.
 - **Nothing of the game loads before Play.** The page fetches its map, then the houses around the trip, and each picture one stop ahead.
@@ -37,12 +37,6 @@ The page loads nothing of the trailer before somebody presses it. The film is to
 ```sh
 .venv/bin/python scripts/upload_film.py trailer-3.mp4 trailer-3-phone.mp4
 ```
-
-## The WebGPU build on the beta
-
-Until the [WebGPU graphics](https://github.com/emiliarepo/ratikka/issues/750) replace the present ones, the beta also carries a build of the `webgpu` branch at [/webgpu/](https://beta.ratikka.pages.dev/webgpu/). **Settings › Graphics** leads there and back. The choice is not remembered, so the beta's `/play/` always opens the usual graphics. The way back also shows while the page loads and after a failed start.
-
-`deploy-beta.yml` packages the branch in a job without secrets, and `scripts/beta_webgpu.py` adds it to the packaged beta. Both builds share saves, settings, sounds and `/app/`, and each reads the city its own branch has pinned. When any of this fails, the beta goes out without it. Only that script writes the `ratikka-graphics` tag that shows the setting, and releases never run it. A push to `webgpu` deploys nothing. The next merge to `main` takes it along, or start one with `gh workflow run deploy-beta.yml --ref main`.
 
 ## Scripts in the packaged site
 

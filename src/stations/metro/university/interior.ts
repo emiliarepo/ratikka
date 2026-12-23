@@ -9,6 +9,7 @@ import {stationName,exitBoard,signSymbol} from '../../parts/platforms/wayfinding
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {universityEast} from './east.js'
 import {hallAxis as axis,hallPoint as at,wcFront,universityB,universityBank,universityHallPlan as plan,universityPublicLevels} from './public-fit.js'
+import {redGranite,shopGlass} from './gleam.js'
 
 const {hall,platform}=universityPublicLevels
 const steel=0xa9aeb1,ink=0x23252b,white=0xfff9ed,blue=0x1669af
@@ -340,21 +341,7 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
     head.box(-2.63,.005,w,.43,.009,.88,0x78797a)
     for(let i=0;i<6;i++)head.box(-2.82+i*.071,.015,w,.023,.004,.849,steel)
   }
-  release.push(polished(shop,group,[1,0],`
-    vec3 n = normalize(cross(dFdx(eyeRay),dFdy(eyeRay)));
-    vec3 ray = reflect(normalize(eyeRay),n);
-    float angle = clamp(1.-abs(dot(ray,n)),.0,1.);
-    float panel = fract(vMapUv.y*6.);
-    float window = 1.-smoothstep(.793,.844,panel);
-    vec3 hit = ray*6.9+eyeRay;
-    float lamp = exp(-8.*abs(hit.y-2.67));
-    float fascia = exp(-13.*abs(hit.y-2.23))*(.44+.56*smoothstep(-.4,.4,sin(hit.x*1.92+hit.z*.27)));
-    float iron = 1.-smoothstep(.007,.029,abs(fract((hit.z+hit.x)*.52)-.5));
-    float dusk = .34+.47*pow(angle,2.);
-    vec3 glass = vec3(.12,.12,.103)+lamp*vec3(.48,.47,.44)+fascia*vec3(.19,.035,.01);
-    outgoingLight *= .78+.23*smoothstep(.03,.24,panel);
-    outgoingLight += window*dusk*(glass*(1.-iron*.61)+vec3(.038,.042,.049)*sin(hit.z*4.-hit.x));
-  `))
+  release.push(polished(shop,group,[1,0],shopGlass))
   const hsl=textured(512,512,c=>{
     c.fillStyle='#0a63ab';c.fillRect(0,0,256,512)
     c.fillStyle='white';c.font='bold 30px Arial';c.fillText('HSL',22,53);c.fillText('HRT',22,88)
@@ -736,25 +723,6 @@ export function universityInterior(group:Group,bankY:(s:number)=>number,high:boo
 
   release.push(corner.finish(group,.998),art.finish(group),head.finish(group),lower.finish(group))
   return {update,finish(){
-    release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],`
-      vec2 p = vMapUv*2.4;
-      vec2 hit = p+eyeRay.xz*3.47/max(.06,-eyeRay.y);
-      vec2 uv = abs(fract((hit-vec2(1.,-.51))/vec2(2.08,1.98))-.5);
-      float led = smoothstep(.2,.47,uv.x)*smoothstep(.27,.48,uv.y);
-      float edge = 1.-smoothstep(.01,.65,abs(hit.y+.04));
-      float side = 1.-smoothstep(.1,.77,abs(abs(hit.y-.56)-4.31));
-      float glare = .007+.049*pow(1.-abs(normalize(eyeRay).y),2.);
-      float bank = -p.x/min(-.016,eyeRay.x);
-      float point = p.y+bank*eyeRay.z;
-      float falling = abs(eyeRay.y*bank);
-      float rail = abs(fract((point+.72)/1.44)-.5);
-      float green = (1.-smoothstep(.0,.073,abs(rail-.29)))*(1.-smoothstep(1.,3.4,falling));
-      green *= (1.-smoothstep(1.5,2.3,abs(point+1.36)))*smoothstep(.02,.24,falling);
-      float fixture = exp(-30.*dot(uv-.5,uv-.5))*(1.-smoothstep(11.,14.,hit.x))*smoothstep(-1.,1.,hit.x);
-      float border = 1.-smoothstep(.1,2.67,abs(abs(p.y-.65)-4.31));
-      outgoingLight *= .89+.038*sin(p.x*3.)+.06*cos(p.y*3.)-.36*border*(1.-smoothstep(3.,6.,p.x));
-      outgoingLight += vec3(.018,.077,.048)*green+.037*fixture*vec3(.99,.88,.81);
-      outgoingLight += glare*(vec3(.59,.53,.44)*led+vec3(.1,.52,.21)*edge+vec3(.48,.32,.16)*side);
-    `),sign.finish(group),hsl.finish(group),ads.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998))
+    release.push(()=>redSurface?.dispose(),polished(redStone,group,[...walk],redGranite),sign.finish(group),hsl.finish(group),ads.finish(group),polish.finish(group),glass.finish(group),dial.finish(group,.998))
   },dispose(){release.forEach(f=>f())}}
 }

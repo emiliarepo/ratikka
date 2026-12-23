@@ -10,6 +10,7 @@ import {createUniversityPublicGeometry,universityAWalk,universityBWalk,universit
 import {stationStep} from '../web/stations/parts/access/walk-surface.js'
 import {createOpintoputki,opintoputkiLength,opintoputkiJoin,opintoputkiPlan,opintoputkiHallAperture,opintoputkiPoint,opintoputkiRamp,opintoputkiReplaces,opintoputkiStreet,opintoputkiTerrainCut,verifyOpintoputkiPavilion} from '../web/stations/metro/university/opintoputki.js'
 import {universityA,universityBank,universityEntranceEvidence,universityPublicLevels} from '../web/stations/metro/university/public-fit.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('Opintoputki is the distinct mapped D hall-level link, not a platform or campus lift',()=>{
   assert.equal(opintoputkiStreet.marker,'n189427137')
@@ -120,10 +121,9 @@ test('the D/A-F floor joint is supported across its usable width, not just the c
   }
 })
 
-const exact=process.env.UNIVERSITY_OPINTOPUTKI_CITY
-test('only the fingerprinted D pavilion proxy changes and the real archive walks over both approaches', {skip:!exact},async()=>{
-  const from=(p:string)=>JSON.parse(readFileSync(exact+'/'+p).toString())
-  const rc=(p:string)=>JSON.parse(gunzipSync(readFileSync(exact+'/'+p)).toString())
+test('only the fingerprinted D pavilion proxy changes and the real archive walks over both approaches', {skip:!geometryDir},async()=>{
+  const from=(p:string)=>JSON.parse(readFileSync(geometryDir+'/'+p).toString())
+  const rc=(p:string)=>JSON.parse(gunzipSync(readFileSync(geometryDir+'/'+p)).toString())
   const tile=hydrate(rc('tiles/0_-1.rc'))
   assert.equal(await verifyOpintoputkiPavilion(tile),tile)
   const real=tile.buildings.find(b=>b.id===opintoputkiReplaces)!

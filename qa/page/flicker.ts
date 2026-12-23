@@ -49,7 +49,7 @@ type FlickerApp={
 async () => {
   const T=await import('three')
   const app=(window as Window&typeof globalThis&{ratikka:FlickerApp}).ratikka,{stage}=app
-  const {scene,camera,display,game,fleet,life}=stage,gl=display.getContext()
+  const {scene,camera,display,game,fleet,life}=stage,gl=stage.gl
   // Something may pass in front or cast its shadow. Flicker turns back again and again.
   const again=4
   app.loading=true
@@ -131,10 +131,15 @@ async () => {
       }
     }
   }
+  // A canvas can be copied until the end of the task that drew it, on WebGPU as
+  // on WebGL. Rows run from the bottom up.
+  const copy=new OffscreenCanvas(1,1),ink=copy.getContext('2d',{willReadFrequently:true})!
   function grab(){
-    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,p=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p)
-    return p
+    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+    if(copy.width!==w||copy.height!==h)Object.assign(copy,{width:w,height:h})
+    ink.setTransform(1,0,0,-1,0,h)
+    ink.drawImage(display.domElement,0,0)
+    return new Uint8Array(ink.getImageData(0,0,w,h).data.buffer)
   }
   function without<R>(objects:readonly import('three').Object3D[],draw:()=>R){
     const was=objects.map(o=>o.visible)
@@ -252,7 +257,7 @@ async () => {
       // A thin edge crawls as it moves, so count only pixels inside a patch.
       const around=[-w-1,-w,-w+1,-1,1,w-1,w,w+1]
       for(let i=w+1;i<w*h-w-1;i++)if(turns[i]>=again&&around.reduce((n,d)=>n+ +(turns[i+d]>=again),0)>6)patch++
-      if(gl.getError()||stage.city.failed.size)throw Error('Failed scene')
+      if(gl.getError()||stage.city.failed.size)throw Error('Failed scene '+[...stage.city.failed,...(display as {faults?:string[]}).faults??[]].join(' ').slice(0,1500))
       film={frames,turns,mask,w,h}
       return {body:size/(w*h),flicker:patch/Math.max(1,size),moved:game.train.s-began,strays:[...strays],redrawn}
     },

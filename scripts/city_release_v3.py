@@ -16,8 +16,10 @@ SUPPLEMENTS = {'matinkyla.json': 3, 'kivenlahti.json': 5, 'vuosaari.json': 4, 'm
 ARCHIVE = {'release.json', 'city.json', 'metro.rc', 'metro-world.rc'} | {
     f'tiles/{k}.rc' for k in v2.GUARDS}
 EXTRAS = v2.EXTRAS - {'metro.rc', 'metro-world.rc'}
+# Files that only newer cities have. Name a new one here and nowhere else.
 # Cities before the minimap have no file for it, and the client then reads the large map.
-OPTIONAL = {'minimap.rc'}
+OPTIONAL = {'minimap.rc', 'map-index.rc'}
+MAP_SQUARE = v2.re.compile(r'map--?\d+--?\d+\.rc')
 CELLS = 18298  # Tiles of the first regional city. The map has only grown since.
 # Fingerprint of the supplied compact inputs, including symlink targets. No deployment authority.
 CANDIDATE = 'f1a77fb76f8a85f436e9ecf68ec59a7c8e4eb6a68be72812d55b5838417fbd29'
@@ -32,16 +34,25 @@ OUTER_CITY = 'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4'
 COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
 
 
+def reviewed_cities():
+    """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY
+
+
 def reviewed(revision):
-    """Accept only the exact inventories above, never a pattern or a newer build."""
-    return revision in (CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY)
+    return revision in reviewed_cities()
+
+
+def optional(extras):
+    """The files among these that a city may lack, with every square of the full map."""
+    return {name for name in extras if name in OPTIONAL or MAP_SQUARE.fullmatch(name)}
 
 
 def names(meta):
     cells = meta['cells']
     v2.require(len(cells) == len(set(cells)) >= CELLS and all(v2.CELL.fullmatch(k) for k in cells),
                'Invalid regional cells')
-    return (set(v2.BASE) | EXTRAS | (OPTIONAL & set(meta['extras'])) | {'service.rc'} | set(SUPPLEMENTS) |
+    return (set(v2.BASE) | EXTRAS | optional(meta['extras']) | {'service.rc'} | set(SUPPLEMENTS) |
             {'trunk/' + n for n in ARCHIVE} | {f'tiles/{k}.rc' for k in cells})
 
 
@@ -91,7 +102,7 @@ def verify_v3(read, revision, *, deep=False, expected_app=None):
     cells = set(meta['cells'])
     v2.require(meta['version'] == 1 and meta['partial'] is False and meta['tileSize'] == 192 and
                meta['tileHeights'] == 'hPlanes' and len(meta['extras']) == len(set(meta['extras'])) and
-               set(meta['extras']) - OPTIONAL == EXTRAS and meta['counts']['landcover_hsy'] >= 58370 and
+               set(meta['extras']) - optional(meta['extras']) == EXTRAS and meta['counts']['landcover_hsy'] >= 58370 and
                meta['counts']['parked_car'] >= 96 and len(v2.body(exact('marine.rc'))['marks']) >= 182,
                'Missing compact regional city or HRI layers')
 

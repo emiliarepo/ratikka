@@ -1,3 +1,4 @@
+import {colour,number} from '../web/render/gpu/nodes.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {gzipSync} from 'node:zlib'
@@ -10,6 +11,7 @@ import {horizonData} from '../web/scene/scene-data.js'
 import {skirtDrop,terrainKit} from '../web/town/ground/terrain.js'
 import {makeHorizon} from '../web/town/buildings/index.js'
 import type {HorizonData} from '../web/town/ground/distant.js'
+import {calm} from './calm-sky.mjs'
 
 const base64=(data:Uint8Array|Int16Array)=>Buffer.from(data.buffer,data.byteOffset,data.byteLength).toString('base64')
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value)).buffer
@@ -62,9 +64,9 @@ test('coarse far heights in bit planes read like a plain grid, streamed or whole
 test('binary terrain, skyline and crowns match ordinary packs after a return trip',async()=>{
   const packed=await decodeHorizon(encode(pack))
   const run=(source:typeof packed|typeof pack)=>{
-    const kit=terrainKit({bounds:[0,0,1536,1536]},source,{u:{}})
+    const kit=terrainKit({bounds:[0,0,1536,1536]},source,calm())
     const canopies:unknown[]=[]
-    const horizon=makeHorizon(source,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+    const horizon=makeHorizon(source,{u:{skyMid:colour(),night:number(),snow:number()}},
       {makeTile(items){canopies.push(items);return new Group()}},true)
     function visit(x:number){
       kit.cull(x,x,2000)
@@ -90,7 +92,7 @@ test('the mobile reader rejects incomplete packs and invalid rows before drawing
   await assert.rejects(decodeHorizon(encode({...pack,skyline:{'0_0':[[1,8,'office',{},'id']]}})))
   await assert.rejects(decodeHorizon(encode({...pack,step:0})))
   const short=await decodeHorizon(encode({...pack,ground:''}))
-  assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,{u:{}}),/dimensions/)
+  assert.throws(()=>terrainKit({bounds:[0,0,1536,1536]},short,calm()),/dimensions/)
 })
 
 test('odd UTF-8 skyline spans share one page with aligned tree views',async()=>{
@@ -116,7 +118,7 @@ for(const mobile of [false,true])test(`restore evicted scenery after a cancelled
   assert.ok(data.pages instanceof Map)
   assert.equal(data.pages.size,2)
   const trees:unknown[]=[]
-  const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+  const h=makeHorizon(data,{u:{skyMid:colour(),night:number(),snow:number()}},
     {makeTile(items){trees.push(items);return new Group()}},true,new Set(),mobile)
   const visit=(x:number)=>h.update(x,x,new Set(),400,mobile)
   visit(-3000)
@@ -240,7 +242,7 @@ test('a slow skyline leaves the first view usable and joins the last eye',async(
   const {pages,...rest}=await decodeHorizon(encode(pack),true)
   let settle=(_:HorizonPages)=>{}
   const later=new Promise<HorizonPages>(resolve=>{settle=resolve})
-  const h=makeHorizon({...rest,pages:later},{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},
+  const h=makeHorizon({...rest,pages:later},{u:{skyMid:colour(),night:number(),snow:number()}},
     {makeTile:()=>new Group()},true)
   h.update(0,0,new Set(),1450)
   await h.ready()
@@ -258,7 +260,7 @@ test('lost page storage leaves a gap without stopping the game',async()=>{
   const data=await decodeHorizon(encode(pack),true)
   assert.ok(data.pages instanceof Map)
   for(const page of data.pages.values())for(const part of page)part.body=new Blob(['lost'])
-  const h=makeHorizon(data,{u:{skyMid:{value:new Color()},night:{value:0},snow:{value:0}}},{makeTile:()=>new Group()},true)
+  const h=makeHorizon(data,{u:{skyMid:colour(),night:number(),snow:number()}},{makeTile:()=>new Group()},true)
   const warn=console.warn
   console.warn=()=>{}
   try{

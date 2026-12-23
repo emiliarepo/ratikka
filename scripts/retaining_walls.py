@@ -40,8 +40,7 @@ from scripts.city_release_v3 import marker  # noqa: E402
 from scripts.compact_tiles import fold, unpack_heights  # noqa: E402
 
 T = 192
-WAYS = BRIDGES = None
-RAILWAY = (), (), ()
+STAGE = None
 SIZE = T+1+2*HALO
 CUT = 25.     # A railway cutting can leave fins of ground this far from a track
 RAIL = 2.6    # Beside a track the cutting or the platform has a face of its own
@@ -394,9 +393,8 @@ def finish(stage, i, k):
 
 def convert(job):
     """New bytes of the tiles that change."""
-    city, names, keep, doors = job
-    stage, out = Stage(city, keep, doors, WAYS, RAILWAY, BRIDGES), {}
-    for name in names:
+    stage, out = STAGE, {}
+    for name in job:
         shift, rows, blocks, ground = finish(stage, *map(int, name.split('_')))
         tile = read(stage.city/f'tiles/{name}.rc')
         if not shift and not rows and ground is None and 'shift' not in tile:
@@ -471,12 +469,13 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     """Write the walls of the named tiles into a stage. Returns metres of wall and bytes added.
 
     Walls stay clear of the tiles in `keep`, which are left as they are, and of `doors` as (x, z, metres)."""
-    global WAYS, RAILWAY, BRIDGES
-    WAYS, RAILWAY, BRIDGES = Ways.mapped(source), mapped(source), Ways.bridges(source)
+    global STAGE
     stage = Path(stage)
+    # The workers fork, so they share what is built here.
+    STAGE = Stage(stage/'city', keep, doors, Ways.mapped(source), mapped(source), Ways.bridges(source))
     release = json.loads((stage/'release.json').read_bytes())
     names = sorted((n for n in names if tuple(map(int, n.split('_'))) not in keep), key=lambda n: tuple(int(v)//8 for v in n.split('_')))
-    blocks = [(str(stage/'city'), names[n:n+64], tuple(keep), tuple(doors)) for n in range(0, len(names), 64)]
+    blocks = [names[n:n+64] for n in range(0, len(names), 64)]
     length = size = 0
     with ProcessPoolExecutor(min(jobs, len(blocks) or 1), mp_context=get_context('fork')) as pool:
         # Read everything before the first write, since tiles read their neighbours.

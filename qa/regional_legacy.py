@@ -146,6 +146,6 @@ def check_legacy(page, url):
      if(!j.walking)throw Error('No platform arrival')
      await b.preparePosition()
      b.frame(performance.now(),0)
-     if(s.display.getContext().getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
+     if(s.gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
      return [j.station.fi,run]
     }"""))

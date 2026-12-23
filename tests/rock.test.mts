@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {sweep} from '../web/town/buildings/walls.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {calm} from './calm-sky.mjs'
 
 const GRASS=1,WOOD=2,ROCK=4,ROAD=7
 // A bank rising 1.5 m per metre between x 90 and 100, clear of the sea.
@@ -57,10 +59,15 @@ test('every boulder blocks its own metre and keeps clear of paving',()=>{
   const walled=tile(paint,[]),same=fitBedrock(walled)
   assert.deepEqual(same?.boulders,rock.boulders)
   assert.equal(walled.walls?.length,rock.boulders.length)
+  // It stops whoever walks into it, but nobody in a station deep below or on a bridge high above.
+  for(const [x,y,z] of rock.boulders){
+    const pass=(height:number)=>Array.from({length:20},(_,i)=>sweep(walled,x-2+i/10,z,.1,0,false,height)).every(Boolean)
+    assert.deepEqual([y-20,y,y+20].map(pass),[true,false,true])
+  }
 })
 
 test('near rock adds one instanced mesh and releases it with the ground',()=>{
-  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
+  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
   const source=tile(x=>x>88&&x<101?ROCK:GRASS),bed=fitBedrock(source)
   const facet=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh&&o.geometry instanceof InstancedBufferGeometry)
   const near=kit.create({...source,bedrock:bed},0),mesh=facet(near)

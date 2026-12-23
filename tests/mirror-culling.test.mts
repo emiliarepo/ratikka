@@ -2,7 +2,6 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,PerspectiveCamera,Scene} from 'three'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
-import {field,smooth,extract,composite} from '../web/render/optics/shaders.js'
 
 test('sky.reflect hides excluded layers during mirror render and restores visibility',()=>{
   const scene=new Scene()
@@ -53,20 +52,9 @@ test('sky.reflect restores visibility even if mirror render throws',()=>{
   assert.equal(shown.visible,true)
 })
 
-test('optics smooth and composite skip distant/sky 3x3 taps when shafts are inactive',()=>{
-  assert.match(smooth,/center\.z>106\.\s*&&\s*center\.y<\.0005/)
-  assert.match(composite,/z<=112\.\s*\|\|\s*scattering>\.001/)
-  assert.match(composite,/aerial/)
-  assert.match(field,/vec3 q=p\+sunEye\*d/)
-  assert.match(extract,/hasSpill>\.5/)
-  assert.match(composite,/hasSpill>\.5/)
-})
-
 test('buildings glazing shader applies screen-space specular anti-aliasing',async()=>{
-  const {readFileSync}=await import('node:fs')
-  const src=readFileSync(new URL('../src/town/buildings/index.ts',import.meta.url),'utf8')
-  assert.match(src,/float specAA=1\.-smoothstep/)
-  assert.match(src,/float specExp=mix\(18\.,56\.,specAA\)/)
-  const terrain=readFileSync(new URL('../src/town/ground/terrain.ts',import.meta.url),'utf8')
-  assert.match(terrain,/vec2 rcRipple\(vec2 p,float time\)/)
+  const [{property},{glint},{valueOf}]=await Promise.all([import('three/tsl'),import('../web/town/buildings/facade.js'),import('./tsl-value.mjs')])
+  const sun=glint(property('float','toSun'),property('float','pixel')),at=(toSun:number,pixel:number)=>valueOf(sun,{toSun,pixel})[0]
+  assert.ok(at(1,0)>4*at(1,1),'the glint of a far window is weak')
+  assert.ok(at(.95,1)/at(1,1)>5*at(.95,0)/at(1,0),'and wide')
 })

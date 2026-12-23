@@ -1,8 +1,12 @@
 import type {Sky} from '../../render/weather.js'
 import {BufferAttribute,CanvasTexture,DoubleSide,Mesh,PlaneGeometry,MeshBasicMaterial,SRGBColorSpace,type Group} from 'three'
+import {dot,max,min,mix,positionLocal,smoothstep,step as from,texture,uv,vec2,vec3,vec4} from 'three/tsl'
+import {drawnPicture} from '../../render/drawn.js'
+import {dress} from '../../render/dress.js'
+import {steady} from '../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
-import {glowing} from './station-batch.js'
+import {StationBatch,glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
@@ -15,31 +19,14 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
   const bays=Math.round(len/6.4),step=len/bays,cols=24,w=roof.width/cols
   const pane=['#ffaf17','#ffc72f','#f35823','#e63719','#50ccf4','#ffdd50']
   const rows=['001115300022114440055223','222300115544421000330001','440002211553300111000222','111155002222300044400011']
-  const cloth=document.createElement('canvas')
-  cloth.width=512;cloth.height=4096
-  const ctx=cloth.getContext('2d')!
-  const scale=cloth.width/16,along=cloth.height/256
-  ctx.translate(cloth.width/2,cloth.height/2)
-  ctx.scale(scale,along)
-  ctx.fillStyle='#867977';ctx.fillRect(-8,-128,16,256)
-  for(let i=-24;i<24;i++)for(let j=-384;j<384;j++){
-    const light=Math.abs(i+.5)>14
-    ctx.fillStyle=light?'#d8d6ca':['#b79c90','#bda79b','#ae928a','#b29890'][((i*73+j*41)^(j>>2))&3]
-    ctx.fillRect(i/3,j/3,.313,.306)
-  }
-  // The pane mask stores direct-light transmission, independent of the brick texture.
-  const mask=document.createElement('canvas')
-  mask.width=cols*16;mask.height=bays*3*64
-  const filter=mask.getContext('2d')!
-  filter.fillStyle='black';filter.fillRect(0,0,mask.width,mask.height)
+  const colour=(i:number,j:number)=>pane[Number(rows[(j+Math.floor(j/3))%4][i])]
   const top=3.88
   for(let i=0;i<=cols;i++)m.axis(p,i*w-half,top,len/2,.045,.12,len,steel)
   for(let j=0;j<bays*3;j++){
     const s=j*step/3
     for(let i=0;i<cols;i++){
-      const r=i*w-half,color=pane[Number(rows[(j+Math.floor(j/3))%4][i])]
+      const r=i*w-half,color=colour(i,j)
       glass.quad(xyz(p,r,top,s),xyz(p,r+w,top,s),xyz(p,r+w,top,s+step/3),xyz(p,r,top,s+step/3),color)
-      filter.fillStyle=color;filter.fillRect(i*16+1,j*64+2,14,60)
     }
     m.axis(p,0,top-.055,s,roof.width,.09,.07,steel)
   }
@@ -101,37 +88,37 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     const lit=.032+(1-sky.u.night.value)*(.35+.62*sky.u.sunBright.value)
     panes.color.setScalar(lit)
   }
-  const map=new CanvasTexture(cloth)
+  const map=drawnPicture(512,4096,c=>{
+    c.translate(256,2048)
+    c.scale(512/16,4096/256)
+    c.fillStyle='#867977';c.fillRect(-8,-128,16,256)
+    for(let i=-24;i<24;i++)for(let j=-384;j<384;j++){
+      const light=Math.abs(i+.5)>14
+      c.fillStyle=light?'#d8d6ca':['#b79c90','#bda79b','#ae928a','#b29890'][((i*73+j*41)^(j>>2))&3]
+      c.fillRect(i/3,j/3,.313,.306)
+    }
+  })
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
   const paving=paint({map})
-  const transmission=new CanvasTexture(mask)
+  // Direct light that each pane lets through, independent of the brick texture.
+  const transmission=drawnPicture(cols*16,bays*3*64,(c,{width,height})=>{
+    c.fillStyle='black';c.fillRect(0,0,width,height)
+    for(let j=0;j<bays*3;j++)for(let i=0;i<cols;i++){
+      c.fillStyle=colour(i,j)
+      c.fillRect(i*16+1,j*64+2,14,60)
+    }
+  })
   transmission.flipY=false
   transmission.colorSpace=SRGBColorSpace
   if(sky){
-    paving.customProgramCacheKey=()=> 'puistola-direct-glass'
-    paving.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{paneMap:{value:transmission},sunDir:sky.u.sunDir,
-        daylight:sky.u.sunBright,roofAxis:{value:[p.tx,p.tz]},roofSize:{value:[roof.width,len]},
-        roofHeight:{value:y+top}})
-      shader.vertexShader='varying float deckHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n deckHeight=position.y;')
-      shader.fragmentShader=`
-        varying float deckHeight;
-        uniform sampler2D paneMap;
-        uniform vec3 sunDir;
-        uniform vec2 roofAxis,roofSize;
-        uniform float daylight,roofHeight;
-      `+shader.fragmentShader.replace('#include <lights_fragment_end>',`
-        #include <lights_fragment_end>
-        vec2 deck=(vMapUv-.5)*vec2(16.,-256.);
-        vec2 ray=sunDir.xz*(roofHeight-deckHeight)/max(.001,sunDir.y);
-        vec2 pane=.5+(deck+vec2(dot(ray,vec2(-roofAxis.y,roofAxis.x)),dot(ray,roofAxis)))/roofSize;
-        vec3 tint=texture2D(paneMap,pane).rgb;
-        if(all(greaterThanEqual(pane,vec2(0.)))&&all(lessThanEqual(pane,vec2(1.))))
-          reflectedLight.directDiffuse*=mix(vec3(1.),tint,smoothstep(.08,.38,daylight)*smoothstep(.0,.08,sunDir.y));
-      `)
-    }
+    const {sunDir,sunBright:daylight}=sky.u,across=vec2(-p.tz,p.tx),along=vec2(p.tx,p.tz)
+    steady(dress(paving,{},({directDiffuse})=>{
+      const deck=uv().sub(.5).mul(vec2(16,-256)),ray=sunDir.xz.mul(positionLocal.y.negate().add(y+top)).div(max(.001,sunDir.y)).toVar()
+      const pane=deck.add(vec2(dot(ray,across),dot(ray,along))).div(vec2(roof.width,len)).add(.5).toVar(),edge=min(pane,vec2(1).sub(pane))
+      const share=smoothstep(.08,.38,daylight).mul(smoothstep(0,.08,sunDir.y)).mul(from(0,min(edge.x,edge.y)))
+      directDiffuse.mulAssign(mix(vec3(1),vec4(texture(transmission,pane)).rgb,share))
+    }))
   }
   const mesh=floor.add(groupRoot,paving,'Laiturikiveys')
   if(mesh){
@@ -155,6 +142,7 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     const panel=new PlaneGeometry(width,.58),r=[2.92,-2.92,0][i]
     for(const s of [step,len/2,len-step]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
+      if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
       for(const side of [-1,1]){
         m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
         const face=new Mesh(panel,ink)
