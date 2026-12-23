@@ -285,3 +285,9 @@ def test_a_chimney_has_no_windows_and_a_tower_block_has():
     chimney = Feature('bw1', box(200, 0, 206, 6), dict(mesh_count=0, high=100., building='chimney'))
     tower = Feature('bw2', box(400, 0, 420, 20), dict(mesh_count=0, high=60., building='apartments'))
     assert (style(chimney), style(tower)) == ('station', 'apartment')
+
+
+def test_a_house_that_a_station_names_by_number_keeps_its_height():
+    entrance = unmeasured('bw320317131', floors=1)
+    record([entrance], registered((9, 1800)), dict(bw320317131=10.8))
+    assert entrance.get('floors') == 1 and entrance.get('height_m') is None

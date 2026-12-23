@@ -68,11 +68,11 @@ def whole_storeys(floors, area, footprint):
 
 def record(buildings, register, heights):
     """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
-    from .leikkaus import named
+    from .leikkaus import stations
     from .objects import CUSTOM
     counts = defaultdict(int)
     for f in buildings:
-        if f.get('mesh_count') or f.id in SPECIAL or f.id in named() or f.get('ratu') in FITTED or f.get('ratu') in CUSTOM:
+        if f.get('mesh_count') or f.id in SPECIAL or f.id in stations() or f.get('ratu') in FITTED or f.get('ratu') in CUSTOM:
             continue
         known = storeys(f)
         floors, area = register.size(f.g)
