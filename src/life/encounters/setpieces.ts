@@ -7,6 +7,7 @@ import {createTimeline,isGateOpen,lerp,type BeatState,type GateContext,type SetP
 import {angle,clamp,smooth} from '../../core/route.js'
 import {runSpeed,walkSpeed} from '../../core/stride.js'
 import type {Dress,Spot} from '../people/index.js'
+import type {Shine,Tint} from './lamps.js'
 import type {Matrix4} from 'three'
 
 export type SetPieceId=
@@ -319,7 +320,7 @@ export const setPieceSites:readonly SetPieceSite[]=[
     id:'brass-parade',
     name:'Marching brass band',
     location:'Aleksanterinkatu',
-    x:67,y:2.07,z:111,yaw:4.71,radius:110,
+    x:67,y:2.07,z:111,yaw:4.71,radius:110,lamps:.35,
     gate:{seasons:['spring','summer','autumn'],fromHour:11,toHour:19},
     timeline:createTimeline([
       {phase:'march-in',duration:5},
@@ -359,10 +360,11 @@ export const setPieceSites:readonly SetPieceSite[]=[
 export type ClearanceCheck=(p:Pick<Anchor,'x'|'y'|'z'>,radius:number)=>boolean
 
 const white=0xffffff,ink=0x202838,black=0x1b1c20,gold=0xffc45a
+const warm:Tint=[1,.86,.66],rose:Tint=[1,.4,.55],sky:Tint=[.4,.75,1]
 const coatColors=[0x2c4e6e,0x8f3d48,0x3a6e5c,0xd6963a,0x493d6e]
 const kayakColors=[0xe84235,0xf7c52b,0x1eb3a8,0xf27824]
 
-export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=setPieceSites){
+export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=setPieceSites,shine?:Shine){
   const phone=part(4,({box})=>{
     box(ink,0,0,0,.065,.12,.012)
     box(0x88e6ff,0,0,-.007,.055,.1,.004)
@@ -506,9 +508,19 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
   })
   // Wave 3 large-event props: concert stage, market tents, soccer ball, brass horns, tower crane, ice rink
   const stageFrame=part(1,({box,rod})=>{
-    // Elevated deck + back wall + steel truss towers + roof canopy
-    box(0x23272e,0,.55,0,9.2,1.1,5.2)
-    box(0x171a20,0,3.1,-2.45,9.0,4.2,.18)
+    // Deck, steel towers and roof, with somebody's living room on it: pleated curtains, a lake in a
+    // gold frame and a rug
+    box(0x4a4038,0,.55,0,9.2,1.1,5.2)
+    box(0xd9cdb2,0,3.1,-2.45,9.0,4.2,.18)
+    for(let i=0;i<15;i++)box(i%2?0xe6dcc6:0xcabc9e,(i-7)*.6,3.1,-2.34,.3,4.16,.06)
+    box(0xb8893a,0,4.25,-2.28,1.9,1.2,.06)
+    box(0xbfd9e4,0,4.45,-2.24,1.7,.6,.04)
+    box(0x35563f,0,4.2,-2.23,1.7,.14,.04)
+    box(0x4f88a6,0,3.94,-2.24,1.7,.38,.04)
+    box(0x9c4a3c,0,1.115,.2,6.4,.03,2)
+    box(0xe0c896,0,1.12,.2,6,.03,1.6)
+    rod(0x6b4a2f,new V(-3.5,1.1,-1.6),new V(-3.5,2.75,-1.6),.03)
+    rod(0x6b4a2f,new V(-3.5,1.1,-1.6),new V(-3.5,1.15,-1.6),.2)
     for(const sx of [-4.4,4.4])for(const sz of [-2.4,2.4])
       rod(0x9ba3ad,new V(sx,1.1,sz),new V(sx,5.4,sz),.12)
     box(0x2b313b,0,5.55,0,9.6,.35,5.6)
@@ -516,6 +528,12 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
     for(const sx of [-4.9,4.9])box(0x1b1e24,sx,2.2,1.6,1.1,2.6,1.1)
   })
   const stageLamp=part(6,({ball})=>ball(white,0,0,0,.24,.24,.24),'lamp')
+  const stageSpot=part(1,({ball,loft})=>{
+    for(const sx of [-2.4,0,2.4])ball(0xfff1d6,sx,5.24,2.7,.17,.13,.17)
+    // The standard lamp, and a string of bulbs along the curtain rail
+    loft(0xff9a3d,[[-.2,.3,.3],[.2,.17,.17]],12,-3.5,2.9,-1.6)
+    for(let i=0;i<13;i++)ball(0xffdc9a,(i-6)*.66,5.02-.1*(i%2),-2.2,.055,.07,.055)
+  },'lamp')
   const marketTent=part(3,({box,rod})=>{
     for(const sx of [-1.45,1.45])for(const sz of [-1.2,1.2])
       rod(0x8a9299,new V(sx,0,sz),new V(sx,2.25,sz),.035)
@@ -958,6 +976,10 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
         }
         case 'outdoor-concert':{
           stageFrame(base,white,0,0,0)
+          stageSpot(base,white,0,0,0)
+          // From the front edge of the roof onto faces, and from above onto the curtains
+          for(const sx of [-2.4,0,2.4])shine?.(base,sx,5.24,2.7,9,24,warm)
+          for(const sx of [-2.6,2.6])shine?.(base,sx,5.1,-1.1,6,11,(sx<0)===(beat.phase==='encore')?sky:rose)
           const lampColors=[0xff4f8b,0x4fd2ff,0xffd84f,0x8b6bff,0x4fff9f,0xff7a3d]
           const pulse=beat.phase==='encore'?8:beat.phase==='verse'?4.5:1.8
           for(let i=0;i<6;i++){
@@ -968,7 +990,9 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
           const playing=beat.phase!=='bow',bend=playing?0:.6*Math.sin(beat.progress*Math.PI)
           for(let i=0;i<3;i++){
             const jump=beat.phase==='encore'&&i!==1?Math.abs(Math.sin(clock*6+i))*.12:0,strum=.07*Math.sin(clock*11+i)
-            const me=person(place,i,{at:[(i-1)*2.1,1.15],y:1.1+jump,yaw:Math.PI,dress:{top:black,bottom:0x24262c},bow:bend,
+            const me=person(place,i,{at:[(i-1)*2.1,.2],y:1.13+jump,yaw:Math.PI,lamps:.8,
+              // Matching suits, bought for a cousin's wedding
+              dress:{kind:'formal',top:0x2fa3b5,bottom:0x2fa3b5},bow:bend,
               look:[i===1?.25*Math.sin(clock*.8):.2*Math.sin(clock+i),i===1?.06:-.16],
               ...(i===1?{tall:1,...(playing?{left:[-.03,1.42,-.3] as Spot,right:[.05,1.36,-.29] as Spot,singing:beat.phase==='soundcheck'?0:.02*Math.max(0,Math.sin(clock*4.6))}:{})}:
                 {left:[-.5,1.12,-.24] as Spot,right:[.1,.98+strum,-.27] as Spot})})
@@ -1063,7 +1087,10 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
         }
         case 'ice-rink':{
           rinkBoards(base,white,0,0,0)
-          for(const sx of [-5.8,5.8])for(const sz of [-3.8,3.8])rinkLamp(base,0xffe7a3,sx,4.45,sz)
+          for(const sx of [-5.8,5.8])for(const sz of [-3.8,3.8]){
+            rinkLamp(base,0xffe7a3,sx,4.45,sz)
+            shine?.(base,sx*.93,4.4,sz*.9,10,18,warm)
+          }
           const eight=(b:BeatState)=>b.phase==='figure-eight'?smooth(Math.min(b.progress,1-b.progress)*5):0
           for(let i=0;i<6;i++){
             const path:Way=(b,t)=>{
