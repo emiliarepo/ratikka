@@ -1,7 +1,7 @@
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
 import {glowing,type StationBatch} from './station-batch.js'
-import {wellPose,type Well} from './stairwell.js'
+import {doorways,wellPose,type Well} from './stairwell.js'
 
 const navy=0x1c2c52,steel=0x3b4247,pipe=0xa9b0b3,pane=0xb9ced2,white=0xe3e6e5
 /** Above the paving. */
@@ -10,7 +10,7 @@ const UNDER=3.45
 const BAR=2.5,BAYS=4
 
 /** A roof of glass sheets on one row of posts. It follows the platform. */
-export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,wells:readonly Well[]=[]){
+export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,wells:readonly Well[]=[],shafts:readonly {pose:LinePose}[]=[]){
   const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
   const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
   const bars=Math.max(1,Math.round(length/BAR)),step=length/bars
@@ -26,10 +26,9 @@ export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,w
     m.beam(at(e*half*.55,lift(half*.55)-.12,0),at(e*half*.55,lift(half*.55)-.12,length),.09,.12,navy)
   }
   m.beam(at(0,UNDER-.05,0),at(0,UNDER-.05,length),.2,.26,navy)
-  const houses=wells.map(w=>({w,at:wellPose(w).at}))
-  const housed=(s:number)=>{
+  const kept=doorways(wells,shafts),housed=(s:number)=>{
     const [x,,z]=at(0,0,s)
-    return houses.some(({w,at})=>{const q=at(x,z);return q.s>-2&&q.s<w.open+.6&&Math.abs(q.r)<w.width/2+.6})
+    return kept(x,z)
   }
   const posts:number[]=[]
   for(let i=1;i<bars;i+=BAYS){

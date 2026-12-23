@@ -10,7 +10,8 @@ import type {Sky} from '../../render/weather.js'
 import {northMain,northPlatform,northMainRoofs} from './north-main.js'
 import {puistola} from './puistola.js'
 import {glassRoof} from './coast-parts.js'
-import {coast,coastHouses,coastIslands,type Hole} from './coast.js'
+import {plainSides} from './platform-edge.js'
+import {coast,coastClearance,coastHouses,coastIslands,type Hole} from './coast.js'
 import {joinIslands,mainLine,mainLineRoofs,islandOpenings,islandPaving,mainCanopy} from './main-line.js'
 import {stationLifts} from './station-lifts.js'
 import {westVantaa,islands as westIslands} from './west-vantaa.js'
@@ -47,7 +48,7 @@ type Portal={z:number,y:number,posts:number[],tracks:number[]}
 type Axis=[x:number,z:number][]
 type Pier=[x:number,y:number,z:number,top:number]
 type Span={points:Point[],road:number,direction?:Axis[number],axes?:Axis[],thickness:number,piers?:Pier[]}
-type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,paved?:true,seams?:number[],faces?:number[][]}
+type Island={points:Point[],ids:string[],canopy?:Canopy,roofs?:Canopy[],wells?:Well[],shafts?:Hole[],coast?:true,paved?:true,plain?:readonly number[],seams?:number[],faces?:number[][]}
 type Bore={points:Point[],width:number}
 type RataData={tunnels?:Bore[],equipment?:unknown,depotScene?:unknown,myyrmaki?:Myyrmaki,dixi?:Dixi,dixiFlights?:Access[],airportTunnel?:AirportTunnel,kivisto?:Point[][],rockStation?:[Point,Point],lift?:Lift,access?:Access[],lines:Line[],points:Switch[],portals:Portal[],spans:Span[],islands:Island[],footbridge:Point[]}
 type Segment={a:LinePose,b:LinePose,n:number,track:Track,s:number,depot?:boolean,electrified?:boolean,next:number}
@@ -336,7 +337,7 @@ function crossing(axis:Point[],m:Batch){
   }
 }
 
-function platform({points,ids,seams,wells,shafts,paved,faces:packed}:Island,m:Batch,deck=m){
+function platform({points,ids,seams,wells,shafts,paved,plain,faces:packed}:Island,m:Batch,deck=m){
   const rim=points.slice(0,-1)
   const east=rim.map(p=>p[0]),south=rim.map(p=>p[2])
   const x0=Math.min(...east),x1=Math.max(...east),z0=Math.min(...south),z1=Math.max(...south)
@@ -357,7 +358,7 @@ function platform({points,ids,seams,wells,shafts,paved,faces:packed}:Island,m:Ba
     const a=points[i-1],b=points[i]
     if(ramp&&(insidePasilaRamp(a)||insidePasilaRamp(b)))continue
     m.quad(a,b,lift(b,-1.15),lift(a,-1.15),0x75736e)
-    if(!paved)m.beam(a,b,.19,.04,0xe2c069)
+    if(!paved&&!plain?.includes(i-1))m.beam(a,b,.19,.04,0xe2c069)
   }
   // Sample the rendered triangles including the graded north ends.
   const top=heightOn(rim,faces)
@@ -396,8 +397,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const barriers=data.islands.flatMap(i=>i.canopy&&i.canopy.id!=='w323876056'?[i.canopy===coloured?puistola(i.canopy,root,station,paving,level,sky):shelter(i.canopy,root,station,level,!mainCanopy(i.canopy),i.wells)]:[])
   const panes=new Batch()
   const wooden:WoodRoof[]=[]
-  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells})
-  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells):shelter(roof,root,station,level,true,i.wells))
+  for(const i of data.islands)for(const roof of i.roofs??[])if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
+  else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):shelter(roof,root,station,level,true,i.wells))
   barriers.push(...woodRoofs(wooden,station,panes,root))
   yield
   const wells=data.islands.flatMap(i=>i.wells?.map(well=>
@@ -602,7 +603,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   if(!record(paths)||!paths.rata)return null
   const mapped=paths.rata
   if(!rataData(mapped))throw new Error('Bad RC Helsinki–Pasila railway')
-  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(mapped.islands):mapped.islands}
+  const data={...mapped,islands:record(paths.routes)&&paths.routes['A-0']?coastIslands(mapped.islands).map(island=>
+    island.coast&&!island.paved?{...island,plain:plainSides(island.points,mapped.lines.map(line=>line.points))}:island):mapped.islands}
   const root=group('Helsinki – Pasila'),parts=new Map<number,Section>()
   const section=(x:number,z:number)=>{
     const key=Math.floor(z/144)*65536+Math.floor(x/192)
@@ -715,6 +717,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   for(const a of westIslands)if(ids.has(a.id)&&ids.has(a.other))replacements.push(a.roof)
   if(data.airportTunnel)for(const e of entrances)replacements.push(...e.shells.map(id=>'bw'+id))
   for(const id of replacements){shells.add(id);roofs.add(id)}
+  const clear=coastClearance(data.islands)
   const portals=[...data.airportTunnel?airportPortals(data.airportTunnel):[],...short.map(s=>shortCut(s.path,s.width))]
   const sites=stationSites(data,record(paths.routes)&&paths.routes['I-0']&&paths.routes['P-0']&&paths.yard?{routes:paths.routes}:undefined,
     signedBerths(paths))
@@ -988,9 +991,16 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   }
   return {group:root,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
+    /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
+    inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
+      if(list(tile.retaining))tile.retaining=clear.retaining(tile.key,tile.retaining)
+      const ids=clear.houses(tile.key,tile.buildings.filter(({id})=>typeof id==='string'&&!roofs.has(id)))
+      for(const id of ids)roofs.add(id)
+      return ids
+    },
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
-      return planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
+      return clear.plant(plant)&&planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
     },
     surface(x:number,z:number,y:number){
       for(const site of around(x,z)){
