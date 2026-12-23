@@ -61,19 +61,20 @@ jobs:
       fail-fast: false
       matrix:
         check:
-          - rides --only 15
-          - rides --only 60
-          - rides --only Doors
-          - entrances --part 1/10
-          - entrances --part 2/10
-          - entrances --part 3/10
-          - entrances --part 4/10
-          - entrances --part 5/10
-          - entrances --part 6/10
-          - entrances --part 7/10
-          - entrances --part 8/10
-          - entrances --part 9/10
-          - entrances --part 10/10
+          - rides
+          - entrances --map --part 1/10
+          - entrances --map --part 2/10
+          - entrances --map --part 3/10
+          - entrances --map --part 4/10
+          - entrances --map --part 5/10
+          - entrances --map --part 6/10
+          - entrances --map --part 7/10
+          - entrances --map --part 8/10
+          - entrances --map --part 9/10
+          - entrances --map --part 10/10
+          - entrances --lifts --part 1/3
+          - entrances --lifts --part 2/3
+          - entrances --lifts --part 3/3
     steps:
       - uses: actions/checkout@v4
         with:

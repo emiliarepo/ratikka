@@ -9,9 +9,9 @@ import {wholeMetro} from './metro_stations.mjs'
 
 /** Walk every Metro entrance between the train and the door, without a browser. See docs/metro.md#checks. */
 const {values,positionals:[stage]}=parseArgs({allowPositionals:true,options:{
-  station:{type:'string',default:''},part:{type:'string',default:'1/1'},routes:{type:'boolean'},map:{type:'boolean'},
+  station:{type:'string',default:''},part:{type:'string',default:'1/1'},routes:{type:'boolean'},map:{type:'boolean'},lifts:{type:'boolean'},
 }})
-if(!stage)throw Error('node qa/metro_entrances.mjs STAGE [--station NAMES] [--part 1/4] [--routes] [--map]')
+if(!stage)throw Error('node qa/metro_entrances.mjs STAGE [--station NAMES] [--part 1/4] [--routes] [--map] [--lifts]')
 const city=await wholeMetro(stage),{service,portals,sourceEast}=city
 const names=values.station.split(',').filter(Boolean)
 
@@ -48,7 +48,7 @@ function arrive(station:string,direction:DirectionId){
 /** Where somebody can go in a straight line from here, for a look at a fault. `o` marks the way. */
 function plan(j:ReturnType<typeof arrive>['j'],way:Way){
   const {x,y,z}=j.person,rows=[[x,y,z].map(n=>n.toFixed(2)).join(', ')+' '+(j.lift()?.label??'')]
-  const path=way.legs.flatMap(leg=>leg.kind==='walk'?leg.path:[leg.car,leg.end])
+  const path=way.legs.flatMap(leg=>leg.kind==='walk'?leg.path:[...leg.into,leg.end])
   for(let v=-1.8;v<1.81;v+=.15){
     let row=''
     for(let u=-1.8;u<1.81;u+=.15){
@@ -60,7 +60,7 @@ function plan(j:ReturnType<typeof arrive>['j'],way:Way){
     }
     rows.push(row)
   }
-  for(const leg of way.legs)rows.push(leg.kind+' '+(leg.kind==='walk'?[leg.path[0],...leg.path.slice(-3)]:[leg.lobby,leg.car,leg.end]).map(p=>p.map(n=>n.toFixed(2)).join(',')).join('  '))
+  for(const leg of way.legs)rows.push(leg.kind+' '+(leg.kind==='walk'?[leg.path[0],...leg.path.slice(-3)]:[leg.into[0],leg.into.at(-1)!,leg.end]).map(p=>p.map(n=>n.toFixed(2)).join(',')).join('  '))
   return rows.join('\n')
 }
 
@@ -81,6 +81,22 @@ let failed=0,walks=0,seconds=0
 for(const station of service.stations){
   if(!mine.has(station)||names.length&&!names.some(n=>station.fi.toLowerCase().startsWith(n.toLowerCase())))continue
   const doors=doorsAt(station.id),began=Date.now()
+  await city.streets(doors.flatMap(d=>d.at))
+  if(values.lifts){
+    const {j,start}=arrive(station.id,0),{lifts}=scout(j,start,doors,'any',false,new Map(),true)
+    console.log(station.fi,((Date.now()-began)/1000).toFixed(0)+' s, '+lifts.length+' lifts')
+    for(const {lobby,floors} of lifts){
+      walks++
+      const bad=!floors.length?'CANNOT BE USED':floors.some(f=>!f.free)?'NO WAY OUT':''
+      if(bad)failed++
+      const near=(p:Point)=>{
+        const door=doors.map(d=>({label:d.label,far:Math.min(...d.at.map(q=>Math.hypot(q[0]-p[0],(q[1]-p[1])*8,q[2]-p[2])))})).sort((a,b)=>a.far-b.far)[0]
+        return p[1].toFixed(1)+' m'+(Math.abs(p[1]-start[1])<.3?' platform':door&&door.far<60?' near '+door.label:'')
+      }
+      console.log('  '+[lobby,...floors.map(f=>f.at)].map((p,i)=>(i?'to ':'from '+p[0].toFixed(0)+', '+p[2].toFixed(0)+' at ')+near(p)+(i&&!floors[i-1].free?' (no way out)':'')).join(', '),bad)
+    }
+    continue
+  }
   const reached=new Map(doors.map(d=>[d.entrance,[] as string[]]))
   const steps:Steps=new Map()
   for(const mode of ['stairs','lift'] as const satisfies Mode[]){

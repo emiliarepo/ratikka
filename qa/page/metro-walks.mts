@@ -12,7 +12,7 @@ export interface Door {
   /** Whether this step leaves through the door. */
   leaves(from:Point,to:MetroWalker):boolean
 }
-export type Leg={kind:'walk';path:Point[]}|{kind:'lift';lobby:Point;car:Point;end:Point}
+export type Leg={kind:'walk';path:Point[]}|{kind:'lift';into:Point[];end:Point}
 export interface Way {metres:number;lifts:number;legs:Leg[]}
 /** `stairs` takes no lift. `lift` takes no stairs and no escalator. `any` takes everything. */
 export type Mode='stairs'|'lift'|'any'
@@ -28,13 +28,17 @@ const place=(p:Point)=>p.map(n=>n.toFixed(2)).join(' ')+' '
 type Step={p:Point;edge?:number;door?:Door;belt?:{x:number;z:number}}|undefined
 /** Steps already tried in this station. A step does not depend on how somebody got there. */
 export type Steps=Map<string,Step>
-interface Node {p:Point;back:number;cost:number;lift?:{lobby:Point;car:Point}}
+interface Node {p:Point;back:number;cost:number;into?:Point[]}
 
-/** The cheapest way from one place to every door. With `inbound` the ways are walked from the door. */
-export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode,inbound=false,steps:Steps=new Map()){
+/** One lift: where it was entered, and each floor it went to. `free` tells whether people can walk away there. */
+export interface Lift {lobby:Point;floors:{at:Point;free:boolean}[]}
+
+/** The cheapest way from one place to every door. With `inbound` the ways are walked from the door.
+ * With `all` it does not stop at the last door, and tries every lift that can be reached. */
+export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode,inbound=false,steps:Steps=new Map(),all=false){
   const contact=j.mappedWalk?.contact,{direction,station}=j
   const nodes:Node[]=[],best=new Map<string,number>(),heap:number[]=[],keys:number[]=[]
-  const calls:number[]=[],cars:number[]=[],ways=new Map<string,Way>(),used:Point[]=[]
+  const calls:number[]=[],cars:number[]=[],ways=new Map<string,Way>(),used:Point[]=[],lifts:Lift[]=[]
   const [ox,floor,oz]=start
   const key=([x,y,z]:Point)=>Math.round((x-ox)/grid)+' '+Math.round((z-oz)/grid)+' '+Math.round(y/.9)
   const restore=()=>{j.direction=direction;j.station=station}
@@ -88,11 +92,11 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
     const legs:Leg[]=[]
     let path:Point[]=end?[end]:[],metres=0,lifts=0
     for(let i=index;i>=0;i=nodes[i].back){
-      const {p,lift,back}=nodes[i]
+      const {p,into,back}=nodes[i]
       if(path.length)metres+=far(p,path.at(-1)!)
       path.push(p)
-      if(lift){
-        legs.push({kind:'walk',path:path.reverse()},{kind:'lift',...lift,end:p})
+      if(into){
+        legs.push({kind:'walk',path:path.reverse()},{kind:'lift',into,end:p})
         lifts++
         path=[]
       }
@@ -110,7 +114,7 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
     return cars.length+calls.length>0
   }
   function spread(){
-    while(heap.length&&ways.size<doors.length&&(!waiting()||keys[0]< -1e5)){
+    while(heap.length&&(all||ways.size<doors.length)&&(!waiting()||keys[0]< -1e5)){
       const index=pop(),{p,cost}=nodes[index],id=key(p)
       if(best.get(id)!==index)continue
       settled.add(id)
@@ -158,17 +162,21 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
       for(const {p:q,length} of out)if(!settled.has(key(q)))push({p:q,back:index,cost:cost+length*tight})
     }
   }
-  /** A place inside a car, in a few steps from here. */
+  /** The way into an open car that is a few steps from here. */
   function carBeside(from:Point){
-    const seen=new Set([key(from)]),queue=[from]
+    const seen=new Set([key(from)]),queue=[{p:from,back:-1}]
     for(let i=0;i<queue.length&&i<260;i++){
-      const label=contact?.interaction?.(queue[i])?.label
-      if(label&&!label.startsWith('Call'))return queue[i]
+      const label=contact?.interaction?.(queue[i].p)?.label
+      if(label&&!label.startsWith('Call')){
+        const path:Point[]=[]
+        for(let k=i;k>=0;k=queue[k].back)path.push(queue[k].p)
+        return path.reverse()
+      }
       for(let n=0;n<8;n++){
-        const next=step(queue[i],grid*Math.sin(n*Math.PI/4),grid*Math.cos(n*Math.PI/4))
+        const next=step(queue[i].p,grid*Math.sin(n*Math.PI/4),grid*Math.cos(n*Math.PI/4))
         if(!next||far(next.p,from)>4.2||Math.abs(next.p[1]-from[1])>.3||seen.has(key(next.p)))continue
         seen.add(key(next.p))
-        queue.push(next.p)
+        queue.push({p:next.p,back:i})
       }
     }
   }
@@ -178,6 +186,18 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
       j.advance(1/15,{})
     }
     return done()
+  }
+  /** Whether there is floor to walk on some way from the car that stands here. */
+  function leads(car:Point){
+    const seen=new Set([key(car)]),queue=[car]
+    for(let i=0;i<queue.length&&i<400;i++)for(let n=0;n<8;n++){
+      const next=step(queue[i],grid*Math.sin(n*Math.PI/4),grid*Math.cos(n*Math.PI/4))
+      if(!next||seen.has(key(next.p)))continue
+      if(next.door||far(next.p,car)>2.6)return true
+      seen.add(key(next.p))
+      queue.push(next.p)
+    }
+    return false
   }
   /** The middle of a car, seen from somewhere inside it. */
   function middle(inside:Point){
@@ -192,8 +212,10 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
     for(let i=0;i<n;i++)if(!j.move(p,(best[0]-x)/n,(best[2]-z)/n))return inside
     return spot(p)
   }
-  function ride(from:number,inside:Point){
-    const lobby=nodes[from].p,car=middle(inside)
+  function ride(from:number,entry:Point[]){
+    const lobby=nodes[from].p,car=middle(entry.at(-1)!),into=[...entry,car]
+    const lift:Lift={lobby,floors:[]}
+    lifts.push(lift)
     Object.assign(j.person,pose(car))
     for(let floor=0;floor<2;floor++){
       const before=spot(j.person)
@@ -201,8 +223,9 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
       if(!pass(90,()=>Math.abs(j.person.y-before[1])+far(spot(j.person),before)>1.2&&!!j.lift()))return
       const end=spot(j.person)
       used.push(end)
+      lift.floors.push({at:end,free:!all||leads(end)})
       open=end
-      push({p:end,back:from,cost:nodes[from].cost+25+floor*15,lift:{lobby,car}})
+      push({p:end,back:from,cost:nodes[from].cost+25+floor*15,into})
       // Look around while the car stands here, then see whether it goes on to a third floor.
       spread()
       open=undefined
@@ -214,21 +237,22 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
 
   push({p:start,back:-1,cost:0})
   spread()
-  for(let round=0;round<40&&ways.size<doors.length&&waiting();round++){
+  for(let round=0;round<60&&(all||ways.size<doors.length)&&waiting();round++){
     const inside=cars.length>0,index=(inside?cars:calls).shift()!,at=nodes[index].p
     used.push(at)
     restore()
     Object.assign(j.person,pose(at))
-    if(inside)ride(index,at)
+    if(inside)ride(index,[at])
     else if(j.lift(true)?.handled){
-      let car:Point|undefined,ticks=0
+      let car:Point[]|undefined,ticks=0
       pass(90,()=>ticks++%8===0&&!!(car=carBeside(at)))
       if(car)ride(index,car)
-    }
+      else lifts.push({lobby:at,floors:[]})
+    }else lifts.push({lobby:at,floors:[]})
     spread()
   }
   restore()
-  return {ways,places:best.size,floors:used}
+  return {ways,places:best.size,lifts}
 }
 
 export interface Walk {seconds:number;metres:number}
@@ -289,8 +313,8 @@ export function follow(j:MetroJourney,way:Way,dt:number,reverse=false,seen?:(wha
   }
   for(const leg of legs){
     if(leg.kind==='walk')along(reverse?leg.path.toReversed():leg.path)
-    else if(reverse)lift(leg.lobby[1])
-    else{along([leg.car],.15);lift(leg.end[1])}
+    else if(reverse){lift(leg.into[0][1]);along(leg.into.toReversed(),.2)}
+    else{along(leg.into,.15);lift(leg.end[1])}
   }
   return {seconds:j.clock-from,metres}
 }

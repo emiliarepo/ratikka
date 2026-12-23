@@ -16,7 +16,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | Suite | Runs | Runner |
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
-| `metro` | `qa/metro_rides.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, and every open entrance walked between train and door, in 13 jobs | Ubuntu, no browser |
+| `metro` | `qa/metro_rides.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 14 jobs | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` in Chromium | macOS, Metal |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |

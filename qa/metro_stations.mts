@@ -17,6 +17,8 @@ import {wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole
 import {stationList} from '../web/stations/list.js'
 import type {StationHall,StationRoom} from '../web/stations/room.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
+import {fitEastTile} from '../web/stations/metro/admission/masks.js'
+import {joinStreets} from '../web/stations/room.js'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
@@ -79,6 +81,8 @@ export async function wholeMetro(stage:string){
   ground.eastAccess=sourceEast.surface
   Object.assign(metro,west,tracks)
 
+  ground.passageContact=(from,x,z)=>portals.pavement(from,x,z)
+  ground.passageSurface=portals
   const westRooms:StationRoom[]=[],reader={read:async(key:string)=>load(key)}
   for(const {open} of modules)if(open)
     westRooms.push(await open({stations:metro.stations,quality,ground,reader,suppressed:new Set()}))
@@ -91,7 +95,15 @@ export async function wholeMetro(stage:string){
   const platforms=createStations(metro.stations.filter(s=>!eastStation(s.id)&&!branch.walks.has(s.id)),
     quality,!!metro.helmakuja,metro.stations,openings,platformFittings(portals,scene,metro,ground))
   const obstacles=[...platforms.obstacles,...[branch,atlas,...scenery].flatMap(place=>place.obstacles??[])]
-  const service=metroService(metro)
-  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,
+  const service=metroService(metro),fit=joinStreets(()=>[{fitTile:tile=>portals.fitTile(tile)},eastPrep.street??{},
+    ...halls.map(hall=>hall.street??{}),...westRooms.map(room=>room.street)])
+  /** Load the streets around these places, as the city does when somebody comes near. */
+  async function streets(places:readonly (readonly number[])[],reach=1){
+    const keys=new Set(places.flatMap(([x,,z])=>Array.from({length:(2*reach+1)**2},(_,n)=>
+      Math.floor(x/192)+n%(2*reach+1)-reach+'_'+(Math.floor(z/192)+Math.floor(n/(2*reach+1))-reach))))
+    for(const key of keys)if(ground.keys.has(key)&&!ground.tiles.has(key))
+      ground.tiles.set(key,await fit.fitTile(fitEastTile(hydrate(read('tiles/'+key+'.rc')),metro)))
+  }
+  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,
     journey:()=>new MetroJourney(service,obstacles,(id,direction,foot,to)=>atlas.platform(id,direction,foot,to),mappedWalks)}
 }
