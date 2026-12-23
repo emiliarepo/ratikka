@@ -96,7 +96,7 @@ function add<T>(grid:Grid<T>,key:number,value:T){
   else grid.set(key,[value])
 }
 import {arc,joint,type Lane} from './gates.js'
-import {FRONT,hitch,PIN,REAR} from './hitch.js'
+import {cover,FRONT,hitch,PIN,REAR} from './hitch.js'
 import {trapsPair} from './turning.js'
 import {receivingPrefix} from './receiving.js'
 import {createClearance} from './clearance.js'
@@ -115,6 +115,8 @@ const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(x,hi))
 const kinds:readonly Kind[]=['bus','car','cycle']
 const sizes:Record<Kind,readonly [number,number,number]>={car:[2.4,.97,140],bus:[6,1.28,1300],cycle:[1,.38,390]}
+// From the middle to the furthest corner of a lorry with a trailer, also in a tight turn.
+const longest=9.5
 
 // A short circulation lane can fill from both ends of a tram crossing.
 // Most searches stay within two approaches. A compact mapped loop split
@@ -220,6 +222,7 @@ function strip(rows:readonly XYZ[],v:number):Profile{
   return {points,start:0,end:points.length-4,length,v}
 }
 function plan(a:RouteState,distance=40,leave=0){
+  if('look' in a&&a.look==='artic')distance+=8
   while(a.remaining<distance){
     const road=a.path[a.path.length-1]
     if(road.dest)throw Error('Traffic route must end on a road')
@@ -266,7 +269,7 @@ function sample(a:RouteState,offset:number){
   const p=point(a,offset),q=point(a,offset+(a.kind==='cycle'?.8:a.kind==='bus'?3:1.75))
   const d=Math.hypot(q.x-p.x,q.z-p.z)
   if(d>.1){p.tx=(q.x-p.x)/d;p.tz=(q.z-p.z)/d}
-  return p
+  return 'look' in a&&a.look==='artic'?cover(p,hitched(a as Actor,offset)):p
 }
 
 // A trailer reaches back over the roads its tractor has left.
@@ -277,6 +280,10 @@ function behind(a:Actor,offset:number){
     if(s>=0)return point({...a,path:[road],s},0)
   }
   return point(a,offset)
+}
+
+function hitched(a:Actor,offset:number){
+  return hitch(behind(a,offset+FRONT),behind(a,offset+PIN),behind(a,offset+REAR))
 }
 
 // Separating axes of two oriented footprints. Unlike centre distance this lets
@@ -293,7 +300,9 @@ export function overlaps(a:Box,b:Box,margin=0){
 // Path samples are at most a metre apart. Two that are far from touching
 // rule out the next few along the same path, whatever their headings.
 function reach(a:Box,b:Box,margin:number){
-  return Math.hypot(a.h,a.w)+Math.hypot(b.h,b.w)+Math.SQRT2*margin+1e-6
+  // A lorry with a trailer takes up more room further round a bend.
+  const size=(p:Box)=>p.h>sizes.bus[0]?longest+1.5:Math.hypot(p.h,p.w)
+  return size(a)+size(b)+Math.SQRT2*margin+1e-6
 }
 function spare(a:Box,b:Box,range:number){
   const x=a.x-b.x,z=a.z-b.z,d=x*x+z*z
@@ -468,7 +477,7 @@ function railIndex(routes:Routes){
   // track can miss them all at once. The exact boxes still decide a hit.
   interface Block {box:Box;low:number;high:number;tracks:Track[]}
   const cells=new Map<number,Block[]>()
-  const radius=Math.hypot(sizes.bus[0],sizes.bus[1])+Math.hypot(2,2)
+  const radius=longest+Math.hypot(2,2)
   function enclose(tracks:readonly Track[]){
     const blocks:Block[]=[]
     for(const q of tracks){
@@ -1938,8 +1947,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
         if(look==='artic'){
-          const at=(offset:number)=>behind(a,offset-(1-u)*speed*step),bent=hitch(at(FRONT),at(PIN),at(REAR))
-          visible.push({id,kind:'bus',type:look,...bent,speed,braking,d})
+          visible.push({id,kind:'bus',type:look,...hitched(a,-(1-u)*speed*step),speed,braking,d})
           continue
         }
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}

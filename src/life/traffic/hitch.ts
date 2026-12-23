@@ -19,3 +19,14 @@ export function halves(a:{x:number;z:number;yaw:number;bend?:number}){
   return [{x:x+u*tractor[1],z:z+v*tractor[1],tx:u,tz:v,h:tractor[0]},
     {x:x-s*trailer[1],z:z-c*trailer[1],tx:s,tz:c,h:trailer[0]}]
 }
+interface Footprint extends Place {tx:number;tz:number;h:number;w:number}
+/** The smallest box along a heading that holds both bodies, 2.56 m wide each. It replaces the box of a straight vehicle. */
+export function cover<T extends Footprint>(p:T,lorry:Hitched):T{
+  let front=-Infinity,back=Infinity,right=-Infinity,left=Infinity
+  for(const b of halves(lorry))for(const end of [-b.h,b.h])for(const side of [-1.28,1.28]){
+    const x=b.x+b.tx*end-b.tz*side-p.x,z=b.z+b.tz*end+b.tx*side-p.z,along=x*p.tx+z*p.tz,across=z*p.tx-x*p.tz
+    front=Math.max(front,along);back=Math.min(back,along);right=Math.max(right,across);left=Math.min(left,across)
+  }
+  const s=(front+back)/2,o=(right+left)/2
+  return {...p,x:p.x+p.tx*s-p.tz*o,z:p.z+p.tz*s+p.tx*o,h:(front-back)/2,w:(right-left)/2}
+}
