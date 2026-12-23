@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
 import {Idle} from '../web/render/gpu/idle.js'
+import {sendOnce} from '../web/render/drawn.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
 function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
@@ -34,7 +35,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
     display.render(scene,camera)
     return [...drawn]
   }
-  return {scene,camera,display,hold,mesh,frame,orders,uploaded,now:()=>clock,wait(ms:number){clock+=ms}}
+  return {scene,camera,display,hold,mesh,frame,orders,uploaded,versions,now:()=>clock,wait(ms:number){clock+=ms}}
 }
 
 test('a new material is left out until its shader is ready, and the rest is drawn',()=>{
@@ -349,4 +350,57 @@ test('the ground gets its shader before what is nearer',()=>{
   s.hold.begin(0)
   s.frame()
   assert.equal(s.orders[0].shapes[0].name,'ground')
+})
+
+/** Ground whose pictures leave the page once the graphics chip has them, on a card that refuses an empty one. */
+function groundThatLeaves(s:ReturnType<typeof setup>){
+  const send=s.display.initTexture
+  s.display.initTexture=map=>{
+    if(!(map as T.DataTexture).image.data)throw Error('An empty picture was sent')
+    s.wait(40)
+    send(map)
+    map.onUpdate?.(map)
+  }
+  const map=()=>{
+    const one=sendOnce(new T.DataTexture(new Uint8Array(4),1,1))
+    one.needsUpdate=true
+    return one
+  }
+  function ground(name:string){
+    const pictures=[map(),map()]
+    return {pictures,o:s.mesh(name,new T.MeshLambertMaterial({map:pictures[0],emissiveMap:pictures[1]}))}
+  }
+  function leave({o,pictures}:ReturnType<typeof ground>){
+    o.removeFromParent()
+    for(const one of pictures)s.versions.delete(one)
+  }
+  return {ground,leave}
+}
+
+test('a shape that leaves while it is made ready is not sent any more',()=>{
+  const s=setup(),{ground,leave}=groundThatLeaves(s)
+  s.hold.begin(0)
+  const field=ground('field')
+  s.frame()
+  assert.equal(s.uploaded.length,1,'halfway')
+  leave(field)
+  s.frame();s.frame()
+  assert.equal(s.uploaded.length,1)
+  assert.equal(s.hold.busy,false,'nothing waits for it')
+})
+
+test('a shape that leaves behind the loading cover is not sent any more',async()=>{
+  const s=setup(),{ground,leave}=groundThatLeaves(s),fields=Array.from({length:6},(_,i)=>ground('field '+i))
+  const ready=s.hold.gather(100)
+  const [last]=fields.filter(field=>!s.uploaded.includes(field.pictures[0]))
+  // The picture went to the card with another shape, and the ground left before its own turn.
+  s.display.initTexture(last.pictures[0])
+  const sent=s.uploaded.length
+  leave(last)
+  for(const order of s.orders)order.done=true
+  await new Promise(resolve=>setTimeout(resolve,20))
+  for(const order of s.orders)order.done=true
+  await ready
+  assert.ok(s.uploaded.length>sent,'the others go on')
+  assert.ok(!s.uploaded.slice(sent).some(map=>last.pictures.some(one=>one===map)))
 })

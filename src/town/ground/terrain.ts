@@ -188,9 +188,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
-  const horizonMap=sendOnce(arrayTexture(data.ground,data.dim,data.height),()=>{
-    data.ground=horizon.ground=new Uint8Array(0)
-  })
+  const horizonMap=arrayTexture(data.ground,data.dim,data.height)
   const distantGround=ground.far(mask,vec2(x1-x,z1-z))
   const materials=new Map<string,GroundMaterial>()
   function distantMaterial(sample:HeightField,size:number){

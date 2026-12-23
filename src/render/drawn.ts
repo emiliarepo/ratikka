@@ -25,13 +25,15 @@ export function paintOnlyFor<A extends unknown[],R>(upload:(...args:A)=>R){
   }
 }
 
-/** Let go of the numbers of a picture as soon as the graphics chip has them, and tell `gone`. For pictures that are
- * sent once and that the page does not read again. */
+/** Let go of the numbers of a picture as soon as the graphics chip has them, and tell `gone`. For pictures that never
+ * change, that the page does not read again, and that go for good with their shape. The chip keeps what it has when
+ * someone asks for an update. If the picture was already taken off the chip, it comes back blank and not as an error. */
 export function sendOnce<M extends DataTexture>(map:M,gone=()=>{}){
   map.onUpdate=()=>{
     map.onUpdate=null
-    const {width,height}=map.image
-    map.image={data:null,width,height}
+    const {data,width,height}=map.image,size=data?.byteLength??0
+    map.image={width,height,get data(){return uploads?new Uint8Array(size):null}}
+    Object.defineProperty(map,'needsUpdate',{set(){}})
     gone()
   }
   return map

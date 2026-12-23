@@ -33,4 +33,16 @@ test('a picture that is sent once leaves the page and stays on the graphics chip
   assert.deepEqual([drawn(),drawn()].flat().filter(note=>note.includes(GONE)),[])
   assert.ok(drawn().some(note=>note.includes('×1#')),'nothing is sent again')
   assert.equal(gone,1)
+
+  // Asked for again, the chip keeps what it has.
+  const version=map.version
+  map.needsUpdate=true
+  assert.equal(map.version,version)
+  assert.deepEqual(drawn().filter(note=>note.includes(GONE)),[])
+
+  // Taken off the chip and drawn after all, it comes back blank. Nothing throws, now or later.
+  map.dispose()
+  for(let i=0;i<4;i++)assert.ok(drawn().some(note=>note.includes('×1#')))
+  assert.equal(heldBy(scene).picture,0)
+  assert.equal(gone,1)
 })
