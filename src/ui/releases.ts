@@ -6,6 +6,18 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.9.0',
+    date:'2026-12-23',
+    notes:[
+      'The big map is alive: trams, Metro trains and commuter trains keep moving on it while your trip is paused. Ride one, and you board it right where you see it.',
+      'The wall across the road beside Kalasatama and the loose railings on the Kruunuvuori bridge are gone, platforms are free of grass, and every train at Pasila stops close to its platform.',
+      'On phones, opening the map takes far less memory, the trip page fits all the new train lines, and the walls of a tram cab no longer shimmer in the sun.',
+      'The band at Kaisaniemi plays under real stage lights in front of somebody’s living-room curtains, and people come to watch the winter light works.',
+      'At Finnoo you can walk straight from entrance A onto the Meritie bridge, and at the eastern Metro stations nobody walks out through the glass any more.',
+      'Ticket inspectors no longer vanish when the next station takes a moment to load, and the small map appears with its streets.'
+    ]
+  },
+  {
     version:'2.8.0',
     date:'2026-12-23',
     notes:[
