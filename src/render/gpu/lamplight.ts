@@ -33,6 +33,8 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
+/** What turns the plain colour of a street lamp into warm light of about 3000 K. */
+export const WARM=[1,.92,.74] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 
@@ -79,8 +81,8 @@ export class Lamplight {
     const {data}=this,id=this.count++,o=(FIRST*WIDE+id*2)*4
     data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=Math.round(reach*16)+mirrored*.9
     // Street lamps burn warm, against the blue of the sky.
-    const warm=ahead===undefined?1:0
-    data[o+4]=r*watt;data[o+5]=g*watt*(1-.15*warm);data[o+6]=b*watt*(1-.42*warm);data[o+7]=ahead===undefined?0:ahead+4
+    const [,green,blue]=ahead===undefined?WARM:[1,1,1]
+    data[o+4]=r*watt;data[o+5]=g*watt*green;data[o+6]=b*watt*blue;data[o+7]=ahead===undefined?0:ahead+4
     const power=watt*Math.max(r,g,b)
     if(ahead===undefined)this.spread(id,x,z,reach,power)
     else if(ahead>4)this.spread(id,x,z,reach,power,Math.sin(ahead-WINDOW),Math.cos(ahead-WINDOW))

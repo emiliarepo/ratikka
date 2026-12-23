@@ -37,8 +37,8 @@ const paneColour=mix(sheetColour,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdg
 // A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
 const shut=number(),shining=number()
 const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
-// The lit room behind the display shines through its dark parts as well.
-const paneGlow=lamp.mul(drawing.rgb.add(vec3(.035,.024,.011).mul(shining))).mul(float(1).sub(paneEdge.mul(.8))).mul(trading)
+// At night the lamps in the picture burn, and its dark corners stay dark.
+const paneGlow=lamp.mul(drawing.rgb.mul(mix(vec3(1),drawing.rgb.mul(2).add(.25),shining))).mul(float(1).sub(paneEdge.mul(.8))).mul(trading)
 
 function batch(){
   const pos:number[]=[],rgb:number[]=[],uv:number[]=[],shuts:number[]=[],indices:number[]=[],color=new T.Color()
@@ -262,7 +262,7 @@ export function createFronts(data:unknown={}){
       shut.value=closedShops(hour)
       intensity=.31+.55*night
       shining.value=night
-      print.emissiveIntensity=.31+2.1*night
+      print.emissiveIntensity=.31+1.0*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

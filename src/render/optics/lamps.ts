@@ -8,7 +8,7 @@ import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
-import {headGlare,underLamps,WINDOW} from '../gpu/lamplight.js'
+import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 
 export interface LightTime {
   /** How far the eye is into a station deep underground, from 0 to 1. */
@@ -21,7 +21,7 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,13,wide*13,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,13,wide*13,1,.68+cool*.16,.38+cool*.24,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,8,wide*8,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,8,wide*8,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
@@ -335,16 +335,17 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
   }
-  /** With `misty` the air has its glow from mist.ts, and nothing is left to draw. */
+  /** With `misty` the air glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
   function draw(ctx:LightTime,w:number,h:number,misty=false){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
     shared.spill.value=0
-    if(misty&&display.lamps?.lit.value)return
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,pooled(send))
+    const give=pooled(send),[,green,blue]=display.lamps?.lit.value?WARM:[1,1,1]
+    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,(x,y,z,reach,watt,r,g,b,ahead)=>
+      ahead===undefined?give(x,y,z,reach,watt,r,g*green,b*blue):give(x,y,z,reach,watt,r,g,b,ahead))
     choose()
     shared.spill.value=count?1:0
     if(!count)return

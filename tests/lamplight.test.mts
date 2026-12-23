@@ -98,18 +98,18 @@ test('a full square keeps its brightest lamps, and a window lights nothing behin
 })
 
 test('a shop with a name lights the pavement in front, and a café stays open later',()=>{
-  const cafe={x:4,y:10,width:6,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
+  const cafe={x:4,y:10,width:4,kind:'cafe',name:'Kahvila',id:'n23'},row:StreetRow={wall:[0,0,10,0],shops:[cafe],doors:[]}
   const [[x,y,z,,,,,,ahead],shuts]=frontLights(row,cafe)[0]
-  assert.deepEqual([x,y],[4,11.7])
+  assert.deepEqual([x,y],[4,11.5])
   assert.ok(z>0&&z<1,'in front of the wall')
   const lamps=new Lamplight()
   lamps.begin(eye)
-  lamps.add(x,y,z,13,120,1,1,1,0,ahead)
+  lamps.add(x,y,z,8,120,1,1,1,0,ahead)
   lamps.end()
   assert.deepEqual(listed(lamps,square(4,5)),[0])
   assert.deepEqual(listed(lamps,square(4,-9)),[])
   assert.equal(ahead,WINDOW,'it shines out of the house and not into it')
-  assert.equal(frontLights(row,{...cafe,width:10}).length,2,'a long front has more lamps')
+  assert.equal(frontLights(row,{...cafe,width:8}).length,2,'a long front has more lamps')
   assert.ok(shuts>closedShops(23))
   assert.ok(frontLights(row,{...cafe,kind:'music'})[0][1]<closedShops(23))
 })
