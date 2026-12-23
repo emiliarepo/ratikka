@@ -1,8 +1,11 @@
-import {SIZE, type Ground, type Surface, type Tile} from '../../town/ground/spatial.js'
+import {SIZE, contains, type Ground, type Surface, type Tile} from '../../town/ground/spatial.js'
 import {seed} from '../people/kit.js'
 import type {Species} from './models.js'
 
-export type Habitat = Pick<Ground, 'surface'> & Partial<Pick<Ground, 'tiles' | 'meta'>>
+export type Habitat = Pick<Ground, 'surface'> & Partial<Pick<Ground, 'tiles' | 'meta'>> & {
+  /** Whether trams or trains pass here. */
+  tracks?: (x: number, z: number, y: number) => boolean
+}
 export interface HabitatSample {
   x: number
   y: number
@@ -50,10 +53,36 @@ function occupied(tile: Tile, x: number, z: number) {
   return row && row.some(([px, pz, r2]) => (x - px) ** 2 + (z - pz) ** 2 < r2)
 }
 
+type Outline = Tile['buildings'][number]['rings'][number]
+const houses = new WeakMap<Tile, Map<number, Outline[]>>()
+
+/** The blocked cells of the ground can miss a strip along a wall. The outline does not. */
+function indoors(tile: Tile, x: number, z: number) {
+  let index = houses.get(tile)
+  if (!index) {
+    index = new Map()
+    for (const {rings} of tile.buildings) for (const ring of rings) {
+      let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity
+      for (const [u, v] of ring[0]) {
+        l = Math.min(l, u); r = Math.max(r, u); t = Math.min(t, v); b = Math.max(b, v)
+      }
+      for (let i = Math.floor(l / 16); i <= Math.floor(r / 16); i++) for (let j = Math.floor(t / 16); j <= Math.floor(b / 16); j++) {
+        const key = i * 8192 + j, row = index.get(key)
+        if (row) row.push(ring)
+        else index.set(key, [ring])
+      }
+    }
+    houses.set(tile, index)
+  }
+  return !!index.get(Math.floor(x / 16) * 8192 + Math.floor(z / 16))
+    ?.some(([outer, ...yards]) => contains(x, z, outer) && !yards.some(yard => contains(x, z, yard)))
+}
+
 function open(ground: Habitat, p: Surface) {
   if (p.blocked || p.missing || p.object || !land.has(p.kind)) return false
+  if (ground.tracks?.(p.x, p.z, p.y)) return false
   const tile = ground.tiles?.get(p.tile)
-  return !tile || !occupied(tile, p.x, p.z)
+  return !tile || !occupied(tile, p.x, p.z) && !indoors(tile, p.x, p.z)
 }
 
 export function isSafeWildlifeSpot(ground: Habitat, x: number, z: number, margin = 2.2) {

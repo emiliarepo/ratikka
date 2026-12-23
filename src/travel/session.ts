@@ -2,7 +2,7 @@ import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
 import {isTrain,trainLength,trains,trainStock} from '../vehicles/train-type.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
-import {Separation,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
+import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
 import {stepWalker} from '../core/stride.js'
 import {Courtesy,type Courteous} from './courtesy.js'
@@ -871,7 +871,7 @@ export class Session{
           if(!(this.train instanceof Cab))throw Error('Missing cab')
           const {key,signals}=this,before={key,s:this.train.s}
           this.held=drive(this.train,step,input,this.traffic,this.separation.project,this.driverRoom(),this.stock,
-            (car,other,dir)=>spacingTo(this.routes,car,other,dir))
+            (car,other,dir)=>spacingTo(this.routes,car,other,dir),(car,room)=>clearOfSwitches(this.table,car,room))
           // The driver alone brakes for a signal, so waiting at one counts as waiting for traffic.
           const {s,speed,open,doors,direction}=this.train
           if(signals&&direction>0){

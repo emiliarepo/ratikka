@@ -3,24 +3,24 @@ import {lineStock} from '../../vehicles/metro-stock.js'
 import {lineKey,type Routes} from '../../core/route.js'
 import type {Session,SessionTraffic,StartOptions} from '../../travel/session.js'
 import type {Tile} from '../../town/ground/spatial.js'
-import type {Direction} from '../lines/model.js'
+import type {Direction} from './lines.js'
 import type {MetroLine} from '../map/index.js'
 import {assertDirectory,checkStop,type Location,type MapStop} from '../map/data.js'
 import {numberFor,stopPoint} from '../../travel/session.js'
 import {isNonRevenueLine} from '../../travel/depot.js'
 import {cellKey,Ground,hydrate} from '../../town/ground/spatial.js'
 import {file} from '../../town/ground/files.js'
-import {isScenery} from '../../vehicles/stock.js'
+import {interior,isScenery} from '../../vehicles/stock.js'
 
-export interface FinderStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
+export interface CatalogueStage {network:unknown; routes:Routes; meta:{cells:readonly string[]}}
 /** serviceCount leaves out a last stop that only turns the tram round. */
-export interface FinderDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine;serviceCount?:number}
+export interface LineDirection extends Direction {alias:string;stops:StopRow[];metro?:MetroLine;serviceCount?:number}
 export interface StopRow extends MapStop {
-  dir:FinderDirection; index:number; alias:string; covered:boolean
+  dir:LineDirection; index:number; alias:string; covered:boolean
   entry?:never; number?:never; key?:never; bearing?:never
 }
 export interface VehicleRow extends Location {
-  dir:FinderDirection; entry:Exclude<SessionTraffic,{parked:true}>; number:number; stop:StopRow; alias:string; code?:never
+  dir:LineDirection; entry:Exclude<SessionTraffic,{parked:true}>; number:number; stop:StopRow; alias:string; code?:never
 }
 export interface Pin extends Location {
   bearing?:number; key?:string; dir?:never; code?:never; entry?:never
@@ -32,18 +32,18 @@ export const fold=(s:unknown)=>String(s??'').normalize('NFD').replace(/\p{M}/gu,
 
 export function metroDirection(metro:MetroLine){
   const {key,line,destination,stops}=metro
-  const dir:FinderDirection={key,line,destination,ride:true,metro,alias:fold(['Metro',...lineStock[line],destination].join(' ')),stops:[]}
+  const dir:LineDirection={key,line,destination,ride:true,metro,alias:fold(['Metro',...lineStock[line],destination].join(' ')),stops:[]}
   dir.stops=stops.map((s,index)=>({...s,dir,index,alias:fold(s.name+' '+s.name_sv)}))
   return dir
 }
 
 // One row per boarding direction. Only compiled routes provide running positions.
-export function catalogue({network,routes,meta}:FinderStage){
+export function catalogue({network,routes,meta}:CatalogueStage){
   assertDirectory(network)
-  const cells=new Set(meta.cells),directions:FinderDirection[]=[]
+  const cells=new Set(meta.cells),directions:LineDirection[]=[]
   for(const [key,r] of Object.entries(network.routes)){
     const route=routes[key],last=r.stops[r.stops.length-1]
-    const dir:FinderDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}
+    const dir:LineDirection={alias:"",stops:[],key,line:r.line,destination:route?.destination||r.headsign,ride:!!route&&!isNonRevenueLine(r.line,route.vehicle)}
     if(route?.vehicle==='sm5')dir.vehicle='sm5'
     if(route)dir.serviceCount=route.serviceCount
     dir.alias=fold([dir.vehicle?'train '+trainNames[trainStock(dir.line)]+' lähijuna':'',dir.destination,route?.destinationSV,r.headsign_sv,last[1],last[4]].join(' '))
@@ -60,7 +60,7 @@ export function catalogue({network,routes,meta}:FinderStage){
   return directions.sort((a,b)=>a.line.localeCompare(b.line,'fi',{numeric:true}))
 }
 
-export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"traffic"|"routes"|"controlled">){
+export function vehicles(directions:readonly LineDirection[],g:Pick<Session,"traffic"|"routes"|"controlled">){
   const out:VehicleRow[]=[]
   for(const entry of g.traffic){
     if(isScenery(entry.stock))continue
@@ -73,6 +73,17 @@ export function vehicles(directions:readonly FinderDirection[],g:Pick<Session,"t
     out.push({dir,entry,x,z,number,stop,alias:fold((dir.vehicle?'train ':'tram ')+stock+' '+number+' '+stop.alias)})
   }
   return out
+}
+
+/** The next stops of a vehicle by its timetable, and how many of its seats are taken. */
+export function outlook({entry,number}:Pick<VehicleRow,'entry'|'number'>,routes:Routes,count=4){
+  const route=routes[entry.key],{arrive}=entry.run,room=isScenery(entry.stock)?null:interior(entry.stock)
+  const end=Math.min(route.serviceCount,arrive.length),stops:{name:string;time:number}[]=[]
+  for(let i=entry.stop>=0?entry.stop+1:route.next(entry.s);i<end&&stops.length<count;i++){
+    const {name}=route.stops[i]
+    if(name)stops.push({name,time:arrive[i]+entry.offset})
+  }
+  return {stops,seats:room?.seats.length??0,taken:room?.seats.filter((_,i)=>room.occupied(number,i)).length??0}
 }
 
 export function search(rows:readonly SearchRow[],query:string,filter:string|undefined|null,pose:Location){

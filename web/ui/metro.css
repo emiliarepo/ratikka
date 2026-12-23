@@ -1,5 +1,4 @@
 #screen[data-page=metro]{--wide:clamp(394px,36vw,534px)}
-.metro-help p{line-height:1.5;color:var(--grey)}
 .metro-schedule button{display:flex;align-items:center;justify-content:space-between;text-align:left;
   width:100%;padding:var(--space-5) var(--space-5) var(--space-5) var(--space-7);color:var(--ink);position:relative;gap:var(--space-5)}
 .metro-schedule button::before,.metro-schedule button::after{content:"";position:absolute;background:var(--metro)}
@@ -14,8 +13,6 @@
 .metro-schedule small{display:block;color:var(--grey);font-size:var(--text-3)}
 .metro-schedule strong,.metro-schedule time{font:var(--heavy) var(--text-5)/1.2 var(--title)}
 .metro-schedule time{font-size:var(--text-4);font-variant-numeric:tabular-nums}
-.metro-exits small{display:block;color:var(--grey);font:var(--regular) var(--text-2)/1.3 var(--ui)}
-.metro-exits button:first-child small{color:inherit}
 @media(max-width:640px){
   #screen[data-page=metro]{--wide:100vw}
 }

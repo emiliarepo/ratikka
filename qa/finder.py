@@ -1,7 +1,8 @@
-"""Live-map journeys. Pass --web .local/finder/web for the isolated build."""
+"""Board, walk and go back from the map during a trip. Pass --web for another build."""
 import argparse
 from pathlib import Path
 from browser import ROOT, OUT, chromium, serve
+from trip import go, set_time
 
 
 def run(browser, url, profile, width, height, touch):
@@ -13,7 +14,7 @@ def run(browser, url, profile, width, height, touch):
     page.on('pageerror', lambda e: errors.append(str(e)))
 
     def state(expr):
-        return page.evaluate('()=>{const a=ratikka,g=a.game,f=a.pages.finder;return '+expr+'}')
+        return page.evaluate('()=>{const a=ratikka,g=a.game,t=a.pages.trip;return '+expr+'}')
 
     def shot(name):
         page.wait_for_timeout(380)
@@ -33,82 +34,90 @@ def run(browser, url, profile, width, height, touch):
         assert not errors, errors
 
     def find(query):
-        page.fill('#find-place', query)
-        click('.find-row')
+        page.fill('#trip-find', query)
+        click('[data-do=place]')
 
-    def jump():
-        click('#find-detail button:enabled')
-        ready()
-        assert state('a.playing && !a.stage.city.failed.size')
+    def tap_map():
+        page.wait_for_timeout(300)
+        x, y = page.evaluate("""()=>{const p=document.querySelector('#page').getBoundingClientRect(),m=document.querySelector('#atlas').getBoundingClientRect()
+          const beside=p.width<innerWidth*.8
+          return [((beside?p.right:0)+m.right)/2,beside?(m.top+m.bottom)/2:(m.top+p.top)/2]}""")
+        (page.touchscreen.tap if touch else page.mouse.click)(x, y)
 
     try:
         page.goto(url+'/?qa', wait_until='domcontentloaded')
         ready()
-        action('walk')
-        page.locator('[data-main]').tap() if touch else page.click('[data-main]')
+        action('trip')
+        set_time(page, '12:00', 0, touch=touch)
+        go(page, 'walk', touch=touch)
         ready()
-        page.evaluate("ratikka.open('map')")
-        shot('overview')
-        for i, key in enumerate(['12-0','12-1']):
-            page.select_option('#find-kind','tram')
-            click('#find-dir')
-            click('.line-list [data-line="'+key.split('-')[0]+'"]')
-            if page.locator('#find-dir').get_attribute('value') != key:
-                click('.line-swap')
-            car = state("f.cars.filter(c=>c.dir.key==='"+key+"'&&c.entry.speed>1).sort((a,b)=>a.x-b.x)[0].entry")
-            before = state('g.clock')
-            page.fill('#find-place', str(car.get('number') or (638+int(car['run']['start']/50)%10)))
-            assert page.locator('.find-row').count()>0
-            # Fleet labels may repeat. Choose the row by the run shown on the map.
-            page.evaluate("""uid=>{
-              const a=ratikka,c=a.pages.finder.cars.find(c=>c.entry.run.uid===uid)
-              a.pages.map.focus(c.x,c.z,260)
-            }""", car['run']['uid'])
-            page.wait_for_timeout(280)
-            box = page.locator('#atlas canvas').last.bounding_box()
-            x, y = box['x']+box['width']/2, box['y']+box['height']/2
-            (page.touchscreen.tap if touch else page.mouse.click)(x,y)
-            assert state('f.selected?.entry?.run.uid') == car['run']['uid']
+        for key in ('12-0', '12-1'):
+            page.evaluate("ratikka.open('trip')")
+            if key == '12-0':
+                shot('overview')
+            moving = "t.cars.filter(c=>c.dir.key==='"+key+"'&&c.entry.speed>1).sort((a,b)=>a.x-b.x)[0]?.entry"
+            # Every tram of a line can stand at a stop at once. Then play on for a moment.
+            for _ in range(30):
+                car = state(moving)
+                if car:
+                    break
+                page.evaluate('ratikka.play()')
+                page.wait_for_timeout(2000)
+                page.evaluate("ratikka.open('trip')")
+            assert car, 'No moving tram on '+key
+            number, before = str(car.get('number') or (638+int(car['run']['start']/50)%10)), state('g.clock')
+            page.fill('#trip-find', number)
+            # Fleet numbers may repeat. The row names the run shown on the map.
+            assert page.locator('[data-do=car]').count() > 0
+            shot('search-'+key)
+            page.fill('#trip-find', '')
+            page.evaluate("""uid=>{const {pages}=ratikka,c=pages.trip.cars.find(c=>c.entry.run.uid===uid)
+              pages.map.focus(c.x,c.z,260)}""", car['run']['uid'])
+            tap_map()
+            assert state('t.form.spot?.car?.entry.run.uid') == car['run']['uid']
+            assert page.locator('.trip-go button').count() == 1
             shot('tram-'+key)
-            jump()
+            go(page, 'ride', touch=touch)
+            ready()
             assert state('g.ride.run.uid') == car['run']['uid']
             assert state('g.key') == key and state('g.ride.offset') == car['offset']
             assert 0 <= state('g.clock')-before < 5
             shot('riding-'+key)
-            page.evaluate("ratikka.open('map')")
+        page.evaluate("ratikka.open('trip')")
+        # Nobody can stand in the water, so Walk goes away.
         page.evaluate("ratikka.pages.map.focus(480,-864,95)")
-        page.wait_for_timeout(300)
-        (page.touchscreen.tap if touch else page.mouse.click)(x,y)
-        page.wait_for_selector('#find-detail button',state='hidden')
-        assert 'No safe walking spot' in page.inner_text('#find-detail')
+        tap_map()
+        page.wait_for_function('ratikka.pages.trip.form.spot?.ground===null')
+        assert 'No safe place' in page.inner_text('#page header') and not page.locator('[data-mode=walk]').count()
+        shot('water')
+        page.keyboard.press('Escape')
         find('Kageludden')
-        assert 'Keilaniemi' in page.inner_text('#find-detail')
-        outside = state("f.stops.find(s=>!s.covered&&!f.stops.some(t=>t.covered&&t.code===s.code))?.code")
-        if outside:
-            find(outside)
-            shot('outside')
-            assert not page.locator('#find-detail button').is_visible()
-        find('Jarnvagstorget')
-        assert 'Rautatientori' in page.inner_text('#find-detail')
+        assert 'Keilaniemi' in page.inner_text('#heading')
+        page.keyboard.press('Escape')
         find('H0303')
-        assert state('f.selected.dir.ride')
+        assert page.inner_text('#heading') == 'Kaisaniemenkatu'
         shot('stop')
         before = state('g.clock')
-        jump()
+        go(page, 'walk', touch=touch)
+        ready()
         assert state('g.walking && !g.ground.surface(g.pose.x,g.pose.z).blocked')
         assert 0 <= state('g.clock')-before < 5
-        shot('walking')
-        page.evaluate("ratikka.open('map')")
-        # A stop that only other lines serve, or any second stop in a city that offers every line.
-        other = state("(f.stops.find(s=>!s.dir.ride&&s.covered&&!f.stops.some(t=>t.dir.ride&&t.code===s.code))??f.stops.find(s=>s.covered&&s.code!=='H0303')).code")
-        find(other)
-        shot('other-line')
-        jump()
+        start = state('({x:g.pose.x,z:g.pose.z})')
+        # A spot on the street keeps the trip's clock, and the way back is one row.
+        page.evaluate("ratikka.open('trip')")
+        page.evaluate("ratikka.pages.map.focus(190,-190,95)")
+        tap_map()
+        page.wait_for_function('ratikka.pages.trip.form.spot?.ground')
+        shot('spot')
+        go(page, 'walk', touch=touch)
+        ready()
         assert state('g.walking && !g.ground.surface(g.pose.x,g.pose.z).blocked')
-        page.evaluate("ratikka.open('map')")
-        click('#find-return')
-        jump()
-        assert state('g.walking && Math.hypot(g.pose.x-94.31,g.pose.z+221.09)<25')
+        assert state('Math.hypot(g.pose.x-190,g.pose.z+190)<45')
+        page.evaluate("ratikka.open('trip')")
+        click('[data-do=previous]')
+        go(page, 'walk', touch=touch)
+        ready()
+        assert page.evaluate("p=>ratikka.game.walking&&Math.hypot(ratikka.game.pose.x-p.x,ratikka.game.pose.z-p.z)<25", start)
         shot('return')
     finally:
         if errors:

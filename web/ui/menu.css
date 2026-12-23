@@ -5,7 +5,7 @@
 .brand{position:absolute;left:var(--edge);top:max(var(--safe-t),4.8vh);width:clamp(210px,24vw,430px)}
 .brand h1{line-height:0}
 .mark{display:block;width:100%}
-.brand p{margin-top:1em;font:var(--strong) clamp(var(--text-1),1vw,var(--text-3))/1.1 var(--title);letter-spacing:.1em;text-transform:uppercase}
+.brand p{margin-top:1em;font:var(--strong) clamp(var(--text-1),1vw,var(--text-3))/1.1 var(--title);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 .brand #now{margin-top:.7em;font-size:clamp(var(--text-2),1.05vw,var(--text-4));font-weight:var(--strong);letter-spacing:0;text-transform:none;white-space:nowrap}
 #update{display:inline-flex;align-items:center;min-height:var(--tap);margin-top:var(--space-6);padding:0 1.2em;border-radius:99px;
   background:var(--night);box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--amber);font:var(--strong) var(--text-3) var(--title);text-decoration:none}

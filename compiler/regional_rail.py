@@ -638,6 +638,8 @@ def main():
     data["depotScene"]=build_depot(args.pbf,args.city,data["lines"])
     if args.beds:
         fit_beds(args.city,args.output.parent,data,paths.get('crossings',()))
+        from .platform_ground import clear
+        print('Ground lowered at platforms',clear(args.city,args.output.parent,data))
         print('Raised',raise_halls(args.city,args.output.parent,data,{uid for uid,tags,*_ in ways if tags['train']}))
     pack(args.output,paths)
 

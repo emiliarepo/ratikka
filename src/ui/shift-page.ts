@@ -1,6 +1,7 @@
 import {EARLY,LATE,type DriverShift,type ShiftResult} from '../travel/driver-shift.js'
 import {clock} from '../core/route.js'
-import {button,icon} from './art.js'
+import {icon} from './art.js'
+import {head} from './head.js'
 
 export interface FinishedShift {readonly shift:DriverShift;readonly previous:number|null}
 
@@ -46,8 +47,7 @@ export function shiftPage({shift,previous}:FinishedShift){
     ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'%',smooth/100],
     ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100],
     ...signals?[['Signals',signals+' passed at stop',0]] as const:[]]
-  return `<header><div class="over">Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}</div>${button('back','Back','close')}
-    <h2 tabindex="-1" id="heading">Shift done</h2></header>
+  return head('Shift done',{over:`Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}`})+`
     <div class="scroll shift-result"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
     <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>
     <blockquote><p lang="fi">”${fi}”</p><small>${en}</small></blockquote></div>
