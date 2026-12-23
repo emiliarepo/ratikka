@@ -2,7 +2,7 @@
 
 A plan from 22 December 2026 for [#634](https://github.com/emiliarepo/ratikka/issues/634), which sets [Bike Around NYC](https://bikearoundnyc.com) as the bar for streets at eye height. It covers what makes that game convincing, what to build, one test corner and how the result spreads over the city.
 
-Nothing here has been built or timed. **Costs marked "est." are estimates to test, not measurements.** We study the other game for look and general technique only. All code, textures and models we ship are our own or properly licensed.
+The [state of the corner](#the-corner-as-of-23-december) lists what has been built since. **Costs marked "est." are estimates to test, not measurements.** We study the other game for look and general technique only. All code, textures and models we ship are our own or properly licensed.
 
 ## The short version
 
@@ -20,6 +20,26 @@ The five changes with the most gain for their cost:
 | 3 | Asphalt repairs, cracks, manholes and stones that look raised | 0.3–0.6 ms | 1.4 MB |
 | 4 | A lamp map on the ground, so squares glow from above | 0.1 ms | 0.4–2 MB |
 | 5 | Parked cars, and people standing by lit shops | 0.2–0.5 ms | Under 1 MB |
+
+## The corner as of 23 December
+
+New shaders are written for WebGPU ([#993](https://github.com/emiliarepo/ratikka/pull/993)), not twice. Placement, data and timing work in both renderers and go to `main`.
+
+| Issue | There today | Left to do | Where |
+| --- | --- | --- | --- |
+| [#679](https://github.com/emiliarepo/ratikka/issues/679) shop rooms | Generated shops have no curtains. They have a shallow painted room, the same for every trade. Named shops show a picture for their trade. [#1001](https://github.com/emiliarepo/ratikka/pull/1001) makes windows glow and shut one by one. | One room function for both kinds of front: back wall, floor, ceiling and one flat layer of goods. A shop kind for each front, from the map or from the building's seed. | WebGPU, on top of #1001 and #1009, which change the same files |
+| [#680](https://github.com/emiliarepo/ratikka/issues/680) ground | Even asphalt, flat setts, wear in the wheel tracks of bridges only | A 512 × 512 wear picture drawn from a fixed seed: cracks, patches, worn paint. A lit edge for each sett from its joint. Covers from the register. | WebGPU, in `terrain.ts` |
+| [#683](https://github.com/emiliarepo/ratikka/issues/683) kerbs | [#1091](https://github.com/emiliarepo/ratikka/pull/1091) places cars in real bays, bins and bollards | Standing people by lit shops, a lower number of cars on phones, a bake | `main` |
+| [#685](https://github.com/emiliarepo/ratikka/issues/685) drying | [#1095](https://github.com/emiliarepo/ratikka/pull/1095) keeps a street wet after rain | A sky that clears by itself. The reflection of slopes and raised decks, from the height of the ground at each point instead of one level plane. | The sky on `main`, the reflection on WebGPU |
+| [#687](https://github.com/emiliarepo/ratikka/issues/687) car paint | A sun highlight. On WebGPU, paint takes the light of near lamps too. | Mix in sky and horizon colour by the angle of view, from the colours that wet ground reads. No picture of the street. | WebGPU, the `paint` material in `src/life/people/kit.ts` |
+
+**Order.** Car paint first, as it is one material and costs least. Then shop rooms, the ground, people by the shops and the reflection on slopes. Each step stops for a timing of the moving cab on High.
+
+**Room in the budget.** All five together may add 1.0 ms: rooms 0.35, ground 0.35, kerbs 0.2, paint 0.1. Drying costs what rain costs, and nothing when dry. A part that needs more goes to Ultra.
+
+**People by the shops.** They stand still, face the window and come from the existing walkers' budget, so no more people are drawn than today. A spot needs a lit named shop, 1.5 m of free pavement behind it and 2 m to any door, stop or crossing.
+
+**Questions for the owner.** May a trip in rain clear up by itself, or only with live weather? The next step after the pictures of the corner depends on it.
 
 ## What the reference does
 
