@@ -29,7 +29,8 @@ interface Section {p:number[];way:Way;dead?:boolean}
 
 // Split ways where they meet. The map drops shared vertices when it simplifies
 // a line, so also join an end lying on another road and roads crossing on one level.
-function sections(ways:readonly Way[]){
+// Roads packed with the city keep every shared vertex: others only cross above or below.
+function sections(ways:readonly Way[],exact:boolean){
   const lines=ways.map(w=>w.p.slice()),uses=new Map<number,number>()
   for(const p of lines){
     const seen=new Set<number>()
@@ -56,7 +57,7 @@ function sections(ways:readonly Way[]){
     else cuts.set(w,[{i,t,x,z}])
     nodes.add(key(x,z))
   }
-  lines.forEach((p,w)=>{
+  if(!exact)lines.forEach((p,w)=>{
     for(const i of [0,p.length-2]){
       const x=p[i],z=p[i+1],k=key(x,z)
       nodes.add(k)
@@ -76,7 +77,7 @@ function sections(ways:readonly Way[]){
       if(hit)cut(hit[0],hit[1],hit[2],x,z)
     }
   })
-  for(const row of grid.values())for(let a=0;a<row.length;a+=2)for(let b=a+2;b<row.length;b+=2){
+  if(!exact)for(const row of grid.values())for(let a=0;a<row.length;a+=2)for(let b=a+2;b<row.length;b+=2){
     const u=row[a],v=row[b]
     if(u===v||ways[u].bridge||ways[v].bridge)continue
     const p=lines[u],i=row[a+1],q=lines[v],j=row[b+1]
@@ -158,8 +159,10 @@ export function heading(net:Pick<Net,'points'|'first'>,e:number,last:boolean):[n
   const x=(p[2*i]-p[2*o])*step,z=(p[2*i+1]-p[2*o+1])*step,d=Math.hypot(x,z)||1
   return [x/d,z/d]
 }
-export function joins(angle:number,into:number,out:number){
-  return Math.abs(angle)<(into===5&&out===5?.7:into===5?.9:out===5?1.15:2.25)
+export function joins(net:Net,angle:number,e:number,f:number){
+  const into=net.rank[e],out=net.rank[f],apart=net.flags[e]&net.flags[f]&ONEWAY&&!((net.flags[e]|net.flags[f])&RING)
+  // Between the two sides of a divided road there is no room to turn back.
+  return Math.abs(angle)<(into===5&&out===5?.7:into===5?.9:out===5?1.15:apart?1.9:2.25)
 }
 // Sections a driver can take from the end of this one: section and direction in turn.
 export function exits(net:Net,e:number,against:boolean){
@@ -170,15 +173,15 @@ export function exits(net:Net,e:number,against:boolean){
     for(const back of [false,true]){
       if((back?net.to[f]:net.from[f])!==node||!(net.open[f]&(back?2:1)))continue
       const [u,v]=heading(net,f,back),k=back?-1:1
-      if(joins(turn(x*s,z*s,u*k,v*k),net.rank[e],net.rank[f]))result.push(f,back?1:0)
+      if(joins(net,turn(x*s,z*s,u*k,v*k),e,f))result.push(f,back?1:0)
     }
   }
   return result
 }
 
-// The street map does not name roundabouts, so estimated ones can lack an arc.
-export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,rings=true):Net{
-  const rows=join(sections(ways))
+// Estimates from the street map do not name roundabouts, so theirs can lack an arc.
+export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,exact=true,lanes:ArrayLike<number>=[]):Net{
+  const rows=join(sections(ways,exact))
   const ids=new Map<number,number>(),parent:number[]=[]
   const node=(x:number,z:number)=>{
     const k=key(x,z)
@@ -194,10 +197,10 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
   const inner:boolean[]=new Array(rows.length).fill(false)
   // The arms of a roundabout stay apart, however short its arcs and islands are.
   const ringed=new Uint8Array(parent.length)
-  if(rings)rows.forEach(({way},i)=>{if(way.ring)for(const v of ends[i])ringed[v]=1})
+  if(exact)rows.forEach(({way},i)=>{if(way.ring)for(const v of ends[i])ringed[v]=1})
   for(const i of rows.map((_,i)=>i).sort((a,b)=>lengths[a]-lengths[b]||a-b))inner[i]=(({way})=>{
     const a=find(ends[i][0]),b=find(ends[i][1]),short=lengths[i]<7
-    if(way.ring?!rings||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
+    if(way.ring?!exact||!short||a===b:lengths[i]>(way.rank===5?30:way.rank>2?46:26))return false
     if(!way.ring&&(ringed[a]||ringed[b])&&(!short||ringed[a]&&ringed[b]))return false
     if(a===b)return true
     if(span[a]+span[b]+lengths[i]>(way.rank>2?130:72))return false
@@ -206,6 +209,8 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
     span[b]+=span[a]+lengths[i]
     return true
   })(rows[i])
+  // A stretch from a junction back to itself lies inside it. The turns cover it.
+  rows.forEach(({way},i)=>{if(!way.ring&&lengths[i]<90&&find(ends[i][0])===find(ends[i][1]))inner[i]=true})
   const kept=rows.map((_,i)=>i).filter(i=>!inner[i]),n=kept.length
   const total=kept.reduce((s,i)=>s+rows[i].p.length/2,0)
   const names=new Map<number,number>()
@@ -214,25 +219,30 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
     rank:new Uint8Array(n),flags:new Uint8Array(n),open:new Uint8Array(n),forward:new Uint8Array(n),back:new Uint8Array(n),
     speed:new Float32Array(n),daily:new Float32Array(n),length:new Float32Array(n),
     at:new Uint32Array(0),meet:new Int32Array(0),rim:new Uint8Array(0)}
-  // Trams share these streets with the interacting controller. Keep this layer off them.
-  const near=new Set<number>(),trams=new Set<number>(),tight=16,reach=20
-  const tram=new Map<number,number[]>()
-  for(let i=0;i<rails.length;i+=2){
-    const k=Math.floor(rails[i]/tight)+65536*Math.floor(rails[i+1]/tight),row=tram.get(k)
-    if(row)row.push(rails[i],rails[i+1])
-    else tram.set(k,[rails[i],rails[i+1]])
-    for(let u=-2;u<3;u++)for(let v=-2;v<3;v++)near.add(k+u+65536*v)
+  // The interacting controller owns the streets with tracks on them and the lanes it
+  // drives beside a track. A road that only passes a tram line belongs to this layer.
+  const trams=new Set<number>(),tight=20,reach=20
+  const bins=(rows:ArrayLike<number>,size:number)=>{
+    const grid=new Map<number,number[]>()
+    for(let i=0;i<rows.length;i+=size){
+      const k=Math.floor(rows[i]/tight)+65536*Math.floor(rows[i+1]/tight),row=grid.get(k)
+      if(row)row.push(i)
+      else grid.set(k,[i])
+    }
+    return (x:number,z:number,test:(i:number)=>boolean)=>{
+      const k=Math.floor(x/tight)+65536*Math.floor(z/tight)
+      for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)if(grid.get(k+u+65536*v)?.some(test))return true
+      return false
+    }
   }
-  function shared(p:readonly number[]){
+  const track=bins(rails,2),driven=bins(lanes,4)
+  function shared(p:readonly number[],half:number){
     for(let i=2;i<p.length;i+=2){
-      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],m=Math.max(1,Math.ceil(Math.hypot(dx,dz)/8))
+      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],d=Math.hypot(dx,dz)||1,m=Math.max(1,Math.ceil(d/5))
       for(let j=0;j<=m;j++){
-        const x=p[i-2]+dx*j/m,z=p[i-1]+dz*j/m,k=Math.floor(x/tight)+65536*Math.floor(z/tight)
-        if(!near.has(k))continue
-        for(let u=-2;u<3;u++)for(let v=-2;v<3;v++){
-          const row=tram.get(k+u+65536*v)
-          if(row)for(let q=0;q<row.length;q+=2)if((row[q]-x)**2+(row[q+1]-z)**2<reach*reach)return true
-        }
+        const x=p[i-2]+dx*j/m,z=p[i-1]+dz*j/m,within=(r:number)=>(q:number)=>(rails[q]-x)**2+(rails[q+1]-z)**2<r*r
+        if(track(x,z,within(reach))&&(track(x,z,within(half))||driven(x,z,q=>(lanes[q]-x)**2+(lanes[q+1]-z)**2<64&&
+          Math.abs(lanes[q+2]*dx+lanes[q+3]*dz)>.8*d)))return true
       }
     }
     return false
@@ -247,7 +257,7 @@ export function build(ways:readonly Way[],rails:ArrayLike<number>,bounds:Bounds,
     net.rank[e]=way.rank;net.speed[e]=way.speed;net.daily[e]=way.daily;net.length[e]=lengths[i]
     net.forward[e]=way.forward;net.back[e]=way.oneway?0:way.back
     net.flags[e]=(way.bridge?BRIDGE:0)|(way.ring?RING:0)|(way.oneway?ONEWAY:0)
-    const tracks=!way.bridge&&shared(p)
+    const tracks=!way.bridge&&shared(p,(way.forward+(way.oneway?0:way.back))*1.7+3.2)
     if(tracks){trams.add(net.from[e]);trams.add(net.to[e])}
     net.open[e]=lengths[i]<6||tracks?0:way.oneway?1:3
   })

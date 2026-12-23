@@ -7,6 +7,7 @@ import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
+import {avoidsWebGPU,askForDevice} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 
@@ -71,6 +72,8 @@ export function keepWhileLinking(backend:Pick<Internals['backend'],'createRender
   }
 }
 
+const POWER='high-performance'
+
 /** Shapes on their way to the graphics card. */
 export interface Order {readonly done:boolean}
 
@@ -95,9 +98,10 @@ export class Display extends WebGPURenderer {
   private orders:Promise<unknown>=Promise.resolve()
   private kept:[RenderTarget|null,number,number]|undefined
 
-  constructor(canvas:HTMLCanvasElement,forceWebGL:boolean){
-    super({canvas,forceWebGL,antialias:true,alpha:false,reversedDepthBuffer:true,
-      powerPreference:'high-performance',trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+  /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
+  constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
+    super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
+      powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
@@ -275,11 +279,23 @@ export class Display extends WebGPURenderer {
 }
 
 /** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
- * everything anew in every frame. */
-export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost']){
-  const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
+ * everything anew in every frame. `note` hears each step before and after the wait. */
+export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
+  const asked=new URLSearchParams(location.search)
+  note('asking for graphics')
+  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics while loading'}:
+    // The types leave the optional parts of `navigator` out.
+    await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
+  note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
+  const display=new Display(canvas,device)
   display.lost=lost
-  await display.init()
+  try{await display.init()}
+  catch(fault){
+    note('no graphics, '+String(fault).slice(0,160))
+    throw Error('This browser could not open 3D graphics. Close other tabs, restart the browser and try again.',{cause:fault})
+  }
+  if(display.api!=='WebGPU')device?.destroy()
+  note(display.api+' ready')
   const phone=matchMedia('(pointer:coarse)').matches
   if(display.api==='WebGPU'&&!phone){
     display.lamps=new Lamplight()

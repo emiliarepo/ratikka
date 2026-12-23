@@ -104,7 +104,7 @@ Output is byte-identical for the same inputs. The compiler checks both raw archi
 | Module tests | `METRO_FILE=PATH/metro.rc node --test tests/metro-*.test.mjs` |
 | Outside views of a station | `python -m qa.metro_outer_views STAGE Finnoo --out DIR` |
 | Ground and buildings around stations | `python -m qa.metro_neighbourhoods CITY` |
-| Sound and announcements | `python qa/metro_sound.py` and `python qa/metro_speech.py` |
+| Sound and announcements | `python qa/metro_sound.py` and `PYTHONPATH=.:qa python -m qa.metro_speech STAGE` |
 
 A test that finds a door in the pack does not show that a person can walk through it. Walk each route both ways with the street loaded, at 15 and 60 Hz.
 
