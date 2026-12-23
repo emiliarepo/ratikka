@@ -73,6 +73,10 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
   const span=10
   interface Sweep {first:number;rows:Box[][];axis:Axis;h:number;w:number}
   const cache=new Map<string,Sweep>()
+  // Points on a road and the track stay where they are, so each pair meets at one
+  // place. `hit` is that place, and no contact lies between `from` and `to`.
+  interface Place {from:number;to:number;hit:number}
+  const firsts=new Map<string,[WeakMap<Box,Place>,WeakMap<Box,Place>]>()
   function sweep(train:Train,i:number){
     const first=Math.floor(i/span)*span
     const id=train.key+'/'+train.stock+'/'+Number(!!train.flip)+'/'+first
@@ -324,31 +328,44 @@ export function createClearance<A extends Actor,R extends Path>(routes:Record<st
    * Whoever crosses the track keeps the distance that `protect` asks for.
    */
   function touches(t:Train){
-    const dir=t.claim??((t.speed??0)<0?-1:1),start=Math.round(t.s/pitch),size=sight/pitch,origin=routes[t.key]?.pose(t.s)
+    const dir=t.claim??((t.speed??0)<0?-1:1),origin=routes[t.key]?.pose(t.s)
     const far=60+sight
     if(!origin||origin.x+far<west||origin.x-far>east||origin.z+far<north||origin.z-far>south)return
-    const spans:Sweep[]=[]
+    // Count upwards in the direction of travel.
+    const start=dir*Math.round(t.s/pitch),end=start+sight/pitch
+    const id=t.key+'/'+t.stock+'/'+Number(!!t.flip)+'/'+dir
+    let known=firsts.get(id)
+    if(!known)firsts.set(id,known=[new WeakMap(),new WeakMap()])
+    const [standing,passing]=known
     return (p:Box,crossing:boolean)=>{
       if((p.x-origin.x)**2+(p.z-origin.z)**2>far**2)return Infinity
-      for(let j=0,index=0;j<size;index++){
-        const i=start+dir*j,block=spans[index]??=sweep(t,i),offset=i-block.first
-        const count=Math.min(size-j,dir>0?span-offset:offset+1)
-        // No track is shorter than the straight line to the box.
-        const off=Math.hypot(p.x-block.axis.x,p.z-block.axis.z)-Math.hypot(block.h,block.w)-Math.hypot(p.h,p.w)-1
-        const skip=Math.floor(off/span/pitch)-1
-        if(skip>0){
-          j+=count+(skip-1)*span
-          index+=skip-1
-          continue
-        }
-        const margin=!crossing?.13:Math.abs(p.tx*block.axis.tx+p.tz*block.axis.tz)>.98?.15:.4
-        if(within(p,block,margin))for(let k=0;k<count;k++){
-          for(const b of block.rows[offset+dir*k])if(contact(p,b,margin))return (j+k)*pitch
-        }
-        j+=count
-      }
-      return Infinity
+      const places=crossing?passing:standing
+      let place=places.get(p)
+      // The tram has not reached what was searched, or has passed the contact.
+      if(!place||place.from>start||place.hit<start)places.set(p,place={from:start,to:start,hit:Infinity})
+      if(place.hit===Infinity&&place.to<end)search(t,p,crossing,dir,place,Math.max(start,place.to),end)
+      return place.hit<end?(place.hit-start)*pitch:Infinity
     }
+  }
+  function search(t:Train,p:Box,crossing:boolean,dir:number,place:Place,from:number,end:number){
+    for(let u=from;u<end;){
+      const i=dir*u,block=sweep(t,i),offset=i-block.first
+      const count=Math.min(end-u,dir>0?span-offset:offset+1)
+      // No track is shorter than the straight line to the box.
+      const off=Math.hypot(p.x-block.axis.x,p.z-block.axis.z)-Math.hypot(block.h,block.w)-Math.hypot(p.h,p.w)-1
+      const skip=Math.floor(off/span/pitch)-1
+      if(skip>0){
+        u+=count+(skip-1)*span
+        continue
+      }
+      const margin=!crossing?.13:Math.abs(p.tx*block.axis.tx+p.tz*block.axis.tz)>.98?.15:.4
+      if(within(p,block,margin))for(let k=0;k<count;k++)if(block.rows[offset+dir*k].some(b=>contact(p,b,margin))){
+        place.hit=u+k
+        return
+      }
+      u+=count
+    }
+    place.to=end
   }
   function occupied(t:Train,p:Box){
     if(!routes[t.key]?.pose||!Number.isFinite(t.s))return false
