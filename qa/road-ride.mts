@@ -176,7 +176,8 @@ function ride(key:string,hz:number,period:number){
     for(const a of traffic.update({dt:0,focus,limit:Infinity})){
       const [h,w]=sizes[a.type??a.kind],p={...a,h,w,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw)}
       const prev=previous.get(p.id)
-      if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=12/hz+.001,here+' jump '+p.id)
+      // Streets allow 12 m/s. A car from a side road may arrive faster and slows down.
+      if(prev)assert.ok(Math.hypot(p.x-prev.x,p.z-prev.z)<=Math.max(12,p.speed,prev.speed)/hz+.001,here+' jump '+p.id)
       assert.ok(!bodies.some(b=>overlaps(b,p)),here+' tram contact '+p.id)
       for(const q of current.values())if(overlaps(p,q))assert.fail(here+' road contact '+p.id+'/'+q.id)
       current.set(p.id,p)

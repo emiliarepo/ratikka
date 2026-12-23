@@ -46,5 +46,61 @@
     "to": "const headway = 0;",
     "check": "tests/handover-protocol.test.mjs",
     "fails": "between any two cars"
+  },
+  {
+    "name": "a turn is planned only 40 m ahead",
+    "file": "life/traffic/index.js",
+    "from": "Math.max(40, span + 4, ",
+    "to": "Math.max(40, ",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "however short"
+  },
+  {
+    "name": "a turn keeps the height of the first rough ground",
+    "file": "life/traffic/index.js",
+    "from": "p[1] = s.y;",
+    "to": "",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "stays in view"
+  },
+  {
+    "name": "a car is handed over where the ground has not loaded",
+    "file": "life/traffic/index.js",
+    "from": "!shown(a.p)",
+    "to": "false",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "exactly where it was"
+  },
+  {
+    "name": "a car enters at its counted instead of its real metres",
+    "file": "life/traffic/index.js",
+    "from": "metres(entry.scale, car.s)",
+    "to": "car.s",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "exactly where it was"
+  },
+  {
+    "name": "a car leaves at its real instead of its counted metres",
+    "file": "life/traffic/index.js",
+    "from": "nominal(scale, a.s - (1 - u) * a.speed * step)",
+    "to": "a.s - (1 - u) * a.speed * step",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "exactly where it was"
+  },
+  {
+    "name": "a car jumps with its lane when the ground loads",
+    "file": "life/traffic/flow/index.js",
+    "from": "d[0] + at[0] - p[0], d[1] + at[1] - p[1], d[2] + at[2] - p[2]",
+    "to": "0, 0, 0",
+    "check": "tests/side-roads.test.mjs",
+    "fails": "jumps or vanishes"
+  },
+  {
+    "name": "a car is drawn short of its place at the end of a lane",
+    "file": "life/traffic/flow/index.js",
+    "from": "l.length[k] + 8)), to",
+    "to": "l.length[k])), to",
+    "check": "tests/side-roads.test.mjs",
+    "fails": "right up to the end"
   }
 ]

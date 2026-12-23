@@ -88,6 +88,20 @@ test('a car waits on the side road until its whole turn is clear',()=>{
   }
   assert.ok(asked>50)
 })
+test('a car is drawn at its place right up to the end of the side road',()=>{
+  const flow=new Flow(town(),site),streets:Streets={open:()=>0,close(){},leaving:()=>[],release(){},enter:()=>false}
+  let car:ReturnType<Flow['offers']>[number]|undefined,i=0
+  for(;!car&&i<900;i++){exchange(flow,streets);flow.advance(start+i/10,focus.x,focus.z);car=flow.offers()[0]}
+  assert.ok(car)
+  const end=flow.links.length[flow.cars.link[car.i]],at=(s:number)=>{
+    flow.cars.s[car.i]=s
+    const row=flow.visible(start+i/10,focus.x,focus.z).find(a=>a.id===car.id)
+    assert.ok(row)
+    return row.z
+  }
+  const from=at(end-6)
+  for(const left of [4,2,1,.2])assert.ok(Math.abs(from-at(end-left)-(6-left))<.05,left+' m before the end')
+})
 test('a car that arrives fast at an empty tram street can turn in',()=>{
   const traffic=createTraffic(data,{surface:()=>({y:10})},{},[{id:1,kind:'car',edge:0,s:5,speed:0}])
   // Little of the street is left beyond this turn.
