@@ -111,22 +111,28 @@ export function badgeIndex(count:number,at:(i:number)=>XY,stops:readonly Locatio
   return best
 }
 
+/** Whether a path comes within so many metres of a point. Most of a line is far away, so it looks at the box of a stretch first. */
+export function passes(path:readonly XY[],[x,z]:XY,reach:number){
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1][0],b=path[i-1][1],u=path[i][0],v=path[i][1]
+    if(x-a>reach&&x-u>reach||a-x>reach&&u-x>reach||z-b>reach&&z-v>reach||b-z>reach&&v-z>reach)continue
+    const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+    if(Math.hypot(x-a-dx*t,z-b-dz*t)<=reach)return true
+  }
+  return false
+}
+
 // Trains share tracks and a colour, so put each number on a stretch of its own.
 // Without one, keep the numbers far from each other and from the ends.
 export function railBadges(rails:readonly Path[]){
   const placed:XY[]=[]
-  const distance=([x,z]:XY,[[a,b],[u,v]]:[XY,XY])=>{
-    const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
-    return Math.hypot(x-a-dx*t,z-b-dz*t)
-  }
   // Compare thinned paths: every point against every other line's full path takes most of a second.
   const thin=rails.map(({shape})=>{
     const stride=Math.ceil(shape.length/300)
     return shape.filter((_,i)=>i%stride===0||i===shape.length-1)
   })
   return thin.map(points=>{
-    const alone=points.filter(p=>thin.every(other=>other===points||
-      other.every((q,i)=>!i||distance(p,[other[i-1],q])>150)))
+    const alone=points.filter(p=>thin.every(other=>other===points||!passes(other,p,150)))
     const own=alone.length?alone:points,avoid=[...placed,own[0],own[own.length-1]]
     const room=(p:XY)=>Math.min(...avoid.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
     const best=own.reduce((a,b)=>room(b)>room(a)?b:a)

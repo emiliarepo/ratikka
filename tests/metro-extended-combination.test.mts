@@ -10,14 +10,14 @@ import {createCentralStreetPortals} from '../web/stations/metro/central/street-p
 import {createUniversityPublicPortals} from '../web/stations/metro/university/public-portal.js'
 import type {Station} from '../web/stations/parts/platforms/frame.js'
 import {createRuoholahtiStreet} from '../web/stations/metro/ruoholahti/street.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
-const root=process.env.RATIKKA_METRO_PRIVATE_PACK
 function packed(file:string){
-  const bytes=readFileSync(join(root!,'city',file))
+  const bytes=readFileSync(join(geometryDir!,file))
   return JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString())
 }
 
-test('The exact frozen archive keeps Central L, University F and Ruoholahti lifts independently gated',{skip:!root},async()=>{
+test('The exact frozen archive keeps Central L, University F and Ruoholahti lifts independently gated',{skip:!geometryDir},async()=>{
   const stations=packed('metro.rc').stations as Station[]
   const station=(id:string)=>stations.find(t=>t.id===id)!
   const parts=packed('paths.rc').kaisa as Parameters<typeof vuorikatuLegacyCover>[0]
