@@ -39,7 +39,7 @@ interface Family {
   /** Empty for long-distance trains. */
   line:string
   routes:Route[]
-  /** Station codes of the stops, empty where the map ends and where only the timetable knows a stop. */
+  /** Station codes of the stops, empty where the map ends. */
   codes:string[]
 }
 
@@ -93,7 +93,7 @@ export class LiveService{
       if(route.vehicle!=='sm5'||!route.line||route.serviceCount!==route.stops.length)continue
       const known=route.of===undefined?undefined:this.familyOf.get(route.of)
       const family=known??{line:route.far?'':route.line,routes:[],
-        codes:route.stops.map(s=>s.name&&!s.edge&&!s.closed?codes[s.name]??'':'')}
+        codes:route.stops.map(s=>s.name&&!s.edge?codes[s.name]??'':'')}
       if(!known)this.families.push(family)
       family.routes.push(route)
       this.familyOf.set(key,family)
@@ -247,17 +247,26 @@ export class LiveService{
     })
     return {arrivals:time('arrivals'),departures:time('departures'),ready:run.trip.ready,stay:run.trip.stay}
   }
+  /** The platforms at Helsinki where other trains stand while a real one is there. */
+  private taken({stations,expected}:LiveTrip){
+    const i=stations.indexOf('HKI'),from=i>0?this.clock(expected.arrivals[i]):this.clock(expected.departures[0])-READY
+    return new Set(i<0?[]:[from,from+READY].flatMap(time=>this.table.at(time)).map(({key,stop})=>this.table.routes[key].stops[stop])
+      .flatMap(s=>s?.name==='Helsinki'?[s.platform]:[]))
+  }
   /** Runs for a real train that the timetable lacks, on both sides of Kauklahti. */
   private add(trip:LiveTrip,hub:Hub){
     const fits=this.families.flatMap(family=>{
-      if(family.line!==trip.line||!family.codes.includes(hub)||family.routes[0].stops.some(s=>s.closed))return []
+      if(family.line!==trip.line||!family.codes.includes(hub))return []
       const at=align(family.codes,trip)
       if(!at||family.codes.some((code,i)=>code&&at[i]<0))return []
-      // Take the tracks of the real train where the city has them.
-      return family.routes.map(route=>({family,route,at,score:route.stops.filter((s,i)=>at[i]>=0&&s.platform===trip.tracks[at[i]]).length}))
+      const known=at.filter(i=>i>=0).length
+      return family.routes.map(route=>({family,route,at,known,score:route.stops.filter((s,i)=>at[i]>=0&&s.platform===trip.tracks[at[i]]).length}))
     })
     if(!fits.length)return []
-    const {family,route,at}=fits.reduce((a,b)=>b.score>a.score?b:a),{codes}=family,out:[Run,Plan][]=[]
+    const taken=this.taken(trip),free=({stops}:Route)=>stops.some(s=>s.name==='Helsinki'&&taken.has(s.platform))?0:1
+    // Take the route with the most of its stops, such as the car loading station, then the one with its tracks.
+    // Our trains stand on other tracks at Helsinki than the real ones, so a free one there comes before the right one.
+    const {family,route,at}=fits.reduce((a,b)=>(b.known-a.known||free(b.route)-free(a.route)||b.score-a.score)>0?b:a),{codes}=family,out:[Run,Plan][]=[]
     const offset=Math.floor(this.clock(trip.scheduled.departures[at.find(i=>i>=0)??0])/DAY)*DAY
     const make=({codes}:Family,{key,stops}:Route,at:readonly number[],through:boolean)=>{
       const chart=this.table.charts[key],{legs}=chart,local=(t:number)=>this.clock(t)-offset

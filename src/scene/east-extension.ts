@@ -1,3 +1,4 @@
+import {part} from '../core/part.js'
 import {localSupplement} from './west-extension.js'
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
 import {decodeEastAsset} from '../stations/metro/admission/contract.js'
@@ -80,7 +81,7 @@ export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Bran
   if(name==='both'){
     const [v,m]=await Promise.all([load('vuosaari.json'),load('mellunmaki.json')])
     const {tracks,south,north}=await combinedEasternTracks(base,v,m)
-    const {easternScenery}=await import('./east-scenery.js')
+    const {easternScenery}=await part(import('./east-scenery.js'))
     const a=easternScenery('mellunmaki',north,tracks.directions,base.directions,defer)
     const b=easternScenery('vuosaari',{...south,surroundings:undefined},tracks.vuosaariDirections,base.directions,defer)
     a.group.add(b.group)
@@ -90,7 +91,7 @@ export async function prepareEast<T extends GroundMeta>(base:MetroData,name:Bran
     return {tracks,scenery}
   }
   const {branch,tracks}=await easternTracks(base,name,await load(name+'.json'))
-  const {easternScenery}=await import('./east-scenery.js')
+  const {easternScenery}=await part(import('./east-scenery.js'))
   const scenery=easternScenery(name,branch,tracks.directions,base.directions)
   if(name==='vuosaari')return {tracks,scenery}
   const tiles=new Map<string,ArrayBuffer>()

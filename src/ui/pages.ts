@@ -227,8 +227,8 @@ export class Pages{
         const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
-        const taken=g.interior.occupied(g.number,i)
-        return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${rear?'rev':''}" aria-label="${caption}${taken?', occupied':''}" title="${taken?'Occupied':caption}"
+        const taken=g.interior.occupied(g.number,i)?'Occupied':g.interior.blocked(g.number,i)?'Folded up':''
+        return `<button ${taken?'disabled':''} data-seat="${i}" style="grid-column:${slot}" class="seat ${rear?'rev':''}" aria-label="${caption}${taken&&', '+taken.toLowerCase()}" title="${taken||caption}"
           aria-pressed="${g.seat===i&&g.view==='saloon'}">${i+1}</button>`
       }).join('')
       return '<div class="row">'+buttons+'</div>'

@@ -9,8 +9,8 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 /** What src/render/gpu replaces or calls inside Three, and which file of ours does. */
 const PRIVATE={
   'display.ts':['_getShadowNodes()','_renderObjects()','_beginPreCompile()','_finishPreCompile()','_updateCamera()','_nodes.nodeFrame.update()',
-    '_nodes.needsRefresh()','_nodes.getOutputNode()','_nodes.getForRenderAsync()','_textures.get()','_textures.updateTexture()',
-    'backend.device.destroy()','backend.createNodeBuilder()','backend.createRenderPipeline()','backend.destroyPipeline()'],
+    '_nodes.needsRefresh()','_pipelines.isReady()','_pipelines.get()','_nodes.getOutputNode()','_nodes.getForRenderAsync()','_textures.get()','_textures.updateTexture()',
+    'backend.device.destroy()','backend.get()','backend.createNodeBuilder()','backend.createRenderPipeline()','backend.destroyPipeline()'],
   'record.ts':['_currentRenderContext','_currentRenderBundle','_currentRenderObjectFunction','_handleObjectFunction','renderObject()','_renderObjectDirect()',
     '_nodes.updateBefore()','_nodes.updateForRender()','_nodes.updateAfter()','_geometries.updateForRender()','_bindings.updateForRender()',
     '_bindings.updateSharedForRender()','info.update()','backend.get()','backend.beginBundle()','backend.finishBundle()'],

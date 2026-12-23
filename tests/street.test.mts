@@ -52,7 +52,7 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   for(let i=0;i<36;i++){
     const walker={x:22+i*.45,y:3.2,z:33,bearing:.6,pitch:0}
     crowd.update({clock:28800+i/30,traffic:[],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
-        controlled:null,displaced:null,key:'fixture',stock:'x54',
+        controlled:null,displaced:null,key:'fixture',stock:'x54',number:638,
         train:{s:0,speed:0,doors:0,doorSide:1,traction:0,brake:0}},
       {night:0,season:'summer'},camera,direction)
     rows.push(crowd.people.map(person=>{
