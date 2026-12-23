@@ -2,6 +2,7 @@ import {LinearMipmapLinearFilter,RepeatWrapping,SRGBColorSpace,type Group} from 
 import {drawnPicture} from '../../render/drawn.js'
 import {paint,xyz,type Batch,type Point} from '../../render/mesh.js'
 import type {Canopy,Wood} from './canopy.js'
+import {gableRoof} from './gable-roof.js'
 import {Clad} from './passages.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {wellPose,type Well} from './stairwell.js'
@@ -48,7 +49,9 @@ export type WoodRoof={roof:Canopy & {wood:Wood},wells?:readonly Well[]}
 export function woodRoofs(roofs:readonly WoodRoof[],m:StationBatch,glass:Batch,root:Group){
   if(!roofs.length)return []
   const clad=new Clad(REPEAT,1)
-  const blocks=roofs.map(({roof:{axis:[a,b],width,wood},wells=[]})=>{
+  const blocks=roofs.map(({roof,wells=[]})=>{
+    const {axis:[a,b],width,wood}=roof
+    if(wood.gable)return gableRoof(roof,m,glass)
     const {pose,length}=wellPose({points:[a,b]}),half=width/2,rise=(b[1]-a[1])/length
     const at=(r:number,h:number,s:number):Point=>xyz(pose,r,a[1]+rise*s+h,s)
     const level=(s:number)=>({...pose,y:a[1]+rise*s})

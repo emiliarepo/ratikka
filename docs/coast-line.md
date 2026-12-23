@@ -329,7 +329,7 @@ Positions, step counts and lift doors come from OpenStreetMap, and floors from t
 - The road beside the cycle path under Hansatie at Kauklahti, the 50 steps from that path up to the square, and the path from the western underpass to the north-east. The game has the cycle path as a tunnel of its own.
 - The long roof that HSL's map draws on platforms 2 and 3 at Kauklahti. The photo from the air of 22 November 2026, four months after the map, shows none.
 - Escalators at Espoo, for now ordinary stairs. The stairs and lift on the south side of the hall are left out, because that way is closed.
-- The red timber roofs at Pitäjänmäki and the steel mesh round the stairs and lift at Valimo. Both have the ordinary dark roof or glass.
+- The steel mesh round the stairs and lift at Valimo, which have glass instead.
 - The ways past the temporary fences.
 - Ground that was dug away. In the trial city the old height model still covers parts of five platforms: 3.7 m deep at the end of Leppävaara 4, 3.3 m at the east end of Koivuhovi, 0.7 m at Pitäjänmäki, 0.6 m at Kera and 0.2 m at Valimo and Mäkkylä.
 

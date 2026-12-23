@@ -21,7 +21,8 @@ const TOP=29.6,HALL={west:-3.6,east:6.7,north:-4.5,south:5.8},GAP=1.75
 const hall:Finish={ceiling:0xd8d2c2,floor:{size:[.6,.6],joint:'#77797a',rows:['#a3a4a1'],grain:10},wall:{size:[1.2,1.2],joint:'#b9bab5',rows:['#dfe0db'],grain:4}}
 const steel=0x56636e,red=0x9c4238
 
-export const pitajanmaki:CoastStation={name:'Pitäjänmäki',sv:'Sockenbacka',decks:['w125828479'],tracks:['3–4'],
+export const pitajanmaki:CoastStation={name:'Pitäjänmäki',sv:'Sockenbacka',decks:['w125828479'],tracks:['3–4'],ownRoofs:true,
+  roofs:[{id:'w125828526',width:5.875,from:[-4747.2,-5955.5],to:[-4856.75,-5985.8],wood:{post:'round',gable:true}}],
   ways:[{id:'w125828492',top:road.at(34,0),foot:road.spot(15.5,0,east),width:2.4,steps:29,to:street},
     {id:'w125828521',top:road.at(-33,0),foot:road.spot(-15.5,0,west),width:2.4,steps:27,to:street}],
   rooms:[
