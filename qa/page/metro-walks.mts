@@ -352,8 +352,8 @@ export class Displaced extends Error {}
 export interface Walk {seconds:number;metres:number}
 
 /** Walk a way with the keys held as a player holds them. `reverse` goes from the door to the platform.
- * It ends early once `until` holds. */
-export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolean=()=>false):Walk{
+ * It ends early once `until` holds, or else within `reach` of the last place. */
+export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolean=()=>false,reach=.45):Walk{
   const from=j.clock
   let metres=0
   const legs=reverse?way.legs.toReversed():way.legs
@@ -372,7 +372,7 @@ export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolea
     for(let i=0;i<n;i++)if(!j.move(p,(to[0]-from[0])/n,(to[2]-from[2])/n))return false
     return Math.abs(p.y-to[1])<.15
   }
-  function along(path:readonly Point[],reach=.45){
+  function along(path:readonly Point[],near=.45){
     // The long steps lead straight through the doors of lifts. Line up for them.
     const exact=(at:number)=>far(path[at],path[Math.min(at+1,path.length-1)])>.6
     const calm=j.traffic?90:5
@@ -385,7 +385,7 @@ export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolea
         far(path[at+1],here)<(exact(at)?2.2:1)&&clear(here,path[at+1]))){
         at++;progress=j.clock;patience=calm;tries=0;closest=Infinity
       }
-      if(at===path.length-1&&far(path[at],here)<reach)return
+      if(at===path.length-1&&far(path[at],here)<near)return
       // A long step takes a while. Getting nearer than ever is progress.
       if(again===undefined&&far(path[at],here)<closest-.05){
         closest=far(path[at],here)
@@ -401,7 +401,7 @@ export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolea
       const error=Math.atan2(Math.sin(aim-p.bearing),Math.cos(aim-p.bearing))
       // Turning round is no standstill.
       if(Math.abs(error)>=.6)progress+=dt
-      advance({turn:Math.max(-turnRate,Math.min(turnRate,error/dt)),forward:Math.abs(error)<.6?Math.min(1,again===undefined&&!exact(at)?1:Math.max(.15,far(path[again??at],here)/(dt*1.5))):0})
+      advance({turn:Math.max(-turnRate,Math.min(turnRate,error/dt)),forward:Math.abs(error)<.6?Math.min(1,again===undefined&&!exact(at)&&(near>.3||at<path.length-1)?1:Math.max(.15,far(path[again??at],here)/(dt*1.5))):0})
     }
   }
   function lift(to:number){
@@ -420,7 +420,7 @@ export function follow(j:OnFoot,way:Way,dt:number,reverse=false,until:()=>boolea
   }
   for(const leg of legs){
     if(until())break
-    if(leg.kind==='walk')along(reverse?leg.path.toReversed():leg.path)
+    if(leg.kind==='walk')along(reverse?leg.path.toReversed():leg.path,leg===legs.at(-1)?reach:.45)
     else if(reverse){lift(leg.into[0][1]);along(leg.into.toReversed(),.2)}
     else{along(leg.into,.15);lift(leg.end[1])}
   }
@@ -451,7 +451,7 @@ export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run
   const way=scout(j,spot(j.person),[goal],'any').ways.get('train')
   if(!way)throw Error('no way to the train from '+text(spot(j.person)))
   // The doors stay open for this train while somebody walks up to it, or the next one comes.
-  const walk=follow(j,way,dt),near=spots.reduce((a,b)=>far(a.at,spot(j.person))<far(b.at,spot(j.person))?a:b)
+  const walk=follow(j,way,dt,false,()=>false,.1),near=spots.reduce((a,b)=>far(a.at,spot(j.person))<far(b.at,spot(j.person))?a:b)
   for(let t=0;t<240&&j.walking;t+=dt){
     const turn=Math.atan2(Math.sin(near.inward-j.person.bearing),Math.cos(near.inward-j.person.bearing))
     j.advance(dt,{turn:Math.max(-turnRate,Math.min(turnRate,turn/dt)),forward:Math.abs(turn)<.3?1:0})

@@ -1,7 +1,7 @@
 /** Walks a Metro entrance in the running game: street, door, way down, train, and all the way back. */
 import type {MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
 import type {MetroService} from '../../web/travel/metro/service.js'
-import {board,follow,getOff,onStreet,scout,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
+import {Displaced,board,follow,getOff,onStreet,scout,type Door,type OnFoot,type Point,type Way} from './metro-walks.mjs'
 
 /** One line of `metro_entrances --out`. `out` leads from the platform to the door, `home` is walked from the door. */
 export interface Row {
@@ -17,7 +17,7 @@ interface World {
 interface Game {
   playing:boolean
   loading:boolean
-  readonly game:{walker:MetroWalker|null;clock:number;walking:boolean;startOnFoot(time:number,at:MetroWalker):void;advance(dt:number,input:object):void}
+  readonly game:{readonly routes:Record<string,{vehicle?:string;line:string;stops:readonly {s:number;name?:string}[];pose(s:number):{x:number;y:number;z:number}}>;walker:MetroWalker|null;clock:number;walking:boolean;startOnFoot(time:number,at:MetroWalker):void;advance(dt:number,input:object):void}
   readonly stage:{
     readonly display:{getContext():WebGL2RenderingContext}
     readonly hold:{readonly busy:unknown}
@@ -50,6 +50,50 @@ function rest(way:Way,here:Point,reverse:boolean):Way{
   return {...way,legs}
 }
 
+type Ground=Game['stage']['city']['ground']
+/** The first place outside the door where somebody can stand. */
+function pavementAt(ground:Ground,{at:[x,y,z],outward:t}:Row){
+  return [.4,.7,1,1.4,1.9].map((k):MetroWalker=>({x:x+k*Math.sin(t),y,z:z-k*Math.cos(t),bearing:t,pitch:0})).find(p=>{
+    const under=ground.surface(p.x,p.z,p.y)
+    if(under.blocked||Math.abs(under.y-y)>.6)return false
+    p.y=under.y
+    return true
+  })
+}
+
+/** Walk from the nearest Metro door to a commuter train platform and back. */
+export async function changeToTrain(a:Game,rows:readonly Row[]){
+  const {stage,game,subway:b}=a,{ground}=stage.city
+  const stops=Object.values(game.routes).filter(r=>r.vehicle==='sm5').flatMap(r=>r.stops.map(stop=>{
+    const {x,y,z}=r.pose(stop.s)
+    return {line:r.line,at:[x,y,z] as Point}
+  }))
+  const pairs=rows.flatMap(row=>stops.map(stop=>({row,stop,far:far(row.at,stop.at)}))).sort((p,q)=>p.far-q.far)
+  if(!pairs.length||pairs[0].far>400)return
+  const {row,stop}=pairs[0],[x,y,z]=row.at,t=row.outward
+  a.playing=true
+  a.loading=true
+  b.world=undefined
+  await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
+  const outside=pavementAt(ground,row)
+  if(!outside)throw Error('no pavement outside the door')
+  game.startOnFoot(43200,{...outside})
+  let steps=0
+  const street=onStreet(game,ground,()=>{if(++steps%15===0)stage.frame(0,{})})
+  const walk=(to:Point,reach:number)=>{
+    const goal:Door={entrance:'goal',label:'goal',at:[to],leaves:(_,p)=>Math.hypot(p.x-to[0],p.z-to[2])<reach&&Math.abs(p.y-to[1])<1.4}
+    for(let tries=0;;tries++){
+      const here=spot(street.person),way=scout(street,here,[goal],'any').ways.get('goal')
+      if(!way)throw Error('no way from '+here.map(n=>n.toFixed(1)).join(', ')+' to '+to.map(n=>n.toFixed(1)).join(', '))
+      game.startOnFoot(game.clock,{x:here[0],y:here[1],z:here[2],bearing:0,pitch:0})
+      try{return Math.round(follow(street,way,1/15,false,()=>!game.walking).metres)}
+      catch(error){if(!(error instanceof Displaced)||tries>5)throw error}
+    }
+  }
+  const there=walk(stop.at,3.4)
+  return {label:row.label,line:stop.line,metres:there,back:game.walking?walk(spot(outside),.5):0,boarded:!game.walking}
+}
+
 export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const {stage,game,subway:b}=a,w=b.network,j=w.journey,{ground}=stage.city,dt=1/hz
   const shots:Shot[]=[],[x,y,z]=row.at,t=row.outward
@@ -60,12 +104,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   await stage.prepareEmergence({x,z,tx:Math.sin(t),tz:-Math.cos(t)})
 
   // The pavement in front of the door, and fourteen metres on.
-  const outside=[.4,.7,1,1.4,1.9].map((k):MetroWalker=>({x:x+k*Math.sin(t),y,z:z-k*Math.cos(t),bearing:t,pitch:0})).find(p=>{
-    const under=ground.surface(p.x,p.z,p.y)
-    if(under.blocked||Math.abs(under.y-y)>.6)return false
-    p.y=under.y
-    return true
-  })
+  const outside=pavementAt(ground,row)
   if(!outside)throw Error('no pavement outside the door')
   game.startOnFoot(43200,{...outside})
   let steps=0

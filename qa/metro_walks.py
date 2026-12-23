@@ -85,7 +85,17 @@ def main():
                 file.write(json.dumps(line, ensure_ascii=False) + '\n')
             print('ok  ' if result['ok'] else 'FAIL', row['fi'], row['label'], row['mode'],
                   {k: v for k, v in line.items() if k in ('metres', 'run', 'error', 'took')}, flush=True)
-    print(f'{count} walked, {failed} failed, {len(rows) - count} to go')
+        central = [r for r in ways['rows'] if r['fi'] == 'Rautatientori' and r['mode'] == 'stairs']
+        if central and any(r['fi'] == 'Rautatientori' for r in rows) and monotonic() - began < args.minutes * 60:
+            change = page.evaluate("""async rows=>{
+              const {changeToTrain}=await import('/qa/page/metro-street.mjs')
+              try{return await changeToTrain(player,rows)??{error:'no train platform near'}}
+              catch(error){return {error:String(error.message)}}
+            }""", central)
+            count += 1
+            failed += 'error' in change
+            print('FAIL' if 'error' in change else 'ok  ', 'Rautatientori to the trains', change, flush=True)
+    print(f'{count} walked, {failed} failed')
     raise SystemExit(bool(failed))
 
 
