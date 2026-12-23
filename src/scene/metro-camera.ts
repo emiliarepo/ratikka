@@ -3,6 +3,8 @@ import {clamp,mix} from '../core/route.js'
 import {HeadBob} from './bob.js'
 import {nativeWalkEyeHeight} from '../vehicles/m300/cab-layout.js'
 import type {M300Pose} from '../vehicles/m300/index.js'
+import {saloonFor} from '../vehicles/m300/saloon.js'
+import {saloonEye} from '../vehicles/saloon/camera.js'
 import {cabPanels,M300_PANEL_WIDTH} from '../vehicles/m300/desk.js'
 import type {MetroJourney} from '../travel/metro/journey.js'
 import type {Car} from './metro-fleet.js'
@@ -63,14 +65,17 @@ export function metroCamera(journey:MetroJourney,camera:T.PerspectiveCamera,sett
     if(own&&journey.train){
       const rider=journey.rider
       if(rider&&(journey.crossing||journey.changingEnds||selected==='saloon')){
-        const p=own.model.aisleEye(rider.x,rider.z,journey.crossing?.eye??nativeWalkEyeHeight)
-        camera.position.set(p.x,p.y,p.z)
-        camera.rotation.set(rider.pitch,Math.atan2(-p.tx,-p.tz)-rider.bearing,0,'YXZ')
+        const room=saloonFor(own.model.geometry.stock)
+        saloonEye(camera,own.model,room,room.standing(rider),(journey.crossing?.eye??nativeWalkEyeHeight)-nativeWalkEyeHeight)
         return 'saloon'
       }
       if(selected==='cab'){
         const at=journey.settling
-        cabin(at?own.model.aisleEye(at.rider.x,at.rider.z,at.movement.eye):own.model.cab(),0,-.12)
+        if(at){
+          const room=saloonFor(own.model.geometry.stock)
+          // Only the place moves. The driver's view is already there.
+          saloonEye(camera,own.model,room,{...room.standing(at.rider),yaw:-yaw,pitch:pitch-.12},at.movement.eye-nativeWalkEyeHeight)
+        }else cabin(own.model.cab(),0,-.12)
       }else if(selected==='saloon')cabin(own.model.seat('left'),.47,-.09)
       else{
         const route=journey.route,f=journey.train

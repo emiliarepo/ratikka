@@ -56,7 +56,7 @@ for(const stock of ['M100','M200'] as const)for(const detail of ['near','far'] a
 test('a passenger can walk only to the end of their own connected saloon',()=>{
   for(const stock of ['M100','M200','M300'] as const)for(const sign of [-1,1]){
     const seat={x:0,z:sign*39,bearing:0,pitch:0},layout=saloonFor(stock)
-    for(let i=0;i<1000;i++)layout.floor.move(seat,0,-sign*.10)
+    for(let i=0;i<1000;i++)layout.corridor.move(seat,0,-sign*.10)
     if(stock==='M100')assert.ok(sign*seat.z>23)
     if(stock==='M200')assert.ok(sign*seat.z>2&&sign*seat.z<3)
     if(stock==='M300')assert.ok(sign*seat.z<-40)

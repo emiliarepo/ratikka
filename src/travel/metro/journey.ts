@@ -871,7 +871,7 @@ export class MetroJourney {
       if(this.settling?.movement.advance(this.still?Infinity:tick/rate))this.settling=undefined
       if(this.transit||this.turn){
         if(this.transit)this.stepCrossing(f,tick/rate,input)
-        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.floor)
+        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.corridor)
         if(this.turn)this.advanceTurn(f.offset)
       }else if(this.mode==='drive'){
         const previous=this.station
@@ -883,7 +883,7 @@ export class MetroJourney {
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)
         if(this.rider){
           const p=this.rider
-          stepWalker(p,this.velocity,input,tick/rate,this.saloon.floor)
+          stepWalker(p,this.velocity,input,tick/rate,this.saloon.corridor)
           if(this.train.stop!==undefined){
             const side=m300Side(this.route.stops[this.train.stop].side)
             if(p.x*side>1.08&&this.velocity.x*side>.05&&this.saloon.besideDoor(p)!==undefined)this.alight()

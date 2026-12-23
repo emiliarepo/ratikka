@@ -85,20 +85,6 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const length = Math.hypot(d.x, d.z);
     return { x: p.x, y: p.y, z: p.z, tx: d.x / length, tz: d.z / length };
   }
-  function aisleEye(x: number, z: number, height: number) {
-    const sample = (i: number) => point(i, x, height + M300_FLOOR, z + cars[i].centre);
-    for (let i = 0; i < cars.length - 1; i++) {
-      const centre = (cars[i].centre + cars[i + 1].centre) / 2;
-      const gap = z + centre;
-      if (gap >= .4) return sample(i);
-      if (gap <= -.4) continue;
-      const a = sample(i), b = sample(i + 1);
-      const mix = (u: number, v: number) => T.MathUtils.lerp(u, v, .5 - gap / .8);
-      const tx = mix(a.tx, b.tx), tz = mix(a.tz, b.tz), length = Math.hypot(tx, tz);
-      return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), tx: tx / length, tz: tz / length };
-    }
-    return sample(cars.length - 1);
-  }
   function door(index: number, side: M300Side) {
     if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
     const i = Math.floor(index / 3);
@@ -131,13 +117,14 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
   }
   return {
     group,geometry,
+    /** Car bodies from the leading cab. */
+    sections:cars.map(car=>({group:car.body})).reverse(),
     leadCab:cars[3].partition?{car:cars[3].body,partition:cars[3].partition}:undefined,
     update,
     setDestination,
     saloonLight,
     stationLight(level: number) { lamps.value = level; },
     door,
-    aisleEye,
     passengerDoorEye(index: number) {
       if (!Number.isInteger(index) || index < 0 || index >= geometry.doors.length) throw new RangeError(stock+' door index');
       const car = Math.floor(index / 3);
