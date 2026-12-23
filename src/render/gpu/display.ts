@@ -3,6 +3,7 @@ import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type Buffe
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
+import {drawMoved,type Steps} from './moved.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
@@ -92,6 +93,8 @@ export class Display extends WebGPURenderer {
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
   recorder:Recorder|undefined
+  /** Leaves out what Three need not do for a shape that only moved. */
+  moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
@@ -263,6 +266,7 @@ export class Display extends WebGPURenderer {
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -323,7 +327,10 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps)
   }
   display.adjust(phone)
-  if(display.recorder)display.recorder.on=!asked.has('direct')
+  if(asked.has('direct')){
+    if(display.recorder)display.recorder.on=false
+    if(display.moved)display.moved.on=false
+  }
   return display
 }
 
