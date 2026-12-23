@@ -6,7 +6,7 @@ import {crossingDistance,dutyDistance,Separation,spacingTo} from '../web/travel/
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/trip/lines.js'
-import {signedBerths,terminalPlatforms,type Platform} from '../web/stations/rail/berths.js'
+import {signedBerths,terminalPlatforms,terminals,type Platform} from '../web/stations/rail/berths.js'
 import {timetabled} from '../web/stations/rail/departures.js'
 import {onwardTowns} from '../web/stations/rail/live-departures.js'
 
@@ -429,4 +429,22 @@ test('two tracks with one platform name are two tracks',()=>{
   const train={key:'into',s:1000}
   assert.equal(dutyDistance({routes},train,{key:'beside',s:100}),Infinity)
   assert.equal(dutyDistance({routes},train,{key:'same',s:100}),1900)
+})
+
+test('passengers at Helsinki use the track that their train uses',()=>{
+  const whole=wholeRoutes(paths)
+  assert(whole&&typeof whole==='object'&&'routes' in whole)
+  const found=terminals(whole.routes)
+  // K only passes. I shares its people between two tracks.
+  assert.deepEqual(found.map(t=>[t.track,t.leaves,t.marks,t.part]),[[3,true,{'I-0':42},.5],[4,true,{'I-0b':42},.5]])
+  assert.equal(found[1].at(0).x-found[0].at(0).x,6)
+})
+
+test('a platform of any train line with passengers gets a sign, and one of a tram or a passing train does not',()=>{
+  const line=(line:string,x:number,more={})=>({vehicle:'sm5',line,destination:'Kauklahti',length:4000,first:42,last:3900,points:straight(x,0,-2),
+    speed:Array(count).fill(80),stops:[stop('Helsinki','14',42,1),stop('Huopalahti','1',3000,-1,'H4'),stop('Kauklahti','2',3900,1,'H5')],...more})
+  const names=(more={})=>signedBerths({version:1,routes:{'E-0':line('E',30,more)}}).map(b=>[b.name,b.track,b.line])
+  assert.deepEqual(names(),[['Huopalahti','1','E']])
+  assert.deepEqual(names({passing:true}),[])
+  assert.deepEqual(names({vehicle:'artic'}),[])
 })
