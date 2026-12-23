@@ -166,8 +166,8 @@ function locateTrain(t:MetroTrainSave,station:string,route:MetroService['routes'
 }
 
 const platformEndClearance=.55
-// How far outside the train door a passenger has both feet on the platform.
-const doorstep=.62
+// How far outside the train door the platform can begin, for its widest gaps.
+const doorsteps=[.62,.7,.78,.86]
 
 export function berthTolerance(station:Station,direction:DirectionId,stock?:MetroStock){
   const platform=station.platform
@@ -591,11 +591,14 @@ export class MetroJourney {
       const x=centre.x+axis.out.x*out,z=centre.z+axis.out.z*out
       if(!this.nativePlatformFoot(this.direction,stop,[x,y,z]))continue
       // A wall or a railing can start beside the train, with floor behind it. Only a place that
-      // can be walked to from the doorway is on the passenger's side of it.
-      const from:Point=[centre.x+axis.out.x*doorstep,y,centre.z+axis.out.z*doorstep],n=Math.ceil((out-doorstep)/.1)
-      let at:Point|undefined=from
-      for(let i=1;at&&i<=n;i++)
-        at=this.stepTo(station,this.direction,at,from[0]+(x-from[0])*i/n,from[2]+(z-from[2])*i/n)?.to
+      // can be walked to from the platform edge is on the passenger's side of it.
+      const beside=(d:number):Point=>[centre.x+axis.out.x*d,y,centre.z+axis.out.z*d]
+      const edge=doorsteps.find(d=>this.nativePlatformFoot(this.direction,stop,beside(d)))??out,n=Math.ceil((out-edge)/.1)
+      let at:Point|undefined=beside(edge)
+      for(let i=1;at&&i<=n;i++){
+        const [u,,w]=beside(edge+(out-edge)*i/n)
+        at=this.stepTo(station,this.direction,at,u,w)?.to
+      }
       if(!at)continue
       const bearing=Math.atan2(axis.forward.x,-axis.forward.z)
       return {out,side,station,door:nearest?door:undefined,foot:{x,y,z,bearing,pitch:0}}
