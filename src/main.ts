@@ -6,6 +6,7 @@ import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.j
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
 import {releaseGraphics,releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
+import {calm} from './core/calm.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -1017,6 +1018,11 @@ async function boot(){
   reveal()
   trace.step('counting')
   player.note('menu')
+  // On a phone the first pictures of the menu need all the memory there is.
+  void (coarse?calm():Promise.resolve()).then(()=>{
+    trace.step('skyline')
+    stage.showSkyline()
+  })
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))

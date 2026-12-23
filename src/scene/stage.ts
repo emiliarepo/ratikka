@@ -1010,14 +1010,12 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   progress(.65)
   await nextPaint()
   await prepare({mode:'menu'},v=>progress(.65+v*.27),false,step=>story?.step(step))
-  story?.step('skyline')
-  showSkyline()
   // A desktop has room to fetch the street ahead of the first journey.
   if(deferredStreet&&!mobileBoot)setTimeout(()=>void prepareStreet().catch(error=>console.warn('Street life will load with the journey',error)),2500)
   progress(.97)
   await nextPaint()
   return {act,relief,costly,shadows,winter,yard,eastScenery,westRooms,scene,camera,display,sky,city,game,paths,routes,table,network,meta,metro:metroNetwork&&metro,metroUnavailable:metroUnavailable||!!metro&&!metroNetwork,nativeRoomFailures,
-    scenes,hold,
+    scenes,hold,showSkyline,
     showDepartures,metroNetwork,streetAccess,halls,joinedDoors,sourceEast,surface,fleet,life,marine,hetki,signals,track,layers,forward,
     lens,sound,talk,surroundings,frame,frameSharedWalk,frameSharedMetroRide,spent,resize,prepare,prepareEmergence,emerge,title,gl,optics,rainlight,get ctx(){return ctx},get tick(){return tick},get titleTime(){return titleTime}}
 }
