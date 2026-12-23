@@ -567,6 +567,11 @@ export class Session{
       return {stock:'valmet',number:71+mod(Math.floor(serial/3),42)}
     }
   }
+  /** A run of the timetable with the vehicle that makes it. */
+  dress(t:TrafficEntry):SessionTraffic{
+    const vehicle=this.scheduledVehicle(t)
+    return vehicle?{...t,stock:vehicle.stock,number:vehicle.number}:t
+  }
   private stockFor=(t:TrafficEntry)=>this.scheduledVehicle(t)?.stock??'x54'
   /** Runs before trains are placed, so that the timetable can follow the real ones. */
   beforeTraffic?:(clock:number)=>void
@@ -576,10 +581,7 @@ export class Session{
     const own=this.mode==='drive'?{uid:'own',key:this.key,s:this.train.s,speed:this.train.speed}:
       this.parked?{uid:'own',key:this.parked.key,s:this.parked.cab.s}:null
     const traffic=this.separation.at(this.clock,own,this.displaced,this.tramRoom())
-    this.traffic=traffic.map(t=>{
-      const vehicle=this.scheduledVehicle(t)
-      return vehicle?{...t,stock:vehicle.stock,number:vehicle.number}:t
-    })
+    this.traffic=traffic.map(t=>this.dress(t))
     if(this.parked){
       const p=this.parked
       this.traffic.push({...p.cab,key:p.key,parked:true,uid:'own',run:{start:0},number:p.number,stock:this.stock})
