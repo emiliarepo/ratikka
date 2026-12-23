@@ -252,3 +252,30 @@ for(const hz of [15,60])test('two trams and the cars between them never wait in 
     assert.ok(trams.every(t=>t.s>250),scene+' trams at '+trams.map(t=>t.s.toFixed(0)))
   }
 })
+
+test('nobody wakes up where four drivers would wait for each other in a circle',()=>{
+  const turned=([x,z]:readonly [number,number],quarter:number):[number,number]=>{
+    let p:[number,number]=[x,z]
+    for(let i=0;i<quarter;i++)p=[-p[1],p[0]]
+    return p
+  }
+  // Four ways cross, and each driver stands in front of the next one. The fourth is not awake yet.
+  for(const side of [1.9,2.1,2.3,2.6])for(const back of [0,1,2])for(const fourth of [0,1,2,3]){
+    if(side+back<2)continue // They would touch.
+    const lanes=[0,1,2,3].map((quarter):Lane=>{
+      const [a,b]=[60,-60].map(z=>turned([side,z],quarter)).map(([x,z]):Point=>[x,10,z])
+      return {p:[a,b],v:8.3,w:quarter,next:[[quarter,[b,[b[0]*9,10,b[2]*9],[a[0]*9,10,a[2]*9],a]]]}
+    })
+    const a:Point=[5000,10,6000],b:Point=[56000,10,6000]
+    lanes.push({p:[a,b],v:8.3,w:9,next:[[4,[b,[56000,10,9000],[5000,10,9000],a]]]})
+    const starts=[0,1,2,3].map(i=>({id:i+1,kind:'car' as const,edge:i,s:60-side-back,speed:0}))
+    // The map only sorts drivers into near and far ones when there are many.
+    for(let i=0;i<318;i++)starts.push({id:1000+i,kind:'car',edge:4,s:10+9*i,speed:0})
+    const sim=createTraffic({version:1,modes:{car:lanes}},{surface:()=>({y:10})},{},starts)
+    const [x,z]=turned([side,side+back],fourth),d=Math.hypot(x,z),here={x:0,z:0},scene=JSON.stringify({side,back,fourth})
+    sim.advance(0,[],{x:x-x/d*391,z:z-z/d*391})
+    assert.equal(sim.inspect(here,60).length,3,scene)
+    for(let i=0;i<300;i++)sim.advance(i&&.1,[],here)
+    assert.deepEqual(sim.inspect(here,20).map(a=>a.id),[],scene)
+  }
+})

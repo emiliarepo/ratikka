@@ -28,8 +28,8 @@
     "file": "life/traffic/index.js",
     "from": "wakesIntoCircle(a, near, grid, here, tracks) || ",
     "to": "",
-    "check": "tests/traffic-rejoin.test.mjs",
-    "fails": "Hz"
+    "check": "tests/order-protocol.test.mjs",
+    "fails": "nobody wakes up"
   },
   {
     "name": "drivers in a roundabout look only 36 m ahead",
