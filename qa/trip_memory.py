@@ -19,7 +19,7 @@ TRIPS = [('walk', '13-0', 'Korkeasaari'), ('ride', '12-1', 'Hakaniemi'), ('ride'
 
 CHANGE = """async ([mode,key,name])=>{
   const a=window.ratikka,tick=()=>new Promise(requestAnimationFrame),{log}=graphicsBytes
-  if(a.playing){a.open('map');for(let i=0;i<40;i++)await tick()}
+  if(a.playing){a.open('trip');for(let i=0;i<40;i++)await tick()}
   const map=log.total;log.peak=log.total
   const routes=a.stage.routes,has=k=>routes[k]?.stops.findIndex(s=>s.name.includes(name))??-1
   const line=has(key)>=0?key:Object.keys(routes).find(k=>has(k)>=0)
