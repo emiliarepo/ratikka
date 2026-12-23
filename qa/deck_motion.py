@@ -1,8 +1,9 @@
-"""Short WebGL inspection sweeps, with line 12 track, city optics and rainlight."""
+"""Short inspection sweeps, with line 12 track, city optics and rainlight."""
 import base64
 import sys
 import approaches
-from stage import ROOT, PAGE, INIT, chromium, serve, hardware
+from graphics import kit
+from stage import ROOT, INIT, chromium, serve, hardware
 
 SETUP="""async shared=>{
  const {city,eye,display,scene,sky,routes,paths}=r
@@ -54,6 +55,7 @@ SETUP="""async shared=>{
      const forward=eye.getWorldDirection(new r.T.Vector3())
      r.ctx.time=80+i/hz
      sky.update(r.ctx,eye,forward);city.update(eye,forward,r.ctx);hook(r.ctx)
+     display.beginFrame()
      sky.reflect(eye,true,true);r.draw()
    }
    return display.domElement.toDataURL().split(',')[1]
@@ -68,10 +70,9 @@ def main():
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
-        p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p, url)
         print(hardware(p),flush=True)
-        p.evaluate(INIT.replace('.07,8000','.065,8000'))
+        p.evaluate(INIT)
         p.evaluate(approaches.EXTRA)
         p.evaluate(SETUP,'--shared' in sys.argv)
         for view in [v for v in sys.argv[2:] if v!='--shared'] or ['pitka','enter','exit','hakan','hakanend','meri','finken','under']:

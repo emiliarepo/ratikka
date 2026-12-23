@@ -23,7 +23,7 @@ export interface BirdPlayer {
   hud:{refresh():void}
   hidden:boolean; loading:boolean; playing:boolean; stale:boolean; last:number
   save():void
-  open(page:'map'|'pause'):void
+  open(page:'trip'|'pause'):void
 }
 
 export interface Sky {hour:number;season:Season;weather:Weather}
@@ -104,7 +104,7 @@ export class Bird extends Flight{
   }
   action(a:string):void|Promise<void>{
     const app=this.app
-    if(['bird','escape','pause','map'].includes(a))return this.leave(a)
+    if(['bird','escape','pause','trip'].includes(a))return this.leave(a)
     if(a==='hud'){
       this.node.hidden=app.hidden=!app.hidden
       app.input.draw()
@@ -149,9 +149,9 @@ export class Bird extends Flight{
     app.loading=false
     app.last=0
     app.hidden=this.wasHidden
-    if(action==='map'||action==='pause'||document.hidden){
+    if(action==='trip'||action==='pause'||document.hidden){
       app.stale=true
-      app.open(!document.hidden&&action==='map'?'map':'pause')
+      app.open(!document.hidden&&action==='trip'?'trip':'pause')
     }else{
       app.playing=true
       app.game.paused=false

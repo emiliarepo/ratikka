@@ -1,7 +1,7 @@
-import type {FinderDirection} from '../finder/model.js'
+import type {LineDirection} from './catalogue.js'
 import type {MetroEntrance} from '../map/index.js'
 import type {Location} from '../map/data.js'
-import {fold} from '../finder/model.js'
+import {fold} from './catalogue.js'
 import {clean} from '../map/network.js'
 
 export interface Call {key:string; index:number}
@@ -12,18 +12,18 @@ export interface LineGroup {title:'Trams'|'Metro'|'Trains'; lines:string[]}
 const near=600
 
 /** The first and last stop where a trip can start. */
-export function boarding(d:FinderDirection):readonly [number,number]{
+export function boarding(d:LineDirection):readonly [number,number]{
   return [d.metro?.firstBoarding??0,Math.max(0,(d.serviceCount??d.stops.length)-2)]
 }
 
-export function lineGroups(directions:readonly FinderDirection[]):LineGroup[]{
-  const kind=(d:FinderDirection):LineGroup['title']=>d.metro?'Metro':d.vehicle?'Trains':'Trams'
+export function lineGroups(directions:readonly LineDirection[]):LineGroup[]{
+  const kind=(d:LineDirection):LineGroup['title']=>d.metro?'Metro':d.vehicle?'Trains':'Trams'
   return (['Trams','Metro','Trains'] as const).map(title=>({title,
     lines:[...new Set(directions.filter(d=>d.ride&&kind(d)===title).map(d=>d.line))]
       .sort((a,b)=>a.localeCompare(b,'fi',{numeric:true}))})).filter(g=>g.lines.length)
 }
 
-export function places(directions:readonly FinderDirection[]):Place[]{
+export function places(directions:readonly LineDirection[]):Place[]{
   const named=new Map<string,Place[]>()
   for(const d of directions){
     if(!d.ride)continue

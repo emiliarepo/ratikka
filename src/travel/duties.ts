@@ -379,7 +379,7 @@ export class DutyTable extends Timetable{
   declare runs: Record<string,DutyRun[][]>
   declare byId: Map<string,DutyRun>
 
-  constructor(routes: Routes,source: unknown,turns?: unknown,meets: unknown=[]){
+  constructor(routes: Routes,source: unknown,turns?: unknown,meets: unknown=[],opposed: unknown=[]){
     super(routes,source)
     if(turns==null){
       const defaults: Record<string,unknown>={}
@@ -391,7 +391,8 @@ export class DutyTable extends Timetable{
     }
     checkTurns(turns)
     checkMeets(meets)
-    this.crossings=crossingsFrom(meets)
+    checkMeets(opposed)
+    this.crossings=crossingsFrom([...meets,...opposed])
     this.turns=turns
     for(let day=0;day<7;day++){
       const lines=new Map<string,string|undefined>(),shared=new Set<string>(),visits=new Map<string,number>()

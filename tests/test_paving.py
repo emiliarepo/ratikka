@@ -33,6 +33,14 @@ def test_a_band_too_thin_to_see_joins_what_borders_most_of_it():
     assert a.get('material') == SETT  # The survey itself stays
 
 
+def test_loose_strips_of_one_surface_take_what_borders_most_of_them_all():
+    # Two short strips lie in the road and one long strip in the walkway.
+    strips = sh.union_all([sh.box(2, 2, 6, 2.1), sh.box(2, 4, 6, 4.1), sh.box(10, 8, 38, 8.1)])
+    rest = Feature('rest', strips, dict(material=SETT, priority=15))
+    out, _ = paving.bands(Layer([ROADWAY, WALK, rest]))
+    assert out.by_id['rest'].get('material') == ASPHALT_WALK
+
+
 def test_kerbs_keep_their_width():
     out, counts = paving.bands(Layer([ROADWAY, area('kerb', (0, 6, 40, 6.15), CURB, 18)]))
     assert out.by_id['kerb'].g.equals(sh.box(0, 6, 40, 6.15)) and not counts

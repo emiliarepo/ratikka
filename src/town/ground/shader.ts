@@ -63,10 +63,13 @@ export function createGround(u:GroundUniforms){
   const inland=(id:F)=>id.greaterThan(254.5)
   const swatch=(id:F)=>select(inland(id),vec3(.055,.098,.088),as4(tint.load(ivec2(int(min(id,31)),0))).rgb)
   const material=(at:Node<'ivec2'>)=>floor(as4(land.load(at)).r.mul(255).add(.5))
-  const chance=(uv:V2)=>as4(texture(u.grains.value,floor(uv).add(.5).div(256)).bias(float(-4))).y
-  const perimeter=(p:V2)=>{
-    const variation=noise(p.mul(.012)).mul(.35).add(.82)
-    return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p.mul(.08)).mul(.36).add(.78))
+  const chance=(uv:V2)=>as4(texture(u.grains.value,floor(uv).add(.5).div(256)).level(float(0))).y
+  // The same noise inside a branch, where a read cannot tell how large a pixel is.
+  const across=property('vec2','groundAcross'),down=property('vec2','groundDown')
+  const grown=(p:V2,scale:number,shift:V2|F|number=0)=>as4((grains.sample(p.mul(scale).add(shift).div(256)) as unknown as TextureNode).grad(across.mul(scale/256),down.mul(scale/256))).x
+  const perimeter=(p:V2,noise=(p:V2,scale:number)=>grown(p,scale))=>{
+    const variation=noise(p,.012).mul(.35).add(.82)
+    return mix(vec3(.167,.208,.126).mul(variation),vec3(.77,.8,.82),snow.mul(.64)).mul(noise(p,.08).mul(.36).add(.78))
   }
   function gleam(n:V3,v:V3,l:V3,rough:F){
     const h=normalize(v.add(l)),nh=max(dot(n,h),0),nv=max(dot(n,v),.001).toVar(),nl=max(dot(n,l),0).toVar()
@@ -82,8 +85,8 @@ export function createGround(u:GroundUniforms){
     const ring=sin(r.sub(phase.mul(.48)).mul(44)).mul(exp(r.mul(-10))).mul(one.sub(phase)).mul(smoothstep(0,.08,phase))
     return d.div(max(r,.001)).mul(ring)
   }
-  function stoneJoint(p:V2,size:V2,width:F){
-    const g=p.div(size).toVar(),dd=fwidth(g).toVar()
+  function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
+    const g=p.div(size).toVar(),dd=pixel.div(size).toVar()
     const f=fract(vec2(g.x.add(fract(floor(g.y).mul(.5))),g.y)).toVar(),edge=min(f,two.sub(f)).mul(size)
     const seam=two.sub(smoothstep(vec2(width.mul(.42)),max(vec2(width),size.mul(dd)),edge)).toVar()
     return max(seam.x,seam.y).mul(one.sub(smoothstep(.055,.4,max(dd.x,dd.y))))
@@ -193,7 +196,9 @@ export function createGround(u:GroundUniforms){
     look.tone.assign(.5)
     look.recess.assign(0)
     painter.resolve(id,second,blend)
-    const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar()
+    const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),pixel=fwidth(q).toVar(),metre=fwidth(p).toVar()
+    across.assign(dFdx(p))
+    down.assign(dFdy(p))
     const base=swatch(id).toVar()
     If(blend.greaterThan(0),()=>{base.assign(mix(base,swatch(second),blend))})
     near.assign(one.sub(smoothstep(27,155,reach)))
@@ -211,6 +216,12 @@ export function createGround(u:GroundUniforms){
     const g=fines.r,stain=clamp(scatter.mul(.5).add(patina.mul(.5)),0,1).toVar()
     const wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39).toVar()
     const albedo=base.toVar(),recess=float(0).toVar()
+    // Only asphalt shows this, but its change across a pixel has to be known before the branches.
+    const filling=float(0).toVar(),aa=float(.001).toVar()
+    If(high.not(),()=>{
+      filling.assign(noise(p.mul(.5).add(noise(p.mul(1.63)).mul(.2))))
+      aa.assign(max(fwidth(filling),.001))
+    })
     If(high,()=>{
       wear.assign(g.sub(.5).mul(.38).add(speck.sub(.5).mul(.095)).add(1))
       albedo.mulAssign(scatter.sub(.5).mul(.11).add(1))
@@ -227,8 +238,8 @@ export function createGround(u:GroundUniforms){
       // Unclassified verges should read as one surface from the tram.
       // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
       If(high.not(),()=>{
-        m.assign(noise(p.mul(.71).add(speck.mul(.22))))
-        turf.assign(noise(p.mul(26)))
+        m.assign(grown(p,.71,speck.mul(.22)))
+        turf.assign(grown(p,26))
       })
       If(id.equal(0),()=>{
         albedo.assign(base.mul(mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain)))
@@ -256,7 +267,7 @@ export function createGround(u:GroundUniforms){
           albedo.mulAssign(mix(vec3(1),stone.colour,near))
         }).Else(()=>{
           const tone=chance(cell).toVar()
-          recess.assign(stoneJoint(q,size,width))
+          recess.assign(stoneJoint(q,pixel,size,width))
           look.tone.assign(tone)
           a.assign(select(slab,tone.mul(.267).add(.861).mul(one.sub(recess.mul(.6))),tone.mul(.54).add(.68).mul(one.sub(recess.mul(.53)))))
         })
@@ -268,11 +279,10 @@ export function createGround(u:GroundUniforms){
           a.assign(repair.mul(.135).add(.92).mul(aggregate.mul(.34).add(1)))
           albedo.mulAssign(vec3(1.04,1.015,.97))
         }).Else(()=>{
-          const filling=noise(p.mul(.5).add(noise(p.mul(1.63)).mul(.2))).toVar(),aa=max(fwidth(filling),.001).toVar()
           const line=one.sub(smoothstep(.003,aa.add(.022),abs(filling.sub(.32)))).div(aa.mul(27).add(1))
           // Rolled asphalt has aggregate and repaired edges rather than paver
           // joints. Preserve the compiled colour and foot/cycle distinction.
-          const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))))
+          const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,max(metre.x,metre.y)))
           const clumps=speck.mul(.28).add(.87).mul(patina.mul(.21).add(.9))
           a.assign(filling.mul(.22).add(.85).mul(mix(1,grit.mul(clumps),near)).mul(one.sub(line.mul(.17))))
           albedo.mulAssign(vec3(1.03,1.01,.975))
@@ -305,7 +315,7 @@ export function createGround(u:GroundUniforms){
       If(vegetation,()=>{
         albedo.mulAssign(one.sub(one.sub(smoothstep(.55,1,bed)).mul(.2).mul(one.sub(smoothstep(60,120,reach)))))
       }).ElseIf(among(id,13,16).not(),()=>{
-        const torn=noise(p.mul(1.35)).mul(.5).add(noise(p.mul(4.3)).mul(.3)).add(speck.mul(.2)).sub(.5)
+        const torn=grown(p,1.35).mul(.5).add(grown(p,4.3).mul(.3)).add(speck.mul(.2)).sub(.5)
         const spill=smoothstep(.5,1.02,bed.add(torn.mul(.55))).mul(.85).toVar()
         If(spill.greaterThan(.01),()=>{
           // The square of earth round a street tree is too small to spill over.
@@ -332,7 +342,7 @@ export function createGround(u:GroundUniforms){
     const pond=inland(id).toVar()
     If(pond,()=>{
       // Still water: a dark body under broken sky colour. Ice carries snow.
-      const drift=noise(p.mul(.31).add(vec2(.05,-.03).mul(u.t)))
+      const drift=grown(p,.31,vec2(.05,-.03).mul(u.t))
       albedo.assign(mix(mix(base,skyMid.mul(.30),.36).mul(drift.mul(.20).add(.90)),vec3(.74,.79,.84).mul(patina.mul(.12).add(.9)),snow.mul(.85)))
       moisture.assign(1)
     })
@@ -379,8 +389,10 @@ export function createGround(u:GroundUniforms){
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
+    // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
+    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
     If(high.and(spec.greaterThan(.001)),()=>{
-      const flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
+      const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
       const micro=grains.sample(world.xz.mul(41/256)).gb.sub(.5).mul(rough.mul(.085).mul(near)).toVar()
       If(rain.greaterThan(.05).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
@@ -401,7 +413,7 @@ export function createGround(u:GroundUniforms){
     If(lies.greaterThan(.2).and(sunBright.greaterThan(.1).or(underLamps.snow.greaterThan(.1))).and(near.greaterThan(.05)).and(rockLook.cover.lessThan(.5)),()=>{
       // Single crystals, smaller than a pixel beyond a few metres. Each one
       // flashes only from its own direction, so they twinkle as the eye moves.
-      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=fwidth(crystal)
+      const crystal=world.xz.mul(31).toVar(),own=floor(crystal).toVar(),wide=metre.mul(31)
       const seed=chance(own).toVar(),facet=fract(seed.mul(61).add(dot(view,vec3(17,9,23))))
       const spark=one.sub(smoothstep(.12,.42,length(crystal.sub(own).sub(.5)))).mul(smoothstep(.962,.99,seed)).mul(smoothstep(.86,1,facet))
       const shine=sun.mul(.5).add(light.directDiffuse.mul(underLamps.snow).mul(5))
@@ -411,7 +423,7 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
@@ -429,7 +441,7 @@ export function createGround(u:GroundUniforms){
       If(id.lessThan(3.5).or(id.equal(14)),()=>{base.assign(mix(base,base.mul(vec3(1.42,.90,.70)),autumn))})
       base.assign(mix(base,vec3(.77,.8,.82),snow.mul(.64)))
       base.mulAssign(noise(world.xz.mul(.018)).mul(.24).add(.88).mul(noise(world.xz.mul(.08)).mul(.36).add(.78)))
-      return select(length(b).greaterThan(0),perimeter(world.xz),base)
+      return select(length(b).greaterThan(0),perimeter(world.xz,(p,scale)=>noise(p.mul(scale))),base)
     })()
     // Fade into the sky beyond the last ground.
     const light=(l:Light)=>{

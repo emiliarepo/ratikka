@@ -1,6 +1,7 @@
 """Compare tiny camera moves and opaque depth ties during a reversible Metal pass."""
 from browser import ROOT, OUT, chromium, serve, hardware
-from stage import INIT, PAGE, CAMERAS
+from graphics import kit
+from stage import INIT, CAMERAS
 import numpy as np
 from PIL import Image
 import base64
@@ -22,13 +23,16 @@ SETUP = """async()=>{
   const {file}=await import('./town/ground/files.js')
   const {city,display,eye,scene}=r
   const kit=decorate(city,await file('fronts.json'))
+  // A recording would keep the depth test that it was made with.
+  if(display.recorder)display.recorder.on=false
   window.hook=ctx=>kit.update(ctx)
-  eye.near=.065
   window.draw=([x,strict])=>{
-    city.buildings.plaster.depthFunc=strict?r.T.LessDepth:r.T.LessEqualDepth
+    city.layers.buildings.traverse(o=>{
+      for(const m of [o.material??[]].flat())if(!m.transparent)m.depthFunc=strict?r.T.LessDepth:r.T.LessEqualDepth
+    })
     const origin=eye.position.clone()
     eye.translateX(x)
-    display.render(scene,eye)
+    graphics.draw(display,scene,eye)
     eye.position.copy(origin)
     return display.domElement.toDataURL().split(',')[1]
   }
@@ -52,14 +56,11 @@ def main():
         errors = []
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.on('console', lambda m: errors.append(m.text) if m.type=='error' else None)
-        p.route(url+'/kit',lambda r:r.fulfill(body=PAGE,content_type='text/html'))
-        p.goto(url+'/kit')
+        kit(p, url)
         print(hardware(p),flush=True)
         p.evaluate(INIT)
         p.evaluate(SETUP)
         for name in sys.argv[1:] or VIEWS:
-            if name=='station':
-                p.evaluate('()=>r.city.loadMonuments()')
             p.evaluate('args=>capture(args)',[*VIEWS[name],16,'summer','clear'])
             if errors:
                 raise RuntimeError(errors[0])
@@ -73,7 +74,7 @@ def main():
                     for(let i=0;i<=hz;i++){
                       eye.position.copy(start)
                       eye.translateX(direction*(4*i/hz-2))
-                      display.render(scene,eye)
+                      graphics.draw(display,scene,eye)
                     }
                   }
                   eye.position.copy(start)

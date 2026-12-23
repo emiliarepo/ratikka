@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {lightShadowMatrix,normalWorldGeometry,positionWorld,reference,vec4} from 'three/tsl'
+import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,sqrt,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -68,6 +68,7 @@ declare module 'three/webgpu' {
     updateShadow(frame:NodeFrame):void
     renderShadow(frame:NodeFrame):void
     setupShadowCoord(builder:NodeBuilder,place:Node):Node
+    getShadowFilterFn(type:number):unknown
   }
 }
 
@@ -100,6 +101,27 @@ class LayeredShadow extends ShadowNode {
   override setupShadowCoord(builder:NodeBuilder){
     const off=normalWorldGeometry.mul(reference('normalBias','float',this.shadow))
     return super.setupShadowCoord(builder,lightShadowMatrix(this.sun).mul(vec4(positionWorld.add(off),1)))
+  }
+  /** Five looks around the place, turned from pixel to pixel, as Three does. Three compares them all at one depth. On a wall
+   * that the sun only grazes, the depth changes a lot from one side of the ring to the other, so the wall shaded itself in a
+   * woven pattern. Here each look is compared at the depth that the wall itself has there. */
+  override getShadowFilterFn(){
+    return ({depthTexture,shadowCoord:at}:{depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>})=>{
+      const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
+      const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
+      const deep=sqrt(size.z).toVar(),facing=n.z.div(deep).toVar(),steep=select(facing.lessThan(0),-1,1).mul(max(abs(facing),.12)).mul(deep)
+      const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
+      const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar(),ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).toVar()
+      // Each look also weighs its four nearest texels.
+      const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
+      const turn=(interleavedGradientNoise as unknown as (at:Node)=>Node<'float'>)(screenCoordinate.xy).mul(Math.PI*2).toVar()
+      let sum:Node<'float'>=float(0)
+      for(let i=0;i<5;i++){
+        const angle=turn.add(i*2.399963),off=vec2(cos(angle),sin(angle)).mul(Math.sqrt((i+.5)/5)).mul(ring).toVar()
+        sum=sum.add(texture(depthTexture,at.xy.add(off)).compare(z.add(dot(slope,off))) as unknown as Node<'float'>)
+      }
+      return sum.div(5)
+    }
   }
   /** Three asks once for every lit material of a pass. */
   override updateBefore(frame:Drawing){
