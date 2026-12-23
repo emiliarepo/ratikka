@@ -5,7 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {Group,Scene} from 'three'
 import {record} from '../web/core/rc.js'
 import {Ground,hydrate,type Tile} from '../web/town/ground/spatial.js'
-import {section} from '../web/town/bridges/index.js'
+import {fitBridges,section} from '../web/town/bridges/index.js'
 import {cityFiles} from '../web/stations/metro/admission/release.js'
 import {activateReleasedEast,eastAccess,nativeStreetPair} from '../web/stations/metro/admission/contract.js'
 import {eastStation} from '../web/stations/metro/admission/geometry.js'
@@ -20,11 +20,14 @@ import {createStations} from '../web/stations/parts/platforms/index.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
 import {joinStreets} from '../web/stations/room.js'
 import {stationRooms} from '../web/stations/parts/access/station-rooms.js'
-import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
+import {crossedStreetPortal,StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {archivedFiles,westernTracks} from '../web/scene/west-extension.js'
 import {prepareEast} from '../web/scene/east-extension.js'
-import {MetroJourney} from '../web/travel/metro/journey.js'
-import {metroService} from '../web/travel/metro/service.js'
+import {MetroJourney,type DirectionId} from '../web/travel/metro/journey.js'
+import {callAt,metroService} from '../web/travel/metro/service.js'
+import {m300Side} from '../web/vehicles/m300/geometry.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
+import type {Door,Point} from './page/metro-walks.mjs'
 import {withStationCanvas} from '../tests/fixtures/metro-geometry.mjs'
 
 const appSource='d808e97ba737eedce3c866031d8498053c676ce30ea029ff6f97a90557609bd7'
@@ -43,6 +46,8 @@ export async function wholeMetro(stage:string){
   if(!terrain)throw Error('Not a regional city: '+stage)
   const files=await archivedFiles(terrain.checked),paths=read('paths.rc'),scene=new Scene(),quality='light'
   if(!record(paths)||!record(paths.routes))throw Error('Invalid paths')
+  const bridged=paths as unknown as {bridges:Parameters<typeof fitBridges>[0];routes:Parameters<typeof fitBridges>[1]}
+  bridged.bridges=fitBridges(bridged.bridges,bridged.routes)
   const surfaceKeys=new Set(Object.keys(paths.routes)),stamp={revision,appSource}
   const metro=await activateReleasedEast(files),{contract,prepare}=wholeMapNativeStreetRelease
   const admission=nativeStreetAdmission(stamp,nativeStreetPair(metro),contract,metro.stations)
@@ -104,6 +109,35 @@ export async function wholeMetro(stage:string){
     for(const key of keys)if(ground.keys.has(key)&&!ground.tiles.has(key))
       ground.tiles.set(key,await fit.fitTile(fitEastTile(hydrate(read('tiles/'+key+'.rc')),metro)))
   }
-  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,
-    journey:()=>new MetroJourney(service,obstacles,(id,direction,foot,to)=>atlas.platform(id,direction,foot,to),mappedWalks)}
+  const journey=()=>new MetroJourney(service,obstacles,(id,direction,foot,to)=>atlas.platform(id,direction,foot,to),mappedWalks)
+  const packed=(station:string,entrance:string)=>metro.stations.find(s=>s.id===station)!.entrances
+    .filter(e=>e.id===entrance).map(e=>[e.x,e.y,e.z] as Point)
+  function doorsAt(station:string):Door[]{
+    const doors:Door[]=portals.atStation(station).filter(d=>portals.canExit(d.entrance)).map(d=>({
+      entrance:d.entrance,label:d.label,at:[d.threshold.point],outward:d.threshold.outward,
+      leaves:(from,to)=>crossedStreetPortal(d.threshold,from,[to.x,to.y,to.z],false)}))
+    for(const g of sourceEast.gates)if(g.station===station)doors.push({
+      entrance:g.entrance,label:g.label,at:[g.threshold.point],outward:g.threshold.outward,
+      leaves:(from,to)=>sourceEast.crossing(from,[to.x,to.y,to.z],false,station)?.id===g.entrance})
+    for(const room of westRooms)if(room.station===station)for(const p of room.points)doors.push({
+      entrance:p.entrance,label:p.label,at:[[p.x,p.y,p.z] as Point,...packed(station,p.entrance)],outward:p.bearing,
+      leaves:(from,to)=>room.crossing(from,to,false)?.id===p.entrance})
+    return doors
+  }
+
+  /** Get off a train at the middle of the platform. */
+  function arrive(station:string,direction:DirectionId,line?:string){
+    const j=journey(),branch=line==='M1'?1:service.corridors.findIndex(pair=>pair[direction].stops.some(s=>s.station===station))
+    const route=service.corridors[branch][direction],index=route.stops.findIndex(s=>s.station===station),first=index===0
+    const from=first?0:index-1,run=route.runs.find(r=>r.first<=from&&r.last>=Math.max(index,1)&&callAt(r,from).depart>43200)!
+    j.start({mode:'ride',direction,index:from,line:branch?'M1':undefined,time:callAt(run,from).depart-9})
+    if(!first)j.advance(callAt(run,index).arrive+5-callAt(run,from).depart+8,{})
+    const doors=stockGeometry(run.stock).doors,middle=doors[Math.floor(doors.length/2)]
+    j.rider={x:m300Side(route.stops[index].side)*.9,z:-middle,bearing:0,pitch:0}
+    const foot=j.doorFoot
+    if(!foot)throw Error('cannot get off')
+    j.leaveTrain(foot)
+    return {j,start:[foot.x,foot.y,foot.z] as Point}
+  }
+  return {release,metro,service,portals,sourceEast,westRooms,mappedWalks,ground,streets,read,journey,doorsAt,arrive}
 }

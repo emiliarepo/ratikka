@@ -1,10 +1,5 @@
 import {parseArgs} from 'node:util'
-import {crossedStreetPortal} from '../web/stations/parts/access/street-portal.js'
-import {m300Side} from '../web/vehicles/m300/geometry.js'
-import {stockGeometry} from '../web/vehicles/metro-stock.js'
-import {callAt} from '../web/travel/metro/service.js'
-import type {DirectionId} from '../web/travel/metro/journey.js'
-import {follow,scout,type Door,type Mode,type Point,type Steps,type Way} from './page/metro-walks.mjs'
+import {follow,scout,type Mode,type Point,type Steps,type Way} from './page/metro-walks.mjs'
 import {wholeMetro} from './metro_stations.mjs'
 
 /** Walk every Metro entrance between the train and the door, without a browser. See docs/metro.md#checks. */
@@ -12,38 +7,8 @@ const {values,positionals:[stage]}=parseArgs({allowPositionals:true,options:{
   station:{type:'string',default:''},part:{type:'string',default:'1/1'},routes:{type:'boolean'},map:{type:'boolean'},lifts:{type:'boolean'},
 }})
 if(!stage)throw Error('node qa/metro_entrances.mjs STAGE [--station NAMES] [--part 1/4] [--routes] [--map] [--lifts]')
-const city=await wholeMetro(stage),{service,portals,sourceEast}=city
+const city=await wholeMetro(stage),{service,doorsAt,arrive}=city
 const names=values.station.split(',').filter(Boolean)
-
-const packed=(station:string,entrance:string)=>city.metro.stations.find(s=>s.id===station)!.entrances
-  .filter(e=>e.id===entrance).map(e=>[e.x,e.y,e.z] as Point)
-function doorsAt(station:string):Door[]{
-  const doors:Door[]=portals.atStation(station).filter(d=>portals.canExit(d.entrance)).map(d=>({
-    entrance:d.entrance,label:d.label,at:[d.threshold.point],
-    leaves:(from,to)=>crossedStreetPortal(d.threshold,from,[to.x,to.y,to.z],false)}))
-  for(const g of sourceEast.gates)if(g.station===station)doors.push({
-    entrance:g.entrance,label:g.label,at:[g.threshold.point],
-    leaves:(from,to)=>sourceEast.crossing(from,[to.x,to.y,to.z],false,station)?.id===g.entrance})
-  for(const room of city.westRooms)if(room.station===station)for(const p of room.points)doors.push({
-    entrance:p.entrance,label:p.label,at:[[p.x,p.y,p.z] as Point,...packed(station,p.entrance)],
-    leaves:(from,to)=>room.crossing(from,to,false)?.id===p.entrance})
-  return doors
-}
-
-/** Get off a train at the middle of the platform. */
-function arrive(station:string,direction:DirectionId){
-  const j=city.journey(),branch=service.corridors.findIndex(pair=>pair[direction].stops.some(s=>s.station===station))
-  const route=service.corridors[branch][direction],index=route.stops.findIndex(s=>s.station===station),first=index===0
-  const from=first?0:index-1,run=route.runs.find(r=>r.first<=from&&r.last>=Math.max(index,1)&&callAt(r,from).depart>43200)!
-  j.start({mode:'ride',direction,index:from,line:branch?'M1':undefined,time:callAt(run,from).depart-9})
-  if(!first)j.advance(callAt(run,index).arrive+5-callAt(run,from).depart+8,{})
-  const doors=stockGeometry(run.stock).doors,middle=doors[Math.floor(doors.length/2)]
-  j.rider={x:m300Side(route.stops[index].side)*.9,z:-middle,bearing:0,pitch:0}
-  const foot=j.doorFoot
-  if(!foot)throw Error('cannot get off')
-  j.leaveTrain(foot)
-  return {j,start:[foot.x,foot.y,foot.z] as Point}
-}
 
 /** Where somebody can go in a straight line from here, for a look at a fault. `o` marks the way. */
 function plan(j:ReturnType<typeof arrive>['j'],way:Way){

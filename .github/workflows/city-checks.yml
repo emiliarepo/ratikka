@@ -62,6 +62,7 @@ jobs:
       matrix:
         check:
           - rides
+          - transfers
           - entrances --map --part 1/10
           - entrances --map --part 2/10
           - entrances --map --part 3/10

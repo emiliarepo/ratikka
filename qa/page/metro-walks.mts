@@ -1,7 +1,10 @@
 /** Finds its own way through a Metro station and walks it with the walking keys.
  * Everything goes through `MetroJourney.move`, so the floors, walls, belts and lifts are the player's own.
  * It holds no route and no coordinate, so it works with any city. Runs in the page and in Node. */
-import type {MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
+import {m300DoorFrame} from '../../web/vehicles/m300/geometry.js'
+import {stockGeometry} from '../../web/vehicles/metro-stock.js'
+import type {DirectionId,MetroJourney,MetroWalker} from '../../web/travel/metro/journey.js'
+import type {StationContact,StationCue} from '../../web/stations/parts/access/walk-surface.js'
 
 export type Point=[number,number,number]
 export interface Door {
@@ -9,6 +12,8 @@ export interface Door {
   readonly label:string
   /** Places within a few metres of the threshold. */
   readonly at:readonly Point[]
+  /** The bearing that leads out of the door. */
+  readonly outward?:number
   /** Whether this step leaves through the door. */
   leaves(from:Point,to:MetroWalker):boolean
 }
@@ -25,6 +30,35 @@ const text=(p:Point)=>p.map(n=>n.toFixed(1)).join(', ')
 
 const place=(p:Point)=>p.map(n=>n.toFixed(2)).join(' ')+' '
 
+/** Somebody on foot: a `MetroJourney`, or the street game through `onStreet`. */
+export interface OnFoot<Place=unknown> {
+  readonly person:MetroWalker
+  readonly clock:number
+  readonly walking:boolean
+  direction:DirectionId
+  station:Place
+  readonly mappedWalk?:{contact:StationContact}
+  move(p:MetroWalker,dx:number,dz:number):boolean
+  advance(dt:number,input:{turn?:number;forward?:number}):void
+  lift(apply?:boolean):StationCue|undefined
+}
+interface StreetGame {walker:MetroWalker|null;clock:number;walking:boolean;advance(dt:number,input:object):void}
+/** `after` runs after each step, for doors that take the walker inside. */
+export function onStreet(game:StreetGame,ground:{move(p:MetroWalker,dx:number,dz:number):boolean},after=()=>{}):OnFoot<undefined>{
+  return {
+    get person(){
+      if(!game.walker)throw Error('nobody on the street')
+      return game.walker
+    },
+    get clock(){return game.clock},
+    get walking(){return game.walking},
+    direction:0,station:undefined,
+    move:(p,dx,dz)=>ground.move(p,dx,dz),
+    advance(dt,input){game.advance(dt,input);after()},
+    lift:()=>undefined,
+  }
+}
+
 type Step={p:Point;edge?:number;door?:Door;belt?:{x:number;z:number}}|undefined
 /** Steps already tried in this station. A step does not depend on how somebody got there. */
 export type Steps=Map<string,Step>
@@ -35,7 +69,7 @@ export interface Lift {lobby:Point;floors:{at:Point;free:boolean}[]}
 
 /** The cheapest way from one place to every door. With `inbound` the ways are walked from the door.
  * With `all` it does not stop at the last door, and tries every lift that can be reached. */
-export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode,inbound=false,steps:Steps=new Map(),all=false){
+export function scout<Place>(j:OnFoot<Place>,start:Point,doors:readonly Door[],mode:Mode,inbound=false,steps:Steps=new Map(),all=false){
   const contact=j.mappedWalk?.contact,{direction,station}=j
   const nodes:Node[]=[],best=new Map<string,number>(),heap:number[]=[],keys:number[]=[]
   const calls:number[]=[],cars:number[]=[],ways=new Map<string,Way>(),used:Point[]=[],lifts:Lift[]=[]
@@ -212,8 +246,62 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
     for(let i=0;i<n;i++)if(!j.move(p,(best[0]-x)/n,(best[2]-z)/n))return inside
     return spot(p)
   }
+  /** Whether somebody can walk straight there and straight back. */
+  function straight(a:Point,b:Point){
+    const go=(from:Point,to:Point)=>{
+      const p=pose(from),n=Math.max(1,Math.ceil(far(from,to)/.05))
+      for(let i=0;i<n;i++)if(!j.move(p,(to[0]-from[0])/n,(to[2]-from[2])/n))return false
+      return Math.abs(p.y-to[1])<.15
+    }
+    return go(a,b)&&go(b,a)
+  }
+  /** The place in front of the open lift door, straight ahead from the middle of the car. */
+  function porch(car:Point):Point|undefined{
+    // The shortest way out is square to the door.
+    const rays=72,out=Array.from({length:rays},(_,n)=>{
+      const a=n*2*Math.PI/rays,p=pose(car)
+      let edge=0
+      for(let r=.05;r<2.8;r+=.05){
+        if(!j.move(p,.05*Math.sin(a),.05*Math.cos(a)))return
+        const label=contact?.interaction?.(spot(p))?.label
+        if(label&&!label.startsWith('Call'))edge=r
+        else if(r>edge+.7)return straight(car,spot(p))?{edge,at:spot(p)}:undefined
+      }
+    })
+    const nearest=Math.min(...out.map(o=>o?.edge??Infinity))
+    let best=0,at:Point|undefined
+    for(let n=0;n<rays;n++){
+      let width=0
+      while(width<rays&&(out[(n+width)%rays]?.edge??Infinity)<nearest+.03)width++
+      if(width>best){best=width;at=out[(n+(width-1>>1))%rays]?.at}
+    }
+    return at
+  }
+  /** The way from the lobby to the middle of the car, square through its door. */
+  function enter(entry:Point[],car:Point){
+    const [lobby]=entry
+    if(entry.length<2)return straight(lobby,car)?[lobby,car]:[lobby]
+    const front=porch(car)
+    if(!front)return [...entry,car]
+    const seen=new Set([key(lobby)]),queue=[{p:lobby,back:-1}]
+    for(let i=0;i<queue.length&&i<400;i++){
+      const {p}=queue[i]
+      if(far(p,front)<.6&&straight(p,front)){
+        const path:Point[]=[]
+        for(let k=i;k>=0;k=queue[k].back)path.push(queue[k].p)
+        return [...path.reverse(),front,car]
+      }
+      for(let n=0;n<8;n++){
+        const next=step(p,grid*Math.sin(n*Math.PI/4),grid*Math.cos(n*Math.PI/4))
+        if(!next||seen.has(key(next.p))||Math.abs(next.p[1]-lobby[1])>.3)continue
+        seen.add(key(next.p))
+        queue.push({p:next.p,back:i})
+      }
+    }
+    return [...entry,car]
+  }
   function ride(from:number,entry:Point[]){
-    const lobby=nodes[from].p,car=middle(entry.at(-1)!),into=[...entry,car]
+    const lobby=nodes[from].p,into=enter(entry,middle(entry.at(-1)!)),car=into.at(-1)!
     const lift:Lift={lobby,floors:[]}
     lifts.push(lift)
     Object.assign(j.person,pose(car))
@@ -226,6 +314,8 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
       lift.floors.push({at:end,free:!all||leads(end)})
       open=end
       push({p:end,back:from,cost:nodes[from].cost+25+floor*15,into})
+      const front=porch(end)
+      if(front)push({p:front,back:nodes.length-1,cost:nodes[from].cost+25+floor*15})
       // Look around while the car stands here, then see whether it goes on to a third floor.
       spread()
       open=undefined
@@ -258,11 +348,11 @@ export function scout(j:MetroJourney,start:Point,doors:readonly Door[],mode:Mode
 export interface Walk {seconds:number;metres:number}
 
 /** Walk a way with the keys held as a player holds them. `reverse` goes from the door to the platform. */
-export function follow(j:MetroJourney,way:Way,dt:number,reverse=false,seen?:(what:string)=>void):Walk{
+export function follow(j:OnFoot,way:Way,dt:number,reverse=false,seen?:(what:string)=>void):Walk{
   const from=j.clock
   let metres=0
   const legs=reverse?way.legs.toReversed():way.legs
-  function advance(input:Parameters<MetroJourney['advance']>[1]){
+  function advance(input:Parameters<OnFoot['advance']>[1]){
     const {x,z}=j.person
     j.advance(dt,input)
     if(!j.walking)throw Error('stepped onto a train at '+text([x,j.person.y,z]))
@@ -276,11 +366,14 @@ export function follow(j:MetroJourney,way:Way,dt:number,reverse=false,seen?:(wha
     return Math.abs(p.y-to[1])<.15
   }
   function along(path:readonly Point[],reach=.45){
+    // The long steps lead straight through the doors of lifts. Line up for them.
+    const exact=(at:number)=>far(path[at],path[Math.min(at+1,path.length-1)])>.6
     let at=0,progress=j.clock,patience=5,shown=j.person.y,again:number|undefined,tries=0
     while(true){
       const p=j.person,here=spot(p)
       // Look ahead as far as the way is straight, never through a floor or past a corner that is still to come.
-      while(again===undefined&&at<path.length-1&&Math.abs(path[at][1]-p.y)<.5&&(far(path[at],here)<.2||far(path[at+1],here)<1&&clear(here,path[at+1]))){
+      while(again===undefined&&at<path.length-1&&Math.abs(path[at][1]-p.y)<.5&&(far(path[at],here)<(exact(at)?.05:.2)||
+        far(path[at+1],here)<(exact(at)?2.2:1)&&clear(here,path[at+1]))){
         at++;progress=j.clock;patience=5;tries=0
       }
       if(at===path.length-1&&far(path[at],here)<reach)return
@@ -292,7 +385,9 @@ export function follow(j:MetroJourney,way:Way,dt:number,reverse=false,seen?:(wha
       if(again!==undefined&&(far(path[again],here)<.06||j.clock-progress>.8*tries+tries)){if(++again>=at)again=undefined}
       const [x,,z]=path[again??at],aim=Math.atan2(x-p.x,p.z-z)
       const error=Math.atan2(Math.sin(aim-p.bearing),Math.cos(aim-p.bearing))
-      advance({turn:Math.max(-turnRate,Math.min(turnRate,error/dt)),forward:Math.abs(error)<.6?Math.min(1,again===undefined?1:far(path[again],here)/(dt*1.5)):0})
+      // Turning round is no standstill.
+      if(Math.abs(error)>=.6)progress+=dt
+      advance({turn:Math.max(-turnRate,Math.min(turnRate,error/dt)),forward:Math.abs(error)<.6?Math.min(1,again===undefined&&!exact(at)?1:Math.max(.15,far(path[again??at],here)/(dt*1.5))):0})
       if(Math.abs(p.y-shown)>4){shown=p.y;seen?.('level')}
     }
   }
@@ -317,4 +412,38 @@ export function follow(j:MetroJourney,way:Way,dt:number,reverse=false,seen?:(wha
     else{along(leg.into,.15);lift(leg.end[1])}
   }
   return {seconds:j.clock-from,metres}
+}
+
+/** Wait for the next train of this track, walk to its nearest open door and in through it with the keys. */
+export function board(j:MetroJourney,direction:DirectionId,dt:number,wanted:(run:string)=>boolean=()=>true){
+  for(let tries=0;;tries++){
+    if(tries>20||!j.wait(direction))throw Error('no train towards the '+(direction?'west':'east'))
+    const next=j.next(direction)
+    if(next&&wanted(next.run.id))break
+    for(let t=0;t<40;t+=1/15)j.advance(1/15,{})
+  }
+  for(let t=0;t<30&&!j.frames(direction).some(f=>f.stop!==undefined&&f.doors>=.95&&j.routeFor(direction,f.run).stops[f.stop].station===j.station.id);t+=dt)j.advance(dt,{})
+  const y=j.station.platform[0][1],spots=j.frames(direction).flatMap(f=>{
+    const route=j.routeFor(direction,f.run),{stop}=f,geometry=stockGeometry(j.stockFor(f))
+    if(stop===undefined||f.doors<.9||route.stops[stop].station!==j.station.id)return []
+    return geometry.doors.flatMap((_,k)=>{
+      const frame=m300DoorFrame(f.path??route,f.s,k,route.stops[stop].side,f.doors,geometry)
+      if(!frame)return []
+      const p=frame.sill.clone().addScaledVector(frame.out,1.12)
+      return [{at:[p.x,y,p.z] as Point,inward:Math.atan2(-frame.out.x,frame.out.z)}]
+    })
+  })
+  if(!spots.length)throw Error('no open door')
+  const goal:Door={entrance:'train',label:'train',at:spots.map(s=>s.at),leaves:(_,to)=>spots.some(s=>far(s.at,spot(to))<.2)}
+  const way=scout(j,spot(j.person),[goal],'any').ways.get('train')
+  if(!way)throw Error('no way to the train from '+text(spot(j.person)))
+  // The doors stay open for this train while somebody walks up to it, or the next one comes.
+  const walk=follow(j,way,dt),near=spots.reduce((a,b)=>far(a.at,spot(j.person))<far(b.at,spot(j.person))?a:b)
+  for(let t=0;t<240&&j.walking;t+=dt){
+    const turn=Math.atan2(Math.sin(near.inward-j.person.bearing),Math.cos(near.inward-j.person.bearing))
+    j.advance(dt,{turn:Math.max(-turnRate,Math.min(turnRate,turn/dt)),forward:Math.abs(turn)<.3?1:0})
+  }
+  for(let t=0;t<5&&j.crossing;t+=dt)j.advance(dt,{})
+  if(j.walking||!j.train)throw Error('cannot step on at '+text(spot(j.person)))
+  return {...walk,run:j.train.run.id}
 }
