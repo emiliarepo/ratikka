@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {clockHands} from '../sornainen/kurvi-bank.js'
 import {westPanels} from '../west/panels.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
@@ -294,7 +295,7 @@ function floorTexture(finish:'granite'|'slate',quality:'light'|'high'){
   const slate=finish==='slate',tile=quality==='high'?128:64,s=tile*4
   const canvas=document.createElement('canvas');canvas.width=canvas.height=s
   const ctx=canvas.getContext('2d')!,image=ctx.createImageData(s,s)
-  let seed=621;const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const noise=random(621)
   const panels=Array.from({length:16},()=>noise())
   for(let z=0;z<s;z++)for(let x=0;x<s;x++){
     const row=Math.floor(z/tile),u=(x+(slate&&row%2?tile/2:0))%s

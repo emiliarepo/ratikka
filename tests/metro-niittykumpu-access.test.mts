@@ -13,12 +13,13 @@ import {archivedTrunk} from './fixtures/metro-trunk.mjs'
 import {stationStep} from '../web/stations/parts/access/walk-surface.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
 import {PassageWalk,type Layout} from './fixtures/passage-walk.mjs'
-import {hall,niittykumpuDoors,niittykumpuRoute,roof,world} from '../web/stations/metro/niittykumpu/access.js'
+import {hall,lifts,niittykumpuDoors,niittykumpuRoute,roof,world} from '../web/stations/metro/niittykumpu/access.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 import {occupied} from '../web/town/buildings/walls.js'
 import {fitNiittykumpuTile,niittykumpuTerrainCut,niittykumpuTerrainRects} from '../web/stations/metro/niittykumpu/openings.js'
 import {westHall} from '../web/stations/metro/niittykumpu/room.js'
-import {createNiittykumpuAccess,createUnderpassCovers,underpassShells} from '../web/stations/metro/niittykumpu/access-view.js'
+import {createNiittykumpuAccess} from '../web/stations/metro/niittykumpu/access-view.js'
+import {createUnderpassCovers,underpassShells} from '../web/stations/metro/niittykumpu/underpass.js'
 
 const city=process.env.MATINKYLA_CITY
 function groundForMall(){
@@ -75,13 +76,11 @@ for(const {point,entrance} of niittykumpuDoors){
         for(let i=0;i<path.length;i+=.3){
           const d=sign>0?i:path.length-i
           const p=path.sample(d,pair?0:sign*.9)
-          if(pair){
-            view.moveLift(0,pair[0],p.y)
-            view.moveLift(1,pair[1],p.y)
-          }
           view.group.updateMatrixWorld()
           const leg=path.legs.find(l=>d<l.s+l.run)
-          if(leg?.mode==='walk'&&leg.s>0&&p.y>-25&&d-leg.s>.03&&leg.s+leg.run-d>.03){
+          // The lift itself carries people inside its shaft.
+          const inCar=lifts.flat().some(([u,v])=>{const [x,,z]=world([u,v],0);return Math.hypot(p.x-x,p.z-z)<1.2})
+          if(leg?.mode==='walk'&&!inCar&&leg.s>0&&p.y>-25&&d-leg.s>.03&&leg.s+leg.run-d>.03){
             ray.set(new Vector3(p.x,p.y+.14,p.z),new Vector3(0,-1,0))
             ray.far=.24
             assert.ok(ray.intersectObject(view.group,true).length,JSON.stringify({pair,d,p,leg}))

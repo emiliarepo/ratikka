@@ -9,6 +9,22 @@ Changes that pass alone can break each other. Test the exact combination that `m
 
 **Work in batches.** Put small related fixes into one pull request. Run City checks once for a batch, not for each change, and do not repeat locally what GitHub runs. A visible change still needs its picture, and a change to stations, traffic or the compiler still needs its focused tests with the city.
 
+## Land pull requests
+
+Several open pull requests are fine. An open one that nobody lands is not: it goes stale, conflicts and gets checked again. Aim to merge each one.
+
+- **Merge small and early.** When one is good, it lands. It does not wait for the next idea or for the rest of a stack.
+- **Land a stack from the bottom.** Each step works by itself. Run City checks once on the top, which holds the others, then merge them one by one in order.
+- **Do not swallow other pull requests.** If your branch needs open work, stack on it or ask for it to land first. Close one only when its idea lost, such as a speed-up without a measured gain, and say why.
+- **Look first.** `gh pr list --search "WORDS"` shows whether somebody already works on the same fault. Add to theirs or ask.
+- **A draft says why.** One line `Waiting for: ...` names the picture, run, decision or pull request. When that is done, mark it ready and tell the lead the head and the evidence.
+- **Your conflict is yours.** Merge `main` as soon as yours conflicts, before you ask for a review or start City checks. In a stack, start from the bottom.
+- **Land before you open more.** With several ready or nearly ready, finish those first.
+
+`python3 qa/open_prs.py` lists the open ones that need somebody. The lead runs it each day and before a release, and merges what is ready.
+
+## Review and merge
+
 1. Read each diff and its report. Check that the pull request does what the owner asked, that player-visible work has a `docs/changes/` note, that nothing outside its scope moved, and that it ends with `Fixes #N` for each issue it solves completely.
 2. Combine them on a throwaway checkout in your own worktree:
 

@@ -1,4 +1,5 @@
 import type {Point} from '../../parts/platforms/frame.js'
+import {threeLanes,twoLanes,type Flight} from '../../parts/hall/flights.js'
 
 // Design levels only. u points out of each end, w towards the lift passage.
 export const platform=-13.5,hall=13.2,square=22.37,solmutori=20
@@ -45,6 +46,11 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
   function lane(d:number,v:number):Corner{
     return [bank.u+bank.du*d-bank.dw*v,bank.w+bank.dw*d+bank.du*v]
   }
+  const [bankU,bankW]=lane(-bank.run,0)
+  const flights:Flight[]=[
+    {u:foot,v:centre,low:platform,run,rise,up:[1,0],lanes:threeLanes,tread:.4},
+    {u:bankU,v:bankW,low:hall,run:bank.run,rise:high.y-hall,up:[bank.du,bank.dw],lanes:west?threeLanes:twoLanes,tread:.4},
+  ]
   const junction=west?47.5:35.6
   const elbow:Corner=[53,5.2]
   // The mall passage leaves the slanted side of the corridor to B or D.
@@ -71,7 +77,7 @@ export function endPlan(west:boolean,near:Corner,far:Corner,plan:(x:number,z:num
     deck(high.y,top,west?[5,9]:[3,9],[west?11:7]),
     deck(low.y,[[junction+2.6,36],low.at(0,-2.5),low.at(0,2.5),[junction-2.6,36]],[1,3],[],slope),
   ]
-  return {lift,floors,low,high,bank,lane,slope,junction,change:(west?[transfer.u,transfer.w]:[84,10]) as Corner,passage:[near,far] as const}
+  return {lift,floors,flights,low,high,bank,lane,slope,junction,change:(west?[transfer.u,transfer.w]:[84,10]) as Corner,passage:[near,far] as const}
 }
 export type EndPlan=ReturnType<typeof endPlan>
 

@@ -3,7 +3,7 @@ import {Batch,group,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Solid} from '../../town/ground/solids.js'
 import type {Berth} from './berths.js'
 import type {Canopy} from './canopy.js'
-import {ROW,WIDTH,drawBoard,drawDial,status,type Departure,type Departures} from './departures.js'
+import {LIST,ROW,WIDTH,drawBoard,drawDial,drawList,listed,status,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import type {Clock} from './stair-vault.js'
 import {StationBatch,glowing} from './station-batch.js'
@@ -85,24 +85,30 @@ function deckOf(berth:Berth,s:number,surface:Surface,back:number){
   return width>5.2?(edge+far)/2:Math.max(far-back,edge+1.3)
 }
 
-/** One picture for a whole station: a row for each track and the clock face. */
-function picture(berths:readonly Berth[]){
+/** One picture for a whole station: a row for each track, the clock face, and the list for the ways in. */
+function picture(berths:readonly Berth[],list:boolean){
   const canvas=document.createElement('canvas')
-  canvas.width=WIDTH;canvas.height=ROW*(berths.length+1)
+  canvas.width=WIDTH;canvas.height=ROW*(berths.length+1)+(list?LIST:0)
   const c=canvas.getContext('2d')
   if(!c)throw Error('Departure displays require a 2D canvas context')
   drawDial(c,0,berths.length*ROW)
-  const map=new CanvasTexture(canvas),shown=berths.map(()=>'')
+  const map=new CanvasTexture(canvas),shown=[...berths.map(()=>''),'']
   map.colorSpace=SRGBColorSpace
   map.anisotropy=4
-  return {map,show(trains:(berth:Berth)=>Departure|undefined){
+  return {map,height:canvas.height,show(departures:Departures|undefined,time:number){
     berths.forEach((berth,i)=>{
-      const train=trains(berth),key=train?JSON.stringify([train,status(train)]):'-'
+      const train=departures?.(berth,time)[0],key=train?JSON.stringify([train,status(train)]):'-'
       if(key===shown[i])return
       shown[i]=key
       drawBoard(c,i*ROW,berth,train)
       map.needsUpdate=true
     })
+    if(!list)return
+    const trains=departures?listed(berths,departures,time):[],key=JSON.stringify(trains.map(t=>[t,status(t)]))
+    if(key===shown[berths.length])return
+    shown[berths.length]=key
+    drawList(c,(berths.length+1)*ROW,trains)
+    map.needsUpdate=true
   }}
 }
 
@@ -191,7 +197,7 @@ function under({a,b,c}:Triangle,x:number,z:number){
  * Put clocks, departure displays, benches, bins and lamp posts on the platforms of one station.
  * They keep clear of the finished station in `root` and of furniture it already has.
  */
-export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[]){
+export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[]){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
   const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
   const clocks:Clock[]=[]
@@ -241,11 +247,12 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
   }
   const taken=(p:Point,gap:number)=>solids.some(o=>Math.hypot(o.x-p[0],o.z-p[2])<gap)
   const row=new Map(berths.map((b,i)=>[b,i]))
-  function picturePart(centre:Point,right:[number,number],w:number,h:number,u0:number,u1:number,line:number){
-    const [x,y,z]=centre,[a,b]=right,rows=berths.length+1
+  function picturePart(centre:Point,right:[number,number],w:number,h:number,u0:number,u1:number,line:number,tall=ROW){
+    const [x,y,z]=centre,[a,b]=right
     const at=(s:number,t:number):Point=>[x+a*s*w/2,y+t*h/2,z+b*s*w/2]
     faces.quad(at(-1,-1),at(1,-1),at(1,1),at(-1,1),0xffffff)
-    const low=1-(line+1)/rows,high=1-line/rows
+    // In pixels from the top. The size of the picture is known once all parts are.
+    const high=line*ROW,low=high+tall
     uv.push(u0,low,u1,low,u1,high,u0,high)
   }
   const heads:Point[]=[]
@@ -315,7 +322,9 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     picturePart(clock.centre,clock.right,clock.size,clock.size,0,ROW/WIDTH,berths.length)
     clocks.push(clock)
   }
-  const board=clocks.length?picture(berths):undefined
+  if(berths.length)for(const {centre,right,size} of screens)picturePart(centre,right,size,size*LIST/WIDTH,0,1,berths.length+1,LIST)
+  const board=uv.length?picture(berths,screens.length>0):undefined
+  if(board)for(let i=1;i<uv.length;i+=2)uv[i]=1-uv[i]/board.height
   const print=board&&new MeshBasicMaterial({map:board.map}),ink=new MeshBasicMaterial({color:0x16191b})
   if(print){
     const mesh=faces.mesh(print,'Näytöt ja kellot')
@@ -339,7 +348,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     if(now===minute&&departures===source)return
     minute=now
     source=departures
-    board?.show(berth=>departures?.(berth,time)[0])
+    board?.show(departures,time)
     let n=0
     for(const {centre:[x,y,z],right:[a,b],out:[c,d],size} of clocks){
       for(const [turn,length,half] of [[now/720,.125,.014],[now/60,.19,.009]]){
