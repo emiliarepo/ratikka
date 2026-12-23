@@ -17,9 +17,9 @@ VISIT = """async ([id,each])=>{
   const a=player,b=a.subway,s=a.stage,j=b.cityJourney,st=s.metro.stations.find(st=>st.id===id)
   if(b.world){j.leaveControl?.();b.world=undefined}
   const mid=[0,1,2].map(i=>st.platform.reduce((n,p)=>n+p[i],0)/st.platform.length)
-  const save={v:1,kind:'metro',mode:'walk',direction:0,station:id,stationName:st.fi,time:43200,
-    person:{x:mid[0],y:mid[1],z:mid[2],bearing:0,pitch:0}}
-  if(!await b.continueJourney(save))throw Error('No walk at '+st.fi)
+  const index=j.routes[0].stations.findIndex(st=>st.id===id)
+  j.start({mode:'walk',index,direction:0,time:43200})
+  await b.preparePosition();b.occupy(false);await b.settle()
   a.loading=true
   const w=b.world,sleep=ms=>new Promise(done=>setTimeout(done,ms))
   let papers
@@ -34,7 +34,7 @@ VISIT = """async ([id,each])=>{
     await sleep(50)
   }
   if(!papers)throw Error('No adverts at '+st.fi)
-  const p=papers.geometry.attributes.position,uv=papers.geometry.attributes.uv,v=mid.slice(0,0),frames=[]
+  const p=papers.geometry.attributes.position,uv=papers.geometry.attributes.uv,frames=[]
   const at=i=>papers.localToWorld(papers.position.clone().fromBufferAttribute(p,i))
   // Four strips of card and then the poster.
   for(let i=16;i<p.count;i+=20){
@@ -48,17 +48,16 @@ VISIT = """async ([id,each])=>{
     return s.display.domElement.toDataURL('image/jpeg',.9)
   }
   const shots=[]
-  const side=(f,d,along=0)=>{
-    // The free side is the one with the platform on it.
-    const k=(mid[0]-f.c.x)*f.n.x+(mid[2]-f.c.z)*f.n.z<0&&f.flip?-1:1
-    return [f.c.x+k*f.n.x*d+f.n.z*along,f.c.y-1.6,f.c.z+k*f.n.z*d-f.n.x*along]
-  }
+  const side=(f,k,d,along=0)=>[f.c.x+k*f.n.x*d+f.n.z*along,f.c.y-1.6,f.c.z+k*f.n.z*d-f.n.x*along]
   for(let i=0;i<frames.length;i+=Math.max(1,Math.ceil(frames.length/each))){
     const f=frames[i]
-    for(const [name,d,along] of [['near',2.1,0],['far',6.5,3.5]])
-      shots.push([i+'-'+name,await take(...side(f,d,along),f.c.x,f.c.z)])
+    for(const [name,d,along] of [['near',2.1,0],['far',6.5,3.5]]){
+      // Behind the wall there is little to see, so the bigger picture is the one in front.
+      const both=[]
+      for(const k of [1,-1])both.push(await take(...side(f,k,d,along),f.c.x,f.c.z))
+      shots.push([i+'-'+name,both.sort((a,b)=>b.length-a.length)[0]])
+    }
   }
-  const m=papers.material.map
   return {name:st.fi,frames:frames.length,cells:frames.map(f=>f.cell),shots,error:s.display.getContext().getError(),
     sheet:[...new Set(frames.map(f=>f.cell))].length,textures:s.display.info.memory.textures}
 }"""
