@@ -58,7 +58,8 @@ export const espoo:CoastStation={name:'Espoo',sv:'Esbo',decks:['w34007202','w340
   ownRoofs:true,
   roofs:[{id:'w1418293043',width:8.2,from:spot(-1,.3),to:spot(-61,-.8)},{id:'w1418293044',width:9.2,from:spot(-1,18.4),to:spot(-61,17.6)}],
   // Beside the grass bank at platform 1, and at its western end.
-  fences:[[[-15956.31,-4024.34],[-15984.4,-4013.24]],[[-15984.4,-4013.24],[-16012.44,-4002.09]],[[-16161.86,-3949.93],[-16160.16,-3945.99]]],
+  // Between the ramps from the street, and at the western end.
+  fences:[[[-15956.31,-4024.34],[-15974.81,-4017.01]],[[-15978.53,-4015.53],[-16009.39,-4003.30]],[[-16161.86,-3949.93],[-16160.16,-3945.99]]],
   signs:[
     {at:[...at(TOP+1.9,8),18.95],towards:at(TOP+1.9,-10),width:2.3,text:'Raiteet 2–3',sv:'Spår 2–3',arrow:'up',back:{text:'Raide 1',sv:'Spår 1',arrow:'up'}},
     {at:[...at(TOP+.1,3.6),18.95],towards:at(TOP+9,3.6),width:1.5,text:'Raide 1',sv:'Spår 1',arrow:'right'},

@@ -26,6 +26,7 @@ import {kivisto} from './kivisto.js'
 import {malminkartano} from './malminkartano.js'
 import {railLift,liftData,type Lift} from './lift.js'
 import {accessData,accessDeck,type Access} from './access.js'
+import {platformRamps} from './ramps.js'
 import {stairwell,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
 import {shelter,underCanopy,type Canopy} from './canopy.js'
@@ -445,6 +446,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   if(covers)barriers.push(covers.blocked)
   yield
   const links=[...data.access,...west.links].sort((a,b)=>b.steps-a.steps).map(path=>accessDeck(path,station,data.lift))
+  const slope=platformRamps(data.islands,station)
   const hallBelow=data.myyrmaki?.hall
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
@@ -473,7 +475,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
         return hit
       }
     }
-    return null
+    // A ramp reaches a little under the platform.
+    return slope(x,z,y)
   }
   for(const batch of structures){
     yield

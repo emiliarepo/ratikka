@@ -11,6 +11,7 @@ import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastIslands} from '../web/stations/rail/coast.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
+import {ramps} from '../web/stations/rail/ramps.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
 
@@ -167,7 +168,7 @@ test('a fence stands where a platform ends above the ground, and none closes a p
     if(floor)return y-floor.y
     return !tile||cuts.get(tile)?.(x,z)?9:y-localSurface(tile,x,z).y
   }
-  /** The map often brings a path up to the end of a platform. A ramp belongs there, not a fence. */
+  /** Some platforms have paving behind their end. No fence stands there. */
   const path=(x:number,y:number,z:number,u:number,v:number)=>[1.5,2,3].some(out=>/pavement|asphalt|cycle|setts/.test(ground.surface(x+u*out,z+v*out,y-1).kind))
   // The floor sags in the middle of this end, so that a straight fence would hang in the air.
   const uneven=new Set(['Kera'])
@@ -238,7 +239,57 @@ test('a fence stands where a platform ends above the ground, and none closes a p
       if(Math.min(...ways)>=1)wrong.push('across a way: '+where)
     }
   }
-  t.diagnostic(`${ends} ends above the ground, ${fences} fences, ${ramps.length} ends where a path needs a ramp: ${ramps.join('; ')}`)
+  t.diagnostic(`${ends} ends above the ground, ${fences} fences, ${ramps.length} ends with paving behind them: ${ramps.join('; ')}`)
   assert(ends>=4)
+  assert.deepEqual(wrong,[])
+})
+
+test('people walk between the street and the platform on every ramp',{skip},t=>{
+  const {paths,rata,ground,tileAt}=world()
+  if(!rata||!paths.rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const STEP=.41,wrong:string[]=[],near=new Set<string>(),here=ramps.filter(r=>paths.rata?.islands.some(i=>i.ids.includes(r.deck)))
+  for(const {id,width,line,top,foot} of here){
+    const [ax,az]=line[0],[bx,bz]=line[line.length-1]
+    rata.update({},{x:ax,y:top+2,z:az})
+    const stands=uprights(rata),length=line.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-line[i][0],p[1]-line[i][1]),0)
+    // A train and its passengers need 1.9 m beside the middle of the track.
+    for(const {points} of paths.rata.lines)for(const [i,q] of points.entries()){
+      const p=points[i-1]
+      if(!p||Math.hypot(q[0]-ax,q[2]-az)>60)continue
+      for(const [k,b] of line.entries()){
+        const a=line[k-1]
+        if(!a)continue
+        for(let f=0;f<=1;f+=.1){
+          const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f,l=Math.hypot(q[0]-p[0],q[2]-p[2]),u=((x-p[0])*(q[0]-p[0])+(z-p[2])*(q[2]-p[2]))/l/l
+          if(u>=0&&u<=1&&Math.abs(q[1]-top)<4&&Math.abs((x-p[0])*(q[2]-p[2])-(z-p[2])*(q[0]-p[0]))/l<1.9+width/2)near.add(id)
+        }
+      }
+    }
+    if((top-foot)/length>.13)wrong.push(`${id} is steep: ${((top-foot)/length*100).toFixed(1)} %`)
+    // From the platform to the street, in three lanes.
+    const out=(p:readonly [number,number],q:readonly [number,number])=>{const l=Math.hypot(p[0]-q[0],p[1]-q[1]);return [p[0]+(p[0]-q[0])/l*.8,p[1]+(p[1]-q[1])/l*.8] as const}
+    const way=[out(line[0],line[1]),...line,out(line[line.length-1],line[line.length-2])]
+    for(const lane of [-.6,0,.6]){
+      const path=way.slice(1).flatMap((b,i)=>{
+        const a=way[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(l/.2)
+        return Array.from({length:n},(_,k)=>[a[0]+(b[0]-a[0])*k/n-(b[1]-a[1])/l*lane,a[1]+(b[1]-a[1])*k/n+(b[0]-a[0])/l*lane] as const)
+      })
+      for(const [x,z] of path)tileAt(x,z)
+      for(const [name,steps] of [['down',path],['up',[...path].reverse()]] as const){
+        if(!lane&&name==='down'&&rata.surface(path[0][0],path[0][1],top)?.kind!=='platform')wrong.push(id+' does not begin on the platform')
+        let y=name==='down'?top:ground.surface(steps[0][0],steps[0][1],foot).y
+        for(const [x,z] of steps){
+          const hit=ground.surface(x,z,y),house=tileAt(x,z)?.buildings.find(h=>!rata.roofs.has(String(h.id))&&Number(h.base)<hit.y+1.9&&Number(h.top)>hit.y+.5&&h.rings.some(r=>inside(r[0],x,z)))
+          const fault=Math.abs(hit.y-y)>STEP?`a step from ${y.toFixed(2)} to ${hit.y.toFixed(2)}`:hit.blocked?'blocked':house?'house '+house.id:stands(x,hit.y,z,.5,1.8)?'something stands there':''
+          if(fault){wrong.push(`${id} ${name}: ${fault} at ${x.toFixed(1)}, ${z.toFixed(1)}`);break}
+          y=hit.y
+        }
+        if(Math.abs(y-(name==='down'?ground.surface(bx,bz,foot).y:top))>.35)wrong.push(`${id} ${name} ends at ${y.toFixed(2)}`)
+      }
+    }
+  }
+  t.diagnostic(`${here.length} ramps`)
+  assert.deepEqual([...near],[],'too near a track')
+  assert(here.length>=15)
   assert.deepEqual(wrong,[])
 })

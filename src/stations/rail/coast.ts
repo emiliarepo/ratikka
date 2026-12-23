@@ -2,7 +2,8 @@ import {ShapeUtils,Vector2,type Group} from 'three'
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import type {Access} from './access.js'
 import type {Canopy} from './canopy.js'
-import {clearance,walked} from './coast-clearance.js'
+import {clearance,strip,walked} from './coast-clearance.js'
+import {rampFloors} from './ramps.js'
 import {coastPlan,type Shaft,type Spot} from './coast-plan.js'
 import {glassStairs,rampRoof,shopFront,trackFrame} from './coast-parts.js'
 import {coastSigns,type Sign} from './coast-signs.js'
@@ -113,9 +114,10 @@ export function coastHouses(islands:readonly Deck[]){
   return present(islands.filter(i=>i.coast)).flatMap(({station})=>(station.houses??[]).map(id=>'b'+id))
 }
 
-/** Tells which houses and plants of the city stand where people walk at these stations. */
+/** Tells which houses and plants of the city stand where people walk at these stations, and on the ramps of every station. */
 export function coastClearance(islands:readonly Deck[]){
-  return clearance(present(islands.filter(i=>i.coast)).flatMap(({station,decks})=>walked(station,decks,p=>level(decks,p))))
+  return clearance([...present(islands.filter(i=>i.coast)).flatMap(({station,decks})=>walked(station,decks,p=>level(decks,p))),
+    ...rampFloors(new Set(islands.flatMap(i=>i.ids))).map(({from,to,width})=>strip(from,to,width))])
 }
 
 /** A walk with its heights. Points between two known heights share the climb by length. */
