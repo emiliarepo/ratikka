@@ -1,4 +1,4 @@
-import {Mesh,MeshBasicMaterial,PlaneGeometry,type Group} from 'three'
+import {InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PlaneGeometry,type Group} from 'three'
 import {Batch,xyz,type LinePose,type Point} from '../../render/mesh.js'
 import {boardMaterial} from './platform-boards.js'
 import {glowing} from './station-batch.js'
@@ -48,15 +48,18 @@ export function malmiHall(p:LinePose,m:Batch,root:Group,blocks:(r:number,s:numbe
   box([r0+.5,r1-.5],[29.55,29.8],[s0+.5,s1-.5],inside)
   for(const r of [-2.6,3.6])box([r-.07,r+.07],[29.48,29.55],[s0+1,s1-1],0xffffff)
   for(const s of [66,72,78,84,90,96,102])m.axis(p,.6,29.5,s,5,.06,.14,glowing)
+  const windows:number[]=[]
   for(const [a,b] of [[s0+.9,bridge.from],[bridge.to,s1-.9]] as const){
     box([r0+.3,hall.shop],[25,25.95],[a,b],concrete)
     box([hall.shop-.2,hall.shop],[25.95,29.55],[a,b],inside)
     box([r1-.5,r1-.3],[25.2,29.55],[a,b],inside)
     for(let s=a+1.6;s<b-2.4;s+=3.4){
       box([hall.shop-.02,hall.shop+.03],[26.5,28.7],[s,s+2.7],0x33444c)
+      windows.push(s+1.35)
       box([hall.shop,hall.shop+.06],[28.7,29.05],[s,s+2.7],steel)
     }
   }
+  displays(p,root,hall.shop+.035,27.6,windows)
   for(const s of [bridge.from,bridge.to])box([r0,hall.shop],[25.6,29.55],[s-.1,s+.1],inside)
   box([hall.shop,r1-.7],[25.3,29.55],[s0+.15,s0+.35],inside)
   for(const r of [[hall.shop,-3.45],[-1.15,1.15],[3.45,r1-.4]] as const)box(r,[25.6,29.55],[100.2,100.4],inside)
@@ -153,4 +156,49 @@ function sign(p:LinePose,root:Group,r:number,h:number,s:number){
   face.rotation.y=Math.atan2(p.tx,p.tz)
   face.userData.dispose=()=>{panel.dispose();material.dispose();material.map?.dispose()}
   root.add(face)
+}
+
+const goods=['#b5483a','#d9a441','#4f7d5c','#3d6a94','#e4dccb','#8a4f6d','#c9763f']
+/** Clothes on a rail, or shelves with goods, in the light of the shop. */
+function shop(c:CanvasRenderingContext2D,clothes:boolean){
+  const back=c.createLinearGradient(0,0,0,416)
+  back.addColorStop(0,'#fff0cf');back.addColorStop(.35,'#e2c69a');back.addColorStop(1,'#8c7253')
+  c.fillStyle=back;c.fillRect(0,0,512,416)
+  c.fillStyle='#fffbe9'
+  for(const x of [60,215,370])c.fillRect(x,14,90,9)
+  const pick=(i:number)=>goods[(i*5+3)%goods.length]
+  if(clothes){
+    c.fillStyle='#4b4a48';c.fillRect(40,104,432,6)
+    for(let i=0;i<13;i++){
+      const x=54+i*31,l=112+(i*37)%46
+      c.fillStyle=pick(i);c.beginPath()
+      c.moveTo(x+4,112);c.lineTo(x+22,112);c.lineTo(x+27,112+l);c.lineTo(x-1,112+l);c.fill()
+    }
+    c.fillStyle='#6f5a42';c.fillRect(70,322,372,22);c.fillRect(90,344,14,60);c.fillRect(408,344,14,60)
+    for(let i=0;i<7;i++){c.fillStyle=pick(i+4);c.fillRect(88+i*49,300-(i%3)*8,38,22+(i%3)*8)}
+  }else for(let row=0;row<4;row++){
+    const y=118+row*82
+    c.fillStyle='#5f4d39';c.fillRect(26,y,460,8)
+    for(let i=0,x=34;x<462;i++){
+      const w=14+(i*7+row*5)%17,h=26+(i*11+row*13)%28
+      c.fillStyle=pick(i+row*2);c.fillRect(x,y-h,w,h);x+=w+4+(i%5===4?16:0)
+    }
+  }
+  // The frame, and a pale reflection of the hall across the glass.
+  c.fillStyle='#39434a';c.fillRect(0,0,512,8);c.fillRect(0,406,512,10);c.fillRect(0,0,8,416);c.fillRect(504,0,8,416);c.fillRect(252,0,8,416)
+  c.fillStyle='rgba(255,255,255,.1)';c.beginPath();c.moveTo(90,8);c.lineTo(190,8);c.lineTo(60,406);c.lineTo(8,406);c.lineTo(8,250);c.fill()
+}
+
+/** The shop windows along the way to the trains. They are lit from inside, day and night. */
+function displays(p:LinePose,root:Group,r:number,h:number,along:readonly number[]){
+  for(const kind of [0,1]){
+    const spots=along.filter((_,i)=>i%2===kind)
+    if(!spots.length)continue
+    const material=boardMaterial(512,416,c=>shop(c,!kind)),panel=new PlaneGeometry(2.7,2.2)
+    const panes=new InstancedMesh(panel,material,spots.length),turn=new Matrix4().makeRotationY(Math.atan2(-p.tz,p.tx))
+    spots.forEach((s,i)=>panes.setMatrixAt(i,turn.setPosition(...xyz(p,r,h,s))))
+    panes.computeBoundingSphere()
+    panes.userData.dispose=()=>{panes.dispose();panel.dispose();material.dispose();material.map?.dispose()}
+    root.add(panes)
+  }
 }
