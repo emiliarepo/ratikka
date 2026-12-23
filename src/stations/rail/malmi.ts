@@ -109,7 +109,7 @@ function bridges(p:LinePose,m:Batch,root:Group){
       m.quad(xyz(p,a,29.75,s+out*.25),xyz(p,b,29.75,s+out*.25),xyz(p,b,30.7,(from+to)/2),xyz(p,a,30.7,(from+to)/2),sheet)
       m.axis(p,mid,29.6,s+out*.1,l,.3,.3,white)
       // The stairs and lifts leave through gaps on the north side.
-      const gaps=out<0?[]:a<0?[[-49.5,-46.5],bridge.door]:[[13.8,17],[44.5,47.5]]
+      const gaps=out<0?[]:a<0?[[-49.5,-46.5],bridge.door]:[[9.7,12.9],[44.5,47.5]]
       let start:number=a
       for(const [x,y] of [...gaps,[b,b]]){
         if(x-start>.2){

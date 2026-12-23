@@ -47,7 +47,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Tikkurila, south underpass under Dixi and up its stair':[dixi,19.89,18.8,[-20,-117],[-20,-130.8],[-52,-130.8],[-78.3,-129.4],[-79.8,-128.2],[-80,-113.5]],
   'Käpylä, south stair and bridge to the east':[kapyla,26.94,31.8,[-7.5,-122],[-6.2,-147.7],[24,-147.7]],
   'Malmi, hall and west stair':[malm,18.25,17.4,[1.9,58],[1.9,92.2],[-2.8,92.2],[-2.8,80.2],[-25,80.2],[-25,93],[-32.6,93],[-32.6,71],[-32.6,68]],
-  'Malmi, hall and east stair':[malm,18.25,16.5,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[15.4,80.2],[15.4,101]],
+  'Malmi, hall and east stair':[malm,18.25,17.2,[0,59],[0,92.2],[4.9,92.2],[4.9,80.2],[11.3,80.2],[11.3,101]],
   'Malmi, south stair and along the road to the east':[malm,18.46,23.4,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-83],[8,-86],[15,-93.5]],
   'Malmi, south stair and along the road to the west':[malm,18.46,23.65,[-.6,-58],[-.8,-76],[2.05,-77.5],[2.05,-82.5],[-3.4,-80.7],[-18,-72]],
   'Malmi, lift at the bridge to the footway':[malm,23.9,23.95,[-3.7,-122.5],[-3.7,-117.6],[-8,-112]],

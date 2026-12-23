@@ -230,8 +230,8 @@ export function northMain(ids:Set<string>,m:Batch,root:Group){
     route(p,'w152258460',3,56,[-32.6,26,91.6],[-32.6,17.4,72.4])
     cover(p,-25,84,91.4,26,3.4,cream)
     cover(p,-28.7,91.4,94.6,26,11.2,cream)
-    route(p,'w58650375',3,56,[15.4,26,83.5],[15.4,16.4,96])
-    route(p,'w58650379',4,0,[15.4,16.4,96],[15.4,16.4,99])
+    route(p,'w58650382',3,56,[11.3,26,83.5],[11.3,17.15,96])
+    route(p,'w58650379',4,0,[11.3,17.15,96],[11.3,17.15,98.5])
     // The packed malls have solid interiors. Place their public lifts at the bridge thresholds.
     for(const [r,y,id] of [[-48,17.65,4577379400],[46,16.55,4577379396]]){
       route(p,'Silta '+id,3,0,[r,26,83.5],[r,26,85])
