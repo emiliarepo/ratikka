@@ -68,6 +68,9 @@ that fit. Each car has one owner:
 - The flow layer owns it on the side road, up to the stop line and while it waits there.
 - The controller takes it once the whole turn is clear of road users and trams, and owns it through
   the turn and along the street.
+- After 20 seconds of waiting, drivers on the street who can still stop let the car out, for up to 20
+  seconds at a time and never in front of a tram. They leave room for whoever is turning off.
+- Nobody sets off less than 1.5 seconds ahead of the next car, which would stop it halfway across.
 - A car that turns off stays with the controller until its rear has left the junction. The flow
   layer then takes it if there is room in the lane.
 
@@ -112,7 +115,7 @@ for import maps and decompression streams, so support would not have been the ob
 ## Checks
 
 ```sh
-node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs
+node --test tests/region-traffic.test.mjs tests/side-roads.test.mjs tests/handover-protocol.test.mjs
 node qa/flow_watch.mjs web/city
 node qa/flow_watch.mjs web/city --grid=1800 --minutes=2 --shard=0/4
 node qa/road-ride.mjs web/city 12-0 60 --full --region

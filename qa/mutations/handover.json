@@ -1,0 +1,50 @@
+[
+  {
+    "name": "the side road keeps a car that the street took",
+    "file": "life/traffic/flow/region.js",
+    "from": "            flow.take(car);",
+    "to": "            ;",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "one owner"
+  },
+  {
+    "name": "the street keeps a car that the side road took",
+    "file": "life/traffic/flow/region.js",
+    "from": "            streets.release(car.id);",
+    "to": "            ;",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "one owner"
+  },
+  {
+    "name": "nobody lets a car out",
+    "file": "life/traffic/index.js",
+    "from": "for (const guest of guests)\n        letOut(requests, guest);",
+    "to": "",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "endless stream"
+  },
+  {
+    "name": "who lets a car out blocks those in its way",
+    "file": "life/traffic/index.js",
+    "from": "flatMap(a => a.path.slice(0, 16))",
+    "to": "flatMap(() => [])",
+    "check": "tests/test_verify_traffic_protocol.py",
+    "fails": "circle_of_waits"
+  },
+  {
+    "name": "a car that just stopped might go at any time",
+    "file": "life/traffic/index.js",
+    "from": "b.speed < 1 && hosts?.has(b)",
+    "to": "false",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "endless stream"
+  },
+  {
+    "name": "a car sets off right in front of the next one",
+    "file": "life/traffic/index.js",
+    "from": "const headway = 1.5;",
+    "to": "const headway = 0;",
+    "check": "tests/handover-protocol.test.mjs",
+    "fails": "between any two cars"
+  }
+]

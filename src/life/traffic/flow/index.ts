@@ -21,7 +21,7 @@ export interface Door {
   close(key:number):void
 }
 /** The first car on a lane that leads into a tram street. */
-export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number}
+export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number;wait?:number}
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
@@ -595,7 +595,7 @@ export class Flow{
     for(const key of this.doors)if(!(key&1)){
       const k=this.lanes.get(key>>1),i=k===undefined?-1:this.head[k]
       if(k!==undefined&&i>=0&&l.length[k]-c.s[i]-c.half[i]-this.lap[k]<7)
-        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i]})
+        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i],wait:this.wait[i]})
     }
     return out
   }
