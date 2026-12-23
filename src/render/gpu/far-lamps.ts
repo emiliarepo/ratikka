@@ -16,6 +16,8 @@ export const GONE=[120,180] as const
 const LINES=[150,450] as const,STRONGER=2.6,FLOW=.55
 /** A street lamp hangs this share of its reach above the road. */
 const HEIGHT=.525
+/** A lamp is dark this far below itself. The lamps of a high bridge do not shine through its deck on the water. */
+export const DEEP=[17,24] as const
 /** How far a lamp shines in the coarse map, in texels. */
 const SPREAD=2.6
 const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
@@ -101,7 +103,7 @@ export class FarLamps {
           pool.addAssign(this.wide.read(w,0).mul(inner.oneMinus()).mul(smoothstep(.98,.8,max(abs(w.x),abs(w.y)))))
         })
         // Roofs stay dark above the lamps, and walls a little higher.
-        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat)
+        const over=p.y.sub(pool.a.div(max(pool.r,.0001))),below=mix(smoothstep(4.5,-2.5,over),smoothstep(.5,-1.5,over),flat).mul(smoothstep(-DEEP[1],-DEEP[0],over))
         use(pool.rgb.mul(share.mul(below).mul(this.level).mul(mix(1,STRONGER,lines))).mul(mix(.8,1,flat)))
       })
     })

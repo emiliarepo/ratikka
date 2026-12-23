@@ -4,7 +4,7 @@ import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diff
   select,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
-import {FarLamps} from './gpu/far-lamps.js'
+import {DEEP,FarLamps} from './gpu/far-lamps.js'
 import {four,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
@@ -46,7 +46,7 @@ export function addLamplight(light:Light,at:V3,n:V3,share=(_pool:V3):F=>float(.6
     const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus().toVar(),all=vec3(0).toVar()
     If(edge.greaterThan(0),()=>{
       const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
-      all.assign(pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)))
+      all.assign(pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(smoothstep(...DEEP,below).oneMinus()).mul(mix(share(pool.rgb),1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y)))
     })
     beyond.shine(at,n,length(at.xz.sub(seat)),edge.oneMinus(),more=>{all.addAssign(more)})
     if(soft)all.divAssign(max(all.r,all.g).mul(soft).add(1))

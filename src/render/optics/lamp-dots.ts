@@ -7,7 +7,7 @@ import type {Lamp} from './lamps.js'
 /** Half the width of a lamp head, in metres, and of the smallest dot, in pixels. */
 const SIZE=.22,LEAST=.8
 /** The least brightness of a dot, in a picture this many pixels high. */
-const FAINT=.25,HIGH=700
+const FAINT=.45,HIGH=700
 /** The heads of street lamps on tiles too far away for posts. A row of them marks a street from a bridge. */
 export function createLampDots(most:number,haze:Node<'float'>){
   const g=new T.InstancedBufferGeometry(),at=new T.InstancedBufferAttribute(new Float32Array(most*4),4).setUsage(T.DynamicDrawUsage)
