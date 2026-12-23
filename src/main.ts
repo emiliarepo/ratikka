@@ -54,7 +54,7 @@ type Settings=StageSettings & ControlSettings & ScoreSettings & {
   minimap:boolean
 }
 function pageAction(a:string):a is Page {
-  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='map'||a==='seats'
+  return a==='trip'||a==='settings'||a==='about'||a==='changes'||a==='help'||a==='pause'||a==='seats'
 }
 const flags=['optics','shadows','reflections','muted','invert','contrast','reduced','touch','fps','gamepad','padInvert','padSwap','calls','voices','captions','ultra','live','inspectors','minimap'] as const
 const sizes=['resolution','fov','volume','effects','music','speech','sensitivity','padSpeed'] as const
@@ -568,14 +568,14 @@ export class Player{
     if(this.game.mode!=='menu')this.stage.sound.suspend()?.catch(()=>{})
     this.hud.refresh()
     const from=this.pages.type
-    this.parent=from==='pause'?from:type==='trip'&&(from==='map'||from==='shift')?from:''
+    this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
       get('menu').inert=true
     }else hideMenu()
     this.pages.screen.className=''
-    this.pages.show(type,mode)
+    this.pages.show(type,mode,!!this.parent)
   }
   /** One step back: inside the page, to the page that opened it, or to the trip. */
   back(){
@@ -591,9 +591,9 @@ export class Player{
       this.opener=null
       return
     }
-    if(this.parent==='map'||this.parent==='shift')return this.open(this.parent)
-    if(this.parent||t==='help'||t==='settings'||t==='about'){
-      this.open('pause')
+    if(this.parent==='shift')return this.open(this.parent)
+    if(this.parent||t==='metro'){
+      this.open(t==='metro'?this.pages.caller:'pause')
       this.pages.page.querySelector<HTMLButtonElement>('.options [data-do="'+t+'"]')?.focus()
       return
     }
@@ -740,7 +740,7 @@ export class Player{
     if((a==='bird'||a==='photo')&&!s.lens.free&&(this.playing||this.pages.type==='pause'))return a==='bird'?new Bird(this):new Photo(this)
     if(this.pages.type&&b&&this.pages.act(a,b))return
     if(a==='back')return this.back()
-    if(a==='close')return this.game.mode==='menu'&&!this.metro?this.leaveTrip():this.play()
+    if(a==='close')return this.game.mode!=='menu'||this.metro?this.play():get('menu').inert?this.back():this.leaveTrip()
     if(a==='escape'&&s.lens.free)return this.inspect(false)
     if(a==='escape')a='pause'
     if(a==='continue'){

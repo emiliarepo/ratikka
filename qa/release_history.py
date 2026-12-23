@@ -15,7 +15,7 @@ def check(page, url, folder):
     page.locator('#load').wait_for(state='hidden')
     menu = page.locator('#menu')
     button = page.locator('#changes')
-    back = page.locator('#page [data-do=back]')
+    back = page.locator('#page [data-do=close]')
     title = page.locator('#heading')
     version = re.search(r'^## \D*(\d+\.\d+\.\d+)', (ROOT / 'CHANGELOG.md').read_text(), re.M).group(1)
     folder.mkdir(exist_ok=True, parents=True)

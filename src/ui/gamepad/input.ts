@@ -23,7 +23,7 @@ const idle={power:0,brake:0,emergency:false,forward:0,right:0,lift:0,run:false,t
 
 function command(mode:PadMode,edge:number,swap:boolean){
   if(down(edge,9))return 'pause'
-  if(down(edge,8))return 'map'
+  if(down(edge,8))return 'trip'
   if(down(edge,11))return 'reset'
   if(down(edge,3))return mode==='bird'?'bird':'camera'
   if(down(edge,swap?2:0))return mode==='bird'?'cruise':'transfer'

@@ -51,7 +51,7 @@ def exercise(browser, url, profile, seconds=0):
 
     def act(action):
         # With a keyboard the play screen shows only Pause and one prompt.
-        keys = {'camera': 'c', 'map': 'm', 'doors': 'Space'}
+        keys = {'camera': 'c', 'trip': 'm', 'doors': 'Space'}
         if not touch and action in keys:
             page.keyboard.press(keys[action])
             page.wait_for_timeout(125)
@@ -130,7 +130,7 @@ def exercise(browser, url, profile, seconds=0):
             page.keyboard.up('w')
         check('g.train.speed>1')
         shot('in-motion')
-        act('map')
+        act('trip')
         shot('map')
         act('back')
         if not touch:

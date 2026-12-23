@@ -265,7 +265,7 @@ Every train runs as the real one does now, also those that nobody can board. `Li
 - A stop that the answer lacks, such as the edge of the map, is as late as the nearest stop that it has.
 - When a run is cancelled, the next one starts at its platform 3 minutes before it leaves.
 - A trip that is cancelled for part of its way runs the rest. The train goes on past its last station until nobody sees it, and joins the line before its first one.
-- A real train that the timetable lacks gets the route with its tracks, and a second run past Kauklahti when it goes on there. Night trains are the exception, because no answer tells when they stand at the car loading station.
+- A real train that the timetable lacks gets the route with the most of its stops, so a night train that loads cars at Pasila waits beside the main line and not on it. Then come a platform at Helsinki where no other train stands, and the real tracks. It gets a second run past Kauklahti when it goes on there.
 - Long-distance trains get the vehicles and length of the day, asked four times an hour, as long as they fit their track at Helsinki. The next run of a train has the same vehicles. They change only out of sight.
 - News moves a train at once only when the game begins to follow the real ones, and never within 1500 m of the player. Later it leaves its next stop late, wherever it is.
 
