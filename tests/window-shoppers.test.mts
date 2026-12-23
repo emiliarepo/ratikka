@@ -25,6 +25,7 @@ test('people stand on the pavement, face the window and keep off doors, stops, c
     {surface:(_,z)=>({y:0,kind:z>2.6?'platform':'pavement'})},
     {surface:(_,z)=>({y:z>2?.4:0,kind:'pavement'})},
     {crossing:()=>2},
+    {entrances:[10,15,20].map(x=>({x,z:0}))},
     {ways:()=>[[0,2,30,2]]},
   ]
   for(const extra of none)assert.deepEqual(findSpots([row()],street(extra)),[])

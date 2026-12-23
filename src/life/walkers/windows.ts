@@ -9,12 +9,16 @@ export interface Pavement {
   crossing(x:number,z:number):number
   /** Where people walk, as segments near a point. */
   ways(x:number,z:number,reach:number):readonly (readonly [number,number,number,number])[]
+  /** Metro entrances, some of which are built in front of a shop. */
+  entrances?:readonly {x:number;z:number}[]
 }
 
 /** Metres from the wall to whoever looks in, and the free pavement that has to stay behind them. */
 const BACK=.95,FREE=1.5
 /** Metres to doors, stops and crossings, and to the line that others walk on. Two walkers meet .42 m beside it. */
 const CLEAR=2,PASS=1.2
+/** Metres to the middle of a metro entrance. Its glass front is up to 8 m wide. */
+const ENTRANCE=6
 const FOOT=new Set(['pavement','granite','setts','concrete','asphalt pavement','quay','ground'])
 const RING=Array.from({length:8},(_,i)=>[CLEAR*Math.cos(i*Math.PI/4),CLEAR*Math.sin(i*Math.PI/4)] as const)
 
@@ -31,7 +35,7 @@ function apart(x:number,z:number,[a,b,c,d]:readonly [number,number,number,number
 }
 
 /** Free places in front of the windows of named shops, or null while the ground around them is not loaded. */
-export function findSpots(rows:readonly StreetRow[],{surface,crossing,ways}:Pavement):Spot[]|null{
+export function findSpots(rows:readonly StreetRow[],{surface,crossing,ways,entrances=[]}:Pavement):Spot[]|null{
   const spots:Spot[]=[]
   for(const {wall:[x0,z0,x1,z1],shops,doors} of rows){
     const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
@@ -51,6 +55,7 @@ export function findSpots(rows:readonly StreetRow[],{surface,crossing,ways}:Pave
           free=!p.blocked&&FOOT.has(p.kind??'')&&Math.abs(p.y-floor.y)<.2
         }
         if(!free||Math.abs(floor.y-y)>.6||crossing(x,z)<CLEAR+1.5)continue
+        if(entrances.some(e=>Math.hypot(e.x-x,e.z-z)<ENTRANCE))continue
         if(RING.some(([u,v])=>surface(x+u,z+v,y).kind==='platform'))continue
         if(ways(x,z,PASS).some(way=>apart(x,z,way)<PASS))continue
         found++
@@ -76,9 +81,9 @@ export function taken({id,kind}:Spot,clock:number){
 
 interface Streets {tiles:ReadonlyMap<string,Tile>;surface:Pavement['surface']}
 /** Finds the places tile by tile, once the ground around each is there. */
-export function createWindows(ground:Streets,fronts:unknown,ways:Pavement['ways']){
+export function createWindows(ground:Streets,fronts:unknown,ways:Pavement['ways'],entrances:Pavement['entrances']){
   const known=new WeakMap<Tile,readonly Spot[]>(),again=new WeakMap<Tile,number>()
-  const pavement:Pavement={surface:(x,z,y)=>ground.surface(x,z,y),ways,
+  const pavement:Pavement={surface:(x,z,y)=>ground.surface(x,z,y),ways,entrances,
     crossing(x,z){
       let near=Infinity
       for(let i=-1;i<=1;i+=2)for(let j=-1;j<=1;j+=2)

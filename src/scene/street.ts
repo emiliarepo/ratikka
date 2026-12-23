@@ -205,8 +205,8 @@ export class Neighbours{
   extra:{cars:StreetVehicle[];people:StreetPerson[];boxes:Foreign[]}={cars:[],people:[],boxes:[]}
   /** The cast of a street scene. */
   guests:readonly StreetPerson[]=[]
-  /** Named shops by building, for people who look into their windows. */
-  fronts?:unknown
+  /** Named shops by building, for people who look into their windows, and the metro entrances to keep free. */
+  shops?:{fronts:unknown;entrances:readonly {x:number;z:number}[]}
   private windows?:ReturnType<typeof createWindows>
   private avatar:Avatar
   private glide=new Glide()
@@ -308,7 +308,7 @@ export class Neighbours{
     this.cars=cars.slice(0,most)
     region?.draw(cars.slice(most),focus,ctx.night)
     // The walking routes can load after the journey starts, and nobody may stand on them.
-    if(this.fronts&&this.traffic)this.windows??=createWindows(this.city.ground,this.fronts,this.walkers.ways)
+    if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     this.people=this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
       walker:game.walker,limit:[22,38,50][this.detail]})
