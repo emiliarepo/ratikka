@@ -229,6 +229,16 @@ function spare(a:Box,b:Box,range:number){
   const x=a.x-b.x,z=a.z-b.z,d=x*x+z*z
   return d>range*range?Math.floor(Math.sqrt(d)-range):-1
 }
+/** Whether a body anywhere along the path would touch this one. */
+function meets(path:readonly RoadSample[],p:RoadSample,margin:number){
+  const range=reach(path[0],p,margin)
+  for(let d=0;d<path.length;){
+    const clear=spare(path[d],p,range)
+    if(clear<0&&overlaps(path[d],p,margin))return true
+    d+=Math.max(clear,0)+1
+  }
+  return false
+}
 function tramBox(t:Tram,seconds:number){
   const d=(t.speed||0)*seconds
   return {...t,x:t.x+t.tx*d/2,z:t.z+t.tz*d/2,h:18+Math.abs(d)/2,w:1.75}
@@ -759,7 +769,7 @@ interface Bounds {trapped:boolean;stopA:number;stopB:number;gapA:number;gapB:num
 const unbounded:Bounds={trapped:false,stopA:Infinity,stopB:Infinity,gapA:0,gapB:0}
 function exits(a:Approach,b:Approach,work:Work):Bounds{
   const left=a.path,right=b.path
-  if(!left.some(p=>overlaps(p,right[0],.45))&&!right.some(q=>overlaps(q,left[0],.45)))return unbounded
+  if(!meets(left,right[0],.45)&&!meets(right,left[0],.45))return unbounded
   work.conflicts++
   const n=lookahead,m=lookahead
   work.cells+=(n+1)*(m+1)
@@ -1376,6 +1386,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const roads=roadNetwork(data),rail=railIndex(routes)
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
+  // Thousands of drivers sleep out of sight. `rest` is how far the focus must have come before one may be near enough to wake.
+  let far:{rest:Float64Array;turn:Uint8Array;looked:Int32Array;round:number}|undefined,travelled=0,shared=1
   let others:readonly Foreign[]=[],part=1
   // Where a lane bends, a body driving off swings back over a driver who
   // stands right behind. Drivers who pull up keep the room for that, but
@@ -1480,6 +1492,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   // the 215 m view. Never tie traffic to camera direction, zoom or frame rate.
   // Leave cars in the pool with their route, lane, seed and ID intact.
   function nearby(actors:Actor[],focus:Planar|null|undefined,trains:readonly Tram[],moving=false){
+    if(focus&&centre)travelled+=Math.hypot(focus.x-centre.x,focus.z-centre.z)
     centre=focus
     // Small fleets skip distance culling, but still need admission when
     // first placed or waiting for their crossing to clear.
@@ -1489,14 +1502,24 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // Leave out the same drivers at the same hour, evenly along each street.
     // Those of a small fleet have nowhere out of sight to go.
     const out=local?part:1
-    const spared=(a:Actor)=>out<1&&(Math.imul(a.id,0x9e3779b1)>>>0)/2**32>=out
-    const here=[],waiting=[]
-    for(const a of actors){
+    const spared=(a:Actor,share=out)=>share<1&&(Math.imul(a.id,0x9e3779b1)>>>0)/2**32>=share
+    const here=[],waiting=[],all=!moving||!local||!far
+    far??={rest:new Float64Array(actors.length),turn:Uint8Array.from(actors,a=>a.id%10),looked:new Int32Array(actors.length),round:0}
+    const {rest,turn,looked}=far,round=++far.round
+    for(let i=0;i<actors.length;i++){
+      // One in ten has its turn to coast, and the others cannot be near yet.
+      if(!all&&rest[i]>travelled&&turn[i]!==phase)continue
+      const a=actors[i]
+      // Whether this one stays at home was decided out of sight, the last time it was there.
+      if(looked[i]!==round-1)a.home=spared(a,shared)
+      looked[i]=round
+      rest[i]=0
       const d=local?(local.x-a.p.x)**2+(local.z-a.p.z)**2:0
       if(d>(a.sleeping?335:390)**2){
         a.home=spared(a)
         if(moving&&a.sleeping&&!a.home&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
+        rest[i]=local?travelled+Math.hypot(local.x-a.p.x,local.z-a.p.z)-336:0
         continue
       }
       if(!active&&!starts&&(rail.occupied(a.p)||(approach(a)?.distance??Infinity)<=0||spared(a)))a.sleeping=true
@@ -1504,6 +1527,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       // Drivers leave for the night, and return in the morning, out of sight.
       else if(!(a.home||=spared(a)))waiting.push(a)
     }
+    shared=out
     if(!waiting.length)return here
     // Rejoin outside the visible range, once neither a moving vehicle nor
     // the current tram envelope occupies the waiting driver's slot.
@@ -1608,7 +1632,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=0;part=1;clearance.refresh([])},
+    begin(){work=counters();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=travelled=0;far=undefined;part=1;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles){others=vehicles},
     blocker:(train,dir)=>clearance.blocker(train,dir)?.id,
