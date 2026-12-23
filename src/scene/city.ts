@@ -368,7 +368,7 @@ export class CityView {
         (approach?.cut()??'')+(stationCut?.()??'')+(railCut?.()??''),(x,z,size)=>near.map(cut=>cut(x,z,size)).join(''),
       ()=>this.mobile?0:this.ultra?3:this.quality,this.rata?.surveyGround)
     this.layers.terrain.add(this.terrain.distant)
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening)
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
     this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
     this.eaves=createRoofs(this.terrain.shared)

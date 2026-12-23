@@ -20,7 +20,7 @@ export function platformTops({points,faces}:{points:readonly Point[],faces?:read
     .map(([a,b,c]):Top=>[rim[a],rim[b],rim[c]])
 }
 
-export type GroundTile=Pick<Tile,'x'|'z'|'h'|'ground'|'factor'|'dim'>
+export type GroundTile=Pick<Tile,'x'|'z'|'h'|'ground'|'factor'|'dim'>&Partial<Pick<Tile,'plants'>>
 export interface Platform {x0:number,x1:number,z0:number,z1:number,tops:Top[]}
 export function openPlatform(island:Parameters<typeof platformTops>[0]):Platform{
   const xs=island.points.map(p=>p[0]),zs=island.points.map(p=>p[2])
