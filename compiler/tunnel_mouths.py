@@ -75,6 +75,8 @@ def find(ways, houses, taken=()):
                 continue
             inner = line if whole else substring(line, 0, min(DEEP, line.length))
             for house in houses.near(inner, half+SHOULDER):
+                if inner.length < LEAST:
+                    break
                 inner = substring(inner, 0, max(0, inner.project(sh.shortest_line(inner, house.g).interpolate(0))-HOUSE))
             if inner.length < LEAST:
                 continue

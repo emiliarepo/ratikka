@@ -103,6 +103,9 @@ def test_the_opening_stops_before_a_house(dig):
     house = Feature('house', sh.box(12, -10, 40, 10), {})
     _, h, (deck,), _ = dig(HILL, OUT, LONG, houses=[house])
     assert at(h, 10, 0) == pytest.approx(4, abs=.1) and at(h, 12, 0) == pytest.approx(11, abs=.1)
+    # Right at the mouth it stays closed, also with a second house behind.
+    row = [Feature('a', sh.box(-1, -10, 8, 10), {}), Feature('b', sh.box(8, -10, 40, 10), {})]
+    assert dig(HILL, OUT, LONG, houses=row)[2] == []
     assert dig(HILL, OUT, LONG, houses=[Feature('house', sh.box(3, -10, 40, 10), {})])[2] == []
 
 
