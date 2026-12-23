@@ -36,6 +36,21 @@ def mapped(pbf):
     return out
 
 
+def onward(line, land, tree, rail):
+    """The line carried straight on at both ends, while it lies in the low ground beside a track.
+
+    The map ends a tunnel at its portal, and the bed of the track would leave a ridge right in front of it."""
+    ends = []
+    for g in (sh.reverse(line), line):
+        a, b = np.array(g.coords[-2]), np.array(g.coords[-1])
+        p = b+np.arange(1, REACH+1)[:, None]*(b-a)/np.linalg.norm(b-a)
+        distance, at = tree.query(p)
+        low = [d < REACH and rail[i, 1]-BED-DEPTH-land(*q) >= ROOM for d, i, q in zip(distance, at, p)]
+        n = low.index(False) if False in low else len(low)
+        ends.append(p[n-1:n])
+    return sh.LineString([*ends[0], *line.coords, *ends[1]])
+
+
 def find(ways, branches, land, taken=()):
     """The open stretch of each passage: way, line, half width, height of the floor and name."""
     rail = np.vstack(branches)[:, :3]
@@ -45,6 +60,7 @@ def find(ways, branches, land, taken=()):
     for way, (line, half, name) in sorted(ways.items()):
         if line.length < 2 or not sh.dwithin(near, line, 2):
             continue
+        line = onward(line, land, tree, rail)
         s = np.linspace(0, line.length, max(2, int(line.length))+1)
         p = sh.get_coordinates(sh.line_interpolate_point(line, s))
         distance, at = tree.query(p)

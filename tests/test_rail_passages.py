@@ -36,6 +36,18 @@ def test_the_bed_leaves_the_street_open_and_carries_on_beside_it(tmp_path):
     assert bed(tmp_path, [])[row, 90] == pytest.approx(11.62, abs=.01)
 
 
+def test_the_way_out_of_a_short_tunnel_stays_open_too(tmp_path):
+    # The tunnel ends a metre from the outer track, and the map goes on with an open street.
+    short = {'w1': (sh.LineString([(90, Z-1), (90, Z+5.5)]), 3., 'Alikulku')}
+    rows = list(rail_passages.find(short, TRACKS, lambda x, z: 5.))
+    h, row = bed(tmp_path, rows), Z+25*192
+    assert (h[row-20:row+25, 88:93] == 5).all()
+    # High ground in front of the portal is no way out.
+    shut = lambda x, z: 5. if Z-1.5 < z < Z+6 else 11.6  # noqa: E731
+    (_, part, *_), = rail_passages.find(short, TRACKS, shut)
+    assert part.length < 9
+
+
 def test_the_slab_carries_every_track_and_reaches_both_banks():
     deck, = rail_passages.slabs(found(), TRACKS)
     shape = sh.Polygon(deck['outline'])
