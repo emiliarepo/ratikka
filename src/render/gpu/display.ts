@@ -9,6 +9,7 @@ import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} 
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
+import {createTurns} from './turn.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 
@@ -113,6 +114,7 @@ export class Display extends WebGPURenderer {
   patient=false
   /** The shapes that this frame built a shader for. On a phone, one can take a second. */
   readonly built:string[]=[]
+  private turns:ReturnType<typeof createTurns>|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -265,6 +267,8 @@ export class Display extends WebGPURenderer {
     if(this.kept)this.setRenderTarget(...this.kept)
     this.kept=undefined
   }
+  /** Hand over all pictures of `draw` to the graphics chip at once. */
+  together(draw:()=>void){this.turns?this.turns(draw):draw()}
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
@@ -300,6 +304,7 @@ export class Display extends WebGPURenderer {
       createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
+    if(backend.device)this.turns=createTurns(backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh

@@ -165,23 +165,25 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
       cinema.update(ctx,camera,film,smear)
-      measure.draw(display,range)
-      lights.draw(ctx,hdr.width,hdr.height)
-      const own=grade(tier)
-      own.field.draw(display,raw)
-      denoise.draw(display,lighting)
-      if(film){
-        own.gather.draw(display,near)
-        settle.draw(display,indirect)
-      }
-      highlight.draw(display,bright)
-      blur.wide.draw(display,wide)
-      blur.glow.draw(display,glow)
-      if(film){
-        blur.spread.draw(display,spread)
-        blur.halo.draw(display,halo)
-      }
-      own.finish.finish(display)
+      display.together(()=>{
+        measure.draw(display,range)
+        lights.draw(ctx,hdr.width,hdr.height)
+        const own=grade(tier)
+        own.field.draw(display,raw)
+        denoise.draw(display,lighting)
+        if(film){
+          own.gather.draw(display,near)
+          settle.draw(display,indirect)
+        }
+        highlight.draw(display,bright)
+        blur.wide.draw(display,wide)
+        blur.glow.draw(display,glow)
+        if(film){
+          blur.spread.draw(display,spread)
+          blur.halo.draw(display,halo)
+        }
+        own.finish.finish(display)
+      })
     }finally{
       display.setRenderTarget(null)
     }
