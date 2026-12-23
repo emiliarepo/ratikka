@@ -8,7 +8,7 @@ import type {StreetPerson,StreetVehicle} from '../life/people/index.js'
 type Point=Pick<T.Vector3,'x'|'y'|'z'>
 type WalkingTram=NonNullable<Parameters<ReturnType<typeof createWalkers>['update']>[0]['trams']>[number]
 type RoadUser=ReturnType<ReturnType<typeof createTraffic>['update']>[number]
-type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'walker'|'view'|'walking'|'pace'> &
+type StreetGame=Pick<Session,'clock'|'traffic'|'controlled'|'displaced'|'mode'|'train'|'key'|'stock'|'number'|'walker'|'view'|'walking'|'pace'> &
   {showAvatar?:boolean;fined?:boolean;bystanders?:Session['bystanders'];solids?:Session['solids'];aside?:Session['aside']}
 import type {AtPlatform} from '../vehicles/long-distance/spec.js'
 interface StreetTime {night:number;season?:string;far?:readonly AtPlatform[]}
@@ -274,7 +274,7 @@ export class Neighbours{
     if(game.mode!=='walk'){
       const {s,speed,doors,doorSide,flip,open}=game.train
       const until='until' in game.train?game.train.until:undefined
-      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,s,speed,doors,doorSide,flip,open,until,player:true})
+      trams.push({uid:game.controlled??'own',key:game.key,stock:game.stock,number:game.number,s,speed,doors,doorSide,flip,open,until,player:true})
       const pose=this.routes[game.key].pose(s)
       corridors.push({...pose,key:game.key,s,flip,speed,doors})
     }

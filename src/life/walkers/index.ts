@@ -8,7 +8,7 @@ interface Pose extends Point {yaw:number}
 interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
 interface Car extends Pose {kind:string;speed?:number}
 export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
-  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;trip?:{cars?:string;length?:number}}}
+  {uid?:string;player?:boolean;stock?:Stock|SceneryStock;run?:{start?:number;number?:number;trip?:{cars?:string;length?:number}}}
 type LoopPoint=readonly [x:number,z:number,seed:number,aux?:number,cross?:number|boolean,lane?:number|boolean]
 interface LoopSource {points:readonly LoopPoint[];hot?:boolean}
 interface LoopActor {id:number;aid?:Aid;phase:number;speed:number;lag:number;stamp:number}
