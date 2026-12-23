@@ -251,7 +251,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   if(lifts){
     signs.face(xy(2.898,3.138),back,upper[1]+2.352,.914,.421,['A-B','','','↑'])
     signs.face(xy(5.35,harbourLiftFront-.147),out,upper[1]+2.566,3.65,.224,'name')
-    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',4.12)
+    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',[6.64,6.53])
   }
   let dial:ReturnType<typeof suspendedClock>|undefined
   if(skin){
@@ -490,7 +490,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       s>=run-.036&&s<=run+4.36&&Math.abs(y-foot[1])<.14&&(planContains([s,d],lower)||nearDeck(p)&&Math.abs(d)<1.40)
   }
   const common={group:model,station:station.id,
-    departureScreens:[{at:flight([-.33,upper[1]+2.49,.9]),bearing:Math.atan2(tx,-tz),width:1.17,roof:ceil}],
+    departureScreens:[{at:flight([-.33,upper[1]+2.49,.9]),bearing:Math.atan2(tx,-tz),width:1.17}],
     surfaceKey:'12-0',roomName:'Ruoholahti ticket hall',contact,pavementApron:.74,
     terrainCut,stationRoomCut,contains:belongs,
     streetMove(from:Point,x:number,z:number):false|undefined{

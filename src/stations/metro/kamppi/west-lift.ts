@@ -69,7 +69,7 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
   const axis=[westU,westV] as const
   room.box(center-depth-.113,hall+2.32,5.77,.144,.532,right-left,0x252731)
   signs.face(plan(center-depth-.189,5.77),axis,hall+2.35,right-left-.05,.47,'liftPair')
-  signs.hanging(plan(2.46,10.63),[-westU,-westV],M,2.4,'liftPair','platform',3.75)
+  signs.hanging(plan(2.46,10.63),[-westU,-westV],M,2.4,'liftPair','platform',[6.4,5.4])
   const free=signsBatch.finish(group),plates=signs.finish(group)
   const along=new Vector3(westU,0,westV),side=new Vector3(-westV,0,westU)
   const plane=(s:number,d:number,n:Vector3)=>new Plane(n,-n.dot(new Vector3(...kamppiWorld([s,0,d]))))

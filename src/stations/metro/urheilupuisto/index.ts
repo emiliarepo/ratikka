@@ -148,7 +148,7 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     for(const [a,b] of [[-560.55,z-1.46],[z+1.46,-555.1]])
       box(x,hall,(a+b)/2,.14,4.4,b-a,metal)
     box(x,hall+2.94,z,.14,1.46,2.92,ink)
-    signs.hanging([x-side*1.1,z],[side,0],hall,2.68,{letter},'platform',4.4)
+    signs.hanging([x-side*1.1,z],[side,0],hall,2.68,{letter},'platform',4.79)
   }
   // Granite joints line up between the wing, the glazed hall and the deep passage.
   function joints(a:number,b:number,l:number,r:number,y:number){
@@ -173,12 +173,12 @@ export function westHall(ground:Ground,quality:'light'|'high'){
     box(x,hall+.48,-560.1,.36,.15,.04,blue)
   }
   signs.face([-9221.4,-560.43],[0,-1],hall+2.18,2.4,.37,'tickets')
-  signs.hanging([-9228.8,-557.86],[1,0],hall,3.54,['B','Jousenpuisto','Bågparken','↑'],['A','Koivu-Mankkaan tie','Björkmankansvägen','↑'],4.4)
+  signs.hanging([-9228.8,-557.86],[1,0],hall,3.54,['B','Jousenpuisto','Bågparken','↑'],['A','Koivu-Mankkaan tie','Björkmankansvägen','↑'],4.79)
   for(let i=0;i<14;i++){
     box(-9233.4+2*i,hall+4.26,-557.8,.12,.04,3.8,white)
     box(-9233.4+2*i,hall+.006,-558.1,1.95,.002,.07,0xd7d3bf)
   }
-  signs.hanging([-9230.2,-555.5],[0,1],hall,3.3,'platform',['A B','','','↑'],4.4)
+  signs.hanging([-9230.2,-555.5],[0,1],hall,3.3,'platform',['A B','','','↑'],4.79)
   wall(-9225.55,-9216.4,-547.5,hall,lobby,blue)
   box(-9216.4,hall,-543.5,.12,lobby,8,ink)
   box(-9219.72,hall+4,-543.4,.11,lobby-4,8.2,ink)

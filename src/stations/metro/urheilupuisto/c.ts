@@ -70,8 +70,8 @@ export function eastHall(art:Batch,glass:Batch,signs:ReturnType<typeof concourse
   box(-9078.05,transfer+2.85,(north+rail)/2,5.9,.09,rail-north,white)
   box(-9081,transfer,(north+outer)/2,.1,2.85,outer-north,blue)
   panel(-9081,transfer,north,front,2.85,steel)
-  signs.hanging([-9076.82,-536.43],[0,1],transfer,2.55,['C','','','↑'],'liftPair',2.85)
-  signs.hanging([-9077.9,-538.26],[1,0],transfer,3,'platform','name',2.85)
+  signs.hanging([-9076.82,-536.43],[0,1],transfer,2.55,['C','','','↑'],'liftPair',2.95)
+  signs.hanging([-9077.9,-538.26],[1,0],transfer,3,'platform','name',2.95)
   box(-9080.05,transfer-.09,(rail+outer)/2,1.9,.09,outer-rail,tile)
   const steps=17,tread=(head-foot)/steps
   for(let i=0;i<steps;i++){

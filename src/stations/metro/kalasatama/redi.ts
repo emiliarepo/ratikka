@@ -718,7 +718,7 @@ function* drawRedi(group:Group,quality:'high'|'light',tile:Batch,masonry:Batch){
     }
   }
   boardAtLevel(24.28,street+2.55,-8.63,3.95,'routes')
-  signs.hanging([26,-12.4],[0,-1],street,3.21,'lift',['C/D','Hermannin rantatie','Hermanstads strandväg','→'],4.08)
+  signs.hanging([26,-12.4],[0,-1],street,3.21,'lift',['C/D','Hermannin rantatie','Hermanstads strandväg','→'],4.81)
   boardAtLevel(57,street+2.55,-8.63,3.38,'toD')
   boardAtLevel(57,street+2.55,-27.1,2.03,'toC')
   for(const bank of banks){
