@@ -105,12 +105,12 @@ TOUR = [
     platform('tuomarila', 2, 18519, 17, [[0, 53, -4, 3], [2, 46, -3.6, 2.7]], [[0, 8, 0, 2.8], [2, 22, 0, 2.6]], line='U-0'),
     person('faces', 2, '', '12-0', 260, [[0, 2.6, -.9, 1.62], [2, 1.7, -.8, 1.6]], [[0, 0, 0, 1.5]], fov=34),
     # A band in Kaisaniemi, and a sauna afloat in the bay.
-    shot('concert', 2, '15-0', 11600, 12, 19.4, 52, sky=dict(season='autumn', weather='clear'), warm=8,
+    shot('concert', 2, '15-0', 11600, 12, 17, 44, sky=dict(season='summer', weather='clouds'), warm=8,
          cam=dict(**WORLD, eye=[[0, 169.8, 5.9, -475.6], [2, 167.3, 5.6, -476]], look=[[0, 160.9, 5.3, -477.6]])),
     shot('sauna', 2, '15-0', 11600, 12, 19.5, 54, sky=dict(season='summer', weather='clear'), warm=8,
-         cam=dict(**WORLD, eye=[[0, 1275.7, 2.4, -879.4], [2, 1276.8, 2.1, -882.4]], look=[[0, 1280, 1.9, -890]])),
+         cam=dict(**WORLD, eye=[[0, 1275.7, 2.4, -879.4], [2, 1276.8, 2.1, -882.4]], look=[[0, 1283.6, 2.1, -887.4]])),
     # The page itself: a stop, the map, a tram on its way, and a seat in it.
-    dict(name='board', kind='board', key='4-0', index=8, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
+    dict(name='board', kind='board', key='4-0', index=8, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=11,
          cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
     shot('pylon', 2, '12-0', 4050, 12, 17, 58,

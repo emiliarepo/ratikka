@@ -29,7 +29,7 @@ A beat is 28 frames. Camera keys are `[beat, x, y, z]` in the world, or metres a
 | 43–54 | `seasons` | A year on one street, a brass band, Lucia, the ice rink, a fare dodger, a snow tractor and the title screen |
 | 55–56 | `end` | Wordmark, address and map credits |
 
-[effects.ts](effects.ts) has the rising city, the power cut and the lamps. [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. Its `board` opens the map in the page and presses a tram and the Ride button. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](live.ts) is the camera operator. The `panels` are filmed like other shots, and `cut.py` joins them into the split picture.
+The film needs WebGPU. The address holds `?direct`, so every shape is drawn anew, and the recorder waits for each shader instead of leaving a shape out. [effects.ts](effects.ts) has the rising city, the power cut and the lamps. [gag.ts](gag.ts) rides without a ticket and stretches each stunt to its beats. Its `board` opens the map in the page and presses a tram and the Ride button. Its `wait` stands on the track until a tram rings. When the inspectors or a tram never come after a change of client, try another `seed` or hour. [live.ts](live.ts) is the camera operator. The `panels` are filmed like other shots, and `cut.py` joins them into the split picture.
 
 The rising city, the power cut and the opening are title animation. Everything else is the game, with the camera, time and weather directed.
 
