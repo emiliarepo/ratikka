@@ -139,6 +139,15 @@ def test_the_roof_covers_the_slope_behind_the_end_wall(dig):
     assert max(low) > 18.4 and all(surface(deck).dwithin(sh.Point(x, 0), .02) for x in low if x > 1)
 
 
+def test_two_tunnels_side_by_side_both_get_a_flat_roof(dig):
+    pair = [way(f'{f}{n}', [(a, z), (b, z)], highway='footway', **more) for n, z in enumerate((0, 4))
+            for f, a, b, more in (('out', -46, 0, {}), ('tunnel', 0, 90, dict(tunnel='yes', layer='-1')))]
+    _, _, decks, _ = dig(HILL, *pair)
+    assert len(decks) == 2
+    for deck in decks:
+        assert tops(deck)[:, 1] == pytest.approx(11, abs=.1)
+
+
 def test_the_roof_of_a_bent_tunnel_has_no_holes(dig):
     bent = way('tunnel', [(0, 0), (8, 0), (15, 9), (60, 60)], highway='primary', tunnel='yes', layer='-1')
     _, _, (deck,), _ = dig(HILL, OUT, bent)
