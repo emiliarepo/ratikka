@@ -459,6 +459,16 @@ test('the streets of a city meet the ends of the rooms and walks',{skip:!city&&'
     const y=ground(at[0]+.8*u,at[2]+.8*v)
     if(y!==undefined&&Math.abs(y-at[1])>.25)wrong.push(`${name} ${room.id}: ${at[1]} m, ground ${y} m`)
   }
+  // Stairs that no other part of the station goes on from end on the ground.
+  for(const {name,walks=[],ways=[],rooms=[],shafts=[]} of coastPlan)for(const w of walks)if(w.steps){
+    const a=w.line[0],b=w.line[w.line.length-1],[top,foot]=(a[2]??1e3)>(b[2]??1e3)?[a,b]:[b,a]
+    if(foot[2]===undefined)continue
+    const near=(x:number,z:number)=>Math.hypot(x-foot[0],z-foot[1])<2.5
+    if(ways.some(p=>near(p.foot[0],p.foot[1]))||shafts.some(p=>near(...p.at))||walks.some(o=>o!==w&&o.line.some(p=>near(p[0],p[1])))||
+      rooms.some(r=>r.rim.some((p,i)=>{const q=r.rim[(i+1)%r.rim.length];return [0,.25,.5,.75].some(t=>near(p[0]+(q[0]-p[0])*t,p[2]+(q[2]-p[2])*t))})))continue
+    const d=Math.hypot(foot[0]-top[0],foot[1]-top[1]),y=ground(foot[0]+(foot[0]-top[0])*.8/d,foot[1]+(foot[1]-top[1])*.8/d)
+    if(y!==undefined&&Math.abs(y-foot[2])>.35)wrong.push(`${name} ${w.id}: ${foot[2]} m, ground ${y} m`)
+  }
   assert.deepEqual(wrong,[])
 })
 

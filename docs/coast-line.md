@@ -372,7 +372,7 @@ A walk needs no `dug` where a room covers it. `walls` stop people when they stan
 - The arch: 10.6 m high, from the photo towards Kera.
 - The passage: no photo shows it, so it has plain concrete panels and two rows of lamps.
 - The bridge for the new tracks: a plain slab.
-- The stairs to Kilonkartanontie: 40 steps, from the climb. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
+- The stairs to Kilonkartanontie: 33 steps, from the climb to the cycle path. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
 - The letters A to D: where they hang.
 
 [`kauniainen-plan.ts`](../src/stations/rail/kauniainen-plan.ts) measures from the middle of Tunnelitie. OpenStreetMap has the platforms, stairs, lifts and paths. Platform 2 has no trains yet, but the game has its floor, because the roof covers both sides of the island. These are estimates:
