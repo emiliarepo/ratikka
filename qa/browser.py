@@ -69,15 +69,34 @@ def asked(browser):
         browser.new_page, browser.new_context = map(without_webgpu, (browser.new_page, browser.new_context))
     return browser
 
+REFUSED = re.compile(r'GPUValidationError|Render pipeline creation failed|is invalid due to a previous error')
+
+def refusals(browser):
+    """Everything that the graphics card refuses in any page of a browser, once each. The game goes on
+    after such a fault, only without part of its picture, so no check would see it otherwise."""
+    heard = {}
+    def listen(make):
+        def made(**options):
+            page = make(**options)
+            getattr(page, 'context', page).on('console',
+                lambda said: REFUSED.search(said.text) and heard.setdefault(said.text.split('\n')[0][:300]))
+            return page
+        return made
+    browser.new_page, browser.new_context = map(listen, (browser.new_page, browser.new_context))
+    return heard
+
 @contextmanager
 def chromium():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chromium", headless=True,
             args=["--enable-gpu","--use-angle=metal"] if os.uname().sysname=='Darwin' else ['--enable-gpu'])
         try:
+            refused = refusals(browser)
             yield asked(browser)
         finally:
             browser.close()
+        if refused:
+            raise RuntimeError('The graphics card refused: ' + ' | '.join(refused))
 
 def hardware(page):
     return page.evaluate("""() => {
