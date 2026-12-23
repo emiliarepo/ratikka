@@ -7,7 +7,7 @@ import type {Ground,Platform} from '../../town/ground/spatial.js'
 import {clearOfStop,passesStop} from '../../town/stops/footprint.js'
 import {valmetSpec,valmetSections,floorHeight} from '../../vehicles/valmet/spec.js'
 import {centres as offsets} from '../../vehicles/valmet/interior.js'
-import {aidOf} from '../people/aid.js'
+import {owner} from '../people/aid.js'
 import {holdOf,parked,reachOf,Ride,waitingAt,wayIn,wayOut,type Spot,type Stand,type WheelBay,type Wheels} from './wheels.js'
 
 export interface Layout {
@@ -59,12 +59,6 @@ const rows=[.1,.85,.4,1,.6]
 const gap=(p:Foot,q:Foot)=>Math.hypot(p.x-q.x,p.z-q.z)
 const face=(a:Foot,b:Foot)=>Math.atan2(a.x-b.x,a.z-b.z)
 const person=(id:number,yaw:number):Person=>({id,yaw,speed:0,hand:0,grip:0})
-/** The first of many ids that belongs to somebody with this pram or wheelchair. */
-function owner(aid:Wheels,from:number){
-  let id=from
-  while(aidOf(id,true)!==aid)id++
-  return id
-}
 
 // Same YXZ chord transform as Fleet. Keep feet at the actual saloon deck,
 // including the vertical change between opposite ends of a sloping section.

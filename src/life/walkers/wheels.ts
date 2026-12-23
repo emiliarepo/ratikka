@@ -16,7 +16,7 @@ const ahead=1,half=.5
 const pace=1.05,spin=1.9
 
 /** Both in one line, looking towards (dx,dz). The place is that of the load. */
-function rigid(aid:Wheels,x:number,z:number,dx:number,dz:number):Stand{
+export function rigid(aid:Wheels,x:number,z:number,dx:number,dz:number):Stand{
   const long=Math.hypot(dx,dz),yaw=Math.atan2(-dx,-dz),back=aid==='pram'?ahead/long:0
   return {person:{x:x-dx*back,z:z-dz*back,yaw},load:{x,z,yaw}}
 }
