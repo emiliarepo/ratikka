@@ -14,23 +14,18 @@ const WIDTH=1.4,RUN=.3
 /** Stairs that wind around a lift. Each leg has one flight between two landings. The lift opens on the first
  * leg and on the last, so those flights keep to the far end. */
 function winding(id:string,corners:readonly Pair[],steps:readonly number[],low:number){
-  const rise=(TOP-low)/steps.reduce((a,b)=>a+b),walks:Walk[]=[],rails:(readonly [Spot,Spot])[]=[]
-  const middle=[0,1].map(i=>corners.slice(1,5).reduce((a,c)=>a+c[i]/4,0))
+  const rise=(TOP-low)/steps.reduce((a,b)=>a+b),walks:Walk[]=[]
   let y=low
   steps.forEach((count,i)=>{
     const a=corners[i],b=corners[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
     const place=(s:number,r=0):Pair=>[a[0]+u*s-v*r,a[1]+v*s+u*r],run=count*RUN,half=WIDTH/2
     const from=i===0?l-half-run:i===steps.length-1?half:(l-run)/2,up=y+count*rise
-    // The side towards the lift.
-    const inner=Math.sign((middle[0]-a[0])*-v+(middle[1]-a[1])*u)*(half-.05)
-    walks.push({id,line:[spot(...place(i?-half:0),y),spot(...place(from),y)],width:WIDTH},
+    walks.push({id,line:[spot(...place(i?-half:0),y),spot(...place(from),y)],width:WIDTH,...i>0&&{rail:'round' as const}},
       {id,line:[spot(...place(from),y),spot(...place(from+run),up)],width:WIDTH,steps:count},
-      {id,line:[spot(...place(from+run),up),spot(...place(i<steps.length-1?l+half:l),up)],width:WIDTH})
-    if(i&&from-half>.3)rails.push([spot(...place(half,inner),y),spot(...place(from,inner),y)])
-    if(i<steps.length-1&&l-half-from-run>.3)rails.push([spot(...place(from+run,inner),up),spot(...place(l-half,inner),up)])
+      {id,line:[spot(...place(from+run),up),spot(...place(i<steps.length-1?l+half:l),up)],width:WIDTH,rail:'round'})
     y=up
   })
-  return {walks,rails}
+  return walks
 }
 const flights=[8,8,8,8,8,8,9] as const
 /** From the ground up, around the lifts at the ends of the bridge. */
@@ -42,18 +37,24 @@ const tracks={text:'Raiteet 3–4',sv:'Spår 3–4'} as const
 const karapellontie={text:'Karapellontie',sv:'Karaåkersvägen'} as const,kutojantie={text:'Kutojantie',sv:'Vävarsvägen'} as const
 
 export const kera:CoastStation={name:'Kera',sv:'Kera',decks:['w36842337'],tracks:['3–4'],ownRoofs:true,edges:['both'],
-  walks:[{id:'w1296442817',line:[spot(-3.3,43.9,TOP),spot(0,0,TOP),spot(2.4,-30.4,TOP)],width:3},
+  walks:[{id:'w1296442817',line:[spot(-3.15,42.4,TOP),spot(0,0,TOP),spot(2.35,-29.4,TOP)],width:3},
+    // Its ends, in the towers.
+    {id:'w1296442817',line:[spot(-3.15,42.3,TOP),spot(-3.2,44.6,TOP)],width:3,rail:'round'},
+    {id:'w1296442817',line:[spot(2.35,-29.3,TOP),spot(2.35,-31.1,TOP)],width:3,rail:'round'},
     {id:'w1296442818',line:[at(27.3,1.9),spot(1.5,.1,TOP)],width:2.2,steps:54},
     // From the bridge and the ground to the lifts.
-    {id:'w1546889093',line:[spot(-1.4,-.2,TOP),spot(-1.95,-.2,TOP)],width:1.6},
-    {id:'w1545456508',line:[spot(-4.65,44.5,TOP),spot(-4.65,45.75,TOP)],width:1.6},
-    {id:'w1545456509',line:[spot(2.2,-31,TOP),spot(2.2,-31.85,TOP)],width:1.6},
+    {id:'w1546889093',line:[spot(-1.4,0,TOP),spot(-1.95,0,TOP)],width:3.6},
+    // The floor of the tower beside the platform lift.
+    ...[-1.55,1.35].map(n=>({id:'w1546889093',line:[spot(-1.9,n,TOP),spot(-4.8,n,TOP)],width:.7})),
+    {id:'w1545456508',line:[spot(-4.65,44.5,TOP),spot(-4.65,45.75,TOP)],width:2,rail:true},
+    {id:'w1545456509',line:[spot(2.2,-31,TOP),spot(2.2,-31.85,TOP)],width:2,rail:true},
     {id:'w1545456512',line:[spot(-4.65,49.4,NORTH),spot(-4.65,48.25,NORTH)],width:1.6},
     {id:'w1304130329',line:[spot(2.2,-35.3,SOUTH),spot(2.2,-34.35,SOUTH)],width:1.6},
     {id:'w1545456512',line:[spot(-.6,50,NORTH),spot(-2.8,50,NORTH)],width:2},
     {id:'w1304130329',line:[spot(2.8,-39,SOUTH),spot(2.8,-35.3,SOUTH)],width:2},
-    ...north.walks,...south.walks],
-  rails:[...north.rails,...south.rails],
+    ...north,...south],
+  // Between the trusses of the bridge and the stairs from the platform.
+  rails:[1.55,-1.55].map(n=>[spot(1.5,n-.35,TOP),spot(1.5,n+.35,TOP)] as const),
   shafts:[{id:'n12013032340',at:at(...lifts.platform),upper:TOP,door:at(0,-.2),to:['Silta','Raiteet 3–4']},
     {id:'n13098171511',at:at(...lifts.north),upper:TOP,lower:NORTH,door:at(-4.65,45),to:['Silta','Karapellontie']},
     {id:'n13098171514',at:at(...lifts.south),upper:TOP,lower:SOUTH,door:at(2.2,-31),to:['Silta','Kutojantie']}],
@@ -62,10 +63,10 @@ export const kera:CoastStation={name:'Kera',sv:'Kera',decks:['w36842337'],tracks
   towers:[
     {line:[at(-6.3,51.1),at(-6.3,42.4)],width:8.9,levels:[NORTH,30.7,TOP,40.9],
       doors:[spot(-1.9,50,NORTH),spot(-3.15,42.4,TOP)]},
-    {line:[at(.1,-37.7),at(.1,-29.4)],width:9.5,levels:[SOUTH,30.6,TOP,40.9],
+    {line:[at(.1,-37.7),at(.1,-29.4)],width:9.5,bay:4.5,levels:[SOUTH,30.6,TOP,40.9],
       doors:[spot(2.8,-37.7,SOUTH),spot(2.35,-29.4,TOP)]},
     // The lift in the middle, and the landing above it where the stairs meet the bridge.
-    {line:[at(-4.7,-.1),at(-1.8,-.1)],width:3.2,levels:[DECK,31.4,TOP-.1],doors:[spot(-4.7,-.1,DECK)]},
+    {line:[at(-4.7,-.1),at(-1.8,-.1)],width:3.2,levels:[DECK,31.4,TOP-.2],doors:[spot(-4.7,-.1,DECK)],open:true},
     {line:[at(-4.9,0),at(1.8,0)],width:3.7,levels:[TOP-.1,39.3],doors:[spot(-.1,1.85,TOP),spot(.1,-1.85,TOP),spot(1.8,0,TOP)]}],
   walls:[
     // The floors of the towers.

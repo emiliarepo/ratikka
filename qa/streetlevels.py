@@ -43,6 +43,8 @@ def audit(city,radius=75):
     paths=read(city/'paths.rc')
     points=[]; stations=[]; labels=[]
     for key,route in paths['routes'].items():
+        if 'of' in route:  # A train that runs only part of a line
+            continue
         arr=np.array(route['points'])
         points.append(arr)
         labels.extend([key]*len(arr))
