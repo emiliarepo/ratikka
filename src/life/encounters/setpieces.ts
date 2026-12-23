@@ -992,7 +992,7 @@ export function createSetPieces(part:Part,people:Pick<Company,'draw'>,pieces=set
             const jump=beat.phase==='encore'&&i!==1?Math.abs(Math.sin(clock*6+i))*.12:0,strum=.07*Math.sin(clock*11+i)
             const me=person(place,i,{at:[(i-1)*2.1,.2],y:1.13+jump,yaw:Math.PI,lamps:.8,
               // Matching suits, bought for a cousin's wedding
-              dress:{kind:'formal',top:0x2fa3b5,bottom:0x2fa3b5},bow:bend,
+              dress:{kind:'formal',top:0x1f7280,bottom:0x1f7280},bow:bend,
               look:[i===1?.25*Math.sin(clock*.8):.2*Math.sin(clock+i),i===1?.06:-.16],
               ...(i===1?{tall:1,...(playing?{left:[-.03,1.42,-.3] as Spot,right:[.05,1.36,-.29] as Spot,singing:beat.phase==='soundcheck'?0:.02*Math.max(0,Math.sin(clock*4.6))}:{})}:
                 {left:[-.5,1.12,-.24] as Spot,right:[.1,.98+strum,-.27] as Spot})})
