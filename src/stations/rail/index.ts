@@ -484,7 +484,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,west.screens):null
   if(fittings){
     const {batch,details,blocked}=fittings
     barriers.push(blocked)

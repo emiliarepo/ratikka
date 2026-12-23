@@ -74,6 +74,7 @@ export const kilo:CoastStation={name:'Kilo',sv:'Kilo',decks:['w479462514','w5380
         {line:[by(13.5),by(19)] as const,low:12.8,high:15.4,width:.3}]
     })],
   fences:[[[-8968,-5389.8,19.75],[-9190,-5341.4,19.95]]],
+  screens:[{room:'w1311219557',side:3,at:11.5},{room:'north',side:3,at:11.5}],
   signs:[
     {at:spot(MIDDLE,NORTH+.12,19.2),towards:at(MIDDLE,40),width:3.6,text:'Kilo',flat:true},
     {at:spot(MIDDLE,SOUTH-.12,19.2),towards:at(MIDDLE,-40),width:3.6,text:'Kilo',flat:true},

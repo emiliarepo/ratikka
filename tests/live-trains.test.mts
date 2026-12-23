@@ -4,7 +4,7 @@ import {AHEAD,clockAt,LiveTrains,readCarriages,readTrains,readTrips} from '../we
 import {helsinkiTime} from '../web/travel/session.js'
 import {liveDepartures} from '../web/stations/rail/live-departures.js'
 import type {Berth} from '../web/stations/rail/berths.js'
-import {status,type Departures} from '../web/stations/rail/departures.js'
+import {listed,status,type Departures} from '../web/stations/rail/departures.js'
 
 const now=Date.parse('2026-12-22T14:40:00Z'),clock=helsinkiTime(new Date(now))
 const iso=(minutes:number)=>new Date(now+minutes*60e3).toISOString()
@@ -37,6 +37,35 @@ test('boards show the real train, its track, delay and cancellation',async()=>{
   assert.deepEqual([late.track,late.scheduled-clock,late.expected-clock,late.cancelled],['2',120,360,false])
   assert.equal(gone.cancelled,true)
   assert.deepEqual(boards(berth('Helsinki'),clock,1).map(d=>[d.track,d.scheduled-clock]),[['10',51*60]])
+})
+
+test('a coast line station shows every train by its track, and the list at the way in shows all of them',async()=>{
+  const train=(line:string,to:string,minutes:number,track:string,more={},row={})=>({trainNumber:8100+minutes,trainType:'HL',commuterLineID:line,cancelled:false,...more,
+    timeTableRows:[...stop('KLH',minutes,track,row).slice(1),...stop(to,minutes+30).slice(0,1)]})
+  const at=(track:string,line:string,end:string):Berth=>({...berth(end,line),name:'Kauklahti',sv:'Köklax',track,whole:true})
+  // Two trains stop at different places on track 2, so it has two signs.
+  const signs=[at('1','U','Kirkkonummi'),at('2','U','Helsinki'),at('2','L','Helsinki'),at('3','E','Helsinki')]
+  const trains=[train('U','KKN',4,'1',{},{liveEstimateTime:iso(9)}),train('E','HKI',6,'3',{cancelled:true}),
+    // This one leaves from another track than usual.
+    train('U','HKI',8,'3'),train('L','HKI',12,'2')]
+  const source=new LiveTrains(answer(trains),()=>now),news=new Promise<void>(done=>{source.onNews=done}),boards=liveDepartures(source,stored)
+  boards(signs[0],clock)
+  await news
+  const next=signs.map(s=>boards(s,clock)[0])
+  assert.deepEqual(next.map(d=>[d.line,d.to[0],d.track,d.cancelled]),
+    [['U','Kirkkonummi','1',false],['L','Helsinki','2',false],['L','Helsinki','2',false],['E','Helsinki','3',true]])
+  assert.deepEqual(boards(signs[3],clock,2).map(d=>d.line),['E','U'])
+  assert.equal(next[0].expected-next[0].scheduled,300)
+  assert.deepEqual(listed(signs,boards,clock).slice(0,4).map(d=>[d.line,d.track,(d.scheduled-clock)/60,d.cancelled]),
+    [['U','1',4,false],['E','3',6,true],['U','3',8,false],['L','2',12,false]])
+
+  // Without an answer the signs and the list show the stored trains.
+  const broken=liveDepartures(new LiveTrains(()=>Promise.reject(Error('offline')),()=>now),stored)
+  for(let i=0;i<2;i++){
+    assert.deepEqual(signs.map(s=>broken(s,clock)[0].track),['1','2','2','3'])
+    assert.deepEqual(listed(signs,broken,clock).map(d=>d.line+d.track),['U1','U2','L2','E3'])
+    await new Promise(done=>setTimeout(done,5))
+  }
 })
 
 /** Answers like Fintraffic: "before" a departure is the time that is left until it. */

@@ -362,6 +362,33 @@ test('signs show every train from their track, with the name and town of a long-
   assert.deepEqual(onwardTowns(table).get('IC 47'),['Vaasa','Vasa'])
 })
 
+test('every coast line platform has a sign with the number of its own track',()=>{
+  const line=(line:string,x:number,step:1|-1,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,speed:Array<number>(count).fill(80),
+    points:straight(0,0,step*2).map(([,y,z]):Point=>[-z,y,x]),...more})
+  const named=(name:string,platform:string,s:number)=>stop(name,platform,s,1)
+  // North to south at Kauklahti: track 1, then 2 and 3, which are both called "2-3".
+  const all={version:1,routes:{
+    'U-0':line('U',0,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','14',42),named('Leppävaara','1',2000),named('Kauklahti','1',3958)]}),
+    'U-0x':line('U',0,-1,{destination:'Kirkkonummi',passing:true,points:straight(0,0,-2).map(([,y,z]):Point=>[3916-z,y,0]),
+      stops:[named('Kauklahti','1',42),{...named('Masala','',3958),edge:true}]}),
+    'U-1':line('U',5,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'E-1':line('E',16,1,{destination:'Helsinki',stops:[named('Kauklahti','2-3',42),named('Leppävaara','2',2000),named('Helsinki','14',3958)]}),
+    'A-0':line('A',30,-1,{destination:'Leppävaara',stops:[named('Helsinki','17',42),named('Mäkkylä','4',1000),named('Leppävaara','3-4',2000)]}),
+    'A-1':line('A',30,-1,{destination:'Helsinki',stops:[named('Leppävaara','3-4',2000),named('Helsinki','17',3958)]}),
+    'L-0':line('L',30,-1,{destination:'Kirkkonummi',stops:[named('Helsinki','17',42),named('Leppävaara','4',2010),named('Kauklahti','1',3958)]}),
+    // A tram stop is no platform, and a line that only passes needs no sign of its own.
+    '13-0':line('13',50,-1,{vehicle:undefined,stops:[named('Pasilan asema','34',42),named('Leppävaaran asema','21',2000),named('Kulosaari','1',3958)]}),
+    'K-0':line('K',60,-1,{passing:true,stops:[named('Helsinki','2',42),named('Käpylä','3',2000),{...named('Kerava','',3958),edge:true}]})
+  }}
+  const before=structuredClone(all),signs=signedBerths(all),of=(name:string)=>signs.filter(b=>b.name===name).map(b=>[b.track,b.calls.map(c=>c.key+' '+c.to[0]).join(),b.whole]).sort()
+  assert.deepEqual([...new Set(signs.map(b=>b.name))].sort(),['Kauklahti','Leppävaara','Mäkkylä'])
+  // Trains go on from track 1, although the line ends there for riders.
+  assert.deepEqual(of('Kauklahti'),[['1','U-0x Kirkkonummi',true],['2','U-1 Helsinki',true],['3','E-1 Helsinki',true]])
+  assert.deepEqual(of('Mäkkylä'),[['4','A-0 Leppävaara',true]])
+  assert.deepEqual(of('Leppävaara').map(b=>b[0]).sort(),['1','2','2','4'])
+  assert.deepEqual(all,before)
+})
+
 test('lines that share a platform share its sign, and the train that stands there is the one to board',()=>{
   const line=(line:string,more={})=>({vehicle:'sm5',line,length:4000,first:42,last:3958,points:straight(0,0,-2),speed:Array<number>(count).fill(80),...more})
   const calls=(ends:string)=>[stop('Helsinki','3',42,1),stop('Ilmala','4',2000,1,'H7'),stop(ends,'1',3958,1,'H8')]

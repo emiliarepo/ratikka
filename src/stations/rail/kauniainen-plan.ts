@@ -80,6 +80,7 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     block([-39.8,-19.4],[-46.4,-19.4],25,26.95,3.4),block([40.4,-19.4],[46.4,-19.4],25,26.95,3.4)],
   fences:[...beside(EAST+1,105,-9.7,60).map(([[x,z],[u,v]])=>[[x,z,26.55],[u,v,26.45]] as const),
     ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5))],
+  screens:[{room:'w1545216864',side:1,at:3},{room:'w1545216854',side:1,at:3},{room:'w1545216860',side:1,at:3}],
   signs:[
     {at:spot(-11.4,-.5,24.85),towards:at(20,-.5),...three,arrow:'up',flat:true},
     {at:spot(14.4,.7,24.85),towards:at(-20,.7),...three,arrow:'up',flat:true},

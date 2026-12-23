@@ -21,6 +21,7 @@ export interface Platform {
 /** Where a train of one line stands, with positions measured along its track. */
 export interface Berth extends Platform {
   key:string,index:number,line:string,sv:string,stop:number,side:number
+  track:string
   calls:readonly Call[]
   at:(s:number)=>LinePose
   /**
@@ -77,16 +78,32 @@ export function ringBerths(paths:unknown){
   return berths
 }
 
+/** Which of two platforms lies farther north. Tracks beside each other are numbered from there. */
+const northern=(a:Berth,b:Berth)=>a.at(0).z-b.at(0).z
+
 /**
- * The platforms that get furniture and signs. Where long-distance trains call, that is every
- * track, and its sign shows the trains of all lines. Elsewhere it is the platforms of I and P,
- * with every other line that takes passengers at them.
+ * The timetable often names two tracks, such as "2-3", because it only knows the island. The sign needs the one
+ * where the train stands: the number of another line on the same track, or else the next free number of the two.
+ */
+function nameTracks(berths:readonly Berth[]){
+  for(const berth of berths.filter(b=>b.track.includes('-')).sort(northern)){
+    const {x,z}=berth.at(0),here=berths.filter(b=>b.name===berth.name&&!b.track.includes('-'))
+    const same=here.find(b=>acrossFrom(b.at(0),x,z)<2)
+    const [first,second]=berth.track.split('-')
+    berth.track=same?.track??(here.some(b=>b.track===first)?second:first)
+  }
+}
+
+/**
+ * The platforms that get furniture and signs: every track where a line takes passengers, or where
+ * its trains begin. Where long-distance trains call, that is every track. Where several lines share
+ * a track, its sign shows the trains of all of them.
  */
 export function signedBerths(paths:unknown){
   const berths=ringBerths(paths).filter(b=>b.name!=='Helsinki')
   if(!record(paths)||!record(paths.routes))return berths
   const all=paths.routes,routes=Object.entries(all).flatMap(([key,route])=>
-    record(route)&&route.of===undefined&&list(route.stops)&&typeof route.line==='string'?[{key,route,line:route.line,stops:route.stops}]:[])
+    record(route)&&route.vehicle==='sm5'&&route.of===undefined&&list(route.stops)&&typeof route.line==='string'?[{key,route,line:route.line,stops:route.stops}]:[])
   // Long-distance trains know the exact track where others only say "3-4".
   routes.sort((a,b)=>Number(b.route.far===true)-Number(a.route.far===true))
   const names=new Set<string>()
@@ -98,7 +115,7 @@ export function signedBerths(paths:unknown){
     const open=route.passing!==true
     const inward=record(last)&&last.name==='Helsinki'
     stops.forEach((stop,index)=>{
-      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||stop.name==='Helsinki'||!open&&!names.has(stop.name)||
+      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||stop.name==='Helsinki'||!open&&index>0&&!names.has(stop.name)||
         stop.closed===true||!stop.platform||!finite(stop.s)||!finite(stop.side))return
       const at=along(stop.s),{x,z}=at(0),{name}=stop,call:Call={key,index,line,
         to:inward?home:[text(route.destination),text(route.destinationSV)||text(route.destination)],
@@ -107,15 +124,17 @@ export function signedBerths(paths:unknown){
       const known=berths.find(b=>b.name===name&&Math.hypot(b.at(0).x-x,b.at(0).z-z)<30&&acrossFrom(b.at(0),x,z)<2)
       if(known){
         known.calls=[...known.calls,call]
+        if(known.track.includes('-')&&!text(stop.platform).includes('-'))known.track=text(stop.platform)
         if(open){
           known.marks={...known.marks,...marks}
           known.whole=true
         }
-      }else if(names.has(name))berths.push({key,marks,index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
+      }else berths.push({key,marks,whole:true,index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
         track:text(stop.platform),calls:[call],at})
     })
   }
   for(const b of berths)if(names.has(b.name))b.whole=true
+  nameTracks(berths)
   return berths
 }
 /** Of those, the platforms of lines that take passengers. */

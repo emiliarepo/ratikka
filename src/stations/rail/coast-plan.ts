@@ -65,6 +65,8 @@ export interface CoastStation {
   /** Walls that hold the ground beside an entrance, and other plain blocks such as the slab of a floor or a roof. */
   walls?:readonly {line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]],low:number,high:number,width:number,colour?:number}[]
   signs?:readonly (Omit<Sign,'at'> & {at:readonly [x:number,z:number,y:number]})[]
+  /** Lists of the next trains on the walls of `rooms`, near the way up: metres along a side from its first corner. */
+  screens?:readonly {room:string,side:number,at:number}[]
   /** Lit shop fronts on a wall, seen from the side of `towards`. */
   fronts?:readonly {line:readonly [from:Spot,to:Spot],towards:readonly [x:number,z:number],height:number}[]
   /** Blue frames over the tracks, each from one platform to the next. */
