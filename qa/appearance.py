@@ -28,7 +28,7 @@ def check(page, url, folder):
         page.locator('[data-tab=display]').click()
         return page.locator('#appearance')
     def close():
-        page.locator('#page [data-do=back]').first.click()
+        page.locator('#page [data-do=close]').first.click()
     def map_sample():
         return page.evaluate("""() => {
           const c = document.querySelector('#atlas canvas')
@@ -106,11 +106,11 @@ def check(page, url, folder):
       return {gold,ink}
     }""")
     assert markers['gold'] and markers['ink'], markers
-    close()
+    page.locator('#page [data-do=back]').click()
     assert page.evaluate("ratikka.pages.type==='pause'")
     page.locator('#page [data-do=seats]').click()
     shot('seats')
-    close()
+    page.locator('#page [data-do=back]').click()
     assert page.evaluate("ratikka.pages.type==='pause'")
     assert settings().input_value() == 'system'
     box.select_option('light')

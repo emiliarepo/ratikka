@@ -39,8 +39,8 @@ with serve(ROOT/version) as url,sync_playwright() as pw:
             p.set_viewport_size(dict(width=w,height=h))
             p.wait_for_timeout(100)
             shot(f'cab-{w}')
-            assert js("""return [...document.querySelectorAll('#hud-tools button,#touch button,#hot-doors')]
-              .every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)""")
+            assert js("""return [...document.querySelectorAll('#hud-tools button,#touch button,#touch-doors')]
+              .filter(b=>b.getClientRects().length).every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)""")
             coords=js("""const T=await import('three'),{instruments}=await import('./vehicles/desk/parts.js')
               const section=s.fleet.player.sections[0],parts=instruments(section)
               const body=section.group.children.find(o=>o.children.some(m=>m.name==='paint'))
@@ -56,7 +56,7 @@ with serve(ROOT/version) as url,sync_playwright() as pw:
             assert coords,(w,coords)
             p.touchscreen.tap(*coords[0])
             p.wait_for_function('ratikka.game.train.open')
-            tap('#hot-doors')
+            tap('#touch-doors')
             p.wait_for_function('!ratikka.game.train.open')
             print('desk',w,coords)
             tap('#hud-tools [data-do=trip]')

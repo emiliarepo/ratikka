@@ -1,4 +1,4 @@
-import {step} from './trip/spatial.js'
+import {step} from './spatial.js'
 import {walkSpeed,runSpeed} from '../core/stride.js'
 import {birdPad} from './photo/index.js'
 import {GamepadInput,metroControlMode,type PadPlayer,type PadPreferences,type InputLens} from './gamepad/index.js'
@@ -145,12 +145,6 @@ export class Controls{
       if(command==='bird'||command==='photo'||command==='trip'||(command==='take'&&(a.metro?.journey.mode??a.game.mode)==='ride')||(command==='seats'&&!a.game.walking)){
         a.action(command);e.preventDefault();return
       }
-      if(c==='ArrowUp'||c==='ArrowDown'){
-        const rows=Array.from(requireNode('page').querySelectorAll<HTMLButtonElement>('.options button'))
-        const i=rows.findIndex(b=>b===document.activeElement)
-        rows[(i+rows.length+(c==='ArrowDown'?1:-1))%rows.length]?.focus()
-        e.preventDefault();return
-      }
     }
     if(c==='Tab'&&a.pages.type){
       const nodes=Array.from(requireNode('screen').querySelectorAll('button,input,select,a[href],[tabindex="0"]')).filter(
@@ -164,7 +158,7 @@ export class Controls{
     if(!a.playing){
       if(a.pages.type){
         const way=({ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'} as const)[c]
-        if(way&&a.pages.type==='trip'&&target?.matches('button')){
+        if(way&&target?.matches('button,a,input[type=checkbox],#heading')){
           step(requireNode('page'),way)
           e.preventDefault()
           return

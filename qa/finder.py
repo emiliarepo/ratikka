@@ -55,7 +55,16 @@ def run(browser, url, profile, width, height, touch):
             page.evaluate("ratikka.open('trip')")
             if key == '12-0':
                 shot('overview')
-            car = state("t.cars.filter(c=>c.dir.key==='"+key+"'&&c.entry.speed>1).sort((a,b)=>a.x-b.x)[0]?.entry")
+            moving = "t.cars.filter(c=>c.dir.key==='"+key+"'&&c.entry.speed>1).sort((a,b)=>a.x-b.x)[0]?.entry"
+            # Every tram of a line can stand at a stop at once. Then play on for a moment.
+            for _ in range(30):
+                car = state(moving)
+                if car:
+                    break
+                page.evaluate('ratikka.play()')
+                page.wait_for_timeout(2000)
+                page.evaluate("ratikka.open('trip')")
+            assert car, 'No moving tram on '+key
             number, before = str(car.get('number') or (638+int(car['run']['start']/50)%10)), state('g.clock')
             page.fill('#trip-find', number)
             # Fleet numbers may repeat. The row names the run shown on the map.
@@ -79,7 +88,7 @@ def run(browser, url, profile, width, height, touch):
         page.evaluate("ratikka.pages.map.focus(480,-864,95)")
         tap_map()
         page.wait_for_function('ratikka.pages.trip.form.spot?.ground===null')
-        assert 'No safe place' in page.inner_text('.trip-head') and not page.locator('[data-mode=walk]').count()
+        assert 'No safe place' in page.inner_text('#page header') and not page.locator('[data-mode=walk]').count()
         shot('water')
         page.keyboard.press('Escape')
         find('Kageludden')
