@@ -120,7 +120,7 @@ TOUR = [
          cam=dict(**WORLD, eye=[[0, 71.6, 3.8, 109], [2, 70.2, 3.7, 109.6]], look=[[0, 65.5, 3.3, 111.2]])),
     # The page itself: a stop, the map, a tram on its way, and a seat in it.
     dict(name='board', kind='board', key='4-0', index=6, hour=14.2, season='summer', weather='clouds', frames=8*BEAT, fps=FPS, seed=7,
-         cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']]),
+         cues=[[1.5, 'map'], [3.5, 'tram'], [5, 'ride']], turn=1.68),
     shot('cab', 2, '2-0', 560, 10, 16.3, 64, view='cab', angle=[.1, -.08], pan=[-.2, 0], pace=[[0, 1], [.8, 1.2], [2, 5]]),
     dict(name='shift', kind='drive', key='12-0', s=4300, speed=11, hour=16.2, season='summer', weather='clouds', frames=2*BEAT, fps=FPS, seed=7),
     shot('pylon', 2, '12-0', 4050, 12, 17, 58,

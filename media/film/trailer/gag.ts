@@ -23,7 +23,7 @@ type GagApp={
   pages:{map:{focus(x:number,z:number,metres:number):void};covered():{left:number;bottom:number};trip:{cars:MapCar[]}}
   game:{advance(dt:number,input:object):void;onCourtesy?:(does:string)=>void;train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
   stage:{routes:Record<string,{stops:{s:number}[];pose(s:number,lateral?:number):{x:number;y:number;z:number;tx:number;tz:number}}>
-    lens:{fly(state:{x:number;y:number;z:number;yaw:number;pitch:number;fov:number}):void}
+    lens:{yaw:number;fly(state:{x:number;y:number;z:number;yaw:number;pitch:number;fov:number}):void}
     resize():void;frame(dt:number,input:object):void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
     city:{pending:Map<string,unknown>;loaded:Map<string,unknown>;renderQueue:unknown[];loadQueue:unknown[];process(ms?:number):void}}
 }
@@ -41,6 +41,8 @@ type MapCar={x:number;z:number;entry?:{key:string;speed:number}}
 type BoardShot={
   key:string; index:number; hour:number; season:string; weather:string
   cues:[beat:number,what:'map'|'tram'|'ride'][]
+  /** Where the player looks from the seat, in radians. */
+  turn:number
 }
 () => {
   const app=(window as unknown as {ratikka:GagApp}).ratikka,{tickets,stage}=app
@@ -188,6 +190,7 @@ type BoardShot={
       button.click()
       await playing()
       app.interrupted=false
+      stage.lens.yaw=board!.turn
       spot=undefined
       for(let i=0;i<20;i++){tick(1/30);await rest()}
     }
