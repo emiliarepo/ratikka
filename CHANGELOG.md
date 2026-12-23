@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.7.0 · 2026-12-23
+
+- One map does it all: open it with M or the minimap during a trip, then drive, ride or walk from any stop or spot. Tap a tram or train to see its next stops and free seats, and to board it on its way.
+- While the game follows Helsinki, the I and P trains run as late as the real ones, and cancelled trains stay away.
+- Cars no longer queue for minutes, drive into each other where roads join, or block a street or a tram by standing in each other’s way. Motorways keep their speed.
+- Getting off the Metro at Vuosaari or Itäkeskus no longer leaves you behind a wall, the rails at Rautatientori’s ticket readers are solid, and stations with a street entrance open much sooner.
+- The title screen has three clear buttons, every page has Back and Close in the same place, and everything is easier to hit on a phone. The front page has a dark mode.
+- The game no longer sits silently at 0%. It fetches new files by itself when a new version comes out, and when it cannot start, it says so and offers to try again.
+
 ## 2.6.0 · 2026-12-23
 
 - RATIKKA has a front page with the trailer, the news and a ride across the map. The game itself moved to /play/, with your saved journey and settings.
