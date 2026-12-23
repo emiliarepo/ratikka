@@ -146,7 +146,14 @@ INSTALL = """() => {
     const steps = Math.max(1, Math.round(targetTime * 30));
     for (let i = 0; i < steps; i++) {
       w.render(s.display, targetTime / steps, false);
+      await new Promise(requestAnimationFrame);
     }
+    // Three leaves people out while the browser still builds their shader.
+    const patience = performance.now() + 10000;
+    do {
+      await new Promise(requestAnimationFrame);
+      w.render(s.display, 0, false);
+    } while (s.display.missed && performance.now() < patience);
     const pixels = snap();
     a.tickets.reset();
     a.subway.end();
