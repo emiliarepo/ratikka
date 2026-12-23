@@ -275,8 +275,9 @@ def build(limit=None,workers=3):
     from . import bridge_paths
     bridge_paths.prepare(city)
     if JOKERI:
-        from . import road_decks
+        from . import road_decks, tunnel_mouths
         road_decks.prepare(city)
+        tunnel_mouths.prepare(city)
     profiles(city.land)
     cut(city.land)
     protect_railheads(city.land)

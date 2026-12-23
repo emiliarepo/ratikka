@@ -216,6 +216,9 @@ def compile_area(area, store, paths, info):
         from compiler import road_decks
         corridor.entrances = lambda source=None: doors
         road_decks.prepare(city)
+        if find_spec('compiler.tunnel_mouths'):
+            from compiler import tunnel_mouths
+            tunnel_mouths.prepare(city)
     info(len(city.crossings), 'decks')
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))

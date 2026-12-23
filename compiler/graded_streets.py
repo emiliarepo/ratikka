@@ -22,7 +22,7 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from . import underpasses
+from . import tunnel_mouths, underpasses
 from .geo import GRID, X0, X1, Z0, Z1, points_at
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE, main_surface,
                      municipal, width)
@@ -224,6 +224,10 @@ class Sections:
             v = np.subtract(f.g.coords[-1], f.g.coords[0])
             self.below[at[np.abs(self.u[at]@v) > .7*np.linalg.norm(v)]] = True
         self.weight[self.below] = 0
+        # In front of a tunnel it mixes the street with the hill above.
+        mouths = block.near('mouths', AROUND)
+        if mouths:
+            self.weight[tunnel_mouths.blurred(mouths, self.p, self.u) & ~self.raised & ~self.deck] = 0
         self.floor[self.weight == 0] = -np.inf
         rails = [f.g for f in block.ways if f.get('railway') in ('rail', 'subway', 'light_rail') and
                  f.get('tunnel') not in (None, 'no') and f.g.geom_type == 'LineString']
@@ -544,6 +548,7 @@ def shave_strips(h, cells, was, free):
 def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
+    tunnel_mouths.extend(city)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
     out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1)
