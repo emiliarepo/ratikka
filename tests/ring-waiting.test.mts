@@ -128,7 +128,7 @@ test('they walk to the few doors of a long-distance train, and to the usual ones
 test('people board every line that stops at their platform, wherever its own route starts',()=>{
   const ring=paths.routes['I-0'],points=ring.points
   // I-0b comes from another track, 40 m further away. A comes the same way from 100 m further, and K only passes the time here.
-  const other=(line:string,more:number,rest:object={})=>({line,length:400+more,destination:'Helsinki',
+  const other=(line:string,more:number,rest:object={})=>({line,vehicle:'sm5',length:400+more,destination:'Helsinki',
     points:[...Array.from({length:more/2},(_,i)=>[0,10,more-2*i]),...points],
     stops:[{name:'Malmi',s:200+more,side:1,platform:'3'},{name:'Lentoasema',s:390+more,side:1}],...rest})
   const shared={routes:{...paths.routes,'I-0b':other('I',40,{of:'I-0'}),'A-1':other('A',100),'A-1b':other('A',120,{of:'A-1'}),'K-1':other('K',100,{passing:true})}}
