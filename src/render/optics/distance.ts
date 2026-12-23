@@ -30,12 +30,12 @@ export function createCasters(display:Display,city:CasterCity|undefined){
     /** What stands in the city, for `draw`. */
     all:()=>city?[city.layers.buildings,city.layers.bridges,city.layers.landmarks]:[],
     /** Draws `shapes`. Those in `whole` count even if they cast no shadow. */
-    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole?:T.Object3D){
+    draw(map:T.RenderTarget,eye:T.OrthographicCamera,shapes:readonly unknown[],whole:readonly T.Object3D[]=[]){
       if(!city)return
       casters.children=shapes.filter(o=>o instanceof T.Object3D)
       // Tiles past the near ring normally cast nothing.
       for(const {house} of city.active.values())if(house)houses.add(house)
-      whole?.traverse(part=>houses.add(part))
+      for(const room of whole)room.traverse(part=>houses.add(part))
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
       display.setRenderObjectFunction((...drawing)=>{
         if(drawing[0].castShadow||houses.has(drawing[0]))display.renderObject(...drawing)

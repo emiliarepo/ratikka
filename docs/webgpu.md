@@ -216,7 +216,7 @@ What the ported materials already make cheap:
 | Effect | Ready | Still to do |
 | --- | --- | --- |
 | Mist and light shafts | `optics/mist.ts` fills a grid of 160 × 90 × 64 cells in one compute pass. Sun maps and lamps light each cell. | Mist in high places: it lies near sea level now |
-| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges and stop shelters from above and ends each drop there. | Drops that wait on leaves, and rain kept off by other vehicles |
+| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters and station rooms from above and ends each drop there. Near a station it does so on every quality. | Drops that wait on leaves, and rain kept off by other vehicles |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 

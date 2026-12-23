@@ -11,9 +11,9 @@ const HALF=48,STEP=12,SIZE=384
 /** The map reaches this far above and below the eye. */
 const UP=90,DOWN=60
 
-/** What keeps the rain off around the eye: roofs, bridges and stop shelters from straight above, 25 cm to a texel.
- * Drawn only in rain or snow, whenever the eye has moved a few metres. */
-export function createCover(display:Display,casters:Casters,...more:T.Object3D[]){
+/** What keeps rain and mist off around the eye: roofs, bridges, stop shelters and the `rooms` of stations from straight above, 25 cm to a texel.
+ * Drawn in rain and snow, and near stations for the mist, whenever the eye has moved a few metres. */
+export function createCover(display:Display,casters:Casters,shelters:T.Object3D,rooms:(eye:T.Vector3)=>readonly T.Object3D[]){
   const map=lightMap(display),depth=map.depthTexture
   // Drops ask for one texel, and nothing is compared.
   depth.compareFunction=null
@@ -22,8 +22,10 @@ export function createCover(display:Display,casters:Casters,...more:T.Object3D[]
   eye.up.set(0,0,-1)
   const middle=pair(),top=number(),ready=number(),reversed=!!display.reversedDepthBuffer
   let age=0
-  function update({position:p}:T.Camera,enabled:boolean){
-    if(!enabled){ready.value=0;return}
+  /** Without `everywhere` the map is only drawn near a station, where rain and mist would get into its halls and lifts. */
+  function update({position:p}:T.Camera,wanted:boolean,everywhere:boolean){
+    const inside=wanted?rooms(p):[]
+    if(!wanted||!everywhere&&!inside.length){ready.value=0;return}
     const far=Math.hypot(p.x-middle.value.x,p.z-middle.value.y),level=Math.abs(p.y+UP-top.value)
     // Tiles and stops still arrive, so look again now and then.
     if(ready.value&&far<STEP&&level<15&&++age<240)return
@@ -35,7 +37,7 @@ export function createCover(display:Display,casters:Casters,...more:T.Object3D[]
     eye.updateMatrixWorld()
     display.adopt(eye)
     map.setSize(SIZE,SIZE)
-    casters.draw(map,eye,[...casters.all(),...more])
+    casters.draw(map,eye,[...casters.all(),shelters,...inside],inside)
     ready.value=1
   }
   /** 1 under the open sky and 0 below a roof. Places beyond the map count as open. */
