@@ -1,0 +1,36 @@
+/* Every colour, size, radius and space of the game's own pages. docs/interface.md says when to use which. */
+:root{
+  color-scheme:light;
+  /* Pages follow the theme. */
+  --ink:#122f32;--grey:#526967;--paper:#f8f6ee;--surface:#fffef9;--raised:#e8ebe2;--hover:#dce4d9;--tint:#e2eee3;
+  --border:#c5d0c8;--faint:#d5ded6;--off:#a0b4ab;--scroll:#21545435;--dim:#051f2650;
+  --jade:#007052;--action:#007052;--on-action:#fcf9eb;--action-hover:#005e44;
+  --note:#f8e6ab;--note-ink:#64470d;
+  --water:#b8d9e3;--map-control:#fffdf7f7;--map-edge:#163b3825;--map-credit:#fffdf6de;
+  --sign:#fbf9effa;
+  /* Panels over the city look the same in both themes. */
+  --petrol:#102e32;--ivory:#fcf9eb;--mist:#c4d6ce;--amber:#ffd054;--on-amber:#102e32;
+  --night:#0c3034f5;--glass:#0c2a30b8;--shade:#061c23b8;--shade-deep:#061c23f2;--veil:#ffffff20;--rim:#ffffff21;--rim-strong:#ffffff80;
+  --tram:#007052;--metro:#cf3915;--go:#52dcb1;--brake:#ff9468;--alert:#b93b2b;
+  /* Text. */
+  --title:'Finlandica',sans-serif;--ui:'Manrope',system-ui,sans-serif;
+  --text-1:12px;--text-2:14px;--text-3:16px;--text-4:18px;--text-5:21px;--text-6:27px;--text-7:34px;
+  --regular:500;--strong:600;--heavy:700;
+  /* Space, corners, shadows and controls. */
+  --space-1:2px;--space-2:4px;--space-3:6px;--space-4:8px;--space-5:12px;--space-6:16px;--space-7:24px;
+  --round-1:5px;--round-2:9px;--round-3:16px;
+  --lift:0 1px 4px #0e242a2b;--float:0 6px 24px #0e242a33;
+  --tap:44px;--main:50px;
+  /* Room around the edge of the screen. */
+  --safe-t:max(env(safe-area-inset-top),18px);--safe-b:max(env(safe-area-inset-bottom),17px);
+  --safe-l:max(env(safe-area-inset-left),18px);--safe-r:max(env(safe-area-inset-right),18px);
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --ink:#f3f5ef;--grey:#aac3c2;--paper:#10272b;--surface:#193639;--raised:#214246;--hover:#2a5051;--tint:#16483f;
+  --border:#477073;--faint:#315053;--off:#547074;--scroll:#acd1c044;--dim:#03141970;
+  --jade:#73e1bd;--action:#78e4bf;--on-action:#083530;--action-hover:#9deccd;
+  --note:#4b3b20;--note-ink:#ffda7d;
+  --water:#12272e;--map-control:#10272bf7;--map-edge:#d6e5de44;--map-credit:#10272bde;
+  --sign:#10272bf7;--petrol:#0c2024
+}

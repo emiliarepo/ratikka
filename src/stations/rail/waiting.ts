@@ -44,7 +44,7 @@ export function demand(clock:number){
   return p+(q-p)*(hour-a)/(b-a)
 }
 
-/** People who wait for I and P trains, step in through the open doors and are replaced out of sight. */
+/** People who wait for commuter trains, step in through the open doors and are replaced out of sight. */
 export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit){
   const platforms=signedBerths(paths).map((berth,i):Platform=>
     ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],guests:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
@@ -161,7 +161,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
       }
       // Find a couple of places in each frame.
       while(looks>0&&p.next<PLACES*2&&crowd.length<PLACES){looks--;place(p)}
-      const train=trains.find(t=>berth.keys.includes(t.key)&&Math.abs(t.s-berth.stop)<STOPPED)
+      const train=trains.find(t=>Object.hasOwn(berth.marks,t.key)&&Math.abs(t.s-berth.marks[t.key])<STOPPED)
       const guest=train?undefined:far.find(({doors:[d]})=>d&&Math.abs(d.y-centre[1])<3&&beside(p,d.x,d.z))
       const open=train?(train.doors??0)>.6:!!guest?.leaves&&guest.doors.some(d=>d.open>.6)
       const {wanted}=p,now=Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))

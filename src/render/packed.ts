@@ -79,6 +79,8 @@ export function packStationLighting(root:Object3D){
     const values=color.array
     // WebGPU has no format for three halves, so an alpha of one comes along.
     const packed=new Float16BufferAttribute(color.count*4,4)
+    // For `false` Three takes the halves for whole numbers and widens them. Green is then lost on WebGPU.
+    Object.assign(packed,{normalized:0})
     for(let i=0;i<values.length;i+=3){
       const r=values[i],g=values[i+1],b=values[i+2]
       if(!(Math.max(Math.abs(r),Math.abs(g),Math.abs(b))<=65504))return

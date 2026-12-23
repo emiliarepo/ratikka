@@ -20,10 +20,14 @@ export interface Platform {
 
 /** Where a train of one line stands, with positions measured along its track. */
 export interface Berth extends Platform {
-  /** keys has every route that calls here, because a line can use different tracks at Helsinki. */
-  key:string,keys:readonly string[],index:number,line:string,sv:string,stop:number,side:number
+  key:string,index:number,line:string,sv:string,stop:number,side:number
   calls:readonly Call[]
   at:(s:number)=>LinePose
+  /**
+   * Every route whose trains take passengers here, and where they stand along it. A line that uses
+   * another track at Helsinki has a route of its own, which can be longer than the first one.
+   */
+  marks:Readonly<Record<string,number>>
 }
 
 const airport='Lentoasema'
@@ -45,18 +49,25 @@ function lineOf({points,length}:Record<string,unknown>){
   }
 }
 
+/** Where the trains of a route stand at a stop, with the routes that differ from it only at Helsinki. */
+const marksAt=(routes:Record<string,unknown>,key:string,index:number)=>
+  Object.fromEntries(Object.entries(routes).flatMap(([k,r])=>{
+    const stop=record(r)&&(k===key||r.of===key)&&list(r.stops)&&r.stops[index]
+    return record(stop)&&finite(stop.s)?[[k,stop.s]]:[]
+  }))
+
 export function ringBerths(paths:unknown){
   const berths:Berth[]=[]
   if(!record(paths)||!record(paths.routes))return berths
-  for(const [key,route] of Object.entries(paths.routes)){
+  const all=paths.routes
+  for(const [key,route] of Object.entries(all)){
     if(!record(route)||route.line!=='I'&&route.line!=='P'||route.of!==undefined||!list(route.stops))continue
     const {line}=route,along=lineOf(route)
     if(!along)continue
-    const keys=Object.entries(paths.routes).filter(([k,r])=>k===key||record(r)&&r.of===key).map(([k])=>k)
     const turn=route.stops.findIndex(s=>record(s)&&s.name===airport)
     route.stops.forEach((stop,index)=>{
       if(!record(stop)||typeof stop.name!=='string'||!finite(stop.s)||!finite(stop.side))return
-      berths.push({key,keys,index,line,name:stop.name,stop:stop.s,side:Math.sign(stop.side),
+      berths.push({key,marks:marksAt(all,key,index),index,line,name:stop.name,stop:stop.s,side:Math.sign(stop.side),
         sv:typeof stop.name_sv==='string'?stop.name_sv:stop.name,
         track:typeof stop.platform==='string'?stop.platform:'',
         calls:[{key,index,line,to:index<turn?[airport,'Flygplatsen']:home}],
@@ -68,12 +79,13 @@ export function ringBerths(paths:unknown){
 
 /**
  * The platforms that get furniture and signs. Where long-distance trains call, that is every
- * track, and its sign shows the trains of all lines.
+ * track, and its sign shows the trains of all lines. Elsewhere it is the platforms of I and P,
+ * with every other line that takes passengers at them.
  */
 export function signedBerths(paths:unknown){
   const berths=ringBerths(paths).filter(b=>b.name!=='Helsinki')
   if(!record(paths)||!record(paths.routes))return berths
-  const routes=Object.entries(paths.routes).flatMap(([key,route])=>
+  const all=paths.routes,routes=Object.entries(all).flatMap(([key,route])=>
     record(route)&&route.of===undefined&&list(route.stops)&&typeof route.line==='string'?[{key,route,line:route.line,stops:route.stops}]:[])
   // Long-distance trains know the exact track where others only say "3-4".
   routes.sort((a,b)=>Number(b.route.far===true)-Number(a.route.far===true))
@@ -83,21 +95,36 @@ export function signedBerths(paths:unknown){
   for(const {key,route,line,stops} of routes){
     const along=lineOf(route),last=stops.at(-1),text=(v:unknown)=>typeof v==='string'?v:''
     if(!along||line==='I'||line==='P')continue
+    const open=route.passing!==true
     const inward=record(last)&&last.name==='Helsinki'
     stops.forEach((stop,index)=>{
-      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||!names.has(stop.name)||
+      if(index===stops.length-1||!record(stop)||typeof stop.name!=='string'||stop.name==='Helsinki'||!open&&!names.has(stop.name)||
         stop.closed===true||!stop.platform||!finite(stop.s)||!finite(stop.side))return
       const at=along(stop.s),{x,z}=at(0),{name}=stop,call:Call={key,index,line,
         to:inward?home:[text(route.destination),text(route.destinationSV)||text(route.destination)],
         ...route.far===true&&!inward?{onward:true}:{}}
+      const marks=open?marksAt(all,key,index):{[key]:stop.s}
       const known=berths.find(b=>b.name===name&&Math.hypot(b.at(0).x-x,b.at(0).z-z)<30&&acrossFrom(b.at(0),x,z)<2)
-      if(known)known.calls=[...known.calls,call]
-      else berths.push({key,keys:[key],index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
+      if(known){
+        known.calls=[...known.calls,call]
+        if(open){
+          known.marks={...known.marks,...marks}
+          known.whole=true
+        }
+      }else if(names.has(name))berths.push({key,marks,index,line,name,stop:stop.s,side:Math.sign(stop.side),sv:text(stop.name_sv)||name,
         track:text(stop.platform),calls:[call],at})
     })
   }
   for(const b of berths)if(names.has(b.name))b.whole=true
   return berths
+}
+/** Of those, the platforms of lines that take passengers. */
+export function openBerths(paths:unknown){
+  const routes=record(paths)&&record(paths.routes)?paths.routes:{}
+  return signedBerths(paths).filter(({key})=>{
+    const route=routes[key]
+    return record(route)&&route.passing!==true
+  })
 }
 const acrossFrom=({x,z,tx,tz}:LinePose,u:number,v:number)=>Math.abs((u-x)*tz-(v-z)*tx)
 

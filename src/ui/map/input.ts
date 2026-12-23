@@ -91,7 +91,7 @@ export function controls(root:HTMLElement,step:(factor:number)=>void,fit:()=>voi
   const panel=document.createElement('div')
   panel.className='map-controls'
   panel.style.cssText='position:absolute;bottom:14px;right:14px;display:flex;align-items:end;gap:8px;color:var(--ink)'
-  const style='background:var(--map-control);border:1px solid var(--map-edge);border-radius:12px;box-shadow:0 2px 6px #1435381a;'
+  const style='background:var(--map-control);border:1px solid var(--map-edge);border-radius:var(--round-2);box-shadow:0 2px 6px #1435381a;'
   const buttons=document.createElement('div')
   buttons.style.cssText=style+'display:grid;overflow:hidden'
   const actions:[string,string,()=>void][]=[

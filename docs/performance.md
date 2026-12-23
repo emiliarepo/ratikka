@@ -67,7 +67,7 @@ Railway switches are planned from the track map once, 3 ms a frame behind the ti
 
 During a ride a touch device leaves a new shape out of the picture until its shader is compiled and its pictures are uploaded (`src/render/hold.ts`). The distant view of a tile stays until the tile is ready. Vehicles and the Metro network are never left out, so they can still wait for a shader. A computer leaves out ground only. It also compiles nearby shaders in quiet frames, and waits for those that are not ready.
 
-Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. Such a shader took 100–350 ms with the CPU slowed four times, and no warm-up can cover them all.
+Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
 
 ## When the graphics context is lost
 

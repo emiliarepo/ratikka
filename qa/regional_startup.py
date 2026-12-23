@@ -48,7 +48,7 @@ def measure(stage, web, touch, journeys=False):
             expose_player(page)
         page.add_init_script(OBSERVE)
         page.goto(url, wait_until='commit')
-        page.locator('#menu [data-do=ride]').wait_for(timeout=150000)
+        page.locator('#menu [data-do=trip]').wait_for(timeout=150000)
         page.locator('#load').wait_for(state='hidden', timeout=150000)
         samples = page.evaluate('loaderSamples')
         assert samples and samples[-1]['percent'] == '100%', samples

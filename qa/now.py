@@ -74,7 +74,7 @@ def main():
             shot(page, name+'-landscape')
             page.set_viewport_size(dict(width=1440, height=900))
             if name == 'winter-night':
-                page.click('#journeys [data-do=drive]')
+                page.click('#journeys [data-do=trip]')
                 page.click('[data-sub=when]')
                 now = page.locator('#real')
                 assert now.is_checked() and not page.locator('#time,[data-do=season]').count()
@@ -95,7 +95,7 @@ def main():
                 page.reload()
                 page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
                 assert page.inner_text('#now') == '17:30 · winter · rain' and len(calls) == 1
-                page.locator('#journeys [data-do=drive]').tap()
+                page.locator('#journeys [data-do=trip]').tap()
                 page.locator('[data-sub=when]').tap()
                 page.locator('#page .switch').tap()
                 assert now.is_checked()
@@ -106,7 +106,7 @@ def main():
                 page.click('#menu [data-do=settings]')
                 shot(page, 'settings')
                 page.keyboard.press('Escape')
-                page.click('#journeys [data-do=drive]')
+                page.click('#journeys [data-do=trip]')
                 page.click('[data-main]')
                 page.locator('#load').wait_for(state='hidden')
                 shot(page, 'first-trip')

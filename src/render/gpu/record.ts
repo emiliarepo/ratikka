@@ -29,6 +29,8 @@ export interface Host {
 const NONE=0,ALL=2
 /** Metres along a side of the squares that are recorded together. */
 const CELL=200
+/** The same for shapes with a set order. They are few and large, such as the houses of a tile. */
+const WIDE=600
 /** Fewer than this many draws are not worth a recording. */
 const FEW=4
 /** Pictures that a shape has to stay as it is before it is recorded. */
@@ -40,6 +42,8 @@ interface Rest {
   /** How long to wait after the next change. Doubles each time, so that what often changes is left alone. */
   wait:number
   cell:string
+  /** The order it had when it got its square. */
+  order:string
 }
 interface Copy {object:Item['object'];material:Material;group:object|null;clippingContext:object|null;count:number|undefined;instances:number|undefined}
 interface Cell {
@@ -52,13 +56,14 @@ type Keys=[number|undefined,number|undefined]
 interface View {lights:object;rests:WeakMap<Object3D,Rest>;cells:Map<string,Cell>;turn:number}
 
 const at=new Sphere(),{onBeforeRender,onAfterRender}=Object3D.prototype
-function cellOf({geometry,object}:Item){
+function cellOf({geometry,object,groupOrder,renderOrder}:Item,order:string){
+  const size=groupOrder||renderOrder?WIDE:CELL
   if(!geometry.boundingSphere)geometry.computeBoundingSphere()
   const {x,z}=at.copy(geometry.boundingSphere!).applyMatrix4(object.matrixWorld).center
-  return Math.floor(x/CELL)+' '+Math.floor(z/CELL)
+  return order+' '+Math.floor(x/size)+' '+Math.floor(z/size)
 }
-/** Can a recording hold this at all? */
-const recordable=({object,material:m}:Item)=>!m.transparent&&!m.transmission&&!m.stencilWrite&&m.blending!==CustomBlending
+/** Can a recording hold this at all? A set order may be there for a shape that ignores depth, so that stays with Three. */
+const recordable=({object,material:m,groupOrder,renderOrder}:Item)=>(!groupOrder&&!renderOrder||m.depthTest&&m.depthWrite)&&!m.transparent&&!m.transmission&&!m.stencilWrite&&m.blending!==CustomBlending
   &&!object.isBatchedMesh&&!object.occlusionTest&&object.onBeforeRender===onBeforeRender&&object.onAfterRender===onAfterRender
 const byShape=(a:Item,b:Item)=>a.object.id-b.object.id
 const sameShape=(a:Copy,b:Item)=>a.object===b.object&&a.material===b.material&&a.group===b.group
@@ -106,21 +111,33 @@ export class Recorder {
     if(!this.on||list.length<FEW||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn
-    const first:Item[]=[],last:Item[]=[],near:Cell[]=[]
-    for(const item of list){
-      // A set order counts among all shapes, also between those that move and those that do not.
-      const order=item.groupOrder||item.renderOrder
-      if(order||!recordable(item)){(order>0?last:first).push(item);continue}
+    const keys:Keys=[undefined,undefined]
+    // Three has sorted by order. What has the same one is drawn together, before the next.
+    for(let from=0,to=0;from<list.length;from=to){
+      const {groupOrder,renderOrder}=list[from]
+      while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
+      this.drawOrder(list,from,to,view,context,keys,direct)
+    }
+    if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
+  }
+  /** Draw the part of a list that has one order. */
+  private drawOrder(list:readonly Item[],from:number,to:number,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void){
+    const {host}=this,{turn}=view,order=list[from].groupOrder+' '+list[from].renderOrder
+    const first:Item[]=[],near:Cell[]=[]
+    for(let i=from;i<to;i++){
+      const item=list[i]
+      if(!recordable(item)){first.push(item);continue}
       let rest=view.rests.get(item.object)
-      if(!rest)view.rests.set(item.object,rest={calm:-CALM,wait:CALM,cell:''})
+      if(!rest)view.rests.set(item.object,rest={calm:-CALM,wait:CALM,cell:'',order})
+      if(rest.order!==order){rest.order=order;rest.cell=''}
       if(++rest.calm<=0){rest.cell='';first.push(item);continue}
-      const key=rest.cell||=cellOf(item)
+      const key=rest.cell||=cellOf(item,order)
       let cell=view.cells.get(key)
       if(!cell)view.cells.set(key,cell={items:[],drawn:[],groups:new Map(),bundle:undefined,asked:0,next:[]})
       if(!cell.next.length)near.push(cell)
       cell.next.push(item)
     }
-    const ready:object[]=[],due:Cell[]=[],own=first.length,keys:Keys=[undefined,undefined]
+    const ready:object[]=[],due:Cell[]=[],own=first.length
     for(const cell of near){
       const sorted=[...cell.next].sort(byShape),same=sorted.length===cell.items.length&&cell.items.every((copy,i)=>sameShape(copy,sorted[i]))
       if(!same){
@@ -139,7 +156,7 @@ export class Recorder {
       }
     }
     // Near ones first, so that they hide what is behind them.
-    if(first.length>own)first.sort((a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z)
+    if(first.length>own)first.sort((a,b)=>a.z-b.z)
     if(first.length)direct(first)
     for(const cell of due){
       if(cell.bundle)this.count(cell)
@@ -148,8 +165,6 @@ export class Recorder {
     }
     for(const cell of near)cell.next=[]
     if(ready.length)this.repeat(context,ready)
-    if(last.length)direct(last)
-    if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */
   private refresh({drawn,groups}:Cell,keys:Keys){

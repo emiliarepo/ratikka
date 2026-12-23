@@ -12,7 +12,7 @@ const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x))
 const maths:Record<string,(a:number,b:number,c:number)=>number>={
   '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a-b*Math.floor(a/b),
   '<':(a,b)=>+(a<b),'>':(a,b)=>+(a>b),'<=':(a,b)=>+(a<=b),'>=':(a,b)=>+(a>=b),'==':(a,b)=>+(a===b),'!=':(a,b)=>+(a!==b),
-  '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,
+  '&&':(a,b)=>+(!!a&&!!b),'||':(a,b)=>+(!!a||!!b),'^^':(a,b)=>+(!!a!==!!b),'!':a=>+!a,'&':(a,b)=>a&b,'|':(a,b)=>a|b,
   abs:Math.abs,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,sqrt:Math.sqrt,exp:Math.exp,sign:Math.sign,
   fract:a=>a-Math.floor(a),negate:a=>-a,oneMinus:a=>1-a,min:(a,b)=>Math.min(a,b),max:(a,b)=>Math.max(a,b),pow:Math.pow,step:(edge,x)=>+(x>=edge),
   mix:(a,b,t)=>a+(b-a)*t,clamp,

@@ -36,21 +36,21 @@ def check(browser, engine, url):
     for w,h in [(1280,800),(390,844),(667,375)]:
         page.set_viewport_size(dict(width=w,height=h))
         page.emulate_media(color_scheme='light' if w==390 else 'dark')
-        find('#journeys [data-do=ride]').focus()
-        for name in ['changes','about','settings','help']:
+        find('#journeys [data-do=trip]').focus()
+        for name in ['changes','about','help','settings']:
             opener=find('#menu [data-do='+name+']')
             opener.tap()
             assert find('#menu').evaluate('el=>el.inert&&!el.hidden')
-            assert find('#journeys .on').get_attribute('data-do')=='ride'
+            assert find('#journeys .on').get_attribute('data-do')==('settings' if name=='settings' else 'trip')
             key('Shift+Tab')
             assert page.evaluate('document.activeElement.closest("#screen")!==null')
             if name=='changes':
                 shot(str(w)+'-history')
             key('Escape')
             assert opener.evaluate('el=>el===document.activeElement')
-    find('#journeys [data-do=ride]').tap()
+    find('#journeys [data-do=trip]').tap()
     assert chosen(page)=='12-0'
-    assert find('.trip-go [data-main]').get_attribute('data-mode')=='ride'
+    assert find('.trip-go [data-main]').get_attribute('data-mode')=='drive'
     assert find('.line-group').evaluate_all('g=>g.map(e=>e.getAttribute("aria-label"))')[0]=='Trams'
     # Every line on offer has one tile, and depot runs have none.
     # The Metro joins the page when its data arrives.

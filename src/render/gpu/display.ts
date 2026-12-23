@@ -3,6 +3,7 @@ import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type Buffe
 import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
+import {uploadChanges,type Uploads} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -202,7 +203,7 @@ export class Display extends WebGPURenderer {
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
-  /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures only for an upload. */
+  /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(){
     const {_nodes,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,seen=new WeakMap<Drawn,number>(),all=2
     _nodes.needsRefresh=drawn=>{
@@ -225,6 +226,7 @@ export class Display extends WebGPURenderer {
       }
     }
     forgetWithShape(this as unknown as Records,record=>this.recorder?.forget(record as Draw&{scene:Scene}))
+    uploadChanges(this as unknown as Uploads)
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -265,8 +267,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const asked=new URLSearchParams(location.search),display=new Display(canvas,asked.has('webgl'))
   display.lost=lost
   await display.init()
-  // `?lamps=old` brings back the pass that this replaces, to compare.
-  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches&&asked.get('lamps')!=='old'){
+  if(display.api==='WebGPU'&&!matchMedia('(pointer:coarse)').matches){
     display.lamps=new Lamplight()
     display.lighting=new LampLighting(display.lamps)
   }
