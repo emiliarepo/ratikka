@@ -93,7 +93,7 @@ export class World{
   readonly paths:Record<string,unknown>
   readonly ground:Ground
   readonly own:Set<string>
-  private readonly roofs:ReadonlySet<string>
+  private readonly rata:ReturnType<typeof createRata>
   /** Station models, drawn by the game itself. */
   readonly models:Object3D[]=[]
   /** Parts of the game that could not be built here, so that a report can say what it left out. */
@@ -133,7 +133,7 @@ export class World{
       ground.tripla=model('Tripla',()=>createTripla((paths.pasila as {rows:Parameters<typeof createTripla>[0]}).rows,'solids',rata?.openPasila))
     }
     if(rata)this.models.push(rata.group)
-    this.roofs=new Set(rata?.roofs)
+    this.rata=rata??null
     this.own=new Set([...cityReplacements(!!this.routes['15-0']),...rata?.shells??[]])
   }
   read(name:string):unknown{
@@ -146,8 +146,11 @@ export class World{
     let tile=tiles.get(key)
     if(!tile){
       tile=hydrate(this.read('tiles/'+key+'.rc'))
-      // Station roofs stand on posts, and the game drops their outlines when it loads a tile.
-      if(this.roofs.size&&tile.walls)tile.walls=tile.walls.filter(row=>!this.roofs.has(row[0]))
+      // The game takes away what stands on platforms, stairs and passages when it loads a tile, as in src/scene/city.ts.
+      for(const id of this.rata?.inTheWay(tile as Parameters<NonNullable<typeof this.rata>['inTheWay']>[0])??[])this.own.add(id)
+      const rata=this.rata,roofs=rata?.roofs
+      if(rata)tile.plants=tile.plants.filter(p=>rata.keepPlant(p as unknown as Parameters<typeof rata.keepPlant>[0]))
+      if(roofs&&tile.walls)tile.walls=tile.walls.filter(row=>!roofs.has(row[0]))
       const oldest=tiles.keys().next()
       if(tiles.size>=this.room&&!oldest.done){tiles.delete(oldest.value);this.fenced.delete(oldest.value)}
       tiles.set(key,tile)

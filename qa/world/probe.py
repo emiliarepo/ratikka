@@ -59,7 +59,7 @@ def trapped(rows):
     for r in rows:
         where = 'metro entrance' if r['mode'] == 'metro' else f"{r['mode']} platform"
         x, y, z = r['at']
-        yield finding('structure', f'no way from a {where} to a street', 'severe', x, z, r['spots']*.16, 'm² to walk on', f"{r['stop']}, line {r['line']}", y,
+        yield finding('get through', f'no way from a {where} to a street', 'severe', x, z, r['spots']*.16, 'm² to walk on', f"{r['stop']}, line {r['line']}", y,
                       **({'by': r['by']} if r.get('by') else {}), stops=[round(v, 1) for v in r['nearest']], why=r.get('why'))
 
 
@@ -83,7 +83,7 @@ def cleared(rows):
             r = found[n]
             # Less than 90 cm from the middle of the track, a platform or its glass is inside the train.
             small = kind in SMALL and not (kind == 'station' and mode == 'train' and r['size'] > .6)
-            severity = 'minor' if small and r['size'] < .3 else 'medium' if small or r['size'] < .3 or kind == 'railing' and mode == 'lorry' and r['size'] < .8 else 'severe'
+            severity = 'minor' if small and r['size'] < .3 else 'medium' if small or r['size'] < .3 or mode == 'lorry' and kind in ('railing', 'ground') and r['size'] < .8 else 'severe'
             yield finding('vehicle clearance', f'{kind} in the way of a {mode}', severity, at[n, 0], at[n, 2], r['size'], 'm',
                           f"line {r['line']}, {name}" if mode != 'lorry' else f"{r['line']}, {name}", at[n, 1], length=int(2*near.sum()))
 

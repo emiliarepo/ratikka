@@ -28,7 +28,7 @@ def measure(city, args, cells):
     """Findings of a city, or of an earlier report."""
     if city.suffix == '.json':
         data = json.loads(city.read_text())
-        return data['findings'], data['totals'], {tuple(c) for c in data['cells']}
+        return data['findings'], data['totals'], {tuple(c) for c in data['cells']}, report.Players(data['points'])
     start = time.monotonic()
     known = {tuple(map(int, k.split('_'))) for k in json.loads((city/'city.json').read_bytes())['cells']}
     from . import probe
@@ -43,7 +43,7 @@ def measure(city, args, cells):
         say(city, 'measured heights, structure and shapes', start)
     found = [r for r in found if r['group'] in args.groups]
     totals['seconds'] = round(time.monotonic()-start)
-    return found, totals, known if cells is None else known & cells
+    return found, totals, known if cells is None else known & cells, report.Players.of(city)
 
 
 def inside(rows, cells):
@@ -72,21 +72,26 @@ def main():
         print('No map of ways, so only doors and the room of vehicles are measured.', file=sys.stderr)
         args.groups = [g for g in args.groups if g in report.GROUPS[:2]]
     cells = {tuple(map(int, c.split('_'))) for c in args.cells} if args.cells else None
-    new, totals, area = measure(args.city, args, cells)
+    new, totals, area, players = measure(args.city, args, cells)
     # Lines and stops of the city under test decide what players see, for both.
-    players = report.Players(args.city) if args.city.suffix != '.json' else None
     new = report.rank(new, players)
     if args.json:
-        args.json.write_text(json.dumps(dict(version=1, cells=sorted(area), totals=totals, findings=new))+'\n')
+        args.json.write_text(json.dumps(dict(version=2, cells=sorted(area), points=players.points, totals=totals, findings=new))+'\n')
     print(json.dumps(totals))
     if not args.against:
         report.show(new, top=args.top)
         return 0
-    old, before, other = measure(args.against, args, cells)
+    old, before, other, known = measure(args.against, args, cells)
     print(json.dumps(before))
-    both = area & other
-    new, old = (report.rank(inside(rows, both), players) for rows in (new, old))
+    old = report.rank(inside(old, area), players)
+    new, added = report.parts(new, known, other)
+    print('\nPLACES THAT ARE IN BOTH CITIES')
     report.show(new, old, ('new', 'old'), args.top)
+    print('\nONLY ALONG NEW LINES')
+    report.show(added, top=0)
+    print('In the way of a vehicle, at a door or in the way out:')
+    for r in report.blocking(added):
+        print(report.described(r))
     grown = report.worse(new, old)
     if grown:
         print('\nSevere kinds that grew:', ', '.join(f'{k} ({a} to {b})' for k, (a, b) in sorted(grown.items())))

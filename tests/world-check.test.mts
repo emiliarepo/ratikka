@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {Fences,type Fence} from '../qa/world/ground.mjs'
-import {reach} from '../qa/world/clear.mjs'
+import {decks,reach} from '../qa/world/clear.mjs'
 import {Streets,escape} from '../qa/world/reach.mjs'
 import {stride,walk} from '../qa/world/walk.mjs'
 import type {World} from '../qa/world/ground.mjs'
@@ -49,6 +49,13 @@ test('a wall beside the track is clear until it leans into the train',()=>{
   // A deck above the wire and a platform below the floor stay out.
   for(const y of [.2,5])assert.equal(reach([-9,y,-9,9,y,-9,0,y,9],0,[0,0,0],0,1,outline),1.5)
   assert.equal(reach([-9,2,-9,9,2,-9,0,2,9],0,[0,0,0],0,1,outline),0)
+})
+
+test('the side of a bridge ends at the height of its foot, above or below the deck',()=>{
+  const mass=decks({crossings:[{way:'w1',faces:[],walls:[[[0,5,-9],[0,5,9],4.5],[[30,5,-9],[30,5,9],-.4]]}]})
+  const low=(x:number)=>Math.min(...[...mass.near(x,0,1)].flatMap(([,q])=>Array.from(q).filter((_,i)=>i%3===1)))
+  assert.equal(low(0),4.5)
+  assert.equal(low(30),-.4)
 })
 
 test('a platform behind railings has no way out, one with a gap has',()=>{

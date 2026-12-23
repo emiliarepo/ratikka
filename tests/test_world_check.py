@@ -21,6 +21,16 @@ def test_a_fault_is_the_same_only_with_the_same_kind_nearby():
     assert len(report.unmatched([row(50)], [row(0)])) == 1
 
 
+def test_faults_of_a_new_line_are_kept_apart():
+    line = lambda x: [(x, z) for z in range(-200, 201, 10)]
+    old = report.Players({'tram': line(0), 'train': [], 'metro': [], 'stop': [(0, 0)], 'walk': []})
+    tram, train = row(5, 'wall in the way of a tram', group='vehicle clearance'), row(5, 'wall in the way of a train', group='vehicle clearance')
+    far, unseen, away = row(500), row(500, seen=.05), row(900, seen=.05)
+    both, added = report.parts([tram, train, far, unseen, away], old, {(0, 0), (2, 0)})
+    assert both == [tram, unseen] and added == [train, far, away]
+    assert report.blocking(added) == [train]
+
+
 def test_one_obstacle_along_a_track_is_one_finding():
     rows = [dict(mode='tram', line='13', what='wall 0_0/1', size=.1*n, at=[2.*n, 0., 0.]) for n in range(8)]
     found = list(probe.cleared([*rows, dict(rows[0], what='zebra n1')]))

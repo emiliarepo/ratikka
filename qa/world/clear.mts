@@ -79,7 +79,7 @@ function tileMass(world:World,key:string){
 }
 
 /** Decks from paths.rc: the surface, the underside and the sides. */
-function decks(paths:Record<string,unknown>){
+export function decks(paths:Record<string,unknown>){
   const out=new Mass()
   for(const deck of list(paths.crossings)?paths.crossings:[]){
     if(!record(deck))continue
@@ -89,10 +89,11 @@ function decks(paths:Record<string,unknown>){
       if(numbers(corners))for(const drop of [0,depth])out.add(name,corners.map((n,i)=>i%3===1?n-drop:n))
     }
     for(const wall of list(deck.walls)?deck.walls:[]){
-      const [a,b,h]=list(wall)?wall:[]
-      if(isPoints([a,b])&&typeof h==='number'){
+      const [a,b,foot]=list(wall)?wall:[]
+      // The last number is the height of the foot, not how far the wall comes down.
+      if(isPoints([a,b])&&typeof foot==='number'){
         const [p,q]=[a,b] as Point[]
-        out.add(name,quad(p,q,[q[0],q[1]-h,q[2]],[p[0],p[1]-h,p[2]]))
+        out.add(name,quad(p,q,[q[0],foot,q[2]],[p[0],foot,p[2]]))
       }
     }
   }

@@ -9,6 +9,7 @@ from scipy.spatial import cKDTree
 
 GROUPS = ('get through', 'vehicle clearance', 'height', 'structure', 'looks')
 SEVERITIES = ('severe', 'medium', 'minor')
+MODES = ('tram', 'train', 'metro')
 SEEN = .4     # From here on a normal game comes past
 SAME = 12.    # Two cities have the same fault when it lies this close
 
@@ -20,32 +21,49 @@ def read(path):
 
 class Players:
     """How much of a normal game is spent near a place: stops and entrances first, then lines, then streets with walkers."""
-    def __init__(self, city):
+    def __init__(self, points):
+        self.points = points
+        tree = lambda rows: cKDTree(np.asarray(rows, float).reshape(-1, 2)) if len(rows) else None
+        self.rides = {k: tree(points[k]) for k in MODES}
+        self.line, self.stop, self.walk = tree([p for k in MODES for p in points[k]]), tree(points['stop']), tree(points['walk'])
+
+    @classmethod
+    def of(cls, city):
         city, paths = Path(city), read(Path(city)/'paths.rc')
-        lines, stops = [], []
+        out = defaultdict(list)
         for r in paths['routes'].values():
             if 'points' in r:
-                lines.append(np.asarray(r['points'], float)[::4, [0, 2]])
-            stops += [(s['x'], s['z']) for s in r.get('stops', []) if s.get('code')]
+                out['train' if r.get('vehicle') == 'sm5' else 'tram'] += np.asarray(r['points'], float)[::4, [0, 2]].tolist()
+            out['stop'] += [(s['x'], s['z']) for s in r.get('stops', []) if s.get('code')]
         for name in ('trunk/metro.rc', 'kivenlahti.json', 'matinkyla.json', 'mellunmaki.json', 'vuosaari.json'):
             if (city/name).exists():
                 metro = read(city/name)
-                stops += [(e['x'], e['z']) for s in metro.get('stations', []) for e in s.get('entrances', [])]
+                out['stop'] += [(e['x'], e['z']) for s in metro.get('stations', []) for e in s.get('entrances', [])]
                 for way in metro.get('directions', []):
                     p = np.asarray(way['points'], float)
                     for c in way.get('corridorSections', []):
                         if c['kind'] in ('open', 'bridge'):
-                            lines.append(p[(p[:, 0] >= c['fromS']) & (p[:, 0] <= c['toS'])][::4, [1, 3]])
-        walks = [np.asarray(loop['points'], float)[:, :2] for loop in read(city/'walkers.rc')['loops']] if (city/'walkers.rc').exists() else []
-        self.line, self.stop = cKDTree(np.concatenate(lines)), cKDTree(np.array(stops))
-        self.walk = cKDTree(np.concatenate(walks)) if walks else None
+                            out['metro'] += p[(p[:, 0] >= c['fromS']) & (p[:, 0] <= c['toS'])][::4, [1, 3]].tolist()
+        if (city/'walkers.rc').exists():
+            for loop in read(city/'walkers.rc')['loops']:
+                out['walk'] += np.asarray(loop['points'], float)[:, :2].tolist()
+        # Whole metres, once each, so that a kept report stays small.
+        return cls({k: sorted({(round(x), round(z)) for x, z in out[k]}) for k in (*MODES, 'stop', 'walk')})
+
+    def knows(self, rows):
+        """Which findings a game in this city could meet: its own line runs there, or for a street some players come past."""
+        out = self.weigh(rows) >= SEEN
+        for n, r in enumerate(rows):
+            mode = next((m for m in MODES if f' {m}' in r['kind']), None)
+            if mode:
+                out[n] = self.rides[mode] is not None and self.rides[mode].query((r['x'], r['z']))[0] < 30
+        return out
 
     def weigh(self, rows):
         if not rows:
             return np.zeros(0)
         p = np.array([(r['x'], r['z']) for r in rows])
-        a, b = self.line.query(p)[0], self.stop.query(p)[0]
-        c = self.walk.query(p)[0] if self.walk else np.full(len(p), 999.)
+        a, b, c = (t.query(p)[0] if t else np.full(len(p), 999.) for t in (self.line, self.stop, self.walk))
         return np.maximum.reduce([np.full(len(p), .05), np.interp(a, [0, 40, 90, 200], [1, 1, .4, .05]),
                                   np.interp(b, [0, 60, 120, 250], [1.6, 1.6, .5, .05]), np.interp(c, [0, 20, 60], [.3, .3, .05])])
 
@@ -66,6 +84,19 @@ def unmatched(rows, others):
         trees[r['kind']].append((r['x'], r['z']))
     trees = {k: cKDTree(v) for k, v in trees.items()}
     return [r for r in rows if r['kind'] not in trees or trees[r['kind']].query((r['x'], r['z']))[0] > SAME]
+
+
+def parts(new, old, cells):
+    """Split the findings of a larger city: places that players of the other city know too, and what its new lines bring."""
+    known = old.knows(new)
+    here = [(int(r['x']//192), int(r['z']//192)) in cells and (k or r['seen'] < SEEN) for r, k in zip(new, known)]
+    return [r for r, h in zip(new, here) if h], [r for r, h in zip(new, here) if not h]
+
+
+def blocking(rows):
+    """What touches a vehicle, or closes a door or a way out. Nobody can go round these."""
+    return [r for r in rows if r['severity'] != 'minor' and
+            (r['group'] == 'vehicle clearance' and not r['kind'].endswith('lorry') or 'door of' in r['kind'] or r['kind'].startswith('no way'))]
 
 
 def table(new, old=None):
