@@ -26,6 +26,8 @@ SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 RULES = ('Clears', 'Platforms', 'Switches', 'Starts')
 YARD = '({"in"} \\X (1..4)) \\cup ({"start"} \\X (1..3))'
 BACK = '{"in"} \\X (1..4)'
+# Only lines that don't cross each other on the way in.
+BESIDE = '{"in"} \\X (1..3)'
 LINE = '{<<"east", 0>>, <<"west", 0>>}'
 
 
@@ -145,7 +147,9 @@ def main() -> int:
     options = parser.parse_args()
     good = [report('four trains at a terminus', check(options.separation)),
             report('four trains on a two-way stretch', check(options.separation, kinds=LINE)),
-            report('three trains that come back, and nobody waits for ever', check(options.separation, kinds=BACK, trains=3, again=True)),
+            report('three trains that come back, and nobody waits for ever', check(options.separation, kinds=BESIDE, trains=3, again=True)),
+            # Two others can take turns without a gap. Each train runs once a day, so in the game that ends.
+            report('known: a train that crosses the others waits while they keep coming', check(options.separation, kinds=BACK, trains=3, again=True), 'waits for ever'),
             report('three trains that come back on a two-way stretch', check(options.separation, kinds=LINE, trains=3, again=True))]
     if options.faults:
         with tempfile.TemporaryDirectory() as name:

@@ -45,7 +45,9 @@ export const sharing=createSharing({version:1,spans:pairs.flatMap(([a,b])=>[
   same(keys.in(a),keys.in(b),0,b===3?LENGTH-LADDER:LENGTH-LEAD+50),same(keys.out(a),keys.out(b),LADDER,LENGTH)])},routes)
 export const meets:Meet[]=[TWO,...tracks.flatMap(j=>ways.flatMap((k):Meet[]=>[
   ...j===trackOf(k)?[[keys.out(j),keys.in(k),0,LEAD,LENGTH-LEAD,LENGTH] satisfies Meet]:[],
-  ...crosses(k,j)?[[keys.out(j),keys.in(k),LEAD,LADDER,LENGTH-LADDER,LENGTH-LEAD] satisfies Meet]:[]]))]
+  ...crosses(k,j)?[[keys.out(j),keys.in(k),LEAD,LADDER,LENGTH-LADDER,LENGTH-LEAD] satisfies Meet]:[]])),
+  // Way in 4 crosses those to tracks 2 and 3 before the last switches, and meets the one to track 1 only there.
+  ...tracks.slice(1).map((k):Meet=>[keys.in(k),keys.in(4),LENGTH-LADDER,LENGTH-LEAD,LENGTH-LADDER,LENGTH-LEAD])]
 export const crossings=crossingsFrom(meets)
 
 // The places of the model, in metres along a route. A train is before the switches when it stops 10 m short.

@@ -46,7 +46,7 @@ Rails(r, i) ==
             [] OTHER -> {<<"out", p>>})
     [] OTHER -> {<<r[1], p>>}
 
-(* The parts of the switches that it is in. Only trains in the other direction must keep out of them. *)
+(* The parts of the switches that it is in. Trains that come the other way or cross them must keep out. *)
 InLead(r, i) == \/ r[1] = "in" /\ Places(r)[i] \in {"YL", "B"}
                 \/ r[1] = "out" /\ Places(r)[i] \in {"B", "X1", "XL"}
 InLadder(r, i) == \/ r[1] = "in" /\ Places(r)[i] \in {"Y0", "Y1", "YL"}
@@ -55,6 +55,7 @@ Meets(r, i, q, j) ==
   \/ {r[1], q[1]} = {"in", "out"} /\ Track(r) = Track(q) /\ InLead(r, i) /\ InLead(q, j)
   \/ r[1] = "in" /\ q[1] = "out" /\ Crosses(r, q) /\ InLadder(r, i) /\ InLadder(q, j)
   \/ r[1] = "out" /\ q[1] = "in" /\ Crosses(q, r) /\ InLadder(r, i) /\ InLadder(q, j)
+  \/ r[1] = "in" /\ q[1] = "in" /\ <<r[2], q[2]>> \in ({4} \X {2, 3}) \cup ({2, 3} \X {4}) /\ InLadder(r, i) /\ InLadder(q, j)
   \/ {r[1], q[1]} = {"east", "west"} /\ Places(r)[i] = "S" /\ Places(q)[j] = "S"
 
 (* Whether a train at place j of q keeps one at place i of r from its next place. *)
@@ -90,6 +91,7 @@ Blocks(r, i, q, j) ==
 (* Whether a train at place j of q keeps a new one from starting at the platform of r. *)
 BlocksStart(r, q, j) ==
   \/ Yard(q) /\ Track(q) = Track(r) /\ Places(q)[j] = "B"
+  \/ Meets(r, 1, q, j)
   \/ Starts /\ q[1] = "in" /\ Track(q) = Track(r) /\ InLadder(q, j)
 
 (* Where the model and the compiled file disagree. Two trains in one place are left out, as Apart forbids them. *)

@@ -146,6 +146,21 @@ test('a train goes on past the map in the same direction, and riders get off bef
   assert.deepEqual(t.nextAt('H9/1',29000),[])
 })
 
+test('a train does not start where one that goes the other way stands at the same platform',()=>{
+  const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(0,from,2*dir),speed:Array(count).fill(80)})
+  const routes=routesFrom({version:1,routes:{
+    'A-1':{...track(-4000,1),line:'A',destination:'Helsinki',stops:[stop('Leppävaara','4',42,1),stop('Helsinki','16',3958,1)]},
+    'L-0':{...track(-1000,-1),line:'L',destination:'Kauklahti',
+      stops:[stop('Huopalahti','4',42,1),stop('Leppävaara','4',2958,1),stop('Kilo','3',3958,1)]}
+  }})
+  const table=new DutyTable(routes,{week:date,routes:{'A-1':[row('a',[30000,30300])],'L-0':[]}},{},[['A-1','L-0',0,600,2400,3000]])
+  for(const run of table.byId.values())run.live=true
+  const trains=new Separation(table,29000),appears=table.runs['A-1'][0][0].arrive[0]
+  trains.at(appears-2,null,null)
+  const seen=(s:number)=>trains.at(trains.time+1,{key:'L-0',s,uid:'own',speed:0},null).some(e=>e.key==='A-1')
+  assert.deepEqual([2958,2958,2958,3200].map(seen),[false,false,false,true])
+})
+
 test('a train that turns on the way waits for one that calls there over the same switches',()=>{
   const track=(from:number,dir:number)=>({vehicle:'sm5',length:4000,first:42,last:3958,points:straight(dir<0?0:6,from,2*dir),speed:Array(count).fill(80)})
   const routes=routesFrom({version:1,routes:{

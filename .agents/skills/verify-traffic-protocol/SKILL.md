@@ -54,9 +54,9 @@ This takes about two minutes. The same checks with fewer trains run in `tests/te
 
 ### What it does
 
-1. `qa/train-yard.mts` lays out a terminus as routes of the game: three platforms, a line that ends on each of them, a second line that also ends on track 1 over other switches, and a way out from each. A separate stretch of track is used in both directions. It asks the compiled `separation.js`, for every pair of places, whether one train keeps the other from its next place.
+1. `qa/train-yard.mts` lays out a terminus as routes of the game: three platforms, a line that ends on each of them, a second line that also ends on track 1 and crosses the others on its way, and a way out from each. A separate stretch of track is used in both directions. It asks the compiled `separation.js`, for every pair of places, whether one train keeps the other from its next place.
 2. `qa/models/TrainYard.tla` states the same rules in words of its own. TLC first compares the two. `differs` lists each pair where they disagree.
-3. TLC then tries every order of moves of up to four trains. Trains come in, turn around and leave, or start late at a platform. A move is one train going from one place where it can stop to the next. `Apart` is the promise that no two are in the same place, and a state without a next move is a standstill. With three trains that come back again and again, `NobodyWaits` says that each one gets through.
+3. TLC then tries every order of moves of up to four trains. Trains come in, turn around and leave, or start late at a platform. A move is one train going from one place where it can stop to the next. `Apart` is the promise that no two are in the same place, and a state without a next move is a standstill. With three trains that come back again and again, `NobodyWaits` says that each one gets through, if their lines don't cross on the way in.
 4. `tests/train-yards.test.mts` plays timed scenes of two to four trains through the whole `Separation`, where trains brake and arrive at the same moment. The model has no speeds, so only this test covers `committed` and ties.
 5. `qa/models/train-faults.json` takes out one rule at a time from the compiled file. Each fault must show in the comparison, the model or a scene, by its name.
 
@@ -70,8 +70,9 @@ This takes about two minutes. The same checks with fewer trains run in `tests/te
 ### Bounds
 
 - Up to four trains at one terminus, or four on one two-way stretch, and three for `NobodyWaits`. Larger numbers and other layouts are not proven. `NobodyWaits` assumes that a train which can go again and again goes at some time, and that late starts are few, because each one runs once a day.
+- **Known limit.** A train that crosses the others on the way in can wait as long as two of them keep the switches busy without a gap. The check shows that path and expects it. Every train runs once a day and none can stand still for good, so the wait ends, but the model gives no time for it. Replays of late days measure it.
 - Every train is an Sm5 at a real time (`live`). Trains on their stored times keep apart by the timetable, and `node qa/trains.mjs CITY` checks those.
-- Two trains in the same direction that cross each other's way are left out. The compiler does not list those places, so the game can still let them touch.
+- Two trains in the same direction cross each other's way only on the way in. Those that leave keep apart where their tracks join.
 - Moves in the model are single steps. Trains that decide in the same moment are only covered by the timed scenes.
 
-Last confirmed to describe the code at commit `7e0b86940a58`. See later changes with `git log -p 7e0b86940a58..HEAD -- src/travel/separation.ts src/travel/trains.ts`. Move the commit forward only after the comparison, the model and the scenes pass and you have read those changes. After changes that skipped this check, use `/maintain-formal-verification-skill`.
+Last confirmed to describe the code at commit `051e1abd03db`. See later changes with `git log -p 051e1abd03db..HEAD -- src/travel/separation.ts src/travel/trains.ts`. Move the commit forward only after the comparison, the model and the scenes pass and you have read those changes. After changes that skipped this check, use `/maintain-formal-verification-skill`.
