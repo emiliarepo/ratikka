@@ -8,6 +8,11 @@
 // They also follow who waits for whom. Bodies and the order alone never make a circle, so in every
 // circle somebody waits only out of courtesy, and the controller can let them go.
 //
+// Then a tram joins. It is one or two places long and goes on whenever the next place is free, since
+// nobody can hold it back. Two drivers take every pair of routes over two or three of four places, and
+// three drivers every route over two of them. Who moves up lets the tram follow, so it is not enough to
+// look at the mover. The search also shows that.
+//
 // The last tests play real places with the whole controller. At a junction three drivers used to stop
 // in each other's way for good. It starts from many places a little apart. At a roundabout
 // 17 drivers used to fill the circle while one of them stood across its only free exit. On two tracks
@@ -15,7 +20,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {createTraffic,overlaps} from '../web/life/traffic/index.js'
-import {stranded} from '../web/life/traffic/order.js'
+import {stranded,type Track} from '../web/life/traffic/order.js'
 import {Route} from '../web/core/route.js'
 import {junction} from './fixtures/three-way-wait.mjs'
 import {roads as circle,scenes} from './fixtures/full-roundabout.mjs'
@@ -111,6 +116,68 @@ for(const [name,count,all] of maps)test(name+' always have somebody who can go o
   // Without the rule the same drivers do lock, so the search can find it.
   assert.ok(locks>0,ran+' maps, none locks without the rule')
   assert.equal(count,[...all()][0].length)
+})
+
+/** The track in front of a tram that has got to place `k` of its route. It still covers `tail` places behind. */
+function ahead(drivers:readonly Course[],at:readonly number[],rail:Course,k:number,tail:number):Track<number>{
+  const stands=new Map<number,number>()
+  for(const [i,route] of drivers.entries()){
+    const place=rail.indexOf(route[at[i]]??outside)
+    if(place>k)stands.set(i,place)
+  }
+  return {stands,meets:b=>{
+    const place=rail.findIndex((p,i)=>i>=k-tail&&drivers[b].indexOf(p,at[b]+1)>=0)
+    return place<0?Infinity:place
+  }}
+}
+interface Move {was:readonly number[];at:readonly number[];mover:number}
+/** The same search with a tram, which is the last number of each state. */
+function withTram(drivers:readonly Course[],rail:Course,tail:number,keeps:(move:Move,k:number)=>boolean){
+  const start=[...drivers.map(()=>outside),outside],seen=new Set([start.join()]),queue=[start],end=rail.length+tail
+  for(const state of queue){
+    const at=state.slice(0,-1),k=state[state.length-1]
+    const taken=new Set(at.flatMap((v,i)=>drivers[i][v]??[]))
+    for(let i=k-tail;i<=k;i++)if(rail[i]!==undefined)taken.add(rail[i])
+    let moves=0
+    const go=(next:number[])=>{
+      moves++
+      const id=next.join()
+      if(!seen.has(id)){seen.add(id);queue.push(next)}
+    }
+    if(k<end&&!taken.has(rail[k+1]))go([...at,k+1])
+    for(let i=0;i<at.length;i++)for(let n=at[i]+1;n<=drivers[i].length;n++){
+      if(taken.has(drivers[i][n])){
+        if(at[i]===outside)continue
+        break
+      }
+      const next=at.map((v,j)=>j===i?n:v)
+      if(at[i]===outside&&n===drivers[i].length||!keeps({was:at,at:next,mover:i},k))continue
+      go([...next,k])
+    }
+    if(!moves&&(k<end||at.some((v,i)=>v!==outside&&v<drivers[i].length)))return state
+  }
+}
+for(const tail of [0,1])test(`drivers and a tram of length ${tail+1} always have somebody who can go on`,()=>{
+  let alone=0,none=0
+  const some=[2,3].flatMap(n=>routes(4,n))
+  for(const rail of [[0,1],[0,1,2],[0,1,2,3]])for(const all of [groups(some,2),groups(routes(4,2),3)])for(const drivers of all){
+    const mover=({at,mover}:Move,k:number)=>at[mover]===drivers[mover].length||
+      !stranded(mover,blockers(drivers,at),[ahead(drivers,at,rail,k,tail)])
+    const rule=(move:Move,k:number)=>{
+      const {was,at,mover:i}=move
+      if(!mover(move,k))return false
+      const now=ahead(drivers,at,rail,k,tail),from=ahead(drivers,was,rail,k,tail).stands.get(i)
+      if(from===undefined||now.stands.get(i)===from)return true
+      // The tram can come further now. Look at everybody who still crosses beyond that place.
+      return at.every((v,j)=>j===i||v===outside||v===drivers[j].length||now.meets(j)<from||now.meets(j)===Infinity||
+        !stranded(j,blockers(drivers,at),[now]))
+    }
+    const lock=withTram(drivers,rail,tail,rule)
+    assert.equal(lock,undefined,'standstill '+JSON.stringify({drivers,rail,at:lock}))
+    if(withTram(drivers,rail,tail,mover))alone++
+    if(withTram(drivers,rail,tail,()=>true))none++
+  }
+  assert.ok(none>alone&&alone>0,`${none} maps lock without the rule, ${alone} if only the mover is checked`)
 })
 
 const {roads,drivers}=junction
