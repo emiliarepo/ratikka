@@ -13,11 +13,13 @@ const read=(name:string):unknown=>JSON.parse(gunzipSync(readFileSync(`${city}/${
 const skip=!existsSync(city+'/paths.rc')&&'No local city'
 /** Metres across and along a platform from its lift. */
 type Spot=[across:number,along:number]
+interface Position {x:number,y:number,z:number}
 interface Frame {x:number,z:number,tx:number,tz:number}
 const at=({x,z,tx,tz}:Frame,[r,s]:Spot)=>({x:x-tz*r+tx*s,z:z+tx*r+tz*s})
 const hill:Frame={x:-1383.35,z:-4221.3,tx:.695,tz:Math.sqrt(1-.695**2)}
 const park:Frame={x:5005,z:-11695.6,tx:.215,tz:-Math.sqrt(1-.215**2)}
 const hoplax:Frame={x:-2965.52,z:-5436.17,tx:-.812,tz:-Math.sqrt(1-.812**2)}
+const halt:Frame={x:-14710,z:-4087.3,tx:-.96373,tz:-.26688}
 const field:Frame={x:-5638,z:-13978,tx:.17606,tz:.98438}
 
 /** Each way from a platform with its two heights. */
@@ -36,6 +38,7 @@ const ways:Record<string,[Frame,number,number,...Spot[]]>={
   'Puistola, east':[park,18.98,13.4,[-3.63,12.6],[-3.63,-14.8],[14.5,-14.8]],
   'Huopalahti, stair at the south end':[hoplax,17.4,21.78,[-11.8,-133],[-11.1,-150],[-5,-150]],
   'Huopalahti, ramp to the northwest':[hoplax,17.4,19.4,[28,134.7],[46,134.7]],
+  'Tuomarila, stair to Tuomarilanportti':[halt,17.49,13.58,[3,24],[3,18],[0,16.5],[0,-2],[2.4,-3.5],[2.4,-10],[0,-19],[20,-19],[25.5,-19]],
   'Vehkala, south stair to the street and up the other one':[field,40.7,40.8,[-3.5,-3],[-1.25,-1],[-1.25,20],[-1.25,27],[0,44],[1.35,49],[1.35,69],[3.5,71]]
 }
 
@@ -59,7 +62,7 @@ function world(){
   return {rata,ground,open}
 }
 
-test('every way at Ilmala, Puistola, Huopalahti and Vehkala is open',{skip},t=>{
+test('every way at Ilmala, Puistola, Huopalahti, Tuomarila and Vehkala is open',{skip},t=>{
   const {rata,ground,open}=world(),faults:string[]=[]
   for(const [name,[frame,from,to,...spots]] of Object.entries(ways))for(const back of [false,true]){
     for(const s of spots){const {x,z}=at(frame,s);for(const d of [-20,20]){open(x+d,z);open(x,z+d)}}
@@ -93,6 +96,24 @@ test('every way at Ilmala, Puistola, Huopalahti and Vehkala is open',{skip},t=>{
     }
     assert.ok(seen.size>8000,'The walk covers the platform')
     t.diagnostic(seen.size+' places')
+  }
+})
+
+test('at Tuomarila the fence and the stair house stop people',{skip},()=>{
+  const {ground,open}=world()
+  const stops=(from:Position,to:Position)=>{
+    for(const d of [-20,0,20]){open(from.x+d,from.z);open(from.x,from.z+d)}
+    const p={...from},n=Math.ceil(Math.hypot(to.x-p.x,to.z-p.z)/.1),dx=(to.x-p.x)/n,dz=(to.z-p.z)/n
+    for(let i=0;i<n;i++)if(!ground.move(p,dx,dz))return Math.hypot(p.x-to.x,p.z-to.z)
+  }
+  // The fence at the eastern end of the platform, from the platform.
+  for(const k of [.1,.3,.5,.62]){
+    const x=-14573.13+.38*k,z=-4061.04-10.1*k,y=18.73-.46*k,left=stops({x:x-1.5,y,z},{x:x+1,y,z})
+    assert.ok(left!==undefined&&left>1.15,`fence at ${k}: ${left}`)
+  }
+  for(const side of [-1,1])for(const s of [6,9,12]){
+    const from={...at(halt,[side*3,s]),y:17.6},left=stops(from,{...at(halt,[side*1.2,s]),y:17.6})
+    assert.ok(left!==undefined&&left>.45,`stair house at ${s}: ${left}`)
   }
 })
 

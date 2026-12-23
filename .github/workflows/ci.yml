@@ -41,6 +41,7 @@ jobs:
           python3 qa/check_tree.py HEAD
           python3 qa/check_links.py
           python3 qa/check_layers.py
+          python3 qa/check_collision.py
           python3 -m qa.check_city
           git diff --check
           if grep -rn "getImageData(" src/; then

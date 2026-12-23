@@ -1,6 +1,7 @@
 import {ShapeUtils,Vector2} from 'three'
 import {lerp3,type Batch,type Point} from '../../render/mesh.js'
 import {heightOn} from './platform-ground.js'
+import type {StationBatch} from './station-batch.js'
 
 /** The sides of a platform where trains stop. */
 export type Side='north'|'south'|'both'
@@ -86,12 +87,12 @@ export function fitEdges(points:readonly Point[],tracks:readonly (readonly Point
 
 const POST=2.5,HIGH=1.25,black=0x1f2326
 /** A black mesh fence between two tracks, or where a platform ends above the ground. */
-export function trackFence([a,b]:readonly [Point,Point],m:Batch,glass:Batch){
+export function trackFence([a,b]:readonly [Point,Point],m:StationBatch,glass:Batch){
   const n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/POST)),up=([x,y,z]:Point,h:number):Point=>[x,y+h,z]
   for(let i=0;i<=n;i++){
     const p=lerp3(a,b,i/n)
     m.beam(up(p,-.3),up(p,HIGH),.06,.06,black)
   }
-  for(const h of [.15,HIGH-.05])m.beam(up(a,h),up(b,h),.04,.05,black)
+  for(const h of [.15,HIGH-.05])m.solid.beam(up(a,h),up(b,h),.04,.05,black)
   glass.quad(up(a,.15),up(b,.15),up(b,HIGH-.05),up(a,HIGH-.05),0x11151a)
 }
