@@ -262,7 +262,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets)
+  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets,paths.sharing?.opposed)
   table.sharing=createSharing(paths.sharing,routes)
   const works=table.works=new WorkCars(table)
   advance(.02)
@@ -462,12 +462,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // simulation before Session.start, including a walk out of the Metro.
   const deferredStreet=installed
   const streetCars=mobileBoot||!settings.quality?1:cityCars
+  const metroTracks=metro?[...metro.directions,...metro.vuosaariDirections??[]].map(d=>d.points):[]
   const life=await (async()=>{
-    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars)
+    if(deferredStreet)return new Neighbours(city,routes,paths,null,undefined,streetCars,metroTracks)
     const traffic=mobileBoot?await bulkLoad(()=>read('traffic.rc')):earlyTraffic
     if(!roads(traffic))throw Error('Invalid traffic.rc road network')
     const walkers=earlyWalkers??await bulkLoad(loadWalkers)
-    return new Neighbours(city,routes,paths,traffic,walkers,streetCars)
+    return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
   let pendingStreet:Promise<void>|undefined

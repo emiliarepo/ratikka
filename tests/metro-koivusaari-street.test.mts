@@ -191,7 +191,7 @@ test('the curved Sotkatie windows meet the yard without moving either zebra cros
   assert.deepEqual((await portal.fitTile!(fitted)).h,fitted.h)
 })
 
-for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island and all four cars, direction '+direction,
+for(const hz of [15,60] as const)for(const direction of [0,1] as const)test(`Sotkatie A pavement, gallery, island and all four cars, direction ${direction} at ${hz} Hz`,
   {skip:!geometryDir},async ()=>{
     const fixture=geometry(['-27_3'])
     const quality=direction?'high':'light',line=fixture.service.routes[direction].stations
@@ -211,7 +211,7 @@ for(const direction of [0,1] as const)test('Sotkatie A pavement, gallery, island
       return [x,z]
     }
     const model=platformModels([station],quality,false,line,new Map([[door.station,[door.stationRoomCut!()]]]))
-    const walker=walkingRoom(fixture,doors,undefined,model.obstacles)(door,side*3,direction)
+    const walker=walkingRoom(fixture,doors,undefined,model.obstacles,hz)(door,side*3,direction)
     try{
       const {walk,at,crossings}=walker
       const aisle=[plan(-19.75+side,-12.71),plan(-16.42,-12.79),plan(-10.22,-13.6),plan(4.94,-13.6)]

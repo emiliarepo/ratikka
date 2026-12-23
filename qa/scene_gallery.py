@@ -166,7 +166,8 @@ LAWN = """async ([item,hz,quality])=>{
   const view=camera(s.city.ground,{...spot,yaw:0},[3,3,13],[0,2.3,-1])
   look(view,58)
   const shown=()=>s.hetki.group.visible&&s.hetki.group.children.some(m=>{
-    const a=m.instanceMatrix.array
+    const a=m.instanceMatrix?.array
+    if(!a)return false
     for(let i=0;i<m.count;i++)if(Math.hypot(a[16*i+12]-spot.x,a[16*i+14]-spot.z)<12)return true
     return false
   })
