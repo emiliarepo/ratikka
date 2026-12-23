@@ -87,7 +87,7 @@ export function createCard(){
     createRenderBundleEncoder:()=>new Encoder(),
     createCommandEncoder:()=>({beginRenderPass:()=>new Encoder(waiting),finish:nothing,
       copyTextureToTexture(){},copyBufferToTexture(){},copyBufferToBuffer(){},copyTextureToBuffer(){}}),
-    queue:{submit,
+    queue:{submit,onSubmittedWorkDone:()=>Promise.resolve(),
       writeBuffer(store:Store,offset:number,data:ArrayBuffer|ArrayBufferView,from=0,size?:number){
         const step='BYTES_PER_ELEMENT' in data?Number(data.BYTES_PER_ELEMENT):1
         const part=view(data).subarray(from*step,size===undefined?undefined:(from+size)*step)
