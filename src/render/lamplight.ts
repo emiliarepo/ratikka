@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {NodeMaterial,type Node} from 'three/webgpu'
-import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,dot,length,max,normalWorldGeometry,positionGeometry,positionWorld,
+import {Fn,If,Discard,abs,attribute,cameraProjectionMatrix,cameraViewMatrix,diffuseColor,dot,length,max,mix,normalWorldGeometry,positionGeometry,positionWorld,
   select,smoothstep,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 import {LitMaterial,type Light} from './gpu/lit.js'
@@ -30,11 +30,13 @@ export function addLamplight(light:Light,at:V3,n:V3){
     const uv=at.xz.add(n.xz.mul(1.1)).sub(area.xy).div(SIDE).toVar()
     const edge=smoothstep(.4,.49,max(abs(uv.x),abs(uv.y))).oneMinus()
     const pool=look(pools,uv.add(.5)).toVar(),below=pool.a.add(area.z).sub(at.y)
-    const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(select(abs(n.y).lessThan(.5),.62,1))
+    const lamps=pool.rgb.mul(edge).mul(smoothstep(-.3,1.8,below)).mul(mix(.62,1,smoothstep(.3,.7,abs(n.y)))).mul(smoothstep(-.7,0,n.y))
     light.indirectDiffuse.addAssign(diffuseColor.rgb.mul(lamps))
   })
 }
+/** The last word on light for whatever stands or moves on the street. Lamps shine from above, so undersides stay dark. */
 const shape=(light:Light)=>addLamplight(light,positionWorld,normalWorldGeometry)
+export const streetLight=()=>phone?shape:undefined
 
 /** A plain material of the street that takes the light too, where there is any. */
 export function lampLit(props:T.MeshLambertMaterialParameters={}){

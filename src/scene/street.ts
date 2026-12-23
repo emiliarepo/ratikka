@@ -1,4 +1,4 @@
-import {lampLit} from '../render/lamplight.js'
+import {lampLit,streetLight} from '../render/lamplight.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -221,7 +221,7 @@ export class Neighbours{
     this.walkers=createWalkers(walkers,city.ground,routes,paths)
     this.vaihto=createVaihto(paths,city.ground)
     this.waiting=createWaiting(paths,(x,z,y)=>city.ground.surface(x,z,y))
-    this.life=createLife(this.glide)
+    this.life=createLife(this.glide,streetLight())
     this.wildlife=createWildlife(city.ground,[...Object.values(routes).map(r=>r.points),...city.rata?.tracks??[],...metro])
     this.group=this.life.group
     this.group.add(this.wildlife.group)
