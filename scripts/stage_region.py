@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
+from compiler import lamp_places  # noqa: E402
 from compiler.corridor import entrances  # noqa: E402
 from compiler.geo import T, X0, X1, Z0, Z1, compact  # noqa: E402
 from compiler.regional_ground import reseat  # noqa: E402
@@ -312,6 +313,12 @@ def assemble(folders, live, output, doors):
     print(houses, 'houses brought down to the ground', flush=True)
     print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
     print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    # The kept tiles and the ramps moved some lamps since the bake.
+    if lamp_places.NAME in meta['extras']:
+        print(lamp_places.gather(city, cells), flush=True)
+        files = json.loads((output/'release.json').read_bytes())['files']
+        put(lamp_places.NAME, (city/lamp_places.NAME).read_bytes())
+        (output/'release.json').write_bytes(v3.marker(files))
     raw = (output/'release.json').read_bytes()
     print(len(cells), 'tiles', len(tiles), 'fitted to the Metro archive', round(sum(
         (city/n).stat().st_size for n in files)/1e6, 1), 'MB, release', v2.sha(raw), flush=True)
