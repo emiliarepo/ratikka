@@ -1,7 +1,7 @@
 import {Color,Group,InstancedMesh,Matrix4,Vector3} from 'three'
 import { atlas, random, type Season } from './atlas.js'
 import { seasonal, growth } from './seasons.js'
-import {floraMaterial,floraUniforms} from './shader.js'
+import {floraMaterial,floraUniforms,softenEdges} from './shader.js'
 import { crown, species, model, geometry, distant } from './trees.js'
 
 export type Plant=readonly [x:number,y:number,z:number,height:number,species:string,seed:number,id?:string]
@@ -12,9 +12,8 @@ const woody=(id:number)=>id<4||id>=7
 
 export function createFlora() {
   let season:Season='summer'
-  const models=species.map((_,i)=>model(i))
-  const map=atlas(models,()=>season)
-  const uniforms=floraUniforms()
+  const models=species.map((_,i)=>model(i)),uniforms=floraUniforms()
+  const map=atlas(models,()=>season,()=>uniforms.fine.value>0)
   const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
   const near=floraMaterial(map,0,uniforms,'out')
   const proxy=floraMaterial(map,2,uniforms,'in')
@@ -104,9 +103,17 @@ export function createFlora() {
     }
   }
 
+  /** High draws every leaf and twig, and lets more light through them. */
+  function detail(on:boolean) {
+    if(on===uniforms.fine.value>0)return
+    uniforms.fine.value=on?1:0
+    for(const material of [...materials,near,proxy,small])softenEdges(material,on)
+    map.needsUpdate=true
+  }
+
   function dispose() {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,near,proxy,small,map]) resource.dispose()
   }
-  return {makeTile,update,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

@@ -54,6 +54,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 - **The eye.** With bounced light on High, the exposure follows the light ahead over about two seconds, between 0.78 and 1.25 times. Stations and tunnels keep a fixed exposure.
 - **Rain and snow.** `src/render/showers.ts` wraps two cubes of drops around the eye, 30 m and 84 m wide. High has 36,000 drops, Ultra 60,000, and Medium, Light and phones 2,800. `optics/cover.ts` draws roofs, bridges and stop shelters from straight above every 12 m, only in rain or snow, and drops below them do not show. With WebGPU, lamps light the drops around them.
 - **Lamps.** With WebGPU on a computer, `src/render/gpu/lamplight.ts` hands every lamp around the eye to all lit materials: street lamps, headlight beams, tail lamps, the windows of trams and the windows of shops, both generated ones and those with a real name on Kaisaniemenkatu and around it. Shops shut one by one between six and ten in the evening and keep a dim light on. Lamps are sorted into 8 m squares of the ground, 16 to a square, so a shader looks at only the few in reach. Wet ground also mirrors the 8 nearest lamps in line with the eye as long streaks, unless a house hides them. A full square keeps the lamps that are brightest there. On High the head of a street lamp is ten times brighter than white, and the bloom draws it as a star. The older pass still draws the round glow in the air around each lamp there, at half size, because the cells of the mist are too coarse for it. No lamp has its own shadow map. Phones and WebGL 2 keep the older pass on High, which lights the ground from scene depth, up to 160 lamps within 150 m.
+- **Lamps far away.** Single lamps fade between 120 and 180 m from the eye. From there `src/render/gpu/far-lamps.ts` takes over with two maps of the ground that hold the added light of street lamps and the height of the highest one: a near one with texels of 4 m, and a wide one with texels of 16 m that reaches 2.5 km. Far light is 2.6 times as strong as the falloff of a single lamp gives, so that streets read as lines from above. The change comes in evenly between 150 and 450 m. The foot of a wall takes the light of the street in front of it, and roofs above the lamps stay dark. The register of lamps comes with the tiles, so beyond those `optics/far-streets.ts` guesses one lamp to every 32 m of road. Parks and water without lamps stay dark. The maps are added up again as the eye moves on or tiles change, 200 lamps to a frame. Only a jump does it all at once. Lamps on tiles without posts show as small dots (`optics/lamp-dots.ts`), which the haze of the weather hides. Windows, trams and headlights are not in the maps.
 - **Tunnels.** A crossing above the eye fades rain and lets the eye adapt to the dark. The bright exit keeps its exposure.
 - **Clouds.** Cloud cover dims the sun everywhere at once.
 
@@ -64,6 +65,11 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 - Motion blur uses a fixed 1/80 s shutter, so 15 and 60 Hz look the same. It is off on foot, in follow cameras and with reduced motion.
 - Rain beads are placed in metres on the glass and stay put when you turn your head. Each wiper clears what its own mesh sweeps. A new wiper needs its kind in both `unwiped()` and `follow()`.
 - Weathering on walls is noise in metres along the wall, so it needs no texture, and each octave fades before it reaches pixel size.
+- `facade.ts` paints the depth of walls on High. Windows sit 24 cm into the wall and shop windows 30 cm. Sills, the cornice at the eaves and the edges of windows block only the sun, through `sunShare`, so a wall already in the shade gets no second shadow.
+- The depth fades out between 95 and 138 m, before it switches off at 140 m, so nothing pops.
+- Houses built before 1940 get a deep cornice. `houseInfo.y` holds the seed, plus 256 for a house on its own ground line, 512 for one whose ground line is only drawn, and 1024 for an old one.
+- After the window cells of a wall, `houseInfo`'s table holds the ground line and then the eaves, 4 bytes a bay each. The survey cuts fronts into pieces and few of them end at a whole number of storeys, so a cornice hangs from that height. Gables, wooden houses and pieces with more wall above them have none.
+- The granite at the foot of a wall has level courses. It ends at doors and shop windows.
 
 ## Reflections
 
@@ -74,6 +80,8 @@ Ultra's window reflections draw the street along six axes into one flat texture 
 ## Trees
 
 Trees near the camera are full models, middle ones are three slices that face the eye and distant ones are a single picture. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
+
+On High and Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Leaves in the shade take green light from the leaves around them, most towards the sun. Their edges fill a share of the four samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it.
 
 ## Flicker
 

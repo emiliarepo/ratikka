@@ -39,7 +39,8 @@ type WeatherUniforms={u?:SkyUniforms&Pick<Sky['u'],'grains'>}
 interface Plane extends WallExtent,BayPlane {
   finish:number;occupied:number;offset:number
   // Ground heights follow the window cells of this wall.
-  grounded:boolean
+  /** 1 for a house that stands on its own ground line, 2 for one whose ground line is only drawn. */
+  grounded:0|1|2
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
 }
@@ -308,6 +309,26 @@ function unmapped(b:Building):number{
   return area>300?15:area>75?4:0
 }
 
+/** The top of the visible wall at a distance along it. */
+function crown(p:Plane,u:number){
+  let top=-Infinity
+  for(const tri of p.triangles)for(let i=0;i<3;i++){
+    const [a,y]=tri[i],[b,v]=tri[(i+1)%3]
+    if(u<Math.min(a,b)-.01||u>Math.max(a,b)+.01)continue
+    top=Math.max(top,Math.abs(a-b)<.02?Math.max(y,v):y+(v-y)*clamp((u-a)/(b-a),0,1))
+  }
+  return top
+}
+
+/** Where the eaves run over one bay. The survey cuts a front into pieces, so a piece with more wall above it has none. */
+function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,number]|undefined{
+  const inset=Math.min(.05,(hi-lo)*.1),a=crown(p,lo+inset),b=crown(p,hi-inset),mid=(lo+hi)/2
+  if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)>(hi-lo)*.12)return
+  for(const o of planes)if(o!==p&&o.finish===0&&o.dx===p.dx&&o.dz===p.dz&&o.lo<mid&&o.hi>mid&&o.top>a+.4&&
+    Math.abs((o.x-p.x)*p.nx+(o.z-p.z)*p.nz)<.8&&crown(o,mid)>Math.max(a,b)+.4)return
+  return [a,b]
+}
+
 function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
   const a=b.tri
   const fitted=sashFlag(b)===2
@@ -357,7 +378,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     if(!p){
       const theta=Math.round(Math.atan2(nx||0,nz)*38)/38
       p={x:a[q]*.01,z:a[q+2]*.01,dx:Math.cos(theta),dz:-Math.sin(theta),lo:Infinity,hi:-Infinity,
-        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,grounded:false,triangles:[],
+        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,grounded:0,triangles:[],
         nx,ny,nz,distance:a[q]*nx+a[q+1]*ny+a[q+2]*nz}
       planes.push(p)
     }
@@ -407,13 +428,28 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Dressed buildings stand on their own ground line. Pick doors where the
   // floor meets it.
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
+  // Other houses only show where their wall meets the ground.
+  const foot=soil??(h?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
   const describe=(p:Plane)=>{
-    const line=soil?.get(p)
+    const line=foot?.get(p)
     if(!line)return
-    p.grounded=true
+    p.grounded=soil?1:2
+    if(!soil){
+      // The street may lie storeys above the floor that the survey counts from, so both ends of a bay take 16 bits.
+      const high=(u:number)=>{const v=Math.round(clamp((line(u)-base)/storey/16+.5,0,1)*65535);return [v>>8,v&255]}
+      for(let i=0;i<p.spans;i++)atlas.push(...high(p.lo+i*(p.hi-p.lo)/p.spans),...high(p.lo+(i+1)*(p.hi-p.lo)/p.spans))
+      // The eaves carry a cornice, so the same bays hold the top of the wall. Nothing is a gable or a cut.
+      const tall=(y:number)=>{const v=Math.round(clamp((y-base)/storey/64,0,1)*65535);return [v>>8,v&255]}
+      for(let i=0;i<p.spans;i++){
+        const width=(p.hi-p.lo)/p.spans,edge=eaves(p,planes,p.lo+i*width,p.lo+(i+1)*width)
+        if(edge)atlas.push(...tall(edge[0]),...tall(edge[1]))
+        else atlas.push(0,0,0,0)
+      }
+      return
+    }
     // Four heights across each bay, within 1.25 storeys of the floor.
     for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
       atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
@@ -629,6 +665,8 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   const random=b.seed%251
   const brick=bareBrick(b)
   const garage=b.kind==='garage'||b.ratu===66515
+  // The register's year picks the houses with a deep cornice.
+  const old=!!b.year&&b.year<1940
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
@@ -663,7 +701,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random+(p?.grounded?256:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }

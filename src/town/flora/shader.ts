@@ -1,6 +1,6 @@
-import {DoubleSide,type Texture} from 'three'
+import {ConstantAlphaFactor,CustomBlending,DoubleSide,NormalBlending,OneFactor,ZeroFactor,type Texture} from 'three'
 import {PhongLightingModel,type LightingModelDirectInput,type Node,type NodeBuilder} from 'three/webgpu'
-import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,instanceColor,inverseSqrt,length,
+import {Fn,If,attribute,cameraPosition,cameraViewMatrix,clamp,dFdx,dFdy,diffuseColor,distance,dot,float,floor,fract,fwidth,instanceColor,inverseSqrt,length,log2,
   max,min,mix,mod,modelViewMatrix,normalView,normalViewGeometry,normalize,output,positionGeometry,property,positionViewDirection,referenceAttribute,saturate,screenCoordinate,
   select,sin,smoothstep,step,texture,uv,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
@@ -11,7 +11,9 @@ type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
-  depth:number()})
+  depth:number(),
+  /** One on High: single leaves and twigs, with the sun behind them. */
+  fine:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
@@ -35,9 +37,12 @@ class LeafLight extends PhongLightingModel {
     const through=saturate(dot(toLight,positionViewDirection).negate()).toVar()
     // Cells 0..4 are birch, linden, pine, spruce and shrub.
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
-    const scatter=leaf.mul(through).mul(through).mul(facing.mul(.56).add(.19))
+    // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
+    const thin=smoothstep(.1,.42,spray),glow=mix(facing.mul(.56).add(.19),thin.mul(facing.mul(.5).add(.75)),u.fine)
+    const scatter=leaf.mul(through).mul(through).mul(glow)
+    const lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(vec3(1,.79,.37).mul(scatter))
     const {reflectedLight}=builder.context as {reflectedLight:Light}
-    reflectedLight.directDiffuse.addAssign(colour.mul(vec3(facing).add(vec3(1,.79,.37).mul(scatter))).mul(diffuseColor.rgb).div(Math.PI))
+    reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
   }
   override start(builder:NodeBuilder){
     super.start(builder)
@@ -63,6 +68,9 @@ class LeafLight extends PhongLightingModel {
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
       sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
+    // On High the shade of a crown is green light from the leaves around it, most towards the sun.
+    const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf).mul(u.fine)
+    sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.95,.3).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
@@ -71,10 +79,25 @@ export class FloraMaterial extends LitMaterial {
   override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height)}
 }
 
+/** The alpha that crowns leave in the picture. */
+const MARK=.01
+/** On High a leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
+ * Alpha then says how many, and the blending puts the mark of foliage in its place. */
+export function softenEdges(m:FloraMaterial,on:boolean){
+  m.alphaToCoverage=on
+  m.blending=on?CustomBlending:NormalBlending
+  m.blendSrc=OneFactor
+  m.blendDst=m.blendDstAlpha=ZeroFactor
+  m.blendSrcAlpha=ConstantAlphaFactor
+  m.blendAlpha=MARK
+  m.needsUpdate=true
+}
+
 /** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
 export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
+  const cut=[.38,.29,.2][level],covered=property('float','floraCovered')
   const place=Fn(()=>{
     const matrix=referenceAttribute('instanceMatrix','mat4') as unknown as Node<'mat4'>
     const position=positionGeometry,p=position.toVar(),origin=matrix.mul(vec4(0,0,0,1)).xyz.toVar()
@@ -127,20 +150,29 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
-    return vec4(bare.mul(colour),texel.a)
+    // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
+    const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
+    const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
+    const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
+    // Sharp nearby. Smaller twigs and leaves are more of a haze.
+    const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
+    covered.assign(smoothstep(max(.03,float(cut).sub(soft)),float(cut).add(soft),alpha))
+    return vec4(bare.mul(colour),alpha)
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
   const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7))
   m.side=DoubleSide
-  m.alphaTest=[.38,.29,.2][level]
+  m.alphaTest=cut
+  // Soft edges reach further out.
+  m.alphaTestNode=mix(cut,.04,u.fine)
   m.positionNode=place
   m.colorNode=paint
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):normalViewGeometry
   // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
   // Three paints it black where it draws straight to the screen.
-  m.outputNode=vec4(output.rgb,.01)
+  m.outputNode=vec4(output.rgb,mix(MARK,covered,u.fine))
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.

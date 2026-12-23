@@ -463,6 +463,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       .filter(room=>room!==undefined).filter(room=>room.visible)
   }
   const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear})
+  if(optics.dots)scene.add(optics.dots)
   // Phones keep the few drops of old.
   const weatherFX=showers(scene,sky,display,optics.cover,mobileBoot)
   const lamplight=mobileBoot?createLamplight(display,city):undefined

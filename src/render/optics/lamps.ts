@@ -8,7 +8,10 @@ import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
+import {GONE,type LampMap} from '../gpu/far-lamps.js'
 import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {createLampDots} from './lamp-dots.js'
+import {farStreets,type FarGround} from './far-streets.js'
 
 export interface LightTime {
   /** How far the eye is into a station deep underground, from 0 to 1. */
@@ -27,6 +30,9 @@ export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
+  level?:number
+  /** Its street lamps, also while it is too far away to have any posts. */
+  lights?:readonly Lamp[]
   house?:{userData:{shops?:readonly ShopLight[];skyline?:Float32Array}}|null
   props?:(Visible & {userData:{lamps?:readonly Lamp[];shops?:readonly ShopLight[]}})|null
 }
@@ -35,12 +41,16 @@ export interface LightCity {
   square:readonly {group:Visible,lamps?:readonly Lamp[]}[]
   active:ReadonlyMap<string,LightTile>
   rata?:{lamps:readonly Lamp[]}|null
+  /** Counts the tiles that came, went or changed. */
+  changed?:number
+  /** The ground out to the horizon. */
+  roads?:FarGround
 }
 /** What the lamps read of the picture and its time. */
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3
+  high:N;film:N;skyFill:V3;haze:N
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -324,7 +334,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(camera.position,u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
-      const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),120,180)
+      const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w),ahead)
     })
     if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
@@ -337,6 +347,56 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
+    distant(ctx)
+  }
+  const far=display.lamps?.far,guessed=city?.roads&&farStreets(city.roads)
+  // Tiles nearby have the lamps themselves, so only those with no posts need dots.
+  const sheets=far&&[
+    sheet(far.near,48,4096,()=>[
+      ...[...city!.active.values()].flatMap(({lights,level})=>(lights??[]).map(lamp=>[lamp,(level??0)>1] as const)),
+      ...[...city!.rata?.lamps??[],...city!.square.flatMap(({lamps})=>lamps??[])].map(lamp=>[lamp,false] as const)]),
+    sheet(far.wide,200,24576,(x,z)=>[
+      ...[...city!.active.values()].flatMap(({lights})=>(lights??[]).map(lamp=>[lamp,false] as const)),
+      ...(guessed?.(x,z,2500,city!.active)??[]).map(lamp=>[lamp,true] as const)])]
+  const dots=sheets&&new T.Group()
+  if(dots&&sheets)dots.add(...sheets.map(one=>one.dots.mesh))
+  /** A map of light and the dots of its lamps, drawn again when the eye has gone `apart` metres or the city has changed. */
+  function sheet(map:LampMap,apart:number,most:number,lamps:(x:number,z:number)=>(readonly [lamp:Lamp,dot:boolean])[]){
+    const dots=createLampDots(most,shared.haze)
+    let drawn=-1,since=0,left:(readonly [lamp:Lamp,dot:boolean])[]|undefined
+    return {dots,update(x:number,z:number,changed:number){
+      const moved=map.off(x,z),jumped=drawn<0||moved>apart*4
+      since++
+      if(!left||jumped){
+        // Tiles come one after another on a ride, so wait for some.
+        if(moved<=apart&&(drawn===changed||since<apart*.6))return
+        drawn=changed
+        since=0
+        map.begin(x,z)
+        dots.begin()
+        left=lamps(x,z)
+      }
+      // A few in each frame, so that a ride never waits for them. After a jump all at once.
+      for(const [lamp,dot] of left.splice(jumped?0:-200)){
+        map.add(lamp,WARM)
+        if(dot)dots.add(lamp)
+      }
+      if(left.length)return
+      left=undefined
+      map.end()
+      dots.end()
+      display.initTexture(map.picture)
+    }}
+  }
+  /** The lamps beyond those: their pools in maps, and their heads as dots. */
+  function distant(ctx:LightTime){
+    const on=!!city&&ctx.night>.005&&(ctx.below??0)<=.99
+    if(far)far.level.value=on?ctx.night:0
+    if(dots)dots.visible=on
+    for(const one of sheets??[]){
+      one.dots.night.value=ctx.night
+      if(on)one.update(camera.position.x,camera.position.z,city.changed??0)
+    }
   }
   /** The air also glows in the grid of mist.ts. Its cells are too coarse for the star around a lamp, which stays here. */
   function draw(ctx:LightTime,w:number,h:number){
@@ -380,6 +440,8 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   function release(){
     // The street is dark without this chain.
     if(display.lamps)display.lamps.lit.value=false
+    if(display.lamps)display.lamps.far.level.value=0
+    if(dots)dots.visible=false
     underLamps.wet.value=underLamps.snow.value=0
     headGlare.value=1
     clearTimeout(timer)
@@ -390,6 +452,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   function dispose(){
     clearTimeout(timer)
     for(const resource of [g,shader,map,surface,settle])resource.dispose()
+    for(const one of sheets??[])one.dots.dispose()
   }
-  return {map,light,draw,dispose,release}
+  return {map,light,draw,dispose,release,dots}
 }
