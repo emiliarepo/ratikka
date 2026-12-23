@@ -119,7 +119,8 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
   const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
   const material=new NodeMaterial()
   material.name='Lamp pools'
-  Object.assign(material,{blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
+  // The small picture of a phone has no alpha, so WebGPU refuses a blend that reads it. It is always 1 here.
+  Object.assign(material,{blending:T.AdditiveBlending,premultipliedAlpha:true,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
   material.vertexNode=Fn(()=>{
     const z=centre.z.negate().toVar(),p=centre.xy.div(max(z,.1)).toVar()
     // Project the sphere conservatively from tangent bounds. The near

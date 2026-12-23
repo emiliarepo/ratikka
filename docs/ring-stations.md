@@ -179,6 +179,12 @@ shopping centre crossing. The southern crossing has its own stairs
 and lift. See [field photos, appendix 16](https://www.doria.fi/bitstream/handle/10024/186064/Liite_16_Malmi.pdf?sequence=17#page=5).
 The local bridge and lift checks below cover both ends of Malmi.
 
+`src/stations/rail/malmi.ts` draws the hall over the tracks: bronze panels
+with rounded edges, the wide café window, the white plant room and tower, and
+the glazed bridges with their coloured stripes. The south end meets the road
+bridge at 23.66 m, through the opening in its railing. Panel sizes and the
+exact stripe order are estimates from photos.
+
 The August 2025 Malminkartano map places 1 on the west, 2 on the
 east, with access at both ends. The 232 m rock cut uses the mean
 portal positions of w124549115 and w124549114. The platform polygons
@@ -207,8 +213,15 @@ describe the current game. Neither lift, the paired escalators,
 the bus interchange, artwork nor street entrances are ready.
 Tapanila now has the southern overbridge, a through lift and stairs.
 The northern ramp leads to the underpass and the eastern footpath.
-The blue frames follow the survey photographs on pages 5–7. The
-southern pavement connection uses a simplified bend.
+The stair house
+has light blue tiles, windows that step up with the stair and one white
+roof from the platform to the street bridge. The stair ends at the edge of
+that bridge, whose railing opens there (`coast-crossings.ts`), and a roof
+goes on beside the cycle lane.
+Round steel columns carry the dark platform roof. The northern ramp has
+the same tiles below a glass vault. West of the tracks an open roof covers
+the ramp to the underpass (w1029012028). The map packs that roof as a
+solid house, so the game removes the house and draws the roof.
 
 ### Puistola and Louhela
 
@@ -271,6 +284,9 @@ reaches the two flights beside Hiekkaharjuntie. The northern
 passage extends to the cycle paths on both sides.
 See [appendix 2, pp. 5–6](https://www.doria.fi/bitstream/handle/10024/186064/Liite_02_Hiekkaharju.pdf?sequence=3#page=5)
 for the white canopy, brick paving and separate platform 5.
+`src/stations/rail/hiekkaharju.ts` draws the two roof wings hung by stays
+from round masts, the bell lamps, the red slatted benches and the brick
+floor with white edge slabs. Mast heights and stay angles are estimates.
 
 Vantaankoski’s July 2026 diagram shows a single island with stairs
 and a lift at each end. The
@@ -307,6 +323,10 @@ and 3196365072 locate the two lift cores. At Leinelä the western
 footbridge has a separate street lift in addition to the island lifts
 at either end (3264182773, 3264164249 and 3264164242). The eastern
 connection leads to Leinelän puistotie.
+Glass on grey steel frames covers the middle of the platform, with lime
+green waiting boxes below. The frames go on without glass to the eastern
+stair. The footbridge is a glazed truss with a green ceiling, the stairs
+have slatted sides, and green glass towers hold the lifts.
 
 ### Kivistö
 
@@ -462,10 +482,10 @@ geometry only. No photo textures ship.
   b755109 and b768947. Compare the [platform view](https://upload.wikimedia.org/wikipedia/commons/5/51/Train_arrived_to_K%C3%A4pyl%C3%A4_railway_station_in_K%C3%A4pyl%C3%A4%2C_Helsinki%2C_Finland%2C_2022_May.jpg) and
   [opposite face](https://mediani.fi/media/product-images/6/MTV_Kolmiodraama_Kpyl_vko_10_diginytt-4.jpg).
 - Oulunkylä retains the northeast tram connection and adds the southwest
-  descent w30490642 to w19835389. Compare the [roof edge](https://upload.wikimedia.org/wikipedia/commons/b/b9/Oulunkyl%C3%A4_station.JPG)
+  descent w30490642 to w19835389, whose west end slopes down to the path at 17.7 m. Compare the [roof edge](https://upload.wikimedia.org/wikipedia/commons/b/b9/Oulunkyl%C3%A4_station.JPG)
   and [underside](https://mediani.fi/media/product-images/6/Resurs_Bank_Oulunkyl_vk_13_diginytt-4.1200x800.jpg).
 - Pukinmäki has the Eskolantie lift n3273641432 and stairs w286249352,
-  the Kehä I stairs w233093256 and the southern flight w53016506.
+  the Kehä I stairs w233093256, which end at the path beside the road, and the southern flight w53016506.
   Compare the [platform columns](https://mediani.fi/media/product-images/6/MTV_Suurmestari_Pukinmki_vko_11_diginytt-1.1200x800.jpg) and [bridge profile](https://upload.wikimedia.org/wikipedia/commons/6/6d/Pukinm%C3%A4ki_station.jpg).
 - Malmi has the southern crossing w34939391, stairs w25701122, a pair
   of platform lifts at the north hall and exits toward both shopping centres.

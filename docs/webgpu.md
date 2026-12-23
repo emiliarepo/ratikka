@@ -91,8 +91,10 @@ Keep the `web/` folder of a build of main. STAGE is a folder with `city/` and a 
 | Ultra, or without lamps, reflections and film | add `--quality 3` or `--plain` |
 | The same on the fallback | add `--webgl` |
 | Flicker on moving bodies | `.venv/bin/python -m qa.moving_flicker STAGE --settings high ultra` |
-| Line 12 both ways, then a crashed graphics process | `.venv/bin/python -m qa.webgpu_drive STAGE`, and again with `--webgl` |
+| Line 12 both ways, then a crashed graphics process | `.venv/bin/python -m qa.webgpu_drive STAGE`, and again with `--phone` and with `--webgl` |
 | Cost against main, in alternating runs | `.venv/bin/python -m qa.webgpu_cost STAGE --before MAIN_WEB` |
+
+Every check that opens Chromium with `chromium()` of `qa/browser.py` fails at the end if the graphics card refused a shader or dropped a batch of drawing. The game itself goes on after that, only without part of its picture.
 
 The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. Add your own view to `VIEWS` when your material is not in one. `--unported` prints the list and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about, and `late` the shaders built while the picture stood still. Both must stay at zero.
 
@@ -187,7 +189,7 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 - What is built ahead is uploaded too, though it may never come into view. On phones `src/render/gpu/idle.ts` takes shapes off the card that were not drawn for 30 seconds, and all of them when a trip changes. Their shaders stay, and Three uploads them again when they are next in view. The city hears nothing of it: a `dispose` event would also drop its pictures and materials.
 - Three widens whole numbers of 16 bits to 32 for WebGPU. `keepNarrow` in `uploads.ts` sends them as they are when a vertex fills whole steps of four bytes. That halves the places and bones of people.
 - The four samples of a pixel are not kept after a picture (`storeMultisampledColorBuffer`). Chrome 146 and later then gives them no memory on phones. Safari cannot do that yet. A target that is drawn on again without clearing has to ask for its samples.
-- Glass needs the half floats of the canvas. `rg11b10ufloat` takes half the memory, but has no alpha, so WebGPU refuses it for the soft edges of leaves.
+- Glass needs the half floats of the canvas. `rg11b10ufloat` takes half the memory, but has no alpha, so WebGPU refuses it for the soft edges of leaves. Whatever adds light to such a picture needs `premultipliedAlpha`, or the whole pass is dropped.
 - `qa.trip_memory` changes trips through the map as a phone and counts every byte on the graphics card. Use at least three rounds: the first fills caches, and the later ones must return to the same count. It does not count the canvas itself, which on `main` holds the four samples. It leaves out samples that the browser keeps on the chip.
 - As a phone in the second round, on 23 December 2026, after rides to Hakaniemi and Kivistö: 169 and 143 MB, against 190 and 175 on `main` and 229 and 203 before these changes. In a browser that has to store the samples, add 15 MB.
 

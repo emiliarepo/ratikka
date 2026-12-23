@@ -10,12 +10,13 @@ interface Bucket {edges:Edge[]; polys:Bounds[]}
 export const radius=.32, maxStep=.2
 const margin=radius+maxStep+.001
 /** People pass above or below something that is this far from their floor. */
-const storey=2.5
-const bins=new WeakMap<WallTile,Map<number,Bucket>>()
+export const storey=2.5
+// Kept by list, because a tile gets a new one when a house gives way.
+const bins=new WeakMap<NonNullable<WallTile['walls']>,Map<number,Bucket>>()
 const bin=(x:number)=>Math.floor(x/8)
 const key=(x:number,z:number)=>x+4096*z
 
-function index(tile:WallTile){
+function index(walls:NonNullable<WallTile['walls']>){
   const grid=new Map<number,Bucket>()
   function add(x:number,z:number,u:number,v:number,item:Edge|Bounds){
     for(let i=bin(x-margin);i<=bin(u+margin);i++)for(let j=bin(z-margin);j<=bin(v+margin);j++){
@@ -26,7 +27,7 @@ function index(tile:WallTile){
       else bucket.edges.push(item)
     }
   }
-  for(const [,poly,foot] of tile.walls??[]){
+  for(const [,poly,foot] of walls){
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
     for(const ring of poly){
       let [a,b]=ring[ring.length-1]
@@ -41,12 +42,12 @@ function index(tile:WallTile){
     }
     add(left,top,right,bottom,{left,right,top,bottom,poly})
   }
-  bins.set(tile,grid)
+  bins.set(walls,grid)
   return grid
 }
 
-function nearby(tile:WallTile,x:number,z:number){
-  return (bins.get(tile)??index(tile)).get(key(bin(x),bin(z)))
+function nearby({walls}:WallTile,x:number,z:number){
+  return walls&&(bins.get(walls)??index(walls)).get(key(bin(x),bin(z)))
 }
 
 export function occupied(tile:WallTile,x:number,z:number){
