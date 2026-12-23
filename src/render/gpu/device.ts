@@ -1,0 +1,47 @@
+/** What came of asking: a device, or why there is none. */
+export type Answer={device:GPUDevice;why?:undefined}|{device?:undefined;why:string}
+
+/** `featureLevel` is newer than the types. */
+export type Wish=GPURequestAdapterOptions&{featureLevel?:'core'|'compatibility'}
+
+const LIMIT=5000,GRACE=250
+const rest=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
+
+/** Ask the browser for a graphics device with all its adapter can do, as Three
+ * would. A browser whose graphics process is stuck never answers, and the game
+ * would wait for ever. A device that comes too late is given back at once. */
+export async function askForDevice(gpu:Pick<GPU,'requestAdapter'>|undefined,options:Wish={},limit=LIMIT):Promise<Answer>{
+  if(!gpu)return {why:'the browser has no WebGPU'}
+  let late=false,waiting='adapter'
+  const ask=async():Promise<Answer>=>{
+    const adapter=await gpu.requestAdapter(options)
+    if(!adapter)return {why:'no adapter'}
+    if(late)return {why:'too late'}
+    waiting='device'
+    const device=await adapter.requestDevice({requiredFeatures:[...adapter.features] as GPUFeatureName[]})
+    if(late)device.destroy()
+    return {device}
+  }
+  const giveUp=async():Promise<Answer>=>{
+    await rest(limit)
+    // A page busy with its own work may have the answer in the queue behind this.
+    await rest(GRACE)
+    late=true
+    return {why:`no ${waiting} after ${limit/1000} s`}
+  }
+  return Promise.race([ask().catch((fault:unknown)=>({why:`${waiting} refused, ${String(fault).slice(0,120)}`})),giveUp()])
+}
+
+const slot='ratikka.v1.webgl'
+type Store=Pick<Storage,'getItem'|'setItem'>
+const tabStore=():Store|undefined=>{try{return sessionStorage}catch{return undefined}}
+
+export function avoidsWebGPU(store=tabStore()){
+  try{return !!store?.getItem(slot)}catch{return false}
+}
+/** Start with WebGL 2 for as long as this tab is open. Returns false when that
+ * was so already, or cannot be remembered. */
+export function avoidWebGPU(store=tabStore()){
+  if(!store||avoidsWebGPU(store))return false
+  try{store.setItem(slot,'1');return true}catch{return false}
+}

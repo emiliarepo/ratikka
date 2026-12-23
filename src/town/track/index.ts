@@ -5,6 +5,7 @@ import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
 import {lampHead} from '../../render/dress.js'
+import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../../core/route.js'
 import {platformProfile,pathPoint,stopPostAlong,offset,type Platform} from '../ground/spatial.js'
@@ -37,7 +38,7 @@ type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 const iron=0x323535, wire=0x393d3b, pole=0x546365
 const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
-const platform=paint()
+const platform=lampLit()
 
 function platformMesh(d:TrackPlatform){
   const m=new Batch(),n=d.points.length-1,L=d.end-d.start

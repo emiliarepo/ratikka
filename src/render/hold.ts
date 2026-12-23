@@ -9,10 +9,25 @@ export function drawable(o:T.Object3D):o is Drawn{
   return o instanceof T.Mesh||o instanceof T.Points||o instanceof T.Line||o instanceof T.Sprite
 }
 
-/** The same material needs another shader for another kind of shape. */
+const kinds=new WeakMap<object,string>()
+/** A look at numbers that are packed away would unpack them. The first answer
+ * stays, or a shape would ask again when its shader unpacks them. */
+function kind(list:T.BufferAttribute|T.InterleavedBuffer){
+  let name=kinds.get(list)
+  if(!name)kinds.set(list,name=Object.getOwnPropertyDescriptor(list,'array')?.get?'packed':list.array.constructor.name)
+  return name
+}
+
+/** The same material needs another shader for another kind of shape. A shape that is
+ * mirrored, that packs its numbers in another way or that can change its form, needs one of its own too. */
 export function shapeKey(o:Drawn){
   const instanced=o instanceof T.InstancedMesh?o.instanceColor?2:1:0
-  return [o.type,instanced,o.receiveShadow,...Object.keys(o.geometry.attributes)].join()
+  const formats=Object.entries(o.geometry.attributes).map(([name,a])=>{
+    const list=a instanceof T.InterleavedBufferAttribute?a.data:a
+    return [name,a.itemSize,a.normalized?1:0,kind(list),list instanceof T.BufferAttribute?0:list.stride].join(':')
+  })
+  const morphs=Object.entries(o.geometry.morphAttributes).map(([name,targets])=>name+targets.length)
+  return [o.type,instanced,o.receiveShadow,o instanceof T.Mesh&&o.matrixWorld.determinant()<0,...formats,'morphs',...morphs].join()
 }
 
 /** The pictures of a material that are not on the graphics chip yet. */

@@ -1,3 +1,4 @@
+import {part} from '../../../core/part.js'
 import {hertsiArtEdge,hertsiLocal,HERTSI_LEVELS,HERTSI_PLATFORM_ART} from '../hertsi/survey.js'
 import {itisLocal,ITAKESKUS,platformY,westPlatformEdge} from '../itakeskus/layout.js'
 import type {ItisBoardNear} from '../itakeskus/platform.js'
@@ -26,7 +27,7 @@ export const eastDockStudyShas=[
 ] as const
 
 export async function publishedEastDock(){
-  const {releaseDockRoutes}=await import('./dock-release-witness.js')
+  const {releaseDockRoutes}=await part(import('./dock-release-witness.js'))
   const rows:StudyRoute[]=releaseDockRoutes.map(row=>({...row,edges:row.edges.map(w=>({...w,publicAccess:false}))}))
   return {fit:eastDockStudy(eastDockStudyShas[1],rows),rows}
 }
