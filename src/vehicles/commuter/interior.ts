@@ -55,7 +55,8 @@ export function trainInterior(plan:Plan){
     sections:(route,s,flip)=>bodySections(route,s,lengths,flip),
     floorAt:p=>floorAt(p.z),eyeHeight:p=>floorAt(p.z)+1.62,cushion:s=>floorAt(s.z)+.57,
     pick:{angle:.24,reaches:(x,z)=>Math.hypot(x,z)<=1.75},
-    desk:{z:half-5.35-(plan.cabDepth-3.89),x:.4},entry:{reach:2,through:1.2,aside:.8,pitch:-.12},
+    // The reach covers platform edges that curve up to 2 m away from the track.
+    desk:{z:half-5.35-(plan.cabDepth-3.89),x:.4},entry:{reach:2.15,through:1.2,aside:.8,pitch:-.12},
   })
   return {...plan,half,joints,centres,doors,seats,sectionAt,floorAt,unit,saloon}
 }

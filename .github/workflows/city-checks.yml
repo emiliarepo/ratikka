@@ -108,8 +108,14 @@ jobs:
           node --expose-gc --test --test-shard="$SHARD" \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./qa/test_summary.mjs --test-reporter-destination=.local/ci/summary.md \
+            --test-reporter=./qa/city_skips.mjs --test-reporter-destination=.local/ci/skips.txt \
             tests/*.test.mjs || failed=1
           tee -a "$GITHUB_STEP_SUMMARY" < .local/ci/summary.md
+          # Tests that skip here run nowhere, so tests/city-skips.txt may only shrink.
+          if [ -s .local/ci/skips.txt ]; then
+            sed 's/^/::error::/' .local/ci/skips.txt
+            failed=1
+          fi
           [ -z "$failed" ]
 
   traffic:

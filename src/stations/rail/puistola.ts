@@ -6,7 +6,7 @@ import {dress} from '../../render/dress.js'
 import {steady} from '../../render/gpu/nodes.js'
 import {Batch,group,paint,xyz,type LinePose} from '../../render/mesh.js'
 import type {Canopy} from './canopy.js'
-import {glowing} from './station-batch.js'
+import {StationBatch,glowing} from './station-batch.js'
 
 // The replacement roof has long coloured strips between much narrower steel ribs.
 // Use one layout for glazing and the daylight pattern on the original platform faces.
@@ -142,6 +142,7 @@ export function puistola(roof:Canopy,root:Group,m:Batch,floor:Batch,level:(x:num
     const panel=new PlaneGeometry(width,.58),r=[2.92,-2.92,0][i]
     for(const s of [step,len/2,len-step]){
       m.axis(p,r,2.92,s,width,.59,.09,blue)
+      if(m instanceof StationBatch)m.names.push(xyz(p,r,2.92,s))
       for(const side of [-1,1]){
         m.axis(p,r+side*width*.34,3.37,s,.035,.37,.035,steel)
         const face=new Mesh(panel,ink)
