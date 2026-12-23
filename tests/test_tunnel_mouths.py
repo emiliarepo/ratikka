@@ -1,0 +1,125 @@
+"""A street that enters a mapped tunnel gets an opening instead of a wall of earth."""
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import shapely as sh
+
+from compiler import tunnel_mouths
+from compiler.geo import Feature, Layer
+from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
+
+OUT = way('out', [(-46, 0), (0, 0)], highway='primary')
+LONG = way('tunnel', [(0, 0), (90, 0)], highway='primary', tunnel='yes', layer='-1')
+SHORT = way('tunnel', [(0, 0), (24, 0)], highway='primary', tunnel='yes', layer='-1')
+BACK = way('back', [(24, 0), (46, 0)], highway='primary')
+# A street on 4 m, and a hill on 11 m whose face the survey smears over three metres.
+HILL = np.interp(AXIS, [-2.5, .5], [4., 11.])
+RIDGE = np.minimum(HILL, np.interp(AXIS, [23.5, 26.5], [11., 4.]))
+
+
+@pytest.fixture
+def dig(lay, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(tunnel_mouths, 'BOUND', sh.box(-200, -200, 200, 200))
+
+    def run(ground, *ways, **more):
+        was, city = lay(ground, *ways)
+        was = was.copy()
+        city.crossings, city.surfaces = Layer(more.get('decks', [])), Layer([])
+        city.shore = SimpleNamespace(by_way={})
+        if 'houses' in more:
+            city.buildings = Layer(more['houses'])
+            tunnel_mouths.extend(city)
+        return was, city.land.h, tunnel_mouths.prepare(city), city
+    return run
+
+
+def tops(deck):
+    return np.concatenate([np.reshape(f[2], (-1, 3)) for f in deck.get('faces')])
+
+
+def test_the_street_runs_on_into_a_long_tunnel_and_ends_at_a_wall(dig):
+    was, h, (deck,), city = dig(HILL, OUT, LONG)
+    # The street in front is not dragged up the hill, and the floor goes on at its level.
+    assert h[R, 5:R+18] == pytest.approx(4, abs=.1)
+    assert at(h, 20, 0) == pytest.approx(11, abs=.05)
+    assert np.abs(np.diff(h[R, 5:R+18])).max() < .08
+    # The hill beside the opening and above it stays.
+    far = np.abs(AXIS) > deck.g.bounds[3]+1
+    assert (h[far] == was[far]).all()
+    assert tops(deck)[:, 1] == pytest.approx(11, abs=.1)
+    # Two sides, and one wall across the end.
+    ends = [w for w in deck.get('walls') if abs(w[0][0]-18) < .1 and abs(w[1][0]-18) < .1]
+    assert len(ends) == 1 and all(w[2] < 4 for w in deck.get('walls'))
+    assert city.counts['tunnel_mouths'] == 1
+
+
+def test_a_short_tunnel_opens_from_end_to_end(dig):
+    _, h, (deck,), _ = dig(RIDGE, OUT, SHORT, BACK)
+    assert h[R, 5:-5] == pytest.approx(4, abs=.1)
+    assert not [w for w in deck.get('walls') if abs(w[0][2]+w[1][2]) < .1]
+
+
+def test_a_lorry_fits_and_the_roof_covers_the_slope_beside_the_walls(dig):
+    _, h, (deck,), _ = dig(HILL, OUT, LONG)
+    low = tops(deck)[:, 1].min()-deck.get('depth')
+    assert low-4 >= tunnel_mouths.ROOM
+    # No point beside the trench stands lower than the hill unless the roof covers it.
+    z, x = np.nonzero(h < 10.5)
+    inside = x-R > 1
+    p = sh.points(x[inside]-R, z[inside]-R)
+    assert sh.covers(deck.g.buffer(.01), p).all()
+
+
+def test_the_floor_keeps_the_grade_of_the_street(dig):
+    down = np.where(AXIS < 0, 4-.05*AXIS, 4.)
+    _, h, (deck,), _ = dig(np.where(AXIS > -1, 11., down), OUT, LONG)
+    assert at(h, 15, 0) == pytest.approx(3.25, abs=.25)
+
+
+def test_the_floor_is_paved_like_the_street(dig):
+    _, _, (deck,), city = dig(HILL, OUT, LONG)
+    stone, road = city.surfaces
+    assert stone.g.buffer(.01).contains(road.g) and road.get('priority') > stone.get('priority')
+    assert road.get('road')
+
+
+def test_a_path_above_the_mouth_keeps_its_way_over_the_roof(dig):
+    path = way('path', [(8, -46), (8, 46)], highway='footway')
+    _, _, (deck,), city = dig(HILL, OUT, LONG, path)
+    assert deck.get('members') == ['path'] and city.shore.by_way['path'] is deck
+    assert 'path' in {f[1] for f in deck.get('faces')}
+
+
+def test_the_opening_stops_before_a_house(dig):
+    house = Feature('house', sh.box(12, -10, 40, 10), {})
+    _, h, (deck,), _ = dig(HILL, OUT, LONG, houses=[house])
+    assert at(h, 10, 0) == pytest.approx(4, abs=.1) and at(h, 12, 0) == pytest.approx(11, abs=.1)
+    assert dig(HILL, OUT, LONG, houses=[Feature('house', sh.box(3, -10, 40, 10), {})])[2] == []
+
+
+@pytest.mark.parametrize('ground', [
+    np.full(2*R+1, 4.),                        # The survey shows the way open
+    np.interp(AXIS, [-2.5, .5], [4., 6.5]),    # No lorry fits below this roof
+])
+def test_ground_without_room_for_a_tunnel_stays(dig, ground):
+    was, h, decks, city = dig(ground, OUT, LONG)
+    assert decks == [] and (h == was).all() and city.counts['tunnel_mouths_left'] == 1
+
+
+def test_the_map_can_start_a_tunnel_a_few_metres_before_the_hill(dig):
+    late = np.interp(AXIS, [2.5, 5.5], [4., 11.])
+    _, h, (deck,), _ = dig(late, OUT, LONG)
+    assert h[R, 5:R+18] == pytest.approx(4, abs=.1)
+    assert 1 < deck.g.bounds[0] < 4 and tops(deck)[:, 1] == pytest.approx(11, abs=.1)
+
+
+def test_a_place_with_a_model_of_its_own_stays(dig):
+    was, h, decks, _ = dig(HILL, OUT, LONG, decks=[Feature('own', sh.box(5, -3, 9, 3), {})])
+    assert decks == [] and (h == was).all()
+
+
+def test_an_arcade_and_a_tunnel_without_a_street_are_no_mouths(lay):  # noqa: F811
+    arcade = way('tunnel', [(0, 0), (40, 0)], highway='footway', tunnel='building_passage')
+    for ways in ((OUT, arcade), (LONG,)):
+        assert not len(lay(HILL, *ways)[1].mouths)

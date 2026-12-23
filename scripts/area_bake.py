@@ -213,9 +213,10 @@ def compile_area(area, store, paths, info):
     city.corridor = corridor.Corridor(city, doors)
     pasila = upper_level(city)
     if (Path(bake.__file__).with_name('road_decks.py')).is_file():
-        from compiler import road_decks
+        from compiler import road_decks, tunnel_mouths
         corridor.entrances = lambda source=None: doors
         road_decks.prepare(city)
+        tunnel_mouths.prepare(city)
     info(len(city.crossings), 'decks')
     inside = [r for r in land.routes if r.line.within(geo.BOUND.buffer(-4))]
     pointwork.protect_railheads(SimpleLand(land, [*inside, *clip(land.routes, geo.BOUND.buffer(-4))]))
