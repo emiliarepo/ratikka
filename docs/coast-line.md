@@ -256,14 +256,23 @@ Still open:
 
 ### Real delays
 
-I and P run as the real trains do now, because every one of them passes the airport and one request covers them all. `LiveService` in `src/travel/live-service.ts` matches a real trip to a run by line and departure time, whichever track the run has.
+Every train runs as the real one does now, also those that nobody can board. `LiveService` in `src/travel/live-service.ts` asks for whole trips at Pasila, which every train passes, or at the airport on the tracks that only I and P use. It finds the real trip of a run by line and departure time, whichever track the run has, and that of a long-distance train by its number.
 
-- A delay passes on to the next run of the same train, and to the K after a P. The train takes 120 seconds to turn, and makes up time at the stops.
+- A delay passes on to the next run of the same train, on other lines and past Kauklahti too. The train takes 120 seconds to turn, and makes up time at the stops.
+- A train less than a minute late keeps its stored times, which hold trains apart in the switches. A run at other times has `live`, and then `crossingDistance` checks them.
+- A stop that the answer lacks, such as the edge of the map, is as late as the nearest stop that it has.
 - When a run is cancelled, the next one starts at its platform 3 minutes before it leaves.
 - A trip that is cancelled for part of its way runs the rest. The train goes on past its last station until nobody sees it, and joins the line before its first one.
-- A real train that the timetable lacks gets the route with its tracks at Helsinki.
-- The stored timetable keeps trains apart in the switches. A run at other times has `live`, and then `crossingDistance` checks them.
-- K itself has no news of its own, because it doesn't pass the airport.
+- A real train that the timetable lacks gets the route with its tracks, and a second run past Kauklahti when it goes on there. Night trains are the exception, because no answer tells when they stand at the car loading station.
+- Long-distance trains get the vehicles and length of the day, asked four times an hour, as long as they fit their track at Helsinki. The next run of a train has the same vehicles. They change only out of sight.
+- News moves a train at once only when the game begins to follow the real ones, and never within 1500 m of the player. Later it leaves its next stop late, wherever it is.
+
+`node qa/live-trains.mjs CITY [MINUTES]` runs a city beside the real trains and prints how far apart they are. With the recorded trains of 22 December 2026 in a city for the week before, 1,000 arrivals at Pasila between 5 and 24 o'clock were 19 seconds from the real ones in the middle, nine in ten within 41 seconds, and the worst 287 seconds.
+
+Still wrong:
+
+- Two trains that leave Helsinki side by side, one of them out of its time, can overlap for some seconds where their tracks join. It happened five times in that day, always with a long-distance train.
+- A train stays on its stored track at Helsinki when the real one gets another. The boards show the real track.
 
 ### Trains past Kauklahti
 

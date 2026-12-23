@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {routesFrom,wholeRoutes,type Point} from '../web/core/route.js'
+import {Route,routesFrom,wholeRoutes,type Point,type Routes} from '../web/core/route.js'
 import {DutyTable} from '../web/travel/duties.js'
-import {crossingDistance,Separation,spacingTo} from '../web/travel/separation.js'
+import {crossingDistance,dutyDistance,Separation,spacingTo} from '../web/travel/separation.js'
 import {Session} from '../web/travel/session.js'
 import {createSharing} from '../web/travel/sharing/index.js'
 import {reverse} from '../web/ui/lines/model.js'
@@ -276,4 +276,25 @@ test('lines that share a platform share its sign, and the train that stands ther
     assert.ok(game.board())
     assert.deepEqual([game.key,game.route.line,game.route.destination],[there,routes[there].line,routes[there].destination])
   }
+})
+
+test('a train waits outside for one that came in late over other switches',()=>{
+  const line=(key:string,x:number)=>new Route(key,{length:3000,first:100,last:2900,line:'IC',vehicle:'sm5',far:true,
+    points:Array.from({length:1501},(_,i):Point=>[Math.max(0,x-i/10),0,i*2]),speed:Array<number>(1501).fill(80),
+    stops:[{s:100,side:1,name:'Oulu',edge:true},{s:2900,side:1,name:'Helsinki',platform:'10'}]})
+  const routes:Routes={a:line('a',60),b:line('b',90)},run={trip:{length:178}}
+  const d=dutyDistance({routes},{key:'a',s:2000,run},{key:'b',s:2900,run})
+  assert.equal(d,900)
+  assert.equal(dutyDistance({routes},{key:'b',s:2900,run},{key:'a',s:2000,run}),Infinity)
+  assert.equal(dutyDistance({routes},{key:'a',s:2000,run},{key:'b',s:2500,run}),Infinity)
+})
+
+test('two tracks with one platform name are two tracks',()=>{
+  const line=(key:string,x:number,inward:boolean)=>new Route(key,{length:3000,first:100,last:2900,line:'E',vehicle:'sm5',
+    points:Array.from({length:1501},(_,i):Point=>[x,0,i*2]),speed:Array<number>(1501).fill(80),
+    stops:[{s:100,side:1,name:inward?'Masala':'Kauklahti',platform:'2-3'},{s:2900,side:1,name:inward?'Kauklahti':'Helsinki',platform:'2-3'}]})
+  const routes:Routes={into:line('into',0,true),beside:line('beside',11,false),same:line('same',0,false)}
+  const train={key:'into',s:1000}
+  assert.equal(dutyDistance({routes},train,{key:'beside',s:100}),Infinity)
+  assert.equal(dutyDistance({routes},train,{key:'same',s:100}),1900)
 })

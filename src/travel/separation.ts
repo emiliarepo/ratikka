@@ -88,13 +88,30 @@ const terminal=(route: Route,end: 0|-1)=>{
   const stop=route.stops.at(end)
   return route.vehicle==='sm5'&&stop&&!stop.edge&&stop.platform?stop.name+'/'+stop.platform:''
 }
+const oneTrack=new WeakMap<Route,Map<string,boolean>>()
+/** Whether two lines end or begin on the same track. "2-3" can be the name of two tracks. */
+function sameEnd(a: Route,i: 0|-1,b: Route,j: 0|-1){
+  const berth=terminal(a,i)
+  if(!berth||berth!==terminal(b,j))return false
+  let known=oneTrack.get(a)
+  if(!known)oneTrack.set(a,known=new Map())
+  const id=b.key+'/'+i+'/'+j
+  let same=known.get(id)
+  if(same===undefined){
+    const p=a.pose(a.stops.at(i)!.s),q=b.pose(b.stops.at(j)!.s)
+    known.set(id,same=Math.abs((q.x-p.x)*p.tz-(q.z-p.z)*p.tx)<2)
+  }
+  return same
+}
 /** The way from an incoming train to the one that stands or leaves on the track where its route ends. */
 function berthDistance(routes: Routes,a: Car,b: Car){
   const from=routes[a.key],to=routes[b.key]
   if(from?.vehicle!=='sm5'||to?.vehicle!=='sm5')return Infinity
-  const berth=terminal(from,-1),gone=b.s-to.first
-  if(!berth||berth!==terminal(to,0)||gone>LEFT)return Infinity
-  return from.last-a.s+Math.max(0,gone)
+  const gone=b.s-to.first,left=from.last-a.s
+  if(gone<=LEFT&&sameEnd(from,-1,to,0))return left+Math.max(0,gone)
+  // One that came in late over other switches can still stand there.
+  const ahead=left-(to.last-b.s)
+  return ahead>0&&to.last-b.s<LEFT&&sameEnd(from,-1,to,-1)?ahead:Infinity
 }
 const offTimetable=(car: Car)=>car.uid==='own'||car.local!==undefined||!!car.run?.live
 /**
@@ -118,10 +135,12 @@ export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'cros
 export function sameBerth(routes: Routes,a: Car,b: Car){
   const at=(car: Car)=>{
     const route=routes[car.key],reach=spacingTo(routes,car,car)
-    return car.s-route.first<reach?terminal(route,0):route.last-car.s<reach?terminal(route,-1):''
+    return car.s-route.first<reach?0:route.last-car.s<reach?-1:undefined
   }
-  const berth=at(a)
-  return !!berth&&berth===at(b)
+  const i=at(a)
+  if(i===undefined||!terminal(routes[a.key],i))return false
+  const j=at(b)
+  return j!==undefined&&sameEnd(routes[a.key],i,routes[b.key],j)
 }
 export function distance(a: Car,b: Car){
   return a.key===b.key?b.s-a.s:Infinity
@@ -374,10 +393,14 @@ export class Separation{
           max=this.table.routes[other].first+Math.max(turnClearance,shared+spacing)
         }
       }
-      const theirs=this.table.routes[other],berth=terminal(own,-1)
-      if(berth&&berth===terminal(theirs,0)&&own.last<hi){
+      const theirs=this.table.routes[other]
+      if(own.last<hi&&sameEnd(own,-1,theirs,0)){
         min=-Infinity
         max=theirs.first+LEFT
+      }
+      if(own.last<hi&&sameEnd(own,-1,theirs,-1)){
+        min=Math.min(min,theirs.last-LEFT)
+        max=Infinity
       }
       for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
         if(from-LONGEST>hi||to+LONGEST<lo)continue

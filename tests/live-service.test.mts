@@ -20,16 +20,18 @@ function fixture(){
     stops:[50,2050,4050,6050,8050].map((s,i)=>({s,side:1 as const,name:names[i]}))})}
   const table=new Timetable(routes,{week:'2026-12-21',routes:{'I-0':starts.map((start,i)=>({
     date:'2026-12-'+(21+day),trip_id:'t'+i,...plan(clock+start-day*86400)}))}})
-  return {table,service:new LiveService(table,codes,'LEN'),runs:[...table.runs['I-0'][day]].sort((a,b)=>a.arrive[0]-b.arrive[0])}
+  return {table,service:new LiveService(table,codes),runs:[...table.runs['I-0'][day]].sort((a,b)=>a.arrive[0]-b.arrive[0])}
 }
 const moments=(t:Timings):Timings=>({arrivals:t.arrivals.map(s=>now+s*1e3),departures:t.departures.map(s=>now+s*1e3)})
 function trip(start:number,late=0,more:Partial<LiveTrip>={}):LiveTrip{
   const scheduled=moments(plan(start)),expected=moments(plan(start+late))
-  return {line:'I',number:1000+start,stations,scheduled,expected,cancelled:false,tracks:['1','1'],...more}
+  return {line:'I',number:1000+start,stations,scheduled,expected,cancelled:false,tracks:['1','','','','1'],...more}
 }
 const scene=(more:Partial<Parameters<LiveService['update']>[2]>={})=>({seen:()=>false,own:()=>false,local:()=>undefined,...more})
 const place=(table:Timetable,run:Run,time:number)=>table.at(time).find(t=>t.uid===run.uid)?.s
 const all=starts.map(s=>trip(s))
+// Trains of another line, so that the answer covers more than an hour.
+const wide=[-4500,4500].map(s=>trip(s,0,{line:'X'}))
 
 test('out of sight, trains run as late as the real ones and cancelled ones stay away',()=>{
   const {table,service,runs}=fixture(),before=runs.map(r=>[...r.depart])
@@ -46,11 +48,11 @@ test('out of sight, trains run as late as the real ones and cancelled ones stay 
 
 test('a train that the answer lacks stays away, and a train we lack runs',()=>{
   const {table,service,runs}=fixture()
-  service.update(clock,[trip(-600),trip(600),trip(-300)],scene())
+  service.update(clock,[trip(-600),trip(600),trip(-300),...wide],scene())
   assert.equal(runs[1].absent,true)
   const extra=table.at(clock+30).find(t=>t.uid.startsWith('live-'))
   assert.ok(extra&&extra.s>50)
-  service.update(clock+60,[trip(-600),trip(600),trip(-300)],scene())
+  service.update(clock+60,[trip(-600),trip(600),trip(-300),...wide],scene())
   assert.equal(table.at(clock+60).filter(t=>t.uid.startsWith('live-')).length,1)
   // An empty answer, or one with other lines only, changes nothing.
   const other=fixture()
@@ -120,7 +122,7 @@ function chain(){
   const table=new DutyTable(routes,{week:'2026-12-21',routes:{'K-1':[run('a',line(begin-600),'I-0b/b')],'I-0':[],
     'I-0b':[run('b',plan(begin),'P-0/c')],'P-0':[run('c',plan(begin+2100),'K-0/d')],'K-0':[run('d',line(begin+north+2700))]}},{})
   const [a,b,c,d]=['K-1/a','I-0b/b','P-0/c','K-0/d'].map(id=>table.byId.get(date+'/'+id)!)
-  return {table,service:new LiveService(table,codes,'LEN'),a,b,c,d}
+  return {table,service:new LiveService(table,codes),a,b,c,d}
 }
 const loops=(late:[i:number,p:number],i:Partial<LiveTrip>={},p:Partial<LiveTrip>={})=>
   [trip(FIRST,late[0],{number:1,...i}),trip(FIRST+2100,late[1],{number:2,line:'P',...p})]
@@ -193,7 +195,7 @@ test('a train cancelled for a part of its way runs the other part',()=>{
 
 test('a train we lack takes the tracks of the real one',()=>{
   const {table,service}=chain()
-  service.update(clock,[...loops([0,0]),trip(-300,0,{number:9,tracks:['4','19']}),trip(300,0,{number:10,tracks:['3','18']})],scene())
+  service.update(clock,[...loops([0,0]),trip(-300,0,{number:9,tracks:['4','','','','19']}),trip(300,0,{number:10,tracks:['3','','','','18']})],scene())
   assert.deepEqual([...table.byId.values()].filter(r=>r.uid.startsWith('live')).map(r=>r.key),['I-0b','I-0'])
 })
 
@@ -217,4 +219,115 @@ test("the player's own train keeps its next runs too",()=>{
   const city=chain(),before=times(city)
   city.service.update(clock,loops([600,0],{},{cancelled:true}),scene({own:uid=>uid===city.b.vehicle}))
   assert.deepEqual(times(city),before)
+})
+
+// Late on Monday evening: a U that goes on past Kauklahti, and an InterCity that turns at Helsinki.
+const late=Date.parse('2026-12-21T21:40:00Z'),evening=helsinkiTime(new Date(late))
+const long={'U-0':['Helsinki','Pasila','Kauklahti'],'U-0x':['Kauklahti','Masala'],'N51-1':['Oulu','Tikkurila','Pasila','Helsinki'],
+  'N32-0':['Helsinki','Pasila','Tikkurila','Oulu']}
+const coastCodes={...codes,Kauklahti:'KLH',Tikkurila:'TKL'}
+const times4=(start:number,...minutes:number[]):Timings=>({arrivals:minutes.map(m=>start+m*60),departures:minutes.map(m=>start+m*60)})
+function coast(){
+  const route=(key:keyof typeof long,line:string,edge:number,more:object)=>{
+    const named=long[key],stops=named.map((name,i)=>({s:400+i*3000,side:1 as const,name,...i===edge?{edge:true}:{platform:String(8+i)}}))
+    const length=stops[stops.length-1].s+400
+    return new Route(key,{length,first:400,last:length-400,line,vehicle:'sm5',stops,speed:Array<number>(length+1).fill(120),
+      points:Array.from({length:length+1},(_,i):Point=>[i,0,0]),...more})
+  }
+  const routes:Routes={'U-0':route('U-0','U',-1,{}),'U-0x':route('U-0x','U',1,{passing:true}),
+    'N51-1':route('N51-1','IC',0,{far:true,passing:true}),'N32-0':route('N32-0','IC',3,{far:true,passing:true})}
+  const date='2026-12-21',from=evening
+  const table=new DutyTable(routes,{week:date,routes:{
+    'U-0':[{date,trip_id:'u',...times4(from,0,5,27),next:date+'/U-0x/u',through:true}],
+    'U-0x':[{date,trip_id:'u',...times4(from,27,31)}],
+    'N51-1':[{date,trip_id:'28',...times4(from,2,5,13,19),name:'IC 28',town:['Oulu','Uleåborg'],cars:'Edo CEd Ed Sr2',length:99,next:date+'/N32-0/29'}],
+    'N32-0':[{date,trip_id:'29',...times4(from,45,50,59,63),name:'IC 29',town:['Oulu','Uleåborg'],cars:'Sr2 Ed CEd Edo',length:99}]}},{})
+  const [u,x,into,out]=['U-0/u','U-0x/u','N51-1/28','N32-0/29'].map(id=>table.byId.get(date+'/'+id)!)
+  return {table,service:new LiveService(table,coastCodes),u,x,into,out}
+}
+function real(line:string,number:number,stations:string[],minutes:number[],delay=0,more:Partial<LiveTrip>={}):LiveTrip{
+  const at=(m:number)=>late+m*60e3,plan={arrivals:minutes.map(at),departures:minutes.map(at)}
+  return {line,number,...line?{}:{name:'IC '+number},stations,scheduled:plan,cancelled:false,tracks:stations.map(()=>'1'),
+    expected:{arrivals:minutes.map(m=>at(m+delay)),departures:minutes.map(m=>at(m+delay))},...more}
+}
+const uTrip=(delay=0,more:Partial<LiveTrip>={})=>real('U',8300,['HKI','PSL','KLH','MAS','KKN'],[0,5,27,31,40],delay,more)
+const ic28=(delay=0,more={})=>real('',28,['OL','TPE','TKL','PSL','HKI'],[-300,-90,5,13,19],delay,more)
+const ic29=(delay=0,more={})=>real('',29,['HKI','PSL','TKL','OL'],[45,50,59,400],delay,more)
+const others=[-60,120].map(m=>real('X',1,['PSL','HKI'],[m,m+5]))
+const shifted=(run:Run,plan:readonly number[])=>run.arrive.map((t,i)=>Math.round((t-plan[i])/60))
+
+test('a train keeps its delay past Kauklahti, and past midnight',()=>{
+  const {table,service,u,x}=coast(),[first,second]=[[...u.arrive],[...x.arrive]]
+  service.update(evening,[uTrip(15),...others],scene())
+  assert.deepEqual(shifted(u,first),[15,15,15])
+  assert.deepEqual(shifted(x,second),[15,15])
+  assert.equal(u.next,x)
+  // It is past midnight by the time that the train gets to Kauklahti.
+  const there=evening+42*60+20
+  assert.equal(Math.floor(there/86400),Math.floor(evening/86400)+1)
+  assert.deepEqual(table.at(there).filter(e=>e.key[0]==='U').map(e=>e.uid),[u.uid])
+  service.update(there,[uTrip(15),...others],scene())
+  assert.deepEqual(shifted(x,second),[15,15])
+})
+
+test('a trip that ends at Kauklahti or is cancelled leaves out the way after it',()=>{
+  const {service,u,x}=coast()
+  service.update(evening,[uTrip(0,{part:[0,2]}),...others],scene())
+  assert.deepEqual([u.absent??false,x.absent],[false,true])
+  service.update(evening+5,[uTrip(0,{cancelled:true}),...others],scene())
+  assert.deepEqual([u.absent,x.absent],[true,true])
+  // An answer without any train of a line says nothing about it.
+  const other=coast()
+  other.service.update(evening,others,scene())
+  assert.ok(!other.u.absent&&!other.into.absent)
+})
+
+test('a train that we lack runs on both sides of Kauklahti as one',()=>{
+  const {table,service}=coast()
+  const extra=real('U',8302,['HKI','PSL','KLH','MAS','KKN'],[10,15,37,41,50])
+  service.update(evening,[uTrip(),extra,...others],scene())
+  const runs=[...table.byId.values()].filter(r=>r.uid.startsWith('live-'))
+  assert.deepEqual(runs.map(r=>r.key),['U-0','U-0x'])
+  assert.equal(runs[0].next,runs[1])
+  for(let m=9;m<39;m++)assert.equal(table.at(evening+m*60).filter(e=>e.uid===runs[0].uid).length,1,'at '+m)
+  service.update(evening+20*60,null,scene())
+  assert.ok(runs.every(r=>r.absent))
+})
+
+test('a late InterCity takes its next run with it, and has its real carriages out of sight only',()=>{
+  const {table,service,into,out}=coast(),[first,second]=[[...into.arrive],[...out.depart]]
+  const today=new Map([[28,{cars:'Edo CEd ERd Ed Ed Sr3',length:152}],[29,{cars:'Sr3 Ed CEd Edo',length:99}]])
+  const news=[ic28(40),ic29(),...others]
+  service.update(evening,news,scene({seen:()=>true,carriages:today}))
+  // The first news places every train.
+  assert.deepEqual(shifted(into,first),[40,40,40,40])
+  assert.equal(into.trip.cars,'Edo CEd ERd Ed Ed Sr3')
+  // The same train goes back, seen from its other end.
+  assert.deepEqual([out.trip.cars,out.trip.length],['Sr3 Ed Ed ERd CEd Edo',152])
+  assert.equal(out.depart[0],into.arrive[3]+120)
+  assert.ok(out.depart[0]>second[0]+15*60)
+  assert.equal(out.trip.town?.[0],'Oulu')
+  // Nothing is coupled in front of somebody.
+  service.update(evening+43*60,news,scene({carriages:today}))
+  const change=new Map([[28,{cars:'Edo Sr1',length:46}]])
+  service.update(evening+43*60+5,[...news],scene({seen:()=>true,carriages:change}))
+  assert.equal(into.trip.cars,'Edo CEd ERd Ed Ed Sr3')
+  service.update(evening+44*60,null,scene())
+  service.update(evening+50*60,null,scene())
+  assert.deepEqual([into.arrive,out.depart,into.trip.cars,out.trip.cars],[first,second,'Edo CEd Ed Sr2','Sr2 Ed CEd Edo'])
+  assert.equal(table.byId.size,4)
+})
+
+test('a cancelled InterCity stays away, and the next one starts at its platform',()=>{
+  const {service,into,out}=coast()
+  service.update(evening,[ic28(0,{cancelled:true}),ic29(),...others],scene())
+  assert.equal(into.absent,true)
+  assert.equal(out.previousId,undefined)
+  assert.equal(out.arrive[0],out.depart[0]-180)
+})
+
+test('Pasila knows every train, and the airport only its own',()=>{
+  const far=coast().service,ring=fixture().service
+  assert.deepEqual([far.hub(3000,100),far.hub(3000,5000),far.far],['PSL',undefined,true])
+  assert.deepEqual([ring.hub(3000,100),ring.far],['LEN',false])
 })
