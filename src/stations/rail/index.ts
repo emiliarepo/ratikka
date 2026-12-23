@@ -991,7 +991,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[]}){
-      const ids=clear.houses(tile.key,tile.buildings)
+      const ids=clear.houses(tile.key,tile.buildings.filter(({id})=>typeof id==='string'&&!roofs.has(id)))
       for(const id of ids)roofs.add(id)
       return ids
     },

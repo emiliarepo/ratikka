@@ -7,11 +7,11 @@ export interface House {id?:unknown,rings?:unknown,base?:unknown,top?:unknown}
 /** Where people walk, with the height of the floor. */
 interface Area {outline:readonly Flat[],low:number,high:number,floor(x:number,z:number):number}
 
-const TILE=192,STEP=1
+const TILE=192
 /** People need this much room, and a kerb or a doorstep is lower than this. */
 const HEAD=2.2,KERB=.4
-/** A house that only touches an edge stays. */
-const TOUCH=3
+/** A house that only touches an edge stays, and so does a large one beside or over a way in. */
+const TOUCH=3,SHARE=1/3
 /** Bushes this near a floor would grow through it. */
 const ROOTS=2.5
 
@@ -68,19 +68,26 @@ export function clearance(areas:readonly Area[]){
       if(list)list.push({area,box:b});else near.set(i+'_'+k,[{area,box:b}])
     }
   }
-  /** Square metres of the floor that the house stands on. */
-  function covered(area:Area,b:Box,polygons:readonly (readonly (readonly number[])[])[][],base:number,top:number){
-    if(base>=area.high+HEAD||top<=area.low+KERB)return 0
-    let n=0
+  /** Whether people walk where a good part of the house stands. */
+  function stands(floors:readonly {area:Area,box:Box}[],polygons:readonly (readonly (readonly number[])[])[][],base:number,top:number){
+    let on=0,all=0
     for(const [outer,...holes] of polygons){
-      const h=box(outer),[x0,x1,z0,z1]=[Math.max(b[0],h[0]),Math.min(b[1],h[1]),Math.max(b[2],h[2]),Math.min(b[3],h[3])]
-      for(let x=Math.floor(x0)+STEP/2;x<x1;x+=STEP)for(let z=Math.floor(z0)+STEP/2;z<z1;z+=STEP){
-        if(x<x0||z<z0||!inside(outer,x,z)||!inside(area.outline,x,z)||holes.some(r=>inside(r,x,z)))continue
-        const y=area.floor(x,z)
-        if(base<y+HEAD&&top>y+KERB&&++n>=TOUCH)return n
+      const [x0,x1,z0,z1]=box(outer)
+      const under=floors.filter(({area,box:b})=>b[0]<x1&&b[1]>x0&&b[2]<z1&&b[3]>z0&&base<area.high+HEAD&&top>area.low+KERB)
+      if(!under.length)continue
+      // A large house needs fewer places to tell its share.
+      const step=(x1-x0)*(z1-z0)>900?2:1,size=step*step
+      for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step){
+        if(!inside(outer,x,z)||holes.some(r=>inside(r,x,z)))continue
+        all+=size
+        if(under.some(({area})=>{
+          if(!inside(area.outline,x,z))return false
+          const y=area.floor(x,z)
+          return base<y+HEAD&&top>y+KERB
+        }))on+=size
       }
     }
-    return n
+    return on>=TOUCH&&on>=SHARE*all
   }
   return {
     /** The ids of the houses of a tile that stand in the way. */
@@ -89,7 +96,7 @@ export function clearance(areas:readonly Area[]){
       if(!floors)return []
       return houses.flatMap(({id,rings,base,top})=>{
         if(typeof id!=='string'||!Array.isArray(rings)||typeof base!=='number'||typeof top!=='number')return []
-        return floors.some(f=>covered(f.area,f.box,rings,base,top)>=TOUCH)?[id]:[]
+        return stands(floors,rings,base,top)?[id]:[]
       })
     },
     plant:([x,y,z]:readonly [number,number,number,...unknown[]])=>

@@ -342,7 +342,7 @@ test('houses and plants give way where people walk, and their neighbours stay',(
     ({id,base,top,rings:[[[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]]]})
   assert.deepEqual(houses('0_0',[
     house('shelter',10,20,2,6,10,13),house('over the stairs',72,88,1,7,6,10),
-    house('touches the edge',10,20,7.8,20,10,20),house('beside the stairs',72,88,7,14,6,10),
+    house('touches the edge',10,20,7.8,20,10,20),house('beside the stairs',72,88,7,14,6,10),house('large, reaches over the stairs',72,88,3,30,6,30),
     house('hall above',10,20,2,6,15,20),house('cellar',10,20,2,6,4,10.1)]),['shelter','over the stairs'])
   assert.deepEqual(houses('5_5',[house('far',970,980,970,980,10,13)]),[])
   assert.equal(plant([30,10,4]),false)
