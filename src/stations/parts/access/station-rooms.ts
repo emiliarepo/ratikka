@@ -3,7 +3,7 @@ import type {StationHall} from '../../room.js'
 import {tapiolaH} from '../../metro/tapiola/h-route.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import type {Station} from '../platforms/frame.js'
-import {stationWalk,type StreetPortals} from './street-portal.js'
+import {stationWalk,withJambs,type StreetPortals} from './street-portal.js'
 
 export function stationRooms(stations:readonly Station[],portals:StreetPortals|undefined,
     halls:readonly StationHall[],easternRoom?:(id:string)=>MappedStationWalk|undefined){
@@ -20,7 +20,8 @@ export function stationRooms(stations:readonly Station[],portals:StreetPortals|u
       return portals.atStation(station.id).some(other=>other!==d&&other.group===d.group)
     })??[]
     const walk=stationWalk(doors,halls.find(hall=>hall.station===station.id)?.walk)
-    if(walk)mappedWalks.set(station.id,walk)
+    const exits=portals?.atStation(station.id).filter(d=>portals.canExit(d.entrance)).map(d=>d.threshold)??[]
+    if(walk)mappedWalks.set(station.id,{...walk,contact:withJambs(walk.contact,exits)})
     for(const door of [...doors].reverse()){
       const extra=door.additionalStationRoomCuts?.()??[]
       if(door.stationRoomCut||extra.length){
