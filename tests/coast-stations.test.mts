@@ -532,3 +532,21 @@ test('the walls of a station hold people, and leave every way through open',()=>
   const slab=station('Kauniainen').walls![0],[x,z]=slab.line[0]
   assert(!built.walled(x,z,slab.high)&&!built.walled(x,z,21.5))
 })
+
+test('a bridge of the city keeps clear of a passage beside it',()=>{
+  const {trims=[]}=station('Kauniainen'),[{way,line:[[ax,az],[bx,bz]]}]=trims,l=Math.hypot(bx-ax,bz-az)
+  const place=(s:number,r:number):Point=>[ax+(bx-ax)*s/l-(bz-az)*r/l,24,az+(bz-az)*s/l+(bx-ax)*r/l]
+  const right=([x,,z]:readonly number[])=>((z-az)*(bx-ax)-(x-ax)*(bz-az))/l
+  const [a,b,c,d]=[place(5,-1.4),place(18,-1.4),place(18,5.7),place(5,5.7)]
+  const deck={way:way+'/1',rim:[a,b,c,d,a].map(p=>[...p,0]),outline:[a,b,c,d].map(([x,,z])=>[x,z]),
+    faces:[[8,'w',[...a,...b,...c,...a,...c,...d]]] as [number,unknown,number[]][]}
+  const [kept,other]=coastCrossings([deck,{...deck,way:'w1/1'}])
+  assert.deepEqual(other.rim,deck.rim)
+  for(const p of [...kept.rim,...kept.outline.map(([x,z])=>[x,0,z])])assert(right(p)>-1e-6&&right(p)<5.71)
+  assert.equal(kept.rim.filter(p=>p[3]).length,1)
+  assert.deepEqual(kept.rim[0].slice(0,3),kept.rim[kept.rim.length-1].slice(0,3))
+  // The paving still covers the whole rest, the right way up.
+  let area=0
+  for(const [,,p] of kept.faces)for(let i=0;i<p.length;i+=9)area+=((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+6]-p[i])*(p[i+5]-p[i+2]))/2
+  assert(Math.abs(Math.abs(area)-13*5.7)<.01,`${area}`)
+})

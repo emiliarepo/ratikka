@@ -1,7 +1,8 @@
 import {coastPlan,type CoastStation} from './coast-plan.js'
 
 type Vertex=readonly number[]
-interface Crossing {way:string,rim:number[][],flanks?:number[][][]}
+type Face=[kind:number,id:unknown,positions:number[]]
+interface Crossing {way:string,rim:number[][],flanks?:number[][][],outline?:number[][],faces?:Face[]}
 type Strip=readonly [ax:number,az:number,bx:number,bz:number,half:number,y:number]
 
 /** Metres that a walk may end before or behind a railing, and how far above or below its floor. */
@@ -42,6 +43,36 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
   })
 }
 
+type Trim=NonNullable<CoastStation['trims']>[number]
+/** The part of a ring to the right of a line, seen on a map with north up. The new side gets a railing. */
+function trimRing(ring:readonly Vertex[],{line:[[ax,az],[bx,bz]]}:Trim,z=2):number[][]{
+  const right=(p:Vertex)=>(p[z]-az)*(bx-ax)-(p[0]-ax)*(bz-az)
+  const out:number[][]=[]
+  // A ring ends with its first corner again.
+  for(const [i,a] of ring.entries()){
+    const b=ring[i+1],r=right(a)
+    if(r>=0)out.push([...a])
+    if(!b)continue
+    const t=right(b)
+    if(r>=0!==t>=0)out.push(a.map((v,k)=>k<3?v+(b[k]-v)*r/(r-t):k===3&&r>=0?1:v))
+  }
+  const [first]=out,last=out[out.length-1]
+  if(first&&(first[0]!==last[0]||first[z]!==last[z]))out.push([...first])
+  return out
+}
+function trimFace([kind,id,positions]:Face,trim:Trim):Face{
+  const kept:number[]=[]
+  for(let i=0;i<positions.length;i+=9){
+    const corner=(k:number)=>positions.slice(i+k,i+k+3),ring=trimRing([corner(0),corner(3),corner(6),corner(0)],trim)
+    for(let k=2;k<ring.length-1;k++)kept.push(...ring[0],...ring[k-1],...ring[k])
+  }
+  return [kind,id,kept]
+}
+function trimmed<T extends Crossing>(deck:T,trims:readonly Trim[]):T{
+  return trims.filter(t=>t.way===deck.way.split('/')[0]).reduce((d,t)=>({...d,rim:trimRing(d.rim,t),
+    ...d.outline&&{outline:trimRing([...d.outline,d.outline[0]],t,1).slice(0,-1)},...d.faces&&{faces:d.faces.map(f=>trimFace(f,t)).filter(f=>f[2].length)}}),deck)
+}
+
 /** The bridges of the city beside the coast line stations. The stations have some of them themselves, and the railings
  * of the others open where a walk of a station joins them. */
 export function coastCrossings<T extends Crossing>(crossings:readonly T[],stations:readonly CoastStation[]=coastPlan):T[]{
@@ -51,7 +82,9 @@ export function coastCrossings<T extends Crossing>(crossings:readonly T[],statio
     return a[2]===undefined||b[2]===undefined?[]:[[a[0],a[1],b[0],b[1],width/2,(a[2]+b[2])/2]]
   }))
   const boxes=strips.map(([a,b,c,d])=>[Math.min(a,c)-9,Math.max(a,c)+9,Math.min(b,d)-9,Math.max(b,d)+9])
-  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(deck=>{
+  const trims=stations.flatMap(s=>s.trims??[])
+  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(whole=>{
+    const deck=trimmed(whole,trims)
     const {rim,flanks}=deck,xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
     const near=strips.filter((_,i)=>boxes[i][0]<x1&&boxes[i][1]>x0&&boxes[i][2]<z1&&boxes[i][3]>z0)
