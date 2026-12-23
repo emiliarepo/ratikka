@@ -176,7 +176,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       if(covered)glassStairs([points[0],points[points.length-1]],width,m,glass,covered===true?undefined:covered)
       if(dug)for(let i=1;i<points.length;i++){
         const {pose,length}=wellPose({points:[points[i-1],points[i]]})
-        cuts.push(cutAround(pose,0,length/2,width,length))
+        cuts.push(cutAround(pose,0,length/2,dug===true?width:dug,length))
       }
     }
     // People also walk into a lift, on both sides of it.

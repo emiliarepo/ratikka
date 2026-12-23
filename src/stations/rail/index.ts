@@ -18,6 +18,7 @@ import {westVantaa,islands as westIslands} from './west-vantaa.js'
 import {myyrmaki,myyrmakiData,type Myyrmaki} from './myyrmaki.js'
 import {dixi,dixiData,type Dixi} from './dixi.js'
 import {fitTerminal} from './airport-halls.js'
+import type {Tile} from '../../town/ground/spatial.js'
 import {heightOn,openPlatform,sinkGround,type GroundTile} from './platform-ground.js'
 import {entrances} from './airport-plan.js'
 import {airportPortals,airportTunnel,mouthFace,shortCut,tubeSections,type AirportTunnel} from './airport.js'
@@ -547,6 +548,8 @@ type Station=ReturnType<typeof buildStation> extends Work<infer S>?S:never
 const LIT=150
 // Metres from a station within which its benches and clocks are drawn.
 const FURNITURE=260
+// A plant this near the height of a floor stands on it or grows through it.
+const ROOTED=1
 // Metres: start to build a station, add it to the scene, draw it, and have it ready whatever it costs.
 const START=1000,SEEN=832,DRAWN=740,SOON=400
 // Milliseconds of building in one frame.
@@ -831,6 +834,16 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if('ground' in tile)yield* sinkGround(tile,open)
     const {x,z}=tile,stations:Station[]=[]
     for(const site of sites)if(distance(site,x,z,192)<=accessMargin)stations.push(yield* reserve(site))
+    if('plants' in tile&&tile.plants&&stations.length){
+      const kept:Tile['plants']=[]
+      for(const [i,plant] of tile.plants.entries()){
+        if(i%200===199)yield
+        const [px,y,pz]=plant
+        // The map plants bushes where it has no paving. None grows out of a floor.
+        if(!stations.some(({surface})=>{const floor=surface(px,pz,y);return floor&&Math.abs(floor.y-y)<ROOTED}))kept.push(plant)
+      }
+      tile.plants=kept
+    }
     const cuts=[...portals,...stations.flatMap(station=>station.cuts)].filter(cut=>reaches(cut,x,z,192))
     const faces:Float32Array[]=[]
     if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals))

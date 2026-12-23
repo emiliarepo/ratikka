@@ -62,14 +62,14 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     {id:'w83530220',line:[w.at(-19.3,0),w.at(-22,-.6),w.at(-25.8,-3.2)],width:2.4},
     // Vantinportti, platform 1: Hansatie, the path to the platform and the cycle path lie above each other.
     {id:'w122563216',line:[e.spot(0,stairs.one,STREET),e.spot(-8.5,stairs.one,WALK)],width:2.4,steps:19},
-    {id:'w679289402',line:[e.spot(0,stairs.one,WALK),e.spot(WALL+.1,stairs.one,PATH)],width:2.4,steps:36,dug:true},
+    {id:'w679289402',line:[e.spot(0,stairs.one,WALK),e.spot(WALL+.1,stairs.one,PATH)],width:2.4,steps:36,dug:3.4},
     {id:'w679289407',line:[e.spot(-9.9,1.3,WALK),e.spot(-9.9,-1.8,WALK)],width:2.8,dug:true},
     {id:'w679289405',line:[e.spot(DOOR,lift.one-.05,WALK),e.spot(3.4,lift.one-.05,WALK)],width:2.5,dug:true},
     {id:'w679289408',line:[e.spot(0,-.15,WALK),e.spot(3.2,-.15,WALK)],width:3,dug:true},
     {id:'w461441838',line:[e.spot(DOOR,lift.one-.05,STREET),e.spot(1.9,lift.one-.05,STREET)],width:2.5},
     {id:'w122563214',line:[e.spot(.95,2.4,STREET),e.spot(.95,-1.8,STREET)],width:1.9},
     // Platforms 2 and 3.
-    {id:'w122563215',line:[e.spot(-.3,stairs.two,ISLAND),e.spot(WALL,stairs.two,PATH)],width:2.4,steps:35,dug:true},
+    {id:'w122563215',line:[e.spot(-.3,stairs.two,ISLAND),e.spot(WALL,stairs.two,PATH)],width:2.4,steps:35,dug:3.3},
     {id:'w461441836',line:[e.spot(DOOR,lift.two-.05,ISLAND),e.spot(2.1,lift.two-.05,ISLAND)],width:2.5,dug:true},
     {id:'w679289411',line:[e.spot(.9,-21.6,ISLAND),e.spot(.9,-16.2,ISLAND)],width:2.4,dug:true}],
   shafts:[
@@ -146,8 +146,10 @@ export const kauklahti:CoastStation={name:'Kauklahti',sv:'Köklax',decks:['w8266
     // Walls beside the stairs to platform 1.
     ...[-1.5,1.5].map(n=>w.block([0,n],[-19.4,n],LOW-.3,GROUND+.5,.24)),
     // The floor, walls and roofs of the houses at Vantinportti.
-    e.block([WALL-.1,1.75],[3.4,1.75],2.2,STREET,.3),e.block([WALL-.1,-4.15],[3.4,-4.15],2.2,WALK,.3),
-    e.block([WALL-.1,-22.1],[2.2,-22.1],2.2,ISLAND,.3),e.block([WALL-.1,-16],[2.2,-16],2.2,ISLAND,.3),
+    e.block([WALL-.1,1.6],[3.4,1.6],2.2,STREET-.01,.6),e.block([WALL-.1,-4.15],[3.4,-4.15],2.2,WALK,.3),
+    e.block([WALL-.1,-22.1],[2.2,-22.1],2.2,ISLAND,.3),e.block([WALL-.1,-16.05],[2.2,-16.05],2.2,ISLAND,.4),
+    // Between the stairs and the corridors to the lifts, up to the floor.
+    e.block([WALL+.05,-1.37],[0,-1.37],2.2,WALK-.01,.45),e.block([WALL+.05,-19.1],[-.3,-19.1],2.2,ISLAND-.01,.7),
     e.block([WALL-.1,-1.2],[WALL+.2,-1.2],5.35,WALK,6),e.block([WALL-.1,-19.05],[WALL+.2,-19.05],5.3,ISLAND,6.1),
     // The openings in the wall are wider and higher than the frames of the lifts. These close them.
     ...[lift.one,lift.two].flatMap(n=>[...[-1.17,1.17].map(d=>e.block([WALL+.02,n+d],[WALL+.18,n+d],PATH-.05,5.05,.4)),
