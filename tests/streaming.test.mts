@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {CityView} from '../web/scene/city.js'
 import {Session} from '../web/travel/session.js'
+import {streetsAhead} from '../web/scene/ahead.js'
+import {routesFrom,type Paths,type Route} from '../web/core/route.js'
+import {read,skip} from './fixtures/baseline.mjs'
 
 const SIZE=192
 type City={travel:{x:number;z:number};fast:boolean;mobile:boolean;origin:{x:number;z:number};force:boolean
@@ -115,4 +118,69 @@ test('a slow eye on a computer asks for the same tiles as before',()=>{
   Object.assign(still,{mobile:false})
   still.select(96,96,1,0)
   assert.deepEqual(moving,[...still.desired])
+})
+
+test('a tile that could not be read is asked for again after a while',()=>{
+  const city=phone(),own=city as City&{retry:number},key=cell(96+SIZE,96),wanted=()=>{city.select(96,96,1,0);return city.read.includes(key)||city.loadQueue.some(r=>r.key===key)}
+  city.failed.add(key)
+  assert(city.stands({x:96+SIZE,z:96}),'the ride goes on without it')
+  own.retry=performance.now()+60000
+  assert(!wanted())
+  own.retry=0
+  assert(wanted())
+  assert(!city.failed.size)
+})
+
+/** Ride a real line at 8x while each tile takes a while to arrive, and tell the pace. */
+function ride(route:Route,keys:ReadonlySet<string>,mobile:boolean,latency:(at:number)=>number,{seconds=60,from=route.first,kmh=0}={}){
+  const city=phone(),session=Object.assign(Object.create(Session.prototype),{mode:'ride',rate:8,most:Infinity,brake:Infinity,paused:false,move(){}}) as Session
+  Object.assign(city,{mobile,ground:{keys,tiles:new Map()}})
+  const arrivals=new Map<string,number>(),step=1/30,paces:number[]=[]
+  let s=from,known=0,holes=0,longest=0,hole=0,game=0,worst=0
+  const eye=()=>route.pose(s)
+  const load=(now:number)=>{
+    for(;known<city.read.length;known++)arrivals.set(city.read[known],now+latency(now))
+    for(const [key,at] of arrivals)if(at<=now){arrivals.delete(key);arrive(city,key);city.pump()}
+  }
+  // As the loading page does.
+  city.force=true
+  const first=eye()
+  city.select(first.x,first.z,first.tx,first.tz)
+  for(let t=-10;t<0;t+=step){load(t);city.process()}
+  for(let t=0;t<seconds&&s<route.last-60;t+=step){
+    load(t)
+    const speed=(kmh||route.speed[Math.round(s/route.step)])/3.6
+    session.most=streetsAhead({mode:'ride',rate:8,train:{s,speed,direction:1},route} as unknown as Parameters<typeof streetsAhead>[0],at=>city.stands(at))
+    const before=session.tempo
+    session.advance(step)
+    worst=Math.max(worst,Math.abs(session.tempo-before))
+    paces.push(session.tempo)
+    game+=session.tempo*step
+    s+=speed*session.tempo*step
+    const p=eye()
+    try{CityView.prototype.update.call(city as unknown as CityView,{position:{x:p.x,y:5,z:p.z}} as never,{x:p.tx,z:p.tz} as never,{} as never,mobile,(t+100)*1000)}catch{/* The rest of the city is not here. */}
+    if(city.stands(p)){hole=0}else{holes++;longest=Math.max(longest,hole+=step)}
+  }
+  return {pace:game/(paces.length*step),holes,longest,worst,metres:s-from}
+}
+test('trains and trams keep eight times the speed, also at 160 km/h and under the airport',{skip},()=>{
+  const {cells}=read('city.json') as {cells:string[]},keys=new Set(cells),routes=routesFrom(read('paths.rc') as Paths)
+  const before=(key:string)=>routes[key].stops.find(({name})=>name?.startsWith('Lentoasema'))!.s-5000
+  for(const [key,from,kmh] of [['11-0'],['I-0',before('I-0')],['P-0',before('P-0')],['L-0'],['L-0',undefined,160]] as [string,number?,number?][])for(const mobile of [false,true]){
+    const got=ride(routes[key],keys,mobile,()=>.25,{from,kmh}),told=`${key} ${mobile?'phone':'computer'} ${JSON.stringify(got)}`
+    assert.equal(got.holes,0,told)
+    // A phone may ease off for a moment, a computer hardly ever.
+    assert(mobile?got.pace>7.5:got.pace>7.9,told)
+  }
+  // Tiles that take over a second each slow the ride down, and still nobody sees a hole.
+  const slow=ride(routes['L-0'],keys,true,()=>1.2,{kmh:160})
+  assert.equal(slow.holes,0,JSON.stringify(slow))
+  assert(slow.pace<7&&slow.worst<1.3,JSON.stringify(slow))
+})
+test('without a network the ride goes on, and the ground comes back with it',{skip},()=>{
+  const {cells}=read('city.json') as {cells:string[]},route=routesFrom(read('paths.rc') as Paths)['11-0']
+  // Nothing arrives between seconds 20 and 40.
+  const got=ride(route,new Set(cells),true,now=>now>19&&now<40?40-now+.25:.25,{seconds:80})
+  assert(got.metres>5000,JSON.stringify(got))
+  assert(got.pace<8&&got.worst<1.3,JSON.stringify(got))
 })

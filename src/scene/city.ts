@@ -129,6 +129,8 @@ const LODS=[
 const NEAR=96
 /** Seconds that the tiles ahead of a moving eye are fetched early, and the farthest that reaches, in metres. */
 const EARLY=2.5,FARTHEST=384
+/** Milliseconds after which tiles that could not be read are asked for again, as when the network was away. */
+const RETRY=10000
 /** Metres a second. A train at 4x and more. Its tiles skip the finest detail, which would be gone at once. */
 const FAST=45
 const ULTRA_LOD={radius:640,coarse:2600,high:165,mid:360}
@@ -204,6 +206,8 @@ export class CityView {
   loaded:Map<string,Tile>
   desired:Map<string,Selection>
   failed:Set<string>
+  /** Until then a tile that could not be read is left alone. */
+  private retry=0
   suppressed:Set<string>
   raw:Map<string,unknown>
   origin:Position
@@ -489,6 +493,7 @@ export class CityView {
     this.desired=new Map(wanted.map(r=>[r.key,r]))
     for(const [key,row] of this.active)if(!this.desired.has(key))this.evict(key,row)
     for(const [key] of this.loaded)if(!this.desired.has(key))this.loaded.delete(key)
+    if(this.failed.size&&!this.preparing&&performance.now()>this.retry)this.failed.clear()
     this.renderQueue=wanted.filter(r=>{
       const row=this.active.get(r.key)
       return row?.level!==r.level
@@ -531,7 +536,10 @@ export class CityView {
         this.openWalls(fitted)
         if(this.desired.has(key))this.loaded.set(key,fitted)
       }).catch(e=>{
-        if(this.desired.has(key))this.failed.add(key)
+        if(this.desired.has(key)){
+          this.failed.add(key)
+          this.retry=performance.now()+RETRY
+        }
         console.error(key,e)
       }).finally(()=>{
         this.pending.delete(key)
