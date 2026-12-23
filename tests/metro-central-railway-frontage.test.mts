@@ -13,7 +13,7 @@ import {railwayEastLining,railwayHallFrame} from '../web/stations/metro/central/
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
-import {createRailwayFrontage,railwayForecourtHeight,railwayStreetDoors} from '../web/stations/metro/central/railway-hall-frontage.js'
+import {createRailwayFrontage,railwayForecourtHeight,railwayForecourtStep,railwayStreetDoors} from '../web/stations/metro/central/railway-hall-frontage.js'
 
 test('the eastern entrances share one physical K1 component, no production URL opts in',()=>{
   const privateDoors=createCentralEastStreetPortals('light',true,true)
@@ -69,6 +69,12 @@ test('both exterior J crossings support the real stair grade and reject sealed p
     assert.equal(step(3.45,3.98),undefined) // lower decorative tread is under real square
     assert.equal(step(4.65,4.01),undefined)
     assert.equal(step(2.3,-22),undefined)
+    // Beside the portico the street lies up to 0.6 m lower. Nobody goes in under the stone from there.
+    const beside=(y:number)=>{const [u,,v]=world([arch.archCenter+6.2,y,2.3]);return railwayForecourtStep(u,v,y)}
+    assert.equal(beside(3.6),false)
+    assert.equal(beside(3.8),4.15)
+    assert.equal(beside(4.1),4.15)
+    assert.equal(beside(-22),undefined)
     assert.equal(railwayStreetDoors.length,2)
   }finally{f.dispose()}
 })

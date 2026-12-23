@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PerspectiveCamera, Quaternion, Raycaster, Vector3 } from "three";
-import { Route, assertPaths, routesFrom, type Point, type Bridge, type Section } from "../web/core/route.js";
+import { Route, assertPaths, routesFrom, wholeRoutes, type Point, type Bridge, type Section } from "../web/core/route.js";
 import { Ground, hydrate, cellKey } from "../web/town/ground/spatial.js";
 import { fitBridges, section } from "../web/town/bridges/index.js";
 import { dutyRoutes } from "../web/travel/duties.js";
@@ -44,7 +44,7 @@ function fitReady(bridge:Bridge):bridge is Bridge & Parameters<typeof fitBridges
 }
 function packedPaths(){
   if(!existsSync(dir+"paths.rc"))return null;
-  const data=readRC(dir,"paths");
+  const data=wholeRoutes(readRC(dir,"paths"));
   assertPaths(data);
   assert.ok(data.bridges?.every(fitReady));
   return {...data,bridges:fitBridges(data.bridges,data.routes)};

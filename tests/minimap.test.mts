@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {AtlasReader,CompactWays,trace} from '../web/ui/map/compact.js'
-import {facing,pace,zoomFor} from '../web/ui/map/mini.js'
+import {covers,facing,Minimap,pace,zoomFor,type MinimapHost} from '../web/ui/map/mini.js'
+import type {Frame,MiniRequest} from '../web/ui/map/mini-worker.js'
 
 test('the minimap names the way the player faces',()=>{
   assert.equal(facing(0),'north')
@@ -94,4 +95,67 @@ test('the small map file stores steps between points',()=>{
   const ways=new CompactWays(),reader=new AtlasReader(ways,{sea:0,main:0})
   reader.feed(new TextEncoder().encode(text));reader.finish()
   assert.deepEqual(shapes(ways),{sea:[[5,5,15,5,15,2]],main:[[1,1,3,4],[50,50,30,51,29,50]]})
+})
+
+test('a picture covers the map only when it reaches every edge, on the same level',()=>{
+  const frame={x:0,z:0,k:.1,size:300,under:false}
+  assert.equal(covers(frame,{x:700,z:0},750,false),true)
+  assert.equal(covers(frame,{x:0,z:800},750,false),false)
+  assert.equal(covers(frame,{x:0,z:0},750,true),false)
+})
+
+test('the map stays out of sight until its streets are drawn, also after a jump',t=>{
+  class Node {
+    style:Record<string,string>={}
+    dataset:Record<string,string>={}
+    clientWidth=150
+    append(){} after(){} remove(){} insertAdjacentHTML(){}
+    setAttribute(){} getAttribute(){return null}
+    querySelector(){return new Node()}
+    getContext(){return new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:10}):()=>{},set:()=>true})}
+  }
+  class Port {onmessage?:(event:{data:unknown})=>void}
+  let port:Port|undefined
+  const made:Node[]=[],sent:MiniRequest[]=[]
+  let resize=()=>{}
+  const globals={
+    HTMLElement:Node,OffscreenCanvas:Node,devicePixelRatio:1,location:{href:'http://localhost/'},
+    document:{baseURI:'http://localhost/',documentElement:new Node(),getElementById:()=>new Node(),
+      createElement(){const node=new Node();made.push(node);return node}},
+    matchMedia:()=>({matches:false}),
+    ResizeObserver:class{constructor(call:()=>void){resize=call} observe(){} disconnect(){}},
+    Worker:class extends Port{constructor(){super();port=this} postMessage(message:MiniRequest){sent.push(message)} terminate(){}},
+  }
+  for(const [key,value] of Object.entries(globals)){
+    const before=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{configurable:true,writable:true,value})
+    t.after(()=>before?Object.defineProperty(globalThis,key,before):Reflect.deleteProperty(globalThis,key))
+  }
+  const pose={x:0,y:0,z:0,bearing:0}
+  const host={settings:{minimap:true,reduced:false},pages:{directions:[],map:{services:()=>[],entrances:()=>[]}},
+    stage:{game:{pose,walking:true,routes:{},traffic:[]},city:{cover:()=>0,meta:{}}}} as unknown as MinimapHost
+  const map=new Minimap(host),[node]=made,seen=()=>node.style.visibility!=='hidden'
+  /** Send back the picture last asked for. */
+  const paint=(complete:boolean)=>{
+    const frame=sent.flatMap((m):Frame[]=>'frame' in m?[m.frame]:[]).at(-1)!
+    port!.onmessage!({data:{picture:{close(){}},frame,complete}})
+    map.update(.2)
+  }
+  resize()
+  map.update(.2)
+  assert.equal(seen(),false,'no picture yet')
+  paint(false)
+  assert.equal(seen(),false,'lines without streets')
+  port!.onmessage!({data:{ready:true}})
+  map.update(.2)
+  paint(true)
+  assert.equal(seen(),true)
+  pose.x=40
+  map.update(.2)
+  assert.equal(seen(),true,'a few steps on')
+  pose.x=5000
+  map.update(.2)
+  assert.equal(seen(),false,'the old picture lies far away')
+  paint(true)
+  assert.equal(seen(),true)
 })

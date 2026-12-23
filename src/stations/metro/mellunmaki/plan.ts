@@ -28,7 +28,11 @@ export function stationPlan(station:Station){
     const back=station.id===myllypuro?-9.4:Math.min(-3,...doors.map(d=>d.v-1.6))
     const front=station.id===myllypuro?8.2:labels==='AB'?7.2:station.id===mellunmaki&&labels==='B'?8:3
     const lanes=labels==='D'?0:station.id===mellunmaki?1:station.id===myllypuro?3:2
-    return {lanes,labels,x,sign,run,h,end,lift,l,r,back,front,doors}
+    // The hall's outer wall stands beyond the portal at the mapped entrance.
+    const outer=doors.map(d=>({...d,out:d.side?d.v-back:sign<0?d.u-l:r-d.u,halfWidth:d.side?2.5:1.55,
+      wall:d.side?[l,r]:[back,front],
+      span:station.id===myllypuro?7:station.id===mellunmaki?5.4:6.4}))
+    return {lanes,labels,x,sign,run,h,end,lift,l,r,back,front,doors:outer}
   })
   const start=Math.min(0,...banks.map(b=>Math.min(b.lift,b.x,b.h<0?b.end:b.x)-3))
   const finish=Math.max(length,...banks.map(b=>Math.max(b.lift,b.x)+3))
@@ -40,10 +44,19 @@ export const inHall=(b:Bank,x:number,z:number)=>x>=b.l&&x<=b.r&&z>=b.back&&z<=b.
 export const inLift=(b:Bank,x:number,z:number)=>Math.abs(x-b.lift)<=1&&Math.abs(z+1.35)<=.88
 export const onSteps=(b:Bank,x:number,z:number)=>x>=Math.min(b.x,b.end)&&x<=Math.max(b.x,b.end)&&z>=(b.lanes===3?-1.86:-.23)&&z<=(b.lanes===3?1.86:2.26)
 export type Door=Bank['doors'][number]
+function fromDoor(d:Door,x:number,z:number){
+  return {along:(x-d.u)*d.du+(z-d.v)*d.dv,across:Math.abs((z-d.v)*d.du-(x-d.u)*d.dv)}
+}
+/** The paving outside the outer wall. The hall floor covers the rest. */
 export function apron(d:Door,x:number,z:number){
-  const along=(x-d.u)*d.du+(z-d.v)*d.dv
-  const across=(z-d.v)*d.du-(x-d.u)*d.dv
-  return along>=-.1&&along<=d.reach&&Math.abs(across)<2.5
+  const {along,across}=fromDoor(d,x,z)
+  return along>=d.out-.3&&along<=d.reach&&across<2.5
+}
+/** The panes beside the portal, and the outer wall beside its opening. */
+export function glazed(d:Door,x:number,z:number){
+  const {along,across}=fromDoor(d,x,z),side=d.side?x:z
+  return Math.abs(along)<.28&&across>1.36&&across<d.span/2+.22||
+    Math.abs(along-d.out)<.28&&across>d.halfWidth-.22&&side>d.wall[0]-.3&&side<d.wall[1]+.3
 }
 
 // Street decks follow the mapped footways. Their far ends meet the packed

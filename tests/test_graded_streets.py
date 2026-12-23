@@ -229,3 +229,23 @@ def test_a_bridge_ties_the_streets_at_its_ends(lay):
     assert abs(at(h, -7, 0)-at(h, 7, 0)) < .5*loose
     # The gap itself stays open.
     assert at(h, 0, 0) == pytest.approx(5, abs=.1)
+
+
+def test_a_street_goes_down_to_a_long_even_stretch(lay):
+    # Ten metres of level ground four metres down are no notch in the survey.
+    h, _ = lay(np.interp(AXIS, [-6, -5, 5, 6], [10, 6, 6, 10]), STREET)
+    assert at(h, 0, 0) < 8
+    # Four metres can be the shadow of something else.
+    h, _ = lay(np.interp(AXIS, [-3, -2, 2, 3], [10, 6, 6, 10]), STREET)
+    assert at(h, 0, 0) == pytest.approx(10, abs=.1)
+
+
+@pytest.mark.parametrize(('height', 'stays'), [(1.2, False), (4., True)])
+def test_a_low_mound_between_two_streets_goes_and_a_terrace_stays(lay, height, stays):
+    north, south = (way(n, [(-46, z), (46, z)], highway='footway') for n, z in (('north', -5), ('south', 5)))
+    paving = Feature('square', sh.box(-46, -8, 46, 8), dict(alatyyppi='Pihapiiri'))
+    ground = np.where(abs(AXIS) <= 2, 6+height, 6.)[:, None]
+    h, city = lay(ground, north, south, streets=[paving])
+    assert (at(h, 0, 0) > 6+height-.3) == stays
+    if not stays:
+        assert at(h, 0, 0) == pytest.approx(6, abs=.15)
