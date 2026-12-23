@@ -13,6 +13,12 @@ const skies:Record<Sky,Record<Paint,Rgb>>={
   night:palette('#17363f','#0a212b','#28505a','#1b453f','#2b5560'),
   late:palette('#0f2a34','#071a22','#1d414b','#143831','#1f4450')
 }
+/** The same trip for a device in dark mode: a clear night, a snowy one and the last of the dusk. */
+const darkSkies:typeof skies={
+  ...skies,day:skies.night,
+  snow:palette('#2a414b','#10252f','#3d5661','#2c4b4c','#48636e'),
+  dusk:palette('#3b3448','#1a1b30','#56445c','#3f4148','#625065')
+}
 const white:Rgb=[255,255,255]
 const mix=(a:Rgb,b:Rgb,t:number):Rgb=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
 const css=(c:Rgb,alpha=1)=>`rgba(${c.map(Math.round).join()},${alpha})`
@@ -61,7 +67,7 @@ function pen(canvas:HTMLCanvasElement){
 
 export interface Placed{now:Moment;x:number;y:number;night:number;light:number}
 
-export function painter(canvas:HTMLCanvasElement,chart:Chart){
+export function painter(canvas:HTMLCanvasElement,chart:Chart,theme:{readonly matches:boolean}){
   const g=pen(canvas)
   const tracks=chart.rides.map(track)
   const lines=chart.lines.map(([line,points])=>({line,points,path:path(points),track:track({line,path:points,stops:[]})}))
@@ -210,12 +216,12 @@ export function painter(canvas:HTMLCanvasElement,chart:Chart){
     // The first and the last view leave the left side, or the bottom of a phone, to their text.
     const side=step===0?1-phase(travel,.3,1):step===last-1?phase(travel,0,.8):0
     const cx=W*(phone?.5:.5+.2*side),cy=H*(phone?.5-.2*side:.52)
-    const dark=(sky:Sky)=>sky==='night'||sky==='late'?1:0,night=dark(from.sky)*(1-travel)+dark(to.sky)*travel
+    const sky=theme.matches?darkSkies:skies,dark=(at:Sky)=>theme.matches||at==='night'||at==='late'?1:0,night=dark(from.sky)*(1-travel)+dark(to.sky)*travel
     // Between night and day the sun rises or sets, because their plain mix is grey.
     const low=from.sky==='day'&&to.sky==='late'||from.sky==='night'&&to.sky==='day'
     const paint=(what:Paint)=>{
-      const [a,b]=[skies[from.sky][what],skies[to.sky][what]]
-      return !low?mix(a,b,travel):travel<.5?mix(a,skies.dusk[what],travel*2):mix(skies.dusk[what],b,travel*2-1)
+      const [a,b]=[sky[from.sky][what],sky[to.sky][what]]
+      return !low?mix(a,b,travel):travel<.5?mix(a,sky.dusk[what],travel*2):mix(sky.dusk[what],b,travel*2-1)
     }
     const land=paint('land'),bright=(name:string)=>css(mix(rgb(colour(name)),white,.3*night))
     const world=()=>g.setTransform(D*k,0,0,D*k,D*(cx-centre[0]*k),D*(cy-centre[1]*k))

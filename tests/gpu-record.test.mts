@@ -7,18 +7,20 @@ import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.
 function setup(){
   const scene=new Scene(),camera=new PerspectiveCamera(),context={},lights={},log:string[]=[]
   const kept=new WeakMap<object,Record<string,unknown>>(),drawn=new Map<object,Drawn>(),moved=new Set<object>(),unready=new Set<object>()
+  /** The first of these to be drawn brings up to date what all share, such as the eye. */
+  const shared=new Set<object>(),eyes:Drawn['camera'][]=[]
   const get=(of:object)=>{let own=kept.get(of);if(!own)kept.set(of,own={});return own}
-  let into=log,prepared=0,counted=0
+  let into=log,prepared=0,counted=0,looking=camera
   const tapes=new WeakMap<object,string[]>()
   const renderObject=()=>{},renderObjectDirect=()=>{}
   const host={
     _currentRenderContext:context,_currentRenderBundle:null as object|null,
     _currentRenderObjectFunction:renderObject,renderObject,_handleObjectFunction:renderObjectDirect,_renderObjectDirect:renderObjectDirect,
     _nodes:{needsRefresh(d:Drawn){
-      if(!moved.delete(d.object))return 0
+      if(!moved.delete(d.object))return shared.delete(d.object)?1:0
       recorder.changed(d,scene)
       return 2
-    },updateBefore(){},updateForRender(){prepared++},updateAfter(){}},
+    },updateBefore(){},updateForRender(d:Drawn){prepared++;eyes.push(d.camera)},updateAfter(){}},
     _geometries:{updateForRender(){}},_bindings:{updateForRender(){},updateSharedForRender(){}},
     info:{update(){counted++}},
     backend:{get,
@@ -42,6 +44,7 @@ function setup(){
           initialNodesCacheKey:1,getDynamicCacheKey:()=>1,needsGeometryUpdate:false,getBindings:()=>bindings,
           getDrawParameters:()=>({vertexCount:3,instanceCount:1})})
       }
+      d.camera=looking
       host._nodes.needsRefresh(d)
       const bundle=host._currentRenderBundle&&get(host._currentRenderBundle)
       if(bundle)(bundle.renderObjects as Drawn[]).push(d)
@@ -56,11 +59,12 @@ function setup(){
     object.updateMatrixWorld()
     return {object,geometry:object.geometry,material:object.material,group:null,groupOrder:0,renderOrder,z:0,clippingContext:null}
   }
-  return {recorder,scene,moved,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
+  return {recorder,scene,camera,moved,shared,eyes,unready,item,drawn,get,get prepared(){return prepared},get counted(){return counted},
     /** Draw these once and tell what the card was asked for. */
     frame(items:readonly Item[],eye=camera){
       log.length=0
       recorder.repeated=0
+      looking=eye
       recorder.draw(items,eye,scene,lights,direct)
       return log.join(' ')
     }}
@@ -171,4 +175,14 @@ test('a mirror and too few shapes of one order do not disturb the recordings',()
   assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
   assert.equal(s.frame(still.slice(0,3),mirror),'ground house kerb')
   assert.equal(s.frame([...shells,...still]),'shell 1 shell 2 shell 3 [ground house kerb lamp]')
+})
+
+test('a recording sees with the eye that asks for it, also after a mirror drew the same shapes',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera()
+  settle(s,still)
+  s.frame(still,mirror)
+  s.shared.add(still[0].object)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  assert.equal(s.eyes.length,1)
+  assert.equal(s.eyes[0],s.camera)
 })

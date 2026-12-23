@@ -36,6 +36,8 @@ test('A station wall stays outside every room and goes behind all planes of one'
   const above=(x:number,y:number,at:number)=>new Plane(new Vector3(x,y,0),at)
   // One room below y=1 and left of x=0, another below y=-5.
   const rooms=[[above(0,1,-1),above(1,0,0)],[above(0,1,5)]]
+  // Two more have many sides, as the outline of a station has. Long lists take another way in the shader.
+  for(const [x,y] of [[2,2],[-2,-3]])rooms.push(Array.from({length:12},(_,i)=>i*Math.PI/6).map(turn=>above(Math.cos(turn),Math.sin(turn),-1-x*Math.cos(turn)-y*Math.sin(turn))))
   const keep=outside(rooms,vec3(property('float','x'),property('float','y'),float(0)))
   for(let x=-3;x<4;x+=.7)for(let y=-8;y<4;y+=.7){
     const inside=rooms.some(room=>room.every(p=>p.distanceToPoint(new Vector3(x,y,0))<0))
