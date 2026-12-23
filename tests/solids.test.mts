@@ -98,3 +98,13 @@ test('a moving tram stops a walker at its side and at its nose, and lets go of a
   }
   assert.ok(points.length)
 })
+
+test('a parked car is as long as it is drawn, not as wide',()=>{
+  // Along the way: the walker passes the whole side of it.
+  const along=walk(60,6,prop('parked_car',0,-5,Math.PI/2),{x:.3})
+  assert.ok(along.at(-1)!.z<-9,`stopped at ${along.at(-1)!.z}`)
+  for(const z of [-3.9,-5,-6.1])assert.ok(nearest(along,0,z)>1,`${nearest(along,0,z)} m from the middle at ${z}`)
+  // One that stands beside the way does not stick out into it.
+  const beside=walk(60,4,prop('parked_car',2,-3,Math.PI/2))
+  assert.ok(Math.max(...beside.map(p=>Math.abs(p.x)))<.05)
+})

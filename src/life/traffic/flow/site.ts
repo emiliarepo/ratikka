@@ -3,6 +3,15 @@ import {frame} from '../../../town/places/junatie/surface.js'
 import {close,type Net} from './net.js'
 import type {Site} from './lanes.js'
 
+type Cars=readonly (readonly [x:number,z:number,cos:number,sin:number])[]
+const parked=new WeakMap<object,Cars>(),PAVEMENT=10
+/** Whether a parked car, or the gap in front of it, takes this bit of the road. */
+function taken(tile:{props?:readonly (readonly [string,number,number,number,number,...unknown[]])[]},x:number,z:number){
+  let cars=parked.get(tile)
+  if(!cars)parked.set(tile,cars=(tile.props??[]).filter(p=>p[0]==='parked_car').map(([,x,,z,yaw])=>[x,z,Math.cos(yaw),Math.sin(yaw)]))
+  return cars.some(([u,v,c,s])=>Math.abs((x-u)*c+(z-v)*s)<3.2&&Math.abs((z-v)*c-(x-u)*s)<1)
+}
+
 // The rebuilt motorway at Kalasatama brings its own cars on its own deck.
 export function reserveMotorway(net:Net,ground:Ground){
   if(!ground.junatie)return
@@ -30,7 +39,8 @@ export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number
       if(!tile)return
       const last=SIZE*tile.factor-1,f=tile.factor
       const u=Math.max(0,Math.min(last,Math.floor((x-tile.x)*f))),v=Math.max(0,Math.min(last,Math.floor((z-tile.z)*f)))
-      return tile.ground[(1+v)*tile.dim+u+1]
+      // Traffic keeps to what the parked cars leave of the road.
+      return taken(tile,x,z)?PAVEMENT:tile.ground[(1+v)*tile.dim+u+1]
     },
   }
 }

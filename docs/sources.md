@@ -11,6 +11,7 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | City of Helsinki | Surface classes, tree inventory, building register, true roofs and heights, coastline and local terrain | [Municipal data](surveys.md#line-12-municipal-data), [selected LoD2 models](surveys.md#textured-buildings), [façade estimates](surveys.md#building-colours), [REDI and Kalasatama](landmark-evidence.md#redi-and-kalasatama), [Junatie and Kulosaarensilta](track-evidence.md#junatie-and-kulosaarensilta), [metro viaducts](bridges.md). CC BY 4.0. |
 | City of Helsinki 3D city model, finest level | Upright walls for about 8,000 houses | [Helsinki 3D LoD2 buildings](https://kartta.hel.fi/3d/), Helsingin kaupunki, Kaupunkimittauspalvelut, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Tileset](https://kartta.hel.fi/3d/datasource-data/16fc3fd5-df6d-4f48-bfd5-9aeee430a02f/tileset.json), read 22 December 2026: 7,217 leaves, 154,723,660 bytes. SHA-256 over the sorted leaf names and hashes `76fbf9cdd46c7aef3f6532f24d25e8262a8619fc7aadf8ee1af04614361d548c`. [The compiler step](../compiler/leikkaus.py) writes both to its manifest. |
 | City of Helsinki street lamps | [Poles, hanging lamps and wall lamps](#street-lamps) | YLRE_Katuosat_piste and YLRE_Viherosat_piste, CC BY 4.0. Helsinki only. Lamps with IDs starting `estimated-` are not surveyed. |
+| City of Helsinki kerbs | [Parking bays, litter bins and bollards](#kerbs) | Pysakointipaikat_alue and YLRE_Katuosat_piste, CC BY 4.0. Helsinki only. Which bays are taken is made up. |
 | City of Helsinki junction register | [Hopealaakso](commuter-rail.md) junction 655, joined to OSM rail walks | Liikennevalot_piste, CC BY 4.0. Under construction. Head placement and timing are simulated. |
 | National Land Survey of Finland | Terrain support, especially east of the water | [Elevation models via Paituli](surveys.md#ground-and-public-infrastructure) CC BY 4.0. |
 | Helsinki, Kruunusillat and designers | Engineering dimensions and landmark construction details | [Bridge bibliography](bridges.md), [other crossings](bridges.md). Technical references only. |
@@ -88,6 +89,19 @@ The [lamp compiler](../compiler/streetlamps.py) runs on finished tiles.
 - Bollards, floodlights and lights set in the ground are skipped.
 
 To add lamps to a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.streetlamps` with the line profile and geodata of that bake.
+
+## Kerbs
+
+[`compiler/sources/kerbside/fetch.py`](../compiler/sources/kerbside/fetch.py) caches the City of Helsinki's [parking bays](https://hri.fi/data/fi/dataset/helsingin-pysakointipaikat) and the litter bins and bollards of its [register of public areas](https://hri.fi/data/fi/dataset/helsingin-kaupungin-yleisten-alueiden-rekisteri). Both are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit the City of Helsinki, Urban Environment Division. The copy of 23 December 2026 has 8,754 bays, 8,985 bins and barriers, and SHA-256 `45230319491e33e6d091c7fe617ee33ed1183d9fb43841aeca71adef11738af4`.
+
+The [kerb compiler](../compiler/kerbside.py) runs on finished tiles, after the lamps.
+
+- Three out of four marked places hold a car, always the same ones. Bays for scooters, motorcycles and bicycles, bans and bays at a slant stay empty.
+- A car needs paved, even ground. It keeps 1.95 m from the middle of a track, 5 m from a crossing and clear of platforms, walls, trees, posts, walking routes and traffic lanes.
+- Where the register places a car, estimated cars (`offroute-car:`) within 25 m give way.
+- Bins keep 0.95 m from the middle of a walking route and bollards 0.6 m. Both keep 1.6 m from doors. Ashtrays, recycling bins and movable barriers are skipped.
+
+To fill the kerbs of a finished bake, run `RATIKKA_OUT=PATH .venv/bin/python -m compiler.kerbside` with the line profile and geodata of that bake.
 
 ## Metro expansion terrain
 

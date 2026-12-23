@@ -48,7 +48,7 @@ function solids(tile:SolidTile){
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
-    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78,true))
+    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78))
   }
   for(const [x,y,z,height,kind] of tile.plants??[])if(!low.has(kind)&&height>=2.5)file(cells,{x,y,z,r:.14})
   return cells
