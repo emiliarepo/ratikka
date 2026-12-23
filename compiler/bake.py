@@ -389,6 +389,11 @@ def build(limit=None,workers=3):
         lamps=streetlamps.install(paths,meta['cells'],OUT,city.ways,city.streets,city.nodes,workers=workers)
         city.counts['streetLamps']=lamps['placed']
         info('Street lamps',lamps)
+    from . import kerbside
+    if kerbside.SOURCE.is_file():
+        kerbs=kerbside.install(paths,meta['cells'],OUT,city.ways,city.nodes,workers=workers)
+        city.counts['parked_car']+=kerbs.get('parked_car',0)-kerbs.get('guessed car replaced',0)
+        info('Kerbs',kerbs)
     pack(OUT/'paths.rc',paths)
     info('Suspension sites',len(paths['contact']))
     horizon(spaces,blocks,crowns)
