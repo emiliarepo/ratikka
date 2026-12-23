@@ -1,6 +1,6 @@
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
@@ -187,6 +187,16 @@ export class Display extends WebGPURenderer {
   _getFrameBufferTarget():RenderTarget|null{
     const target=(super['_getFrameBufferTarget' as never] as ()=>RenderTarget|null).call(this)
     return target&&Object.assign(target,{storeMultisampledColorBuffer:false,storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false})
+  }
+  /** The last pass covers the whole canvas and needs no depth. Three would load the old colours
+   * and depth first and store the depth again, which a phone pays for in every picture. */
+  _renderScene(scene:Scene|QuadMesh,camera:Camera,buffered=true){
+    const draw=()=>{(super['_renderScene' as never] as Display['_renderScene']).call(this,scene,camera,buffered)}
+    if(!(scene instanceof QuadMesh)||this.getRenderTarget()||this.getOutputRenderTarget()||buffered&&this.needsFrameBufferTarget)return draw()
+    const {depth,stencil,autoClear}=this
+    Object.assign(this,{depth:false,stencil:false,autoClear:true})
+    try{draw()}
+    finally{Object.assign(this,{depth,stencil,autoClear})}
   }
   /** Three draws one sorted list here, opaque or not. */
   _renderObjects(list:readonly Item[],camera:Camera,scene:Scene,lights:object,pass:string|null=null){
