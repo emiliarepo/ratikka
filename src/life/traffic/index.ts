@@ -1509,8 +1509,10 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   // Lanes between this street and the side roads of the flow layer. A car belongs to
   // that layer up to the stop line and from the moment its rear has left the
   // junction, and to this one in between. A move is one call, before either draws.
-  interface Entry {line:readonly XYZ[];joints:{road:Road;turn:Turn}[]}
-  const entries=new Map<number,Entry>(),leaves=new Map<number,Road[]>()
+  // The flow layer counts metres on a lane as if its pieces were all as long as each other.
+  interface Scale {length:number;at:number[]}
+  interface Entry {scale:Scale;joints:{road:Road;turn:Turn}[]}
+  const entries=new Map<number,Entry>(),leaves=new Map<number,{scale:Scale;roads:Road[]}>()
   let cells:Grid<Road>|undefined,visitors=0,fresh=13000000
   let lately:readonly Tram[]=[]
   const guests=new Map<number,Guest>()
@@ -1529,13 +1531,45 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const road of cells.get(k+i+65536*j)??[])found.add(road)
     return found
   }
-  function open(key:number,{x,y,z,length}:Lane,into:boolean){
+  function scaled({x,z,length}:Lane):Scale{
+    const at=[0]
+    for(let i=1;i<x.length;i++)at.push(at[i-1]+Math.hypot(x[i]-x[i-1],z[i]-z[i-1]))
+    return {length,at}
+  }
+  const metres=({length,at}:Scale,s:number)=>{
+    const f=s/length*(at.length-1),i=clamp(Math.floor(f),0,at.length-2)
+    return at[i]+(at[i+1]-at[i])*(f-i)
+  }
+  const nominal=({length,at}:Scale,s:number)=>{
+    let i=0
+    while(i<at.length-2&&at[i+1]<s)i++
+    return (i+(s-at[i])/(at[i+1]-at[i]))*length/(at.length-1)
+  }
+  // The ground under somebody on the road, or nothing where they are not drawn.
+  function shown({x,y,z}:Planar & {y:number}){
+    const s=ground.surface(x,z,y)
+    return s&&!s.blocked&&Number.isFinite(s.y)&&Math.abs(y-s.y)<=.45&&s.kind!=='platform'?s:undefined
+  }
+  // Lays a path on the ground. False where a car on it would not be drawn.
+  function lay(rows:readonly [number,number,number][]){
+    let seen=true
+    for(const p of rows){
+      const s=ground.surface(p[0],p[2],p[1])
+      if(!s||!Number.isFinite(s.y)||Math.abs(s.y-p[1])>1.6)continue
+      if(s.blocked||s.kind==='platform')seen=false
+      p[1]=s.y
+    }
+    return seen
+  }
+  function open(key:number,lane:Lane,into:boolean){
     close(key)
-    const n=x.length-1,line=Array.from({length:n+1},(_,i):XYZ=>[x[i],y[i],z[i]]),i=into?n:0,j=into?n-1:1
+    const {x,y,z,length}=lane,scale=scaled(lane)
+    const n=x.length-1,line=Array.from({length:n+1},(_,i):[number,number,number]=>[x[i],y[i],z[i]]),i=into?n:0,j=into?n-1:1
     const d=Math.hypot(x[i]-x[j],z[i]-z[j])||1,p=line[i]
     // Both ways out of the side road's end, seen from there.
     const ux=(x[i]-x[j])/d,uz=(z[i]-z[j])/d,joints:{road:Road;turn:Turn;s:number;score:number}[]=[]
     if(!(length>9)||!Number.isFinite(p[1]))return
+    lay(line)
     let clear=0
     for(const road of streets(p[0],p[2])){
       const {points:q,start,end}=road
@@ -1555,6 +1589,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       }
       if(!best)continue
       const curve=into?arc(p,ux,uz,best.q,best.vx,best.vz):arc(best.q,best.vx,best.vz,p,-ux,-uz)
+      if(!lay(curve))continue
       const turn=Math.abs(ux*best.vx+uz*best.vz)>.84?9:4.2
       joints.push({road,s:best.s,score:best.score,turn:{...strip(curve,Math.min(road.v,turn)),weight:road.demand,dest:road}})
     }
@@ -1562,7 +1597,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     if(into){
       // The turn starts on the last metres of the side road, where the car is.
       const back:XYZ[]=line.slice(0,-1)
-      entries.set(key,{line,joints:joints.map(({road,s,turn})=>{
+      entries.set(key,{scale,joints:joints.map(({road,s,turn})=>{
         const curve:XYZ[]=[]
         for(let k=turn.start;k<=turn.end;k+=4)curve.push([turn.points[k],turn.points[k+1],turn.points[k+2]])
         return {road,turn:{...strip([...back,...curve],turn.v),weight:turn.weight,dest:cut(road,s,road.length)}}
@@ -1574,16 +1609,16 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const far:XYZ=[last[0]+(last[0]-prev[0])/e*400,last[1],last[2]+(last[2]-prev[2])/e*400]
     const side:Road={...strip([...line,far],8),w:joints[0].road.w,demand:1,exits:[],capacity:1,door:key}
     side.exits.push({...strip([far,line[0]],8),weight:1,dest:side})
-    leaves.set(key,joints.map(({road,s,turn})=>{
+    leaves.set(key,{scale,roads:joints.map(({road,s,turn})=>{
       (road.leaves??=[]).push({key,s,turn:{...turn,dest:side}})
       return road
-    }))
+    })})
     return 0
   }
   function close(key:number){
     entries.delete(key)
     guests.delete(key)
-    for(const road of leaves.get(key)??[])road.leaves=road.leaves?.filter(l=>l.key!==key)
+    for(const road of leaves.get(key)?.roads??[])road.leaves=road.leaves?.filter(l=>l.key!==key)
     leaves.delete(key)
   }
   // A driver out of sight who was about to turn off stays on the street instead.
@@ -1600,15 +1635,19 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const entry=entries.get(key)
     if(!entry||!actors||!active)return false
     const u=clamp(elapsed/step,0,1),{joints}=entry,{turn,road}=joints[car.id%joints.length]
-    const kind=car.half>4?'bus':'car',s=car.s+(1-u)*car.v*step
+    const kind=car.half>4?'bus':'car',s=metres(entry.scale,car.s)+(1-u)*car.v*step
     const a:Actor={id:car.id,kind,look:car.type,visitor:true,h:car.half,w:kind==='bus'?1.28:car.type==='van'?1.02:.97,s,path:[turn,turn.dest],recent:[road],
       remaining:turn.length+turn.dest.length-s,seed:Math.imul(car.id,0x9e3779b1)>>>0,wait:0,factor:.9,speed:car.v,lease:0,
       p:undefined as unknown as RoadSample,prev:undefined as unknown as RoadSample}
     if(s>turn.length-1)return false
-    // It can arrive faster than anyone drives along these streets.
-    plan(a,Math.max(40,brakingRange(car.v)+4))
+    // The whole turn is looked at below, and on a wide junction it is longer than the usual
+    // 40 m. It can also arrive faster than anyone drives along these streets.
+    const span=turn.length-s+a.h+1
+    plan(a,Math.max(40,span+4,brakingRange(car.v)+4))
     a.p=sample(a,0)
     a.prev=sample(a,-Math.min(s,car.v*step))
+    // On ground that has not loaded yet, the car would not be drawn any more.
+    if(!shown(a.p))return false
     // Whoever queues behind on the same road follows, and does not hold the turn up.
     const {p:own}=a,behind=(b:Actor)=>b.p.tx*own.tx+b.p.tz*own.tz>.8&&(b.p.x-own.x)*own.tx+(b.p.z-own.z)*own.tz<-1&&
       Math.abs((b.p.x-own.x)*own.tz-(b.p.z-own.z)*own.tx)<2
@@ -1619,14 +1658,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     if(stopped.length)for(const b of near)for(let d=1;d<38;d+=2)if(stopped.some(c=>overlaps(sample(b,d),c.p))){ends.set(b,d);break}
     if(others.some(b=>overlaps(a.p,b.p,.3))||lately.some(t=>intersectsTrain(a.p,t,clearance)))return false
     // Somebody moving now may keep their speed, set off or stop. The whole turn has to be clear of all three.
-    const span=turn.length-s+a.h+1
     // Ask for twenty seconds at a time, and never in front of a tram.
     if((car.wait??0)%40>20&&!lately.some(t=>(t.x-own.x)**2+(t.z-own.z)**2<120**2)){
       const sweep=Array.from({length:Math.ceil(span)},(_,d)=>sample(a,d))
       guests.set(key,{sweep,hosts:hosts??new Set(),ticks:10})
     }else guests.delete(key)
     for(let time=0,d=0,v=car.v;d<span;time+=.25){
-      const p=sample(a,Math.min(d,38))
+      const p=sample(a,d)
       for(const b of near){
         const speeds=b.speed>2?[b.speed,Math.min(b.p.v,b.speed+1.5*time)]:[0,Math.min(b.p.v*.8,1.5*time)]
         for(const w of speeds){
@@ -1653,7 +1691,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const out:Visitor[]=[],u=clamp(elapsed/step,0,1)
     if(leaves.size||visitors)for(const a of active??[]){
       const key=a.path[0].door
-      if(key!==undefined&&a.s>a.h+1)out.push({key,id:a.id,type:a.look??(a.kind==='bus'?'bus':'car'),half:a.h,s:a.s-(1-u)*a.speed*step,v:a.speed})
+      const scale=key!==undefined&&a.s>a.h+1?leaves.get(key)?.scale:undefined
+      if(key!==undefined&&scale)out.push({key,id:a.id,type:a.look??(a.kind==='bus'?'bus':'car'),half:a.h,s:nominal(scale,a.s-(1-u)*a.speed*step),v:a.speed})
     }
     return out
   }
@@ -1707,7 +1746,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
       if(d>(a.sleeping?335:390)**2){
         // Out of sight a visitor is gone, and nobody is still on the way out.
         if(a.visitor&&actors.length>=320){gone.push(a);continue}
-        if(a.path.some(road=>road.door!==undefined))stay(a)
+        if(!a.sleeping&&a.path.some(road=>road.door!==undefined))stay(a)
         a.home=spared(a)
         if(moving&&a.sleeping&&!a.home&&d<1050**2&&a.id%10===phase)coast(a)
         a.sleeping=true
@@ -1845,8 +1884,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
         if(d>range**2)continue
-        const y=lerp(prev.y,p.y,u),s=ground.surface(x,z,y)
-        if(!s||s.blocked||!Number.isFinite(s.y)||Math.abs(y-s.y)>.45||s.kind==='platform')continue
+        const s=shown({x,y:lerp(prev.y,p.y,u),z})
+        if(!s)continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
         visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:look??kind})

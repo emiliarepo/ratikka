@@ -75,6 +75,19 @@ test('a waiting car gets out from between any two cars on the street, and nobody
     }
   assert.ok(worst<30,'waited '+worst+' s')
 })
+// The bus looks further ahead than its route is usually planned, and the street has only short pieces.
+test('whoever has waited gets out over a long junction, however short the roads behind it are',()=>{
+  const short={version:1,modes:{car:[0,1,2,3,4,5,6,7].map(i=>({p:line(-20+15*i,-6+15*i,3.4,14),v:11,w:1,
+    next:[[(i+1)%8,i<7?line(-6+15*i,-5+15*i,3.4,1):bend(99,3.4,1)]] as [number,Point[]][]}))}}
+  let taken=0
+  for(const z of [18,24,28])for(const type of ['car','bus'] as const)for(const time of [0,25])for(const id of [900,901]){
+    const traffic=createTraffic(short,ground,{},[{id:1,kind:'car',edge:7,s:5,speed:0}])
+    traffic.advance(0,[],focus)
+    if(traffic.open(into,lane(-17,[z+57,z+42,z+27,z+12,z]),true)===undefined)continue
+    if(traffic.enter(into,{key:into,id,type,half:type==='bus'?6:2.25,s:42,v:0,wait:time}))taken++
+  }
+  assert.ok(taken>3,taken+' got out')
+})
 for(const side of [false,true])test('an endless stream lets a waiting car out'+(side?', also around those who turn in':''),()=>{
   for(const [gap,id] of [[9,900],[15,901]]){
     const starts=[0,1].flatMap(edge=>Array.from({length:Math.floor(290/gap)},(_,i):RoadStart=>({id:1+edge*200+i,kind:'car',edge,s:3+i*gap,speed:5})))
