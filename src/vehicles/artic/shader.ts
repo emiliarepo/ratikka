@@ -1,19 +1,16 @@
-import {DataTexture,DoubleSide,SRGBColorSpace,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
+import {DoubleSide,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraPosition,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
   normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {GlossMaterial,seen} from '../../render/gpu/lit.js'
 import {glazing} from '../../render/rainlight/shaders.js'
-import {ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
+import {blankDrawing,ownNumber,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 
 /** What one vehicle has of its own. All vehicles share the shaders. */
 interface Coat {daylight:{value:number};atlas:Texture;mark:Vector3}
 class TramMaterial extends GlossMaterial {
   constructor(readonly coat:Coat,shape:ConstructorParameters<typeof GlossMaterial>[0]){super(shape)}
 }
-const blank=new DataTexture(new Uint8Array(4),1,1)
-blank.colorSpace=SRGBColorSpace
-blank.needsUpdate=true
-const atlas=ownTexture<TramMaterial>(blank,m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
+const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
 

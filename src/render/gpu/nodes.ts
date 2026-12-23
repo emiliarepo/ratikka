@@ -1,4 +1,4 @@
-import {Color,Matrix4,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
+import {Color,DataTexture,LinearFilter,LinearMipmapLinearFilter,Matrix4,SRGBColorSpace,Vector2,Vector3,Vector4,type Material,type Mesh,type Object3D,type Texture} from 'three'
 import type {Node,UniformNode} from 'three/webgpu'
 import {renderGroup,texture,uniform} from 'three/tsl'
 
@@ -18,6 +18,18 @@ export const flag=(value=false)=>uniform(value,'bool').setGroup(renderGroup)
  * own, which borrows the nodes that cut holes. */
 interface Drawn {material?:Material|null;object?:Object3D|null}
 const own=<M>({material,object}:Drawn)=>(material&&'isShadowPassMaterial' in material?(object as Mesh).material:material) as M
+
+/** Stands in for a drawing until the first real one is known. The shader is built
+ * from it. Three never smooths a texture that asks for the nearest texel, as a
+ * `DataTexture` does by itself, and lettering would be jagged for good. */
+export function blankDrawing(){
+  const map=new DataTexture(new Uint8Array(4),1,1)
+  map.colorSpace=SRGBColorSpace
+  map.magFilter=LinearFilter
+  map.minFilter=LinearMipmapLinearFilter
+  map.needsUpdate=true
+  return map
+}
 
 // The nodes of a material can serve every material of its kind. Three then builds
 // the shader once and shares it, where nodes of their own cost each tile a build.

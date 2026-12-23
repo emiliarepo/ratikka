@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Node} from 'three/webgpu'
 import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,step,uv,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {ownTexture} from '../../../render/gpu/nodes.js'
+import {blankDrawing,ownTexture} from '../../../render/gpu/nodes.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
 import {displayPanels,eatery,frontLights,visibleStreetRows,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
@@ -25,10 +25,7 @@ const colors=[0x23504b,0x293f56,0x71372e,0x453531,0x723745]
 class PrintMaterial extends LitMaterial {
   constructor(readonly sheet:T.Texture){super()}
 }
-const blank=new T.DataTexture(new Uint8Array(4),1,1)
-blank.colorSpace=T.SRGBColorSpace
-blank.needsUpdate=true
-const drawing=ownTexture<PrintMaterial>(blank,m=>m.sheet).sample(uv()) as unknown as Node<'vec4'>
+const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet).sample(uv()) as unknown as Node<'vec4'>
 const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
 const lamp=materialEmissive as unknown as Node<'vec3'>
 const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))

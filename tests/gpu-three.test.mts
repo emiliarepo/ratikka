@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {REVISION} from 'three'
+import {BufferAttribute,BufferGeometry,Mesh,MeshBasicMaterial,REVISION} from 'three'
+import {packStationLighting} from '../web/render/packed.js'
 import {bePage,createCard} from './fixtures/gpu-card.mjs'
 
 /** What src/render/gpu replaces or calls inside Three, and which file of ours does. */
@@ -24,12 +25,17 @@ test('Three is pinned to the version whose private parts we know',()=>{
   assert.equal(REVISION,'187',advice)
 })
 
-test('all private parts of Three that we use are there',async()=>{
+async function start(){
   bePage()
   const card=createCard()
   card.plug()
   const {WebGPURenderer}=await import('three/webgpu'),display=new WebGPURenderer({canvas:card.canvas})
   await display.init()
+  return display
+}
+
+test('all private parts of Three that we use are there',async()=>{
+  const display=await start()
   const missing=Object.entries(PRIVATE).flatMap(([file,names])=>names.filter(name=>{
     const call=name.endsWith('()'),steps=name.replace('()','').split('.')
     let at:unknown=display
@@ -40,4 +46,14 @@ test('all private parts of Three that we use are there',async()=>{
     return call&&typeof at!=='function'
   }).map(name=>file+' needs '+name))
   assert.deepEqual(missing,[],advice)
+})
+
+test('the packed light of a station reaches WebGPU as half floats',async()=>{
+  const display=await start(),geometry=new BufferGeometry()
+  geometry.setAttribute('color',new BufferAttribute(new Float32Array(3*600).fill(.5),3))
+  packStationLighting(new Mesh(geometry,new MeshBasicMaterial()))
+  const {attributeUtils}=display.backend as unknown as {attributeUtils:{createAttribute(a:object,use:number):void;_getVertexFormat(a:object):string}},{color}=geometry.attributes
+  attributeUtils.createAttribute(color,32)
+  assert.equal(color.array.constructor,Uint16Array)
+  assert.equal(attributeUtils._getVertexFormat(color),'float16x4')
 })

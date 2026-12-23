@@ -136,7 +136,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 **Buffers and textures**
 
-- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats.
+- WebGPU has no vertices of three 8-bit or 16-bit values. An interleaved buffer needs a spare fourth value. Three pads separate attributes by itself, but not half floats. It also widens a `Float16BufferAttribute` to 32 bits and then reads it as halves, so walls turn magenta. `render/packed.ts` avoids that.
 - At most eight vertex buffers. An `InstancedMesh` needs room for its matrix among them.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
@@ -229,7 +229,8 @@ What the ported materials already make cheap:
 - Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
-- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram would help there, on `main` too.
+- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram help there.
+- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, which takes 86 → 38 and 53 → 29 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
 
 ## What the houses hide
 

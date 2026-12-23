@@ -116,12 +116,12 @@ export class Recorder {
     for(let from=0,to=0;from<list.length;from=to){
       const {groupOrder,renderOrder}=list[from]
       while(to<list.length&&list[to].groupOrder===groupOrder&&list[to].renderOrder===renderOrder)to++
-      this.drawOrder(list,from,to,view,context,keys,direct)
+      this.drawOrder(list,from,to,camera,view,context,keys,direct)
     }
     if(turn%240===0)for(const [key,cell] of view.cells)if(cell.asked<turn-240)view.cells.delete(key)
   }
   /** Draw the part of a list that has one order. */
-  private drawOrder(list:readonly Item[],from:number,to:number,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void){
+  private drawOrder(list:readonly Item[],from:number,to:number,camera:Camera,view:View,context:object,keys:Keys,direct:(items:readonly Item[])=>void){
     const {host}=this,{turn}=view,order=list[from].groupOrder+' '+list[from].renderOrder
     const first:Item[]=[],near:Cell[]=[]
     for(let i=from;i<to;i++){
@@ -148,7 +148,7 @@ export class Recorder {
       // What only passes the edge of the view would be recorded for nothing.
       const stays=same&&cell.asked===turn-1&&sorted.length>=FEW
       cell.asked=turn
-      if(cell.bundle&&this.refresh(cell,keys))due.push(cell)
+      if(cell.bundle&&this.refresh(cell,camera,keys))due.push(cell)
       else if(stays&&!cell.bundle)due.push(cell)
       else{
         cell.bundle=undefined
@@ -167,7 +167,7 @@ export class Recorder {
     if(ready.length)this.repeat(context,ready)
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */
-  private refresh({drawn,groups}:Cell,keys:Keys){
+  private refresh({drawn,groups}:Cell,camera:Camera,keys:Keys){
     const {_nodes,_geometries,_bindings,backend}=this.host
     const fits=()=>{
       for(const [group,own] of groups)if((backend.get(group) as {group?:unknown}).group!==own)return false
@@ -178,6 +178,8 @@ export class Recorder {
     let touched=false
     for(const d of drawn){
       const {object}=d
+      // Views with the same kind of target share these records, such as the street and its mirror in the sea.
+      d.camera=camera
       // Three's look below finds other attributes in a geometry, but not another geometry.
       if(d.version!==d.material.version||d.geometry!==object.geometry||object.isInstancedMesh&&d.needsGeometryUpdate
         ||d.initialNodesCacheKey!==(keys[object.receiveShadow?1:0]??=d.getDynamicCacheKey())

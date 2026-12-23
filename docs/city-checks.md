@@ -17,10 +17,10 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
-| `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` in Chromium | macOS, Metal |
+| `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, a short `qa.moving_flicker` and `qa.phone_walls` in Chromium | macOS, Metal |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
 
-Each browser job records its WebGL renderer in the log and run summary. Ubuntu reports SwiftShader, a software renderer. macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance and depth ties on a Mac. `qa.moving_flicker` measures shadows that lag behind a moving body, which any GPU shows. Run all its shots on a Mac when you change shadows, vehicles or traffic.
+Each browser job records its WebGL renderer in the log and run summary. Ubuntu reports SwiftShader, a software renderer. macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance and depth ties on a Mac. `qa.moving_flicker` measures shadows that lag behind a moving body, which any GPU shows. Run all its shots on a Mac when you change shadows, vehicles or traffic. `qa.phone_walls` compares the colours of five Metro stations as a phone, on WebGPU and on the fallback. Its log says which of the two the runner has.
 
 ## Recorded behaviour
 
