@@ -72,12 +72,15 @@ export const entrances:readonly Named[]=[
 
 /** Metres that stay free of plants, inwards and outwards from the threshold and across the way. */
 const INSIDE=4,AHEAD=12,ACROSS=7
-/** Tells which plants would hide a way in or stand in it. */
+/** Metres inwards where the map may draw the wall of the bank across a passage, and the width of the passage. */
+const PASSAGE=14,WIDTH=4.6
+/** Tells which plants would hide a way in or stand in it, and opens the walls of the bank that cross one. */
 export function openWays(){
-  return clearance(entrances.flatMap(({ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>{
-    const spot=(s:number,r:number)=>[x+u*s-v*r,z+v*s+u*r] as const,r=ACROSS/2
-    return {outline:[spot(-INSIDE,-r),spot(AHEAD,-r),spot(AHEAD,r),spot(-INSIDE,r)],low:y,high:y,floor:()=>y}
-  }))).plant
+  const strips=(inside:number,ahead:number,width:number)=>clearance(entrances.flatMap(({ways})=>ways.map(({at:[x,y,z],out:[u,v]})=>{
+    const spot=(s:number,r:number)=>[x+u*s-v*r,z+v*s+u*r] as const,r=width/2
+    return {outline:[spot(-inside,-r),spot(ahead,-r),spot(ahead,r),spot(-inside,r)],low:y,high:y,floor:()=>y}
+  })))
+  return {plant:strips(INSIDE,AHEAD,ACROSS).plant,retaining:strips(PASSAGE,1,WIDTH).retaining}
 }
 
 /** An entrance belongs to the station with a platform this near. */

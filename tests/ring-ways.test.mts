@@ -165,3 +165,20 @@ test('every entrance leads out into the city',{skip},()=>{
   }
   assert.deepEqual(faults,[])
 })
+
+test('no wall of the bank stands across a way in',{skip},()=>{
+  const {rata}=world(),faults:string[]=[]
+  for(const {name,ways} of entrances)for(const {at:[x,y,z],out:[u,v]} of ways){
+    for(const key of new Set([-15,15].flatMap(a=>[-15,15].map(b=>Math.floor((x+a)/192)+'_'+Math.floor((z+b)/192))))){
+      if(!existsSync(`${city}/tiles/${key}.rc`))continue
+      const {retaining=[]}=read('tiles/'+key) as {retaining?:[number,number[],number][]}
+      const tile={key,buildings:[],retaining}
+      rata.inTheWay(tile)
+      for(const [,p] of tile.retaining)for(let i=0;i+4<p.length;i+=4)for(let t=0;t<=1;t+=.05){
+        const [a,b,foot,top]=[0,1,2,3].map(k=>p[i+k]+(p[i+4+k]-p[i+k])*t),s=(a-x)*u+(b-z)*v,r=(a-x)*v-(b-z)*u
+        if(s<0&&s>-13&&Math.abs(r)<2&&foot<y+1.8&&top>y+.5){faults.push(`${name} ${x}: a wall ${(-s).toFixed(1)} m inside`);t=2;i=p.length}
+      }
+    }
+  }
+  assert.deepEqual(faults,[])
+})

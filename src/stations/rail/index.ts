@@ -1028,14 +1028,14 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){
-      if(list(tile.retaining))tile.retaining=clear.retaining(tile.key,tile.retaining)
+      if(list(tile.retaining))tile.retaining=clearWay.retaining(tile.key,clear.retaining(tile.key,tile.retaining))
       const ids=clear.houses(tile.key,tile.buildings.filter(({id})=>typeof id==='string'&&!roofs.has(id)))
       for(const id of ids)roofs.add(id)
       return ids
     },
     keepPlant(plant:readonly [number,number,number,number,...unknown[]]){
       const [x,,z]=plant
-      return clear.plant(plant)&&clearWay(plant)&&planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
+      return clear.plant(plant)&&clearWay.plant(plant)&&planted.every(s=>distance(s,x,z)>accessMargin||load(s).keepPlant(plant))
     },
     surface(x:number,z:number,y:number){
       for(const site of around(x,z)){
