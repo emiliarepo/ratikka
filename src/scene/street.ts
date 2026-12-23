@@ -1,4 +1,5 @@
 import {lampLit} from '../render/lamplight.js'
+import {lampHead} from '../render/dress.js'
 import type {Session} from '../travel/session.js'
 import type {Routes} from '../core/route.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
@@ -36,7 +37,7 @@ import {createWaiting} from '../stations/rail/waiting.js'
 const rural=0x5c6564,dark=0x25363b,steel=0x778383,wood=0xb17b4c,trim=0x152022
 const pore=lampLit()
 const stripe=lampLit({polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
-const lamp=paint({emissive:0xffdd9d,emissiveIntensity:0})
+const lamp=lampHead(0xffdd9d)
 
 function seat(p:LinePose,m:Batch){
   for(const z of [-.691,.691]){

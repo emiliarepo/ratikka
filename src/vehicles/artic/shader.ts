@@ -1,5 +1,5 @@
 import {DoubleSide,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
-import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
+import {Fn,If,abs,attribute,cameraPosition,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,min,mix,normalView,
   normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import {GlossMaterial,seen} from '../../render/gpu/lit.js'
 import {glazing} from '../../render/rainlight/shaders.js'
@@ -55,7 +55,9 @@ const saloon=seen((sum,light)=>{
   const {rgb}=diffuseColor,p=place
   // Keep the furnished saloon readable after dusk without adding per-car lights.
   const cabin=one.sub(smoothstep(2.55,2.65,abs(p.z))).mul(one.sub(smoothstep(1.09,1.165,abs(p.x)))).mul(step(.351,p.y)).mul(one.sub(step(2.72,p.y)))
-  sum.addAssign(rgb.mul(vec3(.64,.62,.56)).mul(cabin.mul(one.sub(daylight))))
+  // From the street, eyes used to the dark see a bright room.
+  const outside=smoothstep(6,14,length(cameraPosition.sub(positionWorld))).mul(1.9).add(1)
+  sum.addAssign(rgb.mul(vec3(.64,.60,.52)).mul(cabin.mul(one.sub(daylight)).mul(outside)))
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(1.5),()=>{
