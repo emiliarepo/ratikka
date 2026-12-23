@@ -182,11 +182,11 @@ class LayeredShadow extends ShadowNode {
 export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=>{}){
   /** Roots of everything that can move and cast a shadow. */
   const moving=new Set<T.Object3D>()
-  const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>>()
+  const joined=new Map<T.Object3D,NonNullable<ReturnType<typeof joinCasters>>&{on:boolean}>()
   const shown=(o:T.Object3D|null):boolean=>!o||o.visible&&shown(o.parent)
   const node=new LayeredShadow(display,sun,()=>{
     const meshes:T.Object3D[]=[]
-    for(const [group,cast] of joined)if(shown(group)){
+    for(const [group,cast] of joined)if(cast.on&&shown(group)){
       cast.follow()
       meshes.push(cast.mesh)
     }
@@ -195,14 +195,16 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
   Object.assign(sun.shadow,{shadowNode:node})
   return {
     moving,
-    /** Draw the casters of one vehicle together. Returns how to let go of it. */
+    /** Draw the casters of one vehicle together. `show` says whether it casts a shadow at all. */
     join(group:T.Object3D){
-      const cast=joinCasters(group)
+      const made=joinCasters(group),cast=made&&Object.assign(made,{on:true})
       if(cast)joined.set(group,cast)
-      return ()=>{
-        joined.delete(group)
-        cast?.dispose()
-      }
+      return {
+        show(on:boolean){if(cast)cast.on=on},
+        release(){
+          joined.delete(group)
+          cast?.dispose()
+        }}
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},

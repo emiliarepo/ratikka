@@ -116,7 +116,7 @@ export class Fleet{
   pool=new Map<string,Pooled[]>()
   visible:Visible[]=[]
   private using=new Set<Car>()
-  private shadows=new WeakMap<Car,{casters:T.Mesh[];active:boolean}>()
+  private shadows=new WeakMap<Car,{casters:T.Mesh[];active:boolean;show(on:boolean):void}>()
   private current?:Car
   private tick=0
   private hadPassengers=false
@@ -129,8 +129,8 @@ export class Fleet{
   /** Everybody in this car wears a towel. */
   heated?:Car
   private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
-  /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
-  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
+  /** `join` draws the shadow casters of a car together, and returns how to hide them and let go of them. */
+  constructor(routes:Routes,private join:(car:T.Object3D)=>{show(on:boolean):void;release():void}=()=>({show(){},release(){}})){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
@@ -139,8 +139,11 @@ export class Fleet{
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
   }
-  private detailed(route:Route,number:number,stock:Stock):Car{
-    const car=makeCar(route,'high',number,stock),release=this.join(car.group),{dispose}=car
+  private build(route:Route,detail:Service['detail'],number:number,stock:Stock):Car{
+    const car=makeCar(route,detail,number,stock),{show,release}=this.join(car.group),{dispose}=car,casters:T.Mesh[]=[]
+    // What could not be joined casts by itself.
+    car.group.traverse(o=>{if(o instanceof T.Mesh&&o.castShadow)casters.push(o)})
+    this.shadows.set(car,{casters,active:true,show})
     return Object.assign(car,{dispose(){
       release()
       dispose()
@@ -153,7 +156,7 @@ export class Fleet{
     }
     this.current?.dispose()
     this.riders=[]
-    this.current=this.detailed(this.routes[key],number,stock)
+    this.current=this.build(this.routes[key],'high',number,stock)
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
@@ -209,7 +212,7 @@ export class Fleet{
       if(!cars){cars=[];this.pool.set(key,cars)}
       while(cars.length<count){
         const num=s==='x34'?403+cars.length:638+cars.length
-        const car=Object.assign(makeCar(route,'low',num,s),{usedAt:0,posed:false})
+        const car=Object.assign(this.build(route,'low',num,s),{usedAt:0,posed:false})
         car.group.visible=false
         cars.push(car)
         this.group.add(car.group)
@@ -268,8 +271,7 @@ export class Fleet{
       let fresh=false
       if(!train){
         if((deferSpawn||spawned>=1)&&dist>110*110)continue
-        const car=detail==='high'?this.detailed(route,numberFor(entry),stock):makeCar(route,detail,numberFor(entry),stock)
-        train=Object.assign(car,{usedAt:ctx.time,posed:false})
+        train=Object.assign(this.build(route,detail,numberFor(entry),stock),{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
         fresh=true
@@ -281,16 +283,10 @@ export class Fleet{
       train.uid=entry.uid
       using.add(train)
       train.group.visible=true
-      let shadow=this.shadows.get(train)
-      if(!shadow){
-        const casters:T.Mesh[]=[]
-        train.group.traverse(o=>{if(o instanceof T.Mesh&&o.castShadow)casters.push(o)})
-        shadow={casters,active:true}
-        this.shadows.set(train,shadow)
-      }
-      const wantShadow=dist<(quality===0?95*95:145*145)
-      if(shadow.active!==wantShadow){
+      const shadow=this.shadows.get(train),wantShadow=dist<(quality===0?95*95:145*145)
+      if(shadow&&shadow.active!==wantShadow){
         shadow.active=wantShadow
+        shadow.show(wantShadow)
         for(const mesh of shadow.casters)mesh.castShadow=wantShadow
       }
       if(fresh||reassigned||!train.posed||dist<farPose2||((phase+ti)&1)===0){
