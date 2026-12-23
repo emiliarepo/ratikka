@@ -628,6 +628,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!pointer.matches||near(o))||within(o,inMetro?metroNetwork?.root:undefined),
     o=>!pointer.matches&&!city.coveredFor(o),undefined,pointer.matches?{
+      first:o=>within(o,city.layers.terrain,sky.water),
       standIn(o,material){
         // Facets of rock lie on the ground and get their places from their own shader.
         if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||(material as {positionNode?:unknown}).positionNode||material.transparent||!base(o)||city.coveredFor(o))return undefined

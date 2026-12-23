@@ -45,8 +45,11 @@ const JUMP=15,TURN=Math.cos(Math.PI/6)
 
 interface Wanted {
   o:Drawn;material:T.Material;key:string;target:T.RenderTarget|null
-  near:number;seen:boolean;order?:Order;patience:number
+  near:number;seen:boolean;first:boolean;order?:Order;patience:number
 }
+
+/** What is seen now goes first, then the ground, then what is near. */
+const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)-Number(a.first)||a.near-b.near
 
 /** Leaves a shape out of the picture while its shader compiles and its pictures
  * are uploaded, so that the first sight of a new material does not stop a phone.
@@ -57,7 +60,7 @@ interface Wanted {
  * On a `phone` no frame builds a shader at all, because one can take a second there. What must not be a
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. */
 export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
-  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined}|undefined=undefined){
+  phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
   const eye=new T.Vector3(),at=new T.Vector3()
@@ -81,7 +84,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   }
   const asked=(material:T.Material,key:string)=>[...working,...queue].find(item=>item.material===material&&item.key===key)
   const wanted=(o:Drawn,material:T.Material,key:string,seen:boolean):Wanted=>
-    ({o,material,key,seen,target,near:distance(o),patience:0})
+    ({o,material,key,seen,target,near:distance(o),first:!!phone?.first?.(o),patience:0})
   function want(o:Drawn,material:T.Material,key:string,seen:boolean){
     const item=asked(material,key)
     if(item)item.seen||=seen
@@ -117,9 +120,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     const {material,key}=item
     // Paint a part at a time first, or the order would paint it all at once.
     if(!item.order){
-      // Safari draws a picture onto its card only after the shaders ordered before.
-      if(phone&&working.some(other=>other.order&&!other.order.done))return false
-      if(!upload(material,end))return false
+      if(phone||!upload(material,end))return false
       start([item])
     }
     if(!item.order?.done&&now()<item.patience)return false
@@ -131,6 +132,12 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     if(!items.length)return
     const order=display.ahead(scene,camera,items.map(item=>item.o),items[0].target)
     for(const item of items)Object.assign(item,{order,patience:now()+longest})
+  }
+  /** Safari draws a picture onto its card only after the shaders ordered before. So a phone first sends the pictures of a few
+   * shapes, then orders all their shaders, and sends nothing more until those are there. */
+  function startTogether(end:number){
+    if(!working.length||working.some(item=>item.order)||!working.every(({material})=>upload(material,end)))return
+    for(const target of new Set(working.map(item=>item.target)))start(working.filter(item=>item.target===target))
   }
   /** Walk the shown parts of the scene, a few at a time. */
   function* around():Generator<undefined,void>{
@@ -153,14 +160,15 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     eye.setFromMatrixPosition(view.matrixWorld)
     working=working.filter(item=>now()>end||!finish(item,end))
     // Many at once would delay the frames behind them.
-    while(queue.length&&working.length<4&&now()<end){
-      const item=queue.reduce((a,b)=>(a.seen===b.seen?b.near<a.near:b.seen)?b:a)
+    while(queue.length&&working.length<4&&now()<end&&!(phone&&working.some(item=>item.order))){
+      const item=queue.reduce((a,b)=>before(b,a)<0?b:a)
       queue=queue.filter(other=>other!==item)
       // It may have gone while it waited. Its shader would never be released.
       if(!attached(item.o))continue
       if(finish(item,end))continue
       working.push(item)
     }
+    if(phone)startTogether(end)
     if(working.length||queue.length)return
     if(!walk&&(!place||Math.hypot(place.x-eye.x,place.z-eye.z)>40)){
       place={x:eye.x,z:eye.z}
@@ -239,7 +247,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       }
     }
     // `seen` stands for what `all` names here.
-    items.sort((a,b)=>Number(b.seen)-Number(a.seen)||a.near-b.near)
+    items.sort(before)
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
     while(items.length&&now()<end){
       const some=items.splice(0,4).filter(({material})=>upload(material,Infinity))

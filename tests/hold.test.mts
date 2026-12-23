@@ -21,7 +21,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
       root.traverseVisible(o=>{if(o instanceof T.Mesh)display.renderObject(o,root,view,o.geometry as T.BufferGeometry,o.material as T.Material)})
     },
   }
-  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn})
+  const hold=createHold(display as unknown as Parameters<typeof createHold>[0],scene,camera,never,waits,()=>clock,standIn&&{standIn,first:o=>o.name.startsWith('ground')})
   function mesh(name:string,material:T.Material=new T.MeshBasicMaterial()){
     const o=new T.Mesh(new T.BoxGeometry(),material)
     o.name=name
@@ -318,4 +318,35 @@ test('a crowd counts as near, wherever its shape lies',async()=>{
   assert.deepEqual(s.orders.map(order=>order.shapes),[[crowd]])
   s.orders[0].done=true
   await gathered
+})
+
+test('a phone sends the pictures of a few shapes first and then nothing until their shaders are there',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  s.hold.begin(0)
+  for(let i=0;i<6;i++){
+    const map=new T.DataTexture(new Uint8Array(4),1,1)
+    map.needsUpdate=true
+    s.mesh('tower '+i,new T.MeshBasicMaterial({map}))
+  }
+  s.frame()
+  assert.equal(s.uploaded.length,4)
+  assert.deepEqual(s.orders.map(order=>order.shapes.length),[4],'one order for all four')
+  s.frame();s.frame()
+  assert.equal(s.uploaded.length,4,'nothing goes out while shaders are being built')
+  s.orders[0].done=true
+  s.frame();s.frame()
+  assert.deepEqual([s.uploaded.length,s.orders.length],[6,2])
+  s.orders[1].done=true
+  s.frame()
+  assert.equal(s.frame().length,6)
+})
+
+test('the ground gets its shader before what is nearer',()=>{
+  const s=setup(()=>false,()=>false,()=>undefined)
+  for(let i=0;i<5;i++)s.mesh('clock '+i)
+  s.mesh('ground').position.z=50
+  s.scene.updateMatrixWorld()
+  s.hold.begin(0)
+  s.frame()
+  assert.equal(s.orders[0].shapes[0].name,'ground')
 })
