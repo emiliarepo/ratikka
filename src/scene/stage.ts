@@ -270,7 +270,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const signals=createSignals(signalsRaw)
   scene.add(signals.group)
   paths.bridges=fitBridges(paths.bridges,paths.routes)
-  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets)
+  const rails=routesFrom(paths),routes=surfaceRoutes(rails,paths.turns),table=new DutyTable(routes,timetable,paths.turns,paths.sharing?.meets,paths.sharing?.opposed)
   table.sharing=createSharing(paths.sharing,routes)
   const works=table.works=new WorkCars(table)
   advance(.02)

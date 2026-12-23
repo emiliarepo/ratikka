@@ -1,0 +1,15 @@
+[
+  {"name": "a train enters switches that it cannot clear", "rule": "Clears", "harm": "standstill",
+   "old": "export function clearOfSwitches({ routes, crossings }, car, room) {",
+   "new": "export function clearOfSwitches({ routes, crossings }, car, room) {\n    return room;"},
+  {"name": "a train ignores one that is already in the switches", "rule": "Switches", "harm": "same place",
+   "old": "if (we.inside || !Number.isFinite(we.before) || !they.inside && !they.committed)", "new": "if (true)"},
+  {"name": "a train goes to a platform that is taken", "rule": "Platforms", "harm": "same place",
+   "old": "if (!sameEnd(from, -1, to, -1))", "new": "if (true)"},
+  {"name": "a train starts at a platform that another one is on its way to", "rule": "Starts", "harm": "same place",
+   "old": "if (isRail(into) && sameEnd(into, -1, table.routes[e.key], 0)", "new": "if (false"},
+  {"name": "two trains that come at the same moment both go to one platform", "rule": null, "harm": null,
+   "old": "if (!they.committed || we.before <= 0", "new": "if (true"},
+  {"name": "the simulation leaves out the rule about switches that a train cannot clear", "rule": null, "harm": null,
+   "old": "rail = clearOfSwitches(this.table, e, rail)", "new": "rail = rail"}
+]
