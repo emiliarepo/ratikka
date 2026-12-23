@@ -66,8 +66,21 @@ type BoardShot={
     const {patrol,show}=tickets
     return event==='stunt'||event==='windup'?!!show?.playing:event==='after'||event==='searching'||(event==='asking'?!!patrol?.asking:!!patrol?.holding)
   }
+  /** A Metro ride can put its loading cover up again before a station. That waits for frames, so hand them out. */
+  async function covered(){
+    let waited=false
+    for(let i=0;app.loading;i++){
+      if(i>1500)throw Error('The loading cover stays up')
+      waited=true
+      tick(0)
+      await new Promise(resolve=>setTimeout(resolve,20))
+    }
+    return waited
+  }
   async function until(event:GagPhase[0],limit=260){
     for(let i=0;i<limit*15;i++){
+      // The inspectors get off when it does, so ask for them again.
+      if(await covered())tickets.summoned=true
       if(reached(event)){
         for(let k=0;k<40;k++)look()
         return
@@ -281,7 +294,8 @@ type BoardShot={
       }
       await playing()
       app.interrupted=true
-      window.requestAnimationFrame=()=>0
+      // The interrupted game takes no steps of its own in these.
+      window.requestAnimationFrame=f=>due.push(f)
       now=(app.last??performance.now())+16
       await until(next.phases[0][0])
       return [tickets.show?.duration,facing]
@@ -300,6 +314,7 @@ type BoardShot={
       // The game clamps long steps, so a quick clock takes several short ones.
       const n=Math.max(1,Math.ceil(rate/2))
       for(let k=0;k<n;k++)step(rate/60/n)
+      if(await covered())step(0)
       look(.1);left--
       return stage.display.domElement.toDataURL('image/jpeg',.95).split(',')[1]
     },
