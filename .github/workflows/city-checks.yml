@@ -122,6 +122,11 @@ jobs:
       - name: Slow phone ride in WebKit
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/ride_pace.py
+      - name: A missing program file
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: |
+          python -u -m qa.missing_part webkit
+          python -u -m qa.missing_part chromium
       - name: Reload after a ride
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.reload
