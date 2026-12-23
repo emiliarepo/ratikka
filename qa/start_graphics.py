@@ -18,6 +18,10 @@ CASES = {
     'a late device': ("""if(globalThis.GPUAdapter){const ask=GPUAdapter.prototype.requestDevice
         GPUAdapter.prototype.requestDevice=async function(...a){const device=await ask.apply(this,a);await new Promise(r=>setTimeout(r,7000))
           device.lost.then(({reason})=>{window.__late=reason});return device}}""", 'no device after 5 s'),
+    'lost while loading': ("""if(globalThis.GPUAdapter){const ask=GPUAdapter.prototype.requestDevice
+        GPUAdapter.prototype.requestDevice=async function(...a){const device=await ask.apply(this,a)
+          const lost=new Promise(r=>setTimeout(()=>r({reason:'unknown',message:'test'}),1500))
+          Object.defineProperty(device,'lost',{value:lost});return device}}""", 'WebGL 2 instead of WebGPU, this tab lost the graphics while loading'),
     'no graphics at all': (f"""{WEBGPU}()=>Promise.resolve(null))
         const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...a){{return /^webg/.test(kind)?null:get.call(this,kind,...a)}}""", None),
 }
@@ -54,6 +58,18 @@ def main():
             if why:
                 assert any(why in s for s in steps), steps
                 assert page.evaluate('ratikka.stage.display.api') == 'WebGL 2'
+            if name == 'lost while loading':
+                before = page.evaluate("JSON.parse(localStorage['ratikka.v1.trace.past'])[0].steps")
+                assert 'starting again with WebGL 2 in this tab' in before[-1], before
+                # The choice ends with the tab. All tabs write to one log, so close this one first.
+                fresh = page.context.new_page()
+                page.close()
+                fresh.goto(base+'/?qa', wait_until='commit')
+                fresh.wait_for_function('window.__ratikkaSmoke', timeout=90000)
+                steps = fresh.evaluate(STEPS)
+                assert fresh.evaluate('window.__ratikkaSmoke').startswith('PASS')
+                assert not any('this tab lost' in s for s in steps), steps
+                print('a new tab:', fresh.evaluate('ratikka.stage.display.api'), '|', ' | '.join(s for s in steps if 'graphics' in s or 'Web' in s), flush=True)
             if name == 'a late device':
                 page.wait_for_function("window.__late==='destroyed'", timeout=20000)
             page.context.close()

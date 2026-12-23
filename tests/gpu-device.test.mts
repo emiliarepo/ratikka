@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {askForDevice} from '../web/render/gpu/device.js'
+import {askForDevice,avoidWebGPU,avoidsWebGPU} from '../web/render/gpu/device.js'
 
 const never=()=>new Promise<never>(()=>{})
 const later=<T,>(value:T,ms:number)=>new Promise<T>(resolve=>setTimeout(resolve,ms,value))
@@ -44,4 +44,15 @@ test('a device that comes too late is given back, and a late adapter makes none'
   await later(0,700)
   assert.equal(slow.seen.destroyed,1)
   assert.equal(idle.seen.asked,undefined)
+})
+
+test('a tab that lost WebGPU goes on with WebGL 2, and is told so once',()=>{
+  const values=new Map<string,string>()
+  const store={getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>void values.set(k,v)}
+  assert.equal(avoidsWebGPU(store),false)
+  assert.equal(avoidWebGPU(store),true)
+  assert.equal(avoidsWebGPU(store),true)
+  assert.equal(avoidWebGPU(store),false,'so a second loss ends in words, not in a circle')
+  const full={getItem:()=>null,setItem(){throw Error('full')}}
+  assert.equal(avoidWebGPU(full),false)
 })
