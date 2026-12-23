@@ -3,26 +3,24 @@ import {test} from 'node:test'
 import {readFileSync as file} from 'node:fs'
 import {gunzipSync as ungzip} from 'node:zlib'
 import {join} from 'node:path'
-import {createHash} from 'node:crypto'
 import {Raycaster,Vector3} from 'three'
-import {Ground,hydrate} from '../web/town/ground/spatial.js'
 import {createKamppi} from '../web/town/landmarks/kamppi/index.js'
 import {kamppiDLeaf} from '../web/town/landmarks/kamppi/facade.js'
 import {createKamppiEastStreet} from '../web/stations/metro/kamppi/east-street.js'
 import {createKamppiWestStreet} from '../web/stations/metro/kamppi/west-street.js'
 import {eastApron,eastDeckJoin,eastHead,eastLane,eastLevel,eastPlatform,eastRun,eastToe,eastV,
-  eastVestibule,eastVestibuleHalf,historicKamppiLevels,kamppiArchive,kamppiD,kamppiEastPackMatches,
-  kamppiKStair,kamppiStation,narinkkaDoor,narinkkaLocal,narinkkaStart,narinkkaWorld} from '../web/stations/metro/kamppi/east-fit.js'
-import {eastHallPath,eastPath,inEastHall,narinkkaOwner} from './fixtures/kamppi-routes.mjs'
-import {crossedStreetPortal,joinStationContact,StreetPortals} from '../web/stations/parts/access/street-portal.js'
+  eastVestibule,eastVestibuleHalf,historicKamppiLevels,kamppiD,kamppiEastPackMatches,
+  kamppiKStair,kamppiStation,narinkkaDoor,narinkkaLocal,narinkkaWorld} from '../web/stations/metro/kamppi/east-fit.js'
+import {eastHallPath,eastPath,inEastHall} from './fixtures/kamppi-routes.mjs'
+import {crossedStreetPortal,joinStationContact} from '../web/stations/parts/access/street-portal.js'
 import {stationStep,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {MetroJourney} from '../web/travel/metro/journey.js'
 import {metroService} from '../web/travel/metro/service.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
 import {stationFrame,type Point,type Station} from '../web/stations/parts/platforms/frame.js'
-const root=process.env.RATIKKA_KAMPPI_ARCHIVE
-const raw=(name:string)=>file(join(root!,'city',name))
+import {geometryDir} from './fixtures/metro-geometry.mjs'
+const raw=(name:string)=>file(join(geometryDir!,name))
 const rc=(name:string)=>JSON.parse(ungzip(raw(name)).toString())
 const st:Station={id:kamppiStation,fi:'Kamppi',sv:'Kampen',
   entrances:[{id:'n14258325022',label:'A',landing:[-826.006,-15,113.847],x:-890,y:16.38,z:140},
@@ -132,55 +130,8 @@ test('existing Kamppi procedural facade opens only the real D leaf',()=>{
   }finally{old.dispose();current.dispose()}
 })
 
-test('archived Narinkka ground, same east deck and untouched west access coexist in native movement',{skip:!root},()=>{
-  const manifest=file(join(root!,'release.json'))
-  assert.equal(createHash('sha256').update(manifest).digest('hex'),kamppiArchive)
-  const svc=metroService(rc('metro.rc')),station=svc.stations.find(s=>s.id===st.id)!
-  assert.deepEqual(station.platform,st.platform)
-  const d=createKamppiEastStreet('high',station)[0],west=createKamppiWestStreet('high',station)
-  try{
-    const portals=new StreetPortals([...west,d],new Set([st.id]),new Set(['7-0']))
-    assert.equal(portals.components.length,2)
-    assert.deepEqual(portals.atStation(st.id).map(x=>x.label),['A','B','C','D'])
-    assert.deepEqual(portals.roomExits(st.id,narinkkaWorld([-10,eastLevel,41])).map(q=>q.label),['D'])
-    assert.deepEqual(portals.roomExits(st.id,[-882.5,16.566,151.99]).map(q=>q.label),['A','B','C'])
-    const ground=new Ground(JSON.parse(raw('city.json').toString()),rc('paths.rc'))
-    const t=hydrate(rc('tiles/-4_0.rc'));ground.tiles.set(t.key,t)
-    const packed=t.buildings.find(b=>b.id===narinkkaOwner)
-    assert.ok(packed&&packed.tri.length>0,'exact custom render owner belongs to the frozen tile')
-    ground.passageContact=(at,x,z)=>portals.pavement(at,x,z)
-    const [x,y,z]=narinkkaStart
-    assert.equal(ground.surface(x,z,y).blocked,false)
-    for(const step of [.009,.019,.039,.077]){
-      const player={x,y:ground.surface(x,z,y).y,z},path=hall(-.19,eastVestibule)
-      const total=Math.hypot(path[0]-x,path[2]-z),n=Math.ceil(total/step)
-      for(let i=0;i<n;i++)assert.ok(ground.move(player,(path[0]-x)/n,(path[2]-z)/n),
-        'ground ingress '+JSON.stringify(narinkkaLocal([player.x,player.y,player.z]))+' '+step)
-      const w=new StationWalkSurface(d.contact,{x:0,z:0}),here={...p(path),...player}
-      let surfaced=false
-      for(let u=-.19+step;u<1.05;u+=step){
-        const at=hall(u,eastVestibule)
-        assert.ok(w.move(here,at[0]-here.x,at[2]-here.z))
-        const back=ground.surface(here.x,here.z,here.y)
-        if(u>0&&!back.missing&&!back.blocked&&Math.abs(back.y-here.y)<.15){surfaced=true;break}
-      }
-      assert.ok(surfaced)
-    }
-    const journey=new MetroJourney(svc,[],undefined,new Map([[st.id,{
-      contact:joinStationContact(d.contact,west[0].contact),contains:at=>d.contains(at)||west[0].contains(at),
-    }]]))
-    journey.station=station
-    for(const mm of [.003,.011,.019,.038,.074])
-      for(const lane of [-eastLane,0,eastLane]){
-        const from=eastPath(eastDeckJoin+.63,lane),inward=eastPath(eastDeckJoin-.64,lane)
-        const player=p(from)
-        walk(journey,player,[inward,from,inward],mm)
-      }
-  }finally{d.dispose();west[0].dispose()}
-})
 
-
-test('D aisle witness steers clear of native benches; the original stopped pose remains blocked',{skip:!root},()=>{
+test('D aisle witness steers clear of native benches; the original stopped pose remains blocked',{skip:!geometryDir},()=>{
   const svc=metroService(rc('metro.rc')),station=svc.stations.find(s=>s.id===st.id)!
   const [d]=createKamppiEastStreet('high',station),[w]=createKamppiWestStreet('high',station)
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')

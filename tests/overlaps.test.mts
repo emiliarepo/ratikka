@@ -1,9 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial} from 'three'
-import {audit,auditSite,auditedSites} from '../qa/overlaps.mjs'
+import {audit,auditSite as auditNow,auditedSites} from '../qa/overlaps.mjs'
 import {createLaajasalo} from '../web/town/landmarks/laajasalo/index.js'
 import {createArabiaCentre,createArabiaFactory} from '../web/town/landmarks/arabianranta/index.js'
+
+const audits=new Map<string,ReturnType<typeof auditNow>>()
+/** Two tests look at the same site, and an audit takes seconds. */
+function auditSite(name:string){
+  const done=audits.get(name)??auditNow(name)
+  audits.set(name,done)
+  return done
+}
 
 test('church and Arabia panels meet without competing faces at every detail level',()=>{
   for(const make of [createLaajasalo,createArabiaCentre,createArabiaFactory]){

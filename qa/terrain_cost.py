@@ -90,7 +90,7 @@ def measure(browser, path):
             page.goto(url+'/?qa', wait_until='domcontentloaded')
             ready(page)
             renderer = hardware(page)['renderer']
-            if 'Metal' not in renderer or 'SwiftShader' in renderer:
+            if not renderer.startswith('apple metal'):
                 raise RuntimeError(renderer)
             print(json.dumps([str(path), browser.version, renderer, page.evaluate('ratikka.stage.display.api')]), flush=True)
             for key, hz in [('12-0', 60), ('12-1', 60), ('portal', 15)]:

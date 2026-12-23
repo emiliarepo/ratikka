@@ -3,8 +3,11 @@ import {mapColours} from './palette.js'
 import {record,list,finite} from '../../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
 import {asset,cityResponse} from '../../town/ground/files.js'
+import {prepareLight} from './light.js'
+import {Squares} from './squares.js'
 
-type Street=[string,number,number,number,number]
+export type Street=[string,number,number,number,number]
+export type Labels=AtlasData['names']
 /** A finished path, or a way to draw one that is needed only once. */
 type Outline=Path2D|((c:CanvasRenderingContext2D)=>void)
 export type Bucket<P=Outline>={path:P;l:number;r:number;t:number;b:number}
@@ -238,11 +241,19 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   }
   for(const [key,ways] of Object.entries(raw.layers))assertWays(key,ways)
   for(const ring of raw.sea)if(!path(ring)||ring.length<3)throw Error('Invalid sea ring')
-  for(const n of raw.names){
+  assertLabels(raw.names)
+  assertPlatforms(raw.platforms)
+}
+export function assertLabels(names:unknown):asserts names is Labels{
+  if(!list(names))throw Error('Invalid place labels')
+  for(const n of names){
     if(!list(n)||!finite(n[0])||typeof n[1]!=='string'||!finite(n[2])||!finite(n[3])||typeof n[4]!=='string')
       throw Error('Invalid place label')
   }
-  for(const p of raw.platforms){
+}
+export function assertPlatforms(platforms:unknown):asserts platforms is AtlasData['platforms']{
+  if(!list(platforms))throw Error('Invalid map platforms')
+  for(const p of platforms){
     if(!record(p)||!finite(p.width)||p.width<=0||!samples(p.points))throw Error('Invalid map platform')
   }
 }
@@ -408,15 +419,27 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
 
 export function atlas(meta:MapMeta,refresh:()=>void){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let data:Awaited<ReturnType<typeof prepare>>|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
+  let squares:Squares|undefined,data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
   const buffer=document.createElement('canvas')
   const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
   function request(){
     if(requested||closed)return
     requested=true
+    if(Squares.has(meta)){
+      const own=squares=new Squares(meta,()=>{cache=null;refresh()})
+      own.open().then(()=>{if(squares===own)refresh()}).catch(()=>{
+        // The whole file, or the small one on a phone, still makes a map.
+        if(squares!==own)return
+        own.close();squares=undefined
+        whole()
+      })
+    }else whole()
+  }
+  function whole(){
     const controller=pending=touch?new AbortController():undefined
-    prepare(controller?.signal).then(result=>{
+    const light=touch&&meta.extras?.includes('minimap.rc')
+    ;(light?prepareLight(()=>scale,controller?.signal):prepare(controller?.signal)).then(result=>{
       if(closed||controller?.signal.aborted)return
       data=result
       refresh()
@@ -431,7 +454,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
   function paint(c:CanvasRenderingContext2D,{x,z,k,w,h,dpr}:Frame,moving:boolean){
     request()
     c.fillStyle=mapColours().edge;c.fillRect(0,0,w,h)
-    if(!data){
+    if(!data&&!squares?.ready){
       if(backup){
         const [l,t,r,b]=meta.bounds
         c.save();c.globalAlpha=.73;c.filter=document.documentElement.dataset.theme==='dark'?'brightness(37%) saturate(72%)':'brightness(119%) saturate(78%)'
@@ -451,12 +474,14 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
       const g=context(buffer)
       g.scale(dpr,dpr)
-      draw(g,data,x,z,k,bw,bh,palette)
+      scale=k
+      const shown=squares?.look({x,z,k,w:bw,h:bh})??data
+      if(shown)draw(g,shown,x,z,k,bw,bh,palette)
       cache={w:bw,h:bh,x,z,k,dpr,palette}
     }
     const a=cache.w*k/cache.k,b=cache.h*k/cache.k
     c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)
-    margins(c,{x,z,k,w,h},data.bounds)
+    margins(c,{x,z,k,w,h},data?.bounds??meta.bounds as Bounds)
   }
   function release(){
     if(touch){
@@ -464,12 +489,14 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       pending=undefined
       requested=false
       data=null
+      squares?.close()
+      squares=undefined
     }
     buffer.width=0
     cache=null
   }
-  return {paint,release,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
-    close(){closed=true;release();data=backup=null}}
+  return {paint,release,get names(){return squares?.names??data?.names??[]},get streets(){return squares?.streets??data?.streets??[]},
+    close(){closed=true;release();squares?.close();squares=undefined;data=backup=null}}
 }
 
 // Emit each exposed side once. The same directed edges form closed contours

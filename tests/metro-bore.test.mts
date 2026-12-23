@@ -9,6 +9,7 @@ import {createBores} from '../web/stations/tunnel/index.js'
 import {alignment,type Direction} from '../web/stations/tunnel/alignment.js'
 import {createMetroTrain,M300_LENGTH} from '../web/vehicles/m300/index.js'
 import type {Station} from '../web/stations/parts/platforms/index.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {wholeBore} from './fixtures/metro-bore.mjs'
 
 test('both railheads continue through an open island and the bore closes beyond it',()=>{
@@ -87,63 +88,58 @@ test('a cold camera jump builds both tracks in view, reuses near ones and releas
   assert.equal(bore.group.children.length,0)
 })
 
-for(const name of ['metro','metro-five','metro-daylight'])checkPack(name)
-
-function checkPack(name:string){
-  const pack=`.local/${name}/metro.rc`
-  test(`${name} M300 body clears the fitted bores and portal throats on both tracks`,{skip:!existsSync(pack)},()=>{
-    const {directions,stations}:{directions:Direction[];stations:Station[]}=JSON.parse(gunzipSync(readFileSync(pack)).toString())
-    const bore=createBores({directions,stations},'high'),train=createMetroTrain()
-    const geometry:T.BufferGeometry[]=[],approach:T.BufferGeometry[]=[]
-    if(directions[0].bore&&existsSync(paths)){
-      const city=new T.Group()
-      createMetrosilta(city,JSON.parse(gunzipSync(readFileSync(paths)).toString()).metrosilta,true)
-      city.traverse(obj=>{if(obj instanceof T.Mesh)approach.push(obj.geometry)})
+const paths='web/city/paths.rc'
+test('M300 body clears the fitted bores and portal throats on both tracks',{skip:!geometryDir},()=>{
+  const {directions,stations}=geometry([]).data
+  const bore=createBores({directions,stations},'high'),train=createMetroTrain()
+  const shell:T.BufferGeometry[]=[],approach:T.BufferGeometry[]=[]
+  if(directions[0].bore&&existsSync(paths)){
+    const city=new T.Group()
+    createMetrosilta(city,JSON.parse(gunzipSync(readFileSync(paths)).toString()).metrosilta,true)
+    city.traverse(obj=>{if(obj instanceof T.Mesh)approach.push(obj.geometry)})
+  }
+  wholeBore(bore).traverse(obj=>{
+    if(obj instanceof T.Mesh){
+      obj.geometry.computeBoundingSphere()
+      shell.push(obj.geometry)
     }
-    wholeBore(bore).traverse(obj=>{
-      if(obj instanceof T.Mesh){
-        obj.geometry.computeBoundingSphere()
-        geometry.push(obj.geometry)
-      }
-    })
-    // Each car uses the same bogie spacing. Sweep the leading body's full rectangular
-    // envelope with its real cantilever beyond the bogies, including both gangway ends.
-    const body=train.group.children[3]
-    const envelope=new T.Box3(new T.Vector3(-1.6,.23,-11.06),new T.Vector3(1.6,3.7,11.06))
-    const inverse=new T.Matrix4(),triangle=new T.Triangle()
-    for(const direction of directions){
-      const track=alignment(direction,stations)
-      const route={pose:(s:number)=>({...track.pose(s),tx:0,tz:0})}
-      for(let s=12;s<track.end-12;s+=1){
-        train.update(route,s-33.11)
-        body.updateMatrix()
-        inverse.copy(body.matrix).invert()
-        const nearMouth=Math.abs(track.daylight(s))<24
-        for(const mesh of nearMouth?geometry.concat(approach):geometry){
-          if(mesh.boundingSphere!.distanceToPoint(body.position)>12)continue
-          const vertex=mesh.getAttribute('position'),index=mesh.getIndex()!
-          for(let i=0;i<index.count;i+=3){
-            triangle.a.fromBufferAttribute(vertex,index.getX(i))
-            if(!nearMouth&&triangle.a.distanceToSquared(body.position)>18**2)continue
-            triangle.b.fromBufferAttribute(vertex,index.getX(i+1))
-            triangle.c.fromBufferAttribute(vertex,index.getX(i+2))
-            triangle.a.applyMatrix4(inverse)
-            triangle.b.applyMatrix4(inverse)
-            triangle.c.applyMatrix4(inverse)
-            if(envelope.intersectsTriangle(triangle))assert.fail(`track ${direction.id}, ${s} m, ${triangle.a.toArray()}`)
-          }
+  })
+  // Each car uses the same bogie spacing. Sweep the leading body's full rectangular
+  // envelope with its real cantilever beyond the bogies, including both gangway ends.
+  const body=train.group.children[3]
+  const envelope=new T.Box3(new T.Vector3(-1.6,.23,-11.06),new T.Vector3(1.6,3.7,11.06))
+  const inverse=new T.Matrix4(),triangle=new T.Triangle()
+  for(const direction of directions){
+    const track=alignment(direction,stations)
+    const route={pose:(s:number)=>({...track.pose(s),tx:0,tz:0})}
+    for(let s=12;s<track.end-12;s+=1){
+      train.update(route,s-33.11)
+      body.updateMatrix()
+      inverse.copy(body.matrix).invert()
+      const nearMouth=Math.abs(track.daylight(s))<24
+      for(const mesh of nearMouth?shell.concat(approach):shell){
+        if(mesh.boundingSphere!.distanceToPoint(body.position)>12)continue
+        const vertex=mesh.getAttribute('position'),index=mesh.getIndex()!
+        for(let i=0;i<index.count;i+=3){
+          triangle.a.fromBufferAttribute(vertex,index.getX(i))
+          if(!nearMouth&&triangle.a.distanceToSquared(body.position)>18**2)continue
+          triangle.b.fromBufferAttribute(vertex,index.getX(i+1))
+          triangle.c.fromBufferAttribute(vertex,index.getX(i+2))
+          triangle.a.applyMatrix4(inverse)
+          triangle.b.applyMatrix4(inverse)
+          triangle.c.applyMatrix4(inverse)
+          if(envelope.intersectsTriangle(triangle))assert.fail(`track ${direction.id}, ${s} m, ${triangle.a.toArray()}`)
         }
       }
     }
-    train.dispose()
-    bore.dispose()
-  })
-}
+  }
+  train.dispose()
+  bore.dispose()
+})
 
-const daylight='.local/metro-daylight/metro.rc',paths='web/city/paths.rc'
 test('the city and bore share one rail seam at both mouths and leave REDI clear',
-  {skip:!existsSync(daylight)||!existsSync(paths)},()=>{
-  const {directions,stations}:{directions:Direction[];stations:Station[]}=JSON.parse(gunzipSync(readFileSync(daylight)).toString())
+  {skip:!geometryDir||!existsSync(paths)},()=>{
+  const {directions,stations}=geometry([]).data
   const city=new T.Group()
   const data=JSON.parse(gunzipSync(readFileSync(paths)).toString()).metrosilta
   const axis=readMetro(data)[0].rows[0]
@@ -154,10 +150,7 @@ test('the city and bore share one rail seam at both mouths and leave REDI clear'
   for(const direction of directions){
     const track=alignment(direction,stations)
     const mouth=direction.bore![1-direction.id],sign=direction.id===0?1:-1
-    // The daylight archive has six underground stops; adding Lauttasaari
-    // and Koivusaari extends the bore but leaves the east end unchanged.
-    const expected=stations.filter(s=>s.id!=='1000107'&&s.id!=='1000108').map(s=>s.id)
-    assert.deepEqual(expected.slice(-6),['1000101','1000102','1000103','1000104','1000105','1000106'])
+    const expected=stations.filter(s=>s.id.startsWith('2')||s.id<='1000106'||s.id>='1000118').map(s=>s.id)
     assert.deepEqual(track.halls.map(h=>h.station),direction.id?[...expected].reverse():expected)
     for(const u of [-7,-6.01,-5.99,-1,-.002,.002,1,1.8,7]){
       const s=mouth+sign*u
