@@ -166,8 +166,16 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const last=pavement.legs[0]
   if(last.kind!=='walk')throw Error('a lift on the pavement')
   if(save)shots.push({name:'street-door',inside:false,pose:{...outside,x:x+7*Math.sin(t),z:z-7*Math.cos(t),y:ground.surface(x+7*Math.sin(t),z-7*Math.cos(t),y).y,bearing:t+Math.PI,pitch:.05}})
-  const arrive:Way={metres:0,lifts:0,legs:[{kind:'walk',path:[...threshold.path.slice(-5),...last.path]}]}
-  follow(street,arrive,dt,true,()=>!!b.world)
+  /** Along the street, and back onto the way when a tram makes the walker step aside. */
+  const stroll=(path:readonly Point[],reverse:boolean)=>{
+    for(let tries=0;;tries++){
+      const here=spot(street.person),near=path.reduce((best,p,i)=>far(p,here)<far(path[best],here)?i:best,0)
+      const left=tries?reverse?path.slice(0,near+1):path.slice(near):[...path]
+      try{return follow(street,{metres:0,lifts:0,legs:[{kind:'walk',path:left}]},dt,reverse,()=>!!b.world)}
+      catch(error){if(!(error instanceof Displaced)||tries>5)throw error}
+    }
+  }
+  stroll([...threshold.path.slice(-5),...last.path],true)
   if(!b.world)throw Error('the door does not lead in')
   if(j.station.id!==row.station)throw Error('came in at '+j.station.id)
   look(true,'in')
@@ -191,7 +199,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
   const at=game.walker
   if(!at)throw Error('nobody on the street')
   const first=last.path.reduce((best,p,i)=>far(p,spot(at))<far(last.path[best],spot(at))?i:best,0)
-  const off=follow(street,{metres:0,lifts:0,legs:[{kind:'walk',path:last.path.slice(first)}]},dt,false,()=>!!b.world)
+  const off=stroll(last.path.slice(first),false)
   if(b.world)throw Error('the pavement leads back in')
   if(Math.hypot(at.x-x,at.z-z)<9)throw Error('did not get away from the door')
   if(save){

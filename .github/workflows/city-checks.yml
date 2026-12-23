@@ -79,6 +79,8 @@ jobs:
           - entrances --lifts --part 3/3
           - walls --part 1/2
           - walls --part 2/2
+          - walls --high --part 1/2
+          - walls --high --part 2/2
     steps:
       - uses: actions/checkout@v4
         with:

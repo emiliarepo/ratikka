@@ -1,6 +1,6 @@
 // Do the street doors of the Metro let people in and out, and do the walls beside them keep people out?
 // Walks everywhere round every door in a staged city, without a browser.
-// node qa/metro_walls.mjs STAGE [--part 1/4] [--only Kontula]
+// node qa/metro_walls.mjs STAGE [--part 1/4] [--only Kontula] [--high]
 import {DynamicDrawUsage,InstancedMesh,Matrix4,Mesh,Sphere,Vector3,type BufferGeometry,type Object3D} from 'three'
 import {wholeMetro} from './metro_stations.mjs'
 import {scout,type Door,type OnFoot} from './page/metro-walks.mjs'
@@ -10,9 +10,9 @@ import type {Point} from '../web/stations/parts/platforms/frame.js'
 
 const [stage,...rest]=process.argv.slice(2)
 const option=(name:string)=>{const i=rest.indexOf('--'+name);return i<0?undefined:rest[i+1]}
-if(!stage)throw Error('Usage: node qa/metro_walls.mjs STAGE [--part 1/4] [--only NAME]')
+if(!stage)throw Error('Usage: node qa/metro_walls.mjs STAGE [--part 1/4] [--only NAME] [--high]')
 const [part,parts]=(option('part')??'1/1').split('/').map(Number),only=option('only')
-const city=await wholeMetro(stage),{ground,portals,sourceEast,westRooms,service,doorsAt}=city
+const city=await wholeMetro(stage,rest.includes('--high')?'high':'light'),{ground,portals,sourceEast,westRooms,service,doorsAt}=city
 const walls=ground.passageContact
 const reach=8,grid=.25
 /** Where a body meets a wall, in metres above the feet. */

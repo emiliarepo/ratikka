@@ -34,7 +34,7 @@ const revision='2f817d0861d42d47d9fd37999cb4c313f7437d55098c564b6312f885ef7728fb
 
 /** Every station of a staged regional city with its floors and walls, put together in the order of scene/stage.ts.
  * `stage` holds release.json beside city/. The pages stay blank, since nothing is drawn. */
-export async function wholeMetro(stage:string){
+export async function wholeMetro(stage:string,quality:'light'|'high'='light'){
   const bytes=(name:string)=>readFileSync(join(stage,name==='release.json'?'':'city',name))
   const buffer=async(name:string)=>Uint8Array.from(bytes(name)).buffer
   const read=(name:string):unknown=>JSON.parse((name.endsWith('.rc')?gunzipSync(bytes(name)):bytes(name)).toString())
@@ -43,7 +43,7 @@ export async function wholeMetro(stage:string){
   Object.defineProperty(globalThis,'document',{configurable:true,value:withStationCanvas(()=>document)})
   const {regional:terrain}=await cityFiles(release,appSource,buffer)
   if(!terrain)throw Error('Not a regional city: '+stage)
-  const files=await archivedFiles(terrain.checked),paths=read('paths.rc'),scene=new Scene(),quality='light'
+  const files=await archivedFiles(terrain.checked),paths=read('paths.rc'),scene=new Scene()
   if(!record(paths)||!record(paths.routes))throw Error('Invalid paths')
   const bridged=paths as unknown as {bridges:Parameters<typeof fitBridges>[0];routes:Parameters<typeof fitBridges>[1]}
   bridged.bridges=fitBridges(bridged.bridges,bridged.routes)
