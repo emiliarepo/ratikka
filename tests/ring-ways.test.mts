@@ -105,6 +105,7 @@ test('every named entrance can be walked, and its sign stands beside the way',{s
     if(beside<2.4)faults.push(`${name} ${x}: the sign stands in the way`)
     const foot=ground.surface(sign[0],sign[2],sign[1]+.3)
     if(!foot||foot.blocked||Math.abs(foot.y-sign[1])>.35)faults.push(`${name} ${x}: the sign stands at ${sign[1]} and the ground at ${foot?.y}`)
+    if(foot?.kind.startsWith('track'))faults.push(`${name} ${x}: the sign stands on a track`)
   }
   assert.deepEqual(faults,[])
 })
