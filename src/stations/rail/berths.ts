@@ -135,6 +135,11 @@ export function signedBerths(paths:unknown){
   }
   for(const b of berths)if(names.has(b.name))b.whole=true
   nameTracks(berths)
+  // Long and short trains can stop at two places of one track. Both signs show the trains of both.
+  const own=berths.map(b=>b.calls)
+  berths.forEach((b,i)=>{
+    if(b.whole&&b.track)b.calls=[...own[i],...berths.flatMap((o,j)=>j!==i&&o.name===b.name&&o.track===b.track?own[j]:[])]
+  })
   return berths
 }
 /** Of those, the platforms of lines that take passengers. */

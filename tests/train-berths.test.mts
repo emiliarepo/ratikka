@@ -401,6 +401,9 @@ test('every coast line platform has a sign with the number of its own track',()=
   assert.deepEqual(of('Kauklahti'),[['1','U-0x Kirkkonummi',true],['2','U-1 Helsinki',true],['3','E-1 Helsinki',true]])
   assert.deepEqual(of('Mäkkylä'),[['4','A-0 Leppävaara',true]])
   assert.deepEqual(of('Leppävaara').map(b=>b[0]).sort(),['1','2','2','4'])
+  // Two stopping places on one track each show the trains of both, their own first.
+  const second=signs.filter(b=>b.name==='Leppävaara'&&b.track==='2')
+  assert.deepEqual(second.map(b=>b.calls.map(c=>c.key)),[['U-1','E-1'],['E-1','U-1']])
   assert.deepEqual(all,before)
 })
 
