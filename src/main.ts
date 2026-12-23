@@ -934,7 +934,7 @@ export class Player{
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
         const {info}=this.stage.display,{city,spent}=this.stage
         this.slow.frame(gap,work,spent,{shaders:info.memory.programs,pictures:info.memory.textures,shapes:info.memory.geometries,tiles:city.budget.tiles},
-          `${this.where()}, ${this.game.rate}x`)
+          `${this.where()}, ${this.game.rate}x`,this.stage.display.built)
       }else this.slow.pause()
       const {free,bird}=this.stage.lens
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)

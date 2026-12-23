@@ -5,7 +5,7 @@ import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,tex
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
 import {Idle,type Shapes} from './idle.js'
-import {keepNarrow,uploadChanges,type Uploads,type Widening} from './uploads.js'
+import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
@@ -51,9 +51,15 @@ interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{get(of:object):{error?:boolean};gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
+/** The name of a shape for the session report, or of what it belongs to. */
+function nameOf({object,material}:Drawn){
+  let named:Object3D|null=object
+  while(named&&!named.name)named=named.parent
+  return [named?.name??object.type,material.name].filter(Boolean).join(' / ')
+}
 interface Types {getTypeFromAttribute(attribute:BufferAttribute):string;getTypeFromLength(length:number):string}
 
 /** Three asks in every frame whether a program is linked. It would never hear about
@@ -103,6 +109,10 @@ export class Display extends WebGPURenderer {
   missed=0
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
+  /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
+  patient=false
+  /** The shapes that this frame built a shader for. On a phone, one can take a second. */
+  readonly built:string[]=[]
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
@@ -225,6 +235,12 @@ export class Display extends WebGPURenderer {
       shapes.forEach((o,i)=>Object.assign(o,own[i]))
     }
   }
+  /** This shape was drawn in another way than it should be. A recording must not keep that. */
+  makeshift(){
+    this.missed++
+    const {_currentRenderBundle:bundle,backend}=this as unknown as Host
+    if(bundle)(backend.get(bundle) as {version:number}).version=-1
+  }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
   get preparing(){return !!this.kept}
@@ -268,6 +284,12 @@ export class Display extends WebGPURenderer {
       this.missed++
       return false
     }
+    const {createRenderPipeline}=backend
+    backend.createRenderPipeline=(drawn,links)=>{
+      if(!links&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
+      createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
+    }
+    if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh
@@ -312,6 +334,7 @@ export class Display extends WebGPURenderer {
   beginFrame(){
     this.info.reset()
     this.missed=0
+    this.built.length=0
     this.idle?.step(performance.now())
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
