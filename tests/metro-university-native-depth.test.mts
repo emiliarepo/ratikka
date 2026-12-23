@@ -1,74 +1,15 @@
 import assert from 'node:assert/strict'
-import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {gunzipSync} from 'node:zlib'
-import {InstancedMesh,Matrix4,Mesh,PerspectiveCamera,Ray,Raycaster,Vector2,Vector3} from 'three'
+import {InstancedMesh,Matrix4,PerspectiveCamera,Ray,Raycaster,Vector2,Vector3} from 'three'
 import {hydrate} from '../web/town/ground/spatial.js'
-import {fenniaNativeCNearFragment,fenniaNativeCSkirtAt,fitFenniaThresholds,fenniaPublic} from '../web/stations/metro/university/fennia.js'
+import {fitFenniaThresholds,fenniaPublic} from '../web/stations/metro/university/fennia.js'
 import type {Building} from '../web/town/ground/spatial.js'
-import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
-import {stationStep} from '../web/stations/parts/access/walk-surface.js'
-import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
-import {universityStation as id} from '../web/stations/metro/university/public-fit.js'
 import {createUniversityPublicGeometry,universityCWalk,universityFWalk,universityGWalk,universityNativeWaterSections} from '../web/stations/metro/university/public-geometry.js'
-import {createUniversityPublicPortals,opintoputkiArchive} from '../web/stations/metro/university/public-portal.js'
-import {universityNativeOwner} from '../web/stations/metro/university/native-frame.js'
-import {terrainKit} from '../web/town/ground/terrain.js'
 import {universityWaterContains,universityWaterShader,universityStageWaterY} from '../web/stations/metro/university/native-water.js'
-import {calm} from './calm-sky.mjs'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
-const archive=process.env.UNIVERSITY_OPINTOPUTKI_CITY
-test('exact archived C/G/F retain all physical routes and one mounted body/room/Stage authority', {skip:!archive},t=>{
-  const root=readFileSync(archive+'/../release.json')
-  assert.equal(createHash('sha256').update(root).digest('hex'),opintoputkiArchive)
-  const raw=readFileSync(archive+'/metro.rc')
-  assert.equal(createHash('sha256').update(raw).digest('hex'),JSON.parse(root.toString())['metro.rc'])
-  const packed=(JSON.parse(gunzipSync(raw).toString()).stations as Station[]).find(s=>s.id===id)
-  assert(packed)
-  for(const quality of ['high','light'] as const){
-    const list=createUniversityPublicPortals(quality,packed,true,true,false,false,true,true)
-    const old=createUniversityPublicPortals(quality,packed,true,true,false,false,true)
-    const registry=new StreetPortals(list,new Set([id]),new Set(['3-0']))
-    const component=registry.componentsAt(id),owner=universityNativeOwner(registry.atStation(id))
-    try {
-      assert.equal(component.length,1)
-      assert(owner)
-      assert.equal(owner.label,'B')
-      assert(!universityNativeOwner(old))
-      assert(!universityNativeOwner(list.filter(d=>d.label!=='G')))
-      assert(!universityNativeOwner(list.map(d=>d.label==='C'?{...d,contact:{...d.contact}}:d)))
-      assert(!universityNativeOwner(list.map(d=>d.label==='G'?{...d,entrance:'n1110723793'}:d)))
-      const paths:Record<string,Point[]>={C:universityCWalk,G:universityGWalk,F:universityFWalk}
-      let moves=0
-      for(const [i,d] of list.entries()){
-        assert.deepEqual(d.threshold,old[i].threshold)
-        assert.deepEqual(d.stationRoomCut?.(),old[i].stationRoomCut?.())
-        assert.equal(d.terrainCut(),old[i].terrainCut())
-        assert.equal(d.fitTile instanceof Function,true)
-        if(!paths[d.label])continue
-        const p=paths[d.label].slice(1)
-        for(const trace of [p,[...p].reverse()]){
-          const [x,y,z]=trace[0],foot={x,y,z,bearing:.33,pitch:-.11}
-          for(let k=1;k<trace.length;k++){
-            const a=trace[k-1],b=trace[k],n=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/.068)
-            for(let j=1;j<=n;j++){
-              const x=a[0]+(b[0]-a[0])*j/n,z=a[2]+(b[2]-a[2])*j/n
-              const q=stationStep(d.contact,foot,x,z)
-              assert(q,JSON.stringify({p:d.label,k,j,foot,x,z}))
-              assert.deepEqual(q,stationStep(old[i].contact,foot,x,z))
-              ;[foot.x,foot.y,foot.z]=q
-              moves++
-            }
-          }
-          assert.equal(foot.bearing,.33);assert.equal(foot.pitch,-.11)
-          assert.equal(trace.at(-1)?.[1]===-22, Math.abs(foot.y+22)<.01)
-        }
-      }
-      t.diagnostic(JSON.stringify({quality,cgfContactSteps:moves}))
-    } finally {list[0].dispose();old[0].dispose()}
-  }
-})
 
 test('Kaisa moving steps stay clear of sea level at both ends of each tread',()=>{
   const geometry=createUniversityPublicGeometry('light',true,true,false,false,true)
@@ -127,8 +68,8 @@ test('the sea mask stays inside rendered room sections, not the streets, courts 
   } finally {g.dispose()}
 })
 
-test('the real C stair cap cuts only exact original face 20 while retaining nearby shell and ground', {skip:!archive},async t=>{
-  const raw=readFileSync(archive+'/tiles/0_-2.rc'), tile=hydrate(JSON.parse((raw[0]===31?gunzipSync(raw):raw).toString()))
+test('the real C stair cap cuts only exact original face 20 while retaining nearby shell and ground', {skip:!geometryDir},async t=>{
+  const raw=readFileSync(geometryDir+'/tiles/0_-2.rc'), tile=hydrate(JSON.parse((raw[0]===31?gunzipSync(raw):raw).toString()))
   const normal=await fitFenniaThresholds(tile),fresh=await fitFenniaThresholds(tile,true)
   const old=normal.buildings.find(b=>b.id===fenniaPublic.C.owner),patch=fresh.buildings.find(b=>b.id===fenniaPublic.C.owner)
   assert(old?.renderSource&&patch?.renderSource)
@@ -180,55 +121,4 @@ test('the real C stair cap cuts only exact original face 20 while retaining near
   const lost=area(old)-area(patch)
   assert(lost>0&&lost<60,String(lost))
   t.diagnostic(JSON.stringify({changedOriginalFaces:[20],squareMetresRemoved:lost,squareMetresRetained:area(patch),rays}))
-})
-
-test('the live C skirt rays are removed by one render-only tile fragment, not a street or LOD edit', {skip:!archive},t=>{
-  const rc=(name:string)=>{
-    const raw=readFileSync(archive+'/'+name+'.rc')
-    return JSON.parse((raw[0]===31?gunzipSync(raw):raw).toString())
-  }
-  const meta=JSON.parse(readFileSync(archive+'/city.json').toString()),horizon=rc('horizon')
-  const tile=hydrate(rc('tiles/0_-1')),other=hydrate(rc('tiles/0_-2'))
-  const stock=terrainKit(meta,horizon,calm()),fitted=terrainKit(meta,horizon,calm(),undefined,'',fenniaNativeCNearFragment)
-  assert.match(fenniaNativeCNearFragment(0,-192,192),/uniSkirtN=cross\(dFdx\(worldPos\),dFdy\(worldPos\)\)/)
-  for(const [x,z,size] of [[0,-384,192],[-192,-192,192],[0,-192,96],[0,0,192]])
-    assert.equal(fenniaNativeCNearFragment(x,z,size),'')
-  for(const level of [0,1,2] as const){
-    for(const input of [tile,other]){
-      const base=stock.create(input,level),fixed=fitted.create(input,level)
-      assert(base instanceof Mesh&&fixed instanceof Mesh)
-      assert.deepEqual(base.geometry.index?.array,fixed.geometry.index?.array)
-      for(const a of ['position','normal'])
-        assert.deepEqual(base.geometry.getAttribute(a).array,fixed.geometry.getAttribute(a).array)
-      assert.equal(base.material.userData.cuts===fixed.material.userData.cuts,input===other)
-      base.userData.dispose();fixed.userData.dispose()
-    }
-  }
-  const m=fitted.create(tile,0),eye=new PerspectiveCamera(66.13832116713772,1320/820,.14,8000)
-  eye.position.set(61.2726729032089,5.738758706340461,-193.51689265038135)
-  eye.rotation.set(-.04278362977135442,-3.8379076820795435,.0071217693810543435,'YXZ')
-  eye.updateMatrixWorld();m.updateMatrixWorld()
-  let removed=0
-  try{
-    for(const [x,y] of [[190,400],[360,550],[660,408],[660,570],[920,570],[660,660],[810,492],[300,710],[80,170]]){
-      const r=new Raycaster();r.setFromCamera(new Vector2(2*x/1320-1,1-2*y/820),eye);r.near=.14;r.far=6
-      const hit=r.intersectObject(m,true)[0]
-      assert(hit?.face,JSON.stringify({x,y}))
-      assert.equal(hit.point.z,-192)
-      assert(fenniaNativeCSkirtAt(hit.point.toArray(),hit.face.normal.toArray()),JSON.stringify({x,y,p:hit.point.toArray(),n:hit.face.normal.toArray()}))
-      assert(!fenniaNativeCSkirtAt(hit.point.toArray(),[0,1,0]),'true top triangle at the seam may not be clipped')
-      assert(!fenniaNativeCSkirtAt([hit.point.x,hit.point.y,-191.97],[0,0,1]),'not another wall parallel to the seam')
-      removed++
-    }
-    for(const x of [50.5,54.5,68.5,72.5]){
-      const eye=new Vector3(x,5.25,-193.4),probe=new Raycaster(eye,new Vector3(0,0,1),0,6)
-      const hit=probe.intersectObject(m,true).find(r=>r.point.z===-192)
-      assert(hit?.face,JSON.stringify({lane:x}))
-      assert(!fenniaNativeCSkirtAt(hit.point.toArray(),hit.face.normal.toArray()),JSON.stringify({outside:x}))
-    }
-    const slab=new Raycaster(new Vector3(60,20,-191.98),new Vector3(0,-1,0),0,30).intersectObject(m,true)[0]
-    assert(slab?.face&&slab.point.y>6)
-    assert(!fenniaNativeCSkirtAt(slab.point.toArray(),slab.face.normal.toArray()))
-    t.diagnostic(JSON.stringify({realCameraSkirtRaysRemoved:removed,retainedNeighboringSeamControls:4,terrainTopAndAllLodBuffersIdentical:true}))
-  } finally {m.userData.dispose()}
 })

@@ -1,17 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {Raycaster,Vector3} from 'three'
 import {createRedi} from '../web/town/landmarks/redi/index.js'
 import {createKalasatama} from '../web/stations/metro/kalasatama/index.js'
 import {alignment,type Direction} from '../web/stations/tunnel/alignment.js'
 import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH} from '../web/vehicles/m300/index.js'
+import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
 import {doorsAt} from '../web/travel/metro/service.js'
 import type {Station} from '../web/stations/parts/platforms/index.js'
 import type {Point} from '../web/stations/parts/platforms/frame.js'
 
-const file=new URL('../.local/metro-daylight/metro.rc',import.meta.url)
 
 test('the REDI retrofit leaves exactly one deck surface and a clear aisle on each side',()=>{
   const shell=createRedi(true),room=createKalasatama('high'),original=createRedi()
@@ -35,9 +33,8 @@ test('the REDI retrofit leaves exactly one deck surface and a clear aisle on eac
 })
 
 for(const quality of ['light','high'] as const)for(const hz of [15,60]){
-  test(`Kalasatama ${quality} ${hz} Hz, 48 right jambs and A landings`,{skip:!existsSync(file)},()=>{
-    const data:{directions:Direction[];stations:(Station&{entrances:{landings:Point[]}[]})[]}=
-      JSON.parse(gunzipSync(readFileSync(file)).toString())
+  test(`Kalasatama ${quality} ${hz} Hz, 48 right jambs and A landings`,{skip:!geometryDir},()=>{
+    const {data}=geometry([])
     const station=data.stations.find(s=>s.id==='1000107')!
     const room=createKalasatama(quality),train=createMetroTrain(),shell=createRedi(true)
     shell.group.updateMatrixWorld()
@@ -52,7 +49,7 @@ for(const quality of ['light','high'] as const)for(const hz of [15,60]){
       }
       train.group.updateMatrixWorld()
       for(const entrance of station.entrances){
-        const landing=entrance.landings[d.id]
+        const landing=entrance.landings?.[d.id]
         assert.ok(landing,'legacy Kalasatama doors are served on both sides')
         const p=new Vector3(...landing)
         assert.ok(room.obstacles.every(o=>Math.hypot(p.x-o.x,p.z-o.z)>o.radius+.5))

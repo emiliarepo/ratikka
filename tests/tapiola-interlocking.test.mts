@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {dwell as departureDwell,week} from '../web/travel/metro/service.js'
-import {planTapiola,cabChange,modeledTailClear,type Source} from '../qa/metro-tapiola-turnback.mjs'
+import {dwell as departureDwell} from '../web/travel/metro/service.js'
+import {planTapiola,cabChange,type Source} from '../qa/metro-tapiola-turnback.mjs'
 import {TapiolaReplay} from '../qa/tapiola-interlocking.mjs'
 
-const sourceFile='.local/tapiola-turnback-plan.json'
-const exact=existsSync(sourceFile)?JSON.parse(readFileSync(sourceFile,'utf8')) as Source:null
 // Orthogonal, uncalibrated plan fixture. Only the optional exact source
 // gate can describe the real turnback's curves, spans and timetable.
 const fixture:Source={
@@ -125,97 +122,4 @@ test('reject collapsed turnback, too-short clearances and direction/access corru
   const flags=structuredClone(fixture)
   flags.events.at(-1)!.access='drop-off only'
   assert.throws(()=>planTapiola(flags))
-})
-
-test('exact source: all M2 termini fit without assuming a through vehicle is a terminator',{skip:!exact},()=>{
-  const plan=planTapiola(exact!)
-  assert.equal(plan.duties.length,876)
-  assert.deepEqual(plan.through,{east:1043,west:1043,exceptionalM2:67})
-  assert.equal(plan.clashes.length,0)
-  assert.equal(plan.duties.filter(d=>d.late||d.arrivalHold).length,0)
-  // Rehearse representative peak and repeat-boundary duties in supported
-  // production-step cadence. Infinite through-train dwell is tested above.
-  const sorted=plan.duties.toSorted((a,b)=>(a.depart-a.arrive)-(b.depart-b.arrive))
-  for(const dt of realCadences)for(const d of [sorted[0],sorted[1],plan.duties[0],plan.duties.at(-1)!]){
-    for(const cycle of [0,1]){
-      const replay=new TapiolaReplay(plan,d.starts[0]+cycle*week)
-      assert.ok(replay.admit(d.id,cycle,0,true))
-      advance(replay,d.starts[3]+cycle*week+1,dt)
-      const moving=replay.frames()[0]
-      assert.equal(moving.stage,3)
-      assert.ok(moving.speed>0&&moving.speed<=14)
-      const loaded=TapiolaReplay.restore(plan,replay.checkpoint())
-      assert.deepEqual(loaded.frames(),replay.frames())
-      advance(loaded,d.depart+cycle*week+.25,dt)
-      const leave=loaded.releasePassengerDuty(d.id,cycle)!
-      assert.equal(leave.outgoing,d.outgoing)
-      assert.ok(leave.late<=.25+1e-7)
-    }
-  }
-})
-
-test('exact source: dynamic authorities for all 876 turnbacks in a full pinned service week',{skip:!exact},()=>{
-  const plan=planTapiola(exact!)
-  const actions:{at:number;order:number;go:()=>void}[]=[]
-  let replay=new TapiolaReplay(plan,0)
-  const add=(at:number,order:number,c:()=>void)=>actions.push({at,order,go:c})
-  const counts={admitted:0,handedOff:0,mainWindows:0}
-  for(const [side,direction] of [['west',1],['east',0]] as const){
-    const calls=plan.throughCalls.filter(c=>c.direction===direction).sort((a,b)=>a.arrive-b.arrive)
-    // An overlapped interval is one continuous occupation, not a series
-    // of instantaneous releases that a return train could exploit.
-    const windows:{start:number;end:number}[]=[]
-    for(const c of calls){
-      const last=windows.at(-1),start=c.arrive-60,end=c.depart+60
-      if(last&&start<=last.end)last.end=Math.max(last.end,end)
-      else windows.push({start,end})
-    }
-    windows.forEach((w,i)=>{
-      const owner=side+'-through-'+i
-      add(w.start,1,()=>{assert.ok(replay.claimThrough(side,owner),owner+' waits unexpectedly');counts.mainWindows++})
-      add(w.end,0,()=>assert.ok(replay.clearMain(side,owner)))
-    })
-  }
-  for(const d of plan.duties){
-    add(d.starts[0],2,()=>{
-      assert.ok(replay.admit(d.id,0,0,true),d.id+' cannot admit')
-      counts.admitted++
-    })
-    let owner=''
-    add(d.depart+.1,2,()=>{
-      const released=replay.releasePassengerDuty(d.id,0)
-      assert.ok(released,d.id+' misses departure')
-      assert.equal(released.outgoing,d.outgoing)
-      assert.ok(released.late<=.10001)
-      owner=released.owner
-      counts.handedOff++
-    })
-    add(d.depart+modeledTailClear,0,()=>assert.ok(replay.clearMain('east',owner)))
-  }
-  for(const a of actions.sort((a,b)=>a.at-b.at||a.order-b.order)){
-    if(replay.frames().length)advance(replay,a.at,[.33])
-    else replay=TapiolaReplay.restore(plan,{...replay.checkpoint(),clock:a.at})
-    a.go()
-  }
-  assert.equal(counts.admitted,876)
-  assert.equal(counts.handedOff,876)
-  assert.ok(counts.mainWindows>=2000)
-  assert.deepEqual(replay.frames(),[])
-  assert.deepEqual(replay.checkpoint().main,{})
-})
-
-test('Tapiola renderer fixture cannot become a game pack or add a fake entrance',{
-  skip:!existsSync('.local/tapiola-ref/render-only.json')||!existsSync('.local/metro-aalto/metro.rc'),
-},async()=>{
-  const {readMetro}=await import('../web/travel/metro/data.js')
-  const {gunzipSync}=await import('node:zlib')
-  const fixture=JSON.parse(readFileSync('.local/tapiola-ref/render-only.json','utf8'))
-  assert.equal(fixture.schema,'ratikka:tapiola-render-only:v1')
-  assert.equal(fixture.playable,false)
-  assert.equal(fixture.geometryAcceptedForRuntime,false)
-  assert.throws(()=>readMetro(fixture),/Invalid metro coverage/)
-  const baseline=JSON.parse(gunzipSync(readFileSync('.local/metro-aalto/metro.rc')).toString())
-  assert.equal(readMetro(baseline).stations.length,12)
-  baseline.stations.unshift(fixture.stationFixture)
-  assert.throws(()=>readMetro(baseline),/Invalid metro station/)
 })

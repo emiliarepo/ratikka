@@ -11,6 +11,7 @@ import {stationStep} from '../web/stations/parts/access/walk-surface.js'
 import {universityAWalk as kaisa,universityBWalk as walk,universityFWalk as vuori,createUniversityPublicGeometry} from '../web/stations/metro/university/public-geometry.js'
 import {universityA as a,universityB as recess,universityF as f,universityBank as bank,universityEntranceEvidence as entries,universityPublicLevels as levels,universityPublicPackMatches as matches} from '../web/stations/metro/university/public-fit.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
 test('University inventory retains all seven separate doors and their HSL access distinctions',()=>{
   assert.deepEqual(Object.keys(entries),['A','B','C','D','E','F','G'])
@@ -129,11 +130,11 @@ test('A and B have separate physical sills but share one hall and the unchanged 
 
 
 test('The exact University B archive fits only its recessed ground owner and preserves the recorded platform',{
-  skip:!process.env.RATIKKA_METRO_PRIVATE_PACK,
+  skip:!geometryDir,
 },async()=>{
-  const root=process.env.RATIKKA_METRO_PRIVATE_PACK!
+  const root=geometryDir!
   const packed=(file:string)=>{
-    const bytes=readFileSync(join(root,'city',file))
+    const bytes=readFileSync(join(root,file))
     return JSON.parse((bytes[0]===31?gunzipSync(bytes):bytes).toString())
   }
   const station=(packed('metro.rc').stations as Station[]).find(s=>s.id==='1000104')!

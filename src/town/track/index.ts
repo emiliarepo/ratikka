@@ -240,7 +240,9 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer)
+  /** The heads of the lamps on the poles of the wires. */
+  const poleLamps:Point[]=[]
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer,poleLamps)
   function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -326,5 +328,5 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances,ensureStop}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,update,clearances,ensureStop}
 }

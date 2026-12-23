@@ -46,7 +46,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const far=pictureNode(distance.depth)
   // Only WebGPU can fill a grid of air. The fallback keeps the beams of the shade pass.
   const mist=display.api==='WebGPU'?createMist(display,space,sky.u,u,sky.banks,{sun,distantSun:far}):undefined
-  const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,car:glass})
+  const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
     sun,distantSun:far},sky.u.grains.value)
@@ -200,5 +200,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,render,warmStreet,resize,release,dispose}
+  return {supported,dots:lights.dots,render,warmStreet,resize,release,dispose}
 }

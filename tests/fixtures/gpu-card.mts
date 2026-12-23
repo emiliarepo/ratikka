@@ -73,6 +73,9 @@ export function createCard(){
   const nothing=()=>({})
   type Stage={module:{code:string};targets?:unknown;buffers?:unknown[]}
   function createRenderPipeline({layout,vertex,fragment,primitive,depthStencil,multisample}:{layout:{binds:number};vertex:Stage;fragment?:Stage;primitive:unknown;depthStencil:unknown;multisample:unknown}){
+    // WebGPU refuses a blend that reads the alpha of a format without one.
+    for(const {format,blend} of (fragment?.targets??[]) as {format?:string;blend?:unknown}[])
+      if(format==='rg11b10ufloat'&&JSON.stringify(blend??'').includes('src-alpha'))throw Error('No alpha in '+format)
     const all=[vertex.module.code,fragment?.module.code,JSON.stringify([fragment?.targets,primitive,depthStencil,multisample])].join('\n')
     let at=pipelines.indexOf(all)
     if(at<0)at=pipelines.push(all)-1

@@ -8,6 +8,7 @@ import {hydrate,localSurface} from '../web/town/ground/spatial.js';
 import {centralBankRun,centralBankWorld,centralCompassDry,centralCompassSeaCut,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js';
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js';
 import {centralSeaCut} from '../web/stations/metro/central/upper-access.js';
+import {geometryDir} from './fixtures/metro-geometry.mjs';
 
 type Point=[number,number,number];
 const at=(s:number,d:number)=>centralBankWorld([centralBankRun+s,22.2,d]);
@@ -23,7 +24,6 @@ const eye=(x:number,y:number)=>{
     cast.near=.14;cast.far=120;
     return cast;
 };
-const arch=process.env.RATIKKA_METRO_PRIVATE_PACK;
 test('only the authored, dry shared Compass footprint discards the Baltic Sea, only with A and B',()=>{
     for(const [s,d] of [[-8.99,0],[19.99,0],[0,13.19],[0,-13.19],[-4.810,-9.812],[-5.185,-8.723],[6.181,5.687]])assert.ok(dry(s,d));
     for(const [s,d] of [[-9.01,0],[20.01,0],[0,13.21],[0,-13.21],[-10,-14],[22,6]])assert.ok(!dry(s,d));
@@ -41,13 +41,13 @@ test('only the authored, dry shared Compass footprint discards the Baltic Sea, o
         }
     }finally{for(const d of [...solo,...dual])d.dispose()}
 });
-test('the finite addition is underneath the exact archived road deck, not at any visible shoreline',{skip:!arch},()=>{
+test('the finite addition is underneath the exact archived road deck, not at any visible shoreline',{skip:!geometryDir},()=>{
     const tiles=new Map<string,ReturnType<typeof hydrate>>();
     const ys:number[]=[];
     for(let i=0;i<=55;i++)for(let j=0;j<=66;j++){
         const s=-8.999+i*28.998/55,d=-13.199+j*26.398/66;
         const [x,,z]=at(s,d),key=Math.floor(x/192)+'_'+Math.floor(z/192);
-        if(!tiles.has(key))tiles.set(key,hydrate(JSON.parse(gunzipSync(readFileSync(join(arch!,'city','tiles',key+'.rc'))).toString())));
+        if(!tiles.has(key))tiles.set(key,hydrate(JSON.parse(gunzipSync(readFileSync(join(geometryDir!,'tiles',key+'.rc'))).toString())));
         const sample=localSurface(tiles.get(key)!,x,z);
         assert.ok(centralCompassDry(x,z));
         assert.ok(Number.isFinite(sample.y)&&sample.y>3.24,JSON.stringify({x,z,sample}));

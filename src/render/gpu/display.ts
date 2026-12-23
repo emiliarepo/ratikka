@@ -4,6 +4,7 @@ import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
+import {tally} from './tally.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
@@ -105,6 +106,10 @@ export class Display extends WebGPURenderer {
   moved:ReturnType<typeof drawMoved>|undefined
   /** Takes off the graphics card what has not been drawn for a while. Only on phones. */
   idle:Idle|undefined
+  /** What the frames ask of the graphics chip. */
+  tally:ReturnType<typeof tally>|undefined
+  /** Whether what moves is drawn into the shadow map in one pass, or in the usual two steps. Only while they are compared. */
+  shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
@@ -346,13 +351,15 @@ export class Display extends WebGPURenderer {
     this.missed=0
     this.built.length=0
     this.idle?.step(performance.now())
+    this.tally?.frame()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
 }
 
-/** Add `?webgl` to the address to try the WebGL 2 fallback, or `?direct` to draw
- * everything anew in every frame. `note` hears each step before and after the wait. */
+/** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
+ * everything anew in every frame, or `?shadowturns` to compare two ways to draw
+ * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
@@ -362,6 +369,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
   const display=new Display(canvas,device)
   display.lost=lost
+  if(device)display.tally=tally(device)
   try{await display.init()}
   catch(fault){
     note('no graphics, '+String(fault).slice(0,160))
@@ -375,6 +383,7 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps)
   }
   display.adjust(phone)
+  if(asked.has('shadowturns'))display.shadowTurns={one:false}
   if(asked.has('direct')){
     if(display.recorder)display.recorder.on=false
     if(display.moved)display.moved.on=false
