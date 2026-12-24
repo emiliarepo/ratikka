@@ -185,3 +185,10 @@ def test_the_survey_stays_where_it_knows_the_street(tags):
 def test_a_driveway_across_a_narrow_verge_leaves_the_verge():
     verge = part('s1', sh.box(20, -40, 30, 40), 'Nurmikot ja niityt', 'Nurmikko')
     assert not list(roads(way('w1', [(0, 0), (60, 0)], highway='service')).newer([verge]))
+
+
+def test_workers_give_the_same_lines():
+    ways = [way(f'w{n}', [(0, n*40), (90, n*40+9), (400, n*40)], lanes='2') for n in range(90)]
+    ways += [way('x', [(200, -20), (200, 3700)], lanes='2')]
+    one, many = (roads(*ways).tiles(city(ways), {}, workers) for workers in (1, 2))
+    assert len(one) > 40 and list(one.items()) == list(many.items())

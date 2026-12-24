@@ -1,18 +1,19 @@
 import {isTrain,trains} from '../vehicles/train-type.js'
 import {unitId} from '../vehicles/commuter/coupling.js'
 import {runningTrain} from '../vehicles/commuter/service.js'
-import {createX34} from '../vehicles/x34/index.js'
+import {x34Steps} from '../vehicles/x34/index.js'
 import {bodyEye,saloonCamera} from '../vehicles/saloon/camera.js'
 import {lampLevel,occupied} from '../vehicles/saloon/layout.js'
 import * as T from 'three'
 import {fleetFor} from '../vehicles/artic/livery.js'
-import {createTram} from '../vehicles/artic/index.js'
+import {tramSteps} from '../vehicles/artic/index.js'
 import {loadOperatorMark} from '../vehicles/artic/finishes.js'
 import {createLife,type StreetPerson} from '../life/people/index.js'
 import {bodySections,type DutyRun} from '../travel/duties.js'
 import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
+import {complete,type Finished,type Work} from '../core/works.js'
 import {part} from '../core/part.js'
 import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
@@ -30,7 +31,11 @@ interface Frame {
   season?:string
   contactHeight?(p:Position):number
 }
-type Car=ReturnType<typeof makeCar>
+type Car=Finished<typeof carSteps>
+interface Making {steps:Work<Car>;made?:Car;dist:number;wantedAt:number}
+// A detailed car stands in for the simple one within DETAIL metres, and is begun LEAD metres before. One that nobody
+// has needed for FORGET seconds is dropped.
+const DETAIL=100,LEAD=45,FORGET=5
 type Pooled=Car & {uid?:string,usedAt:number,posed?:boolean}
 type Visible={entry:SessionTraffic,stock:Stock,train:Car,pos:Pose,dist:number}
 
@@ -45,14 +50,16 @@ export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
-export function makeCar(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
+export const makeCar=(...of:Parameters<typeof carSteps>)=>complete(carSteps(...of))
+/** The same car, made in steps. */
+function* carSteps(route:Route,detail:Service['detail']='high',number=638,stock:Stock='x54'){
   const destination=route.destination
   if(stock==='valmet'&&(!kit||!valmetLine(route.line)))throw Error('Valmet needs a prepared loop service')
   const service={line:route.line,destination,number,detail}
-  const tram=isTrain(stock)?runningTrain(service,stock):stock==='x34'?createX34(service):
+  const tram=isTrain(stock)?runningTrain(service,stock):stock==='x34'?yield* x34Steps(service):
     stock==='sparakoff'?restaurantCar({detail,destination}):
-    stock==='valmet'&&kit?kit.createValmet(service):
-    createTram({line:route.line,destination,fleetNumber:number,detail})
+    stock==='valmet'&&kit?yield* kit.valmetSteps(service):
+    yield* tramSteps({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
   for(const {group,length} of tram.sections)keepDry(group,length,isTrain(stock)?3.2:2.4)
   let notice:string|undefined
@@ -134,7 +141,10 @@ export class Fleet{
   heated?:Car
   private riders:{person:StreetPerson;body:T.Object3D;spot:T.Vector3;turn:number}[]=[]
   /** `join` draws the shadow casters of a detailed car together, and returns how to let go of them. */
-  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{}){
+  /** Detailed cars that will soon be wanted, by their place in the pool. */
+  private makings=new Map<string,Making>()
+  /** `pace` is how many milliseconds of a frame may go to them. */
+  constructor(routes:Routes,private join:(car:T.Object3D)=>()=>void=()=>()=>{},private pace=3){
     this.routes=routes
     this.group=new T.Group()
     this.group.name='vaunut'
@@ -143,12 +153,23 @@ export class Fleet{
     this.carriages.setShadows(false)
     this.group.add(this.carriages.group)
   }
-  private detailed(route:Route,number:number,stock:Stock):Car{
-    const car=makeCar(route,'high',number,stock),release=this.join(car.group),{dispose}=car
+  private* detailed(route:Route,number:number,stock:Stock):Work<Car>{
+    const car=yield* carSteps(route,'high',number,stock)
+    yield
+    const release=this.join(car.group),{dispose}=car
     return Object.assign(car,{dispose(){
       release()
       dispose()
     }})
+  }
+  /** Carry on with the cars that are on their way, nearest first. */
+  private work(){
+    const start=performance.now()
+    for(const making of [...this.makings.values()].sort((a,b)=>a.dist-b.dist))while(!making.made){
+      const step=making.steps.next()
+      if(step.done)making.made=step.value
+      if(performance.now()-start>=this.pace)return
+    }
   }
   setRoute(key:string,number=638,stock:Stock='x54'){
     if(this.current?.stock===stock&&this.player.fleetNumber===number&&(!isTrain(stock)||this.player.route.key===key)&&fleetFor(this.player.route.line)===fleetFor(this.routes[key].line)){
@@ -157,7 +178,7 @@ export class Fleet{
     }
     this.current?.dispose()
     this.riders=[]
-    this.current=this.detailed(this.routes[key],number,stock)
+    this.current=complete(this.detailed(this.routes[key],number,stock))
     this.group.add(this.player.group)
   }
   addPassengers(tram:Car,selected?:number|null,showDriver=true){
@@ -273,8 +294,15 @@ export class Fleet{
       }
       // A view of the player's train shows its other units as well as their own.
       const own=outside&&entry.uid===(game.controlled??'own')
-      const detail=dist<100*100&&(own||game.mode==='walk')?'high':'low'
-      const key=isTrain(stock)?detail+'/'+stock+'/'+route.key+'/'+numberFor(entry):detail==='high'?detail+'/'+stock+'/'+fleetFor(route.line)+'/'+numberFor(entry):detail+'/'+stock+'/'+fleetFor(route.line)
+      const near=own||game.mode==='walk',detail=near&&dist<DETAIL**2?'high':'low'
+      const high='high/'+stock+'/'+(isTrain(stock)?route.key:fleetFor(route.line))+'/'+numberFor(entry)
+      const key=detail==='high'?high:isTrain(stock)?'low'+high.slice(4):'low/'+stock+'/'+fleetFor(route.line)
+      if(near&&detail==='low'&&dist<(DETAIL+LEAD)**2&&!this.pool.has(high)){
+        const making=this.makings.get(high)??{steps:this.detailed(route,numberFor(entry),stock),dist,wantedAt:ctx.time}
+        making.dist=dist
+        making.wantedAt=ctx.time
+        this.makings.set(high,making)
+      }
       let cars=this.pool.get(key)
       if(!cars){cars=[];this.pool.set(key,cars)}
       const uid=unitId(entry.uid,entry.unit)
@@ -282,7 +310,9 @@ export class Fleet{
       let fresh=false
       if(!train){
         if((deferSpawn||spawned>=1)&&dist>110*110)continue
-        const car=detail==='high'?this.detailed(route,numberFor(entry),stock):makeCar(route,detail,numberFor(entry),stock)
+        const making=detail==='high'?this.makings.get(key):undefined
+        this.makings.delete(key)
+        const car=making?making.made??complete(making.steps):detail==='high'?complete(this.detailed(route,numberFor(entry),stock)):makeCar(route,detail,numberFor(entry),stock)
         train=Object.assign(car,{usedAt:ctx.time,posed:false})
         cars.push(train)
         this.group.add(train.group)
@@ -314,6 +344,12 @@ export class Fleet{
       if(detail==='high')this.addPassengers(train)
       this.visible.push({entry,stock,train,pos,dist})
     }
+    // Looking away for a moment loses nothing.
+    for(const [key,{made,wantedAt}] of this.makings)if(Math.abs(ctx.time-wantedAt)>FORGET){
+      made?.dispose()
+      this.makings.delete(key)
+    }
+    if(!deferSpawn)this.work()
     for(const [key,cars] of this.pool){
       for(let j=cars.length-1;j>=0;j--){
         const car=cars[j]

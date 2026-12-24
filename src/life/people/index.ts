@@ -5,7 +5,6 @@ import type {Position} from '../../vehicles/saloon/index.js'
 import type {Aid} from './aid.js'
 import type {Sill} from '../walkers/pose.js'
 
-interface Clock {time:number;distance:number}
 interface MovingActor extends Position {id:number;speed:number;yaw:number}
 export interface StreetPerson extends MovingActor {
   pose?:'sit'|'cycle'|'walk'|'stand'|'wait'
@@ -70,7 +69,7 @@ export interface Dress {
 }
 export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
-export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
+export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;signal?:-1|0|1;pitch?:number;type?:string}
 interface LifeFrame {
   time:number
   season?:string
@@ -89,28 +88,7 @@ import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
-
-// Preserve gait and wheel phase when speed changes. Drop entries as actors leave.
-function odometer() {
-  let previous=new Map<number,Clock>(), current=new Map<number,Clock>()
-  return {
-    advance({id,speed}:MovingActor,time:number){
-      let state=previous.get(id)
-      if(!state) state={time,distance:time*speed}
-      const dt=time-state.time
-      state.distance=dt>=0&&dt<1 ? state.distance+speed*dt : time*speed
-      state.time=time
-      current.set(id,state)
-      return state.distance
-    },
-    finish(){
-      previous.clear()
-      const swap=previous
-      previous=current
-      current=swap
-    }
-  }
-}
+import {odometer} from './odometer.js'
 
 export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()

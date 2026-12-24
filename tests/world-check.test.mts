@@ -80,6 +80,31 @@ test('a path on the ragged edge of a bank is open, one across the bank is closed
   assert.equal(count(x=>x>0?5:4),1)
 })
 
+test('a path below a deck is open though the walk climbs onto the deck, one that ends at a drop is closed',()=>{
+  // The deck starts level with the path at x 0 and rises over it. It ends at x 20, 3 m up.
+  const count=(ground:(x:number)=>number,deck=true)=>{
+    const world=plain([],ground),bare=world.ground.surface.bind(world.ground)
+    const top=(x:number)=>deck&&x>0&&x<20?4+x*.15:NaN
+    Object.assign(world.ground,{surface(x:number,z:number,y=NaN){
+      const low=bare(x,z),up=top(x)
+      return up>low.y&&!(Math.abs(y-low.y)<Math.abs(y-up))?{x,z,y:up,object:true,kind:'pavement',blocked:false}:low
+    },move(p:{x:number;y:number;z:number},dx:number,dz:number){
+      const {y}=world.ground.surface(p.x+dx,p.z+dz,p.y+.2)
+      return Math.abs(y-p.y)<=.41&&(p.x+=dx,p.y=y,p.z+=dz,true)
+    }})
+    let n=0;walk(world,['w','footway',0,1,[-10,0,30,0]],()=>n++);return n
+  }
+  assert.equal(count(()=>4),0)
+  assert.equal(count(x=>x<21?4:1),1)
+  assert.equal(count(x=>x<21?4:1,false),1)
+})
+
+test('nobody climbs a bank by a heap beside the path that is as high as a table',()=>{
+  const count=(heap:number)=>{let n=0;walk(plain([],(x,z)=>z>.2&&x>-1?4+heap+Math.min(heap,Math.max(0,x)):x>0?4+2*heap:4),['w','footway',0,1,[-10,0,10,0]],()=>n++);return n}
+  assert.equal(count(1.1),1)
+  assert.equal(count(.2),0)
+})
+
 test('uneven ground below the floor of a station is no path',()=>{
   const count=(floor:boolean)=>{
     const world=plain([],x=>x>0?6:4),surface=world.ground.surface.bind(world.ground)

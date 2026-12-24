@@ -5,7 +5,8 @@ import type {StreetPerson} from '../people/index.js'
 interface Planar {x:number; z:number}
 interface Point extends Planar {y:number}
 interface Pose extends Point {yaw:number}
-interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number}
+/** A body on a curve is forecast in pieces. Each holds from one moment to another, in seconds from now. */
+interface Body extends Pose {u:number;v:number;speed:number;half:number;width:number;from:number;until:number}
 interface Car extends Pose {kind:string;speed?:number}
 export type Tram=Parameters<ReturnType<typeof createExchange>['vehicle']>[1] &
   {uid?:string;player?:boolean;at?:number;stock?:Stock|SceneryStock;run?:{start?:number;number?:number;trip?:{cars?:string;length?:number}}}
@@ -61,20 +62,36 @@ const facing=(dx:number,dz:number)=>Math.atan2(-dx,-dz)
 // Resolve the moving body in its local frame. Both the pedestrian and the
 // obstacle move during the forecast. Slab intersection catches fast vehicles
 // even when neither sampled endpoint would be inside the body.
-function body(p:Pose,speed:number,half:number,width:number):Body{
+function body(p:Pose,speed:number,half:number,width:number,from=0,until=Infinity):Body{
   const u=-Math.sin(p.yaw),v=-Math.cos(p.yaw)
-  return {...p,u,v,speed,half,width}
+  // Where it would be now, had it always gone the way it goes in the middle of this piece.
+  const back=speed*(until<Infinity?(from+until)/2:0)
+  return {x:p.x-u*back,y:p.y,z:p.z-v*back,yaw:p.yaw,u,v,speed,half,width,from,until}
+}
+/** How far ahead people look before they cross, in seconds, and the piece of a curve that counts as straight. */
+const AHEAD=3.7,PIECE=.75
+/** Where the parts of a tram go. On a curve that is not straight ahead. */
+function* sweep(at:(ahead:number)=>readonly Pose[],speed:number,forward:number,lengths:readonly number[],near:boolean){
+  const parts=at(0),later=near&&speed>.5?at(speed*AHEAD):parts
+  const straight=(i:number)=>Math.cos(later[i].yaw-parts[i].yaw)>.9995
+  for(const [i,p] of parts.entries())if(straight(i))yield body(p,forward*speed,lengths[i]/2+.55,1.66)
+  if(parts.some((_,i)=>!straight(i)))for(let from=0;from<AHEAD;from+=PIECE)
+    for(const [i,p] of at(speed*(from+PIECE/2)).entries())
+      if(!straight(i))yield body(p,forward*speed,lengths[i]/2+.55,1.66,from,from+PIECE)
 }
 function conflict(p:Point,dx:number,dz:number,bodies:readonly Body[],seconds:number){
   for(const b of bodies){
     if(Math.abs(p.y-b.y)>2.35)continue
-    const x=p.x-b.x,z=p.z-b.z
-    if(Math.abs(x)>b.half+4+(Math.abs(b.speed)+2)*seconds||
-       Math.abs(z)>b.half+4+(Math.abs(b.speed)+2)*seconds)continue
+    const until=Math.min(seconds,b.until)
+    if(until<b.from)continue
+    // Most are nowhere near each other in the middle of this piece.
+    const x=p.x-b.x,z=p.z-b.z,mid=(b.from+until)/2,px=dx-b.u*b.speed,pz=dz-b.v*b.speed
+    const far=b.half+b.width+(Math.abs(px)+Math.abs(pz))*(until-b.from)/2
+    if(Math.abs(x+px*mid)>far||Math.abs(z+pz*mid)>far)continue
     const a=x*b.u+z*b.v,c=x*b.v-z*b.u
     const da=dx*b.u+dz*b.v-b.speed||1e-8,dc=dx*b.v-dz*b.u||1e-8
     const lo=(-b.half-a)/da,hi=(b.half-a)/da,l=(-b.width-c)/dc,h=(b.width-c)/dc
-    if(Math.max(0,Math.min(lo,hi),Math.min(l,h))<=Math.min(seconds,Math.max(lo,hi),Math.max(l,h)))return true
+    if(Math.max(b.from,Math.min(lo,hi),Math.min(l,h))<=Math.min(until,Math.max(lo,hi),Math.max(l,h)))return true
   }
   return false
 }
@@ -205,7 +222,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     frame++;previous=clock
     const hour=mod(clock/3600,24)
     const density=hour>1&&hour<5?.07:hour>22||hour<6?.29:hour>7&&hour<9||hour>15&&hour<18?1:.76
-    const bodies:Body[]=[],people:Visible[]=[]
+    const bodies:Body[]=[],rails:Body[]=[],people:Visible[]=[]
     const player=trams.find(t=>t.player)
     const queueCar=player??trams.find(t=>t.stock==='x34'&&routes[t.key]&&
       !routes[t.key].beyond(t.s,focus.x,focus.z,100)&&dist(routes[t.key].pose(t.s),focus)<100**2)
@@ -235,25 +252,26 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const distance=dist(route.pose(t.s),focus)
       if(distance>260**2)continue
       if(t.stock==='sparakoff'){
-        bodies.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
+        rails.push(body(sparakoffSections(route,t.s)[0],t.speed||0,7.3,1.66))
         continue
       }
       if(isWork(t.stock)){
         const {lengths}=workSpecs[t.stock]
         for(const [i,part] of workSections(route,t.s,t.stock,t.flip).entries())
-          bodies.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
+          rails.push(body(part,(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.4,1.66))
         continue
       }
       if(t.stock==='kauko'){
         const vehicles=vehiclesOf(t.run?.trip?.cars)
         for(const [i,part] of farSections(route,t.s,t.run).entries())
-          if(dist(part,focus)<130**2)bodies.push(body(part,t.speed||0,vehicles[i].length/2+.4,1.66))
+          if(dist(part,focus)<130**2)rails.push(body(part,t.speed||0,vehicles[i].length/2+.4,1.66))
         continue
       }
       const layout=layoutFor(t),{lengths}=layout
-      const parts=layout===x34?x34Sections(route,t.s):layout===valmet?valmetSections(route,t.s):bodySections(route,t.s,lengths,t.flip)
+      const at=(ahead:number)=>layout===x34?x34Sections(route,t.s+ahead):layout===valmet?valmetSections(route,t.s+ahead):bodySections(route,t.s+ahead,lengths,t.flip)
+      const parts=at(0)
       const uid=t.uid??t.key
-      for(let i=0;i<parts.length;i++)bodies.push(body(parts[i],(t.flip?-1:1)*(t.speed||0),lengths[i]/2+.55,1.66))
+      rails.push(...sweep(at,t.speed||0,t.flip?-1:1,lengths,distance<90**2))
       // Fleet only animates leaves on the player and close walk-mode cars.
       // Commuter trains have people of their own, in train-wheels.ts and stations/rail/waiting.ts.
       if(isTrain(t.stock))continue
@@ -331,8 +349,10 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       if(base.blocked||base.kind==='platform')continue
       // Stop before the swept path. Once committed, keep clearing it
       // if standing still would put this person under the approaching body.
-      const hazard=conflict(base,dx*Math.abs(speed),dz*Math.abs(speed),bodies,origin.cross||ahead.cross?3.7:1.6)
-      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,bodies,3.7)||
+      // A tram cannot steer clear or stop at once, so look out for it everywhere and not only on a crossing.
+      const pace=Math.abs(speed),vx=dx*pace,vz=dz*pace
+      const hazard=conflict(base,vx,vz,rails,AHEAD)||conflict(base,vx,vz,bodies,origin.cross||ahead.cross?AHEAD:1.6)
+      const halt=following(id,base,dx,dz,a.aid==='pram'?1.9:a.aid==='chair'?1.4:1.05)||hazard&&!conflict(base,0,0,rails,AHEAD)&&!conflict(base,0,0,bodies,AHEAD)||
         walker&&Math.abs(walker.y-base.y)<2&&dist(walker,ahead)<1.05**2
       if(halt)a.lag+=dt
       const p=halt?origin:sample(loop,s+speed*dt,sign)
@@ -343,6 +363,10 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       // Keep to the path where a wall leaves no room beside it.
       if(round!==p&&(groundPoint.blocked||groundPoint.kind==='platform'||Math.abs(groundPoint.y-base.y)>.4))groundPoint=ground.surface(p.x,p.z)
       if(groundPoint.blocked||groundPoint.kind==='platform'||conflict(groundPoint,0,0,bodies,0))continue
+      // Whoever cannot get clear of a tram any more is gone before it comes.
+      if(conflict(groundPoint,halt?0:vx,halt?0:vz,rails,1.2))continue
+      // Nobody first appears where a tram is about to pass, such as at the start of a journey.
+      if(!known&&conflict(groundPoint,0,0,rails,AHEAD))continue
       // The wheels of a pram are about a metre ahead.
       let climb:number|undefined
       if(a.aid==='pram'){

@@ -292,6 +292,18 @@ def test_a_car_park_keeps_its_storeys_without_floor_area():
     assert (office.get('floors'), decks.get('floors'), roof.get('floors')) == (2, 7, 4)
 
 
+def test_a_car_park_that_is_only_an_amenity_keeps_its_storeys():
+    from compiler.sources.extent.build import osm_properties
+    # Ruusuparkki beside Kivistö station: six decks on the map, 570 square metres of floor area in the register.
+    tags = {'building': 'yes', 'building:levels': '6', 'parking': 'multi-storey'}
+    ground = box(200, 0, 286, 32)
+    parks = [Feature('bw354909230', ground, osm_properties({**tags, 'amenity': 'parking'})),
+             Feature('bw1', ground, osm_properties({'building': 'yes', 'building:levels': '6'}))]
+    for f in parks:
+        record([f], registered((6, 570)), {})
+    assert [f.get('floors') for f in parks] == [6, 2]
+
+
 @pytest.mark.parametrize('use, floors, height, kept', [
     ('apartments', 5, 5., False),      # bw399030876 has five storeys in the register
     ('sports_centre', 3, 5., False),   # Vantaan Energia Areena

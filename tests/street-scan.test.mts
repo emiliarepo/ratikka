@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {FAULTS,Kind,read} from '../qa/street_scan/gpu.mjs'
 import {BLOCK,BLOCKS,Soup} from '../qa/street_scan/scene.mjs'
-import {encloses} from '../qa/street_scan/shell.mjs'
+import {encloses,levels,strays,walk} from '../qa/street_scan/shell.mjs'
 
 test('a row of the shader becomes a place in the city',()=>{
   const view={x:1000,y:11.6,z:-500,ahead:1,tx:1,tz:0,rise:0,foot:1.6},fault=FAULTS.indexOf('gap under a house')
@@ -42,4 +42,37 @@ test('a wall that faces the wrong way does not open a house, and a missing one d
     assert.ok(!encloses(block,[4,2,-1]))
     assert.ok(!encloses(block,[4,11,3]))
   }
+})
+
+test('a wall is not drawn when its cut names another triangle',()=>{
+  // Two halves of a wall of 4 by 3 m, and one round the corner.
+  const front=[0,0,0, 400,0,0, 400,300,0],upper=[0,0,0, 400,300,0, 0,300,0],side=[400,0,0, 400,0,500, 400,300,500]
+  const tri=[...front,...upper,...side],lower=[0,0,0, 400,0,0, 200,150,0]
+  assert.deepEqual(strays(tri,tri,[0,1,2]),[])
+  // Cut smaller and up to 5 cm off, as rounding leaves it.
+  assert.deepEqual(strays(tri,[...lower,...upper,...side],[0,1,2]),[])
+  assert.deepEqual(strays(tri,[...lower.map((v,i)=>i%3===2?4:v),...upper,...side],[0,1,2]),[])
+  for(const [wrong,area] of [[1,6e4],[2,7.5e4]]){
+    const rest=[0,1,2].filter(n=>n!==wrong),found=strays(tri,[...lower,...rest.flatMap(n=>tri.slice(9*n,9*n+9))],[wrong,...rest])
+    assert.deepEqual(found.map(s=>[s.triangle,s.area]),[[wrong,area]])
+  }
+})
+
+test('a way keeps its level where decks cross above or below it',()=>{
+  const along=(ground:number[],decks:number[][],bridge=false)=>walk(ground.map((y,n)=>levels(y,decks[n],bridge)))
+  // A street over the mouth of a tunnel, and the one that goes into it.
+  assert.deepEqual(along([17,9,9,17],[[],[17],[17],[]]),[17,17,17,17])
+  assert.deepEqual(along([9.4,9,9],[[],[17],[17]]),[9.4,9,9])
+  // A cycle bridge with a road bridge above it, also when it begins below that one.
+  assert.deepEqual(along([24,20,20],[[],[24,35],[24]],true),[24,24,24])
+  assert.deepEqual(along([20,20],[[24,35],[24,35]],true),[24,24])
+  // A cycleway that lies on the roof of a tunnel for all its length, with the pit and its edge below.
+  assert.deepEqual(along([22.1,16.6,22.1,16.6],[[24.6],[24.6],[24.6],[24.7]]),[24.6,24.6,24.6,24.7])
+  // A street that lies below a wide bridge for all its length, and is less smooth.
+  assert.deepEqual(along([9,9.4,9.1],[[17],[17],[17]]),[9,9.4,9.1])
+  // A roof higher than the ground beside it stays a step, and a thin slab is walked on.
+  assert.deepEqual(along([21.9,16.5,16.5,22.6],[[],[24.5],[24.5],[]]),[21.9,24.5,24.5,22.6])
+  assert.deepEqual(along([9,9,9],[[],[9.4],[]]),[9,9.4,9])
+  // Nothing is known of a missing tile.
+  assert.deepEqual(walk([[9],[],[9.2]]),[9,undefined,9.2])
 })

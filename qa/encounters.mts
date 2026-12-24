@@ -580,7 +580,7 @@ export function judgeMetro(stations?:readonly Station[],floors?:(station:string,
 
 /** Two inspectors in every vehicle that takes HSL tickets: do they reach whoever sits there? */
 export function judgeInspectors(world?:World):Verdict[]{
-  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm5','sm7'] as const).map(stock=>{
+  const cabins:[string,Cabin,{x:number;z:number}[]][]=(['x54','x34','valmet','sm4','sm5','sm7'] as const).map(stock=>{
     const room=interior(stock)
     return [stock,{reach:[room.minZ,room.maxZ],doors:room.doors,half:room.halfWidth,people:room.seats.filter((_,i)=>room.occupied(1,i)),
       lane:(z,x)=>room.aisle(z,0,0,x).x},room.seats.map(s=>({x:s.x,z:s.z}))]

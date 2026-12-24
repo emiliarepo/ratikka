@@ -1,6 +1,6 @@
 // What a long-distance train is made of. The timetable gives its vehicles from the front.
 import type {Route,Section} from '../../core/route.js'
-import {shiftAt,type Coupled} from '../commuter/coupling.js'
+import {shiftAt,stockOf,unitsOf,type Coupled} from '../commuter/coupling.js'
 
 export type Carriage='loco'|'deck'|'driving'|'sleeper'|'diner'|'low'
 export interface Vehicle {
@@ -61,12 +61,13 @@ export const LONGEST=306
 
 type On=Pick<Route,'far'|'stops'|'line'>
 const outbound=(route:On)=>!route.stops[0].edge
-/** How far a train goes ahead of its place s on the route, and behind it. half is that of one commuter unit. */
+const shift=(route:On,run:FarRun|undefined,s:number)=>run?shiftAt(route,unitsOf({run}),stockOf(route,{run}),s):0
+/** How far a train goes ahead of its place s on the route, and behind it. half is that of a whole commuter train. */
 export function ahead(route:On,run?:FarRun,half=HEAD,s=route.stops[0].s){
-  return !route.far?half*(run?.units??1)+shiftAt(route,run?.units??1,s):outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
+  return !route.far?half+shift(route,run,s):outbound(route)?(run?.trip?.length??USUAL)-HEAD:HEAD
 }
 export function behind(route:On,run?:FarRun,half=HEAD,s=route.stops[0].s){
-  return !route.far?half*(run?.units??1)-shiftAt(route,run?.units??1,s):outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
+  return !route.far?half-shift(route,run,s):outbound(route)?HEAD:(run?.trip?.length??USUAL)-HEAD
 }
 /** Where each vehicle stands, from the front of the train. */
 export function farSections(route:Route,s:number,run?:FarRun):Section[]{

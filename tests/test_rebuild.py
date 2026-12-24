@@ -116,3 +116,13 @@ def test_receipt_only_includes_the_declared_city(tmp_path):
     (city/'boats.rc').unlink()
     with pytest.raises(FileNotFoundError):
         receipt.snapshot(cache,city)
+
+
+def test_jobs_side_by_side_all_end_before_a_failure_stops_the_build():
+    ended = []
+
+    def fail():
+        raise RuntimeError('broken')
+    with pytest.raises(RuntimeError, match='broken'):
+        build.together(fail, lambda: ended.append('traffic'), lambda: ended.append('walkers'))
+    assert sorted(ended) == ['traffic', 'walkers']

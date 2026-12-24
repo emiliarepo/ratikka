@@ -355,18 +355,27 @@ Compare the [train-side view](https://www.joo-kodit.fi/joomag/kivisto).
 The roof follows the mean of OSM ways 166666966 and 166666967.
 Ways 136413799 and 136413801 define the separate shorter cover.
 The platform height is a provisional fit to exposed rail either
-side of the box. On 22 December 2026 I rebuilt the station from the architect's
-photographs. They show panels of about two by one metres in cool greys
-with a few beige ones, pairs of round columns, a pale glass ceiling with
-round lights between them, board-marked concrete above the tracks,
-small pale paving, blue track signs beside the columns and spotlights
-on arms. The entrance halls follow the outlines of OSM buildings
-320317131, 320317134 and 452947236, 40 m by 6.6 m, and replace them.
-Their coloured blades, concrete base, side doors with pale canopies and
-grille ceiling come from the photographs. The 8.4 m height, the column
-spacing, the door positions and which hall has which colour are
-estimates. Each entrance has two through lifts, a fixed stair and two
-moving escalators.
+side of the box. On 24 December 2026 I rebuilt the station from the
+architect's photographs and those on [Wikimedia
+Commons](https://commons.wikimedia.org/wiki/Category:Kivist%C3%B6_railway_station)
+of 2015 to 2025. They give the cast panels of two metres by one, the columns
+with two lamps on an arm, the milky glass ceiling with its round lamps, the
+brown wood wool and pale concrete beside it, the blocks and the dark guide
+band of the platform, and the back-to-back steel seats. Each way up has a
+glass lobby, bare concrete beside the escalators, posts with a red or a green
+lamp, and dark glass along the platform.
+The sides of the escalators are glass there, not steel as at the airport. The
+paving mirrors the lamps softly.
+
+The entrance halls follow the outlines of OSM buildings 320317131, 320317134
+and 452947236, 40 m by 6.6 m, and replace them. OSM also has their doors and
+lifts: people come up the stairs, reach the doors after 4 to 6 m, and have the
+two lifts behind them. The lifts open to the stairs in the street and to the
+open platform below. The hall height of 8.4 m, the low ceiling around the
+lobbies, the letters of the platform sectors, the places of the maps and
+benches, and which hall has which colour are estimates. The two eastern stairs
+are 11 m long in OSM. They take 13 m here, so that the escalators are not
+steeper than 30 degrees.
 
 ### Northern station replay
 
@@ -423,13 +432,46 @@ two upper flights follow 1006424517 and 1006424516. Tietotie has four
 switchback flights within the entrance of building 355761291. The short,
 overlapping OSM step lines there do not give credible runs for the rise, so
 the landing spacing is estimated. The fitted levels
-remain provisional. The model uses two moving lanes per bank and one vertical
-car per lift bank. It does not reproduce every parallel machine.
+remain provisional. The model uses two moving lanes per bank at Lentoasema, three at
+Aviapolis, and one car per lift bank. It does not reproduce every parallel
+machine.
 
 The terminal link follows way 1006424521 through the travel centre to door
 9310842905. Two bounded openings in shell `br18943528` preserve the terminal
 above the passage. Recheck the shell hash on tile `5_-86` after refreshing
 the regional source.
+
+On 24 December 2026 Lentoasema was rebuilt from the PES photographs and from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Helsinki-Vantaa_Airport_railway_station)
+photographs of 2015 to 2026. They give the rock behind steel arches, the band
+with names and line maps, the ceiling lamps, the floor, the gate and the signs.
+The HSL diagram gives the order of the furniture. The wall art of the real
+station is an artist's work, so the game has a design of its own there. Heights
+of the ceiling, arches and signs are judged from the photographs. The high halls
+before the long escalators and the depth of the rock beside the Tietotie passage
+are estimates.
+
+Light down there does not change with the hour. It is painted into the colours
+of the rock, walls and ceiling, brightest at the lamps. `ring-kit.ts` holds what
+the hall and the ways out share, and Aviapolis uses it too.
+
+Aviapolis followed on the same day, from the PES photographs and
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Aviapolis_railway_station)
+photographs of 2014 to 2022. They give the arches, the ceiling and its rods, the
+gate, the red wells, the concrete and rock on either side of the passages, the
+slanted steel beside the lifts and the balloon lamps. The floor mirrors the light
+boxes along a circle that keeps within 0.7 m of the middle of the platform.
+The red walls stand level, 1.8 m above the upper landing, with glass over them.
+
+The escalators are the shared ones with steel sides (`skirt: 'steel'`). Their
+bright bands move with the eye, as on brushed metal, and cost no reflection
+pass. The moving steps do not hold the ground back, because
+[`ground-cuts.ts`](../src/stations/rail/ground-cuts.ts) counts only faces that stand
+still. A closed frame below the steps does, so leave it in place.
+
+The photographs show the blue stained concrete at the platform only. The same stain
+beside the long escalators, and the places of the machine, benches and lamps in the
+glass hall at Tietotie, are guesses.
 
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check

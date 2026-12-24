@@ -9,9 +9,10 @@ import type {Sky} from './weather.js'
 const SIDE=1.33,TRAIN=1.6
 const upright=(x:number,from:number,to:number)=>[x,.6,from,x,.6,to,x,3.4,from,x,3.4,to]
 
-/** Drops on the windows of the own car, for phones. A computer bends its finished
- * picture in every drop. A phone keeps none, so these are panes of clear glass,
- * where each drop darkens the street at its rim and has a glint of the sky. */
+/** Drops on the windows of the own car, for phones and for computers below High. The
+ * final pass of High bends its finished picture in every drop. Without that pass these
+ * are panes of clear glass, where each drop darkens the street at its rim and has a
+ * glint of the sky. */
 export function wetGlass(sky:Sky){
   const u=cinemaUniforms(),cinema=createCinema(sky,u),raindrops=dropNodes(u,sky.u.grains.value,false),along=number()
   const pane=(name:string,corners:number[],place:Node<'vec3'>,on:Node<'vec2'>)=>{
@@ -44,11 +45,16 @@ export function wetGlass(sky:Sky){
   group.add(front,sides,cab)
   let first=true
   function update(ctx:CinemaFrame,camera:T.PerspectiveCamera){
+    // The final pass of High draws its own drops.
+    if(sky.u.film.value>0){
+      front.visible=sides.visible=cab.visible=false
+      return
+    }
     const c=ctx.cabin
     camera.updateWorldMatrix(true,false)
     cinema.update(ctx,camera,true,false)
     const wet=!!c&&u.wetGlass.value>0
-    // The first frame draws dry glass, so that rain brings no new shaders.
+    // The first frame here draws dry glass, so that rain brings no new shaders.
     front.visible=first||wet&&u.blade.value.w>0
     sides.visible=first||wet&&!c.front
     cab.visible=first||wet&&c.front

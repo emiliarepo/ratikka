@@ -197,7 +197,7 @@ export class Neighbours{
   people:(StreetPerson&{d:number})[]=[]
   cars:(StreetVehicle&{d:number})[]=[]
   region?:RegionTraffic
-  /** Everybody on the roads past the few nearest. */
+  /** Everybody on the roads, with round bodies for the nearest. */
   readonly fleet:ReturnType<typeof createFleet>
   private yields:(RoadUser|RegionTraffic['near'][number])[]=[]
   declare roadUsers?:RoadUser[]
@@ -270,7 +270,7 @@ export class Neighbours{
     this.previous=this.lastClock=clock
     this.glide.begin(elapsed,paceLife&&(tick&1)===0)
     const trams:WalkingTram[]=[]
-    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number} & ReturnType<Routes[string]['pose']>)[]=[]
+    const corridors:({key:string;s:number;flip?:boolean;speed:number;doors?:number;units?:number;stock?:WalkingTram['stock']} & ReturnType<Routes[string]['pose']>)[]=[]
     for(let i=0;i<game.traffic.length;i++){
       const t=game.traffic[i]
       if(t.uid===game.controlled||t.uid===game.displaced)continue
@@ -278,7 +278,7 @@ export class Neighbours{
       if(route.beyond(t.s,focus.x,focus.z,340))continue
       const pose=route.pose(t.s)
       const dx=pose.x-focus.x,dz=pose.z-focus.z
-      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t)})
+      if(dx*dx+dz*dz<340*340)corridors.push({...pose,key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors,units:unitsOf(t),stock:t.stock})
     }
     for(const t of game.others)trams.push(t.unit?{...t,uid:unitId(t.uid,t.unit)}:t)
     if(game.mode!=='walk'){
@@ -286,7 +286,7 @@ export class Neighbours{
       const until='until' in game.train?game.train.until:undefined
       trams.push({uid:unitId(game.controlled??'own',game.unit),key:game.key,stock:game.stock,number:game.number,s:car.s,at:car.at,speed,doors,doorSide,flip,open,until,player:true})
       const {s}=game.train
-      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train)})
+      corridors.push({...this.routes[game.key].pose(s),key:game.key,s,flip,speed,doors,units:unitsOf(game.train),stock:game.stock})
     }
     const {traffic}=this
     if(traffic)this.region?.join(traffic)
@@ -318,8 +318,10 @@ export class Neighbours{
       for(const a of region.near)yields.push(a)
     }
     this.cars=cars.slice(0,most)
-    this.fleet.reset()
-    for(const a of [...cars.slice(most),...large])this.fleet.add(a,focus,ctx.night)
+    // Only snow ploughs and the car under a blanket of snow have bodies of their own.
+    const own=cars.filter(a=>a.plough)
+    this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
+    for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     for(const a of region?.rest??[])this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
     // The walking routes can load after the journey starts, and nobody may stand on them.
@@ -349,7 +351,7 @@ export class Neighbours{
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,
-      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars})
+      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]
