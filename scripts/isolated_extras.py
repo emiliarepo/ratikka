@@ -30,7 +30,7 @@ def stage(root, city, work):
             (cache/entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
     staged = work/'web/city'
     staged.mkdir()
-    for name in ('paths.rc', 'horizon.rc', 'tiles'):
+    for name in ('paths.rc', 'timetable.rc', 'horizon.rc', 'tiles'):
         (staged/name).symlink_to(city/name, target_is_directory=name == 'tiles')
     shutil.copyfile(city/'city.json', staged/'city.json')
     return staged
@@ -48,7 +48,9 @@ def refresh(root, city):
         raise FileNotFoundError(city/'tiles')
     for path in (city/'paths.rc', city/'horizon.rc', root/'compiler/sources/traffic/compile.mjs',
                  root/'compiler/sources/traffic/city.mjs', root/'compiler/sources/walkers/routes.mjs',
-                 root/'compiler/sources/walkers/city.mjs', root/'web/town/ground/spatial.js', root/'web/town/bridges/profile.js',
+                 root/'compiler/sources/walkers/city.mjs', root/'compiler/sources/walkers/squares.mjs',
+                 root/'compiler/sources/walkers/busy.mjs', root/'web/town/ground/solids.js',
+                 root/'web/life/encounters/setpieces.js', root/'web/town/ground/spatial.js', root/'web/town/bridges/profile.js',
                  root/'web/life/traffic/flow/map.js'):
         if not path.is_file():
             raise FileNotFoundError(path)

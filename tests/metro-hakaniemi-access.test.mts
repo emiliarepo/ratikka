@@ -1,4 +1,5 @@
 import {geometry,geometryDir} from './fixtures/metro-geometry.mjs'
+import {visibleStreetRows} from '../web/town/buildings/shopfronts/model.js'
 import {createHakaniemiMarket} from '../web/stations/metro/hakaniemi/front.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
 
@@ -86,7 +87,14 @@ test('D and E join through the shops, reverse on real treads and leave the stree
       try{
         const t=ground.tiles.get('0_-6')!
         const shell=await hall.fitTile(t)
-        assert.ok(shell.buildings.find(o=>o.id==='b741113')?.renderTri)
+        const house=shell.buildings.find(o=>o.id==='b741113')
+        assert.ok(house?.renderTri)
+        const [{wall:[a,b,c,d],shops}]=visibleStreetRows(JSON.parse(readFileSync(geometryDir+'/fronts.json','utf8')).b741113,house)
+        assert.ok(shops.length,'the pharmacy stays beside door E')
+        for(const {x,width} of shops)for(const end of [x-width/2,x+width/2]){
+          const z=b+(d-b)*end/Math.hypot(c-a,d-b)
+          assert.ok(z< -1051.8||z> -1044.7,'a shop window stands in door E or behind its panels at '+z)
+        }
         ground.passageContact=hall.streetMove
         ground.passageSurface={surface:hall.streetSurface}
         for(const offset of [-.36,.37]){

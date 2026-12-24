@@ -41,6 +41,14 @@ test('trains have as many units as the real ones at that hour',()=>{
   assert.deepEqual(realTrain('R','out',2,at('15:10')),{units:4,stock:'sm4'})
   assert.deepEqual(realTrain('R','out',2,at('12:10')),{units:1,stock:'sm7'})
   assert.deepEqual(realTrain('T','out',2,at('01:51')),{units:1,stock:'sm4'})
+  // The Sm2s come in the rush only, between trains of other types.
+  for(const [line,way,times] of [['R','in',['07:19','08:04','08:29']],['R','out',['15:30','16:10','16:26']],['Z','in',['08:24']],['Z','out',['16:35']]] as const)
+    for(const time of times){
+      assert.deepEqual(realTrain(line,way,2,at(time)),{units:3,stock:'sm2'},`${line} ${way} ${time}`)
+      assert.notEqual(realTrain(line,way,5,at(time)).stock,'sm2')
+    }
+  for(const [line,way,time] of [['R','in','08:19'],['R','out','16:45'],['Z','in','07:24'],['Z','out','15:35']] as const)
+    assert.deepEqual(realTrain(line,way,2,at(time)),{units:3,stock:'sm4'},`${line} ${way} ${time}`)
   assert.equal(mostUnits('R'),4)
   assert.equal(mostUnits('R','sm7'),1)
 })
@@ -154,6 +162,14 @@ test('coupled trains of the real timetable fit their platforms and stay whole wh
     }
   }
   assert.ok(long>300,`only ${long}`)
+  // Every Sm2 is a real one, on its own trip only.
+  const rush=Object.entries(table.runs).flatMap(([key,days])=>days.flatMap((runs,day)=>runs.filter(r=>r.stock==='sm2').map(r=>({key,day,r}))))
+  for(const {key,day,r:{uid,trip,units}} of rush){
+    const {line,stops}=routes[key],out=stops[0].name==='Helsinki'
+    assert.equal(realTrain(line,out?'out':'in',day,out?trip.departures[0]:trip.arrivals[trip.arrivals.length-1]).stock,'sm2',uid)
+    assert.equal(units,3,uid)
+  }
+  for(let day=0;day<7;day++)assert.equal(rush.filter(r=>r.day===day).length,day<5?8:0)
   assert.deepEqual([...lines].sort(),[...lines].filter(l=>mostUnits(l)>1).sort())
   // Doors at the buffers of Helsinki are those of a single unit.
   for(const {doors,doorsOf,leaves} of terminusStands(record(paths)?paths.routes:{})){

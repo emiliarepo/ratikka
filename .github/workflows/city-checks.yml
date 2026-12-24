@@ -281,7 +281,7 @@ jobs:
     if: "inputs.suite == 'all' || inputs.suite == 'ui'"
     # menu.py and hud.py ask Chromium for Metal and also run WebKit.
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:

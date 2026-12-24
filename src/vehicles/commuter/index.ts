@@ -4,6 +4,7 @@ import { cab, pearl, rubber, slate, steel } from './cab.js';
 import { finish, GLASS, SALOON, STRIP } from './finish.js';
 import { bogie } from './gear.js';
 import { halfOval, panel } from './panel.js';
+import { sm2Type } from './sm2.js';
 import { sm4Type } from './sm4.js';
 import { sm5Type } from './sm5.js';
 import { sm7Type } from './sm7.js';
@@ -18,7 +19,7 @@ export const WIDTH = 3.2,
   DOOR_WIDTH = 1.3,
   PANTOGRAPH_HEIGHT = 5.98;
 /** Every commuter train type. A new one needs an interior, a type and a name here. */
-export const trainTypes: Record<TrainStock, TrainType> = { sm4: sm4Type, sm5: sm5Type, sm7: sm7Type };
+export const trainTypes: Record<TrainStock, TrainType> = { sm2: sm2Type, sm4: sm4Type, sm5: sm5Type, sm7: sm7Type };
 const white = 0xffffff,
   sides = [-1, 1];
 type Part = { geo: T.BufferGeometry; section?: number } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
@@ -45,15 +46,20 @@ function build(type: TrainType, high: boolean) {
         const inner = panel(buf, -s, high);
         inner(-1.509, z, 0.64, 0.656, 2.27, leaf.inside, STRIP);
         // Half of an oval reaches from the edge where the leaves meet.
-        const glass = (side: number, x: number, y: number, w: number, h: number, ink: number, kind?: number, map?: Rect, r?: number) =>
-          leaf.oval
-            ? halfOval(buf, side, high)(x, center, dir, y, w, h, ink, kind, map)
-            : (side === s ? face : inner)(x, z, y, w, h, ink, kind, map, r);
+        const glass = (side: number, x: number, y: number, w: number, h: number, ink: number, kind?: number, map?: Rect, r?: number) => {
+          const at = side === s ? face : inner,
+            { slots } = leaf;
+          // Two narrow windows with round ends. The rubber stands as far around them as around one large one.
+          if (slots) for (const d of sides) at(x, z + (d * slots.apart) / 2, slots.y + y - 1.41, w, h - 1.305 + slots.h, ink, kind, map, w / 2);
+          else if (leaf.oval) halfOval(buf, side, high)(x, center, dir, y, w, h, ink, kind, map);
+          else at(x, z, y, w, h, ink, kind, map, r);
+        };
         glass(-s, -1.504, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
         glass(-s, -1.501, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
         inner(-1.498, z - dir * 0.31, 0.64, 0.034, 2.27, rubber);
         inner(-1.497, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         buf.box(1.5495 * s, 1.81, z, 0.069, 2.4, 0.663, leaf.ink);
+        for (const { y, h, ink } of leaf.bands ?? []) face(1.5855, z, y, 0.663, h, ink);
         glass(s, 1.587, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
         glass(s, 1.59, 1.41, leaf.glass, 1.305, white, SALOON, leaf.pane, 0.075);
         face(1.593, z - dir * 0.324, 0.61, 0.022, 2.4, rubber);
@@ -68,8 +74,11 @@ function build(type: TrainType, high: boolean) {
   }
   for (const z of bogies.shared) bogie(body, z, false, high);
   for (const z of room.joints) {
-    box(0, 2.3, z, 2.68, 3.2, gap.depth, rubber);
-    for (let i = -2; i <= 2; i++) box(0, 2.3, z + i * gap.fold, 2.86, 3.28, 0.054, gap.ink);
+    const { top = 3.94 } = gap,
+      y = (top + 0.66) / 2,
+      h = top - 0.66;
+    box(0, y, z, 2.68, h - 0.08, gap.depth, rubber);
+    for (let i = -2; i <= 2; i++) box(0, y, z + i * gap.fold, 2.86, h, 0.054, gap.ink);
   }
   const edges = [-type.nose.join, ...room.joints, type.nose.join];
   for (let i = 0; i < room.lengths.length; i++) {
@@ -80,7 +89,7 @@ function build(type: TrainType, high: boolean) {
   for (const z of DOORS) {
     // A continuous passage and bright vestibule revealed by either pair.
     box(0, FLOOR - 0.035, z, 3.19, 0.07, 1.45, steel);
-    box(0, 3.43, z, 3.174, type.lintel, 1.426, pearl);
+    if (type.lintel) box(0, 3.43, z, 3.174, type.lintel, 1.426, pearl);
     box(0, 2.966, z, 3.19, 0.115, 1.432, rubber);
     for (const d of sides) {
       box(0, 1.78, z + d * 0.693, 3.172, 2.37, 0.074, 0xabb2b2);
