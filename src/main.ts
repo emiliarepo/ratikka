@@ -904,7 +904,7 @@ export class Player{
     this.nextSeen=this.riding+1
     const {info,backlog}=this.stage.display,{active,pending,loadQueue}=this.stage.city
     trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
-      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.memory.programs} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`,{...this.slow.facts(),...backlog&&{'graphics chip behind, longest ms':backlog.worst}})
+      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.memory.programs} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`,{...this.slow.facts(),...backlog&&{'longest wait for the graphics chip':backlog.record}})
   }
   /** The menu still loads tiles and the far skyline, and a phone can end it. */
   private idle(dt:number){
@@ -928,7 +928,7 @@ export class Player{
   /** How near the graphics chip came to the 3 s after which WebKit gives it up. */
   private chip(){
     const {backlog}=this.stage.display
-    return backlog&&`graphics chip at most ${backlog.read()} ms behind`
+    return backlog&&`longest wait for the graphics chip ${backlog.read()}`
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){

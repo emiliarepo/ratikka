@@ -152,7 +152,7 @@ export class Display extends WebGPURenderer {
       this.lost=undefined
       const {backlog}=this,late=backlog?.age
       lost?.(([info.reason,info.message].filter(Boolean).join(': ')||'no reason given')+
-        (backlog?`, with work ${Math.round(late??0)} ms old and ${backlog.read()} ms at most`:''))
+        (backlog?`, with work ${Math.round(late??0)} ms old, the longest wait ${backlog.record}`:''))
     }
   }
   /** `WebGPU` or `WebGL 2`, known once `init` is done. */

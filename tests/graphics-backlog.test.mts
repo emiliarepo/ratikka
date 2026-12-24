@@ -21,8 +21,8 @@ test('a chip that keeps up never holds a frame',async()=>{
     if(i>1)await answer()
     assert.equal(backlog.behind,false)
   }
-  assert.equal(backlog.read(),48)
-  assert.equal(backlog.worst,48)
+  assert.equal(backlog.read(),'32 to 48 ms')
+  assert.equal(backlog.record,'32 to 48 ms')
 })
 
 test('frames wait while the chip is behind, long before 3 s, and go on after it',async()=>{
@@ -38,9 +38,10 @@ test('frames wait while the chip is behind, long before 3 s, and go on after it'
   await answer();await answer()
   assert.equal(backlog.age,0)
   assert.equal(backlog.behind,false)
-  assert.equal(backlog.read(),1100)
-  assert.equal(backlog.read(),0)
-  assert.equal(backlog.worst,1100)
+  // The last frame began 200 ms after the second batch, and nothing listened since.
+  assert.equal(backlog.read(),'400 to 1100 ms')
+  assert.equal(backlog.read(),'0 to 0 ms')
+  assert.equal(backlog.record,'400 to 1100 ms')
 })
 
 test('loading waits for what it handed over, and asks nothing when there was nothing',async()=>{
@@ -67,5 +68,5 @@ test('an answer that never comes does not stop the game for ever',()=>{
   assert.equal(backlog.behind,true)
   wait(1001)
   assert.equal(backlog.behind,false)
-  assert.equal(backlog.worst,10_000)
+  assert.equal(backlog.record,'0 to 10001 ms')
 })
