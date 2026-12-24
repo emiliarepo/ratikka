@@ -19,6 +19,14 @@ def rails(city):
     return dict(line=np.array([(p[0], p[2]) for r in routes for p in r.get('points') or ()]), stops=np.array(list(stops)), names=list(stops.values()))
 
 
+def watch(x, y, z, along):
+    """An eye about 10 m along the way, or beside a way that has no other place. `along` has rows of x, height and z."""
+    a, h, b = min(along, key=lambda p: abs(np.hypot(p[0]-x, p[2]-z)-10), default=(x, y, z))
+    if np.hypot(a-x, b-z) < 1:
+        a, h, b = x+8, y, z
+    return [round(float(v), 2) for v in (a, h+1.6, b)]
+
+
 def blocked(cities):
     """Ways without a high step in the first city that have one in the last, nearest to the lines first, and those of the cities between that are free again.
 
@@ -27,7 +35,7 @@ def blocked(cities):
     for city in cities:
         ways, places, own = city['ways'], city['places'], defaultdict(list)
         for x, z, y, w, step in places[~np.isnan(places[:, 0])].tolist():
-            own[str(ways[int(w)])].append((x, z, y, step))
+            own[str(ways[int(w)])].append((x, y, z, step))
         walked.append({w: np.array(p) for w, p in own.items()})
     last = cities[-1]
     kinds = dict(zip(map(str, last['ways']), map(str, last['kinds'])))
@@ -35,14 +43,14 @@ def blocked(cities):
 
     def step(rows, way, x, z):
         p = rows.get(way)
-        near = p[np.hypot(p[:, 0]-x, p[:, 1]-z) <= SAME] if p is not None else ()
+        near = p[np.hypot(p[:, 0]-x, p[:, 2]-z) <= SAME] if p is not None else ()
         return float(near[:, 3].max()) if len(near) else None
 
     def shut(now):
         out = []
         for way, p in now.items():
             taken = []
-            for x, z, y, size in p[np.argsort(-p[:, 3])]:
+            for x, y, z, size in p[np.argsort(-p[:, 3])]:
                 if size <= HIGH:
                     break
                 if any(np.hypot(x-a, z-b) < SAME for a, b in taken):
@@ -51,13 +59,11 @@ def blocked(cities):
                 before = step(walked[0], way, x, z)
                 if before is None or before > HIGH or size-before < WORSE:
                     continue
-                far = np.hypot(p[:, 0]-x, p[:, 1]-z)
-                a, b, h, _ = p[np.argmin(np.where(np.isnan(p[:, 2]) | (far < 4), np.inf, np.abs(far-10)))]
-                h = y if np.isnan(h) else h
-                h = 0. if np.isnan(h) else h
+                h = 0. if np.isnan(y) else y
+                eye = watch(x, h, z, p[~np.isnan(p[:, 2]), :3])
                 to, at = stop.query((x, z))
-                out.append(dict(kind='way blocked', x=round(x, 2), y=round(float(h+1), 2), z=round(z, 2), size=round(size, 2), pixels=0, distance=round(float(np.hypot(a-x, b-z)), 1),
-                                eye=[round(a, 2), round(h+1.6, 2), round(b, 2)], what=way, views=1, road=kinds.get(way, ''), line=round(float(line.query((x, z))[0])),
+                out.append(dict(kind='way blocked', x=round(x, 2), y=round(h+1, 2), z=round(z, 2), size=round(size, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1),
+                                eye=eye, what=way, views=1, road=kinds.get(way, ''), line=round(float(line.query((x, z))[0])),
                                 stop=[str(last['names'][at]), round(float(to))], steps=[step(c, way, x, z) for c in walked]))
         return sorted(out, key=lambda f: f['line'])
 
@@ -90,9 +96,7 @@ def moved(new, old, source=None, least=1., reach=20.):
             continue
         taken[kind].append((x, z))
         (y, step), (_, before) = now[way, x, z], then[way, x, z]
-        # Look at it from about 10 m along the way.
-        a, h, b = min(along[way], key=lambda p: abs(np.hypot(p[0]-x, p[2]-z)-10))
-        eye = [a, round(h+1.6, 2), b] if (a, b) != (x, z) else [x+8, round(y+1.6, 2), z]
+        eye = watch(x, y, z, along[way])
         out.append(dict(kind=kind, x=x, y=round(y, 2), z=z, size=round(change, 2), pixels=0, distance=round(float(np.hypot(eye[0]-x, eye[2]-z)), 1), eye=eye, what=way, views=1,
                         note=f"step {before:.1f} before, {step:.1f} now, {source.note(way, x, z) if source else ''}"))
     return out
