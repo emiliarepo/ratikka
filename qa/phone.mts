@@ -1,6 +1,7 @@
 /** Rides on a real iPhone by itself, over a cable. Read docs/phone-check.md first.
  *
  *   node qa/phone.mjs --device UDID [--url ADDRESS] [--runs 3] [--only ride,fast,map,reload,shadows]
+ *   node qa/phone.mjs --device UDID --compare OLD,NEW [--runs 5]
  *
  * Everything it collects goes to .local/phone, which Git ignores. */
 import {execFile,spawn} from 'node:child_process'
@@ -9,7 +10,7 @@ import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {parseArgs,promisify} from 'node:util'
-import {look,watch,type Look,type Report} from './page/phone.mjs'
+import {clock,lay,look,timing,watch,type Look,type Report,type Timing} from './page/phone.mjs'
 
 /** The only models this may touch. It refuses every other one. */
 const TEST_PHONES:Readonly<Record<string,string>>={'iPhone15,3':'iPhone 14 Pro Max','iPhone11,4':'iPhone XS Max','iPhone11,6':'iPhone XS Max'}
@@ -221,6 +222,68 @@ export function table(runs:readonly (readonly Step[])[]){
     ...names.map(name=>`| ${name} | ${runs.map(steps=>cell(steps,name)).join(' | ')} |`),'','Frames: per second, then the slowest one in twenty and the longest gap.'].join('\n')
 }
 
+/** Line 12 in the cab at Hakaniemi on a clear summer afternoon, just as the game itself saves it. */
+const TRIP={v:1,queue:[],key:'12-0',seat:3,time:57600,number:638,s:700,displaced:null,meters:0,rider:null,mode:'drive',view:'cab',point:null,parked:null,
+  manual:{approach:41.121,s:700,speed:0,direction:1,acceleration:0,doors:0,open:false,stop:-1,doorSide:1,interlock:0,holding:true}}
+const SETTINGS={quality:0,ultra:false,optics:false,reflections:false,shadows:true,resolution:.91,season:'summer',weather:'clear',live:false,time:null,
+  reduced:false,muted:true,journeys:'off',inspectors:false,fps:false}
+/** Versions take turns at the same scene, in the other order each time. */
+export async function compare(session:Session,urls:readonly string[],rounds:number,out:string,times={settle:8,ride:25,wait:180}){
+  const rows:Timing[][]=urls.map(()=>[]),order=urls.map((_,n)=>n),failed=new Map<number,string>()
+  const turn=async(round:number,i:number)=>{
+    const mark=`round ${round} of ${i}`
+    const until=async(what:string,ready:(at:Look)=>boolean)=>{
+      for(const end=Date.now()+times.wait*1000;;await sleep(500)){
+        const at=await session.run(look,mark,false)
+        if(at.problem)throw Error(urls[i]+' says: '+at.problem)
+        if(at.here&&ready(at))return
+        if(Date.now()>end)throw Error(`Waited in vain for ${what} at ${urls[i]}`)
+      }
+    }
+    await session.go(urls[i])
+    await session.run(lay,TRIP,SETTINGS)
+    await session.reload()
+    await session.run(watch,mark)
+    await until('the saved trip',at=>at.saved&&!at.loading)
+    await session.press('#journeys [data-do="continue"]')
+    await until('the ride',at=>at.riding&&!at.loading)
+    await session.run(clock)
+    await sleep(times.settle*1000)
+    await session.run(clock)
+    await sleep(times.ride*1000)
+    const got=await session.run(timing)
+    writeFileSync(join(out,`${round+1}-${i+1}.png`),await session.picture())
+    if(!got.riding||!got.frames)throw Error('The ride did not go on at '+urls[i])
+    rows[i].push(got)
+    console.log(`  ${round+1}. ${urls[i]}: frame ${got.gap.toFixed(1)} ms, script ${got.work.toFixed(1)} ms, ${got.width} × ${got.height}${got.left.length?', left out '+got.left.join(', '):''}`)
+  }
+  for(let round=0;round<rounds;round++)for(const i of round%2?[...order].reverse():order){
+    // A phone may be too old for one version. The others still get their turns.
+    if(failed.has(i))continue
+    try{await turn(round,i)}
+    catch(fault){
+      if(fault instanceof DriverError&&GONE.has(fault.code))throw fault
+      failed.set(i,String(fault))
+      console.log('  '+String(fault))
+    }
+  }
+  return {rows,failed:order.flatMap(i=>failed.get(i)??[])}
+}
+/** The middle of all rounds for each version, and why two versions cannot be compared, if so. */
+export function duel(urls:readonly string[],rows:readonly (readonly Timing[])[],failed:readonly string[]=[]){
+  const cell=(all:readonly Timing[],name:'gap'|'work')=>{
+    const n=all.map(one=>one[name]).sort((a,b)=>a-b)
+    return n.length?`${((n[(n.length-1)>>1]+n[n.length>>1])/2).toFixed(1)} (${n[0].toFixed(1)}–${n[n.length-1].toFixed(1)})`:'–'
+  }
+  const all=rows.flat(),notes=[...failed]
+  if(new Set(all.map(one=>one.width+' × '+one.height)).size>1)notes.push('The pictures were not all of one size, so the versions did not draw the same.')
+  if(all.some(one=>one.left.length))notes.push('The phone was too slow in some rounds and left parts of the picture out. Those rounds do not count.')
+  if(rows.length&&rows.every(row=>row.length&&row.every(one=>one.gap<17.5)))notes.push('Every version kept up with a screen of 60 pictures a second. Compare the script times.')
+  return ['| Version | Whole frame, ms | Script, ms | Graphics | Rounds |','| --- | --- | --- | --- | --- |',
+    ...rows.map((row,i)=>`| ${urls[i]} | ${cell(row,'gap')} | ${cell(row,'work')} | ${row.at(0)?.graphics||'not said'} | ${row.length} |`),'',
+    'The middle of all rounds, with the fastest and the slowest.',...notes].join('\n')
+}
+
 const execute=promisify(execFile)
 /** Run Apple's tool for one device and read what it wrote. */
 async function devicectl(args:readonly string[]):Promise<unknown>{
@@ -237,15 +300,17 @@ const reports=async(device:string)=>wanted(await devicectl(['device','info','fil
 
 async function main(){
   const {values:given}=parseArgs({options:{device:{type:'string'},url:{type:'string',default:'https://beta.ratikka.pages.dev/webgpu/'},
-    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload,shadows'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
+    runs:{type:'string',default:'3'},only:{type:'string',default:'ride,fast,map,reload,shadows'},compare:{type:'string'},out:{type:'string',default:'.local/phone'},port:{type:'string',default:'4723'}}})
   const {device,url}=given,runs=Number(given.runs),parts=given.only.split(',')
   if(!device||!/^[0-9A-Fa-f-]{24,40}$/.test(device))throw Error('Name the phone with --device UDID. This never picks one by itself.')
   if(!Number.isInteger(runs)||runs<1||parts.some(one=>!['ride','fast','map','reload','shadows'].includes(one)))throw Error('Check --runs and --only.')
   if(new URL(url).protocol!=='https:')throw Error('Give a https address.')
+  const versions=given.compare?.split(',')
+  if(versions&&(versions.length<2||versions.some(one=>new URL(one).protocol!=='https:')))throw Error('Give --compare two https addresses or more, with a comma between them.')
   const model=testPhone(await devicectl(['list','devices','--filter',`Identifier = '${device}'`]),device)
   const out=resolve(given.out,new Date().toISOString().slice(0,19).replaceAll(':','-'))
   mkdirSync(out,{recursive:true})
-  console.log(model+', '+runs+' runs of '+parts.join(', ')+' at '+url)
+  console.log(model+', '+(versions?runs+' rounds of '+versions.join(' and '):runs+' runs of '+parts.join(', ')+' at '+url))
   const known=await reports(device).catch((fault:unknown)=>{console.log('Reports about memory cannot be read: '+String(fault).slice(0,300));return undefined})
   const driver=spawn('safaridriver',['--port',given.port],{stdio:'inherit'}),address='http://localhost:'+given.port
   let ended=false
@@ -256,14 +321,21 @@ async function main(){
     await sleep(1500)
     for(let tries=0;tries<20&&!ended&&!await fetch(address+'/status').then(answer=>answer.ok,()=>false);tries++)await sleep(500)
     if(ended)throw Error('safaridriver stopped. Try another --port.')
-    for(let i=1;i<=runs;i++){
-      console.log('Run '+i)
-      const folder=join(out,'run-'+i)
-      mkdirSync(folder)
+    for(let i=1;i<=(versions?1:runs);i++){
+      if(!versions)console.log('Run '+i)
+      const folder=versions?out:join(out,'run-'+i)
+      mkdirSync(folder,{recursive:true})
       const {session,got}=await Session.open(address,{browserName:'Safari',platformName:'iOS','safari:deviceUDID':device,'safari:useSimulator':false})
       try{
         const at=record(got)?got['safari:deviceUDID']:undefined
         if(typeof at==='string'&&at.toLowerCase()!==device.toLowerCase())throw Error('safaridriver opened another device, so this stops here.')
+        if(versions){
+          const {rows,failed}=await compare(session,versions,runs,out),text=duel(versions,rows,failed)
+          writeFileSync(join(out,'compare.json'),JSON.stringify(rows,null,1))
+          writeFileSync(join(out,'compare.md'),text+'\n')
+          console.log('\n'+text)
+          break
+        }
         const steps=await ride(session,url,parts,folder)
         all.push(steps)
         writeFileSync(join(folder,'steps.json'),JSON.stringify(steps,null,1))
