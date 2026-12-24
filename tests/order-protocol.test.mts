@@ -307,6 +307,25 @@ for(const hz of [15,60])test('two trams and the cars between them never wait in 
   for(const gap of hz===15?[5,7,9,12,16]:[5,12])for(const lane of [3.5,5,7,10])for(const shift of [-1.5,0,1.5])
     crossing({hz,gap,lanes:[0,-lane],trams:[181.5,181.5-lane],drivers:[[1,0,300+shift,0],[2,1,300-gap+shift,0]]})
 })
+for(const hz of [10,15,60])test('a car turns out of the way of a tram while others drive on ahead, '+hz+' Hz',()=>{
+  // It used to wait until the car ahead was out of sight, and the tram behind it too.
+  for(const ahead of [10,30,60]){
+    const lanes=extended([
+      {p:[[0,10,150],[0,10,20]],v:8,w:0,next:[[1,[[0,10,20],[1,10,16],[5,10,12],[9,10,11]]]]},
+      {p:[[9,10,11],[80,10,11]],v:8,w:1,next:[]},
+      {p:[[0,10,20],[0,10,-180]],v:8,w:2,next:[]}
+    ]),here={x:0,z:0}
+    const sim=createTraffic({version:1,modes:{car:lanes}},{surface:()=>({y:10})},{track:track(0,-1)},
+      [{id:1,kind:'car',edge:0,s:127,speed:0},{id:2,kind:'car',edge:2,s:ahead,speed:8}])
+    const tram={key:'track',uid:'a',s:157,speed:0}
+    for(let i=0;i<10*hz;i++){
+      sim.room.claim(tram,1)
+      sim.advance(1/hz,[tram],here)
+    }
+    const car=sim.inspect(here,Infinity).find(a=>a.id===1)
+    assert.ok(car&&car.x>8,JSON.stringify({ahead,car}))
+  }
+})
 test('trams and cars get away from the hardest places found by a random search',()=>{
   // Each of these gets stuck without a rule that the scenes above do not need.
   const found:[number,number,number[],number[],Meeting['drivers']][]=[

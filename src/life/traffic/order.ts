@@ -19,16 +19,17 @@ export interface Track<T>{
  * The tram follows when that driver leaves, so they go after all others who can.
  */
 export function stranded<T>(a:T,blockers:(b:T)=>readonly T[],tracks:readonly Track<T>[]=[]):ReadonlySet<T>|undefined{
-  const waits=new Map<T,{on:readonly T[];met:[Track<T>,number][]}>(),queue=[a]
+  const waits=new Map<T,{on:readonly T[];met:[Track<T>,number][]}>(),queue=[a],taken=tracks.filter(t=>t.stands.size)
   for(const b of queue){
     if(waits.has(b))continue
     const on=blockers(b),met:[Track<T>,number][]=[]
-    for(const t of tracks){
+    for(const t of taken){
       const d=t.meets(b)
-      if(d===Infinity||!t.stands.size)continue
+      if(d===Infinity)continue
       met.push([t,d])
       queue.push(...t.stands.keys())
     }
+    if(b===a&&!on.length&&!met.length)return
     waits.set(b,{on,met})
     queue.push(...on)
   }
@@ -40,7 +41,7 @@ export function stranded<T>(a:T,blockers:(b:T)=>readonly T[],tracks:readonly Tra
   for(let found=true;found;){
     found=false
     let last:T|undefined
-    const front=new Map(tracks.map(t=>[t,first(t)]))
+    const front=new Map(taken.map(t=>[t,first(t)]))
     for(const [b,{on,met}] of waits){
       if(on.some(c=>waits.has(c))||met.some(([t,d])=>{
         const {who,at}=front.get(t)!

@@ -36,9 +36,9 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 
 **The order.** Imagine that everybody stood still at the place they are committed to. Then they must still be able to leave one after the other. Pairs alone don't give that: three drivers can each let the next one pass and all wait for good. So `keepOrder` tests the whole group before anybody moves up, and `wakesIntoCircle` before anybody wakes up. [`order.ts`](../src/life/traffic/order.ts) decides who could still leave.
 
-- A driver who has to wait for this waits with the reason `order`, for somebody who can leave.
+- A driver who has to wait for this waits with the reason `order`, for somebody who can leave. If nobody can, waiting would not help, and they drive the way out that they looked at before.
 - Who drives into a roundabout looks until they have left it, others 36 m.
-- Nobody can hold a tram back. It counts as driving on to the first driver on its track, from as far away as drivers give way to it. So a driver in front of a tram also may not move up if that lets the tram cut others off.
+- Nobody can hold a tram back. It counts as driving on to the first driver on its track, from as far away as drivers give way to it. So a driver in front of a tram also may not move up if that lets the tram cut others off. Whoever drives on ahead of the tram is not cut off.
 - Bodies and the order never make a circle of waits. Giving way can add one, and then `breakOrderCycles` lets one of those drivers go.
 - The order can't undo a lock that was there when the scene began.
 

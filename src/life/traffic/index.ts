@@ -835,6 +835,24 @@ function stopLines(a:Approach){
   return lines
 }
 
+/**
+ * Most pairs are two drivers in a queue. The one in front never comes near a
+ * place where the other could stand behind them, so the grid below would only
+ * say how far the second one can go. Returns that and the first place where the
+ * one in front is clear of the whole path, or nothing if the paths meet earlier.
+ */
+function follows(path:readonly RoadSample[],ahead:readonly RoadSample[]){
+  const touch=meeting(path,ahead[0]),end=touch<0?lookahead+1:Math.min(touch,lookahead+1)
+  if(!end)return
+  for(let i=0;i<end;i++)if(meeting(ahead,path[i])>=0)return
+  let gap=0
+  for(;gap<=lookahead;gap++){
+    const d=meeting(path,ahead[gap],end)
+    if(d<0||d>lookahead)break
+  }
+  return {stop:end>lookahead?Infinity:end,gap:gap>lookahead?Infinity:gap}
+}
+
 // In (distance along A, distance along B), a clear cell has an exit if
 // either driver can reach another cell with an exit. Scan backwards with
 // a rolling row. Track the next contact in each direction so the driver
@@ -846,6 +864,9 @@ function exits(a:Approach,b:Approach,work:Work):Bounds{
   const left=a.path,right=b.path
   if(meeting(left,right[0])<0&&meeting(right,left[0])<0)return unbounded
   work.conflicts++
+  const behindB=follows(left,right),behindA=behindB?undefined:follows(right,left)
+  if(behindB)return {trapped:false,stopA:behindB.stop,stopB:Infinity,gapA:0,gapB:behindB.gap}
+  if(behindA)return {trapped:false,stopA:Infinity,stopB:behindA.stop,gapA:behindA.gap,gapB:0}
   const n=lookahead,m=lookahead
   work.cells+=(n+1)*(m+1)
   const open=new Uint8Array(m+1)
@@ -1225,16 +1246,31 @@ interface Way {
 }
 /** The closest anybody may plan to pass. The last check in `request` uses points in between, where a long vehicle swings a little further. */
 const slim=(a:Box)=>.32+.004*a.h
-/** Whether a body is out of reach for a driver who goes on by some metres. */
-const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+reach(a,b,.45))**2
-/** Everybody in this driver's way if all stand at their stops. */
-function blockers(a:Actor,actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
-  const {course}=way(a),from=stop(a),{end}=from
-  return actors.filter(b=>{
-    const {p}=stop(b)
-    if(b===a||far(a.p,p,end))return false
-    return inWay(a,course,from,p,slim(a.p))
-  })
+/** Whether a body is out of reach for a driver who goes on by some metres. A little more than the half lengths is always enough. */
+const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+a.h+b.h+2)**2
+/**
+ * Who is in a driver's way if all stand at their stops. Only one driver tries
+ * another stop at a time, so the answers for all other pairs are kept.
+ */
+function inTheWay(actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
+  const known=new Map<Actor,Map<Actor,{from:Stop;to:Stop;hit:boolean}>>()
+  return (a:Actor)=>{
+    const from=stop(a)
+    let pairs=known.get(a)
+    if(!pairs)known.set(a,pairs=new Map())
+    const {course}=way(a),out:Actor[]=[]
+    for(const b of actors){
+      if(b===a)continue
+      const to=stop(b)
+      let pair=pairs.get(b)
+      if(pair?.from!==from||pair.to!==to){
+        pair={from,to,hit:!far(a.p,to.p,from.end)&&inWay(a,course,from,to.p,slim(a.p))}
+        pairs.set(b,pair)
+      }
+      if(pair.hit)out.push(b)
+    }
+    return out
+  }
 }
 /** The tracks that trams are about to use, for one tick. */
 interface Tracks {
@@ -1325,6 +1361,7 @@ function ways(){
 // keeps the order. After that they go on to the one they are committed to,
 // before anybody else. Returns those drivers.
 function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests,trapped=false){
+  if(!changed.length)return []
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],actors=requests.map(a=>a.actor),way=ways()
   // A stop they already have keeps the view it was chosen with.
   // From a new one they look as far as from where they are now.
@@ -1339,6 +1376,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
   for(const a of requests)stops.set(a.actor,present(a))
   const standing=(b:Actor)=>stops.get(b)!
   const rails=occupancy(actors,tracks,way,standing)
+  const blockers=inTheWay(actors,way,standing)
   const move=(b:Actor,to:Stop)=>{
     stops.set(b,to)
     for(const {line,stands} of rails){
@@ -1355,7 +1393,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
     let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined
     const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[{t,from:t.stands.get(actor)!,reach:t.reach()}]:[])
-    const cornered=(b:Actor)=>stranded(b,c=>blockers(c,actors,way,standing),rails)
+    const cornered=(b:Actor)=>stranded(b,blockers,rails)
     // A tram follows as soon as the driver in front of it moves up. That must
     // not cut off somebody who is already on their way across, nor shut in
     // somebody who would still cross the track beyond them.
@@ -1363,7 +1401,8 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
       const to=standing(actor)
       for(const {t,from,reach} of shields)for(const {actor:b} of requests){
         if(b===actor)continue
-        if(t.reach()>reach&&t.takes(b)<t.reach())return new Set([b])
+        // Whoever drives ahead of the tram already keeps it behind them.
+        if(t.reach()>reach&&t.takes(b)<Math.min(t.reach(),standsAt(t.line,tracks,b.p)))return new Set([b])
         const d=t.meets(b),those=d<from||d===Infinity?undefined:cornered(b)
         if(!those)continue
         move(actor,old)
@@ -1441,7 +1480,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }else if(stop<to){
       // Wait for somebody who can leave before this driver moves up. If that
       // is the driver, then whoever holds them already still does.
-      const next=taken??[...stuck??[]].find(b=>!blockers(b,actors,way,standing).some(c=>stuck!.has(c))&&
+      const next=taken??[...stuck??[]].find(b=>!blockers(b).some(c=>stuck!.has(c))&&
         !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
       if(!next){
         // Nobody can go first, so waiting would not help either.
@@ -1462,11 +1501,11 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
 // Somebody who joins must be able to leave as well.
 function wakesIntoCircle(a:Actor,awake:readonly Actor[],tracks:Tracks){
   const all=[...awake,a],way=ways()
-  const stop=(b:Actor)=>{
+  const stops=new Map<Actor,Stop>(all.map(b=>{
     const d=Math.max(b.stop??0,brakingTravel(b.speed))
-    return {d,p:d?sample(b,d):b.p,end:b.view??way(b).length}
-  }
-  return !!stranded(a,b=>blockers(b,all,way,stop),occupancy(all,tracks,way,stop))
+    return [b,{d,p:d?sample(b,d):b.p,end:b.view??way(b).length}]
+  })),stop=(b:Actor)=>stops.get(b)!
+  return !!stranded(a,inTheWay(all,way,stop),occupancy(all,tracks,way,stop))
 }
 /** Every circle of drivers who wait for each other's next metres. */
 function* waitCircles(requests:readonly Request[],approaches:Map<Actor,Request>){
