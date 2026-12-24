@@ -126,3 +126,21 @@ test('woody plants keep their root and valid tapered branch indices',()=>{
     assert.ok(Math.abs(p.getZ(0)+p.getZ(8))<1e-6)
   }
 })
+
+test('only Ultra has single leaves in its shader, and turning it off takes them out again',()=>{
+  const leaves=floraMaterial(new DataTexture(),0,floraUniforms()),paint=leaves.colorNode
+  const off=()=>{
+    assert.equal(leaves.alphaTestNode,null)
+    assert.equal(leaves.alphaTest,.38)
+    assert.equal(leaves.alphaToCoverage,false)
+  }
+  off()
+  const key=leaves.customProgramCacheKey()
+  leaves.detail(true)
+  assert.ok(leaves.alphaTestNode)
+  assert.equal(leaves.alphaToCoverage,true)
+  assert.notEqual(leaves.colorNode,paint)
+  assert.notEqual(leaves.customProgramCacheKey(),key)
+  leaves.detail(false)
+  off()
+})

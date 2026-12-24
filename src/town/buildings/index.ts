@@ -808,7 +808,7 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
   const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,deep):()=>new FacadeMaterial(deep)
   const material=shader(false),plaster=material()
   // Only Ultra ever asks for this one.
@@ -846,7 +846,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
-    mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
+    // Only light that bounces between houses asks for these, and phones have none.
+    if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

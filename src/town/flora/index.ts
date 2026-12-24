@@ -12,10 +12,9 @@ const far=species.length-1
 const woody=(id:number)=>id<4||id>=7
 
 export function createFlora() {
-  let season:Season='summer'
-  const models=species.map((_,i)=>model(i))
-  const map=atlas(models,()=>season)
-  const uniforms=floraUniforms()
+  let season:Season='summer',fine=false
+  const models=species.map((_,i)=>model(i)),uniforms=floraUniforms()
+  const map=atlas(models,()=>season,()=>fine)
   const materials=([0,1,2] as const).map(level=>floraMaterial(map,level,uniforms))
   const near=floraMaterial(map,0,uniforms,'out')
   const proxy=floraMaterial(map,2,uniforms,'in')
@@ -105,9 +104,17 @@ export function createFlora() {
     }
   }
 
+  /** Ultra draws every leaf and twig, and lets more light through them. */
+  function detail(on:boolean) {
+    if(on===fine)return
+    fine=on
+    for(const material of [...materials,near,proxy,small])material.detail(on)
+    map.needsUpdate=true
+  }
+
   function dispose() {
     for(const tile of [...tiles.values()]) tile.dispose()
     for(const resource of [...shapes,...materials,near,proxy,small,map]) resource.dispose()
   }
-  return {makeTile,update,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
+  return {makeTile,update,detail,dispose,canopyLight:uniforms.canopyLight,depth:uniforms.depth,eye:(x:number,z:number,radius:number,shrubRadius=0)=>{uniforms.eye.value.set(x,radius,z);uniforms.shrubRadius.value=shrubRadius}}
 }

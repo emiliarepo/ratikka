@@ -551,3 +551,17 @@ test('only the walls of a house from before 1940 carry the mark for a deep corni
   // Only Ultra draws them, and nobody else carries the lines and marks that they need.
   for(const year of [1939,1940])assert.deepEqual(flags(year,false),[block.seed])
 })
+
+test('a phone builds no walls for what only High shows',()=>{
+  const h=new Int16Array(193**2).fill(110)
+  const walls=(plain:boolean)=>{
+    const mesh=buildingKit({},new Set(),plain).build({x:-96,z:-96,h,buildings:[{...block,tri:new Int16Array(shell(rect(0,0,12,12)))}]},new Set())
+    assert.ok(mesh)
+    const {houseInfo:info}=mesh.geometry.attributes,drawn=Array.from({length:info.count},(_,i)=>info.getY(i)).some(v=>v%1024>=512)
+    mesh.geometry.dispose()
+    return [drawn,!!mesh.userData.walls]
+  }
+  // High asks for the colours of its walls, for the light they throw back. The deep marks are Ultra's.
+  assert.deepEqual(walls(false),[false,true])
+  assert.deepEqual(walls(true),[false,false])
+})
