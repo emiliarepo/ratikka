@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
-from compiler.facades import RENDER_EXCLUDED  # noqa: E402
+from compiler.facades import RENDER_EXCLUDED, redivide  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
 from compiler.house_passages import PARTY, POST, SHORT, cut  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
@@ -34,6 +34,7 @@ from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.house_feet import named, read  # noqa: E402
 
 T = 192
+RINGS = 4  # Houses in a row that can share one wall
 FAR = 200.  # A house belongs to the tile of its middle, which can lie this far from the passage
 
 
@@ -77,16 +78,36 @@ def open_houses(tile, i, k, ways, tree, ground):
         near = [(sh.affinity.translate(line, *-middle), half, car) for line, half, car in found]
         kind = '<i4' if house.get('wide') else '<i2'
         done = cut(np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3), sh.affinity.translate(plan, *-middle),
-                   near, lambda p: ground(p+middle), house.get('cuts') or (), sh.affinity.translate(beside, *-middle))
+                   near, lambda p: ground(p+middle), sh.affinity.translate(beside, *-middle))
         if done is None:
             continue
         house['tri'] = b64encode(done[0].astype(kind).tobytes()).decode()
-        # Rows of `cuts` name triangles by their number.
-        house.pop('cuts', None)
-        if done[2]:
-            house['cuts'] = done[2]
         out[house['id']] = [sh.affinity.translate(area, *middle) for area in done[1]]
     return out
+
+
+def extent(house, i, k):
+    """The rectangle around a house in plan."""
+    p = np.frombuffer(b64decode(house['tri']), '<i4' if house.get('wide') else '<i2').reshape(-1, 3)[:, [0, 2]]/100
+    return sh.box(*(p.min(0)+(i*T+T/2, k*T+T/2)), *(p.max(0)+(i*T+T/2, k*T+T/2)))
+
+
+def divide(tiles, before, skyline):
+    """Rows of `cuts` name triangles by their number, and a wall may leave its plane by the rounding.
+    So the opened houses and the houses around them divide their shared walls again. Returns the changed ones."""
+    if not before:
+        return set()
+    houses = [(at, b) for at, tile in tiles.items() for b in tile['buildings']]
+    shapes = [extent(b, *at) for at, b in houses]
+    around, near = sh.STRtree(shapes), {n for n, (_, b) in enumerate(houses) if b['id'] in before}
+    for _ in range(RINGS):
+        near |= {int(n) for n in around.query([shapes[n] for n in near], predicate='dwithin', distance=1.)[1]}
+    some = defaultdict(list)
+    for n in sorted(near):
+        some[houses[n][0]].append(houses[n][1])
+    refined = {b['id'] for _, b in houses if b.get('refined')}
+    raw = {r[4] for rows in skyline.values() for r in rows if r[8] and not (len(r) == 11 and r[4] in refined)}
+    return {b['id'] for b in redivide(some, before, raw)}
 
 
 def standing(shape):
@@ -148,14 +169,28 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
                 out[n] = h[round(z-k*T), round(x-i*T)]
         return out
     allowed = {tuple(map(int, n.split('_'))) for n in names}-set(keep)
-    opened = {}
+    opened, before = {}, {}
     for i, k in sorted(allowed):
         if not len(tree.query(sh.box(i*T, k*T, i*T+T, k*T+T), predicate='dwithin', distance=FAR)) or not path(i, k).exists():
             continue
         tile = read(path(i, k))
+        old = {b['id']: b['tri'] for b in tile['buildings']}
         if found := open_houses(tile, i, k, ways, tree, ground):
             opened.update(found)
+            before.update((name, old[name]) for name in found)
             changed[i, k] = tile
+    sky = stage/'city/horizon.rc'
+    data = read(sky) if sky.exists() else {'skyline': {}}
+    around = dict(changed)
+    for i, k in sorted({(i+a, k+b) for i, k in changed for a in (-1, 0, 1) for b in (-1, 0, 1)}-set(changed)):
+        if path(i, k).exists():
+            around[i, k] = read(path(i, k))
+    other = divide(around, before, data['skyline'])
+    for at, tile in around.items():
+        if at not in changed and any(b['id'] in other for b in tile['buildings']):
+            if at not in allowed:
+                raise ValueError(f'An opened house shares a wall with a house in {at}, which has to stay')
+            changed[at] = tile
     # Every tile near a house repeats its outline.
     beside = set()
     for area in (a for areas in opened.values() for a in areas):
@@ -166,11 +201,8 @@ def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
         if tile and outline(tile, opened):
             changed[i, k] = tile
     files = {f'tiles/{i}_{k}.rc': tile for (i, k), tile in changed.items()}
-    sky = stage/'city/horizon.rc'
-    if sky.exists():
-        data = read(sky)
-        if mirror(data['skyline'], (house for tile in changed.values() for house in tile['buildings'] if house['id'] in opened)):
-            files['horizon.rc'] = data
+    if mirror(data['skyline'], (b for tile in changed.values() for b in tile['buildings'] if b['id'] in other or b['id'] in opened)):
+        files['horizon.rc'] = data
     release = json.loads((stage/'release.json').read_bytes())
     for name, content in files.items():
         data = gzip.compress(json.dumps(content, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode(),
