@@ -404,10 +404,10 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const floors=new Batch(),islands:ReturnType<typeof platform>[]=[]
   for(const island of joinIslands(data.islands)){
     yield
-    const own=!!data.kivisto||data.airport?.terminal===false||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
+    const own=!!data.kivisto||!!data.airport||atIlmala(island)||atLeinela(island)||atTapanila(island)||atKoivukyla(island)||
       !!coloured&&island.ids.some(id=>id==='w166810743'||id==='w462170320')
     // Asphalt and drawn bricks stay as they are.
-    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)||data.airport?station:floors,own))
+    islands.push(platform(northIsland(island,data.islands),station,own?paving:atVehkala(island)||atHiekkaharju(island)?station:floors,own))
   }
   const slabbed=plainFloor(floors,root,data.islands)
   function level(x:number,z:number,y:number){

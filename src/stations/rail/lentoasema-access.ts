@@ -194,6 +194,8 @@ function bareRock(m:StationBatch,kit:LentoasemaKit,q:Run,outward:number,from:num
     const a=from+l*i/n,b=from+l*Math.min(n,i+4)/n
     m.quad(xyz(q,0,-.012,a),xyz(q,0,-.012,b),xyz(q,outward*1.7,-.012,b),xyz(q,outward*1.7,-.012,a),0x3a3c3e)
   }
+  // Posts close the corners where rock and concrete meet.
+  for(const s of [from,to])m.axis(q,outward*.1,H/2,s,.34,H,.24,dark)
   for(let s=from+2.6;s<to-1;s+=5.2){
     m.axis(q,outward*.16,H/2,s,.16,H,.16,dark)
     if(Math.round(s/5.2)%4===1)for(const d of [1.3,2.1])m.axis(q,outward*.42,.24,s+d,.5,.48,.52,0x17191a)
