@@ -17,7 +17,7 @@ const ROOF=7.2,TOP=8.4,HEAD=3,FLOOR=3.6
 const frame=0x33393d,steel=0xb3b7b7,lamp=0xfff4da
 const looks=[
   {low:0xc9481f,high:0x7a2320},
-  {low:0x4f9160,high:0x3c7350},
+  {low:0x6fae7a,high:0x84b68c},
   {low:0xb8582a,high:0x5a3228}
 ] as const
 const exits=['west','middle','east'] as const
