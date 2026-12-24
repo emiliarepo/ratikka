@@ -159,6 +159,15 @@ for(const hz of [10,15,60])test('a bus beside an oncoming track gets past a tram
   for(const s of hz===60?[40,80]:[30,50,70,90,110])for(const speed of [0,8])for(const from of hz===60?[20]:[20,60,90])
     meet('beside the track',besideIt,'bus',{s,speed},{s:from,speed:0,halt:from,rest:5},hz)
 })
+// Lanes that lie on the track for 70 to 90 m. The driver can only leave it at the end, so the tram has to stop before that.
+// No scene here needs the rule for who may drive onto the track. Only the model does.
+const along:readonly [readonly [number,number][],'car'|'bus',{s:number;speed:number},{s:number;speed:number;halt:number;rest:number}][]=[
+  [[[60,-254],[12,-254],[4,-252],[0,-245],[0,-175],[-4.5,-165],[-28,-155]],'bus',{s:60,speed:0},{s:125,speed:6,halt:155,rest:5}],
+  [[[60,-245],[12,-243],[-1.5,-230],[-1.5,-140],[3,-130],[26.5,-120]],'car',{s:40,speed:0},{s:105,speed:0,halt:105,rest:5}],
+  [[[60,-260],[12,-258],[-.8,-245],[-.8,-175],[3.7,-165],[27.2,-155]],'car',{s:30,speed:0},{s:140,speed:0,halt:140,rest:5}]]
+for(const hz of [10,15,60])test('a tram stops before the place where a driver leaves its track, '+hz+' Hz',()=>{
+  for(const [lane,kind,driver,tram] of along)meet('along the track',lane,kind,driver,tram,hz)
+})
 test('a tram brakes gently for a bus that comes towards it',()=>{
   const line=straight(400),lane=[...besideIt.map(([x,z]):Point=>[x,10,z]),[900,10,-120] as Point],here={x:0,z:-150},hz=60
   let ran=0,hardest=0
