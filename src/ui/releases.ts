@@ -6,6 +6,17 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.11.0',
+    date:'2026-12-24',
+    notes:[
+      'On phones, evenings look far better. Street lamps light the streets as far as you can see, shine on people, cars and snow, and lie in long streaks on wet ground. By day, people and cars near you have shadows.',
+      'Phones run more smoothly when you turn round or ride into new streets, and what stands around your stop is there when you arrive. If a phone takes the graphics away, the game starts again by itself and your journey goes on.',
+      'Rain leaves its mark. Streets stay wet when the sky clears, and the puddles dry last. On High, rain and snow are much denser, and roofs, bridges and stop shelters keep them off you.',
+      'On computers, lamps, headlights and shop windows light houses, trees and trams at night. On High you can look into the shops, clouds cast shadows and cars mirror the street, and on Ultra trees have single leaves. This uses WebGPU. Browsers without it still run the game.',
+      'People with prams and in wheelchairs now ride the Metro, commuter trains and Valmet trams too, and Metro doors and other small details no longer flicker.'
+    ]
+  },
+  {
     version:'2.10.0',
     date:'2026-12-24',
     notes:[
