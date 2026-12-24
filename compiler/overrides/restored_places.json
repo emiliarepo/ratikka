@@ -57,6 +57,9 @@
       [-1258, 573, 10, "the ground beside a cycle bridge is dug away where a path joins it"],
       [-11394, 1080, 14, "the ground beside a cycle bridge at Suomenlahdentie is dug away where another joins it"]
     ],
+    "raise": [
+      [-1260, 568, -1256, 573, 9.5, 10.05, "the cycle bridge over Porkkalankatu ended 46 cm above the path"]
+    ],
     "walls": true
   }
 }

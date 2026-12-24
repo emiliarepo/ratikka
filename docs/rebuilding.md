@@ -77,7 +77,7 @@ The script compiles the area twice, with the compiler of that commit and with yo
 
 Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
 
-Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, or straighten one that dips. Each place waits for a rule, so take it out when the rule works.
+Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
 
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 

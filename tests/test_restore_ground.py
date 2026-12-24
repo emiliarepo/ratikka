@@ -56,6 +56,22 @@ def test_a_circle_whose_edge_is_a_step_is_reported(tmp_path):
         assert [step for step, *_ in found] == rough
 
 
+def test_a_bridge_end_is_raised_only_where_the_ground_is_high(tmp_path):
+    stage, old = city(tmp_path/'new', 980, 1, [[60, 9.8, 60]]), city(tmp_path/'old', 980, 1, [])
+    tile = read(stage/'city/tiles/0_0.rc')
+    h = unpack_heights(tile['hPlanes']).astype('<i2')
+    h[:, 62:] = 460
+    h[50, 58] = 1030
+    tile['hPlanes'] = fold(h)
+    (stage/'city/tiles/0_0.rc').write_bytes(gzip.compress(json.dumps(tile).encode()))
+    moved = restore_ground.apply(stage, old/'city', [], lift=[(56, 48, 66, 62, 9.5, 10.05)])
+    tile = read(stage/'city/tiles/0_0.rc')
+    now = unpack_heights(tile['hPlanes'])
+    assert moved == {'tiles/0_0.rc': 6*15-1}
+    assert now[55, 56] == 1005 and now[50, 58] == 1030 and now[55, 62] == 460 and now[55, 55] == 980 and now[63, 60] == 980
+    assert abs(tile['plants'][0][1]-10.05) < .02
+
+
 def slab(way, x, length, y0, y1, depth=1.):
     ring = [[x, 0, 0], [x+length, 0, 0], [x+length, 0, 4], [x, 0, 4]]
     top = [[p[0], y1 if p[0] > x else y0, p[2]] for p in ring]

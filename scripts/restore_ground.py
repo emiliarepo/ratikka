@@ -8,13 +8,15 @@ compiler/overrides/restored_places.json lists the places as x, z, metres and why
 
 Heights, paint, blocked ground, plants and props inside each circle come from CITY, and with `walls` the walls too.
 Heights ease over EASE metres at the edge. `drop` takes decks away and `deck` takes them from CITY. `level` lays all
-slabs of a bridge on one line between two heights, for a bridge that dips below the ones beside it. The script fails
+slabs of a bridge on one line between two heights, for a bridge that dips below the ones beside it. `raise` lifts the
+ground of a box to a height where it lies above another one, for a bridge end with a lip over it. The script fails
 when the edge of a circle is steeper than both cities, so move or resize that circle.
 """
 import argparse
 from base64 import b64decode
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -81,6 +83,21 @@ def restored(tile, old, places):
     return int((after != before).sum())
 
 
+def raised(tile, boxes):
+    """Lift the ground of a tile in place inside boxes of (x, z, x, z, above, to). Returns how many lattice points moved."""
+    i, k = tile['i'], tile['k']
+    x, z = np.meshgrid(i*T+np.arange(T+1), k*T+np.arange(T+1))
+    before = unpack_heights(tile['hPlanes']).astype(float)
+    after = before.copy()
+    for x0, z0, x1, z1, above, to in boxes:
+        on = (x >= x0) & (x <= x1) & (z >= z0) & (z <= z1) & (before > above*100)
+        after[on] = np.maximum(after[on], to*100)
+    after = np.rint(after).astype('<i2')
+    reseat(i, k, before/100, after/100, tile['plants'], tile['props'])
+    tile['hPlanes'] = fold(after)
+    return int((after != before).sum())
+
+
 def parted(row, area, inside):
     """The pieces of a wall inside or outside an area, as rows of their own."""
     kind, flat, *fence = row
@@ -143,7 +160,7 @@ def levelled(decks, first, last):
         raise_to(deck, ends)
 
 
-def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False):
+def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=False, lift=()):
     """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
@@ -166,6 +183,12 @@ def apply(stage, city, places, drop=(), found=None, deck=(), level=(), walls=Fal
             walled(tile, old, places)
         if found is not None:
             found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
+        put(name, tile)
+    for i, k in sorted({(i, k) for x0, z0, x1, z1, *_ in lift for i in range(math.ceil(x0/T)-1, math.floor(x1/T)+1)
+                        for k in range(math.ceil(z0/T)-1, math.floor(z1/T)+1)}):
+        name = f'tiles/{i}_{k}.rc'
+        tile = read(stage/'city'/name)
+        moved[name] = moved.get(name, 0)+raised(tile, lift)
         put(name, tile)
     if drop or deck or level:
         paths = read(stage/'city/paths.rc')
@@ -192,7 +215,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     places, edges = json.loads(PLACES.read_text())[args.when], []
     circles = [tuple(row[:3]) for row in places.pop('at')]
-    for name, points in apply(args.stage, args.city, circles, found=edges, **places).items():
+    lift = [tuple(row[:6]) for row in places.pop('raise', ())]
+    for name, points in apply(args.stage, args.city, circles, found=edges, lift=lift, **places).items():
         print(name, points)
     for step, x, z in edges:
         print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')
