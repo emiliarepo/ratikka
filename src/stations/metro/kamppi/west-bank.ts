@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import type {Group} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
@@ -104,7 +105,7 @@ export function westEscalators(group:Group,quality:'high'|'light',grille:Batch){
     const trim=d-Math.sign(d)*.016
     const near=lane*1.5*Math.sign(d)
     incline.quad([run,low,near],[run,low,d],[run,low+.94,d],[run,low+.94,near],0x1d1b20)
-    for(const [a,b,color] of [[-.06,.718,0x958975],[.718,.756,0x242326],[.756,2.34,0x392d24],[2.34,2.58,0xeedbc5],[2.58,2.82,0xc22316],[2.82,3.48,0x161519]])
+    for(const [a,b,color] of [[-.06,.718,0x958975],[.718,.756,0x242326],[.756,2.34,0x392d24],[2.34,2.58,bandWhite],[2.58,2.82,bandRed],[2.82,3.48,0x161519]])
       incline.quad([run,low+a,d],[platformS,low+a,d],[platformS,low+b,d],[run,low+b,d],color)
     for(let i=0;i<42;i++){
       const s=run+i*.079

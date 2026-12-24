@@ -31,6 +31,7 @@ These come from defects that kept returning.
 
 - **One geometry, one floor.** The mesh you see is the surface you walk on. Never add a second invisible path beside it.
 - **No teleports.** A walker crosses a real opening at walking speed. A sign or a button must not move the player to another room.
+- **One even strip.** The red and white strip of a platform is lit like the name panels on it, with no edge where a panel starts. Both use `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light, and `box(…, true)` leaves out the shade of the sides. There are no exceptions: at Itäkeskus photographs show the name in the red half of the strip, too.
 - **Every sign leads somewhere.** An exit that is not modelled looks closed. Do not leave an open doorway with nothing behind it.
 - **Doors live in world coordinates.** Test the actual opening. Being near a marker, or at the wrong height or on the wrong side of the wall, must not let anyone in.
 - **Lift doors are interlocked.** The car and landing doors shut before the car moves, and a landing stays closed until a car is there. Calling an empty car never moves the walker.
