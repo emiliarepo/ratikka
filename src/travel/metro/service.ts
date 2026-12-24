@@ -107,7 +107,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
   const stations=stops.map(stop=>platformFor(data.stations.find(s=>s.id===stop.station)!,id))
   const track=alignment(d,stations)
   const length=track.end,last=stops.length-1
-  const pose=track.railPose
+  const pose=track.railPose,place=track.pose
   function limit(s:number){
     let value=d.limits[0][1]
     for(const [at,n] of d.limits){
@@ -313,7 +313,7 @@ function line(data:MetroData,d:MetroDirection,mixed:boolean){
     if(groups.length>1)rows.sort((a,b)=>b.s-a.s)
     return rows
   }
-  return {id,direction:d,stops,stations,tapiola,length,pose,limit,speedCeiling,runs,next,sample,at,restartExtra}
+  return {id,direction:d,stops,stations,tapiola,length,pose,place,limit,speedCeiling,runs,next,sample,at,restartExtra}
 }
 export type MetroRoute=ReturnType<typeof line>
 export function metroService(data:MetroData){

@@ -72,7 +72,7 @@ export function metroFleet(journey:MetroJourney,layer:Object3D,quality:'high'|'l
       for(const row of journey.frames(direction)){
         const route=journey.routeFor(direction,row.run)
         const track=row.path??route
-        const p=track.pose(row.s)
+        const p=row.path?row.path.pose(row.s):route.place(row.s)
         const span=Math.hypot(viewpoint.x-p.x,viewpoint.z-p.z)
         const player=!!train&&journey.direction===direction&&row.run===train.run&&row.offset===train.offset
         if(!player&&span>SOON)continue
