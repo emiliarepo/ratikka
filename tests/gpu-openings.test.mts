@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {MeshBasicMaterial,Plane,Vector3} from 'three'
 import {float,property,vec3} from 'three/tsl'
 import type {NodeMaterial} from 'three/webgpu'
-import {cutOpening,openings,outside,parseOpenings} from '../web/render/gpu/openings.js'
+import {cutOpening,openingAt,openings,outside,parseOpenings} from '../web/render/gpu/openings.js'
 import {valueOf} from './tsl-value.mjs'
 
 test('Reads the language that stations write their openings in',()=>{
@@ -54,4 +54,27 @@ test('A second opening in a material keeps the first, and other masks have other
   cutOpening(a,keep)
   assert.notEqual(mask(a),keep)
   assert.notEqual(a.customProgramCacheKey(),b.customProgramCacheKey())
+})
+
+test('What stands on the ground finds the same openings without a graphics card',()=>{
+  const at=(text:string,known?:Parameters<typeof openingAt>[1])=>openingAt(text,known)
+  assert.equal(at('')(0,0,0),false)
+  // A bent room, a hole in a table of bits, and a name that is used again in a later part.
+  const room=at(`{vec2 a=worldPos.xz-vec2(10.,-20.);float u=dot(a,vec2(.6,.8)),v=dot(a,vec2(-.8,.6));
+    if(u>0.&&u<4.&&abs(v)<1.&&worldPos.y<3.)discard;}
+    {const uint gone[2]=uint[2](6u,1u);int u=int(floor(worldPos.x));if(u>=0&&u<64&&((gone[u>>5]>>uint(u&31))&1u)==1u&&worldPos.y>5.)discard;}`)
+  const place=(u:number,v:number):[number,number]=>[10+u*.6-v*.8,-20+u*.8+v*.6]
+  for(const [u,y,v,open] of [[2,0,0,true],[2,0,.9,true],[2,0,1.1,false],[2,3.1,0,false],[-.1,0,0,false],[4.1,0,0,false]] as const){
+    const [x,z]=place(u,v)
+    assert.equal(room(x,y,z),open,`${u}, ${y}, ${v}`)
+  }
+  assert.deepEqual([0,1,2,3,31,32,33].filter(x=>room(x+.5,6,500)),[1,2,32])
+  // Whole numbers divide to whole numbers, a branch can change a value, and one part may read the ground itself.
+  assert.equal(at('{int n=7/2;bool on=false;if(n==3)on=!on;else on=false;float s=on?1.:-1.;s+=.5;if(s>1.&&mix(vec3(0.),vec3(2.),.5).y==1.)discard;}')(0,0,0),true)
+  const lawn=at('{ivec2 p=ivec2(floor((worldPos.xz-rcOrigin.xy)*rcOrigin.z))+ivec2(1);if(texelFetch(rcLand,p,0).r==0.)discard;}',
+    {rcOrigin:[100,200,2],rcLand:(x,z)=>x===3&&z===2?0:7})
+  assert.deepEqual([lawn(101.2,0,200.6),lawn(101.6,0,200.6)],[true,false])
+  // A cut that only shows from below is shut.
+  assert.equal(at('if(cameraPosition.y<20.)discard;')(0,0,0),false)
+  assert.throws(()=>at('if(rcLand.x>0.)discard;')(0,0,0),/does not know/)
 })

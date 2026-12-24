@@ -6,6 +6,7 @@ import {LitMaterial} from '../../render/gpu/lit.js'
 import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
+import type {Removed} from '../../town/flora/blades.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[];vehicle?:string}
@@ -86,7 +87,7 @@ function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
  * It pauses often, so that a frame can stop in the middle of a tile.
  */
-export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised):Generator<undefined,Heap[]>{
+export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
   const laid:Heap[]=[],near=railsOf(tile,rails),beside=new Squares<Rail>(8)
   // The widest heap keeps less than this from a rail.
   const x0=tile.x-4,z0=tile.z-4,x1=tile.x+SIZE+4,z1=tile.z+SIZE+4
@@ -114,7 +115,7 @@ export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]
     const at=localSurface(tile,x,z)
     // Where a wall meets the street there is no ground to push the snow onto.
     if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
-    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
+    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide)&&!removed(x,at.y,z))laid.push({x,y:at.y,z,yaw,wide,high})
   }
   for(let a=.5;a<SIZE;a++){yield;for(let b=.5;b<SIZE;b++){
     const x=tile.x+a,z=tile.z+b
@@ -212,8 +213,8 @@ export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]
   return heaps
 }
 /** The banks of a tile, all at once. */
-export function layBanks(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised){
-  const work=ploughTile(tile,rails,raised)
+export function layBanks(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed?:ReturnType<Removed>){
+  const work=ploughTile(tile,rails,raised,removed)
   for(;;){
     const {done,value}=work.next()
     if(done)return value
@@ -309,7 +310,7 @@ type Snow=T.Mesh<T.InstancedBufferGeometry>
 interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;near:Snow|null;far:Snow|null}
 
 /** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised){
+export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised,removed?:Removed){
   const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
   const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
@@ -372,7 +373,7 @@ export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised
       const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
       last=now
       for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
-        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised),count:0,up:0,near:null,far:null})
+        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile)),count:0,up:0,near:null,far:null})
       // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
       const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
       const start=performance.now(),budget=simple?.8:1
