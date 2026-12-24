@@ -52,7 +52,7 @@ export class Flight {
     const start=this.last.turn+this.between(-.7,.7),spin=this.spin(.018),far=this.between(2300,6200),grow=this.between(-9,9)
     const angle=this.between(0,6.28),reach=this.between(200,1700),x=CENTRE.x+Math.cos(angle)*reach,z=CENTRE.z+Math.sin(angle)*reach-600
     const heading=this.between(0,6.28),speed=this.calm?9:18
-    const high=this.between(.3,.72)
+    const high=this.between(.2,.55)
     return {kind:'city',lasts:this.between(22,36),at:t=>({x:x+Math.cos(heading)*speed*t,z:z+Math.sin(heading)*speed*t,
       far:far+grow*t,high:high+Math.sin(t*.05)*.03,turn:start+spin*t})}
   }
@@ -62,7 +62,7 @@ export class Flight {
     if(!way)return this.city()
     this.remember(way.line??way.key)
     const lasts=this.between(24,38),speed=this.calm?30:52,start=this.between(0,Math.max(0,way.length-speed*(lasts+30)))
-    const side=this.between(-.5,.5),far=this.between(750,1500),high=this.between(.3,.55),a=[0,0,0],b=[0,0,0]
+    const side=this.between(-.5,.5),far=this.between(750,1500),high=this.between(.2,.45),a=[0,0,0],b=[0,0,0]
     const follow=smooth(2.6),head=smooth(4)
     // Look along the line or back, whichever is the smaller turn from the shot before.
     along(way,start,a)
@@ -86,7 +86,7 @@ export class Flight {
     const light=this.pick(all)
     if(!light)return this.city()
     this.remember(light.line??light.way.key)
-    const {way}=light,spin=this.spin(.03),far=this.between(330,620),high=this.between(.36,.62),p=[0,0,0]
+    const {way}=light,spin=this.spin(.03),far=this.between(330,620),high=this.between(.3,.55),p=[0,0,0]
     const start=this.last.turn+this.between(-.8,.8),follow=smooth(1.3)
     return {kind:'light',lasts:this.between(20,32),at:t=>{
       along(way,light.s,p)

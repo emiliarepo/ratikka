@@ -74,7 +74,13 @@ export function createLights({stage,settings,subway}:Host):Part{
     display.render(scene,camera)
   }
   return {
-    ready:build().then(()=>{stage.rest()}),
+    ready:build().then(()=>{
+      // Only phones rest by themselves. The street makes its shadow maps and light buffers again when it is next drawn.
+      if(stage.rest())return
+      stage.shadows.release()
+      stage.optics.release()
+      display.letGo()
+    }),
     frame,
     caption:()=>flight.caption(),
     dispose(){

@@ -96,7 +96,7 @@ export function createLand(ways:CompactWays,[left,,right,bottom]:Bounds){
   const dome=layer(new T.SphereGeometry(100,48,24),skyAt(positionLocal.normalize()),0)
   const soil=mx_noise_float(positionWorld.xz.mul(.0011)).mul(.25).add(1)
   const plain=layer(new T.CircleGeometry(OUT*1.6,64).rotateX(-Math.PI/2),inAir(vec3(.0042,.0062,.0088).mul(soil) as Node<'vec3'>),1)
-  layer(flat([...shapes(ways,'green')].map(ring=>({ring,islands:[]})),0),inAir(vec3(.0028,.0088,.0068).mul(soil) as Node<'vec3'>),2)
+  layer(flat([...shapes(ways,'green')].map(ring=>({ring,islands:[]})),0),inAir(vec3(.0026,.0062,.0062).mul(soil) as Node<'vec3'>),2)
   // The sea goes on where the map ends.
   const sea=[...shapes(ways,'sea')].map(ring=>ring.map(([x,z]):[number,number]=>
     [x>=right-2?x+OUT:x<=left+2?x-OUT:x,z>=bottom-2?z+OUT:z]))

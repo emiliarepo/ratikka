@@ -77,9 +77,9 @@ function wallMaterial(){
   const bays=max(1,floor(length.div(BAY))),storeys=max(1,floor(height.div(STOREY)))
   const st=varying(vec2(positionGeometry.x.mul(bays),positionGeometry.y.mul(storeys))),seed=varying(own.y).setInterpolation('flat','first')
   const facing=varying(run.x.mul(.36).add(run.y.mul(.93)).div(max(length,.01)))
-  const corner=varying(wall.x.mul(3.1).add(wall.y.mul(7.7))).setInterpolation('flat','first')
+  const corner=varying(wall.x.mul(3.1).add(wall.y.mul(7.7)).abs()).setInterpolation('flat','first')
   const cell=floor(st),own2=fract(st)
-  const id=hash(cell.x.add(cell.y.mul(131)).add(floor(corner)).add(floor(seed.mul(4096))))
+  const id=hash(cell.x.add(cell.y.mul(131)).max(0).add(floor(corner)).add(floor(seed.mul(4096))))
   // Somebody comes home or goes to bed. Each window has its own moment within some minutes.
   const shift=floor(u.time.div(210).add(id)),luck=hash(id.mul(9973).add(shift.mul(17)).add(cell.y))
   // In some houses nearly all sleep, and in others many are awake.
@@ -91,10 +91,10 @@ function wallMaterial(){
   const pane=mix(warm,vec3(.5,.68,1),step(.955,hash(id.mul(331)))).mul(mix(float(.35),float(1),hash(id.mul(77))))
   const near=pane.mul(lit).mul(inside.x).mul(inside.y)
   // Windows smaller than a pixel would sparkle as the camera moves. Far walls get the light of all of them.
-  const far=vec3(.62,.34,.145).mul(awake).mul(.3)
-  const blur=smoothstep(.45,1.5,max(aa.x,aa.y))
+  const far=vec3(.62,.34,.145).mul(awake).mul(.42)
+  const blur=smoothstep(.8,2.4,max(aa.x,aa.y))
   const wallColour=vec3(.0065,.0085,.017).add(vec3(.034,.006,.01).mul(facing.max(0))).add(vec3(.055,.027,.01).mul(exp(positionWorld.y.mul(-.22))))
-  material.colorNode=inAir(wallColour.add(mix(near,far,blur).mul(.95)) as Node<'vec3'>)
+  material.colorNode=inAir(wallColour.add(mix(near.mul(1.5),far,blur)) as Node<'vec3'>)
   return material
 }
 function roofMaterial(){

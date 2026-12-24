@@ -19,8 +19,10 @@ export const skyAt=(towards:V3):V3=>{
 }
 const away=():V3=>positionWorld.sub(cameraPosition) as V3
 /** How much of a light comes through the air to the eye, from 1 down to 0. */
-export const clear=()=>exp(pow(away().length().div(15000),1.7).negate())
+export const clear=()=>exp(pow(away().length().div(21000),1.9).negate())
 export const inAir=(colour:V3):V3=>{
   const from=away().normalize()
-  return mix(skyAt(vec3(from.x,.02,from.z)).mul(.5),colour,clear()) as V3
+  // The air close by is dark, and far away it takes the colour of the sky behind it.
+  const through=clear(),sky=skyAt(vec3(from.x,.0,from.z)).mul(mix(float(1),float(.22),pow(through,.35)))
+  return mix(sky,colour,through) as V3
 }

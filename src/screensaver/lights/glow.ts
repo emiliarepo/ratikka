@@ -32,8 +32,8 @@ export class Glow {
     if(options.dynamic)buffer.setUsage(T.DynamicDrawUsage)
     shape.setAttribute('position',new T.BufferAttribute(new Float32Array([0,-1,0,1,-1,0,1,1,0,0,1,0]),3))
     shape.setIndex([0,1,2,0,2,3])
-    shape.setAttribute('from',new T.InterleavedBufferAttribute(buffer,4,0))
-    shape.setAttribute('to',new T.InterleavedBufferAttribute(buffer,4,4))
+    shape.setAttribute('head',new T.InterleavedBufferAttribute(buffer,4,0))
+    shape.setAttribute('tail',new T.InterleavedBufferAttribute(buffer,4,4))
     shape.setAttribute('paint',new T.InterleavedBufferAttribute(buffer,4,8))
     shape.instanceCount=typeof rods==='number'?0:rods.length/STRIDE
     for(const share of options.behind?[1,options.behind]:[1]){
@@ -59,7 +59,7 @@ export class Glow {
 }
 
 function glowMaterial({least,flat}:GlowOptions,share:number){
-  const from=attribute<'vec4'>('from','vec4'),to=attribute<'vec4'>('to','vec4'),paint=attribute<'vec4'>('paint','vec4')
+  const from=attribute<'vec4'>('head','vec4'),to=attribute<'vec4'>('tail','vec4'),paint=attribute<'vec4'>('paint','vec4')
   const end=positionGeometry.x,side=positionGeometry.y
   const rod=to.xyz.sub(from.xyz),length=rod.length(),along=rod.div(max(length,.001))
   const here=mix(from.xyz,to.xyz,end),eye=cameraPosition.sub(here)
