@@ -587,6 +587,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
           })
           // A door has its own bars.
           If(entry,()=>{vertical.assign(0);transom.assign(0)})
+          // The door of a balcony has a wooden panel below its glass.
+          const gallery=rhythm.greaterThan(.07).and(rhythm.lessThan(.09)).toVar()
+          If(gallery,()=>{
+            // Two leaves with stiles, below a pane that opens on its own.
+            const over=line(abs(inset.y.sub(lintel.sub(.17))),.016,dd.y).toVar(),leaves=step(inset.y,lintel.sub(.17))
+            vertical.assign(max(over,line(abs(inset.x.sub(.5)),.024,dd.x).mul(leaves)))
+            transom.assign(max(line(inset.y,.24,dd.y),line(abs(halfW.sub(abs(inset.x.sub(.5)))),.036,dd.x).mul(leaves)))
+          })
           const muntins=clamp(max(vertical,transom),0,1).mul(one.sub(fade))
           const aperture=inner.mul(pane).mul(one.sub(muntins)).toVar()
           // Each house has one colour for all its frames: pale paint, green or brown, and dark metal in newer ones.
@@ -659,6 +667,14 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             grille.assign(max(max(ledge,rail),grille.mul(lower)))
             result.assign(mix(result,mix(screen,trim,max(rail,ledge)),grille))
             glow.mulAssign(one.sub(grille))
+          })
+          // Far off, and on phones, a balcony is only paint. Close by its model stands in front.
+          If(gallery,()=>{
+            const parapet=line(x,.37,dd.x).mul(line(abs(y.sub(.15)),.185,dd.y)).mul(rooms?smoothstep(100,165,dist):1).toVar()
+            const under=line(abs(y.add(.03)),.03,dd.y).mul(.5)
+            const irons=classic.or(jugend.and(mod(seed,2).lessThan(.5)))
+            result.assign(mix(result,mix(select(irons,vec3(.06,.062,.06),mix(trim,wall,.4)),vec3(.05),under),parapet.mul(select(irons,.5,.95))))
+            glow.mulAssign(one.sub(parapet.mul(select(irons,.5,.95))))
           })
           wall.assign(mix(result,wall.mul(.79),fade.mul(.75)))
         }
