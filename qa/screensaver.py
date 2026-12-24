@@ -124,7 +124,7 @@ def main():
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
-    parser.add_argument('--line', help='Film this line only')
+    parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -144,10 +144,11 @@ def main():
         saved = page.evaluate(KEPT)
         if args.metro:
             page.evaluate('()=>{const {table}=ratikka.stage,at=table.at;table.at=function(...a){return ratikka.show||ratikka.loading?[]:at.apply(this,a)}}')
-        picture(page, args.out/'menu.jpg')
+        if not args.video:
+            picture(page, args.out/'menu.jpg')
         page.click('#foot [data-do=screensaver]')
         picture(page, args.out/'menu-page.jpg')
-        if not args.phone:
+        if not args.phone and not args.video:
             page.set_viewport_size(dict(width=390, height=844))
             picture(page, args.out/'menu-page-phone.jpg')
             page.click('#page [data-do=close]')
@@ -155,9 +156,9 @@ def main():
             page.set_viewport_size(dict(width=1280, height=720))
             page.click('#foot [data-do=screensaver]')
         if args.line:
-            page.evaluate("""line=>{const {table,routes}=ratikka.stage,at=table.at
+            page.evaluate("""list=>{const lines=list.split(','),{table,routes}=ratikka.stage,at=table.at
               ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined
-              table.at=function(...a){const all=at.apply(this,a);return new Error().stack.includes('services')?all.filter(e=>routes[e.key].line===line):all}}""", args.line)
+              table.at=function(...a){const all=at.apply(this,a);return new Error().stack.includes('services')?all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]):all}}""", args.line)
         page.click('[data-do=film-ride]')
         try:
             page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
