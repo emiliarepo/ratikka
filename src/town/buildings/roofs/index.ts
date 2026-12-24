@@ -59,13 +59,14 @@ function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,nea
   }
 }
 
-/** Chimneys, dormers and snow rails for the surveyed houses. Close and middle tiles have them, the skyline does not. */
-export function createRoofs(){
+/** Chimneys, dormers and snow rails for the surveyed houses. Close and middle tiles have them, the skyline does not.
+ * Phones go without. The city learns that it is on one after the kits are made, so each tile asks. */
+export function createRoofs(city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),night=number()
   const solid=new T.MeshLambertMaterial(),glass=glazing(night),color=new T.Color()
   const plans=new WeakMap<object,RoofPlan>()
   function makeTile(tile:Tile,level:number){
-    if(level>1)return null
+    if(level>1||city.mobile)return null
     const solids:Instance[]=[],panes:Instance[]=[]
     for(const b of tile.buildings){
       if(!housed(b))continue

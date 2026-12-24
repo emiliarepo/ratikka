@@ -56,3 +56,12 @@ test('flat roofs keep clear, and so do sheds, landmarks and far tiles',()=>{
   for(const extra of [{mesh:false},{kind:'small'},{landmark:'kirkko'},{top:5}])assert.equal(kit.makeTile(tile(extra),0),null)
   kit.dispose()
 })
+
+test('a city that turns out to be on a phone gets none',()=>{
+  const city={mobile:false},kit=createRoofs(city)
+  const tile={x:0,z:0,key:'0_0',buildings:[{id:'b1',mesh:true,kind:'jugend',base:0,top:22,seed:5,tri:hall(gable as unknown as [number,number][]),rings:[]}]} as unknown as Tile
+  assert.ok(kit.makeTile(tile,0))
+  city.mobile=true
+  assert.equal(kit.makeTile(tile,0),null)
+  kit.dispose()
+})
