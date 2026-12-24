@@ -34,14 +34,13 @@ export function squares(ways:CompactWays,scale:()=>number){
   return {groups,water}
 }
 
-/** The map for a phone. The full file unpacks to 141 MB, and a phone in the middle of a ride then closes the page.
- * The minimap's has 7 MB, with the streets, rails, water and larger houses, but no names and footpaths. */
-export async function prepareLight(scale:()=>number,signal?:AbortSignal,reached:(step:string)=>void=()=>{}):Promise<Prepared>{
-  const {ways,reader}=await patiently(async()=>{
+/** The shapes of the small map file, still packed. */
+export function readLight(gaps:Readonly<Record<string,number>>,signal?:AbortSignal,reached:(step:string)=>void=()=>{}){
+  return patiently(async()=>{
     const {body}=await cityResponse(asset('minimap.rc'),signal)
     reached('file here')
     if(!body)throw Error('Missing map atlas')
-    const ways=new CompactWays(),reader=new AtlasReader(ways,GAPS),input=body.getReader()
+    const ways=new CompactWays(),reader=new AtlasReader(ways,gaps),input=body.getReader()
     let due=performance.now()+SLICE
     try{
       read:for(let part=await input.read();!part.done;part=await input.read()){
@@ -55,8 +54,13 @@ export async function prepareLight(scale:()=>number,signal?:AbortSignal,reached:
       }
     }finally{await input.cancel().catch(()=>{})}
     return {ways,reader}
-  })
-  const bounds=reader.finish()
+  }).then(({ways,reader})=>({ways,bounds:reader.finish()}))
+}
+
+/** The map for a phone. The full file unpacks to 141 MB, and a phone in the middle of a ride then closes the page.
+ * The minimap's has 7 MB, with the streets, rails, water and larger houses, but no names and footpaths. */
+export async function prepareLight(scale:()=>number,signal?:AbortSignal,reached:(step:string)=>void=()=>{}):Promise<Prepared>{
+  const {ways,bounds}=await readLight(GAPS,signal,reached)
   reached('read')
   return {bounds,...squares(ways,scale),platforms:[]}
 }

@@ -495,6 +495,12 @@ export function distantCity(data:DistantData,weather:WeatherUniforms,flora:Flora
   return {root,trees,byKey,
     /** Settles when the far skyline has arrived. The menu does not wait for it. */
     skyline:Promise.resolve(later),
+    /** Every house of the skyline, a piece of the city at a time. Nothing is kept. */
+    async *shells():AsyncGenerator<readonly SkylineEntry[]>{
+      await later
+      if(pages)for(const page of pages.values())yield (await readPage(page)).flatMap(({items})=>items?.rows()??[])
+      else yield Object.values(data.skyline).flatMap(items=>'rows' in items?items.rows():items)
+    },
     /** Pages near the last eye. The first download may still be running. */
     async ready(patience=0){
       if(later&&patience)await Promise.race([later,new Promise(resolve=>setTimeout(resolve,patience))])
