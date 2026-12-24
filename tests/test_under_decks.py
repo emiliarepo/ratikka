@@ -163,3 +163,9 @@ def test_another_way_below_keeps_its_ground_when_a_notch_closes(clear):
     lower = ('w2', dict(PATH, layer='-1'), [(113, 20), (113, 100)])
     _, before, after = clear([*BEHIND, lower], crest=16., notch=np.s_[:, 105:116])
     assert after[60, 113] == before[60, 113]
+
+
+def test_low_ground_under_a_slab_that_reaches_past_its_way_is_no_notch(clear):
+    slab = [[90, 55], [113, 55], [113, 65], [90, 65]]
+    _, before, after = clear(BEHIND, deck=slab, crest=16., notch=np.s_[:, 105:113])
+    assert before[60, 111] == 11 and np.array_equal(after, before)

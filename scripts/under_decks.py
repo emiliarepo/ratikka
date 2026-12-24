@@ -354,7 +354,9 @@ def banks(ground, ways, rails, decks, standing, bridges):
                     continue
                 line = sh.LineString([tip, *(ways.lines[n].coords[1:] if end == 0 else ways.lines[n].coords[-2::-1]), *ways.onward(n, end)])
                 s = np.arange(0, min(REST, line.length)+.01, .5)
-                h, top = ground.at(sh.get_coordinates(sh.line_interpolate_point(line, s))), float(grade(axis, np.array([tip]))[0])-SEAT
+                p, top = sh.get_coordinates(sh.line_interpolate_point(line, s)), float(grade(axis, np.array([tip]))[0])-SEAT
+                # The slab is the floor as far as it reaches past the end of its way.
+                h = np.where(sh.contains_xy(slab, *p.T), np.fmax(ground.at(p), top), ground.at(p))
                 rest = np.flatnonzero((s >= 1) & (np.abs(h-top) <= np.maximum(GRADE*s, .1)))
                 if not np.isfinite(h).all() or not len(rest) or (top-h)[(s >= .5) & (s <= 2)].max() < NOTCH:
                     continue
