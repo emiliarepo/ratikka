@@ -161,9 +161,10 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
       const p=frames[i-1]
       if(under(xyz(p),1.2))continue
       for(const side of [-1,1]){
-        hung(p,.62,side*(COLUMN-1),.85,.85,3.55,side<0?'one':'two')
-        hung(p,-.62,side*(COLUMN-1),1.15,.32,3.3,'name')
-        m.names.push(xyz(p,side*(COLUMN-1),3.3,-.62))
+        // The number hangs right above the name, so neither hides the other from either side.
+        hung(p,0,side*(COLUMN-1),.85,.85,3.93,side<0?'one':'two')
+        hung(p,0,side*(COLUMN-1),1.15,.32,3.3,'name')
+        m.names.push(xyz(p,side*(COLUMN-1),3.3))
       }
     }
     for(const [i,name] of [[13,'A'],[23,'B'],[29,'C'],[41,'D'],[53,'E']] as const)
