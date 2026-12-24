@@ -66,9 +66,9 @@ def whole_storeys(floors, area, footprint):
     """Storeys for one flat roof over the whole footprint.
 
     A register and a map count the highest part. When the registered floor area fills less than
-    half of them, as in a mall with one tower, take those that it fills and one more. A slim tower
+    two fifths of them, as in a mall with one tower, take those that it fills and one more. A slim tower
     fills about three quarters, because walls and balconies are no floor area."""
-    if floors and area and area < floors*footprint/2:
+    if floors and area and area < .4*floors*footprint:
         return min(floors, ceil(area/footprint)+1)
     return floors
 

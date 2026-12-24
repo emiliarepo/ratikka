@@ -263,6 +263,8 @@ def test_a_block_that_the_map_only_outlines_gets_its_registered_storeys():
     (6, None, 5000, 6),      # No floor area to compare
     (26, 11550, 590, 26),    # Cirrus, a slim tower that fills three quarters
     (14, 14000, 7859, 3),    # A shopping centre with one tower, such as Espoontori
+    (20, 11058, 1115, 20),   # A tower in Leppävaara on a slightly wider base
+    (14, 19961, 2937, 14),   # Capellanranta 3
     (None, 900, 300, None),
 ])
 def test_one_tower_does_not_raise_a_whole_mall(floors, area, footprint, expected):
@@ -324,7 +326,7 @@ def test_a_raised_home_keeps_the_height_of_its_top():
 def test_a_broad_home_keeps_the_height_of_its_highest_part():
     # bw638603120 has seven storeys, but floor area for three.
     f = unmeasured(building='apartments', floors=7)
-    record([f], registered((7, 600)), dict(bw1=28.))
+    record([f], registered((7, 500)), dict(bw1=28.))
     assert (f.get('floors'), building_height(f)) == (4, 28.)
 
 
