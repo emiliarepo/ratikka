@@ -166,6 +166,8 @@ function swatch(b:BuildingFinish & Finish){
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
+/** The colour of the sheet on a roof. */
+export const roofTone=(b:unknown)=>building(b)?metal(b):roof[0]
 function metal(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.roof
