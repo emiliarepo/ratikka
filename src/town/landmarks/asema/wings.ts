@@ -1,7 +1,10 @@
-import {PI,cos,sin,stone,light,shade,plinth,brass,bronze,ink,slate,copper,edge,seam,cream,noise,type atelier} from './atelier.js'
+import {PI,cos,sin,stone,light,shade,plinth,brass,bronze,ink,slate,copper,edge,seam,cream,noise,type atelier,type Opening} from './atelier.js'
+
+/** What opens in the long hall for the public: the way in, the lobbies and the line of the shops between them. */
+interface Halls {arch:Opening;lobbies:readonly Opening[];front:number}
 
 export function wings(g: ReturnType<typeof atelier>){
-  const {face,panel,block,ring,wall}=g
+  const {face,panel,pierced,block,ring,wall}=g
   // Shallow sky reflections above a dark sill. Some panes retain warm light.
   function windowBay(x: number,w: number,y: number,h: number,z: number,i: number,cols=3,publicRoom=false){
     const c=noise(i*4.1+y),a=publicRoom||c>.58?'warm':c>.3?'dim':'cold'
@@ -55,9 +58,9 @@ export function wings(g: ReturnType<typeof atelier>){
     }
   }
 
-  function gallery(x: number,w: number,count: number,h: number,base: number,colour: number=stone,deep=false){
+  function gallery(x: number,w: number,count: number,h: number,base: number,colour: number=stone,deep=false,open: readonly Opening[]=[]){
     const dx=w/count
-    panel(x,w,1.1,h,-.5,shade)
+    pierced(x-w/2,x+w/2,1.1,h,-.5,shade,open)
     block(x,w,1.1,base+.18,.15,-.52,plinth)
     block(x,w,h-3.32,h,.045,-.53,colour)
     block(x,w+.18,h-.44,h-.28,.24,-.02,shade)
@@ -73,7 +76,7 @@ export function wings(g: ReturnType<typeof atelier>){
       panel(k,dx*.68,h-3.1,h-.8,.072,shade)
       panel(k,dx*.65,h-3,h-.85,.09,colour,undefined,.94,1.1)
       const z=deep?-.45:-.27
-      windowBay(k,dx*.69,base+.29,base+2.67,z,i,3,true)
+      if(!open.some(o=>Math.abs(o[0]-k)<dx/2))windowBay(k,dx*.69,base+.29,base+2.67,z,i,3,true)
       windowBay(k,dx*.68,base+3.46,h-3.56,z,i,3)
       block(k,dx*.76,base+2.87,base+3.39,z+.19,-.51,bronze)
       for(let j=-4;j<=4;j++)panel(k+j*dx*.078,.06,base+2.98,base+3.3,z+.206,brass)
@@ -138,25 +141,50 @@ export function wings(g: ReturnType<typeof atelier>){
     }
   }
 
-  function platforms(){
+  /** Shops and the open lobbies between them, in one glazed front under a dark roof. */
+  function shopRow({lobbies,front}: Halls,half: number){
+    const d=-53.3-front,ends=[-half,...[...lobbies].sort((a,b)=>a[0]-b[0]).flatMap(([x,w])=>[x-w-.2,x+w+.2]),half]
+    for(let k=0;k<ends.length;k+=2){
+      const l=ends[k],r=ends[k+1],w=r-l,x=(l+r)/2,n=Math.max(1,Math.round(w/2.6))
+      block(x,w,3.25,7.9,d-.14,-.3,bronze)
+      for(let j=0;j<n;j++){
+        const a=l+(j+.5)*w/n
+        windowBay(a,w/n-.14,4.28,7.2,d-.08,j+k*3,j%3===1?2:1,true)
+        block(a-w/n*.5,.12,3.32,7.56,d+.02,d-.2,ink)
+      }
+      block(r,.12,3.32,7.56,d+.02,d-.2,ink)
+      block(x,w,7.26,7.9,d+.06,d-.1,ink)
+    }
+    // The roof runs on across the lobbies.
+    block(0,2*half+.4,7.9,8.22,d+.75,-.3,seam,true)
+    block(0,2*half+.44,8.16,8.3,d+.8,d+.4,edge)
+  }
+
+  function platforms(halls?: Halls){
     wall(-47.5,-53.3,PI)
     const width=69.2
-    block(0,width,1.2,15.03,-.39,-14,0xb29983,true)
+    if(halls){
+      const plaster=0xb29983,half=width/2,[x,wide,sill,head]=halls.arch
+      pierced(-half,half,1.2,14.6,-.39,plaster,halls.lobbies)
+      pierced(-half,half,1.2,14.6,-14,plaster,[[-x,wide,sill,head]])
+      block(0,width,14.6,15.03,-.39,-14,plaster)
+    }else block(0,width,1.2,15.03,-.39,-14,0xb29983,true)
     for(let i=-9;i<=9;i++){
       const x=i*3.59
-      windowBay(x,3.21,4.12,8.52,-.32,i,3,true)
+      if(!halls)windowBay(x,3.21,4.12,8.52,-.32,i,3,true)
       windowBay(x,3.2,9.24,14.42,-.33,i,3,true)
-      block(x-1.796,.19,4,14.81,.044,-.45,seam)
-      for(const y of [6.8,10.22,11.8,13.34])panel(x,3.44,y,y+.069,-.13,bronze)
-      if(i%3===0){
+      block(x-1.796,.19,halls?8.7:4,14.81,.044,halls?-.38:-.45,seam)
+      for(const y of halls?[10.22,11.8,13.34]:[6.8,10.22,11.8,13.34])panel(x,3.44,y,y+.069,-.13,bronze)
+      if(i%3===0&&!halls){
         block(x,3.41,7.36,8.24,.23,-.34,0x2e414a)
         for(let j=-2;j<=2;j++)panel(x+j*.48,.29,7.71,7.84,.245,cream,'opal')
       }
     }
-    for(const y of [4,8.72,14.66])block(0,width,y,y+.31,.16,-.46,seam)
-    // The four municipal outbuildings are the wind lobbies projecting onto
+    for(const y of halls?[8.72,14.66]:[4,8.72,14.66])block(0,width,y,y+.31,.16,halls?-.38:-.46,seam)
+    if(halls)shopRow(halls,width/2)
+    // The four municipal outbuildings of the city model were the wind lobbies projecting onto
     // the concourse. Carry their glazing below the measured +4.10 m sill.
-    for(const [x,w,d,n] of [[-75.97,12.02,4.74,6],[-54.41,7.7,3.86,4],
+    else for(const [x,w,d,n] of [[-75.97,12.02,4.74,6],[-54.41,7.7,3.86,4],
       [-40.51,7.7,3.86,4],[-19.01,11.89,4.78,6]]){
       const z=-53.32-d
       wall(x,z,PI)
@@ -198,9 +226,16 @@ export function wings(g: ReturnType<typeof atelier>){
     for(const y of [6.82,10.16,13.44])block(0,160.7,y,y+.14,.12,-.22,seam)
   }
 
-  function west(){
+  function west(passage=false){
     wall(-104.05,-110.1,PI/2)
-    block(0,113.2,1.45,14.52,-.56,-17.5,0xe9c5a5,true)
+    const colour=0xe9c5a5,half=113.2/2
+    if(passage){
+      // The passage from the west hall turns its first corner in the end of this wing.
+      const end=51.2
+      block((end-half)/2,half+end,1.45,14.52,-.56,-17.5,colour,true)
+      block((end+half)/2,half-end,7.4,14.52,-.56,-17.5,colour,true)
+      for(const z of [-.56,-17.5])panel((end+half)/2,half-end,1.45,7.4,z,colour)
+    }else block(0,2*half,1.45,14.52,-.56,-17.5,colour,true)
     roof(0,113.2,0,18,14.61,6.34)
     for(const [x,w,n] of [[-33.8,45.6,11],[29.1,55,13]]){
       gallery(x,w,n,14.56,3.52,0xeac6a5)
@@ -247,7 +282,7 @@ export function wings(g: ReturnType<typeof atelier>){
     roof(0,13.22,0,15.63,17.37,3.51)
   }
 
-  function east(){
+  function east(open?: readonly Opening[]){
     const plaster=0xe1b690
     wall(8.67,-106.3,-PI/2)
     block(0,68.2,1.24,19.28,-.54,-21.24,plaster,true)
@@ -275,7 +310,7 @@ export function wings(g: ReturnType<typeof atelier>){
     wall(-2.16,-54.12)
     roof(0,21.68,0,18.2,21.05,3.66)
     wall(5.96,-45,-PI/2)
-    gallery(0,17.25,4,15.08,3.36,stone,true)
+    gallery(0,17.25,4,15.08,3.36,stone,true,open)
     wall(8.56,-19.98,-PI/2)
     gallery(0,15.46,4,15.86,3.1,stone,true)
     for(let i=0;i<6;i++)block(0,16.3,2.32+i*.192,2.512+i*.192,2.8-i*.44,-.64,plinth)

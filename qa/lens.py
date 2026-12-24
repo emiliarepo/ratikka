@@ -2,13 +2,14 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from graphics import IMPORTS
 from playwright.sync_api import sync_playwright
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 HTML = """<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/ui/tokens.css"><link rel="stylesheet" href="/ui/style.css"><link rel="stylesheet" href="/ui/hud.css">
 <link rel="stylesheet" href="/ui/photo/style.css">
-<script type="importmap">{"imports":{"three":"/vendor/build/three.module.js"}}</script>
+""" + IMPORTS + """
 <canvas id="world" tabindex="-1"></canvas><section id="touch" hidden></section>
 <section id="notice"></section>"""
 SETUP = """async touch=>{
@@ -89,7 +90,7 @@ def check(browser, touch):
         page.keyboard.up("w")
         assert page.evaluate("bird.x>90")
         page.keyboard.press("m")
-        assert page.evaluate("app.pages.type==='map' && app.game.paused && app.returned.every(n=>n===0)")
+        assert page.evaluate("app.pages.type==='trip' && app.game.paused && app.returned.every(n=>n===0)")
         assert "could not load" in page.locator("#notice").inner_text()
     assert page.evaluate("bird.speed==='Fast' && !app.stage.lens.bird && app.stage.lens.cut && !app.loading")
     assert page.locator("#bird").count() == 0

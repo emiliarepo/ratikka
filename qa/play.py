@@ -35,7 +35,7 @@ def exercise(browser, url, profile, seconds=0):
     def shot(name):
         page.wait_for_timeout(290)
         stats = state('''({mode:g.mode,key:g.key,view:g.view,seconds:g.clock,
-          calls:s.display.info.render.calls,triangles:s.display.info.render.triangles,
+          calls:s.display.info.render.drawCalls,triangles:s.display.info.render.triangles,
           position:g.pose,seat:g.seat,tiles:s.city.active.size,failed:s.city.failed.size,
           gl:s.gl.getError(),fonts:document.fonts.check('16px Manrope')&&document.fonts.check('16px Finlandica')})''')
         page.screenshot(path=out / (name+'.png'))
@@ -90,7 +90,7 @@ def exercise(browser, url, profile, seconds=0):
         page.click('[data-tab="display"]')
         shot('graphics')
         act('back')
-        act('drive')
+        act('trip')
         shot('plan')
         assert page.inner_text('[data-sub=when] b').startswith('Mon 17:32')
         choose(page, '12-1', touch=touch)
@@ -160,7 +160,7 @@ def exercise(browser, url, profile, seconds=0):
         ready()
         check("g.mode==='drive'&&g.train.s>g.route.first")
         home()
-        act('ride')
+        act('trip')
         choose(page, '12-0', 6, touch=touch)
         set_time(page, '21:00', touch=touch)
         check('a.pages.form.time===75600')
@@ -181,7 +181,7 @@ def exercise(browser, url, profile, seconds=0):
         check("g.mode==='drive'")
         shot('takeover')
         home()
-        act('walk')
+        act('trip')
         choose(page, '12-0', 1, touch=touch)
         press(page, '[data-sub=when]', touch)
         press(page, '[data-do=season][data-value=winter]', touch)

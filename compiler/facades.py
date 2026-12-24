@@ -162,6 +162,30 @@ def resolve(tri, owner, records):
     return changes
 
 
+def outside(tri, cuts, most=5.):
+    """Rows of `cuts` with a corner more than `most` centimetres outside the triangle that they replace."""
+    out = []
+    for n, *flat in cuts:
+        if n >= len(tri):
+            out.append(n)
+            continue
+        if not flat:
+            continue
+        face, p = tri[n].astype(float), np.reshape(flat, (-1, 3))
+        edges = np.roll(face, -1, axis=0)-face
+        normal = np.cross(edges[0], edges[1])
+        size = np.linalg.norm(normal)
+        if not size:
+            out.append(n)
+            continue
+        inward = np.cross(normal, edges)
+        inward /= np.linalg.norm(inward, axis=1)[:, None]
+        beyond = -np.einsum('pej,ej->pe', p[:, None]-face, inward)
+        if max(np.abs((p-face[0]) @ normal).max()/size, beyond.max()) > most:
+            out.append(n)
+    return out
+
+
 def redundant(tri):
     """Catch collapsed edges and exact repeats left by off-grid intersections."""
     normal = np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
@@ -267,6 +291,55 @@ def partition(axis, plane, ids, signs, polys, owner, records, raw):
     return result
 
 
+def pieces(groups, tri, owner, records, origins, raw):
+    """Rows of `cuts` for each house, from sets of triangles on one plane that share area."""
+    first = np.searchsorted(owner,np.arange(len(records)))
+    changed = {}
+    for group in groups:
+        for i,faces in partition(*group,owner,records,raw).items():
+            if len(faces)==1 and any(np.array_equal(np.roll(faces[0],k,axis=0),tri[i]) for k in range(3)):
+                continue
+            row = owner[i]
+            key = records[row]['id']
+            coords = (faces-origins[row]).ravel()
+            changed.setdefault(key,[]).append([int(i-first[row]),*coords.tolist()])
+    return changed
+
+
+def redivide(tiles, before, raw):
+    """Give the walls that some houses share with others an owner again, after a change to their triangles.
+
+    `tiles` holds the houses, `before` the old triangles of the changed ones by id, `raw` the ids on the skyline.
+    Returns the houses that have other rows now."""
+    was = {at:[{**b,'tri':before.get(b['id'],b['tri'])} for b in houses] for at,houses in tiles.items()}
+    touched, rows = set(), None
+    for state in (was,tiles):
+        records, origins, arrays = shells(state,RENDER_EXCLUDED)
+        if not arrays:
+            return []
+        lengths = list(map(len,arrays))
+        owner = np.repeat(np.arange(len(records)),lengths)
+        place = np.arange(len(owner))-np.repeat(np.cumsum([0,*lengths[:-1]]),lengths)
+        tri = np.concatenate(arrays)
+        groups = []
+        for group in conflicts(tri):
+            faces = {(records[owner[i]]['id'],int(place[i])) for i in group[2]}
+            if any(name in before for name,_ in faces) or faces & touched:
+                touched |= {f for f in faces if f[0] not in before}
+                groups.append(group)
+        rows = pieces(groups,tri,owner,records,origins,raw) if state is tiles else None
+    out = []
+    for b in records:
+        kept = [r for r in b.get('cuts',()) if b['id'] not in before and (b['id'],r[0]) not in touched]
+        now = sorted(kept+rows.get(b['id'],[]),key=lambda r:r[0])
+        if now!=b.get('cuts',[]):
+            b.pop('cuts',None)
+            if now:
+                b['cuts'] = now
+            out.append(b)
+    return out
+
+
 def supplement(tiles, skyline):
     """Finish visual meshes after deriving collision from the surveyed floors."""
     from .wall_faces import repair
@@ -296,22 +369,14 @@ def supplement(tiles, skyline):
         restored += len(changes)
     lengths = list(map(len,arrays))
     owner = np.repeat(np.arange(len(records)),lengths)
-    offsets = np.cumsum([0,*lengths])
     tri = np.concatenate(arrays)
-    changed = {}
-    for group in conflicts(tri):
-        for i,faces in partition(*group,owner,records,raw).items():
-            if len(faces)==1 and any(np.array_equal(np.roll(faces[0],k,axis=0),tri[i]) for k in range(3)):
-                continue
-            row = owner[i]
-            key = records[row]['id']
-            coords = (faces-origins[row]).ravel()
-            changed.setdefault(key,[]).append([int(i-offsets[row]),*coords.tolist()])
+    changed = pieces(conflicts(tri),tri,owner,records,origins,raw)
     for b in records:
         b.pop('cuts',None)
         r = raw.get(b['id'])
+        # What follows the cuts in a row keeps its place.
         if r and len(r)>11:
-            del r[11]
+            r[11:12] = [None]*(len(r)>12)
         if b['id'] not in changed:
             continue
         b['cuts'] = sorted(changed[b['id']])
@@ -320,5 +385,5 @@ def supplement(tiles, skyline):
                 r.append(None)
             if len(r)==10:
                 r.append(False)
-            r.insert(11,b['cuts'])
+            r[11:12] = [b['cuts']]
     return restored

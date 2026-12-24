@@ -1,5 +1,7 @@
-import {Group,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three'
+import type {Group} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import {pitch} from '../../parts/hall/flights.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {exitBoard,liftPair,platformStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
@@ -13,18 +15,14 @@ type Plan=ReturnType<typeof finnooWestPlan>
 // Länsimetro 9 Nov 2022, Flickr 52516054571 and 52516533800 (bank),
 // 52516533925 (lift lobby), 52516055141 (floor seam and suspended grid).
 export function* finishVestibule(group:Group,plan:Plan){
-  const {half,foot,head,run,rise,low,high,wall,roof,end,centre,pitch,cars,depth}=plan
+  const {half,foot,head,run,rise,low,high,wall,roof,end,centre,cars,depth}=plan
   const mesh=new Batch(p=>p),box=mesh.box.bind(mesh),release:(()=>void)[]=[]
   const liftFace=head-2*depth
   function board(u:number,y:number,v:number,width:number,side:number,draw:(c:CanvasRenderingContext2D)=>void){
     box(u,y,v,.09,width/8+.04,width+.05,0x191b21)
     if(typeof document==='undefined')return
     const map=batchArtwork(1024,128,draw)
-    const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-    face.rotation.y=side*Math.PI/2
-    face.position.set(u+side*.046,y+width/16+.02,v)
-    group.add(face)
-    release.push(()=>{face.removeFromParent();face.geometry.dispose();face.material.dispose();map.dispose()})
+    release.push(hangSign(group,map,[u+side*.046,y+width/16+.02,v],side*Math.PI/2,width))
   }
   function exits(c:CanvasRenderingContext2D){
     stationName(c,0,64,'Finnoo','Finno')

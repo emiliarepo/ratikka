@@ -24,3 +24,20 @@ export function panel(buf: Batch, s: number, high: boolean) {
     band(h - r * 0.3, h, half - 0.29 * r, half - r);
   };
 }
+
+/** Half an upright oval on one side of the car, from the line at z towards dir. */
+export function halfOval(buf: Batch, s: number, high: boolean) {
+  return (x: number, z: number, dir: number, y: number, w: number, h: number, ink: number, kind?: number, map?: Rect) => {
+    const steps = high ? 12 : 6;
+    const at = (k: number) => {
+      const up = (1 - Math.cos((k * Math.PI) / steps)) / 2;
+      return [up, w * Math.sin((k * Math.PI) / steps)] as const;
+    };
+    for (let k = 0; k < steps; k++) {
+      const [lo, a] = at(k),
+        [hi, b] = at(k + 1);
+      const u: Rect | undefined = map && [map[0], map[1] + map[3] * (1 - hi), map[2], map[3] * (hi - lo)];
+      buf.quad([s * x, y + h * lo, z + dir * a], [s * x, y + h * lo, z], [s * x, y + h * hi, z], [s * x, y + h * hi, z + dir * b], ink, kind, u);
+    }
+  };
+}

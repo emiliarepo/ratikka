@@ -2,17 +2,21 @@ import {frustumOf} from '../../render/depth.js'
 import {Frustum,Matrix4,Vector3,type Camera} from 'three'
 import type {StreetPerson} from '../../life/people/index.js'
 import {xyz,type Point} from '../../render/mesh.js'
-import {doorCentres} from '../../vehicles/commuter/interior.js'
+import {trains,trainStock,type TrainStock} from '../../vehicles/train-type.js'
+import {doorsAlong,halfTrain,mostUnits,stockOf,unitLength,unitsOf,unitsThatFit,type Coupled} from '../../vehicles/commuter/coupling.js'
+import type {Routes} from '../../core/route.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 import {signedBerths,type Berth} from './berths.js'
 
 interface Hit {y:number,blocked?:boolean,kind?:string}
-interface Train {key:string,s:number,speed:number,doors?:number}
+interface Train extends Coupled {key:string,s:number,speed:number,doors?:number}
 interface Frame {
-  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>
+  dt:number,clock:number,camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'coordinateSystem'|'reversedDepth'>
   trains:readonly Train[],people:(StreetPerson&{d:number})[],share:number
   /** Long-distance trains at any platform, with the places of their doors. */
   far?:readonly AtPlatform[]
+  /** The next train of a route that leaves one of its stops. */
+  next?(key:string,index:number):{departure:number,run:Coupled & {uid?:string}}|undefined
 }
 interface Waiter {
   id:number,home:Point,yaw:number,door:number
@@ -24,12 +28,18 @@ interface Waiter {
   /** Where somebody comes from who walks up to wait here. */
   from?:Point
 }
-interface Platform {berth:Berth,centre:Point,seed:number,crowd:Waiter[],guests:Waiter[],next:number,loaded:boolean,visit:number,edge:number,served:boolean,wanted:number}
+/** A crowd at a platform. Those who wait for the outer units of a longer train are a crowd of their own. */
+interface Platform {
+  /** The least units of a train that comes for them, and the doors that they wait at. */
+  units:number,stock:TrainStock,doors:readonly number[],asked:number
+  /** Half the length of the next train. */
+  expected:number
+  berth:Berth,centre:Point,seed:number,crowd:Waiter[],guests:Waiter[],next:number,loaded:boolean,visit:number,edge:number,served:boolean,wanted:number}
 
 const NEAR=170,DRAWN=120,PLACES=14,GUESTS=12,PACE=1.35
 // Trains stop well inside this distance of the mark.
 const STOPPED=4
-const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Myyrmäki','Oulunkylä'])
+const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Aviapolis','Myyrmäki','Oulunkylä'])
 const random=(n:number)=>{
   let h=Math.imul(n^n>>>15,0x2c1b3c6d)
   h=Math.imul(h^h>>>12,0x297a2d39)
@@ -45,9 +55,31 @@ export function demand(clock:number){
 }
 
 /** People who wait for commuter trains, step in through the open doors and are replaced out of sight. */
-export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit){
-  const platforms=signedBerths(paths).map((berth,i):Platform=>
-    ({berth,centre:xyz(berth.at(0)),seed:52000000+i*1000,crowd:[],guests:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
+export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)=>Hit,
+    /** The door for prams and wheelchairs, in metres along the track. The crowd leaves it free. */
+    wheels:(berth:Berth)=>number=()=>NaN,routes:Routes={}){
+  /** The stops of the timetable at a platform. */
+  const stopsAt=({marks}:Berth)=>Object.entries(marks).flatMap(([key,s])=>{
+    const index=Object.hasOwn(routes,key)?routes[key].stops.findIndex(stop=>Math.abs(stop.s-s)<.01):-1
+    return index<0?[]:[{key,index,route:routes[key]}]
+  })
+  /** Metres along a platform to the doors of a train that stops there. */
+  function doorsAt(berth:Berth,route:Routes[string],index:number,units:number,stock:TrainStock){
+    const {x,z,tx,tz}=berth.at(0)
+    return doorsAlong(route,index,units,stock).map(d=>{
+      const p=route.pose(route.stops[index].s+d)
+      return (p.x-x)*tx+(p.z-z)*tz
+    })
+  }
+  const platforms=signedBerths(paths).flatMap((berth,i):Platform[]=>{
+    const stock=trainStock(berth.line),crowds=[trains[stock].doorCentres]
+    for(const {route,index} of stopsAt(berth))for(let n=crowds.length+1;n<=unitsThatFit(route,mostUnits(route.line,stock),stock);n++){
+      const ends=crowds.flat(),west=Math.min(...ends)-4,east=Math.max(...ends)+4
+      crowds.push(doorsAt(berth,route,index,n,stock).filter(d=>d<west||d>east))
+    }
+    return crowds.map((doors,n)=>({units:n+1,stock,doors,expected:0,asked:NaN,berth,centre:xyz(berth.at(0)),seed:52000000+i*1000+n*250,
+      crowd:[],guests:[],next:0,loaded:false,visit:0,edge:0,served:false,wanted:0}))
+  })
   let last=NaN
   const frustum=new Frustum(),matrix=new Matrix4(),at=new Vector3()
 
@@ -70,9 +102,13 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
   /** A free place to wait, with a clear way to a door. */
   function waiter(p:Platform,n:number,id:number):Waiter|undefined{
     // People gather beside the doors. A few stand well back.
+    const {doors:doorCentres}=p
     const door=Math.floor(random(n)*doorCentres.length),back=random(n+1)>.7
+    if(!doorCentres.length)return
     const s=doorCentres[door]+(random(n+2)<.5?-1:1)*(1+random(n+3)*(back?3.4:1.9))
     const r=p.edge+(back?2.4+1.7*random(n+4):1.05+1.3*random(n+4))
+    const free=p.units>1?NaN:wheels(p.berth)
+    if(Math.abs(doorCentres[door]-free)<4.5||Math.abs(s-free)<3.7&&r<p.edge+2.4)return
     const home=room(p,r,s)
     if(!home||[...p.crowd,...p.guests].some(o=>Math.hypot(o.home[0]-home[0],o.home[2]-home[2])<.62))return
     // Keep the way to the door clear of columns and benches.
@@ -89,8 +125,8 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
     return r>0&&r<2.6&&Math.abs((x-u)*tx+(z-v)*tz)<260
   }
   /** Long-distance trains have few doors, each in its own place. Walk to the nearest one that is not too far. */
-  function toDoor(w:Waiter,{doors}:AtPlatform){
-    const [x,,z]=w.home,far=(d:AtPlatform['doors'][number])=>Math.hypot(d.x-x,d.z-z)
+  function toDoor(w:Waiter,doors:readonly Pick<AtPlatform['doors'][number],'x'|'z'|'out'>[]){
+    const [x,,z]=w.home,far=(d:typeof doors[number])=>Math.hypot(d.x-x,d.z-z)
     const door=doors.reduce((a,b)=>far(b)<far(a)?b:a)
     if(far(door)>22)return false
     // The way must be clear of benches, columns and stairs.
@@ -101,6 +137,15 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
     w.length=far(door)
     w.towards=Math.atan2(x-door.x,z-door.z)
     return true
+  }
+  /** The doors of a train that has them in other places than those where these people wait. */
+  function otherDoors({berth,units,stock}:Platform,train:Train){
+    const stop=stopsAt(berth).find(o=>o.key===train.key),type=stockOf(berth,train)
+    if(!stop||type===stock&&unitsOf(train)===units)return
+    return doorsAt(berth,stop.route,stop.index,unitsOf(train),type).map(d=>{
+      const pose=berth.at(d),[x,,z]=xyz(pose,berth.side*1.6)
+      return {x,z,out:[-pose.tz*berth.side,pose.tx*berth.side] as const}
+    })
   }
   function toUsual(w:Waiter){
     [w.length,w.towards]=w.usual
@@ -115,7 +160,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
   /** Somebody who has come to a platform joins the people who wait there. */
   function join(id:number,x:number,z:number,y:number){
     const near=platforms.flatMap(p=>{
-      if(!p.loaded||p.guests.length>=GUESTS||Math.abs(p.centre[1]-y)>2)return []
+      if(!p.loaded||p.units>1||p.guests.length>=GUESTS||Math.abs(p.centre[1]-y)>2)return []
       const {x:u,z:v,tx,tz}=p.berth.at(0),s=(x-u)*tx+(z-v)*tz,r=((z-v)*tx-(x-u)*tz)*p.berth.side
       return Math.abs(s)<60&&r>p.edge&&r<11?[p]:[]
     })
@@ -137,7 +182,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
     return false
   }
 
-  function update({dt,clock,camera,trains,people,share,far=[]}:Frame){
+  function update({dt,clock,camera,trains,people,share,far=[],next}:Frame){
     const eye=camera.position
     frustumOf(frustum,matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera)
     const seen=([x,y,z]:Point)=>frustum.containsPoint(at.set(x,y+1,z))
@@ -164,7 +209,13 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
       const train=trains.find(t=>Object.hasOwn(berth.marks,t.key)&&Math.abs(t.s-berth.marks[t.key])<STOPPED)
       const guest=train?undefined:far.find(({doors:[d]})=>d&&Math.abs(d.y-centre[1])<3&&beside(p,d.x,d.z))
       const open=train?(train.doors??0)>.6:!!guest?.leaves&&guest.doors.some(d=>d.open>.6)
-      const {wanted}=p,now=Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))
+      if(p.units>1&&!(Math.abs(clock-p.asked)<20)){
+        p.asked=clock
+        const soon=stopsAt(berth).flatMap(({key,index})=>next?.(key,index)??[])
+        p.expected=soon.length?halfTrain(berth,soon.reduce((a,b)=>b.departure<a.departure?b:a).run):0
+      }
+      const other=train&&otherDoors(p,train)
+      const {wanted}=p,now=p.units>1&&p.expected<(p.units-.5)*unitLength(p.stock)/2?0:Math.round(PLACES*share*demand(clock)*(busy.has(berth.name)?1:.6))
       // Nobody appears or vanishes in plain sight as the hours pass.
       if(!(wanted===now)&&(Number.isNaN(wanted)||!crowd.slice(Math.min(wanted,now),Math.max(wanted,now)).some(w=>seen(w.home))))p.wanted=now
       p.guests=p.guests.filter(w=>w.state!=='aboard')
@@ -190,7 +241,7 @@ export function createWaiting(paths:unknown,surface:(x:number,z:number,y:number)
           if(w.rest>0||seen(w.home))continue
           w.state='waiting';w.walked=0
         }
-        if(w.state==='waiting'&&open&&!p.served&&(joined||i<p.wanted)&&(guest?toDoor(w,guest):toUsual(w))){
+        if(w.state==='waiting'&&open&&!p.served&&(joined||i<p.wanted)&&(guest?toDoor(w,guest.doors):other?toDoor(w,other):toUsual(w))){
           w.state='boarding'
           w.rest=.4+random(w.id+Math.floor(clock))*3
         }

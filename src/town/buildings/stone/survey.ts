@@ -134,16 +134,7 @@ export function survey<B extends SurveyBuilding>(builder:SurveyBuilder<B>){
   }
 }
 
-// Optional near-material hook. Preserve the signed narrow-bay flag in W.
-// Only the sash lies in the masonry plane. Reveals and interiors keep parallax.
+// Two marks a surveyed front, whose sashes lie in the masonry plane.
 export function sashFlag(b:Omit<SurveyBuilding,'base'>){
   return b.ratu!=null&&streets[b.ratu]&&!b.landmark&&b.year&&b.year<=1990?2:1
-}
-export function alignSashes(source:string){
-  return source.replace('float rail=historic',`
-    vec2 sash=mix(inset,uv,step(1.5,abs(vType.w))*(1.-smoothstep(65.,125.,dist)));
-    float rail=historic`)
-    .replaceAll('line(abs(inset.x-', 'line(abs(sash.x-')
-    .replace('line(abs(abs(inset.x-', 'line(abs(abs(sash.x-')
-    .replace('line(abs(inset.y-', 'line(abs(sash.y-')
 }

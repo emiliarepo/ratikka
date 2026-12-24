@@ -7,6 +7,7 @@ import shapely as sh
 
 from compiler import tunnel_mouths
 from compiler.geo import Feature, Layer
+from compiler.objects import footing
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
 OUT = way('out', [(-46, 0), (0, 0)], highway='primary')
@@ -45,7 +46,7 @@ def test_the_street_runs_on_into_a_long_tunnel_and_ends_at_a_wall(dig):
     assert at(h, 20, 0) == pytest.approx(11, abs=.05)
     assert np.abs(np.diff(h[R, 5:R+18])).max() < .08
     # The hill beside the opening and above it stays.
-    far = np.abs(AXIS) > deck.g.bounds[3]+1
+    far = np.abs(AXIS) > deck.g.bounds[3]+tunnel_mouths.REACH
     assert (h[far] == was[far]).all()
     assert tops(deck)[:, 1] == pytest.approx(11, abs=.1)
     # Two sides, and one wall across the end.
@@ -107,6 +108,15 @@ def test_the_opening_stops_before_a_house(dig):
     row = [Feature('a', sh.box(-1, -10, 8, 10), {}), Feature('b', sh.box(8, -10, 40, 10), {})]
     assert dig(HILL, OUT, LONG, houses=row)[2] == []
     assert dig(HILL, OUT, LONG, houses=[Feature('house', sh.box(3, -10, 40, 10), {})])[2] == []
+
+
+def test_a_house_with_a_corner_over_the_opening_stays_on_the_hill(dig):
+    side = next(f for f in dig(HILL, OUT, LONG)[3].surfaces if f.id.endswith('-floor')).g.bounds[3]
+    house, far = Feature('house', sh.box(6, side-.1, 14, side+8), {}), Feature('far', sh.box(6, side+9, 14, side+20), {})
+    _, _, decks, city = dig(HILL, OUT, LONG, houses=[house, far])
+    assert len(decks) == 1 and list(city.footings) == ['house']
+    assert footing(city.footings['house']) == pytest.approx(11, abs=.1)
+    assert footing(city.land.height(sh.get_coordinates(house.g))) < 10
 
 
 @pytest.mark.parametrize('ground', [
@@ -198,7 +208,35 @@ def test_a_place_with_a_model_of_its_own_stays(dig):
     assert decks == [] and (h == was).all()
 
 
+def test_a_tunnel_that_a_station_draws_itself_stays(dig):
+    own = way('w60082977', [(0, 0), (40, 0)], highway='primary', tunnel='yes', layer='-1')
+    was, h, decks, city = dig(HILL, OUT, own)
+    assert decks == [] and not len(city.mouths) and (h == was).all()
+
+
 def test_an_arcade_and_a_tunnel_without_a_street_are_no_mouths(lay):  # noqa: F811
     arcade = way('tunnel', [(0, 0), (40, 0)], highway='footway', tunnel='building_passage')
     for ways in ((OUT, arcade), (LONG,)):
         assert not len(lay(HILL, *ways)[1].mouths)
+
+
+def test_a_floor_below_the_sea_is_held_dry(dig):
+    # The street outside falls to the shore, so its grade would take the floor under water.
+    down = np.where(AXIS < 0, .5-.05*AXIS, .5)
+    _, h, (deck,), _ = dig(np.where(AXIS > -1, 11., down), OUT, LONG)
+    assert h[R, 5:R+18].min() == pytest.approx(tunnel_mouths.DRY, abs=.01)
+
+
+def test_nobody_falls_between_the_roof_and_the_hill(dig):
+    # The survey lets the hill slope down over eight metres, and the roof is level to its front.
+    hill = np.interp(AXIS, [-1, 7], [4., 11.])
+    _, h, (deck,), _ = dig(hill, OUT, LONG)
+    front, side = deck.g.bounds[0], deck.g.bounds[3]
+    roof = np.interp(np.arange(1, 17), *np.sort(tops(deck)[:, :2], axis=0)[[0, -1]].T)
+    beside = np.array([at(h, x, z) for x in range(1, 17) for z in (int(side+1), -int(side+1))])
+    assert front < 1 and (np.repeat(roof, 2)-beside).max() < .6
+    # The street in front keeps its level, and a path beside the opening does too.
+    assert h[R, 5:R+17] == pytest.approx(4, abs=.2)
+    path = way('path', [(-46, 10), (1, 10), (1, 46)], highway='footway')
+    _, h, _, _ = dig(hill, OUT, LONG, path)
+    assert at(h, 0, 10) < 6.5

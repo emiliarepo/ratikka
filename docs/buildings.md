@@ -5,7 +5,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 ## Where a building comes from
 
 - **Surveyed shell.** Helsinki has municipal LoD2 meshes. The city simplified the level that the extracts read, so facades lean there. A house with more than 10 m² of leaning wall takes its mesh from the finest level, except the houses that the client names by ID. That level bends a round wall every metre or less, too narrow for a window, so its corners move along the curve until the pieces are about 2.6 m wide. A wall moves by at most 25 cm. Its skyline shape merges corners within 1.35 m and keeps the walls upright. The compiler packs them in centimetres and otherwise never moves a measured wall, floor or roof to hide a defect.
-- **Open roof.** A `building=roof`, `canopy` or `carport` without a survey is a thin roof on posts, and a house with a `min_height` or `building:min_level` above 2.2 m starts there ([`canopies.py`](../compiler/canopies.py)). Posts keep clear of every mapped way and of the houses beside. Only posts more than 30 cm wide stop people. A roof with railway tracks below stays solid until `raise_halls` lifts it above them. Shells that the client names by ID keep their old shape.
+- **Open roof.** A `building=roof`, `canopy` or `carport` without a survey is a thin roof on posts, and a house with a `min_height` or `building:min_level` above 2.2 m starts there ([`canopies.py`](../compiler/canopies.py)). Posts keep clear of every mapped way and of the houses beside. A roof that would get none, and that no house beside it carries, takes places at its rim: there the outline of a square, a yard or a platform counts as open ground, and posts keep 1.4 m from trams and trains and, at stops, 0.8 m from the lane. Only posts more than 30 cm wide stop people. A roof with railway tracks below stays solid until `raise_halls` lifts it above them. Shells that the client names by ID keep their old shape.
 - **Plain extrusion.** Elsewhere the city holds a footprint and a height. In the regional city that is 161,035 of 174,833 buildings.
 - **Landmark.** A hand-built model replaces the shell. [`src/town/landmarks/replacements.ts`](../src/town/landmarks/replacements.ts) and the compiler's exclusions must list the same IDs.
 
@@ -24,7 +24,7 @@ Tested on 9,178 surveyed houses that the register knows, against the average hei
 
 Neighbouring shells often share a wall, which flickers when both are drawn. [`facades.py`](../compiler/facades.py) groups faces by exact integer plane and gives each patch one owner. Measured faces beat fallback prisms, then the stable ID decides. Walls even a centimetre apart stay separate.
 
-Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows.
+Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows. A house can change or go after its walls were shared out. Its neighbour's wall then touches no other one, and `python scripts/house_cuts.py --mend STAGE` takes out its rows so that the whole wall is drawn. The stage script runs it last.
 
 [`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
 
@@ -52,6 +52,10 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
 - An uphill pane can be shortened from below when the ground covers it. At least 60 cm of glass must remain.
+- `streetDoor` in `src/town/buildings/index.ts` gives a long front without a usable door one of its own, in the bay nearest its middle where the pavement meets a floor. On a slope that can be any storey. It needs ground heights, so distant tiles keep the window that was there. The same holds for the walls of passages.
+- The survey cuts a curved or stepped front into many short walls, and each has a middle. `spareDoors` leaves one door within 14 m on those and gives the others a window.
+- `solid/gateways.ts` finds passages through a house from its shell alone: a flat low ceiling with walls along it and open ends. Those walls get no windows, and `facade.ts` lights them from the ends by day and by lamps at night. Recesses, canopies and high ceilings are left alone.
+- `residential/entrances.ts` adds steps, stone surrounds, canopies, lamps, gateway frames and iron gates close by, and nothing on phones. One end of a passage gets a gate, the one whose ground looks most like a street.
 - A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
 - Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step.
 
@@ -116,7 +120,9 @@ Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/resident
 
 The tile field `walls` holds `[building ID, polygon]` pairs in metres. [`walls.py`](../compiler/walls.py) takes the ground outline from downward faces up to 1.85 m above grade, which keeps passages open below raised floors. The player has a 0.32 m radius and slides along walls. A landmark with a different ground plan must supply its own polygons before the bake.
 
-Most shells and all extruded outlines are solid, so [`house_passages.py`](../scripts/house_passages.py) cuts the passages of the map on the finished stage. A street or path with `tunnel=building_passage` or `covered` gets an opening of its width through the walls and the outline: at least 2 m for people and 3 m for cars, 2.6 m and 3.6 m high above the highest ground inside. The map can end a passage up to 2 m inside the surveyed wall, and the opening then goes on straight to the outside. Deeper ends are garages and halls, and keep their back wall. A house that ends less than 40 cm above the ceiling stays whole. So do houses that the client knows by ID. A path without such a tag never opens a house.
+Most shells and all extruded outlines are solid, so [`house_passages.py`](../scripts/house_passages.py) cuts the passages of the map on the finished stage. A street or path with `tunnel=building_passage` or `covered` gets an opening of its width through the walls and the outline: at least 2 m for people and 3 m for cars, 2.6 m and 3.6 m high above the highest ground inside. The map can end a passage up to 2 m inside the surveyed wall, and the opening then goes on straight to the outside. Deeper ends are garages and halls, and keep their back wall. A house that ends less than 40 cm above the ceiling stays whole. So do houses that the client knows by ID. A house that keeps less than 35 % of its ground floor stands on posts beside the way. A passage that goes on from a bridge more than 2 m above the ground is a floor inside the house, so the house stays shut there. A path without such a tag never opens a house.
+
+[`passage_floors.py`](../compiler/passage_floors.py) paves a `building_passage` with its mapped surface, or with the hardest one that it meets at its ends.
 
 The old occupancy bitset still decides where scenery can stand. Decks and piers have their own barriers.
 

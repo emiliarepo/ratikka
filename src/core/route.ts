@@ -1,4 +1,5 @@
 import {finite, list, numbers, record} from './rc.js'
+import {measureDecks,type Deck} from './decks.js'
 
 export type Point = [x: number, y: number, z: number]
 export interface Stop {
@@ -16,6 +17,8 @@ export interface Stop {
   edge?: boolean
   /** The train waits here with its doors shut. */
   closed?: boolean
+  /** How much platform a commuter train has here. See measureDecks. */
+  deck?: Deck
 }
 // Opposite faces at Käpylä and Ilmala share the public station code.
 export function berth(route:Route,stop:Stop){
@@ -141,6 +144,16 @@ export class Route {
       x:mix(a[0],b[0],u)-tz*lateral+tx*over,y:mix(a[1],b[1],u)+over*grade,z:mix(a[2],b[2],u)+tx*lateral+tz*over,
       tx,tz,bearing,grade,curvature:mix(this.curves[i],this.curves[j],u),limit:this.speed[Math.round(t)]
     }
+  }
+
+  /** True when `pose(s)` is certainly farther than `reach` from a place, at a fraction of its price.
+   * The metre to spare covers rounding. Beyond the ends it leaves the answer to `pose`. */
+  beyond(s: number,x: number,z: number,reach: number){
+    const t=s/this.step
+    if(!(t>=0&&t<=this.points.length-1))return false
+    const i=Math.min(Math.floor(t),this.points.length-2),u=t-i,a=this.points[i],b=this.points[i+1]
+    const dx=mix(a[0],b[0],u)-x,dz=mix(a[2],b[2],u)-z
+    return dx*dx+dz*dz>(reach+1)**2
   }
 
   nearest(x: number,z: number,lo=0,hi=this.length){
@@ -290,6 +303,7 @@ export function routesFrom(source: unknown): Routes {
     if(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001)
       six.stops=six.stops.with(3,{...old,s})
   }
+  measureDecks(data,routes)
   return routes
 }
 

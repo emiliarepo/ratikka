@@ -121,9 +121,16 @@ def test_a_way_goes_through_a_rail_and_a_noise_wall(kind):
 
 def test_a_way_that_runs_along_or_ends_before_a_wall_leaves_it_whole():
     wall = rail([(20, 30), (80, 30)], 1)
-    ways = Ways([sh.LineString([(20, 29.5), (80, 30.5)]), sh.LineString([(50, 0), (50, 28)])], [1.5, 1.5])
+    ways = Ways([sh.LineString([(20, 29), (80, 29)]), sh.LineString([(50, 0), (50, 28)])], [1.5, 1.5])
     (whole,) = left(wall, Openings(ways))
     assert whole.tolist() == [[20, 30], [80, 30]]
+
+
+@pytest.mark.parametrize('kind', (0, 1))
+def test_a_rail_or_a_noise_wall_never_stands_in_the_middle_of_a_way(kind):
+    path = Openings(Ways([sh.LineString([(40, 29.7), (60, 29.7)])], [1.5]))
+    before, after = left(rail([(20, 30), (80, 30)], kind), path)
+    assert before[-1, 0] < 41 and after[0, 0] > 59
 
 
 def test_the_mouth_of_a_tunnel_opens_only_at_its_own_level():

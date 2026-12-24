@@ -1,11 +1,11 @@
 import type {Scene} from 'three'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import {centralQId,centralPId,centralRId} from './asematunneli-q-fit.js'
-import {railwayStreetDoors} from './railway-hall-frontage.js'
+import {railFrontage} from '../../../town/landmarks/asema/hall-frontage.js'
 import {kaivotaloDoorId} from './kaivotalo-access.js'
 import {centralPavilionDoors,centralStreetDoor,centralStreetStation,isCentralPavilionDoor,isFittedPavilionDoor} from './street-runtime.js'
 
-const leaves=new Set<string>(railwayStreetDoors.map(d=>d.id))
+const leaves=new Set<string>(railFrontage.leaves.map(d=>d.id))
 
 export function centralRailwayNativeOrigin(scene:Scene,doors:readonly StreetPortal[],id:string|undefined,viaStreet:boolean){
   if(!viaStreet||!id||!leaves.has(id))return

@@ -1,15 +1,31 @@
-import type {Glide} from '../../people/glide.js'
 import {asset} from '../../../core/city-url.js'
 import type {Ground} from '../../../town/ground/spatial.js'
-import {Flow,type Body,type FlowCar,type Reach} from './index.js'
-import {createFleet,type FleetCar} from './fleet.js'
+import {Flow,type Body,type Door,type FlowCar,type Offer,type Reach} from './index.js'
 import {flatWays} from './map.js'
 import type {Net} from './net.js'
 import {drivenLanes,loadRoads,surveyed,type RoadRequest} from './roads.js'
+import {halves} from '../hitch.js'
 import {createSite,reserveMotorway} from './site.js'
 
+/** The tram streets, as far as cars cross over to them and back. */
+export interface Streets extends Door {
+  enter(key:number,car:Offer):boolean
+  leaving():Omit<Offer,'i'>[]
+  release(id:number):void
+}
+/** Hands cars over between the two layers, before either moves on. Each call that
+    adds a car on one side is followed at once by the one that takes it off the other. */
+export function exchange(flow:Flow,streets:Streets,offers:Offer[]=[]){
+  if(flow.door!==streets){
+    flow.door=streets
+    flow.begin()
+    return
+  }
+  for(const car of streets.leaving())if(flow.accept(car.key,car.id,car.type,car.s,car.v))streets.release(car.id)
+  for(const car of flow.offers(offers))if(streets.enter(car.key,car))flow.take(car)
+}
 interface Planar {x:number;z:number}
-interface Mover extends Planar {id?:number;kind?:string;y:number;yaw:number;speed:number;aboard?:boolean}
+interface Mover extends Planar {id?:number;kind?:string;type?:string;bend?:number;y:number;yaw:number;speed:number;aboard?:boolean}
 interface Rail extends Planar {y:number;tx:number;tz:number;speed:number}
 interface Frame {
   clock:number;night:number;detail:number;mobile:boolean
@@ -36,25 +52,25 @@ export function roadRequest(traffic:unknown,{ground,horizon,bounds,routes}:City,
 }
 export const regionRoads=(...city:Parameters<typeof roadRequest>)=>loadRoads(roadRequest(...city))
 
-const lengths:Readonly<Record<string,number>>={car:2.25,bus:6,cycle:.9}
+const lengths:Readonly<Record<string,number>>={car:2.25,van:2.66,lorry:4.7,bus:6,cycle:.9}
 /** Joins the flow layer to the street: what it sees, and how it is drawn. */
 export class RegionTraffic {
   readonly flow:Flow
-  readonly fleet:ReturnType<typeof createFleet>
   boxes:Loose[]=[]                 // vehicles the interacting layer must stay behind
   near:FlowCar[]=[]                // vehicles close enough for the detailed bodies
-  drawn=0
   private seen:readonly FlowCar[]=[]
-  private rest:FlowCar[]=[]
+  rest:FlowCar[]=[]                // all others in view
   private bodies:Body[]=[]
   private pool:Body[]=[]
   private boxPool:Loose[]=[]
   private level=-1
+  private offers:Offer[]=[]
 
-  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,glide?:Glide){
-    this.fleet=createFleet(glide)
+  /** `seen` says that the player already looks at these roads, so that all cars have to drive in. */
+  constructor(net:Net,city:Pick<City,'ground'|'horizon'|'bounds'>,seen=false){
     reserveMotorway(net,city.ground)
     this.flow=new Flow(net,createSite(city.ground,city.horizon,city.bounds))
+    this.flow.seen=seen
   }
   private scale(detail:number,mobile:boolean){
     const level=detail+(mobile?4:0)
@@ -65,6 +81,10 @@ export class RegionTraffic {
     this.flow.strength=[.7,1,1.25][detail]*(mobile?.8:1)
     this.flow.begin()
   }
+  holds(id:number){return this.flow.holds(id)}
+  /** Opens the side roads into these streets, once for each new set of streets. */
+  join(streets:Streets){if(this.flow.door!==streets)this.exchange(streets)}
+  exchange(streets:Streets){exchange(this.flow,streets,this.offers)}
   private body(x:number,y:number,z:number,tx:number,tz:number,h:number,w:number,speed:number){
     const n=this.bodies.length,b=this.pool[n]??={x,y,z,tx,tz,h,w,speed}
     b.x=x;b.y=y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=w;b.speed=speed
@@ -74,7 +94,11 @@ export class RegionTraffic {
     this.scale(detail,mobile)
     this.bodies.length=0
     for(const a of actors){
-      const h=lengths[a.kind??'']??.4
+      if(a.type==='artic'){
+        for(const b of halves(a))this.body(b.x,a.y,b.z,b.tx,b.tz,b.h,1.28,a.speed)
+        continue
+      }
+      const h=lengths[a.type??'']??lengths[a.kind??'']??.4
       this.body(a.x,a.y,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),h,h>5?1.28:h>1?.95:.4,a.speed)
     }
     for(const t of trams)this.body(t.x,t.y,t.z,t.tx,t.tz,15,1.35,t.speed)
@@ -85,24 +109,18 @@ export class RegionTraffic {
     this.boxes.length=this.near.length=this.rest.length=0
     for(const a of this.seen){
       if(a.d<340*340){
-        const n=this.boxes.length,b=this.boxPool[n]??={id:0,x:0,y:0,z:0,tx:0,tz:0,h:0,w:0,speed:0}
-        b.id=a.id;b.x=a.x;b.y=a.y;b.z=a.z;b.tx=-Math.sin(a.yaw);b.tz=-Math.cos(a.yaw)
-        b.h=a.type==='car'?2.25:a.type==='van'?2.66:a.type==='lorry'?4.7:a.type==='artic'?8.2:6
-        b.w=b.h>4?1.28:1;b.speed=a.speed
-        this.boxes.push(b)
+        const add=(x:number,z:number,tx:number,tz:number,h:number)=>{
+          const n=this.boxes.length,b=this.boxPool[n]??={id:0,x:0,y:0,z:0,tx:0,tz:0,h:0,w:0,speed:0}
+          b.id=a.id;b.x=x;b.y=a.y;b.z=z;b.tx=tx;b.tz=tz;b.h=h;b.w=h>4||a.type==='artic'?1.28:1;b.speed=a.speed
+          this.boxes.push(b)
+        }
+        if(a.type==='artic')for(const b of halves(a))add(b.x,b.z,b.tx,b.tz,b.h)
+        else add(a.x,a.z,-Math.sin(a.yaw),-Math.cos(a.yaw),lengths[a.type])
       }
       // Skip what lies behind the camera, as for everyone else on the street.
       if((a.x-eye.x)*forward.x+(a.z-eye.z)*forward.z<-.25*Math.sqrt(a.d)-12)continue
       if(a.d<110*110&&a.type!=='lorry'&&a.type!=='artic')this.near.push(a)
       else this.rest.push(a)
     }
-  }
-  draw(others:readonly FleetCar[],eye:Frame['eye'],night:number){
-    const {fleet}=this
-    fleet.reset()
-    for(const a of others)fleet.add(a,eye,night)
-    for(const a of this.rest)fleet.add(a,eye,night)
-    fleet.flush()
-    this.drawn=fleet.count
   }
 }

@@ -3,7 +3,7 @@ import {centralBankLocal,centralBankRun,centralBankWorld} from './bank-frame.js'
 import {eastDoorway,inHallSouthCorner,southDoorway,southShops} from './west-hall.js'
 import {eastCompassHalf,eastCompassStart,eastCompassHead,eastCompassLanding} from './compass-side-bank.js'
 import {asematunneliColumn} from './kompass-atrium.js'
-import {arcadeWindow,balconyRail,balconyTiles,brushedPanel} from './paving.js'
+import {arcadeWindow,balconyRail,balconyTiles} from './paving.js'
 import {add,dist,mix,normal,unit,type Plan} from '../../parts/access/passage.js'
 import {footprint} from '../../parts/access/footprint.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
@@ -97,7 +97,6 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
       finish.floor.quad(a,b,c,d,0xe5e2e0,[.72,.72,.95,.93])
       if(u===start)rail(rim(u,Math.min(wellHalf,Math.abs(centralBankLocal(a)[2]))),d)
       if(v<=lip)rail(d,c)
-      if(v===end)brushedPanel(g,c,b,2.88)
       g.quad(h(a,2.88),h(b,2.88),h(c,2.88),h(d,2.88),0x5d5956)
       const n=Math.ceil((v-u)/1.1),m=Math.ceil(Math.hypot(a[0]-d[0],a[2]-d[2])/1.12)
       const panel=(i:number,j:number,y:number)=>p(p(a,b,i/n,y),p(d,c,i/n,y),j/m,0)
@@ -142,6 +141,8 @@ export function createEastNorthBalcony(socket:NorthBalconySocket,south=false){
         if(y!==undefined&&Math.abs(from[1]-y)<.22)return y
         if(south&&inHallSouthCorner(x,z)&&Math.abs(from[1]+.8)<.22)return -.8
         const [u,h,d]=centralBankLocal([x,from[1],z])
+        // Beside the well the floor goes on into the room.
+        if(Math.abs(u-centralBankRun-end)<.3&&Math.abs(h-21.2)<.18&&d*(south?1:-1)>eastCompassHalf&&d*(south?1:-1)<wellHalf+.6)return -.8
         if(u>centralBankRun+lip&&u<centralBankRun+end&&Math.abs(h-21.2)<.18&&
           Math.abs(d-(south?1:-1)*eastCompassHalf)<.21)return -.8
       })

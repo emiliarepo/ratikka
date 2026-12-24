@@ -73,3 +73,62 @@ export function drawBoard(c:CanvasRenderingContext2D,y:number,{track:number,call
   if(notes.length>1)notes.forEach((note,i)=>{c.font='700 32px Arial';c.fillText(note,500,y+76+i*36,126)})
   else{c.font='700 50px Arial';c.fillText(notes[0],500,y+96,126)}
 }
+
+/** The next trains from all tracks of a station, on a screen at a way in. */
+export const LINES=5,LIST=320
+const HEAD=40,LINE=56
+export function drawList(c:CanvasRenderingContext2D,y:number,trains:readonly Departure[]){
+  c.fillStyle=navy;c.fillRect(0,y,WIDTH,LIST)
+  c.fillStyle='#24407e';c.fillRect(0,y,WIDTH,HEAD)
+  const text=(font:string,colour:string,words:string,x:number,y:number,width:number)=>{
+    c.font=font+'px Arial';c.fillStyle=colour;c.fillText(words,x,y,width)
+  }
+  const titles=['Aika Tid','Juna Tåg','Määränpää Destination','Raide Spår']
+  const columns=[[12,86],[106,78],[192,232],[440,62]] as const
+  c.textAlign='left'
+  columns.forEach(([x,width],i)=>{text('600 20','#cfe0f5',titles[i],x,y+27,width)})
+  trains.slice(0,LINES).forEach((train,i)=>{
+    const {time,struck}=status(train),top=y+HEAD+i*LINE,[[at],[line],[to,width],[track]]=columns
+    if(i%2){c.fillStyle='#1b3268';c.fillRect(0,top,WIDTH,LINE)}
+    if(struck){
+      text('400 21','#fff',time,at,top+22,80)
+      c.fillRect(at,top+14,Math.min(80,c.measureText(time).width),2)
+      if(!train.cancelled)text('700 28',amber,timeOf(train.expected),at,top+48,86)
+    }else text('700 30','#fff',time,at,top+39,86)
+    text('700 '+(train.line.length>2?24:34),amber,train.line,line,top+39,78)
+    text('600 28','#fff',train.to[0],to,top+27,width)
+    if(train.cancelled)text('700 21',red,'Peruttu · Inställt',to,top+49,width)
+    else text('400 21','#cfe0f5',train.to[1],to,top+49,width)
+    text('700 34','#fff',train.track,track,top+40,62)
+  })
+}
+/** The next trains from these platforms, soonest first. Several of them can be on one track and know the same train. */
+export function listed(platforms:readonly Platform[],departures:Departures,clock:number){
+  const trains=new Map<string,Departure>()
+  for(const platform of platforms)for(const train of departures(platform,clock,LINES))
+    trains.set([train.scheduled,train.line,train.to[0],train.track].join(),train)
+  return [...trains.values()].sort((a,b)=>a.scheduled-b.scheduled).slice(0,LINES)
+}
+
+/** The large board of a station hall: its size in pixels, and how many trains it lists. */
+export const HALL_LINE=44,HALL_WIDE=1024,HALL_TRAINS=6,HALL_HIGH=HALL_LINE*(HALL_TRAINS+1)
+/** Draw the next trains of a whole station at the top of a picture. */
+export function drawHallBoard(c:CanvasRenderingContext2D,trains:readonly Departure[]){
+  function row(y:number,cells:readonly [string,string,string,string],colour:string){
+    c.fillStyle=colour
+    for(const [i,x] of [16,190,290,870].entries())c.fillText(cells[i],x,y,[160,92,560,140][i])
+  }
+  c.fillStyle='#0b1f45';c.fillRect(0,0,HALL_WIDE,HALL_HIGH)
+  c.fillStyle='#123a7a';c.fillRect(0,0,HALL_WIDE,HALL_LINE)
+  c.textAlign='left';c.font='600 25px Arial'
+  row(31,['Aika · Tid','Juna','Määränpää · Destination','Raide · Spår'],'#cfe0f5')
+  trains.slice(0,HALL_TRAINS).forEach((train,i)=>{
+    const {struck,notes}=status(train),y=(i+1)*HALL_LINE+33
+    c.font='600 31px Arial'
+    row(y,[timeOf(train.scheduled),train.line,train.to.join(' · '),train.track],'#fff')
+    if(!struck)return
+    c.fillRect(16,y-11,84,3)
+    c.fillStyle=train.cancelled?'#ff9a86':'#ffd25a'
+    c.fillText(notes[0],train.cancelled?700:104,y,train.cancelled?150:84)
+  })
+}

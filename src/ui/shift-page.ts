@@ -39,13 +39,14 @@ export function passengerRemark({score,onTime,doors,smooth,speed}:ShiftResult,pi
 }
 
 export function shiftPage({shift,previous}:FinishedShift){
-  const result=shift.result(),{score,onTime,doors,smooth,speed}=result,{legs}=shift
+  const result=shift.result(),{score,onTime,doors,smooth,speed,signals}=result,{legs}=shift
   const [fi,en]=passengerRemark(result,legs[0].depart[0])
   const best=previous===null||score>previous
   const lines=[...new Set(legs.map(leg=>leg.line))].join(' and ')
   const rows:readonly (readonly [string,string,number])[]=[
     ['On time',onTime.join(' of ')+' stops',onTime[1]?onTime[0]/onTime[1]:0],['Smoothness',smooth+'%',smooth/100],
-    ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100]]
+    ['Doors',doors.join(' of ')+' stops',doors[1]?doors[0]/doors[1]:0],['Speed',speed+'%',speed/100],
+    ...signals?[['Signals',signals+' passed at stop',0]] as const:[]]
   return head('Shift done',{over:`Line ${lines} · ${clock(legs[0].depart[0])}–${clock(legs.at(-1)!.arrive.at(-1)!)}`})+`
     <div class="scroll shift-result"><p class="score-line"><b>${score}</b><span>${best?previous===null?'First score on this line':'New best · was '+previous:'Best '+previous}</span></p>
     <dl>${rows.map(([name,value,share])=>`<div><dt>${name}</dt><dd>${value}</dd><i style="--share:${share.toFixed(3)}"></i></div>`).join('')}</dl>

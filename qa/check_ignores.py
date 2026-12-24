@@ -86,7 +86,7 @@ def main():
     protected = outputs | {Path(p) for p in (
         ".local/reference/ratikka/index.html", ".local/private.txt", ".env.local",
         "web/main.d.ts", "node_modules/typescript/bin/tsc", ".venv/bin/python",
-        "web/vendor/build/three.module.js", "web/city/tile.bin",
+        "web/vendor/build/three.webgpu.js", "web/city/tile.bin",
         "build/app", "artifacts/frame.png",
         "map.pbf", "terrain.tif", "data.zip", "map.gpkg", "qa/__pycache__/test.pyc",
     )}

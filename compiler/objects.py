@@ -129,6 +129,9 @@ def style(f):
     # A chimney or a mast house has no windows. 'station' is the plain cladding.
     if not f.get('mesh_count') and f.get('high')>30 and size<100:
         return 'station'
+    # Nor has a tank that hangs higher than any house on pillars, which is a water tower.
+    if canopies.hangs(f) >= 20:
+        return 'station'
     if f.get('high')<5.4 or size<28:
         return 'small'
     if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
@@ -234,12 +237,13 @@ class Buildings:
             top = float(mesh[:,:,1].max())
         else:
             coords=sh.get_coordinates(g)
-            samples=self.city.land.height(coords)
-            base=footing(samples)
+            samples=getattr(self.city,'footings',{}).get(f.id)
+            dug=samples is not None
+            base=footing(samples if dug else self.city.land.height(coords))
             top=base+f.get('extrusion_height', f.get('high'))
             hung = canopies.model(self.city,f,g,base)
             if hung is None:
-                low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
+                low = base-1.6 if dug else extrusion_foot(self.city,f,g,base,origin[[0,2]])
                 mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
                 mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8

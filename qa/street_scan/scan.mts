@@ -1,18 +1,22 @@
 // Look around from every few metres of the mapped ways: node qa/street_scan/scan.mjs CITY JOB.json LIBRARY [PAUSE FILE...]
-// JOB holds {ways:[id, bridge, [x, z, ...]], step}. Prints one JSON row for each place that looks broken, then the cost.
+// JOB holds {ways:[id, bridge, [x, z, ...]], step, stands:FILE}. FILE gets where one stands:
+// x, z, height, number of the way, the largest step before the next place, and x and z of that step.
+// Prints one JSON row for each place that looks broken, then the cost.
 // With {eyes:[[x, y, z], ...], pictures:FOLDER} it draws those places instead, 512 pixels for each quarter.
 // It waits while one of the PAUSE FILEs exists, so that speed tests have the graphics chip for themselves.
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
+import {list,numbers,record} from '../waychecks/paths.mjs'
 import {World} from '../world/ground.mjs'
 import {occupied} from '../../web/town/buildings/walls.js'
-import {localSurface,type Tile} from '../../web/town/ground/spatial.js'
+import {cellKey,localSurface,type Tile} from '../../web/town/ground/spatial.js'
 import {FACES,FAULTS,Gpu,REACH,VIEWS,type Found,type Run,type View} from './gpu.mjs'
 import {BLOCK,BLOCKS,OUT,Scene} from './scene.mjs'
+import {encloses,levels,strays,walk} from './shell.mjs'
 
 const [,,city,file,library,...pause]=process.argv,ROOM=48,PICTURE=512,EYE=1.6,SIZE=192
-const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;eyes?:number[][];pictures?:string}
+const job=JSON.parse(readFileSync(file,'utf8')) as {ways:[id:string,bridge:0|1,line:number[]][];step:number;stands?:string;eyes?:number[][];pictures?:string}
 const spent:Record<string,number>={}
 function clock<R>(name:string,run:()=>R):R{
   const from=performance.now()
@@ -45,6 +49,7 @@ class Scanner{
   private views:View[]=[]
   private about:number[]=[]
   private queue:Promise<void>[]=[]
+  private readonly checked=new Set<string>()
   tiles=0;seen=0;corners=0
   constructor(readonly world:World,readonly scene:Scene,readonly gpu:Gpu,readonly say:(way:number,view:View,found:(Found|undefined)[])=>void){}
 
@@ -65,6 +70,10 @@ class Scanner{
       this.resident.delete(first)
       row.solid?.buffer.destroy()
       slot=row.slot
+    }
+    if(!this.checked.has(key)){
+      this.checked.add(key)
+      clock('walls',()=>robbed(tile))
     }
     const solid=clock('build',()=>this.scene.solids(tile))
     const row:Resident={slot,used:this.batch}
@@ -159,49 +168,168 @@ class Scanner{
   }
 }
 
-/** Where somebody on a way stands, or nothing below the ground, in a house, on water and between levels. */
-function foot(world:World,x:number,z:number,bridge:0|1){
-  const tile=world.tile(x,z)
-  if(!tile)return
-  const bare=localSurface(tile,x,z),top=world.ground.bridge(x,z,NaN)
-  if(bridge&&top!==undefined)return top
-  if(top!==undefined&&top-bare.y<2.6)return Math.abs(top-bare.y)<1?Math.max(top,bare.y):undefined
-  if(bare.id===255||bare.y<.25||tile.walls&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z))return
-  return bare.y
+/** Houses that lose walls: the map cuts a triangle, and what it draws instead belongs to another one. */
+function robbed(tile:Tile){
+  const x=tile.x+SIZE/2,z=tile.z+SIZE/2
+  for(const {id,tri,renderTri,renderSource} of tile.buildings){
+    const lost=renderTri&&renderSource?strays(tri,renderTri,renderSource):[]
+    if(!lost.length)continue
+    const {middle:[a,b,c],normal:[u,,w]}=lost.reduce((p,q)=>q.area>p.area?q:p),flat=Math.hypot(u,w)||1
+    const at=[x+a/100,b/100,z+c/100],ex=at[0]+12*u/flat,ez=at[2]+12*w/flat,below=world.ground.tiles.get(cellKey(ex,ez))
+    process.stdout.write(JSON.stringify({t:'house',house:id,triangles:lost.length,area:r(lost.reduce((sum,s)=>sum+s.area,0)/1e4),at:at.map(r),
+      eye:[r(ex),r((below?localSurface(below,ex,ez).y:b/100)+EYE),r(ez)]})+'\n')
+  }
 }
 
+/** Heights of all decks over a place, from the lowest up. A question for one height finds only the deck near it. */
+function decks(world:World,x:number,z:number,bare:number){
+  const top=world.ground.bridge(x,z,NaN),out=top===undefined?[]:[top]
+  if(top!==undefined)for(let y=bare-3;y<Math.max(top,bare+12)+3;y+=3){
+    const deck=world.ground.bridge(x,z,y)
+    if(deck!==undefined&&!out.some(o=>Math.abs(o-deck)<.5))out.push(deck)
+  }
+  return out.sort((a,b)=>a-b)
+}
+/** Heights where somebody walks from each place to the next, metre by metre. A way is followed as a whole when decks lie over it. */
+class Walks{
+  private readonly known=new Map<number,{first:number;heights:(number|undefined)[][]}|undefined>()
+  constructor(private readonly world:World,private readonly all:Float64Array){}
+  private metres(n:number){
+    const [x,z,u,v]=this.all.subarray(5*n,5*n+4),count=Math.max(1,Math.round(Math.hypot(u-x,v-z)))
+    return Array.from({length:count+1},(_,k)=>[x+(u-x)*k/count,z+(v-z)*k/count] as const)
+  }
+  private bare(x:number,z:number){
+    const tile=this.world.tile(x,z)
+    return tile&&localSurface(tile,x,z).y
+  }
+  /** Every metre of a way that has a deck somewhere, or nothing for one that has the ground alone. */
+  private whole(first:number,end:number,bridge:boolean){
+    const parts=Array.from({length:end-first},(_,k)=>this.metres(first+k)),places=parts.flat()
+    if(!places.some(([x,z])=>this.world.ground.bridge(x,z,NaN)!==undefined))return
+    const near=places.map(([x,z])=>{
+      const bare=this.bare(x,z)
+      return bare===undefined?undefined:{bare,over:decks(this.world,x,z,bare)}
+    })
+    const all=walk(near.map(p=>p?levels(p.bare,p.over,bridge):[])).map((y,k)=>{
+      const p=near[k]
+      // Nobody fits below a deck that is only a little higher.
+      return p&&y===p.bare&&p.over.some(d=>d>y&&d<y+2.2)?undefined:y
+    })
+    let used=0
+    return {first,heights:parts.map(p=>all.slice(used,used+=p.length))}
+  }
+  at(n:number){
+    const {all}=this,way=all[5*n+4]
+    if(!this.known.has(way)){
+      let first=n,end=n+1
+      while(first&&all[5*first-1]===way)first--
+      while(all[5*end+4]===way)end++
+      this.known.set(way,this.whole(first,end,!!job.ways[way][1]))
+    }
+    const whole=this.known.get(way),heights=whole?.heights[n-whole.first]
+    return this.metres(n).map(([x,z],k)=>({x,z,y:heights?heights[k]:this.bare(x,z)}))
+  }
+}
+/** Largest step from metre to metre, and where. */
+function jump(p:readonly {x:number;z:number;y:number|undefined}[]){
+  let size=0,where=[p[0].x,0,p[0].z]
+  for(let k=1;k<p.length;k++){
+    const {x,z,y}=p[k],last=p[k-1].y
+    if(y!==undefined&&last!==undefined&&Math.abs(y-last)>size){size=Math.abs(y-last);where=[x,Math.max(y,last),z]}
+  }
+  return {size,where}
+}
+/** Ground that stands above the rails within the width of a vehicle. The map source decides later whether a tunnel is there. */
+function buried(world:World){
+  const lines=world.paths.rata,tracks:[string,readonly (readonly number[])[]][]=Object.entries(world.routes).map(([name,route])=>[name,route.points])
+  for(const line of record(lines)&&list(lines.lines)?lines.lines:[])if(record(line)&&list(line.points))tracks.push(['railway',line.points.filter(numbers)])
+  const seen=new Set<string>(),out:{key:number;name:string;x:number;y:number;z:number;nx:number;nz:number}[]=[]
+  for(const [name,p] of tracks)for(let i=1;i<p.length-1;i++){
+    const [x,y,z]=p[i],key=Math.round(x)+' '+Math.round(z)
+    if(seen.has(key))continue
+    seen.add(key)
+    const dx=p[i+1][0]-p[i-1][0],dz=p[i+1][2]-p[i-1][2],long=Math.hypot(dx,dz)||1
+    out.push({key:Math.floor(x/SIZE)*4096+Math.floor(z/SIZE),name,x,y,z,nx:-dz/long,nz:dx/long})
+  }
+  out.sort((a,b)=>a.key-b.key)
+  for(const {name,x,y,z,nx,nz} of out){
+    let high=0
+    for(const side of [-1.4,0,1.4]){
+      const tile=world.tile(x+nx*side,z+nz*side)
+      if(tile)high=Math.max(high,localSurface(tile,x+nx*side,z+nz*side).y-y)
+    }
+    if(high>.8)process.stdout.write(JSON.stringify({t:'track',track:name,size:r(high),at:[x,y,z].map(r),eye:[r(x+nz*8),r(y+EYE),r(z-nx*8)]})+'\n')
+  }
+}
+
+/** Where somebody on a way stands, or nothing below the ground, in a house, on water and between levels. */
+function foot(world:World,{x,z,y}:{x:number;z:number;y:number|undefined}){
+  const tile=world.tile(x,z)
+  if(!tile||y===undefined)return y
+  const ground=localSurface(tile,x,z)
+  return y===ground.y&&(ground.id===255||y<.25)||indoor(world,{x,z,y})?undefined:y
+}
+/** On the ground inside a house. */
+function indoor(world:World,{x,z,y}:{x:number;z:number;y:number|undefined}){
+  const tile=world.tile(x,z)
+  return !!tile?.walls&&y===localSurface(tile,x,z).y&&occupied(tile as Tile&{walls:NonNullable<Tile['walls']>},x,z)
+}
+
+/** A wall of the city's own models can face the wrong way. The game draws both sides, so only the back of a wall seen from within is an opening. */
+function indoors(world:World,x:number,y:number,z:number){
+  for(let k=Math.floor(z/SIZE)-1;k<=Math.floor(z/SIZE)+1;k++)for(let i=Math.floor(x/SIZE)-1;i<=Math.floor(x/SIZE)+1;i++){
+    const tile=world.ground.tiles.get(i+'_'+k)
+    if(!tile)continue
+    const at=[(x-tile.x-SIZE/2)*100,y*100,(z-tile.z-SIZE/2)*100]
+    for(const {tri} of tile.buildings)if(encloses(tri,at))return true
+  }
+  return false
+}
+const r=(v:number)=>+v.toFixed(2)
 const start=performance.now(),before=process.cpuUsage()
 const world=clock('open',()=>new World(city,ROOM)),scene=clock('open',()=>new Scene(world))
 const gpu=await Gpu.open(ROOM,pathToFileURL(library).href,job.eyes?PICTURE:undefined)
-const r=(v:number)=>+v.toFixed(2)
 let most=0
 const scanner=new Scanner(world,scene,gpu,(way,view,found)=>found.forEach((f,n)=>{
-  if(!f||f.pixels<3)return
+  if(!f||f.pixels<3||FAULTS[n]==='nothing below'&&view.covered)return
+  const back=.3/Math.max(f.distance,.3)
+  // Somebody who walks through an open hall sees its walls from within anyway.
+  if(FAULTS[n]==='inside of a house'&&!clock('indoors',()=>indoors(world,f.x+(view.x-f.x)*back,f.y+(view.y-f.y)*back,f.z+(view.z-f.z)*back)&&!indoors(world,view.x,view.y,view.z)))return
   const tile=world.ground.tiles.get(Math.floor(f.x/SIZE)+'_'+Math.floor(f.z/SIZE)),ground=tile?localSurface(tile,f.x,f.z):undefined
   process.stdout.write(JSON.stringify({t:'hit',fault:FAULTS[n],pixels:f.pixels,distance:r(f.distance),size:r(f.size),at:[r(f.x),r(f.y),r(f.z)],
     eye:[r(view.x),r(view.y),r(view.z)],way:job.ways[way]?.[0],material:ground?.id,ground:ground&&r(ground.y)})+'\n')
 }))
 await scanner.begin()
 for(const [n,[x,y,z]] of (job.eyes??[]).entries()){
-  await scanner.add({x,y,z,ahead:0,tx:1,tz:0,rise:0,foot:EYE},0)
+  await scanner.add({x,y,z,ahead:0,tx:1,tz:0,rise:0,foot:EYE,covered:false},0)
   await scanner.flush()
   await scanner.done()
   writeFileSync(`${job.pictures}/${n}.bin`,await gpu.picture())
 }
-const {all,order}=clock('open',eyes)
-for(const n of order){
-  const [x,z,u,v,way]=all.subarray(5*n,5*n+5),bridge=job.ways[way][1]
+const {all,order}=clock('open',eyes),stands=new Float32Array(7*order.length),walks=new Walks(world,all)
+for(const [m,n] of order.entries()){
+  const [x,z,u,v,way]=all.subarray(5*n,5*n+5)
+  const line=clock('walk',()=>walks.at(n))
   const place=clock('stand',()=>{
-    const y=foot(world,x,z,bridge)
-    return y===undefined?undefined:{y,next:foot(world,u,v,bridge)}
+    const y=foot(world,line[0])
+    return y===undefined?undefined:{y,next:foot(world,line[line.length-1]),covered:world.ground.bridge(x,z,NaN)!==undefined}
   })
+  // Inside a house nobody meets a step.
+  const {size,where}=clock('stand',()=>jump(line.map(p=>indoor(world,p)?{...p,y:undefined}:p)))
+  stands.set([x,z,place?.y??NaN,way,size,where[0],where[2]],7*m)
+  if(size>1)process.stdout.write(JSON.stringify({t:'hit',fault:'step in the way',pixels:0,distance:r(Math.hypot(where[0]-x,where[2]-z)),size:r(size),at:where.map(r),
+    eye:[r(x-3*(u-x)/(Math.hypot(u-x,v-z)||1)),r((place?.y??where[1])+EYE),r(z-3*(v-z)/(Math.hypot(u-x,v-z)||1))],way:job.ways[way][0]})+'\n')
   if(!place)continue
   const length=Math.hypot(u-x,v-z)||1
-  await scanner.add({x,y:place.y+EYE,z,ahead:place.next===undefined?.3:length,tx:(u-x)/length,tz:(v-z)/length,rise:(place.next??place.y)-place.y,foot:EYE},way)
+  await scanner.add({x,y:place.y+EYE,z,ahead:place.next===undefined?.3:length,tx:(u-x)/length,tz:(v-z)/length,rise:(place.next??place.y)-place.y,foot:EYE,covered:place.covered},way)
   if(scanner.seen%4096===0)most=Math.max(most,process.memoryUsage().rss)
 }
 await scanner.flush()
 await scanner.done()
+if(job.stands){
+  writeFileSync(job.stands,stands)
+  clock('tracks',()=>buried(world))
+}
 const cpu=process.cpuUsage(before),s=(v:number)=>Math.round(v/100)/10
 console.log(JSON.stringify({t:'done',places:order.length,views:scanner.seen,tiles:scanner.tiles,seconds:s(performance.now()-start),
   cpu:s((cpu.user+cpu.system)/1000),gpu:s(gpu.nanoseconds/1e6),peakMB:Math.round(process.resourceUsage().maxRSS/1024),passes:gpu.passes,draws:gpu.runs,

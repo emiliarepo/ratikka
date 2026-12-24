@@ -100,6 +100,26 @@ def test_cut_ground_above_tracks_without_filling_underpass(tmp_path):
     assert result[151,70]==1000 and np.all(result[155:158,62:80]==1700)
 
 
+def test_bridges_that_the_client_draws_count_as_decks(tmp_path):
+    import osmium
+    from pyproj import Transformer
+    from compiler.geo import ORIGIN
+    from compiler.regional_rail import SMEAR, client_bridges
+    from compiler.road_decks import DRAWN
+    drawn = int(min(DRAWN)[1:])
+    back = Transformer.from_crs(3879, 4326, always_xy=True)
+    source = str(tmp_path/'map.osm.pbf')
+    with osmium.SimpleWriter(source) as writer:
+        for i, (x, z) in enumerate(((0, 0), (40, 0)), 1):
+            writer.add_node(osmium.osm.mutable.Node(id=i, location=back.transform(ORIGIN[0]+x, ORIGIN[1]-z)))
+        for way in (drawn, 1):
+            writer.add_way(osmium.osm.mutable.Way(id=way, nodes=[1, 2], tags=dict(highway='footway', bridge='yes', width='4')))
+    bridge, = client_bridges(source)
+    assert bridge['way'] == f'w{drawn}'
+    low, high = np.min(bridge['outline'], axis=0), np.max(bridge['outline'], axis=0)
+    assert np.allclose([low, high], [[0, -2-SMEAR], [40, 2+SMEAR]], atol=.05)
+
+
 def test_a_cut_for_a_track_leaves_no_plant_on_its_face(tmp_path):
     import base64
     import gzip

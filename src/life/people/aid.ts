@@ -13,6 +13,12 @@ export function aidOf(id:number,wheels:boolean):Aid|undefined{
   if(roll>.986)return 'chair'
   if(age>=23&&age<46&&roll<.07)return 'pram'
 }
+/** The first of many ids that belongs to somebody with this pram or wheelchair. */
+export function owner(aid:'pram'|'chair',from:number){
+  let id=from
+  while(aidOf(id,true)!==aid)id++
+  return id
+}
 /** How fast somebody walks next to an ordinary adult. */
 export const paceOf=(id:number)=>{const age=ageOf(id);return age>=72?.72:age>=64?.86:age<10?.88:1}
 
