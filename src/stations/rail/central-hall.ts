@@ -1,4 +1,4 @@
-import {BufferAttribute,CanvasTexture,Color,MeshBasicMaterial,SRGBColorSpace,type Group,type Material,type MeshBasicMaterial as Lit} from 'three'
+import {BufferAttribute,CanvasTexture,Color,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group,type Material,type MeshBasicMaterial as Lit} from 'three'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
 import type {Deck} from '../../town/ground/spatial.js'
@@ -101,7 +101,7 @@ const STEP=1.2
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),m=new StationBatch(),disposables:{dispose():void}[]=[]
   let job:Work<void>|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined
-  const pane=new MeshBasicMaterial({vertexColors:true}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
+  const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   disposables.push(pane)
   const platforms=terminalPlatforms(routes as Parameters<typeof terminalPlatforms>[0])
 
@@ -361,12 +361,12 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     sign(6,middle,long.v1-.28,ARCH-.35,6.4,'north')
     // The departure board and its clock over the middle doors, and two screens on each side.
     const boardHigh=board.width*HALL_HIGH/WIDE
-    box(board.u,board.v-.12,board.y,board.width+.2,.2,boardHigh+.2,steel)
+    box(board.u,board.v-.24,board.y,board.width+.2,.44,boardHigh+.2,steel)
     picture(board.u,board.v,board.y,board.width,boardHigh,'south',[0,0,WIDE,HALL_HIGH])
-    box(board.u,board.v-.12,board.y+boardHigh/2+.86,1.56,.2,1.56,steel)
+    box(board.u,board.v-.24,board.y+boardHigh/2+.86,1.56,.44,1.56,steel)
     picture(board.u,board.v,board.y+boardHigh/2+.86,1.4,1.4,'south',[0,HALL_HIGH,ROW,ROW])
     for(const s of screens){
-      box(s.u,s.v-.12,s.y,s.width+.14,.2,s.height+.14,steel)
+      box(s.u,s.v-.24,s.y,s.width+.14,.44,s.height+.14,steel)
       picture(s.u,s.v,s.y,s.width,s.height,'south',[0,WISH,WIDE,200])
     }
     lobbies.forEach((u,i)=>sign(i+1,u,long.v0+.22,LOBBY+.02,5.4,'south'))
@@ -574,7 +574,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const stone=slabs('#6f6c67',(i,j)=>136+(i*5+j*3)%7*3),ribs=ribbed()
     ribs.wrapS=ribs.wrapT=stone.wrapS
     const plain=roomLight(paint(),40,.56),paved=roomLight(paint({map:stone}),40,.5),dressed=roomLight(paint({map:ribs}),40,.6)
-    const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true})
+    const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
     disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map)
     const mesh=yield* m.meshing(plain,'Asemahallit')

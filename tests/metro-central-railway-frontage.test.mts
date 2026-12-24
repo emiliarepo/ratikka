@@ -9,7 +9,7 @@ import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
-import {railwayStairDoors} from '../web/stations/metro/central/railway-hall-j.js'
+import {createRailwayHallJ,railwayHallFrame,railwayStairDoors} from '../web/stations/metro/central/railway-hall-j.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
@@ -120,4 +120,20 @@ test('the main Central A keeps native depth only with independent physical A and
     city.remove(b.group)
     assert.equal(centralCompassNativeOrigin(city,doors,a.entrance,true),undefined)
   }finally{for(const door of doors)door.dispose()}
+})
+
+test('both escalators and the stairs of J keep a walker in the Metro from the floor below to the street doors',()=>{
+  const j=createRailwayHallJ(asemaJRailSocket,'light'),{world}=railwayHallFrame(asemaJRailSocket)
+  try{
+    for(const d of [-2.75,-1.1,1.8])for(const way of [1,-1]){
+      const from=way>0?.3:15.8
+      let at=world([from,way>0?0:4.95,d])
+      for(let s=from;s>=.3&&s<=15.8;s+=way*.05){
+        const [x,,z]=world([s,0,d]),target=[x,at[1],z] as typeof at,y=j.contact.floor(at,x,z)
+        assert.ok(j.contains(target),`${d} ${way} leaves the Metro at ${s.toFixed(2)}`)
+        assert.ok(y!==undefined&&!j.contact.obstructed(at,[x,y,z]),`${d} ${way} stops at ${s.toFixed(2)}`)
+        at=[x,y,z]
+      }
+    }
+  }finally{j.dispose()}
 })

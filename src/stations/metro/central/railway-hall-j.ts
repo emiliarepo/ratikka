@@ -173,7 +173,8 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   }
   function contains(p:Point){
     const [s,y,d]=local(p)
-    return s>=0&&s<=head+landing&&Math.abs(d)<=safeWidth&&Math.abs(y-rise*Math.max(0,Math.min(1,(s-foot)/run)))<.31
+    // The belts start and end flat, so they leave the straight slope of the stairs by more than a step.
+    return onBelt(p)||s>=0&&s<=head+landing&&Math.abs(d)<=safeWidth&&Math.abs(y-rise*Math.max(0,Math.min(1,(s-foot)/run)))<.31
   }
   return {group,contact,contains,renderedFloor:probe.renderedFloor,
     update(clock:number){belt.update(clock);group.updateMatrixWorld(true)},
