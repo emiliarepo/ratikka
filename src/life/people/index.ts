@@ -115,7 +115,7 @@ function odometer() {
 export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
   group.name='Street life'
-  const pool=batches(group,glide,light)
+  const pool=batches(group,glide,light,true)
   const people=createPeople(group,pool.part,glide,light), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
