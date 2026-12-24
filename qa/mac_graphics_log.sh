@@ -6,7 +6,10 @@ echo '== reports of crashes and of a graphics chip that was reset'
 { sudo ls -t "$reports" | grep -E 'gpuRestart|gpuEvent|WebKit|Chrom' | sed "s|^|$reports/|"
   find ~/Library/Logs/DiagnosticReports -type f 2>/dev/null; } | head -4 | while read -r file; do
   echo "-- $file"
-  sudo head -c 3000 "$file"
+  case "$file" in
+    *.ips) sudo python3 "$(dirname "$0")/crash_stack.py" "$file";;
+    *) sudo head -c 3000 "$file";;
+  esac
   echo
 done
 echo "== system log, the last ${1:-15} minutes"
