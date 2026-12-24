@@ -39,6 +39,8 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
+/** The views from inside the player's vehicle. */
+export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const q=new T.Quaternion(),tmp=new T.Vector3()
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
@@ -221,7 +223,7 @@ export class Fleet{
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
-    if(this.player.livery==='train')this.player.inside(inCar&&['cab','saloon','aisle'].includes(game.view))
+    if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)
