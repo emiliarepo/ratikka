@@ -42,11 +42,11 @@ One builder draws every type. A type is data plus three drawing functions:
 
 To add the Sm2, write those four, add the type to `trains`, `lineStocks` and `trainTypes`, and name its trains in `coupling.ts`. A type can have any number of cars.
 
-| Type | Meshes far away and close up, while it runs | Triangles far away and close up |
+| Type | Meshes, seen from outside | Triangles far away and close up |
 | --- | --- | --- |
-| Sm4 | 10 and 38 | 7,000 and 24,500 |
-| Sm5 | 20 and 48 | 10,500 and 33,000 |
-| Sm7 | 20 and 48 | 8,200 and 30,800 |
+| Sm4 | 10 | 7,000 and 16,000 |
+| Sm5 | 20 | 10,500 and 24,400 |
+| Sm7 | 20 | 8,200 and 22,200 |
 
 ### Trains of several units
 
