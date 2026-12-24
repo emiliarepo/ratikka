@@ -14,7 +14,7 @@ interface Options {
   quality: 'light' | 'high'
   lanes?: number
   /** `steel` is brushed and mirrors the lamps above it, as on the Ring Rail Line. */
-  skirt?: 'metal' | 'glass' | 'backlit' | 'steel'
+  skirt?: 'metal' | 'bronze' | 'glass' | 'backlit' | 'steel'
   /** Width of the steps. The sides take the rest of each lane. */
   steps?: number
   singleDirection?: -1|1
@@ -157,7 +157,10 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
   const laneCount = Math.max(1, Math.min(4, Math.round(lanes)))
   const lanePitch = width / laneCount
   const steel = skirt === 'steel' ? new SteelSheets() : undefined, solid = skirt !== 'glass'
-  const span = steps ?? lanePitch - (solid ? .53 : .32), deck = (lanePitch - span) / 2, comb = landing(run) * .63
+  const [face, ledge, rail, deck, newel, lid] = skirt === 'bronze'
+    ? [0x57493c, 0x8a6c42, 0xb08a52, 0x2f2822, 0x3d3229, 0xa88350]
+    : [0xaaa9a1, 0xacb0ac, 0xf5f3e8, 0x424443, 0x797875, 0xc3bdb3]
+  const span = steps ?? lanePitch - (solid ? .53 : .32), half = (lanePitch - span) / 2, comb = landing(run) * .63
   const laneCentres: number[] = []
   const laneDirs: number[] = []
   if (laneCount === 1) {
@@ -229,8 +232,8 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
         const C = point(b,.91,.084), D = point(a,.91,.084)
         if (steel) {
           sheet(.225, .084, .91, .084, .4, .74)
-          sheet(.91, .084, .91, deck, .9, .82)
-          if (side > 0 || idx === 0) band(.91, deck, -.25, deck, 0x4a4e50)
+          sheet(.91, .084, .91, half, .9, .82)
+          if (side > 0 || idx === 0) band(.91, half, -.25, half, 0x4a4e50)
         } else if (solid) {
           const g = (x: number) => .58 + Math.cos(x * 2.61) * .19 + Math.sin(x * 3.86) * .11
           const reflection = (l: number, k: number, tint: number) => frame.quad(
@@ -239,12 +242,12 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
           if (skirt === 'backlit') {
             band(.225, .084, .812, .084, 0xf5f2eb, .3)
             band(.812, .084, .91, .084, 0xfffcf4, 1.53)
-          } else frame.quad(A,B,C,D,0xaaa9a1,[.19,.25,g(b),g(a)])
-          reflection(.084,.153,0xacb0ac)
-          reflection(.153,.258,0xf5f3e8)
+          } else frame.quad(A,B,C,D,face,[.19,.25,g(b),g(a)])
+          reflection(.084,.153,ledge)
+          reflection(.153,.258,rail)
           band(.91,.258,.91,.265,0x363636)
           // Neighbouring lanes meet at .265 m. The divider is double-sided.
-          if (side > 0 || idx === 0) band(.91,.265,-.25,.265,0x424443)
+          if (side > 0 || idx === 0) band(.91,.265,-.25,.265,deck)
         } else panes.push(...A,...B,...C,...C,...D,...A)
         band(.89, .061, .922, .061, 0xffefd0, .83)
         band(.89, .061, .89, .112, 0xe9ffff)
@@ -261,7 +264,7 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
         if (steel) {
           frame.box(x, height(x) + .223, edge + side * .083, .012, .69, .006, 0xa9aaa6)
           // Bars across the sides keep people from sliding down.
-          if (j % 2 === 0 && j && j < segments) frame.box(x, height(x) + .895, edge + side * (deck + .15) / 2, .085, .055, Math.min(.34, deck - .16), 0x83776a)
+          if (j % 2 === 0 && j && j < segments) frame.box(x, height(x) + .895, edge + side * (half + .15) / 2, .085, .055, Math.min(.34, half - .16), 0x83776a)
           continue
         }
         if (solid) {
@@ -277,11 +280,11 @@ export function* escalatorSteps({ run, rise, width, quality, lanes = 2, singleDi
         frame.box(end + sign * .07, y - .10, z, .14, .32, .14, 0x627179)
         frame.box(end + sign * .044, y + .22, z, .082, .31, .082, 0x839399)
         if (solid) {
-          frame.box(end+sign*.13, y, edge+side*(deck+.037)/2, .16, .73, deck-.055, 0x797875)
-          frame.box(end+sign*.13, y+.73, edge+side*(deck+.037)/2, .16, .025, deck-.055, 0xc3bdb3)
+          frame.box(end+sign*.13, y, edge+side*(half+.037)/2, .16, .73, half-.055, newel)
+          frame.box(end+sign*.13, y+.73, edge+side*(half+.037)/2, .16, .025, half-.055, lid)
           // Close the hollow deck behind the newel.
           const cap = (h: number, w: number): Point => [end + sign * nose, y + h, edge + side * w]
-          frame.quad(cap(-.25,.061), cap(-.25,deck), cap(.91,deck), cap(.91,.061), 0x797875, [.6,.6,1,1])
+          frame.quad(cap(-.25,.061), cap(-.25,half), cap(.91,half), cap(.91,.061), newel, [.6,.6,1,1])
         }
         // The rubber belt curls back into the newel above the lane indicator.
         const arc = (angle: number, radius: number, w: number): Point => [

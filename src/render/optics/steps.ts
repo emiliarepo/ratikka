@@ -286,10 +286,10 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
     If(film.greaterThan(0).and(aboard),()=>{
       const on=paneAt(p).toVar()
       glass.assign(on.z)
-      If(cinema.wetGlass.greaterThan(.5),()=>{
+      If(cinema.wetGlass.greaterThan(0),()=>{
         drop.assign(raindrops(on.xy,on.xy.fwidth()))
-        drop.z.mulAssign(glass)
-        uv.assign(clamp(uv.sub(drop.xy.mul(step(.001,drop.z)).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
+        drop.z.mulAssign(glass.mul(cinema.wetGlass))
+        uv.assign(clamp(uv.sub(drop.xy.mul(cinema.wetGlass).mul(step(.001,drop.z)).mul(vec2(.055,.085))),pixel,one.sub(pixel)))
         // A bead beside the frame still looks out at the street.
         If(paneAt(eyeAt(uv)).z.lessThan(.5),()=>{uv.assign(place)})
       })
