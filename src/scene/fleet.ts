@@ -242,6 +242,7 @@ export class Fleet{
       // Maintenance cars and long-distance trains are drawn in src/vehicles/workcars and src/vehicles/long-distance.
       if(entry.uid===game.controlled||entry.uid===game.displaced||isScenery(stock))continue
       const route=this.routes[entry.key]
+      if(route.beyond(entry.s,here.x,here.z,maxDist))continue
       const pos=route.pose(entry.s)
       const dx=pos.x-here.x,dz=pos.z-here.z
       const dist=dx*dx+dz*dz
