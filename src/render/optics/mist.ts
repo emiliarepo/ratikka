@@ -1,8 +1,7 @@
 import {HalfFloatType,NoColorSpace,RGBAFormat,type Data3DTexture,type PerspectiveCamera} from 'three'
 import {Storage3DTexture as Grid,type Node,type TextureNode} from 'three/webgpu'
-import {Fn,If,Loop,clamp,cos,dot,exp,float,floor,fract,globalId,int,inverseSqrt,ivec2,length,max,min,mix,pow,sin,smoothstep,sqrt,step,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,If,Loop,clamp,dot,exp,float,floor,fract,globalId,int,ivec2,length,max,min,mix,pow,smoothstep,sqrt,step,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
 import type {Display} from '../gpu/display.js'
-import {WINDOW} from '../gpu/lamplight.js'
 import {matrix,number} from '../gpu/nodes.js'
 import type {SkyUniforms} from '../weather.js'
 import type {Cover} from './cover.js'
@@ -13,21 +12,20 @@ type F=Node<'float'>
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 
-/** Glow piles up along a street of lamps. This holds it back, so that the houses at the end still show. */
-const DAZZLE=.9
 /** Cells across, up and away from the eye, and the metres that they cover. */
 const WIDE=160,HIGH=90,DEEP=64,GROUP=8
 const MISTY=260
 
 /** The air between the eye and the city, in a coarse grid that follows the view. One walk away from the eye adds up what
- * the sun and the lamps light in each cell, and how much of the view low mist leaves. The even haze of the whole city is not in
+ * the sun lights in each cell, and how much of the view low mist leaves. The even haze of the whole city is not in
  * it: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
- * once. Sunbeams end where a house stands in the sun, lamps glow in fog, and low mist lies on the water. */
+ * once. Sunbeams end where a house stands in the sun, and low mist lies on the water. The glow around lamps
+ * comes from lamps.ts alone: a cell is wider than a lamp. */
 export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUniforms,u:OpticsUniforms,banks:Data3DTexture,
   maps:{sun:TextureNode;distantSun:TextureNode},cover?:Cover){
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
-  const toWorld=matrix(),low=number(),lampAir=number()
+  const toWorld=matrix(),low=number()
   const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky,reversed=!!display.reversedDepthBuffer
   /** The share of the sun that reaches a place. A compute shader has no filter for shadows, so four texels are weighed here. */
   const sunAt=(map:TextureNode,at:V3)=>{
@@ -49,7 +47,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
     const start=u.sunClip.mul(vec4(0,0,0,1)).xyz.toVar(),along=u.sunClip.mul(vec4(way,0)).xyz.toVar()
     const start2=u.distantClip.mul(vec4(0,0,0,1)).xyz.toVar(),along2=u.distantClip.mul(vec4(way,0)).xyz.toVar()
     const eye=toWorld.mul(vec4(0,0,0,1)).xyz.toVar(),out=toWorld.mul(vec4(way,0)).xyz.toVar()
-    const gathered=vec3(0).toVar(),lamplit=vec3(0).toVar(),left=float(1).toVar(),before=float(0).toVar()
+    const gathered=vec3(0).toVar(),left=float(1).toVar(),before=float(0).toVar()
     Loop(DEEP,({i}:{i:Node<'int'>})=>{
       const w=float(i).add(.5).div(DEEP).toVar(),t=w.mul(w).mul(MISTY).mul(long).toVar(),span=t.sub(before).toVar(),mid=before.add(span.mul(.5)).toVar()
       const p=eye.add(out.mul(mid)).toVar(),lit=float(0).toVar()
@@ -76,24 +74,9 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
       const lost=float(1).sub(exp(thick.mul(span).negate())).toVar()
       const glow=mix(airTint,sunlight,haze.mul(lit)).mul(lost).toVar()
       glow.addAssign(sunlight.mul(lit).mul(span).mul(near.mul(exp(mid.div(-31))).div(31).add(far.mul(exp(mid.div(-190))).div(190))))
-      If(lampAir.greaterThan(0),()=>{
-        const lamps=vec3(0).toVar()
-        display.lamps?.around(p,(place,light)=>{
-          const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),share=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
-          const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.7).add(.3).toVar()
-          If(light.w.greaterThan(0),()=>{
-            const pane=light.w.greaterThan(WINDOW),turn=light.w.sub(pane.select(4+WINDOW,4)),ahead=l.x.mul(sin(turn)).add(l.z.mul(cos(turn))).negate()
-            // A headlight has the power of a floodlight, but little of that scatters back.
-            shape.assign(pane.select(smoothstep(.02,.7,ahead).mul(.3),smoothstep(.8,.99,ahead).mul(.012)))
-          })
-          // A cell cannot show a lamp that is smaller than itself.
-          lamps.addAssign(light.rgb.mul(share.mul(share).mul(shape).div(d.add(span.mul(span).mul(.12)).add(.3))))
-        })
-        lamplit.addAssign(lamps.mul(left).mul(lampAir).mul(span).mul(exp(mid.div(-110))))
-      })
       gathered.addAssign(glow.mul(left))
       left.mulAssign(float(1).sub(lost))
-      textureStore(grid,uvec3(cell.x,cell.y,uint(i)),vec4(gathered.add(lamplit.div(dot(lamplit,vec3(.21,.72,.07)).mul(DAZZLE).add(1))),left)).toStack()
+      textureStore(grid,uvec3(cell.x,cell.y,uint(i)),vec4(gathered,left)).toStack()
     })
   })().compute([WIDE/GROUP,Math.ceil(HIGH/GROUP),1] as unknown as number,[GROUP,GROUP,1])
   walk.setName('Air')
@@ -101,9 +84,8 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const read=texture3D(grid as unknown as Data3DTexture) as unknown as {sample(at:V3):{level(l:F):Node<'vec4'>}}
   /** Light that the air adds, and in W the share of the view that is left, up to `z` metres into the picture. */
   const through=(uv:V2,z:F)=>read.sample(vec3(uv,sqrt(min(z,MISTY).div(MISTY)))).level(float(0))
-  function update(camera:PerspectiveCamera,lamps:number){
+  function update(camera:PerspectiveCamera){
     toWorld.value.copy(camera.matrixWorld)
-    lampAir.value=display.lamps?.lit.value?lamps:0
     const early=lowSun.value*(1-night.value)
     low.value=.05*mist.value+.012*early*(.35+.65*sky.snow.value)
     if(low.value<.0004)low.value=0
