@@ -10,7 +10,7 @@ import {createSauna} from './sauna.js'
 
 export type Word='sauna'|'lokki'|'curling'
 interface Act {update(dt:number,light:Light,host:Host|undefined):void;dispose():void}
-const greetings:Record<Word,readonly [on:string,off:string]>={
+export const greetings:Record<Word,readonly [on:string,off:string]>={
   sauna:['Löyly on kohta valmis. · The sauna is nearly ready.','Kiuas on sammutettu. · The stove is out.'],
   lokki:['Katolla on matkustaja ilman lippua. · There is a passenger without a ticket on the roof.','Lokki jäi pois. · The gull has alighted.'],
   curling:['Hyvää peliä. · Good curling.','Kivi on taas ajoneuvo. · The stone is a vehicle again.'],

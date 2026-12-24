@@ -8,7 +8,11 @@ import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
 import {closedLight,closedShops,type Weather} from '../weather.js'
-import {underLamps,WINDOW} from '../gpu/lamplight.js'
+import {GONE} from '../gpu/far-lamps.js'
+import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
+import {createDistantLamps} from './distant-lamps.js'
+import type {FarGround} from './far-streets.js'
+import type {LampPlaces} from './lamp-places.js'
 
 export interface LightTime {
   /** How far the eye is into a station deep underground, from 0 to 1. */
@@ -21,26 +25,37 @@ export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,
 export const headlight=(x:number,y:number,z:number,tx:number,tz:number,share:number):Lamp=>[x,y,z,45,share*400,1,.96,.84,Math.atan2(tx,tz)]
 /** The light out of a window at x, y, z that faces tx, tz. Some shops have cooler light than others. */
 export const window=(x:number,y:number,z:number,tx:number,tz:number,wide:number,cool:number):Lamp=>
-  cool>.9?[x,y,z,11,wide*9,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,11,wide*9,1,.68+cool*.16,.38+cool*.24,Math.atan2(tx,tz)+WINDOW]
+  cool>.9?[x,y,z,6.5,wide*5,.9,.95,1,Math.atan2(tx,tz)+WINDOW]:[x,y,z,6.5,wide*5,1,.76+cool*.12,.52+cool*.2,Math.atan2(tx,tz)+WINDOW]
 /** The window of a shop, and the share of shops that are shut when this one shuts. */
 export type ShopLight=readonly [lamp:Lamp,shuts:number]
 type Visible=Pick<T.Object3D,'visible'>
 interface LightTile {
   tile:{x:number,z:number}
+  level?:number
+  /** Its street lamps, also while it is too far away to have any posts. */
+  lights?:readonly Lamp[]
   house?:{userData:{shops?:readonly ShopLight[];skyline?:Float32Array}}|null
-  props?:(Visible & {userData:{lamps?:readonly Lamp[]}})|null
+  props?:(Visible & {userData:{lamps?:readonly Lamp[];shops?:readonly ShopLight[]}})|null
 }
 export interface LightCity {
   layers:{landmarks:Visible,buildings:Visible,objects:Visible}
   square:readonly {group:Visible,lamps?:readonly Lamp[]}[]
   active:ReadonlyMap<string,LightTile>
   rata?:{lamps:readonly Lamp[]}|null
+  /** Lamps on the poles that carry the wires. The register of street lamps does not have them. */
+  poles?:readonly Lamp[]
+  /** Every street lamp of the region, once `lamps.rc` is here. */
+  places?:LampPlaces
+  /** Counts the tiles that came, went or changed. */
+  changed?:number
+  /** The ground out to the horizon. */
+  roads?:FarGround
 }
 /** What the lamps read of the picture and its time. */
 interface Inputs {
   space:Space
   spill:{value:number}
-  high:N;film:N;skyFill:V3
+  high:N;film:N;skyFill:V3;haze:N
   car:Pick<CinemaUniforms,'carSide'|'carAhead'|'pane'>
 }
 
@@ -106,6 +121,10 @@ function surfaceNode({image,pixel,rangeAt,eyeAt,normalAt}:Space){
   })()
 }
 
+/** How many times further away the glow of a lamp in damp air is drawn. Right beside the eye it would fill the picture,
+ * so seen from less than 10 m, it looks as it does from there. */
+export const glowPush=(lamp:V3)=>max(1,float(10).div(max(length(lamp),.1)))
+
 // One instanced quad per visible pool. Recover local surface position from the
 // resolved scene depth. These lights neither add shadow passes nor introduce a
 // new shader variant every time the number of nearby lamps changes.
@@ -115,7 +134,8 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
   const emission=varying(attribute<'vec4'>('colour','vec4')).setInterpolation('flat','first') as unknown as V4
   const material=new NodeMaterial()
   material.name='Lamp pools'
-  Object.assign(material,{blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
+  // The small picture of a phone has no alpha, so WebGPU refuses a blend that reads it. It is always 1 here.
+  Object.assign(material,{blending:T.AdditiveBlending,premultipliedAlpha:true,transparent:true,depthWrite:false,depthTest:false,fog:false,lights:false})
   material.vertexNode=Fn(()=>{
     const z=centre.z.negate().toVar(),p=centre.xy.div(max(z,.1)).toVar()
     // Project the sphere conservatively from tangent bounds. The near
@@ -160,8 +180,9 @@ function poolMaterial({space,high,film,skyFill,car}:Inputs,map:T.Texture,own:{up
     // Light scattered by damp air between the eye and the surface. Closed
     // form along the view ray, so near lamps have a round, soft glow.
     If(air.greaterThan(0),()=>{
-      const far=length(p).toVar(),towards=p.div(far).toVar(),along=dot(source.xyz,towards).toVar()
-      const h2=max(.03,dot(source.xyz,source.xyz).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
+      const range=length(p).toVar(),lamp=source.xyz.mul(glowPush(source.xyz)).toVar()
+      const far=range.mul(glowPush(source.xyz)).toVar(),along=dot(lamp,p.div(range)).toVar()
+      const h2=max(.03,dot(lamp,lamp).sub(along.mul(along))).toVar(),edge=max(0,one.sub(h2.div(reach))).toVar(),h=sqrt(h2).toVar()
       out.assign(emission.rgb.mul(emission.w.mul(air).mul(edge).mul(edge).mul(atan(far.sub(along).div(h)).add(atan(along.div(h)))).div(h)))
     })
     // The tram's own roof keeps street lamps off its desk, seats and floor.
@@ -220,14 +241,18 @@ export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:bo
   for(const [x,y,z,range,power,r,g,b] of city.rata?.lamps??[])visit(x,y,z,range,ctx.night*power,r,g,b)
   if(city.layers.landmarks.visible)for(const item of city.square)
     if(item.group.visible&&item.lamps)for(const [x,y,z,range,power,r,g,b] of item.lamps)visit(x,y,z,range,glow*power,r,g,b)
-  if(city.layers.objects.visible&&ctx.night>.005)for(const row of city.active.values()){
-    const lamps=row.props?.userData.lamps
-    if(!lamps||shownOnly&&row.props?.visible===false)continue
-    if(Math.abs(eye.x-row.tile.x-96)>180||Math.abs(eye.z-row.tile.z-96)>180)continue
+  if(!city.layers.objects.visible||ctx.night<=.005)return
+  for(const [x,y,z,range,watt,r,g,b] of city.poles??[])if(Math.abs(eye.x-x)<REACH&&Math.abs(eye.z-z)<REACH)visit(x,y,z,range,watt*ctx.night,r,g,b)
+  for(const row of city.active.values()){
+    // Posts are only drawn close by, but a lamp lights the street long before.
+    const lamps=row.lights??(shownOnly&&row.props?.visible===false?undefined:row.props?.userData.lamps)
+    if(!lamps||Math.abs(eye.x-row.tile.x-96)>REACH+96||Math.abs(eye.z-row.tile.z-96)>REACH+96)continue
     for(const [x,y,z,range,watt,r,g,b] of lamps)visit(x,y,z,range,watt*ctx.night,r,g,b)
   }
 }
 
+/** Single lamps end this many metres from the eye. */
+const REACH=180
 const COUNT=160,POOL=1024,REST=20_000
 export function localLights(display:Display,camera:T.PerspectiveCamera,
                             city:LightCity|undefined,shared:Inputs){
@@ -315,17 +340,18 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
+    headGlare.value=shared.film.value>0?3:1
     lamps.begin(camera.position)
     last=undefined
     const mirrored=(u:number,y:number,w:number)=>lamps.wet.value?open(u,y,w):0
     eachLamp(city,ctx,camera.position,shared.high.value>0,(u,y,w,reach,watt,r,g,b,ahead)=>{
       // The farthest are dark before they drop out.
-      const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),120,180)
+      const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),...GONE)
       if(watt*far>.004)lamps.add(u,y,w,reach,watt*far,r,g,b,mirrored(u,y,w),ahead)
     })
     if(city.layers.buildings.visible&&ctx.night>.005&&(ctx.below??0)<=.99){
       const closed=closedShops(ctx.hour)
-      for(const {house} of city.active.values())for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of house?.userData.shops??[]){
+      for(const {house,props} of city.active.values())for(const shops of [house?.userData.shops,props?.userData.shops])for(const [[u,y,w,reach,watt,r,g,b,ahead],shuts] of shops??[]){
         const far=1-T.MathUtils.smoothstep(Math.hypot(u-x,w-z),60,95)
         if(far>0)lamps.add(u,y,w,reach,watt*far*ctx.night*(shuts+.004>closed?1:closedLight),r,g,b,mirrored(u,y,w),ahead)
       }
@@ -333,14 +359,20 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     lamps.car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
     lamps.way.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0,0)
     if(lamps.end())display.initTexture(lamps.picture)
+    distant?.update(camera.position,ctx.night>.005&&(ctx.below??0)<=.99?ctx.night:0)
   }
+  const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
+  /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
     const wet=ctx.weather==='rain'?1:0
     count=found=0
+    shared.spill.value=0
     // High keeps the row of lamps down the street lit.
     sight=shared.film.value>0?150:82
     limit=shared.film.value>0?COUNT:80
-    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,pooled(send))
+    const give=pooled(send),[,green,blue]=display.lamps?.lit.value?WARM:[1,1,1]
+    if(city)eachLamp(city,ctx,camera.position,shared.high.value>0,(x,y,z,reach,watt,r,g,b,ahead)=>
+      ahead===undefined?give(x,y,z,reach,watt,r,g*green,b*blue):give(x,y,z,reach,watt,r,g,b,ahead))
     choose()
     shared.spill.value=count?1:0
     if(!count)return
@@ -372,7 +404,9 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   function release(){
     // The street is dark without this chain.
     if(display.lamps)display.lamps.lit.value=false
+    distant?.off()
     underLamps.wet.value=underLamps.snow.value=0
+    headGlare.value=1
     clearTimeout(timer)
     timer=undefined
     map.dispose()
@@ -381,6 +415,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   function dispose(){
     clearTimeout(timer)
     for(const resource of [g,shader,map,surface,settle])resource.dispose()
+    distant?.dispose()
   }
-  return {map,light,draw,dispose,release}
+  return {map,light,draw,dispose,release,dots:distant?.dots}
 }

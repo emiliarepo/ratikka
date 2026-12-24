@@ -4,6 +4,7 @@ import {kansiWires} from '../ground/decks/index.js'
 import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
+import {lampHead} from '../../render/dress.js'
 import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../../core/route.js'
@@ -35,7 +36,7 @@ type Scenery={mid:XZ; range:number; build:(emit:Emit)=>void; items:Resident[]|nu
 type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
-const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
+const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
 const platform=lampLit()
 
@@ -240,7 +241,9 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
   const defer:ContactDefer<Group>=(mid,range,build)=>{
     scenery.push({mid,range,build,items:null})
   }
-  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer)
+  /** The heads of the lamps on the poles of the wires. */
+  const poleLamps:Point[]=[]
+  const poleMap=buildSupports(routes,paths.contact,block,wireLayer,wireFinish,routeLamps,paths.contactNetwork,clearances,defer,poleLamps)
   function updateScenery(x:number,z:number){
     for(const row of scenery){
       const distance=(row.mid.x-x)**2+(row.mid.z-z)**2
@@ -326,5 +329,5 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
       }
     }
   }
-  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,update,clearances,ensureStop}
+  return {railLayer,wireLayer,stops,blocks,furniture,poleMap,poleLamps,update,clearances,ensureStop}
 }

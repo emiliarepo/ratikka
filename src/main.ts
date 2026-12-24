@@ -9,6 +9,7 @@ import {untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
+import {browserOf} from './core/browser.js'
 import {createPace} from './core/pace.js'
 import {createSlow} from './core/slow.js'
 import {heldBy,weigh} from './render/held.js'
@@ -95,6 +96,13 @@ const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JS
 const settings={...defaults}
 const tab=(()=>{try{return sessionStorage}catch{return undefined}})()
 const strain=createStrain(tab),comeback=createComeback(tab)
+/** The log keeps only a few sessions, so how often the graphics were lost has its own note. */
+const losses=()=>{const n=getItem('losses');return finite(n)&&n>0?n:0}
+const markLoss=(what:string)=>{
+  trace.step(what)
+  trace.end('graphics lost')
+  putItem('losses',losses()+1)
+}
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
 const graphics=relievable<Settings>(settings,[
@@ -188,6 +196,8 @@ export class Player{
   }):undefined
   nextMap:number
   stale:boolean
+  /** The map covers the city of a phone, which has given its memory back. No frame may ask for it again until then. */
+  resting=false
   interrupted:boolean
   declare warned?:boolean
   declare inspector?:Inspector
@@ -368,7 +378,7 @@ export class Player{
     stage.display.lost=why=>{
       if(this.interrupted)return
       this.interrupted=true
-      trace.step('graphics lost, '+why)
+      markLoss('graphics lost, '+why)
       // Lost in plain view, so it was too much. The next page draws less.
       if(coarse&&!document.hidden)strain.fail()
       const to=this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
@@ -378,9 +388,16 @@ export class Player{
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
       get('recovery').hidden=false
+      // The system may take the card from a page in the background. That says nothing against WebGPU.
+      const seen=!document.hidden
+      const change=()=>{
+        if(!seen||stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        trace.step('lost again, so WebGL 2 in this tab')
+        return true
+      }
       const again=()=>{
         // A journey that could not be saved would be gone.
-        if(!this.warned&&comeback.leave(to))location.reload()
+        if(!this.warned&&comeback.leave(to,change))location.reload()
         else get('retry').hidden=false
       }
       // A page in the background may not load, so wait for the player.
@@ -427,7 +444,6 @@ export class Player{
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
     if(this.loading)return
     this.loading=true
-    this.tickets.reset()
     loading(label,false,measured)
     try{
       await nextPaint()
@@ -462,9 +478,11 @@ export class Player{
       if(this.playing)this.stage.sound.resume()?.catch(()=>{})
     },{once:true})
   }
-  /** Every journey starts without them. */
+  /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
+   * and then the inspectors stay. */
   calm(){
     this.journeys++
+    this.tickets.reset()
     this.antics?.reset()
   }
   private async continueMetro(saved:MetroSave){
@@ -582,6 +600,8 @@ export class Player{
     const from=this.pages.type
     this.parent=from==='pause'?from:type==='trip'&&from==='shift'?from:''
     this.mapNote(type)
+    // Before the page, so that the map finds the room.
+    this.resting=type==='trip'&&this.stage.rest()
     const overlay=this.game.mode==='menu'&&['settings','help','about','changes'].includes(type)
     if(overlay){
       this.opener=get('menu').querySelector('[data-do="'+type+'"]')
@@ -663,7 +683,7 @@ export class Player{
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
-        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
+        else {this.play();started=true;this.note('under way');this.steady?.choose(picture(),getItem('steady'));this.riding=0;this.nextPace=15;this.pace.reset();this.stage.display.tally?.read();this.marks=[2,5,10,15,20,30,60,180,600];this.weighing=undefined;this.rate=1;this.ratedAt=-Infinity;this.nextSeen=0}
       }catch(error){
         if(options.mode!=='walk'||!message(error).includes('closer'))throw error
         // Recovery uses the same cover while restoring the previous scene.
@@ -849,6 +869,8 @@ export class Player{
     if(type!=='trip'&&next==='trip')this.note('map opened')
     else if(type==='trip'&&next!=='trip')this.note('map closed',false)
   }
+  /** A phone that closes the page on the map leaves its last step in the report. */
+  mapReached(step:string){trace.extend(', '+step)}
   /** Record what is about to happen, and with `weigh` what the scene now holds. */
   note(step:string,weighed=true,{mesh,picture,canvas}=weighed?heldBy(this.stage.scene):NOTHING){
     const {display,city}=this.stage,size=display.domElement
@@ -902,8 +924,10 @@ export class Player{
   }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {render,memory}=this.stage.display.info,pace=this.pace.read()
-    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders`
+    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
+    const shadows=shadowTurns?shadowTurns.one?', shadows in one pass':', shadows in two steps':''
+    if(shadowTurns)shadowTurns.one=!shadowTurns.one
+    return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}${shadows}`
   }
   private follow(){
     if(this.weighing){
@@ -933,7 +957,7 @@ export class Player{
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!this.metro&&!document.hidden){
         const {info}=this.stage.display,{city,spent}=this.stage
         this.slow.frame(gap,work,spent,{shaders:info.memory.programs,pictures:info.memory.textures,shapes:info.memory.geometries,tiles:city.budget.tiles},
-          `${this.where()}, ${this.game.rate}x`)
+          `${this.where()}, ${this.game.rate}x`,this.stage.display.built)
       }else this.slow.pause()
       const {free,bird}=this.stage.lens
       if(riding&&this.playing&&!this.loading&&!this.interrupted&&!document.hidden&&!free&&!bird)this.steady?.frame(gap,work)
@@ -980,8 +1004,9 @@ export class Player{
         if(this.stage.lens.free)this.inspector?.update(dt)
         if(!this.stage.lens.free)this.checkpoint(now)
       }else if(this.pages.type){
+        this.pages.tick(dt)
         if(now>this.nextMap){this.pages.update();this.nextMap=now+1000}
-        if(this.stale){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
+        if(this.stale&&!this.resting){if(this.metro)this.subway?.frame(now,0);else this.stage.frame(0,{})}
       }else{
         if(this.stale||!g.paused&&!settings.reduced)this.stage.frame(dt,{})
         this.title.tick()
@@ -1003,8 +1028,11 @@ async function boot(){
     trace.end(document.hidden?'background':'open')
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
-  trace.step('page opened',{version:releases[0].version,city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
-    'starts cut short':strain.crashes})
+  trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
+    'starts cut short':strain.crashes,'graphics lost before':losses()})
+  // Only the page that follows such an end by itself, not a visit the next day.
+  const restarted=trace.past[0]?.ended==='graphics lost'&&
+    performance.getEntriesByType('navigation').some(n=>n instanceof PerformanceNavigationTiming&&n.type==='reload')
   const unopened=getItem('unopened')
   if(finite(unopened)&&unopened>0){
     trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
@@ -1016,8 +1044,7 @@ async function boot(){
   let halted=false
   const lost=(why:string)=>{
     halted=true
-    trace.step('graphics lost while loading, '+why)
-    trace.end('graphics lost')
+    markLoss('graphics lost while loading, '+why)
     // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
     if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
     else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
@@ -1049,16 +1076,17 @@ async function boot(){
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')
   player.note('menu')
-  void player.comeBack(comeback.arrive())
+  const back=player.comeBack(comeback.arrive())
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
-  if(strain.crashes&&graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
+  if(restarted)void back.then(()=>tell('The graphics stopped, so the game started again.'+(graphics.eased?' Graphics are reduced for now.':''),5400))
+  else if(strain.crashes&&graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
   const ride=getItem('steady')
   if(settled(ride)&&ride.poor){
     putItem('steady',{...ride,poor:false})
-    if(!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
+    if(!restarted&&!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
   }
   if(stage.metroUnavailable)tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }

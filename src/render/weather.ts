@@ -134,7 +134,7 @@ export function cloudTravel(previous:number,seconds:number,wind:number){
   return previous+(seconds>0&&Number.isFinite(seconds)&&wind>0&&Number.isFinite(wind)?seconds*wind:0)
 }
 /** Still water in metres (N2000). */
-const SEA=.2
+export const SEA=.2
 export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|'toneMapping'>>,Pick<Display,'toneMappingExposure'|'getRenderTarget'|'setRenderTarget'|'render'> {
   shadowMap:Pick<Display['shadowMap'],'enabled'|'autoUpdate'|'needsUpdate'>
 }
@@ -169,7 +169,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
-  const sky=createDome(u,u.grains.value,cloudTexture())
+  const banks=cloudTexture(),sky=createDome(u,u.grains.value,banks)
   const land=createLand(SEA)
   const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
@@ -235,7 +235,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100)].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
     if(last!==key){
       last=key
       const cloud=u.cloud.value=({clear:.23,clouds:.59,overcast:.934,rain:1,mist:.58,snow:.94})[weather]??.36
@@ -419,7 +419,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,banks,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

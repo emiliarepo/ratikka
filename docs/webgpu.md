@@ -91,8 +91,10 @@ Keep the `web/` folder of a build of main. STAGE is a folder with `city/` and a 
 | Ultra, or without lamps, reflections and film | add `--quality 3` or `--plain` |
 | The same on the fallback | add `--webgl` |
 | Flicker on moving bodies | `.venv/bin/python -m qa.moving_flicker STAGE --settings high ultra` |
-| Line 12 both ways, then a crashed graphics process | `.venv/bin/python -m qa.webgpu_drive STAGE`, and again with `--webgl` |
+| Line 12 both ways, then a crashed graphics process | `.venv/bin/python -m qa.webgpu_drive STAGE`, and again with `--phone` and with `--webgl` |
 | Cost against main, in alternating runs | `.venv/bin/python -m qa.webgpu_cost STAGE --before MAIN_WEB` |
+
+Every check that opens Chromium with `chromium()` of `qa/browser.py` fails at the end if the graphics card refused a shader or dropped a batch of drawing. The game itself goes on after that, only without part of its picture.
 
 The sheet in `.local/webgpu` shows main, this build and the difference, brightened four times. Black means equal. Add your own view to `VIEWS` when your material is not in one. `--unported` prints the list and `--shader NAME` writes the shader that Three made for a named object. `faults` counts what the graphics driver complained about, and `late` the shaders built while the picture stood still. Both must stay at zero.
 
@@ -154,14 +156,18 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Fallback on WebGL 2**
 
 - It reads the image of every texture in every frame. `drawnPicture` paints during an upload only.
+- A compute shader has no filter for shadow maps. `sunAt` in `optics/mist.ts` loads four texels and weighs them.
+- A compute shader cannot read and write the same half float picture. `optics/bounce.ts` keeps its light in a buffer and copies it to the picture in a second step.
+- `toReadOnly()` changes the buffer node itself, also for the shader that writes it.
 - A shader that throws away every pixel fails with `missing fragment shader outputs`.
 - Three declares byte and short attributes as whole numbers but binds them as decimals. `Display` corrects this.
 
 **Frames**
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
+- `?shadowturns` in the address compares two ways to draw the shadows of what moves: a copy of the standing map and then a pass, or one pass that starts from that map. They change places with each line of speed in the session log, which names the one that was on.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
-- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). After that it asks.
+- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it goes on with WebGL 2 at once. After that it asks. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
 
 ## Speed so far
 
@@ -187,7 +193,7 @@ Line 12 at a stop, 1200 × 750, High, with lamp light and reflections, on an M-s
 - What is built ahead is uploaded too, though it may never come into view. On phones `src/render/gpu/idle.ts` takes shapes off the card that were not drawn for 30 seconds, and all of them when a trip changes. Their shaders stay, and Three uploads them again when they are next in view. The city hears nothing of it: a `dispose` event would also drop its pictures and materials.
 - Three widens whole numbers of 16 bits to 32 for WebGPU. `keepNarrow` in `uploads.ts` sends them as they are when a vertex fills whole steps of four bytes. That halves the places and bones of people.
 - The four samples of a pixel are not kept after a picture (`storeMultisampledColorBuffer`). Chrome 146 and later then gives them no memory on phones. Safari cannot do that yet. A target that is drawn on again without clearing has to ask for its samples.
-- Glass needs the half floats of the canvas. `rg11b10ufloat` takes half the memory, but has no alpha, so WebGPU refuses it for the soft edges of leaves.
+- Glass needs the half floats of the canvas. `rg11b10ufloat` takes half the memory, but has no alpha, so WebGPU refuses it for the soft edges of leaves. Whatever adds light to such a picture needs `premultipliedAlpha`, or the whole pass is dropped.
 - `qa.trip_memory` changes trips through the map as a phone and counts every byte on the graphics card. Use at least three rounds: the first fills caches, and the later ones must return to the same count. It does not count the canvas itself, which on `main` holds the four samples. It leaves out samples that the browser keeps on the chip.
 - As a phone in the second round, on 23 December 2026, after rides to Hakaniemi and Kivistö: 169 and 143 MB, against 190 and 175 on `main` and 229 and 203 before these changes. In a browser that has to store the samples, add 15 MB.
 
@@ -211,8 +217,6 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
-| Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
-| Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
 Lamps came first, since dusk and wet streets gain most. See [graphics](graphics.md#how-the-light-works). They sit in one floating point picture and not in a storage buffer, so WebGL 2 could read them too. On 22 December 2026 they took no more than 0.2 ms more graphics time than the old pass on a wet street at 2448 by 1530, and 0.35 ms of script, on an M1 Max busy with other work. The glow in the air is all that is left of the old pass, at half size.
 
@@ -222,8 +226,8 @@ What the ported materials already make cheap:
 
 | Effect | Ready | Still to do |
 | --- | --- | --- |
-| Mist and light shafts | `steps.ts` has depth in metres, the sun map and the lamp positions in one place. | The 3D grid |
-| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
+| Mist and light shafts | `optics/mist.ts` fills a grid of 160 × 90 × 64 cells in one compute pass. The sun maps light each cell. | Mist in high places: it lies near sea level now |
+| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters, station rooms, railway stations with their canopies, and rail bridges (marked with `userData.roof`) from above, and ends each drop there. Drops outside the picture, nine in ten, fold up before they look up a roof or a lamp. Near a station it does so on every quality. Vehicles move, so they are not on that map: `dry.ts` gives the shader the bodies of the 16 nearest trams and trains, and no drop falls inside one. A new kind of vehicle calls `keepDry`. | Drops that wait on leaves |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 
@@ -236,8 +240,18 @@ What the ported materials already make cheap:
 - Only opaque shapes take part, and none with an `onBeforeRender` of their own. Shapes with the same `renderOrder` are drawn and recorded together, so the orders follow each other as in Three. With an order of its own, a shape also has to test and write depth. A material needs `steady` if Three would otherwise prepare it in every frame.
 - Three's `BundleGroup` does not fit. It draws all around the eye, misses hidden or swapped children, and is drawn after the glass, which then disappears.
 - A check of each shape that Three does itself still runs, so a recorded draw costs about half of a direct one. That saves 0.3 ms of script in a cab and 0.5 ms outside, measured by turns in one page on 22 December 2026.
-- Trams at a stop only join because their materials are `steady`. What moves is prepared in full, about 5 µs a draw. Fewer parts in each tram help there.
-- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, which takes 86 → 38 and 53 → 29 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
+- Trams at a stop only join because their materials are `steady`. What moves goes the short way below. Fewer parts in each tram help there.
+- [shut.ts](../src/vehicles/artic/shut.ts) draws the shut doors of an X54 or X34 as one with the body, all but the glass, which takes 86 → 54 and 53 → 37 parts. Body and leaves stay as parts of the same buffers, for open doors and for shadows. They change places through `layers`, because a changed `drawRange` would escape the recording.
+
+## Shapes that only moved
+
+`src/render/gpu/moved.ts` keeps what Three found out about each draw. When nothing but the place of a shape and its own numbers has changed, it fills those in and draws. All else takes Three's full path: the first draw of each shader in a picture, another material, geometry or shadow setting, an inside-out shape, skins, groups and shadows. Repeated shapes, such as people and cars, go the short way too: only the lists of their places and colours are sent, and only when those have changed. Three keeps a shader for each set of lights, fog and kind of target, so one that is in use in this picture fits all of those. A texture painted anew in every picture, such as that of the lamps, takes the full path once for each shader and the short way after that.
+
+- It is written for one version of Three and turns itself off with any other. `tests/gpu-moved.test.mts` then fails and names what to read again. Do not just raise the number.
+- That test draws the same street both ways on a graphics card made for Node, `tests/fixtures/gpu-card.mts`, and compares the pipeline, buffers and textures of every draw after some hundred kinds of change. Add a line there for a new kind, and check that it fails without the guard it is for. Use a pair of shapes: the first draw of each shader always takes the full path and hides the fault.
+- What Three prepares in every picture, as its material is not `steady` or its lists are marked `DynamicDrawUsage`, also goes the short way when it stands. The recorder still hears that it changed. It would otherwise record the square, find the shape changed and start again.
+- `?direct` turns it off too, together with the recorded draws.
+- Eight moving trams with 689 draws take 2.7 ms of script instead of 4.5 in Node, measured on a busy machine on 23 December 2026. Nothing is gained for what stands still.
 
 ## What the houses hide
 

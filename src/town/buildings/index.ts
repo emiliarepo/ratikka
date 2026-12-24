@@ -4,7 +4,7 @@ import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
@@ -618,6 +618,7 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
   }
 }
 
+const ceilingPaint=new T.Color(0xc9c4b8)
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
@@ -632,14 +633,17 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
-    color.setHex(p?facade:cap)
-    const finish=plane?.finish||sheet
+    // A flat face that looks down is a ceiling, not the back of a roof.
+    const under=!plane&&ny<-.95
+    if(under)color.setHex(facade).lerp(ceilingPaint,.6)
+    else color.setHex(p?facade:cap)
+    const finish=under?soffit:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
     const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
     const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
-    const ambient=ny<-.32?.45:1
+    const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
       const ip=slot*3,it=slot*4
@@ -734,6 +738,31 @@ function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,nor
   return heights
 }
 
+/** The colours of the walls of a tile, in the squares of `skyline`, as square roots. The last of four is 0 without a wall. */
+function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:number,west:number,north:number){
+  const sums=new Float32Array(48*48*4),out=new Uint8Array(48*48*4)
+  for(let i=0;i<count;i+=3){
+    const o=i*3
+    if(Math.abs(norm[o+1])>.3)continue
+    // Walk along the wall from its western or northern end to the other.
+    const xs=[pos[o],pos[o+3],pos[o+6]],zs=[pos[o+2],pos[o+5],pos[o+8]],lie=Math.max(...xs)-Math.min(...xs)>Math.max(...zs)-Math.min(...zs)?xs:zs
+    const a=lie.indexOf(Math.min(...lie)),b=lie.indexOf(Math.max(...lie)),long=Math.hypot(xs[b]-xs[a],zs[b]-zs[a]),steps=Math.ceil(long/3)
+    const tall=Math.max(pos[o+1],pos[o+4],pos[o+7])-Math.min(pos[o+1],pos[o+4],pos[o+7]),share=tall*long/Math.max(steps,1)
+    for(let k=0;k<steps;k++){
+      const t=(k+.5)/steps,x=Math.floor((xs[a]+(xs[b]-xs[a])*t-west)/4),z=Math.floor((zs[a]+(zs[b]-zs[a])*t-north)/4)
+      if(x<0||z<0||x>47||z>47)continue
+      const to=(z*48+x)*4
+      for(let c=0;c<3;c++)sums[to+c]+=rgb[o+c]*share
+      sums[to+3]+=share
+    }
+  }
+  for(let i=0;i<sums.length;i+=4)if(sums[i+3]>0){
+    for(let c=0;c<3;c++)out[i+c]=Math.round(Math.sqrt(Math.min(sums[i+c]/sums[i+3],1))*255)
+    out[i+3]=255
+  }
+  return out
+}
+
 // Reads the same grains as the hash of the facade shader.
 const chanceOf=(grains:T.Texture|undefined)=>{
   const data=(grains?.image as {data?:ArrayLike<number>}|undefined)?.data
@@ -775,6 +804,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
+    mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

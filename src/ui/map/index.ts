@@ -107,6 +107,8 @@ export interface MapOptions extends MapData {
   onDeck?:(x:number,z:number)=>boolean
   onStop?:(point:StopSelection)=>void
   onTram?:(entry:ActiveRun)=>void
+  /** How far the streets have come: here, read, drawn. */
+  onReached?:(step:string)=>void
 }
 export interface MapShow {
   key?:string; point?:Location|null; frame?:'local'|'line'|'keep'; selection?:MapSelection|null
@@ -117,7 +119,13 @@ export interface MapState {
   key?:string; live?:boolean; clock?:number
   player?:Pick<Pose,'x'|'z'|'tx'|'tz'>|null
   traffic?:readonly ActiveRun[]
+  metro?:readonly MetroTrain[]
+  /** The vehicle that the selection stays on. */
+  follow?:string
 }
+/** A Metro train. It can be seen but not chosen. */
+export interface MetroTrain {line:string;pose:Mark}
+type Mark=Pick<Pose,'x'|'z'|'tx'|'tz'>
 interface Train {x:number;y:number;p:Pose;t:ActiveRun}
 export type CityMap=ReturnType<typeof createMap>
 
@@ -141,7 +149,7 @@ function scale(c:CanvasRenderingContext2D,{k,h}:Projection,left:number){
   c.restore()
 }
 
-export function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pose,k:number){
+export function train(c:CanvasRenderingContext2D,x:number,y:number,p:Pick<Pose,'tx'|'tz'>,k:number){
   c.save();c.translate(x,y);c.rotate(Math.atan2(p.tz,p.tx))
   const w=clamp(34*k,13,94),h=clamp(3*k,7,10)
   c.beginPath();c.roundRect(-w/2,-h/2,w,h,h/2)
@@ -180,7 +188,7 @@ function decks(c:CanvasRenderingContext2D,{screen,k}:Projection,spans:Span[]){
   }
 }
 
-export function createMap(container:HTMLElement,{meta,routes:all,network:raw,offered,covered,onPick,onStop,onTram,onOutside,onDeck}:MapOptions){
+export function createMap(container:HTMLElement,{meta,routes:all,network:raw,offered,covered,onPick,onStop,onTram,onOutside,onDeck,onReached}:MapOptions){
   const network=networkFrom(raw)
   // Trains that only pass have no stops to choose.
   const compiled=Object.fromEntries(Object.entries(all).filter(([,r])=>!r.passing&&!r.of))
@@ -208,6 +216,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   let interactive=false,trains:Train[]=[]
   let key=Object.keys(routes)[0],line=routes[key].line,shown=false,disposed=false,fitted=true,moving=false,dirty=true,frame=0
   let pendingFocus:[number,number,number]|null=null,badge:XY|null=null,numbers:XY[]=[],unnumbered:string[]=[],player:MapState["player"]=null
+  let underground:readonly MetroTrain[]=[],follow:string|undefined,crowded=false
   let traffic:readonly ActiveRun[]=[],selection:MapSelection|null=null,nodes:StopNode[]=[],hits:Hit[]=[]
   let metro:ReturnType<typeof metroLayer>|undefined,metroHits:MetroHit[]=[]
   const service=(id?:string|null)=>metro?.services.find(m=>m.key===id)
@@ -227,7 +236,7 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return point?screen(...point):null
   }
   const bridges=new Map(Object.values(routes).flatMap(r=>r.bridgeRanges.map(b=>[b.points,b] as const)))
-  const land=atlas(meta,()=>invalidate())
+  const land=atlas(meta,()=>invalidate(),onReached)
   const input=gestures(live,view,interact,tap,fit,()=>[view.w+left,view.h-low])
   const panel=controls(root,input.step,fit,()=>{if(player)focus(player.x,player.z)})
   const observer=new ResizeObserver(resize)
@@ -434,12 +443,15 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     frame=0
     const {w,h,k}=view
     if(!shown||!w||!h)return
-    if(player&&badge){
+    if(player&&badge&&!crowded){
       const [x,y]=screen(player.x,player.z)
-      if(Math.hypot(x-badge[0],y-badge[1])<30)dirty=true
+      // Once. Vehicles move many times a second, and none of that may draw the streets again.
+      if(Math.hypot(x-badge[0],y-badge[1])<30)dirty=crowded=true
     }
     if(dirty){paint();dirty=false}
     g.clearRect(0,0,w,h)
+    const car=follow===undefined?undefined:traffic.find(t=>t.uid===follow),at=car&&routes[car.key]?.pose(car.s)
+    if(selection&&at)Object.assign(selection,{x:at.x,z:at.z})
     const selected=selection?.index==null?selection:(service(selection.key||key)??routes[selection.key||key])?.stops[selection.index]??selection
     if(selected&&coveredAt(selected.x,selected.z)){
       const moved=nodes.find(n=>n.x===selected.x&&n.z===selected.z)
@@ -453,21 +465,27 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     }
     const pos=player&&screen(player.x,player.z)
     trains=[]
-    if(traffic.length){
-      for(const t of traffic){
-        const own=routes[t.key]?.line===line
-        if(!routes[t.key]||!own&&!(interactive&&wide))continue
-        const p=routes[t.key].pose(t.s),[x,y]=screen(p.x,p.z)
-        if(!coveredAt(p.x,p.z)&&!routes[t.key].bridgeAt(t.s))continue
-        if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)continue
-        if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)continue
-        if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))continue
-        if(numbers.some(([u,v])=>Math.abs(u-x)<17&&Math.abs(v-y)<13))continue
-        // Full markers of every line would hide the map while the whole region is on screen.
-        if(!own&&k<.06){dot(g,x,y,2.2,marker,rim,1);continue}
-        trains.push({x,y,p,t})
-        train(g,x,y,p,k)
-      }
+    const mark=(p:Mark,own:boolean)=>{
+      const [x,y]=screen(p.x,p.z)
+      if(x<left-50||y<-50||x>w+50||y>h-low+50)return
+      if(pos&&Math.hypot(pos[0]-x,pos[1]-y)<20)return
+      if(!interactive&&badge&&Math.hypot(x-badge[0],y-badge[1])<24)return
+      if(!interactive&&k<.4&&nodes.some(n=>Math.hypot(n.u-x,n.v-y)<12))return
+      if(numbers.some(([u,v])=>Math.abs(u-x)<17&&Math.abs(v-y)<13))return
+      // Full markers of every line would hide the map while the whole region is on screen.
+      if(!own&&k<.06){dot(g,x,y,2.2,marker,rim,1);return}
+      train(g,x,y,p,k)
+      return {x,y}
+    }
+    for(const {line:other,pose} of underground)
+      if((other===line||interactive&&wide)&&coveredAt(pose.x,pose.z))mark(pose,other===line)
+    for(const t of traffic){
+      const route=routes[t.key],own=route?.line===line
+      if(!route||!own&&!(interactive&&wide))continue
+      const p=route.pose(t.s)
+      if(!coveredAt(p.x,p.z)&&!route.bridgeAt(t.s))continue
+      const shown=mark(p,own)
+      if(shown)trains.push({...shown,p,t})
     }
     if(pos&&player){
       g.save();g.translate(...pos);g.rotate(Math.atan2(player.tx,-player.tz))
@@ -498,11 +516,18 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
   }
   function update(state:MapState){
     interactive=!!state.live
+    crowded&&=player?.x===state.player?.x&&player?.z===state.player?.z
     const located=!!player,changed=state.key!=null&&key!==state.key
     if(state.key!=null&&changed){key=state.key;line=lineOf(key)}
     player=state.player??null;traffic=state.traffic??[]
+    underground=state.metro??[];follow=state.follow
     panel.classList.toggle('located',!!player)
     invalidate(changed||located!==!!player)
+  }
+  /** New places of the vehicles. The streets stay as they are. */
+  function move(vehicles:readonly ActiveRun[],trains:readonly MetroTrain[]){
+    traffic=vehicles;underground=trains
+    invalidate(false)
   }
   function destroy(){hide();disposed=true;observer.disconnect();scheme.disconnect();land.close();root.remove()}
   function setMetro(data:MetroData,points:readonly Approach[]){
@@ -511,5 +536,5 @@ export function createMap(container:HTMLElement,{meta,routes:all,network:raw,off
     return metro.services
   }
   function entrances():readonly MetroEntrance[]{return metro?.entrances??[]}
-  return {show,hide,update,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,/** Lines in view without room for their number, from the zoom where stops show. */ unnumbered:():readonly string[]=>unnumbered,services:():readonly MetroLine[]=>metro?.services??[]}
+  return {show,hide,update,move,focus,fit,resize,destroy,setMetro,entrances,stops:():readonly StopNode[]=>nodes,/** Lines in view without room for their number, from the zoom where stops show. */ unnumbered:():readonly string[]=>unnumbered,services:():readonly MetroLine[]=>metro?.services??[]}
 }

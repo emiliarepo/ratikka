@@ -126,7 +126,7 @@ export function sides(
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
-    if (!low) b.box(lining, 0, 0.876, t * 4.405, 1.593, 0.067, 0.799);
+    if (!low) b.box(lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);
   }
   for (const t of [-1, 1]) {

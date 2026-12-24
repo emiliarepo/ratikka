@@ -15,7 +15,7 @@ import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 from scipy import sparse
-from scipy.ndimage import grey_opening
+from scipy.ndimage import grey_opening, label, maximum
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -40,6 +40,9 @@ BANK = 6.     # and at most this far
 WALL = .5     # A cut or a drop starts this far outside the street
 CLIFF = 1.3   # Rise within VERGE that can be a wall or a rock face
 SHEER = 1.2   # and the rise within one metre that makes it one
+APART = 9.    # Paving up to this wide between two streets on one level lies as they do
+HEAP = 2.5    # unless it stands higher than this, like a terrace
+STEADY = 6.   # This much even survey along a street is ground, not a wall or the rest of a bridge
 THIN = .3    # A strip under three metres wide that stands up like this was cut free by the streets beside it
 TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
@@ -258,6 +261,14 @@ class Sections:
                         if self.road[n] == self.road[m] and s*t*float(self.u[n]@self.u[m]) < -.85]
         return np.array(out, dtype=int).reshape(-1, 3)
 
+    def steady(self):
+        """Sections in a stretch of at least STEADY metres that the survey shows level and even."""
+        clean = self.weight > .4
+        clean[1:] &= (self.chain[1:] != self.chain[:-1]) | (np.abs(np.diff(self.level)) < .3*STEP)
+        run = np.cumsum(np.r_[True, (self.chain[1:] != self.chain[:-1]) | ~clean[1:] | ~clean[:-1]])
+        size = np.bincount(run, clean)
+        return clean & (size[run]*STEP >= STEADY)
+
     def solve(self):
         """Least squares over the network of the block: near the survey, never abrupt along a street."""
         _, col = np.unique(self.id, return_inverse=True)
@@ -309,8 +320,9 @@ class Sections:
             h = splu(gram.tocsc(), permc_spec='MMD_AT_PLUS_A', options=dict(SymmetricMode=True)).solve(
                 np.bincount(col, w*self.level+lift*floor, n)+push)
             lift = np.where(h[col] < self.floor-.2, .5, lift)
-            # Bridge remnants and walls pull less each time.
-            w = self.weight/(1+((h[col]-self.level)/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
+            # Bridge remnants and walls pull less each time. A long clean stretch is ground, whatever the profile says.
+            off = np.where(self.steady() & (np.abs(h[col]-self.level) > SAME), 0, h[col]-self.level)
+            w = self.weight/(1+(off/.35)**2)*~(self.dug & (self.level < h[col]-2.5))
         self.h = h[col]
         cap = np.where(self.road, FALL[True], FALL[False])
         fall = np.clip(np.nan_to_num(self.fall), -cap, cap)
@@ -404,6 +416,15 @@ def fit(city, x, z):
     np.minimum.at(other, group[across], edge[across])
     old = land.h.flat[cells].astype(float)
     spot = spots(cells)
+    # An old bank between two streets that the city paved since is gone.
+    top = level.copy()
+    np.maximum.at(top, group[across], y[across])
+    rise = np.where(e+other < APART, old-top, 0)*(np.abs(top-level) < SAME)*block.read(held(block), spot)
+    lump = np.zeros(land.h.shape, 'f4')
+    lump.flat[cells] = rise
+    parts, _ = label(lump > SAME)
+    own = parts.flat[cells]
+    heap = (own > 0) & (maximum(lump, parts, np.arange(parts.max()+1))[own] < HEAP)
 
     def survey(at):
         return land.height(np.clip(spot+out*np.asarray(at)[:, None], (X0, Z0), (X1, Z1)))
@@ -423,6 +444,7 @@ def fit(city, x, z):
     bank = old+(level-old)*(1-t*t*(3-2*t))*shallow
     # A strip between two streets has no room for a bank. If they differ in level, a wall halfway holds the upper one.
     on |= e+other < VERGE+1
+    on |= heap
     fresh = np.where(on, level, np.where(cliff, np.where(e < WALL, level, beyond), bank))
     rails = [f.g for f in city.tracks.near(block.box, RIM) if not f.get('operating') and f.get('railway') != 'tram']
     beside = block.read(block.burn([(g.buffer(TRACK), 1) for g in rails]), spot) > 0

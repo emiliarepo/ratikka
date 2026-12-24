@@ -22,6 +22,7 @@ import {PassageWalk} from './fixtures/passage-walk.mjs'
 import {createStations} from '../web/stations/parts/platforms/index.js'
 import {Batch,stationFrame,type Station} from '../web/stations/parts/platforms/frame.js'
 import {getStationProfile} from '../web/stations/parts/platforms/index.js'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
 const station:Station={
   id:'2000102',fi:'Aalto-yliopisto',sv:'Aalto-universitetet',
@@ -166,9 +167,8 @@ test('The fitted A layout keeps the original floor schedule, platform and player
   }
 })
 
-const cityRoot=process.env.METRO_AALTO_CITY
-test('Actual frozen tiles walk A’s surveyed public setts but reject B’s occupied sill',{skip:!cityRoot},()=>{
-  const f=(path:string)=>readFileSync(`${cityRoot}/${path}`),role=(path:string)=>JSON.parse(gunzipSync(f(path)).toString('utf8'))
+test('Actual frozen tiles walk A’s surveyed public setts but reject B’s occupied sill',{skip:!geometryDir},()=>{
+  const f=(path:string)=>readFileSync(`${geometryDir}/${path}`),role=(path:string)=>JSON.parse(gunzipSync(f(path)).toString('utf8'))
   const city=new Ground(JSON.parse(f('city.json').toString('utf8')),role('paths.rc'))
   for(const k of ['-35_-9','-37_-9'])city.tiles.set(k,hydrate(role(`tiles/${k}.rc`)))
   const person={...aaltoAPavement,y:6.69}
