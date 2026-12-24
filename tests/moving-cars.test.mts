@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {coachGlass,coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
+import {riders} from '../web/vehicles/cars/heavy.js'
 import {createFleet} from '../web/life/traffic/flow/fleet.js'
 import {lightCar} from '../web/vehicles/cars/hull.js'
 import {bends} from '../web/life/traffic/flow/rolling.js'
@@ -123,6 +124,23 @@ test('every vehicle near the viewer has its own body, one dark road for each hal
     assert.equal(row(fleet,'^windows$').length,glass)
     assert.equal(row(fleet,'^dark road$').length,bodies.length)
     fleet.dispose()
+  }
+})
+test('buses are lit inside at night, near and far, and carry passengers',()=>{
+  const fleet=createFleet(),look=(night:number,d:number)=>{
+    fleet.reset(1);fleet.add(car({type:'bus',d}),eye,night);fleet.flush()
+    return {saloon:row(fleet,'^saloon$'),riders:row(fleet,'^riders$').length,far:row(fleet,'^lit windows$').length}
+  }
+  const day=look(0,400),night=look(.8,400)
+  assert.deepEqual([day.saloon.length,day.riders,day.far],[1,1,0])
+  assert.ok(night.saloon[0].ink.r>3*day.saloon[0].ink.r)
+  assert.deepEqual([look(.8,90*90).far,look(0,90*90).far],[1,0])
+  fleet.dispose()
+  for(const n of [3,7,13]){
+    const g=riders(n)
+    g.computeBoundingBox()
+    assert.ok(Math.abs(g.boundingBox!.max.x)<1.2&&g.boundingBox!.max.y<2.3&&g.boundingBox!.min.y>.9)
+    assert.ok(g.index!.count/3<2100)
   }
 })
 test('a turn to the right is one to the right',()=>{
