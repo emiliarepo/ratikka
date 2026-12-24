@@ -2,45 +2,54 @@ import {xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
 import {noise} from '../metro/finnoo/rock.js'
 import type {Walk} from './airport-halls.js'
 import type {Run} from './airport-plan.js'
-import type {LentoasemaKit} from './lentoasema-kit.js'
-import {printed} from './lentoasema-print.js'
+import type {RingKit} from './ring-kit.js'
+import type {Print} from './lentoasema-print.js'
 import {toned} from './lentoasema-finish.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 // Photographs of 2015–2026: blue concrete wells under glass, a steel gate before the escalators, grey cast
 // concrete halls, a passage beside bare rock to Tietotie and one between metal screens to the terminal.
+/** The stained concrete of Aviapolis. */
+export const RED=0xb4553c
 const steel=0x55595a,dark=0x24282b,sea=0x3f8f98,white=0xf4f1e8
 /** The stained concrete beside the long escalators. */
 const slate=0x86a0b4
 /** Light on walls and ceilings of the ways out, so that a paint of 1 means what it shows. */
 const WALL=1.9,CEILING=3
-export type Look='cast'|'rock'|'pierced'
+export type Look='cast'|'rock'|'pierced'|'red'
 
-/** Glass, blue concrete and the gate around the escalators at a platform. */
-export function well(m:StationBatch,panes:Batch,kit:LentoasemaKit,p:Run,width:number,airport:boolean){
-  const slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
-  const head=(s:number)=>4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>Math.max(CLEAR,s*slope+3.68)
+/** The stain of the concrete beside the escalators: two shades of blue at the airport, two of red at Aviapolis. */
+export const STAIN={blue:[sea,0x3a8090],red:[RED,0xa04a35]} as const
+/** Glass, stained concrete and the gate around the escalators at a platform. The signs of the gate are `gateSigns`. */
+export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[tone,other]:readonly [number,number],lanes=2){
+  // At Aviapolis the concrete stands level, up to the head of a person at the top of the steps.
+  const level=lanes===3,slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
+  const head=(s:number)=>level?p.rise+1.8:4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>level?11.32:Math.max(CLEAR,s*slope+3.68)
   for(const side of [-1,1]){
     for(let k=0;k<n;k++){
       const a=k*p.length/n,b=(k+1)*p.length/n,q=side*r
       // The stain in the concrete runs from green at the foot to blue at the top.
-      const shade=(s:number,h:number)=>1.5+.5*noise(s*.7+side*9,h*.9)-.05*h
+      const shade=(s:number,h:number)=>level?1.75+.75*noise(s*.5+side*9,h*.45)-.075*Math.abs(h-5):1.5+.5*noise(s*.7+side*9,h*.9)-.05*h
       kit.cast.sheet([xyz(p,q,0,a),xyz(p,q,0,b),xyz(p,q,head(b),b),xyz(p,q,head(a),a)],[[a,0],[b,0],[b,head(b)],[a,head(a)]],
-        k%3?sea:0x3a8090,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
+        k%3||level?tone:other,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
       m.beam(xyz(p,q,head(a),a),xyz(p,q,head(b),b),.2,.09,dark)
       panes.quad(xyz(p,q,head(a),a),xyz(p,q,head(b),b),xyz(p,q,top(b),b),xyz(p,q,top(a),a),0x9db3b0)
       m.beam(xyz(p,q,head(a),a),xyz(p,q,top(a),a),.1,.1,dark)
       for(const u of [.45,.97])m.beam(xyz(p,q,head(a)+(top(a)-head(a))*u,a),xyz(p,q,head(b)+(top(b)-head(b))*u,b),.08,.08,dark)
     }
-    kit.cast.sheet([xyz(p,side*r,0,p.length),xyz(p,side*r,0,p.length+.3),xyz(p,side*r,p.rise,p.length+.3),xyz(p,side*r,p.rise,p.length)],[[0,0],[.3,0],[.3,p.rise],[0,p.rise]],sea,[1.5,1.5,1.2,1.2])
+    kit.cast.sheet([xyz(p,side*r,0,p.length),xyz(p,side*r,0,p.length+.3),xyz(p,side*r,p.rise,p.length+.3),xyz(p,side*r,p.rise,p.length)],[[0,0],[.3,0],[.3,p.rise],[0,p.rise]],tone,[1.5,1.5,1.2,1.2])
   }
-  kit.cast.sheet([xyz(p,-r,0,p.length+.3),xyz(p,r,0,p.length+.3),xyz(p,r,p.rise-.3,p.length+.3),xyz(p,-r,p.rise-.3,p.length+.3)],[[0,0],[2*r,0],[2*r,p.rise],[0,p.rise]],sea,[1.6,1.6,1.2,1.2])
+  kit.cast.sheet([xyz(p,-r,0,p.length+.3),xyz(p,r,0,p.length+.3),xyz(p,r,p.rise-.3,p.length+.3),xyz(p,-r,p.rise-.3,p.length+.3)],[[0,0],[2*r,0],[2*r,p.rise],[0,p.rise]],tone,[1.6,1.6,1.2,1.2])
   // Where the steps come near the ceiling of the hall, a white one of their own follows them.
   const near=(CLEAR-3.68)/slope
-  m.quad(xyz(p,-r,CLEAR,near),xyz(p,r,CLEAR,near),xyz(p,r,p.rise+3.68,p.length),xyz(p,-r,p.rise+3.68,p.length),toned(white,CEILING*.8))
-  spots(m,p,near+.6,p.length-.4,3.62,.9)
+  if(level)for(let s=3;s<p.length;s+=4)m.lamp(xyz(p,0,s*slope+3.4,s),11,46)
+  else{
+    m.quad(xyz(p,-r,CLEAR,near),xyz(p,r,CLEAR,near),xyz(p,r,p.rise+3.68,p.length),xyz(p,-r,p.rise+3.68,p.length),toned(white,CEILING*.8))
+    spots(m,p,near+.6,p.length-.4,3.62,.9)
+  }
   // The landing hangs in the hall.
   m.axis(p,0,p.rise-.2,p.length+3.8,8.1,.3,7.6,0x8b8f90)
+  if(level){glassGate(m,panes,p,r,lanes);return}
   // The gate: steel posts with a light for each direction, a flat roof, grey panels and the signs.
   for(const q of [-r,0,r]){
     m.axis(p,q,q?CLEAR/2:2.8,-.2,.24,q?CLEAR:5.6,.36,steel)
@@ -53,6 +62,28 @@ export function well(m:StationBatch,panes:Batch,kit:LentoasemaKit,p:Run,width:nu
     m.axis(p,side*r/2,4.5,-.26,.03,2,.03,0x4b5053)
   }
   m.axis(p,0,5.62,-.2,2*r+.3,.14,.4,dark)
+}
+/** The gate at Aviapolis: a post of brushed steel beside each lane, a glass roof over them and glass above it. */
+function glassGate(m:StationBatch,panes:Batch,p:Run,r:number,lanes:number){
+  const bright=0xb4b6b4,LOW=2.86,HIGH=5.6
+  for(let k=0;k<=lanes;k++){
+    const q=-r+2*r*k/lanes
+    m.axis(p,q,LOW/2,-.25,.2,LOW,.5,toned(bright,1.25))
+    m.axis(p,q,LOW/2,-.508,.05,LOW,.012,toned(bright,1.9))
+    m.axis(p,q,(LOW+HIGH)/2,-.1,.12,HIGH-LOW,.12,dark)
+    // A light in the post beside each lane shows its direction.
+    if(k<lanes)m.glow.axis(p,q+.2,1.3,-.44,.07,.07,.03,k?0x4dff7c:0xff3a2c)
+    if(k<lanes)m.axis(p,q+.14,1.3,-.4,.2,.3,.05,dark)
+    if(k<lanes)panes.quad(xyz(p,q,LOW,-.1),xyz(p,q+2*r/lanes,LOW,-.1),xyz(p,q+2*r/lanes,HIGH,-.1),xyz(p,q,HIGH,-.1),0x9db3b0)
+    m.beam(xyz(p,q,LOW+.05,-1.1),xyz(p,q,LOW+.05,1.1),.07,.09,steel)
+  }
+  panes.quad(xyz(p,-r,LOW+.1,-1.1),xyz(p,r,LOW+.1,-1.1),xyz(p,r,LOW+.1,1.1),xyz(p,-r,LOW+.1,1.1),0xc4d4d2)
+  for(const s of [-1.1,0,1.1])m.axis(p,0,LOW+.05,s,2*r+.2,.1,.08,toned(bright,1.1))
+  for(const h of [4.2,HIGH])m.axis(p,0,h,-.1,2*r+.1,.1,.12,dark)
+}
+/** What stands on the gate at Lentoasema. */
+export function gateSigns(m:StationBatch,kit:RingKit<Print>,p:Run,width:number,airport:boolean){
+  const r=width+.12
   if(airport){
     kit.facing('gate',p,-.45,0,3.24,2*r,.42,-1,1.25)
     m.axis(p,0,3.24,-.4,2*r+.05,.47,.09,0x17191a)
@@ -65,7 +96,7 @@ export function well(m:StationBatch,panes:Batch,kit:LentoasemaKit,p:Run,width:nu
 }
 
 /** Two rows of round lamps under a ceiling that follows the steps. */
-function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
+export function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
   const slope=p.rise/p.length
   for(let s=from;s<to;s+=1.9)for(const side of [-1,1]){
     const [x,y,z]=xyz(p,side*out,s*slope+h,s),q=.13
@@ -75,12 +106,12 @@ function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
 }
 
 /** Metres from the steps to the roof of a shaft, and from the floor to the roof of the hall before it. */
-const TALL=5.4,HALL=7.2
+export const TALL=5.4,HALL=7.2
 /** The same near the street. */
 export const ROOFED=3.8
 /** Cast concrete around a long bank of escalators, high and dark above, with lamps in the roof. It opens into the
  * high hall at the foot, comes down before the street, or ends as an open well in the floor of a glass hall there. */
-export function shaft(m:StationBatch,kit:LentoasemaKit,p:Run,width:number,open:boolean,street?:'covered'|'well'){
+export function shaft(m:StationBatch,kit:RingKit,p:Run,width:number,open:boolean,street?:'covered'|'well'){
   const slope=p.rise/p.length,r=width+.13,LOW=ROOFED,PARAPET=1.05
   // The roof of a well ends where the steps have come this near the floor.
   const roof=street==='well'?p.length-(LOW+.1)/slope:p.length
@@ -136,14 +167,14 @@ export function passageCeiling(m:StationBatch,q:Run,half:number,h:number,until=q
 }
 
 /** One side of a way out between two places on its edge. `outward` points away from the people. */
-export function side(m:StationBatch,kit:LentoasemaKit,look:Look,q:Run,outward:number,from:number,to:number,H=3.62){
+export function side(m:StationBatch,kit:RingKit,look:Look,q:Run,outward:number,from:number,to:number,H=3.62){
   const l=to-from
   if(look==='rock'&&l>5){bareRock(m,kit,q,outward,from,to,H>4?H:4.7);return}
   const sheets=look==='pierced'?kit.pierced:kit.cast,n=Math.max(1,Math.round(l/2.4))
   for(let k=0;k<n;k++){
     const a=from+l*k/n,b=from+l*(k+1)/n
-    sheets.sheet([xyz(q,0,0,a),xyz(q,0,0,b),xyz(q,0,H,b),xyz(q,0,H,a)],[[a,0],[b,0],[b,H],[a,H]],0xffffff,
-      look==='pierced'?[1.35,1.35,1.9,1.9]:[WALL*.62,WALL*.62,WALL*.85,WALL*.85])
+    sheets.sheet([xyz(q,0,0,a),xyz(q,0,0,b),xyz(q,0,H,b),xyz(q,0,H,a)],[[a,0],[b,0],[b,H],[a,H]],look==='red'?RED:0xffffff,
+      look==='red'?[2,2,1.6,1.6]:look==='pierced'?[1.35,1.35,1.9,1.9]:[WALL*.62,WALL*.62,WALL*.85,WALL*.85])
   }
   m.beam(xyz(q,-outward*.03,.06,from),xyz(q,-outward*.03,.06,to),.05,.13,0x2a2d2f)
   if(look==='cast'&&l>4)for(let s=from+l/2-Math.floor(l/9)*4.5;s<to-1;s+=9){
@@ -153,20 +184,20 @@ export function side(m:StationBatch,kit:LentoasemaKit,look:Look,q:Run,outward:nu
 }
 
 /** What closes a high hall over a way in, and above the escalators. `foot` is the bank that begins there. */
-export function lintel(kit:LentoasemaKit,foot:Run,width:number,q:Run,from:number,to:number){
+export function lintel(kit:RingKit,look:Look,foot:Run,width:number,q:Run,from:number,to:number){
   const n=Math.ceil((to-from)/.3)
   for(let k=0;k<n;k++){
     const a=from+(to-from)*k/n,b=from+(to-from)*(k+1)/n,[x,,z]=xyz(q,0,0,(a+b)/2)
     const steps=(x-foot.x)*foot.tx+(z-foot.z)*foot.tz>-.15&&Math.abs((z-foot.z)*foot.tx-(x-foot.x)*foot.tz)<width+.2,low=steps?TALL-.02:3.45
-    kit.cast.sheet([xyz(q,0,low,a),xyz(q,0,low,b),xyz(q,0,HALL,b),xyz(q,0,HALL,a)],[[a,low],[b,low],[b,HALL],[a,HALL]],0xffffff,[1.5,1.5,1.1,1.1])
+    kit.cast.sheet([xyz(q,0,low,a),xyz(q,0,low,b),xyz(q,0,HALL,b),xyz(q,0,HALL,a)],[[a,low],[b,low],[b,HALL],[a,HALL]],look==='red'?RED:0xffffff,[1.6,1.6,1.3,1.3])
   }
 }
 /** The high hall at the foot of the long escalators, with a dark roof and lamps in it. */
-export function highHall(m:StationBatch,kit:LentoasemaKit,look:Look,foot:Run,width:number,w:Walk){
+export function highHall(m:StationBatch,kit:RingKit,look:Look,foot:Run,width:number,w:Walk){
   const {axis:p,left,right}=w
   w.ceiling=false
   w.side=(q,outward,from,to)=>side(m,kit,look,q,outward,from,to,HALL)
-  w.over=(q,from,to)=>lintel(kit,foot,width,q,from,to)
+  w.over=(q,from,to)=>lintel(kit,look,foot,width,q,from,to)
   m.quad(xyz(p,left-2,HALL,-2),xyz(p,right+2,HALL,-2),xyz(p,right+2,HALL,p.length),xyz(p,left-2,HALL,p.length),0x3a3e40)
   for(let s=1;s<p.length;s+=2)for(let r=left+1;r<right;r+=2){
     m.glow.axis(p,r,HALL-.05,s,.26,.08,.26,0xfff8ea)
@@ -175,7 +206,7 @@ export function highHall(m:StationBatch,kit:LentoasemaKit,look:Look,foot:Run,wid
 }
 
 /** Blasted rock behind a dark strip of floor, with steel posts along the way. */
-function bareRock(m:StationBatch,kit:LentoasemaKit,q:Run,outward:number,from:number,to:number,H:number){
+function bareRock(m:StationBatch,kit:RingKit,q:Run,outward:number,from:number,to:number,H:number){
   const l=to-from,n=Math.round(l/.55),ROWS=Math.round(H/.4),lean=H<5?.9:0
   const spot=(i:number,k:number)=>{
     const s=from+l*i/n,ends=Math.min(1,i*l/n/3,(n-i)*l/n/3),h=H*k/ROWS
@@ -208,7 +239,7 @@ function bareRock(m:StationBatch,kit:LentoasemaKit,q:Run,outward:number,from:num
 }
 
 /** Posters in a row on a wall across the way, for people who come up the steps. `middle` is across the bank. */
-export function posterRow(kit:LentoasemaKit,m:StationBatch,p:Run,s:number,middle:number,count:number){
+export function posterRow(kit:RingKit,m:StationBatch,p:Run,s:number,middle:number,count:number){
   for(let k=0;k<count;k++){
     const r=middle+(k-(count-1)/2)*1.6
     m.axis(p,r,1.72,s+.03,1.34,1.94,.07,dark)
@@ -217,7 +248,7 @@ export function posterRow(kit:LentoasemaKit,m:StationBatch,p:Run,s:number,middle
 }
 
 /** Posters along a wall of metal screens, and the bright outline of a train that shows the way. */
-export function posterWall(kit:LentoasemaKit,m:StationBatch,p:Run,half:number,out:-1|1){
+export function posterWall(kit:RingKit,m:StationBatch,p:Run,half:number,out:-1|1,neon=true){
   // Seen from the passage, left is where the wall begins on one side and where it ends on the other.
   const r=out*(half-.07),WIDE=1.2,HIGH=1.8
   for(let s=6;s<p.length-9;s+=3.6){
@@ -225,7 +256,7 @@ export function posterWall(kit:LentoasemaKit,m:StationBatch,p:Run,half:number,ou
     const a=xyz(p,r-out*.012,.82,s+out*WIDE/2),b=xyz(p,r-out*.012,.82,s-out*WIDE/2)
     kit.posters.frame(a,b,HIGH)
   }
-  neonTrain(m,p,-out*(half-.06),p.length-7.5,-out)
+  if(neon)neonTrain(m,p,-out*(half-.06),p.length-7.5,-out)
 }
 const train:readonly (readonly (readonly [number,number])[])[]=[
   // An arrow, the outline of a train, its windows and lamps, and the track.
@@ -246,7 +277,7 @@ function neonTrain(m:StationBatch,p:LinePose,r:number,s:number,side:number){
 
 /** What stands in the glass hall at the street: round lamps on wires, a sign, a ticket machine and benches.
  * Distances along the way up count from the head of its last escalators. */
-export function furnishHall(m:StationBatch,kit:LentoasemaKit,p:Run){
+export function furnishHall(m:StationBatch,kit:RingKit<Print>,p:Run){
   const q={...p,y:p.y+p.rise},at=(r:number,s:number,h:number)=>xyz(q,r,h,p.length+s),ROOF=6.2
   for(let s=-22;s<=8;s+=6)for(const r of [-4.3,s< -7||s>6?4.3:0]){
     // Two shallow cones make a flat lamp, white below and grey above.
@@ -265,7 +296,7 @@ export function furnishHall(m:StationBatch,kit:LentoasemaKit,p:Run){
   const machine=-6.3
   m.solid.axis(q,machine,.98,p.length-2,.6,1.96,.86,0x0f8a3c)
   const face=machine+.306,s=p.length-2
-  kit.print.sheet([xyz(q,face,.04,s-.42),xyz(q,face,.04,s+.42),xyz(q,face,1.92,s+.42),xyz(q,face,1.92,s-.42)],printed('tickets'),0xffffff,[1.1,1.1,1.1,1.1])
+  kit.print.sheet([xyz(q,face,.04,s-.42),xyz(q,face,.04,s+.42),xyz(q,face,1.92,s+.42),xyz(q,face,1.92,s-.42)],kit.printed('tickets'),0xffffff,[1.1,1.1,1.1,1.1])
   for(const b of [3.4,-8,-14]){
     m.solid.axis(q,-6.1,.44,p.length+b,.52,.09,2.4,0x17191a)
     for(const u of [-.9,.9])m.axis(q,-6.1,.2,p.length+b+u,.42,.4,.08,0x5a6063)
