@@ -495,3 +495,47 @@ test('a texture that changes in every picture leaves the short way open',async()
 test('the short way is only taken with the version of Three it was written for',()=>{
   assert.equal(T.REVISION,KNOWN,'Read RenderObjects.get, NodeMaterialObserver.needsRefresh, Bindings._update and WebGPUBackend.needsRenderUpdate again, and compare them with src/render/gpu/moved.ts')
 })
+
+// A change can come and go again while the shader for it is still being built. Three then has
+// neither the new one nor the old one, although the shape looks as it did when it was last drawn.
+const passing:Record<string,[(w:World)=>void,(w:World)=>void]>={
+  'a shape turned inside out':[w=>{for(const i of [1,2])w.shapes[i].scale.x=-1},w=>{for(const i of [1,2])w.shapes[i].scale.x=1}],
+  'a shape out of the shadow':[w=>{for(const i of [1,2])w.shapes[i].receiveShadow=false},w=>{for(const i of [1,2])w.shapes[i].receiveShadow=true}],
+  'the settings of a material':[w=>{w.paints.plain.depthWrite=false},w=>{w.paints.plain.depthWrite=true}],
+  'a target in other colours':[w=>{w.target.texture.colorSpace=T.SRGBColorSpace},w=>{w.target.texture.colorSpace=T.NoColorSpace}],
+  'fog':[w=>{w.scene.fog=new T.Fog(0x99aabb,10,200)},w=>{w.scene.fog=null}],
+  'a light':[w=>{w.sun.castShadow=false},w=>{w.sun.castShadow=true}],
+  'a geometry':[w=>{for(const i of [1,2])w.shapes[i].geometry=new T.SphereGeometry(1,8,6)},w=>{for(const i of [1,2])w.shapes[i].geometry=w.shapes[0].geometry}],
+}
+for(const record of [false,true])for(const early of [false,true])for(const [what,[come,go]] of Object.entries(passing))
+  test(what+(early?', gone just after its shader was built':', gone before its shader was built')+(record?', beside recorded draws':''),async()=>{
+    const both=[await world(false,record),await world(true,record)]
+    for(let i=0;i<14;i++)for(const w of both){step(w);w.draw()}
+    let done=()=>{}
+    const until=new Promise<void>(resolve=>{done=resolve})
+    for(const w of both){
+      w.display.patient=true
+      w.card.slow(until)
+      come(w)
+      step(w)
+      w.draw()
+    }
+    if(early){
+      done()
+      await new Promise(resolve=>setTimeout(resolve,5))
+    }
+    for(const w of both){
+      go(w)
+      for(let i=0;i<3;i++){step(w);w.draw()}
+    }
+    done()
+    // The shader of the change is ready now too, and must not be drawn with.
+    let all:string[][]=[]
+    for(let i=0;i<12;i++){
+      await new Promise(resolve=>setTimeout(resolve,2))
+      all=both.map(w=>{step(w);return w.draw().sort()})
+    }
+    assert.ok(all[0].length>100)
+    assert.deepEqual(all[1],all[0])
+    assert.deepEqual(both.map(w=>w.display.faults),[[],[]])
+  })

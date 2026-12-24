@@ -1,0 +1,1 @@
+Opening the map during a ride no longer closes the page on an iPhone. The city behind the map now gives back its memory on the graphics chip before the map opens, and is there again when the map closes.

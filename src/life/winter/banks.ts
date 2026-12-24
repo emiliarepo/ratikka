@@ -3,6 +3,7 @@ import type {Node} from 'three/webgpu'
 import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,float,floor,length,max,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
   positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
+import {addLamplight} from '../../render/lamplight.js'
 import {pair,steady} from '../../render/gpu/nodes.js'
 import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
 
@@ -247,7 +248,8 @@ export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...
   const one=float(1),grains=texture(shared.grains.value as T.Texture)
   const sample=(uv:V2)=>(grains.sample(uv) as unknown as Node<'vec4'>).xyz
   const at=varyingProperty('vec3','snowAt'),rise=varyingProperty('float','snowRise')
-  const material=new LitMaterial()
+  // On phones the snow takes the light of the street lamps as the ground beside it does.
+  const material=new LitMaterial(light=>addLamplight(light,at,vec3(0,1,0)))
   material.side=heaped?T.FrontSide:T.DoubleSide
   material.positionNode=heaped?Fn(()=>{
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
