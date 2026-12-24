@@ -7,6 +7,8 @@ import {Ground,hydrate,levelPaths} from '../web/town/ground/spatial.js'
 import {createRata} from '../web/stations/rail/index.js'
 import {coastCrossings} from '../web/stations/rail/coast-crossings.js'
 import {entrances} from '../web/stations/rail/entrances.js'
+import {end,entrances as deep} from '../web/stations/rail/airport-plan.js'
+import {xyz} from '../web/render/mesh.js'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -132,6 +134,20 @@ test('every way at the stations with many ways in is open',{skip},t=>{
     assert.ok(seen.size>8000,'The walk covers the platform')
     t.diagnostic(seen.size+' places')
   }
+})
+
+test('nothing stands in the halls between the escalators at Lentoasema and Aviapolis',{skip},()=>{
+  const {ground,open}=world(),faults:string[]=[]
+  for(const {name,platform,hall,flights:[flight]} of deep)for(const back of [false,true]){
+    const spots=[end(platform,0,2.4),...hall.slice(1,-1),xyz(flight,0,0,-3.6)],route=back?spots.toReversed():spots
+    for(const [x,,z] of route)open(x,z)
+    const [x,y,z]=route[0],p={x,y,z}
+    for(const [u,,v] of route.slice(1)){
+      const dx=u-p.x,dz=v-p.z,n=Math.ceil(Math.hypot(dx,dz)/.1)
+      for(let i=0;i<n;i++)if(!ground.move(p,dx/n,dz/n)){faults.push(`${name}${back?', back':''} stops at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);break}
+    }
+  }
+  assert.deepEqual(faults,[])
 })
 
 test('at Tuomarila the fence and the stair house stop people',{skip},()=>{
