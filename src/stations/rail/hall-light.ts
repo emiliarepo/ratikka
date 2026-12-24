@@ -57,6 +57,8 @@ export interface HallGloss {
 export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,window,rings}:HallGloss):Shape{
   const pane=colour(window.light)
   return ({directSpecular})=>{
+    // Three clears the light where it is first used, so use it outside the branch.
+    const shine=vec3(0).toVar()
     const spot=uv().mul(tile).sub(vec2(middle,0)).toVar(),way=varying(turned(axis,fromEye()))
     If(spot.y.greaterThan(from).and(spot.y.lessThan(to+.4)).and(abs(spot.x).lessThan(half)),()=>{
       const ray=normalize(way).toVar(),down=max(ray.y.negate(),.02).toVar()
@@ -70,7 +72,8 @@ export function stoneGloss({axis,stone,tile,floor:level,middle,half,from,to,wind
       const row=clamp(floor(up.y.sub(rings.first).div(rings.step).add(.5)),0,2).mul(rings.step).add(rings.first)
       const ring=length(vec2(up.x,up.y.sub(row).mul(.6))).sub(1.75)
       const lamp=exp(ring.mul(ring).mul(-.9))
-      directSpecular.addAssign(mirror.mul(pane.mul(glass).mul(.8).add(vec3(1,.86,.62).mul(lamp).mul(.6))))
+      shine.assign(mirror.mul(pane.mul(glass).mul(.8).add(vec3(1,.86,.62).mul(lamp).mul(.6))))
     })
+    directSpecular.addAssign(shine)
   }
 }
