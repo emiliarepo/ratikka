@@ -7,7 +7,7 @@ import {Ride,type Stand} from '../web/life/walkers/wheels.js'
 import {trains} from '../web/vehicles/train-type.js'
 import type {StreetPerson} from '../web/life/people/index.js'
 
-const stocks=['sm5','sm7'] as const,aids=['pram','chair'] as const
+const stocks=['sm4','sm5','sm7'] as const,aids=['pram','chair'] as const
 function corners(aid:'pram'|'chair',{person,load}:Stand){
   const half=aid==='pram'?.46:.45,wide=aid==='pram'?.29:.31,c=Math.cos(load.yaw),s=Math.sin(load.yaw)
   const box=[-half,half].flatMap(v=>[-wide,wide].map(u=>({x:load.x+c*u+s*v,z:load.z-s*u+c*v})))
@@ -16,7 +16,7 @@ function corners(aid:'pram'|'chair',{person,load}:Stand){
 
 for(const stock of stocks)test(`${stock}: wheels fit between the screens, the seats and the toilet`,()=>{
   const bay=trainBays[stock],{doors,seats,floorAt}=trains[stock]
-  const left=stock==='sm5'?-.2:-.47,right=stock==='sm5'?.68:.47
+  const left=stock==='sm7'?-.47:-.2,right=stock==='sm7'?.47:.68
   assert.ok(doors.some(d=>d.section===bay.section&&d.z===bay.door))
   // Whoever sits behind the bay stretches their feet .75 m out.
   const {person,load}=parkedIn('pram',bay)

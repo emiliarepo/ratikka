@@ -45,7 +45,7 @@ test('compiled railway yard keeps its trains, support collision and mobile retir
     assert.equal(sm5.group.visible,true)
     return [pad.track,sm5.group.name]
   }),[
-    [2,'Sm5 60 · K Kerava'],[5,'Sm5 36 · I Lentoasema'],[7,'Sm7 7 · R Riihimäki'],
+    [2,'Sm5 60 · K Kerava'],[5,'Sm5 36 · I Lentoasema'],[7,'Sm4 7 · R Riihimäki'],
     [10,'Sm5 79 · P Lentoasema'],[13,'Sm5 11 · E Kauklahti'],[15,'Sm5 51 · U Kirkkonummi'],
     [18,'Sm5 63 · A Leppävaara'],
   ])
