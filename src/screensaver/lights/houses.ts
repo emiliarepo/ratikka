@@ -91,7 +91,7 @@ function wallMaterial(){
   const pane=mix(warm,vec3(.5,.68,1),step(.955,hash(id.mul(331)))).mul(mix(float(.35),float(1),hash(id.mul(77))))
   const near=pane.mul(lit).mul(inside.x).mul(inside.y)
   // Windows smaller than a pixel would sparkle as the camera moves. Far walls get the light of all of them.
-  const far=vec3(.62,.34,.145).mul(awake).mul(.42)
+  const far=vec3(.85,.44,.165).mul(awake).mul(.42)
   const blur=smoothstep(.8,2.4,max(aa.x,aa.y))
   const wallColour=vec3(.0065,.0085,.017).add(vec3(.034,.006,.01).mul(facing.max(0))).add(vec3(.055,.027,.01).mul(exp(positionWorld.y.mul(-.22))))
   material.colorNode=inAir(wallColour.add(mix(near.mul(1.5),far,blur)) as Node<'vec3'>)

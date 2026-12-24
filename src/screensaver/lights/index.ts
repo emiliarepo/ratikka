@@ -22,7 +22,7 @@ export function createLights({stage,settings,subway}:Host):Part{
   const {display,city,table}=stage,phone=matchMedia('(pointer:coarse)').matches
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,20,90000),stop=new AbortController()
   const traffic=new Traffic(table,subway?.service??(stage.metro&&metroService(stage.metro)),settings.time??helsinkiTime())
-  const houses=new Houses(phone?.55:1),lines=new Glow(network(traffic.ways),{least:.8,behind:.3})
+  const houses=new Houses(phone?.55:1),lines=new Glow(network(traffic.ways),{least:.9,behind:.22})
   const flight=new Flight(traffic,Math.random,settings.reduced)
   const own:{dispose():void}[]=[traffic,houses,lines]
   scene.add(houses.group,lines.group,traffic.glow.group)

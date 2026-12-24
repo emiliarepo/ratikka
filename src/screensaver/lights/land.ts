@@ -74,7 +74,7 @@ export function streets(ways:CompactWays){
   const rods:number[]=[]
   for(const way of shapes(ways,'main'))for(let i=1;i<way.length;i++){
     const [x,z]=way[i-1],[a,c]=way[i]
-    rods.push(x,.4,z,1,a,.4,c,1,.1,.052,.021,5)
+    rods.push(x,.4,z,1,a,.4,c,1,.03,.0155,.0065,5)
   }
   if(rods.length%STRIDE)throw Error('Uneven rods')
   return new Float32Array(rods)

@@ -33,7 +33,7 @@ export const morningAfter=(clock:number)=>{
 
 /** Every vehicle of the timetable as a light with a trail. */
 export class Traffic {
-  readonly glow=new Glow(MOST*(BODY+TRAIL),{least:1.35,behind:.35,dynamic:true})
+  readonly glow=new Glow(MOST*(BODY+TRAIL),{least:1.35,behind:.25,dynamic:true})
   readonly lights=new Map<string,Light>()
   readonly ways:readonly Way[]
   clock:number
