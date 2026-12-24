@@ -13,6 +13,7 @@ import { end, blade } from './ends.js';
 import { floor, saloon } from './saloon.js';
 import { cab } from './cab.js';
 import { foldedUp, jointHalf } from './interior.js';
+import type { Behind } from '../saloon/glass.js';
 import { joint, roof, truck } from './running.js';
 export { valmetSpec, valmetSections, floorHeight } from './spec.js';
 
@@ -126,7 +127,7 @@ export function sides(
   if (i !== 1) {
     const t = i === 0 ? -1 : 1;
     b.box(dark, 0, 0.736, t * 4.405, 1.602, 0.318, 0.793);
-    if (!low) b.box(lining, 0, 0.876, t * 4.405, 1.593, 0.067, 0.799);
+    if (!low) b.box(lining, 0, 0.88, t * 4.405, 1.593, 0.067, 0.799);
     b.box(dark, -0.331, 0.679, t * 1.03, 1.33, 0.282, 4.383);
   }
   for (const t of [-1, 1]) {
@@ -138,6 +139,8 @@ export function sides(
   if (!low) floor(b, i, i === 0 ? start : -section.length / 2 + jointHalf, i === 2 ? end : section.length / 2 - jointHalf);
   return [start, end];
 }
+
+const behind: Behind = { seat: 0x106758, wall: 0xd2d8d2, heights: [2.06, 1.82, 2.94, 2.55] };
 
 export function createValmet({
   number = 109,
@@ -156,7 +159,7 @@ export function createValmet({
   group.name = 'MLNRV II ' + number;
   const { materials: finishesByName, map, daylight, setService } = finishes(line, destination, number, low, {
     mark: 0xffffff,
-  });
+  }, false, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Cannot draw Valmet markings without a 2D context');
   ctx.save();

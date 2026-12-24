@@ -3,7 +3,6 @@ import {vec2} from 'three/tsl'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
-import {sendOnce} from '../../render/drawn.js'
 import {openingAt} from '../../render/gpu/openings.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
 import type {SkyUniforms} from '../../render/weather.js'
@@ -25,6 +24,8 @@ const palette=[
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x84827f,0x938f89
 ]
+/** The same colours as light. */
+export const groundColours:readonly (readonly number[])[]=palette.map(v=>new T.Color(v).toArray())
 const perimeterReach=SIZE*1.5
 const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
 // How surely each metre is rock, blended between them.
@@ -174,8 +175,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   }
   function surface(tile:SurfaceTile,land:T.Texture,skin:RockSkin,cuts:string,relief=false){
     const pixels=relief?undefined:tile.edgePixels
-    // A megabyte for each tile that only the shader reads.
-    const edges=pixels?sendOnce(arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat),()=>{tile.edgePixels=null}):null
+    const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
     const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
     material.maskNode=ground.mask(cuts)
     if(!relief)dispose(material,land,cuts)
@@ -189,9 +189,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   // A single continuous mesh defeats frustum culling for the 8 km extent.
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
-  const horizonMap=sendOnce(arrayTexture(data.ground,data.dim,data.height),()=>{
-    data.ground=horizon.ground=new Uint8Array(0)
-  })
+  const horizonMap=arrayTexture(data.ground,data.dim,data.height)
   const distantGround=ground.far(mask,vec2(x1-x,z1-z))
   const materials=new Map<string,GroundMaterial>()
   function distantMaterial(sample:HeightField,size:number){

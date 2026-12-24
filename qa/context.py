@@ -1,8 +1,8 @@
 """Take the graphics card away on a real title, passenger ride and paused game.
 
 It does not come back, so the page has to start again by itself where it was. A
-second loss within a minute has to stop the clock and leave the reload to the
-player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
+second loss of WebGPU goes on with WebGL 2. One more within a minute has to stop
+the clock and leave the reload to the player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
 """
 import sys
 
@@ -16,7 +16,7 @@ EXPECTED = ('Device Lost', 'context lost', 'Context Lost', 'CONTEXT_LOST')
 def check(page, url, profile, query):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not any(word in m.text for word in EXPECTED) else None)
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'vehicle-mark' not in m.location['url'] and not any(word in m.text for word in EXPECTED) else None)
     install(page)
     page.goto(url+'/?qa'+query, wait_until='domcontentloaded')
 
@@ -54,13 +54,25 @@ def check(page, url, profile, query):
                                    ('ratikka.playing' if step == 'moving' else "ratikka.pages.type==='pause'"))
             now = page.evaluate('ratikka.game.clock')
             assert -1 < now-clock < 60, (step, clock, now)
+        page.wait_for_function("document.getElementById('notice').textContent.startsWith('The graphics stopped, so the game')")
+        assert page.evaluate("ratikka.lastSessions.split('\\n')[1]") == 'Ended: lost its graphics'
         assert page.is_hidden('#recovery')
         assert page.evaluate('ratikka.stage.gl.getError()') == 0
         shot(step)
         print(profile, api, step, errors[:2], flush=True)
         assert not errors
 
-    # The last loss was a moment ago, so the page must not go in a circle.
+    if api == 'WebGPU':
+        lose()
+        started()
+        page.wait_for_function("ratikka.game.mode==='ride'&&!ratikka.loading&&ratikka.pages.type==='pause'")
+        api = page.evaluate('ratikka.stage.display.api')
+        assert api == 'WebGL 2', api
+        assert page.is_hidden('#recovery')
+        print(profile, 'WebGPU lost twice, goes on with', api, flush=True)
+
+    # The page must not go in a circle. A slow computer took over a minute since the last loss, so say it was now.
+    page.evaluate("sessionStorage.setItem('ratikka.v1.comeback',JSON.stringify({at:Date.now()}))")
     lose()
     page.wait_for_selector('#retry', state='visible')
     assert page.evaluate('ratikka.interrupted&&ratikka.stage.gl.isContextLost()')

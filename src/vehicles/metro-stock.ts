@@ -5,6 +5,8 @@ export const lineStock={M1:['M100','M300','M200'],M2:['M300']} as const
 export type MetroStock=typeof lineStock[keyof typeof lineStock][number]
 export type ClassicStock=Exclude<MetroStock,'M300'>
 
+/** Seconds that the doors of every Metro train take, either way. */
+export const doorSeconds=1.35
 const shared={doorWidth:M300_DOOR_WIDTH,leafTravel:M300_LEAF_TRAVEL}
 const caf={...shared,stock:'M300',centres:m300CarCentres,doors:M300_DOORS,length:M300_LENGTH,bogie:7.85,cab:m300CabLayout} as const
 

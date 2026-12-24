@@ -2,14 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {Box3,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
+import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
 import {CELL,sow,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
 import type {YardData} from '../web/town/landmarks/yard/data.js'
 import {createRata} from '../web/stations/rail/index.js'
-import {coastIslands} from '../web/stations/rail/coast.js'
+import {Batch} from '../web/render/mesh.js'
+import {coast,coastIslands} from '../web/stations/rail/coast.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {ramps} from '../web/stations/rail/ramps.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
@@ -17,7 +19,7 @@ import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.j
 import {itisBallastHidesTerrain,itisBallastTerrainFragment} from '../web/stations/metro/itakeskus/ballast-view.js'
 import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
-import {CELL as SNOW,layBanks,railMap} from '../web/life/winter/banks.js'
+import {layBanks,railMap} from '../web/life/winter/banks.js'
 import {calm} from './calm-sky.mjs'
 
 // City checks unpack the city in web/city.
@@ -73,7 +75,7 @@ test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn 
   assert(bare>5000&&lawn>5000,`${bare} tufts in the bed, ${lawn} beside it`)
   // A track runs out of the station, and the snow beside it begins where the roof ends.
   const rails=railMap({a:{points:Array.from({length:120},(_,j)=>itisWorld([-150+j,0,12])).map(([u,,v])=>[u,5.2,v])}})
-  const heaps=(gone?:typeof removed)=>Array.from({length:8},(_,i)=>Array.from({length:8},(_,k)=>layBanks(tile,x/SNOW+i,z/SNOW+k,rails,undefined,gone))).flat(2)
+  const heaps=(gone?:typeof removed)=>layBanks(tile,rails,undefined,gone)
   const [plain,open]=[heaps(),heaps(removed)]
   assert(plain.some(h=>inBed([h.x,h.y,h.z])))
   assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
@@ -146,21 +148,70 @@ test('no grass or plants grow through a platform',{skip},t=>{
 })
 
 test('no ground stands between the stairs and the walls of a stairwell',{skip},t=>{
-  const {paths,tileAt,cuts}=world()
-  if(!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const {paths,rata,tileAt,cuts}=world()
+  if(!rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
   let looked=0
   const wrong=new Set<string>()
+  const tread=(id:string,x:number,z:number)=>{
+    for(let y=0;y<60;y+=.5){const hit=rata.surface(x,z,y);if(hit&&'id' in hit&&hit.id===id)return hit.y}
+    assert.fail('No stairs '+id)
+  }
   for(const {name,walks=[]} of coastPlan)for(const {id,line:[a,b],dug} of walks){
     if(typeof dug!=='number')continue
     const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l
-    for(let along=.5;along<l-.5;along+=.25)for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
-      const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
-      assert(tile)
-      looked++
-      if(!cuts.get(tile)?.(x,z))wrong.add(`${name} ${id} at ${along} m`)
+    for(let along=.5;along<l-.5;along+=.25){
+      const step=tread(id,a[0]+u*along,a[1]+v*along)
+      for(let side=.1-dug/2;side<dug/2-.1;side+=.1){
+        const x=a[0]+u*along-v*side,z=a[1]+v*along+u*side,tile=tileAt(x,z)
+        assert(tile)
+        looked++
+        // Ground that lies under the steps can stay.
+        if(!cuts.get(tile)?.(x,z)&&localSurface(tile,x,z).y>step)wrong.add(`${name} ${id} at ${along} m`)
+      }
     }
   }
   assert(looked>1000)
+  assert.deepEqual([...wrong],[])
+})
+
+test('no wall of a passage and no slab under a platform sticks up through its paving',{skip},t=>{
+  const {paths}=world(),rata=createRata(paths)
+  if(!rata||!paths.routes['A-0'])return t.skip('no city with trains on the coast line')
+  const platforms=(paths.rata?.islands??[]).map(openPlatform),wrong=new Map<string,number>()
+  let looked=0
+  // Halls over the platforms begin higher than this.
+  const look=(what:string,x:number,y:number,z:number,most=2)=>{
+    for(const p of platforms){
+      const top=over(p,x,z)
+      if(top===undefined||y<top-3)continue
+      looked++
+      if(y>top&&y<top+most)wrong.set(what,Math.max(wrong.get(what)??0,Math.round((y-top)*100)))
+    }
+  }
+  rata.group.updateMatrixWorld(true)
+  rata.group.traverse(o=>{
+    if(!(o instanceof Mesh)||o.name!=='Käytävän seinät')return
+    const {index,attributes:{position}}=o.geometry
+    for(let i=0;i<(index?.count??0);i+=3){
+      const corners=[0,1,2].map(j=>new Vector3().fromBufferAttribute(position,index!.getX(i+j)).applyMatrix4(o.matrixWorld))
+      corners.forEach((a,j)=>{
+        const b=corners[(j+1)%3],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*4)||1
+        for(let k=0;k<=n;k++){const q=a.clone().lerp(b,k/n);look(`wall near ${a.x.toFixed(0)}, ${a.z.toFixed(0)}`,q.x,q.y,q.z)}
+      })
+    }
+  })
+  // A slab that stands higher is a wall that people should see. Rails of fences are thinner.
+  const batch=new StationBatch(),draw=batch.solid.beam.bind(batch.solid)
+  batch.solid.beam=(a,b,width,height,colour)=>{
+    draw(a,b,width,height,colour)
+    if(width<=.1)return
+    const l=Math.hypot(b[0]-a[0],b[2]-a[2])||1,u=(b[0]-a[0])/l,v=(b[2]-a[2])/l
+    for(let s=0;s<=l;s+=.25)for(const r of [-width/2,0,width/2])
+      look(`slab near ${a[0].toFixed(0)}, ${a[2].toFixed(0)}`,a[0]+u*s-v*r,a[1]+(b[1]-a[1])*s/l+height/2,a[2]+v*s+u*r,.35)
+  }
+  coast(coastIslands<Island>(paths.rata?.islands??[]),batch,new Group(),new Batch())
+  t.diagnostic(looked+' places')
+  assert(looked>3000)
   assert.deepEqual([...wrong],[])
 })
 

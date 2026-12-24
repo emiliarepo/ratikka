@@ -1,4 +1,4 @@
-import {CustomBlending,Object3D,Sphere,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
+import {CustomBlending,Object3D,Sphere,type ArrayCamera,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
 
 /** One draw that Three has found in view and sorted. The same few are filled anew for every picture. */
 export interface Item {
@@ -109,6 +109,11 @@ export class Recorder {
   /** Draw a sorted list. `direct` draws the way Three does. */
   draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void){
     const {host}=this
+    if((camera as ArrayCamera).isArrayCamera){
+      // For several eyes in one, Three throws away what the recordings of other eyes read.
+      this.views.delete(scene)
+      return direct(list)
+    }
     if(!this.on||list.length<FEW||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn

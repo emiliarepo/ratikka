@@ -213,8 +213,9 @@ export class MetroClient {
       if(!j.walking)w.choose(name==='cam0'?'cab':name==='cam1'?'saloon':name==='cam2'?'exterior':w.view==='cab'?'saloon':w.view==='saloon'?'exterior':'cab')
       a.hud.refresh()
     }else if(name==='reset'){
-      if(j.walking)j.person.pitch=-.07
-      else w.choose(w.view)
+      const {view}=w
+      if(view==='platform')j.person.pitch=-.07
+      else w.choose(view)
       a.hud.refresh()
     }else return false
     return true

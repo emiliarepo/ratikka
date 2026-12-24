@@ -15,18 +15,22 @@ The branch must contain the workflow, so merge `main` into older branches first.
 
 | Suite | Runs | Runner |
 | --- | --- | --- |
-| `regional` | `qa.regional_selector` with `--rooms`, `--legacy`, `--ring` and `--coast`, one job each | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
+| `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each, `--shaders`, and `--coast` in four parts | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
 | `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
-| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30. Not part of `all` | Ubuntu, no browser |
+| `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` and `qa.phone_walls` in Chromium | macOS, Metal |
 | `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for, in 20 parts | Ubuntu, SwiftShader |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
 
-`--coast` walks the coast line stations with the player's own movement: from every platform to the street, on all stairs, and in and out of every lift. There and at Helsinki it also walks through the train doors of every track, boards a train and gets off again. It looks at what is drawn too, because railings, glass and masts do not all stop the player: a fence between a platform and its train fails the check. It passes at once in a city without coast trains.
+`--shaders` opens a phone page by the water at Nihti, on lines 12 and 11, and waits until nothing is left out of the picture. In the 30 pictures after that, no shape may stay out and none may have its shader built again and again.
+
+`--coast` walks the coast line stations with the player's own movement: from every platform to the street, on all stairs, and in and out of every lift. There and at Helsinki it also walks through the train doors of every track, boards a train and gets off again. It looks at what is drawn too, because railings, glass and masts do not all stop the player: a fence between a platform and its train fails the check. It passes at once in a city without coast trains. `--part 2/4` takes every fourth station and track, beginning with the second.
 
 Each browser job draws with WebGPU, like the game of a player, and records the graphics card in the log and run summary. On Ubuntu that is SwiftShader, which draws on the processor. Chromium offers it only with the flags of `GPU` in [`qa/browser.py`](../qa/browser.py). macOS reports Metal on an Apple Paravirtual device. Neither gives valid frame times or matches a real GPU driver, so measure performance and depth ties on a Mac. `qa.moving_flicker` measures shadows that lag behind a moving body, which any GPU shows. Run all its shots on a Mac when you change shadows, vehicles or traffic. `qa.phone_walls` compares the colours of five Metro stations as a phone, on WebGPU and on the fallback. Its log says which of the two the runner has.
+
+When `qa.missing_part` or the Continue step of `--legacy` waits in vain, [`qa/story.py`](../qa/story.py) prints what the page shows, its last errors and the steps of its sessions. The Continue step also counts the frames drawn meanwhile. When the missing file or reload check fails, `qa/mac_graphics_log.sh` prints what macOS wrote about the graphics chip, as a virtual Mac sometimes resets it.
 
 ## Recorded behaviour
 

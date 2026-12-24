@@ -320,7 +320,7 @@ The proof compared 2,573 files and 1,469 compiled files in each stage. The finis
 | --- | --- | --- | ---: | --- |
 | P4 Station list | Stations register themselves. `stage`, `city`, `metro-world` and `metro-client` stop naming them. 25 arguments become one object | 11 place flags, shape checks, three extension files | −900 | Medium |
 | P5 One journey | Boarding, alighting, taking over, prompts, HUD and saves behind one interface | Second prompt, HUD branches, half of the boarding code, old-save repairs | −900 | High |
-| P6 Vehicles | One fleet, camera and sound path. Metro saloon joins the shared saloon. Shared bogie, bellows, clean-up | `metro-fleet`, `metro-camera`, parts of `m300/saloon` | −800 | Medium |
+| P6 Vehicles | One fleet, camera and sound path. Metro saloon joins the shared saloon. Shared bogie, bellows, clean-up | `metro-fleet`, parts of `m300/saloon`. `metro-camera` is gone | −800 | Medium |
 | P7 Openings | A station gives floor outlines. One rule cuts ground and sea | About 45 shader functions | −1,200 | Medium, visible |
 | P8 Western stations | Kivenlahti, Espoonlahti, Soukka, Kaitaa, Matinkylä and Niittykumpu built from `plan.ts` data by one builder. Split `build()` by part | Copied routes, lifts and views | −700 | Medium, visible |
 | P9 Admission | A new bake writes one 30-station Metro file. Then the chain goes | 2,868 lines, the nested older city, old release formats | −3,000 | Medium, needs a bake |

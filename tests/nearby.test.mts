@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
 import {nearbyStations,updateVisibleOnly} from '../web/scene/nearby.js'
+import {createLiftCar} from '../web/stations/parts/access/lift-car.js'
+import {StreetPortals,type StreetPortal} from '../web/stations/parts/access/street-portal.js'
+import {createEscalator} from '../web/stations/parts/escalator/index.js'
 
 function station(){
   const root=new T.Group(),box=new T.BoxGeometry(2,2,2)
@@ -69,4 +72,99 @@ test('hidden branches catch up with moved parents when shown',()=>{
   scene.updateMatrixWorld()
   assert.equal(s.platform.matrixWorld.elements[13],-6)
   assert.equal(s.lift.matrixWorldNeedsUpdate,false)
+})
+
+/** A hall with a lift and an escalator below a street door at the origin. */
+function movingHall(){
+  const group=new T.Group(),lift=createLiftCar({cx:4,cz:0,depth:1,width:.95,door:.55,levels:[10,0],upperSide:1,travel:6,name:'Lift',cab:'Cab',destinations:['street','platform']})
+  const belt=createEscalator({run:18,rise:10,width:3,quality:'light'})
+  group.add(lift.group,belt.group)
+  let updates=0
+  const door={entrance:'A',label:'A',station:'X',surfaceKey:'x',group,contact:lift.contact,
+    threshold:{point:[0,10,0],outward:0,halfWidth:1},contains:()=>false,terrainCut:()=>'',dispose(){},
+    update(clock:number){updates++;belt.update(clock);lift.update()}} satisfies StreetPortal
+  const portals=new StreetPortals([door],new Set(['X']),new Set(['x']))
+  const treads=belt.group.getObjectByName('Escalator treads') as T.InstancedMesh
+  function stands(){
+    group.updateMatrixWorld(true)
+    const rows:unknown[]=[Array.from(treads.instanceMatrix.array)]
+    lift.group.traverse(o=>rows.push([o.name,o.visible,...o.matrixWorld.elements]))
+    return rows
+  }
+  return {group,lift,belt,treads,portals,stands,updates:()=>updates}
+}
+
+test('a hall out of the picture rests, and stands where the clock says in the first picture after',()=>{
+  const seen=movingHall(),still=movingHall(),draw=nearbyStations([{root:seen.group,doors:[[0,10,0]]}],true)
+  // One hall is drawn from the eye of a tram. The other is moved in every frame, as before.
+  let clock=1000,shown=0
+  function frame(x:number,dt=1/15){
+    clock+=dt
+    for(const {lift} of [seen,still])lift.contact.advanceSupport!([4,lift.state().y,0],dt)
+    const eye={x,y:11.7,z:0}
+    draw(eye,()=>{
+      seen.portals.animateNearby(eye,clock)
+      still.portals.animateNearby({...eye,x:0},clock)
+      if(!seen.group.visible)return
+      shown++
+      if(seen.treads.visible)assert.deepEqual(seen.stands(),still.stands(),'at '+x)
+    },false,true)
+  }
+  const call=()=>{for(const {lift} of [seen,still])assert.ok(lift.contact.interaction!([4,lift.state().y,0],true)?.handled)}
+  for(let x=20;x>0;x--)frame(x)
+  call()
+  // Leave while the car is between two floors, and come back when it has arrived.
+  for(let i=0;i<30;i++)frame(10)
+  assert.equal(seen.lift.state().phase,'travelling')
+  const before=seen.updates()
+  for(let i=0;i<200;i++)frame(600)
+  assert.equal(seen.updates(),before,'nothing moves out of the picture')
+  assert.equal(seen.lift.state().phase,'ready')
+  frame(5)
+  assert.equal(seen.updates(),before+1)
+  // A door that is on its way when the eye jumps away and straight back.
+  call()
+  for(let i=0;i<5;i++)frame(5)
+  frame(900,.4)
+  frame(5)
+  assert.ok(shown>50)
+})
+
+test('only the parts in the picture move',()=>{
+  const {treads,belt,portals}=movingHall()
+  const at=()=>Array.from(treads.instanceMatrix.array),first=at()
+  treads.visible=false
+  portals.animateNearby({x:0,z:0},.7)
+  assert.deepEqual(at(),first)
+  treads.visible=true
+  portals.animateNearby({x:0,z:0},.7)
+  const moved=at()
+  assert.notDeepEqual(moved,first)
+  belt.update(.2)
+  belt.update(.7)
+  assert.deepEqual(at(),moved)
+})
+
+test('a lift that stands still is moved with its hall, and answers a call at once',()=>{
+  const {lift}=movingHall()
+  lift.group.position.set(100,0,50)
+  lift.update()
+  const cab=lift.group.getObjectByName('Cab')!
+  assert.equal(cab.matrixWorld.elements[12],100)
+  assert.equal(cab.position.y,10)
+  assert.ok(lift.contact.interaction!([4,10,0],true)?.handled)
+  let y=10
+  for(let i=0;i<200;i++){
+    lift.contact.advanceSupport!([4,y,0],.05)
+    y=lift.state().y
+    lift.update()
+    assert.equal(cab.position.y,y)
+  }
+  assert.equal(y,0)
+})
+
+test('rain asks for the rooms around the eye by their doors',()=>{
+  const s=station(),draw=nearbyStations([s])
+  assert.deepEqual(draw.near({x:90,z:90},130),[s.root])
+  assert.deepEqual(draw.near({x:131,z:0},130),[])
 })

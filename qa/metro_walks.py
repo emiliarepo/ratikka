@@ -91,7 +91,8 @@ def main():
         if central and monotonic() - began < args.minutes * 60:
             change = page.evaluate("""async rows=>{
               const {changeToTrain}=await import('/qa/page/metro-street.mjs')
-              try{return await changeToTrain(player,rows)??{error:'no train platform near'}}
+              const late=new Promise((_,fail)=>setTimeout(()=>fail(Error('took more than twenty minutes')),1200000))
+              try{return await Promise.race([changeToTrain(player,rows),late])??{error:'no train platform near'}}
               catch(error){return {error:String(error.message)}}
             }""", central)
             count += 1

@@ -21,7 +21,7 @@ CASES = {
     'lost while loading': ("""if(globalThis.GPUAdapter){const ask=GPUAdapter.prototype.requestDevice
         GPUAdapter.prototype.requestDevice=async function(...a){const device=await ask.apply(this,a)
           const lost=new Promise(r=>setTimeout(()=>r({reason:'unknown',message:'test'}),1500))
-          Object.defineProperty(device,'lost',{value:lost});return device}}""", 'WebGL 2 instead of WebGPU, this tab lost the graphics while loading'),
+          Object.defineProperty(device,'lost',{value:lost});return device}}""", 'WebGL 2 instead of WebGPU, this tab lost the graphics before'),
     'no graphics at all': (f"""{WEBGPU}()=>Promise.resolve(null))
         const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...a){{return /^webg/.test(kind)?null:get.call(this,kind,...a)}}""", None),
 }

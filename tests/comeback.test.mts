@@ -27,6 +27,20 @@ test('it does not start again by itself twice within a minute',()=>{
   assert.equal(page().leave('paused'),true)
 })
 
+test('a tab that loses its graphics again changes them and does not wait',()=>{
+  let time=5e6,asked=0
+  const store=shelf(),page=()=>createComeback(store,()=>time)
+  const change=()=>++asked===1
+  assert.equal(page().leave('journey',change),true)
+  assert.equal(asked,0,'once is no reason')
+  page().arrive()
+  time+=5_000
+  assert.equal(page().leave('journey',change),true)
+  assert.equal(page().arrive(),'journey')
+  time+=5_000
+  assert.equal(page().leave('journey',change),false,'nothing is left to change')
+})
+
 test('without storage the player is asked instead',()=>{
   assert.equal(createComeback(undefined).leave('journey'),false)
   assert.equal(createComeback({getItem:()=>null,setItem(){throw Error('full')}}).leave('journey'),false)

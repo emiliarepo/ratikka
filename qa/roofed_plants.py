@@ -24,7 +24,7 @@ STOPS = """()=>{
 }"""
 
 LOOK = """async p=>{
-  const T=await import('three'),{sow,trackMap,CELL}=await import('./town/flora/blades.js'),{layBanks,railMap,CELL:SNOW}=await import('./life/winter/banks.js')
+  const T=await import('three'),{sow,trackMap,CELL}=await import('./town/flora/blades.js'),{layBanks,railMap}=await import('./life/winter/banks.js')
   const s=player.stage,c=s.city,route=lines[p.key],at=route.pose(p.s)
   await c.prepare({x:at.x,z:at.z,tx:at.tx??0,tz:at.tz??1},()=>{},true)
   const y=c.ground.surface(at.x,at.z,at.y).y
@@ -62,26 +62,27 @@ LOOK = """async p=>{
       seen.add(id)
       const home=tileAt((i+.5)*CELL,(k+.5)*CELL)
       if(home){
-        const removed=c.terrain.removed(home),t0=performance.now(),raw=sow(home,i,k,tracks(i,k),walked),t=performance.now(),now=sow(home,i,k,tracks(i,k),walked,removed)
-        spent=Math.max(spent,performance.now()-t);before=Math.max(before,t-t0);cut+=raw.n-now.n;tufts+=now.n
+        const removed=c.terrain.removed(home),near=tracks(i,k),raw=sow(home,i,k,near,walked),now=sow(home,i,k,near,walked,removed)
+        // The best of three, because another program may be busy.
+        const cost=ask=>Math.min(...[0,1,2].map(()=>{const t=performance.now();sow(home,i,k,near,walked,ask);return performance.now()-t}))
+        spent=Math.max(spent,cost(removed));before=Math.max(before,cost());cut+=raw.n-now.n;tufts+=now.n
         const roofs=new Map()
         for(let j=0;j<now.n;j+=5){
           const [x,y,z]=now.root.slice(4*j),q=Math.round(x/2)+'_'+Math.round(z/2)
           if(Math.abs(y-a.y)>2.5||Math.hypot(x-a.x,z-a.z)>9)continue
           if(!roofs.has(q))roofs.set(q,roofed(x,y,z))
           const roof=roofs.get(q)
-          if(roof)(roof.off<2.2?wrong:beside).push(['grass',+x.toFixed(1),+y.toFixed(2),+z.toFixed(1),+(y-a.y).toFixed(2),roof])
+          // Well below the rails it stands under a bridge, not on the bed.
+          if(roof)(roof.off<2.2&&y-a.y>-1.5?wrong:beside).push(['grass',+x.toFixed(1),+y.toFixed(2),+z.toFixed(1),+(y-a.y).toFixed(2),roof])
         }
       }
     }
-    const u=Math.floor(a.x/SNOW),v=Math.floor(a.z/SNOW),bank=u+'_'+v
-    if(!banks.has(bank)){
-      const home=tileAt((u+.5)*SNOW,(v+.5)*SNOW)
-      banks.set(bank,home?layBanks(home,u,v,rails,(x,z,y)=>c.ground.levels.at(x,z,y)??c.ground.levels.secondary(x,z,y),c.terrain.removed(home)):[])
-      snow+=banks.get(bank).length
-      const under=banks.get(bank).filter(h=>Math.abs(h.y-a.y)<2.5&&Math.hypot(h.x-a.x,h.z-a.z)<9).filter((h,i)=>i%2===0).map(h=>[h,roofed(h.x,h.y,h.z)]).find(([,r])=>r)
-      if(under){const [h,roof]=under;(roof.off<2.2?wrong:beside).push(['snow',+h.x.toFixed(1),+h.y.toFixed(2),+h.z.toFixed(1),+(h.y-a.y).toFixed(2),roof])}
+    if(!banks.has(tile)){
+      banks.set(tile,layBanks(tile,rails,(x,z,y)=>c.ground.levels.at(x,z,y)??c.ground.levels.secondary(x,z,y),c.terrain.removed(tile)))
+      snow+=banks.get(tile).length
     }
+    const under=banks.get(tile).filter(h=>Math.abs(h.y-a.y)<2.5&&Math.hypot(h.x-a.x,h.z-a.z)<9).filter((h,i)=>i%2===0).map(h=>[h,roofed(h.x,h.y,h.z)]).find(([,r])=>r)
+    if(under){const [h,roof]=under;(roof.off<2.2?wrong:beside).push(['snow',+h.x.toFixed(1),+h.y.toFixed(2),+h.z.toFixed(1),+(h.y-a.y).toFixed(2),roof])}
   }
   const lost=[]
   for(const [key,{tile}] of c.active){

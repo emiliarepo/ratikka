@@ -7,6 +7,7 @@ import {group} from '../../render/mesh.js'
 import {streetScene} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
 import {createResidential} from './residential/index.js'
+import {createRoofs} from './roofs/index.js'
 import {createQuays} from '../water/quays/index.js'
 import {createNiemi} from '../places/koirasaaret/index.js'
 import {createMeilahti} from '../places/meilahti/index.js'
@@ -24,7 +25,7 @@ export interface DecorationCity {
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
   customTile?:((tile:Tile,level:0|1|2)=>Object3D|null)|null
 }
-type Appearance={season:Season;night?:number}
+type Appearance={season:Season;night?:number;hour?:number}
 interface TileDetail {
   makeTile(tile:Tile,level:number):Object3D|null|undefined
   update(ctx:Appearance):void
@@ -35,7 +36,7 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(fronts),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(fronts,city),createRoofs(city),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
@@ -45,6 +46,8 @@ export function decorate(city:DecorationCity,fronts:unknown){
       if(!detail)continue
       if(!base)base=group('Ranta '+tile.key)
       base.add(detail)
+      // The lamps look for the light of shop windows on the tile itself.
+      if(detail.userData.shops)base.userData.shops=detail.userData.shops
     }
     return base
   }

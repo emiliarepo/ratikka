@@ -158,7 +158,8 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
   function step(view:T.Camera){
     const began=now(),end=began+5
     eye.setFromMatrixPosition(view.matrixWorld)
-    working=working.filter(item=>now()>end||!finish(item,end))
+    // What left while it waited gets no pictures, and would never give them back. An order that is under way goes on.
+    working=working.filter(item=>(item.order||attached(item.o))&&(now()>end||!finish(item,end)))
     // Many at once would delay the frames behind them.
     while(queue.length&&working.length<4&&now()<end&&!(phone&&working.some(item=>item.order))){
       const item=queue.reduce((a,b)=>before(b,a)<0?b:a)
@@ -248,9 +249,11 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
     }
     // `seen` stands for what `all` names here.
     items.sort(before)
+    const alone=new Set(plain.values())
     items.unshift(...[...plain].map(([key,o])=>wanted(o,o.material as T.Material,key,true)))
     while(items.length&&now()<end){
-      const some=items.splice(0,4).filter(({material})=>upload(material,Infinity))
+      // A tile can leave while the ones before it are made ready. The stand-ins are in no scene.
+      const some=items.splice(0,4).filter(({o,material})=>(alone.has(o)||attached(o))&&upload(material,Infinity))
       if(!some.length)continue
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
       while(!order.done&&now()<end)await new Promise(resolve=>setTimeout(resolve,5))

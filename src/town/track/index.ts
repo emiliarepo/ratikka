@@ -4,6 +4,7 @@ import {kansiWires} from '../ground/decks/index.js'
 import {lowRoofs} from './wires/low-roof.js'
 import {attachment,buildSupports,contactPoint,type ContactEmit,type ContactDefer} from './wires/index.js'
 import {railPair,railFinish} from './groove/index.js'
+import {lampHead} from '../../render/dress.js'
 import {lampLit} from '../../render/lamplight.js'
 import {Batch,group,paint,type Ink} from '../../render/mesh.js'
 import {clock,type Point,type Pose,type Route,type Routes} from '../../core/route.js'
@@ -35,7 +36,7 @@ type Scenery={mid:XZ; range:number; build:(emit:Emit)=>void; items:Resident[]|nu
 type Frame={weather:string;season:string;night:number;clock?:number;time:number}
 
 const iron=0x323535, wire=0x393d3b, pole=0x546365
-const routeLamps=paint({emissive:0xffe0b0,emissiveIntensity:0})
+const routeLamps=lampHead(0xffe0b0)
 const wireFinish=paint()
 const platform=lampLit()
 
@@ -296,12 +297,17 @@ export function createTrack(routes:Routes,paths:TrackPaths,schedule:Schedule,{mo
     fixture.group.visible=false
     return fixture
   }
+  let lastX=NaN,lastZ=NaN
   function update(camera:Camera,ctx:Frame){
     const {x,z}=camera.position
     finish.update(ctx)
-    updateRails(x,z)
-    if(scenery.length)updateScenery(x,z)
-    for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
+    // Whatever stands still is looked through once for each metre. A jump is longer than that.
+    if(!((x-lastX)**2+(z-lastZ)**2<1)){
+      lastX=x;lastZ=z
+      updateRails(x,z)
+      if(scenery.length)updateScenery(x,z)
+      for(const b of blocks)b.mesh.visible=(b.x-x)**2+(b.z-z)**2<b.range*b.range
+    }
     routeLamps.emissiveIntensity=ctx.night*2.5
     // Load before signs enter view and keep a little margin on the way out.
     // The logical platform and timetable exist throughout the journey.

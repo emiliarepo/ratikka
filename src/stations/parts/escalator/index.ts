@@ -107,6 +107,7 @@ function conveyor(run: number, rise: number, span: number, laneCentres: readonly
   steps.instanceMatrix.setUsage(DynamicDrawUsage)
   const transform = new Matrix4().makeScale(pitch, 1, 1), speed = escalatorSpeed(run, rise)
   function update(seconds: number) {
+    if (!steps.visible) return
     if (treadView && steps.boundingSphere && steps.frustumCulled && !steps.castShadow) {
       steps.updateWorldMatrix(true, false)
       if (!treadView.intersectsObject(steps)) return

@@ -30,7 +30,7 @@ export function pantograph({ box, rod }: Pick<Batch, 'box' | 'rod'>, s: number, 
   for (let d of [-1, 1]) {
     for (const z of [15.46, 17.29]) rod([d * 0.57, 4.32, -s * (z + out)], [d * 0.57, 4.395, -s * (z + out)], 0.1, 0x8e5147);
     rod([d * 0.57, 4.395, -s * (17.27 + out)], elbow, 0.045, 0x743c3d);
-    rod(elbow, [d * 0.47, h - 0.19, -s * (17.22 + out)], 0.031, slate);
+    rod(elbow, [d * 0.47, h - 0.19, -s * (17.22 + out)], 0.034, slate);
     rod([d * 0.47, h - 0.19, -s * (17.22 + out)], [d * 0.64, h - 0.032, -s * (17.22 + out)], 0.03, rubber);
     rod(
       [-0.78, h - 0.024, -s * (17.22 + out) + d * 0.12],

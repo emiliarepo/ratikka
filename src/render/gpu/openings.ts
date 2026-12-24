@@ -235,7 +235,7 @@ function* lists(statements:readonly Statement[]):Generator<Extract<Statement,{ki
 }
 
 type Value=number|readonly number[]
-type Frame=Map<string,Value|((at:number)=>number)>
+type Frame=(Value|((at:number)=>number)|undefined)[]
 type Step=(frame:Frame)=>boolean
 type Read={whole:boolean;of:(frame:Frame)=>Value}
 /** What the text may read on the processor. `texelFetch` finds the red of a picture here. */
@@ -267,16 +267,21 @@ const sums:Readonly<Record<string,(a:number,b:number)=>number>>={
  * below are shut here, because the eye is high above. */
 export function openingAt(text:string,known:Place={}):(x:number,y:number,z:number)=>boolean{
   if(!text.trim())return ()=>false
-  const whole=new Set<string>()
+  // Every name has a place in the frame, found once, while the text is read. An inner block may use a name again.
+  type Name={at:number;whole:boolean}
+  let names=new Map<string,Name>(),size=0
+  const name=(n:string,whole:boolean)=>{const at=size++;names.set(n,{at,whole});return at}
+  const seen=['worldPos','vSurface'].map(n=>name(n,false)),frame:Frame=[]
+  for(const [n,v] of Object.entries<Place[string]>({cameraPosition:[0,1e6,0],...known}))if(typeof v!=='function')frame[name(n,false)]=v
   function value(e:Expr):Read{
     switch(e.kind){
       case 'number':{const n=parseFloat(e.text);return {whole:/^\d+u?$/.test(e.text),of:()=>n}}
       case 'name':{
-        const {name}=e
-        if(name==='true'||name==='false')return {whole:false,of:()=>+(name==='true')}
-        return {whole:whole.has(name),of:frame=>{
-          const v=frame.get(name)
-          if(v===undefined||typeof v==='function')throw Error(`An opening reads “${name}”, which this place does not know`)
+        if(e.name==='true'||e.name==='false')return {whole:false,of:()=>+(e.name==='true')}
+        const {at,whole}=names.get(e.name)??{at:-1,whole:false}
+        return {whole,of:frame=>{
+          const v=frame[at]
+          if(v===undefined||typeof v==='function')throw Error(`An opening reads “${e.name}”, which this place does not know`)
           return v
         }}
       }
@@ -304,8 +309,8 @@ export function openingAt(text:string,known:Place={}):(x:number,y:number,z:numbe
       }
       case 'item':{
         if(e.of.kind!=='name')throw Error('Only a table has entries')
-        const {name}=e.of,at=value(e.at)
-        return {whole:true,of:frame=>(frame.get(name) as (at:number)=>number)(at.of(frame) as number)}
+        const row=names.get(e.of.name)?.at??-1,at=value(e.at)
+        return {whole:true,of:frame=>(frame[row] as (at:number)=>number)(at.of(frame) as number)}
       }
       case 'call':{
         const {name}=e,args=e.args.map(value)
@@ -337,28 +342,27 @@ export function openingAt(text:string,known:Place={}):(x:number,y:number,z:numbe
       return false
     }
   }
-  // Names are looked up in one frame. A block gives back what it covered.
   function step(s:Statement):Step{
     switch(s.kind){
       case 'block':{
-        const names=s.body.flatMap(b=>b.kind==='declare'||b.kind==='list'?[b.name]:[]),run=steps(s.body)
-        return names.length?frame=>{
-          const before=names.map(n=>frame.get(n))
-          if(run(frame))return true
-          names.forEach((n,i)=>{const v=before[i];if(v===undefined)frame.delete(n);else frame.set(n,v)})
-          return false
-        }:run
+        const outer=names
+        names=new Map(outer)
+        const run=steps(s.body)
+        names=outer
+        return run
       }
       case 'declare':{
-        const {of}=value({kind:'call',name:s.type,args:[s.value]}),{name}=s
-        if(/^(int|uint|ivec2)$/.test(s.type))whole.add(name)
-        else whole.delete(name)
-        return frame=>{frame.set(name,of(frame));return false}
+        const {of}=value({kind:'call',name:s.type,args:[s.value]}),at=name(s.name,/^(int|uint|ivec2)$/.test(s.type))
+        return frame=>{frame[at]=of(frame);return false}
       }
-      case 'list':return frame=>{frame.set(s.name,at=>s.values[at]);return false}
+      case 'list':{
+        const at=name(s.name,true),{values}=s
+        frame[at]=i=>values[i]
+        return ()=>false
+      }
       case 'assign':{
-        const {of}=value(s.value)
-        return frame=>{frame.set(s.name,of(frame));return false}
+        const {of}=value(s.value),at=names.get(s.name)?.at??name(s.name,false)
+        return frame=>{frame[at]=of(frame);return false}
       }
       case 'discard':return ()=>true
       case 'if':{
@@ -367,10 +371,11 @@ export function openingAt(text:string,known:Place={}):(x:number,y:number,z:numbe
       }
     }
   }
-  const run=steps(parseOpenings(text)),place=Object.entries<Place[string]>({cameraPosition:[0,1e6,0],...known}).flatMap(([name,v])=>typeof v==='function'?[]:[[name,v] as const])
+  const run=steps(parseOpenings(text))
   return (x,y,z)=>{
     const at=[x,y,z]
-    return run(new Map<string,Value>([...place,['worldPos',at],['vSurface',at]]))
+    for(const n of seen)frame[n]=at
+    return run(frame)
   }
 }
 
