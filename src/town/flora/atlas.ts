@@ -136,9 +136,11 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     return
   }
   // Needle fans.
+  const tips:[x:number,y:number][]=[]
   for(let i=-4;i<=4;i++) {
     const x=256+i*40+r()*34-17, y=76+i*i*8+r()*80
     const sx=256,sy=424
+    tips.push([x,y])
     line(c,sx,sy,x,y,3,tint(.76))
     for(let j=0;j<11;j++) {
       const t=.18+j*.074, a=sx+(x-sx)*t,b=sy+(y-sy)*t
@@ -153,10 +155,17 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
     }
   }
   if(season==='winter') {
-    // Frost lies on the upper side of each fan.
-    for(let i=0;i<60;i++) {
-      const x=256+(r()-.5)*400,y=90+r()*250
-      line(c,x,y,x+(r()-.5)*54,y-6-r()*9,3+r()*3,'rgba(240,247,250,.8)')
+    // Snow lies in cushions on the outer half of each fan, and the needles stay dark below.
+    for(const [x,y] of tips)for(let i=0;i<2;i++) {
+      const t=1-i*.22,u=256+(x-256)*t+(r()-.5)*22,v=424+(y-424)*t-6,w=10+r()*9,h=4+r()*3
+      c.beginPath()
+      c.ellipse(u,v,w,h,(r()-.5)*.5,0,Math.PI*2)
+      c.fillStyle='#dfe7ee'
+      c.fill()
+      c.beginPath()
+      c.ellipse(u-w*.1,v-h*.35,w*.8,h*.6,0,0,Math.PI*2)
+      c.fillStyle='#f6f9fc'
+      c.fill()
     }
   }
 }

@@ -97,6 +97,7 @@ Two faces in the same place fight for the same pixels, and which one wins change
 | Look for | Command |
 | --- | --- |
 | Overlapping faces inside models | `node qa/overlaps.mjs`, `node qa/coplanar.mjs` |
+| Two colours in one place on a vehicle, also in CI (`tests/flush.test.mts`) | `node qa/flush.mjs m300 artic` |
 | Depth ties along a route or in stations | `.venv/bin/python qa/depth_ties.py`, `qa/station_depth.py` |
 | Light that jumps on moving vehicles and people | `.venv/bin/python -m qa.moving_flicker CITY` |
 | Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |

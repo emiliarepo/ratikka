@@ -67,10 +67,10 @@ class LeafLight extends PhongLightingModel {
     sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.66,.72,.95),this.u.canopyLight,open)))
     If(u.depth.greaterThan(0),()=>{
       // Light passes from leaf to leaf, so summer shade stays a deep green.
-      // Needles are darkest and need the most.
-      const needles=step(2,cell).mul(step(cell,3))
+      // Needles are darkest and need the most. The snow on them is bright enough.
+      const needles=step(2,cell).mul(step(cell,3)),snow=smoothstep(.3,.6,spray)
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
-      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
+      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(snow.oneMinus()).mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
     if(this.plain)return
     // On High the shade of a crown is green light from the leaves around it, most towards the sun.
