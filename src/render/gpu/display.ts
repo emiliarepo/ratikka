@@ -9,6 +9,7 @@ import {tally} from './tally.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
+import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -53,7 +54,7 @@ interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 /** The name of a shape for the session report, or of what it belongs to. */
@@ -320,6 +321,7 @@ export class Display extends WebGPURenderer {
       createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
+    if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh
