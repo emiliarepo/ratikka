@@ -23,6 +23,7 @@ import {createTraffic,overlaps} from '../web/life/traffic/index.js'
 import {stranded,type Track} from '../web/life/traffic/order.js'
 import {Route} from '../web/core/route.js'
 import {junction} from './fixtures/three-way-wait.mjs'
+import {turning} from './fixtures/turning-round.mjs'
 import {rare,roads as circle,scenes} from './fixtures/full-roundabout.mjs'
 
 type Course=readonly number[]
@@ -214,6 +215,34 @@ for(const hz of [15,60])test('drivers at a real junction never wait for each oth
     assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after 45 s')
   }
   assert.ok(ran>=30,ran+' scenes ran')
+})
+/** The same way with a point every metre. */
+function even(p:readonly Point[]):Point[]{
+  const out:Point[]=[]
+  let left=0
+  for(let i=1;i<p.length;i++){
+    const [x,y,z]=p[i-1],b=p[i],length=Math.hypot(b[0]-x,b[2]-z)
+    for(;left<length;left++)out.push([x+(b[0]-x)*left/length,y+(b[1]-y)*left/length,z+(b[2]-z)*left/length])
+    left-=length
+  }
+  return out
+}
+for(const hz of [10,15,60])test('a car that turns round and one that turns off get away after a tram, '+hz+' Hz',()=>{
+  const here={x:0,z:0},lanes=extended(turning.roads),points=even(turning.track),length=points.length-1
+  const line=new Route('line',{length,first:0,last:length,points,speed:Array<number>(length+1).fill(45),stops:[]})
+  // The cars used to stop for good, each across the way of the other.
+  for(const ahead of [-1,0,1,2]){
+    const sim=createTraffic({version:1,modes:{car:lanes}},{surface:(_x,_z,y)=>({y})},{line},turning.drivers.map((d,i)=>i?d:{...d,s:d.s-ahead}))
+    const tram={key:'line',uid:'a',s:75,speed:6}
+    sim.advance(0,[tram],here)
+    for(let i=0;i<60*hz;i++){
+      sim.room.claim(tram,1)
+      tram.speed=Math.min(6,tram.speed+1.2/hz,Math.sqrt(2*Math.max(0,sim.room(tram,1)-.5)))
+      tram.s=Math.min(length-1,tram.s+tram.speed/hz)
+      sim.advance(1/hz,[tram],here)
+    }
+    assert.deepEqual(sim.inspect(here,60).map(a=>a.id+' waits for '+a.blockedBy),[],ahead+' m further back')
+  }
 })
 type Start=readonly [id:number,edge:number,s:number,bus?:'bus']
 function empties(hz:number,scene:readonly Start[]){
