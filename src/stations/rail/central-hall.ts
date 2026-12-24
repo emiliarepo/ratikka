@@ -11,6 +11,7 @@ import {HALL_HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departures} 
 import type {Work} from './ground-cuts.js'
 import {finish} from './ground-cuts.js'
 import {roomLight,stoneGloss} from './hall-light.js'
+import {wideShow} from '../../town/adverts/wide-show.js'
 import {slabs} from './slabs.js'
 import {StationBatch,glowing} from './station-batch.js'
 
@@ -34,7 +35,7 @@ const shops:readonly (readonly [name:string,ink:string,goods:number])[]=[
 const signs=['↑  Junat · Tåg · Trains  1–19','↑  Raiteet · Spår  10–19','↑  Raiteet · Spår  5–9','↑  Raiteet · Spår  1–4',
   '←  Asema-aukio · Stationsplatsen','Rautatientori · Järnvägstorget  →','↑  Kaivokatu · Brunnsgatan   Metro  ↓','Kauppakuja · Butiksgränden',
   'Ravintola · Restaurang','Lipunmyynti · Biljetter'] as const
-const SIGN=48,NAMES=HALL_HIGH+ROW,SIGNS=NAMES+SIGN*4,WISH=SIGNS+SIGN*5,HEIGHT=WISH+200
+const SIGN=48,NAMES=HALL_HIGH+ROW,SIGNS=NAMES+SIGN*4,HEIGHT=SIGNS+SIGN*5
 const signCell=(i:number):Box=>[i%2*WIDE/2,SIGNS+Math.floor(i/2)*SIGN,WIDE/2,SIGN]
 const shopCell=(i:number):Box=>[i%2*WIDE/2,NAMES+Math.floor(i/2)*SIGN,WIDE/2,SIGN]
 
@@ -51,8 +52,6 @@ function writing(){
   }
   shops.forEach(([name,ink],i)=>line(name,shopCell(i),'#1b1512',ink))
   signs.forEach((text,i)=>line(text,signCell(i),'#14305c','#ffffff'))
-  // The screens show this until the adverts of the game hang here.
-  line('Hyvää matkaa  ·  Trevlig resa',[0,WISH,WIDE,200],'#17424a','#dcebe4',62)
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=8
@@ -104,14 +103,15 @@ const SOFT=.15
 /** The entrance hall and the long hall of Helsinki Central with their kiosks, signs and lobbies. */
 export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
   const root=group('Helsingin päärautatieaseman hallit'),m=new StationBatch(),disposables:{dispose():void}[]=[]
-  let job:Work<void>|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined
+  let job:Work<void>|undefined,ready=false,minute=-1,source:Departures|undefined,text:ReturnType<typeof writing>|undefined,show:ReturnType<typeof wideShow>|undefined
   const pane=new MeshBasicMaterial({vertexColors:true,side:DoubleSide}),day=new Color(0xe9f0f2),dusk=new Color(0x1a2633)
   disposables.push(pane)
   const platforms=terminalPlatforms(routes as Parameters<typeof terminalPlatforms>[0])
 
   function* build():Work<void>{
-    const print=new Printed(),floor=new Printed(),red=new Batch(),vault=new Printed(),light=new Batch(),shine=new Batch()
+    const print=new Printed(),adverts=new Printed(),floor=new Printed(),red=new Batch(),vault=new Printed(),light=new Batch(),shine=new Batch()
     text=writing()
+    show=wideShow()
     const height=HEIGHT
     const box=(u:number,v:number,h:number,w:number,d:number,t:number,colour:Ink,target:Pick<Batch,'axis'>=m)=>
       target.axis(yard,u,h,-v,w,t,d,colour)
@@ -373,7 +373,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     picture(board.u,board.v,board.y+boardHigh/2+.86,1.4,1.4,'south',[0,HALL_HIGH,ROW,ROW])
     for(const s of screens){
       box(s.u,s.v-.24,s.y,s.width+.14,.44,s.height+.14,steel)
-      picture(s.u,s.v,s.y,s.width,s.height,'south',[0,WISH,WIDE,200])
+      const p=(x:number,y:number)=>at(s.u+x*s.width/2,s.v,s.y+y*s.height/2)
+      adverts.sheet([p(-1,-1),p(1,-1),p(1,1),p(-1,1)],[0,0,1,0,1,1,0,1])
     }
     lobbies.forEach((u,i)=>sign(i+1,u,long.v0+.22,LOBBY+.02,5.4,'south'))
     yield
@@ -585,7 +586,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const plain=roomLight(paint(),40,.56),dressed=roomLight(paint({map:ribs}),40,.6)
     const ink=new MeshBasicMaterial({map:text.map}),lamplit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide})
     const clear=paint({transparent:true,opacity:.16,depthWrite:false})
-    disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map)
+    disposables.push(stone,ribs,plain,paved,dressed,ink,lamplit,clear,text.map,show)
     const mesh=yield* m.meshing(plain,'Asemahallit')
     if(mesh)root.add(mesh)
     red.add(root,plain,'Asemahallien graniitti')
@@ -594,6 +595,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     light.add(root,pane,'Asemahallien ikkunat')
     shine.add(root,lamplit,'Asemahallien valaistut lasit')
     print.hang(root,ink,'Asemahallien kyltit')
+    adverts.hang(root,show.material,'Asemahallin mainosnäytöt')
     glass.add(root,clear,'Tuulikaappien lasit')
     m.glow.add(root,lit,'Asemahallien valaisimet')
     lamps.push(...m.lamps)
@@ -646,6 +648,7 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
       root.visible=d<SEEN
       if(!ready||!root.visible)return
       pane.color.lerpColors(day,dusk,Math.min(1,night*1.3))
+      show?.update(clock??43200,night)
       const now=clock===undefined?720:Math.floor(clock/60)
       if(!text||now===minute&&departures===source)return
       minute=now;source=departures
