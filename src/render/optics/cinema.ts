@@ -14,7 +14,9 @@ type V3=Node<'vec3'>
 
 // Where the glass of the player's vehicle is. The tangent and centre describe
 // the car around the eye. A `wide` one is a train. Anything beside or ahead of that box is outside.
-export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean}
+export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean
+  /** The camera hangs before the windscreen, with no glass around it. */
+  outside?:boolean}
 export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
@@ -252,7 +254,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       sunLens.set((p[0]*v.x/facing-p[8])*.5+.5,(p[5]*v.y/facing-p[9])*.5+.5,sky.u.sunBright.value*(1-sky.u.mist.value),0)
 
     const c=ctx.cabin
-    u.wetGlass.value=on&&c?rainfall(ctx):0
+    u.wetGlass.value=on&&c&&!c.outside?rainfall(ctx):0
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
