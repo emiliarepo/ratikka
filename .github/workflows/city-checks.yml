@@ -37,7 +37,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [rooms, legacy, ring, coast]
+        check:
+          - rooms
+          - legacy
+          - ring
+          # A part takes 15 to 20 minutes with a software renderer.
+          - coast --part 1/4
+          - coast --part 2/4
+          - coast --part 3/4
+          - coast --part 4/4
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,7 +58,9 @@ jobs:
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           CHECK: ${{ matrix.check }}
-        run: python -u -m qa.regional_selector "$STAGE" "--$CHECK"
+        run: |
+          read -ra args <<< "--$CHECK"
+          python -u -m qa.regional_selector "$STAGE" "${args[@]}"
 
   metro:
     name: Metro ${{ matrix.check }}
@@ -256,13 +266,19 @@ jobs:
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u qa/ride_pace.py
       - name: A missing program file
+        id: missing
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: |
           python -u -m qa.missing_part webkit
           python -u -m qa.missing_part chromium
       - name: Reload after a ride
+        id: reload
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.reload
+      # A virtual Mac sometimes resets its graphics chip. Then the browser only says that the graphics are lost.
+      - name: What the Mac says about lost graphics
+        if: ${{ !cancelled() && (steps.missing.outcome == 'failure' || steps.reload.outcome == 'failure') }}
+        run: qa/mac_graphics_log.sh 20
       - name: Inspectors under the loading cover
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
