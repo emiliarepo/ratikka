@@ -184,14 +184,16 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
         if(kit&&!outside){
           w.ceiling=false
           // It ends where the high hall before the escalators begins.
-          const first=flights[0],into=i<points.length-1?len:Array.from({length:Math.ceil(len*4)},(_,k)=>k/4).find(s=>{
-            const [x,,z]=xyz(p,0,0,s),a=along(first,x,z)
-            return a>-8&&a<0&&Math.abs(across(first,x,z))<6
-          })??len
+          const first=flights[0],enters=(q:Run)=>i<points.length-1?q.length:Array.from({length:Math.ceil(q.length*4)},(_,k)=>k/4).find(s=>{
+            const [x,,z]=xyz(q,0,0,s),a=along(first,x,z),b=across(first,x,z)
+            return a>-8&&a<0&&b>-6&&b<6
+          })??q.length
+          const into=enters(p)
           passageCeiling(m,p,half,3.45,into)
-          // Its walls end there too.
+          // Each of its walls ends where that wall gets there.
           if(into<len)w.side=(q,outward,from,to)=>{
-            if(q.tx*p.tx+q.tz*p.tz>.9&&Math.min(to,into)>from+.05)side(m,kit,look,q,outward,from,Math.min(to,into))
+            const last=Math.min(to,enters(q)+.25)
+            if(last>from+.05)side(m,kit,look,q,outward,from,last)
           }
           // People on the platform see the way out from below.
           if(i<4)m.beam(xyz(p,0,-.2),xyz(p,0,-.2,into),half*2+3.4,.3,0x6d7173)
