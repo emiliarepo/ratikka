@@ -5,7 +5,7 @@ import type {Display} from '../gpu/display.js'
 import {WINDOW} from '../gpu/lamplight.js'
 import {colour,matrix,number,triple} from '../gpu/nodes.js'
 import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
-import type {Sky} from '../weather.js'
+import type {Sky,SkyUniforms} from '../weather.js'
 import {createAbove} from './above.js'
 import type {Casters,CasterCity} from './distance.js'
 
@@ -23,6 +23,13 @@ const LOOKS=6,GROW=10
 /** Seconds that the eye needs to get used to a darker or a brighter street. */
 const ADAPT=1.6
 
+/** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
+ * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
+export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:T.Color){
+  const {r,g,b}=color,plain=.2126*r+.7152*g+.0722*b
+  const veil=.85*Math.max(T.MathUtils.smoothstep(cloud.value,.44,1),Math.min(mist.value,1))*(1-night.value)
+  return out.setRGB(r+(plain-r)*veil,g+(plain-g)*veil,b+(plain-b)*veil).multiplyScalar(intensity)
+}
 /** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
  * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
  * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
@@ -69,8 +76,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // A spot right by a lamp must not outshine the whole street.
     return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
   }
-  // Open shade is a little blue by day. At night the city keeps the sky dark blue, so that the lamps read as warm.
-  const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1.02,1.15,1.3),vec3(1.6,1.45,1.4),night))
+  // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
+  const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))
 
   /** The points of this order: a block of the grid, or every few layers of it. */
   const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
@@ -243,7 +250,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
     towards.value.copy(sun.position).sub(sun.target.position).normalize()
-    skyFill.value.copy(even.color).multiplyScalar(even.intensity)
+    skyLight(even,sky.u,skyFill.value)
     sunClip.value.copy(sun.shadow.matrix)
     distantClip.value.copy(maps.distant)
     // Another time of day or weather.
