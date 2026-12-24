@@ -24,11 +24,12 @@ export function stranded<T>(a:T,blockers:(b:T)=>readonly T[],tracks:readonly Tra
     if(waits.has(b))continue
     const on=blockers(b),met:[Track<T>,number][]=[]
     for(const t of tracks){
-      const d=t.meets(b)
-      if(d===Infinity||!t.stands.size)continue
+      const d=t.stands.size?t.meets(b):Infinity
+      if(d===Infinity)continue
       met.push([t,d])
       queue.push(...t.stands.keys())
     }
+    if(b===a&&!on.length&&!met.length)return
     waits.set(b,{on,met})
     queue.push(...on)
   }

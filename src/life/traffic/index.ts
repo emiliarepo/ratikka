@@ -1220,14 +1220,29 @@ interface Way {
 const slim=(a:Box)=>.32+.004*a.h
 /** Whether a body is out of reach for a driver who goes on by some metres. */
 const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+reach(a,b,.45))**2
-/** Everybody in this driver's way if all stand at their stops. */
-function blockers(a:Actor,actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
-  const {course}=way(a),from=stop(a),{end}=from
-  return actors.filter(b=>{
-    const {p}=stop(b)
-    if(b===a||far(a.p,p,end))return false
-    return inWay(a,course,from,p,slim(a.p))
-  })
+/**
+ * Who is in a driver's way if all stand at their stops. Only one driver tries
+ * another stop at a time, so the answers for all other pairs are kept.
+ */
+function inTheWay(actors:readonly Actor[],way:(b:Actor)=>Way,stop:(b:Actor)=>Stop){
+  const known=new Map<Actor,Map<Actor,{from:Stop;to:Stop;hit:boolean}>>()
+  return (a:Actor)=>{
+    const from=stop(a)
+    let pairs=known.get(a)
+    if(!pairs)known.set(a,pairs=new Map())
+    const {course}=way(a),out:Actor[]=[]
+    for(const b of actors){
+      if(b===a)continue
+      const to=stop(b)
+      let pair=pairs.get(b)
+      if(pair?.from!==from||pair.to!==to){
+        pair={from,to,hit:!far(a.p,to.p,from.end)&&inWay(a,course,from,to.p,slim(a.p))}
+        pairs.set(b,pair)
+      }
+      if(pair.hit)out.push(b)
+    }
+    return out
+  }
 }
 /** The tracks that trams are about to use, for one tick. */
 interface Tracks {
@@ -1332,6 +1347,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
   for(const a of requests)stops.set(a.actor,present(a))
   const standing=(b:Actor)=>stops.get(b)!
   const rails=occupancy(actors,tracks,way,standing)
+  const blockers=inTheWay(actors,way,standing)
   const move=(b:Actor,to:Stop)=>{
     stops.set(b,to)
     for(const {line,stands} of rails){
@@ -1348,7 +1364,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     if(at!==undefined&&at<=to&&at>=Math.min(ahead,to))continue
     let taken:Actor|undefined,stuck:ReadonlySet<Actor>|undefined
     const old=standing(actor),shields=rails.flatMap(t=>t.stands.has(actor)?[{t,from:t.stands.get(actor)!,reach:t.reach()}]:[])
-    const cornered=(b:Actor)=>stranded(b,c=>blockers(c,actors,way,standing),rails)
+    const cornered=(b:Actor)=>stranded(b,blockers,rails)
     // A tram follows as soon as the driver in front of it moves up. That must
     // not cut off somebody who is already on their way across, nor shut in
     // somebody who would still cross the track beyond them.
@@ -1435,7 +1451,7 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
     }else if(stop<to){
       // Wait for somebody who can leave before this driver moves up. If that
       // is the driver, then whoever holds them already still does.
-      const next=taken??[...stuck??[]].find(b=>!blockers(b,actors,way,standing).some(c=>stuck!.has(c))&&
+      const next=taken??[...stuck??[]].find(b=>!blockers(b).some(c=>stuck!.has(c))&&
         !rails.some(({meets,stands})=>meets(b)<Math.min(...[...stands].map(([c,d])=>stuck!.has(c)?d:Infinity))))
       if(!next){
         // Nobody can go first, so waiting would not help either.
@@ -1456,11 +1472,11 @@ function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Track
 // Somebody who joins must be able to leave as well.
 function wakesIntoCircle(a:Actor,awake:readonly Actor[],tracks:Tracks){
   const all=[...awake,a],way=ways()
-  const stop=(b:Actor)=>{
+  const stops=new Map<Actor,Stop>(all.map(b=>{
     const d=Math.max(b.stop??0,brakingTravel(b.speed))
-    return {d,p:d?sample(b,d):b.p,end:b.view??way(b).length}
-  }
-  return !!stranded(a,b=>blockers(b,all,way,stop),occupancy(all,tracks,way,stop))
+    return [b,{d,p:d?sample(b,d):b.p,end:b.view??way(b).length}]
+  })),stop=(b:Actor)=>stops.get(b)!
+  return !!stranded(a,inTheWay(all,way,stop),occupancy(all,tracks,way,stop))
 }
 /** Every circle of drivers who wait for each other's next metres. */
 function* waitCircles(requests:readonly Request[],approaches:Map<Actor,Request>){
