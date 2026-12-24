@@ -26,7 +26,7 @@
   {
     "name": "drivers in a roundabout look only 36 m ahead",
     "file": "life/traffic/index.js",
-    "from": "clamp(end + lookahead, lookahead, 4 * lookahead)",
+    "from": "clamp(end + lookahead, lookahead, furthest)",
     "to": "lookahead",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
