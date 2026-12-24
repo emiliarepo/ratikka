@@ -149,6 +149,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Call `compileAsync` through `display.alone` or `display.ahead`, which fill one order at a time.
 - The fallback asks about a program until it is linked, also after it was deleted. `keepWhileLinking` deletes it afterwards.
 - A canvas without a drawn picture cannot be copied: `Browser fails extracting valid resource from external image`.
+- Three fills new buffers with `writeBuffer` since 0.188. Do not wrap `createBuffer` with a function that holds the numbers: that keeps a copy in the page for as long as the buffer lives. The page of a phone held about 80 MB less without our old wrapper, over a ride of five minutes on line 12.
 - The `repeat` and `offset` of a texture count only where its node has no place of its own. With `sample(uv())` Three ignores them since 0.188, and all shop signs lost their names. Leave the place out, or use `textureMatrix`.
 - Three keeps one node for `map` for all materials and fills it in as it builds. A shader has to be built in one go, as Three does since 0.188, or a frame in between could swap the texture. WebGPU then says `unresolved value 'nodeUniform2_sampler'`.
 - `compileAsync` uploads everything visible. Outside a frame that includes far stations, about 400 MB.
