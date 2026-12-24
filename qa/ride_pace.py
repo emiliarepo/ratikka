@@ -11,6 +11,7 @@ from browser import ROOT, serve, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--web', type=Path, default=ROOT/'web')
+parser.add_argument('--webgpu', action='store_true', help='WebGPU instead of the WebGL 2 that an iPhone starts with')
 args = parser.parse_args()
 
 PREFERENCES = dict(quality=1, shadows=True, reflections=True, optics=True, resolution=.91,
@@ -38,7 +39,7 @@ def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script(f"localStorage['ratikka.v1.preferences']??={json.dumps(json.dumps(PREFERENCES))}")
-        page.goto(base+'/?qa')
+        page.goto(base+'/?qa'+('&webgpu' if args.webgpu else '&webgl'))
         page.wait_for_function('window.__ratikkaSmoke?.startsWith("PASS")')
         began = monotonic()
 

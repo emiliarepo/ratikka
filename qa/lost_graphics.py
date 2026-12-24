@@ -27,7 +27,7 @@ def main():
         # On Linux the processor draws the pictures, and a start takes minutes.
         page.set_default_timeout(400000)
         page.add_init_script(SILENT)
-        page.goto(base+'/?qa', wait_until='commit')
+        page.goto(base+'/?qa&webgpu', wait_until='commit')
         page.wait_for_function("window.__ratikkaSmoke?.startsWith('PASS')&&window.ratikka")
         assert page.evaluate('ratikka.stage.display.api') == 'WebGPU', 'this browser has no WebGPU, so there is nothing to lose'
         page.evaluate("void ratikka.start({mode:'ride',key:'12-0',index:4,time:43200})")

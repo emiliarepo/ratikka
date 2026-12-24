@@ -45,7 +45,7 @@ def main():
             page.set_default_timeout(90000)
             page.add_init_script(script)
             began = monotonic()
-            page.goto(base+'/?qa', wait_until='commit')
+            page.goto(base+'/?qa&webgpu', wait_until='commit')
             page.wait_for_function('window.__ratikkaSmoke')
             took, smoke, steps = monotonic()-began, page.evaluate('window.__ratikkaSmoke'), page.evaluate(STEPS)
             told = [s for s in steps if any(w in s for w in ('graphics', 'Web', 'error'))]
@@ -64,7 +64,7 @@ def main():
                 # The choice ends with the tab. All tabs write to one log, so close this one first.
                 fresh = page.context.new_page()
                 page.close()
-                fresh.goto(base+'/?qa', wait_until='commit')
+                fresh.goto(base+'/?qa&webgpu', wait_until='commit')
                 fresh.wait_for_function('window.__ratikkaSmoke', timeout=90000)
                 steps = fresh.evaluate(STEPS)
                 assert fresh.evaluate('window.__ratikkaSmoke').startswith('PASS')

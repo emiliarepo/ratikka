@@ -44,6 +44,8 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          # Phones start with WebGL 2. Here they can still try WebGPU, at the address it always had on the beta.
+          echo '/webgpu/ /play/?webgpu 302' > .local/cloudflare/dist/_redirects
 
       - name: Check that the pinned city is uploaded and the beta cannot reach players
         run: |

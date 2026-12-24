@@ -11,7 +11,7 @@ import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} 
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,noticeDeath,startsWithWebGL} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
 
@@ -375,13 +375,14 @@ export class Display extends WebGPURenderer {
   }
 }
 
-/** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
+/** Add `?webgl` to the address to try the WebGL 2 fallback, `?webgpu` to have WebGPU on a phone, `?direct` to draw
  * everything anew in every frame, or `?shadowturns` to compare two ways to draw
  * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
   const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics before'}:
+    startsWithWebGL(navigator,location)?{why:'phones start with it for now'}:
     // The types leave the optional parts of `navigator` out.
     await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)

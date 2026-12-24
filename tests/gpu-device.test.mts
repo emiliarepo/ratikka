@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {askForDevice,avoidWebGPU,avoidsWebGPU,noticeDeath} from '../web/render/gpu/device.js'
+import {askForDevice,avoidWebGPU,avoidsWebGPU,noticeDeath,startsWithWebGL} from '../web/render/gpu/device.js'
 
 const never=()=>new Promise<never>(()=>{})
 const later=<T,>(value:T,ms:number)=>new Promise<T>(resolve=>setTimeout(resolve,ms,value))
@@ -81,4 +81,33 @@ test('a device that silently takes no more work counts as lost, once',async()=>{
   await later(0,60)
   assert.equal(told.length,1)
   assert.match(told[0],/^takes no work, .*Unable/)
+})
+
+test('computers start with WebGPU, phones and tablets with WebGL 2 unless asked',()=>{
+  const at=(search='',pathname='/play/')=>({search,pathname})
+  const safari='AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',chrome='AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
+  const mac='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
+  const phones:[string,string,number][]=[
+    ['Safari on iPhone',`Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) ${safari}`,5],
+    ['Chrome on iPhone','Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1',5],
+    ['Safari on iPad, which says Mac',mac+safari,5],
+    ['Safari on iPad, mobile site',`Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) ${safari}`,5],
+    ['Chrome on Android',`Mozilla/5.0 (Linux; Android 10; K) ${chrome}`,5],
+    ['Firefox on Android','Mozilla/5.0 (Android 16; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0',5],
+  ]
+  const computers:[string,string,number][]=[
+    ['Safari on Mac',mac+safari,0],
+    ['Chrome on Mac',mac+chrome,0],
+    ['Windows with a touch screen',`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${chrome}`,10],
+    ['Chromebook with a touch screen',`Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) ${chrome}`,10],
+    ['Linux',`Mozilla/5.0 (X11; Linux x86_64) ${chrome}`,0],
+  ]
+  for(const [name,userAgent,maxTouchPoints] of phones){
+    const who={userAgent,maxTouchPoints}
+    assert.equal(startsWithWebGL(who,at()),true,name)
+    assert.equal(startsWithWebGL(who,at('?webgpu')),false,name+' asks for WebGPU')
+    assert.equal(startsWithWebGL(who,at('?direct&webgpu')),false,name+' asks for WebGPU')
+    assert.equal(startsWithWebGL(who,at('','/webgpu/')),false,name+' on the page of the beta')
+  }
+  for(const [name,userAgent,maxTouchPoints] of computers)assert.equal(startsWithWebGL({userAgent,maxTouchPoints},at()),false,name)
 })

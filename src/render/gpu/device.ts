@@ -54,6 +54,16 @@ export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(
   }
 }
 
+/** Phones and tablets start with WebGL 2 until WebGPU has been tried on real ones. Every browser on an iPhone or iPad
+ * draws with Safari's WebGPU, which ends its graphics process when work takes over 3 s. No Android phone has run the
+ * game with WebGPU yet. A desktop view on Android says it is a computer, and is taken at its word. `?webgpu` in the
+ * address asks for WebGPU all the same, and so does the beta's page of that name. */
+export function startsWithWebGL({userAgent,maxTouchPoints}:Pick<Navigator,'userAgent'|'maxTouchPoints'>,{search,pathname}:Pick<Location,'search'|'pathname'>){
+  if(new URLSearchParams(search).has('webgpu')||pathname.startsWith('/webgpu/'))return false
+  // An iPad says that it is a Mac, but no Mac has a touch screen.
+  return /iPhone|iPad|iPod|Android/.test(userAgent)||userAgent.includes('Macintosh')&&maxTouchPoints>1
+}
+
 const slot='ratikka.v1.webgl'
 /** A phone keeps its tabs for weeks. A later visit tries WebGPU again. */
 const WHILE=3600_000

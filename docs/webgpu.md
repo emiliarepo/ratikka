@@ -1,12 +1,12 @@
 # WebGPU
 
-Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2. Shaders are written once, in Three's shading language (TSL). There is no GLSL and no second renderer.
+Three's `WebGPURenderer` draws everything. A browser without WebGPU gets the same renderer on WebGL 2, and so do phones and tablets until WebGPU has been tried on real ones (`startsWithWebGL` in [device.ts](../src/render/gpu/device.ts)). Shaders are written once, in Three's shading language (TSL). There is no GLSL and no second renderer.
 
 A material with GLSL still draws, but plain: its `onBeforeCompile` hook is ignored. A `ShaderMaterial` draws in the flat colour of `userData.plain`, or not at all without one. `console.table(ratikka.stage.unported())` lists such materials in the scene. The list must stay empty.
 
 | File | Holds |
 | --- | --- |
-| [display.ts](../src/render/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback. Signs with `toneMapped=false` keep their colours here. |
+| [display.ts](../src/render/gpu/display.ts) | The renderer, its start, faults and a lost device. `?webgl` in the address forces the fallback, and `?webgpu` asks for WebGPU on a phone. Signs with `toneMapped=false` keep their colours here. |
 | [nodes.ts](../src/render/gpu/nodes.ts) | `number`, `colour`, `pair`, `triple`, `four`, `matrix` and `flag` are values of the whole picture. `ownTexture`, `ownNumber` and `ownTriple` read the material that is being drawn. `steady` saves the work for things that stand still. |
 | [lit.ts](../src/render/gpu/lit.ts) | `LitMaterial` (Lambert), `GlossMaterial` (Phong) and `SheenMaterial` (standard). Each takes a shape: code that runs after all light is in. |
 | [openings.ts](../src/render/gpu/openings.ts) | `openings()` reads the `if(…)discard;` text of a station as a mask, `outside` makes one from planes and `cutOpening` puts it on a material. A word it does not know is an error. |

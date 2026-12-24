@@ -39,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--memory', action='store_true')
+    parser.add_argument('--webgpu', action='store_true', help='WebGPU instead of the WebGL 2 that an iPhone starts with')
     parser.add_argument('--menu', type=float, default=5, help='seconds to watch the menu')
     args = parser.parse_args()
     memory = Memory() if args.memory else None
@@ -85,7 +86,7 @@ def main():
             page.wait_for_timeout(seconds*1000)
 
         try:
-            menu('cold open', lambda: page.goto(base+'/?qa'))
+            menu('cold open', lambda: page.goto(base+'/?qa'+('&webgpu' if args.webgpu else '&webgl')))
             for _ in range(2):
                 ride(15)
                 menu('reload after a ride', page.reload)
