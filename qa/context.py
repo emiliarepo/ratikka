@@ -54,6 +54,8 @@ def check(page, url, profile, query):
                                    ('ratikka.playing' if step == 'moving' else "ratikka.pages.type==='pause'"))
             now = page.evaluate('ratikka.game.clock')
             assert -1 < now-clock < 60, (step, clock, now)
+        page.wait_for_function("document.getElementById('notice').textContent.startsWith('The graphics stopped, so the game')")
+        assert page.evaluate("ratikka.lastSessions.split('\\n')[1]") == 'Ended: lost its graphics'
         assert page.is_hidden('#recovery')
         assert page.evaluate('ratikka.stage.gl.getError()') == 0
         shot(step)
