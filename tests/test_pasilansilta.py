@@ -135,3 +135,33 @@ def test_walk_and_mesh(station):
         p.dispose()
         assert.equal(p.group.children.length,0)
     """],input=json.dumps(station.pasila),text=True,cwd=ROOT,check=True)
+
+
+def test_open_streets(monkeypatch):
+    for module in (landings,terrain):
+        for k,v in dict(X0=-1000,X1=-550,Z0=-3300,Z1=-2950).items():
+            monkeypatch.setattr(module,k,v)
+    road = dict(highway='primary')
+    ways = []
+    for n,(ids,x) in enumerate(zip(ps.TUNNEL,(-769,-783))):
+        ways += [Feature(f'w{ids[0]}',sh.LineString([(x+14,-3180),(x+14,-3108)]),road|dict(tunnel='yes')),
+                 Feature(f'w{ids[1]}',sh.LineString([(x+14,-3108),(x,-3042)]),road|dict(tunnel='yes')),
+                 Feature(f'w{n}',sh.LineString([(x,-3042),(x-14,-2960)]),road)]
+    streets = list(ps.ramps(Layer(ways)))
+    assert len(streets)==2
+    rows = np.zeros((2,28))
+    rows[:,0],rows[:,19] = (-235,90),30
+    ground = []
+    for ramps in ((),streets):
+        land = terrain.Land.__new__(terrain.Land)
+        land.h = np.full((351,451),10.,dtype=np.float32)
+        land.water = np.zeros_like(land.h,dtype=bool)
+        ps.terrain(land,rows,ramps=ramps)
+        ground.append(land)
+    hill,cut = ground
+    before = [(x-14*t,-3042+82*t) for x in (-769,-783) for t in (.02,.05,.1)]
+    assert max(hill.at(*p) for p in before)>12
+    assert max(cut.at(*p) for p in before)<10.1
+    # The hill over the tunnel stays.
+    inside = [(-765,-3061),(-762,-3075)]
+    assert [cut.at(*p) for p in inside]==[hill.at(*p) for p in inside]

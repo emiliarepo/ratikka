@@ -268,6 +268,25 @@ def approaches(ways,routes):
     return [g for g in out if not g.is_empty]
 
 
+def sunken(ways,routes):
+    """Paths that lead down into a tunnel beside a tram line, with the tunnel, as far as the bed beside the track reaches."""
+    from .layout import width
+    from .underpasses import PATHS,tunnel
+    lines=STRtree([r.line for r in routes])
+    out=[]
+    for f in ways:
+        if not tunnel(f) or f.get('highway') not in PATHS or f.g.geom_type!='LineString':continue
+        # Below the line itself its own bridge decides.
+        if not len(lines.query(f.g,predicate='dwithin',distance=45)) or len(lines.query(f.g,predicate='intersects')):continue
+        for end in (f.g.coords[0],f.g.coords[-1]):
+            p=Point(end)
+            for o in ways.near(p,.02):
+                if (o.get('highway') in PATHS and o.get('bridge') in (None,'no') and o.g.geom_type=='LineString' and
+                        o.get('area')!='yes'):
+                    out.append(o.g.intersection(p.buffer(45)).buffer(width(o,o.get('highway'))/2+1,cap_style='flat'))
+    return [g for g in out if not g.is_empty]
+
+
 def condition(land):
     """Blend the ground towards a single physical bed instead of stacking edits."""
     if len(land.routes)<3:return
@@ -295,7 +314,7 @@ def condition(land):
         closer=d<dist[near]
         if r.key.startswith('15-'):
             for section in land.jokeri_inventory[r.key]:
-                if section['kind'] in ('bridge','lower'):
+                if section['kind'] in ('bridge','lower','tunnel'):
                     closer &= (station<section['start']) | (station>section['end'])
         # The lower roads and valley must not take their height from a tram
         # crossing on the upper deck. The dedicated structure fits the ends.
@@ -322,6 +341,10 @@ def condition(land):
     if getattr(land,'approaches',None):
         up=stencil(land.approaches)[z,x].astype(bool)
         cover[up&(dist>4.4)&(np.abs(h-y)>1.5)]=0
+    # So does a path on its way down to a tunnel. It meets the bed where it is back at that level.
+    if getattr(land,'sunken',None):
+        down=stencil(land.sunken)[z,x].astype(bool)&(dist>2.4)
+        cover[down]*=1-blend((y-h-.3)/.9)[down]
     land.h[z,x]=h+(y-.035-h)*cover
 
 

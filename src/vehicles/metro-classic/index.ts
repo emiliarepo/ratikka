@@ -59,31 +59,33 @@ function sidesAndRoof(kit:Batch,doors:number[],i:number,near:boolean,modern:bool
       }
       if(y0===1.1)box(0x222127,side*1.58,1.262,z,.032,.31,b-a)
     }
-    const bay=(a:number,b:number,n:number,driver=false)=>{
+    // On the M100 a wide piece of wall stands between each door and the next window. `doorAt` tells which ends of the bay are doors.
+    const bay=(a:number,b:number,n:number,doorAt:readonly [boolean,boolean]=[false,false],driver=false)=>{
       const h=driver?1.23:1.01,y=driver?2.46:2.41
-      const gap=modern?.068:.262,margin=driver?.246:.224
-      const w=(b-a-2*margin-gap*(n-1))/n
+      const gap=modern?.068:.34
+      const [before,after]=doorAt.map(door=>driver?.246:modern?.224:door?.72:.2)
+      const w=(b-a-before-after-gap*(n-1))/n
       panel(a,b,1.1,y-h/2)
       panel(a,b,y+h/2,3.126)
-      panel(a,a+margin,y-h/2,y+h/2)
-      panel(b-margin,b,y-h/2,y+h/2)
+      panel(a,a+before,y-h/2,y+h/2)
+      panel(b-after,b,y-h/2,y+h/2)
       for(let j=0;j<n;j++){
-        const z=a+margin+(gap+w)*j
+        const z=a+before+(gap+w)*j
         if(j)panel(z-gap,z,y-h/2,y+h/2)
         windowPane(kit,side,z+w/2,w,modern,near,false,driver)
       }
     }
-    bay(start,-8.65,1,true)
-    bay(-8.65,first-.65,1)
-    bay(first+.65,mid-.65,3)
-    bay(mid+.65,last-.65,3)
-    bay(last+.65,end,1)
+    bay(start,-8.65,1,undefined,true)
+    bay(-8.65,first-.65,1,[false,true])
+    bay(first+.65,mid-.65,3,[true,true])
+    bay(mid+.65,last-.65,3,[true,true])
+    bay(last+.65,end,1,[true,false])
     for(const z of doors){
       box(chrome,side*1.52,1.087,z,.16,.026,1.325)
       box(rubber,side*1.595,3.152,z,.01,.037,1.363)
       for(const dir of sides)box(rubber,side*1.583,2.113,z+dir*.665,.034,2.026,.038)
     }
-    markings(kit,side,i,modern,first-1.566,near)
+    markings(kit,side,i,modern,first-1.33,near)
     if(!near)continue
     for(let n=0;n<12;n++){
       const z=start+1.225+1.592*n
