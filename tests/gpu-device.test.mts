@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {askForDevice,avoidWebGPU,avoidsWebGPU} from '../web/render/gpu/device.js'
+import {askForDevice,avoidWebGPU,avoidsWebGPU,noticeDeath} from '../web/render/gpu/device.js'
 
 const never=()=>new Promise<never>(()=>{})
 const later=<T,>(value:T,ms:number)=>new Promise<T>(resolve=>setTimeout(resolve,ms,value))
@@ -55,4 +55,27 @@ test('a tab that lost WebGPU goes on with WebGL 2, and is told so once',()=>{
   assert.equal(avoidWebGPU(store),false,'so a second loss ends in words, not in a circle')
   const full={getItem:()=>null,setItem(){throw Error('full')}}
   assert.equal(avoidWebGPU(full),false)
+})
+
+test('a device that silently takes no more work counts as lost, once',async()=>{
+  let refuses=false
+  const told:string[]=[]
+  const device={createCommandEncoder(){
+    if(refuses)throw Error('Unable to make command encoder.')
+    return {} as GPUCommandEncoder
+  }}
+  noticeDeath(device,why=>told.push(why),20)
+  device.createCommandEncoder()
+  refuses=true
+  assert.throws(()=>device.createCommandEncoder(),/Unable/)
+  refuses=false
+  await later(0,60)
+  assert.deepEqual(told,[],'one refusal that passes is no loss')
+  refuses=true
+  for(let i=0;i<3;i++)assert.throws(()=>device.createCommandEncoder(),/Unable/)
+  await later(0,60)
+  assert.throws(()=>device.createCommandEncoder(),/Unable/)
+  await later(0,60)
+  assert.equal(told.length,1)
+  assert.match(told[0],/^takes no work, .*Unable/)
 })

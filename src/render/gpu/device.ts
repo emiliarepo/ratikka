@@ -32,6 +32,28 @@ export async function askForDevice(gpu:Pick<GPU,'requestAdapter'>|undefined,opti
   return Promise.race([ask().catch((fault:unknown)=>({why:`${waiting} refused, ${String(fault).slice(0,120)}`})),giveUp()])
 }
 
+/** A device should say when it is lost. In Safari it can stay silent when the graphics process ends, and from then on
+ * refuses to start any work, which no device in order ever does. Ask once more after `again`, then tell. */
+export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(why:string)=>void,again=1000){
+  const open=device.createCommandEncoder.bind(device)
+  let asked=false
+  device.createCommandEncoder=how=>{
+    try{return open(how)}
+    catch(fault){
+      if(!asked){
+        asked=true
+        setTimeout(()=>{
+          try{
+            open()
+            asked=false
+          }catch(still){dead('takes no work, '+String(still).slice(0,120))}
+        },again)
+      }
+      throw fault
+    }
+  }
+}
+
 const slot='ratikka.v1.webgl'
 type Store=Pick<Storage,'getItem'|'setItem'>
 const tabStore=():Store|undefined=>{try{return sessionStorage}catch{return undefined}}
