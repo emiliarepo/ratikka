@@ -1,22 +1,12 @@
 import {Group} from 'three'
 import {Batch,touch,type Point} from '../platforms/frame.js'
-import {batchArtwork} from '../platforms/finishes.js'
 import type {Steps} from '../../../core/works.js'
-import {arrange,hanging,type Poster} from './choice.js'
+import {arrange,hanging} from '../../../town/adverts/choice.js'
+import {card,cell,HIGH,posterSheet,WIDE} from '../../../town/adverts/sheet.js'
 
-const WIDE=640,HIGH=960,COLUMNS=3,ROWS=2
-/** Plain card under the posters, for the mounts. */
-const CARD=16
 const white=0xffffff,mount=0x23272a
 
 interface Frame {a:Point;b:Point;h:number;light:readonly number[]}
-
-const file=(name:Poster)=>new URL('../../../adverts/'+name+'.webp',import.meta.url)
-async function picture(name:Poster,scale:number,signal:AbortSignal){
-  const response=await fetch(file(name),{signal})
-  if(!response.ok)throw Error('No poster '+name)
-  return createImageBitmap(await response.blob(),{resizeWidth:WIDE*scale,resizeHeight:HIGH*scale,resizeQuality:'high'})
-}
 
 const between=(p:Point,q:Point,t:number):Point=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t]
 const distance=(p:Point,q:Point)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])
@@ -37,28 +27,8 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
   }
   function* finishing(group:Group):Steps<()=>void>{
     if(!frames.length||typeof document==='undefined')return ()=>{}
-    const names=hanging(station,now),scale=touch?.matches?.5:1
-    const width=COLUMNS*WIDE,height=ROWS*HIGH+CARD
-    const leaving=new AbortController()
-    let pictures:ImageBitmap[]=[],shown=false,blank=false
-    const load=async()=>{pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal)))}
-    const map=batchArtwork(width*scale,height*scale,function*(c){
-      c.scale(scale,scale)
-      c.fillStyle='#fff'
-      c.fillRect(0,0,width,height)
-      // The pictures went after the first upload. A lost graphics context asks for them again.
-      if(!pictures.length&&shown&&!blank)load().then(()=>{map.needsUpdate=true},()=>{blank=true})
-      for(const [i,image] of pictures.entries()){
-        c.drawImage(image,i%COLUMNS*WIDE,Math.floor(i/COLUMNS)*HIGH,WIDE,HIGH)
-        yield
-      }
-    })
-    map.onUpdate=()=>{
-      for(const image of pictures)image.close()
-      pictures=[]
-      shown=true
-    }
-    const batch=new Batch(p=>p,map)
+    const names=hanging(station,now),sheet=posterSheet(names,touch?.matches?.5:1)
+    const batch=new Batch(p=>p,sheet.map)
     const chosen=arrange(frames.map(({a,b})=>world(between(a,b,.5))),names.length)
     for(const [i,{a,b,h,light}] of frames.entries()){
       const wide=distance(a,b),size=Math.min(wide*HIGH/WIDE,h)*.985
@@ -70,27 +40,21 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
       const outer=([[-wide/2,-h/2],[wide/2,-h/2],[wide/2,h/2],[-wide/2,h/2]] as const).map(([u,v])=>at(u,v))
       for(let k=0;k<4;k++){
         const j=(k+1)%4
-        batch.quad(outer[k],outer[j],inner[j],inner[k],mount,[light[k],light[j],light[j],light[k]],.6,.4*CARD/height,.3*CARD/height,.4)
+        batch.quad(outer[k],outer[j],inner[j],inner[k],mount,[light[k],light[j],light[j],light[k]],...card)
       }
-      const cell=chosen[i],u=cell%COLUMNS/COLUMNS,v=1-(Math.floor(cell/COLUMNS)+1)*HIGH/height
-      const edge=1.5
+      const [left,bottom,right,top]=cell(chosen[i])
       // A few have hung in the light for longer than was paid for.
       const tint=luck>.93?0xfff0cc:white
       batch.quad(inner[0],inner[1],inner[2],inner[3],tint,[...light],
-        u+(WIDE-edge)/width,(HIGH-2*edge)/height,v+edge/height,u+edge/width)
+        right,top-bottom,bottom,left)
     }
     const paper=new Group()
     paper.name='adverts'
     const dispose=yield* batch.finishing(paper)
-    const hang=()=>{if(!leaving.signal.aborted)group.add(paper)}
-    // Without the pictures the frames hold white paper.
-    if(typeof createImageBitmap!=='function')hang()
-    else load().then(hang,()=>{blank=true;hang()})
+    sheet.ready(()=>group.add(paper))
     return ()=>{
-      leaving.abort()
-      for(const image of pictures)image.close()
+      sheet.dispose()
       dispose()
-      map.dispose()
     }
   }
   return {frame,finishing}

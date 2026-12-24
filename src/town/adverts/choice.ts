@@ -1,4 +1,4 @@
-import {random} from '../../../core/random.js'
+import {random} from '../../core/random.js'
 
 /** Posters by companies that exist only in this game. Each name is a picture in web/adverts. */
 export const posters=['kuvatesti','evasteet','ehdot','paivitys','kotiovi','kaatunut','sateenvarjo','loyly',
