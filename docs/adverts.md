@@ -30,6 +30,7 @@ python3 media/adverts/fonts.py
 - All frames of a station are one mesh with one sheet of 1920 × 1936, about 20 MB with mipmaps. Touch devices use half the size, 5 MB. The pictures are fetched when the station is built, and the sheet goes when the station does.
 - Every frame has the same light, `lamps`, as if lit from inside. A dark wall does not dim it.
 - If a picture cannot load, the frames hold white paper.
+- The long escalators of Rautatientori pass a number of their own, so they show other posters than the halls at the two ends.
 
 A glass tram shelter has a lit case with two posters at its far end. All shelters draw from the same six posters on one sheet of three quarters of the size, 11 MB, and 5 MB on touch devices. It goes when the last shelter does. The code of the stop picks its posters, so the two sides of a case and the two platforms of a stop differ.
 
