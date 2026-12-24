@@ -19,6 +19,9 @@ export interface Wood {
 }
 export type Canopy={id:string,name:string,width:number,axis:[Point,Point],glass?:true,wood?:Wood}
 
+/** Where a roof stops people, and how far along it its posts stand in the middle. */
+export interface RoofBlocks {(east:number,south:number):boolean;posts?:readonly number[]}
+
 /** Whether a canopy already keeps the rain off a stair house. */
 export function underCanopy({points,open}:Well,roofs:readonly Canopy[]){
   const {pose}=wellPose({points}),[x,,z]=xyz(pose,0,0,open/2)
@@ -129,10 +132,12 @@ export function shelter({axis:[a,b],name,width}:Canopy,root:Group,m:StationBatch
   if(named)nameBoards(name,p,[spacing,len/2+spacing/2,len-spacing],details,m,3.47)
   const dispose=details.userData.dispose
   details.userData.dispose=()=>{dispose();mat.dispose()}
-  return (east:number,south:number)=>{
+  const blocks:RoofBlocks=(east,south)=>{
     const r=Math.abs((south-z)*p.tx-(east-x)*p.tz)
     if(r>.79)return false
     const s=(east-x)*p.tx+(south-z)*p.tz
     return (r<.56&&posts.some(q=>Math.abs(s-q)<.56))||benches.some(q=>Math.abs(s-q)<1.76)
   }
+  blocks.posts=posts
+  return blocks
 }

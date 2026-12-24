@@ -19,8 +19,7 @@ export function createLansi(quality=1){
   entrance(b)
   hall(b)
   galleries(b)
-  const night={value:0}
-  const metal=paint(),glass=glazing(night)
+  const metal=paint(),{glass,night}=glazing()
   const lights=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
   lights.color.setScalar(.53)
   for(const mesh of [

@@ -1,5 +1,5 @@
 import {lerp3,xyz,type Batch,type LinePose,type Point} from '../../render/mesh.js'
-import type {Canopy} from './canopy.js'
+import type {Canopy,RoofBlocks} from './canopy.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {doorways,wellPose,type Well} from './stairwell.js'
 
@@ -41,10 +41,12 @@ export function glassRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch,w
     m.post(at(.19,.1,s),.035,UNDER-.3,pipe)
     for(const e of [-1,1])m.beam(at(0,UNDER-.75,s),at(e*half*.55,lift(half*.55)-.18,s),.07,.09,navy)
   }
-  return (x:number,z:number)=>{
+  const blocks:RoofBlocks=(x,z)=>{
     const s=(x-pose.x)*pose.tx+(z-pose.z)*pose.tz,r=(z-pose.z)*pose.tx-(x-pose.x)*pose.tz
     return Math.abs(r)<.4&&posts.some(q=>Math.abs(q-s)<.4)
   }
+  blocks.posts=posts
+  return blocks
 }
 
 /** Glass over stairs outside, on a steel lattice. */

@@ -1,4 +1,8 @@
-export const metroRed='#d91f20',signBlue='#007ac9'
+/** The red and white of the signs. A strip along a platform and the name panels on it use both at full light, so that
+ * they read as one band. */
+export const bandRed=0xd91f20,bandWhite=0xf9fbff
+const css=(colour:number)=>'#'+colour.toString(16).padStart(6,'0')
+export const metroRed=css(bandRed),signPaper=css(bandWhite),signBlue='#007ac9'
 export type Arrow='↑'|'←'|'→'|'↓'
 export type Connection='tram'|'bus'|'trunk'|'rail'|'taxi'
 export type SignSymbol=Arrow|Connection|'camera'|'shelter'|'escalator'|'escape'|'escapeUp'|'M'|'lift'|'access'|'tickets'

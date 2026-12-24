@@ -263,6 +263,8 @@ def test_a_block_that_the_map_only_outlines_gets_its_registered_storeys():
     (6, None, 5000, 6),      # No floor area to compare
     (26, 11550, 590, 26),    # Cirrus, a slim tower that fills three quarters
     (14, 14000, 7859, 3),    # A shopping centre with one tower, such as Espoontori
+    (20, 11058, 1115, 20),   # A tower in Leppävaara on a slightly wider base
+    (14, 19961, 2937, 14),   # Capellanranta 3
     (None, 900, 300, None),
 ])
 def test_one_tower_does_not_raise_a_whole_mall(floors, area, footprint, expected):
@@ -296,6 +298,11 @@ def test_a_car_park_keeps_its_storeys_without_floor_area():
     ('house', 2, 2., False),
     ('detached', None, 2., False),
     ('house', 1, 2.5, True),
+    ('block', 2, 4., False),           # Kaari, a mall
+    ('retail', 3, 6., False),          # Isomyyri
+    ('house', 2, 4.8, True),           # An upper floor under the roof
+    ('apartments', 5, 12., True),
+    ('parking', 3, 6., True),
     ('residential', 3, 23., False),    # bw1185553304
     ('detached', 1, 8.5, True),        # A steep roof
     ('hangar', 3, 25., True),          # Leko7
@@ -319,7 +326,7 @@ def test_a_raised_home_keeps_the_height_of_its_top():
 def test_a_broad_home_keeps_the_height_of_its_highest_part():
     # bw638603120 has seven storeys, but floor area for three.
     f = unmeasured(building='apartments', floors=7)
-    record([f], registered((7, 600)), dict(bw1=28.))
+    record([f], registered((7, 500)), dict(bw1=28.))
     assert (f.get('floors'), building_height(f)) == (4, 28.)
 
 
@@ -346,6 +353,12 @@ def test_a_chimney_has_no_windows_and_a_tower_block_has():
     chimney = Feature('bw1', box(200, 0, 206, 6), dict(mesh_count=0, high=100., building='chimney'))
     tower = Feature('bw2', box(400, 0, 420, 20), dict(mesh_count=0, high=60., building='apartments'))
     assert (style(chimney), style(tower)) == ('station', 'apartment')
+
+
+@pytest.mark.parametrize('raised, plain', [('36', True), ('20', True), ('12.5', False)])
+def test_a_water_tower_has_no_windows_and_a_house_on_pillars_has(raised, plain):
+    f = Feature('bw1', box(200, 0, 236, 36), dict(mesh_count=0, high=46., building='yes', min_height=raised))
+    assert (style(f) == 'station') == plain
 
 
 def test_a_house_that_a_station_names_by_number_keeps_its_height():

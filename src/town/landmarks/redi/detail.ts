@@ -1,4 +1,9 @@
 import * as T from 'three'
+import {If,abs,atan,cameraPosition,clamp,cos,diffuseColor,dot,float,floor,fract,fwidth,max,min,mix,normalView,normalWorld,normalize,positionLocal,positionViewDirection,
+  positionWorld,reflect,select,smoothstep,step,vec3} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {seen} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 import type {Point} from '../../../render/mesh.js'
 
 export type Kit=ReturnType<typeof detailKit>
@@ -6,66 +11,53 @@ export type Wall=ReturnType<Kit['wall']>
 export type Label=keyof typeof labels
 type Board=[number,number,number,number,number,number,number,Label]
 
+const one=float(1),p=positionLocal
+const shapes=(dusk:ReturnType<typeof number>)=>({
+  // Use local positions after the instance matrix. Keep the indirect shop and
+  // platform light on the architecture, with no scene lights or extra passes.
+  bounced:seen(sum=>{
+    const seam=smoothstep(.035,.18,fwidth(p.y)).toVar()
+    If(p.y.lessThan(10.5),()=>{
+      const shop=step(19.55,p.x).mul(step(p.x,23)).mul(step(-68,p.z)).mul(step(p.z,88)).toVar()
+      const lobby=step(p.x,-20.56).mul(step(-23.6,p.x)).mul(step(-24,p.z)).mul(step(p.z,-2)).toVar()
+      const inside=max(shop.mul(smoothstep(20.1,20.64,p.x)),lobby.mul(smoothstep(21.1,21.64,p.x.negate()))).toVar()
+      const wave=cos(p.z.mul(1.47)).mul(.5).add(.5).toVar(),pool=wave.mul(wave).mul(.52).add(.48).toVar()
+      const hall=p.z.greaterThan(-23).and(p.z.lessThan(35)).and(p.x.lessThan(19.55)).and(p.x.greaterThan(-23.6))
+      const bounce=max(shop,lobby).mul(.2).add(inside.mul(pool.mul(.87).add(.67))).add(select(hall,smoothstep(3,10,p.y).mul(.22).add(.062),0))
+      sum.addAssign(diffuseColor.rgb.mul(vec3(1,.72,.42)).mul(bounce).mul(dusk.mul(.88).add(.32)))
+      sum.addAssign(vec3(.11,.062,.025).mul(inside).mul(pool))
+    }).ElseIf(p.y.lessThan(18.4).and(p.z.lessThan(-4)).and(p.z.greaterThan(-23)).and(p.x.lessThan(20)),()=>{
+      sum.addAssign(diffuseColor.rgb.mul(vec3(.59,.61,.52)).mul(dusk.mul(.59).add(.22)))
+    })
+    // Fine sheet seams fade with distance.
+    If(p.y.greaterThan(10.5).and(p.y.lessThan(25.1)).and(p.x.greaterThan(19)).and(p.x.lessThan(90)).and(p.z.lessThan(-23).or(p.z.greaterThan(35))),()=>{
+      const joint=one.sub(smoothstep(.007,.018,abs(fract(p.y.mul(.51)).sub(.5))))
+      sum.mulAssign(one.sub(joint.mul(.41).mul(one.sub(seam))))
+    })
+  }),
+  mirrored:seen(sum=>{
+    const eye=positionViewDirection,ray=reflect(normalize(positionWorld.sub(cameraPosition)),normalWorld).toVar()
+    const rim=one.sub(abs(dot(eye,normalView))).toVar(),azimuth=atan(ray.x,ray.z).mul(6).toVar()
+    const roof=fract(floor(azimuth).mul(.73)).mul(.21).add(.05).toVar(),sky=smoothstep(roof.sub(.018),roof.add(.018),ray.y)
+    const office=smoothstep(.15,.23,min(fract(azimuth.mul(8)),fract(ray.y.mul(21))))
+    const mirror=mix(vec3(.016,.038,.047).add(vec3(.075,.085,.092).mul(office)),vec3(.34,.54,.67),sky)
+    sum.assign(sum.mul(.34).add(mirror.mul(one.sub(dusk.mul(.94)))))
+    diffuseColor.a.assign(clamp(diffuseColor.a.mul(.64).add(rim.mul(rim).mul(.39)),.08,.72))
+  })
+})
+
 // Repeated sections share one unit mesh per batch. Width goes right as
 // seen from outside, depth points outwards. Only solid masses cast shadows.
-export function detailKit(group:T.Group,night:{value:number}){
+export function detailKit(group:T.Group,night:ReturnType<typeof number>){
   const matrix=new T.Matrix4(),tint=new T.Color()
-  const trim=new T.MeshStandardMaterial({roughness:.67})
+  const {bounced,mirrored}=shapes(night),trim=new T.MeshStandardMaterial({roughness:.67})
   const lit=new T.MeshBasicMaterial({toneMapped:false})
   const glass=new T.MeshPhongMaterial({transparent:true,opacity:.31,depthWrite:false,
     side:T.DoubleSide,specular:0x9ebdce,shininess:64})
   glass.forceSinglePass=true
-  // Use local positions on the shared unit cube. Keep the indirect shop and
-  // platform light on the architecture, with no scene lights or extra passes.
-  trim.customProgramCacheKey=()=> 'redi-sections-v1'
-  trim.onBeforeCompile=shader=>{
-    shader.uniforms.dusk=night
-    shader.vertexShader='varying vec3 localPoint;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nlocalPoint=(instanceMatrix*vec4(position,1.)).xyz;')
-    shader.fragmentShader='varying vec3 localPoint; uniform float dusk;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      vec3 p=localPoint;
-      float bounce=0.;
-      if(p.y<10.5){
-        float shop=step(19.55,p.x)*step(p.x,23.)*step(-68.,p.z)*step(p.z,88.);
-        float lobby=step(p.x,-20.56)*step(-23.6,p.x)*step(-24.,p.z)*step(p.z,-2.);
-        float front=max(shop,lobby);
-        float inside=max(shop*smoothstep(20.1,20.64,p.x),lobby*smoothstep(21.1,21.64,-p.x));
-        float pool=.48+.52*pow(.5+.5*cos(p.z*1.47),2.);
-        bounce=front*.2+inside*(.67+pool*.87);
-        if(p.z> -23. && p.z<35. && p.x<19.55 && p.x> -23.6)
-          bounce+=.22*smoothstep(3.,10.,p.y)+.062;
-        outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.42)*bounce*(.32+.88*dusk);
-        outgoingLight+=vec3(.11,.062,.025)*inside*pool;
-      }else if(p.y<18.4 && p.z< -4. && p.z> -23. && p.x<20.){
-        outgoingLight+=diffuseColor.rgb*vec3(.59,.61,.52)*(.22+.59*dusk);
-      }
-      // Fine sheet seams fade with distance.
-      if(p.y>10.5 && p.y<25.1 && p.x>19. && p.x<90. && (p.z< -23. || p.z>35.)){
-        float joint=1.-smoothstep(.007,.018,abs(fract(p.y*.51)-.5));
-        outgoingLight*=1.-.41*joint*(1.-smoothstep(.035,.18,fwidth(p.y)));
-      }
-      #include <opaque_fragment>`)
-  }
-  glass.customProgramCacheKey=()=> 'redi-glazing-v1'
-  glass.onBeforeCompile=shader=>{
-    shader.uniforms.dusk=night
-    shader.fragmentShader='uniform float dusk;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      vec3 eyeDir=normalize(vViewPosition);
-      vec3 ray=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
-      float rim=1.-abs(dot(eyeDir,normal));
-      float azimuth=atan(ray.x,ray.z)*6.;
-      float roof=.05+.21*fract(floor(azimuth)*.73);
-      float sky=smoothstep(roof-.018,roof+.018,ray.y);
-      vec2 pane=fract(vec2(azimuth*8.,ray.y*21.));
-      float office=smoothstep(.15,.23,min(pane.x,pane.y));
-      vec3 mirror=mix(vec3(.016,.038,.047)+vec3(.075,.085,.092)*office,
-                      vec3(.34,.54,.67),sky);
-      outgoingLight=outgoingLight*.34+mirror*(1.-dusk*.94);
-      diffuseColor.a=clamp(diffuseColor.a*.64+rim*rim*.39,.08,.72);
-      #include <opaque_fragment>`)
-  }
+  steady(dress(trim,{},bounced))
+  // Its opacity follows the night too.
+  steady(dress(glass,{},mirrored),night)
   const windows:number[]=[],lamps:number[]=[],boards:Board[]=[]
   const parts:number[]=[]
   function part(x:number,y:number,z:number,w:number,h:number,d:number,color:number,dx=1,dz=0,list=parts){

@@ -1,10 +1,8 @@
-import {InstancedMesh,Material,Mesh,Points,Line,Texture,type Object3D,type WebGLRenderer} from 'three'
+import {InstancedMesh,Material,Mesh,Points,Line,Texture,type Object3D} from 'three'
+import type {Display} from './gpu/display.js'
 import {contentsOf} from './held.js'
 
-// During a context interruption WebGL ignores deletes. Release the old
-// renderer's object listeners now, before a fresh context owns new buffers.
-// Retain JS attributes, texture images, the scene graph and simulation.
-export function releaseGraphics(scene:Object3D){
+function releaseGraphics(scene:Object3D){
   const textures=new Set<Texture>(),materials=new Set<Material>()
   const geometries=new Set<Mesh['geometry']>()
   function remember(material:Material){
@@ -31,12 +29,10 @@ export function releaseGraphics(scene:Object3D){
 /** Give the memory of this page back as it closes. Nothing here works
  * afterwards. A reloaded page starts in the same process, while the browser
  * collects the old one whenever it likes. */
-export function releasePage(display:Pick<WebGLRenderer,'dispose'|'forceContextLoss'>&{getContext():Pick<WebGL2RenderingContext,'flush'>},scene:Object3D){
+export function releasePage(display:Pick<Display,'close'>,scene:Object3D){
   // Delete one by one. A lost context keeps its memory until it is collected.
   releaseGraphics(scene)
-  display.dispose()
-  display.getContext().flush()
-  display.forceContextLoss()
+  display.close()
   const {buffers,images}=contentsOf(scene)
   for(const image of images){
     if('getContext' in image&&'width' in image&&'height' in image)image.width=image.height=0

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createFrameGuard,createStrain,relievable} from '../web/core/strain.js'
+import {createFrameGuard,createLessons,createStrain,relievable} from '../web/core/strain.js'
 import {createCadence} from '../web/render/cadence.js'
 
 function memory(){
@@ -25,6 +25,25 @@ test('only a session that ends in the foreground without goodbye counts as a cra
   const none=createStrain({getItem:blocked,setItem:blocked,removeItem:blocked})
   none.foreground(true)
   assert.equal(none.crashes,0)
+})
+
+test('a phone remembers for a week how far it had to step down',()=>{
+  const store=memory(),day=24*3600_000
+  let now=1e12
+  const visit=()=>createLessons(()=>JSON.parse(store.getItem('l')??'null') as unknown,note=>store.setItem('l',JSON.stringify(note)),()=>now)
+  assert.equal(visit().steps,0)
+  visit().learn(1)
+  now+=6*day
+  assert.equal(visit().steps,1)
+  visit().learn(2)
+  now+=6*day
+  assert.equal(visit().steps,2,'each loss starts the week anew')
+  now+=2*day
+  assert.equal(visit().steps,0)
+  visit().learn(3)
+  visit().forget()
+  assert.equal(visit().steps,0)
+  for(const odd of [5,'x',{},{steps:'2',at:now},{steps:2},{steps:2,at:now+day}])assert.equal(createLessons(()=>odd,()=>{},()=>now).steps,0)
 })
 
 test('relief changes what is drawn, not what the player chose, one step at a time',()=>{

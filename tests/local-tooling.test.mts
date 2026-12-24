@@ -70,7 +70,8 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
   t.after(()=>rm(root,{recursive:true,force:true}))
   const three=join(root,'node_modules','three')
   const files=[
-    ['build/three.module.js',"export {geometry} from './geometry.js'\n"],
+    ['build/three.webgpu.js',"export {core} from './three.core.js'\nexport {geometry} from './geometry.js'\n"],
+    ['build/three.tsl.js',"export {core} from './three.core.js'\n"],
     ['build/geometry.js',"export {geometry} from './nested/primitive.js'\n"],
     ['build/nested/primitive.js','export const geometry=1\n'],
     ['build/three.core.js','export const core=1\n'],
@@ -82,6 +83,6 @@ test('the vendor CLI copies the entrypoint, its relative dependencies and the li
   for(const [path,data] of files)await writeFile(join(three,path),data)
 
   const result=await run(process.execPath,[join(root,'scripts','vendor.mjs')])
-  assert.match(result.stdout,/Prepared 5 offline Three\.js files/)
+  assert.match(result.stdout,/Prepared 6 offline Three\.js files/)
   for(const [path,data] of files)assert.equal(await readFile(join(root,'web','vendor',path),'utf8'),data)
 })

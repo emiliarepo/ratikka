@@ -1,5 +1,6 @@
 import type {Batch,Point} from '../platforms/frame.js'
 import {signPanels} from '../platforms/finishes.js'
+import {signPaper} from '../platforms/symbols.js'
 import {exitBoard,fitText,hallStrip,liftPair,signSymbol,stationName} from '../platforms/wayfinding.js'
 import type {StreetThreshold} from './street-portal.js'
 import {add,normal,point,type Plan} from './passage.js'
@@ -95,7 +96,7 @@ export function concourseSigns(art:Batch,fi:string,sv:string){
     }
     if(typeof plate!=='string')return exitBoard(c,0,h,[plate[0],plate[1],plate[2]],plate[3])
     if(plate==='metro')return signSymbol(c,'M',0,0,1024,h)
-    c.fillStyle='#f9fbff'
+    c.fillStyle=signPaper
     c.fillRect(0,0,1024,h)
     const cell=Math.min(h,254)
     signSymbol(c,'↑',0,(h-cell)/2,cell)

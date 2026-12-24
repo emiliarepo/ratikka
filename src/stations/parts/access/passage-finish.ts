@@ -11,7 +11,8 @@ export interface Materials {
   way:number
 }
 
-export function passageFinish(art:Batch,colours:Materials,height:number){
+/** `slats` takes the sheets of the ceiling, for a room that draws its slats on them itself. */
+export function passageFinish(art:Batch,colours:Materials,height:number,slats?:Batch){
   const grid=typeof document==='undefined'?undefined:paint(256,256,c=>{
     c.fillStyle='#b8b5ae'
     c.fillRect(0,0,256,256)
@@ -115,9 +116,11 @@ export function passageFinish(art:Batch,colours:Materials,height:number){
     for(let i=0;i<count;i++){
       const t=start+(1-start)*i/count,u=start+(1-start)*(i+1)/count
       const mid=(t+u)/2,k=.029/len
-      panel(t,mid,0,1,height,colours.ceiling,[.56,.6,1.04,1.01])
-      panel(mid,u,0,1,height,colours.ceiling,[1.01,1.04,.58,.56])
-      const fins=s.skirt==='metal'?0:Math.ceil(len*(u-t)/.125)
+      for(const [a,b,light] of [[t,mid,[.56,.6,1.04,1.01]],[mid,u,[1.01,1.04,.58,.56]]] as const){
+        if(slats)slats.quad(p(a,0,height),p(a,1,height),p(b,1,height),p(b,0,height),colours.ceiling,[...light])
+        else panel(a,b,0,1,height,colours.ceiling,[...light])
+      }
+      const fins=slats||s.skirt==='metal'?0:Math.ceil(len*(u-t)/.125)
       for(let j=0;j<fins;j++){
         const x=t+(u-t)*j/fins
         panel(x,x+.016/len,0,1,height-.009,0x706e68)

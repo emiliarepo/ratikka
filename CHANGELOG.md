@@ -1,5 +1,30 @@
 # RATIKKA changelog
 
+## 2.11.1 · 2026-12-24
+
+- The front page shows a new trailer, with more stations, the streets of a rainy evening and a map you can hold in your hand.
+- The entrances of the western Metro stations stay in the street after a Metro trip.
+- The M100 Metro train has its real windows, with a wall beside each door, and the back of its bicycle sign no longer shows as loose white dots.
+
+## 2.11.0 · 2026-12-24
+
+- Helsinki has opened up. Hundreds of streets, paths and stairs that used to end at a wall now go through, about 3,600 more passages lead through houses to courtyards and side streets, and streets under bridges are clear.
+- On phones, evenings look far better. Street lamps light the streets as far as you can see, shine on people, cars and snow, and lie in long streaks on wet ground. By day, people and cars near you have shadows.
+- At Helsinki Central, 24 lit shops with staff and guests line the passage below the station, where people now walk between the exits. The hall has a darker, shining floor and adverts on its big screens, and posters hang by the long Metro escalators.
+- Phones run more smoothly when you turn round or ride into new streets. If a phone takes the graphics away, the game starts again by itself and your journey goes on.
+- Rain leaves its mark. Streets stay wet when the sky clears, and the puddles dry last. On High, rain and snow are much denser, and roofs, bridges and stop shelters keep them off you.
+- On computers, lamps, headlights and shop windows light houses, trees and trams at night. On High you can look into the shops, clouds cast shadows and cars mirror the street, and on Ultra trees have single leaves. This uses WebGPU. Browsers without it still run the game.
+- Cars look like cars now, with round bodies, wheel arches, lamps and mirrors, and stand in the city’s real parking bays. People with prams and in wheelchairs ride the Metro, commuter trains and Valmet trams too.
+
+## 2.10.0 · 2026-12-24
+
+- The grand halls of Helsinki Central are open. Walk in from the railway square under the great lamps, past the kiosks and the stairs to the Metro, and out to the trains.
+- Adverts from companies you have never heard of fill the Metro stations, tram stops and railway stations, and the screens inside the Metro trains have something to say as well.
+- Traffic flows better. Cars drive out of side streets, no longer appear or vanish in front of you, and are much less likely to block a junction or a tram for minutes. After dark, the trams you meet have lit windows.
+- Metro lines M1 and M2 are out of Beta. Every open entrance has been walked both ways, and walls and glass are solid from the street too.
+- The stations from Huopalahti to Kauklahti have signs with the real next trains, and most have a screen that lists the next five. Walls and fences there now stop you, and nothing hangs in your way.
+- On phones, opening the big map during a ride no longer reloads the page, and rides at 4x and 8x speed run more smoothly without holes in the ground.
+
 ## 2.9.1 · 2026-12-23
 
 - A walk along the platforms at Malminkartano no longer stops at something you cannot see.

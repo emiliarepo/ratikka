@@ -333,8 +333,10 @@ def test_a_wall_that_ends_inside_a_stair_opens_for_it():
     def openings(*points):
         return len(stair.through(np.column_stack((points, np.zeros((len(points), 2))))))
     assert openings((.5, 5), (4, 5)) == 1 and openings((-4, 5), (4, 5)) == 1
-    # One that stops beside the stair, runs along it or stands behind its end is not in the way.
-    assert not openings((1.5, 5), (5, 5)) and not openings((.5, 3), (.6, 9)) and not openings((-3, 12.3), (.5, 12.3))
+    # So is one along its middle, which leaves no room on either side.
+    assert openings((.1, 3), (.2, 9)) == 1
+    # One that stops beside the stair, runs along its side or stands behind its end is not in the way.
+    assert not openings((1.5, 5), (5, 5)) and not openings((.7, 3), (.8, 9)) and not openings((-3, 12.3), (.5, 12.3))
 
 
 def test_a_wall_close_to_the_middle_of_a_path_opens_all_along_it():

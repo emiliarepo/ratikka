@@ -34,11 +34,11 @@ async function retryOnBoard(t:TestContext,journey:MetroJourney,ride:MetroSave){
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
     travel:{x:0,z:0},ground:{keys:new Set([key]),tiles:new Map()},fit:{},quality:0,reader:new TileReader(),generation:0,
     landmarks:[],failed:new Set(),active,pending:new Map(),loaded:new Map(),
-    terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){}},
+    terminus:{prepare(){}},university:{prepare(){}},terrain:{cull(){},prepare(){}},
     horizon:{ready:async()=>{},update(){},pump(){},flush(){}},
     make(tile:Tile,level:number){active.set(tile.key,{tile,level})},
   })
-  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view)}
+  const stage={routes:game.routes,sound:{context(){}},prepareEmergence:view.prepare.bind(view),display:{async together(draw:()=>void){draw();return false}}}
   const client:MetroClient=Object.assign(Object.create(MetroClient.prototype),{
     app:{stage,game,play(){plays++}},network:{journey,reset(){},render(){return true}},
   })

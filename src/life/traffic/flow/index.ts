@@ -1,7 +1,9 @@
 import {peak,share} from './day.js'
 import {drive,pose,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
-import {heading,joins,prune,turn,RING,type Net} from './net.js'
+import {heading,joins,kerbed,prune,turn,RING,type Net} from './net.js'
+import type {Lane} from '../gates.js'
+import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
 // Traffic for every road without trams. Cars follow lanes at even spacing in
 // flat arrays, near the player only. The clock decides who drives where, so a
@@ -11,12 +13,22 @@ export type Make='car'|'van'|'lorry'|'artic'|'bus'
 export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
   speed:number;braking:boolean;d:number
+  bend:number       // how far a tractor turns from its trailer
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
+/** The other side of a tram street: it takes the lanes that cars can cross over by. */
+export interface Door {
+  /** How far before the end of the lane cars wait, or undefined where no lane of the street can be joined. */
+  open(key:number,line:Lane,into:boolean):number|undefined
+  close(key:number):void
+}
+/** The first car on a lane that leads into a tram street. */
+export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number;wait?:number}
 export const makes:readonly Make[]=['car','van','lorry','artic','bus']
 const halves=[2.25,2.66,4.7,8.2,6],flanks=[.95,1.02,1.25,1.27,1.28],pulls=[1.7,1.5,.9,.65,1.05]
 const tick=.1
 const green=80        // ticks a movement keeps a contested junction
+const settling=.87              // what is left after a tick of the way to a lane that moved
 function hash(a:number,b:number,c=0){
   let h=Math.imul(a^0x9e3779b9,0x85ebca6b)^Math.imul(b^(b>>>15),0xc2b2ae35)^Math.imul(c+0x27d4eb2f,0x165667b1)
   h=Math.imul(h^(h>>>15),0x2c1b3c6d);h=Math.imul(h^(h>>>12),0x297a2d39)
@@ -83,6 +95,7 @@ export class Flow{
   private won=new Int32Array(0)      // tick it was granted
   private beside=new Int32Array(0)   // car that left the last lane before this one
   private wait=new Float32Array(0)
+  private drift=new Map<number,[x:number,y:number,z:number]>()  // from a car's lane to where it is drawn, while it eases onto a lane that moved
   private arcs=new Uint8Array(0)     // arcs of a roundabout driven so far
   private barred=new Uint8Array(0)   // the way on is full, whoever has priority
   private free:number[]=[]
@@ -97,6 +110,8 @@ export class Flow{
   private survey:Survey=new Map()
   private jam=new Map<number,number>()   // how much each direction of a road leads into a queue, 0 to 1
   private ways:{link:number;rate:number;share:number}[]=[]   // lanes that cars from beyond come in by
+  private doors=new Set<number>()  // lanes to and from a tram street, twice the number, one more on the way out
+  door?:Door
   private shut=new Set<number>()   // roads that lead only to a tram street the player can see
   private bodies:readonly Body[]=[]
   private spot=new Float64Array(6)
@@ -199,7 +214,7 @@ export class Flow{
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
       if(f!==e)for(const b of [false,true]){
-        if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&(b?2:1)))continue
+        if((b?net.to[f]:net.from[f])!==node||!(net.open[f]&(b?2:1))||kerbed(net,f,b)||kerbed(net,e,!back))continue
         const [u,v]=heading(net,f,b),k=b?-1:1,angle=turn(x*s,z*s,u*k,v*k)
         if(!joins(net,angle,e,f))continue
         const straight=Math.abs(angle)<.5?2.4:1
@@ -255,7 +270,7 @@ export class Flow{
     let legs=0,wide=0,fast=net.rank[e]===5
     for(let i=net.at[node];i<net.at[node+1];i++){
       const f=net.meet[i]
-      if(!net.open[f])continue
+      if(!net.open[f]&&net.rim[node]!==2)continue
       legs++
       if(f!==e){wide=Math.max(wide,(net.forward[f]+net.back[f])*1.7);fast||=net.rank[f]===5}
     }
@@ -446,19 +461,31 @@ export class Flow{
     const room=(v:number,lead:number)=>half+3+v*.7+Math.max(0,v*v-lead*lead)/5
     if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+room(v,c.v[ahead]))return false
     if(behind>=0&&s-c.s[behind]<c.half[behind]+room(c.v[behind],v))return false
+    if(this.bodies.length){
+      // Somebody of the other layer can be there already.
+      const p=this.rear
+      pose(this.links,link,s,p,0)
+      if(this.bodies.some(o=>{
+        const x=o.x-p[0],z=o.z-p[2]
+        return Math.abs(o.y-p[1])<2.6&&Math.abs(x*p[3]+z*p[5])<half+o.h+3+v*.7&&Math.abs(x*p[5]-z*p[3])<o.w+1.6
+      }))return false
+    }
+    this.place(link,s,v,id,make,make>1?Math.min(top,.98):top,ahead,behind)
+    return true
+  }
+  private place(link:number,s:number,v:number,id:number,make:number,top:number,ahead:number,behind:number){
     if(!this.free.length)this.growCars(this.id.length*2)
-    const i=this.free.pop()!,d=this.cars
+    const i=this.free.pop()!,d=this.cars,half=halves[make]
     this.high=Math.max(this.high,i+1);this.population++
-    d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=make>1?Math.min(top,.98):top;d.pull[i]=pulls[make]
+    d.link[i]=link;d.s[i]=s;d.v[i]=v;d.half[i]=half;d.top[i]=top;d.pull[i]=pulls[make]
     d.cap[i]=Infinity;d.brake[i]=0;d.ahead[i]=ahead
     this.id[i]=id;this.make[i]=make;this.behind[i]=behind;this.before[i]=this.earlier[i]=this.beside[i]=this.held[i]=-1;this.wait[i]=this.barred[i]=0
     this.arcs[i]=this.circle(link)?1:0
-    this.pick[i]=this.choose(lane,id,make,this.arcs[i])
+    this.pick[i]=this.choose(this.owner[link],id,make,this.arcs[i])
     if(ahead>=0)this.behind[ahead]=i
     else this.head[link]=i
     if(behind>=0)d.ahead[behind]=i
     else this.tail[link]=i
-    return true
   }
   private unlink(i:number){
     const c=this.cars,k=c.link[i],a=c.ahead[i],b=this.behind[i]
@@ -474,7 +501,7 @@ export class Flow{
     this.unlink(i);this.release(i)
     const k=this.cars.link[i],lane=this.kind[k]===TURN?this.source[k]:this.before[i]
     if(lane>=0&&this.left[lane]===i)this.left[lane]=-1
-    this.cars.link[i]=-1;this.free.push(i);this.population--
+    this.cars.link[i]=-1;this.free.push(i);this.population--;this.drift.delete(i)
   }
   private view(e:number){return this.net.rank[e]>2?this.reach.fast:this.reach.street}
   private beyond(x:number,z:number,far:number){
@@ -492,7 +519,7 @@ export class Flow{
     const lane=this.owner[link],e=lane>>3,l=this.links,length=l.length[link],{rate:q,part}=this.slots(e)
     if(q<=0||this.dead(lane))return
     const end=length-Math.max(3,this.lap[link]&&this.lap[link]+8)
-    const crossed=this.turns[link].some(t=>this.clash[t].length)
+    const crossed=this.doors.has(lane*2)||this.turns[link].some(t=>this.clash[t].length)
     const v=this.net.speed[e]*.9,t=this.now*tick,last=Math.floor((t+1/q)*q)
     for(let m=last;m>=0;m--){
       const s=v*(t-(m+.42*unit(hash(lane,m,2)))/q)
@@ -556,6 +583,54 @@ export class Flow{
     }
     this.jam=jam
   }
+  // Whether cars on this road can turn into the tram street at its end.
+  private leads(e:number,back:boolean){
+    for(let k=0;k<this.count(e,back);k++)if(this.doors.has(this.lane(e,back,k)*2))return true
+    return false
+  }
+  private openDoors(e:number){
+    const {net,door}=this
+    if(door)for(const k of this.active.get(e)?.links??[]){
+      const lane=this.owner[k],against=!!(lane&4)
+      for(const into of [true,false]){
+        const node=into===against?net.from[e]:net.to[e],key=lane*2+(into?0:1)
+        if(net.rim[node]!==2||(into?this.turns:this.entries)[k].length)continue
+        const back=door.open(key,this.line(k),into)
+        if(back!==undefined){
+          this.doors.add(key)
+          if(into)this.lap[k]=back
+        }else if(this.doors.delete(key))door.close(key)
+      }
+    }
+  }
+  // Lanes and cars as they were last drawn, to hand a car over where it is seen.
+  private late(clock=this.last.clock){return tick*(1-Math.min(1,Math.max(0,clock/tick-this.now)))}
+  offers(out:Offer[]=[]){
+    const c=this.cars,l=this.links,lag=this.late()
+    out.length=0
+    for(const key of this.doors)if(!(key&1)){
+      const k=this.lanes.get(key>>1),i=k===undefined?-1:this.head[k]
+      if(k!==undefined&&i>=0&&!this.drift.has(i)&&l.length[k]-c.s[i]-c.half[i]-this.lap[k]<7)
+        out.push({i,key,id:this.id[i],type:makes[this.make[i]],half:c.half[i],s:c.s[i]-c.v[i]*lag,v:c.v[i],wait:this.wait[i]})
+    }
+    return out
+  }
+  /** The tram street has the car now. */
+  take({i}:Offer){this.remove(i)}
+  /** Whether a car is on these roads now. */
+  holds(id:number){return this.id.some((other,i)=>other===id&&this.cars.link[i]>=0)}
+  /** Takes over a car that left the tram street, if there is room where it is. */
+  accept(key:number,id:number,type:Make,shown:number,v:number){
+    const k=this.lanes.get(key>>1),make=makes.indexOf(type)
+    if(k===undefined||make<0)return false
+    const c=this.cars,half=halves[make],s=shown+v*this.late()
+    if(s>this.links.length[k])return false
+    let ahead=this.tail[k],behind=-1
+    while(ahead>=0&&c.s[ahead]<s){behind=ahead;ahead=c.ahead[ahead]}
+    if(ahead>=0&&c.s[ahead]-s<c.half[ahead]+half+.5||behind>=0&&s-c.s[behind]<c.half[behind]+half+.5)return false
+    this.place(k,s,v,id,make,1,ahead,behind)
+    return true
+  }
   private dead(lane:number){return this.shut.has((lane>>3)*2+(lane&4?1:0))}
   // Cars cannot leave where a main road meets a tram street in view. Those who
   // still have a choice take a road that leads elsewhere, and nobody new sets out for it.
@@ -566,7 +641,7 @@ export class Flow{
       if(!(net.open[e]&(back?2:1)))continue
       const all=this.exits(e,back),node=back?net.from[e]:net.to[e]
       const i=back?net.first[e]:net.first[e+1]-1,x=net.points[2*i]-focus.x,z=net.points[2*i+1]-focus.z
-      if(all.length?all.some(x=>!this.active.has(x.f)):net.rim[node]!==2||x*x+z*z>=(this.view(e)+250)**2)reach(e*2+(back?1:0))
+      if(all.length?all.some(x=>!this.active.has(x.f)):net.rim[node]!==2||this.leads(e,back)||x*x+z*z>=(this.view(e)+250)**2)reach(e*2+(back?1:0))
     }
     // Work back from the ways out. A loop that has none would only lead to itself.
     while(queue.length)for(const from of this.sources(queue.pop()!))if(this.active.has(from>>1))reach(from)
@@ -619,6 +694,7 @@ export class Flow{
     // A street that turned out to be blocked can leave others without a way on.
     for(const [e,row] of [...this.active])if(row.open!==net.open[e]&&(this.settle||distance(e)>this.view(e)))this.unload(e,row.links)
     for(const e of added)if(this.active.has(e))this.wire(e)
+    for(const e of added)this.openDoors(e)
     this.closeGates()
     this.findJams()
     for(const e of added)for(const k of this.active.get(e)?.links??[])this.populate(k)
@@ -642,6 +718,7 @@ export class Flow{
       this.lanes.delete(this.owner[k])
       this.dropLink(k)
     }
+    for(const k of links)for(const key of [this.owner[k]*2,this.owner[k]*2+1])if(this.doors.delete(key))this.door?.close(key)
     this.active.delete(e);this.fresh.delete(e)
   }
   // How many of three points along a road have their ground loaded.
@@ -657,7 +734,9 @@ export class Flow{
     const c=course(this.net,e,this.site,this.survey),l=this.links,a=this.trim(e,false),b=this.trim(e,true)
     if(!c.open)return
     row.course=c
-    const touched=new Set<number>()
+    const touched=new Set<number>(),was:{i:number;at:[number,number,number]}[]=[]
+    for(const k of row.links)for(const on of [k,...this.turns[k],...this.entries[k]])if(this.head[on]>=0)
+      for(let i=this.head[on];i>=0;i=this.behind[i])if(!was.some(w=>w.i===i))was.push({i,at:this.placed(i)})
     for(const k of row.links){
       const lane=this.owner[k],line=laneLine(this.net,e,c,!!(lane&4),lane&3,a,b)
       if(line.x.length!==l.count[k]+1)continue
@@ -677,6 +756,16 @@ export class Flow{
         l.z[at+i]=line.z[j]+(line.z[j+1]-line.z[j])*u
       }
     }
+    // The lane may lie elsewhere now. Cars on it are not to jump there.
+    if(!this.settle)for(const {i,at} of was){
+      const p=this.placed(i),d=this.drift.get(i)??[0,0,0]
+      this.drift.set(i,[d[0]+at[0]-p[0],d[1]+at[1]-p[1],d[2]+at[2]-p[2]])
+    }
+    this.openDoors(e)
+  }
+  private placed(i:number):[number,number,number]{
+    pose(this.links,this.cars.link[i],this.cars.s[i],this.spot,0)
+    return [this.spot[0],this.spot[1],this.spot[2]]
   }
 
   private road(k:number){return this.owner[this.kind[k]===TURN?this.source[k]:k]>>3}
@@ -872,7 +961,7 @@ export class Flow{
       if(cur<0){
         // The way on is not loaded, or it ends at a tram street. Out of sight
         // the car simply leaves. In sight it waits there like any other queue.
-        if(!this.leaves(i,k))press=term(v,rem-half-.8,0)
+        if(!this.leaves(i,k))press=term(v,rem-half-.8-this.lap[k],0)
         c.brake[i]=press
         return
       }
@@ -1007,7 +1096,7 @@ export class Flow{
       if(k<0)continue
       pose(l,k,c.s[i],this.spot,0)
       const [x,y,z,tx,,tz]=this.spot,range=c.v[i]*c.v[i]/4+c.v[i]+c.half[i]+7
-      if((x-this.focus.x)**2+(z-this.focus.z)**2>260**2)continue
+      if((x-this.focus.x)**2+(z-this.focus.z)**2>345**2)continue
       let gap=Infinity,lead=0
       for(const o of this.bodies){
         const dx=o.x-x,dz=o.z-z
@@ -1076,6 +1165,10 @@ export class Flow{
     if(this.now%10===0||this.settle===1)this.refresh()
     const next=this.laid.pop()
     if(next)this.ground(next.e)
+    for(const [i,d] of this.drift){
+      for(let j=0;j<3;j++)d[j]*=settling
+      if(Math.hypot(...d)<.02)this.drift.delete(i)
+    }
     for(const way of this.ways)this.feed(way)
     const c=this.cars
     for(let i=0;i<this.high;i++)if(c.link[i]>=0)this.look(i)
@@ -1090,7 +1183,7 @@ export class Flow{
     this.cars.link.fill(-1)
     this.free=Array.from({length:all},(_,i)=>all-1-i)
     this.unused=Array.from({length:links},(_,i)=>links-1-i)
-    this.blocks.clear()
+    this.blocks.clear();this.drift.clear()
     this.used=this.high=this.population=0
     this.ease=1
     this.started=false
@@ -1143,7 +1236,8 @@ export class Flow{
         if(f<0)break
         s-=l.length[k];k=f
       }
-      pose(l,k,Math.max(0,Math.min(s,l.length[k])),to,0)
+      // Straight on past a lane that ends here, or a car would seem to stop short of its place.
+      pose(l,k,Math.max(0,Math.min(s,l.length[k]+8)),to,0)
     }
     for(let i=0;i<this.high;i++){
       const k=c.link[i]
@@ -1153,18 +1247,26 @@ export class Flow{
       const e=this.kind[k]===LANE?this.owner[k]>>3:this.owner[this.source[k]]>>3,far=this.view(e)
       let d=(p[0]-x)**2+(p[2]-z)**2
       if(d>(far+20)**2)continue
-      // Place both axles on the lane, so the body follows every bend.
+      const type=makes[this.make[i]]
+      // Place both axles on the lane, so the body follows every bend. A lorry with a trailer has three.
+      let joined:Hitched|undefined
+      if(type==='artic'){
+        const at=(o:number)=>{locate(i,s+o,q);return {x:q[0],y:q[1],z:q[2]}}
+        joined=hitch(at(FRONT),at(PIN),at(REAR))
+      }
       locate(i,s+base,p)
       const fx=p[0],fy=p[1],fz=p[2]
       locate(i,s-base,q)
       if(!Number.isFinite(fy+q[1]))continue
       const dx=fx-q[0],dy=fy-q[1],dz=fz-q[2],flat=Math.hypot(dx,dz)||1
-      const px=(fx+q[0])/2,pz=(fz+q[2])/2
+      const off=this.drift.get(i),late=off?settling**(-lag/tick):0
+      const px=(joined?.x??(fx+q[0])/2)+(off?off[0]*late:0),pz=(joined?.z??(fz+q[2])/2)+(off?off[2]*late:0)
       d=(px-x)**2+(pz-z)**2
       if(d>far*far)continue
-      const type=makes[this.make[i]],row=this.spareRows[n]??={} as FlowCar
+      const row=this.spareRows[n]??={} as FlowCar
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
-      row.x=px;row.y=(fy+q[1])/2;row.z=pz;row.yaw=Math.atan2(-dx,-dz);row.pitch=Math.atan2(dy,flat)
+      row.x=px;row.y=(joined?.y??(fy+q[1])/2)+(off?off[1]*late:0);row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
+      row.bend=joined?.bend??0
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

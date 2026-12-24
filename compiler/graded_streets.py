@@ -55,6 +55,12 @@ WET = .26
 BLOCK = 768    # Lattice points solved together, each way
 AROUND = 200.  # with the streets this far outside
 RIM = 24       # and the ground this far outside
+# Ground that a model in the game is fitted to: the stair of Eduskunta, the paths below the end of
+# Opastinsilta, and the bank at the end of Kellosilta.
+MODELLED = [sh.Polygon(q) for q in (
+    [(-675, -272.3), (-659.8, -277.1), (-683.4, -353.5), (-698.7, -348.7)],
+    [(-647.3, -3237.1), (-635.6, -3239.9), (-630.1, -3216.6), (-641.8, -3213.8)],
+    [(-640, -3206), (-628, -3206), (-620, -3166), (-632, -3166)])]
 
 
 class Block:
@@ -516,7 +522,7 @@ def fit(city, x, z):
     rails = [f.g for f in city.tracks.near(block.box, RIM) if not f.get('operating') and f.get('railway') != 'tram']
     beside = block.read(block.burn([(g.buffer(TRACK), 1) for g in rails]), spot) > 0
     fresh = np.where(beside, np.minimum(fresh, old), fresh)
-    keep = wet | (old < WET)
+    keep = wet | (old < WET) | (block.read(block.burn([(g, 1) for g in MODELLED if g.intersects(block.box)]), spot) > 0)
     # Trains run at the bottom of a deep cutting that was covered later. Its roof is a model of its own.
     keep |= s.dug[k[first]] & (level-old > 2)
     # A side street never rises over the tram track beside it.

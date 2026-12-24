@@ -100,8 +100,8 @@ export const centralWesternDoors=[
 ] as const
 export const centralK1AdditionalDoors=[
   ...centralWesternDoors,
-  central('n315279614','J',[-250.507029382238,4.15,-98.05218507507816],3.089592653589793,.77,'central-railway-depth'),
-  central('n315279616','J',[-242.71757260617696,4.15,-98.45760230938983],3.089592653589793,.77,'central-railway-depth'),
+  central('n315279614','J',[-250.85934806642834,4.15,-111.20891073767511],-0.04507582933325384,.94,'central-railway-depth'),
+  central('n315279616','J',[-247.1631063162415,4.15,-111.37563483364099],-0.04507582933325384,2.76,'central-railway-depth'),
   central('central-citycenter-r','R',[-269.2,4.1095,-42.25],-1.6178204586376432,1.08,'central-west-depth'),
   central('central-citycenter-p','P',[-188.9,3.08,-39.55],Math.PI/2,1.46,'central-west-depth'),
   central('n4733960685','Q',[-217.48,3.707,-44.22],1.5238570278840915,1.08,'central-west-depth'),

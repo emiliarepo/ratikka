@@ -1,8 +1,10 @@
 import type {Group} from 'three'
 import {random} from '../../../core/random.js'
+import {signPaper} from '../../parts/platforms/symbols.js'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,signPanels,polished} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
+import {frostedGleam,liftSurround,pavingGleam,type Aisle} from './gleam.js'
 
 export const sotkatieConnections=[
   ['22','Punavuori','H1036/H1038'],['22','Katajaharju','H1037/H1039'],
@@ -20,7 +22,7 @@ function notices(world:(q:Point)=>Point){
     signSymbol(c,'lift',395,643,86)
     c.restore()
     c.fillStyle='#252828';c.fillRect(901,558,120,164)
-    c.fillStyle='#f9fbff';c.font='bold 34px Arial';c.textAlign='center'
+    c.fillStyle=signPaper;c.font='bold 34px Arial';c.textAlign='center'
     fitText(c,'AED',961,697,101)
     c.beginPath();c.arc(943,607,25,0,Math.PI*2);c.arc(979,607,25,0,Math.PI*2);c.fill()
     c.beginPath();c.moveTo(922,620);c.lineTo(961,658);c.lineTo(1000,620);c.fill()
@@ -134,7 +136,7 @@ function pattern(surface:'water'|'gneiss'|'floor'){
 }
 
 export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof exitBoard>[3],
-  aisle:{floor:number;liftWall:number;liftToe:number;landing:number;upper:number;liftBack:number;apronEnd:number;wcWall:number;wcSide:number;liftR:number}){
+  aisle:Aisle){
   const floor=pattern('floor'),wall=pattern('gneiss'),wave=pattern('water')
   const paving=new Batch(world,floor,undefined,([s,y,d])=>[d/4.2,s/3.6+(y===aisle.landing?16:0)])
   const stone=new Batch(world,wall,undefined,([s,y,d])=>[(s+d)/3.3,y/3.3])
@@ -167,12 +169,12 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       c.font=h*.33+'px Arial';fitText(c,'Plattformsområde    Platform area',32,h*.78,968)
       return
     }
-    c.fillStyle='#f9fbff';c.fillRect(0,0,1024,h)
+    c.fillStyle=signPaper;c.fillRect(0,0,1024,h)
     stationName(c,0,half,'Koivusaari','Björkholmen',1024,1024/half)
     if(row==='pair'){
       c.fillStyle='#484a47';c.fillRect(0,half,1024,half)
       for(const x of [18,1024-18-5*half]){
-        c.fillStyle='#f9fbff';c.fillRect(x,half,5*half,half)
+        c.fillStyle=signPaper;c.fillRect(x,half,5*half,half)
         signSymbol(c,'lift',x,half,half)
         signSymbol(c,'access',x+half,half,half)
         c.fillStyle='#162d40';c.font='bold '+half*.32+'px Arial';c.textBaseline='middle'
@@ -205,105 +207,9 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
     }
   })
   function finish(group:Group,axis:number[]){
-    const free=polished(paving,group,axis,`
-      float floorLevel = step(10.,vMapUv.y);
-      vec2 p = (vMapUv.yx-vec2(16.*floorLevel,0.))*vec2(3.6,4.2);
-      vec2 ray = vec2(eyeRay.x,-eyeRay.z)/max(.07,-eyeRay.y);
-      float noise = texture2D(map,vMapUv).g;
-      float shine = .24+.65*pow(1.-abs(normalize(eyeRay).y),2.);
-      float landing = mix(.61,2.82,step(-9.89,p.y));
-      float covered = (1.-floorLevel)*smoothstep(landing-1.6,landing+1.6,p.x);
-      vec2 hit = p+ray*(3.46+noise*.36);
-      vec2 uv = (hit-vec2(landing,mix(-19.58,-9.89,step(-9.89,p.y))))/vec2((8.5-landing)/mix(6.,4.,step(-9.89,p.y)),1.08);
-      vec2 lamp = abs(fract(uv)-.5);
-      float lamps = (1.-smoothstep(.01,.19,lamp.x))*(1.-smoothstep(.3,.51,lamp.y));
-      lamps *= (1.-floorLevel)*step(landing,hit.x)*step(hit.x,8.5)*step(.5,mod(floor(uv.y)+2.*floor(uv.x),4.))*step(mod(floor(uv.y)+2.*floor(uv.x),4.),1.5);
-      float paneD = clamp(-.29*(p.x+12.37)-17.5,-19.94,-17.47);
-      float rise = (p.y-paneD)/max(.02,-ray.y);
-      float viewX = p.x+ray.x*rise;
-      float frame = smoothstep(.034,.12+rise*.07,abs(mod(viewX+1.15,1.53)-.76));
-      float glass = smoothstep(.13,.74,-ray.y)*(1.-smoothstep(8.7,14.,abs(viewX+3.4)));
-      glass *= (1.-smoothstep(5.5,9.,rise+floorLevel*4.32))*(.66+.34*frame);
-      float entry = (1.-smoothstep(-19.,-14.,hit.x))*(1.-smoothstep(.6,2.,abs(hit.y+12.72)));
-      float east = (8.5-p.x)/max(.02,ray.x);
-      float doors = abs(p.y+east*ray.y+13.6);
-      float metal = (1.-smoothstep(.04,.13+.07*east,abs(mod(doors,1.1)-.55)));
-      metal *= (1.-smoothstep(2.01,2.4,doors))*(1.-smoothstep(2.4,3.8,east));
-      vec2 kiosk = abs(p-vec2(-6.07,-11.06))-vec2(6.18,1.03);
-      float base = smoothstep(.02,.76,length(max(vec2(0.),kiosk)));
-      float col = min(length(p-vec2(3.52,-5.43)),length(p-vec2(3.52,2.1)));
-      col = min(col,min(length(p-vec2(2.12,-10.51)),length(p-vec2(6.04,-18.96))));
-      col = min(col,length(p-vec2(-13.11,-12.1)));
-      col = mix(col,length(p-vec2(6.07,-12.1)),floorLevel);
-      float reader = min(abs(p.y-1.83),min(abs(p.y),min(abs(p.y+1.8),abs(p.y+3.52))));
-      float stand = smoothstep(.14,.55,length(vec2(p.x-1.23,reader)));
-      vec2 lift = max(abs(p-vec2(${((aisle.upper+aisle.liftBack)/2).toFixed(2)},-5.76))-vec2(${((aisle.upper-aisle.liftBack)/2).toFixed(2)},2.1),vec2(0.));
-      vec2 ticket = max(abs(p-vec2(-9.81,-12.46))-vec2(.52,.38),vec2(0.));
-      float shade = min(stand,min(base,smoothstep(.19,.89,col)));
-      shade = min(shade,smoothstep(.01,.85,min(length(lift),length(ticket))));
-      float wc = min(p.y-(${aisle.liftR.toFixed(2)}),${aisle.wcSide.toFixed(2)}-p.y);
-      float end = mix(8.5,${aisle.wcWall.toFixed(2)},(1.-floorLevel)*smoothstep(.0,.32,wc));
-      shade = min(shade,smoothstep(.01,.72,end-p.x));
-      vec2 stair = max(abs(p-vec2(-3.71,-16.95))-vec2(4.31,1.1),vec2(0.));
-      float shadow = smoothstep(.02,.34,length(stair));
-      float dots = pow(.5+.5*cos(p.x*19.635),4.);
-      float seaLight = 1.-smoothstep(-19.8,-13.1,p.y);
-      float sun = smoothstep(.03,.13,abs(mod(p.x-.54*p.y,1.51)-.755));
-      sun *= smoothstep(.1,.37,p.y-paneD)*(1.-smoothstep(-15.3,-12.1,p.y));
-      sun *= smoothstep(.08,.38,abs(p.y-paneD-2.37));
-      float pool = 1.-smoothstep(.25,1.62,abs(p.x-(${(aisle.upper+.55).toFixed(2)})));
-      pool *= 1.-smoothstep(1.84,2.47,abs(p.y+5.76));
-      float spot = 1.-smoothstep(.12,1.74,abs(p.y+12.07));
-      spot *= 1.-smoothstep(4.75,6.12,abs(p.x+6.07));
-      vec2 reflected = p+ray*(2.62+noise*.32);
-      float liftSign = (1.-smoothstep(.05,.81,abs(reflected.x-(${(aisle.upper+.29).toFixed(2)}))))*(1.-smoothstep(1.7,2.34,abs(reflected.y+5.76)));
-      float wallSign = (1.-smoothstep(.04,.54,abs(reflected.y+12.07)))*(1.-smoothstep(2.34,2.75,abs(reflected.x+5.66)));
-      outgoingLight *= .65+.71*covered;
-      outgoingLight += vec3(.019,.028,.046)*seaLight+vec3(.079,.067,.041)*sun;
-      outgoingLight += vec3(.14,.117,.072)*(pool+spot*.52);
-      outgoingLight += shine*(.39+noise)*(vec3(.23,.39,.66)*glass+vec3(.89,.82,.59)*lamps+vec3(.63,.58,.49)*entry);
-      outgoingLight += vec3(.18,.18,.16)*shine*metal;
-      outgoingLight += .145*shine*vec3(1.,.51,.44)*(liftSign+wallSign);
-      outgoingLight *= (.19+.81*shade)*mix(.39+.17*dots,1.,shadow);
-    `)
-    const reflected=(wall:boolean)=>polished(wall?enamel:porcelain,group,axis,`
-      vec2 p = vMapUv * ${wall?'vec2(1.28,1.25)':'vec2(1.13,.93)'};
-      float t = -(p.x+.29)/max(.06,eyeRay.x);
-      float lateral = ${wall?'eyeRay.z*t':'p.y-eyeRay.z*t+'+(-aisle.liftWall).toFixed(2)};
-      float h = ${wall?'p.y+eyeRay.y*t':'-eyeRay.y*t'};
-      float fade = smoothstep(.1,.55,eyeRay.x)*(1.-smoothstep(3.9,4.3,lateral))*smoothstep(-.18,.15,lateral);
-      float blur = .05+.009*abs(p.x);
-      vec3 fascia = vec3(.79,.80,.83)*(1.-smoothstep(.055,.107+blur,abs(h-2.56)));
-      fascia += vec3(.84,.018,.02)*(1.-smoothstep(.053,.108+blur,abs(h-2.8)));
-      float factor = 1.-abs(normalize(eyeRay).${wall?'z':'y'});
-      float strip = step(.03,h)*step(h,2.4)*(.15+.08*cos(lateral*15.));
-      float ceiling = (3.96-${wall?'p.y':'0.'})/max(.04,${wall?'eyeRay.y':'-eyeRay.y'});
-      vec2 at = vec2(p.x,${wall?'0.':'p.y+'+(-aisle.liftWall).toFixed(2)})+vec2(eyeRay.x,${wall?'eyeRay.z':'-eyeRay.z'})*ceiling;
-      vec2 lamp = abs(fract(at/vec2(1.28,1.04))-.5);
-      float light = (1.-smoothstep(.20,.33,lamp.x))*(1.-smoothstep(.015,.085,lamp.y));
-      float side = smoothstep(.01,.12,min(at.y,4.16-at.y));
-      float visible = step(at.x,.0)*step(${(aisle.apronEnd-aisle.liftToe).toFixed(2)},at.x)*step(ceiling,40.)*side*factor;
-      outgoingLight += visible*(.28*light+vec3(.11,.11,.08));
-      outgoingLight *= .8+.19*smoothstep(.04,.74,${wall?'min(p.y,3.96-p.y)':'min(p.y+7.84,-3.68-p.y)'});
-      float edge = smoothstep(.0,.6,abs(lateral-2.08));
-      outgoingLight = outgoingLight * (.92-factor*fade*strip)+factor*fade*fascia*(.38+.24*edge);
-    `)
-    const frosted=polished(cabinet,group,axis,`
-      vec2 p = vMapUv*vec2(1.225,2.79)-vec2(12.19,0.);
-      vec2 hit = p+eyeRay.xy*(6.35/max(.1,-eyeRay.z));
-      float side = abs(normalize(eyeRay).z);
-      float panes = smoothstep(.015,.16,abs(mod(hit.x,1.52)-.76))*smoothstep(-18.,-17.5,hit.x);
-      float clear = (1.-smoothstep(6.7,7.3,hit.y))*smoothstep(.0,2.6,hit.y);
-      float stepY = clamp((hit.x+8.)*.5,.0,4.32);
-      float stair = step(-8.,hit.x)*step(hit.x,.61)*(1.-smoothstep(.0,.29,abs(stepY-hit.y)));
-      float down = 1.-smoothstep(.08,1.58,2.78-p.y);
-      float wash = 1.-smoothstep(.04,.57,abs(mod(p.x+12.19,1.225)-.61));
-      float red = (1.-smoothstep(.05,.46,abs(hit.x+17.9)))*(1.-smoothstep(.09,.28,abs(hit.y-2.88)));
-      outgoingLight *= .43+.39*side;
-      outgoingLight += vec3(.68,.02,.02)*red;
-      outgoingLight += vec3(.38,.29,.12)*down*(.29+wash);
-      outgoingLight += vec3(.31,.43,.58)*clear*panes*(1.-stair)*(.97-.85*side);
-    `)
+    const free=polished(paving,group,axis,pavingGleam(aisle))
+    const reflected=(wall:boolean)=>polished(wall?enamel:porcelain,group,axis,liftSurround(aisle,wall))
+    const frosted=polished(cabinet,group,axis,frostedGleam)
     const surfaces=[posters.finish(group),frosted,stone.finish(group),water.finish(group,.87),directions.finish(group,world),grille.finish(group),reflected(true),reflected(false),free]
     return ()=>{for(const f of surfaces)f();floor?.dispose();wall?.dispose();wave?.dispose();screen?.dispose();tile?.dispose()}
   }
