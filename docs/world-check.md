@@ -25,6 +25,8 @@ Keep the report of the released city as the baseline: `--against REPORT.json` sa
 | `structure` | Bridges without a deck, with a step at the end or too low, filled underpasses, ground over tracks, steps at the edge of a path, and water on a slope or above its shore |
 | `looks` | Floating and buried houses, leaning walls, kerbs with teeth, jagged railings, scraps of paving, and trees and furniture in streets or water |
 
+A walk that climbs onto a deck above its way, or onto a heap, tries again from the ground 6 m earlier before the way counts as closed. A person steps aside onto ground up to 0.7 m higher, not more. Without these two rules, small changes of the ground made a way look closed in one city and open in another.
+
 A finding is `severe` when somebody cannot get through, a vehicle drives through something, or a large part is missing. `seen` counts places near stops, entrances and lines. The list is sorted by how likely players are to come past.
 
 ## How far to trust it

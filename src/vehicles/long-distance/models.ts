@@ -1,4 +1,5 @@
 // Long-distance trains, seen from outside. Loaded once one is near.
+import {complete,type Work} from '../../core/works.js'
 import * as T from 'three'
 import {keepDry} from '../../render/dry.js'
 import {batch,type Batch,type Rect} from '../commuter/batch.js'
@@ -62,7 +63,7 @@ function pane(b:Batch,s:number,x:number,z:number,y:number,w:number,h:number,ink:
   }
 }
 
-function build(v:Vehicle,high:boolean,which:number){
+function* build(v:Vehicle,high:boolean,which:number):Work<T.BufferGeometry>{
   const b=batch(),name=lookOf(v),look=looks[name]??looks.Sr3,{shape,inks,edge}=look,{kind,type}=v
   const loco=kind==='loco',half=v.length/2,gap=.2
   // A cab points along -z. Trains that have one the other way are turned round.
@@ -70,7 +71,7 @@ function build(v:Vehicle,high:boolean,which:number){
   // Buffers reach past the front, and are part of the length.
   const reach=face?nose+(face.buffers?.24:.05):gap,ahead=reach,behind=loco?reach:gap
   const from=-half+ahead,to=half-behind,W=shape[1][0],roof=shape[shape.length-1][1]
-  const wide=(y:number)=>curve(shape.map(([x,h])=>[h,x] as const),y)
+  const widths=shape.map(([x,h])=>[h,x] as const),wide=(y:number)=>curve(widths,y)
   for(let i=1;i<shape.length;i++)for(const s of [-1,1]){
     const [x,y]=shape[i-1],[u,w]=shape[i]
     b.quad([s*x,y,from],[s*x,y,to],[s*u,w,to],[s*u,w,from],inks[i-1])
@@ -91,13 +92,16 @@ function build(v:Vehicle,high:boolean,which:number){
       if(high)for(const s of [-1,1])b.rod([s*.82,1.02,z],[s*.82,1.02,z+at*.17],.13,0x33373b,8)
     }
   if(face){
+    yield
     front(b,face,wide,from,-1,high)
+    yield
     if(loco)front(b,face,wide,to,1,high)
   }
   for(const z of look.bogies)bogie(b,z,loco||kind==='low',high)
   // Layers on the wall, further apart where the model is seen from far away.
   const on=(n:number)=>W+n*(high?.0035:.02)
   for(const s of [-1,1]){
+    yield
     const flat=panel(b,s,high),text=high
     /** A leaning block of colour. */
     const slant=(z0:number,z1:number,y0:number,y1:number,lean:number,ink:number,layer=1)=>{
@@ -204,7 +208,9 @@ function build(v:Vehicle,high:boolean,which:number){
       label(8.2,1.14)
     }
   }
+  yield
   roofs(b,name,v,from,to,roof,edge,high)
+  yield
   return b.build()
 
   function locoSide(name:string,{flat,slant,stripe,on,label}:{flat:ReturnType<typeof panel>;on(n:number):number
@@ -314,21 +320,45 @@ export function createStock(){
     material.map?.dispose()
     material.map=first.material.map
   }
+  /** Shapes that will soon be wanted. */
+  const makings=new Map<string,{steps:Work<T.BufferGeometry>;dist:number}>()
+  function kindOf(v:Vehicle,high:boolean,place:number){
+    const which=place%3
+    // A Pendolino's doors are on the half of the car that its cab side decides.
+    const turned=v.cab<0||v.kind==='low'&&!v.cab&&v.doors[0]>0
+    const plain:Vehicle=turned?{...v,cab:v.cab<0?1:0,doors:v.doors.map(z=>-z)}:v
+    return {which,turned,plain,key:[v.type,plain.cab,plain.doors.join(),v.length,high,which].join('/')}
+  }
   return {
+    /** Begin the shape of a vehicle that comes nearer. */
+    soon(v:Vehicle,high:boolean,place:number,dist:number){
+      const {which,plain,key}=kindOf(v,high,place)
+      if(shapes.has(key))return
+      const making=makings.get(key)
+      if(making)making.dist=dist
+      else makings.set(key,{steps:build(plain,high,which),dist})
+    },
+    /** Carry on with them for some milliseconds of a frame, nearest first. */
+    work(pace:number){
+      const start=performance.now()
+      for(const [key,{steps}] of [...makings].sort(([,a],[,b])=>a.dist-b.dist))for(;;){
+        const step=steps.next()
+        if(step.done){shapes.set(key,step.value);makings.delete(key)}
+        if(performance.now()-start>=pace)return
+        if(step.done)break
+      }
+    },
     night(night:number){for(const {state} of paints)state.value.x=night},
     /** end: this vehicle is at the front (1) or the rear (-1) of the train, so its lamps burn. */
     vehicle(v:Vehicle,high:boolean,end:-1|0|1,place=0){
-      const which=place%3
-      // A Pendolino's doors are on the half of the car that its cab side decides.
-      const turned=v.cab<0||v.kind==='low'&&!v.cab&&v.doors[0]>0
-      const plain:Vehicle=turned?{...v,cab:v.cab<0?1:0,doors:v.doors.map(z=>-z)}:v
-      const key=[v.type,plain.cab,plain.doors.join(),v.length,high,which].join('/')
+      const {which,turned,plain,key}=kindOf(v,high,place)
       const saved=(id:string,make:()=>T.BufferGeometry)=>{
         const known=shapes.get(id)??make()
         shapes.set(id,known)
         return known
       }
-      const shape=saved(key,()=>build(plain,high,which))
+      const shape=saved(key,()=>complete(makings.get(key)?.steps??build(plain,high,which)))
+      makings.delete(key)
       const way=!end?0:v.kind==='loco'?1:v.cab
       const mesh=new T.Mesh(shape,paints[way===1?0:way===-1?1:2].material),group=new T.Group(),open:Partial<Record<1|-1,T.Mesh>>={}
       mesh.receiveShadow=true

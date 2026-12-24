@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import * as T from 'three';
 import { createValmet, valmetSpec as spec, valmetSections, floorHeight } from '../web/vehicles/valmet/index.js';
 import { routesFrom, Route } from '../web/core/route.js';
+import { valmet } from '../web/vehicles/valmet/interior.js';
 
 // Geometry and state checks need only a canvas drawing sink. Browser QA exercises the actual atlas.
 const noop = () => {};
@@ -44,6 +45,38 @@ test('MLNRV II dimensions, deck and capacity', () => {
   assert.equal(trucks.length, 4);
   trucks.forEach((g, i) => close(g.getWorldPosition(new T.Vector3()).z, spec.bogies[i]));
   car.dispose();
+});
+
+test('the guard bar hangs from the nose near and far', () => {
+  for (const detail of ['high', 'low'] as const) {
+    const car = createValmet({ detail });
+    car.group.updateMatrixWorld(true);
+    for (const end of [-1, 1])
+      for (const x of [-0.686, 0.686]) {
+        const [hit] = new T.Raycaster(new T.Vector3(x, 0.4, end * 20), new T.Vector3(0, 0, -end)).intersectObject(car.group, true);
+        assert.ok(hit && Math.abs(Math.abs(hit.point.z) - 13.11) < 0.05, `${detail}: no holder at ${x} m`);
+      }
+    car.dispose();
+  }
+});
+
+test('a passenger pushed to the side of a doorway still walks in', () => {
+  const points = Array.from({ length: 41 }, (_, i): [number, number, number] => [0, 0, -i * 5]);
+  const route = new Route('1-0', { points, speed: points.map(() => 12), length: 200, first: 0, last: 200, line: '1', destination: 'Eira', stops: [] });
+  const train = { s: 100, speed: 0, doors: 1, doorSide: 1, stop: 0 };
+  for (const door of valmet.portals(route, train)) {
+    const from = door.point(3), to = door.point(1.3), towards = { x: to.x - from.x, z: to.z - from.z };
+    const at = (along: number) => valmet.entrance(route, train, { ...door.point(1.38, along), y: door.y });
+    for (const along of [-0.74, -0.41, 0, 0.41, 0.74]) {
+      const entry = at(along);
+      assert.ok(entry && valmet.walkingIn(entry, towards), `${along} m from the middle of the door`);
+      const rider = valmet.board(route, train, { ...door.point(1.38, along), y: door.y });
+      assert.ok(rider && Math.abs(rider.z - door.z) < door.width / 2, 'inside the opening');
+    }
+    // Outside the opening stands the wall.
+    const wall = at(door.width / 2 + 0.05);
+    assert.ok(wall && !valmet.walkingIn(wall, towards));
+  }
 });
 
 test('folding steps, plug door, wire, service and disposal', () => {

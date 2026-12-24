@@ -12,9 +12,13 @@ export class Hull {
   readonly c:number[]=[]
   private ink=new T.Color()
   face(points:readonly P[],color:number){
-    const [a,b,c]=points
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2]
-    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,d=Math.hypot(x,y,z)||1
+    // From all its corners: the first three can lie almost in one line, and would tilt the whole side.
+    let x=0,y=0,z=0
+    points.forEach((a,i)=>{
+      const b=points[(i+1)%points.length]
+      x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1])
+    })
+    const d=Math.hypot(x,y,z)||1
     this.ink.set(color)
     for(let i=2;i<points.length;i++)for(const q of [points[0],points[i-1],points[i]]){
       this.p.push(...q);this.n.push(x/d,y/d,z/d);this.c.push(this.ink.r,this.ink.g,this.ink.b)
@@ -52,16 +56,25 @@ export class Hull {
 }
 
 /** A car of some 150 triangles, or of 40 without wheels and trim. */
-export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'>,near:boolean){
+export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'|'w'|'belt'|'roof'|'foot'|'front'|'back'|'tail'>,near:boolean,window=glass){
   const h=new Hull(),top=w-.2
   h.side([[-l+.05,.2,w-.08],[-l,.42,w-.05],[-l+.06,.68,w-.02],[foot,belt,w-.02],[tail,belt,w-.02],[l-.05,belt-.06,w-.04],[l,.42,w-.05],[l-.05,.2,w-.08]],white)
-  h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],glass,[glass,white,glass])
+  h.side([[foot,belt-.01,w-.07],[front,roof-.05,top],[back,roof-.05,top],[tail,belt-.01,w-.07]],window,[window,white,window])
   if(!near)return h.geometry()
   h.side([[front-.03,roof-.07,top+.02],[front+.12,roof,top-.06],[back-.1,roof,top-.06],[back+.03,roof-.07,top+.02]],white)
   for(const z of [-l*.63,l*.61])h.wheel(z,w+.005,.32)
   for(const z of [front+.62,back-.12])for(const s of [-1,1])
     h.face([[s*(w-.055),belt,z-.05*s],[s*(w-.055),belt,z+.05*s],[s*(top+.015),roof-.06,z+.04*s],[s*(top+.015),roof-.06,z-.04*s]],white)
-  h.box(-l-.015,-l+.1,.3,.46,w*.6,rubber)
+  h.box(-l-.015,-l+.1,.3,.46,w*.63,rubber)
+  h.box(-l-.03,-l,.49,.59,.24,0xe9ebe5)
+  h.box(foot-.03,foot+.1,belt-.02,belt+.06,w-.16,rubber)
+  // What shows of the round body from far away: the dark lower edge, the tyres seen from behind and in front, and the number plates.
+  h.box(l-.1,l+.015,.26,.41,w*.66,rubber)
+  for(const z of [-l*.63,l*.61])for(const s of [-1,1])for(const d of [-1,1]){
+    const x=s*(w-.11),k=d*.11
+    h.face([[x-k,.02,z+d*.2],[x+k,.02,z+d*.2],[x+k,.34,z+d*.3],[x-k,.34,z+d*.3]],rubber)
+  }
+  h.box(l,l+.03,.58,.68,.24,0xe9ebe5)
   h.ground(l,w)
   return h.geometry()
 }

@@ -12,7 +12,7 @@ Read this before changing building shells, walls, windows, doors, roofs or colli
 An extrusion takes the first height that is known ([`building_heights.py`](../compiler/building_heights.py)):
 
 1. `height` on the map, unless it leaves less than 2 m for each storey.
-2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one.
+2. Storeys on the map, or in the [HSY building register](https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset) for an outline that shares more than half of the joint area. When the registered floor area fills far fewer storeys, as in a mall with one tower, it takes those plus one. A car park keeps its storeys, because the register counts no floor area for its decks. The extract must keep `amenity=parking` for this, since most are only `building=yes`.
 3. The median of nearby peers with a measured shell, the same use and the same storey count, within 1,536 m.
 4. A guess by floor area.
 
@@ -109,6 +109,10 @@ The figures are the share of buildings with most of the roof pitched at 6° or s
 ### Ground line and block detail
 
 Near walls store the ground height at four points per bay. The shader draws a plinth from the soil to the floor. A ground-floor window starts at least 45 cm above the soil and disappears when less than 60 cm of glass would remain. Doors go where the floor meets the ground, within 60 cm.
+
+On Ultra the stone base keeps one level over three bays and steps down with the street. The band above the street floor stops where the base reaches it. The coloured strip around stair windows runs from the lowest sill to the highest head.
+
+Each house has one colour for its window frames, chosen by its seed: pale paint, brown, green or grey. Doors, shops, halls and towers keep dark metal. The table byte `CELLAR` marks a street-floor window with a low cellar window below it. `layout` sets it only where the pavement lies under the opening, and leaves the window above as it was. The shader draws the lamp over a door never smaller than a pixel, so far doors stay lit.
 
 Within 175 m, or 225 m on High, [`decorateBlock`](../src/town/buildings/residential/block.ts) adds balconies, glazed stairs, parapets and some shopfronts, and [`decorateShed`](../src/town/buildings/residential/shed.ts) adds doors and windows to sheds. Their orientation, spacing and share are judgements from photos.
 
