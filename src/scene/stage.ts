@@ -667,12 +667,18 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // On a phone a shader can take a second. There the ground is drawn in one colour until its own is ready, and a vehicle
   // that comes up from afar appears when it can be drawn.
   const eyeAt=new T.Vector3(),there=new T.Vector3()
-  const near=(o:T.Object3D)=>!o.frustumCulled||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
+  // The people aboard are drawn together, in no place of their own.
+  const near=(o:T.Object3D)=>within(o,fleet.carriages.group)||o.getWorldPosition(there).distanceTo(eyeAt.setFromMatrixPosition(camera.matrixWorld))<40
   const plain=Object.fromEntries((['ground','water','stone'] as const).map(name=>
     [name,Object.assign(new T.MeshLambertMaterial({side:T.DoubleSide}),{name:'plain '+name})])) as Record<'ground'|'water'|'stone',T.MeshLambertMaterial>
   const hold=createHold(display,scene,camera,o=>within(o,fleet.group)&&(!pointer.matches||near(o))||within(o,inMetro?metroNetwork?.root:undefined),
     o=>!pointer.matches&&!city.coveredFor(o),undefined,pointer.matches?{
       first:o=>within(o,city.layers.terrain,sky.water),
+      unit(o){
+        let top:T.Object3D|null=o
+        while(top&&top.parent!==fleet.group)top=top.parent
+        return top??undefined
+      },
       standIn(o,material){
         // Facets of rock lie on the ground and get their places from their own shader.
         if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||(material as {positionNode?:unknown}).positionNode||material.transparent||!base(o)||city.coveredFor(o))return undefined

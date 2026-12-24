@@ -269,3 +269,36 @@ console.log(JSON.stringify(results))
             held += 1
             assert not on_sweep and not on_turn, case
     assert held > 1000
+
+
+def test_compiled_reservation_holds_the_whole_lorry():
+    # Every place of a lorry with a trailer on a street with one turn, split into
+    # roads like a real route. The controller plans with sample(). Drawn are halves().
+    probe = """
+const {halves} = await import('./hitch.js')
+const results = inputs.map(([radius, degrees, side]) => {
+  const turn = degrees * Math.PI / 180, length = radius * turn, points = []
+  const at = s => s < 0 ? [s, 0] : s < length ? [radius*Math.sin(s/radius), radius*(1-Math.cos(s/radius))]
+    : [radius*Math.sin(turn)+(s-length)*Math.cos(turn), radius*(1-Math.cos(turn))+(s-length)*Math.sin(turn)]
+  const road = (from, to) => { const n = Math.ceil((to-from)*2)
+    return strip(Array.from({length:n+1}, (_, i) => { const [x, z] = at(from+(to-from)*i/n); return [x, 10, z*side] }), 8) }
+  const roads = [road(-40, 0), road(0, length), road(length, length+60)]
+  let out = 0, wide = 0
+  for (let k = 0; k < 3; k++) for (let s = k ? 0 : 12; s < Math.min(roads[k].length, 25); s += .5) {
+    const a = {look:'artic', kind:'bus', h:8.2, w:1.28, s, path:roads.slice(k), gone:roads.slice(0, k).reverse()}
+    const box = sample(a, 0)
+    wide = Math.max(wide, box.w)
+    for (const b of halves(hitched(a, 0))) for (const end of [-1, 1]) for (const flank of [-1, 1]) {
+      const x = b.x+b.tx*b.h*end-b.tz*1.28*flank-box.x, z = b.z+b.tz*b.h*end+b.tx*1.28*flank-box.z
+      out = Math.max(out, Math.abs(x*box.tx+z*box.tz)-box.h, Math.abs(x*box.tz-z*box.tx)-box.w)
+    }
+  }
+  return [out, wide]
+})
+console.log(JSON.stringify(results))
+"""
+    cases = [(radius, angle, side) for radius in (6, 8, 12, 20, 40) for angle in (30, 60, 90, 120) for side in (1, -1)]
+    results = run_controller(cases, probe)
+    for case, (out, _) in zip(cases, results, strict=True):
+        assert out < 1e-6, case
+    assert max(wide for _, wide in results) > 3
