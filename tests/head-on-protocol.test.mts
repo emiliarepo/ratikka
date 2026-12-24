@@ -159,3 +159,29 @@ for(const hz of [10,15,60])test('a bus beside an oncoming track gets past a tram
   for(const s of hz===60?[40,80]:[30,50,70,90,110])for(const speed of [0,8])for(const from of hz===60?[20]:[20,60,90])
     meet('beside the track',besideIt,'bus',{s,speed},{s:from,speed:0,halt:from,rest:5},hz)
 })
+test('a tram brakes gently for a bus that comes towards it',()=>{
+  const line=straight(400),lane=[...besideIt.map(([x,z]):Point=>[x,10,z]),[900,10,-120] as Point],here={x:0,z:-150},hz=60
+  let ran=0,hardest=0
+  // Its way off the track begins 126 m along it. The bus is still far away, so only the wait for it counts, not its body. One metre after
+  // another, the tram is first held where it can only just stop, or has room to spare.
+  for(const speed of [2,4,6,8])for(let s=60;s+speed*speed/1.8+1<=126;s++){
+    const lanes:Lane[]=[{p:lane,v:8,w:0,next:[]}]
+    const sim=createTraffic({version:1,modes:{bus:lanes}},{surface:()=>({y:10})},{track:line},[{id:1,kind:'bus',edge:0,s:75,speed:0}])
+    const train={key:'track',uid:'a',s,speed},speeds=[speed]
+    sim.advance(0,[train],here)
+    for(let i=0;i<3*hz&&train.speed>0;i++){
+      sim.advance(1/hz,[train],here)
+      // A tram in the game follows its limit like this.
+      const next=Math.min(train.speed,Math.sqrt(2*Math.max(0,sim.room(train,1)-train.speed/hz)))
+      if(next<train.speed)ran++
+      // What a rider feels is the change over half a second.
+      const brakes=2*(speeds[Math.max(0,speeds.length-hz/2)]-next)
+      hardest=Math.max(hardest,brakes)
+      assert.ok(brakes<1.5,JSON.stringify({speed,from:s,at:train.s,brakes}))
+      speeds.push(next)
+      train.speed=next
+      train.s+=next/hz
+    }
+  }
+  assert.ok(ran>1000&&hardest>.5,`${ran} times slower, ${hardest} m/s² at most`)
+})

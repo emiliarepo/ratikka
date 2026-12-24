@@ -1326,7 +1326,7 @@ function stretch(line:Tracks['lines'][number],tracks:Tracks,b:Actor,{course,leng
 function yieldHeadOn(requests:readonly Request[],tracks:Tracks,way:(b:Actor)=>Way,clearance:Clearance){
   const holds=new Map<string,Hold<Actor>>()
   for(const line of tracks.lines){
-    const {tram}=line,speed=Math.abs(tram.speed??0),brakes=speed*speed/1.8+1,room=brakes+2*speed
+    const {tram}=line,speed=Math.abs(tram.speed??0),room=speed*speed/1.8+2*speed+1
     let first:{actor:Actor;at:number}|undefined
     for(const a of requests){
       const {actor}=a,{p}=actor,at=standsAt(line,tracks,p)
@@ -1344,9 +1344,12 @@ function yieldHeadOn(requests:readonly Request[],tracks:Tracks,way:(b:Actor)=>Wa
     }
     if(!first||!timed(tram))continue
     const {actor}=first,near=headOn(stretch(line,tracks,actor,way(actor)).map(([,d])=>d))
-    if(near===undefined||near<brakes)continue
-    const dir=tram.claim??((tram.speed??0)<0?-1:1)
-    holds.set(tram.uid??tram.key,{dir,limit:dir*tram.s+near-10,actor})
+    if(near===undefined)continue
+    // Trams slow down by 1 m/s², and distances to a track count from the nearest
+    // half metre. Keep 10 m free, or less if that would take harder braking.
+    const dir=tram.claim??((tram.speed??0)<0?-1:1),from=dir*Math.round(tram.s*2)/2
+    const gap=[10,1].find(gap=>from+near-gap-dir*tram.s>=speed*speed/2-.25)
+    if(gap)holds.set(tram.uid??tram.key,{dir,limit:from+near-gap,actor})
   }
   clearance.hold(holds)
 }

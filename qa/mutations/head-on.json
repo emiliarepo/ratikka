@@ -26,10 +26,10 @@
   {
     "name": "a tram forgets whom it waits for while it brakes",
     "file": "life/traffic/index.js",
-    "from": "if (near === undefined || near < brakes)",
-    "to": "if (near === undefined || near < room)",
+    "from": "speed * speed / 2 - .25",
+    "to": "room",
     "check": "tests/head-on-protocol.test.mjs",
-    "fails": "a bus beside"
+    "fails": "a tram brakes gently"
   },
   {
     "name": "somebody waits for a tram that waits for them",
@@ -46,5 +46,13 @@
     "to": "false",
     "check": "tests/head-on-protocol.test.mjs",
     "fails": "one driver and a tram"
+  },
+  {
+    "name": "a tram stops at once for somebody who comes towards it",
+    "file": "life/traffic/index.js",
+    "from": "[10, 1].find(gap => from + near - gap - dir * tram.s >= speed * speed / 2 - .25)",
+    "to": "10",
+    "check": "tests/head-on-protocol.test.mjs",
+    "fails": "a tram brakes gently"
   }
 ]
