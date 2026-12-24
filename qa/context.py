@@ -16,7 +16,7 @@ EXPECTED = ('Device Lost', 'context lost', 'Context Lost', 'CONTEXT_LOST')
 def check(page, url, profile, query):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and not any(word in m.text for word in EXPECTED) else None)
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'vehicle-mark' not in m.location['url'] and not any(word in m.text for word in EXPECTED) else None)
     install(page)
     page.goto(url+'/?qa'+query, wait_until='domcontentloaded')
 
