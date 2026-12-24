@@ -1,5 +1,5 @@
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,type Light as Lamp3,type PerspectiveCamera} from 'three'
-import {Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
+import {IrradianceNode,Lighting,LightsNode,type LightingNode,type Node,type NodeBuilder,type TextureNode,type VarNode} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,atan,cameraPosition,cameraViewMatrix,clamp,cos,diffuseColor,distance,dot,exp,float,floor,fract,int,inverseSqrt,ivec2,length,max,mix,mod,
   normalView,normalWorld,positionWorld,pow,property,select,sin,smoothstep,texture,vec2,vec3,vec4} from 'three/tsl'
 import {FarLamps,GONE,over} from './far-lamps.js'
@@ -34,10 +34,16 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
-/** What turns the plain colour of a street lamp into warm light of about 3000 K. */
-export const WARM=[1,.92,.74] as const
+/** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
+export const WARM=[1,.98,.94] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
+
+/** Whether wet ground can show a lamp this far from the eye. One that shines away from it cannot. */
+export function mirrors(dx:number,dz:number,ahead?:number){
+  const gap=Math.hypot(dx,dz)
+  return gap<=SHINE&&(ahead===undefined||dx*Math.sin(ahead)+dz*Math.cos(ahead)<=-.3*gap)
+}
 
 /** Every lamp around the eye, sorted into squares of the ground. A shader looks up its
  * square and lights itself with the few lamps in it. That holds for any view of the
@@ -118,7 +124,7 @@ export class Lamplight {
   }
   private mirror(id:number,x:number,z:number,ahead?:number){
     const dx=x-this.eye.value.x,dz=z-this.eye.value.z,gap=Math.hypot(dx,dz),{ways,gaps}=this
-    if(gap>SHINE||ahead!==undefined&&dx*Math.sin(ahead)+dz*Math.cos(ahead)>-.3*gap)return
+    if(!mirrors(dx,dz,ahead))return
     const turn=Math.atan2(dx,dz),step=WIDE/TURN
     for(let k=Math.floor((turn-SPREAD)*step);k<=(turn+SPREAD)*step;k++){
       const from=(k+WIDE)%WIDE*PACK
@@ -206,43 +212,51 @@ export class Lamplight {
       })
     },'void' as never)()
   }
-  /** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
-   * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
-   * each lamp draws a long narrow streak towards the eye. */
   private streaks(level:F){
-    const p=positionWorld,flat=smoothstep(.9,.985,level).mul(this.wet).toVar()
+    const flat=smoothstep(.9,.985,level).mul(this.wet).toVar()
     If(flat.greaterThan(.01).and(distance(this.eye,cameraPosition).lessThan(.01)),()=>{
-      const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
-      const turn=atan(flatWay.x,flatWay.y),way=int(floor(turn.div(TURN).add(1).mul(WIDE))).mod(WIDE)
-      // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
-      const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
-      const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=rough.mul(rough).toVar()
-      const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
-      this.each(way.add(CELLS*WIDE).toVar(),PACK,(place,light)=>{
-        const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
-        const slope=half.xz.div(max(half.y,.05)).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
-        const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
-        const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
-        // Headlights are dipped, so little of them reaches the eye by way of the road.
-        sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),.07,1).mul(fract(place.w).div(.9))).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
-      })
-      // Bright streaks keep their colour.
-      const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
-      this.gleam.addAssign(bright.div(max(bright.r,max(bright.g,bright.b)).mul(.7).add(1)))
+      this.gleam.addAssign(streaksOn(positionWorld,flat,(ahead,use)=>{
+        const way=int(floor(atan(ahead.x,ahead.y).div(TURN).add(1).mul(WIDE))).mod(WIDE)
+        this.each(way.add(CELLS*WIDE).toVar(),PACK,use)
+      }))
     })
   }
+}
+/** Lamps in wet ground. Water on rough stone tilts every which way, and at a low angle
+ * a little tilt moves the mirrored lamp far along the view and hardly to the side. So
+ * each lamp draws a long narrow streak towards the eye. `lamps` hands over those that lie `ahead`, as numbers of `Lamplight.picture`. */
+export function streaksOn(p:V3,flat:F,lamps:(ahead:Node<'vec2'>,use:(place:V4,light:V4)=>void)=>void):V3{
+  const back=cameraPosition.sub(p).toVar(),view=back.div(length(back)).toVar(),flatWay=back.xz.negate().div(max(length(back.xz),.01)).toVar()
+  // Puddles are smooth and draw the lamp small and bright. Bare stone spreads it.
+  const patch=grain(p.xz.mul(.55)).mul(.65).add(grain(p.xz.mul(vec2(3.1,2.7))).mul(.35)).toVar()
+  const rough=mix(.2,.085,smoothstep(.42,.66,patch)).toVar(),square=rough.mul(rough).toVar()
+  const grit=grain(p.xz.mul(38)).mul(.9).add(.45),sum=vec3(0).toVar()
+  lamps(flatWay,(place,light)=>{
+    const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),l=delta.mul(inverseSqrt(d)).toVar(),half=normalize3(l.add(view)).toVar()
+    const slope=half.xz.div(max(half.y,.05)).toVar(),off=place.xz.sub(cameraPosition.xz).toVar(),aside=off.x.mul(flatWay.y).sub(off.y.mul(flatWay.x)).div(max(length(off),.01)).div(SPREAD).toVar()
+    const share=exp(dot(slope,slope).div(square).negate()).div(square.mul(12.57)).mul(max(0,float(1).sub(aside.mul(aside))))
+    const mirrored=pow(float(1).sub(clamp(dot(l,half),0,1)),5).mul(.98).add(.02)
+    // Headlights are dipped, so little of them reaches the eye by way of the road.
+    sum.addAssign(light.rgb.mul(select(light.w.greaterThan(0).and(light.w.lessThan(WINDOW)),.07,1).mul(fract(place.w).div(.9))).mul(share.mul(mirrored).div(d.add(6)).div(max(view.y,.04))))
+  })
+  // Bright streaks keep their colour.
+  const bright=sum.mul(flat).mul(grit).mul(STREAK).toVar()
+  return bright.div(max(bright.r,max(bright.g,bright.b)).mul(.7).add(1))
 }
 const normalize3=(v:Node<'vec3'>)=>v.mul(inverseSqrt(max(dot(v,v),.00001)))
 
 class LampsNode extends LightsNode {
   constructor(private readonly lamps:Lamplight,private readonly around:Surroundings){super()}
   override setupLights(builder:NodeBuilder,nodes:LightingNode[]){
-    super.setupLights(builder,nodes)
+    // Light painted into a map, as the handrails of a bridge throw it on the walkway, comes on top of the light from around.
+    const painted=nodes.filter(node=>(node as object) instanceof IrradianceNode)
+    super.setupLights(builder,nodes.filter(node=>!painted.includes(node)))
     const {directDiffuse,directSpecular}=lightOf(builder) as unknown as Record<string,{toStack():void}>
     directDiffuse.toStack()
     directSpecular.toStack()
     const {irradiance}=builder.context as unknown as {irradiance:VarNode<'vec3',V3>}
     irradiance.assign(this.around.light(positionWorld,normalWorld,irradiance))
+    for(const node of painted)node.build(builder)
     this.lamps.shine(builder,this)
   }
   override setup(builder:NodeBuilder){

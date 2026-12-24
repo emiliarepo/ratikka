@@ -586,9 +586,9 @@ export function judgeInspectors(world?:World):Verdict[]{
       lane:(z,x)=>room.aisle(z,0,0,x).x},room.seats.map(s=>({x:s.x,z:s.z}))]
   })
   for(const stock of new Set(Object.values(lineStock).flat())){
-    const room=saloonFor(stock),geometry=stockGeometry(stock),[lo,hi]=room.reach(0)
+    const room=saloonFor(stock),geometry=stockGeometry(stock),[lo,hi]=room.roomAt(0)
     cabins.push([stock,{reach:[lo,hi],doors:geometry.doors.flatMap(d=>[{z:-d,side:1},{z:-d,side:-1}]),half:1.6,people:[],
-      lane:(z,x)=>{const [a,b]=room.aisle(z);return Math.max(a,Math.min(b,x))}},Array.from({length:12},(_,i)=>({x:0,z:lo+1+(hi-lo-2)*i/11}))])
+      lane:(z,x)=>{const [a,b]=room.bounds(z,x);return Math.max(a,Math.min(b,x))}},Array.from({length:12},(_,i)=>({x:0,z:lo+1+(hi-lo-2)*i/11}))])
   }
   const rides=cabins.map(([stock,cabin,seats]):Verdict=>{
     let missed=0,stuck=0

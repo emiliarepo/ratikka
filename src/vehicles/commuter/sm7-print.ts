@@ -7,6 +7,7 @@ export const livery: Rect = [6, 6, 1012, 300],
   logoOnGreen: Rect = [580, 316, 200, 90],
   logoOnWhite: Rect = [800, 316, 200, 90],
   pane: Rect = [6, 404, 300, 102],
+  doorPane: Rect = [124, 404, 32, 102],
   button: Rect = [320, 404, 100, 100],
   fleet: Rect = [440, 424, 180, 64];
 const paint = '#00a94f';

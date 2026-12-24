@@ -1,6 +1,18 @@
 """Probe the pinned client with its public admission path and no QA URL flags."""
 from json import dumps
 
+# What is wrong with the picture or the city by now, or nothing. A fault stays, whichever frame it came from.
+TROUBLE = """window.trouble=()=>{
+  const {gl,city,display}=window.player.stage,code=gl.getError()
+  return code||city.failed.size?'Rendering or streaming failure '+JSON.stringify({error:code,lost:gl.isContextLost(),
+    faults:display.faults.slice(0,3).map(f=>f.slice(0,800)),failedTiles:[...city.failed].slice(0,5),pendingTiles:[...city.pending.keys()].slice(0,5)}):null
+}"""
+
+
+def wait_for_start(page):
+    """A software renderer draws the first pictures. The slowest machines take over 90 seconds."""
+    page.wait_for_function('window.player?.subway?.cityJourney', timeout=240000)
+
 
 def expose_player(page):
     # Instrument only the local test response. The qa flag changes door admission.
@@ -12,6 +24,7 @@ def expose_player(page):
         route.fulfill(response=response, body=source.replace(needle, 'const player = window.player = new Player(stage);'))
 
     page.route('**/main.js*', expose)
+    page.add_init_script(TROUBLE)
 
 
 def check_rooms(page):
@@ -25,7 +38,8 @@ def check_rooms(page):
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){
         await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
         for(let i=0;i<5;i++)s.frame(1/hz,{})
-        if(a.game.key!==key||gl.getError()||s.city.failed.size)throw Error('Line 12 '+key+' at '+hz)
+        const wrong=trouble()
+        if(a.game.key!==key||wrong)throw Error('Line 12 '+key+' at '+hz+': '+(wrong??a.game.key))
       }
       const doors=p.doors.filter(d=>p.canEnter(d.entrance))
       const gates=[...doors,...s.sourceEast.gates]
@@ -88,8 +102,8 @@ def check_rooms(page):
           if(!crossed)throw Error('Missing crossing '+st.fi+JSON.stringify({pin,entry}))
         }
       }
-      const fault=gl.getError()
-      if(fault||s.city.failed.size)throw Error('Rendering or streaming failure '+JSON.stringify([fault,[...s.city.failed].slice(0,3),s.display.faults?.slice(0,3)]))
+      const wrong=trouble()
+      if(wrong)throw Error(wrong)
       return {stations:s.metro.stations.length,gates:gates.length,westernRooms:s.westRooms.length,westernGates,line12:['12-0','12-1']}
     }"""))
 

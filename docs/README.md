@@ -30,6 +30,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Controls](controls.md) | You change keys, touch, gamepad, walking or cameras. |
 | [Sound](sound.md) | You change music, announcements or effects. |
 | [Encounters](events.md) | You add or change a street scene or seasonal event. |
+| [Adverts](adverts.md) | You draw a poster or place an advertising frame. |
 
 ## Transport
 
@@ -66,6 +67,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | [Check a built city](world-check.md) | You compare a new city with the published one before you publish it. |
 | [Look at every street](street-scan.md) | You want to find floating houses, spikes of paving and blocked ways without a browser. |
 | [Testing a city](testing.md) | You compare two built cities or look into a geometry finding. |
+| [Test rides on a real iPhone](phone-check.md) | You want to know whether the game holds on a phone, or a phone is on the cable. |
 | [City checks](city-checks.md) | You run the full-city tests on GitHub. |
 
 ## Publishing

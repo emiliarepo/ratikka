@@ -83,6 +83,46 @@ assert.equal(laid(late),laid(early))
 early.dispose()
 late.dispose()
 
+// The tracks are looked through once for each metre. What is drawn then is what a look in every frame shows.
+{
+  const lines=Array.from({length:12},(_,i)=>({id:'w'+i,points:[[-420+i*3,6,-1300-90*i],[-425+i*3,6.1,-1390-90*i]]}))
+  const make=()=>createRata({rata:{...data as object,lines}},true)
+  const rested=make(),busy=make()
+  assert.ok(rested&&busy)
+  const drawn=(m:typeof rested)=>{
+    const rows:string[]=[]
+    m.group.traverse(o=>{
+      if(!(o instanceof Mesh)||!o.visible)return
+      const geometry=o.geometry as BufferGeometry
+      if(!geometry.boundingSphere)geometry.computeBoundingSphere()
+      const {center,radius}=geometry.boundingSphere!
+      rows.push([o.name,center.x,center.y,center.z,radius].join(' '))
+    })
+    return rows.sort()
+  }
+  const at={x:-422,z:-300},looks=new Set<number>()
+  // The last look may be up to a metre old. On a busy computer it comes sooner, so its place is not known here.
+  let recent:string[][]=[]
+  function step(metres:number){
+    at.z-=metres
+    rested!.update({},{...at})
+    // A step aside and back makes the other one look through everything here.
+    busy!.update({},{...at,x:at.x+2})
+    busy!.update({},{...at})
+    recent=Math.abs(metres)<1?[drawn(busy!),...recent.slice(0,2)]:[drawn(busy!)]
+    const shown=drawn(rested!)
+    looks.add(shown.length)
+    if(!recent.some(one=>one.join()===shown.join()))assert.deepEqual(shown,recent[0],'at '+at.z)
+  }
+  for(let i=0;i<3000;i++)step(.4)
+  assert.ok(looks.size>3)
+  step(-900)
+  step(5000)
+  step(-5000)
+  rested.dispose()
+  busy.dispose()
+}
+
 // An east-west rail crossing needs abutments at the east and west banks.
 // A world-Z test puts full-height walls across both street approaches.
 const oblique=createRata({rata:{
@@ -121,6 +161,11 @@ assert.equal(bore.terrainCut(-96,-480,192),'')
 const lining=()=>bore.group.children.filter(o=>o instanceof Mesh&&o.name==='Sillat ja laiturit'&&o.visible).length
 bore.update({},{x:0,y:12,z:30},false)
 assert.ok(lining()>1)
+// Going up from the same spot changes what may be seen without a step to the side.
+bore.update({},{x:0,y:12,z:-400},true)
+const within=lining()
+bore.update({},{x:0,y:40,z:-400},false)
+assert.ok(lining()<within)
 // On the hill above the middle only the concrete faces may stay in view.
 bore.update({},{x:0,y:40,z:-400},false)
 assert.ok(lining()<=2)
@@ -144,6 +189,7 @@ for(let visit=0;visit<2;visit++){
   assert.equal(streamed.group.children.length,initial+1)
   const deck=streamed.group.children.at(-1)
   assert.ok(deck instanceof Mesh)
+  assert.ok(deck.userData.roof,'no rain falls under a rail bridge')
   let freed=false
   deck.geometry.addEventListener('dispose',()=>{freed=true})
   streamed.update({},{x:2000,z:0})
@@ -174,6 +220,11 @@ try{
     assert.equal(stations.group.children.length,empty)
     stations.update({},{x,z:10})
     assert.equal(stations.group.children.length,empty+1)
+    // Rain stops at the roof of the station that somebody stands in.
+    const [here,...others]=stations.near({x,z:10},60)
+    assert.ok(here.getObjectByName('Stop '+x))
+    assert.equal(others.length,0)
+    assert.equal(stations.near({x:x+300,z:10},60).length,0)
     const stop=stations.group.getObjectByName('Stop '+x)
     assert.ok(stop)
     const sign=stop.children.find(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial)

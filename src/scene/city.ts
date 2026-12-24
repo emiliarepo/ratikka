@@ -287,7 +287,7 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements,!mobile)
+    this.buildings=buildingKit(weather,this.replacements,mobile)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
@@ -414,9 +414,9 @@ export class CityView {
     this.layers.terrain.add(this.terrain.distant)
     if(typeof horizon.h!=='string'&&typeof horizon.ground!=='string')
       this.roads={x:meta.bounds[0],z:meta.bounds[1],dim:(meta.bounds[2]-meta.bounds[0])/horizon.step+1,step:horizon.step,h:horizon.h,ground:horizon.ground}
-    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.opening,(x,z,y)=>this.ground.surface(x,z,y))
+    this.blades=createBlades(this.terrain.shared,paths.routes??{},this.terrain.removed,(x,z,y)=>this.ground.surface(x,z,y))
     this.layers.terrain.add(this.blades.group)
-    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y))
+    this.banks=createBanks(this.terrain.shared,paths.routes??{},(x,z,y)=>this.ground.levels.at(x,z,y)??this.ground.levels.secondary(x,z,y),this.terrain.removed)
     this.eaves=createRoofs(this.terrain.shared)
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
@@ -488,7 +488,7 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
-  /** Only Ultra pays for walls with depth. */
+  /** Only Ultra pays for walls with depth and trees with single leaves. */
   private get deep(){return this.ultra&&!this.mobile}
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
@@ -700,6 +700,7 @@ export class CityView {
       if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
     }
     if(this.loadQueue.length)this.pump()
+    if(this.terrain.prepare(Math.max(.25,timeBudget-(performance.now()-start))))this.busy=true
     if(this.changed!==previous){
       this.busy=true
       this.horizon.flush(this.mobile)
@@ -843,6 +844,7 @@ export class CityView {
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
     this.flora.depth.value=this.mobile&&this.rich?1:0
+    this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0

@@ -1,9 +1,9 @@
 import {approach,clamp,kmh} from '../core/route.js'
+import type {DoorTimes} from '../vehicles/saloon/index.js'
 
 /** Common commands, independently of the vehicle, route or timetable. */
 export interface DriveInput {power?:number;brake?:number;emergency?:boolean}
 export type PassengerDoorCommand='moving'|'platform'|'opening'|'closing'
-export interface PassengerDoorTiming {openSeconds:number;closeSeconds:number}
 
 export function passengerDoorCommand(open:boolean,stopped:boolean,docked:boolean):PassengerDoorCommand{
   if(!stopped)return 'moving'
@@ -12,8 +12,8 @@ export function passengerDoorCommand(open:boolean,stopped:boolean,docked:boolean
 }
 
 /** The stock owns its motor speeds and lock delay; the operator state is shared. */
-export function passengerDoorFrame(position:number,open:boolean,interlock:number,dt:number,timing:PassengerDoorTiming){
-  const doors=approach(position,open?1:0,dt/(open?timing.openSeconds:timing.closeSeconds))
+export function passengerDoorFrame(position:number,open:boolean,interlock:number,dt:number,times:DoorTimes){
+  const doors=approach(position,open?1:0,dt/(open?times.open:times.close))
   if(doors===0)interlock=Math.max(0,interlock-dt)
   return {doors,interlock,locked:open||doors>0||interlock>0}
 }

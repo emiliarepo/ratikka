@@ -12,10 +12,12 @@ export function createComeback(store:Store|undefined,now=()=>Date.now()){
   const write=(note:{at:number;to?:Scene})=>{try{store?.setItem(slot,JSON.stringify(note));return !!store}catch{return false}}
   return {
     /** May the page start again by itself now? At most once a minute, and only
-     * if the next page can read what this one was doing. */
-    leave(to:Scene){
-      const gap=now()-read().at
-      return !(gap>=0&&gap<WAIT)&&write({at:now(),to})
+     * if the next page can read what this one was doing. If this tab has lost its
+     * graphics before, `change` may choose others, and then there is no need to wait. */
+    leave(to:Scene,change=()=>false){
+      const {at}=read(),gap=now()-at
+      const changed=Number.isFinite(at)&&change()
+      return (changed||!(gap>=0&&gap<WAIT))&&write({at:now(),to})
     },
     /** What the page before this one was doing. Only its first reader learns it. */
     arrive(){

@@ -3,10 +3,12 @@ import {createSompa} from '../places/sompa/index.js'
 import {createVerkko} from '../track/wire-supports/index.js'
 import {genericParts,replacements} from '../landmarks/replacements.js'
 import {createKivitalo} from './stone/index.js'
+import type {Node} from 'three/webgpu'
 import {group} from '../../render/mesh.js'
 import {streetScene} from '../../scene/street.js'
 import {createFronts} from './shopfronts/index.js'
 import {createResidential} from './residential/index.js'
+import {createRoofs} from './roofs/index.js'
 import {createQuays} from '../water/quays/index.js'
 import {createNiemi} from '../places/koirasaaret/index.js'
 import {createMeilahti} from '../places/meilahti/index.js'
@@ -32,11 +34,11 @@ interface TileDetail {
 }
 
 
-/** `rich` is above zero while shop windows show the rooms behind them. */
-export function decorate(city:DecorationCity,fronts:unknown,rich?:Parameters<typeof createFronts>[1]){
+/** Shops show a room behind the glass while `rich` is above zero. */
+export function decorate(city:DecorationCity,fronts:unknown,rich?:Node<'float'>){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts,rich),createResidential(fronts,city),createRoofs(city),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)

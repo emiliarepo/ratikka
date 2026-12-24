@@ -1,9 +1,10 @@
 import * as T from 'three'
-import {NodeMaterial} from 'three/webgpu'
-import {Fn,If,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,dot,float,floor,length,max,min,mix,mod,positionGeometry,select,sin,smoothstep,step,
-  varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {NodeMaterial,type Node} from 'three/webgpu'
+import {Break,Fn,If,Loop,abs,attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,cos,dot,float,floor,length,max,min,mix,mod,positionGeometry,renderGroup,select,sin,smoothstep,step,
+  uniformArray,varying,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {dryRooms,MOST_BODIES} from './dry.js'
 import type {Display} from './gpu/display.js'
-import {four,number,triple} from './gpu/nodes.js'
+import {number} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
 import type {Sky,Weather} from './weather.js'
@@ -31,7 +32,9 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=FEW
   const lampShare=number(),mapped=number(),sunk=number(),tm=number(),flakes=number(),night=number(),roof=number(),high=sky?.u.high??number(),under=sky?.u.cover??number()
-  const car=four(),carWay=triple()
+  const rooms=dryRooms(),dry=number()
+  const list=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as {element(i:Node<'int'>):Node<'vec4'>}
+  const floors=list(rooms.a),ways=list(rooms.b)
   const given=attribute<'vec4'>('seed','vec4'),seed=vec4(given.xyz,abs(given.w)),wide=step(given.w,0),box=mix(NEAR,WIDE,wide),half=box.mul(.5),one=float(1),corner=positionGeometry
   const shown=varyingProperty('float','rainShown'),lit=varyingProperty('vec3','rainLit'),blurred=varyingProperty('float','rainBlurred'),across=varying(vec2(corner.x,corner.y.sub(.5)))
   const mat=new NodeMaterial()
@@ -48,9 +51,13 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
     If(alpha.greaterThan(.002).and(ahead.greaterThan(-1.5)).and(edge.x.lessThan(room)).and(edge.y.lessThan(room)),()=>{
       if(cover){
         alpha.mulAssign(cover.open(at))
-        // The own car is not on that map, as it moves. No drop falls inside it.
-        const off=at.sub(car.xyz).toVar(),along=abs(dot(off.xz,carWay.xy)),aside=abs(off.x.mul(carWay.y).sub(off.z.mul(carWay.x)))
-        alpha.mulAssign(select(carWay.z.greaterThan(along).and(aside.lessThan(1.35)).and(off.y.greaterThan(-.5)).and(off.y.lessThan(3.7)),0,1))
+        // Vehicles are not on that map, as they move. No drop falls inside one, which shows through doors and windows.
+        Loop(MOST_BODIES,({i})=>{
+          If(float(i).greaterThanEqual(dry),()=>{Break()})
+          const floor=floors.element(i),way=ways.element(i).toVar(),off=at.sub(floor.xyz).toVar(),along=dot(off.xz,way.xz).toVar()
+          const aside=abs(off.x.mul(way.z).sub(off.z.mul(way.x))),up=off.y.sub(along.mul(way.y)).toVar()
+          If(abs(along).lessThan(1).and(aside.lessThan(way.w)).and(up.greaterThan(-.5)).and(up.lessThan(floor.w)),()=>{alpha.assign(0);Break()})
+        })
       }
       // Lamps light the drops around them.
       lit.assign(vec3(0))
@@ -106,15 +113,13 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   rain.renderOrder=9000
   rain.frustumCulled=false
   scene.add(rain)
-  return function update(ctx:{time:number,night:number,weather:Weather,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera){
+  return function update(ctx:{time:number,night:number,weather:Weather,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
     rain.visible=(ctx.weather==='rain'||ctx.weather==='snow')&&(ctx.below??0)<.98
     // On High the mist of the open air asks for the roofs of stations too.
     if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
-    const {cabin}=ctx
     g.instanceCount=!rich||quality<2?FEW:quality>2?MOST:MANY
-    car.value.set(cabin?.x??0,cabin?.y??0,cabin?.z??0,0)
-    carWay.value.set(cabin?.tx??0,cabin?.tz??0,cabin?cabin.front?3.5:30:0)
+    if(eye)dry.value=rooms.collect(vehicles,eye.position,(rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)
     mapped.value=quality<2?0:1
     sunk.value=ctx.below??0
     lampShare.value=quality<2?0:ctx.night*.9

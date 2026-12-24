@@ -12,8 +12,8 @@ type V2=Node<'vec2'>
 type V3=Node<'vec3'>
 
 // Where the glass of the player's vehicle is. The tangent and centre describe
-// the car around the eye. Anything beside or ahead of that box is outside.
-export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D}
+// the car around the eye. A `wide` one is a train. Anything beside or ahead of that box is outside.
+export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean}
 export interface CinemaFrame {time:number;weather:string;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
@@ -25,24 +25,10 @@ export const cinemaUniforms=()=>({
 export type CinemaUniforms=ReturnType<typeof cinemaUniforms>
 
 const TURN=2*Math.PI,one=float(1)
-export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space){
-  const {blade,pane,bladeArm,carSide,carAhead,carLocal,sunLens,aspect,smear,seconds}=u
+/** Drops on the glass of the own car, and the wiper that clears them. Without the `small` ones for a phone, where they are finer than a pixel. */
+export function dropNodes({blade,bladeArm,seconds}:CinemaUniforms,grains:Texture,small=true){
   const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
   const chance=(cell:V2)=>grain(floor(cell).add(.5).div(256))
-
-  // Where a view ray meets the glass, in metres across and up the pane.
-  // Z is 1 when the surface behind it lies outside the car.
-  const paneAt=Fn(([p]:[V3])=>{
-    const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
-    const out=vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,u.carUp).mul(t).add(pane.w),step(t,.985)).toVar()
-    If(blade.w.greaterThan(.5),()=>{
-      const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
-      // The windscreen leans back from its foot.
-      const s=pane.x.add(pane.y.mul(eye.y.sub(.97))).sub(eye.z).div(ray.z.sub(pane.y.mul(ray.y))).toVar()
-      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec3(eye.add(ray.mul(s)).xy,step(s,.985)))})
-    })
-    return out
-  })
   // Seconds since a blade last crossed this part of the windscreen.
   const unwiped=Fn(([p]:[V2])=>{
     const gone=float(9).toVar(),turn=float(-1).toVar()
@@ -101,8 +87,28 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     // Drop out layers whose beads would be smaller than a pixel.
     const c=runner(p,clear.mul(one.sub(smoothstep(.005,.012,texel))))
     const a=bead(p,34,clear.mul(one.sub(smoothstep(.003,.008,texel))),.55)
+    if(!small)return select(c.z.greaterThan(.3),c,a)
     const b=bead(p.add(.37),95,clear.mul(one.sub(smoothstep(.0012,.0030,texel))),.38)
     return select(c.z.greaterThan(.3),c,select(a.z.greaterThan(.02),a,b))
+  })
+  return raindrops
+}
+export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Texture,{image,rangeAt,pixel,outside}:Space){
+  const {blade,pane,carSide,carAhead,carLocal,sunLens,aspect,smear}=u,raindrops=dropNodes(u,grains)
+  const grain=(at:V2)=>texture(grains,at).level(float(0)) as unknown as Node<'vec4'>
+
+  // Where a view ray meets the glass, in metres across and up the pane.
+  // Z is 1 when the surface behind it lies outside the car.
+  const paneAt=Fn(([p]:[V3])=>{
+    const across=dot(p,carSide.xyz).toVar(),t=float(1.33).mul(sign(across)).sub(carSide.w).div(across).toVar()
+    const out=vec3(sign(across).negate().mul(dot(p,carAhead.xyz).mul(t).add(carAhead.w)),dot(p,u.carUp).mul(t).add(pane.w),step(t,.985)).toVar()
+    If(blade.w.greaterThan(.5),()=>{
+      const eye=carLocal.mul(vec4(0,0,0,1)).xyz.toVar(),ray=carLocal.mul(vec4(p,1)).xyz.sub(eye).toVar()
+      // The windscreen leans back from its foot.
+      const s=pane.x.add(pane.y.mul(eye.y.sub(.97))).sub(eye.z).div(ray.z.sub(pane.y.mul(ray.y))).toVar()
+      If(s.greaterThan(0).and(abs(eye.x.add(ray.x.mul(s))).lessThan(1.16)),()=>{out.assign(vec3(eye.add(ray.mul(s)).xy,step(s,.985)))})
+    })
+    return out
   })
   // A bead is a tiny wide lens: dark rim, the sky at its foot and a glint.
   const beaded=(c:V3,drop:V3)=>{
@@ -198,6 +204,8 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
     }
     blade.w=0
     if(!arm?.parent)return
+    // The car may have moved since the last picture.
+    arm.parent.updateWorldMatrix(true,false)
     carLocal.copy(arm.parent.matrixWorld).invert().multiply(cameraWorld)
     if(arm.name==='Wipers'){
       blade.set(Math.min(1,(time%1.65)/1.52)*2*Math.PI,1.52,0,1)

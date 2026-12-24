@@ -4,7 +4,7 @@ import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
@@ -166,6 +166,8 @@ function swatch(b:BuildingFinish & Finish){
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
+/** The colour of the sheet on a roof. */
+export const roofTone=(b:unknown)=>building(b)?metal(b):roof[0]
 function metal(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.roof
@@ -469,6 +471,11 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
+    if(deep){
+      // Deep walls need the size of a bay and a storey, and the slope of the position across a pixel is too rough for it.
+      const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
+      atlas.push(...size(pitch),...size(step))
+    }
     p.offset=atlas.length/4
     if(blankGable(b,p.hi-p.lo,longest)){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
@@ -655,6 +662,7 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
   }
 }
 
+const ceilingPaint=new T.Color(0xc9c4b8)
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
@@ -671,14 +679,17 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
-    color.setHex(p?facade:cap)
-    const finish=plane?.finish||sheet
+    // A flat face that looks down is a ceiling, not the back of a roof.
+    const under=!plane&&ny<-.95
+    if(under)color.setHex(facade).lerp(ceilingPaint,.6)
+    else color.setHex(p?facade:cap)
+    const finish=under?soffit:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
     const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
     const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
-    const ambient=ny<-.32?.45:1
+    const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
       const ip=slot*3,it=slot*4
@@ -804,8 +815,8 @@ const chanceOf=(grains:T.Texture|undefined)=>{
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,rooms=true):BuildingKit{
-  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,rooms,deep):()=>new FacadeMaterial(deep)
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
+  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,!plain,deep):()=>new FacadeMaterial(deep)
   const material=shader(false),plaster=material()
   // Only Ultra ever asks for this one.
   let deepMaterial:typeof material|undefined
@@ -842,7 +853,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
-    mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
+    // Only light that bounces between houses asks for these, and phones have none.
+    if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

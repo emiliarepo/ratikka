@@ -22,16 +22,16 @@ const directions=[[-10.1,8.48,1,-1],[-10.1,14.14,2,-1],
   [99.05,1.52,4,1],[99.05,20.06,5,1]] as const
 const bearing=Math.PI/2-itisYaw
 export const itisDepartureScreens:readonly DepartureScreen[]=[
-  {at:itisWorld([-9.66,y+2.32,3.98]),bearing,width:1.28,roof:y+3.72,amber:true,direction:1},
-  {at:itisWorld([-9.66,y+2.32,18.42]),bearing,width:1.28,roof:y+3.72,amber:true,direction:0},
+  {at:itisWorld([-9.66,y+2.32,3.98]),bearing,width:1.28,amber:true,direction:1},
+  {at:itisWorld([-9.66,y+2.32,18.42]),bearing,width:1.28,amber:true,direction:0},
   {at:itisWorld([106.41,y+2.16,15.032]),bearing:Math.PI-itisYaw-.013,width:.96,wall:true,amber:true,direction:0},
-  {at:itisWorld([-33.99,y+2.26,10.06]),bearing:bearing-.13,width:1.41,roof:y+3.55,connections:[
+  {at:itisWorld([-33.99,y+2.26,10.06]),bearing:bearing-.13,width:1.41,connections:[
     ['80','Herttoniemi','15'],['82','Herttoniemi','15'],['92','Myllypuro','12'],
     ['97','Mellunmäki','16'],['98','Rastila','14'],['500','Munkkivuori','13'],
     ['805','Myllypuro','17'],['90A','Rautatientori','41'],['90N','Rautatientori','41'],
     ['96N','Rautatientori','41'],
   ]},
-  {at:itisWorld([-33.99,y+2.26,8.52]),bearing:bearing+.13,width:1.41,roof:y+3.55,connections:[
+  {at:itisWorld([-33.99,y+2.26,8.52]),bearing:bearing+.13,width:1.41,connections:[
     ['54','Pitäjänmäki','25'],['94','Kontulankaari','22'],['95','Keinutie','22'],
     ['554','Westendinasema','25'],['561','Kivistö','26'],['562','Lentoasema','26'],
     ['831','Landbo','21'],['841','Nikkilä','21'],['842','Eriksnäs','21'],

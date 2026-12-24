@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture} from 'three'
+import {Color,DirectionalLight,Group,HemisphereLight,Matrix4,PerspectiveCamera,Texture} from 'three'
 import {texture} from 'three/tsl'
-import {createBounce} from '../web/render/optics/bounce.js'
+import {createBounce,skyLight} from '../web/render/optics/bounce.js'
 import {Surroundings,HIGH,WIDE} from '../web/render/gpu/surroundings.js'
 import {skyUniforms} from '../web/render/weather.js'
 
@@ -55,4 +55,18 @@ test('no picture carries more than one map or one look around, also after a jump
     assert.ok(maps<=1&&points<.5&&share===1)
   }
   assert.equal(drawn,8,'two maps for every 40 m of a ride')
+})
+
+test('a cream wall stays cream in the shade under a grey sky',()=>{
+  const u=skyUniforms(),fill=new HemisphereLight(0xb8cedd,0xffffff,2),light=(cloud:number,mist:number,night=0)=>{
+    Object.assign(u.cloud,{value:cloud});Object.assign(u.mist,{value:mist});Object.assign(u.night,{value:night})
+    return skyLight(fill,u,new Color())
+  }
+  for(const [cloud,mist] of [[1,0],[0,1]] as const){
+    const wall=new Color(0xe4d9c0).multiply(light(cloud,mist))
+    assert.ok(wall.r>wall.b*1.3,`${wall.r} red, ${wall.b} blue`)
+  }
+  const clear=light(0,0),dark=light(1,0,1)
+  assert.ok(clear.b>clear.r*1.3,'a clear sky is blue')
+  assert.ok(dark.b>dark.r*1.3,'and so is the night')
 })

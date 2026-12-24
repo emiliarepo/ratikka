@@ -9,6 +9,7 @@ import {tally} from './tally.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
+import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
@@ -53,7 +54,7 @@ interface ShadowNodes {colorNode:Node|null;depthNode:Node|null;positionNode:Node
 interface Internals {_updateCamera(camera:PerspectiveCamera|OrthographicCamera,xr:boolean):void
   _pipelines:{isReady(drawn:Drawn&{pipeline:object}):boolean;get(drawn:object):{pipeline?:object}}
   _nodes:{nodeFrame:{update():void};needsRefresh(drawn:Drawn):number;getOutputNode(picture:Texture):Node;getForRenderAsync(drawn:unknown,rest?:()=>void):Promise<unknown>};_textures:{get(map:Texture):{version?:number};updateTexture:(...args:unknown[])=>unknown}
-  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;createNodeBuilder(...args:unknown[]):Types
+  backend:{get(of:object):{error?:boolean};device?:GPUDevice;gl?:WebGL2RenderingContext;textureUtils:{_getPassUtils():Shrinker};createNodeBuilder(...args:unknown[]):Types
     createRenderPipeline(drawn:{pipeline:object},links:Promise<unknown>[]|null):void;destroyPipeline(pipeline:object):void}}
 interface Drawn {object:Object3D&{material?:Material|Material[]};material:Material;getMonitor():{hasNode:boolean}}
 /** The name of a shape for the session report, or of what it belongs to. */
@@ -115,6 +116,9 @@ export class Display extends WebGPURenderer {
   shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
   missed=0
+  /** Those of them that are a part of the player's own vehicle, which `own` names. */
+  missedOwn=0
+  own:((shape:Object3D)=>boolean)|undefined
   /** Names what no frame may leave out. If its shader is still being built, the frame waits for it. */
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
@@ -213,6 +217,11 @@ export class Display extends WebGPURenderer {
     if(this.recorder&&!pass)this.recorder.draw(list,camera,scene,lights,direct)
     else direct(list)
   }
+  /** Give the picture that the canvas is made from back to the graphics card. The next frame makes it anew. */
+  letGo(){
+    for(const target of (this as unknown as {_frameBufferTargets:Map<object,RenderTarget>})._frameBufferTargets.values())target.dispose()
+    this.rebind()
+  }
   /** Give a camera the clip space of this renderer before its first picture, for
    * code that reads its projection earlier. */
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
@@ -230,6 +239,9 @@ export class Display extends WebGPURenderer {
   ahead(scene:Scene,view:Camera,shapes:readonly Object3D[],target:RenderTarget|null):Order{
     const order={done:false}
     void this.alone(async()=>{
+      // Three keeps `target` set over several steps of a promise. In a turn of its own,
+      // nobody who waits for something else can draw a frame into it in between.
+      await new Promise(turn=>setTimeout(turn))
       try{if(!this.gone)await this.offer(scene,view,shapes,target)}
       catch(fault){this.onError(String(fault))}
       order.done=true
@@ -300,6 +312,7 @@ export class Display extends WebGPURenderer {
         if(isReady.call(_pipelines,drawn))return true
       }
       this.missed++
+      if(this.own?.(drawn.object))this.missedOwn++
       return false
     }
     const {createRenderPipeline}=backend
@@ -308,6 +321,7 @@ export class Display extends WebGPURenderer {
       createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
+    if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
     if(!backend.gl){
       this.recorder=new Recorder(this as unknown as Host)
       const look=_nodes.needsRefresh
@@ -321,7 +335,7 @@ export class Display extends WebGPURenderer {
     if(phone)this.idle=new Idle(this as unknown as Shapes,letGo)
     uploadChanges(this as unknown as Uploads)
     if(!backend.gl)keepNarrow(backend as unknown as Widening)
-    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object}))
+    this.moved=drawMoved(this as unknown as Steps,drawn=>this.recorder?.changed(drawn as Draw,(drawn as {scene:Scene}).scene),drawn=>isReady.call(_pipelines,drawn as Drawn&{pipeline:object})?_pipelines.get(drawn).pipeline:undefined)
     // The caller has put its target back by the time this first waits.
     _nodes.getForRenderAsync=async drawn=>{
       const own=this.target()
@@ -351,7 +365,7 @@ export class Display extends WebGPURenderer {
    * once in it. Films and checks draw several frames in one callback. */
   beginFrame(){
     this.info.reset()
-    this.missed=0
+    this.missed=this.missedOwn=0
     this.built.length=0
     this.idle?.step(performance.now())
     this.tally?.frame()
@@ -366,7 +380,7 @@ export class Display extends WebGPURenderer {
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
-  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics while loading'}:
+  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics before'}:
     // The types leave the optional parts of `navigator` out.
     await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)

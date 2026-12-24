@@ -4,7 +4,8 @@ import type {Person} from '../metro-crowd/cast.js'
 import type {Bodies} from '../metro-crowd/bodies.js'
 import {rigs} from '../metro-crowd/rig.js'
 import {M300_DOORS,M300_WIDTH,type createMetroTrain,type M300Pose,type M300Side} from '../../vehicles/m300/index.js'
-import {doorSeconds,dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../../travel/metro/service.js'
+import {doorSeconds} from '../../vehicles/metro-stock.js'
+import {dropOffOnly,outOfService,type MetroFrame,type MetroService} from '../../travel/metro/service.js'
 
 interface Car {
   direction:0|1

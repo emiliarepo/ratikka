@@ -13,6 +13,7 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 import gzip
 import json
+import os
 from multiprocessing import get_context
 from pathlib import Path
 import tempfile
@@ -61,19 +62,24 @@ def tile(job):
     return unpack(json.loads(gzip.decompress((city/f'tiles/{job[-1]}.rc').read_bytes())), *rest)
 
 
-@lru_cache(4)
-def lattice(path, kind, shape):
-    return np.memmap(path, kind, 'r+', shape=shape)
+def mapping(file, kind, shape, mode='r+'):
+    """Map an open file without a name. The processes of a pool inherit it, so nothing stays on the disk when a scan is stopped."""
+    with os.fdopen(os.dup(file), 'r+b') as stream:
+        return np.memmap(stream, kind, mode, shape=shape)
 
 
-def unpack(t, folder, shape, x0, z0, key, h=None):
+# Only for the processes of a pool, which work on one city. The number of a file is given out again after it is closed.
+lattice = lru_cache(4)(mapping)
+
+
+def unpack(t, files, shape, x0, z0, key, h=None):
     from scripts.compact_tiles import unpack_heights
     i, k = map(int, key.split('_'))
     h, f, n = unpack_heights(t['hPlanes']) if h is None else h, t['factor'], t['factor']*T+2
     g = np.frombuffer(b64decode(t['ground']), 'u1').reshape(n, n)[1+f//2:-1:f, 1+f//2:-1:f]
     x, z = i*T-x0, k*T-z0
-    lattice(folder/'h', '<i2', shape)[z:z+T+1, x:x+T+1] = h
-    lattice(folder/'g', 'u1', shape)[z:z+T, x:x+T] = g
+    lattice(files[0], '<i2', shape)[z:z+T+1, x:x+T+1] = h
+    lattice(files[1], 'u1', shape)[z:z+T, x:x+T] = g
     out, shapes = [], []
     for b in t['buildings']:
         ring = max((r[0] for r in b['rings'] if r), key=len, default=None)
@@ -103,11 +109,12 @@ class Lattice:
         self.keys = sorted(keys or meta['cells'], key=lambda k: tuple(map(int, k.split('_')))[::-1])
         self.x0, self.z0, x1, z1 = meta['bounds']
         self.shape = z1-self.z0+1, x1-self.x0+1
-        for name, kind in (('h', '<i2'), ('g', 'u1')):
-            # A new file reads as zero, and only tiles that exist take room on the disk.
-            with (folder/name).open('wb') as stream:
-                stream.truncate(self.shape[0]*self.shape[1]*np.dtype(kind).itemsize)
-        jobs = [(city, folder, self.shape, self.x0, self.z0, key) for key in self.keys]
+        # A new file reads as zero, and only tiles that exist take room on the disk. It has no name from the start.
+        self.streams = [tempfile.TemporaryFile(dir=folder) for _ in range(2)]
+        self.files = [s.fileno() for s in self.streams]
+        for stream, size in zip(self.streams, (2, 1)):
+            stream.truncate(self.shape[0]*self.shape[1]*size)
+        jobs = [(city, self.files, self.shape, self.x0, self.z0, key) for key in self.keys]
         self.buildings, shapes, rims, self.extra = [], [], {}, []
         with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
             for key, (rows, rings, rim, *more) in zip(self.keys, pool.map(read, jobs, chunksize=32)):
@@ -118,8 +125,8 @@ class Lattice:
         self.houses = sh.STRtree(sh.from_wkb(shapes))
         self.seams = sum(rims[k][1] != rims[k[0], k[1]+1][0] for k in rims if (k[0], k[1]+1) in rims)
         self.seams += sum(rims[k][3] != rims[k[0]+1, k[1]][2] for k in rims if (k[0]+1, k[1]) in rims)
-        self.h = np.memmap(folder/'h', '<i2', 'r', shape=self.shape)
-        self.g = np.memmap(folder/'g', 'u1', 'r', shape=self.shape)
+        self.h = mapping(self.files[0], '<i2', self.shape, 'r')
+        self.g = mapping(self.files[1], 'u1', self.shape, 'r')
         self.known = np.zeros(((z1-self.z0)//T+1, (x1-self.x0)//T+1), bool)
         for i, k in rims:
             self.known[k-self.z0//T, i-self.x0//T] = True
@@ -160,9 +167,9 @@ class Lattice:
 
 def strip(job):
     """Steep lattice cells of one band of tiles, by what they are painted."""
-    folder, shape, x0, z0, row, known = job
-    h = np.memmap(folder/'h', '<i2', 'r', shape=shape)[row*T:row*T+T+1].astype(np.int32)
-    g = np.asarray(np.memmap(folder/'g', 'u1', 'r', shape=shape)[row*T:row*T+T, :-1])
+    files, shape, x0, z0, row, known = job
+    h = mapping(files[0], '<i2', shape, 'r')[row*T:row*T+T+1].astype(np.int32)
+    g = np.asarray(mapping(files[1], 'u1', shape, 'r')[row*T:row*T+T, :-1])
     q = np.stack((h[:-1, :-1], h[:-1, 1:], h[1:, :-1], h[1:, 1:]))
     span = q.max(axis=0)-q.min(axis=0)
     wet = (q == -160).any(axis=0) | (g == WATER)
@@ -461,75 +468,73 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
     def say(*values):
         info(f'{time.monotonic()-start:5.1f}s', *values, flush=True)
     paths = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))
-    with tempfile.TemporaryDirectory(dir=cache) as folder:
-        folder = Path(folder)
-        lat = Lattice(city, folder, workers)
-        say(len(lat.keys), 'tiles')
-        with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
-            faces = np.concatenate(list(pool.map(strip, [
-                (folder, lat.shape, lat.x0, lat.z0, r, lat.known[r]) for r in range((lat.shape[0]-1)//T)], chunksize=2)))
-        faces = faces[lat.open(*faces[:, :2].T)]
-        say(len(faces), 'steep cells outside buildings')
-        mapped = list(ways(osm))
-        rows, owner, owners, bridges = street_rows(mapped)
-        decks = deck_shapes(paths)
-        ok, cross, grade, step = flags(lat, rows, decks)
-        say(len(rows), 'street stations')
-        kind = np.array([o[1] for o in owners])[owner]
-        x, z = rows[:, 0], rows[:, 1]
-        trams = [r for r in paths['routes'].values() if r.get('vehicle') != 'sm5' and 'points' in r]
-        rail = cKDTree(np.concatenate([np.asarray(r['points'])[:, [0, 2]] for r in trams]))
-        kind = np.where((kind == 'road') & (rail.query(rows[:, :2], distance_upper_bound=6)[0] < 6), 'tram street', kind)
-        table, finds = {}, []
-        for name in CROSS:
-            here = ok & (kind == name)
-            c, g, s = cross[here], grade[here], step[here]
-            tilted, steep, stepped = c > CROSS[name], g > GRADE[name], s > .5
-            table[name] = dict(km=round(here.sum()*STEP/1000), crossOver=round(100*tilted.mean(), 2),
-                               crossP95=round(float(np.percentile(c, 95)), 1), crossOver15=round(100*(c > 15).mean(), 2),
-                               gradeOver=round(100*steep.mean(), 2), edgeStep=round(100*stepped.mean(), 2),
-                               kmTilted=round(tilted.sum()*STEP/1000, 1), kmStepped=round(stepped.sum()*STEP/1000, 1))
-            at = np.column_stack((x[here], z[here]))
-            finds += [(f'{name} tilts', 15, np.column_stack((at[tilted], c[tilted]))),
-                      (f'{name} too steep', 2*GRADE[name], np.column_stack((at[steep], g[steep]))),
-                      (f'{name} has a step at its edge', 1.5, np.column_stack((at[stepped], s[stepped])))]
-        paved, soil, rock = (faces[faces[:, 3] == n] for n in (1, 2, 3))
-        finds += [('paving on a cliff', 2, paved), ('soil or grass cliff', 3, soil[soil[:, 2] > 2]),
-                  ('jagged edge', 2, faces[faces[:, 4] == 1])]
-        rata = [(q.get('id') or 'main line', q['points']) for q in paths['rata']['lines'] if len(q['points']) > 1]
-        covered = buried(lat, [*rata, *((k, r['points']) for k, r in paths['routes'].items()
-                                         if r.get('vehicle') != 'sm5' and 'of' not in r)], decks)
-        finds.append(('ground over a track', .3, covered))
-        gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2 and r[3] not in DRAWN]
-        finds.append(('bridge without a deck', 1, gaps))
-        floating = [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25]
-        sunk = [(a, b, deep, i) for a, b, i, _, deep in lat.buildings if deep > 1.5]
-        finds += [('building floats', 1, floating), ('building sunk', 3, sunk)]
-        slabs = Decks(paths['crossings'])
-        below = [w for w in mapped if crossed(w[1])]
-        ends = loose_ends(lat, bridges, below, slabs)
-        low = low_decks(lat, bridges, below, slabs, TRAIN)
-        finds += [('bridge ends in a step', 1, ends), ('bridge too low', 1, low)]
-        say(len(covered), 'track samples under ground,', len(gaps), 'bridges without a deck,', len(ends),
-            'bridge ends with a step,', len(low), 'low bridges')
-        open_track = [p for _, t, p in mapped if t.get('railway') in ('subway', 'rail') and
-                      t.get('tunnel') in (None, 'no') and not t.get('service') and
-                      (t['railway'] == 'subway' or t.get('usage') == 'main')]
-        doors = [(s['x'], s['z']) for r in paths['routes'].values() for s in r['stops']]
-        audience = Audience(paths, open_track, doors, lat.at)
-        seen = {name: int((audience.weigh(*np.asarray([r[:2] for r in rows]).T) >= .4).sum()) if len(rows) else 0
-                for name, _, rows in finds}
-        report = dict(tiles=len(lat.keys), seams=lat.seams, streets=table,
-                      counts={name: dict(all=len(rows), seen=seen[name]) for name, _, rows in finds},
-                      steepCells=dict(paved=len(paved), soil=len(soil), other=len(rock),
-                                      teeth=int(faces[:, 4].sum()), over3m=int((faces[:, 2] > 3).sum())),
-                      buildings=len(lat.buildings), places=worst(finds, audience, count, lat.sees),
-                      lists=dict(decks=listed(gaps),
-                                 ends=listed(ends), low=listed(low),
-                                 tracks=dict(Counter(r[3] for r in covered).most_common(60)),
-                                 floating=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in floating), key=lambda r: -r[2])[:200],
-                                 sunk=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in sunk), key=lambda r: -r[2])[:200]))
-        say('Done')
+    lat = Lattice(city, cache, workers)
+    say(len(lat.keys), 'tiles')
+    with ProcessPoolExecutor(workers, mp_context=get_context('fork')) as pool:
+        faces = np.concatenate(list(pool.map(strip, [
+            (lat.files, lat.shape, lat.x0, lat.z0, r, lat.known[r]) for r in range((lat.shape[0]-1)//T)], chunksize=2)))
+    faces = faces[lat.open(*faces[:, :2].T)]
+    say(len(faces), 'steep cells outside buildings')
+    mapped = list(ways(osm))
+    rows, owner, owners, bridges = street_rows(mapped)
+    decks = deck_shapes(paths)
+    ok, cross, grade, step = flags(lat, rows, decks)
+    say(len(rows), 'street stations')
+    kind = np.array([o[1] for o in owners])[owner]
+    x, z = rows[:, 0], rows[:, 1]
+    trams = [r for r in paths['routes'].values() if r.get('vehicle') != 'sm5' and 'points' in r]
+    rail = cKDTree(np.concatenate([np.asarray(r['points'])[:, [0, 2]] for r in trams]))
+    kind = np.where((kind == 'road') & (rail.query(rows[:, :2], distance_upper_bound=6)[0] < 6), 'tram street', kind)
+    table, finds = {}, []
+    for name in CROSS:
+        here = ok & (kind == name)
+        c, g, s = cross[here], grade[here], step[here]
+        tilted, steep, stepped = c > CROSS[name], g > GRADE[name], s > .5
+        table[name] = dict(km=round(here.sum()*STEP/1000), crossOver=round(100*tilted.mean(), 2),
+                           crossP95=round(float(np.percentile(c, 95)), 1), crossOver15=round(100*(c > 15).mean(), 2),
+                           gradeOver=round(100*steep.mean(), 2), edgeStep=round(100*stepped.mean(), 2),
+                           kmTilted=round(tilted.sum()*STEP/1000, 1), kmStepped=round(stepped.sum()*STEP/1000, 1))
+        at = np.column_stack((x[here], z[here]))
+        finds += [(f'{name} tilts', 15, np.column_stack((at[tilted], c[tilted]))),
+                  (f'{name} too steep', 2*GRADE[name], np.column_stack((at[steep], g[steep]))),
+                  (f'{name} has a step at its edge', 1.5, np.column_stack((at[stepped], s[stepped])))]
+    paved, soil, rock = (faces[faces[:, 3] == n] for n in (1, 2, 3))
+    finds += [('paving on a cliff', 2, paved), ('soil or grass cliff', 3, soil[soil[:, 2] > 2]),
+              ('jagged edge', 2, faces[faces[:, 4] == 1])]
+    rata = [(q.get('id') or 'main line', q['points']) for q in paths['rata']['lines'] if len(q['points']) > 1]
+    covered = buried(lat, [*rata, *((k, r['points']) for k, r in paths['routes'].items()
+                                     if r.get('vehicle') != 'sm5' and 'of' not in r)], decks)
+    finds.append(('ground over a track', .3, covered))
+    gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2 and r[3] not in DRAWN]
+    finds.append(('bridge without a deck', 1, gaps))
+    floating = [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25]
+    sunk = [(a, b, deep, i) for a, b, i, _, deep in lat.buildings if deep > 1.5]
+    finds += [('building floats', 1, floating), ('building sunk', 3, sunk)]
+    slabs = Decks(paths['crossings'])
+    below = [w for w in mapped if crossed(w[1])]
+    ends = loose_ends(lat, bridges, below, slabs)
+    low = low_decks(lat, bridges, below, slabs, TRAIN)
+    finds += [('bridge ends in a step', 1, ends), ('bridge too low', 1, low)]
+    say(len(covered), 'track samples under ground,', len(gaps), 'bridges without a deck,', len(ends),
+        'bridge ends with a step,', len(low), 'low bridges')
+    open_track = [p for _, t, p in mapped if t.get('railway') in ('subway', 'rail') and
+                  t.get('tunnel') in (None, 'no') and not t.get('service') and
+                  (t['railway'] == 'subway' or t.get('usage') == 'main')]
+    doors = [(s['x'], s['z']) for r in paths['routes'].values() for s in r['stops']]
+    audience = Audience(paths, open_track, doors, lat.at)
+    seen = {name: int((audience.weigh(*np.asarray([r[:2] for r in rows]).T) >= .4).sum()) if len(rows) else 0
+            for name, _, rows in finds}
+    report = dict(tiles=len(lat.keys), seams=lat.seams, streets=table,
+                  counts={name: dict(all=len(rows), seen=seen[name]) for name, _, rows in finds},
+                  steepCells=dict(paved=len(paved), soil=len(soil), other=len(rock),
+                                  teeth=int(faces[:, 4].sum()), over3m=int((faces[:, 2] > 3).sum())),
+                  buildings=len(lat.buildings), places=worst(finds, audience, count, lat.sees),
+                  lists=dict(decks=listed(gaps),
+                             ends=listed(ends), low=listed(low),
+                             tracks=dict(Counter(r[3] for r in covered).most_common(60)),
+                             floating=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in floating), key=lambda r: -r[2])[:200],
+                             sunk=sorted(([round(v, 2) for v in r[:3]]+[r[3]] for r in sunk), key=lambda r: -r[2])[:200]))
+    say('Done')
     return report
 
 

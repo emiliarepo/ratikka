@@ -155,27 +155,6 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     c.font = '18px Arial';
     c.fillText('Ota yhteys kuljettajaan', 137, 477);
     c.fillText('Kontakta föraren', 393, 477);
-    if (stock!=='M300') {
-      c.fillStyle='#114979';
-      c.fillRect(0,384,112,128);
-      c.fillStyle='#ecf7ff';
-      c.fillRect(0,414,96,98);
-      c.fillStyle='white';
-      c.font='bold 15px Arial';
-      c.fillText('HSL   HRT',8,400);
-      c.fillStyle='#f14b11';
-      c.fillRect(23,420,48,38);
-      c.fillStyle='white';
-      c.textAlign='center';
-      c.font='bold 31px Arial';
-      c.fillText(line,47,442,44);
-      c.fillStyle='#14364b';
-      c.font='bold 14px Arial';
-      c.fillText(fi,47,477,88);
-      c.font='13px Arial';
-      c.fillText(sv,47,496,88);
-      c.textAlign='left';
-    }
     map.needsUpdate = true;
   }
   return { materials, map, setDestination, lamps };

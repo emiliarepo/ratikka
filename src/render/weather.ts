@@ -7,6 +7,7 @@ import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
 import type {Lighting} from './lighting.js'
+import {createClouds} from './clouds.js'
 import {createDome} from './sky.js'
 
 export type Season='spring'|'summer'|'autumn'|'winter'
@@ -150,6 +151,9 @@ export const skyUniforms=()=>({
 })
 export type SkyUniforms=ReturnType<typeof skyUniforms>
 
+/** Only WebGPU on a computer walks through the clouds. */
+const bodied=(renderer:SkyRenderer):renderer is Display=>!!(renderer as Partial<Display>).lamps
+
 export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   const right=v3(0,0,0),up=v3(0,0,0),lightDir=v3(0,0,0)
   const mirror=scenePicture(1,1,{depthTexture:new T.DepthTexture(1,1,renderer.reversedDepthBuffer?T.FloatType:T.UnsignedIntType)})
@@ -169,7 +173,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
   sun.shadow.camera.updateProjectionMatrix()
   const fill=new T.HemisphereLight(0xd0e5ff,0xd3c0ae,1.86)
   const fog=scene.fog=new T.FogExp2(0xdfdfdb,.00051)
-  const banks=cloudTexture(),sky=createDome(u,u.grains.value,banks)
+  const banks=cloudTexture(),clouds=bodied(renderer)?createClouds(renderer,u,banks):undefined,sky=createDome(u,u.grains.value,banks,clouds)
   const land=createLand(SEA)
   const {water,clearSea,mirrorClip,follow}=createSea(u,{grains:u.grains.value,waves:waveTexture(),keep:land.sea(seaMask),mirror,sun,renderer})
   water.name='Itämeri'
@@ -419,7 +423,7 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     if(d.y<.09)sun.position.y=aim.y+14.4
     return u.night.value
   }
-  return {u,update,sky,banks,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
+  return {u,update,sky,banks,clouds,water,clearSea,mirrorClip,land,sun,fill,reflect,sharpen}
 }
 
 /** Move the near end of a view onto a plane in front of the eye. The far end

@@ -1,16 +1,17 @@
 import {DataTexture,FrontSide,LinearFilter,RGBAFormat,RGFormat,RedFormat,type Texture,type Vector3} from 'three'
 import type {Node,TextureNode} from 'three/webgpu'
 import {Discard,Fn,If,Loop,abs,cameraPosition,cameraViewMatrix,clamp,cross,dFdx,dFdy,distance,dot,exp,float,floor,fract,fwidth,int,ivec2,
-  length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,reflect,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
+  length,max,min,mix,normalLocal,normalViewGeometry,normalize,positionLocal,pow,property,select,sign,sin,smoothstep,texture,textureSize,vec2,vec3,vec4} from 'three/tsl'
 import {resolveEdges} from './edges/shader.js'
 import {LitMaterial,type Light} from '../../render/gpu/lit.js'
 import {among,ownTexture,ownTriple,steady} from '../../render/gpu/nodes.js'
 import {openings} from '../../render/gpu/openings.js'
 import {facetPosition,facetSurface} from './rock/facets.js'
 import {underLamps} from '../../render/gpu/lamplight.js'
-import {soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
 import {rockLook,rockPainter} from './rock/shader.js'
-import {addLamplight} from '../../render/lamplight.js'
+import {WEAR_METRES,wearTexture} from './wear.js'
+import {addLamplight,addStreaks} from '../../render/lamplight.js'
 import {createAir} from '../../render/sky.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
@@ -46,13 +47,15 @@ const hold=(name:string)=>property('float',name)
 
 // What the paint tells the light.
 const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('groundMoisture'),wet:hold('groundWet'),patina:hold('groundPatina'),
-  near:hold('groundNear'),snow:hold('groundSnow'),rim:hold('groundRim'),
+  near:hold('groundNear'),snow:hold('groundSnow'),
   // Below a film of rain: its share, the brightness and joint of a stone, and grain.
-  soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain')}
+  soaked:hold('groundSoaked'),tone:hold('groundTone'),recess:hold('groundRecess'),speck:hold('groundSpeck'),scatter:hold('groundScatter'),grain:hold('groundGrain'),
+  /** Which way the face of a stone leans, in the world, and how smooth tar makes a place. */
+  lean:property('vec2','groundLean'),tar:hold('groundTar')}
 
 export function createGround(u:GroundUniforms){
   const {rain,snow,night,sunBright,sunlight,sunDir,skyMid,skyTop,autumn,rcHigh:high,rcRockTier:tier}=u
-  const grains=texture(u.grains.value),tint=texture(u.rcTint.value)
+  const grains=texture(u.grains.value),tint=texture(u.rcTint.value),worn=texture(wearTexture())
   const {noise}=createAir(u,u.grains.value)
   const land=ownTexture<GroundMaterial>(stand(RedFormat),m=>m.land)
   const edges=ownTexture<GroundMaterial>(stand(RGBAFormat),m=>m.edges!)
@@ -93,7 +96,7 @@ export function createGround(u:GroundUniforms){
   }
   // Filter each joint across its projected pixel width. The stone colour
   // also needs filtering when several rows fit in one pixel.
-  function paving(cell:V2,size:V2,pixel:V2,width:F,grain:F,variation:F,near:F){
+  function paving(cell:V2,size:V2,pixel:V2,width:F,grain:F,variation:F,near:F,sawn:F){
     const footprint=pixel.div(size),span=max(footprint.x,footprint.y).toVar()
     const mean=vec3(one.sub(width.mul(.82).mul(one.div(size.x).add(one.div(size.y))))).toVar()
     const colour=mean.toVar(),recess=float(0).toVar()
@@ -101,14 +104,17 @@ export function createGround(u:GroundUniforms){
       const face=fract(cell).sub(.5).toVar(),margin=float(.5).sub(abs(face)).mul(size).toVar()
       const edge=margin.add(width.mul(.28).mul(grain.sub(.5))).toVar(),aa=max(pixel,vec2(.001)).toVar()
       const joint=clamp(width.mul(.62).sub(edge).div(aa).add(.5),vec2(0),min(vec2(width.mul(1.24)).div(aa),two)).toVar()
-      const rim=two.sub(smoothstep(vec2(0),aa.add(width),edge)).mul(min(vec2(width).div(aa),two))
       const resolved=one.sub(smoothstep(.14,1,span)).toVar()
       // A pixel straddling a joint should not flip between two full stone colours.
       const coverage=min(margin.mul(2).div(aa),two),weight=coverage.x.mul(coverage.y).toVar()
       const tone=as4(grains.load(ivec2(fract(floor(cell).div(256)).mul(256)))).gb.sub(.5).toVar()
       recess.assign(resolved.mul(max(joint.x,joint.y)))
       look.tone.assign(resolved.mul(weight).mul(tone.x).add(.5))
-      look.rim.assign(near.mul(.32).mul(resolved).mul(dot(sign(face).mul(rim),sunDir.xz)))
+      // Setts are split stone with round shoulders. Sawn slabs only lose their sharp edge.
+      const shoulder=two.sub(smoothstep(vec2(0),aa.add(mix(.034,.012,sawn)),edge))
+      const slope=sign(face).mul(shoulder).mul(mix(.62,.2,sawn)).add(face.mul(mix(.34,0,sawn))).add(tone.mul(mix(.17,.022,sawn)))
+      // A film of water levels the stones, and keeps the long streak below a lamp.
+      look.lean.assign(slope.mul(resolved).mul(near).mul(one.sub(rain.mul(one.sub(snow)).mul(.7))))
       const stone=vec3(variation.mul(tone.x).add(1)).add(vec3(.115,.029,-.074).mul(tone.y))
       colour.assign(mix(mean,mix(vec3(1),stone,weight).mul(one.sub(max(joint.x,joint.y).mul(.68))),resolved))
     })
@@ -182,7 +188,7 @@ export function createGround(u:GroundUniforms){
   }
 
   const nearPaint=(kind:Exclude<GroundKind,'far'>)=>Fn(()=>{
-    const {rough,spec,moisture,wet,patina,near,snow:lies,rim}=look
+    const {rough,spec,moisture,wet,patina,near,snow:lies}=look
     const world=positionLocal.toVar(),p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar()
     const painter=rockPainter(u.grains.value,rock,kind==='facets'?facetSurface:{pattern:positionLocal,face:normalLocal,loose:float(0)})
     const rawUV=p.sub(origin.xy).mul(origin.z).toVar(),dim=span(land).toVar()
@@ -191,7 +197,8 @@ export function createGround(u:GroundUniforms){
     const {id,second,blend,occlusion,curb}=kind==='edges'?resolveEdges(land,edges,groundUV,found):smoothEdges(groundUV,dim,found,p,reach)
     rough.assign(.88)
     spec.assign(0)
-    rim.assign(0)
+    look.lean.assign(vec2(0))
+    look.tar.assign(0)
     moisture.assign(0)
     look.tone.assign(.5)
     look.recess.assign(0)
@@ -262,7 +269,7 @@ export function createGround(u:GroundUniforms){
         const straight=q.div(size).toVar(),cell=vec2(straight.x.add(fract(floor(straight.y).mul(.5))),straight.y).toVar()
         const width=select(slab,.012,.008).toVar()
         If(high,()=>{
-          const stone=paving(cell,size,pixel,width,g,select(slab,.20,.36),near)
+          const stone=paving(cell,size,pixel,width,g,select(slab,.20,.36),near,select(slab,1,0))
           recess.assign(stone.recess)
           albedo.mulAssign(mix(vec3(1),stone.colour,near))
         }).Else(()=>{
@@ -278,6 +285,19 @@ export function createGround(u:GroundUniforms){
           const repair=smoothstep(.43,.50,patina.mul(.65).add(scatter.mul(.29)).add(speck.mul(.06)))
           a.assign(repair.mul(.135).add(.92).mul(aggregate.mul(.34).add(1)))
           albedo.mulAssign(vec3(1.04,1.015,.97))
+          // Some streets are old and some are new. Two turned layers never repeat together.
+          const old=smoothstep(.39,.57,scatter.mul(.7).add(patina.mul(.3))).toVar()
+          If(old.greaterThan(.01).and(near.greaterThan(0)),()=>{
+            const aged=(uv:V2,u:V2,v:V2)=>as4((worn.sample(uv.div(WEAR_METRES)) as unknown as TextureNode).grad(u.div(WEAR_METRES),v.div(WEAR_METRES))).rg
+            const turn=(v:V2)=>vec2(v.x.mul(.56).sub(v.y.mul(.47)),v.x.mul(.47).add(v.y.mul(.56)))
+            const one=aged(p,across,down).toVar(),two=aged(turn(p),turn(across),turn(down)).toVar()
+            const drawn=max(one.x,two.x.mul(.8)).toVar()
+            // Close by, a texel is wider than a crack. Keep only its dark middle there.
+            const line=mix(smoothstep(.34,.72,drawn),min(1,drawn.mul(1.4)),smoothstep(.006,.03,max(length(across),length(down)))).mul(old).toVar()
+            const mended=one.y.sub(128/255).mul(old).toVar()
+            a.mulAssign(mended.mul(1.15).add(1).mul(line.mul(-.64).add(1)))
+            look.tar.assign(max(line.mul(.6),clamp(mended.mul(-1.3),0,.4)))
+          })
         }).Else(()=>{
           const line=one.sub(smoothstep(.003,aa.add(.022),abs(filling.sub(.32)))).div(aa.mul(27).add(1))
           // Rolled asphalt has aggregate and repaired edges rather than paver
@@ -361,7 +381,7 @@ export function createGround(u:GroundUniforms){
       If(pond,finish(mix(.14,.8,snow),1))
         .ElseIf(rocky.greaterThan(.5),finish(painter.rough,.12))
         .ElseIf(vegetation,finish(.95,0))
-        .ElseIf(asphalt,finish(clamp(float(.5).sub(fines.b).mul(.20).add(.54),.34,.78),.34))
+        .ElseIf(asphalt,finish(clamp(float(.5).sub(fines.b).mul(.20).add(.54).sub(look.tar.mul(.22)),.34,.78),look.tar.mul(.2).add(.34)))
         .ElseIf(sett,finish(mix(.40,.90,recess),one.sub(recess.mul(.85)).mul(.46)))
         .ElseIf(slab,finish(mix(.50,.90,recess),one.sub(recess.mul(.8)).mul(.34)))
         .ElseIf(id.equal(25),finish(.52,.30))
@@ -383,14 +403,13 @@ export function createGround(u:GroundUniforms){
   const world=positionLocal
   const litMask=(light:Light)=>smoothstep(0,.045,dot(light.directDiffuse,vec3(.333)))
   function nearLight(light:Light){
-    const {rough,spec,moisture,wet,patina,near,snow:lies,rim}=look
-    light.directDiffuse.mulAssign(rim.add(1))
+    const {rough,spec,moisture,wet,patina,near,snow:lies}=look
     addLamplight(light,world,vec3(0,1,0))
     const view=normalize(cameraPosition.sub(world)).toVar(),added=vec3(0).toVar()
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
-    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar()
+    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
     If(high.and(spec.greaterThan(.001)),()=>{
       const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
@@ -398,6 +417,7 @@ export function createGround(u:GroundUniforms){
       If(rain.greaterThan(.05).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
         micro.addAssign(ripple(world.xz,u.t).mul(rain.mul(.085).mul(near).mul(one.sub(rough.mul(3.2)))))
       })
+      micro.addAssign(look.lean)
       n.assign(normalize(n.add(vec3(micro.x,0,micro.y))))
       const fresnel=pow(one.sub(max(dot(n,view),0)),5).mul(.96).add(.04).toVar()
       added.addAssign(sun.mul(lit).mul(gleam(n,view,sunDir,rough)).mul(spec).mul(fresnel.mul(.34).add(.16)))
@@ -423,10 +443,11 @@ export function createGround(u:GroundUniforms){
     If(look.soaked.greaterThan(0),()=>{
       const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light,{speck,scatter,grain,tone,recess}=look
       const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar(),p=world.xz
-      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,ray:reflect(view.negate(),vec3(0,1,0)),moisture,patina,speck,scatter,grain,tone,recess,near})
+      const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
       directDiffuse.assign(mix(dry,film,look.soaked))
       for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
     })
+    addStreaks(light,world,abs(flat.y))
   }
 
   // The coarse ground behind the tiles, down to where they have not loaded yet.
@@ -459,8 +480,10 @@ export function createGround(u:GroundUniforms){
   }
 
   const bentNormal=Fn(()=>{
-    const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal))
-    return select(rockLook.bent.greaterThan(.5),n,normalize(normalViewGeometry))
+    const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
+    // Only the finer paving of High leans its stones.
+    If(high,()=>flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz))))
+    return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
