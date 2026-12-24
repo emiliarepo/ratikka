@@ -54,6 +54,7 @@ interface Row {middle:number;pitch:number;half:number;low:number;high:number}
 export function doorRow(put:Put,{middle,pitch,half,low,high}:Row,open:readonly number[],z:number,out:-1|1,round:boolean){
   for(let i=-2;i<=2;i++)for(const s of [-1,1]){
     const x=middle+i*pitch+s*(half-.002),stands=open.includes(i)
-    doorLeaf(put,{x,z,dx:stands?0:-s,dz:stands?out:0,width:half-.004,low:low+.02,high:high-.01,round})
+    // Closed leaves meet in the middle, so that no light shows between them.
+    doorLeaf(put,{x,z,dx:stands?0:-s,dz:stands?out:0,width:half-(stands?.004:.002),low:low+.02,high:high-.01,round})
   }
 }
