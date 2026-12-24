@@ -209,7 +209,8 @@ export function litWindows(){
   const m=new Press(),y=1.14,Y=2.56,x=1.285,X=1.255,shine=0xffe6bd
   m.face([[x,y,5.6],[x,y,-5.75],[X,Y,-5.7],[X,Y,5.6]],shine)
   m.face([[-x,y,-5.75],[-x,y,5.6],[-X,Y,5.6],[-X,Y,-5.7]],shine)
-  m.face([[1.1,y,-6.02],[-1.1,y,-6.02],[-1.1,Y,-5.93],[1.1,Y,-5.93]],shine)
+  // The driver keeps it darker behind the windscreen, and the destination stays free above it.
+  m.face([[1.1,y,-6.02],[-1.1,y,-6.02],[-1.1,2.42,-5.94],[1.1,2.42,-5.94]],0xb39c78)
   return m.geometry()
 }
 
