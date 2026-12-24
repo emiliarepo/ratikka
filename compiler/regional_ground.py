@@ -21,7 +21,7 @@ from scipy.ndimage import binary_dilation, map_coordinates
 
 from scripts.compact_tiles import planes, unpack_heights
 from . import raised_streets
-from .anchors import FURNITURE, seat_anchors
+from .anchors import FURNITURE, clear_walls, seat_anchors
 from .bake import filter_paved_plants
 from .crossings import reconcile
 from .road_decks import Deck, settle
@@ -311,6 +311,7 @@ def reseat(i, k, before, after, plants, props):
         for n in np.flatnonzero((np.abs(old-y) < .06) & (np.abs(new-old) > .004)):
             row, _, b, _ = rows[n]
             row[b] = round(float(new[n]), 2)
+    clear_walls(i, k, after, plants)
     seat_anchors(i, k, after, plants, props)
 
 

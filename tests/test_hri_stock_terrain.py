@@ -98,6 +98,7 @@ def test_understory_scales_tree_height_from_hsy_canopy_without_changing_baseline
             tracks=Layer([]),
             buildings=Layer([]),
             platforms=Layer([]),
+            ways=Layer([]),
         )
         return space.understory(0, 0, box(0, 0, 192, 192), distance=500.0)
 

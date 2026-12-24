@@ -66,7 +66,8 @@ def check_legacy(page, url):
     page.goto(url, wait_until='commit')
     wait_for_start(page)
     assert page.evaluate('player.saved') == result['example']
-    # A click waits for a few frames, which can take a software renderer many seconds.
+    # A click waits for a few frames. On GitHub a software renderer has needed 90 seconds for nine of them.
+    page.set_default_timeout(240000)
     story.count_frames()
     try:
         page.click('#menu [data-do=continue]')
