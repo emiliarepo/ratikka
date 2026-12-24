@@ -106,8 +106,8 @@ JOURNEY = """async ([key,hz,stop])=>{
     }
   }else{
     const [lane,step,down,car,north,door]=({
-      '1':[66.2,63.7,64.44,60.35,62.6,45.2],'2':[59,63.7,64.44,60.35,62.6,45.2],
-      '10':[-16.7,-14,-13.26,-10.52,-11,1.2],'11':[-30.8,-25.8,-25.06,-29.35,-25,1.2]
+      '1':[66.2,63.7,64.44,60.35,62.6,53.5],'2':[59,63.7,64.44,60.35,62.6,53.5],
+      '10':[-16.7,-14,-13.26,-10.52,-11,-4.4],'11':[-30.8,-25.8,-25.06,-29.35,-25,-4.4]
     })[track]
     const side=({'1':65,'2':60,'10':-13.6,'11':-28})[track]
     const northPath=[[lane,origin[1]],[lane,-202],[side,-211],[north+(side<north?-2:2),-315],
@@ -126,7 +126,7 @@ JOURNEY = """async ([key,hz,stop])=>{
     walk([step,-137])
     await view('window',door>step?Math.PI/2:-Math.PI/2)
     const west=step<0,middle=west?-19.4:64,way=west?14.4:35
-    const hall=[[middle,-137],[middle,-125],[middle,-109],[way,-108.5],[way,-84],[door,-72],[door,-65],[door,-54,31.94]]
+    const hall=[[middle,-137],[middle,-125],[middle,-109],[way,-108.5],[way,-84],[door,-74],[door,-65],[door,-54,31.94]]
     for(const q of hall){
       walk(q)
       if(q[1]===-125)await view('corridor',0)

@@ -1,5 +1,5 @@
 import {PASILA_SOUTH,pasilaSouth} from '../../town/landmarks/tripla/stairs.js'
-export {PASILA_SOUTH,pasilaSouth}
+export {DOORWAY,PASILA_DOORS,PASILA_SOUTH,inDoorway,pasilaSouth} from '../../town/landmarks/tripla/stairs.js'
 
 /**
  * Where things stand in the station building of Pasila, in metres across the tracks (u, east) and along them
@@ -15,6 +15,8 @@ export interface Tube {id:string,tracks:string
   /** The last step, at the glass front of the building. */
   head:number}
 
+/** A row of shops stands between the hall and the street, with a lobby behind each street door. */
+export const PASILA_ROW=-71.2
 /** The two arms of the building reach further north over the tracks than the front between them. */
 export const PASILA_ARMS=-141.2,PASILA_FRONT=-117.2
 export const PASILA_LOW=24.02,PASILA_TOP=31.94
@@ -63,12 +65,14 @@ export const pasilaRooms:readonly Room[]=[pasilaHallRoom,...Object.values(pasila
 export const PASILA_BALCONY=36.44,PASILA_CEILING=45.2,PASILA_FIFTH=40.94
 /** Escalators to the balcony, from the last metre of the hall's middle to the landings before the balcony. */
 export const pasilaBelts={foot:-86,head:-97,lanes:[{u:4.2,up:true},{u:5.72,up:false},{u:43.78,up:false},{u:45.3,up:true}]} as const
-export const pasilaBalcony:readonly Room[]=[[-11.24,59.64,PASILA_FRONT,-101],[-11.24,-7.4,-101,-73],[55.8,59.64,-101,-73],
-  [2.6,7.3,-101.1,-97],[42.2,46.9,-101.1,-97]]
+export const pasilaBalcony:readonly Room[]=[[-11.24,59.64,PASILA_FRONT,-101],[-11.24,-7.4,-101,-75],[55.8,59.64,-101,-75],
+  [2.6,7.3,-101.1,-97],[42.2,46.9,-101.1,-97],[-11.24,59.64,-75,PASILA_ROW]]
 
 /** Rooms with a glass front on the way under the balcony. */
 export const pasilaIslands:readonly Room[]=[[-3.4,2.8,-105,-98.6],[8,11.6,-105,-98.6],[18.4,23,-105,-98.6],[27,30.6,-105,-98.6],[37.4,41.5,-105,-98.6],[46,52.2,-105,-98.6]]
 export const pasilaBacks:readonly Room[]=[[-8,.8,PASILA_FRONT,-111.4],[9.4,21,PASILA_FRONT,-111.4],[29.4,39.8,PASILA_FRONT,-111.4],[49,59.64,PASILA_FRONT,-111.4]]
+/** Between the lobbies of the two street doors. The number of shops is that of OpenStreetMap. */
+export const pasilaStreet:readonly Room[]=[2.4,9.8,15.4,21.6,30,37.6,43.4].map((u,i,all)=>[u,all[i+1]??50.6,PASILA_ROW,pasilaHallRoom[3]])
 const DEEP=2.9
 /** Shops along the long walls, each between two metres along the tracks. */
 export const pasilaSides:readonly {side:-1|1,v0:number,v1:number}[]=[[-74.4,-63.4],[-92.4,-81.8],[-104.5,-93]].flatMap(([v0,v1])=>([-1,1] as const).map(side=>({side,v0,v1})))
@@ -79,21 +83,21 @@ export const KIOSK_ROUND=2.55
 type Spot=readonly [u:number,v:number]
 export const pasilaBenches:readonly Spot[]=[[10.4,-91.4],[38.6,-91.4],[-4.5,-84.5],[51.5,-84.5],[67.1,-127],[67.1,-133]]
 /** Round tubs with plants, at the ends of the benches and along the wall to the street. */
-export const pasilaPlants:readonly Spot[]=[[-4.5,-80.9],[-4.5,-88.1],[51.5,-80.9],[51.5,-88.1],[24.6,-66.9],[24.6,-87.6]]
+export const pasilaPlants:readonly Spot[]=[[-4.5,-80.9],[-4.5,-88.1],[51.5,-80.9],[51.5,-88.1],[24.6,-73],[24.6,-87.6]]
 export const PLANT=.72
-/** Free-standing adverts with a poster on each side, seen from the street doors and from the trains. */
-export const pasilaPosters:readonly Spot[]=[[-4.5,-75.4],[51.5,-75.4],[21.6,-67.1],[27.6,-67.1],[10.4,-86.4],[38.6,-86.4]]
+/** Free-standing adverts with a poster on each side, seen on the way in and from the trains. */
+export const pasilaPosters:readonly Spot[]=[[-8.6,-82.4],[57,-82.4],[15.4,-73],[37.6,-73],[25,-82.6]]
 export const POSTER={wide:1.44,deep:.3,high:2.5}
-export const pasilaBins:readonly Spot[]=[[-2.7,-65.6],[49.1,-65.6],[10.4,-94.7],[38.6,-94.7]]
+export const pasilaBins:readonly Spot[]=[[1.7,-66],[51.2,-66],[10.4,-94.7],[38.6,-94.7]]
 /** Slim round columns that rise past the balcony to the ceiling. */
 export const pasilaColumns:readonly (readonly [u:number,v:number])[]=[-.4,10,20.8,28.8,39.4,49].map(u=>[u,-97.9] as const)
-/** Ticket machines beside the way in from each street door. */
-export const pasilaTickets:readonly Room[]=[[9.4,14,-67.6,-66.6],[32.4,37,-67.6,-66.6]]
+/** Ticket machines beside the escalators, on the way from the street doors to the trains. */
+export const pasilaTickets:readonly Room[]=[[7.6,12.2,-87.2,-86.2],[36.8,41.4,-87.2,-86.2]]
 /** Closed rooms on both sides of the corridor to tracks 9 to 11. They leave a lobby before the window. */
 export const pasilaCorridor:readonly Room[]=[[-30.9,-24,-135.4,PASILA_FRONT],[-14.6,-9.2,-135.4,-111.4]]
 const around=([u,v]:readonly [number,number],du:number,dv=du):Room=>[u-du,u+du,v-dv,v+dv]
 /** All that stands on the floor of the hall. */
-export const pasilaBlocks:readonly Room[]=[...pasilaCorridor,...pasilaWells,...pasilaIslands,...pasilaBacks,...pasilaSides.map(sideRoom),...pasilaTickets,
+export const pasilaBlocks:readonly Room[]=[...pasilaCorridor,...pasilaWells,...pasilaIslands,...pasilaBacks,...pasilaStreet,...pasilaSides.map(sideRoom),...pasilaTickets,
   ...pasilaBenches.map(at=>around(at,.42,2.5)),...pasilaColumns.map(at=>around(at,.4)),
   ...pasilaPlants.map(at=>around(at,PLANT)),...pasilaPosters.map(at=>around(at,POSTER.wide/2,POSTER.deep/2)),...pasilaBins.map(at=>around(at,.24)),
   [2.6,6.7,pasilaBelts.head,pasilaBelts.foot],[42.8,46.9,pasilaBelts.head,pasilaBelts.foot]]

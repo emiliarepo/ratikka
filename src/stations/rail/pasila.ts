@@ -5,7 +5,7 @@ import {accessDeck} from './access.js'
 import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {pasilaHall} from './pasila-hall.js'
-import {PASILA_ARMS as ARMS,PASILA_FRONT as FRONT,doorsOf,PASILA_BALCONY as BALCONY,besideWells,pasilaArms as arms,pasilaFloor,pasilaGlass,pasilaSouth,pasilaTubes,pasilaUpstairs} from './pasila-plan.js'
+import {PASILA_ARMS as ARMS,PASILA_FRONT as FRONT,doorsOf,PASILA_BALCONY as BALCONY,PASILA_DOORS,inDoorway,besideWells,pasilaArms as arms,pasilaFloor,pasilaGlass,pasilaSouth,pasilaTubes,pasilaUpstairs} from './pasila-plan.js'
 import {pasilaSouthStairs} from './pasila-south.js'
 import {pasilaStairs} from './pasila-stairs.js'
 import {pasilaUnderpass} from './pasila-underpass.js'
@@ -77,8 +77,8 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   for(const u of [-11.36,59.76])box(u,(arms.westWay[3]-62)/2,34.95,.24,-62-arms.westWay[3],6.06,steel)
   yield
   yield
-  for(const x of [1.2,45.2]){
-    sign(x,-62.9,36.6,'T','Pasilansilta','Böle bro',37)
+  for(const x of PASILA_DOORS){
+    sign(x,-74.2,35.2,'T','Pasilansilta','Böle bro',35.82)
     for(const side of [-1,1])box(x+side*1.73,-61.94,33.58,.1,.38,3.28,steel)
   }
   // The two wide ways under the balcony lead to all trains.
@@ -173,7 +173,7 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
     if(Math.abs(y-top)<.55){
       const way=stairs.leads(u,v)||banks.some(b=>Math.abs(u-b.car)<.8&&Math.abs(v-b.head)<.38)
       const at=way?'free':pasilaFloor(u,v)
-      if(at&&v>-62.9)return floor(top,Math.min(Math.abs(u-1.2),Math.abs(u-45.2))>1.46)
+      if(at&&v>-62.9)return floor(top,!inDoorway(u))
       if(at&&!way)return floor(top,at==='wall')
       if(way&&v>=ARMS-.02&&pasilaFloor(u,v))return floor(top)
     }

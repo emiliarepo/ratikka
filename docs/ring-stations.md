@@ -587,7 +587,8 @@ indoor map, which agrees with HSL's diagram of 7 November 2026. Two arms reach n
 tracks, and a glass front stands back between them. So the covered ways of tracks 11, 9–10 and 1–2 begin
 at v −141 and those of tracks 3–8 at v −117, in metres along the tracks. `src/stations/rail/pasila-plan.ts`
 holds all rooms and what stands in them, and is the one source for the drawing, the player's floor and the
-people of the hall. The two street doors keep the places of the packed bridge, about 5 m west and 8 m east of the mapped ones.
+people of the hall. The two street doors are nodes
+6817208063 and 6817208065, at u −4.4 and 53.5. `PASILA_DOORS` in `src/town/landmarks/tripla/stairs.ts` is their one source, and the packed bridge does not hold them.
 
 The HSL diagram marks an escalator and a lift at each of the six platforms.
 `src/stations/rail/pasila-stairs.ts` builds the covered ways after
@@ -607,8 +608,9 @@ The hall follows these Wikimedia Commons photographs:
 [corridor, July 2025](https://commons.wikimedia.org/wiki/File:Corridor_at_Pasila_railway_station_empty_of_people_on_a_morning_in_July_2025.jpg)
 and [towards track 11, November 2022](https://commons.wikimedia.org/wiki/File:Interior_of_Pasila_railway_station_going_to_platform_11.jpg).
 The hall is 13 m high under a dark grey metal grid with scattered light lines and a skylight. The balcony, floor 4½, goes round
-three sides, 4.5 m over the hall, and has two pairs of escalators. The way to the trains passes under it, between shops of
-glass. HSL's inset map shows the balcony, the escalators and the two dishes over the round kiosks. Heights and the sizes of rooms are
+the hall, 4.5 m over its floor, and has two pairs of escalators. The way to the trains passes under it, between shops of
+glass. A row of seven shops stands between the hall and the street, with a lobby at each end behind the street doors. Its line is that of
+the inner doors in OpenStreetMap, and the photographs of June 2026 and January 2026 show its fronts. HSL's inset map shows the balcony, the escalators and the two dishes over the round kiosks. Heights and the sizes of rooms are
 estimates from the photographs. Shop names, goods and the pictures on the screens are ours. Floor 5 is only seen from below. The ways to the
 shopping centre and to Opastinsilta end at closed doors.
 

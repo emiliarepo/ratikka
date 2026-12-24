@@ -1,3 +1,4 @@
+import {PASILA_DOORS} from '../tripla/stairs.js'
 // Pasilansilta station coordinates in metres, N2000. All parts go into the
 // existing Tripla batches. No external models, fonts or texture requests.
 interface Atelier {
@@ -261,7 +262,7 @@ export function forecourtDetails(g:Plaza,rows:Rows){
     const p=(u:number,v:number):Pt=>[u,y(u,v)+.023,v]
     g.face(c,p(x,z),p(x,z+d),p(x+w,z+d),p(x+w,z))
   }
-  for(const u of [1.2,45.2]){
+  for(const u of PASILA_DOORS){
     // Clear approach from the cycleway to each door, inset granite runners.
     for(let j=0;j<19;j++){
       const v=-56+j*2

@@ -7,8 +7,8 @@ import {shopRooms} from '../parts/passage/shops.js'
 import {Batch as Panels,touch} from '../parts/platforms/frame.js'
 import {roomLight} from './hall-light.js'
 import {moving,type Walker} from './moving-stair.js'
-import {besideWells,KIOSK_ROUND,PASILA_BALCONY as UP,PASILA_CEILING as TOP,PASILA_FIFTH as FIFTH,PASILA_FRONT as FRONT,pasilaArms,pasilaBalcony,pasilaBelts,PASILA_SOUTH,pasilaSouth,
-  pasilaBenches,pasilaBins,pasilaPlants,pasilaPosters,PLANT,POSTER,pasilaColumns,pasilaCorridor,pasilaHallRoom,pasilaIslands,pasilaKiosks,pasilaClosed,pasilaRooms,pasilaSides,pasilaTickets,sideRoom,type Room} from './pasila-plan.js'
+import {besideWells,KIOSK_ROUND,PASILA_BALCONY as UP,PASILA_CEILING as TOP,PASILA_DOORS,PASILA_FIFTH as FIFTH,PASILA_FRONT as FRONT,PASILA_ROW as ROWS,pasilaArms,pasilaBalcony,pasilaBelts,PASILA_SOUTH,pasilaSouth,
+  pasilaBenches,pasilaBins,pasilaPlants,pasilaPosters,PLANT,POSTER,pasilaColumns,pasilaCorridor,pasilaHallRoom,pasilaIslands,pasilaKiosks,pasilaClosed,pasilaRooms,pasilaSides,pasilaStreet,pasilaTickets,sideRoom,type Room} from './pasila-plan.js'
 import {pasilaShops} from './pasila-shops.js'
 import {SHAPE,wideShow} from '../../town/adverts/wide-show.js'
 import {adverts} from '../parts/adverts/index.js'
@@ -88,7 +88,7 @@ function writing(){
 
 /**
  * The hall of Pasila above the tracks, from the photographs in docs/ring-stations.md: a high room with a balcony on
- * three sides, a low passage under it to the trains, and corridors to the outer platforms.
+ * all sides, shops and lobbies between it and the street, a low passage under it to the trains, and corridors to the outer platforms.
  * `u` runs across the tracks and `v` along them; `top` is the floor.
  */
 export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:Place,top:number,berths:readonly Berth[]):Work<{
@@ -209,7 +209,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   }
   yield
 
-  // The balcony on three sides. Its underside is the ceiling of the passage to the trains.
+  // The balcony runs round the hall. Its underside is the ceiling of the passage to the trains.
   const under=UP-.62
   for(const room of pasilaBalcony){
     const [u0,u1,v0,v1]=room
@@ -224,8 +224,8 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   yield
   const [[landW0,landW1],[landE0,landE1]]=[pasilaBalcony[3],pasilaBalcony[4]],edge=-101+.05,inner=[pasilaBalcony[1][1]-.05,pasilaBalcony[2][0]+.05]
   for(const [a,b] of [[inner[0],landW0],[landW1,landE0],[landE1,inner[1]]])balustrade(a,edge,b,edge,UP)
-  for(const u of inner)balustrade(u,-101,u,-73.05,UP)
-  for(const [a,b] of [[WEST,inner[0]],[inner[1],EAST]])balustrade(a,-73.05,b,-73.05,UP)
+  for(const u of inner)balustrade(u,-101,u,-75.05,UP)
+  balustrade(inner[0],-74.95,inner[1],-74.95,UP)
   for(const u of [landW0+.05,landW1-.05,landE0+.05,landE1-.05])balustrade(u,-101,u,-97,UP)
   yield
   // Beside the belts the landing ends in a balustrade.
@@ -261,13 +261,14 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   }
 
   // Floor 5 behind its own balustrade: lit fronts with golden panels. Nobody walks there.
-  const fifth:readonly Room[]=[[WEST,EAST,FRONT,-107],[WEST,WEST+2.2,-107,SOUTH],[EAST-2.2,EAST,-107,SOUTH]]
+  const fifth:readonly Room[]=[[WEST,EAST,FRONT,-107],[WEST,WEST+2.2,-107,ROWS],[EAST-2.2,EAST,-107,ROWS],[WEST+2.2,EAST-2.2,ROWS-2.2,ROWS]]
   for(const room of fifth)fill(room,FIFTH-.5,FIFTH,white)
   balustrade(WEST+2.2,-107,EAST-2.2,-107,FIFTH)
-  for(const u of [WEST+2.2,EAST-2.2])balustrade(u,-107,u,SOUTH+.1,FIFTH)
+  for(const u of [WEST+2.2,EAST-2.2])balustrade(u,-107,u,ROWS-2.2,FIFTH)
+  balustrade(WEST+2.2,ROWS-2.2,EAST-2.2,ROWS-2.2,FIFTH)
   yield
   const facade=(at:(s:number,out:number)=>readonly [number,number],face:Face,length:number,h0:number,h1:number,first:number)=>{
-    const flat=face==='south',n=Math.round(length/4.4),step=length/n
+    const flat=face==='south'||face==='north',n=Math.round(length/4.4),step=length/n
     for(let i=0;i<n;i++){
       const s=(i+.5)*step,[u,v]=at(s,0),shop=i%3!==1,[x,y]=at(s,.03)
       box(u,v,(h0+h1)/2,flat?step-.08:.06,flat?.06:step-.08,h1-h0,shop?0x5d5140:i%2?gold:0xb98a48)
@@ -288,14 +289,14 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   facade((s,out)=>[WEST+s,-111+out],'south',EAST-WEST,FIFTH,TOP,0)
   yield
   for(const [u,side,face] of [[WEST+INNER+.06,1,'east'],[EAST-INNER-.06,-1,'west']] as const){
-    facade((s,out)=>[u+side*out,-111+s],face,49,FIFTH,TOP,side>0?3:5)
+    facade((s,out)=>[u+side*out,-111+s],face,ROWS+111,FIFTH,TOP,side>0?3:5)
     yield
-    facade((s,out)=>[u+side*out,-101+s],face,28,UP,FIFTH-.5,side>0?1:6)
+    facade((s,out)=>[u+side*out,-101+s],face,ROWS+101,UP,FIFTH-.5,side>0?1:6)
     // The corridors to the outer platforms begin in the north.
     const wall=(side>0?WEST:EAST)+side*(INNER-.1),way=westWay[3]
-    box(wall,(FRONT+SOUTH)/2,(low+TOP)/2,.03,SOUTH-FRONT,TOP-low,pale)
+    box(wall,(FRONT+ROWS)/2,(low+TOP)/2,.03,ROWS-FRONT,TOP-low,pale)
     box(wall,(way+SOUTH)/2,(top+low)/2,.03,SOUTH-way,low-top,pale)
-    for(const v of [-104,-92,-80,-68]){
+    for(const v of [-104,-92,-80]){
       lights.glow.axis(frame,u+side*1.1,FIFTH-.55,-v,.12,.05,6,glowing)
       lights.lamp(point(u+side*2,v,FIFTH-1),10,50)
     }
@@ -303,10 +304,16 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   }
   facade((s,out)=>[WEST+s,-112.2+out],'south',EAST-WEST,UP,FIFTH-.5,2)
   yield
+  for(const [h0,h1,first] of [[UP,FIFTH-.5,4],[FIFTH,TOP,1]])facade((s,out)=>[EAST-s,ROWS-out],'north',EAST-WEST,h0,h1,first)
+  // The lobbies and shops below have the same dark ceiling as the passage.
+  ceiling([WEST,EAST,ROWS,SOUTH],under)
+  for(const door of PASILA_DOORS)for(const v of [-69.4,-64.6])lights.lamp(point(door,v,under-.3),9,46)
+  for(const door of PASILA_DOORS)for(const e of [-1.9,1.9])lights.glow.axis(frame,door+e,under-.12,66.6,.12,.05,7,glowing)
+  yield
 
   // The dark ceiling with scattered lines of light, round a skylight in a white well.
   const well:Room=[12.5,36.5,-96,-77]
-  for(const room of [[WEST,EAST,FRONT,well[2]],[WEST,EAST,well[3],SOUTH],[WEST,well[0],well[2],well[3]],[well[1],EAST,well[2],well[3]]] as const)ceiling(room,TOP)
+  for(const room of [[WEST,EAST,FRONT,well[2]],[WEST,EAST,well[3],ROWS],[WEST,well[0],well[2],well[3]],[well[1],EAST,well[2],well[3]]] as const)ceiling(room,TOP)
   yield
   for(const [u,v,w,d] of [[well[0],-86.5,.2,19],[well[1],-86.5,.2,19],[24.5,well[2],24,.2],[24.5,well[3],24,.2]])box(u,v,TOP+1.1,w,d,2.6,white)
   daylight.axis(frame,24.5,TOP+2.45,86.5,23.8,.05,18.8,0xffffff)
@@ -315,18 +322,18 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   for(const u of [18,31])for(const v of [-91,-82])lights.lamp(point(u,v,TOP+.4),18,130)
   yield
   for(let j=0;j<6;j++)for(let i=0;i<6;i++){
-    const u=-5+i*11.6+(j%2)*4,v=-65.5-j*7.4,turn=(i*2+j)%3-1
+    const u=-5+i*11.6+(j%2)*4,v=-74.4-j*6.4,turn=(i*2+j)%3-1
     if(u>well[0]-3&&u<well[1]+3&&v<well[3]+3||Math.abs(u-24.2)>33)continue
     lights.glow.beam(point(u-turn*1.8,v-2.6,TOP-.16),point(u+turn*1.8,v+2.6,TOP-.16),.12,.05,glowing)
     if(j%2)lights.lamp(point(u,v,TOP-.5),15,110)
   }
   yield
-  // Glass walls high over the street doors and over the balcony, seen from inside.
-  for(const [v,h0] of [[SOUTH-.12,37.6],[FRONT+.3,UP]] as const){
+  // A glass wall high over the balcony, seen from inside.
+  {
+    const v=FRONT+.3,h0=UP
     daylight.axis(frame,(WEST+EAST)/2,(h0+TOP)/2,-v,EAST-WEST,TOP-h0,.05,0xb4c4c9)
-    const way=v>-90?-1:1
-    for(let i=0;i<=17;i++)box(WEST+(EAST-WEST)*i/17,v+way*.12,(h0+TOP)/2,.12,.22,TOP-h0,dark)
-    for(const h of [h0+.1,h0+3.6])box((WEST+EAST)/2,v+way*.1,h,EAST-WEST,.18,.16,dark)
+    for(let i=0;i<=17;i++)box(WEST+(EAST-WEST)*i/17,v+.12,(h0+TOP)/2,.12,.22,TOP-h0,dark)
+    for(const h of [h0+.1,h0+3.6])box((WEST+EAST)/2,v+.1,h,EAST-WEST,.18,.16,dark)
   }
   yield
   // Columns rise past the balcony.
@@ -347,17 +354,22 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
     })
   }
   for(const shop of pasilaSides){
-    const [u0,u1,v0,v1]=sideRoom(shop),{side}=shop,front=side<0?u1:u0,open=v0>-75
+    const [u0,u1,v0,v1]=sideRoom(shop),{side}=shop,front=side<0?u1:u0
     // Stone columns with upright ribs stand at both ends.
     for(const e of [v0,v1]){
-      const u=front-side*.05,high=open?UP:under
-      box(u,e,(top+high)/2,.5,.6,high-top,pale)
-      for(const d of [-.18,0,.18])box(u-side*.26,e+d,(top+high)/2,.03,.08,high-top,rib)
+      const u=front-side*.05
+      box(u,e,(top+under)/2,.5,.6,under-top,pale)
+      for(const d of [-.18,0,.18])box(u-side*.26,e+d,(top+under)/2,.03,.08,under-top,rib)
     }
-    if(!open)continue
-    box(front,(v0+v1)/2,(under+UP)/2,.2,v1-v0,UP-under,pale)
-    fill([u0,u1,v0,v1],UP-.1,UP,pale)
-    for(const e of [v0,v1])box((u0+u1)/2,e,(top+UP)/2,u1-u0,.08,UP-top,pale)
+    if(v1>ROWS)box((u0+u1)/2,v1,(top+under)/2,u1-u0,.08,under-top,pale)
+  }
+  // Ribbed stone between the shops towards the street, and walls to the lobbies at both ends.
+  for(const [u0,u1,v0,v1] of pasilaStreet){
+    for(const u of u1>50?[u0,u1]:[u0]){
+      box(u,v0+.06,(top+under)/2,.5,.42,under-top,pale)
+      for(const d of [-.16,0,.16])box(u+d,v0-.16,(top+under)/2,.07,.03,under-top,rib)
+    }
+    for(const u of [u0,u1])if(u<3||u>50)box(u,(v0+v1)/2,(top+under)/2,.12,v1-v0,under-top,pale)
   }
   yield
   // Round kiosks under wide dishes on one leg.
@@ -395,7 +407,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
   picture(bu+bw/2+.05,bv+.16,bh,1.7,1.7,'south',[0,HIGH+NAMES*4,ROW,ROW])
   yield
   // The guiding strips run from the street through the two wide ways.
-  for(const [u,door] of [[14.4,1.2],[35,45.2]]){
+  for(const [u,door] of [[14.4,PASILA_DOORS[0]],[35,PASILA_DOORS[1]]]){
     box(door,-70.5,top+.012,.2,15,.024,steel)
     box((door+u)/2,-78,top+.016,Math.abs(u-door)+.2,.2,.024,steel)
     box(u,-93.3,top+.012,.2,30.2,.024,steel)
@@ -446,21 +458,22 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
       lights.lamp(point(u,v+way*.8,top+1.4),4,14)
     }
   }
-  // Wide screens hang over the shops: small ones on the way to the trains, large ones high beside the street.
+  // Wide screens hang over the shops: small ones on the way to the trains, large ones before floor 5.
   for(const [u0,u1,,v] of pasilaIslands)screen((u0+u1)/2,v+.06,top+3.44,Math.min(u1-u0-.3,3.1),'south')
-  for(const side of [-1,1])screen(side<0?WEST+2.75:EAST-2.75,-68.9,UP+1.5,9.6,side<0?'east':'west')
+  for(const side of [-1,1])screen(side<0?WEST+2.3:EAST-2.3,-77.6,FIFTH+.35,8.8,side<0?'east':'west')
   yield
   // The wall to the street is glass on a low base.
-  for(const [a,b] of [[WEST,-1.6],[4,42.4],[48,EAST]]){
+  const half=2.8,[doorW,doorE]=PASILA_DOORS
+  for(const [a,b] of [[WEST,doorW-half],[doorW+half,2.4],[doorE+half,EAST]]){
     const w=b-a,n=Math.round(w/2.6)
     box((a+b)/2,-62.12,top+.4,w,.24,.8,pale)
     daylight.axis(frame,(a+b)/2,(top+.8+37.6)/2,62.1,w,36.8-top,.05,0x9fb0b6)
     for(let i=0;i<=n;i++)box(a+w*i/n,-62.2,(top+37.6)/2,.1,.2,37.6-top,dark)
     for(const h of [35.3,37.5])box((a+b)/2,-62.2,h,w,.18,.14,dark)
   }
-  for(const u of [1.2,45.2])box(u,-62.1,(36.2+37.6)/2,5.6,.2,1.4,pale)
+  for(const u of PASILA_DOORS)box(u,-62.1,(36.2+37.6)/2,5.6,.2,1.4,pale)
   // Copper surrounds at the two street doors, in a wall of glass and stone.
-  for(const u of [1.2,45.2]){
+  for(const u of PASILA_DOORS){
     for(const e of [-1,1])box(u+e*2.35,-62.6,top+1.9,.9,.5,3.8,gold)
     box(u,-62.6,top+4.05,5.6,.5,.55,gold)
   }

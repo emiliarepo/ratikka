@@ -1,5 +1,5 @@
 import type {ShopRoom,Trade} from '../parts/passage/shops.js'
-import {pasilaBacks,pasilaIslands,pasilaSides,sideRoom} from './pasila-plan.js'
+import {pasilaBacks,pasilaIslands,pasilaSides,pasilaStreet,sideRoom} from './pasila-plan.js'
 
 // Trades, names and colours are ours. The real shops change, and their names are trademarks.
 const sides:readonly [string,Trade,number][]=[
@@ -11,6 +11,9 @@ const sides:readonly [string,Trade,number][]=[
   ['Vaihtoaika','cafe',0x5a4032],['Mehupysäkki','juice',0xd07a1e],['Tuulinen laituri','clothes',0x34506b]
 ],backs:readonly [string,Trade,number][]=[
   ['Sushi Seisake','sushi',0x2b2d33],['Kanta ja Avain','cobbler',0x7a4a2c],['Pitkä lounas','cafe',0xa8442f],['Raidekirjat','kiosk',0x3c6488]
+],street:readonly [string,Trade,number][]=[
+  ['Myöhäinen nakki','sushi',0xa8442f],['Odotushuone','cafe',0x3b3f38],['Kolmas raide','cafe',0x2f4f6d],['Tee vai juna','juice',0x5d7a3c],
+  ['Purilainen perillä','bakery',0xb5562a],['Kukkia anopille','flowers',0x7a4468],['Kenttä katosi','phones',0x3b3b86]
 ]
 /** Clear of the pillars of the towers. */
 const WALL=.4
@@ -30,5 +33,10 @@ export const pasilaShops:readonly ShopRoom[]=[
   ...pasilaBacks.map(([u0,u1,v0,v1],i):ShopRoom=>{
     const [name,trade,tone]=backs[i],r=Math.min(u1,59.2)
     return {name,trade,tone,front:[[u0,v0+.2],[u0,v1],[r,v1],[r,v0+.2]],back:[]}
+  }),
+  // Their fronts look into the hall.
+  ...pasilaStreet.map(([u0,u1,v0,v1],i):ShopRoom=>{
+    const [name,trade,tone]=street[i]
+    return {name,trade,tone,front:[[u0,v0],[u1,v0]],back:[[u1,v1-1.6],[u0,v1-1.6]]}
   })
 ]

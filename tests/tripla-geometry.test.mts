@@ -27,11 +27,11 @@ test('Tripla keeps the screened east street wall, lighting and clear west return
     return [mesh.name,hash.digest('hex'),mesh.castShadow,mesh.receiveShadow,stableLight(material.emissive.toArray())]
   })
   assert.deepEqual(actual,[
-    ['Tripla · stone','55a300b309e562a5b0b1854d1328ca5a3b228303f01d0c8efa8ccd9368ede6e8',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
-    ['Tripla · lamp','ef844a166be5e7ad86d1c7a99e76c91e08113e4cdf693b83dd2224fc174b1b69',false,false,stableLight([.9268000000000001,.7333749310961343,.48285869723747527])],
-    ['Tripla · window','6441466d44fe7a4dcdbfef798c3218e2a25f9de27a38a078400d73034137e2f8',false,false,stableLight([0,0,0])],
+    ['Tripla · stone','721a429761d05709a9eadea8fdf89a89a25966bcc255f9d91ce1c1adcdf789a0',true,true,stableLight([.001248399390355571,.001891196632476881,.002442962660812847])],
+    ['Tripla · lamp','a18e4ea62b2739ab16d59aec3c3381cc7b7f669c52d33306b0340ad344e28c27',false,false,stableLight([.9268000000000001,.7333749310961343,.48285869723747527])],
+    ['Tripla · window','10a9ac3fa02c2dcbd436f1b0fd91e0267b45cd6f625fb7f68ba1f1901b89dcf1',false,false,stableLight([0,0,0])],
     ['Tripla · fold','10224b4520fe3c4a9c6b1559e460d53305c68019fdf44c405b96d2cf9160a4f9',false,false,stableLight([0,0,0])],
-    ['Tripla · red','ce476eb10d8a72c0c696eb214537546f3ccaec9145cf3e6c86a93d1fae4ac329',false,false,stableLight([.69,.020394215758331,.04471425401285433])],
+    ['Tripla · red','e9a13a4e408bea7a1a99c6c1a403bcfbcc4d99f233760f9d13b1b19d25ec73d7',false,false,stableLight([.69,.020394215758331,.04471425401285433])],
   ])
   station.dispose()
 })

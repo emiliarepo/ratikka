@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PASILA_ARMS,PASILA_FRONT,PASILA_SOUTH,pasilaBalcony,pasilaBelts,pasilaFloor,pasilaSouth,pasilaTubes,pasilaUpstairs} from '../web/stations/rail/pasila-plan.js'
+import {PASILA_ARMS,PASILA_DOORS,PASILA_FRONT,PASILA_SOUTH,pasilaBalcony,pasilaBelts,pasilaFloor,pasilaSouth,pasilaTubes,pasilaUpstairs} from '../web/stations/rail/pasila-plan.js'
 
 /** Every place that somebody reaches on foot. */
 function walks(floor:typeof pasilaFloor,u:number,v:number){
@@ -14,7 +14,7 @@ function walks(floor:typeof pasilaFloor,u:number,v:number){
   return (u:number,v:number)=>seen.has(key(Math.round(u/step),Math.round(v/step)))
 }
 test('both street doors lead to the stairs and the lift of every platform at Pasila',()=>{
-  for(const door of [1.2,45.2]){
+  for(const door of PASILA_DOORS){
     const reached=walks(pasilaFloor,door,-63)
     for(const {tracks,step:u,car,head} of pasilaTubes)for(const x of [u,car])assert.ok(reached(x,head+.8),tracks+' from the door at '+door)
     for(const {tracks,u} of pasilaSouth)assert.ok(reached(u,PASILA_SOUTH.head-.4),'south stairs to '+tracks)

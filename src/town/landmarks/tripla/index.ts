@@ -1,7 +1,7 @@
 import {nodeId,construction,forecourtDetails,plazaBlocks} from '../pasila-tower/index.js'
 import * as T from 'three'
 import {atelier,noise,PI} from '../asema/atelier.js'
-import {PASILA_SOUTH,pasilaSouth} from './stairs.js'
+import {PASILA_DOORS,PASILA_SOUTH,pasilaSouth} from './stairs.js'
 import {sign} from './sign.js'
 import {west,cut,underpass,lowerBlocks} from './west.js'
 import {light} from './glass.js'
@@ -12,7 +12,7 @@ export const replacedIds=[nodeId,'b873086','b873087','b873089','b873090','b87309
 
 const angle=.233,cos=Math.cos(angle),sin=Math.sin(angle)
 const chalk=0xdedbd2,metal=0xa9bbc0,ink=0x20303b,gold=0xc99c62
-const parasols=[[-21,-35],[-11,-31],[-3,-37],[-3,-47],[6,-51],[-4,-57]]
+const parasols=[[-21,-35],[-11,-31],[1,-37],[1,-47],[7,-51],[1.5,-57]]
 // [west,east,north,south,base,roof,storeys,front bays,side bays]
 type Tower = [west: number,east: number,north: number,south: number,base: number,roof: number,storeys: number,frontBays: number,sideBays: number]
 type Atelier = ReturnType<typeof atelier>
@@ -109,12 +109,12 @@ function entrance(g: Atelier,x: number,y: number,w: number,label: string,open=fa
 }
 
 function hall(g: Atelier,open:boolean){
-  const {wall,block,panel,face,bar}=g
+  const {wall,block,panel,face,bar}=g,[west,east]=PASILA_DOORS.map(u=>u-24.2)
   wall(24.2,-62)
   block(0,71.4,open?48.2:30.05,54.8,0,-55,ink,true)
   for(const [z,a] of [[-62,0],[-117,PI]]){
     wall(24.2,z,a)
-    if(!open||!a)shops(g,71.4,31.85,38,34,open?[-23,21]:[])
+    if(!open||!a)shops(g,71.4,31.85,38,34,open?[west,east]:[])
     for(let i=0;i<34;i++){
       const x=(i-17)*2.1
       for(const side of [-1,1]){
@@ -148,8 +148,8 @@ function hall(g: Atelier,open:boolean){
     }
     sign(g,'PASILA  BÖLE',-23,56,.39,1.48)
     sign(g,'TRIPLA',21,56,.39,1.73,true)
-    entrance(g,-23,31.94,14,'TRIPLA',open)
-    entrance(g,21,31.94,14,'RAUTATIEASEMA',open)
+    entrance(g,west,31.94,11.6,'TRIPLA',open)
+    entrance(g,east,31.94,11.6,'RAUTATIEASEMA',open)
     // Colour-block lightboxes in place of retail advertising.
     for(let i=0;i<6;i++)for(let j=0;j<2;j++){
       const x=(i-2.5)*2.1,y=32.15+j*2.6

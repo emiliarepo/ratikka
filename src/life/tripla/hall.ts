@@ -1,7 +1,7 @@
 import type {StreetPerson} from '../people/index.js'
 import {openBerths} from '../../stations/rail/berths.js'
 import {escalatorHeight,escalatorSpeed} from '../../stations/parts/escalator/index.js'
-import {KIOSK_ROUND,PASILA_ARMS as ARMS,PASILA_BALCONY as BALCONY,PASILA_FRONT as GLASS,PASILA_LOW as LOW,PASILA_RUN as RUN,PASILA_TOP as TOP,PASILA_SOUTH as STAIR,pasilaSouth,southHeight,doorsOf,footOf,pasilaBenches,pasilaFloor,pasilaKiosks,pasilaTubes} from '../../stations/rail/pasila-plan.js'
+import {PASILA_DOORS as DOORS,DOORWAY,KIOSK_ROUND,PASILA_ARMS as ARMS,PASILA_BALCONY as BALCONY,PASILA_FRONT as GLASS,PASILA_LOW as LOW,PASILA_RUN as RUN,PASILA_TOP as TOP,PASILA_SOUTH as STAIR,pasilaSouth,southHeight,doorsOf,footOf,pasilaBenches,pasilaFloor,pasilaKiosks,pasilaTubes} from '../../stations/rail/pasila-plan.js'
 import {pasilaShops} from '../../stations/rail/pasila-shops.js'
 import {shopPlaces} from '../../stations/parts/passage/shops.js'
 import {pasilaLanes} from '../../stations/rail/pasila-stairs.js'
@@ -35,7 +35,8 @@ interface Person {
   south?:{head:number;foot:number}
 }
 
-const DOORS=[1.2,45.2]
+/** People come out of the lobby behind a street door before they turn. */
+const LOBBY=-73.8
 /** The covered ways to tracks 11, 9–10, 7–8, 5–6, 3–4 and 1–2. An escalator runs up, and people walk down beside it. */
 const STAIRS=pasilaTubes.map(tube=>({u:tube.step,half:tube.width/2,foot:footOf(tube),head:tube.head,doors:doorsOf(tube),...pasilaLanes(tube)}))
 /** The stair in the south that leads to the same platform as each of those ways. Track 11 has none. */
@@ -75,7 +76,7 @@ const ALONE:Place[]=[
 const SHOPS=pasilaShops.map(shopPlaces),STAFF=SHOPS.flatMap(q=>q.staff)
 /** People who stay: on the long benches and in the cafés, at the shop windows, in twos where they have met, and at the rail of the balcony. */
 const PLACES_TO_STAY:Place[]=[...ALONE,
-  ...[[20.6,-73],[31.6,-71.5],[24.6,-94.9],[-3,-92],[50,-94.4],[7.8,-83.2],[39.6,-81],[-28,-138.2],[60.6,-128],[33.2,-103.4]].flatMap(([u,v],i)=>{
+  ...[[21,-75.6],[33.4,-75],[24.6,-94.9],[-3,-92],[50,-94.4],[7.8,-83.2],[39.6,-81],[-28,-138.2],[60.6,-128],[33.2,-103.4]].flatMap(([u,v],i)=>{
     const turn=random(i+40)*Math.PI,du=.46*Math.sin(turn),dv=.46*Math.cos(turn)
     return [{u:u+du,v:v+dv,yaw:turn+.25},{u:u-du,v:v-dv,yaw:turn+Math.PI-.2}]
   }),
@@ -85,8 +86,8 @@ const PLACES_TO_STAY:Place[]=[...ALONE,
 ]
 /** Shop windows that people stop at on the way through, from the west door and from the east one. */
 const WINDOWS:readonly {way:readonly Spot[];yaw:number}[][]=[
-  [{way:[{u:-7,v:-69.6}],yaw:WESTWARD},{way:[{u:-.9,v:-77},{u:-.9,v:-92},{u:-7,v:-97.2}],yaw:WESTWARD},{way:[{u:14.4,v:-85},{u:14.2,v:-94.6},{u:11.4,v:-97.4}],yaw:0},{way:[{u:14.4,v:-85},{u:14.6,v:-94.8},{u:19.2,v:-97.4}],yaw:0}],
-  [{way:[{u:55.4,v:-69.6}],yaw:EASTWARD},{way:[{u:49.4,v:-77},{u:49.4,v:-92},{u:55.4,v:-97.2}],yaw:EASTWARD},{way:[{u:35,v:-85},{u:34.8,v:-94.6},{u:30.2,v:-97.4}],yaw:0},{way:[{u:35,v:-85},{u:35.2,v:-94.6},{u:38,v:-97.4}],yaw:0}]
+  [{way:[{u:-7,v:-69.6}],yaw:WESTWARD},{way:[{u:-.9,v:-77},{u:-.9,v:-92},{u:-7,v:-97.2}],yaw:WESTWARD},{way:[{u:14.4,v:-85},{u:14.2,v:-94.6},{u:11.4,v:-97.4}],yaw:0},{way:[{u:14.4,v:-85},{u:14.6,v:-94.8},{u:19.2,v:-97.4}],yaw:0},{way:[{u:1,v:-75.6},{u:6.1,v:-73.8}],yaw:Math.PI}],
+  [{way:[{u:55.4,v:-69.6}],yaw:EASTWARD},{way:[{u:49.4,v:-77},{u:49.4,v:-92},{u:55.4,v:-97.2}],yaw:EASTWARD},{way:[{u:35,v:-85},{u:34.8,v:-94.6},{u:30.2,v:-97.4}],yaw:0},{way:[{u:35,v:-85},{u:35.2,v:-94.6},{u:38,v:-97.4}],yaw:0},{way:[{u:47,v:-75.6},{u:41,v:-73.8}],yaw:Math.PI}]
 ]
 /** People who pass through the hall of Pasila between the street and the trains. */
 export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefined){
@@ -124,7 +125,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   function walled({u,v}:Spot,eye:Eye){
     if(!(eye.v< -64&&v> -60||eye.v> -60&&v< -64))return false
     const at=eye.u+(u-eye.u)*(-62-eye.v)/(v-eye.v)
-    return DOORS.every(door=>Math.abs(at-door)>2.8)
+    return DOORS.every(door=>Math.abs(at-door)>DOORWAY+1.35)
   }
   function add(legs:Curve[],rests:Rest[],id:number){
     const p:Person={id,legs,rests,leg:0,along:0,speed:1.1+.45*random(id+1),until:0,yaw:legs[0].at(0).yaw,
@@ -169,8 +170,8 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     const path=p.legs[p.legs.length-1],u=(SOUTH[stair]?.u??NaN)+(down?-.5:.5),place=(d:number)=>down?d:path.length-d
     const meets=(v:number,from:number)=>{
       for(let d=from;d<=path.length;d+=.05){
-        const at=path.at(place(d))
-        if(Math.abs(at.u-u)<.02&&at.v>=v&&path.at(place(d-.05)).v<v)return d
+        const at=path.at(place(d)),before=path.at(place(d-.05)).v
+        if(Math.abs(at.u-u)<.02&&at.v>=v&&before<v)return d-.05*(at.v-v)/(at.v-before)
       }
       return NaN
     }
@@ -188,14 +189,14 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   function leaving(id=next()){
     const {door,inward}=streetSide(id),stair=pick(id),south=southSide(id,stair,true),down=south??stairSide(id,stair)(true),pass=aisle(door,id,true)
     const mark=(p:Person)=>south?onStair(p,stair,true):p
-    if(random(id+10)>.55)return mark(add([curve([...inward,{u:DOORS[door],v:-72},...pass,...down])],['end'],id))
-    const spot={u:14+13*random(id+11),v:-79+8*random(id+12)}
-    return mark(add([curve([...inward,{u:DOORS[door],v:-71},spot]),
+    if(random(id+10)>.55)return mark(add([curve([...inward,{u:DOORS[door],v:LOBBY},...pass,...down])],['end'],id))
+    const spot={u:14+13*random(id+11),v:-79.6+4*random(id+12)}
+    return mark(add([curve([...inward,{u:DOORS[door],v:LOBBY},spot]),
       curve([spot,...pass,...down])],['board','end'],id))
   }
   function arriving(stair:number,id=next()){
     const {door,outward}=streetSide(id),south=southSide(id,stair,false),up=(south??stairSide(id,stair)(false)).reverse(),pass=aisle(door,id,false)
-    const p=add([curve([...up,...pass.reverse(),{u:DOORS[door],v:-72},...outward])],['end'],id)
+    const p=add([curve([...up,...pass.reverse(),{u:DOORS[door],v:LOBBY},...outward])],['end'],id)
     if(south)return onStair(p,stair,false)
     p.climbs=stair
     return p
@@ -205,8 +206,8 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
     const {door,inward}=streetSide(id),windows=WINDOWS[door],{way,yaw}=windows[Math.floor(random(id+32)*windows.length)]
     const near=(q:Spot,k:number):Spot=>({u:q.u+(random(id+33+k)-.5)*.5,v:q.v+(random(id+40+k)-.5)*.5}),there=way.map(near)
     const exit=random(id+34)<.6?1-door:door
-    const p=add([curve([...inward,{u:DOORS[door],v:-71},...there]),
-      curve([...there.reverse(),{u:DOORS[exit],v:-72},...streetSide(id,exit).outward])],['window','end'],id)
+    const p=add([curve([...inward,{u:DOORS[door],v:LOBBY},...there]),
+      curve([...yaw===Math.PI?there.slice(-1):there.reverse(),...exit===door?[]:[...way[0].v>LOBBY?[{u:DOORS[door],v:LOBBY}]:[],{u:24.5,v:-75.8}],{u:DOORS[exit],v:LOBBY},...streetSide(id,exit).outward])],['window','end'],id)
     p.face=yaw
     return p
   }
@@ -215,7 +216,7 @@ export function createHall(paths:unknown,deck:(x:number,z:number)=>number|undefi
   function hungry(id=next()){
     const {door,inward}=streetSide(id),down=stairSide(id,pick(id))(true),pass=aisle(1,id,true),side=door?1:-1
     const tail=slot(PLACES)
-    return add([curve([...inward,{u:DOORS[door],v:-71},{u:tail.u+side*3,v:-76.6},tail]),
+    return add([curve([...inward,{u:DOORS[door],v:LOBBY},{u:tail.u+side*3,v:-76.6},tail]),
       curve([slot(0),{u:KIOSK.u+2.3,v:KIOSK.v+.5},...pass.slice(1),...down])],['queue','end'],id)
   }
 
