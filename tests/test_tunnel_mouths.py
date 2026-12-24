@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import shapely as sh
 
-from compiler import tunnel_mouths
+from compiler import road_decks, tunnel_mouths
 from compiler.geo import Feature, Layer
 from compiler.objects import footing
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
@@ -240,3 +240,41 @@ def test_nobody_falls_between_the_roof_and_the_hill(dig):
     path = way('path', [(-46, 10), (1, 10), (1, 46)], highway='footway')
     _, h, _, _ = dig(hill, OUT, LONG, path)
     assert at(h, 0, 10) < 6.5
+
+
+def carriageways(lay, monkeypatch, far, *more):  # noqa: F811
+    """A path below two streets at z -8 and `far`. The survey shows the trench below the first one only."""
+    monkeypatch.setattr(tunnel_mouths, 'BOUND', sh.box(-200, -200, 200, 200))
+    x, z = np.meshgrid(AXIS, AXIS)
+    ground = np.where((abs(z) < 15) | (abs(x) > 9), 10., np.interp(abs(x), [4, 9], [6.5, 10]))
+    ground = np.where(abs(z+8) < 6, np.interp(abs(x), [2, 6], [7., 10.]), ground)
+    path = [way('north', [(0, -46), (0, -15)], highway='cycleway'), way('south', [(0, 15), (0, 46)], highway='cycleway'),
+            way('tunnel', [(0, -15), (0, 15)], highway='cycleway', tunnel='yes', layer='-1')]
+    streets = [way('near', [(-46, -8), (46, -8)], highway='secondary'), way('far', [(-46, far), (46, far)], highway='secondary')]
+    h, city = lay(ground, *path, *streets, *more)
+    city.surfaces, city.shore = Layer([]), SimpleNamespace(by_way={})
+    city.crossings = Layer(road_decks.build(city.bridge_ways, Layer([]), city.land, Layer([])))
+    for deck in city.crossings:
+        road_decks.settle(city.land, deck)
+    return city, tunnel_mouths.prepare(city), city.land.h
+
+
+def test_a_path_below_two_carriageways_opens_when_the_survey_shows_one_gap(lay, monkeypatch):  # noqa: F811
+    city, _, h = carriageways(lay, monkeypatch, 8)
+    assert {f.id.split('-over-')[0] for f in city.underpasses} == {'near', 'far'}
+    assert h[R-30:R+31, R] == pytest.approx(6.5, abs=.3)
+    # Both streets run on level.
+    for z in (-8, 8):
+        decks = [d for d in city.crossings if d.g.contains(sh.Point(0, z))]
+        assert decks and road_decks.run(decks, [[0, z]])[0] == pytest.approx(10, abs=.15)
+
+
+def test_the_hill_between_a_slab_and_the_mouth_becomes_a_roof(lay, monkeypatch):  # noqa: F811
+    # Without a second street the rest of the hill stays above the path.
+    city, decks, h = carriageways(lay, monkeypatch, 40)
+    assert h[R-30:R+31, R] == pytest.approx(6.5, abs=.3)
+    assert decks and any(d.g.contains(sh.Point(0, 8)) for d in decks)
+    # A railway there has no slab, and the tunnel stays as it is.
+    rail = way('rail', [(-46, 8), (46, 8)], railway='rail')
+    _, decks, h = carriageways(lay, monkeypatch, 40, rail)
+    assert not decks and at(h, 0, 8) > 9

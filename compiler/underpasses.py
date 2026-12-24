@@ -31,6 +31,10 @@ JUMP = 2.     # A lid starts and ends with a face this high
 FACE = 3.     # over this many metres in the survey
 LID = 60.     # and is no longer than this along the street
 SIDE = 14.    # The walls of the street stand at most this far from its middle
+ALSO = 6.     # Where one street over a tunnel has a gap, the next one gets a slab this far to both sides at least
+ROOM = 2.2    # if it lies this much above the ground at both mouths
+HILL = 6.     # and no more than this, for then it runs over a hill
+SHORT = 60.   # A longer tunnel runs through a hill
 TOGETHER = 9. # Two streets this close over one tunnel share a slab
 
 
@@ -118,13 +122,30 @@ def crossed(ways, f, p, reach):
     return line, line.project(p)
 
 
+def beside(ways, land, t, f, half, p, slant):
+    """The gap of a street over a tunnel that another street crosses with a gap. None where it is not above the mouths."""
+    line, at = crossed(ways, f, p, REACH)
+    wide = ALSO/np.sqrt(1-slant*slant)
+    if t.g.length > SHORT or wide > GAP or not wide+6 < at < line.length-wide-6:
+        return None
+    s = at+np.r_[-wide-np.arange(0, 6.), wide+np.arange(0, 6.)]
+    street = np.median(land.height(sh.get_coordinates(sh.line_interpolate_point(line, s))).reshape(2, -1), axis=1)
+    mouths = []
+    for end in (0, -1):
+        tip, back = np.array(t.g.coords[end]), np.array(t.g.coords[1 if end == 0 else -2])
+        mouths.append(np.median(land.height(tip+(tip-back)/max(np.linalg.norm(tip-back), .01)*np.arange(4, 11)[:, None])))
+    if not ROOM < street.min()-max(mouths) or street.max()-min(mouths) > HILL:
+        return None
+    return f, half, substring(line, at-wide, at+wide), float(street.min()-max(mouths))
+
+
 def find(ways, land):
     """Bridge ways for every gap and the outlines that hold those over one tunnel together."""
     spans, outlines = [], []
     for t in ways:
         if not tunnel(t) or not BOUND.contains(t.g):
             continue
-        rows = []
+        rows, rest = [], []
         for f in ways.near(t.g):
             if not crossing(f) or not f.g.crosses(t.g):
                 continue
@@ -142,8 +163,12 @@ def find(ways, land):
                     if found := gap(land, line, at, half, *look):
                         rows.append((f, half, substring(line, *found[:2]), found[2]))
                         break
+                else:
+                    rest.append((f, half, p, abs((b-a)@(d-c))/max(np.linalg.norm(b-a)*np.linalg.norm(d-c), .01)))
         if not rows:
             continue
+        # The survey smears a trench, and only one of two carriageways may sag enough to show it. Both lie over it.
+        rows += [row for f, half, p, slant in rest if (row := beside(ways, land, t, f, half, p, slant))]
         made = []
         for f, half, g, _ in rows:
             tags = {k: v for k, v in f.p.items() if k in ('highway', 'name', 'lanes', 'oneway', 'surface', 'width')}
