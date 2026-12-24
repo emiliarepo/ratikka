@@ -35,6 +35,16 @@ for(const hz of [15,60])test('a driver who finds no room at the edge of the view
   assert.ok(came<=1)
 })
 
+test('somebody who rides past a post or over uneven ground does not blink, and nobody shows where the ground has not loaded',()=>{
+  const ids=(surface:(x:number)=>object)=>{
+    const sim=createTraffic({version:1,modes:{cycle:[straight(0)]}} as unknown as Roads,{surface} as never,{},[{id:1,kind:'cycle',edge:0,s:1180,speed:4}])
+    return Array.from({length:100},()=>sim.update({dt:.1,focus:{x:0,z:0},limit:Infinity}).length)
+  }
+  assert.ok(ids(x=>({y:0,blocked:Math.abs(x)<.5})).every(n=>n===1))
+  assert.ok(ids(x=>({y:Math.abs(x)<.5?-1.9:0})).every(n=>n===1))
+  assert.ok(ids(x=>x>0?{y:0,blocked:true,missing:true}:{y:0}).at(-1)===0)
+})
+
 const way=(p:number[],rank:number):Way=>({p,rank,speed:13,daily:9000,oneway:false,forward:1,back:1,bridge:false,ring:false})
 test('roads that load during a ride fill up from beyond the view',()=>{
   const net=()=>build([way([-1500,0,0,0,1500,0],4),way([0,-1500,0,0,0,1500],4)],[],[-1500,-1500,1500,1500])
