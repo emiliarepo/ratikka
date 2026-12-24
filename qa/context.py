@@ -1,8 +1,8 @@
 """Take the graphics card away on a real title, passenger ride and paused game.
 
 It does not come back, so the page has to start again by itself where it was. A
-second loss within a minute has to stop the clock and leave the reload to the
-player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
+second loss of WebGPU goes on with WebGL 2. One more within a minute has to stop
+the clock and leave the reload to the player. Without arguments this asks both WebGPU and the WebGL 2 fallback.
 """
 import sys
 
@@ -59,6 +59,15 @@ def check(page, url, profile, query):
         shot(step)
         print(profile, api, step, errors[:2], flush=True)
         assert not errors
+
+    if api == 'WebGPU':
+        lose()
+        started()
+        page.wait_for_function("ratikka.game.mode==='ride'&&!ratikka.loading&&ratikka.pages.type==='pause'")
+        api = page.evaluate('ratikka.stage.display.api')
+        assert api == 'WebGL 2', api
+        assert page.is_hidden('#recovery')
+        print(profile, 'WebGPU lost twice, goes on with', api, flush=True)
 
     # The last loss was a moment ago, so the page must not go in a circle.
     lose()

@@ -381,9 +381,16 @@ export class Player{
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
       get('recovery').hidden=false
+      // The system may take the card from a page in the background. That says nothing against WebGPU.
+      const seen=!document.hidden
+      const change=()=>{
+        if(!seen||stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        trace.step('lost again, so WebGL 2 in this tab')
+        return true
+      }
       const again=()=>{
         // A journey that could not be saved would be gone.
-        if(!this.warned&&comeback.leave(to))location.reload()
+        if(!this.warned&&comeback.leave(to,change))location.reload()
         else get('retry').hidden=false
       }
       // A page in the background may not load, so wait for the player.
