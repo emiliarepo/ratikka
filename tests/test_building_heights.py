@@ -353,6 +353,12 @@ def test_a_chimney_has_no_windows_and_a_tower_block_has():
     assert (style(chimney), style(tower)) == ('station', 'apartment')
 
 
+@pytest.mark.parametrize('raised, plain', [('36', True), ('20', True), ('12.5', False)])
+def test_a_water_tower_has_no_windows_and_a_house_on_pillars_has(raised, plain):
+    f = Feature('bw1', box(200, 0, 236, 36), dict(mesh_count=0, high=46., building='yes', min_height=raised))
+    assert (style(f) == 'station') == plain
+
+
 def test_a_house_that_a_station_names_by_number_keeps_its_height():
     entrance = unmeasured('bw320317131', floors=1)
     record([entrance], registered((9, 1800)), dict(bw320317131=10.8))

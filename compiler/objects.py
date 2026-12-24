@@ -129,6 +129,9 @@ def style(f):
     # A chimney or a mast house has no windows. 'station' is the plain cladding.
     if not f.get('mesh_count') and f.get('high')>30 and size<100:
         return 'station'
+    # Nor has a tank that hangs higher than any house on pillars, which is a water tower.
+    if canopies.hangs(f) >= 20:
+        return 'station'
     if f.get('high')<5.4 or size<28:
         return 'small'
     if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
