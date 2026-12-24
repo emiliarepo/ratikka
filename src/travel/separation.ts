@@ -9,6 +9,7 @@ import {interpolate,type RailSharing} from './sharing/index.js'
 import {HALF,inPlace,type Crossings} from './trains.js'
 import {LONGEST,ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 import {isTrain,trainLength,trains} from '../vehicles/train-type.js'
+import {MOST,unitsOf,unitsThatFit} from '../vehicles/commuter/coupling.js'
 
 export interface Car {
   key: string
@@ -71,8 +72,8 @@ export const spacing=39
 // Room between the couplers of two trains.
 const couplers=4.8
 const isRail=(route?: Route)=>route?.vehicle==='sm5'
-const front=(route: Route,car: Car)=>ahead(route,car.run,trainLength(route)/2)
-const rear=(route: Route,car: Car)=>behind(route,car.run,trainLength(route)/2)
+const front=(route: Route,car: Car)=>ahead(route,car.run,trainLength(route)/2,car.s)
+const rear=(route: Route,car: Car)=>behind(route,car.run,trainLength(route)/2,car.s)
 /** From the place of one car to that of the next one ahead, or behind when dir is -1. */
 export function spacingTo(routes: Partial<Routes>|undefined,a: Car,b: Car,dir=1){
   const own=routes?.[a.key],other=routes?.[b.key]
@@ -124,13 +125,14 @@ function throat({routes,crossings}: Places,key: string){
 }
 const yards=new WeakMap<Crossings,Map<string,[from:number,to:number][]>>()
 /** The parts of a line with switches that others need too. No train can wait between two places of one part. */
-function yardsOf(crossings: Crossings,key: string,route: Route){
+function yardsOf(crossings: Crossings,key: string,route: Route,units: number){
   let known=yards.get(crossings)
   if(!known)yards.set(crossings,known=new Map())
-  let parts=known.get(key)
+  const id=key+'/'+units
+  let parts=known.get(id)
   if(!parts){
-    known.set(key,parts=[])
-    const length=2*(route.far?LONGEST:HALF)+2*NOSE
+    known.set(id,parts=[])
+    const length=2*(route.far?LONGEST:HALF*units)+2*NOSE
     for(const [from,to] of [...crossings.get(key)?.values()??[]].flat().map(([mine])=>mine).sort((a,b)=>a[0]-b[0])){
       const last=parts.at(-1)
       if(last&&from-last[1]<length)last[1]=Math.max(last[1],to)
@@ -140,8 +142,8 @@ function yardsOf(crossings: Crossings,key: string,route: Route){
   return parts
 }
 /** Where the last switches of a line begin for a train that comes in. One past this is on its way to the platform. */
-function yardStart(table: Places,key: string){
-  const route=table.routes![key],last=table.crossings&&yardsOf(table.crossings,key,route).at(-1),inner=throat(table,key)
+function yardStart(table: Places,key: string,units: number){
+  const route=table.routes![key],last=table.crossings&&yardsOf(table.crossings,key,route,units).at(-1),inner=throat(table,key)
   return last&&last[1]>=inner?Math.min(last[0],inner):inner
 }
 /** The way from an incoming train to the one that stands or leaves on the track where its route ends. */
@@ -154,7 +156,7 @@ function berthDistance(table: Places,a: Car,b: Car){
   // One that came in late over other switches can still stand there, or be on its way through them.
   const [we,they]=[a,b].map(car=>{
     const route=routes[car.key]
-    return inPlace(route,car,[Math.min(route.last-LEFT,yardStart(table,car.key)),route.last])
+    return inPlace(route,car,[Math.min(route.last-LEFT,yardStart(table,car.key,unitsOf(car))),route.last])
   })
   const gap=left-(to.last-b.s),first=a.key<b.key
   if(they.before>0){
@@ -189,8 +191,8 @@ export function crossingDistance(table: Partial<Pick<TrafficTable,'routes'|'cros
 export function clearOfSwitches({routes,crossings}: Partial<Pick<TrafficTable,'routes'|'crossings'>>,car: Car,room: number){
   const route=routes?.[car.key]
   if(!route||!crossings||!isRail(route))return room
-  const {s}=car,v=Math.abs(car.speed??0),nose=s+ahead(route,car.run),tail=behind(route,car.run)
-  for(const [from,to] of yardsOf(crossings,car.key,route)){
+  const {s}=car,v=Math.abs(car.speed??0),nose=s+ahead(route,car.run,HALF,s),tail=behind(route,car.run,HALF,s)
+  for(const [from,to] of yardsOf(crossings,car.key,route,unitsOf(car))){
     if(s-tail>to)continue
     if(nose>=from&&(v>.05||!route.stops.some(stop=>Math.abs(stop.s-s)<3)))continue
     const out=Math.min(to+tail,route.last)-s,left=Math.max(0,from-nose)
@@ -400,7 +402,7 @@ export function occupied(table: TrafficTable,e: TrafficEntry,own: Car|null|undef
     // One that is already in the switches on its way to this platform comes first.
     const into=table.routes[other.key]
     if(isRail(into)&&sameEnd(into,-1,table.routes[e.key],0)){
-      const {before,committed}=inPlace(into,other,[yardStart(table,other.key),into.last])
+      const {before,committed}=inPlace(into,other,[yardStart(table,other.key,unitsOf(other)),into.last])
       if(before<=0||committed)return true
     }
     const s=other.key===e.key?other.s:table.sharing?.map(other.key,e.key,other.s)
@@ -481,8 +483,8 @@ export class Separation{
         min=-Infinity
         max=theirs.first+LEFT
       }
-      if(sameEnd(own,-1,theirs,-1)&&yardStart(this.table,key)<hi){
-        min=Math.min(min,theirs.last-LEFT,yardStart(this.table,other))-LONGEST-trainBraking
+      if(sameEnd(own,-1,theirs,-1)&&yardStart(this.table,key,unitsThatFit(own,MOST))<hi){
+        min=Math.min(min,theirs.last-LEFT,yardStart(this.table,other,unitsThatFit(theirs,MOST)))-LONGEST-trainBraking
         max=Infinity
       }
       for(const [[from,to],[start,end]] of this.table.crossings?.get(key)?.get(other)??[]){
