@@ -24,7 +24,7 @@ export function bogies({rod,box}:Batch,bogie:number,halfBase:number,near:boolean
         box(0x363944,side*1.25,.319,a,.11,.14,1.438)
         box(0x72695e,side*1.326,.297,a,.046,.09,.763)
         for(const z of [a-.52,a+.52])for(let n=0;n<4;n++)
-          rod(metal,[side*1.14,.42+n*.063,z],[side*1.14,.456+n*.063,z],.125)
+          rod(metal,[side*1.14,.42+n*.063,z],[side*1.14,.461+n*.063,z],.125)
       }
     }
   }

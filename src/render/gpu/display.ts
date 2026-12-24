@@ -1,3 +1,4 @@
+import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
 import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
@@ -98,6 +99,8 @@ export class Display extends WebGPURenderer {
   lost:((why:string)=>void)|undefined
   /** Lights the street with its lamps. */
   lamps:Lamplight|undefined
+  /** Light from all around, in place of an even light from above. */
+  surroundings:Surroundings|undefined
   /** Told about each complaint of the graphics card. */
   complained:((what:string)=>void)|undefined
   /** Repeats the draws of what stands still. Only WebGPU can. */
@@ -368,7 +371,7 @@ export class Display extends WebGPURenderer {
 export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost'],note:(step:string)=>void=()=>{}){
   const asked=new URLSearchParams(location.search)
   note('asking for graphics')
-  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics while loading'}:
+  const {device,why}=asked.has('webgl')?{why:'as asked'}:avoidsWebGPU()?{why:'this tab lost the graphics before'}:
     // The types leave the optional parts of `navigator` out.
     await askForDevice((navigator as {gpu?:GPU}).gpu,{powerPreference:POWER,featureLevel:'compatibility'})
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
@@ -385,7 +388,8 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   const phone=matchMedia('(pointer:coarse)').matches
   if(display.api==='WebGPU'&&!phone){
     display.lamps=new Lamplight()
-    display.lighting=new LampLighting(display.lamps)
+    display.surroundings=new Surroundings()
+    display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(phone)
   if(asked.has('shadowturns'))display.shadowTurns={one:false}

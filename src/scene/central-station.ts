@@ -15,6 +15,7 @@ import {createTravellers} from '../life/central-passengers/index.js'
 import {local,type Stand} from '../life/central-passengers/flow.js'
 import {terminals,terminalPlatforms,type Platform} from '../stations/rail/berths.js'
 import {status,type Departures} from '../stations/rail/departures.js'
+import {keepDry} from '../render/dry.js'
 import {xyz} from '../render/mesh.js'
 import {createRaide} from '../town/landmarks/central-tracks/index.js'
 import {createTrain} from '../vehicles/commuter/index.js'
@@ -99,6 +100,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
       if(central?.has(index)||central?.lines.has(line))continue
       const pad=data.pads[index-1],type=trainStock(line),sm5=createTrain({stock:type,line,destination,number,detail:quality>0?1:0})
       yard.group.add(sm5.group)
+      keepDry(sm5.group,trains[type].half*2,3.2)
       const {x,z,yaw}=standing(pad,type)
       sm5.group.position.set(x,pad.y,z)
       sm5.group.rotation.y=yaw
