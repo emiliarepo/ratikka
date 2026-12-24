@@ -1,9 +1,9 @@
 import * as T from 'three'
 import {Fn,attribute,instanceColor,min,mix,positionLocal,step,varyingProperty,vec3} from 'three/tsl'
-import {LitMaterial} from '../../../render/gpu/lit.js'
-import {both,carPaint} from '../../../render/rainlight/lacquer.js'
-import {streetLight} from '../../../render/lamplight.js'
-import {steady} from '../../../render/gpu/nodes.js'
+import {LitMaterial} from '../../render/gpu/lit.js'
+import {both,carPaint} from '../../render/rainlight/lacquer.js'
+import {streetLight} from '../../render/lamplight.js'
+import {steady} from '../../render/gpu/nodes.js'
 
 /** Lacquer for many cars at once. White takes the paint of each car. Glass, tyres and grilles keep their own colour. */
 export function paintwork(side:T.Side=T.DoubleSide){

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh,Vector3,Matrix4} from 'three'
-import {coachwork,coachworks} from '../web/life/traffic/flow/coachwork.js'
+import {coachwork,coachworks} from '../web/vehicles/cars/coachwork.js'
 import {parkedCars} from '../web/town/streets/parked.js'
 import type {Tile} from '../web/town/ground/spatial.js'
 
@@ -28,9 +28,18 @@ test('a parked car points along the yaw of the city data and lies on the slope',
   const tile={key:'0_0',x:0,z:0,h,dim,factor:1,ground:new Uint8Array(dim*dim),blocked:new Uint8Array(8000),
     props:[['parked_car',50,5,50,0,1,'bay:1:0'],['bin',20,2,20,0,1,'b']]} as unknown as Tile
   const group=parkedCars(tile)
-  assert(group&&group.children.length===1)
-  const mesh=group.children[0]
-  assert(mesh instanceof InstancedMesh&&mesh.count===1)
+  assert(group)
+  const drawn=()=>group.children.filter(c=>c.visible)
+  // Far away it is a light shape, and close by a round body in the same place.
+  assert.deepEqual(drawn().map(c=>c.name),['parked cars far'])
+  group.approach(50+58,50)
+  assert.deepEqual(drawn().map(c=>c.name),['parked cars'])
+  group.approach(50+64,50)
+  assert.deepEqual(drawn().map(c=>c.name),['parked cars'],'it does not change to and fro')
+  group.approach(50+70,50)
+  assert.deepEqual(drawn().map(c=>c.name),['parked cars far'])
+  const [mesh]=drawn()
+  assert(mesh instanceof InstancedMesh&&mesh.count===1&&mesh.geometry.attributes.position.count<600)
   const m=new Matrix4()
   mesh.getMatrixAt(0,m)
   const nose=new Vector3(0,0,-1).transformDirection(m)
