@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Data3DTexture,Vector3} from 'three'
-import {createClouds} from '../web/render/clouds.js'
+import {coverOf,createClouds} from '../web/render/clouds.js'
 import {skyUniforms} from '../web/render/weather.js'
+import {LOOKS,SHOWER,passingSky} from '../web/render/passing.js'
 import type {Display} from '../web/render/gpu/display.js'
 
 function setup(){
@@ -65,4 +66,28 @@ test('a new weather redraws the sky at once, and a clear sky costs nothing',()=>
   clouds.update(eye,1)
   assert.deepEqual(work.splice(0),[])
   assert.equal(clouds.shading.value,0)
+})
+
+test('a passing shower turns the sky picture by picture, never all at once',()=>{
+  const {clouds,u,work}=setup()
+  u.cloud.value=LOOKS.clouds.cloud
+  clouds.update(eye,1)
+  work.length=0
+  let steps=0
+  for(let t=0;t<SHOWER;t+=1/15){
+    u.cloud.value=passingSky(t,'clouds')!.cloud
+    clouds.update(eye,1)
+    // One row of the next picture each time. Its shadows follow when it is done.
+    const drawn=work.splice(0)
+    assert.equal(drawn.filter(name=>name==='Clouds').length,1)
+    if(drawn.includes('Cloud shadows'))steps++
+  }
+  assert.equal(steps,Math.floor(SHOWER*15/80))
+})
+
+test('the clouds of every weather are as they were, and none pop up between two weathers',()=>{
+  for(const {cloud} of Object.values(LOOKS))if(cloud>.25)
+    assert.ok(Math.abs(coverOf(cloud)-(cloud<.6?.49:.26+cloud*.62))<1e-3)
+  for(let c=.25;c<1;c+=.001)assert.ok(Math.abs(coverOf(c+.001)-coverOf(c))<.005,`a step at ${c}`)
+  assert.ok(coverOf(.25)<-.25)
 })
