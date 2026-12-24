@@ -29,7 +29,7 @@ const address=(name:Picture)=>new URL(`../../adverts/ruutu${name}.webp`,import.m
 export interface Stop {fi:string;sv:string;here:boolean;last:boolean}
 
 /** The working screens of the train that the player rides. All of them show one picture, so they share a texture. */
-export function trainScreens(stock:MetroStock,cars:readonly T.Object3D[]){
+export function trainScreens(stock:MetroStock,sections:readonly {readonly group:T.Object3D}[]){
   const canvas=document.createElement('canvas')
   canvas.width=WIDTH;canvas.height=HEIGHT
   const c=canvas.getContext('2d')!
@@ -38,7 +38,8 @@ export function trainScreens(stock:MetroStock,cars:readonly T.Object3D[]){
   map.anisotropy=4
   const material=new T.MeshBasicMaterial({map,toneMapped:false})
   const {centres,doors}=stockGeometry(stock)
-  const meshes=cars.map((car,i)=>{
+  // The model lists its cars from the leading cab, and its doors from the other end.
+  const meshes=[...sections].reverse().map(({group:car},i)=>{
     const p:number[]=[],uv:number[]=[],index:number[]=[]
     for(const s of doors.slice(i*3,i*3+3))for(const side of sides){
       const n=p.length/3

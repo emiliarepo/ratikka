@@ -985,7 +985,7 @@ test('a rejoining driver waits for a blocked turn before occupying a through tra
   const approaching={key:'through',s:120,speed:7}
   const trams=[{key:'dwell',s:145,speed:0,doors:1},approaching]
   sim.advance(0,trams,{x:-500,z:0})
-  const focus={x:-300,z:0}
+  const focus={x:-332,z:0}
   sim.advance(.1,trams,focus)
   assert.equal(sim.room(approaching),Infinity,'do not place the queue across another service')
   sim.advance(.1,[],focus)

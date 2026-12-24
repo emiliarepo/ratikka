@@ -362,8 +362,9 @@ Leppävaara is the pattern: [`leppavaara-plan.ts`](../src/stations/rail/leppavaa
 | `walks` with `glass` | Stairs under glass on a white lattice. |
 | `walks` with `rail` | Railings along both sides of a walk above a drop, except where another floor joins it. `'round'` adds its ends. |
 | `walls`, `windows`, `covers`, `frames`, `fronts` | Walls beside an entrance and other plain blocks, glass walls, glass over a ramp that is level or rises, blue frames over the tracks, a lit shop front. |
+| `trims` | The side of a city bridge that stays, when its map is too wide and it hangs over a passage. |
 
-A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
+A walk needs no `dug` where a room covers it. `walls` are drawn with `m.solid`, which also stops people. A wall or slab that would come through the platform over it by less than 35 cm ends just below the paving, so a plan need not follow the slope of the platform. End a street room past the foot of the bank beside it, or the edge of the ground stands up in the opening. `tests/coast-stations.test.mts` checks that every opening leads somewhere and that signs hang above people's heads. For each new station, add a walk like Leppävaara's to every stair, lift and street. Run it with `RATIKKA_CITY=path/to/city` to compare the street ends with the ground of a baked city.
 
 [`espoo-plan.ts`](../src/stations/rail/espoo-plan.ts) shows a hall over the tracks, with stairs that come up through openings in its floor. Its outline, stairs and lifts are mapped. The finishes inside, the ceiling of 3.4 m, the size of the openings and the columns are guesses, because no photo shows them. The closed south side is a plain block.
 
@@ -373,7 +374,7 @@ A walk needs no `dug` where a room covers it. `tests/coast-stations.test.mts` ch
 - The arch: 10.6 m high, from the photo towards Kera.
 - The passage: no photo shows it, so it has plain concrete panels and two rows of lamps.
 - The bridge for the new tracks: a plain slab.
-- The stairs to Kilonkartanontie: 40 steps, from the climb. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
+- The stairs to Kilonkartanontie: 33 steps, from the climb to the cycle path. HSL's map shows a roof over them. The game has the same glass stairs as at Ring I.
 - The letters A to D: where they hang.
 
 [`kauniainen-plan.ts`](../src/stations/rail/kauniainen-plan.ts) measures from the middle of Tunnelitie. OpenStreetMap has the platforms, stairs, lifts and paths. Platform 2 has no trains yet, but the game has its floor, because the roof covers both sides of the island. These are estimates:

@@ -1,8 +1,9 @@
-import {Vector3} from 'three'
+import {Quaternion,Vector3} from 'three'
 import {angle,approach,clamp} from '../../core/route.js'
 import {openAtRest,sideOf,type Rider} from '../../vehicles/saloon/index.js'
-import {m300Side} from '../../vehicles/m300/geometry.js'
+import {M300_FLOOR,m300Side} from '../../vehicles/m300/geometry.js'
 import {saloonFor} from '../../vehicles/m300/saloon.js'
+import {saloonPlace} from '../../vehicles/saloon/camera.js'
 import {stockGeometry} from '../../vehicles/metro-stock.js'
 import type {Pedestrian,Session} from '../../travel/session.js'
 import type {Ground} from '../../town/ground/spatial.js'
@@ -113,12 +114,13 @@ export function surfaceVehicle(stage:{game:Session;fleet:Fleet;city:{ground:Grou
 export function metroVehicle(world:Underground):Vehicle|null{
   const j=world.journey,first=j.train
   if(j.mode!=='ride'||!first||!j.rider)return null
+  const at=new Vector3(),turn=new Quaternion()
   const stock=j.stockFor(first),room=saloonFor(stock),geometry=stockGeometry(stock)
   const cabin:Cabin={
-    get reach(){return room.reach(j.rider?.z??0)},
+    get reach(){return room.roomAt(j.rider?.z??0)},
     doors:geometry.doors.flatMap(d=>[{z:-d,side:1},{z:-d,side:-1}]),half:1.6,
     get people(){return world.car?.riders?.people??[]},
-    lane:(z,x)=>clamp(x,...room.aisle(z)),
+    lane:(z,x)=>clamp(x,...room.bounds(z,x)),
   }
   const side=()=>{
     const f=j.train
@@ -137,8 +139,9 @@ export function metroVehicle(world:Underground):Vehicle|null{
     set rate(v){j.rate=v},
     rise(){if(world.view!=='saloon')world.choose('saloon')},
     place(p,yaw){
-      const q=world.car!.model.aisleEye(p.x,p.z,0)
-      return {x:q.x,y:q.y,z:q.z,yaw:Math.atan2(-q.tx,-q.tz)+yaw}
+      saloonPlace(world.car!.model,room,{...room.sectionAt(p.z),x:p.x,y:M300_FLOOR,z:p.z},at,turn)
+      const {x,y,z}=at
+      return {x,y,z,yaw:2*Math.atan2(turn.y,turn.w)+yaw}
     },
     throwOut(){
       const f=j.train,foot=j.doorFoot,p=j.rider

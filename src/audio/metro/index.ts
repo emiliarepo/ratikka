@@ -1,8 +1,7 @@
 import { createSpeech } from '../speech.js';
+import { createVoices, seeded, unit } from '../voices.js';
 import { metroCues, type MetroSoundFrame } from './cues.js';
 export type { MetroSoundFrame } from './cues.js';
-
-const unit = (x: number) => Math.max(0, Math.min(1, x));
 
 export function createMetroSound(
   c: AudioContext,
@@ -11,20 +10,11 @@ export function createMetroSound(
   caption: (line: string | null) => void,
 ) {
   const cues = metroCues();
-  const mix = c.createGain(),
-    car = c.createGain(),
-    filter = c.createBiquadFilter(),
-    pan = c.createStereoPanner();
+  const mix = c.createGain(), random = seeded(300);
+  const voices = createVoices(c, random, { seconds: 5, slide: 0.035, attack: 0.006, bend: 0.75 });
+  const { glide } = voices, car = voices.bus(mix, 0, 350, -1);
   mix.gain.value = 0;
   mix.connect(effects);
-  car.connect(filter).connect(pan).connect(mix);
-  filter.Q.value = -1;
-  const targets = new WeakMap<AudioParam, number>();
-  function glide(param: AudioParam, value: number, tau = 0.045) {
-    if (targets.get(param) === value) return;
-    targets.set(param, value);
-    param.setTargetAtTime(value, c.currentTime, tau);
-  }
 
   let disposed = false,
     speaking = false,
@@ -37,21 +27,12 @@ export function createMetroSound(
     balance();
     caption(line);
   });
-  let seed = 300;
-  function noise() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 2147483648 - 1;
-  }
-  const hiss = c.createBuffer(1, c.sampleRate * 5, c.sampleRate);
-  const data = hiss.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = noise();
-
   function room(tail: number, cutoff: number) {
     const impulse = c.createBuffer(2, Math.floor(c.sampleRate * tail), c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const a = impulse.getChannelData(ch);
       for (let i = Math.floor(c.sampleRate * tail * 0.024); i < a.length; i++) {
-        a[i] = noise() * Math.exp((-6 * i) / a.length);
+        a[i] = (random() * 2 - 1) * Math.exp((-6 * i) / a.length);
       }
     }
     const send = c.createGain(),
@@ -60,63 +41,14 @@ export function createMetroSound(
     wall.frequency.value = cutoff;
     send.gain.value = 0;
     echo.buffer = impulse;
-    pan.connect(send).connect(wall).connect(echo).connect(mix);
+    car.output.connect(send).connect(wall).connect(echo).connect(mix);
     return send.gain;
   }
   const tunnel = room(0.56, 680),
     hall = room(2.35, 3900);
-  const sources = new Set<AudioScheduledSourceNode>();
-  function source(bus: AudioNode, q: number, at: number) {
-    const gain = c.createGain();
-    gain.gain.value = 0;
-    gain.connect(bus);
-    let src: AudioScheduledSourceNode, pitch: AudioParam;
-    if (q) {
-      const band = c.createBiquadFilter(),
-        loop = c.createBufferSource();
-      band.type = 'bandpass';
-      band.Q.value = q;
-      loop.buffer = hiss;
-      loop.loop = true;
-      loop.connect(band).connect(gain);
-      loop.start(at, (hiss.duration * (noise() + 1)) / 2);
-      src = loop;
-      pitch = band.frequency;
-    } else {
-      const osc = c.createOscillator();
-      osc.connect(gain);
-      osc.start(at);
-      src = osc;
-      pitch = osc.frequency;
-    }
-    sources.add(src);
-    src.onended = () => {
-      sources.delete(src);
-      src.disconnect();
-      gain.disconnect();
-    };
-    return { src, pitch, level: gain.gain };
-  }
-  function layer(q = 0, bus: AudioNode = car) {
-    const { pitch, level } = source(bus, q, c.currentTime);
-    return (hz: number, volume: number) => {
-      glide(pitch, hz, 0.035);
-      glide(level, volume);
-    };
-  }
-  const transients = new Set<AudioScheduledSourceNode>();
-  function hit(hz: number, volume: number, duration: number, q = 0, delay = 0, end = hz) {
-    const at = c.currentTime + delay;
-    const { src, pitch, level } = source(car, q, at);
-    pitch.setValueAtTime(hz, at);
-    pitch.exponentialRampToValueAtTime(end, at + duration * 0.75);
-    level.setValueAtTime(0, at);
-    level.linearRampToValueAtTime(volume, at + 0.006);
-    level.exponentialRampToValueAtTime(0.00001, at + duration);
-    transients.add(src);
-    src.addEventListener('ended', () => transients.delete(src));
-    src.stop(at + duration);
-  }
+  const layer = (q = 0) => voices.layer(car.input, q);
+  const hit = (hz: number, volume: number, duration: number, q = 0, delay = 0, end = hz) =>
+    voices.hit(car.input, hz, volume, duration, delay, q, end);
   const hum = layer(),
     rotor = layer(),
     motor = layer(),
@@ -128,16 +60,10 @@ export function createMetroSound(
     rail = layer(0.9),
     flange = layer(34),
     air = layer(0.65);
-  function ambience(q: number, position: number) {
-    const stereo = c.createStereoPanner();
-    stereo.pan.value = position;
-    stereo.connect(mix);
-    return layer(q, stereo);
-  }
   const slider = layer(2),
     servo = layer(),
-    vent = ambience(0.7, -0.36),
-    voices = ambience(1.7, 0.45);
+    vent = voices.layer(mix, 0.7, -0.36),
+    crowd = voices.layer(mix, 1.7, 0.45);
   function update(f: MetroSoundFrame) {
     if (disposed) return;
     const { speed: v, clock: t, station, doors, view, acceleration } = f;
@@ -155,14 +81,14 @@ export function createMetroSound(
     quiet = false;
     balance();
     const near = inside ? 1 : 1 / Math.hypot(1, f.distance / 8);
-    glide(car.gain, near * (cab ? 0.72 : inside ? 0.91 : 1));
-    glide(pan.pan, inside ? 0 : f.pan);
-    glide(filter.frequency, inside ? (cab ? 1950 : 3100) + doors * 2600 : 850 + near * 10500);
+    glide(car.input.gain, near * (cab ? 0.72 : inside ? 0.91 : 1));
+    glide(car.pan, inside ? 0 : f.pan);
+    glide(car.cutoff, inside ? (cab ? 1950 : 3100) + doors * 2600 : 850 + near * 10500);
     glide(tunnel, (1 - station) * 1.5, 0.18);
     glide(hall, station * (inside ? 0.65 + doors * 0.8 : 1.55), 0.18);
     const outside = station * (inside ? (cab ? 0.08 : 0.18) + doors * 0.56 : 1);
     vent(145, 0.17 * outside);
-    voices(530, 0.057 * outside * (1 + 0.18 * Math.sin(t * 1.4) + 0.09 * Math.sin(t * 3.1)));
+    crowd(530, 0.057 * outside * (1 + 0.18 * Math.sin(t * 1.4) + 0.09 * Math.sin(t * 3.1)));
     fan(168, inside ? 0.096 : 0.055);
     hum(99.6 + 0.23 * Math.sin(t * 1.1), inside ? 0.004 : 0.002);
     const roll = Math.sqrt(unit(v / 18)),
@@ -209,8 +135,7 @@ export function createMetroSound(
     quiet = true;
     voice.silence();
     balance();
-    for (const src of transients) src.stop();
-    transients.clear();
+    voices.hush();
   }
   function reset() {
     silence();
@@ -223,8 +148,7 @@ export function createMetroSound(
     disposed = true;
     reset();
     voice.dispose();
-    for (const src of sources) src.stop();
-    sources.clear();
+    voices.dispose();
     mix.disconnect();
   }
   return { update, silence, reset, dispose };

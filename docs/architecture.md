@@ -40,12 +40,13 @@ There are two simulations. `travel/session.ts` runs trams and commuter trains, p
 | System | Tram and commuter train | Metro | Shared today | Differs for a real reason |
 | --- | --- | --- | --- | --- |
 | Driving input and interlock | `travel/drive.ts` `Cab` | `journey.ts` `manual` | `travel/driver-controls.ts` | Metro signalling caps speed by the clear track ahead. Trams run on sight, with weather affecting adhesion. |
-| Doors | `Cab.toggleDoors` | `doorCommand` | Commands and timing in `driver-controls.ts` | Motor speeds. Berth tolerance: 10 m against a platform-fitted limit. |
+| Doors | `Cab.toggleDoors` | `doorCommand` | Commands and timing in `driver-controls.ts` | `doorTimes` of the saloon. Berth tolerance: 10 m against a platform-fitted limit. |
 | Boarding and alighting | `Session.board`, `alight`, `boardable` | `MetroJourney.board`, `alight`, `boarding` | `walkingThroughDoor` | Metro checks clear width at the platform edge. |
-| Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/index.ts` `aisleGround` | Floor shape, seats, steps and door positions. |
+| Position in the saloon | One `createSaloon` spec per vehicle, in its `interior.ts` | One `createAisle` spec per train type, in `m300/saloon.ts` | `core/stride.ts`, `vehicles/saloon/`, whose `createSaloon` builds on `createAisle` | Floor shape, seats, steps, door positions and door times. The Metro driver walks to the desk through a cab door. |
 | Timetable and dispatch | `travel/service.ts`, `duties.ts`, `separation.ts` | `travel/metro/service.ts`, `dispatch.ts`, `tapiola-service.ts` | None | Trams queue in traffic. Metro runs hold at signals and use the Tapiola turnback. |
-| Cameras | `scene/lens.ts`, `scene/passenger.ts`, `scene/clearance.ts` | `scene/metro-camera.ts` | `scene/bob.ts` | Cab geometry. |
-| Sound | `audio/index.ts` | `audio/metro/` | `audio/speech.ts` | Synthesised motor and door cues, tunnel acoustics. |
+| Cameras | `Lens.walk`, `Lens.train`, `scene/passenger.ts`, `scene/clearance.ts` | `Lens.metro` | `scene/lens.ts`, `scene/bob.ts`, `vehicles/saloon/camera.ts` | Cab geometry and the width of the instruments. The Metro eye stays level and has a platform camera. |
+| Trains on screen | `scene/fleet.ts` | `scene/metro-fleet.ts` | None | Trams come from a pool of models. A Metro train is made in steps while it is still out of sight. |
+| Sound | `audio/index.ts` | `audio/metro/` | `audio/voices.ts`, `audio/speech.ts` | Motor and door cues, tunnel acoustics, and a mix of its own. |
 | Displays | `vehicles/commuter/passenger-displays.ts`, vehicle modules | `stations/parts/displays/` | Clock formatting | Screen artwork. |
 | Passengers | `scene/passenger.ts`, `life/central-passengers/`, `life/walkers/` | `life/metro-passengers/`, `life/metro-crowd/` | `life/people/` figures | Standing room and platform layout. |
 | Lifts | `stations/rail/lift.ts`, `stations/rail/station-lifts.ts` | `stations/parts/access/vertical-lift.ts`, `inclined-lift.ts` | `stations/parts/access/lift-car.ts` | Shaft geometry. |

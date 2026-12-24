@@ -58,7 +58,7 @@ which keep to the main roads. The map has no lanes or directions, so `map.ts` es
 
 ## Between the layers
 
-No vehicle changes layer. The flow layer closes a section at street level with a tram track in its
+No vehicle changes layer. If these roads finish loading when a ride has begun, their cars drive in from beyond the view. The flow layer closes a section at street level with a tram track in its
 carriageway, or with a track within 20 m where the controller drives a lane along the same road. A
 road that only runs beside a tram line stays open. A main road that ends at a closed section is a
 gate: cars appear and leave only out of sight. While the player is near, drivers choose another
@@ -136,5 +136,5 @@ rule out the next few. Both skip only work that cannot change an answer.
 All of the traffic is out from six in the morning until about half past six in the evening. After
 that the clock keeps some drivers at home (`awake` in
 [day.ts](../src/life/traffic/flow/day.ts)), down to a twelfth at three at night. They leave and return
-beyond 335 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
+beyond 320 m, further than the game draws them. A fleet of fewer than 320 road users stays out all
 night, because the game never moves those out of sight.
