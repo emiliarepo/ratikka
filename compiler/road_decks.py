@@ -259,11 +259,19 @@ def groups(ways, chosen, stops):
             for m in out.values()]
 
 
+def hairpin(line):
+    """Whether a line turns back on itself at a point. A ramp and a street that part there are no single run."""
+    d = np.diff(sh.get_coordinates(line), axis=0)
+    d /= np.maximum(np.linalg.norm(d, axis=1), .01)[:, None]
+    return bool(((d[:-1]*d[1:]).sum(axis=1) < -.5).any())
+
+
 def spine(members):
     """The longest run through a group, streets first."""
     roads = [f for f in members if is_road(f)] or members
     merged = sh.line_merge(sh.union_all([f.g for f in roads]))
-    return max((g for g in parts(merged) if g.geom_type == 'LineString'), key=lambda g: g.length)
+    runs = [g for g in parts(merged) if g.geom_type == 'LineString' and not hairpin(g)] or [f.g for f in roads]
+    return max(runs, key=lambda g: g.length)
 
 
 def profile(line, members, stops):
@@ -479,6 +487,28 @@ def carries_trains(ways, outline):
                w.g.intersection(outline).length > 10 for w in ways.near(outline))
 
 
+def driven(members):
+    """The ground that the streets of a bridge take, without the shoulders of its slab."""
+    return sh.union_all([f.g.buffer(walkway_width(f)/2+.3, cap_style='flat', join_style='mitre', mitre_limit=2)
+                         for f in members])
+
+
+def roadways(shape, members):
+    """The separate slabs of one bridge, each with its own streets. The halves of a wide road often lie apart.
+
+    Another bridge that lies across can divide a slab. Then both sides carry the same streets."""
+    pieces = sorted((g for g in parts(shape) if g.geom_type == 'Polygon'), key=lambda g: -g.area)
+    own = [[] for _ in pieces]
+    for f in members:
+        own[int(np.argmax([f.g.intersection(g).length for g in pieces]))].append(f)
+    out = [([g], m) for g, m in zip(pieces, own) if m]
+    for g in (g for g, m in zip(pieces, own) if not m):
+        held = [g.intersection(driven(m)).area for _, m in out]
+        if max(held) > max(SCRAP, .5*g.area):
+            out[int(np.argmax(held))][0].append(g)
+    return out
+
+
 def hollow(land, part, lanes_only, height):
     """Whether the ground beside the lanes lies below the deck. A survey that shows a plaza's own surface needs none."""
     x0, z0, x1, z1 = part.bounds if not part.is_empty else (0, 0, 0, 0)
@@ -542,8 +572,7 @@ def build(ways, streets, land, taken, entrances_at=()):
             share[n, key] = part
     for n, (members, shapes, line) in enumerate(found):
         s, y = profile(line, members, stops)
-        lanes_only = sh.union_all([f.g.buffer(walkway_width(f)/2+.3, cap_style='flat', join_style='mitre', mitre_limit=2)
-                                   for f in members])
+        lanes_only = driven(members)
         shape = sh.union_all([lanes_only]+[g for key, outline in shapes.items() if not carries_trains(ways, outline) and hollow(
             land, g := share[n, key], lanes_only, lambda p, line=line, s=s, y=y: np.interp(line.project(p), s, y))])
         # Close the seams between lanes that touch.
@@ -551,29 +580,28 @@ def build(ways, streets, land, taken, entrances_at=()):
         # What is left beside a bridge that already stands there is only its edge.
         if shape.is_empty or shape.intersection(lanes_only).area < .5*lanes_only.area:
             continue
-        shape = shape.simplify(.05)
-        # Sea or land outside the city, or a quarry floor, is no bank.
-        limit = STEEP[any(map(is_road, members))]
-        s, y = even(s, y, limit*.6)
-        if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
-            layer = max(map(level, members))
-            tracks = [u for u in beneath(ways, line, lanes_only, layer, land) if u[2] == TRAIN]
-            cleared = over_trains(line, s, y, tracks, limit)
-            if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
-                for end in (0, -1):
-                    if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
-                        RAMPS.append((*way, cleared[1][end]))
-            if cleared is None:
+        for pieces, members in roadways(shape.simplify(.05), members):
+            line = spine(members)
+            s, y = profile(line, members, stops)
+            # Sea or land outside the city, or a quarry floor, is no bank.
+            limit = STEEP[any(map(is_road, members))]
+            s, y = even(s, y, limit*.6)
+            if y.min() >= 0 and (len(s) < 2 or slope(s, y).max() <= limit):
+                layer = max(map(level, members))
+                tracks = [u for u in beneath(ways, line, driven(members), layer, land) if u[2] == TRAIN]
+                cleared = over_trains(line, s, y, tracks, limit)
+                if cleared is None and (cleared := lifted(line, s, y, tracks, limit)) is not None:
+                    for end in (0, -1):
+                        if cleared[1][end] > y[end]+.05 and (way := approach(ways, line, end)):
+                            RAMPS.append((*way, cleared[1][end]))
+                if cleared is None:
+                    left_out.append((members, s, y))
+                    continue
+                s, y = cleared
+            if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
                 left_out.append((members, s, y))
                 continue
-            s, y = cleared
-        if y.min() < 0 or len(s) > 1 and slope(s, y).max() > limit:
-            left_out.append((members, s, y))
-            continue
-        # Another bridge can lie across and divide the slab. Both sides carry the way.
-        pieces = sorted((g for g in parts(shape) if g.geom_type == 'Polygon'), key=lambda g: -g.area)
-        slabs += [(members, line, g, s, y, shape) for n, g in enumerate(pieces)
-                  if not n or g.intersection(lanes_only).area > max(SCRAP, .5*g.area)]
+            slabs += [(members, line, g, s, y, sh.MultiPolygon(pieces)) for g in pieces]
     LEFT.extend(left_out)
     return list(models(apart(slabs), ways, streets, land))
 
@@ -610,8 +638,9 @@ def models(slabs, ways, streets, land):
         neighbours = sh.union_all([whole.features[int(f.id)].g for f in whole.near(shape, .8) if f.id != str(n)])
         open_ends = entrances(members, ways)
         at = cuts(line, s[1:-1], crest)
-        corners = sh.get_coordinates(shape)
-        reach = float(sh.distance(sh.points(corners), line).max())+1
+        # Measured from the chords that the boxes follow, so that a gentle curve stays inside its box.
+        chords = sh.LineString(sh.line_interpolate_point(line, at))
+        reach = float(sh.distance(sh.points(sh.get_coordinates(shape)), chords).max())+1
         through = max(members, key=lambda f: f.g.length)
         laid = []
         for i, (box, a, b, u) in enumerate(slices(line, at, reach)):
@@ -625,45 +654,49 @@ def models(slabs, ways, streets, land):
                                   .buffer(.02, join_style='mitre'))
                 if piece.is_empty:
                     continue
-            piece = max(parts(piece), key=lambda g: g.area)
-            laid.append((piece, mid))
-            first, last = i == 0, i == len(at)-2
-            slab = [piece]
-            if first:
-                slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
-            if last:
-                slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
-            piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
-            if piece.geom_type != 'Polygon' or piece.area < 2:
-                continue
-            axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
-                    round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
-            on = [f for f in members if f.g.intersects(piece)] or [through]
-            # What no lane covers is shoulder on a street bridge.
-            rest = ROAD if any(map(is_road, on)) else PAVE
-            faces = [[rest if src == 'infill' else kind, src, tri]
-                     for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
-            ring = np.asarray(piece.exterior.coords).round(2)
-            sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
-            d = np.diff(ring, axis=0)
-            rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
-            rail &= sh.distance(sh.line_interpolate_point(sides, .5, normalized=True), shape.boundary) < .1
-            for gap in (neighbours, open_ends):
-                if not gap.is_empty:
-                    rail &= ~sh.dwithin(sides, gap, .3)
-            rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
-            name = f'{through.id}/{i}' if len(at) > 2 else through.id
-            while name in names:
-                name += 'b'
-            names.add(name)
-            deck = Deck(name, piece, dict(
-                way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
-                depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
-                rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
-                kinds=sorted({roadclass(f) for f in on})))
-            deck.ends = first, last
-            deck.p['supports'] = piers(ways, axis, piece, layer, first)
-            yield deck
+            main, *others = sorted(parts(piece), key=lambda g: -g.area)
+            # A box can hold both halves of a wide road, with a gap between them.
+            split = [main, *(g for g in others if any(f.g.intersection(g).length > 2 for f in members))]
+            laid += [(g, mid) for g in split]
+            for k, piece in enumerate(split):
+                first, last = i == 0, i == len(at)-2
+                slab = [piece]
+                if first:
+                    slab.append(area_only(sh.affinity.translate(piece, *(-u*JOIN)).difference(neighbours)))
+                if last:
+                    slab.append(area_only(sh.affinity.translate(piece, *(u*JOIN)).difference(neighbours)))
+                piece = max(parts(area_only(sh.union_all(slab))), key=lambda g: g.area)
+                if piece.geom_type != 'Polygon' or piece.area < 2:
+                    continue
+                axis = [*a.round(2), *u.round(6), round(float(np.linalg.norm(b-a)), 3),
+                        round(float(height(at[i])), 3), round(float(height(at[i+1])), 3), 0.]
+                on = [f for f in members if f.g.intersects(piece)] or [through]
+                # What no lane covers is shoulder on a street bridge.
+                rest = ROAD if any(map(is_road, on)) else PAVE
+                faces = [[rest if src == 'infill' else kind, src, tri]
+                         for kind, src, g in lanes(piece, streets, on) if (tri := triangles(g, axis))]
+                ring = np.asarray(piece.exterior.coords).round(2)
+                sides = sh.linestrings(np.stack((ring[:-1], ring[1:]), axis=1))
+                d = np.diff(ring, axis=0)
+                rail = np.abs(d@u) > .8*np.linalg.norm(d, axis=1)
+                rail &= sh.distance(sh.line_interpolate_point(sides, .5, normalized=True), shape.boundary) < .1
+                for gap in (neighbours, open_ends):
+                    if not gap.is_empty:
+                        rail &= ~sh.dwithin(sides, gap, .3)
+                rim = np.column_stack((ring[:, 0], grade(axis, ring).round(2), ring[:, 1], np.r_[rail, False]))
+                name = (f'{through.id}/{i}' if len(at) > 2 else through.id)+(f'+{k}' if k else '')
+                while name in names:
+                    name += 'b'
+                names.add(name)
+                deck = Deck(name, piece, dict(
+                    way=name, name=through.get('name') or '', source='road', axis=axis, ties=False,
+                    depth=round(float(np.clip(.03*line.length, .55, 1.1)), 2), outline=ring[:-1].tolist(),
+                    rim=rim.tolist(), members=[f.id for f in on], faces=faces, supports=[],
+                    kinds=sorted({roadclass(f) for f in on})))
+                deck.ends = first, last
+                deck.p['supports'] = [q for q in piers(ways, axis, piece, layer, first)
+                                      if not k or piece.contains(sh.Point(q[0], q[2]))]
+                yield deck
 
 
 def piers(ways, axis, piece, layer, first):
