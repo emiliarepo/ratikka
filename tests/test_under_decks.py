@@ -169,3 +169,10 @@ def test_low_ground_under_a_slab_that_reaches_past_its_way_is_no_notch(clear):
     slab = [[90, 55], [113, 55], [113, 65], [90, 65]]
     _, before, after = clear(BEHIND, deck=slab, crest=16., notch=np.s_[:, 105:113])
     assert before[60, 111] == 11 and np.array_equal(after, before)
+
+
+def test_a_short_landing_between_a_bridge_and_a_stair_comes_up_to_both(clear):
+    landing = ('w1', {'highway': 'footway', 'layer': '1'}, [(110, 60), (111.4, 60)])
+    stair = ('w2', {'highway': 'steps'}, [(111.4, 60), (111.4, 80)])
+    _, before, after = clear([BEHIND[0], landing, stair], crest=16., notch=np.s_[:, 105:112])
+    assert before[60, 111] == 11 and after[60, 109:114] == pytest.approx(16, abs=.05)

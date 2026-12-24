@@ -48,6 +48,7 @@ FAR = 20.     # over this length at most
 SEA = -1.     # Water lies below this
 EDGE = .5     # From the edge of a kept tile the ground can fall this much a metre
 RIDGE = 3     # Half the width of what a survey shows of a bridge that is not in its record
+TOP = 1.5     # A way that ends goes on as level ground this far
 NOTCH = .6    # A bank that lies this far below the end of its bridge is a step
 REST = 16.    # The street behind it is up again within this length, or it leads down
 GRADE = .12   # The two sides lie further apart in height than this only where the way is no way through
@@ -337,6 +338,13 @@ def clear(ground, ways, rails, decks, standing):
     return places
 
 
+def landings(ways, standing):
+    """The ways that a bridge can end at: those on the ground, and those that the map puts a layer up but on no bridge."""
+    known = set(ways.ids)
+    up = [(line, half-SHOULDER, ident) for line, half, stairs, bridge, ident in standing if not (stairs or bridge or ident in known)]
+    return Ways([*ways.lines, *(u[0] for u in up)], [*ways.half, *(u[1] for u in up)], [*ways.ids, *(u[2] for u in up)])
+
+
 def banks(ground, ways, rails, decks, standing, bridges):
     """Close the notch between the end of a bridge and the street behind it. `bridges` gives the ways on bridges that
     end at a point. Returns the places."""
@@ -352,7 +360,13 @@ def banks(ground, ways, rails, decks, standing, bridges):
                 past = float((np.subtract(tip, axis[:2]))@axis[2:4])
                 if not owners & bridges.get(ways.key(tip), set()) or min(abs(past), abs(past-axis[4])) > 1.5:
                     continue
-                line = sh.LineString([tip, *(ways.lines[n].coords[1:] if end == 0 else ways.lines[n].coords[-2::-1]), *ways.onward(n, end)])
+                points = [tip, *(ways.lines[n].coords[1:] if end == 0 else ways.lines[n].coords[-2::-1])]
+                on = ways.onward(n, end)
+                if not on:
+                    # The top of a stair or a square is as wide as the way that ends there.
+                    u = np.subtract(points[-1], points[-2])
+                    on = [np.add(points[-1], TOP*u/max(np.linalg.norm(u), .01))]
+                line = sh.LineString([*points, *on])
                 s = np.arange(0, min(REST, line.length)+.01, .5)
                 p, top = sh.get_coordinates(sh.line_interpolate_point(line, s)), float(grade(axis, np.array([tip]))[0])-SEAT
                 # The slab is the floor as far as it reaches past the end of its way.
@@ -392,6 +406,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     for line, _, _, bridge, ident in standing:
         for end in (0, -1) if bridge else ():
             bridges.setdefault(Ways.key(line.coords[end]), set()).add(ident)
+    ends = landings(ways, standing)
     standing = Standing(standing, paths['crossings'])
     rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
@@ -403,7 +418,7 @@ def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     for area in drawn:
         ground.shave(rails.beside(area), standing.climb(area))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
-    print(len(banks(ground, ways, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
+    print(len(banks(ground, ends, rails, paths['crossings'], standing, bridges)), 'banks closed at bridge ends')
     release = json.loads((stage/'release.json').read_bytes())
     for (i, k), h in ground.fresh.items():
         path = stage/f'city/tiles/{i}_{k}.rc'
