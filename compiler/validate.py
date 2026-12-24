@@ -102,7 +102,7 @@ def check():
             assert height>0 and np.isfinite([x,y,z,height]).all()
             assert i*size-.011<=x<=(i+1)*size+.011 and k*size-.011<=z<=(k+1)*size+.011
             assert y>.25
-            if kind in ('birch','pine','spruce','linden','maple','oak','rowan','willow','cherry'):
+            if kind.removeprefix('street ') in ('birch','pine','spruce','linden','maple','oak','rowan','willow','cherry'):
                 canopy.append([x,z])
                 tree_ids.append(source)
                 report['trees']+=1

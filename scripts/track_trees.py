@@ -2,7 +2,8 @@
 
 The compiler keeps a trunk three metres from a tram track, but a crown is often wider than that, and only this pass
 knows the finished lines of the Metro and the trains. A plant that reaches into a passing vehicle moves back on soft
-ground, or else gets smaller, or else goes. Every other plant stays exactly where it is.
+ground, or else gets the higher and slimmer crown of a pruned street tree, or gets a little smaller. It goes only when
+a vehicle would drive through it all the same. Every other plant stays exactly where it is.
 
     python scripts/track_trees.py STAGE [--count]
 """
@@ -32,16 +33,22 @@ from scripts.retaining_walls import packed, read, write  # noqa: E402
 T = 192
 # Half the width of a vehicle with room for its swing in a curve, and its lowest and highest point above the rail.
 SPACE = dict(tram=(1.7, .3, 3.9), metro=(1.75, .3, 3.8), train=(1.75, .3, 4.4))
+# The body of a tram and half of its swing come this much closer to a crown before the tree has to go.
+TIGHT = .3
 WIDEST = max(half for half, _, _ in SPACE.values())
 FAR = 26.       # No plant this far from every track reaches into a vehicle
 MOVE = 2.       # A plant moves at most this far
 STEP = .25
-SMALLEST = .45  # Of its height. A young tree in an avenue looks better than a gap
+SMALLEST = .67  # Of its height for a surveyed tree. A dwarf in an avenue looks wrong
+YOUNG = .45     # and for one that the compiler planted
 SOFT = (GROUND, GRASS, WOOD, SHRUB, FLOWERS, SOIL)
+STREET = 'street '    # Before the name of a kind: the same tree, pruned for the traffic below
 UNDERGROWTH = ('bush', 'grass', 'flower')
-# How far each kind reaches from its trunk in each tenth of its height, for a plant one metre high and wide.
+# How far each kind reaches from its trunk in each twentieth of its height, for a plant one metre high and wide.
 # tests/flora-variety.test.mts compares it with the drawn plants.
-CROWNS = {kind: np.array(row) for kind, row in json.loads((ROOT/'compiler/crowns.json').read_text()).items()}
+# Below the crown stands a trunk.
+TRUNK = .03
+CROWNS = {kind: np.maximum(row, TRUNK) for kind, row in json.loads((ROOT/'compiler/crowns.json').read_text()).items()}
 WORD = 2**32
 
 
@@ -93,21 +100,21 @@ class Tracks:
         around = self.points[:, None, ::2]+np.array([(a, b) for a in (-FAR, FAR) for b in (-FAR, FAR)])
         return {(int(i), int(k)) for i, k in np.unique((around//T).reshape(-1, 2), axis=0)}
 
-    def reach(self, plant, at=None, height=None):
+    def reach(self, plant, at=None, height=None, kind=None):
         """How far a plant at `at` (x, y, z) reaches into a passing vehicle, by point of a track."""
         x, y, z = plant[:3] if at is None else at
-        width, tall = drawn(plant[4], height or plant[3], plant[5])
-        near = np.array(self.tree.query_ball_point((x, z), CROWNS[plant[4]].max()*width+WIDEST), dtype=int)
+        kind = kind or plant[4]
+        width, tall = drawn(kind, height or plant[3], plant[5])
+        near = np.array(self.tree.query_ball_point((x, z), CROWNS[kind].max()*width+WIDEST), dtype=int)
         rail = self.points[near]
         half, low, high = self.space[near].T
-        foot = y+np.arange(10)*tall/10
-        beside = ((foot[:, None] < rail[:, 1]+high) & (foot[:, None]+tall/10 > rail[:, 1]+low)
-                  & (CROWNS[plant[4]] > 0)[:, None])
-        crown = np.where(beside, (CROWNS[plant[4]]*width)[:, None], -FAR).max(axis=0)
+        foot = y+np.arange(20)*tall/20
+        beside = ((foot[:, None] < rail[:, 1]+high) & (foot[:, None]+tall/20 > rail[:, 1]+low))
+        crown = np.where(beside, (CROWNS[kind]*width)[:, None], -FAR).max(axis=0)
         return near, crown+half-np.hypot(rail[:, 0]-x, rail[:, 2]-z)
 
-    def clear(self, plant, at=None, height=None):
-        return self.reach(plant, at, height)[1].max(initial=-FAR) <= 0
+    def clear(self, plant, at=None, height=None, kind=None, spare=0.):
+        return self.reach(plant, at, height, kind)[1].max(initial=-FAR) <= spare
 
 
 # Rings of places around a trunk, the nearest first.
@@ -126,8 +133,8 @@ class Ground:
         self.props = np.array([(p[1], p[3]) for p in tile['props']]).reshape(-1, 2)
 
     def soft(self, x, z):
-        """Whether the ground within half a metre is soil or green."""
-        for a, b in ((0, 0), (.5, 0), (-.5, 0), (0, .5), (0, -.5)):
+        """Whether the ground around a trunk is soil or green. A planted strip can be narrow."""
+        for a, b in ((0, 0), (.3, 0), (-.3, 0), (0, .3), (0, -.3)):
             row, column = (int(v*self.factor)+1 for v in (z+b-self.z, x+a-self.x))
             if not (0 <= row < len(self.kinds) and 0 <= column < len(self.kinds)) or self.kinds[row, column] not in SOFT:
                 return False
@@ -150,8 +157,10 @@ class Ground:
 
 
 def place(plant, tracks, ground, trunks):
-    """The plant with room for the trains: moved, or smaller, or both, or None. A plant in paving never moves."""
-    x, y, z = plant[:3]
+    """What happens to a plant that reaches in, and the plant with room for the vehicles, or None.
+
+    A plant in paving never moves. The first way that leaves enough room wins, so the smallest loss comes first."""
+    x, y, z = here = plant[:3]
     spots = []
     if ground.soft(x, z):
         for a, b in AROUND:
@@ -161,17 +170,22 @@ def place(plant, tracks, ground, trunks):
                 v = round(float(y+ground.height(u, w)-ground.height(x, z)), 2)
                 if abs(v-y) < 1:
                     spots.append((u, v, w))
-    for at in spots:
-        if tracks.clear(plant, at):
-            return 'moved', [*at, *plant[3:]]
-    heights = [round(plant[3]*float(share), 2) for share in np.arange(.95, SMALLEST-.01, -.05)]
-    for height in heights:
-        if tracks.clear(plant, None, height):
-            return 'smaller', [x, y, z, height, *plant[4:]]
-    for height in heights:
-        for at in spots:
-            if tracks.clear(plant, at, height):
-                return 'moved and smaller', [*at, height, *plant[4:]]
+    height, kind = plant[3:5]
+    pruned = [STREET+kind] if STREET+kind in CROWNS else []
+    shares = np.arange(.95, (SMALLEST if len(plant) > 6 else YOUNG)-.001, -.04)
+    lower = [round(height*float(share), 2) for share in shares]
+    ways = (('moved', [kind], [height], spots), ('pruned', pruned, [height], [here]), ('pruned and moved', pruned, [height], spots),
+            ('smaller', [kind], lower, [here]), ('pruned and smaller', pruned, lower, [here]),
+            ('smaller and moved', [kind], lower, spots), ('pruned, smaller and moved', pruned, lower, spots))
+    for spare in (0., TIGHT):
+        if spare and tracks.clear(plant, spare=spare):
+            return 'stays', plant
+        for what, kinds, heights, places in ways:
+            for k in kinds:
+                for h in heights:
+                    for at in places:
+                        if tracks.clear(plant, at, h, k, spare):
+                            return what, [*at, h, k, *plant[5:]]
     return 'left out', None
 
 
@@ -188,8 +202,9 @@ def fit(tile, tracks):
                 trunks = np.array([(p[0], p[2]) for m, p in enumerate([*out, *plants[n+1:]]) if p[4] not in UNDERGROWTH]
                                   if plant[4] not in UNDERGROWTH else []).reshape(-1, 2)
                 what, after = place(plant, tracks, ground, trunks)
-                rows.append((what, sorted({tracks.names[k] for k in tracks.owner[points[deep > 0]]}), plant, after))
-                plant = after
+                if after is not plant:
+                    rows.append((what, sorted({tracks.names[k] for k in tracks.owner[points[deep > 0]]}), plant, after))
+                    plant = after
         if plant is not None:
             out.append(plant)
     tile['plants'] = out

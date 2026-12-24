@@ -6,7 +6,7 @@ import pytest
 
 from compiler.layout import GRASS, PAVE
 from scripts.compact_tiles import fold
-from scripts.track_trees import CROWNS, FAR, MOVE, T, UNDERGROWTH, WIDEST, Tracks, drawn, fit
+from scripts.track_trees import CROWNS, FAR, MOVE, SMALLEST, T, UNDERGROWTH, WIDEST, Tracks, drawn, fit
 
 
 def line(kind='metro', x=100., y=5.):
@@ -36,10 +36,28 @@ def test_a_crown_in_a_passing_vehicle_moves_back_and_one_that_stands_clear_stays
     assert fit(here, tracks) == []
 
 
-def test_a_tree_in_paving_gets_smaller_in_its_place():
-    tracks, here = Tracks([line('tram')]), tile(tree(103.4, 9.), ground=PAVE)
+def surveyed(*args, **more):
+    return *tree(*args, **more), 's1'
+
+
+def test_a_street_tree_in_paving_is_pruned_and_keeps_its_place_and_height():
+    tracks, here = Tracks([line('tram')]), tile(surveyed(103.4, 12., 'linden'), ground=PAVE)
     (what, _, before, after), = fit(here, tracks)
-    assert what == 'smaller' and after[:3] == before[:3] and after[3] < before[3] and tracks.clear(after)
+    assert (what, after) == ('pruned', [*before[:4], 'street linden', *before[5:]]) and tracks.clear(after)
+
+
+def test_a_high_crown_does_not_hide_a_trunk_in_the_track():
+    here = tile(surveyed(100.5, 20., 'linden'), ground=PAVE)
+    assert fit(here, Tracks([line('tram')]))[0][0] == 'left out' and here['plants'] == []
+
+
+def test_a_surveyed_tree_never_becomes_a_dwarf():
+    tracks = Tracks([line('tram')])
+    for height in np.arange(4., 20., .5):
+        for x in (102.2, 103.1, 103.6):
+            here = tile(surveyed(x, height, 'spruce'), surveyed(x, height, 'maple', z=120.), ground=PAVE)
+            for what, _, before, after in fit(here, tracks):
+                assert after is None or after[3] >= before[3]*SMALLEST-.01
 
 
 def test_a_tree_between_a_house_and_the_track_does_not_move_into_the_house():
@@ -49,8 +67,8 @@ def test_a_tree_between_a_house_and_the_track_does_not_move_into_the_house():
 
 
 def test_a_tree_between_two_tracks_goes():
-    here = tile(tree(102.))
-    (what, _, _, after), = fit(here, Tracks([line(), line(x=104.)]))
+    here = tile(tree(101.5))
+    (what, _, _, after), = fit(here, Tracks([line(), line(x=103.)]))
     assert (what, after, here['plants']) == ('left out', None, [])
 
 
@@ -61,9 +79,9 @@ def test_a_tree_over_a_tunnel_or_under_a_viaduct_stays(y):
 
 
 def test_a_crown_counts_even_when_its_trunk_stands_far_away():
-    tall = tree(109.5, 28., 'linden')
+    tall = tree(107., 28., 'linden')
     (what, _, _, after), = fit(tile(tall), Tracks([line()]))
-    assert what == 'moved' and after[0] > 109.5
+    assert what == 'moved' and after[0] > 107.
     # Tall for this map, in its widest shapes.
     widest = max(CROWNS[kind].max()*drawn(kind, 30. if kind not in UNDERGROWTH else 2., seed)[0] for kind in CROWNS for seed in range(500))
     assert widest+WIDEST < FAR

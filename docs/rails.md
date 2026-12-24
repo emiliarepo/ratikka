@@ -67,9 +67,16 @@ The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining t
 
 ## Trees beside the tracks
 
-The compiler keeps a trunk 3.05 m from the middle of a tram track, but a crown is often wider. [`track_trees.py`](../scripts/track_trees.py) runs last on the finished stage, where the lines of trams, Metro and trains are known. It compares the drawn shape of every tree and bush with the space of a passing vehicle: 1.7 m to each side for trams and 1.75 m for trains and the Metro, and only at the height of the vehicle. A plant that reaches in moves up to 2 m on soft ground, or gets smaller, down to 45% of its height, or both, or goes. A tree in paving never moves. All others stay exactly where they are. `scripts/track_trees.py STAGE --count` lists the places by line and changes nothing.
+The compiler keeps a trunk 3.05 m from the middle of a tram track, but a crown is often wider. [`track_trees.py`](../scripts/track_trees.py) runs last on the finished stage, where the lines of trams, Metro and trains are known. It compares the drawn shape of every tree and bush with the space of a passing vehicle: 1.7 m to each side for trams and 1.75 m for trains and the Metro, and only at the height of the vehicle. The first remedy that gives room wins:
 
-The published city of December 2026 has 1,872 such plants: 804 beside trams, 730 beside trains and 338 beside the Metro. The pass moves 1,023, makes 559 smaller, does both to 203 and leaves out 87.
+1. It moves up to 2 m on soft ground. A tree in paving never moves.
+2. A birch, linden, maple or oak takes the shape of a pruned street tree, which starts at about 35% of the height and is a third slimmer. These are the `street` kinds in [`trees.ts`](../src/town/flora/trees.ts).
+3. It gets smaller: a surveyed tree down to 67% of its height, one that the compiler planted down to 45%.
+4. It goes, but only if it would still reach in with 0.3 m less room.
+
+All others stay exactly where they are. `scripts/track_trees.py STAGE --count` lists the places by line and changes nothing. `compiler/crowns.json` holds how far each kind reaches at each height, and `tests/flora-variety.test.mts` compares it with the drawn trees.
+
+In the published city of December 2026 the pass changes 1,770 plants: 766 beside trams, 676 beside trains and 328 beside the Metro. Of the 801 surveyed trees among them, 30 get smaller and 4 go.
 
 ## Overhead wire
 
