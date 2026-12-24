@@ -1,7 +1,7 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
@@ -91,6 +91,17 @@ export interface Order {readonly done:boolean}
 
 const shadowMasks=new WeakMap<Node,Node>()
 
+/** Leaves out objects that a depth pass cannot draw before Three tests them
+ * against the camera frustum or adds them to the render list. Still lets
+ * `project` walk into their children, which may cast shadows on their own. */
+class FilteringPipeline extends StandardDrawingPipeline {
+  keep:((object:Object3D)=>boolean)|null=null
+  override isCulled(object:Object3D,camera:Camera){
+    if(this.keep&&!this.keep(object))return true
+    return super.isCulled(object,camera)
+  }
+}
+
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
@@ -130,11 +141,13 @@ export class Display extends WebGPURenderer {
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
   private kept:[RenderTarget|null,number,number]|undefined
+  private readonly culling=new FilteringPipeline()
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
     super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
       powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+    this.drawingPipeline=this.culling
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
@@ -167,6 +180,13 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T){
+    const previous=this.culling.keep
+    this.culling.keep=keep
+    try{return draw()}
+    finally{this.culling.keep=previous}
+  }
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){

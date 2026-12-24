@@ -58,6 +58,7 @@ import type {Lamp} from '../render/optics/lamps.js'
 import type {LampPlaces} from '../render/optics/lamp-places.js'
 import type {FarGround} from '../render/optics/far-streets.js'
 import {streetLights} from './street.js'
+import {freezeStaticSubtree} from './nearby.js'
 import type {Pose,RouteData} from '../core/route.js'
 
 type Quality=0|1|2
@@ -162,6 +163,9 @@ function freezeStatic(obj:T.Object3D|null|undefined){
   if(!obj)return
   obj.updateMatrixWorld(true)
   obj.traverse(o=>{o.matrixAutoUpdate=false})
+}
+function freezeTree(obj:T.Object3D|null|undefined){
+  if(obj)freezeStaticSubtree(obj)
 }
 const pause=(ms=0)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 
@@ -421,13 +425,23 @@ export class CityView {
     this.layers.terrain.add(this.banks.group)
     this.layers.buildings.add(this.eaves.group)
     if(this.piers)this.layers.bridges.add(this.piers.group)
+    // Subtrees with runtime child additions or moving lifts stay walked.
     for(const g of [
-      this.bridges.group,this.crossings.root,this.pasila?.group,this.rata?.group,this.piers?.group,
-      this.terrain.distant,this.skyline.group,this.ring.group,this.halli.group,this.university.group,
-      ...this.square.map(s=>s.group),this.hameentie.group,this.jokeri.group,this.aalto.group,
-      this.neighbours.group,...this.scenery.map(station=>station.group),this.redi?.group,this.tripla?.group,
+      this.crossings.root,this.rata?.group,this.terrain.distant,this.university.group,
+      this.neighbours.group,this.redi?.group,
+      ...mobile?[this.skyline.group,this.ring.group,this.halli.group,...this.square.map(s=>s.group),this.tripla?.group]:[],
+      ...mobile&&expanded?[this.jokeri.group,this.aalto.group]:[],
     ]){
       freezeStatic(g)
+    }
+    // Writer-free static subtrees can be skipped once their matrices are baked.
+    for(const g of [
+      this.bridges.group,this.pasila?.group,this.piers?.group,this.hameentie.group,
+      ...this.scenery.map(station=>station.group),
+      ...!mobile?[this.skyline.group,this.ring.group,this.halli.group,...this.square.map(s=>s.group),this.tripla?.group]:[],
+      ...!(mobile&&expanded)?[this.jokeri.group,this.aalto.group]:[],
+    ]){
+      freezeTree(g)
     }
     if(mobile){
       for(const group of [this.bridges.group,this.crossings.root,this.tripla?.group,this.redi?.group,
@@ -468,6 +482,7 @@ export class CityView {
   private landmarks:((eye:Position,radius:number)=>void)[]=[]
   private localModel<M extends {group:T.Group;dispose():void}>(x:number,z:number,build:()=>M,range=Infinity){
     const group=new T.Group()
+    group.matrixAutoUpdate=false
     let current:M|undefined
     const dispose=()=>{
       if(!current)return
@@ -480,7 +495,7 @@ export class CityView {
       if(!current&&d<reach+64){
         current=build()
         group.add(current.group)
-        freezeStatic(current.group)
+        freezeTree(current.group)
         current.group.traverse(o=>{if(o instanceof T.Mesh)packSurface(o.geometry)})
       }else if(d>reach+SIZE)dispose()
     })
@@ -622,7 +637,7 @@ export class CityView {
       const {group,replaced}=station.furnish?.(tile)??{}
       if(!group||!replaced)return []
       this.layers.buildings.add(group)
-      freezeStatic(group)
+      freezeTree(group)
       hidden=new Set([...hidden,...replaced])
       return [group]
     })
@@ -632,7 +647,7 @@ export class CityView {
         shareVertices(house.geometry)
         packSurface(house.geometry)
         this.layers.buildings.add(house)
-        freezeStatic(house)
+        freezeTree(house)
         this.screen?.keep(house,house.userData.shapes,tile.x+96,tile.z+96)
       }
       house.castShadow=level===0
@@ -642,7 +657,7 @@ export class CityView {
     const props=this.customTile?.(tile,level)
     if(props){
       this.layers.objects.add(props)
-      freezeStatic(props)
+      freezeTree(props)
     }
     if(row){
       if(row.house!==house)remove(row.house)
@@ -657,9 +672,9 @@ export class CityView {
       field.userData.dispose=(keep?:boolean)=>{pits.geometry.dispose();release(keep)}
     }
     this.layers.terrain.add(field)
-    freezeStatic(field)
+    freezeTree(field)
     for(const obj of trees){
-      if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
+      if(!obj.parent){this.layers.trees.add(obj);freezeTree(obj)}
     }
     this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
@@ -723,7 +738,7 @@ export class CityView {
     }
     this.zoo=createZoo({ground})
     this.layers.landmarks.add(this.zoo.group)
-    freezeStatic(this.zoo.group)
+    freezeTree(this.zoo.group)
   }
   async prepare(p:Heading,progress:(value:number)=>void=()=>{},all=false,patience=6000){
     this.failed.clear()
