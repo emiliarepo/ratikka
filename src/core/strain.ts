@@ -22,6 +22,22 @@ export function createStrain(store:Store|undefined){
   }
 }
 
+const WEEK=7*24*3600_000
+/** How many steps down a phone took after losing WebGPU in plain view. Every tab and later visit starts there, so
+ * it does not lose the graphics again each time. A week after the last loss it may try everything once more. */
+export function createLessons(read:()=>unknown,write:(note:{steps:number;at:number}|null)=>void,now=()=>Date.now()){
+  return {
+    get steps(){
+      const note=read()
+      if(typeof note!=='object'||!note||!('steps' in note)||!('at' in note))return 0
+      const {steps,at}=note,age=now()-Number(at)
+      return typeof steps==='number'&&steps>0&&age>=0&&age<WEEK?steps:0
+    },
+    learn(steps:number){write({steps,at:now()})},
+    forget(){write(null)},
+  }
+}
+
 /** Settings as the renderer sees them. Relief never reaches the player's own
  * preferences, and yields to any of them they change afterwards. Each step
  * replaces the one before, so one mishap does not cost the whole picture. */
