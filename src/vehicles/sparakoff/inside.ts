@@ -9,7 +9,7 @@ export function saloon({ box, rod, panel, quad }: Kit) {
   box(0x465063, 0, 0.866, 0, 2.156, 0.012, 9.34);
   for (const s of sides) {
     box(mahogany, s * 1.065, 1.248, 0, 0.049, 0.758, 9.34, "timber");
-    box(wood, s * 1.022, 1.625, 0, 0.133, 0.05, 9.34, "timber");
+    box(wood, s * 1.022, 1.625, 0, 0.133, 0.05, 9.35, "timber");
     box(brass, s * 0.966, 1.657, 0, 0.026, 0.018, 9.34, "metal");
     box(wood, s * 0.957, 2.738, 0, 0.226, 0.155, 11.69, "timber");
     box(brass, s * 0.838, 2.697, 0, 0.023, 0.02, 11.69, "metal");
@@ -87,7 +87,7 @@ export function saloon({ box, rod, panel, quad }: Kit) {
     rod(brass, [x, 0.876, z], [x, 1.55, z], 0.042, "metal");
     for (const { z: p, facing: t, seats: places } of benches) {
       box(mahogany, x, 1.058, p, width, 0.341, 0.424, "timber");
-      box(wood, x, 1.235, p, width, 0.069, 0.439, "timber");
+      box(wood, x, 1.235, p, width + 0.01, 0.069, 0.439, "timber");
       box(leather, x, 1.308, p, width - 0.012, 0.099, 0.411);
       rod(
         leather,

@@ -146,13 +146,14 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
         }
     }
     if (i === 1 || i === 0) {
-      const pos = i === 0 ? -1.288 : -1.665;
+      // Clear of the open doors, and in front of the window posts.
+      const pos = i === 0 ? -0.5 : -2.25;
       const row = (x: number, y: number, r: number): T.Vector3Tuple[] => [
         [s * x, y, pos + s * r],
         [s * x, y, pos - s * r],
       ];
       b.box(seal, s * 1.129, 2.338, pos, 0.087, 0.355, 1.364);
-      b.strip(0xfff3d9, row(1.194, 2.2, 0.64), row(1.194, 2.476, 0.64), 'print', sign);
+      b.strip(0xfff3d9, row(1.206, 2.2, 0.64), row(1.206, 2.476, 0.64), 'print', sign);
       b.strip(0xffffff, row(1.21, 0.907, 0.137), row(1.21, 1.063, 0.137), 'print', fleet);
     }
   }
@@ -162,7 +163,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
   for (const t of [-1, 1]) {
     if ((i === 0 && t < 0) || (i === 2 && t > 0)) continue;
     const z = t * (half - 0.027);
-    for (const s of [-1, 1]) b.box(0x899397, s * 0.969, 1.444, z, 0.29, 2.18, 0.054);
+    for (const s of [-1, 1]) b.box(0x899397, s * 0.964, 1.444, z, 0.28, 2.18, 0.054);
     b.box(0x748389, 0, 2.503, z, 1.675, 0.265, 0.054);
   }
   if (low) return;
