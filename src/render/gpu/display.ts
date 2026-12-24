@@ -126,6 +126,8 @@ export class Display extends WebGPURenderer {
   /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
    * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
   kept:{again():void;whole():boolean}|undefined
+  /** Goes up with every shader that is ordered and every one that arrives, whoever asked for it. */
+  progress=0
   /** The shapes that this frame built a shader for. On a phone, one can take a second. */
   readonly built:string[]=[]
   private gathered:Promise<unknown>[]|undefined
@@ -335,7 +337,12 @@ export class Display extends WebGPURenderer {
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
       if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      createRenderPipeline.call(backend,drawn,links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
+      const orders=links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null),before=orders?.length
+      createRenderPipeline.call(backend,drawn,orders)
+      for(const order of orders?.slice(before)??[]){
+        this.progress++
+        void order.then(()=>{this.progress++})
+      }
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
