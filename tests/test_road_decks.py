@@ -116,6 +116,15 @@ def test_lanes_side_by_side_share_a_slab_and_bends_share_their_cut():
         assert np.isfinite(grade(d.p['axis'], np.array(d.p['outline']))).all()
 
 
+def test_lanes_at_different_heights_get_slabs_of_their_own():
+    lane = way('lane', [(0, 8.5), (30, 8.5)], highway='cycleway', bridge='yes', layer='1')
+    land = Land()
+    land.h[5-land.z0:] -= 1.5
+    decks = build(*APPROACH, BRIDGE, lane, way('w2', [(-40, 8.5), (0, 8.5)], highway='cycleway'),
+                  way('e2', [(30, 8.5), (100, 8.5)], highway='cycleway'), land=land)
+    assert sorted({tuple(d.p['members']) for d in decks}) == [('bridge',), ('lane',)]
+
+
 @pytest.mark.parametrize('extra', [dict(tunnel='yes'), dict(indoor='yes'), dict(highway='proposed')])
 def test_other_ways_get_no_slab(extra):
     assert not build(*APPROACH, Feature('bridge', BRIDGE.g, {**BRIDGE.p, **extra}))

@@ -303,3 +303,44 @@ def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path
     ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
     gap, = ways.through(across)
     assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+
+
+def test_a_wall_close_to_a_track_is_found(stage):
+    # Three metres and a half from the middle of the track, as beside many cuttings.
+    paths = rw.read(stage/'city/paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[104., 6, float(z)] for z in range(0, 193, 4)])])
+    (stage/'city/paths.rc').write_bytes(rw.packed(paths))
+    length, _ = rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    assert length == pytest.approx(384, abs=10)
+
+
+def test_a_wall_takes_the_earth_that_leans_on_a_path(stage, ways):
+    for k in (0, 1):
+        path = stage/f'city/tiles/0_{k}.rc'
+        tile = rw.read(path)
+        h = np.interp(np.arange(193.), [97, 100], [1000, 600])[None]*np.ones((193, 1))
+        tile['hPlanes'] = fold(np.rint(h).astype('<i2'))
+        path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='cycleway', width='3'), [(99.4, 10), (99.4, 180)]))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    tile = tiles(stage)[0]
+    assert sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in tile['retaining']) > 150
+    assert unpack_heights(tile['hPlanes'])[20:170, 100] == pytest.approx(600, abs=5)
+
+
+def test_only_ground_that_stops_people_is_lost():
+    line = sh.LineString([(20, 50), (120, 50)])
+    ways = rw.Ways([line], [1.5])
+    flat = np.full((rw.SIZE, rw.SIZE), 10.)
+    lower, step = flat.copy(), flat.copy()
+    lower[:, :] = 9.
+    step[:, 70:] = 11.5
+    assert not ways.lost(0, 0, flat, lower)
+    assert sh.union_all(ways.lost(0, 0, flat, step)).intersects(sh.Point(70-rw.HALO, 50))
+    # A wall on ground that people climb opens, one at a cliff stays.
+    wall = np.array([[80., 40., 5, 12], [80., 60., 5, 12]])
+    bank, cliff = flat.copy(), flat.copy()
+    bank[:, 96:98], bank[:, 98:] = 11.2, 12.4
+    cliff[:, 97:] = 16.
+    assert not ways.lost(0, 0, flat, flat, [wall]) and len(ways.level(0, 0, flat, wall)) == 1
+    assert ways.lost(0, 0, bank, bank, [wall]) and not ways.lost(0, 0, cliff, cliff, [wall])
