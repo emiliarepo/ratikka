@@ -10,6 +10,7 @@ export const releases:readonly [Release,...Release[]]=[
     date:'2026-12-24',
     notes:[
       'On phones, evenings look far better. Street lamps light the streets as far as you can see, shine on people, cars and snow, and lie in long streaks on wet ground. By day, people and cars near you have shadows.',
+      'At Helsinki Central, 24 lit shops with staff and guests line the passage below the station, where people now walk between the exits. The hall has a darker, shining floor and adverts on its big screens, and departure boards at train stations no longer hide behind pillars.',
       'Phones run more smoothly when you turn round or ride into new streets, and what stands around your stop is there when you arrive. If a phone takes the graphics away, the game starts again by itself and your journey goes on.',
       'Rain leaves its mark. Streets stay wet when the sky clears, and the puddles dry last. On High, rain and snow are much denser, and roofs, bridges and stop shelters keep them off you.',
       'On computers, lamps, headlights and shop windows light houses, trees and trams at night. On High you can look into the shops, clouds cast shadows and cars mirror the street, and on Ultra trees have single leaves. This uses WebGPU. Browsers without it still run the game.',
