@@ -114,3 +114,20 @@ def test_a_kept_tile_opens_for_a_new_tunnel_mouth():
     stage.dig(kept, tile(baked), [dict(way='w1-mouth-0', outline=mouth), dict(way='w2', outline=[[T, 0], [T+T, 0], [T, T]])])
     h = stage.unpack_heights(kept['hPlanes'])
     assert (h[60:80, 41:45] == 560).all() and h[70, 60] == 850 and h[20, 20] == 850
+
+
+def test_a_stage_and_a_trial_run_every_last_step_in_order(monkeypatch):
+    done = []
+
+    def step(name, result):
+        def run(*args, **kwargs):
+            done.append(name)
+            return result
+        return run
+    for name, result in dict(under_decks=[], ramp_ground=([], 0), retaining_walls=(0, 0), house_passages=(0, 0), house_feet=(0, 0),
+                             train_room=({}, {}), bridge_rails=0).items():
+        monkeypatch.setattr(getattr(stage, name), 'apply', step(name, result))
+    monkeypatch.setattr(stage.house_cuts, 'mend', step('house_cuts', {}))
+    stage.last_steps(None, [], [])
+    assert done == ['under_decks', 'ramp_ground', 'retaining_walls', 'ramp_ground', 'house_passages', 'house_feet', 'train_room',
+                    'bridge_rails', 'house_cuts']

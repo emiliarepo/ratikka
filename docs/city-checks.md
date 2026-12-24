@@ -21,7 +21,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Both ride with the cars of the tram streets and of all other roads. Not part of `all` | Ubuntu, no browser |
 | `ui` | `qa/tramdle_card.py`, `qa/hud.py` and `qa/menu.py` in Chromium and WebKit, `qa/ride_pace.py` in WebKit, `qa.inspectors --cover` and a short `qa.moving_flicker` and `qa.phone_walls` in Chromium | macOS, Metal |
-| `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for, in 20 parts | Ubuntu, SwiftShader, on the WebGL 2 fallback |
+| `doors` | `qa.metro_walks`: every open Metro entrance in the running game, from the street onto a train and back, with pictures ahead and back. `-f stations='Rastila Kontula'` takes some stations. Runs only when asked for. One job finds the ways, then 20 parts walk them | Ubuntu, SwiftShader, on the WebGL 2 fallback |
 | `views` | `qa.metro_outer_views` for the named `stations` and `views` | Ubuntu, SwiftShader |
 
 `--shaders` opens a phone page by the water at Nihti, on lines 12 and 11, and waits until nothing is left out of the picture. In the 30 pictures after that, no shape may stay out and none may have its shader built again and again.

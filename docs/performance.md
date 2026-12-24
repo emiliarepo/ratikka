@@ -10,6 +10,16 @@ Use this when the game stutters, loads slowly or runs out of memory, or before y
 - A short drive says nothing about a phone. Memory, heat and long Safari journeys need a physical device. Touch mode in Chromium does not copy the memory limits of iOS.
 - **Browser counters miss memory.** JS heap plus backing storage leaves out Blobs, GPU allocations and the process itself.
 
+## When to time
+
+A timing run needs a quiet computer, so everybody else waits for it.
+
+- **Once per release**, by one owner: the new version against the last release, in a few fixed places. Time line 12, the Metro, a commuter train, rush hour and rain at night, on High and at phone size. When a place got slower, look for the change that did it.
+- **A pull request on its own** only when it claims to be faster, or when it changes what runs in every frame across the city or the whole screen: traffic, crowds, lighting, shaders. Do one round of alternating pairs. Do not repeat it to make a small difference look certain.
+- **Nothing else.** A station, a sign, a vehicle, a texture or a colour gets its pictures and its tests, and does not wait for a number.
+
+A speed-up that shows no gain in its one round is closed.
+
 ## How the city streams
 
 The city is cut into 192 m tiles, and terrain in each tile into 96 m patches so hidden ground can be skipped. Workers decode tiles. The nearest tiles get full detail, and a new request replaces the old wish list.

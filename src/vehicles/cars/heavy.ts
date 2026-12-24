@@ -1,4 +1,4 @@
-import {Press,type P} from './coachwork.js'
+import {Press,type Lights,type P,type Wheels} from './coachwork.js'
 
 // Round bodies of vans, buses and lorries, for when they are close. The wheels are apart, so that they can turn.
 // White surfaces take the paint of the vehicle. The front faces -z.
@@ -15,6 +15,8 @@ interface Shell {
   /** Places along the side where a colour may change. */
   marks?:readonly number[]
   axles?:readonly number[];r?:number
+  /** Metres between a tyre and its arch. */
+  gap?:number
   look:Look
 }
 /** What a square of a shell shows. `z` is its middle on the side, and it is on the nose, the side or the tail. */
@@ -22,8 +24,8 @@ type Look=(ring:number,where:'nose'|'pillar'|'side'|'tail',z:number)=>number
 
 const steps=4
 /** A tall body of one skin: flat sides, round corners and open wheel arches. Its windows are holes, and the panes are drawn apart. */
-function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,panes=false){
-  const R=r+.07,side=[...marks]
+function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,gap=.07,look}:Shell,panes=false){
+  const R=r+gap,side=[...marks]
   for(const z of axles)for(let i=0;i<=8;i++)side.push(z-R*Math.cos(i*Math.PI/8))
   side.sort((p,q)=>p-q)
   const arch=(z:number)=>axles.reduce((y,c)=>Math.abs(z-c)<R-1e-6?Math.max(y,r+Math.sqrt(R*R-(z-c)**2)):y,0)
@@ -47,22 +49,16 @@ function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,pa
 /** The dark inside of the wheel arches. */
 function under(m:Press,w:number,r:number,axles:readonly number[],from:number,to:number,low:number){
   m.box(0,low+.09,(from+to)/2,2*w-.3,.14,to-from-.4,rubber)
-  for(const z of axles)m.box(0,r+.16,z,2*w-.5,2*r-.1,2*r+.14,rubber)
+  for(const z of axles)m.box(0,r+.16,z,2*w-.5,2*r-.1,2*r+.5,rubber)
 }
 const each=(f:(s:number)=>void)=>{f(-1);f(1)}
-function ball(m:Press,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
-  m.sheet(Array.from({length:5},(_,i)=>{
-    const a=i*Math.PI/4
-    return Array.from({length:9},(_,k):P=>[x+w*Math.sin(a)*Math.sin(k*Math.PI/4),y+h*Math.cos(a),z+d*Math.sin(a)*Math.cos(k*Math.PI/4)])
-  }),color)
-}
 /** A driver on the left, with the seat, the wheel and the dashboard. `y` is the height of the seat. */
 function driver(m:Press,x:number,y:number,z:number,w:number,front:number){
   m.box(-x,y+.02,z,.5,.12,.5,0x34353a)
   m.box(-x,y+.4,z+.24,.48,.8,.1,0x34353a)
   m.box(-x,y+.34,z+.06,.4,.52,.24,0x344452)
-  ball(m,-x,y+.78,z+.03,.1,.14,.11,0xaa836b)
-  ball(m,-x,y+.86,z+.05,.107,.085,.12,0x37302e)
+  m.ball(-x,y+.78,z+.03,.1,.14,.11,0xaa836b)
+  m.ball(-x,y+.86,z+.05,.107,.085,.12,0x37302e)
   each(s=>m.box(-x+s*.17,y+.34,z-.2,.09,.09,.42,0x344452))
   m.box(-x,y+.4,z-.42,.4,.05,.05,dark)
   m.box(0,y+.2,(front+z-.45)/2,w,.26,z-.45-front,dark)
@@ -79,9 +75,6 @@ function mirror(m:Press,x:number,y:number,z:number,h:number){
   })
 }
 
-/** Wheels of a body: along it, half the width at the tyre, the radius, and whether they are steel ones. */
-export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean}
-
 export const VAN:Wheels={axles:[-1.65,1.6],x:.985,r:.35,steel:false}
 const vanSkin:Shell={corners:[.26,.09],axles:VAN.axles,r:VAN.r,marks:[-1.62,-.62,-.56,2.3],rings:[
     [2.13,.74,-.98,2.46],[2.11,.82,-1.1,2.54],[2.04,.875,-1.24,2.6],[1.9,.905,-1.4,2.62],
@@ -92,7 +85,7 @@ export function van(){
   shell(m,vanSkin)
   driver(m,.46,.92,-1.12,1.7,-1.98)
   m.box(.46,.94,-1.12,.5,.12,.5,0x34353a);m.box(.46,1.32,-.88,.48,.8,.1,0x34353a)
-  m.box(0,1.3,-.6,1.84,1.5,.04,0x3a3f44)
+  m.box(0,1.24,-.6,1.76,1.36,.04,0x3a3f44)
   under(m,.99,r,axles,-2.6,2.62,.2)
   mirror(m,.93,1.36,-1.62,.26)
   // Seams of the doors, and the rail that the side door runs on.
@@ -113,8 +106,9 @@ export function van(){
   return m.geometry()
 }
 
-export const BUS:Wheels={axles:[-3.28,2.95],x:1.23,r:.5,steel:true}
-const busSkin:Shell={corners:[.3,.16],axles:BUS.axles,r:BUS.r,marks:[-5.45,5.6],rings:[
+export const BUS:Wheels={axles:[-3.28,2.95],x:1.23,r:.54,steel:true}
+const busGap=.035
+const busSkin:Shell={gap:busGap,corners:[.3,.16],axles:BUS.axles,r:BUS.r,marks:[-5.45,5.6],rings:[
     [3.05,1,-5.5,5.66],[3.03,1.1,-5.64,5.76],[2.95,1.19,-5.76,5.84],[2.78,1.225,-5.84,5.88],[2.44,1.235,-5.89,5.9],
     [1.12,1.255,-5.96,5.93],[1.02,1.26,-5.965,5.935],[.55,1.26,-5.95,5.94],[.34,1.25,-5.92,5.92],[.27,1.22,-5.87,5.88]],
   look(ring,where,z){
@@ -126,24 +120,20 @@ export function bus(){
   const m=new Press(),{axles,r}=BUS
   const posts=[-4.6,-2.4,-1,.4,1.8,3.7,5.1]
   shell(m,busSkin)
-  // The saloon: a floor, a pale ceiling, pairs of seats and yellow poles.
   driver(m,.62,.95,-4.95,2.2,-5.8)
-  m.box(0,.36,0,2.3,.06,11.2,0x4a4f55)
-  m.box(0,2.66,.2,2.2,.04,10.8,0xcfd4d4)
-  for(const z of [-3.7,-2.9,-2.1,-1.3,1,1.8,2.6,3.4])each(s=>{
-    m.box(s*.74,.86,z,.86,.1,.44,0x2f5583)
-    m.box(s*.74,1.2,z+.23,.84,.66,.08,0x2f5583)
-  })
-  for(const z of [-4.2,-.95,.35,3.75])each(s=>m.box(s*.3,1.5,z,.035,2.3,.035,0xe8a839))
   under(m,1.24,r,axles,-5.9,5.9,.22)
+  for(const z of axles)m.box(0,2*r+busGap+.035,z,2.46,.05,2*(r+busGap)+.1,rubber)
   // The destination in amber light, on a dark band over the windscreen.
   m.box(0,2.62,-5.93,1.5,.2,.03,0x0d0f11)
   for(const [x,w] of [[-.55,.2],[-.22,.24],[.08,.18],[.33,.2],[.58,.16]] as const)m.box(x,2.62,-5.95,w,.11,.012,0xffb52e)
   each(s=>{
     for(const z of posts)m.box(s*1.249,1.78,z,.012,1.3,.07,dark)
-    m.box(s*1.262,1.07,0,.012,.05,10.9,dark)
-    // A light band under the windows.
-    m.box(s*1.264,.93,0,.008,.09,10.9,0xe4edf0)
+    // A dark and a light band under the windows, which leave the wheel arches open.
+    for(const [y,h,x,color] of [[1.07,.05,1.262,dark],[.93,.09,1.264,0xe4edf0]] as const){
+      const half=Math.sqrt(Math.max(0,(r+busGap)**2-(y-h/2-r)**2))
+      let from=-5.45
+      for(const to of [...axles.map(a=>a-half),5.45]){m.box(s*x,y,(from+to)/2,.01,h,to-from,color);from=to+2*half}
+    }
     m.box(s*.86,.78,-5.9,.42,.18,.16,dark,-s*.3)
     m.box(s*.86,.8,-5.925,.36,.09,.16,lamp,-s*.3)
     m.box(s*1.05,1.32,5.9,.13,.62,.08,red)
@@ -170,6 +160,57 @@ export function bus(){
     m.box(0,3.03,z,1.66,h,l,0xdfe4e5)
     m.box(0,3.03+h/2+.012,z,1.3,.02,l-.3,0xc6cdcf)
   }
+  return m.geometry()
+}
+
+/** The colours of a room with its own light: brightest from above. */
+function gleaming(m:Press){
+  const g=m.geometry(),{color:c,normal:n}=g.attributes
+  for(let i=0;i<c.count;i++){
+    const k=n.getY(i)>.5?1:n.getY(i)<-.5?.95:.7+.12*Math.abs(n.getX(i))
+    c.setXYZ(i,c.getX(i)*k,c.getY(i)*k,c.getZ(i)*k)
+  }
+  return g
+}
+const benches=[-3.7,-2.9,-2.1,-1.3,1,1.8,2.6,3.4]
+/** Seats over a wheel stand on its box. */
+const raised=(z:number)=>BUS.axles.some(a=>Math.abs(z-a)<.8)?.32:0
+/** The saloon of a bus: a floor, a pale ceiling with two rows of lamps, pairs of seats and yellow poles. */
+export function saloon(){
+  const m=new Press()
+  m.box(0,.36,0,2.3,.06,11.2,0x4a4f55)
+  m.box(0,2.66,.2,2.2,.04,10.8,0xcfd4d4)
+  for(const z of benches)each(s=>{
+    m.box(s*.74,.86+raised(z),z,.86,.1,.44,0x2f5583)
+    m.box(s*.74,1.2+raised(z),z+.23,.84,.66,.08,0x2f5583)
+  })
+  each(s=>m.box(s*.62,2.63,.1,.12,.03,9.6,white))
+  for(const z of [-4.2,-.95,.35,3.75])each(s=>m.box(s*.3,1.5,z,.035,2.3,.035,0xe8a839))
+  return gleaming(m)
+}
+/** Passengers on some of the seats, and one who stands when there are many. */
+export function riders(many:number){
+  const m=new Press(),coats=[0x7a2f35,0x33475f,0x5c6b4a,0xb8a888,0x27292e,0x8a5a2e,0x4d3f66],hairs=[0x37302e,0x6b4a2c,0xb99a62,0x8c8c8a]
+  const sit=(k:number,x:number,y:number,z:number)=>{
+    m.box(x,y+.28,z,.38,.52,.24,coats[k%7])
+    m.ball(x,y+.7,z,.095,.13,.105,k%5?0xc79a7c:0x76503a)
+    m.ball(x,y+.77,z+.02,.103,.085,.115,hairs[k%4])
+  }
+  for(let k=0;k<many;k++){
+    // Steps of 11 through 32 places reach each of them once.
+    const place=(k*11+many)%32,side=place&1?1:-1
+    sit(k*3+many,side*(place&2?.95:.53),.92+raised(benches[place>>2]),benches[place>>2]+.06)
+  }
+  if(many>9)sit(many,-.3,1.22,.2)
+  return gleaming(m)
+}
+/** The lit windows of a bus too far away to look into. Seen from inside, they are the bright far side of a near one. */
+export function litWindows(){
+  const m=new Press(),y=1.14,Y=2.56,x=1.285,X=1.255,shine=0xffe6bd
+  m.face([[x,y,5.6],[x,y,-5.75],[X,Y,-5.7],[X,Y,5.6]],shine)
+  m.face([[-x,y,-5.75],[-x,y,5.6],[-X,Y,5.6],[-X,Y,-5.7]],shine)
+  // The driver keeps it darker behind the windscreen, and the destination stays free above it.
+  m.face([[1.1,y,-6.02],[-1.1,y,-6.02],[-1.1,2.42,-5.94],[1.1,2.42,-5.94]],0xb39c78)
   return m.geometry()
 }
 
@@ -280,9 +321,7 @@ export type Shade=readonly [w:number,from:number,to:number]
 export const shades:Readonly<Record<'van'|'bus'|'lorry'|'artic',Shade>>={van:[.99,-2.6,2.62],bus:[1.24,-5.9,5.86],lorry:[1.24,-4.7,4.7],artic:[1.24,-5.35,8.18]}
 export const tractorShade=(pin:number):Shade=>[1.24,pin-8.2,1.2]
 
-/** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
-export type Lamps=readonly [y:number,x:number,z:number,turn:number,wide:number,high:number]
-export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',{front:Lamps;back:Lamps}>>={
+export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',Lights>>={
   van:{front:[.85,.72,2.65,.42,1,.5],back:[1.2,.93,2.67,0,.3,2.9]},
   bus:{front:[.8,.86,6.02,.3,1.15,.55],back:[1.32,1.05,5.95,0,.42,3.6]},
   lorry:{front:[.77,.93,4.79,.25,1.2,.65],back:[.84,.95,4.665,0,1.15,.8]},

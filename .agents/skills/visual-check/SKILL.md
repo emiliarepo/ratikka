@@ -45,4 +45,4 @@ A camera inside a wall, a tree or the sea proves nothing. Move it and take both 
 
 ## Report
 
-Give the sheet's path, say what still looks wrong and record it as an issue if you won't fix it now, and keep pictures out of Git. Draw calls vary between runs of the same build while tiles stream in, so do not use a single run as a cost. Time two builds with `--against`, one GPU job at a time.
+Give the sheet's path, say what still looks wrong and record it as an issue if you won't fix it now, and keep pictures out of Git. Draw calls vary between runs of the same build while tiles stream in, so do not use a single run as a cost. Do not time an ordinary visual change. [When to time](../../../docs/performance.md#when-to-time) names the exceptions, which get one round of `--against`.

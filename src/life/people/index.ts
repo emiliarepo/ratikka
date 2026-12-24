@@ -69,7 +69,7 @@ export interface Dress {
 }
 export type Spot=readonly [x:number,y:number,z:number]
 export interface Passenger extends StreetPerson {pose:'sit'}
-export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;pitch?:number;type?:string}
+export interface StreetVehicle extends MovingActor {plough?:boolean;snowed?:boolean;braking?:boolean;signal?:-1|0|1;pitch?:number;type?:string}
 interface LifeFrame {
   time:number
   season?:string

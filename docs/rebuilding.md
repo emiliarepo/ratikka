@@ -73,7 +73,7 @@ A full bake spends about an hour and a half before its first tile, mostly on sha
 
 `--at` takes a local point or a tile name, then a radius in tiles. Repeat it for more places. `REVISION` is the commit that baked `STAGE`.
 
-The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
+The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `stage_region.py` keeps the files that its last steps replaced in `STAGE/before`. With that folder a trial also runs ramps, walls, house feet and guard rails again, on blocks of 4 by 4 tiles around the change, so it looks like the finished city. Without it, old walls and ramps stay where they were. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows. `python -m qa.immersion .local/trial --trial --view NAME=X,Y,Z,TOX,TOY,TOZ` takes a picture of a trial without changing the client. The result of the old compiler is kept for the next try.
 
 Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
 
@@ -122,6 +122,8 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 | Release check, network and duties | 4 min | |
 
 Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
+
+Ramps, walls and house feet keep what they made of each tile in `.local/stage-cache.sqlite`, up to 3 GB. A later stage uses a result again if the code of the step, the tile, its neighbours and the map near it are all the same. Every run also computes 12 of the reused blocks again and stops if one differs. `RATIKKA_STAGE_CACHE` names another file, for example to share it between checkouts, and an empty value turns the reuse off.
 
 ## What to preserve
 

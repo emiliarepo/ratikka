@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { complete, type Work } from '../../core/works.js';
 import { joinShut } from '../artic/shut.js';
 import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
@@ -51,12 +52,18 @@ function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   return g;
 }
 
-export function createX34({
+type Options = Partial<Service> & { number?: number };
+export function createX34(options: Options = {}): X34 {
+  return complete(x34Steps(options));
+}
+
+/** The same tram, made in steps. */
+export function* x34Steps({
   number = 441,
   line = '4',
   destination = 'Katajanokka',
   detail = 'high',
-}: Partial<Service> & { number?: number } = {}): X34 {
+}: Options = {}): Work<X34> {
   if (!Number.isInteger(number) || number < 403 || number > 472)
     throw new RangeError('Helsinki X34 fleet number must be 403–472');
   if (detail !== 'high' && detail !== 'low') throw new RangeError('Expected high or low detail');
@@ -76,19 +83,24 @@ export function createX34({
   ctx.fillStyle = '#ffce55';
   ctx.fillRect(0, 177, 359, 199);
   ctx.restore();
-  const sections = spec.lengths.map((length, i) => {
+  const sections: { length: number; group: T.Group }[] = [];
+  for (const [i, length] of spec.lengths.entries()) {
+    yield;
     const part = new T.Group();
     group.add(part);
     part.name = 'X34 ' + 'ACB'[i];
     part.position.z = centres[i];
     const b = batch(part, materials);
     body(b, i, part, materials, low, moves);
+    yield;
     if (!low) saloon(b, i);
-    b.finish();
+    yield* b.finishing();
+    yield;
     const leaves = part.children.filter(o => o.name === 'Door');
     if (!low && leaves.length) settle.push(joinShut(part, leaves));
-    return { length, group: part };
-  });
+    sections.push({ length, group: part });
+  }
+  yield;
   const a = sections[0].group;
   const wire = collector(a, materials, spec.collector.z, false);
   const joints = [
@@ -114,7 +126,9 @@ export function createX34({
     b.finish();
     return { lever, screen: dashboard(cockpit, tip, line, destination, number), wipe: wiper(a) };
   }
+  yield;
   const controls = low ? null : cab();
+  yield;
   const inverse = new T.Quaternion(),
     tangent = new T.Euler();
   function place(route: Route, s: number) {
