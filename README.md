@@ -48,9 +48,9 @@ Press **L** at a stop or on board for a free ticket, because two very serious [t
 
 ![Two ticket inspectors with curling brooms beside a red M300 train at Urheilupuisto Metro station](docs/images/inspectors.jpg)
 
-Squares and shopping streets bustle with walkers, prams and wheelchairs under balconies and framed windows, while rounder cars, bending lorries and lit buses roll past after dark.
+Shopping streets bustle with walkers, prams and wheelchairs under balconies and framed windows, while rounder cars, bending lorries and lit buses roll past after dark.
 
-![Helsinginkatu at autumn dusk with a lit line 8 tram at the stop, waiting passengers, autumn trees, glowing shopfronts and balconies on the stone houses](docs/images/dusk.jpg)
+![Helsinginkatu at autumn dusk, with a lit tram at the stop, people on the platform, street lamps in the red trees and lit windows above](docs/images/dusk.jpg)
 
 Keep an eye on the streets too. [Street scenes](docs/events.md) come and go with the seasons and the clock, from pigeon judges in Aviapolis to yellow [maintenance trams](docs/events.md#maintenance-cars-at-night) sweeping snow or grinding rails after dark. Bilingual stop announcements call the way ahead, backed by an [original score](docs/sound.md#music).
 
