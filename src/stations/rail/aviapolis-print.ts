@@ -6,7 +6,7 @@ const cells={
   one:[1862,0,80,80],two:[1944,0,80,80],B:[1862,82,80,80],C:[1944,82,80,80],D:[1862,164,80,80],E:[1944,164,80,80],
   wall:[0,324,1400,500],wallEnd:[1404,324,160,500],tickets:[1568,324,226,500],bin:[1798,324,114,240],doors:[1798,566,114,258],
   lineP:[0,826,2048,150],lineI:[0,978,2048,150],names:[0,1130,2048,150],
-  louvres:[0,1282,420,250],mesh:[424,1282,512,250],frosted:[940,1282,512,250],
+  louvres:[0,1282,420,250],mesh:[424,1282,512,250],frosted:[940,1282,512,250],panels:[1456,1282,178,250],
 } satisfies Record<string,Cell>
 export type AviapolisPrint=keyof typeof cells
 const stopsP=['Aviapolis','Lentoasema','Leinelä','Hiekkaharju','Tikkurila','Puistola','Tapanila','Malmi','Pukinmäki','Oulunkylä','Käpylä','Pasila','Helsinki']
@@ -50,14 +50,17 @@ export const aviapolisPrints=printSheet<AviapolisPrint>([2048,1536],cells,({c,at
     c.fillStyle='#7d8486';c.fillRect(w/2-1,0,3,h);c.fillRect(0,0,w,4)
     c.fillStyle='#d4d8d9';c.fillRect(8,6,20,h);c.fillRect(66,6,14,h)
   })
-  at('louvres','#2f3234',(w,h)=>{
-    for(let y=6;y<h;y+=9){
-      c.fillStyle='#1a1c1d';c.fillRect(0,y,w,4)
-      c.fillStyle='#474b4d';c.fillRect(0,y+4,w,1)
-    }
-    c.fillStyle='#17191a'
-    for(let x=0;x<w;x+=105)c.fillRect(x,0,4,h)
-    c.fillStyle='#d9dcdd';c.fillRect(130,60,56,26)
+  // A cabinet has fine slats between grey posts, and at its ends two doors under an air grille.
+  at('louvres','#3d4349',(w,h)=>{
+    c.fillStyle='#1e2226';c.fillRect(0,8,w,h-14)
+    c.fillStyle='#4d545b';for(let y=10;y<h-8;y+=7)c.fillRect(0,y,w,3)
+    c.fillStyle='#434a50';for(let x=0;x<w;x+=70)c.fillRect(x-3,0,6,h)
+  })
+  at('panels','#434a50',(w,h)=>{
+    c.fillStyle='#22262a';for(let y=12;y<42;y+=6)c.fillRect(8,y,w-16,3)
+    c.fillRect(0,50,w,2);c.fillRect(w/2-1,50,2,h);c.fillRect(0,116,w,2);c.fillRect(0,182,w,2)
+    c.fillStyle='#5a6269';c.fillRect(0,0,w,3);c.fillRect(0,0,3,h);c.fillRect(w-3,0,3,h)
+    c.fillStyle='#b9bec0';c.fillRect(8,128,4,8);c.fillRect(w-12,164,4,8)
   })
   // Pierced steel below, and glass printed with fine lines above it.
   at('mesh','#3a3f41',(w,h)=>{

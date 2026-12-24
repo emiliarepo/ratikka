@@ -37,7 +37,7 @@ function redWall(kit:RingKit,p:Run,r:number,from:number,to:number,low:(s:number)
 }
 /** A block of black stone to sit on. */
 export function blackStone(m:Batch,p:LinePose,s:number,r:number){
-  m.axis(p,r,.27,s,.55,.42,.55,0x17191a)
+  m.axis(p,r,.27,s,.55,.42,.55,0x22262a)
   m.axis(p,r,.03,s,.5,.07,.5,0x8d9294)
 }
 /** A cluster of white balloons with a warm glow at the foot, hung at different heights under a roof. */

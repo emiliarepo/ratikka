@@ -22,7 +22,7 @@ const QUARTERS=4,ROWS=18
 const ARCH=.62
 /** Light that a wall and a ceiling take from the room, so that a paint of 1 means what it shows. */
 const WALL=.52,UNDER=.32
-const steel=0xa9abaa,dark=0x26292b,lamp=0xfff3dc,black=0x17191a
+const steel=0xa9abaa,dark=0x26292b,lamp=0xfff3dc,black=0x22262a
 /** Where the light boxes hang: every second point from here to there, to the left and to the right in turn. */
 const BOXES={from:15,to:34,out:2.9,height:6.1}
 
@@ -177,7 +177,8 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
     // Each side of a sign shows the way out ahead.
     kit.sign(m,p,0,r,3.7,2.9,.5,i>middle?way(i):'north',i<middle?way(i):'south')
     m.names.push(xyz(p,r,3.7))
-    const q=at(i+1.2),h=3.62
+    // The last numbers hang on the near side, or they would hide the way to the lift.
+    const q=at(i+(i>33?-1.2:1.2)),h=3.62
     m.beam(xyz(q,r,h),xyz(q,r,ceiling(r)),.05,.05,dark)
     kit.sign(m,q,0,r,h,.62,.62,side<0?'one':'two',side<0?'one':'two')
   }
@@ -211,9 +212,11 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   }
   function cabinet(i:number,l:number){
     const p=at(i)
-    box(p,0,1.6,2.45,l,0x2a2d2f)
-    sides('louvres',p,0,.806,PLATFORM+.04,2.38,l-.02,1.25)
-    for(const way of [-1,1] as const)kit.facing('louvres',p,way*(l/2+.006),0,PLATFORM+1.23,1.58,2.38,way,1.25)
+    box(p,0,1.6,2.45,l,0x3d4247)
+    // Slats in a frame along the sides, flat doors at the ends and a foot of pale steel.
+    m.axis(p,0,PLATFORM+.1,0,1.64,.2,l+.04,0x8d9496)
+    sides('louvres',p,0,.806,PLATFORM+.21,2.22,l-.02,1.25,0,Math.min(1,l/6.4))
+    for(const way of [-1,1] as const)kit.facing('panels',p,way*(l/2+.006),0,PLATFORM+1.32,1.58,2.22,way,1.25)
   }
   function stones(i:number,s:number){
     const p=at(i)
