@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {buildingKit} from '../web/town/buildings/index.js'
+import {buildingKit,paintedWalls} from '../web/town/buildings/index.js'
+import {clearRuns} from '../web/town/buildings/residential/trim.js'
 import {openingData} from '../web/town/buildings/solid/openings.js'
 
 type P=[x:number,y:number,z:number]
@@ -40,4 +41,15 @@ test('a cellar window leaves the window above it as it was',()=>{
     assert.ok(a[i+1]>.2*255,'it would run into the window above')
   }
   assert.ok(seen)
+})
+
+test('the plinth of a house leaves its cellar windows open',()=>{
+  const house={id:'cellar',kind:'apartment',seed:7,floors:5,year:1955,base:0,top:17,mesh:true,facade:null,tri,rings:[[[[-16,-6],[16,-6],[16,6],[-16,6]]]]}
+  let seen=0
+  for(const wall of paintedWalls(house,0,0,undefined,new Int16Array(193**2))!.walls)for(const o of wall.openings)if(o.cellar){
+    seen++
+    const middle=(o.left+o.right)/2
+    assert.ok(clearRuns(wall,wall.lo,wall.hi,.08,.6).every(([from,to])=>to<=o.left||from>=o.right),`a plinth covers the window at ${middle}`)
+  }
+  assert.ok(seen>=3)
 })

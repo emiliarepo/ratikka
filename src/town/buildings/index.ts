@@ -664,6 +664,8 @@ export interface Opening {
   door?:boolean
   /** The door of a balcony outside the wall. */
   balcony?:boolean
+  /** A low window of the cellar, under one of the street floor. */
+  cellar?:boolean
 }
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
@@ -698,6 +700,8 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
         balcony:atlas[cell+3]===BALCONY,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+      // The plinth of the house and the pipes keep off the window of the cellar too.
+      if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
     const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,
