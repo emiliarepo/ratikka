@@ -550,8 +550,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     seats.push(...batch.seats)
   }
   const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
-  const posters=group('Mainokset'),takeDown=papers&&(yield* papers(posters))
-  root.add(posters)
+  const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters))
+  if(posters)root.add(posters)
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
@@ -581,7 +581,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
-      posters.visible=distance<FURNITURE
+      if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
