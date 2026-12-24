@@ -60,7 +60,7 @@ export function stairwell(well:Well,m:StationBatch,glass:Batch,roofed:boolean,lo
   for(const e of [-1,1]){
     for(const [s,t,high] of spans){
       const low=floor(t)-.45
-      if(high>low)m.axis(p,e*side,(low+high)/2,(s+t)/2,WALL,high-low,t-s,wall)
+      if(high>low)m.solid.axis(p,e*side,(low+high)/2,(s+t)/2,WALL,high-low,t-s,wall)
     }
     // A blue row of tiles follows the handrail down.
     if(look.dots)for(let s=.3;s<length;s+=.5)for(const h of [.25,.85,1.45])
