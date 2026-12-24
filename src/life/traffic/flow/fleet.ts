@@ -1,11 +1,8 @@
 import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
-import {Fn,attribute,instanceColor,min,mix,positionLocal,step,varyingProperty,vec3} from 'three/tsl'
-import {LitMaterial} from '../../../render/gpu/lit.js'
-import {both,carPaint} from '../../../render/rainlight/lacquer.js'
-import {streetLight} from '../../../render/lamplight.js'
-import {steady} from '../../../render/gpu/nodes.js'
+import {coachwork,coachworks} from './coachwork.js'
+import {paintwork} from './paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
 import {makes,type FlowCar,type Make} from './index.js'
@@ -150,21 +147,14 @@ const lamps:Readonly<Record<Make,readonly [number,number,number]>>={
   car:[.66,.64,2.32],van:[.85,.78,2.72],lorry:[.85,.95,4.74],artic:[.9,.95,8.24],bus:[.75,.98,6.05]}
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
+/** Metres up to which a car has its round body. */
+const CLOSE=60
+
 export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;braking?:boolean;d:number}
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
-  const paint=new LitMaterial(both(streetLight(),carPaint)),coat=varyingProperty('vec3','carTint')
-  paint.side=T.DoubleSide
-  paint.positionNode=Fn(()=>{
-    // Glass, tyres and grilles keep their own colour under any paint.
-    const base=attribute<'vec3'>('color','vec3')
-    coat.assign(base.mul(mix(vec3(1),instanceColor,step(.999,min(base.r,min(base.g,base.b))))))
-    instanceColor.assign(vec3(1))
-    return positionLocal
-  })()
-  paint.colorNode=coat
-  steady(paint)
+  const paint=paintwork()
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
   const ink=new T.Color()
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string){
@@ -216,7 +206,10 @@ export function createFleet(glide?:Glide){
     ...cars.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>car(s,near),64]),
     ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16]]
   const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
-  const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps'),all=[...models.flat(),light]
+  const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
+  // The few that drive past close by have round bodies.
+  const fine=cars.map((_,i)=>crowd(coachwork(coachworks[i]),paint,24,'car '+i+' close'))
+  const all=[...models.flat(),...fine,light]
   let count=0
   return {
     group,
@@ -227,7 +220,8 @@ export function createFleet(glide?:Glide){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      models[shape][a.d<150*150?0:1].add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
+      const crowds=shape<3&&a.d<CLOSE*CLOSE?fine[shape]:models[shape][a.d<150*150?0:1]
+      crowds.add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       const s=Math.sin(a.yaw),c=Math.cos(a.yaw),[y,w,l]=lamps[type]
