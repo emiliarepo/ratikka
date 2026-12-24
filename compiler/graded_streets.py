@@ -2,7 +2,8 @@
 
 The old road bed spread all roads into one blurred surface, so two streets at
 different levels bent each other. Here each street solves one profile along its
-centre line, with a small steady cross fall. A lattice point belongs to the street
+centre line, with a small steady cross fall. A stair climbs evenly between the streets
+at its ends. A lattice point belongs to the street
 it lies deepest in. Streets on one level blend, streets on two levels keep a clean
 break between them. Verges leave the street edge at a slope that soil can hold.
 
@@ -21,7 +22,7 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 import shapely as sh
 
-from . import underpasses
+from . import tunnel_mouths, underpasses
 from .geo import GRID, X0, X1, Z0, Z1, points_at
 from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CYCLE, PAVE, ROAD, ROADSETTS, SETT, STONE, main_surface,
                      municipal, width)
@@ -46,6 +47,7 @@ STEADY = 6.   # This much even survey along a street is ground, not a wall or th
 THIN = .3    # A strip under three metres wide that stands up like this was cut free by the streets beside it
 TERRACE = .2  # A walkway a storey up is ground only where the survey is no steeper
 CUTTING = 26. # An old survey can show the open cutting this far from a railway tunnel
+CLIMB = 1.    # A stair steeper than this from end to end keeps the ground that was measured
 ABUTMENT = 4.  # Before a bridge the survey can show its smeared edge this far
 TRACK = 2.8   # Ground this close to a railway track never rises
 TRAM = 1.9    # nor over a tram track this close
@@ -53,6 +55,12 @@ WET = .26
 BLOCK = 768    # Lattice points solved together, each way
 AROUND = 200.  # with the streets this far outside
 RIM = 24       # and the ground this far outside
+# Ground that a model in the game is fitted to: the stair of Eduskunta, the paths below the end of
+# Opastinsilta, and the bank at the end of Kellosilta.
+MODELLED = [sh.Polygon(q) for q in (
+    [(-675, -272.3), (-659.8, -277.1), (-683.4, -353.5), (-698.7, -348.7)],
+    [(-647.3, -3237.1), (-635.6, -3239.9), (-630.1, -3216.6), (-641.8, -3213.8)],
+    [(-640, -3206), (-628, -3206), (-620, -3166), (-632, -3166)])]
 
 
 class Block:
@@ -88,6 +96,7 @@ class Sections:
         city = block.city
         rows, chains, unknown, nodes = [], [], [], {}
         count = 0
+        self.nodes = set()  # Every mapped point of these streets, in centimetres
         for f in block.ways:
             kind = (f.get('highway') or '').removesuffix('_link')
             road, tunnel = kind in ROADS, f.id in city.underpass_ways
@@ -100,6 +109,7 @@ class Sections:
                     f.get('level', '0') not in ('0', '0.0') and not (raised or deck) or f.get('covered') == 'yes' or
                     f.g.length < 1.6):
                 continue
+            self.nodes.update(map(tuple, np.rint(sh.get_coordinates(f.g)*100).astype(int)))
             n = max(2, int(np.ceil(f.g.length/STEP))+1)
             along = np.linspace(0, f.g.length, n)
             p = points_at(f.g, along)
@@ -220,6 +230,10 @@ class Sections:
             v = np.subtract(f.g.coords[-1], f.g.coords[0])
             self.below[at[np.abs(self.u[at]@v) > .7*np.linalg.norm(v)]] = True
         self.weight[self.below] = 0
+        # In front of a tunnel it mixes the street with the hill above.
+        mouths = block.near('mouths', AROUND)
+        if mouths:
+            self.weight[tunnel_mouths.blurred(mouths, self.p, self.u) & ~self.raised & ~self.deck] = 0
         self.floor[self.weight == 0] = -np.inf
         rails = [f.g for f in block.ways if f.get('railway') in ('rail', 'subway', 'light_rail') and
                  f.get('tunnel') not in (None, 'no') and f.g.geom_type == 'LineString']
@@ -337,6 +351,60 @@ class Sections:
         ahead[last] = np.r_[0, ahead[:-1]][last]
         self.grade = ahead
 
+    def stairs(self, block):
+        """Add the stairs, once the streets have their levels. Each climbs evenly from one street it meets to the next.
+
+        Left out, a stair would lie on a cliff wherever the streets above and below it square off their ground."""
+        ground = np.flatnonzero(self.known | self.deck)
+        if not len(ground):
+            return
+        tree, rows = cKDTree(self.p[ground]), []
+        for f in block.ways:
+            if (f.get('highway') != 'steps' or f.get('layer', '0') != '0' or f.get('level', '0') not in ('0', '0.0') or
+                    f.get('area') == 'yes' or f.g.geom_type != 'LineString' or f.g.is_ring or f.g.length < 1 or
+                    any(f.get(k) not in (None, 'no') for k in ('bridge', 'tunnel', 'indoor', 'covered', 'conveying'))):
+                continue
+            # The streets at its ends, and those that share a mapped point with it at a landing.
+            nodes = sh.get_coordinates(f.g)
+            place = np.r_[0, np.cumsum(np.hypot(*np.diff(nodes, axis=0).T))]
+            d, near = tree.query(nodes, distance_upper_bound=STEP/2+.05)
+            met = np.array([tuple(q) in self.nodes for q in np.rint(nodes*100).astype(int)])
+            met[[0, -1]] = True
+            met &= np.isfinite(d)
+            if not met.any():
+                continue
+            level = block.city.land.height(np.clip(nodes, (X0, Z0), (X1, Z1)))
+            half = np.zeros(len(nodes))
+            level[met], half[met] = self.h[ground[near[met]]], self.half[ground[near[met]]]
+            met[[0, -1]] = True
+            place, level, half = place[met], level[met], half[met]
+            if (level < WET).any():
+                continue
+            # A street is level to its edge, so the climb starts there, if the stair is long enough.
+            room = np.diff(place)
+            tight = np.minimum(1, .5*room/np.maximum(half[1:]+half[:-1], .1))
+            before, after = np.r_[0, half[1:]*tight], np.r_[half[:-1]*tight, 0]
+            if (np.abs(np.diff(level)) > CLIMB*(room-before[1:]-after[:-1])).any():
+                continue
+            knots = np.column_stack((place-before, place+after)).ravel()
+            n = max(2, int(np.ceil(f.g.length/STEP))+1)
+            along = np.linspace(0, f.g.length, n)
+            p, fore, back = (points_at(f.g, along+q) for q in (0, .6, -.6))
+            u = fore-back
+            u /= np.maximum(.05, np.hypot(*u.T))[:, None]
+            h, up, down = (np.interp(along+q, knots, np.repeat(level, 2)) for q in (0, .1, -.1))
+            rows.append((p, u, np.full(n, width(f, 'steps')/2), along, h, (up-down)/.2))
+        if not rows:
+            return
+        p, u, half, along, h, grade = (np.concatenate(q) for q in zip(*rows))
+        chain = np.repeat(np.arange(len(rows)), [len(r[0]) for r in rows])+self.chain[-1]+1
+        no, yes = np.zeros(len(p), bool), np.ones(len(p), bool)
+        # Like a raised walkway, a stair gives way to every street it touches.
+        for name, more in dict(p=p, u=u, normal=np.column_stack((-u[:, 1], u[:, 0])), half=half, along=along, h=h,
+                               grade=grade, chain=chain, fall=np.zeros(len(p)), known=yes, raised=yes, road=no,
+                               tunnel=no, deck=no, dug=no, below=no).items():
+            setattr(self, name, np.concatenate((getattr(self, name), more)))
+
 
 def splat(s, block, reach, size=20000):
     """Every lattice point near every section: (point, section, metres outside the street edge, level, side)."""
@@ -391,14 +459,16 @@ def held(block):
 
 
 def fit(city, x, z):
-    """The ground that the streets of a block change: lattice points, their new heights, which are free and the number of sections."""
+    """The ground that the streets of a block change: lattice points, their new heights, which are free, which lie at a
+    stair, and the number of sections."""
     block, land = Block(city, x, z), city.land
     s = Sections(block)
     if len(s.p):
         s.solve()
+        s.stairs(block)
     parts = [np.concatenate(q) for q in zip(*splat(s, block, BANK+.5))] if len(s.p) else []
     if not parts or not len(parts[0]):
-        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), 0
+        return np.empty(0, int), np.empty(0, 'f4'), np.empty(0, bool), np.empty(0, bool), 0
     at, k, edge, y, side = clear(block, s, parts)
     # Deepest inside wins. A street beats a path of the same depth.
     order = np.lexsort((edge+np.where(s.road[k], 0, .3)+np.where(s.raised[k], .3, 0), at))
@@ -420,10 +490,13 @@ def fit(city, x, z):
     top = level.copy()
     np.maximum.at(top, group[across], y[across])
     rise = np.where(e+other < APART, old-top, 0)*(np.abs(top-level) < SAME)*block.read(held(block), spot)
-    lump = np.zeros(land.h.shape, 'f4')
-    lump.flat[cells] = rise
+    # Only the block: the whole city has 800 million points.
+    row, col = np.divmod(cells, land.h.shape[1])
+    row, col = row-row.min(), col-col.min()
+    lump = np.zeros((row.max()+1, col.max()+1), 'f4')
+    lump[row, col] = rise
     parts, _ = label(lump > SAME)
-    own = parts.flat[cells]
+    own = parts[row, col]
     heap = (own > 0) & (maximum(lump, parts, np.arange(parts.max()+1))[own] < HEAP)
 
     def survey(at):
@@ -449,7 +522,7 @@ def fit(city, x, z):
     rails = [f.g for f in city.tracks.near(block.box, RIM) if not f.get('operating') and f.get('railway') != 'tram']
     beside = block.read(block.burn([(g.buffer(TRACK), 1) for g in rails]), spot) > 0
     fresh = np.where(beside, np.minimum(fresh, old), fresh)
-    keep = wet | (old < WET)
+    keep = wet | (old < WET) | (block.read(block.burn([(g, 1) for g in MODELLED if g.intersects(block.box)]), spot) > 0)
     # Trains run at the bottom of a deep cutting that was covered later. Its roof is a model of its own.
     keep |= s.dug[k[first]] & (level-old > 2)
     # A side street never rises over the tram track beside it.
@@ -460,7 +533,8 @@ def fit(city, x, z):
         near, top = near[np.abs(fresh[near]-top) < SAME], top[np.abs(fresh[near]-top) < SAME]
         fresh[near] = np.minimum(fresh[near], top)
     inside = ((s.p >= block.lo) & (s.p < block.hi)).all(axis=1)
-    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), int((s.known & inside).sum())
+    # The survey reads the streets alone. Stairs come after them.
+    return cells, np.where(keep, old, fresh).astype('f4'), ~(on | keep), k[first] >= len(s.level), int((s.known & inside).sum())
 
 
 def shave(h, was, free):
@@ -485,13 +559,19 @@ def shave_strips(h, cells, was, free):
 def apply(city, workers=3):
     """Lay every street into land.h."""
     underpasses.extend(city)
+    tunnel_mouths.extend(city)
     blocks = [(x, z) for z in range(Z0, Z1+1, BLOCK) for x in range(X0, X1+1, BLOCK)]
     # Starting workers pays off for a district and more. No block sees another's result.
-    out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1)
+    out = spread(lambda at: fit(city, *at), blocks, workers if len(blocks) >= 12 else 1,
+                 lost=((), (), (), (), 0), at=lambda b: [*b, b[0]+BLOCK, b[1]+BLOCK])
     out = [q for q in out if len(q[0])]
     was = [city.land.h.flat[cells] for cells, *_ in out]
-    for cells, h, _, _ in out:
+    for cells, h, *_ in out:
         city.land.h.flat[cells] = h
-    for (cells, _, free, _), old in zip(out, was):
+    for (cells, _, free, *_), old in zip(out, was):
         shave_strips(city.land.h, cells, old, free)
+    # The bank that a stair climbs on, with the ground that was measured there.
+    banks = [(cells[up], old[up]) for (cells, h, _, stair, _), old in zip(out, was) for up in [stair & (h > old)]]
+    cells, old = (np.concatenate(q) for q in zip(*banks)) if banks else (np.empty(0, int), np.empty(0, 'f4'))
+    city.land.stair_banks = cells, old
     city.counts['street_sections'] = sum(n for *_, n in out)

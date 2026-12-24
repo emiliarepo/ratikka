@@ -10,7 +10,7 @@ import {hydrate} from '../web/town/ground/spatial.js'
 import {accessDeck} from '../web/stations/rail/access.js'
 import {coast,coastHouses,coastIslands,wallScreen} from '../web/stations/rail/coast.js'
 import {clearance,walked} from '../web/stations/rail/coast-clearance.js'
-import {coastCrossings,openRailing} from '../web/stations/rail/coast-crossings.js'
+import {coastCrossings,openRailing,openWalls} from '../web/stations/rail/coast-crossings.js'
 import {coastPlan,stationPlans} from '../web/stations/rail/coast-plan.js'
 import type {Canopy} from '../web/stations/rail/canopy.js'
 import {edgeBands,plainSides} from '../web/stations/rail/platform-edge.js'
@@ -559,6 +559,17 @@ test('passages under the platforms begin at a stair, a lift or another passage',
       ...(s.walks??[]).filter(o=>o!==w).flatMap(o=>o.line)]
     assert(w.line.some(p=>others.some(o=>Math.hypot(o[0]-p[0],o[1]-p[1])<2)),`${s.name} ${w.id}`)
   }
+})
+
+test('the wall of a tunnel opens where a passage of a station joins it, and nowhere else',()=>{
+  const near:Parameters<typeof openWalls>[0][number]=[[0,4,0],[6,7,0],1],far:typeof near=[[0,4,4],[6,7,4],1]
+  const [left,right,...rest]=openWalls([near,far],3,.1,1)
+  assert.deepEqual(left,[[0,4,0],[2,5,0],1])
+  assert.deepEqual(right,[[4,6,0],[6,7,0],1])
+  assert.deepEqual(rest,[far])
+  // An opening over the end of a panel leaves one piece, and one over all of it none.
+  assert.deepEqual(openWalls([near],0,0,2),[[[2,5,0],[6,7,0],1]])
+  assert.deepEqual(openWalls([near],3,0,9),[])
 })
 
 test('the walls of a station hold people, and leave every way through open',()=>{

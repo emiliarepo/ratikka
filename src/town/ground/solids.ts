@@ -32,10 +32,10 @@ function file(cells:Cells,s:Solid){
     else cells.set(key,[s])
   }
 }
-/** A line of the given half length. A yaw of zero runs along x, and `across` turns it by a right angle. */
-const line=(x:number,y:number,z:number,yaw:number,half:number,r:number,across=false):Solid=>{
+/** A line of the given half length. A yaw of zero runs along x. */
+const line=(x:number,y:number,z:number,yaw:number,half:number,r:number):Solid=>{
   const c=Math.cos(yaw)*half,s=Math.sin(yaw)*half
-  return {x,y,z,r,dx:across?-s:c,dz:across?c:s}
+  return {x,y,z,r,dx:c,dz:s}
 }
 const indexed=new WeakMap<SolidTile,Cells>()
 function solids(tile:SolidTile){
@@ -48,7 +48,7 @@ function solids(tile:SolidTile){
     else if(kind==='bollard')file(cells,{x,y,z,r:.07})
     else if(kind==='seat')file(cells,line(x,y,z,yaw,.68,.25))
     else if(kind==='rack')file(cells,line(x,y,z,yaw,.6,.33))
-    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78,true))
+    else if(kind==='parked_car')file(cells,line(x,y,z,yaw,1.35,.78))
   }
   for(const [x,y,z,height,kind] of tile.plants??[])if(!low.has(kind)&&height>=2.5)file(cells,{x,y,z,r:.14})
   return cells

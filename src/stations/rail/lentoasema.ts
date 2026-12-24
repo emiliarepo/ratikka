@@ -16,6 +16,8 @@ import {VAULT,endWall,frames} from './vault.js'
 const RISE=10.3,PLATFORM=.55
 /** Half the width of the white ceiling, and its height in the middle and at the edges. */
 const CEILING=6.2,HIGH=8.8,LOW=6.75
+/** Half the width and the height of the lid over the ceiling. */
+const LID={r:5.2,h:10.86}
 /** Metres between two steel arches, and the radius on which they stand. */
 const BAY=2.5,ARCH=VAULT-.5
 /** Metres between the hanging lamps, and their height. */
@@ -70,10 +72,11 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   }
   for(let i=0;i<columns;i++){
     if(i%4===0)yield
-    const s=i*STEP,t=s+STEP
+    const s=i*STEP,t=s+STEP,covered=s>from+4&&t<to-4
+    // Over the white ceiling a dark lid closes the crown. From beside the track people see past the ceiling's edge.
+    if(covered)m.quad(at(s,LID.r,LID.h),at(t,LID.r,LID.h),at(t,-LID.r,LID.h),at(s,-LID.r,LID.h),0x1f2123)
     for(const side of [-1,1])for(let k=0;k<ROWS;k++){
-      // The white ceiling hides the crown of the vault.
-      if(s>from+4&&t<to-4&&row(k)>1.17)continue
+      if(covered&&row(k)>1.17)continue
       const v0=k*1.02,v1=v0+1.02
       rock.sheet([rockAt(s,side,k),rockAt(t,side,k),rockAt(t,side,k+1),rockAt(s,side,k+1)],
         [[s,v0],[t,v0],[t,v1],[s,v1]],0xdce8f6,[glowAt(s,k),glowAt(t,k),glowAt(t,k+1),glowAt(s,k+1)])
