@@ -68,3 +68,17 @@ test('roads that load during a ride fill up from beyond the view',()=>{
   }
   assert.ok(most>5,'cars come in: '+most)
 })
+
+test('cars change layer before anybody moves on, once a frame however long it is',()=>{
+  const roads=[straight(0)] as unknown as NonNullable<Roads['modes']['car']>,focus={x:0,y:0,z:0}
+  const sim=createTraffic({version:1,modes:{car:roads}},ground as never,{},[{id:1,kind:'car',edge:0,s:1200,speed:8}])
+  const x=()=>sim.inspect(focus,Infinity)[0].x
+  sim.advance(0,[],focus)
+  for(const dt of [.1,.8]){
+    const before=x(),met:number[]=[]
+    sim.around([],()=>met.push(x()))
+    sim.advance(dt,[],focus)
+    assert.deepEqual(met,[before])
+    assert.ok(x()>before+dt*4,'moves on after that')
+  }
+})

@@ -9,8 +9,8 @@ import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/stations/metro/central/asematunneli-q-fit.js'
 
-const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true,true)
-const closed=()=>createEastAsematunneli('light',true,true,true,true)
+const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true)
+const closed=()=>createEastAsematunneli('light',true,true,true)
 const pose=([x,y,z]:readonly number[]):WalkPose=>({x,y,z,bearing:.44,pitch:-.17})
 const pivot=(u:number,d:number)=>centralQFitFrame(u,centralQFitFloorY(u,d),d)
 for(const hz of [15,60])test(`fixed Q treads and real upper sill join the original K1 both ways at ${hz} Hz`,()=>{

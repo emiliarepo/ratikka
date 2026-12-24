@@ -1,3 +1,5 @@
+import {lobbies,lobby} from '../../town/landmarks/asema/hall-plan.js'
+
 /** Metres in the frame of the station, `u` across the tracks and `v` along them. Trains leave towards smaller `v`. */
 export interface Spot {u:number;v:number}
 export interface Curve {length:number;at(distance:number):Spot & {yaw:number}}
@@ -59,17 +61,36 @@ export function yieldTo(p:{aside:number;way:number},at:Spot&{yaw:number},walker:
   return stop
 }
 
-/** The doors of the station hall at the head of the platforms. */
-const GATES=[{u:-76.3,half:2},{u:-55,half:2.2},{u:-41.2,half:2.2},{u:-20,half:2}]
-const DOORS=-59,INSIDE=-57.3
+/** Where people enter and leave the picture: down the stairs to the Metro, and round the corner of the shopping passage. */
+export type Entry='metro'|'passage'
+/** The place before the stairs where people turn, and the end of the way under the ground. */
+export const STAIRS={head:-13.5,foot:-2.1,end:12} as const
+
+/** People keep to the right, so those on their way out to the trains use the eastern doors of a lobby. */
+const doorOf=(gate:number,out:boolean,wide:(half:number)=>number)=>lobbies[gate]+(out?2.5:-2.5)+wide(.6)
+/** From an entry to a place in the long hall. The kiosks and benches stand beside these ways. */
+export function wayIn(entry:Entry,out:boolean,wide:(half:number)=>number):Spot[]{
+  if(entry==='passage'){
+    const u=-89.2+(out?.9:-.9)+wide(.5),v=out?-48+wide(.9):-49.4+wide(.6)
+    return [{u:-94.2,v:-57+wide(.8)},{u,v:-57+wide(.8)},{u,v}]
+  }
+  const stair=-47.5+(out?.85:-.85)+wide(.45),u=-47.5+(out?1.9:-1.9)+wide(1.7)
+  return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-19},{u,v:-46.4+wide(1.5)}]
+}
+/** On through the glass doors to the head of the platforms. */
+export function wayThrough(from:Spot,gate:number,out:boolean,wide:(half:number)=>number):Spot[]{
+  const door=doorOf(gate,out,wide)
+  return [{u:door,v:from.v},{u:door,v:lobby.front-2}]
+}
 
 /**
- * The way over the platforms between the doors of the hall and a lane beside track `track`.
+ * The way from an entry through the halls and over the platforms to a lane beside track `track`.
  * People keep to different sides on the way out and back.
  */
-export function wayOut(track:number,lane:number,gate:number,out:boolean,wide:(half:number)=>number):Spot[]{
-  const {u,half}=GATES[gate],door=u+wide(half)
-  const points:Spot[]=[{u:door,v:INSIDE},{u:door,v:DOORS-1.6}]
+export function wayOut(track:number,lane:number,gate:number,out:boolean,wide:(half:number)=>number,entry:Entry):Spot[]{
+  const points=wayIn(entry,out,wide)
+  points.push(...wayThrough(points[points.length-1],gate,out,wide))
+  const door=points[points.length-1].u
   const cross=(from:number,to:number,v:number)=>points.push({u:from,v},{u:to,v})
   const head=(out?-70.6:-62.1)+wide(.55)
   if(track>=4&&track<=11){
@@ -85,9 +106,9 @@ export function wayOut(track:number,lane:number,gate:number,out:boolean,wide:(ha
   else points.push({u:side,v:-236},{u:lane,v:-246})
   return points
 }
-export const gates=GATES.length
+export const gates=lobbies.length
 /** The nearest doors most often, and now and then others. */
 export function gateFor(track:number,pick:number){
-  const near=track<4?3:track<8?2:track<11?1:0
+  const near=track<5?2:track<9?1:0
   return pick<.6?near:pick<.8?Math.min(gates-1,near+1):Math.max(0,near-1)
 }
