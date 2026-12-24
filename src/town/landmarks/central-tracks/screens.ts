@@ -19,11 +19,12 @@ const file=(name:Wide)=>new URL('../../../adverts/laaja'+name+'.webp',import.met
 const ROWS=5,BOARD=[1600,384] as const
 
 const minutes=(time:string)=>{const [h,m]=time.split(':').map(Number);return h*60+m}
-/** The trains of all tracks in the order they leave. After midnight comes after the evening. */
-export function departures(signs:TrackSigns){
-  const rows=[...signs].map(([track,sign])=>({track,...sign,at:minutes(sign.time)}))
-  const late=rows.some(r=>r.at>=1200)
-  return rows.sort((a,b)=>(a.at+(late&&a.at<240?1440:0))-(b.at+(late&&b.at<240?1440:0))||a.track-b.track).slice(0,2*ROWS)
+/** The trains of all tracks in the order they leave from `now`, in seconds. A track can already show its first train of
+ * tomorrow, and a late train keeps the time that has passed. */
+export function departures(signs:TrackSigns,now:number){
+  const wait=(time:string)=>((minutes(time)-now/60+120)%1440+1440)%1440
+  return [...signs].map(([track,sign])=>({track,...sign}))
+    .sort((a,b)=>wait(a.time)-wait(b.time)||a.track-b.track).slice(0,2*ROWS)
 }
 
 function paper(w:number,h:number){
@@ -89,7 +90,7 @@ export function createConcourseScreens(){
     draw()
   }
   /** Write the next trains of all tracks. */
-  function trains(signs:TrackSigns){
+  function trains(signs:TrackSigns,now:number){
     const {c,map}=board,[w,h]=BOARD,row=62
     c.fillStyle='#0b0f16';c.fillRect(0,0,w,h)
     c.fillStyle='#16357a';c.fillRect(0,0,w,66)
@@ -98,7 +99,7 @@ export function createConcourseScreens(){
     }
     c.textAlign='left'
     for(const [i,label] of ['Lähtevät · Avgående','Departures'].entries())text(label,24+i*800,47,38,'#ffffff',740)
-    for(const [i,{track,line,to:[fi],time,struck,notes}] of departures(signs).entries()){
+    for(const [i,{track,line,to:[fi],time,struck,notes}] of departures(signs,now).entries()){
       const x=24+Math.floor(i/ROWS)*800,y=66+(i%ROWS)*row
       if(i%2)c.fillStyle='#131a26',c.fillRect(x-24,y,800,row)
       text(time,x,y+45,40,struck?'#8fa0b8':'#ffffff',112)
@@ -110,7 +111,7 @@ export function createConcourseScreens(){
     map.needsUpdate=true
   }
   blank()
-  trains(new Map())
+  trains(new Map(),0)
   return {group,update,trains,dispose(){
     gone=true
     for(const image of loaded.values())image?.close()

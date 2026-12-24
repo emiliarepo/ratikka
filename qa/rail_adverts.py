@@ -22,7 +22,10 @@ HELP = """(()=>{
     for(const key of Object.keys(g.routes)){
       const index=g.routes[key].stops.findIndex(p=>p.name===name)
       if(index<0||!g.routes[key].stops[index].platform)continue
-      const {run,offset}=g.table.next(key,index,hour*3600)[0]
+      const [next]=g.table.next(key,index,hour*3600)
+      // Nothing leaves from the last stop of a route.
+      if(!next)continue
+      const {run,offset}=next
       await s.prepare({key,mode:'ride',time:run.arrive[index]+3+offset,rideId:run.uid,offset,index,s:g.routes[key].stops[index].s,view:'aisle'})
       await settle(20)
       return key
@@ -48,7 +51,8 @@ CENTRAL = """async hour=>{
   group.updateWorldMatrix(true,true)
   const at=(x,y,z)=>{const p=group.position.clone().set(x,y,z);return group.localToWorld(p).toArray()}
   for(const [name,eye,to] of [
-    ['hall',[-55.6,5.7,-47],[-55.6,10,-65]],['hall-near',[-39.6,5.7,-54],[-39.6,10.8,-65]],
+    ['doors',[-47,5.7,-60],[-39.6,10.8,-65]],['doors-far',[-63,5.7,-60],[-39.6,10.8,-65]],
+    ['left',[-39.6,5.7,-78],[-39.6,10,-65]],['right',[-71.6,5.7,-78],[-71.6,10,-65]],
     ['trains',[-55.6,5.7,-86],[-55.6,10,-65]],['board',[-55.6,5.7,-75],[-55.6,10.8,-65]],
     ['side',[-28,5.7,-74],[-60,9.5,-65]]])
     shots.push([name,await look(...at(...eye),...at(...to))])
@@ -78,9 +82,10 @@ CASES = """async ([name,hour])=>{
     const l=at(i),r=at(i+1),c=l.clone().add(at(i+2)).multiplyScalar(.5),e=r.clone().sub(l).normalize()
     frames.push({c,n:[-e.z,e.x],low:l.y})
   }
+  // The benches of a shelter stand from about two metres.
   for(const [i,{c,n,low}] of frames.entries()){
     const y=low-.2
-    for(let d=.6;d<=3;d+=.4){
+    for(let d=.6;d<=1.8;d+=.4){
       const hit=g.ground.surface(c.x+n[0]*d,c.z+n[1]*d,y)
       if(hit.kind!=='platform'||hit.blocked)faults.push([i,'front',+d.toFixed(1),hit.kind,!!hit.blocked])
     }

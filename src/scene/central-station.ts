@@ -143,7 +143,7 @@ function createPlatforms(group: Group,data: TerminusData | null | undefined,crow
           source=next
           const signs=next(ctx.clock)
           boards.show(signs)
-          screens?.trains(signs)
+          screens?.trains(signs,ctx.clock)
         }
       }
       travellers.update(ctx,p)
