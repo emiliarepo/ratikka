@@ -14,6 +14,7 @@ import {editionOf} from './nodes.js'
 import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
+import {nearView} from './precise.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -137,6 +138,7 @@ export class Display extends WebGPURenderer {
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
+    Object.assign(this.contextNode.value as object,{modelViewMatrix:nearView})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
     const complain=this.onError,gone=this.onDeviceLost
@@ -291,12 +293,18 @@ export class Display extends WebGPURenderer {
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),looked=new WeakSet<object>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
       // Three takes any node for one that changes with every object and frame.
-      if(edition!==undefined)drawn.getMonitor().hasNode=false
+      const monitor=drawn.getMonitor()
+      if(edition!==undefined)monitor.hasNode=false
+      // It does the same for `nearView`, which only changes when the shape or the eye moves.
+      else if(!looked.has(monitor)){
+        looked.add(monitor)
+        monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
+      }
       const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
