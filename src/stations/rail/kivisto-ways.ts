@@ -12,7 +12,7 @@ type Walker={x:number,y:number,z:number}
 export function* kivistoWays(m:StationBatch,root:Group){
   const walks:ReturnType<typeof accessDeck>[]=[],lifts:StationLift[]=[],cuts:Cut[]=[]
   const banks:ReturnType<typeof createEscalator>[]=[],rides:((w:Walker,dt:number)=>void)[]=[]
-  for(const [index,p] of kivistoEntries.entries()){
+  for(const p of kivistoEntries){
     yield
     const {run,street,exit,door,lift,ends}=p,rise=street-p.y,id='Kivistö '+exit
     const at=(r:number,s:number,h=0)=>xyz(p,r,h,s)
@@ -20,8 +20,8 @@ export function* kivistoWays(m:StationBatch,root:Group){
     link(at(0,0),at(0,run,rise),1.5,Math.ceil(rise/.16))
     link(at(0,run,rise),at(0,lift-1.3,rise),6.3)
     link(at(0,lift+1.3,rise),at(0,ends[1]-.1,rise),6.3)
-    // Outside the doors the paving slopes until it meets the street. At Keimolantie it also bridges a gap in the ground.
-    const [reach,low]=index===2?[16,rise-.1]:[8.5,rise-.13]
+    // Outside the doors the paving slopes until it meets the street.
+    const reach=8.5,low=rise-.13
     walks.push(accessDeck({id,points:[at(-reach,door,low),at(-5.5,door,rise),at(5.5,door,rise),at(reach,door,low)],width:4,steps:0,covered:false},m))
     cuts.push({p,s:[...ends],r:[-3.2,3.2]})
     for(const side of [-1,1]){
