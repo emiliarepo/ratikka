@@ -10,7 +10,7 @@ import type {Season,Weather} from '../../render/weather.js'
 interface PhotoPlayer extends BirdPlayer {
   game:BirdPlayer['game']&Pick<Session,'view'|'clock'|'walking'>
   settings:BirdPlayer['settings']&{season:Season;weather:Weather}
-  stage:BirdPlayer['stage']&{frame(dt:number,input:object):void}
+  stage:BirdPlayer['stage']&{ctx:Pick<Sky,'weather'>;frame(dt:number,input:object):void}
 }
 const seasons:readonly (readonly [Season,string])[]=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']]
 // Focal lengths of a full frame camera held level: its picture is 24 mm high.
@@ -23,7 +23,7 @@ const isWeather=(value:string):value is Weather=>Object.hasOwn(skyNames,value)
 const canShare=()=>!!navigator.canShare?.({files:[new File([''],'a.png',{type:'image/png'})]})
 
 const controls=(app:PhotoPlayer)=>{
-  const {season,weather}=app.settings,minutes=Math.round(mod(app.game.clock/60,1440))
+  const {season}=app.settings,{weather}=app.stage.ctx,minutes=Math.round(mod(app.game.clock/60,1440))
   return `<nav aria-label="Photo mode">
       ${button('photo','Return to journey','back','text')}
       ${button('guide','Light and lens','sun')}
@@ -50,7 +50,7 @@ export class Photo extends Bird{
     const gaze=new Euler().setFromQuaternion(camera.quaternion,'YXZ')
     super(player,controls(player))
     const {game,settings}=player
-    this.light={hour:mod(game.clock/3600,24),season:settings.season,weather:settings.weather}
+    this.light={hour:mod(game.clock/3600,24),season:settings.season,weather:player.stage.ctx.weather}
     if(game.walking||game.view==='chase'||game.view==='exterior'){
       this.zoom=this.fov=clamp(fov,28,90)
       this.place(x,z,y,true)

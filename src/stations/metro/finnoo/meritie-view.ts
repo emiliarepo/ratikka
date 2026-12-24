@@ -1,6 +1,8 @@
 import {type Steps} from '../../../core/works.js'
-import {CircleGeometry,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,Vector2} from 'three'
+import {CircleGeometry,Group,Mesh,MeshBasicMaterial,ShapeUtils,Vector2} from 'three'
 import {escalatorHeight} from '../../parts/escalator/index.js'
+import type {HallAxis} from '../../parts/hall/axis.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
 import {exitBoard,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
@@ -28,10 +30,9 @@ export function spans(rings:readonly HallFloor['plan'][],at:number,swap:boolean)
 }
 
 export function finnooRooms(group:Group,release:(()=>void)[]){
-  return function room(axis:Pick<West,'world'|'dx'|'dz'>){
+  return function room(axis:Pick<HallAxis,'place'>){
     const node=new Group(),mesh=new Batch(p=>p)
-    node.position.set(...axis.world(0,0,0))
-    node.rotation.y=Math.atan2(-axis.dz,axis.dx)
+    axis.place(node)
     group.add(node)
     release.push(()=>node.removeFromParent())
     function board(u:number,y:number,v:number,angle:number,label:'portalA'|'portalB'|'portalC'|'toLifts'|'left'|'right'|'C'|'change'|'return'|'A'|'B'|'A, B'|'M'|'WC',width=4.8){
@@ -64,11 +65,7 @@ export function finnooRooms(group:Group,release:(()=>void)[]){
           }
         }else exitBoard(c,64,64,label==='C'?['C','Finnoonsilta','Finnobron']:[label,'Meritie','Sjövägen'],'↑',0,1024,64,true)
       })
-      const face=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-      face.rotation.y=angle*Math.PI/2
-      face.position.set(u,y+width/16,v)
-      node.add(face)
-      release.push(()=>{face.geometry.dispose();face.material.dispose();map.dispose()})
+      release.push(hangSign(node,map,[u,y+width/16,v],angle*Math.PI/2,width))
     }
     function shell({plan,y,open}:HallFloor,top:number,glass:number[],rails:number[]=[],
       {floorPlan=plan,island,ceiling=dark}:{floorPlan?:HallFloor['plan'];island?:HallFloor['plan'];ceiling?:number}={}){
@@ -357,13 +354,9 @@ export function* finishMeritie(group:Group,west:West,plan:Meritie){
       street.mesh.quad([x,A+lo,z],[u,A+lo,v],[u,A+hi,v],[x,A+hi,z],steel)
     for(let j=0;j<n;j++)slab(x+(u-x)*j/n,A+.21,z+(v-z)*j/n,.032,.84,.032,steel)
   }
-  // The packed Meritie has no bridge at this height, so the deck ends at a rail.
-  for(const [x,z,u,v] of [[49.86,10.16,50.9,10.16],[50.9,10.16,50.9,17.12]]){
-    yield
-    const n=Math.ceil(Math.hypot(u-x,v-z)/.16)
-    for(const h of [.12,1.08])street.mesh.quad([x,A+h,z],[u,A+h,v],[u,A+h+.07,v],[x,A+h+.07,z],steel)
-    for(let i=0;i<=n;i++)slab(x+(u-x)*i/n,A,z+(v-z)*i/n,.032,1.1,.032,steel)
-  }
+  // The side of the deck is closed up to its end, where it meets the bridge.
+  for(const h of [.12,1.08])street.mesh.quad([49.86,A+h,10.16],[50.9,A+h,10.16],[50.9,A+h+.07,10.16],[49.86,A+h+.07,10.16],steel)
+  for(let i=0;i<=7;i++)slab(49.86+1.04*i/7,A,10.16,.032,1.1,.032,steel)
   slab(40.13,A,17.12,21.75,.16,.12,steel)
   slab(40.13,A+1.05,17.12,21.75,.07,.08,steel)
   for(let x=29.4;x<51;x+=.16)slab(x,A+.16,17.12,.032,.89,.032,steel)

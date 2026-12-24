@@ -188,6 +188,17 @@ test('clear High daylight separates sun and shade without bleaching open foliage
   assert.deepEqual(materials(),original)
 })
 
+test('a coarse shadow map keeps soft edges at noon, as soon as the size changes',()=>{
+  const edge=(size:number)=>{
+    sun.shadow.mapSize.set(size,size)
+    sample({...day,weather:'clear'},post)
+    return sun.shadow.radius
+  }
+  const fine=edge(2048),coarse=edge(1024)
+  assert.ok(fine<1.5&&coarse>2.3,`${fine} and ${coarse}`)
+  assert.equal(edge(2048),fine)
+})
+
 test('daylight contact shadows and sea tint reset on a weather or quality switch',()=>{
   const state=()=>[sun.shadow.bias,sun.shadow.normalBias,sun.shadow.radius,sky.clearSea.value]
   sample(day)
@@ -269,4 +280,13 @@ test('dusk adds no glow under rain, cloud or snow',()=>{
     sample({...day,season:'autumn',weather,hour:19.3},post)
     assert.ok(u.amber.value<.05&&u.horizon.value.r<=u.horizon.value.b)
   }
+})
+
+test('only what falls from the sky closes the clouds',()=>{
+  const deck=(time:Partial<SkyTime>)=>{sample({...day,...time});return u.deck.value}
+  assert.equal(deck({season:'winter'}),0)
+  assert.equal(deck({season:'winter',weather:'snow'}),1)
+  assert.equal(deck({weather:'rain'}),1)
+  // The street is still wet after the rain, under an open sky.
+  assert.equal(deck({weather:'clouds',wet:1}),0)
 })

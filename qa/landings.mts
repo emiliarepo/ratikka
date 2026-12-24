@@ -32,16 +32,17 @@ export function openCity(folder:string){
   assertPaths(raw)
   const routes=routesFrom(raw),ground=new Ground(read('city.json'),{...raw,bridges:fitBridges(fittings(raw).bridges,routes)},section)
   const loaded:string[]=[]
-  function around(x:number,z:number){
-    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++){
-      const key=cellKey(x+i*70,z+k*70)
-      if(ground.tiles.has(key)||!existsSync(resolve(folder,'tiles',key+'.rc')))continue
-      ground.tiles.set(key,hydrate(read('tiles/'+key+'.rc')))
-      loaded.push(key)
-    }
+  function load(key:string){
+    if(ground.tiles.has(key)||!existsSync(resolve(folder,'tiles',key+'.rc')))return
+    ground.tiles.set(key,hydrate(read('tiles/'+key+'.rc')))
+    loaded.push(key)
     while(loaded.length>60)ground.tiles.delete(loaded.shift()!)
   }
-  return {routes,ground,around}
+  function around(x:number,z:number){
+    for(let i=-1;i<=1;i++)for(let k=-1;k<=1;k++)load(cellKey(x+i*70,z+k*70))
+  }
+  const platforms=[...new Set([...ground.levels.lookup.values()].flatMap(rows=>rows.flatMap(row=>row.platform?[row.obj]:[])))]
+  return {routes,ground,around,load,platforms,paths:raw}
 }
 
 type Rings=Parameters<typeof contains>[2][]

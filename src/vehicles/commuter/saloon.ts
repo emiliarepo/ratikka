@@ -181,7 +181,7 @@ export function openings(room:TrainInterior,centre:number,start:number,end:numbe
 function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
   const {lengths,centres,doors,seats,floorAt,cabDepth}=plan
   const b=batch(),{box,rod}=b
-  const half=lengths[i]/2,centre=centres[i],end=i===0?-1:i===3?1:0
+  const half=lengths[i]/2,centre=centres[i],end=i===0?-1:i===lengths.length-1?1:0
   deck(b,centre,half,plan,trim)
   const front=end<0?-half+cabDepth:-half,back=end>0?half-cabDepth:half
   const mid=(front+back)/2,len=back-front
@@ -242,7 +242,7 @@ function room(i:number,glass:Batch,plan:TrainInterior,trim:Trim){
       box(.13,3.124,z+d*.737,.151,.139,.055,edging)
     }
   }
-  if(i===2)accessibleBay(b,centre-plan.wc,trim)
+  if(i===lengths.length/2)accessibleBay(b,centre-plan.wc,trim)
   for(const seat of seats)if(seat.section===i)chair(b,seat.x,floorAt(seat.z),seat.z-centre,seat.facing,trim)
   if(end){
     const at=(d:number)=>end*(half-d)

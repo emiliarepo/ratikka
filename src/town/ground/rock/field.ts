@@ -124,11 +124,11 @@ function scatter(tile:RockTile,ids:Uint8Array,steep:Float32Array,works:Uint8Arra
 // Every boulder blocks walking, so this runs once, while a tile is decoded.
 export function fitBedrock(tile:RockTile){
   const rock=bedrock(tile)
-  for(const [x,,z,r] of rock?.boulders??[]){
+  for(const [x,y,z,r] of rock?.boulders??[]){
     if(tile.walls){
       const ring=Array.from({length:6},(_,i):[number,number]=>
         [x+r*.8*Math.cos(i*Math.PI/3),z+r*.8*Math.sin(i*Math.PI/3)])
-      tile.walls.push(['boulder',[ring]])
+      tile.walls.push(['boulder',[ring],y])
     }else{
       const p=(z-tile.z)*side+x-tile.x
       tile.blocked[p>>3]|=1<<(p&7)

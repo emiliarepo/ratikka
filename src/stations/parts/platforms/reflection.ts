@@ -4,7 +4,7 @@ import {AmbientLight,Color,LinearMipmapLinearFilter,Mesh,MeshBasicMaterial,Plane
 import type {Node,TextureNode} from 'three/webgpu'
 import {Fn,cameraPosition,float,mix,positionWorld,select,smoothstep,step,texture,vec2,vec4} from 'three/tsl'
 import type {Display} from '../../../render/gpu/display.js'
-import {matrix,number} from '../../../render/gpu/nodes.js'
+import {matrix,number,steady} from '../../../render/gpu/nodes.js'
 import {pictureNode} from '../../../render/gpu/passes.js'
 import {dress,painted} from '../../../render/dress.js'
 import {drawReflection,reflectFloor} from '../../../render/rainlight/reflection.js'
@@ -52,7 +52,7 @@ export function platformReflections(camera:PerspectiveCamera,stations:readonly S
       if(!(o instanceof Mesh&&o.material instanceof MeshBasicMaterial&&o.material.userData.platformFloor&&o.material.map))return
       stone.add(o)
       const {material:m}=o
-      if(m.map)dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map)})
+      if(m.map)steady(dress(m,{colorNode:polish(m.colorNode as Paint|undefined??painted,m.map)}))
     })
     if(!stone.size)return []
     const {centre,length,half}=stationFrame(station)

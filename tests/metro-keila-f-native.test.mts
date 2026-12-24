@@ -12,10 +12,10 @@ import {fitKeilaFWallTile,keilaFFits,keilaFThreshold} from '../web/stations/metr
 import {keilaATestedCity} from '../web/stations/metro/keilaniemi/a-approach.js'
 import type {Point,Station} from '../web/stations/parts/platforms/frame.js'
 import {PassageWalk} from './fixtures/passage-walk.mjs'
+import {geometryDir} from './fixtures/metro-geometry.mjs'
 
-const root=process.env.METRO_KEILA_F_CITY
 const read=(path:string)=>{
-  const b=readFileSync(join(root!,path))
+  const b=readFileSync(join(geometryDir!,path))
   return JSON.parse((b[0]===31?gunzipSync(b):b).toString())
 }
 const [tx,ty,tz]=keilaFThreshold.point,yaw=keilaFThreshold.outward
@@ -35,7 +35,7 @@ function exact(fit:boolean){
 }
 type Walker={x:number;y:number;z:number;bearing:number;pitch:number}
 
-test('only the reviewed F owner changes; existing A/B/G points, paving, rail and island do not',{skip:!root},()=>{
+test('only the reviewed F owner changes; existing A/B/G points, paving, rail and island do not',{skip:!geometryDir},()=>{
   const stations:Station[]=read('metro.rc').stations, station=stations.find(s=>s.id===KEILANIEMI)!
   assert(keilaFFits(stations,keilaATestedCity));assert(!keilaFFits(stations,undefined))
   assert(!keilaFFits(stations.slice(0,15),keilaATestedCity))
@@ -63,7 +63,7 @@ test('only the reviewed F owner changes; existing A/B/G points, paving, rail and
   }
 })
 
-test('the local F pilot can turn back on the unqualified A branch, never terminate into an unowned room',{skip:!root},()=>{
+test('the local F pilot can turn back on the unqualified A branch, never terminate into an unowned room',{skip:!geometryDir},()=>{
   const station:Station=read('metro.rc').stations.find((s:Station)=>s.id===KEILANIEMI)!
   const point=accessPoints([station],false,false,false,true).find(p=>p.entrance===KEILA_F)!
   const route=passage(station,point,0,false,false,true)
@@ -79,7 +79,7 @@ test('the local F pilot can turn back on the unqualified A branch, never termina
   assert(walk.s>.5);assert.equal(walk.reached,undefined);assert.equal(p.pitch,.12)
 })
 
-test('detached F has no legacy E/button bypass',{skip:!root},()=>{
+test('detached F has no legacy E/button bypass',{skip:!geometryDir},()=>{
   const station:Station=read('metro.rc').stations.find((s:Station)=>s.id===KEILANIEMI)!
   const entry=accessPoints([station],false,false,false,true).find(p=>p.entrance===KEILA_F)!
   const controls=Object.assign(Object.create(MetroClient.prototype),{

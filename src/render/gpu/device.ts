@@ -32,16 +32,65 @@ export async function askForDevice(gpu:Pick<GPU,'requestAdapter'>|undefined,opti
   return Promise.race([ask().catch((fault:unknown)=>({why:`${waiting} refused, ${String(fault).slice(0,120)}`})),giveUp()])
 }
 
+/** A device should say when it is lost. In Safari it can stay silent when the graphics process ends, and from then on
+ * refuses to start any work, which no device in order ever does. Ask once more after `again`, then tell. */
+export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(why:string)=>void,again=1000){
+  const open=device.createCommandEncoder.bind(device)
+  let asked=false
+  device.createCommandEncoder=how=>{
+    try{return open(how)}
+    catch(fault){
+      if(!asked){
+        asked=true
+        setTimeout(()=>{
+          try{
+            open()
+            asked=false
+          }catch(still){dead('takes no work, '+String(still).slice(0,120))}
+        },again)
+      }
+      throw fault
+    }
+  }
+}
+
+/** Hand the graphics card no more than `most` pipelines at once. Each takes memory while it is built, and a phone has
+ * little. The others wait for their turn, in the order in which they were asked for. */
+export function buildFew(device:Pick<GPUDevice,'createRenderPipelineAsync'>,most:number){
+  const build=device.createRenderPipelineAsync.bind(device),waiting:(()=>void)[]=[]
+  let building=0
+  device.createRenderPipelineAsync=wish=>{
+    // Three fills in the same object for the next one.
+    const own={...wish,multisample:wish.multisample&&{...wish.multisample}}
+    return new Promise((resolve,reject)=>{
+      const start=()=>{
+        building++
+        void build(own).then(resolve,reject).finally(()=>{
+          building--
+          waiting.shift()?.()
+        })
+      }
+      if(building<most)start()
+      else waiting.push(start)
+    })
+  }
+}
+
 const slot='ratikka.v1.webgl'
+/** A phone keeps its tabs for weeks. A later visit tries WebGPU again. */
+const WHILE=3600_000
 type Store=Pick<Storage,'getItem'|'setItem'>
 const tabStore=():Store|undefined=>{try{return sessionStorage}catch{return undefined}}
 
-export function avoidsWebGPU(store=tabStore()){
-  try{return !!store?.getItem(slot)}catch{return false}
+export function avoidsWebGPU(store=tabStore(),now=Date.now()){
+  try{
+    const age=now-Number(store?.getItem(slot)??NaN)
+    return age>=0&&age<WHILE
+  }catch{return false}
 }
-/** Start with WebGL 2 for as long as this tab is open. Returns false when that
+/** Start with WebGL 2 in this tab for the next hour. Returns false when that
  * was so already, or cannot be remembered. */
-export function avoidWebGPU(store=tabStore()){
-  if(!store||avoidsWebGPU(store))return false
-  try{store.setItem(slot,'1');return true}catch{return false}
+export function avoidWebGPU(store=tabStore(),now=Date.now()){
+  if(!store||avoidsWebGPU(store,now))return false
+  try{store.setItem(slot,String(now));return true}catch{return false}
 }

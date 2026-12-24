@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,InstancedBufferGeometry,type Object3D} from 'three'
 import {bedrock,fitBedrock,type RockTile} from '../web/town/ground/rock/field.js'
+import {sweep} from '../web/town/buildings/walls.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
 import {calm} from './calm-sky.mjs'
 
@@ -58,6 +59,11 @@ test('every boulder blocks its own metre and keeps clear of paving',()=>{
   const walled=tile(paint,[]),same=fitBedrock(walled)
   assert.deepEqual(same?.boulders,rock.boulders)
   assert.equal(walled.walls?.length,rock.boulders.length)
+  // It stops whoever walks into it, but nobody in a station deep below or on a bridge high above.
+  for(const [x,y,z] of rock.boulders){
+    const pass=(height:number)=>Array.from({length:20},(_,i)=>sweep(walled,x-2+i/10,z,.1,0,false,height)).every(Boolean)
+    assert.deepEqual([y-20,y,y+20].map(pass),[true,false,true])
+  }
 })
 
 test('near rock adds one instanced mesh and releases it with the ground',()=>{
@@ -72,4 +78,23 @@ test('near rock adds one instanced mesh and releases it with the ground',()=>{
   assert.equal(facet(kit.create({...source,bedrock:null},0)),undefined)
   near.userData.dispose()
   assert.equal(released,1)
+})
+
+test('rocks keep their material at every level of a tile, or their shader would be built again',()=>{
+  const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
+  const source=tile(x=>x<70?ROAD:x>88&&x<101?ROCK:GRASS),here={...source,bedrock:fitBedrock(source)}
+  const rocks=(field:Object3D)=>field.children.find((o):o is Mesh=>o instanceof Mesh)
+  let field=kit.create(here,1),gone=0
+  const {material}=rocks(field)??{}
+  assert.ok(material&&!Array.isArray(material))
+  material.addEventListener('dispose',()=>gone++)
+  for(const level of [0,2,1] as const){
+    const next=kit.create(here,level,field.material)
+    field.userData.dispose(true)
+    field=next
+    if(level<2)assert.equal(rocks(field)?.material,material,'level '+level)
+  }
+  assert.equal(gone,0)
+  field.userData.dispose()
+  assert.equal(gone,1)
 })

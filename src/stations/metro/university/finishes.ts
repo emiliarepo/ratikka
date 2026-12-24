@@ -1,11 +1,13 @@
 import {Mesh,MeshBasicMaterial,type Group} from 'three'
 import {Batch,finishEach,type Point} from '../../parts/platforms/frame.js'
 import {paint,polished} from '../../parts/platforms/finishes.js'
+import {signPaper} from '../../parts/platforms/symbols.js'
 import {exitBoard,fitText,stationName,signSymbol,metroRed} from '../../parts/platforms/wayfinding.js'
 import {universityBank as bank} from './public-fit.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {brushed,landingCeiling,mirrorGleam,neonGlass,slabGleam,vitrineGleam} from './gleam.js'
 import {dress} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 
 type Draw=CanvasRenderingContext2D
 function grating(c:Draw){
@@ -39,7 +41,7 @@ function boards(c:Draw){
       c.save()
       c.translate(0,y)
       c.scale((landing?840:1536)/w,1)
-      c.fillStyle='#f9fbff';c.fillRect(0,0,w,160)
+      c.fillStyle=signPaper;c.fillRect(0,0,w,160)
       if(landing){
         c.fillStyle=metroRed;c.fillRect(0,0,w,79)
         c.fillStyle='white';c.font=(i?'650':'450')+' 61px Manrope,Arial'
@@ -173,6 +175,6 @@ export function mirrorCeiling(group:Group,axis:readonly number[],at:(s:number,w:
 export function brushedSteel(group:Group){
   group.traverse(mesh=>{
     if(!(mesh instanceof Mesh&&mesh.material instanceof MeshBasicMaterial)||mesh.material.transparent||mesh.material.map)return
-    dress(mesh.material,{colorNode:brushed})
+    steady(dress(mesh.material,{colorNode:brushed}))
   })
 }

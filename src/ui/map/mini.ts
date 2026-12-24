@@ -43,6 +43,10 @@ export function zoomFor(speed:number,walk:boolean,tunnel:boolean){
 /** Up quickly and down slowly, so that the map does not breathe at every stop. */
 export const pace=(before:number,speed:number,dt:number)=>before+(speed-before)*(1-Math.exp(-dt/(speed>before?5:40)))
 
+/** Whether a finished picture holds everything the map shows here. */
+export const covers=(frame:Pick<Frame,'x'|'z'|'k'|'size'|'under'>,at:{x:number;z:number},reach:number,under:boolean)=>
+  frame.under===under&&Math.max(Math.abs(frame.x-at.x),Math.abs(frame.z-at.z))+reach<=frame.size/2/frame.k
+
 const winds=['north','north-east','east','south-east','south','south-west','west','north-west']
 export const facing=(bearing:number)=>winds[((Math.round(bearing/(Math.PI/4))%8)+8)%8]
 
@@ -64,9 +68,12 @@ export class Minimap {
   private speed=0
   private bearing=NaN
   private hero:string|null=null
-  private picture?:{image:ImageBitmap;frame:Frame}
+  private picture?:{image:ImageBitmap;frame:Frame;complete:boolean}
+  /** Out of sight until the streets are there, so that no empty map ever shows. */
+  private waiting=true
   private asked?:Frame
   private stale=false
+  private broken=false
   private under=false
   private doubt=0
   private dark=false
@@ -81,6 +88,7 @@ export class Minimap {
     node.setAttribute('aria-keyshortcuts','M')
     canvas.setAttribute('aria-hidden','true')
     node.append(canvas)
+    node.style.visibility='hidden'
     node.insertAdjacentHTML('beforeend',`<svg viewBox="-16 -16 32 32" aria-hidden="true">
       <circle r="11" fill="${marker}" stroke="${rim}" stroke-width="2"/><path d="M0-8 5.6 6.4 0 4-5.6 6.4Z" fill="${gold}"/></svg>`)
     this.arrow=node.querySelector('svg')!
@@ -97,12 +105,12 @@ export class Minimap {
     worker.onmessage=({data}:MessageEvent<MiniReply>)=>{
       if('ready' in data){this.stale=true;return}
       this.picture?.image.close()
-      this.picture={image:data.picture,frame:data.frame}
+      this.picture={image:data.picture,frame:data.frame,complete:data.complete}
       this.asked=undefined
       this.timer=0
     }
     // The lines stay away, but the arrow, the names and the way to the full map remain.
-    worker.onerror=event=>{event.preventDefault();console.warn('Minimap stopped',event.message);worker.terminate()}
+    worker.onerror=event=>{event.preventDefault();console.warn('Minimap stopped',event.message);worker.terminate();this.broken=true}
     const small=!!stage.city.meta.extras?.includes('minimap.rc')
     this.send({setup:{
       // Without the small file, the download alone costs a tablet more memory than the whole map may.
@@ -177,12 +185,22 @@ export class Minimap {
     this.follow(at)
     this.ask(at,target)
     this.draw(at)
+    this.reveal(at,jumped)
     if(this.bearing!==at.bearing){
       this.bearing=at.bearing
       this.arrow.style.transform='rotate('+at.bearing.toFixed(3)+'rad)'
     }
     const label=['Open the map',at.hero&&'line '+at.hero.key.replace(/-\d+$/,''),at.ahead[0]&&(at.walk?'near ':'next stop ')+at.ahead[0].name,'facing '+facing(at.bearing)].filter(Boolean).join(', ')
     if(this.node.getAttribute('aria-label')!==label)this.node.setAttribute('aria-label',label)
+  }
+  private reveal(at:Place,jumped:boolean){
+    const {picture,under}=this
+    const shown=this.broken||!this.worker||!!picture?.complete&&covers(picture.frame,at,this.size/2/this.k,under)
+    // Only a jump leaves the old picture behind. On the way the next one comes in time.
+    const waiting=!shown&&(this.waiting||jumped)
+    if(waiting===this.waiting)return
+    this.waiting=waiting
+    this.node.style.visibility=waiting?'hidden':''
   }
   /** Street or tunnel, light or dark. A short bridge or roof changes nothing. */
   private look(at:Place,jumped:boolean,dt:number){
@@ -235,7 +253,7 @@ export class Minimap {
       return u<0||v<0||u>size||v>size?[]:[{key:'',index,x:a,z:b,u,v,end:false,name,priority:3-index}]
     })
     const line=hero?.key.replace(/-\d+$/,'')??(this.host.metro?'M':'')
-    labels.stops(nodes,line,true,null,line?colours.route(line):colours.leader)
+    labels.stops(nodes,line,true,line?colours.route(line):colours.leader)
   }
   /** Every other vehicle in the picture. */
   private traffic(screen:(x:number,z:number)=>XY){

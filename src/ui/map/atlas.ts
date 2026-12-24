@@ -2,9 +2,13 @@ import {SIZE,cellKey} from '../../town/ground/spatial.js'
 import {mapColours} from './palette.js'
 import {record,list,finite} from '../../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
-import {asset,cityResponse,file} from '../../town/ground/files.js'
+import {asset,cityResponse} from '../../town/ground/files.js'
+import {patiently} from '../../core/patient.js'
+import {prepareLight} from './light.js'
+import {Squares} from './squares.js'
 
-type Street=[string,number,number,number,number]
+export type Street=[string,number,number,number,number]
+export type Labels=AtlasData['names']
 /** A finished path, or a way to draw one that is needed only once. */
 type Outline=Path2D|((c:CanvasRenderingContext2D)=>void)
 export type Bucket<P=Outline>={path:P;l:number;r:number;t:number;b:number}
@@ -39,101 +43,188 @@ function assertWays(key:string,ways:unknown):asserts ways is Ways{
   }
 }
 
-// Frame only the two objects and layer arrays. JSON.parse handles values,
-// including escaped street names. Keep the remaining fields for assertAtlas.
-export async function streamAtlas(body:ReadableStream<Uint8Array>,append:(key:string,ways:Ways)=>void){
+const QUOTE=34,COMMA=44,MINUS=45,DOT=46,COLON=58,OPEN=91,SLASH=92,CLOSE=93,NULL=110,CURLY=123,SHUT=125
+const digit=(c:number)=>c>47&&c<58
+const space=(c:number)=>c===32||c===10||c===13||c===9
+/** The x and z of `count` points. The next way overwrites them. */
+export type TakeWay=(layer:string,id:number|string,points:Float64Array,count:number,name:string|null)=>void
+
+/** Reads the millions of points of the map straight from the bytes. An array for each of them would
+ * be hundreds of megabytes that a phone does not get back in time. Only the small rest is parsed as usual.
+ * `enter` hears of every layer before its ways, of an empty one too. */
+export async function streamAtlas(body:ReadableStream<Uint8Array>,take:TakeWay,enter?:(layer:string)=>void){
   const reader=body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true})
-  let chunk='',pos=0,bytes:Uint8Array=new Uint8Array()
-  function invalid():never{throw Error('Invalid map atlas framing')}
+  // Not read yet: from `pos` to `end`. A zero follows, which fits nowhere.
+  let bytes=new Uint8Array(1<<18),pos=0,end=0,at=0
+  let points=new Float64Array(4096),count=0
+  function invalid(what='Invalid map atlas framing'):never{throw Error(what)}
   async function more(){
-    while(!bytes.length){
-      const next=await reader.read()
-      if(next.done){decoder.decode();return false}
-      bytes=next.value
+    const next=await reader.read()
+    if(next.done)return false
+    const {value}=next,left=end-pos
+    if(end+value.length>=bytes.length){
+      const from=bytes
+      if((left+value.length)*2>=from.length)bytes=new Uint8Array((left+value.length)*3)
+      bytes.set(from.subarray(pos,end))
+      pos=0;end=left
     }
-    chunk=decoder.decode(bytes.subarray(0,65536),{stream:true})
-    bytes=bytes.subarray(65536)
-    pos=0
+    bytes.set(value,end)
+    end+=value.length
+    bytes[end]=0
     return true
   }
   async function peek(){
     for(;;){
-      while(pos<chunk.length&&/[ \r\n\t]/.test(chunk[pos]))pos++
-      if(pos<chunk.length)return chunk[pos]
-      if(!await more())return ''
+      while(pos<end&&space(bytes[pos]))pos++
+      if(pos<end)return bytes[pos]
+      if(!await more())return -1
     }
   }
-  async function expect(c:string){
+  async function expect(c:number){
     if(await peek()!==c)invalid()
     pos++
   }
-  async function read(mode:'key'|'field'|'ways'):Promise<unknown>{
-    // The regional relief PNG alone occupies 7.5 MB. Bound malformed
-    // values too, so a missing delimiter cannot buffer the rest of the city.
-    const limit=mode==='field'?16*1024*1024:1024*1024
-    const end=mode==='key'?':':mode==='field'?'}':']'
-    let text='',depth=0,quoted=false,escaped=false
-    do{
-      const start=pos
-      while(pos<chunk.length){
-        const c=chunk[pos]
-        if(escaped)escaped=false
-        else if(quoted&&c==='\\')escaped=true
-        else if(c==='"')quoted=!quoted
-        else if(!quoted){
-          const split=c===','&&(mode==='field'||(mode==='ways'&&text.length+pos-start>=65536))
-          if(!depth&&(c===end||split)){
-            text+=chunk.slice(start,pos)
-            if(text.length>limit)invalid()
-            return JSON.parse(mode==='ways'?'['+text+']':text)
-          }
-          if(c==='['||c==='{')depth++
-          if((c===']'||c==='}')&&--depth<0)invalid()
-        }
-        pos++
-      }
-      text+=chunk.slice(start)
-      if(text.length>limit)invalid()
-    }while(await more())
-    return invalid()
+  /** Any value, up to what follows it. The regional relief alone has 7.5 MB. */
+  async function read(limit:number,...stops:number[]):Promise<unknown>{
+    let n=0,depth=0,quoted=false
+    for(;;n++){
+      while(pos+n>=end)if(!await more())return invalid()
+      if(n>limit)return invalid()
+      const c=bytes[pos+n]
+      if(quoted){
+        if(c===SLASH)n++
+        else if(c===QUOTE)quoted=false
+      }else if(c===QUOTE)quoted=true
+      else if(!depth&&stops.includes(c))break
+      else if(c===OPEN||c===CURLY)depth++
+      else if((c===CLOSE||c===SHUT)&&--depth<0)return invalid()
+    }
+    const value:unknown=JSON.parse(decoder.decode(bytes.subarray(pos,pos+n)))
+    pos+=n
+    return value
   }
   async function object(entry:(key:string)=>Promise<unknown>){
     const result:Record<string,unknown>=Object.create(null)
-    await expect('{')
-    if(await peek()!=='}'){
+    await expect(CURLY)
+    if(await peek()!==SHUT){
       for(;;){
-        const key=await read('key')
+        const key=await read(1024*1024,COLON)
         if(typeof key!=='string'||key in result)return invalid()
-        await expect(':')
+        await expect(COLON)
         result[key]=await entry(key)
-        if(await peek()!==',')break
+        if(await peek()!==COMMA)break
         pos++
       }
     }
-    await expect('}')
+    await expect(SHUT)
     return result
   }
+
+  // These read at `at`. They throw `short` where the bytes that are here end.
+  const short=Symbol('short')
+  function wrong(layer:string):never{
+    if(at>=end)throw short
+    return invalid('Invalid way in '+layer)
+  }
+  function next(layer:string,c:number){
+    while(space(bytes[at]))at++
+    if(bytes[at]!==c)wrong(layer)
+    at++
+  }
+  function number(layer:string){
+    while(space(bytes[at]))at++
+    const from=at
+    if(bytes[at]===MINUS)at++
+    let whole=0,digits=0,places=0
+    for(;digit(bytes[at]);at++,digits++)whole=whole*10+bytes[at]-48
+    if(!digits)wrong(layer)
+    if(bytes[at]===DOT){
+      at++
+      for(;digit(bytes[at]);at++,digits++,places++)whole=whole*10+bytes[at]-48
+      if(!places)wrong(layer)
+    }
+    if(at>=end)throw short
+    // Beyond 15 digits the sum above is no longer exact.
+    if(digits>15||bytes[at]===69||bytes[at]===101){
+      while(digit(bytes[at])||[43,MINUS,69,101].includes(bytes[at]))at++
+      if(at>=end)throw short
+      const value=Number(decoder.decode(bytes.subarray(from,at)))
+      return Number.isFinite(value)?value:wrong(layer)
+    }
+    const value=whole/10**places
+    return bytes[from]===MINUS?-value:value
+  }
+  function text(layer:string){
+    const from=at++
+    while(at<end&&bytes[at]!==QUOTE)at+=bytes[at]===SLASH?2:1
+    if(at>=end)throw short
+    const value:unknown=JSON.parse(decoder.decode(bytes.subarray(from,++at)))
+    return typeof value==='string'?value:wrong(layer)
+  }
+  function peekWay(){
+    while(space(bytes[at]))at++
+    return bytes[at]
+  }
+  function way(layer:string){
+    next(layer,OPEN)
+    const id=peekWay()===QUOTE?text(layer):number(layer)
+    if(typeof id==='string'&&(layer!=='green'||!/^hsy:\S+$/.test(id)))invalid('Invalid way in '+layer)
+    next(layer,COMMA);next(layer,OPEN)
+    for(count=0;;at++){
+      if(count*2+2>points.length){
+        const longer=new Float64Array(points.length*2)
+        longer.set(points)
+        points=longer
+      }
+      next(layer,OPEN)
+      const x=number(layer)
+      next(layer,COMMA)
+      const z=number(layer)
+      next(layer,CLOSE)
+      if(Math.abs(x)>100000||Math.abs(z)>100000)invalid('Invalid way in '+layer)
+      points[count*2]=x;points[count*2+1]=z
+      count++
+      if(peekWay()!==COMMA)break
+    }
+    next(layer,CLOSE)
+    if(count<2)invalid('Invalid way in '+layer)
+    next(layer,COMMA)
+    let name:string|null=null
+    if(peekWay()===QUOTE)name=text(layer)
+    else{
+      next(layer,NULL)
+      for(const c of [117,108,108])if(bytes[at++]!==c){at--;wrong(layer)}
+    }
+    next(layer,CLOSE)
+    take(layer,id,points,count,name)
+  }
+  function whole(layer:string){
+    at=pos
+    try{way(layer)}catch(error){
+      if(error!==short)throw error
+      if(end-pos>1024*1024)invalid()
+      return false
+    }
+    pos=at
+    return true
+  }
   async function layer(key:string){
-    await expect('[')
-    if(await peek()===']'){
-      assertWays(key,[])
-      append(key,[])
-    }else{
+    if(key in Object.prototype)throw Error('Invalid layer '+key)
+    enter?.(key)
+    await expect(OPEN)
+    if(await peek()!==CLOSE){
       for(;;){
-        const ways=await read('ways')
-        assertWays(key,ways)
-        if(!ways.length)invalid()
-        append(key,ways)
-        if(await peek()!==',')break
+        while(!whole(key))if(!await more())invalid()
+        if((pos<end?bytes[pos]:0)!==COMMA&&await peek()!==COMMA)break
         pos++
       }
     }
-    await expect(']')
+    await expect(CLOSE)
     return []
   }
   try{
-    const raw=await object(key=>key==='layers'?object(layer):read('field'))
-    if(await peek())invalid()
+    const raw=await object(key=>key==='layers'?object(layer):read(16*1024*1024,COMMA,SHUT))
+    if(await peek()>=0)invalid()
     assertAtlas(raw)
     return raw
   }finally{
@@ -151,11 +242,19 @@ export function assertAtlas(raw:unknown):asserts raw is AtlasData{
   }
   for(const [key,ways] of Object.entries(raw.layers))assertWays(key,ways)
   for(const ring of raw.sea)if(!path(ring)||ring.length<3)throw Error('Invalid sea ring')
-  for(const n of raw.names){
+  assertLabels(raw.names)
+  assertPlatforms(raw.platforms)
+}
+export function assertLabels(names:unknown):asserts names is Labels{
+  if(!list(names))throw Error('Invalid place labels')
+  for(const n of names){
     if(!list(n)||!finite(n[0])||typeof n[1]!=='string'||!finite(n[2])||!finite(n[3])||typeof n[4]!=='string')
       throw Error('Invalid place label')
   }
-  for(const p of raw.platforms){
+}
+export function assertPlatforms(platforms:unknown):asserts platforms is AtlasData['platforms']{
+  if(!list(platforms))throw Error('Invalid map platforms')
+  for(const p of platforms){
     if(!record(p)||!finite(p.width)||p.width<=0||!samples(p.points))throw Error('Invalid map platform')
   }
 }
@@ -171,28 +270,27 @@ function neighbourhoods(){
   const groups:Record<string,Bucket<Path2D>[]>={}, streets:Street[]=[]
   const buckets=new Map<number,Bucket<Path2D>>()
   let current=''
-  function append(kind:string,ways:Ways){
+  const append:TakeWay=(kind,_id,points,count,name)=>{
     if(current!==kind){current=kind;buckets.clear()}
     const group=groups[kind]??=[]
-    for(const [,points,name] of ways){
-      const [x,z]=points[0],id=Math.floor(x/512)*1000+Math.floor(z/512)
-      let g=buckets.get(id)
-      if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g);group.push(g)}
-      add(g.path,points)
-      let best=0,anchor:Street|undefined
-      for(let i=0;i<points.length;i++){
-        const [u,v]=points[i]
-        g.l=Math.min(g.l,u);g.r=Math.max(g.r,u);g.t=Math.min(g.t,v);g.b=Math.max(g.b,v)
-        if(i&&name){
-          const [a,b]=points[i-1], length=Math.hypot(u-a,v-b)
-          if(length>best){
-            best=length
-            anchor=[name,(u+a)/2,(b+v)/2,Math.atan((v-b)/(u-a)),length]
-          }
+    const x=points[0],z=points[1],id=Math.floor(x/512)*1000+Math.floor(z/512)
+    let g=buckets.get(id)
+    if(!g){g={path:new Path2D(),l:x,r:x,t:z,b:z};buckets.set(id,g);group.push(g)}
+    let best=0,anchor:Street|undefined
+    for(let i=0;i<count*2;i+=2){
+      const u=points[i],v=points[i+1]
+      if(i)g.path.lineTo(u,v)
+      else g.path.moveTo(u,v)
+      g.l=Math.min(g.l,u);g.r=Math.max(g.r,u);g.t=Math.min(g.t,v);g.b=Math.max(g.b,v)
+      if(i&&name){
+        const a=points[i-2],b=points[i-1],length=Math.hypot(u-a,v-b)
+        if(length>best){
+          best=length
+          anchor=[name,(u+a)/2,(b+v)/2,Math.atan((v-b)/(u-a)),length]
         }
       }
-      if(best>38&&anchor)streets.push(anchor)
     }
+    if(best>38&&anchor)streets.push(anchor)
   }
   return {groups,streets,append}
 }
@@ -203,18 +301,12 @@ export function seaPath(rings:readonly XY[][]){
 }
 
 async function prepare(signal?:AbortSignal){
-  const {groups,streets,append}=neighbourhoods()
-  let raw:AtlasData
-  if(signal){
+  const {groups,streets,raw}=await patiently(async()=>{
+    const {groups,streets,append}=neighbourhoods()
     const {body}=await cityResponse(asset('kartta.rc'),signal)
     if(!body)throw Error('Missing map atlas')
-    raw=await streamAtlas(body,append)
-  }else{
-    const value=await file('kartta.rc')
-    assertAtlas(value)
-    raw=value
-    for(const [kind,ways] of Object.entries(raw.layers))append(kind,ways)
-  }
+    return {groups,streets,raw:await streamAtlas(body,append)}
+  })
   const {sea:rings,names,bounds,relief,platforms}=raw
   streets.sort((a,b)=>b[4]-a[4])
   const image=new Image()
@@ -328,17 +420,30 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
   }
 }
 
-export function atlas(meta:MapMeta,refresh:()=>void){
+/** `reached` hears how far a map on a phone has come, for the session report. */
+export function atlas(meta:MapMeta,refresh:()=>void,reached:(step:string)=>void=()=>{}){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let data:Awaited<ReturnType<typeof prepare>>|null=null,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
+  let squares:Squares|undefined,data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false,drawn=false
   const buffer=document.createElement('canvas')
   const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
   function request(){
     if(requested||closed)return
     requested=true
+    if(Squares.has(meta)){
+      const own=squares=new Squares(meta,()=>{cache=null;refresh()},reached)
+      own.open().then(()=>{if(squares===own)refresh()}).catch(()=>{
+        // The whole file, or the small one on a phone, still makes a map.
+        if(squares!==own)return
+        own.close();squares=undefined
+        whole()
+      })
+    }else whole()
+  }
+  function whole(){
     const controller=pending=touch?new AbortController():undefined
-    prepare(controller?.signal).then(result=>{
+    const light=touch&&meta.extras?.includes('minimap.rc')
+    ;(light?prepareLight(()=>scale,controller?.signal,reached):prepare(controller?.signal)).then(result=>{
       if(closed||controller?.signal.aborted)return
       data=result
       refresh()
@@ -353,7 +458,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
   function paint(c:CanvasRenderingContext2D,{x,z,k,w,h,dpr}:Frame,moving:boolean){
     request()
     c.fillStyle=mapColours().edge;c.fillRect(0,0,w,h)
-    if(!data){
+    if(!data&&!squares?.ready){
       if(backup){
         const [l,t,r,b]=meta.bounds
         c.save();c.globalAlpha=.73;c.filter=document.documentElement.dataset.theme==='dark'?'brightness(37%) saturate(72%)':'brightness(119%) saturate(78%)'
@@ -373,25 +478,30 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       buffer.width=Math.ceil(bw*dpr);buffer.height=Math.ceil(bh*dpr)
       const g=context(buffer)
       g.scale(dpr,dpr)
-      draw(g,data,x,z,k,bw,bh,palette)
+      scale=k
+      const shown=squares?.look({x,z,k,w:bw,h:bh})??data
+      if(shown)draw(g,shown,x,z,k,bw,bh,palette)
       cache={w:bw,h:bh,x,z,k,dpr,palette}
+      if(!drawn){drawn=true;reached('drawn')}
     }
     const a=cache.w*k/cache.k,b=cache.h*k/cache.k
     c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)
-    margins(c,{x,z,k,w,h},data.bounds)
+    margins(c,{x,z,k,w,h},data?.bounds??meta.bounds as Bounds)
   }
   function release(){
     if(touch){
       pending?.abort()
       pending=undefined
-      requested=false
+      requested=drawn=false
       data=null
+      squares?.close()
+      squares=undefined
     }
     buffer.width=0
     cache=null
   }
-  return {paint,release,get names(){return data?.names||[]},get streets(){return data?.streets||[]},
-    close(){closed=true;release();data=backup=null}}
+  return {paint,release,get names(){return squares?.names??data?.names??[]},get streets(){return squares?.streets??data?.streets??[]},
+    close(){closed=true;release();squares?.close();squares=undefined;data=backup=null}}
 }
 
 // Emit each exposed side once. The same directed edges form closed contours

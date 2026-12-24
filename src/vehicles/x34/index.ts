@@ -4,6 +4,7 @@ import type { Route, Section } from '../../core/route.js';
 import type { Service, Vehicle, VehicleState } from '../artic/index.js';
 import { batch } from '../artic/geometry.js';
 import { finishes, type Materials } from '../artic/finishes.js';
+import type { Behind } from '../saloon/glass.js';
 import { instrumentDesk } from '../artic/cab.js';
 import { dashboard } from '../artic/dashboard.js';
 import { joint } from '../artic/joint.js';
@@ -22,6 +23,8 @@ export interface X34 extends Vehicle {
   place(route: Route, s: number): Section[];
   cabView(eye: T.Camera, look?: { yaw?: number; pitch?: number }): void;
 }
+
+const behind: Behind = { seat: 0xd7273c, wall: 0xb9bfbe, heights: [1.99, 1.29, 2.52, 2.55] };
 
 function truck(parent: T.Group, materials: Materials, z: number, low: boolean) {
   const g = new T.Group(),
@@ -62,7 +65,7 @@ export function createX34({
     moves: Move[] = [],
     settle: (() => void)[] = [];
   group.name = 'Artic X34 ' + number;
-  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true);
+  const { materials, map, setService, daylight } = finishes(line, destination, number, low, { mark: 0xffffff }, true, behind);
   const ctx = map.image.getContext('2d');
   if (!ctx) throw Error('Missing X34 marking canvas');
   ctx.save();

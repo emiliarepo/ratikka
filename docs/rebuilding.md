@@ -44,6 +44,8 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [musi
 | Sample measured façade and roof colours | `.venv/bin/python scripts/build.py --colours` |
 | Refresh derived map, fronts, traffic, boats and walking paths | `.venv/bin/python scripts/build.py --extras-only` |
 | Add the minimap's small map to a finished bake | `.venv/bin/python -m compiler.minimap CITY` |
+| Cut the full map of a finished bake into squares, after the line above | `.venv/bin/python -m compiler.map_squares CITY` |
+| List the street lamps of a finished bake, for the light of far streets | `.venv/bin/python -m compiler.lamp_places CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
@@ -73,6 +75,10 @@ A full bake spends about an hour and a half before its first tile, mostly on sha
 
 The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
 
+Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
+
+Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
+
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
 ## The regional city
@@ -81,7 +87,7 @@ The published city covers the whole Metro and the Ring Rail loop. It starts from
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
-3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python -m compiler.leikkaus` first. Without it about 8,000 houses lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the building register and the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python compiler/sources/buildings/fetch.py` and `python -m compiler.leikkaus` first. Without them about 11,000 houses get a guessed height and 8,000 lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. A shape that cannot be joined no longer ends the bake: the log and `audit.json` list it as a fault, and `python qa/bake_holes.py RAW CITY` refuses a city that has a hole beside a line. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
 4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `.venv/bin/python -m compiler.ring_rail`.
 
 ```sh
@@ -95,6 +101,27 @@ The script runs `ring_city`, `regional_rail`, `under_tracks` and `over_tracks` i
 Fourteen tiles keep the ground and buildings of the published stage, because the client's Metro rooms were fitted to them. [Commuter rail](commuter-rail.md) describes what the railway steps add.
 
 Comparing, approval and publishing are in the [city bake skill](../.agents/skills/city-bake/SKILL.md).
+
+## Where the time goes
+
+Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, with three workers. Times from the clock are longer on a busy computer, so compare CPU time.
+
+| Step | Time | What it spends it on |
+| --- | --- | --- |
+| Full bake of the regional city | 104 min | About 210 min before the work was spread over workers |
+| – network, ground and bridges | 18 min | One process |
+| – land cover | 26 min | Shapes, three processes |
+| – path gaps, outer streets and paving | 10 min | One process |
+| – painting and planting | 21 min | Masks and distances |
+| – buildings | 3.5 min | |
+| – tiles | 16 min | Street lines first, in one process, then three |
+| – road joins and lamps | 8 min | |
+| Large map | 16 min | 82% reads the land cover. This part now has three processes |
+| Traffic and walking routes | 21 min | One process each. They now run beside the large map |
+| Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
+| Release check, network and duties | 4 min | |
+
+Moving this work to the GPU does not pay. Filling shapes and work on whole grids take 14 to 18% of painting, and shape geometry has no GPU library on a Mac. The gains come from work that repeats, from steps that can run side by side, and from tiles that did not change.
 
 ## What to preserve
 

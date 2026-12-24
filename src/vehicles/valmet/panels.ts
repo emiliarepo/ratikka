@@ -120,7 +120,7 @@ export function doors(
     }
   }
   b.box(dark, 1.07, sill - 0.037, z, 0.17, 0.065, width);
-  if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.059, 0.009, width - (plug ? 0 : 0.027));
+  if (!low) b.box(yellow, 1.114, sill + 0.003, z, 0.066, 0.009, width - (plug ? 0 : 0.027));
 }
 
 export function wall(

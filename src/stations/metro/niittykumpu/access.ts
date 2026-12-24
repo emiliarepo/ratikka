@@ -1,4 +1,6 @@
 import {escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {hallAxis} from '../../parts/hall/axis.js'
+import {threeLanes} from '../../parts/hall/flights.js'
 import type {Entrance,Point} from '../../parts/platforms/frame.js'
 
 export type Exit='A'|'C'
@@ -7,10 +9,8 @@ export type Plan=[number,number]
 
 // Origin at node 4818325878. Local x follows the upper escalator towards Niitty.
 export const angle=.268
-const c=Math.cos(angle),s=Math.sin(angle)
-export function world([u,v]:Plan,y:number):Point{
-  return [-10147.647+c*u-s*v,y,-106.774+s*u+c*v]
-}
+export const axis=hallAxis([-10147.647,0,-106.774],Math.cos(angle),Math.sin(angle))
+export const world=([u,v]:Plan,y:number)=>axis.world(u,y,v)
 export const roof=3.8
 export const platform=-25,turn=-19.75,hall=-2.45,street=4.25
 const landing=world([-15.76,53.66],platform)
@@ -33,7 +33,7 @@ export const niittykumpuDoors=portals.map(({letter:label})=>{
 function bank([x,z]:Plan,[u,v]:Plan,low:number,high:number){
   const run=Math.hypot(u-x,v-z),dx=(u-x)/run,dz=(v-z)/run
   function at(d:number,side=0):Plan{return [x+d*dx-side*dz,z+d*dz+side*dx]}
-  return {run,low,high,at,yaw:-Math.atan2(dz,dx)}
+  return {u:x,v:z,run,low,high,rise:high-low,up:[dx,dz] as const,lanes:threeLanes,tread:.52,at,yaw:-Math.atan2(dz,dx)}
 }
 export const banks=[
   bank([-17.33,55.96],[-24.21,65.98],platform,turn),

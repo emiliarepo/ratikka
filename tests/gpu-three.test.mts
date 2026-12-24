@@ -9,15 +9,19 @@ import {bePage,createCard} from './fixtures/gpu-card.mjs'
 /** What src/render/gpu replaces or calls inside Three, and which file of ours does. */
 const PRIVATE={
   'display.ts':['_getShadowNodes()','_renderObjects()','_beginPreCompile()','_finishPreCompile()','_updateCamera()','_nodes.nodeFrame.update()',
-    '_nodes.needsRefresh()','_nodes.getOutputNode()','_nodes.getForRenderAsync()','_textures.get()','_textures.updateTexture()',
-    'backend.device.destroy()','backend.createNodeBuilder()','backend.createRenderPipeline()','backend.destroyPipeline()'],
+    '_nodes.needsRefresh()','_pipelines.isReady()','_pipelines.get()','_nodes.getOutputNode()','_nodes.getForRenderAsync()','_textures.get()','_textures.updateTexture()',
+    'backend.device.destroy()','backend.get()','backend.createNodeBuilder()','backend.createRenderPipeline()','backend.destroyPipeline()'],
   'record.ts':['_currentRenderContext','_currentRenderBundle','_currentRenderObjectFunction','_handleObjectFunction','renderObject()','_renderObjectDirect()',
     '_nodes.updateBefore()','_nodes.updateForRender()','_nodes.updateAfter()','_geometries.updateForRender()','_bindings.updateForRender()',
     '_bindings.updateSharedForRender()','info.update()','backend.get()','backend.beginBundle()','backend.finishBundle()'],
   'forget.ts':['_objects.createRenderObject()','_bindings.get()','_bindings.getForRender()','_pipelines.getForRender()','_pipelines.get()','_pipelines.delete()',
     '_nodes.get()','_nodes.delete()','_geometries.has()','_geometries.get()'],
+  'mipmaps.ts':['backend.textureUtils._getPassUtils()'],
   'idle.ts':['_geometries.has()'],
   'uploads.ts':['_attributes.get()','_attributes.update()','backend.attributeUtils.createAttribute()'],
+  'moved.ts':['_renderObjectDirect()','_objects.get()','_currentRenderContext','_currentRenderBundle','_currentSourceMaterial','_nodes.nodeFrame.renderId',
+    '_nodes.needsRefresh()','_nodes.getNodeFrameForRender()','_nodes.nodeFrame.updateNode()','_attributes.disposeVersion','_attributes.update()','_textures.get()',
+    'backend.draw()','backend.updateBinding()'],
 }
 const advice='src/render/gpu relies on private parts of Three. After an upgrade read them again, run the checks in docs/webgpu.md, and only then change this test.'
 

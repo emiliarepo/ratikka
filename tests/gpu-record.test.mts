@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {BoxGeometry,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene} from 'three'
+import {BoxGeometry,DirectionalLight,Mesh,MeshBasicMaterial,MeshLambertMaterial,PerspectiveCamera,Scene} from 'three'
+import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {color} from 'three/tsl'
+import {bePage,createCard} from './fixtures/gpu-card.mjs'
 import {Recorder,type Drawn,type Host,type Item} from '../web/render/gpu/record.js'
+
+bePage()
+const {createDisplay}=await import('../web/render/gpu/display.js'),{ownNumber,steady}=await import('../web/render/gpu/nodes.js')
 
 /** A renderer that notes what reaches the graphics card, in order. */
 function setup(){
@@ -185,4 +191,74 @@ test('a recording sees with the eye that asks for it, also after a mirror drew t
   assert.equal(s.frame(still),'[ground house kerb lamp]')
   assert.equal(s.eyes.length,1)
   assert.equal(s.eyes[0],s.camera)
+})
+
+test('a record that ends in one view is not repeated in another',()=>{
+  const s=setup(),still=street(s),mirror=new PerspectiveCamera()
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+  // Three made another record while the mirror drew. The buffers of the old one are gone, though it looks the same.
+  const old=s.drawn.get(still[1].object)!
+  old.camera=mirror
+  s.recorder.forget(Object.assign(old,{scene:s.scene}))
+  s.drawn.delete(still[1].object)
+  assert.equal(s.frame(still),'ground house kerb lamp')
+  settle(s,still)
+  assert.equal(s.frame(still),'[ground house kerb lamp]')
+})
+
+/** Six shapes in one square, drawn by Three itself onto a card that notes what each draw reads. */
+async function square(record:boolean){
+  const card=createCard()
+  card.plug()
+  const display=await createDisplay(card.canvas),{recorder,moved}=display
+  assert.ok(recorder&&moved)
+  recorder.on=record
+  // Drawing the short way sends the same numbers, but in another order.
+  moved.on=false
+  display.setSize(320,180,false)
+  const scene=new Scene(),eyes=[48,46].map(z=>{
+    const eye=new PerspectiveCamera(55,16/9,.5,300)
+    eye.position.set(16,12,z)
+    eye.lookAt(16,0,0)
+    return eye
+  })
+  const plain=new MeshLambertMaterial(),own={level:{value:.4}},glowing=Object.assign(new MeshBasicNodeMaterial(),{own})
+  glowing.colorNode=color(0xffffff).mul(ownNumber<typeof glowing>(m=>m.own.level.value))
+  steady(glowing,own.level)
+  const shapes=[0,1,2,3,4,5].map(i=>{
+    const shape=new Mesh(new BoxGeometry(2,2,2),i<4?plain:glowing)
+    shape.position.set(6+i*4,1,6)
+    return shape
+  })
+  scene.add(new DirectionalLight(),...shapes)
+  return {recorder,shapes,plain,level:own.level,
+    draw(view=0){
+      card.take()
+      display.beginFrame()
+      display.render(scene,eyes[view])
+      // The last pass to the canvas names its numbers in another order each time.
+      return card.take().filter(line=>!line.includes('draw 3,1,0,0'))
+    }}
+}
+type Square=Awaited<ReturnType<typeof square>>
+// The street and a reflection can share what the card holds for a shape.
+const brief:Record<string,(s:Square,away:boolean)=>void>={
+  'its place':({shapes},away)=>{shapes[2].position.y=away?5:1},
+  'a value of its material':({level},away)=>{level.value=away?.9:.4},
+  'its colour':({plain},away)=>{plain.color.set(away?0xff5522:0xffffff)},
+}
+for(const [what,change] of Object.entries(brief))test('what changes for one view only is as it was in the other: '+what,async()=>{
+  const taped=await square(true),direct=await square(false)
+  for(let i=0;i<24;i++)for(const s of [taped,direct])s.draw()
+  assert.equal(taped.recorder.repeated,6)
+  const [seen,right]=[taped,direct].map(s=>{
+    const before=s.draw()
+    change(s,true)
+    assert.notDeepEqual(s.draw(1),before)
+    change(s,false)
+    return s.draw()
+  })
+  assert.ok(right.length>=6)
+  assert.deepEqual(seen.toSorted(),right.toSorted())
 })

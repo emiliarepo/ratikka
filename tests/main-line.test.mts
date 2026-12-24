@@ -5,6 +5,7 @@ import {finish} from '../web/stations/rail/ground-cuts.js'
 import {stationLifts} from '../web/stations/rail/station-lifts.js'
 import {joinIslands,mainLine,islandOpenings,islandPaving} from '../web/stations/rail/main-line.js'
 import {Batch,xyz} from '../web/render/mesh.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 
 for(const hz of [15,60])test('Independent through lifts at '+hz+' Hz',()=>{
   const root=new Group()
@@ -75,7 +76,7 @@ test('Puistola has no yellow edge between the seats despite different deck heigh
 })
 
 test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>{
-  const station=mainLine([],new Batch(),new Group(),true)
+  const station=mainLine([],new StationBatch(),new Group(),true)
   const p={x:5485.475,y:0,z:-13714.488,tx:.2240284,tz:-.9745826}
   for(const [r,start,end,top,bottom] of [
     [-36.4,-118.1,-130.8,19.89,15.15],[-20,-119,-130.8,19.89,15.15],
@@ -96,7 +97,7 @@ test('Tikkurila stairs and ramps meet both underpasses in either direction',()=>
     }
   }
   assert.equal(station.lifts.length,2)
-  assert.deepEqual(mainLine([],new Batch(),new Group(),false).cuts,[])
+  assert.deepEqual(mainLine([],new StationBatch(),new Group(),false).cuts,[])
 })
 
 test('Puistola selects the occupied car when both lift call zones overlap',()=>{

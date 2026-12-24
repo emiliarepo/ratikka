@@ -13,6 +13,7 @@ import {ticketHall,lightHall} from './harbour-hall.js'
 import {suspendedClock} from '../west/clock.js'
 import {westPanels} from '../west/panels.js'
 import {HARBOUR_A,HARBOUR_B} from './junction.js'
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {createHarbourLifts,harbourLiftBack,harbourLiftCarHalfWidth,harbourLiftDoors,harbourLiftFront} from './lifts.js'
 
 export const ruoholahtiStreetStation='1000101'
@@ -251,7 +252,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
   if(lifts){
     signs.face(xy(2.898,3.138),back,upper[1]+2.352,.914,.421,['A-B','','','↑'])
     signs.face(xy(5.35,harbourLiftFront-.147),out,upper[1]+2.566,3.65,.224,'name')
-    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',4.12)
+    signs.hanging(xy(7.84,12.65),back,foot[1],2.42,['A-B','Hissit','Hissar','→'],'platform',[3.9,3.74])
   }
   let dial:ReturnType<typeof suspendedClock>|undefined
   if(skin){
@@ -394,8 +395,8 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       const corner:Point=[run,foot[1]+4.75,d]
       sidesWall.quad(rim(j),rim(j+1),corner,corner,rock,[.5,.5,.4,.4])
     }
-    for(const [y,h,c] of [[0,.22,steel],[.22,2.1,0xd1d7d4],[2.32,.22,pale],[2.54,.23,0xcd231f],[2.77,3.98,rock]])
-      bankBox(run+.61,foot[1]+y,d,1.23,h,.105,c)
+    for(const [y,h,c] of [[0,.22,steel],[.22,2.1,0xd1d7d4],[2.32,.22,bandWhite],[2.54,.23,bandRed],[2.77,3.98,rock]])
+      bankBox(run+.61,foot[1]+y,d,1.23,h,.105,c,c===bandWhite||c===bandRed)
     const panel=(s:number,y:number):Point=>[run+s,foot[1]+y,d+Math.sign(centre-d)*.055]
     for(const s of [.04,.625]){
       const a=s+.585
@@ -490,7 +491,7 @@ export function createRuoholahtiStreet(quality:'high'|'light',station:Station,wi
       s>=run-.036&&s<=run+4.36&&Math.abs(y-foot[1])<.14&&(planContains([s,d],lower)||nearDeck(p)&&Math.abs(d)<1.40)
   }
   const common={group:model,station:station.id,
-    departureScreens:[{at:flight([-.33,upper[1]+2.49,.9]),bearing:Math.atan2(tx,-tz),width:1.17,roof:ceil}],
+    departureScreens:[{at:flight([-.33,upper[1]+2.49,.9]),bearing:Math.atan2(tx,-tz),width:1.17}],
     surfaceKey:'12-0',roomName:'Ruoholahti ticket hall',contact,pavementApron:.74,
     terrainCut,stationRoomCut,contains:belongs,
     streetMove(from:Point,x:number,z:number):false|undefined{

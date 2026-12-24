@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {ShadowNode,type Node,type NodeBuilder,type NodeFrame} from 'three/webgpu'
-import {abs,cos,dot,float,interleavedGradientNoise,lightShadowMatrix,max,normalWorldGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,step,texture,vec2,vec4} from 'three/tsl'
+import {NodeMaterial,ShadowNode,type Node,type NodeBuilder,type NodeFrame,type TextureNode} from 'three/webgpu'
+import {abs,cos,dot,float,interleavedGradientNoise,ivec2,lightShadowMatrix,max,normalWorldGeometry,positionGeometry,positionWorld,reference,screenCoordinate,select,sin,smoothstep,sqrt,texture,uniform,vec2,vec4} from 'three/tsl'
 import type {Display} from './gpu/display.js'
 
 /** One draw for the many small casters of a vehicle. The parts keep their own
@@ -72,6 +72,23 @@ declare module 'three/webgpu' {
   }
 }
 
+/** Fills the depth of a map with that of another one of the same size, as the first draw of a pass. A copy between two
+ * maps takes a turn of its own on the graphics chip, and the pass after it has to fetch the whole map once more. */
+function carryOver(){
+  const from=texture(new T.DepthTexture(1,1)) as TextureNode,material=new NodeMaterial()
+  // Three orders the shader at once for a pass of shadows. Without it nothing that stands still would have one.
+  Object.assign(material,{name:'Standing shadows',isShadowPassMaterial:true,allowOverride:false,vertexNode:vec4(positionGeometry.xy,.5,1),
+    colorNode:vec4(0,0,0,1),depthNode:from.load(ivec2(screenCoordinate.xy)).x,depthFunc:T.AlwaysDepth,blending:T.NoBlending,fog:false,lights:false})
+  // One triangle, twice as large as the map.
+  const mesh=new T.Mesh(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)),material)
+  mesh.name=material.name
+  mesh.renderOrder=-Infinity
+  mesh.frustumCulled=false
+  mesh.castShadow=true
+  mesh.layers.enableAll()
+  return {mesh,from}
+}
+
 /** The sun map in two layers. What stands still is drawn now and then into a
  * map of its own. Every frame that map is copied and everything that moves is
  * drawn on top, so a moving body never looks up the shadow of an earlier pose.
@@ -81,12 +98,17 @@ class LayeredShadow extends ShadowNode {
   due=true
   private readonly casters=new T.Scene()
   private still:T.RenderTarget|undefined
+  private standing:ReturnType<typeof carryOver>|undefined
   private drawnIn:unknown
   constructor(private readonly display:Display,private readonly sun:T.DirectionalLight,
     /** Roots of all that moves, and the joined casters to draw for them. */
-    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly showAll:()=>void){
+    private readonly actors:()=>{roots:T.Object3D[];joined:T.Object3D[]},private readonly moving:ReadonlySet<T.Object3D>,private readonly showAll:()=>void){
     super(sun,sun.shadow)
     this.casters.matrixWorldAutoUpdate=false
+  }
+  private moves(object:T.Object3D){
+    for(let o:T.Object3D|null=object;o;o=o.parent)if(this.moving.has(o))return true
+    return false
   }
   /** Only the depth is ever read. The picture that has to come along with it
    * takes a quarter of the memory in one channel. */
@@ -106,6 +128,8 @@ class LayeredShadow extends ShadowNode {
    * that the sun only grazes, the depth changes a lot from one side of the ring to the other, so the wall shaded itself in a
    * woven pattern. Here each look is compared at the depth that the wall itself has there. */
   override getShadowFilterFn(){
+    // One for all that stands still, as only that may have the narrow edge below. A finer map has no use for it.
+    const stands=uniform(0,'float').onObjectUpdate(({object})=>this.shadow.mapSize.x<1536&&object&&!this.moves(object)?1:0)
     return ({depthTexture,shadowCoord:at}:{depthTexture:T.DepthTexture;shadowCoord:Node<'vec3'>})=>{
       const map=lightShadowMatrix(this.sun) as unknown as Node<'mat4'>,column=(i:number)=>(map as unknown as {element(i:number):Node<'vec4'>}).element(i).xyz
       const n=map.mul(vec4(normalWorldGeometry,0)).xyz.toVar(),size=column(0).mul(column(0)).add(column(1).mul(column(1))).add(column(2).mul(column(2))).toVar()
@@ -113,8 +137,9 @@ class LayeredShadow extends ShadowNode {
       const slope=n.xy.div(size.xy).mul(size.z).div(steep).negate().toVar()
       const texel=vec2(1).div(reference('mapSize','vec2',this.shadow) as unknown as Node<'vec2'>).toVar()
       // The wide edge that calms the walls of a moving tram on the coarse map of a phone is as wide as a person. Level
-      // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape.
-      const narrow=smoothstep(.75,.95,normalWorldGeometry.y).mul(step(1/1536,texel.x)).mul(.6).oneMinus()
+      // ground has no such trouble, so there the edge is narrow enough for somebody to cast a shadow with a shape. The floor,
+      // seats and roof of a tram are level too, but they move.
+      const narrow=smoothstep(.75,.95,normalWorldGeometry.y).mul(stands).mul(.6).oneMinus()
       const ring=texel.mul(reference('radius','float',this.shadow) as unknown as Node<'float'>).mul(narrow).toVar()
       // Each look also weighs its four nearest texels.
       const z=at.z.add(dot(abs(slope),texel).mul(this.display.reversedDepthBuffer?.75:-.75)).toVar()
@@ -139,36 +164,61 @@ class LayeredShadow extends ShadowNode {
   /** Called with the depth material, the map and a clean renderer state set. */
   override renderShadow({renderer,scene}:Drawing){
     const {shadow,shadowMap:live}=this,{width,height}=shadow.mapSize
-    if(!live?.depthTexture)return
+    const liveDepth=live?.depthTexture
+    if(!live||!liveDepth)return
     this.showAll()
     const {roots,joined}=this.actors(),{camera}=shadow
-    let {still}=this
+    const one=this.display.shadowTurns?.one
+    let {still}=this,allocated=false
     if(!still||still.width!==width||live.width!==width){
       live.setSize(width,height)
       this.display.rebind()
       still?.dispose()
       this.still=still=live.clone()
+      // Its numbers are read as they are.
+      still.depthTexture!.compareFunction=null
       this.due=true
+      allocated=true
     }
-    if(this.due){
-      this.due=false
-      shadow.updateMatrices(this.sun)
-      for(const root of roots)root.visible=false
-      try{
-        renderer.setRenderTarget(still)
-        renderer.render(scene,camera)
-      }finally{for(const root of roots)root.visible=true}
-      // The first pass over a new map also allocates it.
+    const vsm=renderer.shadowMap.type===T.VSMShadowMap
+    renderer.withKeep(o=>o.castShadow||vsm&&o.receiveShadow,()=>{
+      if(this.due){
+        this.due=false
+        shadow.updateMatrices(this.sun)
+        for(const root of roots)root.visible=false
+        try{
+          renderer.setRenderTarget(still)
+          renderer.render(scene,camera)
+        }finally{for(const root of roots)root.visible=true}
+        // The first pass over a new map also allocates it.
+        if(allocated&&!one){
+          renderer.setRenderTarget(live)
+          renderer.render(this.casters,camera)
+        }
+      }
+      this.casters.children=[...roots,...joined]
+      if(one){
+        this.standing??=carryOver()
+        this.standing.from.value=still.depthTexture!
+        this.casters.children.unshift(this.standing.mesh)
+      }else{
+        renderer.copyTextureToTexture(still.depthTexture!,liveDepth)
+        renderer.autoClear=false
+      }
+      this.casters.overrideMaterial=scene.overrideMaterial
       renderer.setRenderTarget(live)
-      renderer.render(this.casters,camera)
-    }
-    renderer.copyTextureToTexture(still.depthTexture!,live.depthTexture)
-    this.casters.children=[...roots,...joined]
-    this.casters.overrideMaterial=scene.overrideMaterial
-    renderer.setRenderTarget(live)
-    renderer.autoClear=false
-    try{if(this.casters.children.length)renderer.render(this.casters,camera)}
-    finally{this.casters.children=[]}
+      try{if(this.casters.children.length)renderer.render(this.casters,camera)}
+      finally{this.casters.children=[]}
+    })
+  }
+  /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
+   * a frame may read them. */
+  release(){
+    if(!this.still)return
+    this.still.dispose()
+    this.still=undefined
+    this.shadowMap?.dispose()
+    this.display.shadowMap.needsUpdate=true
   }
   /** Three drops the shadow whenever it builds a shader without one, as at night.
    * Shaders from before would then read a destroyed map in the morning, so the
@@ -188,7 +238,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
       meshes.push(cast.mesh)
     }
     return {roots:[...moving].filter(shown),joined:meshes}
-  },showAll)
+  },moving,showAll)
   Object.assign(sun.shadow,{shadowNode:node})
   return {
     moving,
@@ -203,5 +253,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},
+    /** Let go of the maps until the next frame that has shadows. */
+    release(){node.release()},
   }
 }

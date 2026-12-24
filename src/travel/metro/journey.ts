@@ -9,15 +9,14 @@ import {walkingThroughDoor,type Rider} from '../../vehicles/saloon/index.js'
 import {nativePassengerAperture} from '../../stations/metro/admission/native-passenger-aperture.js'
 import {m300DoorFrame,m300Side,M300_WIDTH} from '../../vehicles/m300/geometry.js'
 import {saloonFor,type Crossing} from '../../vehicles/m300/saloon.js'
-import {stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
+import {doorSeconds,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
 import type {JourneyInput,Session,SessionSave} from '../session.js'
 import {stationFrame,type Obstacle,type Point,type Station} from '../../stations/parts/platforms/frame.js'
 import type {Duty} from './tapiola-service.js'
 import type {DrivenCar,ShiftLeg} from '../driver-shift.js'
 import {Dispatch,isSavedHolds,type SavedHold} from './dispatch.js'
-import {callAt,doorSeconds,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
+import {callAt,shift,type Adjustments,type MetroFrame,type MetroRoute,type MetroRun,type MetroService} from './service.js'
 
-const metroDoors={openSeconds:doorSeconds,closeSeconds:doorSeconds}
 // The least time before departure at which doorsAt() still has the doors fully open.
 const doorsOpenHold=doorSeconds+.5
 // How long a passenger can stay aboard at the last stop before walking out.
@@ -716,9 +715,18 @@ export class MetroJourney {
     const f=this.train
     return driverReadout(f?.speed??0,this.turn?50:f?Math.round(this.route.limit(f.s)*3.6):0,this.opening,f?.doors??0)
   }
+  private scheduled(direction:DirectionId,clock:number){
+    const returns=this.service.tapiola?.frames(clock,direction,this.changes)??[]
+    return [...this.service.corridors.flatMap(pair=>pair[direction].at(clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+  }
+  /** Every train but the player's own at another moment, for the map of a paused trip. */
+  onward(clock:number){
+    const own=[this.train?.run.id,this.turn?.input.id,this.turn?.output.id]
+    return ([0,1] as const).flatMap(direction=>this.scheduled(direction,clock).filter(f=>!own.includes(f.run.id))
+      .map(f=>({line:f.run.trip.line,pose:(f.path??this.routeFor(direction,f.run)).pose(f.s)})))
+  }
   frames(direction:DirectionId){
-    const returns=this.service.tapiola?.frames(this.clock,direction,this.changes)??[]
-    const rows=[...this.service.corridors.flatMap(pair=>pair[direction].at(this.clock,this.changes)).filter(f=>!returns.some(x=>x.run===f.run&&x.offset===f.offset)),...returns]
+    const rows=this.scheduled(direction,this.clock)
     if(this.turn&&this.train){
       const other=rows.filter(row=>row.run!==this.turn!.input&&row.run!==this.turn!.output)
       if(this.direction===direction)other.push(this.train)
@@ -772,7 +780,7 @@ export class MetroJourney {
     return true
   }
   private manual(f:MetroFrame,dt:number,input:JourneyInput){
-    const doors=passengerDoorFrame(f.doors,this.opening,0,dt,metroDoors)
+    const doors=passengerDoorFrame(f.doors,this.opening,0,dt,this.saloon.doorTimes)
     f.doors=doors.doors
     // Both the currently playable cab and any mounted Metro cab use
     // the same interlocked input as trams. Dispatch and stock physics
@@ -862,7 +870,7 @@ export class MetroJourney {
       if(this.settling?.movement.advance(this.still?Infinity:tick/rate))this.settling=undefined
       if(this.transit||this.turn){
         if(this.transit)this.stepCrossing(f,tick/rate,input)
-        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.floor)
+        else if(this.rider)stepWalker(this.rider,this.velocity,input,tick/rate,this.saloon.corridor)
         if(this.turn)this.advanceTurn(f.offset)
       }else if(this.mode==='drive'){
         const previous=this.station
@@ -874,7 +882,7 @@ export class MetroJourney {
         this.train=this.route.sample(f.run,this.clock,f.offset,this.changes)
         if(this.rider){
           const p=this.rider
-          stepWalker(p,this.velocity,input,tick/rate,this.saloon.floor)
+          stepWalker(p,this.velocity,input,tick/rate,this.saloon.corridor)
           if(this.train.stop!==undefined){
             const side=m300Side(this.route.stops[this.train.stop].side)
             if(p.x*side>1.08&&this.velocity.x*side>.05&&this.saloon.besideDoor(p)!==undefined)this.alight()

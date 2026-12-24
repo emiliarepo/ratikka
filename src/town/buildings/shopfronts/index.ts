@@ -1,18 +1,21 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {abs,attribute,dot,float,materialEmissive,mix,normalView,positionViewDirection,pow,smoothstep,uv,vec3} from 'three/tsl'
+import {Fn,If,abs,attribute,cameraPosition,dot,float,fract,fwidth,floor,materialEmissive,max,mix,normalView,normalWorldGeometry,positionViewDirection,positionWorld,pow,property,smoothstep,step,uv,varying,vec2,vec3} from 'three/tsl'
 import {LitMaterial} from '../../../render/gpu/lit.js'
-import {blankDrawing,ownTexture} from '../../../render/gpu/nodes.js'
+import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
+import {shopRoom,tradeOf,TRADES} from './room.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,visibleStreetRows,type StreetRow} from './model.js'
+import {displayPanels,eatery,frontLights,frontsOf,streetSign,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
+import type {ShopLight} from '../../../render/optics/lamps.js'
+import {closedLight,closedShops} from '../../../render/weather.js'
 import type {Tile} from '../../ground/spatial.js'
 
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
 type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'> & {
-  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;aspect:number;ink:Batch}
+  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;blank:AtlasUV;aspect:number;ink:Batch}
 }
 
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
@@ -26,26 +29,55 @@ const drawing=ownTexture<PrintMaterial>(blankDrawing(),m=>m.sheet).sample(uv()) 
 const sheetColour=drawing.rgb.mul(attribute<'vec3'>('color','vec3'))
 const lamp=materialEmissive as unknown as Node<'vec3'>
 const inkGlow=lamp.mul(drawing.rgb).mul(smoothstep(.35,.76,drawing.g))
+// Where a pane lies in its shop: metres along it and above its floor, its width, and what it sells. Panes without a room hold -1.
+const place=varying(attribute<'vec4'>('room','vec4')) as unknown as Node<'vec4'>
+const seenRoom=property('vec3','shopSeen')
+/** What shows behind the glass: the room on High, else the drawing. It runs before the glow, which reads it too. */
+const behind=(rich:Node<'float'>)=>Fn(()=>{
+  seenRoom.assign(sheetColour)
+  const code=floor(place.w.add(.001)).toVar(),wide=fwidth(place.xy).toVar(),pixel=max(wide.x,wide.y).toVar()
+  If(rich.greaterThan(0).and(code.greaterThanEqual(0)).and(pixel.lessThan(.4)),()=>{
+    const n=normalWorldGeometry,v=cameraPosition.sub(positionWorld).normalize().toVar()
+    const slope=vec2(dot(v,vec3(n.z,0,n.x.negate())),v.y).div(max(.12,dot(v,n))).negate().toVar()
+    const room=shopRoom({at:place.xy,width:place.z,height:float(2.95),slope,trade:code,seed:fract(place.w),pixel})
+    seenRoom.assign(mix(room,sheetColour,smoothstep(.12,.4,pixel)))
+  })
+  return seenRoom
+})()
 const paneEdge=pow(float(1).sub(abs(dot(positionViewDirection,normalView))),3)
-const paneColour=mix(sheetColour,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.58).add(.15))
-const paneGlow=lamp.mul(drawing.rgb).mul(float(1).sub(paneEdge.mul(.8)))
+const glassOver=(back:Node<'vec3'>)=>mix(back,vec3(.11,.18,.23).mul(paneEdge.add(.4)),paneEdge.mul(.58).add(.15))
+// A shop that has shut keeps a dim light on. `shuts` is the share of shops that are shut when this one shuts.
+const shut=number(),shining=number()
+const trading=mix(1,closedLight,step(attribute<'float'>('shuts','float').add(.004),shut))
+// At night the lamps in the picture burn, and its dark corners stay dark.
+const glowOf=(back:Node<'vec3'>)=>lamp.mul(back.mul(mix(vec3(1),back.mul(2).add(.25),shining))).mul(float(1).sub(paneEdge.mul(.8))).mul(trading)
 
+/** The part of a shop that a pane looks into. The whole part of `code` is the trade and the rest a seed. */
+interface Room {x0:number;x1:number;y0:number;y1:number;width:number;code:number}
+const noRoom:Room={x0:0,x1:0,y0:0,y1:0,width:1,code:-1}
 function batch(){
-  const pos:number[]=[],rgb:number[]=[],uv:number[]=[],indices:number[]=[],color=new T.Color()
-  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1]){
+  const pos:number[]=[],rgb:number[]=[],uv:number[]=[],shuts:number[]=[],rooms:number[]=[],indices:number[]=[],color=new T.Color()
+  function quad(a:Point,b:Point,c:Point,d:Point,paint:number,tex:AtlasUV=[0,0,1,1],shut=1,room?:Room){
     const i=pos.length/3
     pos.push(...a,...b,...c,...d)
     color.setHex(paint)
     for(let k=0;k<4;k++)rgb.push(color.r,color.g,color.b)
     uv.push(tex[0],tex[1],tex[2],tex[1],tex[2],tex[3],tex[0],tex[3])
+    shuts.push(shut,shut,shut,shut)
+    const {x0,x1,y0,y1,width,code}=room??noRoom
+    rooms.push(x0,y0,width,code,x1,y0,width,code,x1,y1,width,code,x0,y1,width,code)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function mesh(material:T.Material){
+  function mesh(material:T.Material,panes=false){
     if(!pos.length)return null
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if(panes){
+      g.setAttribute('shuts',new T.Float32BufferAttribute(shuts,1))
+      g.setAttribute('room',new T.Float32BufferAttribute(rooms,4))
+    }
     g.setIndex(indices)
     g.computeVertexNormals()
     const m=new T.Mesh(g,material)
@@ -69,16 +101,16 @@ function display(kind:string,i:number,seed:number){
   }
 }
 
-function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch){
+function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,lights:ShopLight[]){
   const [x0,z0,x1,z1]=row.wall
   const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length
   const districtProfile=DISTRICT_PROFILES[classifyDistrict({x:(x0+x1)/2,z:(z0+z1)/2})]
   const plinthColor=districtProfile.palette.plinth
   const pt=(x:number,y:number,d:number):Point=>[x0+dx*x-dz*d,y,z0+dz*x+dx*d]
   // Local +X reads left to right, +D points out into the street.
-  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid){
+  function panel(x:number,y:number,d:number,w:number,h:number,paint:number,texture?:AtlasUV,dest=texture?print:solid,shuts?:number,room?:Room){
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2
-    dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture)
+    dest.quad(pt(l,b,d),pt(r,b,d),pt(r,t,d),pt(l,t,d),paint,texture,shuts,room)
   }
   function box(x:number,y:number,d:number,w:number,h:number,depth:number,paint:number){
     panel(x,y,d,w,h,paint)
@@ -96,12 +128,14 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
   for(const shop of row.shops){
     const {x,y,width:w,kind,name}=shop
     const seed=Number(shop.id.slice(1))%5
-    const food=['pub','cafe','restaurant'].includes(kind)
+    const food=eatery(kind),code=tradeOf(kind,seed)+(Number(shop.id.slice(1))*.618)%1*.98
     const awning=kind==='cafe'||kind==='restaurant'&&seed!==2
     const paint=kind==='pharmacy'?0x0b7048:kind==='florist'?0x355342:colors[seed]
     const frame=food?0x49332b:iron
     const count=Math.max(1,Math.round(w/2.5)),bay=w/count
     const left=x-w/2
+    const own=frontLights(row,shop),shuts=own[0][1]
+    lights.push(...own)
     box(x,y+1.49,.085,w,3.54,.095,frame)
     box(x,y+.12,.14,w,.42,.12,plinthColor)
     for(let i=0;i<count;i++){
@@ -110,7 +144,8 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
       const [s,t,r,v]=atlas.panes[pane]
       const crop=(seed+i*3)%5*.009
       // The window sheet is twice as wide as it is high. Crop equal pixel distances.
-      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop])
+      panel(u,y+1.52,.10,bay-.12,2.38,0xffffff,[s+crop,t,r,v-2*crop],print,shuts,
+        {x0:bay*i+.06,x1:bay*(i+1)-.06,y0:.33,y1:2.71,width:w,code})
       if(near){
         box(u,y+2.28,.157,bay,.057,.06,frame)
         box(u,y+.32,.185,bay,.085,.10,bronze)
@@ -167,31 +202,31 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch)
     box(x,y+2.37,.253,.54,.27,.055,ivory)
     text(label,x,y+2.37,.263,.50,.23,ivory)
   }
-  if(row.street){
-    const {right,fi,sv,y}=row.street
-    const w=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
-    const x=right?length-w/2-.24:w/2+.24
-    const h=y+(row.shops.some(s=>Math.abs(s.x-x)<(s.width+w)/2)?3.82:3.18)
-    box(x,h,.098,w+.044,.55,.105,iron)
-    panel(x,h,.105,w,.507,ivory)
-    text(fi,x,h+.117,.115,w-.064,.244,ivory)
-    text(sv,x,h-.115,.115,w-.064,.244,ivory)
+  const sign=streetSign(row)
+  if(row.street&&sign){
+    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory)
+    box(x,y,out,w+.044,height,out,iron)
+    // The board shines like the letters, over its whole width.
+    panel(x,y,out+.007,w,.507,0xffffff,blank,ink)
+    text(fi,x,y+.117,out+.017,w-.064,.244,ivory)
+    text(sv,x,y-.115,out+.017,w-.064,.244,ivory)
   }
 }
 
-export function createFronts(data:unknown={}){
-  const records=record(data)?data:{}
+/** While `rich` is above zero, a window shows the shop behind it. Without it, as on phones, there is only the drawing. */
+export function createFronts(data:unknown={},rich?:Node<'float'>){
   const atlas=makeAtlas()
   const solid=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   const signs=new Map<PrintMaterial,T.CanvasTexture>()
   let intensity=.31
+  const back=rich?behind(rich):sheetColour
   function material(map:T.CanvasTexture,glass:boolean){
     const print=new PrintMaterial(map)
     print.emissive.setHex(0xffe6c1)
     print.emissiveIntensity=intensity
-    print.colorNode=glass?paneColour:sheetColour
-    print.emissiveNode=glass?paneGlow:inkGlow
-    return print
+    print.colorNode=glass?glassOver(back):sheetColour
+    print.emissiveNode=glass?glowOf(rich?seenRoom:drawing.rgb):inkGlow
+    return steady(print)
   }
   const print=material(atlas.texture,true)
   function release(sign:PrintMaterial){
@@ -203,17 +238,17 @@ export function createFronts(data:unknown={}){
   }
   function makeTile(tile:Tile,level:number){
     if(level>1)return null
-    const walls=tile.buildings.flatMap(b=>b.landmark?[]:visibleStreetRows(records[b.id]||(record(b.sompa)?b.sompa.fronts:undefined),b))
+    const walls=tile.buildings.flatMap(b=>frontsOf(data,b))
     const windows=tile.buildings.flatMap(b=>record(b.sompa)&&finite(b.seed)?[{seed:b.seed,panels:displayPanels(b.sompa.panels)}]:[])
     if(!walls.length&&!windows.length)return null
-    const a=batch(),b=batch()
+    const a=batch(),b=batch(),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,label(name,bg,serif){
-      const {page,uv,aspect}=labels.label(name,bg,serif)
+      const {page,...place}=labels.label(name,bg,serif)
       const ink=pages[page]??=batch()
-      return {uv,aspect,ink}
+      return {...place,ink}
     }}
-    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b)
+    for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b,lights)
     for(const building of windows){
       for(const [i,[x,z,yaw,w,y,,free]] of building.panels.entries()){
         const code=(building.seed+i)%7
@@ -222,12 +257,13 @@ export function createFronts(data:unknown={}){
         const pt=(u:number,h:number):Point=>[x+dx*u-dz*.079,y+h,z+dz*u+dx*.079]
         const half=(w-.6)*.5
         b.quad(pt(-half,.42),pt(half,.42),pt(half,2.63),pt(-half,2.63),
-          0xffffff,atlas.panes[code===6?3:code===3?15:10+i%2])
+          0xffffff,atlas.panes[code===6?3:code===3?15:10+i%2],1,
+          {x0:.3,x1:w-.3,y0:.42,y1:2.63,width:w,code:TRADES.indexOf(code===6?'flowers':code===3?'food':'salon')+building.seed%49/50})
       }
     }
     const group=new T.Group()
     group.name='Katutasot '+tile.key
-    const meshes=[a.mesh(solid),b.mesh(print)].filter(m=>m!==null)
+    const meshes=[a.mesh(solid),b.mesh(print,true)].filter(m=>m!==null)
     const materials=pages.map((page,i)=>{
       const map=labels.draw(i),sign=material(map,false)
       signs.set(sign,map)
@@ -236,6 +272,7 @@ export function createFronts(data:unknown={}){
       return sign
     })
     group.add(...meshes)
+    group.userData.shops=lights
     group.userData.dispose=()=>{
       for(const mesh of meshes)mesh.geometry.dispose()
       for(const sign of materials)release(sign)
@@ -243,8 +280,11 @@ export function createFronts(data:unknown={}){
     return group
   }
   return {makeTile,
-    update({night=0}:{night?:number}){
-      print.emissiveIntensity=intensity=.31+.55*night
+    update({night=0,hour=12}:{night?:number;hour?:number}){
+      shut.value=closedShops(hour)
+      intensity=.31+.55*night
+      shining.value=night
+      print.emissiveIntensity=.31+3*night
       for(const sign of signs.keys())sign.emissiveIntensity=intensity
     },
     dispose(){

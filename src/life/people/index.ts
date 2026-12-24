@@ -5,7 +5,6 @@ import type {Position} from '../../vehicles/saloon/index.js'
 import type {Aid} from './aid.js'
 import type {Sill} from '../walkers/pose.js'
 
-interface Clock {time:number;distance:number}
 interface MovingActor extends Position {id:number;speed:number;yaw:number}
 export interface StreetPerson extends MovingActor {
   pose?:'sit'|'cycle'|'walk'|'stand'|'wait'
@@ -13,6 +12,8 @@ export interface StreetPerson extends MovingActor {
   grip?:number
   sill?:Sill
   aboard?:boolean
+  /** How far somebody who has just come into view has taken shape, from 0 to 1. */
+  fade?:number
   footing?:Footing
   /** A ticket inspector's plain dark clothes and hi-vis vest. */
   officer?:boolean
@@ -76,6 +77,8 @@ interface LifeFrame {
   people?:readonly StreetPerson[]
   cars?:readonly StreetVehicle[]
   eye?:Position|null
+  /** Who cannot be in any picture of this frame. They keep their body, but not the pose of the moment. */
+  unseen?:(person:StreetPerson)=>boolean
 }
 
 import * as THREE from 'three'
@@ -85,41 +88,20 @@ import type {Glide} from './glide.js'
 import type {Shape} from '../../render/gpu/lit.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
-
-// Preserve gait and wheel phase when speed changes. Drop entries as actors leave.
-function odometer() {
-  let previous=new Map<number,Clock>(), current=new Map<number,Clock>()
-  return {
-    advance({id,speed}:MovingActor,time:number){
-      let state=previous.get(id)
-      if(!state) state={time,distance:time*speed}
-      const dt=time-state.time
-      state.distance=dt>=0&&dt<1 ? state.distance+speed*dt : time*speed
-      state.time=time
-      current.set(id,state)
-      return state.distance
-    },
-    finish(){
-      previous.clear()
-      const swap=previous
-      previous=current
-      current=swap
-    }
-  }
-}
+import {odometer} from './odometer.js'
 
 export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
   group.name='Street life'
-  const pool=batches(group,glide,light)
+  const pool=batches(group,glide,light,true)
   const people=createPeople(group,pool.part,glide,light), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,
-    update({time,season='summer',night=0,people:actors=[],cars=[],eye}:LifeFrame) {
+    update({time,season='summer',night=0,people:actors=[],cars=[],eye,unseen}:LifeFrame) {
       pool.reset()
       people.begin(night)
-      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye)
+      for(const actor of actors) if(!cleared(actor.x,actor.y,actor.z)) people.draw(glide?.place('person',actor)??actor,time,season,steps.advance(actor,time),eye,unseen?.(actor))
       for(const actor of cars) car(glide?.place('car',actor)??actor,wheels.advance(actor,time),night,time)
       steps.finish()
       wheels.finish()

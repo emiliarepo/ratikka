@@ -4,12 +4,24 @@ type GagPhase=[on:'asking'|'windup'|'searching'|'holding'|'stunt'|'after',beats:
 type GagShot={
   frames:number; season:string; weather:string; hour:number; ride:'metro'|'tram'
   key?:string; direction?:0|1; index:number; phases:GagPhase[]; fov?:number
+  /** A throw of this kind and no longer than this, seen whole from the side by a camera that stands still. Of the open
+   * views it takes the one that looks towards this place, given as x and z. */
+  throw?:{kind:string;far:number;toward:[x:number,z:number];up:number;fov:number}
 }
 type GagActor={x:number;y:number;z:number}
+type GagLanding={kind:string;soft:GagActor;apex:number}
+type GagExit={kind:'flight';door:GagActor;out:{x:number;z:number};landing:GagLanding}|{kind:'slide'}
+type GagCamera={position:{set(x:number,y:number,z:number):void};lookAt(x:number,y:number,z:number):void}
+type GagCar={id:number;x:number;z:number}
+type GagShow={
+  playing:boolean;landed:boolean;duration:number
+  begin(exit:GagExit,...rest:unknown[]):void
+  draw(dt:number,clock:number,light:object,actors:readonly GagActor[],camera:GagCamera,frame:(fov:number)=>void,wearing:boolean):boolean
+}
 type GagTickets={
   wallet:{rides:number;bought:unknown}; summoned:boolean
   patrol?:{asking?:unknown;holding?:unknown;officers:GagActor[]}
-  show?:{playing:boolean;duration:number}
+  show?:GagShow
   vehicle?:{rise():void;rider?:{x:number;z:number;bearing:number;pitch:number}}
 }
 type GagApp={
@@ -18,35 +30,18 @@ type GagApp={
   step(now:number):void; action(name:string):void
   start(options:object):Promise<void>
   subway:{launch(start:object):void}
-  open(page:string):void
-  menu():void
-  pages:{map:{focus(x:number,z:number,metres:number):void};covered():{left:number;bottom:number};trip:{cars:MapCar[]}}
-  game:{advance(dt:number,input:object):void;onCourtesy?:(does:string)=>void;train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
-  stage:{routes:Record<string,{stops:{s:number}[];pose(s:number,lateral?:number):{x:number;y:number;z:number;tx:number;tz:number}}>
-    lens:{yaw:number;fly(state:{x:number;y:number;z:number;yaw:number;pitch:number;fov:number}):void}
-    resize():void;frame(dt:number,input:object):void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
-    city:{pending:Map<string,unknown>;loaded:Map<string,unknown>;renderQueue:unknown[];loadQueue:unknown[];process(ms?:number):void}}
+  game:{train:{s:number;speed:number;holding:boolean};table:{next(key:string,index:number,time:number):{run:{arrive:number[]}}[]}}
+  stage:{
+    life:{traffic?:{update(...given:unknown[]):GagCar[]};region?:{near:GagCar[];rest:GagCar[];advance(...given:unknown[]):void}}
+    scene:{traverse(each:(o:{name:string;layers:{disableAll():void}})=>void):void}
+    resize():void;display:{domElement:HTMLCanvasElement;setPixelRatio(n:number):void}
+    city:{places?(key:string):readonly GagActor[];ground:{tiles:Map<string,{plants:[x:number,y:number,z:number,h:number,kind:string][]}>;surface(x:number,z:number,y?:number):{y:number}};pending:Map<string,unknown>;loaded:Map<string,unknown>;renderQueue:unknown[];loadQueue:unknown[];process(ms?:number):void}}
 }
 
-type GagView=[beat:number,along:number,right:number,up:number]
-/** Somebody stands on the track. The camera moves in metres down the track, right and up from them. */
-type WaitShot={
-  frames:number; season:string; weather:string; hour:number; key:string; s:number; fov:number
-  eye:GagView[]; look:GagView[]
-  /** Simulated seconds for each filmed second from this beat on. */
-  pace:[beat:number,rate:number][]
-}
-
-type MapCar={x:number;z:number;entry?:{key:string;speed:number}}
-type BoardShot={
-  key:string; index:number; hour:number; season:string; weather:string
-  cues:[beat:number,what:'map'|'tram'|'ride'][]
-  /** Where the player looks from the seat, in radians. */
-  turn:number
-}
 () => {
   const app=(window as unknown as {ratikka:GagApp}).ratikka,{tickets,stage}=app
   const rest=()=>new Promise(resolve=>setTimeout(resolve))
+  const {filmBeat:BEAT=28,filmRate:RATE=60}=window as {filmBeat?:number;filmRate?:number}
   let now=0,shot:GagShot|undefined,phase=0,left=0,rate=1,facing=0
   function step(seconds:number){
     now+=seconds*1000
@@ -78,6 +73,110 @@ type BoardShot={
       await new Promise(resolve=>setTimeout(resolve,20))
     }
     return waited
+  }
+  /** Choose the throw, and keep all of it in one picture from the door to the landing. */
+  async function still(want:NonNullable<GagShot['throw']>){
+    const root=document.querySelector<HTMLScriptElement>('script[type=module]')!.src
+    const {findLanding,openAir}=await import(new URL('scene/inspectors/landing.js',root).href) as {
+      findLanding(ground:unknown,door:GagActor,platform:GagActor,season:string):GagLanding|null
+      openAir(ground:unknown,x:number,y:number,z:number):boolean
+    }
+    const {keepClear}=await import(new URL('life/people/clear.js',root).href) as {keepClear(places:object[]):void}
+    const show=tickets.show,ground=stage.city.ground
+    if(!show)throw Error('No inspectors')
+    const {begin,draw}=show
+    // The driver's own breath in the cold would hang before the camera.
+    stage.scene.traverse(o=>{if(o.name==='Hengitys ja hiekka')o.layers.disableAll()})
+    let place:((camera:GagCamera,frame:(fov:number)=>void)=>void)|undefined,crew:GagActor[]=[],past=0
+    show.begin=(exit,...rest)=>{
+      if(exit.kind!=='flight')throw Error('Nobody flies here')
+      const {door,out}=exit,x=door.x+out.x,z=door.z+out.z,foot={x,y:ground.surface(x,z,door.y-1.1).y,z}
+      let best:{landing:GagLanding;eye:GagActor;score:number;way:number[]}|undefined
+      const seen=new Set<string>(),half=Math.tan(want.fov*Math.PI/360)
+      for(let i=0;i<260;i++){
+        const landing=findLanding(ground,door,foot,shot!.season)
+        if(!landing)continue
+        const {soft,apex,kind}=landing,dx=soft.x-door.x,dz=soft.z-door.z,d=Math.hypot(dx,dz)
+        seen.add(kind+' '+d.toFixed())
+        if(kind!==want.kind||d>want.far||apex>17)continue
+        const mid={x:door.x+dx/2,z:door.z+dz/2},top={...mid,y:door.y+apex},far=Math.max((apex+3.6)/2/half,(d+7)/2/half*9/16)
+        for(let k=0;k<24;k++){
+          const a=k*Math.PI/12,ex=mid.x+far*Math.cos(a),ez=mid.z+far*Math.sin(a),aside=Math.abs(Math.cos(a)*dz-Math.sin(a)*dx)/d
+          if(aside<.75)continue
+          const b=Math.hypot(want.toward[0]-mid.x,want.toward[1]-mid.z)
+          const view=-(Math.cos(a)*(want.toward[0]-mid.x)+Math.sin(a)*(want.toward[1]-mid.z))/b
+          const score=view+.4*aside-d/60-apex/40
+          if(best&&score<=best.score)continue
+          const floor=ground.surface(ex,ez,soft.y).y,eye={x:ex,y:floor+want.up,z:ez}
+          if(Math.abs(floor-soft.y)>3)continue
+          // Neither a house nor a tree between the camera and any part of the throw.
+          const trees=[...new Set([...ground.tiles.values()].flatMap(t=>t.plants))].filter(p=>p[3]>1.2&&Math.hypot(p[0]-mid.x,p[2]-mid.z)<far+9)
+          const lamps=[...ground.tiles.keys()].flatMap(key=>stage.city.places?.(key)??[]).filter(p=>Math.hypot(p.x-mid.x,p.z-mid.z)<far+9)
+          let open=true
+          // Nor a lamp post before the door or the landing.
+          for(const aim of [door,soft])for(let n=0;n<12;n++){
+            const f=.2+n*.07,x=eye.x+(aim.x-eye.x)*f,z=eye.z+(aim.z-eye.z)*f
+            if(lamps.some(p=>Math.hypot(p.x-x,p.z-z)<1.9))open=false
+          }
+          for(const aim of [door,{x:(door.x+mid.x)/2,y:door.y+apex*.75,z:(door.z+mid.z)/2},top,{x:(soft.x+mid.x)/2,y:door.y+apex*.75,z:(soft.z+mid.z)/2},soft])for(let n=0;n<24&&open;n++){
+            const f=n/24,x=eye.x+(aim.x-eye.x)*f,y=eye.y+(aim.y+.4-eye.y)*f,z=eye.z+(aim.z-eye.z)*f
+            open=openAir(ground,x,y,z)&&!trees.some(p=>Math.hypot(p[0]-x,p[2]-z)<Math.max(1.2,p[3]*.32)&&y<p[1]+p[3]+.5)
+          }
+          if(open)best={landing,eye,score,way:[d,apex,far,a,ex,ez]}
+        }
+      }
+      if(!best)throw Error('No such throw here, only '+[...seen].sort().join(', '))
+      const {landing,eye}=best,{soft,apex}=landing,mx=(door.x+soft.x)/2,mz=(door.z+soft.z)/2
+      const low=Math.atan((soft.y-1.3-eye.y)/Math.hypot(mx-eye.x,mz-eye.z)),pitch=low+want.fov*Math.PI/360
+      const d=Math.hypot(soft.x-door.x,soft.z-door.z),u=(soft.x-door.x)/d,v=(soft.z-door.z)/d
+      place=(camera,frame)=>{
+        // The legs from close by, with the tram behind them.
+        if(past>show.duration+.3){
+          camera.position.set(soft.x+u*4.6-v*.9,soft.y+.75,soft.z+v*4.6+u*.9)
+          camera.lookAt(soft.x-v*.25,soft.y+.85,soft.z+u*.25)
+          frame(42)
+          return
+        }
+        camera.position.set(eye.x,eye.y,eye.z)
+        camera.lookAt(mx,eye.y+Math.tan(pitch)*Math.hypot(mx-eye.x,mz-eye.z),mz)
+        frame(want.fov)
+      }
+      past=-.75
+      console.warn('throw',landing.kind,best.way.map(w=>w.toFixed(1)).join(' '))
+      begin.call(show,{...exit,landing},...rest)
+      // The two inspectors have stepped out with the passenger, and nobody else stands before the door.
+      crew=[1,-1].map(side=>({x:door.x+out.x*.75-out.z*side*.95,y:foot.y,z:door.z+out.z*.75+out.x*side*.95,
+        yaw:Math.atan2(-out.x,-out.z),speed:0,pose:'stand',officer:true,id:side>0?70113:70241}))
+      keepClear([0,1.5,3,4.5,6].map(m=>({x:door.x+out.x*m,y:foot.y,z:door.z+out.z*m,radius:2.4})))
+      // No car stands or stops around the landing. One that is taken away stays away.
+      const gone=new Set<number>(),{traffic,region}=stage.life
+      let reach=45
+      const drop=(c:GagCar)=>{
+        if(Math.hypot(c.x-soft.x,c.z-soft.z)<reach)gone.add(c.id)
+        return !gone.has(c.id)
+      }
+      if(traffic){
+        const {update}=traffic
+        traffic.update=(...given)=>update.apply(traffic,given).filter(drop)
+      }
+      if(region){
+        const {advance}=region
+        region.advance=(...given)=>{
+          advance.apply(region,given)
+          for(const list of [region.near,region.rest])list.splice(0,list.length,...list.filter(drop))
+          reach=14
+        }
+      }
+    }
+    show.draw=(dt,clock,light,actors,camera,frame,wearing)=>{
+      const flying=show.playing
+      if(flying)past+=dt
+      const up=Math.min(1,Math.max(0,past/.5))
+      const done=draw.call(show,dt,clock,light,flying&&crew.length?crew.map(c=>({...c,look:[0,.7*up*(1-Math.min(1,Math.max(0,past-show.duration+.8)))]})):actors,camera,frame,wearing)
+      // After the doorway, and until the game shows the fine on the forehead.
+      if(flying&&place&&past>.22&&past<show.duration+1.6)place(camera,frame)
+      return done
+    }
   }
   /** Finish the rooms of the station ahead between two frames, so the cover stays down. */
   async function ready(){
@@ -120,7 +219,7 @@ type BoardShot={
       }
       return [train.s,train.speed]
     },
-    frame(){app.game.train.speed+=.012;step(1/60)},
+    frame(){app.game.train.speed+=.72/RATE;step(1/RATE)},
   }})
   async function load(){
     for(let i=0;i<400&&(stage.city.pending.size||stage.city.loaded.size||stage.city.renderQueue.length);i++){
@@ -140,156 +239,13 @@ type BoardShot={
     }
     if(steady<10)throw Error('The trip did not start')
   }
-  // The map and its buttons, pressed as a player would press them.
-  let board:BoardShot|undefined
-  let due:FrameRequestCallback[]=[],car:MapCar|undefined
-  let spot:{x:number;y:number;at:number}|undefined
-  const mark=document.createElement('div')
-  mark.style.cssText='position:fixed;z-index:99;width:56px;height:56px;margin:-28px;border-radius:50%;background:#fcf9ebaa;border:3px solid #102e32;pointer-events:none;opacity:0'
+  let due:FrameRequestCallback[]=[]
   function tick(seconds:number){
     now+=seconds*1000
     const calls=due
     due=[]
     for(const call of calls)call(now)
   }
-  function finger(beat:number){
-    const age=spot?beat-spot.at:9
-    mark.style.opacity=String(age<0||age>.8?0:1-age/.8)
-    if(spot)mark.style.left=spot.x+'px',mark.style.top=spot.y+'px'
-    mark.style.transform=`scale(${.5+.7*Math.min(1,Math.max(0,age)/.5)})`
-  }
-  const press=(e:Element,x:number,y:number)=>{
-    spot={x,y,at:(filmed-1)/28}
-    const to={clientX:x,clientY:y,pointerId:1,pointerType:'mouse',isPrimary:true,button:0,bubbles:true}
-    e.dispatchEvent(new PointerEvent('pointerdown',to))
-    e.dispatchEvent(new PointerEvent('pointerup',to))
-  }
-  async function cue(what:BoardShot['cues'][0][1]){
-    if(what==='map'){
-      document.body.append(mark)
-      app.open('trip')
-      // A tram on its way in the middle of the free part of the map, a little closer than the whole line.
-      const {map,trip}=app.pages,person=stage.routes[board!.key].stops[board!.index]
-      const here=stage.routes[board!.key].pose(person.s)
-      car=trip.cars.filter(c=>c.entry&&c.entry.speed>3&&/^\d+-/.test(c.entry.key)).sort((a,b)=>Math.hypot(a.x-here.x,a.z-here.z)-Math.hypot(b.x-here.x,b.z-here.z))[1]
-      if(!car)throw Error('No tram on the map')
-      map.focus(car.x,car.z,1500)
-      for(let i=0;i<30;i++){tick(1/60);await rest()}
-    }else if(what==='tram'){
-      const canvas=[...document.querySelectorAll<HTMLCanvasElement>('#atlas canvas')].at(-1)!
-      const setCapture=canvas.setPointerCapture
-      canvas.setPointerCapture=()=>{}
-      const r=canvas.getBoundingClientRect(),{left,bottom}=app.pages.covered()
-      press(canvas,r.left+left+(r.width-left)/2,r.top+(r.height-bottom)/2)
-      canvas.setPointerCapture=setCapture
-    }else{
-      const button=document.querySelector<HTMLElement>('#screen .trip-go [data-mode=ride]')
-      if(!button)throw Error('No Ride button')
-      const r=button.getBoundingClientRect()
-      press(button,r.left+r.width/2,r.top+r.height/2)
-      button.click()
-      await playing()
-      app.interrupted=false
-      stage.lens.yaw=board!.turn
-      spot=undefined
-      for(let i=0;i<20;i++){tick(1/30);await rest()}
-    }
-  }
-  // The player stands in the way, and a timetable tram does the rest.
-  let wait:WaitShot|undefined,filmed=0
-  function stand(beat:number){
-    if(!wait)return
-    const {key,s,fov}=wait
-    const [eye,look]=[wait.eye,wait.look].map(keys=>{
-      const i=Math.max(0,keys.findLastIndex(k=>k[0]<=beat)),a=keys[i],b=keys[i+1]??a
-      const u=Math.min(1,(beat-a[0])/(b[0]-a[0]||1)),q=u*u*(3-2*u)
-      const [along,right,up]=[1,2,3].map(j=>a[j]+(b[j]-a[j])*q),p=stage.routes[key].pose(s+along,right)
-      return [p.x,p.y+up,p.z]
-    })
-    const x=look[0]-eye[0],y=look[1]-eye[1],z=look[2]-eye[2]
-    stage.lens.fly({x:eye[0],y:eye[1],z:eye[2],yaw:Math.atan2(-x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),fov})
-  }
-  // A free camera stops the game, so the tram moves first.
-  function film(beat:number,seconds:number){
-    app.game.advance(seconds,{})
-    stand(beat)
-    stage.frame(seconds,{})
-  }
-  Object.assign(window,{wait:{
-    async start(next:WaitShot){
-      wait=next;filmed=0
-      app.loading=false
-      Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
-      stage.resize()
-      stage.display.setPixelRatio(devicePixelRatio)
-      const route=stage.routes[next.key],p=route.pose(next.s)
-      // The next tram to stop just past the player is less than a minute away.
-      const index=route.stops.findIndex(stop=>stop.s>next.s),{run}=app.game.table.next(next.key,index,next.hour*3600)[0]
-      await app.start({mode:'walk',view:'follow',key:next.key,time:run.arrive[index]-(route.stops[index].s-next.s)/6-30,
-        point:{x:p.x,y:p.y,z:p.z,bearing:Math.atan2(-p.tx,p.tz),pitch:0}})
-      if(!app.playing)throw Error('The walk did not start')
-      app.interrupted=true
-      window.requestAnimationFrame=()=>0
-      let rung=false
-      app.game.onCourtesy=()=>{rung=true}
-      for(let i=0;i<240*15&&!rung;i++){
-        app.game.advance(1/15,{})
-        if(i%60===59)await rest()
-      }
-      if(!rung)throw Error('No tram came')
-      for(let i=0;i<20;i++)film(0,1/60)
-    },
-    async frame(){
-      if(!wait)throw Error('No shot')
-      const beat=filmed++/28,rate=wait.pace.findLast(p=>p[0]<=beat)?.[1]??1
-      await load()
-      film(beat,rate/60)
-      return stage.display.domElement.toDataURL('image/jpeg',.95).split(',')[1]
-    },
-  }})
-  Object.assign(window,{opening:{
-    /** The title screen as it stands when the page opens, with its live view. */
-    async start({season,weather,hour}:{season:string;weather:string;hour:number}){
-      app.loading=false
-      Object.assign(app.settings,{season,weather,time:hour*3600,reduced:false,quality:2,ultra:true})
-      app.menu()
-      stage.resize()
-      stage.display.setPixelRatio(devicePixelRatio)
-      window.requestAnimationFrame=f=>due.push(f)
-      now=(app.last??performance.now())+16
-      for(let i=0;i<150;i++){await load();tick(1/30);await rest()}
-      return [stage.display.domElement.width]
-    },
-    async frame(){await load();tick(1/60);for(const a of document.getAnimations())a.finish()},
-  }})
-  Object.assign(window,{board:{
-    /** The page itself on a clock of our own: ride, open the map, tap a moving tram and board it. */
-    async start(next:BoardShot){
-      board=next;filmed=0
-      app.loading=false
-      Object.assign(app.settings,{season:next.season,weather:next.weather,reduced:false,quality:2,ultra:true})
-      stage.resize()
-      stage.display.setPixelRatio(devicePixelRatio)
-      tickets.wallet.bought=next.hour*3600-60
-      await app.start({key:next.key,mode:'walk',index:next.index,time:next.hour*3600})
-      await playing()
-      app.interrupted=false
-      window.requestAnimationFrame=f=>due.push(f)
-      now=(app.last??performance.now())+16
-      for(let i=0;i<60;i++){tick(1/30);if(i%6===5)await rest()}
-      return [stage.display.domElement.width]
-    },
-    async frame(){
-      if(!board)throw Error('No shot')
-      const beat=filmed++/28
-      for(const [when,what] of board.cues)if(Math.round(when*28)===filmed-1)await cue(what)
-      await load()
-      finger(beat)
-      tick(1/60)
-      // The page's own transitions run on the clock of the wall.
-      for(const a of document.getAnimations())a.finish()
-    },
-  }})
   Object.assign(window,{gag:{
     async start(next:GagShot){
       shot=next;phase=0;left=0
@@ -310,6 +266,7 @@ type BoardShot={
       window.requestAnimationFrame=f=>due.push(f)
       now=(app.last??performance.now())+16
       await until(next.phases[0][0])
+      if(next.throw)await still(next.throw)
       return [tickets.show?.duration,facing]
     },
     async frame(){
@@ -318,14 +275,14 @@ type BoardShot={
         const [event,beats,pace]=shot.phases[phase++]
         if(event==='searching')app.action('ticket')
         await until(event)
-        left=Math.round(beats*28)
+        left=Math.round(beats*BEAT)
         // A flight or a slide always ends exactly on its last beat.
-        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/(left/60):1)
+        rate=pace??(event==='stunt'?(tickets.show?.duration??1)/(left/RATE):1)
       }
       await load()
       // The game clamps long steps, so a quick clock takes several short ones.
-      const n=Math.max(1,Math.ceil(rate/2))
-      for(let k=0;k<n;k++)step(rate/60/n)
+      const n=Math.max(1,Math.ceil(rate*30/RATE))
+      for(let k=0;k<n;k++)step(rate/RATE/n)
       await ready()
       if(await covered())step(0)
       look(.1);left--

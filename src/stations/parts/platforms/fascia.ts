@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from './symbols.js'
 import type {Point} from './frame.js'
 import type {PlatformInterior} from './interior.js'
 
@@ -13,8 +14,8 @@ export function platformFascia({frame:{length,half},solid,boards}:Pick<PlatformI
   strip(3.92,4.7,3.92,-.26,dark)
   strip(3.92,-.26,2.4,-.26,dark)
   strip(2.4,-.26,2.4,-.34,0x53545a)
-  strip(2.4,-.34,2.72,-.34,0xfafafa)
-  strip(2.72,-.34,3.04,-.34,0xda2b26)
+  strip(2.4,-.34,2.72,-.34,bandWhite)
+  strip(2.72,-.34,3.04,-.34,bandRed)
   strip(3.04,-.34,3.04,-.27,dark)
   strip(3.04,-.27,top,-.27,colour)
   for(let i=0;i<7;i++){

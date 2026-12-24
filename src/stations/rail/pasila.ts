@@ -6,7 +6,7 @@ import {platformBoard} from './platform-boards.js'
 import {glowing,type StationBatch} from './station-batch.js'
 import {pasilaHall} from './pasila-hall.js'
 import type {Berth} from './berths.js'
-import {shelter} from './canopy.js'
+import {shelter,type Canopy,type RoofBlocks} from './canopy.js'
 import type {StationLift} from './station-lifts.js'
 
 const c=Math.cos(.233),s=Math.sin(.233)
@@ -22,6 +22,9 @@ const banks=[
   {id:'w483390435',tracks:'1–2',step:63.7,car:60.35,north:62.6}
 ]
 
+/** One of the names of each platform. */
+export const pasilaPlatforms:ReadonlySet<string>=new Set(banks.map(({id})=>id))
+
 export function insidePasilaRamp([x,,z]:Point){
   return Math.abs((x+700)*c-(z+3133)*s+25)<1.66&&(x+700)*s+(z+3133)*c< -330.49
 }
@@ -31,7 +34,7 @@ export function pasilaOpening(ids:string[]){
 }
 
 export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:number)=>number,berths:readonly Berth[]){
-  const lifts:StationLift[]=[],barriers=[],walks:ReturnType<typeof accessDeck>[]=[]
+  const lifts:StationLift[]=[],barriers:RoofBlocks[]=[],roofs:{roof:Canopy,posts:readonly number[]}[]=[],walks:ReturnType<typeof accessDeck>[]=[]
   const box=(x:number,v:number,h:number,w:number,d:number,t:number,colour:Ink)=>
     m.axis(frame,x,h,-v,w,t,d,colour)
   function sign(u:number,v:number,h:number,n:string,fi:string,sv:string,roof:number){
@@ -78,7 +81,9 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   for(const {step,car,north,tracks,id} of banks){
     const x=tracks==='11'?-27:(step+car)/2
     const a=point(x,-169,24.1),b=point(north,-318,24.6)
-    barriers.push(shelter({name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},root,m,level))
+    const roof:Canopy={name:'Pasila · Böle',id,width:tracks==='11'?5.4:6.25,axis:[a,b]},blocks=shelter(roof,root,m,level)
+    barriers.push(blocks)
+    roofs.push({roof,posts:blocks.posts??[]})
     const [cx,,cz]=point(car,-142.44,0)
     lifts.push({id:'Böle '+tracks,center:[cx,cz],direction:[s,c],levels:[top,level(cx,cz,24)],
       destinations:['Asemahalli','Raide '+tracks]})
@@ -155,5 +160,5 @@ export function* pasila(root:Group,m:StationBatch,level:(x:number,z:number,y:num
   }
   const cuts:Cut[]=[{p:frame,s:[368.59,375.01],r:[-43,82],below:21.2},
     ...banks.map(({north}):Cut=>({p:frame,s:[330,368.61],r:[north-1.68,north+1.68]}))]
-  return {surface,cuts,barriers,lifts,update:hall.update,dispose:hall.dispose}
+  return {surface,cuts,barriers,roofs,lifts,update:hall.update,dispose:hall.dispose}
 }

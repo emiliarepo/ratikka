@@ -74,6 +74,7 @@ export const kera:CoastStation={name:'Kera',sv:'Kera',decks:['w36842337'],tracks
     // The legs of the bridge north of the tracks and beside the platform lift.
     ...[-1.3,1.3].map(e=>block([-2-e-.15,25],[-2-e+.15,25],25.4,TOP-.5,.3,0x363c42)),block([-3.6,25],[-.4,25],TOP-.95,TOP-.6,.35,0x363c42),
     block([-4.9,0],[1.8,0],TOP-.6,TOP-.36,3.7,0x2b3035)],
+  // Where the platform ends above the ground.
   signs:[
     {at:spot(27.5,1.9,DECK+2.65),towards:at(60,2),width:2.4,...karapellontie,arrow:'up',flat:true},
     {at:spot(-1.75,50,NORTH+2.75),towards:at(20,50),width:2.4,...tracks,arrow:'up',flat:true},

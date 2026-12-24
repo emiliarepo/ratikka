@@ -37,7 +37,8 @@ export function createPrimer(display:Pick<Display,'ahead'|'holds'|'getRenderTarg
   const compiled=(o:Drawn)=>ready.get(o.material)?.get(kind(o))===version(o)
   function late(o:Drawn,room:boolean){
     if(!room)return !!unseen?.streets&&(!compiled(o)||drawnHere(o)&&known.get(o.geometry)!==o.material&&![...pictures(o)].every(display.holds,display))
-    if(!unseen||o instanceof InstancedMesh||known.get(o.geometry)===o.material)return false
+    // People share a shape, and only its shader knows where they stand. Its bounds lie elsewhere.
+    if(!unseen||o instanceof InstancedMesh||!o.frustumCulled||known.get(o.geometry)===o.material)return false
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     if(!o.geometry.boundingSphere)return false
     const {center:{x,y,z},radius}=ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld),{eye,height,reach}=unseen

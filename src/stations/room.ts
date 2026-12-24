@@ -4,7 +4,7 @@ import type {MappedStationWalk} from '../travel/metro/journey.js'
 import type {Ground,Tile} from '../town/ground/spatial.js'
 import type {WalkPose} from './parts/access/walk-surface.js'
 import type {MetroReleaseFiles,RegionalTerrain} from './metro/admission/release.js'
-import type {StreetMapApproach,StreetPortals} from './parts/access/street-portal.js'
+import type {StreetMapApproach,StreetPortals,StreetThreshold} from './parts/access/street-portal.js'
 import type {Obstacle,Point,Station} from './parts/platforms/frame.js'
 import type {StationParts} from '../town/landmarks/station-parts.js'
 
@@ -32,6 +32,8 @@ export interface StationRoom {
   readonly openings:Plane[][]
   /** Its street doors on the map. Empty while the doors stay closed. */
   readonly points:readonly StreetMapApproach[]
+  /** The real lines of those doors, where its drawn walls stand in the street. */
+  readonly thresholds:readonly StreetThreshold[]
   readonly street:StreetFit
   /** The door that a step goes through. */
   crossing(from:Point,to:WalkPose,inward:boolean):{id:string;label?:string}|undefined
@@ -69,6 +71,8 @@ export interface Trunk {
 
 /** What a trunk station adds to its street doors, such as a hall that they share. */
 export interface StationHall {
+  /** Doors to the street that are not on the list of Metro entrances. */
+  streetDoors?:readonly {x:number;z:number}[]
   readonly station:string
   readonly group?:Group
   /** Where people walk between the doors and the platform. */
@@ -129,7 +133,7 @@ type Named='station'|'group'|'walk'|'update'|'dispose'
 /** Fills in what a simple station has no answer for. */
 export function stationRoom(room:Pick<StationRoom,Named>&Partial<Omit<StationRoom,Named>>):StationRoom{
   return {...room,
-    openings:room.openings??[],points:room.points??[],street:room.street??{},
+    openings:room.openings??[],points:room.points??[],thresholds:room.thresholds??[],street:room.street??{},
     crossing:room.crossing??(()=>undefined),
     streetSight:room.streetSight??(()=>false),skylit:room.skylit??(()=>false),
     residency:room.residency??(()=>{}),

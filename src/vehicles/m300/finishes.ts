@@ -12,13 +12,16 @@ export function printSide({strip}:Batch,side:number,y:number,z:number,w:number,h
   strip(white,row(-h/2),row(h/2),'print',uv)
 }
 
+/** A sticker lets no light through, so its back is dark for someone behind the window. */
+const stickerBack=0x101214
 export function bicycle(kit:Batch,side:number,z:number){
   const dot=(u:number,v:number)=>{
-    const row=(s:number):Point[]=>Array.from({length:5},(_,k)=>{
+    const row=(s:number,x=1.6):Point[]=>Array.from({length:5},(_,k)=>{
       const t=k*Math.PI/4
-      return [side*1.6,1.715+v+s*.018*Math.sin(t),z+u+.018*Math.cos(t)]
+      return [side*x,1.715+v+s*.018*Math.sin(t),z+u+.018*Math.cos(t)]
     })
     kit.strip(white,row(-1),row(1))
+    if(v>.15)kit.strip(stickerBack,row(-1,1.594),row(1,1.594))
   }
   for(const a of [-.40,.40]){
     for(let n=0;n<18;n++)dot(a+.25*Math.cos(n*Math.PI/9),.25*Math.sin(n*Math.PI/9))
@@ -155,27 +158,6 @@ export function finishes(near: boolean,stock:MetroStock = 'M300') {
     c.font = '18px Arial';
     c.fillText('Ota yhteys kuljettajaan', 137, 477);
     c.fillText('Kontakta föraren', 393, 477);
-    if (stock!=='M300') {
-      c.fillStyle='#114979';
-      c.fillRect(0,384,112,128);
-      c.fillStyle='#ecf7ff';
-      c.fillRect(0,414,96,98);
-      c.fillStyle='white';
-      c.font='bold 15px Arial';
-      c.fillText('HSL   HRT',8,400);
-      c.fillStyle='#f14b11';
-      c.fillRect(23,420,48,38);
-      c.fillStyle='white';
-      c.textAlign='center';
-      c.font='bold 31px Arial';
-      c.fillText(line,47,442,44);
-      c.fillStyle='#14364b';
-      c.font='bold 14px Arial';
-      c.fillText(fi,47,477,88);
-      c.font='13px Arial';
-      c.fillText(sv,47,496,88);
-      c.textAlign='left';
-    }
     map.needsUpdate = true;
   }
   return { materials, map, setDestination, lamps };

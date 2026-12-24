@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {SoukkaPlan} from './plan.js'
@@ -83,8 +84,7 @@ export function soukkaStreet(solid:Batch,{doors,long,A,C}:SoukkaPlan){
     for(const [at,tone] of [[0,'#c98f34'],[.3,'#7a5122'],[.45,'#2b2320'],[1,'#1b1f22']] as const)g.addColorStop(at,tone)
     c.fillStyle=g
     c.fillRect(0,0,512,256)
-    let seed=711
-    const noise=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+    const noise=random(711)
     for(let i=0;i<46;i++){
       const x=20+470*noise(),y=24+95*noise()
       c.strokeStyle='rgba(20,14,10,.5)'

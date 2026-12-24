@@ -14,13 +14,15 @@ import {createBores} from '../stations/tunnel/index.js'
 import {metroPeople} from '../life/metro-crowd/bodies.js'
 import {createCrowd} from '../life/metro-crowd/index.js'
 import {places} from '../life/metro-crowd/places.js'
+import {createPassages} from '../life/passages/index.js'
+import {asematunneli} from '../life/passages/asematunneli.js'
 import type {SkyTime} from '../render/weather.js'
 import {createDisplays} from '../stations/parts/displays/index.js'
 import {platformReflections} from '../stations/parts/platforms/reflection.js'
 import {createApproach} from './metro-approach.js'
 import {works} from '../core/works.js'
 import {createStations} from '../stations/parts/platforms/index.js'
-import {metroCamera} from './metro-camera.js'
+import {Lens,type MetroGame,type MetroView} from './lens.js'
 import {createExchange} from '../life/metro-exchange/index.js'
 import {createWheels,freeFloor} from '../life/metro-exchange/wheels.js'
 import {metroFleet} from './metro-fleet.js'
@@ -31,6 +33,8 @@ import {MetroJourney} from '../travel/metro/journey.js'
 import {callAt,outOfService,type MetroService} from '../travel/metro/service.js'
 import type {MetroData} from '../travel/metro/data.js'
 import type {Stage} from './stage.js'
+import type {ClearGround} from './clearance.js'
+import type {Car} from './metro-fleet.js'
 
 // This many metres down, only a door that says so has the street in sight.
 const SEALED=10
@@ -65,6 +69,36 @@ export interface MetroSettings extends Partial<Pick<SkyTime,'season'|'weather'>>
   speech:number
   captions:boolean
   reduced?:boolean
+}
+
+/** The player's view of the Metro, through a lens of its own on the shared camera. */
+export function metroSight(journey:MetroJourney,camera:T.PerspectiveCamera,ground:ClearGround,settings:Pick<MetroSettings,'fov'|'reduced'>){
+  const lens=Lens.metro(camera,ground)
+  const game:MetroGame={
+    journey,view:'saloon',
+    get walking(){return journey.walking},
+    get standing(){return !!journey.rider&&(!!journey.crossing||journey.changingEnds||game.view==='saloon')},
+    get walker(){return journey.person},
+    get rider(){return journey.rider},
+  }
+  function choose(view:MetroView){
+    game.view=view
+    lens.reset()
+  }
+  return {
+    choose,
+    reset(){
+      choose(journey.mode==='drive'?'cab':'saloon')
+      const seated=journey.settling?.rider
+      if(seated){lens.yaw=-seated.bearing;lens.pitch=seated.pitch+.12}
+    },
+    look:(dx:number,dy:number)=>lens.look(game,dx,dy),
+    zoom:(amount:number)=>lens.zoom(amount),
+    frame:(own:Car|undefined,dt:number,paused:boolean)=>lens.metro(game,own,dt,paused,{fov:settings.fov,reduced:!!settings.reduced}),
+    stepOff:()=>journey.alight(-lens.yaw,lens.pitch-.12),
+    reverse:()=>journey.reverse(-lens.yaw,lens.pitch-.12),
+    get view(){return journey.walking?'platform':journey.changingEnds?'saloon':game.view},
+  }
 }
 
 function audioMix(context:AudioContext,caption:(line:string|null)=>void){
@@ -123,14 +157,17 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const people=metroPeople()
   const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
+  const passages=createPassages([asematunneli],quality==='high'?1:.5)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed,people)
   const wheels=createWheels(service,seed,people,freeFloor(data.stations,fixtures,stations.deferred,places))
   let mix:ReturnType<typeof audioMix>|undefined
+  const interiors=[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
+    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]]
   const displays=createDisplays(journey.service,quality,[
     ...street?.portals.components??[],...east?.displayRooms??[],
-  ])
+  ],[stations.group,...interiors.filter(root=>root!==undefined)])
   layer.add(stations.group,tunnels.group,crowd.group,displays.group,exchange.group,wheels.group,people.group)
   // Trains cast their shadows from where they are in every frame.
   const traffic=new T.Group()
@@ -139,8 +176,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   stage.shadows.moving.add(traffic)
   const fleet=metroFleet(journey,traffic,trains,seed)
   const {cars,updateCars}=fleet
-  const approach=createApproach(stage.display,stage.scene,layer,[branch?.group,...halls.flatMap(hall=>hall.walk&&hall.group||[]),...westRooms.map(room=>room.group),east?.group,
-    ...scenery.flatMap(({room,group})=>[room,group]),...street?.portals.components.map(d=>d.group)??[]],data.stations)
+  const approach=createApproach(stage.display,stage.scene,layer,interiors,data.stations)
   const floors=settings.quality>0?platformReflections(camera,data.stations,stations):undefined
   function reflectedActors(){
     const actors:T.Object3D[]=[displays.group,exchange.group,wheels.group,people.group]
@@ -149,8 +185,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     return actors
   }
   let fresh=true,previousSpeed=0,boarded:ReturnType<typeof updateCars>['own']
-  const screenSize=new T.Vector2()
-  const eyes=metroCamera(journey,camera,settings)
+  const eyes=metroSight(journey,camera,stage.city.ground,settings)
   function reset(){
     eyes.reset()
     fresh=true
@@ -210,13 +245,11 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     if(sourceEast&&!sourceEast.live())return true
     const {own,nearest}=updateCars()
     boarded=own
-    const aspect=display.getSize(screenSize).x/screenSize.y
-    const view=eyes.frame(aspect,own,dt,paused)
+    const view=eyes.frame(own,dt,paused)
     const eye=camera.position
     approach.follow(eye,true)
     branch?.updateTracks(eye)
     branch?.update(step)
-    for(const west of westRooms)west.update(eye,j.clock)
     const near=[...cars.values()].filter(car=>car.near)
     people.begin()
     for(const car of near)car.riders?.update(car.model,j.clock,people,eye,settings.season)
@@ -253,8 +286,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
+    const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
-    fresh=false
+    fresh=display.missed>missed
     const away=Math.min(...j.route.stops.map(stop=>{
       const p=j.route.pose(stop.s)
       return Math.hypot(p.x-eye.x,p.z-eye.z)
@@ -272,7 +306,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   function updateStationTraffic(eye:T.Vector3,inside:boolean,audible=false,aboard=false){
     const j=journey
     street?.portals.updateInteriors(eye,j.clock)
-    for(const west of westRooms)west.residency(eye,j.clock)
+    for(const west of westRooms){west.residency(eye,j.clock);west.update(eye,j.clock)}
     tunnels.update(eye,stage.city.buried(eye));stations.update(eye,aboard)
     displays.update(eye,j.clock,j.changes)
     // By day the open sky does this. By night the lamps of the platform light the train beside it.
@@ -291,6 +325,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.level(settings)
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
     people.finish()
     approach.work()
   }

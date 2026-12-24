@@ -1,4 +1,4 @@
-import {CustomBlending,Object3D,Sphere,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
+import {CustomBlending,Object3D,Sphere,type ArrayCamera,type BufferGeometry,type Camera,type Material,type Scene} from 'three'
 
 /** One draw that Three has found in view and sorted. The same few are filled anew for every picture. */
 export interface Item {
@@ -81,6 +81,9 @@ export class Recorder {
   /** Turn it off to compare. */
   on=true
   private readonly views=new WeakMap<Scene,WeakMap<Camera,WeakMap<object,View>>>()
+  private readonly sorted:Item[]=[]
+  /** Records that Three has ended, with their buffers. Another view may still have them in a recording. */
+  private readonly ended=new WeakSet<Drawn>()
   constructor(private readonly host:Host){}
 
   private view(scene:Scene,camera:Camera,context:object,lights:object){
@@ -100,14 +103,21 @@ export class Recorder {
     rest.calm=-rest.wait
     rest.wait=Math.min(rest.wait*2,600)
   }
-  /** This shape is gone for good. Its square must not keep it until somebody looks there again. */
-  forget({object,context,camera,scene}:Drawn&{scene:Scene}){
+  /** Three has ended this record. Its square must not keep it until somebody looks there again. */
+  forget(drawn:Drawn&{scene:Scene}){
+    const {object,context,camera,scene}=drawn
+    this.ended.add(drawn)
     const view=this.views.get(scene)?.get(camera)?.get(context),cell=view?.rests.get(object)?.cell
     if(cell)view.cells.delete(cell)
   }
   /** Draw a sorted list. `direct` draws the way Three does. */
   draw(list:readonly Item[],camera:Camera,scene:Scene,lights:object,direct:(items:readonly Item[])=>void){
     const {host}=this
+    if((camera as ArrayCamera).isArrayCamera){
+      // For several eyes in one, Three throws away what the recordings of other eyes read.
+      this.views.delete(scene)
+      return direct(list)
+    }
     if(!this.on||list.length<FEW||scene.overrideMaterial||host._currentRenderBundle||list[0].material.transparent
       ||host._handleObjectFunction!==host._renderObjectDirect||host._currentRenderObjectFunction!==host.renderObject)return direct(list)
     const context=host._currentRenderContext,view=this.view(scene,camera,context,lights),turn=++view.turn
@@ -137,9 +147,13 @@ export class Recorder {
       if(!cell.next.length)near.push(cell)
       cell.next.push(item)
     }
-    const ready:object[]=[],due:Cell[]=[],own=first.length
+    const ready:object[]=[],due:Cell[]=[],own=first.length,{sorted}=this
     for(const cell of near){
-      const sorted=[...cell.next].sort(byShape),same=sorted.length===cell.items.length&&cell.items.every((copy,i)=>sameShape(copy,sorted[i]))
+      sorted.length=0
+      for(let i=0;i<cell.next.length;i++)sorted.push(cell.next[i])
+      sorted.sort(byShape)
+      let same=sorted.length===cell.items.length
+      if(same)for(let i=0;i<sorted.length;i++)if(!sameShape(cell.items[i],sorted[i])){same=false;break}
       if(!same){
         cell.items=sorted.map(({object,material,group,clippingContext,geometry})=>
           ({object,material,group,clippingContext,count:object.count,instances:geometry.instanceCount}))
@@ -155,6 +169,7 @@ export class Recorder {
         first.push(...cell.next)
       }
     }
+    sorted.length=0
     // Near ones first, so that they hide what is behind them.
     if(first.length>own)first.sort((a,b)=>a.z-b.z)
     if(first.length)direct(first)
@@ -163,7 +178,7 @@ export class Recorder {
       const {bundleGPU}=host.backend.get(cell.bundle??this.record(cell,context,direct)) as Recording
       if(bundleGPU)ready.push(bundleGPU)
     }
-    for(const cell of near)cell.next=[]
+    for(const cell of near)cell.next.length=0
     if(ready.length)this.repeat(context,ready)
   }
   /** Bring what the shaders read up to date, as Three does before each draw. False if the recording no longer fits. */
@@ -177,6 +192,7 @@ export class Recorder {
     if(!fits())return false
     let touched=false
     for(const d of drawn){
+      if(this.ended.has(d))return false
       const {object}=d
       // Views with the same kind of target share these records, such as the street and its mirror in the sea.
       d.camera=camera

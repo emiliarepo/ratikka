@@ -10,6 +10,10 @@ import numpy as np
 import shapely as sh
 from shapely import LineString, Point, Polygon, STRtree, box
 
+from . import robust
+
+robust.install()
+
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / '.local/sources'
 # A subset build uses the same geographic IDs. Keep this explicit so that

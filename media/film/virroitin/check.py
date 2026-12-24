@@ -15,8 +15,8 @@ import score
 from mix import BAR, LENGTH, OUT, RATE, STEMS, measure, np, signal
 from PIL import Image, ImageDraw
 
-SECTIONS = {'intro': (1, 6), 'tour': (7, 24), 'build': (25, 30), 'dive': (31, 36), 'curling': (37, 38), 'return': (39, 39),
-            'lamps': (40, 47), 'lift': (48, 49), 'finale': (50, 57), 'launch': (58, 58), 'landing': (59, 61), 'logo': (62, 63)}
+SECTIONS = {'intro': (1, 6), 'tour': (7, 16), 'build': (17, 22), 'dive': (23, 27), 'curling': (28, 29), 'return': (30, 30),
+            'lamps': (31, 36), 'lift': (37, 38), 'finale': (39, 42), 'launch': (43, 43), 'landing': (44, 46), 'logo': (47, 48)}
 BANDS = [(20, 60), (60, 120), (120, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000), (4000, 8000), (8000, 16000)]
 
 
@@ -52,10 +52,10 @@ def grid(drums):
         for step in range(0, 16, 4):
             if rows.get('k', '.'*16)[step] == '.':
                 continue
-            for at in score.played(((bar-1)*4+step//4)*28*800):
-                window = x[max(0, at-480):at+4800+480]
-                pad = max(0, 480-at)
-                lags.append((int(np.argmax(signal.correlate(window, template, 'valid')))-480+pad, bar, step))
+            at = ((bar-1)*4+step//4)*28*800
+            window = x[max(0, at-480):at+4800+480]
+            pad = max(0, 480-at)
+            lags.append((int(np.argmax(signal.correlate(window, template, 'valid')))-480+pad, bar, step))
     return lags
 
 
@@ -91,7 +91,7 @@ def main(references):
     mix = read(OUT/'virroitin-mix.wav')
     stems = {name: read(OUT/f'virroitin-{name}.wav') for name in STEMS}
     report = {}
-    assert len(mix) == LENGTH == 7056*800 and all(len(x) == LENGTH for x in stems.values())
+    assert len(mix) == LENGTH == 5376*800 and all(len(x) == LENGTH for x in stems.values())
     error = np.abs(sum(stems.values())-mix).max()
     report['stem sum error, dB'] = round(20*np.log10(error+1e-12), 1)
     assert error < 2e-6*len(stems)
@@ -120,12 +120,12 @@ def main(references):
     report['tune over rhythm, 350-4000 Hz, dB'] = clear = {
         name: round(float(loudness(cut(front, *span))-loudness(cut(back, *span))), 1) for name, span in SECTIONS.items()}
     print('tune over rhythm', clear)
-    music = (mix-stems['effects']).mean(1).reshape(score.BARS, BAR)
+    music = (mix-stems['effects']).mean(1).reshape(48, BAR)
     unit = music/np.linalg.norm(music, axis=1)[:, None]
-    alike = np.abs(unit@unit.T-np.eye(score.BARS))
-    report['most alike bars'] = [int(alike.argmax())//score.BARS+1, int(alike.argmax()) % score.BARS+1, round(float(alike.max()), 2)]
+    alike = np.abs(unit@unit.T-np.eye(48))
+    report['most alike bars'] = [int(alike.argmax())//48+1, int(alike.argmax()) % 48+1, round(float(alike.max()), 2)]
     print('most alike bars', report['most alike bars'])
-    bars = [round(loudness(cut(mix, bar, bar)), 1) for bar in range(1, score.BARS+1)]
+    bars = [round(loudness(cut(mix, bar, bar)), 1) for bar in range(1, 49)]
     report['bars'] = bars
     print('LUFS by bar', *(f'{i+1}:{v}' for i, v in enumerate(bars)))
     for path in map(Path, references):

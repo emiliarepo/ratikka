@@ -55,6 +55,8 @@ interface PagesPlayer {
   score:Pick<Score,'request'|'current'>
   start(options:StartOptions):Promise<unknown>
   open(type:Page,mode?:JourneyMode):void
+  /** The session report hears how far the map has come. */
+  mapReached?(step:string):void
   readonly today:{label:string;season:Season;weather:Weather}
   setting(name:string,value:number|string|boolean|null):void
   adjustClock(time:number):void
@@ -111,7 +113,8 @@ export class Pages{
       covered:()=>this.covered(),
       onDeck:(x,z)=>this.g.ground instanceof Ground&&this.g.ground.surface(x,z).kind!=='water',
       onOutside:()=>tell('Map only · Choose a spot on land or on a bridge.'),
-      onTram:e=>{if(this.type==='trip')this.trip.board(e)}})
+      onTram:e=>{if(this.type==='trip')this.trip.board(e)},
+      onReached:step=>app.mapReached?.(step)})
     this.page.oninput=e=>{if(e.target instanceof HTMLInputElement)this.input(e.target)}
     this.page.onchange=e=>{
       const n=e.target
@@ -199,6 +202,10 @@ export class Pages{
       }
     }
   }
+  /** Runs with every frame while a page is open. */
+  tick(dt:number){
+    if(this.type==='trip')this.trip.tick(dt)
+  }
   update(){
     if(this.type==='settings'&&this.tab==='sound')this.scoreButtons()
     if(this.type==='trip')this.trip.update()
@@ -224,7 +231,7 @@ export class Pages{
     const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
         const slot=wide?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
-        const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
+        const position=slot===1||slot===(wide?6:5)?'window':(g.stock==='sm4'||g.stock==='sm5')&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=g.interior.occupied(g.number,i)?'Occupied':g.interior.blocked(g.number,i)?'Folded up':''
@@ -388,7 +395,7 @@ function credits(metro:boolean,back:boolean){
     <p><a class="data-link" target="_blank" rel="noopener" href="../data.html">Map sources, licences and data download ↗</a></p>
     <h3>City and landscape</h3>
     <p>Expanded city buildings adapted from Helsinki Region Environmental Services (HSY) and the contributing municipalities via <a href="https://hri.fi/data/fi/dataset/paakaupunkiseudun-rakennukset" target="_blank" rel="noopener">Helsinki Region Infoshare</a>, 13 December 2026. CC BY 4.0.</p>
-    <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
+    <p>City of Helsinki, Urban Environment Division. Building register, 3D city models, terrain, streets, street lamps, parking bays, litter bins, bollards, trees and sea areas. CC BY 4.0. Geometry, colour and land cover adapted for real-time rendering.</p>
     <p>National Land Survey of Finland. Elevation model 2 m. CC BY 4.0.</p>
     <h3>Network and timetable</h3>
     <p>© HSL 2026-12-12, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Timetables are simulated from the week beginning 14 December 2026. Routes, dwell times and running times have been adjusted.</p>

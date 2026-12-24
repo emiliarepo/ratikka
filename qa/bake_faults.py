@@ -150,10 +150,13 @@ def steep(h, ids, covered):
 
 
 def tile(job):
-    from scripts.compact_tiles import unpack_heights
     city, key = job
-    i, k = map(int, key.split('_'))
-    t = json.loads(gzip.decompress((city/f'tiles/{key}.rc').read_bytes()))
+    return found(json.loads(gzip.decompress((city/f'tiles/{key}.rc').read_bytes())), *map(int, key.split('_')))
+
+
+def found(t, i, k):
+    """Number of houses in an unpacked tile, and its faults as (rule, x, z, size, id)."""
+    from scripts.compact_tiles import unpack_heights
     factor, n = t['factor'], t['factor']*T+2
     ids = np.frombuffer(b64decode(t['ground']), 'u1').reshape(n, n)
     x0, z0 = i*T, k*T
@@ -171,14 +174,14 @@ def tile(job):
         if area > 10:
             out.append(('leaning walls', at[0]+x0+T/2, at[2]+z0+T/2, area, b['id']))
     trees = [(p[0]-x0, p[2]-z0) for p in t['plants']]
-    found = surfaces(ids, factor, trees)
+    spots = surfaces(ids, factor, trees)
     if t.get('edges'):
         across, down = _unpack(ids, np.frombuffer(b64decode(t['edges']), 'u1'))[:2]
-        found += [('kerb teeth', *spot) for spot in rows(teeth(ids, across, down), 3, factor)]
+        spots += [('kerb teeth', *spot) for spot in rows(teeth(ids, across, down), 3, factor)]
     covered = binary_dilation(np.asarray(cover), iterations=2)
     middle = ids[1+factor//2:-1:factor, 1+factor//2:-1:factor]
-    found += [('steep soft ground', *spot) for spot in steep(unpack_heights(t['hPlanes']).astype(int), middle, covered)]
-    return houses, out+[(rule, x+x0, z+z0, float(size), None) for rule, x, z, size in found]
+    spots += [('steep soft ground', *spot) for spot in steep(unpack_heights(t['hPlanes']).astype(int), middle, covered)]
+    return houses, out+[(rule, x+x0, z+z0, float(size), None) for rule, x, z, size in spots]
 
 
 def scan(city, workers=3, keys=None):

@@ -82,7 +82,7 @@ test('Finnoo opens two west bays and keeps the central pier and eastern service 
 for(const hz of [15,60])test('three belts carry walkers across both combs at '+hz+' Hz',t=>{
   const scene=createFinnooWest(station,'high')
   t.after(scene.dispose)
-  const {world,local,low,high,head,foot,lanes}=scene.plan
+  const {world,local,low,high,head,foot,bank}=scene.plan,lanes=bank.lanes.map(l=>bank.v+l)
   scene.group.updateMatrixWorld(true)
   for(const [i,v] of lanes.entries()){
     const down=i===0,start=down?head:foot,finish=down?foot:head
@@ -188,9 +188,9 @@ test('Meritie spans the mapped V–B traces with full headroom on all three lane
   t.after(scene.dispose)
   scene.group.updateMatrixWorld(true)
   const {long,V,B,run,flights}=scene.meritie
-  for(const {axis,start,run:span,low,rise,lanes} of flights){
+  for(const {axis,u:start,v,run:span,low,rise,lanes} of flights){
     const y=low+escalatorHeight(span/2,span,rise)
-    for(const lane of lanes){
+    for(const lane of lanes.map(l=>v+l)){
       const on=axis.world(start+span/2,y,lane)
       const [x,,z]=axis.world(start+span/2,y,lane+.9)
       assert.equal(scene.contact.floor(on,x,z),undefined)
@@ -633,6 +633,27 @@ test('Finnoo requires finished surfaces across all approaches before fitting str
   assert.deepEqual(finnooWestPortals(fitted,'test').map(p=>p.threshold.point[1]),[9.63,3.48,2.11])
   assert.equal(fitted.meritie.B-fitted.plan.high,34.5)
   assert.equal(fitted.finnoonsilta.V,fitted.plan.high)
+})
+
+test('The raised Meritie deck runs out onto the bridge at its end and nowhere else',t=>{
+  const scene=createFinnooWest(station,'light')
+  t.after(scene.dispose)
+  scene.group.updateMatrixWorld(true)
+  const {meritie:{hall:{world},A}}=scene
+  const streets=new StreetPortals(finnooWestPortals(scene,'15-0'),new Set([station.id]),new Set(['15-0']))
+  const step=(from:[number,number],to:[number,number])=>{
+    const [x,,z]=world(to[0],A,to[1])
+    return streets.pavement(world(from[0],A,from[1]),x,z)
+  }
+  for(const v of [11,14,16.5]){
+    // Undefined leaves the step to the city, which has the bridge there.
+    assert.equal(step([50.7,v],[50.95,v]),undefined)
+    const eye=world(49,A+.8,v),end=world(52,A+.8,v)
+    const along=new Vector3(end[0]-eye[0],0,end[2]-eye[2]).normalize()
+    assert.equal(new Raycaster(new Vector3(...eye),along,0,3).intersectObject(scene.group).length,0,'something stands across the deck at '+v)
+  }
+  for(const [from,to] of [[[45,12.6],[45,12.1]],[[50,16.8],[50,17.2]],[[45,16.8],[45,17.2]]] as const)
+    assert.equal(step([...from],[...to]),false)
 })
 
 for(const hz of [15,60])test('Meritie exterior stair turns between the raised deck and lower plaza at '+hz+' Hz',t=>{

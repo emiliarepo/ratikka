@@ -1,6 +1,7 @@
 import {streamAtlas} from '../../../ui/map/atlas.js'
 import {finite,list,record} from '../../../core/rc.js'
-import {estimate,mapRow,packedWays,type Known} from './map.js'
+import {patiently} from '../../../core/patient.js'
+import {estimate,packedWays,type Known} from './map.js'
 import {build,type Bounds,type Net} from './net.js'
 
 // Reads the roads of the published street map in a worker. They lead the
@@ -18,27 +19,29 @@ export type RoadReply={net:Net}|{error:string}
 
 const enough=Symbol('enough')
 type Rows=Parameters<typeof estimate>[0]
-export async function readRoads(request:RoadRequest,body:()=>Promise<ReadableStream<Uint8Array>>):Promise<Net>{
-  if(request.ways)return build(packedWays(request.ways),request.rails,request.bounds,true,request.lanes)
+async function readRows(streets:boolean,body:()=>Promise<ReadableStream<Uint8Array>>){
   const main:Rows[number][]=[],street:Rows[number][]=[],bridges=new Set<number>()
-  const wanted=new Set(request.streets?['main','bridge','street']:['main','bridge'])
+  const wanted=new Set(streets?['main','bridge','street']:['main','bridge'])
   let last=''
   try{
-    await streamAtlas(await body(),(key,rows)=>{
-      if(key!==last){
-        wanted.delete(last)
-        last=key
-        if(!wanted.size)throw enough
-      }
+    await streamAtlas(await body(),(key,id,points,count,name)=>{
       if(!wanted.has(key))return
-      for(const row of rows){
-        if(!mapRow(row))throw Error('Invalid road in '+key)
-        if(key==='main')main.push(row)
-        else if(key==='street')street.push(row)
-        else bridges.add(row[0])
-      }
+      if(typeof id!=='number')throw Error('Invalid road in '+key)
+      if(key==='bridge'){bridges.add(id);return}
+      const row=[id,Array.from({length:count},(_,i)=>[points[i*2],points[i*2+1]] as const),name] as const
+      if(key==='main')main.push(row)
+      else street.push(row)
+    },key=>{
+      wanted.delete(last)
+      last=key
+      if(!wanted.size)throw enough
     })
   }catch(error){if(error!==enough)throw error}
+  return {main,street,bridges}
+}
+export async function readRoads(request:RoadRequest,body:()=>Promise<ReadableStream<Uint8Array>>):Promise<Net>{
+  if(request.ways)return build(packedWays(request.ways),request.rails,request.bounds,true,request.lanes)
+  const {main,street,bridges}=await patiently(()=>readRows(request.streets,body))
   const known:Known[]=[],k=request.known
   for(let i=0;i<k.length;i+=6)known.push({id:k[i],x0:k[i+1],z0:k[i+2],x1:k[i+3],z1:k[i+4],v:k[i+5]})
   return build(estimate(main,street,bridges,known),request.rails,request.bounds,false,request.lanes)

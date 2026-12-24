@@ -157,7 +157,7 @@ function streamingCity(mobile:boolean){
   const ground=new Ground({cells,sea:-1,materials:['grass']},{bridges:[],platforms:[]})
   const disposed:string[]=[]
   const view:CityView=Object.assign(Object.create(CityView.prototype),{
-    ground,mobile,fit:{},scenery:[],landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
+    ground,mobile,travel:{x:0,z:0},fast:false,skipped:0,fit:{},scenery:[],landmarks:[],quality:0,generation:0,changed:0,stepCount:0,budget:{tiles:0,peak:0},
     active:new Map(),pending:new Map(),loaded:new Map(),failed:new Set(),unready:new Map(),
     reader:{async read(key:string){
       const [i,k]=key.split('_').map(Number)
@@ -166,7 +166,7 @@ function streamingCity(mobile:boolean){
     layers:{terrain:new Group()},buildings:{build(){return null}},
     terminus:{prepare(){}},university:{prepare(){}},
     horizon:{async ready(){},update(){},pump(){},flush(){},hide(){}},
-    terrain:{mark(){},cull(){},create(tile:Tile){
+    terrain:{mark(){},cull(){},prepare(){},create(tile:Tile){
       const field=new Group()
       field.userData.dispose=()=>disposed.push(tile.key)
       return field
@@ -227,24 +227,39 @@ test('moving on mobile keeps the street and evicts the trailing scenery',async()
   }
 })
 
-test('the distant view stays until a new tile can be drawn',async()=>{
-  const {view}=streamingCity(true),marked:string[]=[],hidden:string[]=[]
-  let ready=false
-  view.hold={ready:()=>ready}
+/** Lets one tile arrive while its shaders are missing, and writes down what becomes of the ground and the distant view. */
+async function newTile(eye:number){
+  const {view}=streamingCity(true),marked:string[]=[],hidden:string[]=[],shaders={ready:false}
+  view.hold={ready:()=>shaders.ready}
   view.terrain.mark=(tile,on)=>void marked.push(tile.i+'_'+tile.k+on)
   view.horizon.hide=key=>void hidden.push(key)
   Object.assign(view.terrain,{distant:new Group()})
   view.select(0,0,1,0)
   await Promise.all(view.pending.values())
+  view.origin.x=eye
   view.process()
-  const [first]=view.active.keys()
+  return {view,marked,hidden,shaders,first:[...view.active.keys()][0]}
+}
+
+test('the distant view stays until a new tile can be drawn',async()=>{
+  const {view,marked,hidden,shaders,first}=await newTile(3000)
   assert.deepEqual([marked,hidden],[[],[]])
-  ready=true
+  shaders.ready=true
   await Promise.all(view.pending.values())
   view.process()
   assert.deepEqual(hidden,[...view.active.keys()])
   assert.equal(marked[0],first+'true')
   assert.equal(marked.length,2)
+})
+
+test('ground near the player is there at once, and the distant houses wait for the new ones',async()=>{
+  const {view,marked,hidden,shaders,first}=await newTile(0)
+  assert.deepEqual([marked,hidden],[[first+'true'],[]])
+  shaders.ready=true
+  await Promise.all(view.pending.values())
+  view.process()
+  assert.deepEqual(hidden,[...view.active.keys()])
+  assert.equal(marked.length,2,'each ground is laid once')
 })
 
 test('crossing collision indexes follow the walker and rebuild on return',()=>{

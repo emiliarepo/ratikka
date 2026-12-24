@@ -1,23 +1,24 @@
 import * as T from 'three'
 import type {Node} from 'three/webgpu'
-import {Fn,attribute,cameraViewMatrix,cos,cross,dFdx,dFdy,float,floor,length,max,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
-  positionGeometry,positionLocal,positionView,sin,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
+import {Fn,attribute,cameraPosition,cameraViewMatrix,cos,cross,dFdx,dFdy,float,floor,length,max,min,mix,normalGeometry,normalLocal,normalViewGeometry,normalize,
+  positionGeometry,positionLocal,positionView,sin,select,smoothstep,texture,varyingProperty,vec2,vec3,vec4} from 'three/tsl'
 import {LitMaterial} from '../../render/gpu/lit.js'
-import {steady} from '../../render/gpu/nodes.js'
-import {localSurface,type Tile} from '../../town/ground/spatial.js'
+import {addLamplight} from '../../render/lamplight.js'
+import {pair,steady} from '../../render/gpu/nodes.js'
+import {localSurface,SIZE,type Tile} from '../../town/ground/spatial.js'
+import type {Removed} from '../../town/flora/blades.js'
 
 type Uniforms=Record<string,T.IUniform<unknown>>
 interface Track {points:readonly (readonly number[])[];vehicle?:string}
 const isTrack=(value:unknown):value is Track=>typeof value==='object'&&value!==null&&'points' in value&&Array.isArray(value.points)
-interface Cell {mesh:T.Mesh<T.InstancedBufferGeometry>|null;x:number;z:number;count:number}
 /** What lies over the ground at a point within a step of height y: a stop platform, a ramp or a low deck. */
 export type Raised=(x:number,z:number,y:number)=>unknown
 /** A point on the crest of a bank: `yaw` faces away from the plough, `next` is where the ridge runs on. */
 export interface Heap {x:number;y:number;z:number;yaw:number;wide:number;high:number;next?:Heap}
 
-export const CELL=24
-/** The longest step along a ridge. Cells must agree on the snow three steps past their edge, and thinning looks a little further. */
-const STEP=2.7,REST=STEP*3+2.4
+const CELL=24
+/** The longest step along a ridge. */
+const STEP=2.7
 const road=new Set([7,22,25]),soft=new Set([0,1,2,3,14,15]),paved=new Set([6,10,11,12,19,23])
 const ways=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)] as const)
 const TRAM=2.45,TRAIN=2.95
@@ -45,23 +46,64 @@ export function railMap(routes:Record<string,unknown>){
   return map
 }
 
+/** Things by the square they lie in, to find what is close by. */
+class Squares<V>{
+  private rows=new Map<number,V[]>()
+  constructor(private size:number){}
+  private key(i:number,k:number){return (i+32768)*65536+k+32768}
+  at(x:number,z:number){return this.rows.get(this.key(Math.floor(x/this.size),Math.floor(z/this.size)))}
+  add(value:V,x:number,z:number,u=x,w=z){
+    for(let i=Math.floor(x/this.size);i<=Math.floor(u/this.size);i++)for(let k=Math.floor(z/this.size);k<=Math.floor(w/this.size);k++){
+      const key=this.key(i,k),row=this.rows.get(key)
+      if(row)row.push(value)
+      else this.rows.set(key,[value])
+    }
+  }
+  /** All in the square of this point and in those around it. */
+  *around(x:number,z:number){
+    const i=Math.floor(x/this.size),k=Math.floor(z/this.size)
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)yield* this.rows.get(this.key(i+a,k+b))??[]
+  }
+}
+
+interface Rail {x:number;y:number;z:number;dx:number;dy:number;dz:number;keep:number}
+/** The rails on a tile and just outside it. Lines that share a track count once. */
+function railsOf(tile:Tile,rails:ReadonlyMap<string,readonly number[]>){
+  const i0=Math.floor(tile.x/CELL),k0=Math.floor(tile.z/CELL),found:Rail[]=[],from=new Squares<Rail>(.5)
+  for(let i=i0-1;i<=i0+SIZE/CELL;i++)for(let k=k0-1;k<=k0+SIZE/CELL;k++){
+    const row=rails.get(i+'_'+k)??[]
+    for(let s=0;s<row.length;s+=7){
+      const [x,y,z]=[row[s],row[s+1],row[s+2]],rail={x,y,z,dx:row[s+3]-x,dy:row[s+4]-y,dz:row[s+5]-z,keep:row[s+6]}
+      if(from.at(x,z)?.some(o=>o.x===x&&o.y===y&&o.z===z&&o.dx===rail.dx&&o.dy===rail.dy&&o.dz===rail.dz&&o.keep===rail.keep))continue
+      from.add(rail,x,z)
+      found.push(rail)
+    }
+  }
+  return found
+}
+
 /**
- * Lay the banks a plough leaves in one cell. They follow the kerb and both
+ * Lay the banks a plough leaves on one tile. They follow the kerb and both
  * sides of the rails, and stay off crossings, platforms, paths and the rails.
+ * It pauses often, so that a frame can stop in the middle of a tile.
  */
-export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised):Heap[]{
-  const x0=i*CELL,z0=k*CELL,laid:Heap[]=[],near:number[]=[]
-  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)near.push(...rails.get((i+a)+'_'+(k+b))??[])
-  const zebras=tile.props.filter(p=>p[0]==='zebra'&&Math.abs(Number(p[1])-x0-CELL/2)<CELL&&Math.abs(Number(p[3])-z0-CELL/2)<CELL)
-  // Thousands of these run per cell, so read the ground alone and skip its height.
-  const inside=(v:number)=>Math.floor(Math.min(192,Math.max(0,v))*tile.factor)+1
+export function* ploughTile(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed:ReturnType<Removed>=()=>false):Generator<undefined,Heap[]>{
+  const laid:Heap[]=[],near=railsOf(tile,rails),beside=new Squares<Rail>(8)
+  // The widest heap keeps less than this from a rail.
+  const x0=tile.x-4,z0=tile.z-4,x1=tile.x+SIZE+4,z1=tile.z+SIZE+4
+  for(const r of near)beside.add(r,Math.max(x0,Math.min(r.x,r.x+r.dx)-3.5),Math.max(z0,Math.min(r.z,r.z+r.dz)-3.5),
+    Math.min(x1,Math.max(r.x,r.x+r.dx)+3.5),Math.min(z1,Math.max(r.z,r.z+r.dz)+3.5))
+  yield
+  const zebras=tile.props.filter(p=>p[0]==='zebra')
+  // Thousands of these run per tile, so read the ground alone and skip its height.
+  const inside=(v:number)=>Math.floor(Math.min(SIZE,Math.max(0,v))*tile.factor)+1
   const id=(x:number,z:number)=>tile.ground[inside(z-tile.z)*tile.dim+inside(x-tile.x)]
   function clear(x:number,z:number,wide:number){
     for(const p of zebras)if(Math.hypot(Number(p[1])-x,Number(p[3])-z)<Number(p[5])*.5+2.4)return false
-    for(let s=0;s<near.length;s+=7){
-      const dx=near[s+3]-near[s],dz=near[s+5]-near[s+2],l2=dx*dx+dz*dz||1,keep=near[s+6]+wide-.5
-      const t=Math.min(1,Math.max(0,((x-near[s])*dx+(z-near[s+2])*dz)/l2))
-      if((near[s]+t*dx-x)**2+(near[s+2]+t*dz-z)**2<keep*keep)return false
+    for(const r of beside.at(x,z)??[]){
+      const l2=r.dx*r.dx+r.dz*r.dz||1,keep=r.keep+wide-.5
+      const t=Math.min(1,Math.max(0,((x-r.x)*r.dx+(z-r.z)*r.dz)/l2))
+      if((r.x+t*r.dx-x)**2+(r.z+t*r.dz-z)**2<keep*keep)return false
     }
     // A platform edge stays swept.
     return !ways.some(([u,v])=>id(x+u*1.1,z+v*1.1)===16)
@@ -73,13 +115,11 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     const at=localSurface(tile,x,z)
     // Where a wall meets the street there is no ground to push the snow onto.
     if(street&&Math.abs(at.y-localSurface(tile,street.x,street.z).y)>.6)return
-    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide))laid.push({x,y:at.y,z,yaw,wide,high})
+    if(!at.blocked&&clear(x,z,wide)&&!covered(x,z,wide)&&!removed(x,at.y,z))laid.push({x,y:at.y,z,yaw,wide,high})
   }
-  // Half metres are exact, so two cells find the very same points.
-  const edge=Math.ceil(REST)+.5
-  for(let a=-edge;a<CELL+edge;a++)for(let b=-edge;b<CELL+edge;b++){
-    const x=x0+a,z=z0+b
-    if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192||!road.has(id(x,z)))continue
+  for(let a=.5;a<SIZE;a++){yield;for(let b=.5;b<SIZE;b++){
+    const x=tile.x+a,z=tile.z+b
+    if(!road.has(id(x,z)))continue
     let u=0,v=0,out=0
     for(const [c,s] of ways)if(!road.has(id(x+c*1.2,z+s*1.2))){u+=c;v+=s;out++}
     const l=Math.hypot(u,v)
@@ -96,34 +136,41 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     const high=kind?.26+.3*amount+.18*seed:.14+.26*amount*seed
     const wide=kind?.5+.34*seed:.32+.16*seed,set=d+(kind?.5:.3)
     add(x+u*set,z+v*set,Math.atan2(u,v),high,wide,{x,z})
-  }
-  for(let s=0;s<near.length;s+=7){
-    const dx=near[s+3]-near[s],dz=near[s+5]-near[s+2],l=Math.hypot(dx,dz)
+  }}
+  for(const [n,r] of near.entries()){
+    if(n%16===0)yield
+    const l=Math.hypot(r.dx,r.dz)
     if(l<.05||l>60)continue
     for(let t=.6;t<l;t+=1.25)for(const side of [-1,1]){
-      const seed=drift((near[s]+dx/l*t)*.7,(near[s+2]+dz/l*t+side*9)*.7),wide=.42+.22*seed
-      const out=near[s+6]+wide-.46,x=near[s]+dx/l*t-dz/l*out*side,z=near[s+2]+dz/l*t+dx/l*out*side
-      if(x<tile.x||z<tile.z||x>=tile.x+192||z>=tile.z+192)continue
-      if(x<x0-REST||z<z0-REST||x>x0+CELL+REST||z>z0+CELL+REST)continue
+      const u=r.dx/l,v=r.dz/l,seed=drift((r.x+u*t)*.7,(r.z+v*t+side*9)*.7),wide=.42+.22*seed
+      const out=r.keep+wide-.46,x=r.x+u*t-v*out*side,z=r.z+v*t+u*out*side
+      if(x<tile.x||z<tile.z||x>=tile.x+SIZE||z>=tile.z+SIZE)continue
       const at=localSurface(tile,x,z)
-      if(!soft.has(at.id)&&at.id!==20&&at.id!==9||Math.abs(at.y-near[s+1]-(near[s+4]-near[s+1])*t/l)>.6)continue
-      add(x,z,Math.atan2(-dz*side,dx*side),.15+.22*drift(x*.09,z*.09)+.08*seed,wide)
+      if(!soft.has(at.id)&&at.id!==20&&at.id!==9||Math.abs(at.y-r.y-r.dy*t/l)>.6)continue
+      add(x,z,Math.atan2(-r.dz*side,r.dx*side),.15+.22*drift(x*.09,z*.09)+.08*seed,wide)
     }
   }
-  // Two street squares can find the same piece of kerb. The choice between
-  // them must not depend on the cell. Only one that stays can push another
-  // out, or a run of close points would leave a hole.
+  // Two street squares can find the same piece of kerb. Only one that stays
+  // can push another out, or a run of close points would leave a hole.
   const same=(h:Heap,o:Heap)=>Math.cos(h.yaw-o.yaw)>.3
   const rank=(h:Heap)=>drift(h.x*97,h.z*97)
-  const ranked=laid.map(h=>({h,rank:rank(h)})).sort((a,b)=>b.rank-a.rank),crest:Heap[]=[]
-  for(const {h} of ranked)if(!crest.some(o=>(o.x-h.x)**2+(o.z-h.z)**2<.49&&same(h,o)))crest.push(h)
-  const behind=new Map<Heap,Heap>(),within=(h:Heap,reach:number)=>
-    h.x>=x0-reach&&h.x<x0+CELL+reach&&h.z>=z0-reach&&h.z<z0+CELL+reach
+  yield
+  const ranked=laid.map(h=>({h,rank:rank(h)})).sort((a,b)=>b.rank-a.rank),crest:Heap[]=[],close=new Squares<Heap>(STEP)
+  for(const [n,{h}] of ranked.entries()){
+    if(n%32===0)yield
+    let free=true
+    for(const o of close.around(h.x,h.z))if((o.x-h.x)**2+(o.z-h.z)**2<.49&&same(h,o)){free=false;break}
+    if(!free)continue
+    crest.push(h)
+    close.add(h,h.x,h.z)
+  }
+  const behind=new Map<Heap,Heap>()
   // Every heap the ridge could run on to, nearest first.
   const onward=new Map<Heap,Heap[]>(),after=new Set<Heap>()
-  for(const h of crest)if(within(h,STEP*3)){
+  for(const [n,h] of crest.entries()){
+    if(n%16===0)yield
     const c=Math.cos(h.yaw),s=Math.sin(h.yaw),found:{o:Heap;cost:number}[]=[]
-    for(const o of crest){
+    for(const o of close.around(h.x,h.z)){
       const dx=o.x-h.x,dz=o.z-h.z
       if(Math.abs(dx)>STEP||Math.abs(dz)>STEP||!same(h,o))continue
       const along=dx*c-dz*s,across=Math.abs(dx*s+dz*c),long=Math.hypot(dx,dz)
@@ -135,7 +182,8 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     }
     onward.set(h,found.sort((a,b)=>a.cost-b.cost).map(({o})=>o))
   }
-  for(const h of crest)if(within(h,STEP*2)){
+  yield
+  for(const h of crest){
     const ways=onward.get(h)??[]
     for(const o of ways)after.add(o)
     // A corner can hold a heap that leads nowhere.
@@ -149,18 +197,28 @@ export function layBanks(tile:Tile,i:number,k:number,rails:ReadonlyMap<string,re
     if(known)return known
     const a=behind.get(h)??h,b=h.next??h,dx=b.x-a.x,dz=b.z-a.z
     // The next tile carries on from its edge.
-    const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+192-h.x,tile.z+192-h.z)<1.3
+    const edge=Math.min(h.x-tile.x,h.z-tile.z,tile.x+SIZE-h.x,tile.z+SIZE-h.z)<1.3
     const end=!edge&&!(onward.get(h)?.length&&after.has(h))
     const out:Heap={...h,next:undefined,yaw:dx||dz?Math.atan2(-dz,dx):h.yaw,high:end?0:h.high,wide:end?h.wide*.45:h.wide}
     set.set(h,out)
     return out
   }
-  for(const h of crest)if(within(h,0)&&(h.next||behind.has(h))){
+  yield
+  const within=(h:Heap)=>h.x>=tile.x&&h.x<tile.x+SIZE&&h.z>=tile.z&&h.z<tile.z+SIZE
+  for(const h of crest)if(within(h)&&(h.next||behind.has(h))){
     const from=settle(h)
     if(h.next)from.next=settle(h.next)
     heaps.push(from)
   }
   return heaps
+}
+/** The banks of a tile, all at once. */
+export function layBanks(tile:Tile,rails:ReadonlyMap<string,readonly number[]>,raised?:Raised,removed?:ReturnType<Removed>){
+  const work=ploughTile(tile,rails,raised,removed)
+  for(;;){
+    const {done,value}=work.next()
+    if(done)return value
+  }
 }
 
 /** One step of the ridge: x runs along it, y is the height and z the way across, plough side first. */
@@ -176,30 +234,41 @@ function ridge(steps:number,profile:readonly (readonly [number,number])[]){
 }
 // Steep where the blade cut it, slumped on the far side.
 const nearby:readonly (readonly [number,number])[]=[[-1,0],[-.92,.5],[-.74,.94],[-.42,1],[0,.78],[.5,.46],[1.1,.2],[1.9,0]]
-const far:readonly (readonly [number,number])[]=[[-1,0],[-.76,.94],[-.1,.82],[.8,.32],[1.9,0]]
+const plain:readonly (readonly [number,number])[]=[[-1,0],[-.76,.94],[-.1,.82],[.8,.32],[1.9,0]]
+// From afar a bank is a low roof. The others settle into this shape before it takes over.
+const TOP=-.5,PEAK=.9
+const far:readonly (readonly [number,number])[]=[[-1,0],[TOP,PEAK],[1.9,0]]
+/** Metres from the eye where a bank begins to lose its clods, and where only the far shape is left. */
+const NEAR={simple:[34,62],full:[76,112]} as const
 
 type V2=Node<'vec2'>
 type V3=Node<'vec3'>
+type Reach=ReturnType<typeof pair>
 /** The snow used by the banks and the roof edges. */
-export function snowMaterial(shared:Uniforms,heaped:boolean){
+export function snowMaterial(shared:Uniforms,heaped:boolean,reach:Reach=pair(...NEAR.full)){
   const one=float(1),grains=texture(shared.grains.value as T.Texture)
   const sample=(uv:V2)=>(grains.sample(uv) as unknown as Node<'vec4'>).xyz
   const at=varyingProperty('vec3','snowAt'),rise=varyingProperty('float','snowRise')
-  const material=new LitMaterial()
+  // On phones the snow takes the light of the street lamps as the ground beside it does.
+  const material=new LitMaterial(light=>addLamplight(light,at,vec3(0,1,0)))
   material.side=heaped?T.FrontSide:T.DoubleSide
   material.positionNode=heaped?Fn(()=>{
     const from=attribute<'vec4'>('ridgeFrom','vec4'),to=attribute<'vec4'>('ridgeTo','vec4'),form=attribute<'vec4'>('ridgeForm','vec4')
     const clods=(p:V2,size:number)=>(grains.sample(p.div(256*size)).level(float(0)) as unknown as Node<'vec4'>).xyz.sub(.5)
-    const p=positionGeometry,n=normalGeometry
-    const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),p.x).toVar()
-    const wide=mix(form.z,form.w,p.x).toVar(),crest=mix(from,to,p.x).toVar(),high=crest.w.add(.12).toVar()
+    const side=mix(vec2(sin(form.x),cos(form.x)),vec2(sin(form.y),cos(form.y)),positionGeometry.x).toVar()
+    const wide=mix(form.z,form.w,positionGeometry.x).toVar(),crest=mix(from,to,positionGeometry.x).toVar(),high=crest.w.add(.12).toVar()
+    const away=smoothstep(reach.x,reach.y,length(crest.xz.sub(cameraPosition.xz))).toVar()
+    const across=positionGeometry.z,front=across.add(1).div(TOP+1),back=across.sub(TOP).div(1.9-TOP)
+    const p=vec3(positionGeometry.x,mix(positionGeometry.y,min(front,float(1).sub(back)).mul(PEAK),away),across).toVar()
+    const roof=select(across.lessThan(TOP),mix(vec3(0,TOP+1,-PEAK),vec3(0,2.9,0),front),mix(vec3(0,2.9,0),vec3(0,1.9-TOP,PEAK),back))
+    const n=mix(normalGeometry,roof,away).toVar()
     normalLocal.assign(normalize(vec3(side.x.mul(n.z).mul(high),n.y.mul(wide),side.y.mul(n.z).mul(high))))
     // Noise comes from the place, so neighbouring steps meet without a seam.
     const place=crest.xyz.add(vec3(side.x,0,side.y).mul(p.z).mul(wide)).toVar()
     const slab=clods(place.xz,.8).toVar(),chunk=clods(floor(place.xz.div(.27)).add(.5),1)
     // A cross-section shifts as one, or a low bank would fold into spikes.
     const shift=clods(floor(crest.xz.div(.27)).add(.5),1).y
-    const crust=min(1,crest.w.mul(4)).toVar(),upper=smoothstep(.1,.7,p.y).toVar()
+    const crust=min(1,crest.w.mul(4)).mul(one.sub(away)).toVar(),upper=smoothstep(.1,.7,p.y).toVar()
     // The foot sinks in, so no edge floats over a slope or a kerb.
     place.y.addAssign(p.y.mul(high).mul(crust.mul(slab.x.mul(.8).add(upper.mul(.75).mul(chunk.x))).add(1)).sub(.12))
     place.xz.addAssign(side.mul(crust).mul(slab.y.mul(.3).add(shift.mul(.3).mul(upper))))
@@ -231,81 +300,109 @@ export function snowMaterial(shared:Uniforms,heaped:boolean){
   return steady(material)
 }
 
-/** Ploughed snow around the eye. A few cells are filled per frame, like the grass. */
-export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised){
-  const group=new T.Group(),cells=new Map<string,Cell>()
+/** Banks stand on all ground that is loaded this close to the eye. A kerb is a pixel or two wide there on a phone. */
+const REACH=260
+/** Metres that a bank can stand above the ground, and seconds in which it comes up. */
+const DEPTH=1.2,RISE=.8
+
+type Snow=T.Mesh<T.InstancedBufferGeometry>
+/** The banks of one tile: still being laid while there is work left. */
+interface Bed {tile:Tile;work:Generator<undefined,Heap[]>|null;count:number;up:number;near:Snow|null;far:Snow|null}
+
+/** Ploughed snow around the eye. Every tile is one draw, laid a little per frame and long before it matters. */
+export function createBanks(shared:Uniforms,routes:Record<string,unknown>,raised?:Raised,removed?:Removed){
+  const group=new T.Group(),beds=new Map<string,Bed>(),reach=pair()
   group.name='Lumivallit'
-  const shapes=[ridge(5,nearby),ridge(2,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
-  let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plain=-1
-  function fill(i:number,k:number,tile:Tile):Cell{
-    rails??=railMap(routes)
-    const steps=layBanks(tile,i,k,rails,raised).flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
-    const cell:Cell={mesh:null,x:(i+.5)*CELL,z:(k+.5)*CELL,count:steps.length}
-    if(!steps.length)return cell
+  const [full,light,low]=[ridge(5,nearby),ridge(2,plain),ridge(1,far)].map(({position,normal,index})=>({position:new T.BufferAttribute(position,3),normal:new T.BufferAttribute(normal,3),index:new T.BufferAttribute(new Uint16Array(index),1)}))
+  let rails:Map<string,number[]>|undefined,material:LitMaterial|undefined,plainly:boolean|undefined,last=0
+  const distance=({x,z}:Tile,eye:{x:number;z:number})=>Math.hypot(Math.max(0,Math.abs(x+SIZE/2-eye.x)-SIZE/2),Math.max(0,Math.abs(z+SIZE/2-eye.z)-SIZE/2))
+  /** Give the laid heaps a shape. */
+  function shape(bed:Bed,heaps:readonly Heap[]){
+    const steps=heaps.flatMap(({next,...from})=>next&&(from.high||next.high)?[[from,next] as const]:[])
+    bed.count=steps.length
+    if(!steps.length)return
     const from=new Float32Array(steps.length*4),to=new Float32Array(steps.length*4),form=new Float32Array(steps.length*4)
-    let low=Infinity,high=-Infinity
+    let lowest=Infinity,highest=-Infinity
     for(const [n,[a,b]] of steps.entries()){
       from.set([a.x,a.y,a.z,a.high],n*4)
       to.set([b.x,b.y,b.z,b.high],n*4)
       form.set([a.yaw,b.yaw,a.wide,b.wide],n*4)
-      low=Math.min(low,a.y,b.y);high=Math.max(high,a.y+a.high,b.y+b.high)
+      lowest=Math.min(lowest,a.y,b.y);highest=Math.max(highest,a.y+a.high,b.y+b.high)
     }
-    const g=new T.InstancedBufferGeometry(),shape=shapes[plain]
-    g.setAttribute('position',shape.position)
-    g.setAttribute('normal',shape.normal)
-    g.setIndex(shape.index)
-    for(const [name,row] of [['ridgeFrom',from],['ridgeTo',to],['ridgeForm',form]] as const)
-      g.setAttribute(name,new T.InstancedBufferAttribute(row,4))
-    g.instanceCount=steps.length
-    g.boundingSphere=new T.Sphere(new T.Vector3(cell.x,(low+high)/2,cell.z),CELL*.75+(high-low)/2+STEP)
-    const mesh=cell.mesh=new T.Mesh(g,material??=snowMaterial(shared,true))
-    mesh.receiveShadow=true
-    mesh.matrixAutoUpdate=false
-    group.add(mesh)
-    return cell
+    const rows=Object.entries({ridgeFrom:from,ridgeTo:to,ridgeForm:form}).map(([name,row])=>[name,new T.InstancedBufferAttribute(row,4)] as const)
+    const sphere=new T.Sphere(new T.Vector3(bed.tile.x+SIZE/2,(lowest+highest)/2,bed.tile.z+SIZE/2),SIZE*.71+(highest-lowest)/2+STEP+DEPTH)
+    const make=(ridge:typeof low)=>{
+      const g=new T.InstancedBufferGeometry()
+      g.setAttribute('position',ridge.position)
+      g.setAttribute('normal',ridge.normal)
+      g.setIndex(ridge.index)
+      for(const [name,row] of rows)g.setAttribute(name,row)
+      g.instanceCount=steps.length
+      g.boundingSphere=sphere
+      const mesh=new T.Mesh(g,material??=snowMaterial(shared,true,reach))
+      mesh.receiveShadow=true
+      mesh.matrixAutoUpdate=false
+      group.add(mesh)
+      return mesh
+    }
+    bed.near=make(plainly?light:full)
+    bed.far=make(low)
   }
-  function drop(key:string,cell:Cell){
-    cell.mesh?.removeFromParent()
-    const g=cell.mesh?.geometry
-    if(g){
-      // All banks share one shape. Disposing of it here would take it from the others too.
-      g.deleteAttribute('position').deleteAttribute('normal').setIndex(null)
-      g.dispose()
+  function drop(key:string,{near,far}:Bed){
+    for(const mesh of [near,far]){
+      mesh?.removeFromParent()
+      // All banks share the ridge. Disposing of it here would take it from the others too.
+      mesh?.geometry.deleteAttribute('position').deleteAttribute('normal').setIndex(null)
+      mesh?.geometry.dispose()
     }
-    cells.delete(key)
+    beds.delete(key)
   }
   return {
     group,
-    get heaps(){let n=0;for(const c of cells.values())n+=c.count;return n},
-    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean){
+    get heaps(){let n=0;for(const bed of beds.values())n+=bed.count;return n},
+    update(eye:{x:number;z:number},active:ReadonlyMap<string,{tile:Tile}>,on:boolean,simple:boolean,now=performance.now()){
       group.visible=on
-      if(plain!==Number(simple)||!on){
-        for(const [key,cell] of cells)drop(key,cell)
-        plain=Number(simple)
+      if(plainly!==simple||!on){
+        for(const [key,bed] of beds)drop(key,bed)
+        plainly=simple
+        const [from,to]=NEAR[simple?'simple':'full']
+        reach.value.set(from,to)
         if(!on)return
       }
-      const reach=simple?62:112,ci=Math.floor(eye.x/CELL),ck=Math.floor(eye.z/CELL),n=Math.ceil(reach/CELL)
-      const distance=(i:number,k:number)=>Math.hypot(Math.max(0,Math.abs((i+.5)*CELL-eye.x)-CELL/2),Math.max(0,Math.abs((k+.5)*CELL-eye.z)-CELL/2))
-      let best:readonly [number,number,number]|undefined
-      const wanted:(readonly [number,number,number])[]=[]
-      for(let i=ci-n;i<=ci+n;i++)for(let k=ck-n;k<=ck+n;k++){
-        const d=distance(i,k)
-        if(d<reach&&!cells.has(i+'_'+k)&&active.has(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))){
-          const item=[d,i,k] as const
-          wanted.push(item)
-          if(!best||d<best[0])best=item
+      for(const [key,bed] of beds)if(active.get(key)?.tile!==bed.tile||distance(bed.tile,eye)>REACH+SIZE/2)drop(key,bed)
+      const jumped=!beds.size,seconds=Math.min(.1,Math.max(0,now-last)/1000)
+      last=now
+      for(const [key,{tile}] of active)if(!beds.has(key)&&distance(tile,eye)<REACH)
+        beds.set(key,{tile,work:ploughTile(tile,rails??=railMap(routes),raised,removed?.(tile)),count:0,up:0,near:null,far:null})
+      // After a jump the street around the eye is finished at once, and then the nearest tile a little per frame.
+      const waiting=[...beds.values()].filter(bed=>bed.work).map(bed=>({bed,d:distance(bed.tile,eye)})).sort((a,b)=>a.d-b.d)
+      const start=performance.now(),budget=simple?.8:1
+      for(const {bed,d} of waiting){
+        const whole=jumped&&d<NEAR.simple[1]
+        while(bed.work&&(whole||performance.now()-start<budget)){
+          const {done,value}=bed.work.next()
+          if(!done)continue
+          bed.work=null
+          bed.up=whole?1:0
+          shape(bed,value)
         }
       }
-      // Fill everything at once after a jump, then one cell per frame.
-      const next=cells.size?best?[best]:[]:wanted
-      for(const [,i,k] of next){
-        const tile=active.get(Math.floor((i+.5)*CELL/192)+'_'+Math.floor((k+.5)*CELL/192))
-        if(tile)cells.set(i+'_'+k,fill(i,k,tile.tile))
+      for(const bed of beds.values()){
+        const {near,far}=bed
+        if(!near||!far)continue
+        near.visible=distance(bed.tile,eye)<reach.value.y
+        far.visible=!near.visible
+        const y=-DEPTH*(1-bed.up)**2
+        bed.up=Math.min(1,bed.up+seconds/RISE)
+        for(const mesh of [near,far])if(mesh.position.y!==y){
+          mesh.position.y=y
+          mesh.updateMatrix()
+          mesh.updateMatrixWorld(true)
+        }
       }
-      for(const [key,cell] of cells)if(Math.hypot(cell.x-eye.x,cell.z-eye.z)>reach+CELL*1.8)drop(key,cell)
     },
     dispose(){
-      for(const [key,cell] of cells)drop(key,cell)
+      for(const [key,bed] of beds)drop(key,bed)
       material?.dispose()
     }
   }

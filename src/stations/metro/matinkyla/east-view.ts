@@ -1,5 +1,8 @@
-import {CanvasTexture,Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {CanvasTexture,Color,Group,SRGBColorSpace} from 'three'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
+import {flightModel} from '../../parts/hall/flights.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {stoneEdge} from './stone.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
@@ -38,11 +41,7 @@ export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof
   for(const {y,plan,open} of floors){
     yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      batch.quad(at(a),at(b),at(c),at(c),y===hall?0xb7afa4:0xdedbd2)
-      batch.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),0xebeae6)
-    }
+    layDeck(plan,at,roof,batch,y===hall?0xb7afa4:0xdedbd2,batch,0xebeae6)
     for(let i=0;i<plan.length;i++){
       yield
       if(open.includes(i))continue
@@ -63,10 +62,7 @@ export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof
     ctx.font='48px sans-serif';ctx.fillText(sv,512,128,992)
     const map=new CanvasTexture(canvas)
     map.colorSpace=SRGBColorSpace
-    const mesh=new Mesh(new PlaneGeometry(width,width*144/1024),new MeshBasicMaterial({map,fog:false}))
-    mesh.position.set(x,y+2.86,z);mesh.rotation.y=yaw
-    group.add(mesh)
-    release.push(()=>{mesh.geometry.dispose();mesh.material.dispose();map.dispose()})
+    release.push(hangSign(group,map,[x,y+2.86,z],yaw,width,width*144/1024))
   }
   const east=Math.PI/2,west=-east
   sign(2.98,platform-.11,1.1,west,'↑ A B C   Iso Omena · Bussiterminaali','↑ A B C   Iso Omena · Bussterminal',6)
@@ -245,11 +241,9 @@ export function* eastView(quality:'light'|'high',floors:HallFloor[],banks:typeof
       sign(x+side*.06,y,v,side*east,'Hissi','Hiss',2)
     }
   }
-  const belts=banks.map(({u,v,north,run,low,high,lanes},index)=>{
-    const rise=high-low,half=lanes*.9+.1,offset=lanes===3?-.9:0
-    const belt=createEscalator({run,rise,width:lanes*1.8,lanes,quality})
-    belt.group.position.set(north?u+offset:u,low,north?v:v+offset)
-    if(north)belt.group.rotation.y=east
+  const belts=banks.map((flight,index)=>{
+    const {u,v,run,low,rise,lanes,up}=flight,north=up[1]<0,half=lanes.length*.9+.1
+    const belt=flightModel(flight,quality)
     group.add(belt.group)
     const count=Math.ceil(run/.65)
     function at(i:number,side:number,h=0):Point{

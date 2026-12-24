@@ -6,6 +6,8 @@ import {
   cos,
   diffuseColor,
   float,
+  max,
+  mix,
   materialEmissive,
   positionGeometry,
   sin,
@@ -13,6 +15,8 @@ import {
   vec3,
 } from "three/tsl";
 import { number } from "../../render/gpu/nodes.js";
+import { GlossMaterial, seen } from "../../render/gpu/lit.js";
+import { roomOf, saloonBehind, type Behind } from "../saloon/glass.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -32,6 +36,13 @@ export const signs = [
   "Koeajo|Provtur",
   "",
 ];
+// Wine-red seats and brown timber, under lamps that reach both ends.
+const pub: Behind = {
+  seat: 0x8a2a35,
+  wall: 0x7a4322,
+  heights: [2.05, 1.64, 2.72, 5.85],
+};
+
 export function finishes(low: boolean) {
   const canvas =
     typeof document === "undefined"
@@ -192,14 +203,23 @@ export function finishes(low: boolean) {
     for (const material of [paint, metal, timber])
       material.emissiveNode = materialEmissive.add(light);
   }
-  const glass = new T.MeshPhongMaterial({
+  // Seen from the street, the light model has its saloon behind the glass.
+  const inside = seen((sum, light) => {
+    const sky = light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001)));
+    const lamp = vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12));
+    sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+  });
+  const pane = low
+    ? Object.assign(new GlossMaterial(inside), { room: roomOf(pub) })
+    : new T.MeshPhongMaterial();
+  const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
     depthWrite: low,
     opacity: low ? 1 : 0.21,
     shininess: 100,
-    specular: 0x7897ad,
   });
+  glass.specular.setHex(0x7897ad);
   const glow = new T.MeshBasicMaterial(attrs),
     print = new T.MeshBasicMaterial({ ...attrs, map, alphaTest: 0.32 });
   const head = new T.MeshBasicMaterial(attrs),

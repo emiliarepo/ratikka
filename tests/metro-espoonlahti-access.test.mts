@@ -1,3 +1,4 @@
+import './fixtures/quick-rays.mjs'
 import {complete} from '../web/core/works.js'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
@@ -29,7 +30,7 @@ for(const hz of [15,60])for(const west of [true,false])test('Espoonlahti '+(west
     0xcccccc,room.opening))
   const releases=[solid,tiles,dots].map(batch=>batch.finish(group))
   group.add(room.group)
-  const {world,lift,layout}=west?room.west:room.east
+  const {world,layout}=west?room.west:room.east,{lift}=layout
   const [x,y,z]=world(-.4,platform,0),p={x,y,z,bearing:0,pitch:0}
   const at=():Point=>[p.x,p.y,p.z]
   room.update(3)
