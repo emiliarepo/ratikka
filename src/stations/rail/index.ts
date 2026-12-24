@@ -551,7 +551,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lamps.push(...batch.lamps)
     seats.push(...batch.seats)
   }
-  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
+  const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,[...west.screens,...bole?.screens??[]]):null
   const paper:MeshBasicMaterial[]=[]
   const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
   if(posters)root.add(posters)
@@ -583,7 +583,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     update:mouths?.update,updateHall:entrance?.update,
     evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
-    furniture(distance:number,clock?:number,departures?:Departures){
+    furniture(distance:number,clock?:number,departures?:Departures,height=Infinity){
+      // From the platforms of Pasila nobody sees into the hall above.
+      bole?.show(distance<FURNITURE&&height>26.6)
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
       if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
@@ -615,7 +617,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       const deck=surface(x,z,from[1])
       if(deck?.kind==='platform'&&!deck.blocked)return deck.y
     },
-    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt)},
+    advanceStreetLifts(p:Eye & {y:number},dt:number){mouths?.advance(p,dt);car.advanceStreetLifts(p,dt);vantaa.advance(p,dt);west.advance(p,dt);bole?.ride(p,dt)},
+    /** Somebody walks here, and automatic doors open for them. */
+    approach:bole?.approach,
     canSave(p:Eye & {y:number}){return mouths?.canSave(p)!==false&&car.canSave(p)}}
 }
 
@@ -1040,7 +1044,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
-        site.live.furniture(d,clock,departures)
+        site.live.furniture(d,clock,departures,eye.y)
         site.live.updateHall?.(eye,clock,night,departures)
       }
     }
@@ -1165,6 +1169,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         const hit=station.contact(from,x,z)
         if(hit!==undefined)return hit
       }
+    },
+    /** Somebody who is not the player walks here. Automatic doors open for them. */
+    approach(x:number,z:number,y:number){
+      for(const station of nearby(x,z))station.approach?.(x,z,y)
     },
     advanceStreetLifts(p:Eye & {y:number},dt:number){
       for(const station of nearby(p.x,p.z))station.advanceStreetLifts(p,dt)
