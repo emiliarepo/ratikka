@@ -24,7 +24,8 @@ def main():
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     args = parser.parse_args()
     with serve(args.web) as base, chromium() as browser:
-        page = browser.new_page(viewport=dict(width=420, height=746), is_mobile=True, has_touch=True)
+        context = browser.new_context(viewport=dict(width=420, height=746), is_mobile=True, has_touch=True)
+        page = context.new_page()
         # On Linux the processor draws the pictures, and a start takes minutes.
         page.set_default_timeout(400000)
         page.add_init_script(SILENT)
@@ -47,7 +48,6 @@ def main():
             if turn:
                 assert abs(now['s']-before['s']) < 80, 'the ride did not go on where it was'
             page.wait_for_timeout(4000)
-        context = page.context
         page.close()
         later = context.new_page()
         later.set_default_timeout(400000)
