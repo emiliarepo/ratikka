@@ -5,7 +5,7 @@ import {bodyOf,carLights,carWheels,coachGlass,coachwork,coachworks,type Lamps,ty
 import * as round from '../../../vehicles/cars/heavy.js'
 import {dress} from '../../../render/dress.js'
 import {carGlass} from '../../../render/rainlight/lacquer.js'
-import {Hull,chassis,glass,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
+import {Hull,chassis,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {paintwork} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
 import {tint} from '../../people/vehicles.js'
@@ -13,6 +13,8 @@ import {PIN} from '../hitch.js'
 import {makes,type FlowCar,type Make} from './index.js'
 import {CLOSE,rolling} from './rolling.js'
 
+// Windows of the light shapes look as the see-through ones do from far away, so that nobody sees one change into the other.
+const glass=0x5d717c
 function van(near:boolean){
   const h=new Hull(),w=1.01
   h.side([[-2.62,.25,.93],[-2.66,.6,.97],[-2.5,1.02,w-.02],[-2.1,1.15,w-.03],[2.62,1.15,w-.03],[2.66,.4,w-.02],[2.6,.25,.95]],white)
@@ -85,9 +87,6 @@ function bus(near:boolean){
   }
   return h.geometry()
 }
-// Lamps of each make: height, spread, and distance from the middle.
-const lamps:Readonly<Record<Make,readonly [number,number,number]>>={
-  car:[.66,.64,2.32],van:[.85,.78,2.72],lorry:[.8,.95,4.74],artic:[.8,.95,8.24],bus:[.75,.98,6.05]}
 const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0xa1493f,0xc9ced1,0x5a6067]
 
 export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;pitch?:number;bend?:number;braking?:boolean;signal?:number;d:number}
@@ -153,7 +152,7 @@ export function createFleet(glide?:Glide){
     }
   }
   const builds:[string,(near:boolean)=>T.BufferGeometry,number][]=[
-    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near),64]),
+    ...coachworks.map((s,i):[string,(near:boolean)=>T.BufferGeometry,number]=>['car '+i,near=>lightCar(s,near,glass),64]),
     ['van',van,32],['lorry',lorry,16],['artic',artic,16],['bus',bus,16],['tractor',tractor,16]]
   const models=builds.map(([name,build,n])=>[crowd(build(true),paint,n,name),crowd(build(false),paint,n*2,name+' far')] as const)
   const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
@@ -189,7 +188,9 @@ export function createFleet(glide?:Glide){
     }
   }
   /** Lamps at one end of a round body. They look a little to the side. */
-  function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number){
+  function lamp([h,w,l,turn,wide,high]:Lamps,x:number,y:number,z:number,yaw:number,pitch:number,dir:number,glare:number,signal:number,blur=-1){
+    // On a light shape they lie flat on its ends, and grow to one patch each.
+    if(blur>=0){turn=0;l+=.06;wide+=(1-wide)*blur;high+=(1-high)*blur}
     const s=Math.sin(yaw),c=Math.cos(yaw)
     const put=(side:number,w:number,l:number,h:number,sx:number,sy:number,ink:T.Color)=>
       light.add(x-s*l*dir+c*w*side,y+h+Math.sin(pitch)*l*dir,z-c*l*dir-s*w*side,yaw-side*dir*turn,0,sx,sy,ink)
@@ -200,6 +201,11 @@ export function createFleet(glide?:Glide){
       const out=wide>.6?.3*wide*.36:0
       put(side,w+out*Math.cos(turn)+.02*Math.sin(turn),l-out*Math.sin(turn)+.02*Math.cos(turn),out?h:h-.17*high*.3,out?wide*.4:wide*1.1,out?Math.max(high*1.2,.5):high*.36,amber)
     }
+  }
+  /** The third brake light of a car, over its rear window. */
+  function third(a:{x:number;y:number;z:number;yaw:number},shape:number,pitch:number,size:number){
+    const {roof,back}=coachworks[shape],s=Math.sin(a.yaw),c=Math.cos(a.yaw)
+    light.add(a.x+s*(back+.1),a.y+roof-.05-Math.sin(pitch)*back,a.z+c*(back+.1),a.yaw,0,1.3*size,.16*size,ink)
   }
   let count=0,now=0,reach=CLOSE
   return {
@@ -231,7 +237,7 @@ export function createFleet(glide?:Glide){
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       let s=Math.sin(a.yaw),c=Math.cos(a.yaw),x=a.x,z=a.z
-      const [y,w,l]=lamps[type],front=(eye.x-x)*-s+(eye.z-z)*-c>0
+      const front=(eye.x-x)*-s+(eye.z-z)*-c>0
       if(type==='artic'){
         const px=a.x-s*PIN,pz=a.z-c*PIN,pin={x:px,y:a.y+Math.sin(pitch)*PIN,z:pz}
         body(TRACTOR,px,pin.y,pz,a.yaw+bend)
@@ -251,22 +257,19 @@ export function createFleet(glide?:Glide){
         lamp(front,x,a.y,z,a.yaw+bend,pitch,1,glare,signal)
         ink.set(a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
         lamp(back,a.x,a.y,a.z,a.yaw,pitch,-1,glare,signal)
-        if(a.braking&&type==='car'){
-          const {roof,back:l}=coachworks[shape]
-          s=Math.sin(a.yaw);c=Math.cos(a.yaw)
-          light.add(a.x+s*(l+.1),a.y+roof-.05-Math.sin(pitch)*l,a.z+c*(l+.1),a.yaw,0,1.3,.16,ink)
-        }
+        if(a.braking&&type==='car')third(a,shape,pitch,1)
         return
       }
       const dir=front?1:-1,far=Math.sqrt(a.d)
       if(!front&&night<.3&&!a.braking&&far>120)return
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
-      // A lamp glares at a distance where its glass alone would be too small to see.
-      const size=night>.34?Math.max(1.35,far/50):Math.max(1,far/300)
-      const lit=a.yaw+(front?bend:0)
-      const px=x-s*l*dir,pz=z-c*l*dir,py=a.y+y+Math.sin(pitch)*l*dir
-      if(far>420)light.add(px,py,pz,lit,0,size*1.5,size*1.2,ink)
-      else for(const side of [-w,w])light.add(px+c*side,py,pz-s*side,lit,0,size,size,ink)
+      // A lamp glares at a distance where its glass alone would be too small to see. It starts as large as on the round body.
+      const size=night>.34?Math.max(1.15,far/(reach-8)):Math.max(1,far/300),spec=lights[shape][front?'front':'back'],lit=a.yaw+(front?bend:0),blur=Math.min(1,Math.max(0,(far-reach)/90))
+      if(far>420){
+        const l=spec[2]+.06
+        light.add(x-s*l*dir,a.y+spec[0]+Math.sin(pitch)*l*dir,z-c*l*dir,lit,0,size*1.5,size*1.2,ink)
+      }else lamp(spec,x,a.y,z,lit,pitch,dir,size,0,blur)
+      if(!front&&a.braking&&type==='car'&&blur<1)third(a,shape,pitch,1-blur)
     },
     flush(){for(const m of all)m.flush();near.finish()},
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
