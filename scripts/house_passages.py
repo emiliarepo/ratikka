@@ -34,6 +34,7 @@ from scripts.compact_tiles import unpack_heights  # noqa: E402
 from scripts.house_feet import named, read  # noqa: E402
 
 T = 192
+DRAWN = {'b741746'}  # Houses with a whole front of the game's own: Elanto, src/town/landmarks/hameentie
 RINGS = 4  # Houses in a row that can share one wall
 FAR = 200.  # A house belongs to the tile of its middle, which can lie this far from the passage
 
@@ -64,10 +65,9 @@ def open_houses(tile, i, k, ways, tree, ground):
         solid[name].append(sh.make_valid(sh.Polygon(rings[0], rings[1:])))
     middle = np.array([i*T+T/2, k*T+T/2])
     names, shapes = list(solid), [sh.union_all(q) for q in solid.values()]
-    around = sh.STRtree(shapes)
+    around, fixed = sh.STRtree(shapes), SPECIAL | RENDER_EXCLUDED | DRAWN | named()
     for house in tile['buildings']:
-        if (house['id'] not in solid or house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house['id'] in named() or
-                house.get('ratu') in FITTED or house.get('landmark')):
+        if (house['id'] not in solid or house['id'] in fixed or house.get('ratu') in FITTED or house.get('landmark')):
             continue
         plan = sh.union_all(solid[house['id']])
         found = [ways[n] for n in tree.query(plan, predicate='intersects')]
