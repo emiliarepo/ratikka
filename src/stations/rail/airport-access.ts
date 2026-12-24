@@ -5,11 +5,11 @@ import {Batch,paint,xyz,type Point} from '../../render/mesh.js'
 import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
-import {pavilion,enclose,type Walk} from './airport-halls.js'
+import {PAVILION,pavilion,enclose,type Walk} from './airport-halls.js'
 import {HALL,LANES,LIFTS,OPEN,WELL,blackStone,landingGlass,streetHall,tallShaft} from './aviapolis-access.js'
 import type {AviapolisPrint} from './aviapolis-print.js'
 import type {Print} from './lentoasema-print.js'
-import {ROOFED,STAIN,gateSigns,highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
+import {ROOFED,STAIN,furnishHall,gateSigns,highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
 import type {RingKit} from './ring-kit.js'
 import {glowing,StationBatch} from './station-batch.js'
 
@@ -43,7 +43,7 @@ function* escalators(root:Group,m:Batch,p:Run,width:number,count:2|3){
 export type Place={terminal:true,kit:RingKit<Print>}|{terminal:false,kit:RingKit<AviapolisPrint>}
 
 export function* airportAccess(root:Group,structures:Batch[],place:Place){
-  const {terminal,kit}=place,lifts=yield* airportLifts(root,terminal),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
+  const {terminal,kit}=place,lifts=yield* airportLifts(root,terminal),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[],furniture:StationBatch[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
   // Darker glass around the halls in the street.
   const tinted=paint({transparent:true,opacity:.6,depthWrite:false})
@@ -63,6 +63,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
     if(!place.terminal)streetHall(root,m,shell,place.kit,flights[0],name)
     else if(name!=='Lentoasema'){
       pavilion(root,m,panes,flights.at(-1)!,name,street)
+      furnishHall(m,place.kit,flights.at(-1)!)
     }
     function deck(axis:Run,left:number,right:number,look:Look='cast'){
       const w:Walk={axis,left,right,steps:false}
@@ -72,8 +73,10 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       const at=(r:number,s:number):Point=>xyz(axis,r,axis.rise*s/axis.length,s)
       const places=[at(left,0),at(right,0),at(right,axis.length),at(left,axis.length)] as const
       const [a,b,c,d]=places.map(([x,,z])=>[x-axis.x,z-axis.z] as const)
-      // Daylight falls on the floors near the street.
-      kit.floor.sheet(places,[a,b,c,d],axis.y>41?0xc4c1b8:0xffffff)
+      // Large tiles near the street, in one grid through every piece of floor there.
+      const grid=([x,,z]:Point)=>[across(platform,x,z),along(platform,x,z)] as const
+      if(axis.y>41)kit.tiles.sheet(places,[grid(places[0]),grid(places[1]),grid(places[2]),grid(places[3])])
+      else kit.floor.sheet(places,[a,b,c,d])
       return w
     }
     function landing(p:Run,start:number,finish:number,left:number,right:number,top:boolean,look?:Look){
@@ -140,6 +143,12 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
           cuts.push(landing(p,-1,2,6,11,true),landing(p,-25.9,0,-6.9,-r,true),landing(p,-25.9,0,r,6.9,true),landing(p,-25.9,-open,-r,r,true))
           for(const [from,to,l,q] of [[-open-.2,.05,-r-.15,-r+.12],[-open-.2,.05,r-.12,r+.15],[-open-.2,-open+.2,-r,r]])
             walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:q,steps:false})
+          // The glass around the hall, open at the doors.
+          const {left,right,back,front,door}=PAVILION
+          for(const [from,to,l,q] of [[back,front,left-.12,left+.12],[back,-door,right-.12,right+.12],[door,front,right-.12,right+.12],
+            [back-.12,back+.12,left,right],[front-.12,front+.12,left,right]])
+            walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:q,steps:false})
+          furniture.push(m)
         }
         if(name==='Lentoasema'){
           const q=run(street[1],street[2])
@@ -303,7 +312,7 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       if(h!==undefined)return h
       const hit=find(x,z,from[1])
       if(hit?.object.steps)return hit.blocked?false:hit.y
-      if(stopped(x,z,from[1]))return false
+      if(stopped(x,z,from[1])||hit&&furniture.some(m=>m.solid.meets(x,z,hit.y)))return false
       if(hit)return hit.y
     },
     lift:(p:Walker,apply=false)=>near(p.x,p.z)?lifts.lift(p,apply):undefined,

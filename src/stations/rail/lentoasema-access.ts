@@ -12,6 +12,8 @@ import {glowing,type StationBatch} from './station-batch.js'
 /** The stained concrete of Aviapolis. */
 export const RED=0xb4553c
 const steel=0x55595a,dark=0x24282b,sea=0x3f8f98,white=0xf4f1e8
+/** The stained concrete beside the long escalators. */
+const slate=0x7fa9b8
 /** Light on walls and ceilings of the ways out, so that a paint of 1 means what it shows. */
 const WALL=1.9,CEILING=3
 export type Look='cast'|'rock'|'pierced'|'red'
@@ -116,6 +118,7 @@ export function shaft(m:StationBatch,kit:RingKit,p:Run,width:number,open:boolean
   const tall=(s:number)=>street==='covered'?LOW+(TALL-LOW)*Math.max(0,Math.min(1,(p.length-12-s)/6)):
     street==='well'?s>roof-.01?p.rise+PARAPET-s*slope:LOW+(TALL-LOW)*Math.max(0,Math.min(1,(roof-1-s)/4)):TALL
   const at=(s:number,q:number,h:number)=>xyz(p,q,s*slope+h,s),y=(s:number,h:number)=>s*slope+h
+  const stain=(s:number,h:number,side:number)=>.95+.5*noise(s*.6+side*7,h*.8)
   const part=(from:number,to:number,covered:boolean)=>{
     const n=Math.max(1,Math.round((to-from)/2.4))
     for(let k=0;k<n;k++){
@@ -124,7 +127,8 @@ export function shaft(m:StationBatch,kit:RingKit,p:Run,width:number,open:boolean
       const high=(s:number)=>covered&&s===to?tall(s-.02):tall(s)
       for(const side of [-1,1]){
         const q=side*r
-        kit.cast.sheet([at(a,q,-.42),at(b,q,-.42),at(b,q,high(b)),at(a,q,high(a))],[[a,y(a,-.42)],[b,y(b,-.42)],[b,y(b,high(b))],[a,y(a,high(a))]],0xffffff,covered?[1.15,1.15,.8,.8]:[1.2,1.2,1.5,1.5])
+        kit.cast.sheet([at(a,q,-.42),at(b,q,-.42),at(b,q,high(b)),at(a,q,high(a))],[[a,y(a,-.42)],[b,y(b,-.42)],[b,y(b,high(b))],[a,y(a,high(a))]],slate,
+          covered?[stain(a,0,side),stain(b,0,side),.62*stain(b,3,side),.62*stain(a,3,side)]:[1.2,1.2,1.5,1.5])
         m.beam(at(a,q-side*.07,1),at(b,q-side*.07,1),.1,.06,0x9ba0a2)
         if(!covered)m.beam(at(a,q,high(a)),at(b,q,high(b)),.22,.08,0x9ba0a2)
       }
@@ -268,5 +272,34 @@ function neonTrain(m:StationBatch,p:LinePose,r:number,s:number,side:number){
   for(const line of train)for(let i=1;i<line.length;i++){
     const at=([u,h]:readonly [number,number]):Point=>xyz(p,r,.72+h*1.12,s-side*(u-1.4)*1.12)
     m.glow.beam(at(line[i-1]),at(line[i]),.035,.035,0xffffff)
+  }
+}
+
+/** What stands in the glass hall at the street: round lamps on wires, a sign, a ticket machine and benches.
+ * Distances along the way up count from the head of its last escalators. */
+export function furnishHall(m:StationBatch,kit:RingKit<Print>,p:Run){
+  const q={...p,y:p.y+p.rise},at=(r:number,s:number,h:number)=>xyz(q,r,h,p.length+s),ROOF=6.2
+  for(let s=-22;s<=8;s+=6)for(const r of [-4.3,s< -7||s>6?4.3:0]){
+    // Two shallow cones make a flat lamp, white below and grey above.
+    m.glow.post(at(r,s,4.12),.3,.16,0xfffdf6,.82,18)
+    m.glow.post(at(r,s,4.28),.82,.1,0xf4f3ee,.7,18)
+    m.post(at(r,s,4.38),.5,.2,0xc4c9cb,.12,14)
+    for(const u of [-.42,.42])m.beam(at(r+u,s,4.4),at(r+u*.6,s,ROOF),.022,.022,0x8f9698)
+    m.lamp(at(r,s,4),11,52)
+  }
+  for(let s=-24;s<10;s+=3)for(const r of [-1.7,1.7])m.glow.post(at(r,s,ROOF-.05),.11,.05,0xfff6e2,.11,10)
+  for(const [s,r] of [[2.4,0],[-16,-4.3]] as const){
+    kit.sign(m,q,p.length+s,r,3.05,2.9,.5,'airport','trains')
+    for(const u of [-1.1,1.1])m.beam(at(r+u,s,3.3),at(r+u,s,ROOF),.035,.035,dark)
+  }
+  // The machine and the benches keep to the long wall across from the doors.
+  const machine=-6.3
+  m.solid.axis(q,machine,.98,p.length-2,.6,1.96,.86,0x0f8a3c)
+  const face=machine+.306,s=p.length-2
+  kit.print.sheet([xyz(q,face,.04,s-.42),xyz(q,face,.04,s+.42),xyz(q,face,1.92,s+.42),xyz(q,face,1.92,s-.42)],kit.printed('tickets'),0xffffff,[1.1,1.1,1.1,1.1])
+  for(const b of [3.4,-8,-14]){
+    m.solid.axis(q,-6.1,.44,p.length+b,.52,.09,2.4,0x17191a)
+    for(const u of [-.9,.9])m.axis(q,-6.1,.2,p.length+b+u,.42,.4,.08,0x5a6063)
+    m.seats.push(at(-6.1,b,0))
   }
 }

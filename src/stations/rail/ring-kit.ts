@@ -8,6 +8,7 @@ import {rockFinish} from '../metro/finnoo/rock.js'
 import {adverts} from '../parts/adverts/index.js'
 import {CAST,PIERCED,Sheets,castConcrete,chips,piercedMetal} from './lentoasema-finish.js'
 import type {PrintSheet} from './print-sheet.js'
+import {slabs} from './slabs.js'
 import type {StationBatch} from './station-batch.js'
 
 /** Polished stone throws back the pale ceiling at a low angle. */
@@ -17,6 +18,8 @@ export function polish<M extends MeshLambertMaterial>(material:M,strength=.6){
 }
 /** Metres that one repeat of the stone chips covers. */
 const CHIPS=1.6
+/** Metres that one repeat of the tiles of the street hall covers. */
+const TILES=4.8
 /** What the deep hall of a station on the Ring Rail Line and its ways out share: one mesh and one picture for each
  * kind of surface. `title` names them, and `sheet` holds all that is printed there. */
 export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
@@ -25,16 +28,16 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   const pictured=(map:Texture)=>keep(paint({map:keep(map)}))
   const rock:Texture=keep(yield* rockFinish())
   yield
-  const cast=new Sheets(...CAST),pierced=new Sheets(...PIERCED),rough=new Sheets(4.2,2.1),floor=new Sheets(CHIPS,CHIPS),print=new Sheets()
+  const cast=new Sheets(...CAST),pierced=new Sheets(...PIERCED),rough=new Sheets(4.2,2.1),floor=new Sheets(CHIPS,CHIPS),tiles=new Sheets(TILES,TILES),print=new Sheets()
   const posters=adverts(p=>p,'4')
   const polished=polish(pictured(chips()))
   const prints=keep(sheet.material())
   if(prints.map)keep(prints.map)
   const concrete=castConcrete(),holes=piercedMetal()
   const surfaces=[[cast,pictured(concrete),'betoni'],[pierced,pictured(holes),'reikälevyt'],
-    [rough,keep(paint({map:rock})),'käytävien kallio'],[floor,polished,'lattiat'],[print,prints,'opasteet']] as const
+    [rough,keep(paint({map:rock})),'käytävien kallio'],[floor,polished,'lattiat'],[tiles,pictured(slabs('#6d6c69',(i,j)=>158+(i*7+j*5)%6*4,false,4)),'laatat'],[print,prints,'opasteet']] as const
   let takeDown:(()=>void)|undefined
-  return {cast,pierced,rough,floor,print,rock,concrete,holes,posters,printed:sheet.printed,
+  return {cast,pierced,rough,floor,tiles,print,rock,concrete,holes,posters,printed:sheet.printed,
     /** An upright print. `way` tells whether its front looks back along the line or on along it. */
     facing(name:N,p:LinePose,s:number,r:number,h:number,w:number,tall:number,way:-1|1,light=1){
       const d=-way*w/2
