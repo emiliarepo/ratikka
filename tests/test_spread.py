@@ -28,3 +28,12 @@ def test_a_failing_item_stops_the_bake():
         return n
     with pytest.raises(ValueError, match='tile 5'):
         list(spread(work, range(9), 2))
+
+
+def test_the_log_says_how_far_a_step_is(capsys, monkeypatch):
+    clock = iter(range(0, 1000, 50))
+    monkeypatch.setattr('compiler.spread.time.monotonic', lambda: next(clock))
+    assert list(spread(abs, [-1, -2, -3])) == [1, 2, 3]
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith('  builtins: 0 of 3') and lines[-1].startswith('  builtins: 3 of 3')
+    assert any(' 2 of 3 ' in line for line in lines)

@@ -3,6 +3,7 @@ import numpy as np
 import shapely as sh
 
 from .landings import Patch, ease
+from .underpasses import ahead
 
 ORIGIN = np.array([-700., -3133.])
 C, S = np.cos(.233), np.sin(.233)
@@ -25,6 +26,7 @@ ISLANDS = ((483390435,483390436,1134268916), (484424546,484424547,1134268915),
            (484424548,484424549,1134254928), (484424550,484424551,1134268913),
            (483390443,483390444,1134268914))
 TUNNEL = ((623018542,158034020), (623018545,158034015))
+RAMP = 4.5  # Half the width of the open street before a mouth, with its side walls
 
 
 def local(xz):
@@ -141,7 +143,18 @@ def deck_heights(land,r,ground):
     return out
 
 
-def terrain(land,rows,turnout=None):
+def ramps(ways):
+    """The open street in front of each mouth of the tunnel of Veturitie."""
+    for ids in TUNNEL:
+        tunnel = ways.by_id['w'+str(ids[-1])]
+        for end in (0,1):
+            line = ahead(ways,tunnel,end)
+            # The other end goes on below the ground.
+            if line and not ways.by_id['w'+str(ids[0])].g.distance(sh.Point(line[0]))<1:
+                yield sh.LineString([tunnel.g.coords[-end],*line]).buffer(RAMP,cap_style='flat')
+
+
+def terrain(land,rows,turnout=None,ramps=()):
     patch = Patch(land,(-975,-3290,-562,-2990))
     u,v = local(patch.pts).T.reshape(2,*patch.h.shape)
     # Retaining wall between Veturitie and the higher rail yard fans west.
@@ -152,6 +165,9 @@ def terrain(land,rows,turnout=None):
     east = np.interp(v,[-100,-20,20,60],[73,78,70,56])
     weight = ease((u+227)/6)*ease((east+5-u)/5)*ease((v+111)/12)*ease((79-v)/12)
     weight *= np.where(u < -102,ease((v+48)/10)*ease((32-v)/14),1)
+    for ramp in ramps:
+        # The hill ends at the mouth. Fading out beyond it, it closed the street.
+        weight *= ease(patch.distance(ramp)/2)
     patch.blend(bed,weight)
     grade = np.interp(u,rows[:,0],rows[:,19])
     tie = np.maximum(ease((-u-223)/4),ease((u-75)/3))
@@ -199,7 +215,7 @@ def prepare(city):
     rim = np.vstack((rows[:,[0,1]],rows[::-1][:,[0,13]]))
     city.pasila_outline = sh.Polygon(world(rim))
     city.land.pasila_rows = rows
-    terrain(city.land,rows,turnout)
+    terrain(city.land,rows,turnout,list(ramps(city.ways)))
     # Keep column faces out of all lower axes, including curved platform ends.
     ways = [(sh.LineString(np.array(f['points'])[:,::2]),dict(rail=2.35,road=5,path=2.25)[f['kind']])
             for f in lines if f['kind']!='tunnel']
