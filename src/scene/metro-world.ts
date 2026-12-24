@@ -287,8 +287,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
+    const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
-    fresh=false
+    fresh=display.missed>missed
     const away=Math.min(...j.route.stops.map(stop=>{
       const p=j.route.pose(stop.s)
       return Math.hypot(p.x-eye.x,p.z-eye.z)
