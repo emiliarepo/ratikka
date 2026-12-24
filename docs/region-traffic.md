@@ -91,8 +91,11 @@ A bridge without a deck in the city has no height, so its traffic is not drawn o
 
 ## Drawing
 
-The nearest cars use the detailed bodies. All others are instances of seven shapes in two levels,
-without shadows, and one mesh holds every lamp.
+The nearest cars use the detailed bodies. All others are instances of eight shapes in two levels,
+without shadows, and one mesh holds every lamp. A lorry with a trailer is two of them. `hitch.ts`
+puts its front axle, the pin and the trailer axles on the lane, so it bends in turns, and gives the
+two bodies that other road users see. On tram streets the controller reserves the smallest box that
+holds both, which is wider in a tight turn.
 
 ## Rust and WebAssembly
 

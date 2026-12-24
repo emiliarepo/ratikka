@@ -1,4 +1,6 @@
 // Step from every open door to the platform and back: trams, commuter trains and the Metro, at every stop of every route.
+import {mostUnits,unitsAt,unitsThatFit} from '../../web/vehicles/commuter/coupling.js'
+import type {Route} from '../../web/core/route.js'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {World,type Point} from './ground.mjs'
@@ -27,6 +29,10 @@ export function between(world:World,a:Point,b:Point):Stop|null{
   return null
 }
 
+/** Where the units stand of every train that stops here, short or long. */
+const places=(route:Route,stop:Route['stops'][number])=>
+  Array.from({length:stop.deck?unitsThatFit(route,mostUnits(route.line)):1},(_,i)=>unitsAt(route,{s:stop.s,units:i+1})).flat().map(({s})=>s)
+
 export interface DoorRow {t:'door';line:string;mode:'tram'|'train'|'metro';stop:string;door:number;why:string;by?:string;size:number;at:Point}
 
 /** `wanted` leaves out stops away from the tiles that are measured. */
@@ -38,7 +44,7 @@ export function* surfaceDoors(world:World,wanted:(x:number,z:number)=>boolean=()
     if(route.passing)continue
     for(const stop of route.stops){
       if(!stop.code||!wanted(route.pose(stop.s).x,route.pose(stop.s).z))continue
-      const doors=saloon.portals(route as never,{s:stop.s,doorSide:stop.side} as never) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
+      const doors=places(route,stop).flatMap(s=>saloon.portals(route as never,{s,doorSide:stop.side} as never)) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
       for(const [door,d] of doors.entries()){
         const spot=(out:number)=>d.point(out,d.entryOffset??0),{x,z}=spot(1.75)
         const id=[x,z].map(v=>Math.round(v/.8)).join()
@@ -78,7 +84,7 @@ export function* landings(world:World,wanted:(x:number,z:number)=>boolean):Gener
     for(const stop of route.stops){
       const pose=route.pose(stop.s)
       if(!stop.code||!wanted(pose.x,pose.z))continue
-      const doors=saloon.portals(route as never,{s:stop.s,doorSide:stop.side} as never) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
+      const doors=places(route,stop).flatMap(s=>saloon.portals(route as never,{s,doorSide:stop.side} as never)) as {point(out:number,along?:number):{x:number;z:number};y:number;sill?:number;entryOffset?:number}[]
       for(const d of [doors[0],doors[doors.length>>1],doors[doors.length-1]])for(const out of train?[2.4,2.2,1.95]:[1.95,1.75]){
         const {x,z}=d.point(out,d.entryOffset??0),y=d.y+(d.sill??(train?.55:.27)),id=[x,z].map(v=>Math.round(v/2)).join()
         const s=world.tile(x,z)?world.ground.surface(x,z,y):undefined

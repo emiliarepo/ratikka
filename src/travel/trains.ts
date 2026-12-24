@@ -4,6 +4,7 @@ import type {DutyRun} from './duties.js'
 import type {Run,RunningChart,Timetable} from './service.js'
 import type {Route} from '../core/route.js'
 import {ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
+import {realUnits,unitsThatFit} from '../vehicles/commuter/coupling.js'
 
 /** Where two routes are too close for two trains: metres along each. The first is often the way out of a terminus, and the other the way in. */
 export type Meet=readonly [out:string,into:string,from:number,to:number,theirFrom:number,theirTo:number]
@@ -36,8 +37,8 @@ export function crossingsFrom(meets:readonly Meet[]):Crossings{
   return all
 }
 /** Where a train is on its way through switches. before is Infinity once it is past them. */
-export function inPlace(route:Pick<Route,'far'|'stops'>,{s,speed=0,run}:{s:number,speed?:number,run?:FarRun},[from,to]:Range){
-  const v=Math.abs(speed),before=s>to+behind(route,run)?Infinity:from-ahead(route,run)-s
+export function inPlace(route:Pick<Route,'far'|'stops'|'line'>,{s,speed=0,run}:{s:number,speed?:number,run?:FarRun},[from,to]:Range){
+  const v=Math.abs(speed),before=s>to+behind(route,run,HALF,s)?Infinity:from-ahead(route,run,HALF,s)-s
   // A platform beside the switches is out of the way. One that lies on the shared track is not.
   const aside=v<.05&&route.stops.some(stop=>Math.abs(stop.s-s)<3&&(stop.s<from||stop.s>to))
   return {before,inside:before<=0&&!aside,committed:before>0&&v>.05&&before<v*v/1.8+v*1.6+10}
@@ -52,6 +53,36 @@ function link(table:Timetable,runs:readonly DutyRun[]){
     run.reverses=!run.trip.through
     run.ends=!!table.routes[next.key].passing
     next.previousId=run.uid
+  }
+}
+
+const central=(route:Route,end:0|-1)=>route.stops.at(end)?.name==='Helsinki'
+/** Give every train its units. Units join and leave only at Helsinki, so a train that turns elsewhere stays as it is. */
+function couple(table:Timetable,runs:readonly DutyRun[]){
+  for(const first of runs){
+    if(first.previousId!==undefined||table.routes[first.key].far)continue
+    const chain:DutyRun[]=[]
+    for(let run:DutyRun|undefined=first;run;run=run.next)chain.push(run)
+    let turned=false
+    const turns=chain.map((run,i)=>turned=i>0&&!!chain[i-1].reverses!==turned)
+    // Unit 0 stands at the buffers: at the rear on the way out and at the front on the way in.
+    const at=chain.findIndex(({key})=>central(table.routes[key],0)||central(table.routes[key],-1))
+    if(at<0)continue
+    const inbound=!central(table.routes[chain[at].key],0)
+    for(let from=0,to=0;from<chain.length;from=to){
+      do to++
+      while(to<chain.length&&!central(table.routes[chain[to-1].key],-1))
+      const part=chain.slice(from,to)
+      const known=part.find(({key})=>central(table.routes[key],0)||central(table.routes[key],-1))
+      if(!known)continue
+      const route=table.routes[known.key],out=central(route,0),{departures,arrivals}=known.trip
+      const real=realUnits(route.line,out?'out':'in',known.day,out?departures[0]:arrivals[arrivals.length-1])
+      const units=part.reduce((n,{key})=>unitsThatFit(table.routes[key],n),real)
+      if(units>1)for(const [i,run] of part.entries()){
+        run.units=units
+        run.mirrored=(turns[from+i]!==turns[at])!==inbound
+      }
+    }
   }
 }
 
@@ -72,7 +103,7 @@ export function hold({legs}:Pick<RunningChart,'legs'>,run:Pick<Run,'start'|'arri
 
 /** Seconds until the trains that come in over the same switches are out of the way. */
 function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
-  const first=table.charts[run.key].legs[0],front=ahead(table.routes[run.key],run),rear=behind(table.routes[run.key],run)
+  const own=table.routes[run.key],first=table.charts[run.key].legs[0]
   let start=run.start,later=true
   while(later){
     later=false
@@ -81,13 +112,13 @@ function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
       const end=found<0?legs.length:found+1,last=legs[end-1]
       // It makes up time on the first leg, so it comes to the switches sooner after a later start.
       const duration=Math.max(first.minimum,run.arrive[1]-start)
-      const enters=first.timeAt(from-front,duration),leaves=first.timeAt(to+rear,duration)
+      const enters=first.timeAt(from-ahead(own,run,HALF,from),duration),leaves=first.timeAt(to+behind(own,run,HALF,to),duration)
       for(const other of table.runs[into][run.day]){
         const off=other.depart[end-1],time=other.arrive[end]-off
         // The train itself came in the same way.
         if(other.uid===run.previousId||off>start+leaves||other.arrive[end]<start)continue
-        const theirs=table.routes[into],gone=off+last.timeAt(theirTo+behind(theirs,other),time)+SWITCHES
-        if(off+last.timeAt(theirFrom-ahead(theirs,other),time)>start+leaves+SWITCHES||gone<=start+enters)continue
+        const theirs=table.routes[into],gone=off+last.timeAt(theirTo+behind(theirs,other,HALF,theirTo),time)+SWITCHES
+        if(off+last.timeAt(theirFrom-ahead(theirs,other,HALF,theirFrom),time)>start+leaves+SWITCHES||gone<=start+enters)continue
         start=gone-enters+.01
         later=true
       }
@@ -99,6 +130,7 @@ function wait(table:Timetable,run:DutyRun,meets:readonly Meet[]){
 /** Join the runs that one train makes, and keep departures clear of arrivals. runs are in order of departure. */
 export function settleTrains(table:Timetable,runs:readonly DutyRun[],meets:readonly Meet[]=[]){
   link(table,runs)
+  couple(table,runs)
   const places=new Map<string,Meet[]>()
   for(const meet of meets)places.set(meet[0],[...places.get(meet[0])??[],meet])
   for(const run of runs){

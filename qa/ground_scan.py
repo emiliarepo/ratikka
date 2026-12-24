@@ -56,6 +56,69 @@ def shell(b, i, k):
     return tri[:, 1].min()/100.
 
 
+def corners(b, i, k):
+    tri = np.frombuffer(b64decode(b['tri']), '<i4' if b.get('wide') else '<i2').reshape(-1, 3, 3)
+    return tri*.01+[i*T+T/2, 0, k*T+T/2]
+
+
+def raised(tri, height):
+    """Where a body hangs over the ground by design: its underside in metres, or None, and whether posts carry it."""
+    normal = np.cross(tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0])
+    down = normal[:, 1] < -1e-6
+    if not down.any():
+        return None, False
+    y, share = tri[down][:, :, 1].mean(axis=1), -normal[down, 1]
+    order = np.argsort(y)
+    under = float(y[order][np.searchsorted(np.cumsum(share[order]), share.sum()/2)])
+    points = tri.reshape(-1, 3)
+    ground = height(points[:, 0], points[:, 2])
+    if under-np.nanmedian(ground) < 1.5:
+        return None, False
+    return under, bool(((points[:, 1] < under-1) & (points[:, 1] < ground+.25)).any())
+
+
+def carried(shape, tri, height, others):
+    """Whether a body that ends over the ground is held there.
+
+    An open roof or a raised part stands on its posts, or along a quarter of its rim on houses that reach
+    it. Any other body is held only where houses stand around it, as inside a landmark that draws the walls.
+    `others` are the shape, foot, top and lowest ground of the houses beside."""
+    under, posts = raised(tri, height)
+    if posts:
+        return True
+    low = tri[:, :, 1].min() if under is None else under
+    walls = [g for g, foot, top, ground in others if foot <= ground+.25 and top >= low-.35 and g.dwithin(shape, .7)]
+    if not walls:
+        return False
+    rim = shape.boundary
+    return rim.intersection(sh.union_all(walls).buffer(.7)).length >= (.9 if under is None else .25)*rim.length
+
+
+def unheld(city, lat, floating):
+    """The floating bodies that nothing holds. Only the tiles around them are read again."""
+    @lru_cache(64)
+    def bodies(i, k):
+        path = city/f'tiles/{i}_{k}.rc'
+        out = {}
+        for b in json.loads(gzip.decompress(path.read_bytes()))['buildings'] if path.exists() else ():
+            rings = [sh.Polygon(r[0]).buffer(0) for r in b['rings'] if r and len(r[0]) > 3]
+            if rings and len(b['tri']):
+                rim = np.concatenate([np.asarray(r[0]) for r in b['rings'] if r])
+                out[b['id']] = (sh.union_all(rings), corners(b, i, k), b['top'], np.nanmin(lat.at(*rim.T)))
+        return out
+
+    kept = []
+    for x, z, gap, ident in sorted(floating, key=lambda f: (f[1]//T, f[0]//T)):
+        i, k = int(x//T), int(z//T)
+        near = {key: body for u in (-1, 0, 1) for v in (-1, 0, 1) for key, body in bodies(i+u, k+v).items()}
+        me = near.pop(ident, None)
+        others = [(g, tri[:, :, 1].min(), top, ground) for g, tri, top, ground in near.values()
+                  if me and g.dwithin(me[0], .7)]
+        if not me or not carried(me[0], me[1], lat.at, others):
+            kept.append((x, z, gap, ident))
+    return kept
+
+
 def tile(job):
     """Unpack one tile into the shared lattice and measure its buildings against its own ground."""
     city, *rest = job
@@ -507,7 +570,7 @@ def scan(city, osm, workers=4, count=30, cache=None, info=print):
     finds.append(('ground over a track', .3, covered))
     gaps = [r for r in missing_decks(lat, bridges, decks) if r[2] > 1.2 and r[3] not in DRAWN]
     finds.append(('bridge without a deck', 1, gaps))
-    floating = [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25]
+    floating = unheld(city, lat, [(a, b, gap, i) for a, b, i, gap, _ in lat.buildings if gap > .25])
     sunk = [(a, b, deep, i) for a, b, i, _, deep in lat.buildings if deep > 1.5]
     finds += [('building floats', 1, floating), ('building sunk', 3, sunk)]
     slabs = Decks(paths['crossings'])

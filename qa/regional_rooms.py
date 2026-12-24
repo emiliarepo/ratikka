@@ -74,9 +74,18 @@ def check_rooms(page):
         }
         if(!ok)throw Error('Cannot enter '+d.station+' '+d.entrance)
       }
+      // Underground at Tapiola the western rooms are far away. The street has to show each of them again.
+      const line=j.routes.find(r=>r.stations.some(st=>st.fi==='Tapiola'))
+      j.start({mode:'walk',index:line.stations.findIndex(st=>st.fi==='Tapiola'),direction:0,time:30600})
+      b.occupy(false)
+      b.still()
+      b.end()
+      a.playing=true
       let westernGates=0
       for(const room of s.westRooms){
         const st=s.metro.stations.find(st=>st.id===room.station)
+        s.metroNetwork.surface(30600,s.camera.position.clone().set(...st.platform[0]).setY(st.entrances[0].y+1.6))
+        if(!room.group.visible)throw Error('Hidden from the street after a Metro trip: '+st.fi)
         if(!room.points?.length)throw Error('No street points at '+st.fi)
         for(const pin of room.points){
           const entry=st.entrances.find(e=>e.id===pin.entrance)

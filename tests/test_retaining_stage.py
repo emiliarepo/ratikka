@@ -238,3 +238,130 @@ def test_no_railing_crosses_a_bridge_that_only_the_map_knows(stage, ways):
         assert wall.intersects(across) and not fence.intersects(across) and not bodies(tile).intersects(across)
     # The railing goes on above a tunnel.
     assert fence.intersects(sh.LineString([(80, 140), (130, 140)]))
+
+
+def test_no_railing_closes_a_tram_line_that_goes_on_over_a_wall(stage):
+    path = stage/'city/paths.rc'
+    paths = rw.read(path)
+    # The line leaves the terrace on a bridge of its own, and another one runs in the street below.
+    paths['routes']['11-0'] = dict(points=[[float(x), 10.3, 60., 1, 0] for x in range(60, 140)])
+    paths['routes']['11-1'] = dict(points=[[float(x), 6.3, 130., 1, 0] for x in range(60, 140)])
+    path.write_bytes(rw.packed(paths))
+    rows = rw.finish(rw.Stage(stage/'city'), 0, 0)[1]
+    guarded = [np.reshape(r[1], (-1, 4))[:, 1] for r in rows if len(r) > 2]
+    assert not any(z.min() < 60 < z.max() for z in guarded) and any(z.min() < 130 < z.max() for z in guarded)
+
+
+def test_a_bridge_that_starts_in_front_of_a_wall_takes_its_railing(stage):
+    def deck(z, y):
+        return dict(outline=[[101.3, z], [125, z], [125, z+8], [101.3, z+8]], axis=[101.3, z+4., 1., 0., 23.7, y, y, 0.])
+    path = stage/'city/paths.rc'
+    path.write_bytes(rw.packed(dict(rw.read(path), crossings=[deck(50, 10.1), deck(120, 8.5)])))
+    rows = rw.finish(rw.Stage(stage/'city'), 0, 0)[1]
+    walls = [(np.reshape(r[1], (-1, 4)), len(r) > 2) for r in rows]
+    fence = sh.union_all([sh.LineString(p[:, :2]) for p, guard in walls if guard])
+    assert fence.intersection(sh.box(90, 51, 110, 57)).is_empty
+    # From a wall to a roof well below it is a real drop.
+    assert fence.intersection(sh.box(90, 120, 110, 128)).length == pytest.approx(8, abs=.1)
+    points = np.concatenate([p for p, _ in walls])
+    top = np.interp([40, 52, 54, 56, 70], *points[np.argsort(points[:, 1])][:, [1, 3]].T)
+    assert top[1:4].max() < 10 and top[[0, 4]].min() > 10.05
+
+
+def test_decks_with_a_shape_of_their_own_have_its_height():
+    bend = [[0, 5, 0], [4, 5, 0], [0, 6, 4]]
+    paths = dict(crossings=[dict(meshLevels=True, faces=[[8, 's1', [v for p in bend for v in p]]])],
+                 bridges=[dict(left=1, right=3, points=[[100, 3, 0, 1, 0], [110, 4, 0, 1, 0]])],
+                 junatie=dict(road=[[0, 11, -2, 3, 16, 29, 35], [10, 12, -2, 3, 16, 29, 35]]))
+    mesh, tram, road = rw.modelled(paths)
+    assert rw.grade(np.array(mesh[1]), np.array([[1., 2.], [0., 4.]])) == pytest.approx([5.5, 6])
+    # South is on the right of a way that runs east.
+    assert tram[0].bounds == (100, -1, 110, 3) and rw.grade(np.array(tram[1]), np.array([[105., 0.]])) == pytest.approx([3.5])
+    middle = rw.world([[5., 16.]])
+    assert road[0].contains(sh.Point(*middle[0])) and rw.grade(np.array(road[1]), middle) == pytest.approx([11.5])
+
+
+def test_a_wall_never_runs_up_the_middle_of_a_way():
+    # The way turns back on itself, and the wall meets it nearly along its first flight.
+    points = [(0, 0), (3, 3), (4, 2), (1, -1)]
+    wall = np.array([[-3., -3.6, 5, 7], [6., 6.4, 5, 7]])
+    line = sh.LineString(points)
+    for stairs in ((), (0,)):
+        gap, = rw.Ways([line], [.9], stairs=stairs).through(wall)
+        assert gap.contains(line.interpolate(2))
+
+
+def test_a_street_reaches_its_bridge_on_the_ground(stage, ways):
+    # The survey has the end of the bridge a step before the deck.
+    ways(('w1', {'highway': 'residential'}, [(60, 60), (100, 60)]))
+    deck = dict(way='w9', outline=[[100, 55], [130, 55], [130, 65], [100, 65]], axis=[100., 60., 1., 0., 30., 10.6, 10.6, 0.], faces=[])
+    paths = rw.read(stage/'city/paths.rc')
+    (stage/'city/paths.rc').write_bytes(rw.packed(dict(paths, crossings=[deck])))
+    before = unpack_heights(tiles(stage)[0]['hPlanes'])
+    rw.apply(stage, ['0_0'], jobs=1)
+    tile = tiles(stage)[0]
+    assert np.array_equal(unpack_heights(tile['hPlanes'])[58:63, 90:101], before[58:63, 90:101])
+    assert all(sh.LineString(np.reshape(r[1], (-1, 4))[:, :2]).distance(sh.Point(100, 60)) > 2 for r in tile['retaining'])
+
+
+def test_a_wall_leaves_a_street_its_width(stage, ways):
+    # The foot of the slope lies 1.5 m from the middle of the first street and 3 m from that of the second.
+    for middle, stands in ((102.5, False), (104, True)):
+        ways(('w1', {'highway': 'residential'}, [(middle, -40), (middle, 240)]))
+        rw.apply(stage, ['0_0'], jobs=1)
+        assert bool(tiles(stage)[0].get('retaining')) == stands
+
+
+def test_the_entrance_of_a_dug_tunnel_stays_open_between_its_side_walls(tmp_path):
+    source = tmp_path/'features.jsonl'
+    points = [(25497000+x, 6673000) for x in (0, 60)]
+    source.write_text(json.dumps(['w1', dict(highway='primary', tunnel='yes', layer='-1'), points])+'\n')
+    ways = rw.Ways.mapped(source)
+    across, beside, far = (np.array([[*a, 0, 8], [*b, 0, 8]], float) for a, b in (
+        ((3, -9), (3, 9)), ((1, 5), (20, 5)), ((18, -9), (18, 9))))
+    # Without a room behind it, the wall closes a tunnel that the city leaves out.
+    assert not ways.through(across)
+    ways = ways.entered([dict(way='w1-mouth-0'), dict(way='w2-mouth-0'), dict(way='w1/1')])
+    gap, = ways.through(across)
+    assert gap.contains(sh.Point(3, 3)) and not ways.through(beside) and not ways.through(far)
+
+
+def test_a_wall_close_to_a_track_is_found(stage):
+    # Three metres and a half from the middle of the track, as beside many cuttings.
+    paths = rw.read(stage/'city/paths.rc')
+    paths['rata'] = dict(lines=[dict(points=[[104., 6, float(z)] for z in range(0, 193, 4)])])
+    (stage/'city/paths.rc').write_bytes(rw.packed(paths))
+    length, _ = rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    assert length == pytest.approx(384, abs=10)
+
+
+def test_a_wall_takes_the_earth_that_leans_on_a_path(stage, ways):
+    for k in (0, 1):
+        path = stage/f'city/tiles/0_{k}.rc'
+        tile = rw.read(path)
+        h = np.interp(np.arange(193.), [97, 100], [1000, 600])[None]*np.ones((193, 1))
+        tile['hPlanes'] = fold(np.rint(h).astype('<i2'))
+        path.write_bytes(rw.packed(tile))
+    ways(('w1', dict(highway='cycleway', width='3'), [(99.4, 10), (99.4, 180)]))
+    rw.apply(stage, ['0_0', '0_1'], jobs=1)
+    tile = tiles(stage)[0]
+    assert sum(np.hypot(*np.diff(np.reshape(r[1], (-1, 4))[:, :2], axis=0).T).sum() for r in tile['retaining']) > 150
+    assert unpack_heights(tile['hPlanes'])[20:170, 100] == pytest.approx(600, abs=5)
+
+
+def test_only_ground_that_stops_people_is_lost():
+    line = sh.LineString([(20, 50), (120, 50)])
+    ways = rw.Ways([line], [1.5])
+    flat = np.full((rw.SIZE, rw.SIZE), 10.)
+    lower, step = flat.copy(), flat.copy()
+    lower[:, :] = 9.
+    step[:, 70:] = 11.5
+    assert not ways.lost(0, 0, flat, lower)
+    assert sh.union_all(ways.lost(0, 0, flat, step)).intersects(sh.Point(70-rw.HALO, 50))
+    # A wall on ground that people climb opens, one at a cliff stays.
+    wall = np.array([[80., 40., 5, 12], [80., 60., 5, 12]])
+    bank, cliff = flat.copy(), flat.copy()
+    bank[:, 96:98], bank[:, 98:] = 11.2, 12.4
+    cliff[:, 97:] = 16.
+    assert not ways.lost(0, 0, flat, flat, [wall]) and len(ways.level(0, 0, flat, wall)) == 1
+    assert ways.lost(0, 0, bank, bank, [wall]) and not ways.lost(0, 0, cliff, cliff, [wall])

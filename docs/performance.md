@@ -70,6 +70,8 @@ During a ride a touch device leaves a new shape out of the picture until its sha
 
 Each ground tile with a Metro or railway opening has its own shader, because the outline is written into it. No warm-up can cover them all. Metal gets lost in long chains of `&&`, which are branches inside branches: with the outline of a station, one shader took 34 s on a busy Mac and 1 s without it. `gpu/openings.ts` therefore joins long lists of tests without branches, and the same shader takes 1.3 s (23 December 2026).
 
+Three drops a shader with its last material. So what a tile draws anew at another level keeps its material: the ground, and the rocks beside a station, whose shader would otherwise be built again at every change, for 30 ms of script on a fast Mac (24 December 2026).
+
 ## When the graphics context is lost
 
 Three cannot move the picture to a new device, so the game saves the trip, reloads the page and goes on there. It does so at most once a minute, and otherwise stops the clock and asks the player. In the background it waits until the player is back. If the whole page is killed, no handler runs, so a trip is saved when it starts and regularly afterwards.

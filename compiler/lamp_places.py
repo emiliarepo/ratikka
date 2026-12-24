@@ -43,19 +43,26 @@ def places(rows, i, k, kinds):
     return out
 
 
+def gather(city, cells):
+    """Write the list from the tiles as they are now, and nothing else."""
+    kinds, tiles = {}, {}
+    with ProcessPoolExecutor(4) as pool:
+        for key, rows in zip(cells, pool.map(read, [city/f'tiles/{key}.rc' for key in cells], chunksize=64)):
+            if rows:
+                tiles[key] = places(rows, *map(int, key.split('_')), kinds)
+    # A stage shares its files with others, so never write into one.
+    part = city/f'{NAME}.part'
+    pack(part, dict(version=1, tile=T, step=STEP, turns=TURNS, kinds=[*kinds], tiles=tiles))
+    part.replace(city/NAME)
+    return f'{sum(map(len, tiles.values()))//5} lamps on {len(tiles)} tiles, {len(kinds)} kinds, {(city/NAME).stat().st_size/1e6:.2f} MB'
+
+
 def write(city):
     manifest = city/'city.json'
     meta = json.loads(manifest.read_bytes())
-    kinds, tiles = {}, {}
-    with ProcessPoolExecutor(4) as pool:
-        for key, rows in zip(meta['cells'], pool.map(read, [city/f'tiles/{key}.rc' for key in meta['cells']], chunksize=64)):
-            if rows:
-                tiles[key] = places(rows, *map(int, key.split('_')), kinds)
-    pack(city/NAME, dict(version=1, tile=T, step=STEP, turns=TURNS, kinds=[*kinds], tiles=tiles))
+    print(gather(city, meta['cells']))
     meta['extras'] = [*(e for e in meta.get('extras', []) if e != NAME), NAME]
     manifest.write_bytes(compact(meta))
-    print(sum(map(len, tiles.values()))//5, 'lamps on', len(tiles), 'tiles,', len(kinds), 'kinds,',
-          round((city/NAME).stat().st_size/1e6, 2), 'MB')
 
 
 if __name__ == '__main__':

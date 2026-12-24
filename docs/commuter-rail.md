@@ -23,7 +23,7 @@ The two lines circle Helsinki–Airport–Helsinki in opposite directions.
 
 - **Helsinki.** I leaves from track 1 and P from 17. They arrive at 2 and 18. HSL's feed gives only a range here, so these are assigned berths in the right group of tracks.
 - **Pasila.** I uses platform 2 out and 10 back. P uses 11 out and 1 back. The exact fit is a simulation choice.
-- Trains keep 80 m apart and have fleet numbers 1–81.
+- Trains keep their own length and 4.8 m apart and have fleet numbers 1–81.
 
 The Sm5 has 2,000 kW, weighs 132 t and is limited to 160 km/h by design and to the mapped limit on the track. Door centres are at ±4.95, ±12.45 and ±27.55 m. The game has no train protection system, and the JKV panel only shows the current limit.
 
@@ -43,6 +43,22 @@ One builder draws every type. A type is data plus three drawing functions:
 To add the Sm4 or Sm2, write those four, add the type to `trains` and `trainTypes`, and name its lines. Every type draws in 5 calls when it stands still and 20 when it runs. An Sm7 has 8,200 triangles far away and 30,800 close up, against 10,500 and 33,000 for an Sm5.
 
 T trains use the Sm7 too, but the platforms at Pukinmäki are about 78 m long in the city data, so T keeps the Sm5 for now.
+
+### Trains of several units
+
+`src/vehicles/commuter/coupling.ts` holds the length of the trains. Its table says how many units left Helsinki, or came in, on each line at each hour from Tuesday 15 to Sunday 20 December 2026. The source is Fintraffic's [train compositions](sources.md#commuter-train-lengths).
+
+- Sm5 trains mostly have two units in the weekday rush and one at other times. U has two at weekends too, and one U each weekday has three. A has one long train out and one in.
+- Every Sm7 ran alone, on R and Z too.
+- A train gets its units for a whole trip from Helsinki and back. They join and leave at the platform there when the next trip begins, and the game does not show the shunting.
+
+A train is only as long as every platform on its way. `measureDecks` in `src/core/decks.ts` measures the platforms on the map when the game starts, which takes about 40 ms, and gives each stop its `deck`: metres of platform behind the stopping place and ahead of it. A coupled train may draw up or stop short so that all its doors have a platform. `shiftAt` says how far. At Helsinki the first unit stands where a single one does.
+
+A, E, H, L, U and Y have room for two units everywhere. I, K, P and T do not, because the city data has only about 40 m of platform on each side of the stopping place at Kannelmäki, Vantaankoski, Malmi and Pukinmäki. They stay single until a new map has the full length there.
+
+`s` is always the place of the whole train in the timetable. `unitsAt(route, train)` gives each unit a place, a number and lamps of its own, and everything that is drawn or bumped into uses that. `Session.car` is the unit that the player is in. Each unit is a separate vehicle, so it costs what a single train did.
+
+Prams and wheelchairs still wait where the doors of a single unit open, so they do not board a coupled train.
 
 ## Fixed numbers
 
