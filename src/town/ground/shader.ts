@@ -478,8 +478,10 @@ export function createGround(u:GroundUniforms){
   }
 
   const bentNormal=Fn(()=>{
-    const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),lean=cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz
-    return select(rockLook.bent.greaterThan(.5),n,normalize(normalize(normalViewGeometry).add(lean)))
+    const n=normalize(cameraViewMatrix.transformDirection(rockLook.normal)),flat=normalize(normalViewGeometry).toVar()
+    // Only the finer paving of High leans its stones.
+    If(high,()=>flat.assign(normalize(flat.add(cameraViewMatrix.mul(vec4(look.lean.x,0,look.lean.y,0)).xyz))))
+    return select(rockLook.bent.greaterThan(.5),n,flat)
   })()
   const paints=new Map<string,Node<'vec3'>>()
   const paintOf=(kind:Exclude<GroundKind,'far'>)=>{
