@@ -12,7 +12,7 @@ export const mural: Rect = [6, 6, 560, 380],
 export const paint = '#5fae3a';
 
 /** The operator's initials in plain type, leaning forwards. */
-function initials(c: CanvasRenderingContext2D, x: number, y: number, size: number, width: number, ink: string | CanvasGradient) {
+export function initials(c: CanvasRenderingContext2D, x: number, y: number, size: number, width: number, ink: string | CanvasGradient) {
   c.save();
   c.translate(x, y);
   c.transform(1, 0, -0.16, 1, 0, 0);
