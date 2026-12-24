@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Priority,validData,type Aspect,type Snapshot,type RoadUser} from './priority.js'
+import {Priority,validData,type Aspect} from '../../../travel/signals.js'
 
 // Single opaque batch for the cast shells, cuffs, rolled hoods and recessed lenses.
 function housing(){
@@ -73,7 +73,7 @@ function mask(name:Aspect){
 export function createSignals(data:unknown){
   const group=new T.Group()
   group.name='Opastimet'
-  if(data==null)return {group,update(){},reset(){},dispose(){}}
+  if(data==null)return {group,priority:undefined,update(){},dispose(){}}
   if(!validData(data))throw Error('Invalid Hopealaakso signals')
   const priority=new Priority(data.movements)
   const shell=housing(),metal=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
@@ -94,20 +94,14 @@ export function createSignals(data:unknown){
     group.add(body)
     return {head,body,light}
   })
-  function update(ctx:{clock:number,night:number},eye:T.Vector3,game:Snapshot,roads:readonly RoadUser[]=[]){
-    if(!units.some(u=>eye.distanceToSquared(u.body.position)<260*260)){
-      for(const u of units)u.body.visible=false
-      priority.reset()
-      return
-    }
-    priority.update(ctx.clock,game,roads)
+  function update({night}:{night:number},eye:T.Vector3){
     for(const {head,body,light} of units){
       body.visible=eye.distanceToSquared(body.position)<260*260
       if(!body.visible)continue
       const state=priority.aspect(head.id),lamp=lamps[state]
       light.name=state
       light.material=lamp.material
-      light.material.color.setScalar(2.8-1.6*ctx.night)
+      light.material.color.setScalar(2.8-1.6*night)
       light.position.set(0,lamp.y,.289)
     }
   }
@@ -121,5 +115,5 @@ export function createSignals(data:unknown){
       material.dispose()
     }
   }
-  return {group,update,reset:()=>priority.reset(),dispose}
+  return {group,priority,update,dispose}
 }

@@ -251,7 +251,7 @@ type DisplayContent=
   | {direction?:0|1;landscape?:true;amber?:never;connections?:never}
   | {direction?:0|1;amber:true;connections?:never}
   | {direction?:never;amber?:never;connections:readonly BusConnection[]}
-export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&({wall:true}|{wall?:false;roof:number})
+export type DepartureScreen=DisplayContent&{at:Point;bearing:number;width:number}&{wall?:true}
 export interface StreetPortal extends StreetGeometry {
   readonly departureScreens?:readonly DepartureScreen[]
   readonly entrance:string
@@ -322,6 +322,7 @@ export class StreetPortals {
   // entrance, using absolute time so a return has no catch-up.
   animateNearby({x,z}:InteriorEye,clock:number){
     for(const {owner,points} of this.animations){
+      if(!owner.group.visible)continue
       for(const point of points)if((point[0]-x)**2+(point[2]-z)**2<800**2){
         owner.update(clock)
         break

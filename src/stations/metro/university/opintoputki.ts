@@ -252,12 +252,16 @@ export function createOpintoputki(quality:'high'|'light'){
     }
   }
   for(const s of [38,83,123]){
-    const [x,y,z]=opintoputkiPoint(s)
-    const [u,,v]=opintoputkiPoint(s+1)
-    wire.hanging([x,z],[u-x,v-z],y,2.46,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],yRoof(s)-.06)
+    // The passage is not even about its line, so the sign goes to the middle of its vault.
+    const [lo,hi]=bounds(s),middle=(lo+hi)/2
+    const [x,y,z]=opintoputkiPoint(s,middle)
+    const [u,,v]=opintoputkiPoint(s+1,middle),half=2.46*.36
+    // Its rods end in the curve of the vault, lower than the crown.
+    const t=Math.acos(2*half/(hi-lo)),top=[t,Math.PI-t].map(t=>vertex(s,t,true)[1]-y+.02) as [number,number]
+    wire.hanging([x,z],[u-x,v-z],y,2.46,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],top)
   }
   const end=opintoputkiJoin-.3,[x,y,z]=opintoputkiPoint(end)
-  wire.hanging([x,z],[-.032,-.999],y,2.53,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],3.42)
+  wire.hanging([x,z],[-.032,-.999],y,2.53,'platform',['D','Yliopistonkatu','Universitetsgatan','↑'],3.52)
   wire.face([door[0]+.018,door[2]+.16],[xi,zi],nearDeck+2.61,2.39,.403,{letter:'D',fascia:true})
   const entrance=createExterior(group,b,fine)
   const adMap=typeof document==='undefined'?undefined:texture(384,720,c=>{

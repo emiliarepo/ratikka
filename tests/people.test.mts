@@ -199,3 +199,39 @@ test('a scene decides height and colours, and never the person',()=>{
     assert.deepEqual([asked.face,asked.skin,asked.hair,asked.hairInk],[free.face,free.skin,free.hair,free.hairInk])
   }
 })
+
+test('riders behind the driver keep their place, and are posed in the first picture that looks at them',()=>{
+  const all=createLife(),some=createLife()
+  let back=false,time=100,z=0
+  const riders=()=>Array.from({length:14},(_,i)=>person(4000+i,{x:i%4,y:1,z:z-9+i*2,yaw:i%2*Math.PI,pose:i%5?'sit':'stand',wears:i===8?'headphones':undefined}))
+  let hidden=0
+  const behind=(p:StreetPerson)=>(back?z-p.z:p.z-z)>2.5
+  function frame(){
+    time+=1/30;z-=.3
+    const people=riders(),shared={time,eye:{x:1.5,y:2.4,z},people}
+    all.update(shared)
+    some.update({...shared,unseen:p=>{
+      const out=behind(p)
+      if(out)hidden++
+      return out
+    }})
+    const full=corners(all.group),kept=corners(some.group)
+    assert.equal(kept.length,full.length,'nobody loses a body')
+    for(const [i,p] of kept.entries()){
+      const deep=back?z-p.at.z:p.at.z-z
+      // What differs is behind the picture.
+      if(p.at.distanceTo(full[i].at)>1e-6)assert.ok(deep>0,`${deep} m behind`)
+    }
+  }
+  for(let i=0;i<60;i++)frame()
+  assert.ok(hidden>300)
+  back=true
+  frame()
+  back=false
+  frame()
+  // Without a direction, as when water shows the tram, everybody is right at once.
+  time+=1/30
+  const shared={time,eye:{x:1.5,y:2.4,z},people:riders()}
+  all.update(shared);some.update(shared)
+  assert.deepEqual(corners(some.group),corners(all.group))
+})

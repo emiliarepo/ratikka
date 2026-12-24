@@ -387,13 +387,16 @@ function lighting(group:Group,main:Passage[],east:Passage[],head:number){
     if(t>=1)continue
     const count=Math.max(1,Math.round((1-t)*s.len/2.82))
     const p=(u:number,v:number,h:number)=>point(sample(s,u,v),s.y+s.rise*u+h)
+    // The ceiling climbs over the stair and stays high over the rooms above it.
+    const raised=(u:number)=>s===main[2]?stairVoid*(u-t)/(1-t):s===main[3]||s===main[4]||s===main[5]?stairVoid:0
     for(let i=0;i<count;i++){
       const m=t+(1-t)*(i+.5)/count,bay=(1-t)/count/2
       const pool=(a:number,b:number,l:number,r:number,h:number,c:number)=>
         pools.quad(p(a,l,h),p(a,r,h),p(b,r,h),p(b,l,h),c)
       const shaft=s.skirt==='metal'&&s.lanes.length===3
       const reach=Math.min(.74/s.len,bay)
-      pool(m-reach,m+reach,.01,.99,head-(shaft?.218:.036),0xfff9df)
+      const a=m-reach,b=m+reach,under=head-(shaft?.218:.036),y=under+raised(a),z=under+raised(b)
+      pools.quad(p(a,.01,y),p(a,.99,y),p(b,.99,z),p(b,.01,z),0xfff9df)
       if(!s.step){
         const floor=s===main[11]?.015:.008
         pool(m-bay,m+bay,.016,.984,floor,0xfffcf4)
