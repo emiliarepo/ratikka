@@ -75,6 +75,8 @@ A full bake spends about an hour and a half before its first tile, mostly on sha
 
 The script compiles the area twice, with the compiler of that commit and with your working tree, and puts the difference on top of the finished stage. Ground that a later step replaced, such as railway beds, authored places and Metro cuts, stays as it is. Without a compiler change no file changes. `.local/trial` is a complete stage that shares all other files with `STAGE` through links. The client opens only digests it knows, so add the hash of `.local/trial/release.json` to `reviewedRegional` in a local build to look at it. The result of the old compiler is kept for the next try.
 
+Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
+
 Where a new rule makes one place worse and the rule cannot wait, `scripts/restore_ground.py STAGE CITY --at x,z,metres` puts the ground of an older city back in a circle. Each such place waits for a rule, so list it in the pull request.
 
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.

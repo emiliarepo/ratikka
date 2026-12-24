@@ -18,7 +18,8 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 3. Follow [the rebuilding guide](../../../docs/rebuilding.md) with the regional line profile, which ends in `,15`. Use the same profile for every step. Run it with `nice -n 15`, single-threaded BLAS and one bake at a time. Watch memory.
 4. Run `scripts/regional_bake.py` from a second checkout with a finished `npm run build`. It bakes, builds the extras and runs `compiler.validate`, `qa/network.mjs` and `qa/ajot.mjs`. Repeat the later steps with `--from extras`. Check that the log has a "Street lamps" line.
 5. Run `scripts/stage_region.py` with the published stage. It adds the railways, keeps the tiles that Metro rooms were fitted to and writes `release.json`. Then run both QA scripts on the new `city` folder too, because the railway steps change the ground and lift bridges.
-6. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
+6. Before the long steps, run `qa/tile_edges.py STAGE/city --most 2` and `qa/bridge_room.py STAGE/city LIVE/city`. They take a minute. The first finds ground that differs between two neighbouring tiles. The second finds bridges that leave a track less room than the live city does. Repeat both on the finished city, then without `--most`.
+7. Take every `network.mjs` failure seriously. In December 2026 it was the only check that saw an earth bank across the line 15 tracks.
 
 ## 3. Compare
 
@@ -26,6 +27,7 @@ Prove a compiler change on a handful of tiles before a full bake. [Bake a few ti
 - Run `qa.city_quality` on the published and new city with `--baseline` and `--strict`. Explain every lost tile, building or model.
 - Run `node qa/rail-clearance.mjs NEW/city` and the same on the published city. It lists every bridge, wall, building, platform and bank of earth that reaches into an I or P train. Explain every new place.
 - Run `qa/wall_openings.py NEW/city`. It lists every street, path and stair that a retaining wall blocks, and fails if there is one.
+- Run `qa/walls_beside_tracks.py NEW/city LIVE/city`. It fails when retaining walls beside tracks have gone.
 - Run `scripts/house_cuts.py NEW/city`. It fails if a house names the wrong triangle for a wall that it shares with its neighbour, which takes walls away.
 - Run every client test with the new city linked as `web/city`. GitHub has no city, so it skips the tests that walk through station doors and over bridges.
 - Compare file count, total size and the largest tiles. A bigger city slows phones.

@@ -446,6 +446,16 @@ def rim(area, key):
     return t*t*(3-2*t)
 
 
+def inside(area, *runs):
+    """Names of the bridges that reach into an area, with all their slabs. A run knows too little about those further out."""
+    import shapely as sh
+    i0, k0, i1, k1 = area
+    core = sh.box(i0*T, k0*T, i1*T, k1*T)
+    here = {n.split('/')[0] for run in runs for n, d in run.items()
+            if len(d.get('outline') or ()) > 2 and core.intersects(sh.Polygon(d['outline']))}
+    return {n for run in runs for n in run if n.split('/')[0] in here}
+
+
 def finish(stage, output, results, leave=()):
     """Link the stage and write the tiles and decks that changed.
 
@@ -477,7 +487,8 @@ def finish(stage, output, results, leave=()):
             data = packed(staged)
             put(name, data)
             rows.append(dict(report, before=size, after=len(data)))
-        ids = {n for n in {*old['decks'], *new['decks']} if old['decks'].get(n) != new['decks'].get(n)}
+        ids = inside(area, old['decks'], new['decks'])
+        ids = {n for n in ids if old['decks'].get(n) != new['decks'].get(n)}
         deck_changes.append({n: new['decks'].get(n) for n in ids})
     if any(deck_changes):
         paths = json.loads(gzip.decompress((stage/'city/paths.rc').read_bytes()))

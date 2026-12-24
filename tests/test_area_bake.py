@@ -143,3 +143,11 @@ def test_a_change_that_finds_no_place_in_the_stage_stops_the_bake(tmp_path, flat
         area_bake.finish(stage, tmp_path/'bad', runs)
     assert not (tmp_path/'bad/release.json').exists()
     assert area_bake.finish(stage, tmp_path/'good', runs, ['b1'])[0][0]['tile'] == '0_0'
+
+
+def test_only_bridges_that_reach_the_area_change():
+    def deck(x0, x1):
+        return dict(outline=[[x0, 10], [x1, 10], [x1, 20], [x0, 20]])
+    old = {'in': deck(10, 30), 'far': deck(300, 330)}
+    new = {'in/0': deck(10, 30), 'edge/0': deck(180, 200), 'edge/1': deck(200, 230), 'far/0': deck(300, 330)}
+    assert area_bake.inside((0, 0, 1, 1), old, new) == {'in', 'in/0', 'edge/0', 'edge/1'}
