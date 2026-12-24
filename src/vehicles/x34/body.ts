@@ -162,7 +162,7 @@ export function body(b: Batch, i: number, parent: T.Group, materials: Materials,
   for (const t of [-1, 1]) {
     if ((i === 0 && t < 0) || (i === 2 && t > 0)) continue;
     const z = t * (half - 0.027);
-    for (const s of [-1, 1]) b.box(0x899397, s * 0.969, 1.444, z, 0.29, 2.18, 0.054);
+    for (const s of [-1, 1]) b.box(0x899397, s * 0.964, 1.444, z, 0.28, 2.18, 0.054);
     b.box(0x748389, 0, 2.503, z, 1.675, 0.265, 0.054);
   }
   if (low) return;

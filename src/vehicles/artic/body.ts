@@ -145,7 +145,7 @@ export function body(
       band(start, stop, 0.554, 1.129, 1.207, 1.207);
       b.livery(false);
       box(0xc5cfd1, s * 1.15, 0.841, z, 0.1, 0.575, l);
-      box(dark, s * 1.159, 1.147, z, 0.095, 0.044, l);
+      box(dark, s * 1.161, 1.147, z, 0.099, 0.044, l);
       box(dark, s * 1.16, 2.396, z, 0.093, 0.062, l);
       box(0xb7c4c9, s * 1.207, 2.415, z, 0.008, 0.015, l);
       if (!low) box(0xc5cfd1, s * 1.095, 0.74, z, 0.044, 0.791, l);
@@ -236,7 +236,7 @@ export function body(
         for (const t of sides) box(dark, s * 1.171, 0.337, p + t * 1.183, 0.032, 0.324, 0.02, 'paint', 0);
       }
     }
-    for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.059);
+    for (const p of end ? [h - 0.03] : [a + 0.03, h - 0.03]) box(dark, s * 1.165, 1.75, p, 0.098, 3.142, 0.067);
   }
   if (!low) {
     // Capture the same row centres used to draw the cushions. The last
