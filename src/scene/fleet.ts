@@ -187,15 +187,19 @@ export class Fleet{
   }
 
   /** Draw everybody inside the trams. Riders keep their place in a moving car,
-   * also in frames where the street stands still. */
-  drawRiders(ctx:Frame,eye:Position){
+   * also in frames where the street stands still. `ahead` is where every
+   * picture of this frame looks. Whoever is behind that keeps the last pose.
+   * Leave it out when a reflection can show them. */
+  drawRiders(ctx:Frame,eye:Position,ahead?:Position){
     for(const {person,body,spot,turn} of this.riders){
       const {x,y,z}=body.localToWorld(tmp.copy(spot))
       this.passengers.push({...person,x,y,z,yaw:body.rotation.y+turn,towel:this.current===this.heated})
     }
     if(this.passengers.length||this.hadPassengers){
       this.carriages.setLamps(lampLevel(ctx.night))
-      this.carriages.update({...ctx,eye,people:this.passengers,cars:[]})
+      this.carriages.update({...ctx,eye,people:this.passengers,cars:[],
+        // Nobody reaches farther than 2.5 m from the point they stand or sit on.
+        unseen:ahead&&(({x,y,z})=>(x-eye.x)*ahead.x+(y-eye.y)*ahead.y+(z-eye.z)*ahead.z< -2.5)})
       this.hadPassengers=this.passengers.length>0
     }
   }
