@@ -594,6 +594,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
+      // Under a window of the street floor most old and postwar houses have one of the cellar, where the pavement leaves room.
+      if(ground&&!shop&&!entry&&!rhythm&&grade&&p.finish===0&&Math.abs(p.ny)<.02&&[3,7,8].includes(typ)&&b.seed%6&&sill>.2&&sill<.3&&hash(b.seed+i*53)%7&&
+         fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
     if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
@@ -605,6 +608,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 
 /** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
 const DOOR=12,WINDOW=5
+/** The last byte of a window on the street floor with a window of the cellar below it. */
+const CELLAR=8
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){
   const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
@@ -642,6 +647,8 @@ export interface Opening {
   left:number;right:number;bottom:number;top:number
   /** A street door. It reaches down to the floor. */
   door?:boolean
+  /** A low window of the cellar, under one of the street floor. */
+  cellar?:boolean
 }
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
@@ -675,6 +682,8 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       openings.push({left:middle-half,right:middle+half,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+      // The plinth of the house and the pipes keep off the window of the cellar too.
+      if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
     const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,

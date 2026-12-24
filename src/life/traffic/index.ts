@@ -17,7 +17,7 @@ interface VisibleRoadUser extends Planar {
 }
 type RoadUser=VisibleRoadUser & (
   {kind:'cycle';pose:'cycle';type?:undefined} |
-  {kind:'car'|'bus';type:Look;pitch?:number;bend?:number;pose?:undefined}
+  {kind:'car'|'bus';type:Look;pitch?:number;bend?:number;signal?:-1|0|1;pose?:undefined}
 )
 /** A car on a lane between the two layers, where it was last drawn. */
 export interface Visitor {key:number;id:number;type:Look;half:number;s:number;v:number;wait?:number}
@@ -69,7 +69,7 @@ interface Ring {length:number}
 interface Road extends Profile {ring?:Ring;w:number;demand:number;exits:Turn[];capacity:number;dest?:undefined;leaves?:Leave[];whole?:Road;door?:number;origin?:{road:Road;s:number}}
 // A turn into a side road from partway along a street.
 interface Leave {key:number;s:number;turn:Turn}
-interface Turn extends Profile {dest:Road;weight:number;door?:undefined}
+interface Turn extends Profile {dest:Road;weight:number;door?:undefined;veer?:-1|0|1}
 interface RouteState {
   kind:Kind;h:number;w:number;s:number;path:(Road|Turn)[];recent:Road[];remaining:number;seed:number
 }
@@ -92,11 +92,22 @@ type Contact=(p:Box,margin:number)=>boolean
 type Reservation=(p:Box,committed?:boolean)=>Contact|undefined
 type Clearance=ReturnType<typeof createClearance<Actor,Routes[string]>>
 const timed=(t:TramInput):t is TimedTram=>!!t.key&&Number.isFinite(t.s)
+/** The way a driver signals: from thirty metres before a turn until its end. */
+function signalled({path,s}:Actor):-1|0|1{
+  const [now,next]=path,turn=now.dest?now:now.length-s<30&&next?.dest?next:undefined
+  if(!turn)return 0
+  if(turn.veer===undefined){
+    const p=turn.points,a=turn.start,b=turn.end
+    turn.veer=bends(p[a+4]-p[a],p[a+6]-p[a+2],p[b]-p[b-4],p[b+2]-p[b-2])
+  }
+  return turn.veer
+}
 function add<K,T>(grid:Map<K,T[]>,key:K,value:T){
   const row=grid.get(key)
   if(row)row.push(value)
   else grid.set(key,[value])
 }
+import {bends} from './flow/rolling.js'
 import {arc,joint,type Lane} from './gates.js'
 import {cover,FRONT,hitch,PIN,REAR} from './hitch.js'
 import {trapsPair} from './turning.js'
@@ -183,7 +194,8 @@ function network(edges:readonly Edge[]){
       const line=edges[i].p,a=line[line.length-2],b=line[line.length-1],c=edges[j].p[0],d=edges[j].p[1]
       const angle=Math.atan2(b[2]-a[2],b[0]-a[0])-Math.atan2(d[2]-c[2],d[0]-c[0])
       const straight=Math.cos(angle)>.84
-      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],
+      // Nobody signals where the street only bends.
+      return {...profile(p,Math.min(road.v,roads[j].v,straight?12:4.2)),dest:roads[j],...(next.length<2&&{veer:0 as const}),
         weight:(straight?3:1)*roads[j].demand}
     })
   })
@@ -2431,13 +2443,14 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         const s=shown({x,y:lerp(prev.y,p.y,u),z})
         if(!s)continue
         const yaw=Math.atan2(-lerp(prev.tx,p.tx,u),-lerp(prev.tz,p.tz,u))
+        const signal=d<70**2?signalled(a):0
         if(look==='artic'){
           const bent=hitched(a,-(1-u)*speed*step)
-          visible.push({id,kind:'bus',type:look,...bent,y:bent.y+s.y-lerp(prev.y,p.y,u),speed,braking,d})
+          visible.push({id,kind:'bus',type:look,...bent,y:bent.y+s.y-lerp(prev.y,p.y,u),speed,braking,signal,d})
           continue
         }
         const visibleRow={x,y:s.y,z,yaw,speed,braking,d}
-        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,type:look??kind})
+        visible.push(kind==='cycle'?{id,kind,...visibleRow,pose:'cycle'}:{id,kind,...visibleRow,signal,type:look??kind})
       }
       return visible.sort((a,b)=>a.d-b.d||a.id-b.id).slice(0,limit)
     }

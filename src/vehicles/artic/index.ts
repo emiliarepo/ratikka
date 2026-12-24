@@ -6,7 +6,8 @@ import { finishes } from './finishes.js';
 import { joint } from './joint.js';
 import { dashboard } from './dashboard.js';
 import { wipers } from './cab.js';
-import { body, type BodySection, type DoorMotion } from './body.js';
+import { bodySteps, type BodySection, type DoorMotion } from './body.js';
+import { complete, type Work } from '../../core/works.js';
 import { joinShut } from './shut.js';
 import type { collector } from './running.js';
 
@@ -47,14 +48,19 @@ export interface Vehicle {
 
 type Options = Partial<Service> & { variant?: Variant; livery?: Livery; fleetNumber?: number };
 
-export function createTram({
+export function createTram(options: Options = {}) {
+  return complete(tramSteps(options));
+}
+
+/** The same tram, made in steps. */
+export function* tramSteps({
   line = '12',
   destination = 'Laajasalo',
   variant = 'X54',
   livery = fleetFor(line, variant),
   fleetNumber = livery === 'city' ? 638 : livery === 'jokeri' ? 611 : 441,
   detail = 'high',
-}: Options = {}): Vehicle & { livery: Livery } {
+}: Options = {}): Work<Vehicle & { livery: Livery }> {
   const palette = finishesByFleet[livery];
   if (!palette) throw new RangeError('Unknown livery ' + livery);
   const classic = variant === 'Artic',
@@ -68,15 +74,18 @@ export function createTram({
   group.name = variant + ' ' + fleetNumber;
   const { materials, daylight, map, setService } = finishes(line, destination, fleetNumber, low, palette);
   let z = -length / 2;
-  const sections = lengths.map((length, i) => {
+  const sections: BodySection[] = [];
+  for (const [i, length] of lengths.entries()) {
+    yield;
     const section: BodySection = { length, group: new THREE.Group() };
     section.group.name = 'Section ' + (i + 1);
     section.group.position.z = z + length / 2;
     z += length;
     group.add(section.group);
-    body(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
-    return section;
-  });
+    yield* bodySteps(section, i, lengths.length - 1, materials, low, classic, doors, collectors, palette);
+    sections.push(section);
+  }
+  yield;
   for (let i = 1; i < sections.length; i++)
     joints.push(joint(sections[i - 1], sections[i], materials.paint, low));
   const tip = -sections[0].length / 2;
@@ -89,8 +98,11 @@ export function createTram({
     rear.add(screen.copy());
     rear.add(blades.mesh.clone());
   }
-  const roots = new Set(doors.map(d => d.g.parent!));
-  const settle = Array.from(roots, root => joinShut(root, doors.map(d => d.g).filter(g => g.parent === root)));
+  const settle: ReturnType<typeof joinShut>[] = [];
+  for (const root of new Set(doors.map(d => d.g.parent!))) {
+    yield;
+    settle.push(joinShut(root, doors.map(d => d.g).filter(g => g.parent === root)));
+  }
   function update(state: VehicleState = {}) {
     const { speed = 0, doors: open = 0, doorSide = 1, night = 0, reverse = false, wireHeight = 5.5 } = state;
     const f = THREE.MathUtils.clamp(open, 0, 1);
