@@ -468,7 +468,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     let at=gone.get(tile)
     if(!at){
       const row=tile.dim
-      gone.set(tile,at=openingAt(cutsOf(tile),{rcOrigin:[tile.x,tile.z,tile.factor],rcLand:(a,b)=>tile.ground[b*row+a]}))
+      gone.set(tile,at=openingAt(opened.get(tile)?.cuts??cutsOf(tile),{rcOrigin:[tile.x,tile.z,tile.factor],rcLand:(a,b)=>tile.ground[b*row+a]}))
     }
     return at
   }
