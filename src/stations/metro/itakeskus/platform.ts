@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {exitBoard,stationName,signSymbol} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,nameplate,paint} from '../../parts/platforms/finishes.js'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
@@ -153,9 +154,9 @@ function tiledBrick(b:Batch,wall:Batch,a:number,e:number,z:number,ceil:number){
   const m=(a+e)/2
   b.box(m,base-.157,z,e-a,.157,.082,0x756b61)
   b.box(m,y+1.956,z+k*.076,e-a,.53,.127,0x453533)
-  for(const [h,t,color] of [[1.995,2.184,0xf5f2e7],[2.184,2.449,0xcf201c]]){
+  for(const [h,t,color] of [[1.995,2.184,bandWhite],[2.184,2.449,bandRed]]){
     const face=z+k*.149
-    b.quad([a,y+h,face],[e,y+h,face],[e,y+t,face],[a,y+t,face],color,[.84,.92,1.18,1.15])
+    b.quad([a,y+h,face],[e,y+h,face],[e,y+t,face],[a,y+t,face],color)
   }
 }
 

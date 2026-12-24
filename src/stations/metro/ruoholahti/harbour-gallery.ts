@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {adverts,lamps} from '../../parts/adverts/index.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paint} from '../../parts/platforms/finishes.js'
@@ -5,7 +6,7 @@ import {fitText} from '../../parts/platforms/wayfinding.js'
 import {fitPanel} from '../west/panels.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 
-const navy=0x172b4c,silver=0xb9bdbb,red=0xd91f20
+const navy=0x172b4c,silver=0xb9bdbb
 export const core=9.18
 
 function posters(){
@@ -74,8 +75,8 @@ export function* galleries({station,frame:{world,length,half},solid,rock,boards,
     for(const y of [-.85,-.71,-.54,-.48])wall(0,length,-4.63,y,y+.048,0x161618)
     wall(0,length,-4.55,-.49,-.375,0xb08337)
     wall(0,length,-4.62,.49,2.38,0x1e1f23)
-    wall(0,length,-4.57,2.38,2.673,0xdedbd4,.58)
-    wall(0,length,-4.57,2.673,2.966,red,.49)
+    for(const [a,b,ink] of [[2.38,2.673,bandWhite],[2.673,2.966,bandRed]])
+      solid.quad(p(0,a,-4.57),p(length,a,-4.57),p(length,b,-4.57),p(0,b,-4.57),ink)
     const panels=Math.round(length/3.6),span=length/panels
     for(let i=0;i<panels;i++){
       yield
@@ -87,8 +88,8 @@ export function* galleries({station,frame:{world,length,half},solid,rock,boards,
       if(i%5===2){
         wall(a+.06,b-.06,-4.56,.69,2.23,0xb8bab9)
         sign(p(m+s*1.67,1.29,-4.545),p(m-s*1.67,1.29,-4.545),.48,boards.diagram)
-        wall(a+.08,b-.08,-4.54,.72,.81,red)
-        wall(a+.08,b-.08,-4.54,2.11,2.19,red)
+        wall(a+.08,b-.08,-4.54,.72,.81,bandRed)
+        wall(a+.08,b-.08,-4.54,2.11,2.19,bandRed)
       }else{
         for(let j=0;j<3;j++){
           const l=a+j*span/3+.03,r=l+span/3-.06
@@ -109,7 +110,7 @@ export function* galleries({station,frame:{world,length,half},solid,rock,boards,
       yield
       const k=x===0?1:-1,z=s*(half(x)+core)/2,w=half(x)-core
       box(x,0,z,.1,3.1,w,0x9ca6a6)
-      box(x+.065*k,2.56,z,.045,.211,w,red)
+      box(x+.065*k,2.56,z,.045,.211,w,bandRed,true)
       box(x+.068*k,.016,z,.05,.22,w,0x726f70)
       if(x===0){
         if(s<0)sign([x+.11,2.56,z+.93],[x+.11,2.56,z-.93],.211,0)

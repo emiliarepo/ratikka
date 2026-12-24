@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,stationRoom,type Station,type Point} from '../../parts/platforms/frame.js'
 import {createLiftCar} from '../../parts/access/lift-car.js'
 import {core} from './harbour-gallery.js'
@@ -73,8 +74,8 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
   }
   for(const s of harbourLiftDoors)station.box(s,low+2.151,harbourLiftBack+.062,1.31,.184,.083,0x6a7479)
   const facade=harbourLiftBack+.145
-  station.box(5.35,low+2.335,facade,4.76,.205,.048,0xe6e6db)
-  station.box(5.35,low+2.54,facade,4.76,.23,.048,0xd91f20)
+  station.box(5.35,low+2.335,facade,4.76,.205,.048,bandWhite,true)
+  station.box(5.35,low+2.54,facade,4.76,.23,.048,bandRed,true)
   station.box(5.35,low+2.77,facade,4.76,1.35,.048,0x444543)
   for(let i=0;i<42;i++)station.box(3.018+.114*i,low+2.77,facade+.039,.057,1.35,.042,0x292c30)
   const [x,,z]=world([5.35,0,facade+.026])

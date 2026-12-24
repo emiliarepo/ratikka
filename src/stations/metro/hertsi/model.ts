@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {complete} from '../../../core/works.js'
 import {adverts} from '../../parts/adverts/index.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
@@ -1085,8 +1086,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
         side(solid,x+.012,x+.033,platform+.13,platform+1.91,panel-dir*.005,0x241e1b)
         for(const y of [.096,1.89])solid.box((x+b)/2,platform+y,face-dir*.212,b-x,.048,.045,0x999591)
         solid.box((x+b)/2,platform-.86,face-dir*.38,b-x,.073,.12,0x926b26)
-        side(solid,x,b,platform+2.2,platform+2.52,face-dir*.22,red,[tint,.94,1.17,.83])
-        side(solid,x,b,platform+2.026,platform+2.2,face-dir*.22,brokenWhite)
+        side(solid,x,b,platform+2.2,platform+2.52,face-dir*.22,bandRed)
+        side(solid,x,b,platform+2.026,platform+2.2,face-dir*.22,bandWhite)
         side(solid,x,b,platform+1.95,platform+2.026,face-dir*.22,black)
         solid.box(x,platform-.72,face-dir*.02,.014,4.24,.037,darkSteel)
         if(i%6===2){
@@ -1220,8 +1221,8 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
       side(grout,head,a,platform+.26,platform+2.06,z-dir*.05,0xacdef1,[.66,.72,.92,.89])
       for(let x=head+.38;x<a;x+=1.36)solid.box(x,platform+.24,z-dir*.055,.013,1.8,.019,0x60717a)
       side(concreteWall,a,b,platform+2.44,platform+4.54,z,0x938375,[1.09,.98,.44,.51])
-      side(solid,a,b,platform+2.079,platform+2.236,z,brokenWhite)
-      side(solid,a,b,platform+2.236,platform+2.46,z,red)
+      side(solid,a,b,platform+2.079,platform+2.236,z,bandWhite)
+      side(solid,a,b,platform+2.236,platform+2.46,z,bandRed)
       solid.box((a+b)/2,platform,z,b-a,.046,.054,0x7d6851)
       for(const x of [a+2.95,b-2.95]){
         const v=z-dir*.017

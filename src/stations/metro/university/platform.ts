@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import type {Point} from '../../parts/platforms/frame.js'
 import {finishes,platformBoard,trackBoard} from './finishes.js'
@@ -6,7 +7,7 @@ import {universityBank as bank} from './public-fit.js'
 type Finish=ReturnType<typeof finishes>
 const granite=0xe6e1d9,steel=0xc6c1b6,ink=0x262528,cream=0xfffaf0,red=0xc42a13
 const width=6.6,apron=14.4,roof=3.79
-const sides=[-1,1]
+const sides=[-1,1],even=[1,1,1,1]
 
 function* track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,board}:Finish,k:number){
   const {frame:{half,length},solid:b,block,sign,boards,rock,dots,high}=room
@@ -21,7 +22,9 @@ function* track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,b
   wall(0,length,-.006,-.19,-.015,0xaba9a4)
   rock.quad(p(0,outer,-1.72),p(length,outer,-1.72),p(length,outer,3),p(0,outer,3),0x293d5c,[.28,.27,.68,.68],length/3,1.3)
   for(const [d,y,t,c] of [[-4.51,-.55,-.43,0xe3aa29],[-4.53,-.19,-.15,ink],[-4.53,-.32,-.28,ink],
-    [-4.54,.48,2.13,0x3a393a],[-4.55,2.22,2.53,granite],[-4.55,2.53,2.84,red]])wall(0,length,d,y,t,c)
+    [-4.54,.48,2.13,0x3a393a],])wall(0,length,d,y,t,c)
+  wall(0,length,-4.55,2.22,2.53,bandWhite,even)
+  wall(0,length,-4.55,2.53,2.84,bandRed,even)
   const count=high?18:10
   const arch=(x:number,i:number)=>p(x,outer+2.6*(1-Math.cos(i*Math.PI/count)),2.84+3.68*Math.sin(i*Math.PI/count))
   for(let i=0;i<count;i++){
@@ -86,7 +89,7 @@ function* track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,b
   const face=(x:number,d:number,e:number,y:number,t:number,color:number)=>
     b.quad(p(x,d,y),p(x,e,y),p(x,e,t),p(x,d,t),color,[.62,.68,1,.94])
   face(length,0,width,0,roof,0xc0bcb2)
-  face(xEnd,0,width,2.53,2.84,red)
+  face(xEnd,0,width,2.53,2.84,bandRed)
   for(const d of [1.32,2.74,4.16,5.58])face(xEnd,d,d+.014,0,2.51,0x716c62)
   face(xEnd-.01,2.37,4.49,.95,2.13,ink)
   for(const d of [2.41,3.45])face(xEnd-.018,d,d+1.01,1,2.08,0x88878a)
@@ -95,8 +98,10 @@ function* track(room:PlatformInterior,{stone,screen,grid,glass,art,safetySigns,b
   for(let i=0;i<n;i++){
     yield
     const a=apron+i*run,l=a+run,m=a+run*.5
-    for(const [y,t,color] of [[0,.61,granite],[.61,2.23,0x434047],[2.23,2.53,cream],[2.53,2.84,red],[2.84,roof,0x353030]])
+    for(const [y,t,color] of [[0,.61,granite],[.61,2.23,0x434047],[2.84,roof,0x353030]])
       wall(a,l,width,y,t,color,[.67,.65,.89,.88])
+    wall(a,l,width,2.23,2.535,bandWhite,even)
+    wall(a,l,width,2.535,2.84,bandRed,even)
     for(const y of [.22,.42])wall(a,l,width-.009,y,y+.009,0x817870)
     for(const y of [.59,2.21,2.83])wall(a,l,width-.076,y,y+.035,steel)
     sign(p(m-k*4,width-.025,2.23),p(m+k*4,width-.025,2.23),.61,boards.ribbon(-k,m,0))
@@ -237,10 +242,10 @@ function* crossing({frame:{length,half,local},solid:b,tiles,sign,boards,block}:P
     const l=x===0?radius(0):0,r=span
     screen.quad([x,0,k*l],[x,0,k*r],[x,roof,k*r],[x,roof,k*l],granite,[.51,.59,.91,.98],(r-l)/1.22,3)
   }
-  for(const [y,t,tone] of [[0,.17,ink],[.17,2.22,granite],[2.22,2.53,cream],[2.53,2.84,red],[2.84,roof+.07,0x646363]]){
+  for(const [y,t,tone] of [[0,.17,ink],[.17,2.22,granite],[2.22,2.53,bandWhite],[2.53,2.84,bandRed],[2.84,roof+.07,0x646363]]){
     yield
     const panel=y===.17?tiles:b
-    panel.quad([apron,y,-stop],[apron,y,stop],[apron,t,stop],[apron,t,-stop],tone,[.71,.69,1.03,1.04],13,1)
+    panel.quad([apron,y,-stop],[apron,y,stop],[apron,t,stop],[apron,t,-stop],tone,tone===bandWhite||tone===bandRed?even:[.71,.69,1.03,1.04],13,1)
   }
   for(const x of [3.6,12.4]){
     yield
