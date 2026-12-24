@@ -15,6 +15,8 @@ type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'>
 /** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
 type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({sheet:Sheet; sphere:T.Sphere}|undefined)[]}
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
+/** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
+type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
 type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8Array<ArrayBuffer>}
 type RockSkin={map:T.DataTexture;at:T.Vector3}
@@ -185,7 +187,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   })
   const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
   const ground=createGround(shared)
-  const skins=new WeakMap<T.Material,RockSkin&{ground:T.DataTexture}>()
+  const skins=new WeakMap<T.Material,OwnSkin>()
   // Tiles without rock share one empty texel.
   const noRock:RockSkin={map:rockMap(new Uint8Array(2),1),at:new T.Vector3()}
   function dispose(material:GroundMaterial,map:T.Texture,cuts:string){
@@ -423,8 +425,12 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
       }
       material=surface(tile,land,skin,cuts,rest)
       if(bed){
-        skins.set(material,{...skin,ground:land})
-        material.addEventListener('dispose',()=>skin.map.dispose())
+        const finishes:OwnSkin['finishes']=new Map()
+        skins.set(material,{...skin,ground:land,finishes})
+        material.addEventListener('dispose',()=>{
+          skin.map.dispose()
+          for(const finish of finishes.values())finish.dispose()
+        })
       }
     }
     if(forced)level=0
@@ -441,18 +447,21 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
     let relief:TerrainMesh|null=null
     if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
-      const finish=surface(tile,own.ground,own,cuts,rest,true)
-      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],finish,field.geometry.boundingSphere)
+      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],material,field.geometry.boundingSphere)
       if(relief){
         // Rocks take their shape in the shader, so there their holes have to be too.
-        if(holes.length&&beside(relief.geometry.attributes.rockCell.array,holes))finish.maskNode=ground.mask(cuts)
+        const text=holes.length&&beside(relief.geometry.attributes.rockCell.array,holes)?cuts:rest
+        // They keep their finish at every level of the tile, as the ground does. A shader goes with its material,
+        // and beside a station opening no other tile has the same one.
+        let finish=own.finishes.get(text)
+        if(!finish)own.finishes.set(text,finish=surface(tile,own.ground,own,cuts,text,true))
+        relief.material=finish
         field.add(relief)
       }
-      else finish.dispose()
     }
     field.userData.dispose=(keepMaterial?:boolean)=>{
       field.geometry.dispose()
-      if(relief){relief.geometry.dispose();relief.material.dispose()}
+      relief?.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
     }
     return field
