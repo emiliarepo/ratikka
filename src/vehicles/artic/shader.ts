@@ -1,6 +1,6 @@
 import {DoubleSide,Vector3,type Color,type MeshPhongMaterial,type Texture} from 'three'
 import {Fn,If,abs,attribute,cameraWorldMatrix,clamp,cos,dFdx,dFdy,diffuseColor,dot,float,floor,fract,frontFacing,fwidth,length,max,min,mix,normalView,
-  normalize,positionGeometry,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
+  normalize,positionGeometry,positionView,positionViewDirection,positionWorld,pow,reflect,select,sign,sin,smoothstep,step,varying,vec2,vec3,vec4} from 'three/tsl'
 import type {Node} from 'three/webgpu'
 import {GlossMaterial,seen} from '../../render/gpu/lit.js'
 import {glazing,plainGlazing} from '../../render/rainlight/shaders.js'
@@ -17,6 +17,8 @@ class TramMaterial extends GlossMaterial {
 const atlas=ownTexture<TramMaterial>(blankDrawing(),m=>m.coat.atlas),mark=ownTriple<TramMaterial>(m=>m.coat.mark)
 const daylight=ownNumber<TramMaterial>(m=>m.coat.daylight.value)
 const calm=ownNumber<TramMaterial>(m=>Number(m.coat.stable))
+/** What the house fronts of a street give back of the light that falls on them. */
+const FRONTS=vec3(.52,.47,.4)
 const one=float(1),place=varying(positionGeometry),surface=varying(attribute<'float'>('surfaceId','float'))
 
 // Directional sky and distant roof silhouettes when the scene has no environment map.
@@ -68,11 +70,14 @@ const saloon=seen((sum,light)=>{
   // Interior surface codes travel in the same byte as the exterior print mask.
   // Anchor grain to the car and fade the weave before it aliases at distance.
   If(surface.greaterThan(PANE-.5),()=>{
-    // The glass of a light model, with the saloon that would be behind it. It reflects the sky alone,
-    // as the paint is itself drawn into the pictures of the street and may not read them.
-    const room=saloonBehind(light.indirectDiffuse.div(max(rgb,vec3(.001))),vec3(.64,.62,.56).mul(one.sub(daylight))).toVar(),{a}=diffuseColor
+    // The glass of a light model, with the saloon that would be behind it. The paint is itself drawn into
+    // the pictures of the street and may not read them, so it reflects plain house fronts under the sky.
+    // Far off they give way to the sky, as in the detailed model that is not beside a mirror.
+    const outside=light.indirectDiffuse.div(max(rgb,vec3(.001))).toVar()
+    const room=saloonBehind(outside,vec3(.64,.62,.56).mul(one.sub(daylight))).toVar(),{a}=diffuseColor
+    const houses=(ray:Node<'vec3'>)=>one.sub(smoothstep(.35,.6,ray.y)).mul(one.sub(smoothstep(50,95,length(positionView))))
     a.assign(.7)
-    If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,plainGlazing))
+    If(calm.greaterThan(.5),()=>outer(sum,true)).Else(()=>outer(sum,false,ray=>mix(plainGlazing(ray),outside.mul(FRONTS),houses(ray))))
     sum.assign(mix(room,sum,a))
     a.assign(1)
   }).ElseIf(surface.greaterThan(1.5),()=>{
