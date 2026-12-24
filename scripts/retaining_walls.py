@@ -22,7 +22,7 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_closing, binary_opening, maximum_filter
+from scipy.ndimage import binary_closing, binary_opening, map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
@@ -70,6 +70,8 @@ AWAY = 9.     # The way itself keeps its ground this far from the wall
 HIGH = 6.5    # No way climbs a wall this high. It goes into a tunnel that the map leaves out
 MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
+LOST = .25    # Nobody meets a smaller change of the ground on a way
+EVEN = .6     # A way that climbs less than this in a metre can be walked
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
 EAST_PASILA = sh.box(-600, -3640, -80, -2950)  # Handrails in the colour of each block
@@ -99,6 +101,8 @@ class Ways:
         self.stairs = frozenset(stairs)  # Which of the lines are stairs
         self.tunnels = tunnels or {}     # Line and half width by name
         self.mouths = mouths
+        self.open = sh.STRtree([*lines, *(line for line, _ in self.tunnels.values())])
+        self.wide = [*half, *(wide for _, wide in self.tunnels.values())]
         self.half, self.tree, self.walls = np.asarray(half, float), sh.STRtree(list(lines)), sh.STRtree(list(walls))
         self.widest = self.half.max(initial=0)
         self.along = [(PATH, 3., sh.STRtree(list(paths))), (FENCE, 2., sh.STRtree(list(fences))),
@@ -108,6 +112,22 @@ class Ways:
         """The ground of the ways in an area."""
         return [self.tree.geometries[n].intersection(area).buffer(self.half[n], cap_style='flat')
                 for n in self.tree.query(area, predicate='intersects')]
+
+    def lost(self, i, k, before, after):
+        """The parts of ways that lie on other ground than before, although people could walk along them."""
+        x, z = i*T-HALO, k*T-HALO
+        out = []
+        for n in self.open.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
+            way = self.open.geometries[n]
+            p = sh.get_coordinates(sh.line_interpolate_point(way, np.linspace(0, way.length, max(2, int(way.length)+1))))-(x, z)
+            p = p[((p >= 0) & (p <= SIZE-1)).all(axis=1)]
+            if len(p) < 2:
+                continue
+            was, now = (map_coordinates(h, p[:, ::-1].T, order=1) for h in (before, after))
+            even = np.abs(np.gradient(was)) < EVEN
+            for q in p[even & (was > WET/100+.1) & (np.abs(now-was) > LOST)]:
+                out.append(way.intersection(sh.Point(q+(x, z)).buffer(REACH/2)).buffer(self.wide[n]+CLEAR, cap_style='flat'))
+        return out
 
     @classmethod
     def mapped(cls, source):
@@ -373,6 +393,7 @@ class Stage:
                 solid += found[2]
                 houses += found[3]
         x, z = i*T-HALO, k*T-HALO
+        survey = h.copy()
         area = sh.box(x, z, x+SIZE, z+SIZE)
         kept += [d for d in self.doors if d.intersects(area)]
         # Most houses of the tiles around lie outside the window.
@@ -398,6 +419,8 @@ class Stage:
             h = np.where(still, h, clear_houses(h/100, floor)*100)
         fresh = flatten_specks(h/100, paint)*100
         h = np.where(burn(kept), h, fresh) if kept else fresh
+        # A path on a narrow bank is no fin.
+        h = np.where(burn(self.ways.lost(i, k, survey/100, h/100)), survey, h)
         solid += [*kept, *(tree.geometries[n] for tree in (self.rails, self.berths) for n in tree.query(area, predicate='intersects'))]
         free = (h != WET) & ~(maximum_filter(paint == ROCK, 5))
         if solid:
@@ -441,10 +464,13 @@ def opened(stage, i, k):
         found = build(h, paint, free, known, room)
         gaps = [(stage.ways.through(wall+origin), bool(known) and sh.distance(lines, sh.points(wall[:, :2])).max() < .05)
                 for wall in found[0]]
-        if not any(g for g, _ in gaps):
+        lost = stage.ways.lost(i, k, h, found[3])
+        if not lost and not any(g for g, _ in gaps):
             break
         open_ = [g for rows, _ in gaps for g in rows]
-        ways += [q for g in open_ for q in stage.ways.near(g.centroid.buffer(AWAY))]
+        ways += [q for g in open_ for q in stage.ways.near(g.centroid.buffer(AWAY))]+lost
+        gaps.append((lost, True))
+        open_ += lost
         free = free & ~burned(open_, i, k)
         # The way through a guessed wall says nothing about a mapped one beside it.
         own = [g for rows, mapped in gaps if mapped for g in rows]

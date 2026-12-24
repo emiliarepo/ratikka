@@ -508,6 +508,7 @@ def main():
     parser.add_argument('--at', action='append', required=True, metavar='[NAME=]X,Z,RADIUS')
     parser.add_argument('--base', default='origin/main', help='revision that baked STAGE')
     parser.add_argument('--store', type=Path, default=ROOT/'.local/area.sqlite')
+    parser.add_argument('--jobs', type=int, default=2, help='compilers at a time, each about 2 GB')
     parser.add_argument('--work', type=Path, default=ROOT/'.local/area')
     args = parser.parse_args()
     start = time.monotonic()
@@ -518,8 +519,7 @@ def main():
     base, jobs, runs = tree(args.base, args.work.resolve()), [], []
     for name, area in areas(args.at):
         runs.append((area, *(bake(name, area, stage, store, args.work.resolve(), b, jobs) for b in (base, None))))
-        # Two at a time leaves room for the rest of the machine.
-        while sum(j.poll() is None for j in jobs) >= 2 and not any(j.poll() for j in jobs):
+        while sum(j.poll() is None for j in jobs) >= args.jobs and not any(j.poll() for j in jobs):
             time.sleep(.2)
         if any(j.poll() for j in jobs):
             break
