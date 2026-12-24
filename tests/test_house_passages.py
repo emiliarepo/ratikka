@@ -227,3 +227,15 @@ def test_the_skyline_shows_the_passage_too():
     assert [r[8] for r in sky['1_0']] == ['old', 'old', None]
     far = {'0_0': [row('d')]}
     assert house_passages.mirror(far, houses) == 1 and far['0_0'][0][9:] == [None, False, cuts]
+
+
+def test_a_passage_along_the_wall_between_two_houses_gets_that_wall():
+    # The way runs on the outline, so half of its room lies in the house, and the neighbour has no wall of its own.
+    way, neighbour = [(sh.LineString([(-10, -20), (-10, 20)]), 1.5, False)], sh.box(-30, -5, -10, 5)
+    alone, *_ = cut(house(), PLAN, way, level)
+    tri, *_ = cut(house(), PLAN, way, level, beside=neighbour)
+    assert hits(alone, (-12, 1.5, .3), (-9, 1.5, .3)) == 0 and hits(tri, (-12, 1.5, .3), (-9, 1.5, .3)) == 1
+    # It stays open where it leaves the houses, also into a neighbour.
+    assert not hits(tri, (-9.7, 1.5, -20), (-9.7, 1.5, 20))
+    through, *_ = cut(house(), PLAN, [(WAY, 1.5, False)], level, beside=sh.box(-10, 5, 10, 20))
+    assert not hits(through, (.3, 1.5, -20), (.3, 1.5, 20))

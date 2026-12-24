@@ -25,7 +25,7 @@ os.environ.setdefault('RATIKKA_LINES', '12,13,11,2,3,5,7,9,1,1T,5T,4,10,6,8,15')
 
 from compiler.facades import RENDER_EXCLUDED  # noqa: E402
 from compiler.geo import GEODATA  # noqa: E402
-from compiler.house_passages import POST, SHORT, cut  # noqa: E402
+from compiler.house_passages import PARTY, POST, SHORT, cut  # noqa: E402
 from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.perustus import FITTED, SPECIAL  # noqa: E402
 from compiler.walls import outlines  # noqa: E402
@@ -62,6 +62,8 @@ def open_houses(tile, i, k, ways, tree, ground):
     for name, rings in tile.get('walls', ()):
         solid[name].append(sh.make_valid(sh.Polygon(rings[0], rings[1:])))
     middle = np.array([i*T+T/2, k*T+T/2])
+    names, shapes = list(solid), [sh.union_all(q) for q in solid.values()]
+    around = sh.STRtree(shapes)
     for house in tile['buildings']:
         if (house['id'] not in solid or house['id'] in SPECIAL or house['id'] in RENDER_EXCLUDED or house['id'] in named() or
                 house.get('ratu') in FITTED or house.get('landmark')):
@@ -70,10 +72,12 @@ def open_houses(tile, i, k, ways, tree, ground):
         found = [ways[n] for n in tree.query(plan, predicate='intersects')]
         if not any(line.intersection(plan).length > SHORT for line, *_ in found):
             continue
+        beside = sh.union_all([shapes[n] for n in around.query(plan, predicate='dwithin', distance=PARTY)
+                               if names[n] != house['id']])
         near = [(sh.affinity.translate(line, *-middle), half, car) for line, half, car in found]
         kind = '<i4' if house.get('wide') else '<i2'
         done = cut(np.frombuffer(b64decode(house['tri']), kind).reshape(-1, 3, 3), sh.affinity.translate(plan, *-middle),
-                   near, lambda p: ground(p+middle), house.get('cuts') or ())
+                   near, lambda p: ground(p+middle), house.get('cuts') or (), sh.affinity.translate(beside, *-middle))
         if done is None:
             continue
         house['tri'] = b64encode(done[0].astype(kind).tobytes()).decode()

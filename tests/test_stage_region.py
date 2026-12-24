@@ -102,3 +102,15 @@ def test_a_tile_where_the_map_has_grown_keeps_its_bake(tmp_path, monkeypatch):
     monkeypatch.setattr(stage, 'compact_tile', lambda data: stage.packed_json({'i': -101, 'k': -10}))
     digest, kept = stage.convert((raw, tmp_path/'missing.rc', tmp_path/'out.rc', [], []))
     assert kept == [] and stage.v2.sha((tmp_path/'out.rc').read_bytes()) == digest
+
+
+def test_a_kept_tile_opens_for_a_new_tunnel_mouth():
+    def tile(h):
+        return dict(i=1, k=0, hPlanes=stage.fold(h.astype('<i2')), plants=[], props=[])
+    published, baked = np.full((T+1, T+1), 850), np.full((T+1, T+1), 840)
+    baked[60:80, 40:46] = 560
+    mouth = [[T+40, 55], [T+45, 55], [T+45, 90], [T+40, 90]]
+    kept = tile(published)
+    stage.dig(kept, tile(baked), [dict(way='w1-mouth-0', outline=mouth), dict(way='w2', outline=[[T, 0], [T+T, 0], [T, T]])])
+    h = stage.unpack_heights(kept['hPlanes'])
+    assert (h[60:80, 41:45] == 560).all() and h[70, 60] == 850 and h[20, 20] == 850

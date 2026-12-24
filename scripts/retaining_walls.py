@@ -68,6 +68,7 @@ TRACK = 2.6   # Half a tram with room on both sides
 CLEAR = .6    # and this much room beside the way
 AWAY = 9.     # The way itself keeps its ground this far from the wall
 HIGH = 6.5    # No way climbs a wall this high. It goes into a tunnel that the map leaves out
+MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
 SURE = 5.8    # A finished wall can be lower than that below a deck
 BESIDE = {'rail': 2.2, 'subway': 2.2, 'tram': 1.6, 'light_rail': 1.6}  # Half the width of a track on a bridge
@@ -217,6 +218,15 @@ class Ways:
                 if n in self.stairs or abs(np.cross(np.r_[heading(way, p), 0], np.r_[heading(line, p), 0])[2]) > ACROSS:
                     near = way.intersection(p.buffer(REACH+self.half[n]))
                     out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
+            if places or way.length < 2*MIDDLE+.1:
+                continue
+            # A wall that runs in a way without crossing its line. One across the end of the way closes a dead end.
+            for part in sh.get_parts(line.intersection(substring(way, MIDDLE, way.length-MIDDLE).buffer(MIDDLE, cap_style='flat'))):
+                p = part.centroid
+                if part.length < .1 or np.interp(line.project(p), along, wall[:, 3]-wall[:, 2]) > high:
+                    continue
+                near = way.intersection(part.buffer(REACH))
+                out.append(near.buffer(self.half[n]+CLEAR, cap_style='flat'))
         return out
 
 

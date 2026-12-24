@@ -335,3 +335,15 @@ def test_a_wall_that_ends_inside_a_stair_opens_for_it():
     assert openings((.5, 5), (4, 5)) == 1 and openings((-4, 5), (4, 5)) == 1
     # One that stops beside the stair, runs along it or stands behind its end is not in the way.
     assert not openings((1.5, 5), (5, 5)) and not openings((.5, 3), (.6, 9)) and not openings((-3, 12.3), (.5, 12.3))
+
+
+def test_a_wall_close_to_the_middle_of_a_path_opens_all_along_it():
+    path = Ways([sh.LineString([(0, 0), (0, 40)])], [1.])
+
+    def gap(*points):
+        return sh.union_all(path.through(np.column_stack((points, np.zeros((len(points), 2))))))
+    # It bends in beside the path for ten metres and never crosses its line.
+    open_ = gap((5, 5), (.4, 8), (.4, 18), (5, 21))
+    assert open_.covers(sh.LineString([(.4, 8), (.4, 18)])) and not open_.intersects(sh.Point(0, 30))
+    # A wall at the edge of the path stays, and so does one across its end.
+    assert gap((.9, 5), (.9, 20)).is_empty and gap((-3, 40.3), (3, 40.3)).is_empty

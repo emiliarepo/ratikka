@@ -109,6 +109,17 @@ def move(tile, after):
     return True
 
 
+def dig(tile, fresh, decks):
+    """A kept tile takes the floor of the tunnel mouths that the new bake opened in it."""
+    before, after = (unpack_heights(t['hPlanes']) for t in (tile, fresh))
+    z, x = np.mgrid[tile['k']*T:tile['k']*T+T+1, tile['i']*T:tile['i']*T+T+1]
+    inside = np.zeros(before.shape, bool)
+    for deck in decks:
+        if '-mouth-' in str(deck.get('way')):
+            inside |= sh.contains_xy(sh.Polygon(deck['outline']), x, z)
+    return move(tile, np.where(inside & (after != -160), np.minimum(before, after), before))
+
+
 def relight(tile, fresh):
     """A kept tile takes the lamps of the new bake, stood on its own ground."""
     before, after = (unpack_heights(t['hPlanes'])/100. for t in (fresh, tile))
@@ -273,7 +284,7 @@ def assemble(folders, live, output, doors):
             tile = read(folder, key)
             return None if tile is None else unpack_heights(tile['hPlanes'])
         return load
-    tiles = {}
+    tiles, decks = {}, json.loads(gzip.decompress(newest('paths.rc', *folders).read_bytes()))['crossings']
     for group in clusters(FROZEN):
         for key, after in ease(group, grid(live), grid(output)).items():
             tile = read(output, key)
@@ -281,6 +292,7 @@ def assemble(folders, live, output, doors):
                 tiles[key] = tile
         for key in group:
             fresh, tile = read(output, key), read(live, key)
+            dig(tile, fresh, decks)
             relight(tile, fresh)
             tiles[key] = tile
     # A building stands in one tile only, and the kept tiles choose first.

@@ -22,6 +22,7 @@ FOOT = 10   # Side walls end this many centimetres below the ground
 BARE = .35  # A house that keeps less of its ground floor than this has lost its walls, and its roof stands on posts
 FAR = 3.    # Posts stand where nothing else within this distance carries the roof
 POST = .1
+PARTY = .3  # A neighbour this close to the outline shares its wall
 SCALE = np.array([.01, 1, .01])  # From centimetres to metres in plan
 BACK = np.array([100, 1, 100])
 
@@ -131,14 +132,16 @@ def lines(shape):
             yield from ((a, b) for a, b in zip(p, p[1:]) if np.hypot(*(b-a)) >= .02)
 
 
-def lining(plan, rooms):
-    """Side walls and ceilings of openings, looking into them. `rooms` are rows of (area, floor, ceiling).
+def lining(plan, rooms, beside=None):
+    """Side walls and ceilings of openings, looking into them. `rooms` are rows of (area, middle line, floor, ceiling).
 
-    Where openings meet there is no wall between them, only the step from the lower ceiling to the higher one."""
+    Where openings meet there is no wall between them, only the step from the lower ceiling to the higher one.
+    `beside` are the neighbours. The survey leaves out the wall between two houses, so a passage along it gets one."""
     out, own, taken = [], [], sh.Polygon()
     rim = plan.boundary.buffer(.001)
-    for area, floor, ceiling in sorted(rooms, key=lambda r: -r[2]):
-        own.append((sh.make_valid(area.intersection(plan).difference(taken)), floor, ceiling))
+    party = None if beside is None or beside.is_empty else beside.buffer(PARTY)
+    for area, middle, floor, ceiling in sorted(rooms, key=lambda r: -r[3]):
+        own.append((sh.make_valid(area.intersection(plan).difference(taken)), middle, floor, ceiling))
         taken = taken.union(area)
 
     def wall(a, b, low, high):
@@ -150,14 +153,19 @@ def lining(plan, rooms):
         if not room.buffer(.001).contains(sh.Point((a+b)/2+into*.01)):
             into = -into
         out.append(facing(side, (into[0], 0, into[1])))
-    for n, (room, floor, ceiling) in enumerate(own):
+    def along(a, b, middle):
+        at = middle.project(sh.Point((a+b)/2))
+        u = np.subtract(middle.interpolate(at+.5).coords[0], middle.interpolate(max(0, at-.5)).coords[0])
+        return abs(np.dot(b-a, u)) > .8*np.hypot(*(b-a))*np.hypot(*u) > 0
+    for n, (room, middle, floor, ceiling) in enumerate(own):
         flat = triangles(room)
         if not len(flat):
             continue
         out.append(facing(np.insert(flat, 1, ceiling, axis=2), (0, -1, 0)))
         # Where the opening meets the outline of the house it stays open.
-        edge = sh.union_all([p.boundary for p in sh.get_parts(room) if p.geom_type == 'Polygon']).difference(rim)
-        for m, (other, _, lower) in enumerate(own):
+        whole = sh.union_all([p.boundary for p in sh.get_parts(room) if p.geom_type == 'Polygon'])
+        edge = whole.difference(rim)
+        for m, (other, _, _, lower) in enumerate(own):
             if m == n or not other.intersects(room.buffer(.01)):
                 continue
             shared = other.buffer(.005)
@@ -167,6 +175,10 @@ def lining(plan, rooms):
             edge = edge.difference(shared)
         for a, b in lines(edge):
             wall(a, b, floor, ceiling)
+        if party is not None:
+            for a, b in lines(whole.intersection(rim).intersection(party)):
+                if along(a, b, middle):
+                    wall(a, b, floor, ceiling)
     return np.concatenate(out) if out else np.empty((0, 3, 3))
 
 
@@ -234,12 +246,13 @@ def renumber(cuts, old, new, source):
     return sorted(out, key=lambda row: row[0])
 
 
-def cut(tri, plan, ways, ground, cuts=()):
+def cut(tri, plan, ways, ground, cuts=(), beside=None):
     """A house with its passages, as (triangles in centimetres, areas that are open, rows of `cuts`), or None.
 
     `tri` holds whole centimetres, `plan` and `ways` metres from the same middle. `ground` gives the height of
-    places in centimetres. `cuts` are the rows that replace triangles by their number."""
-    faces, rooms, middles = tri*SCALE, [], []
+    places in centimetres. `cuts` are the rows that replace triangles by their number. `beside` are the outlines of
+    the neighbours."""
+    faces, rooms = tri*SCALE, []
     numbers, top = np.arange(len(tri)), faces[:, :, 1].max()
     for area, middle, car in openings(plan, ways):
         levels = ground(sh.get_coordinates(sh.segmentize(middle, 1.)))
@@ -252,14 +265,13 @@ def cut(tri, plan, ways, ground, cuts=()):
                 continue
         faces, rows = opened(faces, area, ceiling)
         numbers = numbers[rows]
-        rooms.append((area, levels.min()-FOOT, ceiling))
-        middles.append((area, middle, car))
+        rooms.append((area, middle, car, levels.min()-FOOT, ceiling))
     if not rooms:
         return None
-    stand = posts(plan, middles)
-    low, high = min(r[1] for r in rooms), max(r[2] for r in rooms)
+    stand = posts(plan, [r[:3] for r in rooms])
+    low, high = min(r[3] for r in rooms), max(r[4] for r in rooms)
     sides = [side[side[:, :, 1].min(1) < high] for side in (prism(p, low, high) for p in stand)]
-    out = np.rint(np.concatenate((faces, lining(plan, rooms), *sides))*BACK).astype(np.int64)
+    out = np.rint(np.concatenate((faces, lining(plan, [(*r[:2], *r[3:]) for r in rooms], beside), *sides))*BACK).astype(np.int64)
     numbers = np.concatenate((numbers, np.full(len(out)-len(numbers), -1)))
     full = np.cross(out[:, 1]-out[:, 0], out[:, 2]-out[:, 0]).any(axis=1)
     return (out[full], [area.difference(sh.union_all(stand)) for area, *_ in rooms],

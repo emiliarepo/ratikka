@@ -1,7 +1,8 @@
 import {coastPlan,type CoastStation} from './coast-plan.js'
 
 type Vertex=readonly number[]
-interface Crossing {way:string,rim:number[][],flanks?:number[][][]}
+type Wall=[from:number[],to:number[],foot:number]
+interface Crossing {way:string,rim:number[][],flanks?:number[][][],walls?:Wall[]}
 type Strip=readonly [ax:number,az:number,bx:number,bz:number,half:number,y:number]
 
 /** Metres that a walk may end before or behind a railing, and how far above or below its floor. */
@@ -42,6 +43,22 @@ export function openRailing(rim:readonly Vertex[],strips:readonly Strip[]):numbe
   })
 }
 
+/** Where a passage of a station joins a tunnel of the city: the middle of the opening and half its width. */
+const joins:readonly {tunnel:string,x:number,z:number,half:number}[]=[{tunnel:'w21056011',x:-2840.4,z:-5358.1,half:1.5}]
+
+/** The walls of a tunnel without the part that one of the openings takes. */
+export function openWalls(walls:readonly Wall[],x:number,z:number,half:number):Wall[]{
+  return walls.flatMap(([a,b,foot]):Wall[]=>{
+    const u=b[0]-a[0],w=b[2]-a[2],l=Math.hypot(u,w)
+    if(l<1e-6)return [[a,b,foot]]
+    const along=((x-a[0])*u+(z-a[2])*w)/l,off=Math.abs((z-a[2])*u-(x-a[0])*w)/l
+    const from=along-half,to=along+half
+    if(off>.6||from>=l||to<=0)return [[a,b,foot]]
+    const at=(s:number)=>a.map((v,k)=>v+(b[k]-v)*s/l)
+    return [...from>.01?[[a,at(from),foot] satisfies Wall]:[],...to<l-.01?[[at(to),b,foot] satisfies Wall]:[]]
+  })
+}
+
 /** The top of Tapanila's stair, where its hall joins the street on a bridge. */
 const halls:readonly Strip[]=[[4551.6,-10267.4,4549.1,-10263.1,2.4,27.4]]
 
@@ -54,7 +71,9 @@ export function coastCrossings<T extends Crossing>(crossings:readonly T[],statio
     return a[2]===undefined||b[2]===undefined?[]:[[a[0],a[1],b[0],b[1],width/2,(a[2]+b[2])/2]]
   }))]
   const boxes=strips.map(([a,b,c,d])=>[Math.min(a,c)-9,Math.max(a,c)+9,Math.min(b,d)-9,Math.max(b,d)+9])
-  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(deck=>{
+  return crossings.filter(({way})=>!own.has(way.split('/')[0])).map(found=>{
+    const tunnel=found.way.split('-mouth-')[0]
+    const deck=joins.reduce((d,j)=>j.tunnel===tunnel&&d.walls?{...d,walls:openWalls(d.walls,j.x,j.z,j.half)}:d,found)
     const {rim,flanks}=deck,xs=rim.map(p=>p[0]),zs=rim.map(p=>p[2])
     const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
     const near=strips.filter((_,i)=>boxes[i][0]<x1&&boxes[i][1]>x0&&boxes[i][2]<z1&&boxes[i][3]>z0)
