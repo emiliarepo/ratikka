@@ -7,10 +7,11 @@ import type {Service,VehicleState} from '../artic/index.js'
 import type {Lamps} from './coupling.js'
 
 export function runningTrain({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
-  const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack}=room
+  const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack,doorCentres}=room
   const sections=lengths.map(length=>({length,group:new T.Group()}))
   const train=createTrain({stock,line,destination,number,detail:detail==='high'?1:0},sections.map(s=>s.group))
-  const trainDesk=detail==='high'?cabDesk(sections,deskBack):undefined
+  const trainDesk=detail==='high'?cabDesk(sections,deskBack,
+    lengths.map((length,i)=>doorCentres.filter(z=>Math.abs(z-centres[i])<length/2).length)):undefined
   // The desk is wider than the nose, so it shows only to whoever is inside.
   trainDesk?.visible(false)
   let rooms:ReturnType<typeof saloon>|undefined

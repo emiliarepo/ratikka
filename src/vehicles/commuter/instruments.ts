@@ -3,7 +3,8 @@ import {painted} from '../seen.js'
 import type {VehicleState} from '../artic/index.js'
 
 // Three folded faces share a canvas. Each column spans one cabinet.
-export function instruments(){
+/** `cars` has the doors on one side of each car. */
+export function instruments(cars:readonly number[]){
   const canvas=document.createElement('canvas')
   canvas.width=2400
   canvas.height=320
@@ -129,12 +130,13 @@ export function instruments(){
       monitor(1630,430)
       rect(1662,51,366,211,'#c7d4d7')
       text('JUNAN TILA',1845,79,21,black)
-      for(let i=0;i<4;i++){
-        const x=1677+i*85
+      const names=cars.length===2?'BA':'BCDA'
+      for(let i=0;i<cars.length;i++){
+        const x=1677+(i+(4-cars.length)/2)*85
         rect(x,110,82,60,grey,8)
         rect(x+3,113,76,54,'#edf6f5',7)
-        text('BCDA'[i],x+41,140,21,black)
-        for(const sign of [-1,1])for(const dx of i===0||i===3?[40]:[21,59]){
+        text(names[i],x+41,140,21,black)
+        for(const sign of [-1,1])for(const dx of cars[i]===1?[40]:[21,59]){
           rect(x+dx-9,133+sign*26,18,14,doors&&doorSide===sign?red:'#18834a')
         }
       }

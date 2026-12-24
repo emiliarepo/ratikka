@@ -54,7 +54,7 @@ test('a tram that nobody looks at sends no picture of its driver’s screens, an
 })
 
 test('the screens of a commuter train follow the same rule',()=>{
-  const panel=instruments(),mesh=panel.watch(new Mesh()),before=panel.texture.version
+  const panel=instruments([1,2,2,1]),mesh=panel.watch(new Mesh()),before=panel.texture.version
   for(let i=0;i<50;i++)panel.draw({speed:i/2,clock:i})
   assert.equal(panel.texture.version,before)
   draw(mesh,1)
