@@ -65,7 +65,7 @@ export function createUniversityPublicPortals(quality:'high'|'light',packed:Stat
   const common={
     station,roomName:'Helsingin yliopisto shared hall',surfaceKey:'3-0',
     departureScreens:[{at:point(hallPoint(-.67,-.805),universityPublicLevels.hall+2.275),
-      bearing:Math.atan2(hallAxis[0],-hallAxis[1]),width:1.02,roof:universityPublicLevels.hall+3.66}],
+      bearing:Math.atan2(hallAxis[0],-hallAxis[1]),width:1.02}],
     group:geometry.group,contact:geometry.contact,contains:geometry.contains,dispose:geometry.dispose,
     seaCut:sharedDepth?()=>universityNativeSeaCut(opintoputki):undefined,
     nearTerrainFragment:sharedDepth?universityNearTerrain:undefined,

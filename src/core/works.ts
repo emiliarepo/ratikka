@@ -39,8 +39,8 @@ export class Works {
   /** Whether that caller can show the cover. Otherwise a room that is late finishes on the spot. */
   covered=false
   /** Told of each room as soon as its model is complete, before it is prepared and shown. A room that was dropped
-   * is built and told of again. */
-  readonly built=new Set<(room:import('three').Object3D)=>void>()
+   * is built and told of again. Longer work comes back as steps, which belong to building the room. */
+  readonly built=new Set<(room:import('three').Object3D)=>Steps|void>()
   /** The cover is up, so unfinished rooms do no harm. */
   settling=false
   private readonly jobs=new Set<Job>()
@@ -144,6 +144,7 @@ export class Room<L extends {dispose():void}> {
   private built?:L
   private job?:Job
   private ready=false
+  private told=false
   constructor(private readonly group:import('three').Object3D,private readonly build:()=>Steps<L>,
               private readonly works:Works,private readonly opened:(live:L)=>void=()=>{}){group.visible=false}
   /** The finished room. */
@@ -160,13 +161,19 @@ export class Room<L extends {dispose():void}> {
         // Nothing reached the graphics chip yet, so dropping the parts is enough.
         if(!done)this.group.clear()
       }
-      this.tell()
     }
+    if(!this.told)yield* this.tell()
     yield
     if(this.works.prepare)yield* this.works.prepare(this.group)
     this.open()
   }
-  private tell(){for(const listener of this.works.built)listener(this.group)}
+  private *tell():Steps{
+    for(const listener of this.works.built){
+      const steps=listener(this.group)
+      if(steps)yield* steps
+    }
+    this.told=true
+  }
   private open(){
     this.job=undefined
     this.ready=true
@@ -193,11 +200,9 @@ export class Room<L extends {dispose():void}> {
   finish(){
     if(this.ready)return
     const {job}=this
-    if(job)this.works.force(job,()=>!!this.built)
-    if(!this.built){
-      this.built=complete(this.build())
-      this.tell()
-    }
+    if(job)this.works.force(job,()=>this.told)
+    this.built??=complete(this.build())
+    if(!this.told)complete(this.tell())
     this.open()
   }
   drop(){
@@ -206,7 +211,7 @@ export class Room<L extends {dispose():void}> {
     this.works.late.delete(this)
     this.built?.dispose()
     this.built=undefined
-    this.ready=false
+    this.ready=this.told=false
     this.group.clear()
     this.group.visible=false
   }

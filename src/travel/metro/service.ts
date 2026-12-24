@@ -5,11 +5,10 @@ import type {M300Pose} from '../../vehicles/m300/index.js'
 import {alignment} from '../../stations/tunnel/alignment.js'
 import {platformFor} from '../../stations/parts/platforms/frame.js'
 import type {MetroData,MetroDirection,MetroTrip} from './data.js'
-import {lineStock,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
+import {doorSeconds,lineStock,stockGeometry,type MetroStock} from '../../vehicles/metro-stock.js'
 
 export const week=604800
 export const dwell=12
-export const doorSeconds=1.35
 const acceleration=1.2
 
 // Fit a symmetric acceleration, cruise and braking profile to a published interval.
