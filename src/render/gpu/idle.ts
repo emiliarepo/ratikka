@@ -21,6 +21,8 @@ export class Idle {
   private readonly held=new Map<BufferGeometry,number>()
   private readonly away=new WeakSet<BufferGeometry>()
   private spent=0
+  /** Frames in which all that comes back may come at once. */
+  private hurry=0
   constructor(private readonly three:Shapes,private readonly letGo:(shape:BufferGeometry)=>void){}
 
   /** These are drawn or made ready now. */
@@ -30,7 +32,7 @@ export class Idle {
   /** Was this taken off, and has it not come back yet? */
   gone(shape:BufferGeometry){return this.away.has(shape)}
   /** Has this frame done enough for shapes that come back? The rest can wait for the next. */
-  get full(){return this.spent>=SHARE}
+  get full(){return !this.hurry&&this.spent>=SHARE}
   /** This one is back on the card, and took so many milliseconds. */
   back(shape:BufferGeometry,ms:number){
     this.away.delete(shape)
@@ -39,11 +41,17 @@ export class Idle {
   /** Call once a frame, with the time in milliseconds. */
   step(now:number){
     this.spent=0
+    if(this.hurry)this.hurry--
     if(now>this.before)this.clock+=Math.min((now-this.before)/1000,.1)
     this.before=now
     if(this.clock<this.due)return
     this.due=this.clock+PAUSE
     this.release(REST)
+  }
+  /** Nothing will be drawn for a while. The first picture after that has it all again. */
+  rest(){
+    this.release()
+    this.hurry=2
   }
   /** Take off what was not drawn for this many seconds. All of it without a number. */
   release(rest=0){

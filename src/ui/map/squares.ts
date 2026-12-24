@@ -97,20 +97,21 @@ export class Squares {
   private timer:ReturnType<typeof setTimeout>|undefined
   private closing=new AbortController()
   private named?:Street[]
-  /** `refresh` is told when there is more to draw. */
-  constructor(meta:MapMeta,private readonly refresh:()=>void){
+  /** `refresh` is told when there is more to draw, and `reached` how far a map on a phone has come. */
+  constructor(meta:MapMeta,private readonly refresh:()=>void,private readonly reached:(step:string)=>void=()=>{}){
     this.files=new Set((meta.extras??[]).flatMap(name=>{const at=FILE.exec(name);return at?[at[1]+'_'+at[2]]:[]}))
   }
   static has(meta:MapMeta){return !!meta.extras?.includes(INDEX)&&meta.extras.includes('minimap.rc')}
 
   async open(){
     const {signal}=this.closing
-    const [base,index]=await Promise.all([prepareLight(()=>this.scale,signal),
+    const [base,index]=await Promise.all([prepareLight(()=>this.scale,signal,this.reached),
       cityResponse(asset(INDEX),signal).then(r=>r.json()).then(readIndex)])
     const image=new Image()
     image.src='data:image/webp;base64,'+index.relief.webp
     await image.decode()
     if(signal.aborted)return
+    this.reached('relief')
     this.base=base
     this.index={...index,water:seaPath(index.sea),relief:{image,bounds:index.relief.bounds}}
   }
