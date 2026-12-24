@@ -179,8 +179,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
       cinema.update(ctx,camera,film,smear)
-      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
-      if(u.misty.value)mist?.update(camera)
+      u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5&&mist.update(camera)?1:0
       measure.draw(display,range)
       lights.draw(ctx,hdr.width,hdr.height)
       const own=grade(tier)

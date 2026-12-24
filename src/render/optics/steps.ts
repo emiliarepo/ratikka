@@ -19,7 +19,7 @@ export const opticsUniforms=()=>({
   distantClip:matrix(),distant:number(),beam:colour(),skyFill:colour(),groundFill:colour(),fillEye:triple(),
   /** A little way towards the sun in its depth map. */
   towardsSun:number(),
-  /** Is the air in the grid of mist.ts? */
+  /** Does the grid of mist.ts hold any light or mist? */
   misty:number(),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>

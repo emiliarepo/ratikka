@@ -16,6 +16,12 @@ type V3=Node<'vec3'>
 const WIDE=160,HIGH=90,DEEP=64,GROUP=8
 const MISTY=260
 
+/** How thick the low mist is: in misty weather and under a low sun. 0 when nobody could see it. */
+export function lowMist({mist,lowSun,night,snow}:Pick<SkyUniforms,'mist'|'lowSun'|'night'|'snow'>){
+  const thick=.05*mist.value+.012*lowSun.value*(1-night.value)*(.35+.65*snow.value)
+  return thick<.0004?0:thick
+}
+
 /** The air between the eye and the city, in a coarse grid that follows the view. One walk away from the eye adds up what
  * the sun lights in each cell, and how much of the view low mist leaves. The even haze of the whole city is not in
  * it: the sky already has that haze, and the last pass gives it to everything else. The last pass looks up its pixel
@@ -26,7 +32,7 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const grid=new Grid(WIDE,HIGH,DEEP)
   Object.assign(grid,{name:'Air',type:HalfFloatType,format:RGBAFormat,colorSpace:NoColorSpace,generateMipmaps:false})
   const toWorld=matrix(),low=number()
-  const {sunlight,airTint,night,lowSun,mist,cloudPhase}=sky,reversed=!!display.reversedDepthBuffer
+  const {sunlight,airTint,lowSun,cloudPhase}=sky,reversed=!!display.reversedDepthBuffer
   /** The share of the sun that reaches a place. A compute shader has no filter for shadows, so four texels are weighed here. */
   const sunAt=(map:TextureNode,at:V3)=>{
     const size=vec2(map.size(int(0) as unknown as Node) as unknown as V2).toVar(),q=vec2(at.x,float(1).sub(at.y)).mul(size).sub(.5).toVar(),base=floor(q).toVar(),f=fract(q).toVar()
@@ -84,12 +90,17 @@ export function createMist(display:Display,{ray}:Pick<Space,'ray'>,sky:SkyUnifor
   const read=texture3D(grid as unknown as Data3DTexture) as unknown as {sample(at:V3):{level(l:F):Node<'vec4'>}}
   /** Light that the air adds, and in W the share of the view that is left, up to `z` metres into the picture. */
   const through=(uv:V2,z:F)=>read.sample(vec3(uv,sqrt(min(z,MISTY).div(MISTY)))).level(float(0))
+  let ready=false
+  /** Says whether there is anything in the air. If not, the grid rests and must not be read. Each walk fills all of it anew and
+   * needs nothing from the last one, so the first picture after a rest is right. */
   function update(camera:PerspectiveCamera){
     toWorld.value.copy(camera.matrixWorld)
-    const early=lowSun.value*(1-night.value)
-    low.value=.05*mist.value+.012*early*(.35+.65*sky.snow.value)
-    if(low.value<.0004)low.value=0
-    display.compute(walk)
+    low.value=lowMist(sky)
+    const seen=low.value>0||u.scattering.value>0
+    // The first walk builds its shader while the game loads, and not when the first sunbeam comes.
+    if(seen||!ready)display.compute(walk)
+    ready=true
+    return seen
   }
   return {update,through,dispose(){grid.dispose();walk.dispose()}}
 }

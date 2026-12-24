@@ -7,6 +7,7 @@ import type {Display} from './gpu/display.js'
 import {number} from './gpu/nodes.js'
 import type {Cabin} from './optics/cinema.js'
 import type {Cover} from './optics/cover.js'
+import {lowMist} from './optics/mist.js'
 import type {Sky,Weather} from './weather.js'
 
 /** Drops around the eye on Light and phones, on High, and on Ultra. */
@@ -115,8 +116,8 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
   scene.add(rain)
   return function update(ctx:{time:number,night:number,weather:Weather,below?:number,cabin?:Cabin|null},view:{view:string},quality=0,eye?:T.Camera,vehicles:Iterable<T.Object3D>=[]){
     rain.visible=(ctx.weather==='rain'||ctx.weather==='snow')&&(ctx.below??0)<.98
-    // On High the mist of the open air asks for the roofs of stations too.
-    if(eye)cover?.update(eye,rain.visible||rich&&quality>=2,rain.visible&&rich&&quality>=2)
+    // On High low mist asks for the roofs of stations too.
+    if(eye)cover?.update(eye,rain.visible||rich&&quality>=2&&!!sky&&lowMist(sky.u)>0,rain.visible&&rich&&quality>=2)
     if(!rain.visible)return
     g.instanceCount=!rich||quality<2?FEW:quality>2?MOST:MANY
     if(eye)dry.value=rooms.collect(vehicles,eye.position,(rich&&quality>=2?WIDE:NEAR)/2,ctx.cabin)

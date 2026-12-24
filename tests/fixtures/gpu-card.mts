@@ -36,6 +36,7 @@ class Encoder {
   setIndexBuffer(list:Store,format:string){Object.assign(this.bound,{index:list,how:format})}
   draw(...how:number[]){this.note('draw '+how.join())}
   drawIndexed(...how:number[]){this.note(this.bound.how+' '+how.join())}
+  dispatchWorkgroups(...how:number[]){this.note('work '+how.join())}
   drawIndexedIndirect(list:Store,from:number){
     this.note('indirect '+from)
     ;(this.into??this.kept).at(-1)!.lists.push(list)
@@ -95,6 +96,11 @@ export function createCard(){
     createBindGroup:({entries}:{entries:Entry[]})=>entries.map(({resource})=>({resource})),
     createShaderModule:({code}:{code:string})=>({code,getCompilationInfo:()=>Promise.resolve({messages:[]})}),
     createRenderPipeline,
+    createComputePipeline({layout,compute}:{layout:{binds:number};compute:Stage}){
+      let at=pipelines.indexOf(compute.module.code)
+      if(at<0)at=pipelines.push(compute.module.code)-1
+      return {name:'pipeline '+at,takes:0,binds:layout.binds,getBindGroupLayout:nothing}
+    },
     createRenderPipelineAsync:async(plan:Parameters<typeof createRenderPipeline>[0])=>{
       // Three takes the plan apart again before this is done.
       const made=createRenderPipeline(plan)
@@ -105,7 +111,7 @@ export function createCard(){
       recordings++
       return new Encoder()
     },
-    createCommandEncoder:()=>({beginRenderPass:()=>new Encoder(waiting),finish:nothing,
+    createCommandEncoder:()=>({beginRenderPass:()=>new Encoder(waiting),beginComputePass:()=>new Encoder(waiting),finish:nothing,
       copyTextureToTexture(){},copyBufferToTexture(){},copyBufferToBuffer(){},copyTextureToBuffer(){}}),
     queue:{submit,onSubmittedWorkDone:()=>Promise.resolve(),
       writeBuffer(store:Store,offset:number,data:ArrayBuffer|ArrayBufferView,from=0,size?:number){
@@ -126,6 +132,8 @@ export function createCard(){
     canvas:canvas as unknown as HTMLCanvasElement,
     /** What was drawn since the last call. */
     take:()=>notes.splice(0),
+    /** The code of all shaders so far. */
+    code:()=>pipelines.join('\n'),
     /** Shaders that are built ahead are not ready before this is. */
     slow(until:Promise<unknown>){building=until},
     /** Bytes sent to buffers so far. */
