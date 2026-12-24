@@ -25,7 +25,7 @@ export interface DecorationCity {
   buildings:Pick<ReturnType<typeof buildingKit>,'fronts'|'plaster'>
   customTile?:((tile:Tile,level:0|1|2)=>Object3D|null)|null
 }
-type Appearance={season:Season;night?:number}
+type Appearance={season:Season;night?:number;hour?:number}
 interface TileDetail {
   makeTile(tile:Tile,level:number):Object3D|null|undefined
   update(ctx:Appearance):void
@@ -46,6 +46,8 @@ export function decorate(city:DecorationCity,fronts:unknown){
       if(!detail)continue
       if(!base)base=group('Ranta '+tile.key)
       base.add(detail)
+      // The lamps look for the light of shop windows on the tile itself.
+      if(detail.userData.shops)base.userData.shops=detail.userData.shops
     }
     return base
   }
