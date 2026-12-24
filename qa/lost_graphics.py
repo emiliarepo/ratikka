@@ -14,7 +14,7 @@ SILENT = """if(globalThis.GPUDevice){const open=GPUDevice.prototype.createComman
 STEPS = "JSON.parse(localStorage['ratikka.v1.trace']).steps"
 RIDING = "window.ratikka?.playing&&!ratikka.loading&&!window.__dead"
 STATE = """()=>{const {game,stage,settings}=ratikka
-  return {api:stage.display.api,mode:game.mode,key:game.key,s:Math.round(game.train?.s??0),drawn:JSON.parse(localStorage['ratikka.v1.trace']).facts.shadows,
+  return {api:stage.display.api,mode:game.mode,key:game.key,s:Math.round(game.train?.s??0),drawn:stage.display.shadowMap.enabled,
     chosen:settings.shadows,losses:localStorage['ratikka.v1.losses']}}"""
 
 
