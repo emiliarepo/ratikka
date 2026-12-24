@@ -88,6 +88,7 @@ def main():
     parser.add_argument('--every', type=float, default=3, help='Seconds of film between pictures')
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
+    parser.add_argument('--line', help='Film this line only')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -116,6 +117,10 @@ def main():
             picture(page, args.out/'menu-phone.jpg')
             page.set_viewport_size(dict(width=1280, height=720))
             page.click('#foot [data-do=screensaver]')
+        if args.line:
+            page.evaluate("""line=>{const {table,routes}=ratikka.stage,at=table.at
+              ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined
+              table.at=function(...a){const all=at.apply(this,a);return new Error().stack.includes('services')?all.filter(e=>routes[e.key].line===line):all}}""", args.line)
         page.click('[data-do=film-ride]')
         try:
             page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
@@ -123,7 +128,7 @@ def main():
             print('Stuck:', page.evaluate("()=>JSON.stringify({show:!!ratikka.show,loading:ratikka.loading,shot:ratikka.stage.lens.operator?.shot,metro:ratikka.subway?.cityJourney.train?.run.id,cover:document.body.innerText.slice(0,200)})"))
             picture(page, args.out/'stuck.jpg')
             raise
-        page.evaluate('ratikka.loading=true')
+        page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
         rows = []
         while not rows or rows[-1]['t'] < args.film-args.every:
             got = page.evaluate(FILM, [min(20, args.film), args.every])
