@@ -44,6 +44,15 @@ test('the side of a bus and a van reaches down to its lower edge between the whe
   }
 })
 
+test('the wall behind the driver of a van stays inside its paint',()=>{
+  const ray=new T.Raycaster(),mesh=new T.Mesh(van(),new T.MeshBasicMaterial({side:T.DoubleSide})),{color}=mesh.geometry.attributes
+  for(const side of [-1,1])for(const y of [1.6,1.8,1.95,2.03]){
+    ray.set(new T.Vector3(side*5,y,-.6),new T.Vector3(-side,0,0))
+    const hit=ray.intersectObject(mesh)[0]
+    assert.ok(hit.face&&color.getX(hit.face.a)>.9,'something dark sticks out at '+y)
+  }
+})
+
 const at=(fleet:ReturnType<typeof createFleet>,name:string)=>{
   const mesh=fleet.group.children.find(m=>m.name===name)
   assert.ok(mesh instanceof T.InstancedMesh)

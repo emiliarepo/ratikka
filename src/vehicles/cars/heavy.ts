@@ -85,7 +85,7 @@ export function van(){
   shell(m,vanSkin)
   driver(m,.46,.92,-1.12,1.7,-1.98)
   m.box(.46,.94,-1.12,.5,.12,.5,0x34353a);m.box(.46,1.32,-.88,.48,.8,.1,0x34353a)
-  m.box(0,1.3,-.6,1.84,1.5,.04,0x3a3f44)
+  m.box(0,1.24,-.6,1.76,1.36,.04,0x3a3f44)
   under(m,.99,r,axles,-2.6,2.62,.2)
   mirror(m,.93,1.36,-1.62,.26)
   // Seams of the doors, and the rail that the side door runs on.
