@@ -44,7 +44,7 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   group.name='Rautatientori · J Railway Station internal hall and bronze stair well'
   const stone=0x8e8e88,plaster=0xd2c1a6,granite=0xa28c80,dark=0x3e3934
   const belts=([-1,1] as const).map(side=>{
-    const belt=createEscalator({run,rise,width:BELT.width,lanes:1,singleDirection:side,quality,skirt:'metal'})
+    const belt=createEscalator({run,rise,width:BELT.width,lanes:1,singleDirection:side,quality,skirt:'bronze'})
     belt.group.position.set(...world([foot,0,side*BELT.at]))
     belt.group.rotation.y=Math.atan2(socket.east[0],socket.east[1])
     group.add(belt.group)
@@ -73,10 +73,10 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
     for(let j=0;j<4;j++){
       const d=-STAIR+STAIR*j/2,r=d+STAIR/2
       const light=.5+.51*i/steps
-      g.quad([a,y,d],[a,y,r],[b,y,r],[b,y,d],0xd3cabb,[light,light*1.04,light*.67,light*.76])
-      floor(a,b,y+.0005,d,d+.005,0x645d56)
+      g.quad([a,y,d],[a,y,r],[b,y,r],[b,y,d],0x76828c,[light,light*1.04,light*.67,light*.76])
+      floor(a,b,y+.0005,d,d+.005,0x3f474e)
     }
-    g.quad([a,old,-STAIR],[a,old,STAIR],[a,y,STAIR],[a,y,-STAIR],0x746a60)
+    g.quad([a,old,-STAIR],[a,old,STAIR],[a,y,STAIR],[a,y,-STAIR],0x4b555e)
     floor(a,a+.024,y+.0008,-STAIR,STAIR,dark)
   }
   function parapet(a:number,b:number,length:number,cross=false){

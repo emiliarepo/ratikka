@@ -54,7 +54,9 @@ const look={rough:hold('groundRough'),spec:hold('groundSpec'),moisture:hold('gro
   lean:property('vec2','groundLean'),tar:hold('groundTar')}
 
 export function createGround(u:GroundUniforms){
-  const {rain,snow,night,sunBright,sunlight,sunDir,skyMid,skyTop,autumn,rcHigh:high,rcRockTier:tier}=u
+  const {rain,falling,snow,night,sunBright,sunlight,sunDir,skyMid,skyTop,autumn,rcHigh:high,rcRockTier:tier}=u
+  // After rain the raised parts dry first, and water stays longest in the hollows.
+  const water=smoothstep(0,.35,rain),dried=one.sub(rain).mul(.45)
   const grains=texture(u.grains.value),tint=texture(u.rcTint.value),worn=texture(wearTexture())
   const {noise}=createAir(u,u.grains.value)
   const land=ownTexture<GroundMaterial>(stand(RedFormat),m=>m.land)
@@ -350,7 +352,7 @@ export function createGround(u:GroundUniforms){
     painter.paint(albedo,{id,base,patina,snow,autumn,reach,flake:mineral.g})
     // Diffuse, warm/dark flecks and lower contrast at long range.
     If(high.not(),()=>{albedo.mulAssign(mix(.77,1.17,noise(p.mul(.135).add(patina.mul(.3)))))})
-    const reflectivity=rain.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24))))
+    const reflectivity=water.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24)).sub(dried)))
     // Paving close by carries a film with the street in it instead.
     look.soaked.assign(select(moisture.greaterThan(0).and(id.notEqual(20)),soaked(u,reach),0))
     look.recess.assign(recess)
@@ -387,7 +389,7 @@ export function createGround(u:GroundUniforms){
         .ElseIf(id.equal(25),finish(.52,.30))
         .Else(finish(.86,.06))
       If(vegetation.not().or(rocky.greaterThan(.5)).and(pond.not()),()=>{
-        const puddle=rain.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)))).mul(one.sub(snow))
+        const puddle=water.mul(smoothstep(.26,.62,patina.add(speck.mul(.22)).sub(dried))).mul(one.sub(snow))
         const damp=max(puddle,wet.mul(.85)).toVar()
         rough.assign(mix(rough,.09,damp))
         spec.assign(mix(spec,.92,damp))
@@ -414,7 +416,7 @@ export function createGround(u:GroundUniforms){
       const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
       const micro=grains.sample(world.xz.mul(41/256)).gb.sub(.5).mul(rough.mul(.085).mul(near)).toVar()
-      If(rain.greaterThan(.05).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
+      If(falling.greaterThan(0).and(rough.lessThan(.26)).and(near.greaterThan(.05)),()=>{
         micro.addAssign(ripple(world.xz,u.t).mul(rain.mul(.085).mul(near).mul(one.sub(rough.mul(3.2)))))
       })
       micro.addAssign(look.lean)
@@ -423,7 +425,7 @@ export function createGround(u:GroundUniforms){
       added.addAssign(sun.mul(lit).mul(gleam(n,view,sunDir,rough)).mul(spec).mul(fresnel.mul(.34).add(.16)))
       added.addAssign(above.mul(fresnel).mul(spec).mul(one.sub(rough.mul(.84))).mul(one.sub(night).mul(.22).add(.18)))
     }).ElseIf(moisture.greaterThan(.15).or(wet.greaterThan(.05)),()=>{
-      const damp=max(rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)),wet.mul(.75)).toVar()
+      const damp=max(water.mul(smoothstep(.28,.64,patina.sub(dried))).mul(one.sub(snow)),wet.mul(.75)).toVar()
       const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
       const fresnel=pow(one.sub(max(view.y,0)),4).mul(.96).add(.04).toVar()
       const shine=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))

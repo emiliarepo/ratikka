@@ -134,6 +134,8 @@ jobs:
         env:
           STAGE: ${{ steps.city.outputs.stage }}
           PART: ${{ matrix.part }}/20
+          # These walks test the ways, not the renderer. Without a graphics card WebGPU takes more than twice as long as WebGL 2.
+          FALLBACK: '1'
         run: python -u -m qa.metro_walks "$STAGE" .local/ci/ways.json --out .local/ci/doors --part "$PART" --minutes 60
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,6 +1,7 @@
 import {HalfFloatType,LinearFilter,NoColorSpace,RGBAFormat,RepeatWrapping,Vector2,Vector3,type Data3DTexture} from 'three'
 import {Storage3DTexture as Grid,type Node} from 'three/webgpu'
 import {Break,Fn,If,Loop,abs,clamp,dot,exp,float,floor,fract,globalId,hash,length,max,min,mix,normalize,smoothstep,sqrt,texture3D,textureStore,uint,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import {mix as between,smooth} from '../core/route.js'
 import type {Display} from './gpu/display.js'
 import {number,pair,triple} from './gpu/nodes.js'
 import type {SkyUniforms} from './weather.js'
@@ -26,6 +27,12 @@ const CELLS=96
 const FAR=40000
 /** Texels to a side of the map of cloud shadows, and the metres that it covers. */
 const SHADE=256,WIDE=9000
+
+/** Cloudiness moves this much at once only when the weather is another one. A slow turn moves far less in a frame. */
+const LEAP=.02
+/** How much of the sky the clouds cover. From a clear sky they come one by one, and they close without a step. */
+export const coverOf=(cloud:number)=>cloud<.59?between(-.3,.49,smooth((cloud-.25)/.3)):
+  cloud<.934?between(.49,.839,(cloud-.59)/.344):.26+cloud*.62
 
 const remap=(x:F,a:F|number,b:F|number)=>x.sub(a).div(float(b as F).sub(a))
 const lift=(x:F)=>clamp(x,0,1)
@@ -155,12 +162,12 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
   }
 
   const places=[new Vector2(),new Vector2(),new Vector2()],phases=[0,0,0],way=new Vector3()
-  let carved=false,writing=2,frame=-1,was='',phase=0
+  let carved=false,writing=2,frame=-1,was:number|undefined,phase=0
   function begin({x:east,z:south}:Vector3){
     const {x,y,z}=u.sunDir.value,cloud=u.cloud.value
     phases[writing]=phase
     sun.value.copy(way.set(x,Math.max(.23,y),z).normalize())
-    cover.value=cloud<.6?.49:.26+cloud*.62
+    cover.value=coverOf(cloud)
     flat.value=Math.min(1,Math.max(0,(cloud-.6)/.3))
     drift.value.set(ALONG[0],ALONG[1]).multiplyScalar(phase*PACE)
     middle.value.copy(places[writing].set(east,south)).add(drift.value)
@@ -181,13 +188,13 @@ export function createClouds(display:Display,u:SkyUniforms,banks:Data3DTexture){
   function update(eye:Vector3,open:number){
     on.value=u.film.value>0&&u.cloud.value>.25&&open>0?1:0
     shading.value=on.value*open
-    if(!on.value){was='';return}
+    if(!on.value){was=undefined;return}
     if(!carved){carved=true;display.compute(carve)}
     phase=u.cloudPhase.value
-    const now=u.cloud.value.toFixed(2)
-    if(was!==now){
-      // Another weather, or the first picture of all.
-      was=now
+    const cloud=u.cloud.value,leap=was===undefined||Math.abs(cloud-was)>LEAP
+    was=cloud
+    if(leap){
+      // Another weather, or the first picture of all. A sky that turns slowly goes from picture to picture.
       begin(eye)
       rows(0,ACROSS)
       display.compute(cast)

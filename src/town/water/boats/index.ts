@@ -1,9 +1,11 @@
+import type {SkyTime} from '../../../render/weather.js'
+import {falling} from '../../../render/wetness.js'
 export type MarineKind='ferry'|'launch'|'sloop'
 export interface MarineMark {x:number;z:number;kind:string;lit:boolean}
 type Cubic=readonly [number,number,number,number,number,number,number,number]
 interface MarineRoute {id:string;kind:MarineKind;speed:number;segments:readonly Cubic[]}
 interface Pose {x:number;z:number;heading:number;phase:number}
-export interface MarineFrame {time:number;clock?:number;hour:number;weather:string;season:string;night?:number}
+export interface MarineFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;clock?:number;hour:number;season:string;night?:number}
 interface MarineData {sea:number;routes:MarineRoute[];marks:MarineMark[]}
 function record(value:unknown):value is Record<string,unknown>{
   return !!value&&typeof value==='object'&&!Array.isArray(value)
@@ -185,8 +187,9 @@ export function createMarine(data?:unknown) {
     group.visible=!winter||markList.length>0
     if(!group.visible)return
     const night=ctx.night??0
-    const rough=ctx.weather==='rain'||ctx.weather==='snow'
-    foam.opacity=(rough?.55:.82)*(1-.9*night)
+    // Pleasure boats stay home on a day of rain, but not for one shower.
+    const rough=falling(ctx)
+    foam.opacity=(.55*rough+.82*(1-rough))*(1-.9*night)
     light.color.setRGB(.018+night*1.6,.062+night*1.54,.12+night*1.42)
     if(lanternMesh){
       const blink=night>.15?(.35+.65*(.5+.5*sin((ctx.clock??ctx.time)*2.4))):0
@@ -198,13 +201,13 @@ export function createMarine(data?:unknown) {
       locate(ctx.clock??ctx.time,pose)
       const d2=(pose.x-eye.x)**2+(pose.z-eye.z)**2
       const sail=route.kind==='sloop', ferry=route.kind==='ferry'
-      root.visible=d2<(ferry?2100:1250)**2 && !(sail&&(rough||ctx.hour<6||ctx.hour>=22))
+      root.visible=d2<(ferry?2100:1250)**2 && !(sail&&(rough&&!ctx.turning||ctx.hour<6||ctx.hour>=22))
       if(!root.visible)continue
       detail(d2<(ferry?340:170)**2)
       root.position.set(pose.x,sea,pose.z)
       root.rotation.y=pose.heading
       const phase=pose.phase*17441+pose.x*.019+pose.z*.01
-      const chop=(rough?1.48:1)*(ferry?.57:1)
+      const chop=(1+.48*rough)*(ferry?.57:1)
       hull.position.y=.038*chop*sin(phase)
       hull.rotation.x=.021*chop*sin(pose.phase*13711+pose.z*.02)+(sail?.074:0)
       hull.rotation.z=.008*chop*cos(phase)
