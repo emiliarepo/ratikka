@@ -269,7 +269,16 @@ export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
       })
       const broad=max(dd.x,dd.y).toVar()
       // Metres to a bay and to a storey.
-      const size=held(fwidth(metres).div(max(fwidth(wp),vec2(1e-6))).clamp(vec2(.8,2),vec2(12,6))),fine=held(max(fwidth(metres).mul(.68),vec2(.0004)))
+      const size=held(fwidth(metres).div(max(fwidth(wp),vec2(1e-6)))),fine=held(vec2(0))
+      if(deep){
+        // The table holds the size exactly. Taken from the pixels it jumps between them, and so do the edges of deep windows.
+        If(offset.greaterThan(0),()=>{
+          const l=openingAt(table,offset.sub(1)).toVar()
+          size.assign(vec2(l.x.mul(256).add(l.y),l.z.mul(256).add(l.w)).mul(16/257))
+        })
+        size.assign(size.clamp(vec2(.8,2),vec2(12,6)))
+        fine.assign(max(dd.mul(size),vec2(.0004)))
+      }
       const sunny=held(max(dot(n,sunDir),0)),ray=held(vec2(dot(sunDir,vec3(n.z,0,n.x.negate())),sunDir.y).div(max(sunny,.12)).clamp(vec2(-4),vec2(4)))
       const inSun=held(smoothstep(.02,.12,sunny).mul(sunBright))
       const detailed=held(carved.and(tower.not()).and(dist.lessThan(140)))

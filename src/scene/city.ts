@@ -700,6 +700,7 @@ export class CityView {
       if((tile&&(this.mobile||timeBudget<=1.5))||performance.now()-start>timeBudget)break
     }
     if(this.loadQueue.length)this.pump()
+    if(this.terrain.prepare(Math.max(.25,timeBudget-(performance.now()-start))))this.busy=true
     if(this.changed!==previous){
       this.busy=true
       this.horizon.flush(this.mobile)

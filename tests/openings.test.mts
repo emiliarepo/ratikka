@@ -158,6 +158,25 @@ test('a party-wall cut blanks one opening without renumbering later bays',()=>{
   assert.deepEqual(behind.cells(cut.length*3),full.cells(0))
 })
 
+test('a deep wall gives the exact size of a bay and a storey before its cells',()=>{
+  const kit=buildingKit({}),tri=new Int16Array(shell(rect(0,0,11.3,12.4)))
+  const read=(deep:boolean)=>{
+    const mesh=kit.build({x:0,z:0,buildings:[{...block,tri}]},new Set(),deep)
+    assert.ok(mesh)
+    const {houseInfo:h,fieldInfo:f}=mesh.geometry.attributes,data=openingData(mesh.geometry)
+    assert.ok(data)
+    const start=Math.floor(Math.abs(h.getW(0))/4)*4,size=[0,2].map(i=>(data[start-4+i]*256+data[start-3+i])*16/65535)
+    const cells=Array.from(data.slice(start,start+4*f.getW(0)*f.getZ(0)))
+    mesh.geometry.dispose()
+    return {size,cells,bays:f.getW(0),rise:Math.max(f.getY(1),f.getY(2))-f.getY(0)}
+  }
+  const deep=read(true),plain=read(false)
+  assert.ok(Math.abs(deep.size[0]-11.3/deep.bays)<.001)
+  assert.ok(Math.abs(deep.size[1]*deep.rise-12.4)<.005)
+  assert.deepEqual(deep.cells,plain.cells)
+  kit.plaster.dispose()
+})
+
 test('postwar flats keep the entrance and put tall stair lights above it between wide windows',()=>{
   const wall=shell(rect(0,0,17,12))
   const plain=build(wall,-96,'apartment'),flats=build(wall,-96,'apartment',true)

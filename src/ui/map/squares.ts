@@ -1,4 +1,5 @@
 import {asset,cityResponse} from '../../town/ground/files.js'
+import {patiently} from '../../core/patient.js'
 import {finite,list,record} from '../../core/rc.js'
 import {assertLabels,assertPlatforms,seaPath,type Bucket,type Labels,type Prepared,type Street} from './atlas.js'
 import {CompactWays,trace,type Batch} from './compact.js'
@@ -106,7 +107,7 @@ export class Squares {
   async open(){
     const {signal}=this.closing
     const [base,index]=await Promise.all([prepareLight(()=>this.scale,signal,this.reached),
-      cityResponse(asset(INDEX),signal).then(r=>r.json()).then(readIndex)])
+      patiently(async()=>(await cityResponse(asset(INDEX),signal)).json()).then(readIndex)])
     const image=new Image()
     image.src='data:image/webp;base64,'+index.relief.webp
     await image.decode()
@@ -150,7 +151,7 @@ export class Squares {
     }
   }
   private async load(key:string,signal:AbortSignal){
-    const raw:unknown=await (await cityResponse(asset('map-'+key.replace('_','-')+'.rc'),signal)).json()
+    const raw:unknown=await patiently(async()=>(await cityResponse(asset('map-'+key.replace('_','-')+'.rc'),signal)).json())
     if(signal.aborted)return
     this.here.set(key,readSquare(raw,()=>this.scale))
     this.named=undefined

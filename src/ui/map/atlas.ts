@@ -3,6 +3,7 @@ import {mapColours} from './palette.js'
 import {record,list,finite} from '../../core/rc.js'
 import {bounds,path,samples,context,type Bounds,type XY,type MapMeta,type Projection,type Viewport} from './data.js'
 import {asset,cityResponse} from '../../town/ground/files.js'
+import {patiently} from '../../core/patient.js'
 import {prepareLight} from './light.js'
 import {Squares} from './squares.js'
 
@@ -300,10 +301,12 @@ export function seaPath(rings:readonly XY[][]){
 }
 
 async function prepare(signal?:AbortSignal){
-  const {groups,streets,append}=neighbourhoods()
-  const {body}=await cityResponse(asset('kartta.rc'),signal)
-  if(!body)throw Error('Missing map atlas')
-  const raw=await streamAtlas(body,append)
+  const {groups,streets,raw}=await patiently(async()=>{
+    const {groups,streets,append}=neighbourhoods()
+    const {body}=await cityResponse(asset('kartta.rc'),signal)
+    if(!body)throw Error('Missing map atlas')
+    return {groups,streets,raw:await streamAtlas(body,append)}
+  })
   const {sea:rings,names,bounds,relief,platforms}=raw
   streets.sort((a,b)=>b[4]-a[4])
   const image=new Image()

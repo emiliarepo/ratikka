@@ -43,6 +43,8 @@ export function wellWalls(m:StationBatch,p:Run,shaft:boolean){
   }
   const last=p.length-OPEN,at=(s:number,r:number,h:number)=>xyz(p,r,s*slope+h,s)
   m.glow.quad(at(last,-WELL,3.66),at(last,WELL+.3,3.66),at(0,WELL+.3,3.66),at(0,-WELL,3.66),pale)
+  // The sloping lifts run in tubes of their own. A strip closes the gap from their roof to the ceiling.
+  m.glow.quad(at(last,WELL+.3,2.3),at(0,WELL+.3,2.3),at(0,WELL+.3,3.66),at(last,WELL+.3,3.66),lit)
   m.beam(at(0,-WELL+.12,3.3),at(last,-WELL+.12,3.3),.1,.08,glowing)
   for(let s=3;s<last;s+=6)m.beam(at(s,-WELL,3.6),at(s,WELL+.3,3.6),.1,.09,steel)
 }

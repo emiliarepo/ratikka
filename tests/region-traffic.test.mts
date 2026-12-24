@@ -234,6 +234,26 @@ test('the street map is read only as far as its roads',async()=>{
   assert.ok(!(await readRoads({...request,streets:false},body)).rank.includes(1))
 })
 
+test('the street map is read again from its start when the connection drops half way, and no road is there twice',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  const text='{"version":1,"layers":{"main":[[1,[[-900,0],[900,0]],"Kehä I"]],"bridge":[],"street":[],"green":[]'
+  let calls=0
+  const body=()=>{
+    const drops=!calls++
+    let sent=false
+    return Promise.resolve(new ReadableStream<Uint8Array>({pull(c){
+      if(sent)c.error(new TypeError('Load failed'))
+      else c.enqueue(new TextEncoder().encode(drops?text.slice(0,-30):text))
+      sent=true
+    }},{highWaterMark:0}))
+  }
+  const request={url:'',known:new Float64Array(),rails:new Float32Array(),lanes:new Float32Array(),bounds:[-900,-900,900,900] as const,streets:false}
+  const roads=await readRoads(request,body)
+  assert.equal(calls,2)
+  const steady=await readRoads(request,()=>Promise.resolve(new Response(text).body!))
+  assert.equal(roads.rank.length,steady.rank.length)
+})
+
 test('surveyed directions and packed rows replace the estimates',()=>{
   const street=[[7,[[0,0],[200,0]],'Katu']] as const,none=new Set<number>()
   const known=(x0:number,x1:number)=>[{id:7,x0,z0:0,x1,z1:0,v:8}]
