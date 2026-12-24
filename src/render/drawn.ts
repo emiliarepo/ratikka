@@ -1,4 +1,4 @@
-import {CanvasTexture,type DataTexture,type Texture} from 'three'
+import {CanvasTexture,type Texture} from 'three'
 import {complete,type Steps} from '../core/works.js'
 
 interface Picture {canvas:HTMLCanvasElement;ahead:()=>Steps}
@@ -23,20 +23,6 @@ export function paintOnlyFor<A extends unknown[],R>(upload:(...args:A)=>R){
     uploads=(uploads??0)+1
     try{return upload(...args)}finally{uploads--}
   }
-}
-
-/** Let go of the numbers of a picture as soon as the graphics chip has them, and tell `gone`. For pictures that never
- * change, that the page does not read again, and that go for good with their shape. The chip keeps what it has when
- * someone asks for an update. If the picture was already taken off the chip, it comes back blank and not as an error. */
-export function sendOnce<M extends DataTexture>(map:M,gone=()=>{}){
-  map.onUpdate=()=>{
-    map.onUpdate=null
-    const {data,width,height}=map.image,size=data?.byteLength??0
-    map.image={width,height,get data(){return uploads?new Uint8Array(size):null}}
-    Object.defineProperty(map,'needsUpdate',{set(){}})
-    gone()
-  }
-  return map
 }
 
 /** A picture drawn by the page. It is painted when somebody reads it, which is

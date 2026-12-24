@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {createHold} from '../web/render/hold.js'
 import {Idle} from '../web/render/gpu/idle.js'
-import {sendOnce} from '../web/render/drawn.js'
 
 /** A renderer that draws every visible mesh and compiles only when told to. */
 function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>false,standIn?:(o:T.Object3D)=>T.Material|undefined){
@@ -352,17 +351,15 @@ test('the ground gets its shader before what is nearer',()=>{
   assert.equal(s.orders[0].shapes[0].name,'ground')
 })
 
-/** Ground whose pictures leave the page once the graphics chip has them, on a card that refuses an empty one. */
+/** Ground with two pictures that take a frame each to send. */
 function groundThatLeaves(s:ReturnType<typeof setup>){
   const send=s.display.initTexture
   s.display.initTexture=map=>{
-    if(!(map as T.DataTexture).image.data)throw Error('An empty picture was sent')
     s.wait(40)
     send(map)
-    map.onUpdate?.(map)
   }
   const map=()=>{
-    const one=sendOnce(new T.DataTexture(new Uint8Array(4),1,1))
+    const one=new T.DataTexture(new Uint8Array(4),1,1)
     one.needsUpdate=true
     return one
   }
