@@ -828,6 +828,24 @@ function stopLines(a:Approach){
   return lines
 }
 
+/**
+ * Most pairs are two drivers in a queue. The one in front never comes near a
+ * place where the other could stand behind them, so the grid below would only
+ * say how far the second one can go. Returns that and the first place where the
+ * one in front is clear of the whole path, or nothing if the paths meet earlier.
+ */
+function follows(path:readonly RoadSample[],ahead:readonly RoadSample[]){
+  const touch=meeting(path,ahead[0]),end=touch<0?lookahead+1:Math.min(touch,lookahead+1)
+  if(!end)return
+  for(let i=0;i<end;i++)if(meeting(ahead,path[i])>=0)return
+  let gap=0
+  for(;gap<=lookahead;gap++){
+    const d=meeting(path,ahead[gap],end)
+    if(d<0||d>lookahead)break
+  }
+  return {stop:end>lookahead?Infinity:end,gap:gap>lookahead?Infinity:gap}
+}
+
 // In (distance along A, distance along B), a clear cell has an exit if
 // either driver can reach another cell with an exit. Scan backwards with
 // a rolling row. Track the next contact in each direction so the driver
@@ -839,6 +857,9 @@ function exits(a:Approach,b:Approach,work:Work):Bounds{
   const left=a.path,right=b.path
   if(meeting(left,right[0])<0&&meeting(right,left[0])<0)return unbounded
   work.conflicts++
+  const behindB=follows(left,right),behindA=behindB?undefined:follows(right,left)
+  if(behindB)return {trapped:false,stopA:behindB.stop,stopB:Infinity,gapA:0,gapB:behindB.gap}
+  if(behindA)return {trapped:false,stopA:Infinity,stopB:behindA.stop,gapA:behindA.gap,gapB:0}
   const n=lookahead,m=lookahead
   work.cells+=(n+1)*(m+1)
   const open=new Uint8Array(m+1)
@@ -1333,6 +1354,7 @@ function ways(){
 // keeps the order. After that they go on to the one they are committed to,
 // before anybody else. Returns those drivers.
 function keepOrder(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks,changed=requests,trapped=false){
+  if(!changed.length)return []
   const stops=new Map<Actor,Stop>(),wanted=(a:Request)=>Math.max(0,Math.min(a.limit-2,lookahead)),first:Request[]=[],actors=requests.map(a=>a.actor),way=ways()
   // A stop they already have keeps the view it was chosen with.
   // From a new one they look as far as from where they are now.
