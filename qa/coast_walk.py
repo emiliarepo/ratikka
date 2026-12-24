@@ -333,7 +333,8 @@ DOORS = """async()=>{
       }
     }
     const visit=o=>{
-      if(!o.visible)return
+      // The travellers of Helsinki station walk on, and nobody bumps into them. Many can be at the doors of a train that is in.
+      if(!o.visible||o.name==='Matkustajat')return
       if(o.isMesh&&o.geometry.attributes.position){
         if(!(o instanceof InstancedMesh)){
           if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
