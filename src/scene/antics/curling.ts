@@ -3,16 +3,26 @@ import {approach,clamp,mix,smooth} from '../../core/route.js'
 import {shape as build,transform,V} from '../../life/people/kit.js'
 import type {Part} from '../../life/people/kit.js'
 import {art,OFFICERS} from '../inspectors/show.js'
+import {createTarget,type Floor} from '../inspectors/target.js'
+import type {Ground} from '../../town/ground/spatial.js'
 import {createCast,underRoof,type Light} from './cast.js'
 import {blocked,mount,type App,type Host} from './host.js'
 import {board,missed,verdict} from './timing.js'
 
 const {sin,cos,PI,abs,max,min}=Math
 const props=(part:Part)=>{
-  const {broom,house}=art(part)
-  return {broom,house}
+  const {broom}=art(part)
+  return {broom}
 }
 interface Mark {x:number;y:number;z:number;yaw:number;pitch:number;index:number}
+/** The rings end before the edge of a tram platform, 1.35 m from the middle of the track. */
+export const HOUSE=1.3,LIFT=.02
+/** The height of the track around a place on it. Paving between and beside the rails can be a little higher than they are. */
+export const trackFloor=(at:{x:number;z:number;tx:number;tz:number},rail:(ahead:number)=>number,ground?:Pick<Ground,'surface'>):Floor=>
+  (x,z,y)=>{
+    const top=rail((x-at.x)*at.tx+(z-at.z)*at.tz),s=ground?.surface(x,z,y)
+    return s&&!s.missing&&s.kind!=='platform'&&s.y>top&&s.y<top+.15?s.y:top
+  }
 
 /** The handle that makes a stone of anything. */
 function handle(){
@@ -57,9 +67,9 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
   const at=new T.Vector3(),sweep=new T.Matrix4()
   // A mat over the track: the rings, and the lines through their middle.
   const lines=new T.Mesh(build(({box})=>{
-    box(0x23282c,0,.03,0,3.6,.004,.035);box(0x23282c,0,.03,0,.035,.004,3.6)
-  }),underRoof(new T.MeshLambertMaterial({vertexColors:true})))
-  cast.group.add(result.mesh,lines)
+    box(0x23282c,0,.03,0,2*HOUSE,.004,.035);box(0x23282c,0,.03,0,.035,.004,2*HOUSE)
+  }),underRoof(new T.MeshLambertMaterial({vertexColors:true}))),rings=createTarget(lines.material)
+  cast.group.add(result.mesh,lines,rings.mesh)
   let mark:Mark|undefined,thrown=false,scored:{cm:number;at:number;index:number}|undefined,effort=0,phase=0,stand=1,brush=0,called=-1,coming=false
   const away=[0,0],base=new T.Matrix4()
   function lay(host:Host){
@@ -72,6 +82,7 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
     coming=false
     const p=host.ahead(next.ahead)
     mark={x:p.x,y:p.y,z:p.z,yaw:Math.atan2(-p.tx,-p.tz),pitch:Math.atan(p.grade??0),index:next.index}
+    rings.lay(p,HOUSE,trackFloor(p,d=>host.ahead(next.ahead+d).y,host.metro?undefined:app.stage.city.ground),LIFT)
   }
   function reset(){mark=scored=undefined;thrown=coming=false;called=-1;stand=1}
   let car:object|undefined
@@ -117,10 +128,8 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
 
       const lamps=host.metro?0:.05+.16*light.night
       cast.begin(light,stage.camera,lamps)
-      lines.visible=!!mark
+      lines.visible=rings.mesh.visible=!!mark
       if(mark){
-        base.makeRotationFromEuler(new T.Euler(mark.pitch,mark.yaw,0,'YXZ')).setPosition(mark.x,mark.y+.012,mark.z)
-        cast.props.house(base,undefined,0,0,0,0,0,0,1.65,1.4,1.65)
         lines.position.set(mark.x,mark.y+.012,mark.z)
         lines.rotation.set(mark.pitch,mark.yaw,0,'YXZ')
       }
@@ -160,7 +169,7 @@ export function createCurling(app:App,say:(fi:string,en:string,seconds?:number)=
       cast.finish()
     },
     dispose(){
-      cast.dispose();grip.dispose();result.dispose()
+      rings.dispose();cast.dispose();grip.dispose();result.dispose()
       lines.geometry.dispose();lines.material.dispose()
     },
   }

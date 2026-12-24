@@ -67,7 +67,7 @@ function streaming(){
     },
   }
 }
-interface Row {id:string;kind:string;x:number;y:number;z:number;speed:number}
+interface Row {id:number;layer:string;kind:string;x:number;y:number;z:number;speed:number}
 interface Eye {x:number;y:number;z:number;dx:number;dz:number}
 /** The camera behind the tram, and the way it looks. */
 function chase(game:Session):Eye{
@@ -95,24 +95,25 @@ function ride(key:string,rate:number){
   game.start({mode:'ride',key,index:0,time:day*86400+h*3600+m*60})
   game.rate=rate
   const start=game.train.s,clock=game.clock,found:{what:string;at:string;d:number;row:Row}[]=[]
-  let before=new Map<string,Row>(),eye=chase(game),last=game.clock,frames=0,seen=0
+  let before=new Map<number,Row>(),eye=chase(game),last=game.clock,frames=0,seen=0
   const tiles=phone?streaming():undefined
   tiles?.start(eye)
   while(Math.abs(game.train.s-start)<from+metres&&game.key===key&&game.clock<clock+3600){
     game.advance(1/hz)
-    const was=eye,dt=game.clock-last,now=new Map<string,Row>()
+    const was=eye,dt=game.clock-last,now=new Map<number,Row>()
     eye=chase(game);last=game.clock
     if(tiles)tiles.frame(eye,frames/hz)
     else loadTiles(dir,ground,eye.x,eye.z)
     const trams=game.traffic.filter(t=>t.uid!==game.controlled).map(t=>({...routes[t.key].pose(t.s),key:t.key,s:t.s,flip:t.flip,speed:t.speed,doors:t.doors}))
     const own={...game.pose,key:game.key,s:game.train.s,flip:game.train.flip,speed:game.train.speed,doors:game.train.doors}
+    region.join(traffic)
     const actors=traffic.update({dt:0,clock:game.clock,focus:eye,trams:[...trams,own],limit:Infinity,range:320})
     const joined=frames/hz>=late
     if(joined)region.advance({clock:game.clock,night:0,detail:phone?1:2,mobile:phone,eye,forward:{x:eye.dx,z:eye.dz},actors,
       trams:[...trams,own].filter(t=>(t.x-eye.x)**2+(t.z-eye.z)**2<340*340),people:[]})
-    traffic.around(region.boxes)
-    for(const a of actors)now.set('street '+a.id,{...a,id:'street '+a.id})
-    if(joined)for(const a of region.flow.visible(game.clock,eye.x,eye.z))now.set('region '+a.id,{...a,id:'region '+a.id,kind:a.type})
+    traffic.around(region.boxes,()=>region.exchange(traffic))
+    for(const a of actors)now.set(a.id,{...a,layer:'street'})
+    if(joined)for(const a of region.flow.visible(game.clock,eye.x,eye.z))now.set(a.id,{...a,layer:'region',kind:a.type})
     if(frames++&&Math.abs(game.train.s-start)>=from){
       const note=(what:string,row:Row,seat:Eye)=>{
         if(!inside(seat,row)||hidden(seat,row))return
@@ -132,7 +133,7 @@ function ride(key:string,rate:number){
   }
   console.log(`${key} at ${rate}x, ${hz} Hz${phone?', phone '+quality:''}: ${found.length} in view, ${frames} frames, ${(seen/frames).toFixed(1)} vehicles in view, ${(game.clock-clock).toFixed(0)} s`)
   for(const {what,at,d,row} of found.slice(0,args.includes('--all')?Infinity:25))
-    console.log(`  ${what} ${row.kind} ${row.id} ${d.toFixed(0)} m away at ${at}: ${row.x.toFixed(1)},${row.z.toFixed(1)}, ${row.speed.toFixed(1)} m/s`)
+    console.log(`  ${what} ${row.layer} ${row.kind} ${row.id} ${d.toFixed(0)} m away at ${at}: ${row.x.toFixed(1)},${row.z.toFixed(1)}, ${row.speed.toFixed(1)} m/s`)
   return found.length
 }
 let total=0

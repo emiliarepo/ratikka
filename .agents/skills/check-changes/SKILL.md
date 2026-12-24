@@ -64,4 +64,5 @@ When a mistake happens twice, stop it in the code or a type. If that cannot work
 | A picture tool cannot save an empty picture | `save` in `qa/pictures.py` refuses one and names the fix. New tools save with it |
 | A test that needs a city runs in City checks | `qa/city_skips.mts` fails when a file skips more tests than `tests/city-skips.txt` allows. The list may only shrink |
 | Screens and shared signs of a Metro station hang from what is drawn above them | `tests/metro-hangers.test.mts` measures the gap above every rod at all 30 stations. Screens find their ceiling themselves |
+| The red and white strip of a Metro station and the name panels on it look like one band | Both take `bandRed` and `bandWhite` from `platforms/symbols.ts` at full light. `tests/sign-bands.test.mts` compares colour, light and height at every station that has both |
 | What stops people at a commuter train station is what the station draws | Draw with `m.solid`, which also stops people. `python3 qa/check_collision.py`, in CI, fails on a new check written by hand. Its list may only shrink |

@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {paint,signPanels,terrazzo,polished} from '../../parts/platforms/finishes.js'
 import {stationName} from '../../parts/platforms/wayfinding.js'
 import {contactShadows} from '../kamppi/materials.js'
@@ -295,8 +296,8 @@ export function createSornainenNorthApron(station:Station){
       }
       wall(0,1,0,.39,dark)
       wall(0,1,.39,.45,0x73706c)
-      wall(0,1,2.25,2.47,0xd8d1c7)
-      wall(0,1,2.47,2.72,0xc41c10)
+      wall(0,1,2.25,2.47,bandWhite,[1,1,1,1])
+      wall(0,1,2.47,2.72,bandRed,[1,1,1,1])
       wall(0,1,2.72,head,soffit)
       const panels=Math.max(1,Math.round(length/1.45))
       for(let j=0;j<panels;j++){
