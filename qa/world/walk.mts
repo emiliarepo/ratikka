@@ -6,6 +6,8 @@ export type Way=[id:string,kind:string,bridge:0|1,half:number,line:number[],open
 export interface Stop {why:string;id?:string;size:number;at:Point}
 
 const PACE=.35,LANE=.4,LOOK=3
+// From this far before a stop somebody tries again on the ground, and steps up this much to a line beside.
+const BACK=6,KNEE=.7
 // A person passes this far beside a mapped line without noticing. A car keeps to its road.
 const REACH=2.4
 const CAR=.85
@@ -145,12 +147,18 @@ export function walk(world:World,[id,kind,bridge,half,points,open=0,mouth]:Way,r
     // The ragged edge of a shore or a bank can hold somebody who walks right on it. Others pass a step aside.
     if(!past&&!road&&!near&&(q.why==='water'||q.why==='step'))for(let k=1;k*LANE<=reach&&!past;k++)for(const j of [k,-k]){
       const [x,z]=line.at(s,j*LANE),beside=world.ground.surface(x,z,p[1])
-      if(!beside.blocked&&beside.kind!=='water'&&Math.abs(beside.y-p[1])<1.2)past??=around(line,s,end,[x,beside.y,z],reach,go,j)
+      if(!beside.blocked&&beside.kind!=='water'&&Math.abs(beside.y-p[1])<KNEE)past??=around(line,s,end,[x,beside.y,z],reach,go,j)
     }
     if(past&&!lane){p=past.p;lane=past.k;s=end;metres+=LOOK;continue}
     if(past){p=past.p;lane=past.k;s=end;continue}
     // Try again from the middle of the way before calling it closed.
     if(lane){const fresh=land(s);lane=0;if(fresh&&!world.ground.surface(fresh[0],fresh[2],fresh[1]).blocked){p=fresh;continue}}
+    // The walk may have followed a deck above the way, or a heap beside it, and now stands at its end. Others keep to the ground.
+    if(!decked&&!near&&q.why==='step'&&q.at[1]<p[1]){
+      const from=Math.max(0,s-BACK),[x,z]=line.at(from,0),low=world.tile(x,z)?world.ground.surface(x,z,world.bare(x,z)):undefined
+      const under=low&&!low.blocked&&low.kind!=='water'?around(line,from,end,[x,low.y,z],reach,go):null
+      if(under){p=under.p;lane=under.k;s=end;continue}
+    }
     // A path that ends at the shore leads to a boat, a swim or the winter ice. Bit 1 and bit 2 of `open` mark ends without another way.
     const shore=q.why==='water'&&((open&1)&&s<SHORE||(open&2)&&line.length-s<SHORE)
     if(mouth!==undefined){
