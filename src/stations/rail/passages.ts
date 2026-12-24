@@ -151,8 +151,9 @@ export function railing(a:Point,b:Point,m:Batch,glass:Batch){
   }
 }
 
-/** Draw the rooms of one station and say where people can walk. */
-export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:Batch){
+/** Draw the rooms of one station and say where people can walk. `under` keeps the top of a wall below a platform over it. */
+export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:Batch,
+  under:(a:Point,b:Point,high:number)=>number=(_a,_b,high)=>high){
   const cuts:Cut[]=[],own:Material[]=[]
   type Look={floor:Clad,wall:Clad,rest:Batch,finish:Finish,top?:number}
   // Lamps light a closed room, the sky an open one, so they never share a material.
@@ -183,7 +184,8 @@ export function passages(rooms:readonly Room[],m:StationBatch,root:Group,glass:B
       if(side==='rail')railing(a,b,m,glass)
       if(side==='window')windows(a,b,tall??1.8,m,glass)
       const gap=side==='rail'||side==='window'?true:side,over=([,y]:Point)=>tall?y+tall:walls
-      const from=gap?over:([,y]:Point)=>y-.02,to=gap?()=>typeof gap==='number'?gap:0:over
+      const from=gap?over:([,y]:Point)=>y-.02,top=gap?()=>typeof gap==='number'?gap:0:over
+      const to=(p:Point)=>under(a,b,top(p))
       if(gap!==true){
         const corner=([x,y,z]:Point,h:number,u:number)=>look.wall.corner([x,h,z],u,h-y)
         const [p,q,r,s]=[corner(a,from(a),run),corner(b,from(b),run+length),corner(b,to(b),run+length),corner(a,to(a),run)]

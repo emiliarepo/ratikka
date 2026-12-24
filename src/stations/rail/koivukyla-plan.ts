@@ -42,7 +42,7 @@ export const koivukyla:CoastStation={name:'Koivukylä',sv:'Björkby',decks:['w47
     ...([[SOUTH,23.35],[NORTH,27.25]] as const).map(([a,b],i)=>k.block([a+(i?.14:-.14),MOUTH-.1],[b+(i?.14:-.14),OUT],LOW-.5,24.62,.24,0xd7d3ca)),
     // Beside and over the escalator from the underpass, and behind its upper end.
     ...[-.95,.95].map(d=>k.block([NORTH-.05,DOWN.r+d],[START+.1,DOWN.r+d],LOW-.3,27.3,.2,0xd7d3ca)),
-    k.block([NORTH-.1,DOWN.r],[START-DOWN.open,DOWN.r],25.75,26.1,1.9,0xdedcd5),
+    k.block([NORTH-.1,DOWN.r],[START-DOWN.open,DOWN.r],25.95,26.1,1.9,0xdedcd5),
     k.block([NORTH-.05,DOWN.r-.95],[NORTH-.05,DOWN.r+.95],LOW+CEILING-.02,26.1,.16,0xd7d3ca),
     k.block([START+.15,DOWN.r-.95],[START+.15,DOWN.r+.95],LOW,27.28,.2,0xd7d3ca),
     // The frame of the lift in the wall of the underpass.
