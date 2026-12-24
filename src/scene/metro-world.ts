@@ -14,6 +14,8 @@ import {createBores} from '../stations/tunnel/index.js'
 import {metroPeople} from '../life/metro-crowd/bodies.js'
 import {createCrowd} from '../life/metro-crowd/index.js'
 import {places} from '../life/metro-crowd/places.js'
+import {createPassages} from '../life/passages/index.js'
+import {asematunneli} from '../life/passages/asematunneli.js'
 import type {SkyTime} from '../render/weather.js'
 import {createDisplays} from '../stations/parts/displays/index.js'
 import {platformReflections} from '../stations/parts/platforms/reflection.js'
@@ -155,6 +157,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
   const people=metroPeople()
   const fixtures=[...stations.obstacles,...(east?.crowdObstacles??[]),...scenery.flatMap(place=>place.crowdObstacles??[])]
   const crowd=createCrowd(data.stations,fixtures,quality,seed,people,places,stations.deferred)
+  const passages=createPassages([asematunneli],quality==='high'?1:.5)
   const journey=new MetroJourney(service,stations.obstacles,
     atlas&&((id,dir,foot,to)=>!!(sourceEast?.live()&&east?.platform(id,dir,foot,to))),mappedWalks,id=>stations.deferred.get(id)?.ensure())
   const exchange=createExchange(service,quality,seed,people)
@@ -284,8 +287,9 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
       }else mix.sound.silence()
     }
     previousSpeed=(own??nearest)?.frame.speed??0
+    const missed=display.missed
     floors?.update(display,settings.reflections&&!stage.relief.out.has('reflections')?settings.quality:0,reflectedActors,fresh||works.settling)
-    fresh=false
+    fresh=display.missed>missed
     const away=Math.min(...j.route.stops.map(stop=>{
       const p=j.route.pose(stop.s)
       return Math.hypot(p.x-eye.x,p.z-eye.z)
@@ -322,6 +326,7 @@ export function underground(data:MetroData,service:MetroService,settings:MetroSe
     mix?.level(settings)
     crowd.update({clock:j.clock,eye,inside,stops,season:settings.season,weather:settings.weather,
       audio:audible&&settings.effects&&settings.voices?mix:undefined})
+    passages.update({clock:j.clock,hour:stage.ctx.hour,eye,camera,walker:j.walking?j.person:null,season:settings.season},people)
     people.finish()
     approach.work()
   }

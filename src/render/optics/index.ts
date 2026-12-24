@@ -94,6 +94,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     note(blurred.halo,spread)
   }
 
+  /** Draw every kept map anew in the next frame. */
+  function again(){
+    distance.again()
+    cover?.again()
+    bounce?.again()
+  }
+  /** Some take several pictures. */
+  const whole=()=>!bounce?.waiting()
   // The targets come back at the next use. Three keeps them until told otherwise.
   function release(){
     if(!tier)return
@@ -217,5 +225,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,release,dispose}
+  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
 }
