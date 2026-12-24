@@ -53,7 +53,9 @@
       [-19180, 2055, 9, "a wall or a step closed a path"],
       [-1511, 883, 9, "a wall or a step closed a path"],
       [-2611, -4287, 9, "a wall or a step closed a path"],
-      [815, -1158, 9, "the ground below a small bridge is dug away past its end, beside stairs"]
+      [815, -1158, 9, "the ground below a small bridge is dug away past its end, beside stairs"],
+      [-1258, 573, 10, "the ground beside a cycle bridge is dug away where a path joins it"],
+      [-11394, 1080, 14, "the ground beside a cycle bridge at Suomenlahdentie is dug away where another joins it"]
     ],
     "walls": true
   }
