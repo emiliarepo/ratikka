@@ -126,8 +126,8 @@ export const sm5Type: TrainType = {
           const raised = Math.abs(at) > 28 || (Math.abs(at) > 15.52 && Math.abs(at) < 19.48);
           const y = raised ? 1.86 : 1.5,
             h = raised ? 0.93 : 1.05;
-          const board =
-            (Math.abs(at) > 28 && Math.abs(at) < 30.31) || (Math.abs(at) > 6 && Math.abs(at) < 7.24);
+          // The second window from the door: the open leaf stands in front of the first.
+          const board = Math.abs(at) > 30.31 || (Math.abs(at) > 7.24 && Math.abs(at) < 8.7);
           face(1.596, at, y, pitch - 0.23, h, rubber, 0, undefined, 0.073);
           face(1.599, at, y + 0.044, pitch - 0.315, h - 0.086, white, SALOON, pane, 0.039);
           if (board) face(1.603, at, 2.555, pitch - 0.26, 0.213, white, LED, sign);

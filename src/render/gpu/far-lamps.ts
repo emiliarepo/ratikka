@@ -55,7 +55,9 @@ export class LampMap {
     this.z=Math.round(z/this.texel)*this.texel
     this.sum.fill(0)
   }
-  add([x,y,z,reach,watt,r,g,b]:Street){
+  /** `tint` is what the single lamps of this device multiply their colour by. */
+  add([x,y,z,reach,watt,red,green,blue]:Street,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
+    const r=red*tint[0],g=green*tint[1],b=blue*tint[2]
     const {sum,texel,half}=this,u=(x-this.x+half)/texel-.5,v=(z-this.z+half)/texel-.5,wide=Math.max(reach,this.least)/texel
     for(let j=Math.max(0,Math.ceil(v-wide));j<=Math.min(ACROSS-1,v+wide);j++)for(let i=Math.max(0,Math.ceil(u-wide));i<=Math.min(ACROSS-1,u+wide);i++){
       const light=watt*this.shape(reach*HEIGHT,Math.hypot(i-u,j-v)*texel,reach)
