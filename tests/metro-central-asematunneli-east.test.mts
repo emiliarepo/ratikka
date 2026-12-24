@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs'
-import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,type Ride} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,withStationCanvas,type Ride} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
@@ -7,6 +7,9 @@ import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
+import {Group,MeshBasicMaterial} from 'three'
+import {centralHall} from '../web/stations/rail/central-hall.js'
+import {hallWorld} from '../web/town/landmarks/asema/hall-plan.js'
 import {test} from 'node:test'
 import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
@@ -147,9 +150,9 @@ test('J opens a guarded internal stair only, never a fake door through the packe
   const a=createEastAsematunneli('light',true,true),b=createEastAsematunneli('light',true)
   const j=railwayHallFrame(asemaJRailSocket).world
   try{
-    const at=j([8.8,5.43,5.1]),inside=j([8.8,5.43,3.2])
+    const at=j([14,5.43,4.9]),inside=j([14,5.43,3])
     assert.equal(stationStep(a.contact,pose(at),inside[0],inside[2]),undefined)
-    const before=j([7.1,5.43,4.2]),outside=j([6.38,5.43,4.2])
+    const before=j([12.3,5.43,4]),outside=j([11.58,5.43,4])
     assert.equal(stationStep(a.contact,pose(before),outside[0],outside[2]),undefined)
     assert.equal(b.contains(at),false)
     const nose=j([-.08,0,0]),lower=j([.10,0,0])
@@ -194,7 +197,7 @@ test('unmounted north seams remain solid and the same-level balcony never claims
 
 test('the K1 north and south galleries reach the glass above the compass and stop at the guard',()=>{
   const north=createEastNorthBalcony(asemaNorthBalconySocket)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   try{
     for(const k of [-1,1]){
@@ -210,7 +213,7 @@ test('the K1 north and south galleries reach the glass above the compass and sto
 
 test('the K1 walk turns around the eastern stair head and cannot cut across either open well',()=>{
   const north=createEastNorthBalcony(asemaNorthBalconySocket)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   try{
     const contact=joinStationContact(north.contact,joinStationContact(east.contact,bank.contact))
@@ -266,7 +269,7 @@ test('exact A→K game seam clears the older upper north wall without opening it
 
 test('both granite lanes and both outer belts join K1 directly to Kompassitaso',()=>{
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,bank.contact)
   try{
     for(const d of [-4.15,-2.84,-.74,.76,2.52,3.84]){
@@ -284,7 +287,7 @@ test('both granite lanes and both outer belts join K1 directly to Kompassitaso',
 
 test('the K2 Citycenter passage returns to the compass under the K1 balcony and ends at the retail threshold',()=>{
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,bank.contact)
   const foot=(s:number,d:number)=>centralBankWorld([centralBankRun+s,17.8,d])
   try{
@@ -317,6 +320,14 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   const station=city.data.stations.find(s=>s.id==='1000103')!
   const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[...centralBankCuts(true),...centralLiftCuts()]]]))
+  // The stairs of exit J start on the floor of the railway hall.
+  const railway=withStationCanvas(()=>{
+    const halls=centralHall(new Group(),new MeshBasicMaterial(),[],{}),{x,z}=hallWorld(-47.5,-20)
+    // Somebody stands inside, so they are built at once.
+    assert.ok(halls.surface(x,z,4.15))
+    return halls
+  })
+  city.ground.rata=railway
   const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains},island.obstacles)
   const {world}=stationFrame(station)
   const plan=([x,,z]:Point):Plan=>[x,z]
@@ -409,6 +420,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
     }
   }finally{
     island.dispose()
+    railway.dispose()
     bank.dispose()
     for(const component of new Map(doors.map(d=>[d.group,d])).values())component.dispose()
   }
@@ -433,7 +445,7 @@ test('empty calls stop at the right side of the three-level A shaft and leave wa
 
 test('south balcony runs directly from Kaivotalo B into K1 without crossing the lower hall',()=>{
   const b=createCentralKaivotaloAccess('light',true,true)
-  const east=createEastAsematunneli('light',true,true,true,true,true)
+  const east=createEastAsematunneli('light',true,true,true,true)
   const contact=joinStationContact(east.contact,b.contact)
   try{
     for(const d of [-.68,.64]){

@@ -6,7 +6,7 @@ import {Group,MeshBasicMaterial,PlaneGeometry,InstancedMesh,DataTexture} from 't
 import {batches,transform,seed} from '../people/kit.js'
 import {cleared} from '../people/clear.js'
 import {createPeople} from '../people/crowd.js'
-import {createFlow,demand,loiterers,sample,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
+import {clear,createFlow,demand,local,loiterers,sample,sitters,under,world,type Loiterer,type Planar,type Running,type Stand,type Station,type StationData} from './flow.js'
 
 function cases(pool:ReturnType<typeof batches>){
   return pool.part(32,({box,ball})=>{
@@ -41,12 +41,14 @@ const REACH=210,LUGGAGE=45
 /** The left hand on the handle of a suitcase. */
 const holding={left:[-.35,.87,.077]} as const
 const outside=({x,z}:Planar)=>Math.hypot(Math.max(0,-400-x,x+190),Math.max(0,-560-z,z+140))
-const still=(p:Loiterer):ReturnType<typeof sample>=>({...world(p.u,p.v),y:4.1,yaw:p.yaw+.052,id:p.id,speed:0,pose:'wait' as const,distance:0})
+/** The benches of the halls are a little higher than the seat of a figure. */
+const SEAT=.05
+const still=(p:Loiterer):ReturnType<typeof sample>=>({...world(p.u,p.v),y:under(p.u,p.v)+(p.sits?SEAT:0),yaw:p.yaw+.052,id:p.id,speed:0,pose:p.sits?'sit' as const:'wait' as const,distance:0})
 
 export function createTravellers(terminus:Station,data:StationData|null|undefined,stands:readonly Stand[]=[],share=1){
   const group=new Group()
   group.name='Matkustajat'
-  const flow=createFlow(terminus,data,stands,share),others=loiterers(terminus,data,stands),pool=batches(group)
+  const flow=createFlow(terminus,data,stands,share),others=[...loiterers(terminus,data,stands),...sitters()],pool=batches(group)
   const people=createPeople(group,pool.part),luggage=cases(pool)
   const colors=[0xba5336,0x366779,0x494257,0xc0995b,0x667759]
   const shadows=contacts(group,192)
@@ -70,9 +72,8 @@ export function createTravellers(terminus:Station,data:StationData|null|undefine
       if(cleared(a.x,a.y,a.z))return
       if(shadows.count<shadows.instanceMatrix.count)shadows.setMatrixAt(shadows.count++,transform(null,a.x,a.y+.018,a.z,0,a.yaw))
       if(bag&&(eye.x-a.x)**2+(eye.z-a.z)**2<LUGGAGE**2){
-        const x=a.x-.36*Math.cos(a.yaw),z=a.z+.36*Math.sin(a.yaw),q=terminus.surface(x,z)
-        const room=q&&!q.blocked&&q.kind==='platform'&&!terminus.blocks?.(x,z)
-        if(room&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
+        const x=a.x-.36*Math.cos(a.yaw),z=a.z+.36*Math.sin(a.yaw),{u,v}=local(x,z)
+        if(clear(terminus,u,v)&&!(ctx.walker&&(ctx.walker.x-x)**2+(ctx.walker.z-z)**2<.65)){
           luggage(transform(null,x,a.y,z,0,a.yaw),colors[seed(a.id)%colors.length])
           a.hands=holding
         }

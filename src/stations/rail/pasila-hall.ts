@@ -1,7 +1,7 @@
 import {CanvasTexture,MeshBasicMaterial,SRGBColorSpace,BufferAttribute,type Group} from 'three'
 import {Batch,group,paint,type Ink,type Point} from '../../render/mesh.js'
 import type {Berth} from './berths.js'
-import {ROW,drawDial,status,timeOf,type Departure,type Departures} from './departures.js'
+import {HALL_HIGH as HIGH,HALL_WIDE as WIDE,ROW,drawDial,drawHallBoard,type Departure,type Departures} from './departures.js'
 import type {Work} from './ground-cuts.js'
 import {roomLight} from './hall-light.js'
 import {slabs} from './slabs.js'
@@ -22,7 +22,7 @@ const shops:[string,string,number][]=[
   ['LEHDET · TIDNINGAR','#f5d24a',0xc7a63a],['LOUNAS · LUNCH','#ff9d72',0xa8442f],['KIRJAT · BÖCKER','#9cc7ea',0x3c6488],
   ['KENGÄT · SKOR','#e4b4d4',0x7d4a6d],['MATKALIPUT · BILJETTER','#ffffff',0x2f7d56]
 ]
-const BOARD=6,LINE=44,WIDE=1024,HIGH=LINE*(BOARD+1),NAMES=48
+const NAMES=48
 
 /** The shop names and the large departure board share one picture. */
 function writing(){
@@ -39,25 +39,9 @@ function writing(){
   const map=new CanvasTexture(canvas)
   map.colorSpace=SRGBColorSpace
   map.anisotropy=8
-  function row(y:number,cells:readonly [string,string,string,string],colour:string){
-    c!.fillStyle=colour
-    for(const [i,x] of [16,190,290,870].entries())c!.fillText(cells[i],x,y,[160,92,560,140][i])
-  }
   return {map,height:canvas.height,draw(trains:readonly Departure[],clock:number){
     drawDial(c,0,HIGH+NAMES*4,clock)
-    c.fillStyle='#0b1f45';c.fillRect(0,0,WIDE,HIGH)
-    c.fillStyle='#123a7a';c.fillRect(0,0,WIDE,LINE)
-    c.textAlign='left';c.font='600 25px Arial'
-    row(31,['Aika · Tid','Juna','Määränpää · Destination','Raide · Spår'],'#cfe0f5')
-    trains.slice(0,BOARD).forEach((train,i)=>{
-      const {struck,notes}=status(train),y=(i+1)*LINE+33
-      c.font='600 31px Arial'
-      row(y,[timeOf(train.scheduled),train.line,train.to.join(' · '),train.track],'#fff')
-      if(!struck)return
-      c.fillRect(16,y-11,84,3)
-      c.fillStyle=train.cancelled?'#ff9a86':'#ffd25a'
-      c.fillText(notes[0],train.cancelled?700:104,y,train.cancelled?150:84)
-    })
+    drawHallBoard(c,trains)
     map.needsUpdate=true
   }}
 }

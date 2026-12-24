@@ -1,4 +1,5 @@
 import {NEED,works} from '../../core/works.js'
+import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
@@ -38,7 +39,8 @@ import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
-import {shelter,underCanopy,type Canopy} from './canopy.js'
+import {shelter,underCanopy,type Canopy,type RoofBlocks} from './canopy.js'
+import {advertCases,posterLight} from './advert-cases.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
@@ -393,6 +395,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
+  const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
   yield
   if(data.central)helsinki(root,station,data.central.routes)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
@@ -425,7 +428,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       c.name==='Koivukylä'?koivukylaRoof(c,station,root,paving,level):
       look?platformRoof(c,look,station,root,level,named,wells):shelter(c,root,station,level,named,wells)
   }
-  const barriers:ReturnType<typeof shelter>[]=[]
+  const barriers:RoofBlocks[]=[],stands:Parameters<typeof advertCases>[0][number][]=[]
   for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
     barriers.push(styled(i.canopy,!mainCanopy(i.canopy),i.wells))
     yield
@@ -434,7 +437,11 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const wooden:WoodRoof[]=[]
   for(const i of data.islands)for(const roof of i.roofs??[]){
     if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
-    else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
+    else{
+      const blocks:RoofBlocks=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
+      barriers.push(blocks)
+      stands.push({roof,posts:blocks.posts??[],wells:i.wells,shafts:i.shafts})
+    }
     yield
   }
   woodRoofs(wooden,station,panes,root)
@@ -488,7 +495,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
-  if(bole)barriers.push(...bole.barriers)
+  if(bole){barriers.push(...bole.barriers);stands.push(...bole.roofs)}
+  const papers=advertCases(stands,station,level)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...hill?.lifts??[],...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[]),...west.lifts],data.lift&&railLift(data.lift))
   yield
@@ -505,7 +513,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
-    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
+    const passage=central?.surface(x,z,y)??entrance?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
@@ -544,6 +552,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     seats.push(...batch.seats)
   }
   const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
+  const paper:MeshBasicMaterial[]=[]
+  const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
+  if(posters)root.add(posters)
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
@@ -569,17 +580,21 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
-    update:mouths?.update,
+    update:mouths?.update,updateHall:entrance?.update,
+    evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
+      if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
     },
     dispose(){
       root.removeFromParent()
+      takeDown?.()
       fittings?.dispose()
+      entrance?.dispose()
       bole?.dispose()
       vantaa.dispose()
       mouths?.dispose()
@@ -593,6 +608,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
       if(drawn.some(s=>s.stops(from,x,z)))return false
+      const room=entrance?.contact(from,x,z)
+      if(room!==undefined)return room
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])
@@ -1011,6 +1028,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined
+    const night=record(_ctx)&&finite(_ctx.night)?_ctx.night:0
     const until=performance.now()+STEP
     // Someone who has just arrived expects to see the whole neighbourhood.
     const jumped=!(Math.hypot(eye.x-lastX,eye.z-lastZ)<100)
@@ -1023,11 +1041,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
         site.live.furniture(d,clock,departures)
+        site.live.updateHall?.(eye,clock,night,departures)
       }
     }
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
-    if(record(_ctx)&&finite(_ctx.night))lit.color.setScalar(.85+.6*_ctx.night)
+    lit.color.setScalar(.85+.6*night)
+    for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.

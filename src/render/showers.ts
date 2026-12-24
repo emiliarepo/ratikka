@@ -14,10 +14,13 @@ const FEW=2800,MANY=36000,MOST=60000
 /** Metres across the two cubes of drops. The wide one makes the rain at the end of the street. */
 const NEAR=30,WIDE=84
 
+/** Rooms in one frame, turned from the axes of the city, where nothing falls. */
+export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly {u0:number;u1:number;v0:number;v1:number;top:number}[]}
+
 // Tile two seeded cubes about the observer. World-space drift avoids
 // gluing the drops to the windscreen. The opaque depth buffer hides indoor rain,
 // and the map of `cover` ends each drop at the roof above it.
-export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false){
+export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,phone=false,shelter?:Shelter){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const rich=!!cover&&!phone,steps=rich?MOST:FEW, data=new Float32Array(steps*4)
@@ -58,6 +61,13 @@ export function showers(scene:T.Scene,sky?:Sky,display?:Display,cover?:Cover,pho
           const aside=abs(off.x.mul(way.z).sub(off.z.mul(way.x))),up=off.y.sub(along.mul(way.y)).toVar()
           If(abs(along).lessThan(1).and(aside.lessThan(way.w)).and(up.greaterThan(-.5)).and(up.lessThan(floor.w)),()=>{alpha.assign(0);Break()})
         })
+      }
+      // The halls that people walk into are dry on every device, also where no map of roofs is drawn.
+      if(shelter){
+        const d=at.xz.sub(vec2(shelter.x,shelter.z)).toVar()
+        const u=d.x.mul(shelter.cos).sub(d.y.mul(shelter.sin)).toVar(),v=d.x.mul(shelter.sin).add(d.y.mul(shelter.cos)).toVar()
+        for(const {u0,u1,v0,v1,top} of shelter.boxes)
+          alpha.mulAssign(select(u.greaterThan(u0).and(u.lessThan(u1)).and(v.greaterThan(v0)).and(v.lessThan(v1)).and(at.y.lessThan(top)),0,1))
       }
       // Lamps light the drops around them.
       lit.assign(vec3(0))

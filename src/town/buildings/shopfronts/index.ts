@@ -5,7 +5,7 @@ import {LitMaterial} from '../../../render/gpu/lit.js'
 import {blankDrawing,number,ownTexture,steady} from '../../../render/gpu/nodes.js'
 import {shopRoom,tradeOf,TRADES} from './room.js'
 import {makeAtlas,tileLabels,type AtlasUV} from './atlas.js'
-import {displayPanels,eatery,frontLights,frontsOf,type StreetRow} from './model.js'
+import {displayPanels,eatery,frontLights,frontsOf,streetSign,type StreetRow} from './model.js'
 import {classifyDistrict,DISTRICT_PROFILES} from '../residential/districts.js'
 import {finite,record} from '../../../core/rc.js'
 import type {ShopLight} from '../../../render/optics/lamps.js'
@@ -15,7 +15,7 @@ import type {Tile} from '../../ground/spatial.js'
 type Point=[number,number,number]
 type Batch=ReturnType<typeof batch>
 type Atlas=Pick<ReturnType<typeof makeAtlas>,'panes'> & {
-  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;aspect:number;ink:Batch}
+  label(name:string,bg:number,serif?:boolean):{uv:AtlasUV;blank:AtlasUV;aspect:number;ink:Batch}
 }
 
 const ivory=0xf6f3df, bronze=0xbd9254, iron=0x203138, stone=0x73695d
@@ -202,15 +202,14 @@ function furnish(row:StreetRow,near:boolean,atlas:Atlas,solid:Batch,print:Batch,
     box(x,y+2.37,.253,.54,.27,.055,ivory)
     text(label,x,y+2.37,.263,.50,.23,ivory)
   }
-  if(row.street){
-    const {right,fi,sv,y}=row.street
-    const w=Math.min(length-.3,.14*Math.max(fi.length,sv.length)+.31)
-    const x=right?length-w/2-.24:w/2+.24
-    const h=y+(row.shops.some(s=>Math.abs(s.x-x)<(s.width+w)/2)?3.82:3.18)
-    box(x,h,.098,w+.044,.55,.105,iron)
-    panel(x,h,.105,w,.507,ivory)
-    text(fi,x,h+.117,.115,w-.064,.244,ivory)
-    text(sv,x,h-.115,.115,w-.064,.244,ivory)
+  const sign=streetSign(row)
+  if(row.street&&sign){
+    const {x,y,width:w,height,out}=sign,{fi,sv}=row.street,{blank,ink}=atlas.label(fi,ivory)
+    box(x,y,out,w+.044,height,out,iron)
+    // The board shines like the letters, over its whole width.
+    panel(x,y,out+.007,w,.507,0xffffff,blank,ink)
+    text(fi,x,y+.117,out+.017,w-.064,.244,ivory)
+    text(sv,x,y-.115,out+.017,w-.064,.244,ivory)
   }
 }
 
@@ -245,9 +244,9 @@ export function createFronts(data:unknown={},rich?:Node<'float'>){
     const a=batch(),b=batch(),lights:ShopLight[]=[]
     const labels=tileLabels(atlas.measure),pages:Batch[]=[]
     const tileAtlas:Atlas={panes:atlas.panes,label(name,bg,serif){
-      const {page,uv,aspect}=labels.label(name,bg,serif)
+      const {page,...place}=labels.label(name,bg,serif)
       const ink=pages[page]??=batch()
-      return {uv,aspect,ink}
+      return {...place,ink}
     }}
     for(const wall of walls)furnish(wall,level===0,tileAtlas,a,b,lights)
     for(const building of windows){

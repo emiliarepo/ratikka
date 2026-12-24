@@ -17,7 +17,7 @@ import {releases} from './ui/releases.js'
 import {createSteady,settled} from './core/steady.js'
 import {createComeback} from './core/comeback.js'
 import {avoidWebGPU} from './render/gpu/device.js'
-import {createFrameGuard,createStrain,relievable} from './core/strain.js'
+import {createFrameGuard,createLessons,createStrain,relievable} from './core/strain.js'
 import {cameras} from './scene/lens.js'
 import type {Antics,Word} from './scene/antics/index.js'
 import {clock,clamp} from './core/route.js'
@@ -111,8 +111,15 @@ const reliefs:Parameters<typeof relievable<Settings>>[1]=[
   least,
 ]
 const graphics=relievable(settings,reliefs)
+const lessons=createLessons(()=>getItem('lessons'),note=>{putItem('lessons',note)})
+/** The step after the lightest graphics is WebGL 2. Losing WebGPU says nothing against that, so a new visit draws all again. */
+const lastStep=reliefs.length+1
+/** How many steps down this page started. */
+const taken=coarse?Math.max(strain.crashes,lessons.steps<lastStep?lessons.steps:0):0
 /** A phone that lost its graphics can start once more with less than this page had. */
-const lighter=()=>coarse&&!!tab&&strain.crashes<reliefs.length
+const lighter=()=>coarse&&!!tab&&taken<reliefs.length
+/** The graphics were lost in plain view, so this was too much for the phone. */
+const learn=(api:string)=>{if(coarse&&api==='WebGPU')lessons.learn(Math.min(lastStep,taken+1))}
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences)){
   for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
@@ -131,7 +138,7 @@ if(coarse&&getItem('look')!==2){
 const today=new Today()
 const followToday=()=>{if(settings.live)Object.assign(settings,{season:today.season,weather:today.weather})}
 followToday()
-if(coarse&&strain.crashes)graphics.ease(strain.crashes)
+if(taken)graphics.ease(taken)
 // A phone that dropped the shadows more than once starts without them, until
 // a new version may do better.
 else if(coarse&&!settings.quality&&getItem('flat')===releases[0].version)graphics.ease()
@@ -381,12 +388,15 @@ export class Player{
     let complaints=0
     // A card that runs out of memory says so here, and can go on complaining in every frame.
     stage.display.complained=what=>{if(++complaints<4)trace.step('graphics: '+what.slice(0,200))}
-    stage.display.lost=why=>{
+    stage.display.lost=(why,api)=>{
       if(this.interrupted)return
       this.interrupted=true
       markLoss('graphics lost, '+why)
       // Lost in plain view, so it was too much. The next page draws less.
-      if(coarse&&!document.hidden)strain.fail()
+      if(coarse&&!document.hidden){
+        strain.fail()
+        learn(api)
+      }
       const to=this.starting?'start':this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
       this.steady?.choose(picture())
       this.metro?.silence()
@@ -399,7 +409,7 @@ export class Player{
       const change=()=>{
         if(!seen)return false
         if(lighter())return true
-        if(stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        if(api!=='WebGPU'||!avoidWebGPU(tab))return false
         trace.step('lost again, so WebGL 2 in this tab')
         return true
       }
@@ -555,6 +565,8 @@ export class Player{
     if(['quality','resolution','shadows','reflections','optics'].includes(name)&&this.steady){
       putItem('steady',null)
       putItem('flat',null)
+      // WebGL 2 stays: the player chose a picture, not another way to draw it.
+      if(lessons.steps<lastStep)lessons.forget()
       this.steady.choose(picture())
     }
     if(['quality','resolution','shadows','fov'].includes(name))this.stage.resize()
@@ -1045,6 +1057,7 @@ export class Player{
 }
 
 async function boot(){
+  if(coarse&&lessons.steps===lastStep)avoidWebGPU(tab)
   strain.foreground(!document.hidden)
   document.addEventListener('visibilitychange',()=>{
     strain.foreground(!document.hidden)
@@ -1052,7 +1065,7 @@ async function boot(){
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
-    'starts cut short':strain.crashes,'graphics lost before':losses()})
+    'starts cut short':strain.crashes,'graphics lost before':losses(),'steps down':taken})
   // Only the page that follows such an end by itself, not a visit the next day.
   const restarted=trace.past[0]?.ended==='graphics lost'&&
     performance.getEntriesByType('navigation').some(n=>n instanceof PerformanceNavigationTiming&&n.type==='reload')
@@ -1065,8 +1078,9 @@ async function boot(){
   // The renderer cannot be rebuilt half made. Start over once by itself.
   const canvas=get('world',HTMLCanvasElement)
   let halted=false
-  const lost=(why:string)=>{
+  const lost=(why:string,api:string)=>{
     halted=true
+    if(!document.hidden)learn(api)
     markLoss('graphics lost while loading, '+why)
     if(lighter())trace.step('starting again with lighter graphics')
     // The least was still too much, but WebGL 2 may work.

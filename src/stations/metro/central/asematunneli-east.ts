@@ -69,8 +69,9 @@ export function asemaPlanLocal([x,y,z]:Point):Point{
 const xy=(p:Point):XY=>[p[0],p[2]]
 const ka=xy(asemaPlanLocal(K.frame([0,0,K.half]))),kb=xy(asemaPlanLocal(K.frame([0,0,-K.half])))
 const la=xy(asemaPlanLocal(L.frame([0,0,-L.half]))),lb=xy(asemaPlanLocal(L.frame([0,0,L.half])))
-const jWest:XY=[480,157],jEast:XY=[560,157],linkSouth:XY=[288,322],linkNorth:XY=[288,283]
-export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([520,0,157]),east:[ux,uz]}
+// The plan is a fit. The mouth of J follows the stairs, which photographs show on the axis of the railway hall.
+const jMiddle=507,jHalf=railwayWell.halfWidth/planScale,jWest:XY=[jMiddle-jHalf,157],jEast:XY=[jMiddle+jHalf,157],linkSouth:XY=[288,322],linkNorth:XY=[288,283]
+export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([jMiddle,0,157]),east:[ux,uz]}
 export const asemaNorthBalconySocket:NorthBalconySocket={
   north:asemaPlanWorld([linkNorth[0],0,linkNorth[1]]),south:asemaPlanWorld([linkSouth[0],0,linkSouth[1]])
 }
@@ -156,12 +157,13 @@ export function asemaKSeaCut(openL=false,openJ=false,city=false){
 
 // Remove only terrain that intersects the documented stair flight and
 // bronze well; leave the forecourt, neighbor streets and K/L grades to
-// their existing surfaces. The clipped square is entirely under the roof.
+// their existing surfaces. It starts under the front of the stone landing
+// before the main doors, so the square has no hole beside it.
 export function asemaJTerrainCut(x?:number,z?:number,size=0){
   if(x!==undefined&&z!==undefined&&(x>-236||x+size<-257||z>-91||z+size<-110))return ''
   const [a,,b]=asemaJRailSocket.point,[u,v]=asemaJRailSocket.east
   return `{vec2 j=worldPos.xz-vec2(${a},${b});float t=dot(j,vec2(${v},${-u}));
-    float w=dot(j,vec2(${u},${v}));if(t>1.85&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
+    float w=dot(j,vec2(${u},${v}));if(t>3.25&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
 }
 
 export const asemaKInteriorWaypoints=[[-270.12,balcony,-95.35],
@@ -342,7 +344,7 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
   return {update:belt.update,finish,dispose(){belt.dispose();disposers.forEach(f=>f());disposeSign?.();map?.dispose()}}
 }
 
-export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,openRailwayFront=false,privateQFit=false){
+export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,privateQFit=false){
   const group=new Group(),g=new Batch(p=>p),outer=perimeter(openL,openJ,openBalcony,openBalcony,privateQFit),doors=openL?[K,L]:[K]
   group.name='Rautatientori · one existing K1 Asematunneli and its railway-side approaches'
   const pavilions=doors.map(d=>addPavilion(group,d,quality))
@@ -480,7 +482,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   if(q&&r&&cityP)group.add(q.group,r.group,cityP.group)
   pavilions.forEach(p=>p.finish())
   const disposeFinish=coreFinish(group,list,faces,quality,columns,lights)
-  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality,openRailwayFront):undefined
+  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality):undefined
   const jFrame=railway?railwayHallFrame(asemaJRailSocket):undefined
   if(railway)group.add(railway.group)
   const analytical=(start:Point,x:number,z:number)=>{
