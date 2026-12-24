@@ -15,7 +15,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 const RAYS=32,STEPS=26,GROUP=4
 /** Pictures until every point of the near and of the far grid has had its turn. */
-const TURNS=[8,16] as const
+const TURNS=[16,32] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
 const CALM=14,HASTY=5
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
