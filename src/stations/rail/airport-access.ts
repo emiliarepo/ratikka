@@ -107,8 +107,8 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
         const liftSide=name==='Aviabulevardi'||name==='Tietotie'?-1:1
         platformBoard(root,m,p,liftSide*3.86,3.2,1.6,'↕','Hissi','Hiss · Lift')
         if(avi){
-          // Black stones to sit on, across from the lift.
-          const from=p.length+4.6
+          // Black stones to sit on, beside the escalators, clear of the ways to the lift and the hall.
+          const from=p.length+1.2
           for(const [s,r] of [[0,0],[.95,.1],[1.9,0]] as const)blackStone(m,{...p,y:p.y+p.rise},from+s,-liftSide*3.2+r)
           walls.push({axis:run(xyz(p,0,p.rise,from-.35),xyz(p,0,p.rise,from+2.25)),left:Math.min(-liftSide*3.55,-liftSide*2.75),right:Math.max(-liftSide*3.55,-liftSide*2.75),steps:false})
         }
