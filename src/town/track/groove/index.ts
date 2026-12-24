@@ -119,8 +119,8 @@ export function railFinish(){
   Object.assign(material,{side:T.DoubleSide,shininess:39,specular:new T.Color(0x343737),colorNode:paint})
   steady(material)
   material.addEventListener('dispose',()=>noise.dispose())
-  return {material,update(ctx:{weather:string,season:string}){
-    wet.value=ctx.weather==='rain'?1:0
+  return {material,update(ctx:{weather:string,wet?:number,season:string}){
+    wet.value=ctx.wet??(ctx.weather==='rain'?1:0)
     snowCover.value=ctx.season==='winter'?1:0
   }}
 }

@@ -24,7 +24,7 @@ Tested on 9,178 surveyed houses that the register knows, against the average hei
 
 Neighbouring shells often share a wall, which flickers when both are drawn. [`facades.py`](../compiler/facades.py) groups faces by exact integer plane and gives each patch one owner. Measured faces beat fallback prisms, then the stable ID decides. Walls even a centimetre apart stay separate.
 
-Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows.
+Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows. A house can change or go after its walls were shared out. Its neighbour's wall then touches no other one, and `python scripts/house_cuts.py --mend STAGE` takes out its rows so that the whole wall is drawn. The stage script runs it last.
 
 [`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
 

@@ -65,8 +65,8 @@ export const stalls:readonly Stall[]=[
   stall('counter',-95.5,-39.1,7,1.6,6),stall('counter',-5.5,-40.9,7,1.2,7)
 ]
 
-/** Advertising screens on the north wall of the long hall, over the doors to the platforms: middle and size. They hang in front of the brick piers. */
-export const screens=[-66.3,-56.2,-39.4,-29.3].map(u=>({u,v:lobby.back+.46,y:10,width:9.9,height:1.98}))
+/** Advertising screens on the north wall of the long hall, over the doors to the platforms: middle and size, in the shape of the wide pictures. They hang in front of the brick piers. */
+export const screens=[-66.3,-56.2,-39.4,-29.3].map(u=>({u,v:lobby.back+.46,y:10,width:9.9,height:2.376}))
 export const departureBoard={u:-47.8,v:lobby.back+.46,y:10.05,width:6.3,height:2.1} as const
 
 const inside=({u0,u1,v0,v1}:Area,u:number,v:number,edge=0)=>u>=u0+edge&&u<=u1-edge&&v>=v0+edge&&v<=v1-edge
