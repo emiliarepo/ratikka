@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {inPassage,passageCarry,passageEscalators,passageFloor} from '../../parts/access/passage.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {Group,InstancedMesh,MeshPhongMaterial,ShapeUtils,Vector2} from 'three'
@@ -465,8 +466,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
         if(s.name==='north-hall'&&i<7){
           const edge=([x,z]:XY):XY=>[x-.052*dz*dir/len,z+.052*dx*dir/len]
           const a=edge(u),b=edge(v)
-          q.quad(t(a,2.482),t(b,2.482),t(b,2.658),t(a,2.658),0xfffcfa)
-          q.quad(t(a,2.658),t(b,2.658),t(b,2.834),t(a,2.834),0xe92723)
+          q.quad(t(a,2.482),t(b,2.482),t(b,2.658),t(a,2.658),bandWhite)
+          q.quad(t(a,2.658),t(b,2.658),t(b,2.834),t(a,2.834),bandRed)
         }
       }
     }

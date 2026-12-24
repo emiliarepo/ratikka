@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {add,normal,point,sample,type Plan} from '../../parts/access/passage.js'
 import type {Batch,Point} from '../../parts/platforms/frame.js'
 import {approaches} from './street.js'
@@ -24,8 +25,8 @@ export function liftSurrounds(solid:Batch,labels:Batch,ceiling:Batch){
       wall(-sides,sides,bottom,bottom+.17,ink,[.69,.69,.8,.8])
       wall(-sides,sides,bottom+.17,bottom+2.42,metal,[.46,.75,.91,1.05])
       wall(-sides,sides,bottom+2.42,bottom+2.46,ink,[.78,.78,.85,.85])
-      wall(-sides,sides,bottom+2.46,bottom+2.78,0xd91f20,[1,1,1,1])
-      wall(-sides,sides,bottom+2.78,bottom+3.095,0xf6faff,[1,1,1,1])
+      wall(-sides,sides,bottom+2.46,bottom+2.78,bandRed,[1,1,1,1])
+      wall(-sides,sides,bottom+2.78,bottom+3.095,bandWhite,[1,1,1,1])
       const count=Math.ceil((top-bottom-.625)/1.64)
       const shell=top-bottom-.625
       for(let j=0;j<count;j++){
@@ -231,8 +232,8 @@ export function islandEntrance(plain:Batch,glass:Batch,lights:Batch,signs:Batch,
     }
     const panel=(a:number,b:number,d:number,colour:number)=>strip(front,end,a,b,outer+k*d,colour)
     panel(2.648,3.296,.014,ink)
-    panel(2.692,2.974,.025,0xf9fcff)
-    panel(2.974,3.248,.025,0xe1121f)
+    panel(2.692,2.974,.025,bandWhite)
+    panel(2.974,3.248,.025,bandRed)
     const start=k<0?front:end,finish=k<0?end:front
     board(signs,p(start,2.692,outer+.032*k),p(finish,2.692,outer+.032*k),.556,west?'westSide':'eastSide')
     head(left,outer,0,roof,front,veneer,plain,[.51,.65,.81,.62])

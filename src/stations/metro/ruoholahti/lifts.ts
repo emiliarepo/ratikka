@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,stationRoom,type Station,type Point} from '../../parts/platforms/frame.js'
 import {createLiftCar} from '../../parts/access/lift-car.js'
 import {core} from './harbour-gallery.js'
@@ -73,8 +74,8 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
   }
   for(const s of harbourLiftDoors)station.box(s,low+2.151,harbourLiftBack+.062,1.31,.184,.083,0x6a7479)
   const facade=harbourLiftBack+.145
-  station.box(5.35,low+2.335,facade,4.76,.205,.048,0xe6e6db)
-  station.box(5.35,low+2.54,facade,4.76,.23,.048,0xd91f20)
+  station.box(5.35,low+2.335,facade,4.76,.205,.048,bandWhite,true)
+  station.box(5.35,low+2.54,facade,4.76,.23,.048,bandRed,true)
   station.box(5.35,low+2.77,facade,4.76,1.35,.048,0x444543)
   for(let i=0;i<42;i++)station.box(3.018+.114*i,low+2.77,facade+.039,.057,1.35,.042,0x292c30)
   const [x,,z]=world([5.35,0,facade+.026])
@@ -97,9 +98,9 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
       const k=f?1:-1,z=harbourLiftCentre+(halfDepth+.176)*k
       const [x,,v]=world([s,0,z])
       const inward:Along=[(east[2]-origin[2])*k,(origin[0]-east[0])*k]
-      signs.face([x,v],inward,levels[f]+2.35,1.18,.238,'lift')
-      const [a,,b]=world([s+k*.699,0,z])
-      signs.face([a,b],inward,levels[f]+2.35,.2,.238,{letter:String(ix+1)})
+      signs.face([x,v],inward,levels[f]+2.337,1,.2,'lift')
+      const [a,,b]=world([s+k*.594,0,z])
+      signs.face([a,b],inward,levels[f]+2.337,.17,.2,{letter:String(ix+1)})
       const header=levels[f]+2.158,face=z-k*.057
       station.box(s,header,face,1.24,.146,.039,0x404347)
       station.box(s,header+.028,z-k*.028,1.12,.071,.018,0xa3a59f)

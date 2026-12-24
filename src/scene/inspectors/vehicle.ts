@@ -44,7 +44,7 @@ export function platformSlide(foot:Pedestrian,rail:{x:number;z:number},at:OnPlat
     const run=slide(d=>{const f=clamp(Math.abs(d)/ramp,0,1);return at(d,inset*f*f*(3-2*f))})
     const end=run.direction*run.length
     let fits=true
-    for(let i=0;i<8&&fits;i++)fits=!!at(end+radius*Math.cos(i*Math.PI/4),inset+radius*Math.sin(i*Math.PI/4))
+    for(let i=0;i<24&&fits;i++)fits=!!at(end+radius*Math.cos(i*Math.PI/12),inset+radius*Math.sin(i*Math.PI/12))
     if(fits&&run.length>=2.4&&run.length>best.length+(house?4:0)){best=run;house=radius}
   }
   // Beside a stair there may be room to slide but none for the target.
