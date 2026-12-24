@@ -629,6 +629,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     // Moving bodies are in the map of a phone every frame anyway. See shadows.ts.
     const actorShadows=coarse||detail>0
     life.life.setShadows(actorShadows)
+    life.fleet.setShadows(actorShadows)
     life.wildlife.setShadows(actorShadows)
     city.force=true
     camera.aspect=innerWidth/innerHeight
