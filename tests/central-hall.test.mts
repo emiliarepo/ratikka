@@ -1,16 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,MeshBasicMaterial,Raycaster,Vector3} from 'three'
+import {Group,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import type {Point} from '../web/render/mesh.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {centralHall} from '../web/stations/rail/central-hall.js'
+import {SHAPE} from '../web/town/adverts/wide-show.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
 import {doorBays,porch,railFrontage} from '../web/town/landmarks/asema/hall-frontage.js'
 import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,screens,sheltered,stalls,well} from '../web/town/landmarks/asema/hall-plan.js'
 import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
 import {railwayHallFrame,railwayWell} from '../web/stations/metro/central/railway-hall-j.js'
 
-const context={fillRect(){},fillText(){},beginPath(){},arc(){},stroke(){},fill(){},moveTo(){},lineTo(){},save(){},restore(){},translate(){},rotate(){},closePath(){}}
+const context={fillRect(){},fillText(){},beginPath(){},arc(){},stroke(){},fill(){},moveTo(){},lineTo(){},save(){},restore(){},translate(){},rotate(){},closePath(){},setTransform(){}}
 function withHall(run:(hall:ReturnType<typeof centralHall>,root:Group,lamps:Lamp[])=>void){
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const root=new Group(),lamps:Lamp[]=[],hall=centralHall(root,new MeshBasicMaterial(),lamps,{})
@@ -130,6 +131,22 @@ test('the drawn halls leave every way open to the eye and close the rest',()=>wi
     }
     assert.ok(lamps.length>8)
   }finally{asema.dispose()}
+}))
+
+test('nothing hides the adverts over the doors to the platforms',()=>withHall((hall,root)=>{
+  const {x,z}=hallWorld(-47,-45)
+  hall.update({x,z},43200,0)
+  root.updateMatrixWorld(true)
+  for(const s of screens){
+    assert.ok(Math.abs(s.height/s.width-SHAPE)<1e-3,'the picture is not stretched')
+    for(const du of [-.48,0,.48])for(const dy of [-.48,0,.48]){
+      // From the eyes of a person on the other side of the long hall.
+      const eye=hallWorld(s.u,-43.6),spot=hallWorld(s.u+du*s.width,s.v),from=new Vector3(eye.x,floorHeight(s.u)+1.6,eye.z)
+      const [hit]=new Raycaster(from,new Vector3(spot.x,s.y+dy*s.height,spot.z).sub(from).normalize()).intersectObject(root,true)
+      assert.equal(hit?.object.name,'Asemahallin mainosnäytöt')
+      assert.ok(hit.object instanceof Mesh&&hit.uv&&Math.abs(hit.uv.x-.5-du)<.01&&Math.abs(hit.uv.y-.5-dy)<.01,'the right way round')
+    }
+  }
 }))
 
 test('the landing before the doors to Asema-aukio carries people from the square into the hall and along the front',()=>withHall(hall=>{
