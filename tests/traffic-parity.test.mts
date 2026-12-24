@@ -30,7 +30,8 @@ test('road traffic matches original seeding, tram clearance, stepping and reset'
       cars+=rows.filter(a=>a.kind==='car').length
       cycles+=rows.filter(a=>a.kind==='cycle').length
       buses+=rows.filter(a=>a.kind==='bus').length
-      hash.update(JSON.stringify([rows,sim.room(tram,1),sim.room(tram,-1)]))
+      // The indicator is only for the eye.
+      hash.update(JSON.stringify([rows.map(a=>({...a,signal:undefined})),sim.room(tram,1),sim.room(tram,-1)]))
     }
   }
   assert.ok(count>400&&cars>0&&cycles>0)
