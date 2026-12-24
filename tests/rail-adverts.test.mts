@@ -38,9 +38,11 @@ test('a case stands by a post, blocks people and leaves room at a stair house',(
   const free=cases('Leppävaara').spots
   assert.equal(free.length,2)
   assert.ok(Math.abs(free[0]-(posts[2]-.45))<.3&&Math.abs(free[1]-(posts[4]+.45))<.3,String(free))
-  // A second roof starts right in front of the first case.
+  // A mast of the wires stands right in front of the first case.
   const m=new StationBatch()
-  advertCases([{roof:roof('Leppävaara'),posts},{roof:{...roof('Leppävaara'),axis:[[0,10,0],[0,10,19]]},posts:[18.9]}],m,()=>10)
-  assert.ok(m.solid.rounded().every(({z})=>z<18||z>22),String(m.solid.rounded().map(({z})=>z)))
+  m.solid.post([0,10,18.7],.14,7,0)
+  advertCases([{roof:roof('Leppävaara'),posts}],m,()=>10)
+  const [,first]=m.solid.rounded()
+  assert.ok(first.z>22,String(first.z))
   for(const z of cases('Leppävaara',18).spots)assert.ok(z<14||z>28,String(z))
 })

@@ -27,8 +27,8 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
     const n=distance(a,b)>1.2*h?2:1
     for(let i=0;i<n;i++)frames.push({a:between(a,b,i/n),b:between(a,b,(i+1)/n),h})
   }
-  /** `outdoors` keeps the same light by day and by night, where the picture as a whole gets brighter in the dark. */
-  function* finishing(group:Group,outdoors=false):Steps<()=>void>{
+  /** `outdoors` receives the paper, for a place that has to dim it at night. */
+  function* finishing(group:Group,outdoors?:MeshBasicMaterial[]):Steps<()=>void>{
     if(!frames.length||typeof document==='undefined')return ()=>{}
     const names=hanging(station,now),sheet=posterSheet(names,touch?.matches?.5:1)
     const batch=new Batch(p=>p,sheet.map)
@@ -54,11 +54,7 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
     const paper=new Group()
     paper.name='adverts'
     const dispose=yield* batch.finishing(paper)
-    if(outdoors)paper.traverse(o=>{
-      if(!(o instanceof Mesh)||!(o.material instanceof MeshBasicMaterial))return
-      o.material.toneMapped=false
-      o.material.color.setScalar(.8)
-    })
+    if(outdoors)paper.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshBasicMaterial)outdoors.push(o.material)})
     sheet.ready(()=>group.add(paper))
     return ()=>{
       sheet.dispose()

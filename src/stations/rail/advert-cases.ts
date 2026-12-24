@@ -1,4 +1,4 @@
-import type {Group} from 'three'
+import type {Group,MeshBasicMaterial} from 'three'
 import {xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Work} from '../../core/works.js'
 import {adverts} from '../parts/adverts/index.js'
@@ -14,6 +14,8 @@ const kinds:Partial<Record<string,{number:string,body:number}>>={
   Leppävaara:{number:'2',body:0x8b9296}
 }
 const WIDE=1.16,HIGH=1.74,LOW=.52
+/** The light of the posters. At night the lamps of the platform shine on them as well, and white paper would glare. */
+export const posterLight=(night:number)=>.85-.4*night
 /** Metres between the posts of the roof and the middle of a case, and the clear floor that a reader needs. */
 const AWAY=.45,ROOM=3
 /** The third post faces the start of the platform and the fifth its end. */
@@ -26,24 +28,22 @@ export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number
   const kind=kinds[roofs[0]?.roof.name??'']
   if(!kind)return
   const ads=adverts(p=>p,kind.number)
-  // Two roofs can meet, so the posts of all of them count.
-  const poles=roofs.flatMap(({roof:{axis:[a,b]},posts})=>{
-    const {pose}=wellPose({points:[a,b]})
-    return posts.map(s=>xyz(pose,0,0,s))
-  })
   for(const {roof:{axis:[a,b]},posts,wells=[],shafts=[]} of roofs){
     const {pose,length}=wellPose({points:[a,b]}),busy=doorways(wells,shafts)
-    const [ox,,oz]=xyz(pose,0,0,0),[ux,,uz]=xyz(pose,0,0,1)
-    const behind=(p:Point,s:number,face:number)=>((p[0]-ox)*(ux-ox)+(p[2]-oz)*(uz-oz)-s)*face<0
+    const floor=(x:number,z:number,s:number)=>level(x,z,a[1]+(b[1]-a[1])*s/length)
     const clear=(s:number,face:number)=>[0,ROOM/2,ROOM].every(d=>{
       const [x,,z]=xyz(pose,0,0,s+face*d)
-      return s+face*d>0&&s+face*d<length&&!busy(x,z)&&poles.every(p=>Math.hypot(p[0]-x,p[2]-z)>.85||behind(p,s,face))
-    })
+      return s+face*d>0&&s+face*d<length&&!busy(x,z)
+    })&&[.4,.8,1.2,1.6,2].every(d=>[-.4,0,.4].every(r=>{
+      // Nothing that the station drew before, such as a mast, stands between a reader and the poster.
+      const [x,,z]=xyz(pose,r,0,s+face*d)
+      return !m.solid.meets(x,z,floor(x,z,s+face*d))
+    }))
     for(const [n,face] of stands){
       const post=posts.slice(n).find(s=>clear(s+face*AWAY,face))
       if(post===undefined)continue
       const s=post+face*AWAY,[x,,z]=xyz(pose,0,0,s)
-      const p={...pose,y:level(x,z,a[1]+(b[1]-a[1])*s/length)}
+      const p={...pose,y:floor(x,z,s)}
       m.solid.whole(()=>{
         m.solid.axis(p,0,LOW+HIGH/2,s,WIDE+.16,HIGH+.22,.17,kind.body)
         for(const r of [-.42,.42])m.solid.axis(p,r,LOW/2-.05,s,.11,LOW,.13,kind.body)
@@ -54,8 +54,8 @@ export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number
     }
   }
   // Nothing here waits for a frame, so every step is work.
-  return function*(root:Group):Work<()=>void>{
-    const steps=ads.finishing(root,true)
+  return function*(root:Group,paper:MeshBasicMaterial[]):Work<()=>void>{
+    const steps=ads.finishing(root,paper)
     for(;;){
       const step=steps.next()
       if(step.done)return step.value
