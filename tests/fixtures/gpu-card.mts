@@ -26,7 +26,11 @@ class Encoder {
   private bound=nobody()
   readonly kept:Bound[]=[]
   constructor(private readonly into:Bound[]|undefined=undefined){}
-  setPipeline(pipeline:Program){this.bound.pipeline=pipeline}
+  setPipeline(pipeline:Program|undefined){
+    // As a browser does for one that is still being built.
+    if(!pipeline)throw TypeError("Failed to execute 'setPipeline': parameter 1 is not of type 'GPURenderPipeline'")
+    this.bound.pipeline=pipeline
+  }
   setBindGroup(at:number,group:Entry[]){this.bound.groups[at]=group}
   setVertexBuffer(at:number,list:Store){this.bound.lists[at]=list}
   setIndexBuffer(list:Store,format:string){Object.assign(this.bound,{index:list,how:format})}

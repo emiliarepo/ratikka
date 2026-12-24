@@ -591,7 +591,10 @@ export function createFacade(u:SkyUniforms,grains:Texture,deep=false){
     const colour=attribute<'vec3'>('color','vec3').toVar()
     glow.assign(vec3(0))
     if(deep)sunShare.assign(1)
-    If(house.x.greaterThanEqual(0),()=>{walls(colour)}).Else(()=>{roofs(colour)})
+    If(house.x.greaterThanEqual(0),()=>{walls(colour)}).ElseIf(house.x.lessThan(-2.5),()=>{
+      // Matt plaster. A ceiling sees the ground and never mirrors the sky.
+      colour.mulAssign(mix(.93,1.04,noise(surface.xz.mul(.8))))
+    }).Else(()=>{roofs(colour)})
     return colour
   })()
   return (openings:Texture=blank)=>{
