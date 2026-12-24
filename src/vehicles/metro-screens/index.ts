@@ -5,9 +5,18 @@ import type {Picture,Slide} from './programme.js'
 
 const sides=[-1,1]
 const WIDE=.354,HIGH=.63,Y=2.652
+/** The middle of a screen: across from the middle of the car, and along from the middle of the door.
+ * The M300 has pillars at its doors, so its screens hang on the side of them that faces the seats. */
+const middle=(stock:MetroStock)=>stock==='M300'?{across:1.14,along:1.012}:{across:1.254,along:.785}
+/** The corners of the picture beside a door, from the lower left as people see it. */
+export function screenCorners(stock:MetroStock,side:number,door:number){
+  const {across,along}=middle(stock)
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]):T.Vector3Tuple=>
+    [side*(across+u*WIDE/2),Y+v*HIGH/2,door+side*(along+.035)])
+}
 /** The case of one screen beside a door. It is lit towards the seats and has a grey back. */
-export function screenCase({box,strip}:Batch,side:number,door:number){
-  const z=door+side*.785,x=side*1.254
+export function screenCase({box,strip}:Batch,stock:MetroStock,side:number,door:number){
+  const {across,along}=middle(stock),z=door+side*along,x=side*across
   box(0x24282b,x,Y,z,.4,.69,.05,'glow')
   box(0xa9abaa,x,Y,z-side*.029,.4,.69,.012,'glow')
   const row=(y:number):T.Vector3Tuple[]=>sides.map(a=>[x+side*a*WIDE/2,Y+y,z+side*.027])
@@ -32,11 +41,9 @@ export function trainScreens(stock:MetroStock,cars:readonly T.Object3D[]){
   const meshes=cars.map((car,i)=>{
     const p:number[]=[],uv:number[]=[],index:number[]=[]
     for(const s of doors.slice(i*3,i*3+3))for(const side of sides){
-      const z=centres[i]-s+side*.82,x=side*1.254,n=p.length/3
-      for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-        p.push(x+side*(u-.5)*WIDE,Y+(v-.5)*HIGH,z)
-        uv.push(u,v)
-      }
+      const n=p.length/3
+      p.push(...screenCorners(stock,side,centres[i]-s).flat())
+      uv.push(0,0,1,0,1,1,0,1)
       index.push(n,n+1,n+2,n,n+2,n+3)
     }
     const g=new T.BufferGeometry()
