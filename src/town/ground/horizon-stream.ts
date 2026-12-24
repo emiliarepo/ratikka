@@ -11,6 +11,8 @@ export type HorizonReply={progress:number}|{terrain:HorizonTerrain}|{pages:Horiz
 // Recompute with qa/horizon_prefix.py when a new city is pinned. Without an
 // entry the terrain waits for the whole file, as it must.
 const prefixes:Readonly<Record<string,Prefix>>={
+  'b225b350f444a62eb1fa6efb709f22845bea98fa6acf87cf4b5875d46d192613':
+    {bytes:10506240,sha256:'9807800c2b3ddd577c1c2c81f4f80bb57421a633918c26bc3bba67509abb2ca2'},
   'e5606717ff4a8fbd5d9213d347ad15e270c0b0010da9f24aad1448afb7d878da':
     {bytes:10502144,sha256:'145411ac194e5fb69ffb2a861602fe65b4f0c15bca7222a3d2c9c9b51e70c318'},
   '20ea4de8d1b48bca831dda89aa400485f2e2768693b3915cdc5ed2362b0d35bd':

@@ -1,9 +1,17 @@
-"""Estimate only unmeasured registry extrusions from nearby surveyed peers."""
+"""Heights of buildings that have no surveyed shell.
+
+First the height on the map, then the storeys of the map or the register, then nearby
+surveyed peers, and only then a guess by floor area.
+"""
 from bisect import bisect_right
 from collections import defaultdict
+from math import ceil
 from statistics import median
 
 from .perustus import FITTED, SPECIAL
+
+HOMES = ('house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'residential', 'apartments')
+PARKING = ('parking', 'garage', 'garages')
 
 
 def storeys(feature):
@@ -19,7 +27,7 @@ def construction_year(feature):
 def fallback(feature):
     floors = storeys(feature)
     if floors:
-        return 1.65 + floors*(3.58 if (construction_year(feature) or 1980)<1945 else 3.08)
+        return 1.65 + floors*(3.58 if (construction_year(feature) or feature.get('register_year') or 1980)<1945 else 3.08)
     if feature.get('tyyppi') in ('Asuinrakennus','Asuin- ja liikerakennus'):
         return 15.8 if feature.g.area>300 else 7.
     if feature.g.area > 650:
@@ -32,6 +40,70 @@ def building_height(feature):
     if type(height) in (float, int) and 1.5 < height < 230:
         return float(height)
     return fallback(feature)
+
+
+def mapped_heights(source=None):
+    """The height of every OpenStreetMap building with such a tag, by building ID. The common extract omits it.
+
+    We draw flat roofs. A tall roof that makes up most of the height, such as the arch of a hall or
+    a slope down to the ground, counts by half: Keilaniemen Portti is 56 m high at one end only."""
+    from .canopies import metres
+    from .geo import GEODATA
+    source = source or GEODATA/'osm/Helsinki.osm.pbf'
+    if not source.is_file():
+        return {}
+    import osmium
+    found = {}
+    rows = osmium.FileProcessor(source, osmium.osm.WAY | osmium.osm.RELATION)
+    for row in rows.with_filter(osmium.filter.KeyFilter('building')):
+        height, roof = metres(row.tags.get('height')), metres(row.tags.get('roof:height'))
+        if height:
+            found[('bw' if row.is_way() else 'br')+str(row.id)] = height-roof/2 if height > 10 and height/2 < roof <= height else height
+    return found
+
+
+def whole_storeys(floors, area, footprint):
+    """Storeys for one flat roof over the whole footprint.
+
+    A register and a map count the highest part. When the registered floor area fills less than
+    two fifths of them, as in a mall with one tower, take those that it fills and one more. A slim tower
+    fills about three quarters, because walls and balconies are no floor area."""
+    if floors and area and area < .4*floors*footprint:
+        return min(floors, ceil(area/footprint)+1)
+    return floors
+
+
+def record(buildings, register, heights):
+    """Give unmeasured buildings the height and storeys that the sources know. Returns counts."""
+    from .canopies import hangs
+    from .leikkaus import stations
+    from .objects import CUSTOM
+    counts = defaultdict(int)
+    for f in buildings:
+        if f.get('mesh_count') or f.id in SPECIAL or f.id in stations() or f.get('ratu') in FITTED or f.get('ratu') in CUSTOM:
+            continue
+        known = storeys(f)
+        floors, area = register.size(f.g)
+        # Parking decks are no floor area in the register. Where only the register has storeys and an area
+        # of more than one of them, they belong to the house below the parking.
+        parking = f.get('building') in PARKING or f.get('amenity') == 'parking'
+        if parking and (known or area and area < f.g.area):
+            area = None
+        n = whole_storeys(known or floors, area, f.g.area)
+        if n and n != known:
+            f.p['floors'] = n
+            counts['cappedStoreys' if known else 'registeredStoreys'] += 1
+            f.p['register_year'] = register.match(f.g)[0]
+        height = heights.get(f.id)
+        # A height below 2.4 metres a storey is a slip, such as 4 m for a mall with two. The decks of a car park and
+        # a single storey may have two. A home of 2 m is a slip too, and so is one of 23 m with three storeys.
+        home, highest = f.get('building') in HOMES, known or floors
+        least = max((2 if parking or n == 1 else 2.4)*(n or 0), 2.5 if home else 0)
+        most = 5*highest+4+hangs(f) if home and highest else 230
+        if height and 1.5 < height < 230 and least <= height <= most:
+            f.p['height_m'] = height
+            counts['mappedHeight'] += 1
+    return counts
 
 
 def supported(use, floors):

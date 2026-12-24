@@ -3,6 +3,7 @@ import numpy as np
 import shapely as sh
 
 from .geo import Feature, Layer, T, cells
+from .robust import square
 from .spread import spread
 from .layout import (GROUND, GRASS, WOOD, SHRUB, ROAD, ROADSETTS, CAST_ROAD,
                      PAVE, ASPHALT_WALK, CYCLE, ASPHALT_CYCLE)
@@ -183,7 +184,7 @@ def additions(city, workers=1):
             if patch:
                 patches.append(patch)
         return patches
-    for patches in spread(one,cells(),workers,chunk=16):
+    for patches in spread(one,cells(),workers,chunk=16,lost=[],at=square):
         yield from patches
 
 

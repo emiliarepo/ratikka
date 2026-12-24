@@ -175,7 +175,7 @@ export function openWorld(folder:string){
     }
     eyes.push(...seats.values())
     eyes.sort((a,b)=>flat(a,at)-flat(b,at))
-    return eyes.slice(0,60).find(eye=>sight(eye,target))
+    return eyes.find(eye=>sight(eye,target))
   }
   /** Whether a player can walk there over open ground from the nearest pavement. */
   function reachable(at:Point,room:number){
