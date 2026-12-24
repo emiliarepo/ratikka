@@ -283,7 +283,7 @@ export class Lens{
       }
       this.frame(vertical,0,-lift*.402)
     }else if(mode==='front'){
-      const a=route.pose(train.s+dir*(isTrain(g.stock)?trains[g.stock].half+.4:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
+      const a=route.pose(g.car.s+dir*(isTrain(g.stock)?trains[g.stock].half+.4:g.stock==='x34'?13.8:g.stock==='sparakoff'?5.393:g.stock==='valmet'?13.44:16.79))
       cam.position.set(a.x,a.y+2.01,a.z)
       cam.rotation.set(this.pitch-.119+Math.atan(a.grade)*dir,-a.bearing+this.yaw+(rev?Math.PI:0),0,'YXZ')
       this.frame(fov+1,0,0,.4)
@@ -339,7 +339,7 @@ export class Lens{
   /** Trams near the walker, where they are now or a moment later. */
   private trams(g:Session,p:Position,after=0):Box[]{
     const list:Box[]=[]
-    for(const t of g.traffic??[])if(!isScenery(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
+    for(const t of g.others??[])if(!isScenery(t.stock))for(const {y,ring} of interior(t.stock).outline(g.routes[t.key],after?{...t,s:t.s+(t.speed??0)*after}:t,p,6))
       if(Math.abs(y-p.y)<3)list.push(box(ring,[],y+3.7))
     return list
   }

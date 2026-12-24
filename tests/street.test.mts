@@ -1,3 +1,4 @@
+import type {Session} from '../web/travel/session.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
@@ -51,9 +52,10 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   const rows=[]
   for(let i=0;i<36;i++){
     const walker={x:22+i*.45,y:3.2,z:33,bearing:.6,pitch:0}
-    crowd.update({clock:28800+i/30,traffic:[],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
+    const train={s:0,speed:0,doors:0,doorSide:1 as const,traction:0,brake:0}
+    crowd.update({clock:28800+i/30,traffic:[],others:[],unit:0,car:train,table:{} as Session['table'],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
         controlled:null,displaced:null,key:'fixture',stock:'x54',number:638,
-        train:{s:0,speed:0,doors:0,doorSide:1,traction:0,brake:0}},
+        train},
       {night:0,season:'summer'},camera,direction)
     rows.push(crowd.people.map(person=>{
       if(person.id!==98231)return person

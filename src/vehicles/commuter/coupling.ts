@@ -1,5 +1,5 @@
 // Commuter trains of several units: how many run when, and where each unit stands.
-import {smooth,type Route} from '../../core/route.js'
+import {mod,smooth,type Route} from '../../core/route.js'
 import {trains,trainStock,type TrainStock} from '../train-type.js'
 
 /** What a run or a moving train says about its units. A train without this is a single unit. */
@@ -47,6 +47,9 @@ export function realUnits(line:string|undefined,way:'out'|'in',day:number,time:n
   const rows=table.get(line??'')?.get((date===5?'sat':date===6?'sun':'week')+' '+way)
   return rows?.find(({from,to})=>at>=from&&at<=to)?.units??1
 }
+
+/** The most units that a train of this line ever has. */
+export const mostUnits=(line:string|undefined)=>Math.max(1,...[...table.get(line??'')?.values()??[]].flat().map(row=>row.units))
 
 export const unitLength=(route:Pick<Route,'line'>)=>trains[trainStock(route.line)].half*2
 /** The longest that any train is. */
@@ -108,15 +111,10 @@ export function unitPlace(route:Pick<Route,'line'|'stops'>,t:Train,unit:number,s
   const place=Math.min(unit,units-1),fromFront=isMirrored(t)?place:units-1-place
   return s+shiftAt(route,units,s)+((units-1)/2-fromFront)*unitLength(route)
 }
-/** Each unit as if it was a train of its own. A single unit is the train itself. */
-export function unitsAt<T extends Train>(route:Pick<Route,'line'|'stops'>,t:T):readonly T[]{
-  const units=unitsOf(t)
-  return units<2?[t]:Array.from({length:units},(_,i)=>({...t,s:unitPlace(route,t,i)}))
-}
-/** Coupled units have numbers of their own. */
+/** Coupled units have numbers of their own. `unit` counts from the one that has this number. */
 export const unitNumber=(stock:TrainStock,number:number,unit:number)=>{
   const {unit:first,units}=trains[stock]
-  return (first(number)-1+unit*29)%units+1
+  return mod(first(number)-1+unit*29,units)+1
 }
 /** Lamps burn only at the two ends of the whole train: at both ends of this unit, one of them, or none. */
 export type Lamps='both'|'front'|'rear'|'none'
@@ -124,6 +122,26 @@ export function lampsOf(t:Coupled & {run?:Coupled|null},unit:number):Lamps{
   if(unitsOf(t)<2)return 'both'
   const front=unit===endUnit(t,1),rear=unit===endUnit(t,-1)
   return front?rear?'both':'front':rear?'rear':'none'
+}
+/** One unit of a coupled train, as a vehicle of its own. */
+export interface Unit {
+  unit?:number
+  lamps?:Lamps
+  /** The place of the whole train in the timetable. */
+  at?:number
+}
+/** Tells the units of a train apart where each has something of its own. */
+export const unitId=(uid:string,unit=0)=>unit?uid+'/'+unit:uid
+/** One unit as if it was a train of its own. */
+export function unitAt<T extends Train & {number?:number}>(route:Pick<Route,'line'|'stops'>,t:T,unit:number):T & Unit{
+  const {number}=t
+  return {...t,s:unitPlace(route,t,unit),unit,lamps:lampsOf(t,unit),at:t.s,
+    ...(number===undefined?{}:{number:unitNumber(trainStock(route.line),number,unit)})}
+}
+/** Every unit of a train. A single unit is the train itself. */
+export function unitsAt<T extends Train & {number?:number}>(route:Pick<Route,'line'|'stops'>,t:T):readonly (T & Unit)[]{
+  const units=unitsOf(t)
+  return units<2?[t]:Array.from({length:units},(_,i)=>unitAt(route,t,i))
 }
 /** The place of a door along the platform, for every unit that can stand here. */
 export function doorsAlong(route:Pick<Route,'line'|'stops'>,index:number,units:number){

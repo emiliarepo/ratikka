@@ -35,6 +35,7 @@ import {TileReader} from '../town/ground/files.js'
 import {groundColours,terrainKit} from '../town/ground/terrain.js'
 import type {Screen} from '../render/screen.js'
 import type {Hold} from '../render/hold.js'
+import type {Coupled} from '../vehicles/commuter/coupling.js'
 import {createBanks} from '../life/winter/banks.js'
 import {createRoofs} from '../life/winter/roofs.js'
 import {cityReplacements} from '../town/landmarks/replacements.js'
@@ -106,7 +107,7 @@ type Position=Pick<Pose,'x'|'z'>
 type Heading=Position & Partial<Pick<Pose,'tx'|'tz'>>
 type Layer='terrain'|'buildings'|'landmarks'|'trees'|'bridges'|'objects'
 type Frame={season:Season; weather:Weather; night:number; hour:number; time:number; clock:number; wind?:number;
-  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number}|null
+  walker?:{x:number;z:number}|null; trains?:readonly {key:string;s:number;doors?:number}[]; own?:{key:string;s:number;doors?:number;run?:Coupled}|null
   far?:readonly AtPlatform[]}
 type Active={
   tile:Tile

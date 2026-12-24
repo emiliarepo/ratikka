@@ -9,7 +9,7 @@ import {interpolate,type RailSharing} from './sharing/index.js'
 import {HALF,inPlace,type Crossings} from './trains.js'
 import {LONGEST,ahead,behind,type FarRun} from '../vehicles/long-distance/spec.js'
 import {isTrain,trainLength,trains} from '../vehicles/train-type.js'
-import {MOST,unitsOf,unitsThatFit} from '../vehicles/commuter/coupling.js'
+import {MOST,unitsOf,unitsThatFit,type Coupled} from '../vehicles/commuter/coupling.js'
 
 export interface Car {
   key: string
@@ -51,7 +51,7 @@ export interface TrafficTable extends Pick<Timetable,'charts'|'routes'|'byId'|'a
   current?(run: DutyRun,local: number): DutyRun
   works?: WorkCars
 }
-export interface DrivingCab {
+export interface DrivingCab extends Coupled {
   route: {key:string}
   direction: number
   flip?: boolean
@@ -330,7 +330,7 @@ export function drive(cab: DrivingCab,dt: number,input: DriveInput,traffic: read
   gapTo:(car:Car,other:Car,dir:number)=>number=()=>isTrain(stock)?trains[stock].half*2+couplers:spacing,
   signals:(car:Car,room:number)=>number=(_,room)=>room):boolean{
   const dir=cab.direction,v=Math.abs(cab.speed)
-  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock}
+  const car={key:cab.route.key,s:cab.s,speed:cab.speed,flip:cab.flip,uid:'own',stock,run:cab}
   const free=clearance(car,traffic,project,dir,other=>gapTo(car,other,dir)),rail=dir>0?signals(car,free):free
   const road=roadRoom?.(car,dir)??Infinity
   const move=(input.power??0)>0&&!input.brake&&!input.emergency&&!cab.open&&!cab.doors&&!cab.interlock

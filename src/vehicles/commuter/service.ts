@@ -4,6 +4,7 @@ import {saloon} from './saloon.js'
 import {createTrain,trainTypes} from './index.js'
 import type {TrainStock} from '../train-type.js'
 import type {Service,VehicleState} from '../artic/index.js'
+import type {Lamps} from './coupling.js'
 
 export function runningTrain({line,destination,detail,number}:Service & {number:number},stock:TrainStock='sm5'){
   const {room,trim}=trainTypes[stock],{lengths,centres,seats,floorAt,deskBack}=room
@@ -22,11 +23,13 @@ export function runningTrain({line,destination,detail,number}:Service & {number:
     seats:seats.map(s=>({...s,z:s.z-centres[s.section],floor:floorAt(s.z),yaw:s.facing===1?0:Math.PI})),
     driverEye:{section:0,position:new T.Vector3(0,2.48,2.555-lengths[0]/2+deskBack),yaw:0},
     passengerEye:{section:1,position:new T.Vector3(0,2.19,0),yaw:0},
-    update(state:VehicleState={}){
-      const {doors,doorSide,night,reverse}=state
+    update(state:VehicleState & {lamps?:Lamps,direction?:number}={}){
+      const {doors,doorSide,night,reverse,lamps='both',direction=1}=state
       trainDesk?.draw(state)
       rooms?.draw(state)
-      train.update({night,doors,side:doorSide,leading:!reverse})
+      train.update({night,doors,side:doorSide,leading:!reverse,
+        // The front of the route is where a train going backwards has its red lamps.
+        lamps:lamps==='front'||lamps==='rear'?(lamps==='front')===(direction>0)?'white':'red':lamps})
     },
     dispose(){
       rooms?.dispose()
