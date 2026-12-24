@@ -9,6 +9,7 @@ import {clamp,mix,smooth} from '../../core/route.js'
 import type {Pedestrian} from '../../travel/session.js'
 import type {Landing,Softness} from './landing.js'
 import {flight} from './landing.js'
+import {createTarget,lean,type Floor} from './target.js'
 
 type Point={x:number;y:number;z:number}
 export type Actor=Omit<StreetPerson,'id'>&{id:number}
@@ -16,7 +17,7 @@ export type Actor=Omit<StreetPerson,'id'>&{id:number}
 export type Exit=
   |{kind:'flight';door:Point;out:{x:number;z:number};landing:Landing}
   |{kind:'slide';length:number;house:number;inward:{x:number;z:number};at(along:number):Pedestrian}
-export interface Air {clear(x:number,y:number,z:number):boolean;stand(x:number,z:number,y:number):boolean}
+export interface Air {clear(x:number,y:number,z:number):boolean;stand(x:number,z:number,y:number):boolean;floor:Floor}
 interface Light {season?:string;night:number}
 
 // A moment in the doorway, then the throw.
@@ -47,12 +48,7 @@ export function art(part:ReturnType<typeof batches>['part']){
     box(0xb03a2e,0,.05,-.74,.3,.045,.075)
     box(0xe7d9a8,0,.02,-.74,.29,.04,.07)
   })
-  // Curling rings, laid on the platform like a temporary mat.
-  const house=part(1,({add})=>{
-    for(const [i,[r,c]] of ([[1.1,0x2f6db5],[.74,0xf3f3ee],[.42,0xc23b32],[.14,0xf3f3ee]] as const).entries())
-      add(new T.CylinderGeometry(r,r,.004,36),c,0,.006+i*.004,0)
-  })
-  return {heap,litter,drop,ripple,broom,house}
+  return {heap,litter,drop,ripple,broom}
 }
 
 /** The fine as seen from behind it: a slip hanging into the top of the view. */
@@ -94,11 +90,14 @@ export function createShow(){
   const crew=createPeople(people,cast.part),flyer=createPeople(figure,alone.part),props=art(cast.part)
   cast.setShadows(false);crew.setShadows(false);flyer.setShadows(true)
   for(const {material} of [crew,flyer])roomLight(material,roof,.7)
+  const rings=createTarget(cast.materials.cloth)
+  root.add(rings.mesh)
   const travelled=new Map<number,number>(),fine=slip()
   root.add(fine)
   let exit:Exit|undefined,time=0,watch:Point|undefined,portrait:Point|undefined,doorway:Point|undefined
   let path:ReturnType<typeof flight>|undefined,duration=0,landed=false
-  const target=new T.Vector3(),sweep=new T.Matrix4()
+  let floor:Floor=(_x,_z,y)=>y
+  const target=new T.Vector3(),sweep=new T.Matrix4(),slope=new T.Quaternion()
 
   function shot(air:Air):Point|undefined{
     if(exit?.kind!=='flight')return
@@ -131,7 +130,8 @@ export function createShow(){
     /** Light the scene evenly, as underground. */
     indoors(on:boolean){roof.value=on?1e6:-1e6},
     begin(next:Exit,air:Air,reduced:boolean){
-      exit=next;time=0;landed=false
+      exit=next;time=0;landed=false;floor=air.floor
+      rings.mesh.visible=false
       if(next.kind==='flight'){
         path=flight(next.door,next.landing.soft,next.landing.apex)
         duration=path.time
@@ -150,6 +150,7 @@ export function createShow(){
         const {length,house}=next,end=next.at(length),near=next.at(Math.max(0,length-1)),d=Math.hypot(end.x-near.x,end.z-near.z)||1
         keepClear([...Array.from({length:Math.ceil(length)+1},(_,i)=>({...next.at(Math.min(i,length)),radius:1.5})),
           {...end,radius:Math.max(1.9,house+.8)},{...end,x:end.x+(end.x-near.x)/d*1.6,z:end.z+(end.z-near.z)/d*1.6,radius:1.4}])
+        if(house)rings.lay(end,house,floor)
         duration=next.length?Math.max(1.6,2*next.length/6.4):.01
         watch=undefined
         portrait=facing(next.at(next.length),air)
@@ -161,12 +162,13 @@ export function createShow(){
     skip(){if(exit)time=Math.max(time,duration+HOLD+PORTRAIT)},
     clear(){
       exit=undefined;landed=false
+      rings.mesh.visible=false
       keepClear([])
       root.visible=false
       travelled.clear()
     },
     dispose(){
-      crew.dispose();flyer.dispose();cast.dispose();alone.dispose();root.removeFromParent()
+      rings.dispose();crew.dispose();flyer.dispose();cast.dispose();alone.dispose();root.removeFromParent()
       fine.geometry.dispose();fine.material.map?.dispose();fine.material.dispose()
     },
     /** Place everything for this frame. Returns true on the frame the scene ends. */
@@ -224,6 +226,9 @@ export function createShow(){
   function fly(landing:Landing,arc:NonNullable<typeof path>,season:string,showing:boolean,camera:T.PerspectiveCamera,frame:(fov:number)=>void,clock:number){
     const {soft,kind}=landing,t=clamp(time,0,duration),p=arc.at(t),after=time-duration
     const base=transform(null,soft.x,soft.y-(kind==='hedge'?.55:.45),soft.z)
+    // A heap lies on the slope below it.
+    if(kind==='snow'||kind==='leaves'||kind==='grass')base.multiply(sweep.makeRotationFromQuaternion(
+      lean({x:soft.x,y:soft.y-.45,z:soft.z},1.2,floor,slope)))
     const tint=tints[kind],squash=after>0?1-.22*smooth(after*6):1
     if(kind==='snow'||kind==='leaves'||kind==='grass'){
       props.heap(base,tint,0,0,0,0,0,0,1,squash,1)
@@ -286,26 +291,28 @@ export function createShow(){
     const p=run.at(along),end=run.at(run.length)
     const near=run.at(Math.max(0,run.length-1)),dx=end.x-near.x||Math.sin(p.bearing),dz=end.z-near.z||-Math.cos(p.bearing),d=Math.hypot(dx,dz)
     const u=dx/d,v=dz/d,yaw=Math.atan2(-u,-v)
-    if(run.house)props.house(transform(null,end.x,end.y,end.z),undefined,0,0,0,0,0,0,run.house/1.1,1,run.house/1.1)
     // Two inspectors sweep the platform in front, as in curling.
     for(const i of [0,1]){
       // They step out of the lane before the passenger comes past.
       const stop=smooth((f-.62)/.14),lead=mix(1.45+i*.35,i?.55:-.35,smooth((f-.84)/.16)),aside=mix(i?.62:-.22,1.15+i*.1,stop),
         stroke=speed>.2?.13*(1-stop)*Math.sin(clock*17+i*2):0
       const x=p.x+u*lead+run.inward.x*aside,z=p.z+v*lead+run.inward.z*aside,
-        turn=mix(yaw,Math.atan2(run.inward.x,run.inward.z),stop)
+        turn=mix(yaw,Math.atan2(run.inward.x,run.inward.z),stop),y=floor(x,z,p.y)
+      // The head of the broom follows the ground in front of the feet.
+      const rise=Math.atan((floor(x-.74*Math.sin(turn),z-.74*Math.cos(turn),y)-y)/.74)
       // The broom sweeps in front, and stands upright when the work is done.
-      transform(null,mix(stroke,.1,stop),.32*stop,.42*stop,-.477*stop,stroke*1.6,0,1,1,1,sweep)
+      transform(null,mix(stroke,.1,stop),.32*stop,.42*stop,mix(rise,-.477,stop),stroke*1.6,0,1,1,1,sweep)
       const grip=(y:number,back:number)=>{const g=target.set(0,y,back).applyMatrix4(sweep);return [g.x,g.y,g.z] as const}
-      present.push({id:OFFICERS[i],x,y:p.y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,
+      present.push({id:OFFICERS[i],x,y,z,yaw:turn,speed,pose:speed>.2?'walk':'stand',officer:true,
         bow:.24*(1-stop),look:[0,-.4],hands:{right:grip(1.1,-.182),left:grip(.76,-.358)}})
-      props.broom(transform(null,x,p.y,z,0,turn).multiply(sweep))
+      props.broom(transform(null,x,y,z,0,turn).multiply(sweep))
     }
     if(showing){figure.visible=false;return}
     figure.visible=true
     figure.position.set(p.x,p.y+.17,p.z)
     // Flat out, turning slowly like the stone.
     figure.rotation.set(-quarter,yaw+Math.PI*2*(along/Math.max(4,run.length))*1.5,0,'YXZ')
+    figure.quaternion.premultiply(lean(p,.7,floor,slope))
     flyer.draw({id:PLAYER,x:0,y:-.86,z:0,yaw:0,speed:0,pose:'stand'},clock,season,0,null)
     camera.position.set(end.x+u*2.1-v*.35,end.y+1.95,end.z+v*2.1+u*.35)
     camera.lookAt(mix(p.x,end.x,.25),p.y+.35,mix(p.z,end.z,.25))
