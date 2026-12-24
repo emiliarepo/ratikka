@@ -198,7 +198,7 @@ export function* drapery():Work<DataTexture>{
     const i=y*w+x,c=cloth[i],dx=cloth[y*w+(x+1)%w]-c,dy=cloth[Math.min(h-1,y+1)*w+x]-c
     const light=Math.max(.22,Math.min(1.25,.78+(half?7:14)*(dy*.8-dx*.6)))
     // An engraver's lines follow the folds, and swell in the shade.
-    const line=.5+.5*Math.sin(c*(half?70:120)),cut=line<.62-.34*light?.64:1
+    const line=.5+.5*Math.sin(c*(half?70:120)),cut=line<.6-.34*light?.76:1
     const at=((hue[i]%folds.length)+folds.length)%folds.length,k=Math.floor(at),t=Math.min(1,Math.max(0,(at-k-.38)*4.2))
     const from=folds[k],to=folds[(k+1)%folds.length]
     for(let n=0;n<3;n++)pixels[4*i+n]=Math.min(255,(from[n]+(to[n]-from[n])*t)*light*cut)

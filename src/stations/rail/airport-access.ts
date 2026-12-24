@@ -78,7 +78,8 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       const at=(r:number,s:number):Point=>xyz(axis,r,axis.rise*s/axis.length,s)
       const places=[at(left,0),at(right,0),at(right,axis.length),at(left,axis.length)] as const
       const [a,b,c,d]=places.map(([x,,z])=>[x-axis.x,z-axis.z] as const)
-      kit.floor.sheet(places,[a,b,c,d],0xffffff)
+      // Daylight falls on the floors near the street.
+      kit.floor.sheet(places,[a,b,c,d],axis.y>41?0xc4c1b8:0xffffff)
       return w
     }
     function landing(p:Run,start:number,finish:number,left:number,right:number,top:boolean,look?:Look){
@@ -98,7 +99,8 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
       }else if(i)shaft(m,kit,p,width,i===1,i<flights.length?undefined:name==='Tietotie'?'well':'covered')
       else well(m,panes,place.kit,p,width,name==='Lentoasema')
       if(i===0){
-        openings.push(w,landing(p,0,7.6,-4,4,true))
+        // The hall gives way as far as the walls beside the steps.
+        openings.push({...w,left:-width-.14,right:width+.14},landing(p,0,7.6,-4,4,true))
         kit.sign(m,p,p.length+.32,0,p.rise+2.95,2.6,.45,'trains','trains')
         const liftSide=name==='Aviabulevardi'||name==='Tietotie'?-1:1
         platformBoard(root,m,p,liftSide*3.86,3.2,1.6,'↕','Hissi','Hiss · Lift')
@@ -192,6 +194,11 @@ export function* airportAccess(root:Group,structures:Batch[],place:Place){
             return a>-8&&a<0&&Math.abs(across(first,x,z))<6
           })??len
           passageCeiling(m,p,half,3.45,into)
+          // Its walls end there too.
+          const wall=w.side
+          if(into<len)w.side=(q,outward,from,to)=>{
+            if(q.tx*p.tx+q.tz*p.tz>.9&&Math.min(to,into)>from+.05)wall?.(q,outward,from,Math.min(to,into))
+          }
           // People on the platform see the way out from below.
           if(i<4)m.beam(xyz(p,0,-.2),xyz(p,0,-.2,into),half*2+3.4,.3,0x6d7173)
           if(look==='rock')m.stripe(p,{...p,x:xyz(p,0,0,into)[0],z:xyz(p,0,0,into)[2]},-half-1.6,half+1.6,4.66,0x26282a)

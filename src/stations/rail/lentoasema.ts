@@ -246,7 +246,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
       }
       m.seats.push(at(s,w+.36,PLATFORM),at(s,-w-.36,PLATFORM))
     }
-    for(let s=b;s<e-.1;s+=d*4)sides('enclosure',s+d*2,w+.03,PLATFORM+tall-.42,.44,Math.min(6.4,d*4-.05),1)
+    for(let s=b;s<e-.1;s+=d*4)sides('enclosure',s+d*2,w+.058,PLATFORM+tall-.42,.44,Math.min(6.4,d*4-.05),1)
     for(const s of [b,e])facing('grating',s+(s===b?-.01:.01),0,PLATFORM+1.2,2*w,2.1,s===b?-1:1,1)
   }
   yield
