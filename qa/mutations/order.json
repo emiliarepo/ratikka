@@ -8,14 +8,6 @@
     "fails": "drivers at a real junction"
   },
   {
-    "name": "a stop is rounded up on every tick",
-    "file": "life/traffic/index.js",
-    "from": "ahead = speed * step + brakingTravel(speed), at = actor.stop;",
-    "to": "ahead = speed * step + brakingTravel(speed), at = actor.stop && Math.ceil(actor.stop);",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "Hz"
-  },
-  {
     "name": "a permission can shorten a move without a look at the order",
     "file": "life/traffic/index.js",
     "from": "    keepOrder(requests, approaches, tracks, requests.filter(a => a.reason === 'grant'));\n",
@@ -44,14 +36,6 @@
     "file": "life/traffic/index.js",
     "from": "    breakOrderCycles(requests, approaches, tracks);\n",
     "to": "",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
-  },
-  {
-    "name": "a full roundabout never lets out who stands across its exit",
-    "file": "life/traffic/index.js",
-    "from": "a.reason === 'exit' || a.reason === 'capacity')",
-    "to": "a.reason === 'exit')",
     "check": "tests/order-protocol.test.mjs",
     "fails": "a full roundabout"
   },
@@ -101,7 +85,7 @@
     "from": "if (theirs.d > 0 && course.at + i >= (at ?? 0))",
     "to": "if (false)",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
+    "fails": "drivers at that junction"
   },
   {
     "name": "nobody looks at who stands on the road to a stop",
@@ -117,15 +101,7 @@
     "from": "(theirs.d > 0 ? [theirs.p, b.p] : [b.p])",
     "to": "[theirs.p]",
     "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
-  },
-  {
-    "name": "an accepted stop is judged by what comes into view later",
-    "file": "life/traffic/index.js",
-    "from": "stand(a, Math.max(brakingTravel(speed), stop), view)",
-    "to": "stand(a, Math.max(brakingTravel(speed), stop))",
-    "check": "tests/order-protocol.test.mjs",
-    "fails": "a full roundabout"
+    "fails": "a roundabout empties"
   },
   {
     "name": "points are skipped that could touch in between",

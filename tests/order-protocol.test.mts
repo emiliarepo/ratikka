@@ -244,17 +244,25 @@ for(const hz of [10,15,60])test('a car that turns round and one that turns off g
     assert.deepEqual(sim.inspect(here,60).map(a=>a.id+' waits for '+a.blockedBy),[],ahead+' m further back')
   }
 })
-type Start=readonly [id:number,edge:number,s:number,bus?:'bus']
+type Start=readonly [id:number,edge:number,s:number,kind?:'car'|'bus',speed?:number]
 function empties(hz:number,scene:readonly Start[]){
   const here={x:0,z:0},ring=extended(circle)
   const sim=createTraffic({version:1,modes:{car:ring,bus:ring}},{surface:()=>({y:10})},{},
-    scene.map(([id,edge,s,bus])=>({id,kind:bus??'car' as const,edge,s,speed:0})))
+    scene.map(([id,edge,s,kind='car',speed=0])=>({id,kind,edge,s,speed})))
   sim.advance(1/hz,[],here)
   assert.equal(sim.inspect(here,150).length,scene.length)
   for(let i=1;i<180*hz&&(i%hz||sim.inspect(here,50).length);i++)sim.advance(1/hz,[],here)
   const left=sim.inspect(here,50).filter(a=>a.speed<.05)
   assert.deepEqual(left.map(a=>a.id+' waits for '+a.blockedBy),[],'after three minutes')
 }
+test('drivers at that junction get away from the hardest places found by a random search',()=>{
+  // They would not if each only looked at where the others stand now and stop.
+  const found:[number,number,number][]=[[2,1.43,0.4],[7,0.02,6.4],[4,22.44,0.4],[0,16.94,7.6],[1,39.31,4],[4,40.59,6.7],[4,52.41,0.2],[8,33.26,3.4]]
+  const here={x:194,z:-1255},ids=[8866283300,4540555201,4613165902,9579590003,1810339804,312318505,8468688206,1163503607]
+  const sim=createTraffic({version:1,modes:{car:edges}},{surface:()=>({y:10})},{},found.map(([edge,s,speed],i)=>({id:ids[i],kind:'car',edge,s,speed})))
+  for(let i=0;i<600;i++)sim.advance(i&&1/10,[],here)
+  assert.deepEqual(sim.inspect(here,40).filter(a=>a.speed<.05).map(a=>a.id+' waits for '+a.blockedBy),[])
+})
 for(const hz of [15,60])test('a full roundabout always empties, '+hz+' Hz',()=>{
   for(const scene of hz===15?scenes:scenes.slice(0,3))empties(hz,scene)
 })

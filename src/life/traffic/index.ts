@@ -1437,11 +1437,11 @@ function breakExitCycles(requests:Request[],approaches:Map<Actor,Request>){
   }
 }
 // Keeping the order can hold a driver for somebody who waits for them out of
-// courtesy, or because the roundabout is full. Neither would ever go. The one
-// who is only held by courtesy goes, if the order allows it.
+// courtesy, so that neither would ever go. The one who is only held by
+// courtesy goes, if the order allows it.
 function breakOrderCycles(requests:Request[],approaches:Map<Actor,Request>,tracks:Tracks){
   for(const cycle of waitCircles(requests,approaches)){
-    const members=requests.filter(a=>cycle.includes(a)),polite=members.filter(a=>a.reason==='exit'||a.reason==='capacity')
+    const members=requests.filter(a=>cycle.includes(a)),polite=members.filter(a=>a.reason==='exit')
     if(polite.some(a=>frees(a)))continue
     // With only the order left, somebody sees a driver just beyond their way out.
     members.some(a=>frees(a,true))
@@ -1754,20 +1754,6 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const clearance=createClearance<Actor,Routes[string]>(routes,lengths,bodySections,overlaps,sample)
   let actors:Actor[]|undefined,active:Actor[]|undefined,centre:Planar|null|undefined,elapsed=0,phase=0
   let others:readonly Foreign[]=[],part=1
-  // Where a lane bends, a body driving off swings back over a driver who
-  // stands right behind. Drivers who pull up keep the room for that, but
-  // one who wakes up may not.
-  function pinned(first:Actor,behind:Actor){
-    const end=first.h+behind.h,p=first.p,q=behind.p
-    if(Math.abs(p.y-q.y)>1.6||(p.x-q.x)**2+(p.z-q.z)**2>(end+2)**2)return false
-    let lane=false
-    for(let d=1;d<=end+2&&!lane;d++){
-      const r=sample(behind,d)
-      lane=r.tx*p.tx+r.tz*p.tz>=0&&(r.x-p.x)**2+(r.z-p.z)**2<.7**2
-    }
-    if(lane)for(let d=.25;d<=end;d+=.25)if(overlaps(sample(first,d),q,.32))return true
-    return false
-  }
   function conflict(a:Actor,b:Actor,rejoining=false){
     if(overlaps(a.p,b.p,.45)||trapsPair(a,b,sample,overlaps))return true
     const dot=a.p.tx*b.p.tx+a.p.tz*b.p.tz
@@ -1790,8 +1776,6 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
         }
       }
     }
-
-    if(rejoining&&(pinned(a,b)||pinned(b,a)))return true
 
     // A dormant driver does not own road space. Keep the remaining
     // swept exit of an active crossing clear when that driver rejoins,

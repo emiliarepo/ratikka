@@ -39,10 +39,10 @@ Only shared OSM node IDs create turns. Water, blocked cells, steep steps, platfo
 - A driver who has to wait for this waits with the reason `order`, for somebody who can leave.
 - Who drives into a roundabout looks until they have left it, others 36 m.
 - Nobody can hold a tram back. It counts as driving on to the first driver on its track, from as far away as drivers give way to it. So a driver in front of a tram also may not move up if that lets the tram cut others off.
-- Bodies and the order never make a circle of waits. Giving way or a full roundabout can add one, and then `breakOrderCycles` lets one of those drivers go.
+- Bodies and the order never make a circle of waits. Giving way can add one, and then `breakOrderCycles` lets one of those drivers go.
 - The order can't undo a lock that was there when the scene began.
 
-Road users far from the player sleep, and wake up 320 to 335 m away, beyond what the game draws. Whoever finds no room there drives on unseen and never appears inside the view. Only a cut, such as the start of a ride, places drivers near the player. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre. Nobody wakes right in front of or behind somebody on the same lane if the one in front would swing over the other on driving off, as on a lane that shifts sideways.
+Road users far from the player sleep, and wake up 320 to 335 m away, beyond what the game draws. Whoever finds no room there drives on unseen and never appears inside the view. Only a cut, such as the start of a ride, places drivers near the player. Each one stays asleep while it would leave somebody nearby without a way past, at whatever angle they meet. A driver who could only wait where they wake up must leave that way open while the other rolls on a metre.
 
 `node qa/wait_circles.mjs <city> 11-0 9-1` rides whole tram lines in the rush hour and lists every circle of road users and trams who each wait for the next. Any that lasts is a lock, also one the tram never meets. The cars of all other roads drive along, and the ride names who held the tram for a minute or more.
 
