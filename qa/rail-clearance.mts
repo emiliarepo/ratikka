@@ -80,6 +80,9 @@ export function clearance(track:readonly Point[],obstacles:Obstacles,ground:(x:n
   return hits
 }
 
+/** A wall from its top line down to its foot. */
+export const panel=(p:Point,q:Point,foot:number)=>[...p,...q,p[0],foot,p[2],...q,q[0],foot,q[2],p[0],foot,p[2]]
+
 const isPoints=(value:unknown):value is Point[]=>Array.isArray(value)&&value.every(p=>Array.isArray(p)&&p.length>2&&p.every(Number.isFinite))
 const list=(value:unknown):unknown[]=>Array.isArray(value)?value:[]
 
@@ -115,11 +118,9 @@ async function audit(web:string,city:string){
         obstacles.add(name,corners.map((n:number,i)=>i%3===1?n-drop:n))
     }
     for(const wall of list(deck.walls)){
-      const [a,b,h]=list(wall)
-      if(isPoints([a,b])&&typeof h==='number'){
-        const [p,q]=[a,b] as Point[]
-        obstacles.add(name,[...p,...q,p[0],p[1]-h,p[2],...q,q[0],q[1]-h,q[2],p[0],p[1]-h,p[2]])
-      }
+      // The third entry is the height of the wall's foot.
+      const [a,b,foot]=list(wall)
+      if(isPoints([a,b])&&typeof foot==='number')obstacles.add(name,panel(...[a,b] as [Point,Point],foot))
     }
   }
   const tiles=new Map<string,ReturnType<typeof hydrate>|null>()

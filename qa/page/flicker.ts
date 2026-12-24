@@ -40,6 +40,7 @@ type FlickerApp={
     game:{pose:FlickerRail;stock:string;clock:number;train:FlickerTrain&{holding?:boolean};paused:boolean;traffic:{uid:string;key:string;s:number;speed:number}[]}
     fleet:{group:import('three').Object3D;visible:{entry:{uid:string;speed:number};dist:number}[]}
     life:{group:import('three').Object3D;cars:FlickerActor[];people:FlickerActor[]}
+    hold:{readonly busy:boolean}
     shadows:{moving:ReadonlySet<import('three').Object3D>;refresh():void}
     routes:Record<string,{pose(s:number):FlickerRail}>
     frame(dt:number,input:object):void;prepare(o:object):Promise<void>;resize():void
@@ -147,16 +148,17 @@ async () => {
     try{return draw()}finally{objects.forEach((o,i)=>{o.visible=was[i]})}
   }
   const late=display as {missed?:number;beginFrame?():void}
-  /** A phone leaves out what has no shader yet, and a film without the saloon shows the street go by instead. Shaders
-   * are only built between frames, so wait for them until this many in a row were whole. WebGL builds them at once
-   * and counts nothing. */
+  /** A phone leaves out what has no shader yet, and a film without the saloon shows the street go by instead. It counts
+   * those shapes, but a vehicle far away only waits in the queue of `hold`. Shaders are only built between frames, so
+   * wait for them until this many in a row were whole. WebGL builds them at once and counts nothing. */
   async function whole(draw:()=>void,rows:number){
     if(late.missed===undefined)return
     for(let i=0,good=0;good<rows;i++){
       draw()
-      good=late.missed?0:good+1
-      if(!late.missed)continue
-      if(i>=900)throw Error(`${late.missed} shapes were never drawn`)
+      const waiting=late.missed||stage.hold.busy
+      good=waiting?0:good+1
+      if(!waiting)continue
+      if(i>=900)throw Error(`${late.missed||'Some'} shapes were never drawn`)
       await new Promise(resolve=>setTimeout(resolve,50))
     }
   }
