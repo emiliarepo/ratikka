@@ -105,11 +105,14 @@ const markLoss=(what:string)=>{
 }
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
-const graphics=relievable<Settings>(settings,[
+const reliefs:Parameters<typeof relievable<Settings>>[1]=[
   s=>s.quality||s.ultra?{quality:s.quality===2?1:0,ultra:false,resolution:Math.min(s.resolution,.91),reflections:false,optics:false}:
     s.shadows?{shadows:false,resolution:Math.min(s.resolution,.91)}:least(),
   least,
-])
+]
+const graphics=relievable(settings,reliefs)
+/** A phone that lost its graphics can start once more with less than this page had. */
+const lighter=()=>coarse&&!!tab&&strain.crashes<reliefs.length
 const savedPreferences=getItem('preferences')
 if(record(savedPreferences)){
   for(const [name,value] of Object.entries(savedPreferences))preference(settings,name,value)
@@ -168,6 +171,8 @@ export class Player{
   loading:boolean
   hidden:boolean
   playing:boolean
+  /** The journey that is being prepared behind the loading cover. */
+  private starting:Start|undefined
   private opener:HTMLElement|null=null
   private parent:Page|''=''
   motionPaused:boolean
@@ -382,7 +387,7 @@ export class Player{
       markLoss('graphics lost, '+why)
       // Lost in plain view, so it was too much. The next page draws less.
       if(coarse&&!document.hidden)strain.fail()
-      const to=this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
+      const to=this.starting?'start':this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
       this.steady?.choose(picture())
       this.metro?.silence()
       this.save()
@@ -392,13 +397,15 @@ export class Player{
       // The system may take the card from a page in the background. That says nothing against WebGPU.
       const seen=!document.hidden
       const change=()=>{
-        if(!seen||stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        if(!seen)return false
+        if(lighter())return true
+        if(stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
         trace.step('lost again, so WebGL 2 in this tab')
         return true
       }
       const again=()=>{
         // A journey that could not be saved would be gone.
-        if(!this.warned&&comeback.leave(to,change))location.reload()
+        if(!this.warned&&comeback.leave(to,change,this.starting))location.reload()
         else get('retry').hidden=false
       }
       // A page in the background may not load, so wait for the player.
@@ -442,8 +449,9 @@ export class Player{
   }
   // The first animation callback still runs before paint. Wait through it
   // so synchronous scene construction cannot swallow the loading screen.
+  /** True once it has all worked. */
   async loadJourney(label:string,prepare:()=>void|Promise<void>,measured=false){
-    if(this.loading)return
+    if(this.loading)return false
     this.loading=true
     loading(label,false,measured)
     try{
@@ -453,8 +461,10 @@ export class Player{
       await nextPaint()
       await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
       reveal()
+      return true
     }catch(error){fatal(error)}
     finally{this.loading=false}
+    return false
   }
   /** Switch one of the typed words on or off. Its code loads with the first word. */
   private async antic(word:Word){
@@ -468,16 +478,25 @@ export class Player{
     }
   }
   /** Go on where the page before this one lost its graphics. */
-  async comeBack(to:ReturnType<typeof comeback.arrive>){
-    if(to!=='journey'&&to!=='paused'||!this.saved)return
-    trace.step('coming back')
-    await this.action('continue')
+  async comeBack({to,start}:ReturnType<typeof comeback.arrive>){
+    if(to==='start'){
+      if(!this.canStart(start))return
+      trace.step('starting the same journey again')
+      await this.start(start)
+    }else{
+      if(to!=='journey'&&to!=='paused'||!this.saved)return
+      trace.step('coming back')
+      await this.action('continue')
+    }
     if(!this.playing)return
     if(to==='paused')return this.open('pause')
     // Browsers keep a page silent until it is touched.
     for(const touch of ['pointerup','keydown'])document.addEventListener(touch,()=>{
       if(this.playing)this.stage.sound.resume()?.catch(()=>{})
     },{once:true})
+  }
+  private canStart(trip:unknown):trip is Start{
+    return record(trip)&&['drive','ride','walk'].includes(String(trip.mode))&&typeof trip.key==='string'&&trip.key in this.stage.routes
   }
   /** Every journey starts without what the last one gathered. The cover can also come up in the middle of one,
    * and then the inspectors stay. */
@@ -655,8 +674,9 @@ export class Player{
     // Block further checkpoints until the destination is ready.
     const label=({drive:options.mode==='drive'&&this.stage.routes[options.key]?.vehicle==='sm5'?'Preparing train':'Preparing tram',ride:'Finding departure',walk:'Arriving in Helsinki',menu:'Helsinki'})[options.mode]
     let started=false
+    if(!home)this.starting=options
     this.note(home?'menu asked for':'start '+options.mode+' '+options.key+' stop '+(options.index??'-'),false)
-    await this.loadJourney(label,async()=>{
+    const ready=await this.loadJourney(label,async()=>{
       if(this.metro)this.subway?.end()
       this.playing=false
       this.input.clear()
@@ -700,6 +720,8 @@ export class Player{
         tell(message(error),3900)
       }
     },true)
+    // A start that failed because the graphics went is tried again by the next page.
+    if(ready)this.starting=undefined
     if(started)this.save()
   }
   private resumeShift(saved:unknown){
@@ -1046,8 +1068,9 @@ async function boot(){
   const lost=(why:string)=>{
     halted=true
     markLoss('graphics lost while loading, '+why)
-    // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
-    if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
+    if(lighter())trace.step('starting again with lighter graphics')
+    // The least was still too much, but WebGL 2 may work.
+    else if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
     else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
     strain.fail()
     location.reload()
