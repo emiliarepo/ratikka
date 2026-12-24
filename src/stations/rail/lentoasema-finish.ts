@@ -155,7 +155,8 @@ export function terrazzoPaint(p:LinePose,lamps:{first:number,last:number,step:nu
   const map=chips(),{along,across}=hallPlace(p),s=along.toVar(),r=across.toVar()
   const q=fract(s.div(PATTERN)).mul(PATTERN).toVar(),soft=fwidth(r).add(fwidth(s)).add(.004).toVar()
   const cover=(shapes:readonly Shard[])=>shapes.map(shape=>smoothstep(soft.negate(),soft,inside(shape,q,r)) as F).reduce((a,b)=>a.add(b) as F)
-  let stone:V3=painted
+  // Dull stone and a strong polish: the light lies in pools under the lamps.
+  let stone:V3=painted.mul(.56)
   stone=mix(stone,stone.mul(vec3(.42,.42,.43)),cover(dark))
   stone=mix(stone,stone.mul(vec3(.27,.37,.72)),cover(blue))
   // Thin metal strips between the fields.
@@ -171,8 +172,8 @@ export function terrazzoPaint(p:LinePose,lamps:{first:number,last:number,step:nu
   const row=smoothstep(lamps.first-3,lamps.first,a.x).mul(smoothstep(lamps.last+3,lamps.last,a.x))
   const box=smoothstep(blur.add(2.3),float(2.1).sub(blur).max(0),near).mul(exp(a.y.div(blur.add(.35)).pow(2).negate())).mul(row)
   const white=smoothstep(6.6,4,b.y.abs()).mul(smoothstep(ceiling[0]-2,ceiling[0]+2,b.x)).mul(smoothstep(ceiling[1]+2,ceiling[1]-2,b.x))
-  const facing=float(1).sub(rise),polish=facing.pow(5).mul(.62).add(.045)
-  const mirror=vec3(1,.985,.95).mul(white.mul(.34)).add(vec3(.95,.97,1).mul(box.mul(1.5))).mul(polish)
+  const facing=float(1).sub(rise),polish=facing.pow(4).mul(.72).add(.055)
+  const mirror=vec3(1,.985,.95).mul(white.mul(.2)).add(vec3(.95,.97,1).mul(box.mul(2.3))).mul(polish)
   return dress(paint({map}),{colorNode:stone,emissiveNode:(materialEmissive as unknown as V3).add(mirror)})
 }
 

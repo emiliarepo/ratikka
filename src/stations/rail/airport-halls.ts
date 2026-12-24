@@ -9,9 +9,11 @@ import {toned} from './lentoasema-finish.js'
 import {glowing,type StationBatch} from './station-batch.js'
 
 const steel=0x455158,white=0xe7e6dd,light=glowing
+/** The glass hall at Tietotie, in metres from the head of its escalators, and half the width of the doors on its right. */
+export const PAVILION={left:-7,right:7,back:-26,front:10,door:2} as const
 export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,street:Point[]){
   const p=run(end(upper),end(upper,0,1))
-  const front=10,back=-26,lo=-7,hi=7
+  const {front,back,left:lo,right:hi}=PAVILION
   const height=6.25,mid=(lo+hi)/2
   const door=street.at(-2)!
   const atDoor=(door[0]-p.x)*p.tx+(door[2]-p.z)*p.tz
@@ -25,8 +27,8 @@ export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,st
   m.axis(p,mid,height+.1,(front+back)/2,hi-lo+.68,.32,front-back+.65,white)
   for(const r of [lo,hi]){
     if(r===hi){
-      wall(xyz(p,r,0,back),xyz(p,r,0,atDoor-2))
-      wall(xyz(p,r,0,atDoor+2),xyz(p,r,0,front))
+      wall(xyz(p,r,0,back),xyz(p,r,0,atDoor-PAVILION.door))
+      wall(xyz(p,r,0,atDoor+PAVILION.door),xyz(p,r,0,front))
     }else wall(xyz(p,r,0,back),xyz(p,r,0,front))
     for(let j=0;j<4;j++)m.axis(p,r,height-j*.12,(front+back)/2,.36,.065,front-back,steel)
     m.axis(p,r*.62,height-.12,(front+back)/2,.15,.07,front-back,light)
