@@ -1,5 +1,5 @@
 // Plan the shots of the cinematic ride on the real city, without a browser.
-//   node qa/ride-shots.mjs STAGE [rides] [seed] [hour]
+//   node qa/ride-shots.mjs STAGE [rides] [seed] [hour]     PHONE=1 for an upright phone
 // It rides real services second by second, and reports what the camera would have shown.
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -29,7 +29,7 @@ class Tiles extends Map<string,Tile>{
     return super.get(key)
   }
 }
-Object.assign(globalThis,{innerWidth:1280,innerHeight:720})
+Object.assign(globalThis,process.env.PHONE?{innerWidth:390,innerHeight:844}:{innerWidth:1280,innerHeight:720})
 let state=Number(seed)
 const random=()=>{state=Math.imul(state^state>>>15,1|state);state^=state+Math.imul(state^state>>>7,61|state);return ((state^state>>>14)>>>0)/4294967296}
 
@@ -41,13 +41,14 @@ const ground=new Ground(read('city.json'),paths,section)
 ground.tiles=new Tiles(ground.keys)
 const clearance=new Clearance(ground),rail=tracks(Object.values(rails)),told:Told[]=[]
 const count:Partial<Record<Kind,number>>={},times:number[]=[],sizes:number[]=[],steps:number[]=[],faults:string[]=[]
-let sum=0,shots=0,dull=0
+let cabs=0,sum=0,shots=0,dull=0
 for(let n=0;n<Number(rides);n++){
   const time=2*86400+Number(hour)*3600+n*97,game=new Session(routes,table,ground)
   const c=choose(services(game,table,time),told,random)
   if(!c)throw Error('No tram')
   told.push(c)
   const {entry}=c,set=createScenery(game,table,ground,clearance,rail),past:Kind[]=[]
+  let clock=0,cab=-Infinity
   game.start({mode:'ride',view:'cab',key:entry.key,rideId:entry.run.uid,offset:entry.offset,time:time+c.start,stock:entry.stock as 'x54',number:entry.number})
   let line=`${c.line} ${c.vehicle}, ${c.place} ${c.seconds} s ${c.beauty.toFixed(2)}:`
   for(let film=0;film<c.seconds;){
@@ -58,6 +59,8 @@ for(let n=0;n<Number(rides);n++){
     times.push(performance.now()-began)
     const shot=step.value
     past.push(shot.kind)
+    if(shot.kind==='cab'){if(clock-cab<45)cabs++;cab=clock}
+    clock+=shot.seconds
     count[shot.kind]=(count[shot.kind]??0)+1
     shots++;sum+=shot.score
     if(shot.score<.3)dull++
@@ -77,5 +80,5 @@ for(let n=0;n<Number(rides);n++){
   console.log(line)
 }
 const at=(list:number[],q:number)=>list.sort((a,b)=>a-b)[Math.floor(q*(list.length-1))].toFixed(1)
-console.log(JSON.stringify({shots,mean:+(sum/shots).toFixed(2),dull,'fills a third':+(sizes.filter(v=>v>.33).length/sizes.length).toFixed(2),count,'ms per plan':[at(times,.5),at(times,.95)],'ms per step':[at(steps,.5),at(steps,.99),at(steps,1)],faults:faults.length}))
+console.log(JSON.stringify({shots,mean:+(sum/shots).toFixed(2),dull,'cab too soon':cabs,'fills a third':+(sizes.filter(v=>v>.33).length/sizes.length).toFixed(2),count,'ms per plan':[at(times,.5),at(times,.95)],'ms per step':[at(steps,.5),at(steps,.99),at(steps,1)],faults:faults.length}))
 for(const f of faults.slice(0,10))console.log(f)

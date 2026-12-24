@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {choose,moment,score,type Candidate,type Told} from '../web/screensaver/ride/cast.js'
+import {choose,dusk,moment,score,type Candidate,type Told} from '../web/screensaver/ride/cast.js'
 import {sight,stretch,type Step} from '../web/screensaver/ride/sights.js'
 
 const car=(line:string,more:Partial<Candidate>={}):Candidate=>({id:line,line,vehicle:'tram',start:0,seconds:90,beauty:.8,place:line,...more})
@@ -32,6 +32,11 @@ test('the player’s light stays, unless nothing runs',()=>{
   const other=moment(now,'winter',true,()=>.5)
   assert.equal(Math.floor(other/86400),2)
   assert.ok(other%86400>8*3600&&other%86400<24*3600)
+})
+test('a ride just before sunset waits for it, and other hours stay',()=>{
+  const height=(hour:number)=>(18-hour)*.12
+  assert.ok(dusk(17.8*3600,height)/3600>18.1)
+  for(const hour of [12,16,18.05,20])assert.equal(dusk(hour*3600,height),hour*3600)
 })
 test('the Senate Square is a sight, and a junction in Pasila is not',()=>{
   assert.equal(sight(227,95).place,'Senate Square')

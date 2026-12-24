@@ -52,6 +52,41 @@ FILM = """async ([seconds,every])=>{
 KEPT = """()=>JSON.stringify(Object.keys(localStorage).filter(k=>/journey|tram|trip|shifts|ticket/.test(k)).sort().map(k=>[k,localStorage[k]]))"""
 
 
+# Whatever goes to the speakers also goes to the recorder.
+TAP = """(()=>{const connect=AudioNode.prototype.connect
+  AudioNode.prototype.connect=function(to,...rest){
+    if(to instanceof AudioDestinationNode){
+      const c=this.context
+      if(c instanceof AudioContext)connect.call(this,(window.heard??=c.createMediaStreamDestination()).context===c?window.heard:c.createMediaStreamDestination())
+    }
+    return connect.call(this,to,...rest)
+  }})()"""
+# The picture with its caption and its fade, as the screen shows them.
+RECORD = """async seconds=>{
+  const {show,stage}=ratikka,from=stage.display.domElement,to=document.createElement('canvas'),pen=to.getContext('2d')
+  to.width=1280;to.height=720
+  const frame=show.frame.bind(show),gaps=[];let last=performance.now()
+  show.frame=dt=>{
+    frame(dt)
+    pen.globalAlpha=1;pen.drawImage(from,0,0,1280,720)
+    const dark=Number(document.querySelector('.curtain')?.style.opacity??0),said=Number(getComputedStyle(show.line).opacity)
+    if(said>.01){pen.globalAlpha=said;pen.font='600 24px Finlandica';pen.fillStyle='#fcf9eb';pen.shadowColor='#061c23f2';pen.shadowBlur=14;pen.fillText(show.line.textContent,44,680);pen.shadowBlur=0}
+    if(dark){pen.globalAlpha=dark;pen.fillStyle='#000';pen.fillRect(0,0,1280,720)}
+    const now=performance.now();gaps.push(now-last);last=now
+  }
+  const stream=to.captureStream(30)
+  if(window.heard)stream.addTrack(window.heard.stream.getAudioTracks()[0])
+  const parts=[],recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:14e6})
+  recorder.ondataavailable=e=>parts.push(e.data)
+  recorder.start(1000)
+  await new Promise(done=>setTimeout(done,seconds*1000))
+  await new Promise(done=>{recorder.onstop=done;recorder.stop()})
+  window.recorded=new Blob(parts)
+  gaps.sort((a,b)=>a-b)
+  return {frames:gaps.length,'ms between frames':[.5,.95,.99].map(q=>Math.round(gaps[Math.floor(q*gaps.length)])),sound:!!window.heard,bytes:window.recorded.size}
+}"""
+
+
 def picture(page, path):
     page.wait_for_timeout(500)
     page.screenshot(path=path, type='jpeg', quality=85)
@@ -88,6 +123,7 @@ def main():
     parser.add_argument('--every', type=float, default=3, help='Seconds of film between pictures')
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
+    parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
     parser.add_argument('--line', help='Film this line only')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -98,6 +134,7 @@ def main():
         page.set_default_timeout(120000)
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else print(m.text[:200]) if m.type == 'warning' else None)
+        page.add_init_script(TAP)
         page.goto(url+'/?qa', wait_until='commit')
         page.wait_for_function('window.ratikka?.subway?.cityJourney')
         page.evaluate(SEED, args.seed)
@@ -130,6 +167,14 @@ def main():
             picture(page, args.out/'stuck.jpg')
             raise
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
+        if args.video:
+            page.evaluate('ratikka.loading=false')
+            print('Video:', page.evaluate(RECORD, args.video))
+            with page.expect_download() as got:
+                page.evaluate('()=>{const a=document.createElement("a");a.href=URL.createObjectURL(window.recorded);a.download="film.webm";a.click()}')
+            got.value.save_as(args.out/'film.webm')
+            assert not errors, errors[:5]
+            return
         rows = []
         while not rows or rows[-1]['t'] < args.film-args.every:
             got = page.evaluate(FILM, [min(20, args.film), args.every])

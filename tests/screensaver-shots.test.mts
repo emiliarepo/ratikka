@@ -98,6 +98,19 @@ for(const [name,set] of [['an open street',street()],['a street between houses',
     assert.ok(met.size>=(name==='a stop'?1:3),'only '+[...met])
   })
 
+test('a ride begins with a picture of the place, and the cab comes once a minute',()=>{
+  for(let seed=1;seed<40;seed++)assert.ok(!['cab','window','beside','chase'].includes(order([],dice(seed))[0]))
+  const past:Kind[]=['pass'],random=dice(4)
+  for(let i=0;i<200;i++)past.push(order(past,random)[0])
+  for(let i=0;i<194;i++)assert.ok(past.slice(i,i+6).filter(kind=>kind==='cab').length<2)
+})
+test('the seat by the window looks to the open side, and not at a wall',()=>{
+  for(let seed=1;seed<40;seed++){
+    const shot=finish(street({houses:[{x0:6,x1:60,z0:-4000,z1:4000,top:22}]}),0,['cab','above','wide'],seed)
+    if(shot.kind==='window')assert.equal(shot.side,-1)
+    assert.ok(finish(street({houses:[{x0:6,x1:60,z0:-4000,z1:4000,top:22},{x0:-60,x1:-6,z0:-4000,z1:4000,top:22}]}),0,['above','wide','cab'],seed).score<1)
+  }
+})
 test('a tunnel leaves the cab, and nothing outside',()=>{
   const set=street({tunnel:true})
   for(let seed=1;seed<20;seed++)assert.ok(['cab','chase'].includes(finish(set,0,['above'],seed).kind))

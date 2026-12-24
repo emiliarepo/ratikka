@@ -129,9 +129,11 @@ export function cluttered(set:Scenery,{eye,aim}:View){
   return houses>1
 }
 
+/** The height of the picture in degrees. An upright phone shows less to each side, so it sees more of the height. */
+export const height=(fov:number,aspect:number)=>aspect<1?fov*1.35:fov
 /** The share of the picture's width that the vehicle fills. */
 export function share(set:Scenery,{eye,aim,fov}:View,s:number){
-  const wide=Math.atan(Math.tan(fov*Math.PI/360)*set.aspect),to=Math.atan2(aim.x-eye.x,aim.z-eye.z)
+  const wide=Math.atan(Math.tan(height(fov,set.aspect)*Math.PI/360)*set.aspect),to=Math.atan2(aim.x-eye.x,aim.z-eye.z)
   let lo=wide,hi=-wide
   for(const lead of [-set.half,0,set.half])for(const side of [-1.25,1.25]){
     const p=set.at(s+lead,side),turn=Math.atan2(p.x-eye.x,p.z-eye.z)-to
@@ -180,7 +182,7 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
   // The vehicle is what the picture is about. Only a wide view over water may keep it small.
   const fit=clamp((size/n+largest)/2/.36,kind==='wide'&&bonus>1?.8:0,1)
   // A tram that passes may fill the picture for a moment.
-  if(walls>n*.45)return 0
+  if(walls>n*(kind==='beside'?.45:.75))return 0
   return open<.12?0:(sum/n*.6+open*.55)*bonus*fit
 }
 
@@ -227,12 +229,12 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
     const seconds=10+Math.round(random()*3)
     if(set.along(start+seconds)-s0<35)return
     // At window height, a little ahead or behind, and slowly along it.
-    for(const lateral of [8,10,6.8,12.5])for(const side of [first,-first])for(const lead of [1.15,-1.05]){
+    for(const lateral of set.aspect<1?[12,16,9.5,20]:[8,10,6.8,12.5])for(const side of [first,-first])for(const lead of [1.15,-1.05]){
       // Better over a pavement or a park than between the cars.
       const road=[0,.5,1].some(k=>set.footing(set.at(mix(s0,set.along(start+seconds),k)+lead*set.half,side*lateral)).traffic)
       yield {kind,seconds,bonus:road?.85:1.15,look:(t,s)=>{
         const p=set.at(s+lead*set.half+mix(-2.5,2.5,smooth(t/seconds)),side*lateral)
-        return {eye:up(p,3),aim:aimAt(s,lead*set.half*.3,1.9),fov:50}
+        return {eye:up(p,road?3.3:2.6),aim:aimAt(s,lead*set.half*(set.aspect<1?.8:.3),1.9),fov:50}
       }}
     }
   }else if(kind==='above'){
@@ -278,22 +280,26 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
 function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random):Generator<void,Shot|undefined>{
   const seconds=9+Math.round(random()*4),from=set.along(start),travel=set.along(start+seconds)-from
   let covered=0,n=0
-  const open={'1':0,'-1':0}
+  const open={'1':0,'-1':0},wall={'1':0,'-1':0},until={'1':seconds,'-1':seconds}
   for(let t=0;t<=seconds;t+=1){
     const s=set.along(start+t),p=up(set.at(s),2.4)
     if(set.footing(p).covered)covered++
     for(const side of [1,-1] as const){
       const free=set.reach(up(set.at(s+2,side*1.7),2.2),up(set.at(s+18,side*70),2.8))
       open[side]+=clamp((free-5)/50,0,1)
+      // Two seconds of a wall right outside are enough.
+      wall[side]=free<12?wall[side]+1:0
+      if(wall[side]===2)until[side]=Math.min(until[side],t)
     }
     n++
     yield
   }
   if(kind==='window'){
     // The better side, unless a wall runs along it.
-    const side=open[1]>=open[-1]?1:-1,view=open[side]/n
-    if(covered||view<.3||travel<25)return
-    return {kind,seconds,side,score:.55+view*.6}
+    const value=(side:1|-1)=>until[side]<5?0:open[side]/n*(until[side]<seconds?.8:1)
+    const side=value(1)>=value(-1)?1:-1,view=value(side)
+    if(covered||view<.25||travel<25)return
+    return {kind,seconds:until[side],side,score:.5+view*.65}
   }
   if(kind==='cab')return {kind,seconds,score:covered>n/2?.55:travel<30?.3:.85}
   if(covered)return
@@ -301,20 +307,24 @@ function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random
   return {kind,seconds,score:(travel<15?.3:.45)+width*.3}
 }
 
+/** The cab comes at most once a minute, which is about six shots. */
+export const cabWasLately=(past:readonly Kind[])=>past.slice(-6).includes('cab')
 /** Mostly from outside, and never the same picture twice in a row. */
-export function order(past:readonly Kind[],random:Random):Kind[]{
+/** Pictures that show the place, for the beginning of a ride. */
+const openings=new Set<Kind>(['platform','pass','wide','crane','behind','above'])
+export function order(past:readonly Kind[],random:Random,opening=!past.length):Kind[]{
   const all:Kind[]=['pass','beside','platform','behind','window','crane','cab','wide','above','chase']
   const weight:Record<Kind,number>={pass:1.25,beside:1.2,platform:1.25,behind:1.1,window:1.1,crane:1,cab:.95,wide:.9,above:.75,chase:.3}
   const last=past.at(-1)
   // Far pictures are rare: at most one in five from above, and one in five over the street.
   const rare=(kind:Kind)=>(kind==='above'||kind==='wide')&&past.slice(-4).includes(kind)
-  return all.filter(kind=>kind!==last&&!rare(kind)).map(kind=>{
+  const fits=(kind:Kind)=>opening?openings.has(kind):!(kind==='cab'&&cabWasLately(past))
+  return all.filter(kind=>kind!==last&&!rare(kind)&&fits(kind)).map(kind=>{
     const ago=[...past].reverse().indexOf(kind)
     let w=weight[kind]*(ago<0?1:ago<2?.35:.75)
     // After a view from inside, step out. After two from outside, get in.
     if(last&&inside(last)&&inside(kind))w*=.3
     if(past.length>1&&past.slice(-2).every(k=>!inside(k))&&inside(kind))w*=1.7
-    if(!past.length&&inside(kind))w*=.4
     return {kind,w:w*(.7+random()*.6)}
   }).sort((a,b)=>b.w-a.w).map(({kind})=>kind)
 }
@@ -322,8 +332,8 @@ export function order(past:readonly Kind[],random:Random):Kind[]{
 /** Good enough to stop looking for something better. */
 const GOOD=.72
 /** Find the next shot from `start` on. It always finds one: the cab is there even in a tunnel. */
-export function *plan(set:Scenery,start:number,past:readonly Kind[],random:Random):Generator<void,Shot>{
-  const shot=yield* search(set,start,past,random)
+export function *plan(set:Scenery,start:number,past:readonly Kind[],random:Random,opening=!past.length):Generator<void,Shot>{
+  const shot=yield* search(set,start,past,random,opening)
   return {...shot,seconds:ending(set,start,shot.seconds)}
 }
 /** Seconds that a film leaves out, because the vehicle stands still from here on. */
@@ -341,10 +351,10 @@ function ending(set:Scenery,start:number,seconds:number){
   }
   return seconds
 }
-function *search(set:Scenery,start:number,past:readonly Kind[],random:Random):Generator<void,Shot>{
-  // When the street offers nothing, the view from the cab goes on.
-  let best:Shot={kind:'cab',seconds:7,score:.35}
-  for(const [n,kind] of order(past,random).entries()){
+function *search(set:Scenery,start:number,past:readonly Kind[],random:Random,opening:boolean):Generator<void,Shot>{
+  // When the street offers nothing, the view from inside goes on.
+  let best:Shot={kind:past.at(-1)!=='cab'&&cabWasLately(past)?'window':'cab',seconds:7,score:.35}
+  for(const [n,kind] of order(past,random,opening).entries()){
     // Later choices must be better to win, so that the order keeps its say.
     const late=1-.05*n
     if(kind==='cab'||kind==='window'||kind==='chase'){

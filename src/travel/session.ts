@@ -254,7 +254,7 @@ export class Session{
   private brake=Infinity
   clock:number
   separation:Separation
-  roads?:{begin?():void,room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
+  roads?:{begin?():void,inspect?(focus:{x:number,z:number},radius:number):readonly {x:number,z:number}[],room:RoadRoom,advance(dt:number,trams:readonly (Car & {flip?:boolean;doors?:number})[],focus?:{x:number,z:number},clock?:number):void}
   /** Tram signals. Timetable trams obey them, and a driver can fail to. */
   signals?:Priority
   /** Everybody on the streets nearby, for the signals to see. */

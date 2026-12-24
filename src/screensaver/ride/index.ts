@@ -1,14 +1,15 @@
 import type {Host,Part} from '../part.js'
 import {clamp,mix} from '../../core/route.js'
 import {helsinkiTime,type Session,type SessionTraffic} from '../../travel/session.js'
+import {sunPosition} from '../../render/weather.js'
 import {isTrain} from '../../vehicles/train-type.js'
 import {isScenery} from '../../vehicles/stock.js'
 import type {DutyTable} from '../../travel/duties.js'
-import {choose,moment,type Candidate,type Told,type Vehicle} from './cast.js'
+import {choose,dusk,moment,type Candidate,type Told,type Vehicle} from './cast.js'
 import {sight,stretch,SHORTEST,type Step} from './sights.js'
 import {createScenery,tracks} from './scenery.js'
 import {createMetroFilm,metroRides,type MetroFilm,type MetroRide} from './metro.js'
-import {createWatch,pause,plan,trouble,worth,type Kind,type Place,type Shot} from './shots.js'
+import {cabWasLately,createWatch,height,pause,plan,trouble,worth,type Kind,type Place,type Shot,type View} from './shots.js'
 
 type Entry=SessionTraffic&{parked?:false}
 export interface Service extends Candidate {entry:Entry}
@@ -67,8 +68,8 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
       aim=aim?{x:mix(aim.x,view.aim.x,k),y:mix(aim.y,view.aim.y,k),z:mix(aim.z,view.aim.z,k)}:view.aim
       eye.position.set(view.eye.x,view.eye.y,view.eye.z)
       eye.lookAt(aim.x,aim.y,aim.z)
-      // An upright phone shows less to each side.
-      camera.frame(view.fov*(innerWidth<innerHeight?1.35:1),0,0,.3)
+      // Less street and more sky on an upright phone, without tilting the houses.
+      camera.frame(height(view.fov,innerWidth/innerHeight),0,innerWidth<innerHeight?-.19:0,.3)
       return true
     },
   }
@@ -98,17 +99,25 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     lens.cutTo(game,to.kind==='cab'?'cab':to.kind==='window'?'saloon':'chase')
     // An upright picture shows the road, and not mostly the desk.
     if(to.kind==='cab'&&innerWidth<innerHeight)lens.pitch=.24
+    if(to.kind==='window'&&innerWidth<innerHeight)lens.pitch=.26
     // Out of the window, not at the seat in front.
     if(to.kind==='window'&&!isTrain(game.stock))lens.yaw=-(to.side??1)*.42
   }
+  /** Something to show at once, until the next picture is found. */
+  const rest=():Shot=>({kind:cabWasLately(kinds)&&kinds.at(-1)!=='cab'?'window':'cab',seconds:7,score:0})
+  /** A car that is about to fill the picture. The camera above the roofs does not mind. */
+  function carAt({eye,aim}:View){
+    if(eye.y>city.ground.surface(eye.x,eye.z,eye.y).y+4.5)return false
+    return game.roads?.inspect?.(eye,5).some(({x,z})=>Math.hypot(x-eye.x,z-eye.z)<4.7&&(x-eye.x)*(aim.x-eye.x)+(z-eye.z)*(aim.z-eye.z)>0)
+  }
   /** Finish a plan at once, behind the curtain. */
   function now(){
-    const work=plan(set,game.clock,[...kinds],random)
+    const work=plan(set,game.clock,[...kinds],random,true)
     for(;;){const step=work.next();if(step.done)return step.value}
   }
 
   function pick(){
-    const present=now0+(performance.now()-opened)/1000
+    const present=dusk(now0+(performance.now()-opened)/1000,hour=>sunPosition(hour,settings.season).y)
     const open=(time:number):(Service|MetroRide)[]=>[...services(game,table,time).filter(c=>c.id!==game.controlled),
       ...host.subway?metroRides(host.subway.service,time,random):[]]
     let at=present,list=open(at)
@@ -124,7 +133,6 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     if(told.length>8)told.shift()
     ride=0
     length=seconds
-    kinds.length=0
   }
   async function move(){
     for(let tries=0;tries<6&&!over;tries++){
@@ -187,16 +195,16 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     }
     if(shot.look){
       const view=shot.look(age,game.train.s)
-      if(trouble(set,view.eye)||watch.poor(worth(set.now(),view,game.train.s,shot.kind!=='wide'),seconds)){
-        // Into the cab, which is always there, while the next picture is found.
-        cut({kind:'cab',seconds:7,score:0})
+      if(trouble(set,view.eye)||carAt(view)||watch.poor(worth(set.now(),view,game.train.s,shot.kind!=='wide'),seconds)){
+        // The next picture is only right in its own place and time.
+        cut(rest())
         return
       }
     }
     if(left>0)return
     if(next)cut(next)
     // A planned move ends where it was tested. The game's own cameras can go on.
-    else if(shot.look)cut({kind:'cab',seconds:7,score:0})
+    else if(shot.look)cut(rest())
   }
 
   function film(train:MetroFilm,seconds:number){

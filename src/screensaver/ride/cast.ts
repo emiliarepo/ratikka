@@ -32,6 +32,12 @@ export function choose<C extends Candidate>(candidates:readonly C[],past:readonl
 }
 
 const DAY=86400
+/** The city is at its best when the sun has just set. A ride shortly before it moves on to it. `height` is that of the sun. */
+export function dusk(time:number,height:(hour:number)=>number){
+  if(height(time/3600%24)<0)return time
+  for(let wait=60;wait<=1500;wait+=60)if(height((time+wait)/3600%24)<-.02)return time+wait
+  return time
+}
 /** Hours that are worth a visit, by season: low sun, blue dusk and lit windows. */
 const hours:Record<string,readonly number[]>={
   winter:[9.6,11.5,14.6,15.6,17,19.5],spring:[7.2,10,15,19.2,20.3,22],summer:[6.8,10,15.5,20.6,21.8,23],autumn:[8.2,11,15.5,17.6,18.6,21],
