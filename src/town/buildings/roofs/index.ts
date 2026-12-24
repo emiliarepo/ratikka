@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {MeshBasicNodeMaterial,type UniformNode} from 'three/webgpu'
-import {Fn,float,instanceColor,mix,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
+import {MeshBasicNodeMaterial,MeshLambertNodeMaterial,type UniformNode} from 'three/webgpu'
+import {Fn,float,instanceColor,mix,normalGeometry,positionLocal,smoothstep,uv,varyingProperty,vec3} from 'three/tsl'
 import {number,steady} from '../../../render/gpu/nodes.js'
 import {finite} from '../../../core/rc.js'
 import {frame,type Instance} from '../residential/place.js'
@@ -33,6 +33,19 @@ function glazing(night:UniformNode<'float',number>){
   return steady(mat)
 }
 
+/** Painted metal and brick. In winter snow lies on top, as on the roof below. */
+function painted(snow:UniformNode<'float',number>){
+  const mat=new MeshLambertNodeMaterial(),tint=varyingProperty('vec3','roofTint')
+  mat.positionNode=Fn(()=>{
+    // Three would tint the snow too.
+    tint.assign(instanceColor)
+    instanceColor.assign(vec3(1))
+    return positionLocal
+  })()
+  mat.colorNode=mix(tint,vec3(.744,.81,.865),smoothstep(.47,.78,normalGeometry.y).mul(snow).mul(.91))
+  return steady(mat)
+}
+
 function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,near:boolean,solids:Instance[],panes:Instance[]){
   const metal=roofTone(b),stack=b.facade==='brick'||b.seed%3===0?brick:b.seed%3===1?render:sheet
   for(const {x,y,z,dx,dz,width} of chimneys){
@@ -62,8 +75,8 @@ function build({chimneys,rails,dormers}:RoofPlan,b:House,cx:number,cz:number,nea
 /** Chimneys, dormers and snow rails for the surveyed houses. Close and middle tiles have them, the skyline does not.
  * Phones go without. The city learns that it is on one after the kits are made, so each tile asks. */
 export function createRoofs(city:{readonly mobile?:boolean}={}){
-  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),night=number()
-  const solid=new T.MeshLambertMaterial(),glass=glazing(night),color=new T.Color()
+  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),night=number(),snow=number()
+  const solid=painted(snow),glass=glazing(night),color=new T.Color()
   const plans=new WeakMap<object,RoofPlan>()
   function makeTile(tile:Tile,level:number){
     if(level>1||city.mobile)return null
@@ -92,6 +105,6 @@ export function createRoofs(city:{readonly mobile?:boolean}={}){
     group.userData.dispose=()=>meshes.forEach(m=>m.dispose())
     return group
   }
-  return {makeTile,update(ctx:{night?:number}){night.value=ctx.night??0},
+  return {makeTile,update(ctx:{night?:number;season?:string}){night.value=ctx.night??0;snow.value=ctx.season==='winter'?1:0},
     dispose(){for(const item of [cube,plane,solid,glass])item.dispose()}}
 }
