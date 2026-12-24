@@ -1,5 +1,14 @@
 # RATIKKA changelog
 
+## 2.10.0 · 2026-12-24
+
+- The grand halls of Helsinki Central are open. Walk in from the railway square under the great lamps, past the kiosks and the stairs to the Metro, and out to the trains.
+- Adverts from companies you have never heard of fill the Metro stations, tram stops and railway stations, and the screens inside the Metro trains have something to say as well.
+- Traffic flows better. Cars drive out of side streets, no longer appear or vanish in front of you, and are much less likely to block a junction or a tram for minutes. After dark, the trams you meet have lit windows.
+- Metro lines M1 and M2 are out of Beta. Every open entrance has been walked both ways, and walls and glass are solid from the street too.
+- The stations from Huopalahti to Kauklahti have signs with the real next trains, and most have a screen that lists the next five. Walls and fences there now stop you, and nothing hangs in your way.
+- On phones, opening the big map during a ride no longer reloads the page, and rides at 4x and 8x speed run more smoothly without holes in the ground.
+
 ## 2.9.1 · 2026-12-23
 
 - A walk along the platforms at Malminkartano no longer stops at something you cannot see.
