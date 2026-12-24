@@ -4,9 +4,13 @@ import {close,type Net} from './net.js'
 import type {Site} from './lanes.js'
 
 type Cars=readonly (readonly [x:number,z:number,cos:number,sin:number])[]
-const parked=new WeakMap<object,Cars>(),PAVEMENT=10
-/** Whether a car in a marked bay stands within these metres, along it and to its side. */
-function taken(tile:{props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number,along:number,side:number){
+const PAVEMENT=10,SQUARE=4
+// Metres along a parked car and to its side: to stand clear of it, and to drive past it and the gap in front.
+const STAND=[2.15,.875] as const,PASS=[3.2,1] as const,REACH=Math.hypot(...PASS)+.01
+const parked=new WeakMap<object,ReadonlyMap<number,Cars>>(),square=(i:number,j:number)=>i*1e5+j
+/** Whether a car in a marked bay stands within these metres. Roads ask this every few decimetres, so each square
+ * of the tile knows the cars that can reach into it. */
+function taken(tile:{props?:readonly (readonly [string,number,number,number,number,number,string,...unknown[]])[]},x:number,z:number,[along,side]:typeof STAND|typeof PASS){
   let cars=parked.get(tile)
   if(!cars){
     const rows=new Map<string,{seat:number;x:number;z:number;c:number;s:number}[]>()
@@ -24,9 +28,14 @@ function taken(tile:{props?:readonly (readonly [string,number,number,number,numb
         if(gap<20)for(let d=1.5;d<gap;d+=1.5)all.push([x+(next.x-x)*d/gap,z+(next.z-z)*d/gap,c,s])
       }
     }
-    parked.set(tile,cars=all)
+    const squares=new Map<number,Cars[number][]>(),at=(v:number)=>Math.floor(v/SQUARE)
+    for(const car of all)for(let i=at(car[0]-REACH);i<=at(car[0]+REACH);i++)for(let j=at(car[1]-REACH);j<=at(car[1]+REACH);j++){
+      const key=square(i,j)
+      squares.get(key)?.push(car)??squares.set(key,[car])
+    }
+    parked.set(tile,cars=squares)
   }
-  return cars.some(([u,v,c,s])=>Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side)
+  return !!cars.get(square(Math.floor(x/SQUARE),Math.floor(z/SQUARE)))?.some(([u,v,c,s])=>Math.abs((x-u)*c+(z-v)*s)<along&&Math.abs((z-v)*c-(x-u)*s)<side)
 }
 
 // The rebuilt motorway at Kalasatama brings its own cars on its own deck.
@@ -47,7 +56,7 @@ export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number
     deck:(x,z,y)=>(ground.levels.at(x,z,y)??ground.levels.secondary(x,z,y)??ground.levels.at(x,z)??ground.levels.secondary(x,z))?.y,
     parked(x,z){
       const tile=ground.tiles.get(cellKey(x,z))
-      return !!tile&&taken(tile,x,z,2.15,.875)
+      return !!tile&&taken(tile,x,z,STAND)
     },
     relief(x,z){
       const u=(x-x0)/step,v=(z-z0)/step,i=Math.floor(u),j=Math.floor(v)
@@ -61,7 +70,7 @@ export function createSite(ground:Ground,horizon:{step:number;h:ArrayLike<number
       const last=SIZE*tile.factor-1,f=tile.factor
       const u=Math.max(0,Math.min(last,Math.floor((x-tile.x)*f))),v=Math.max(0,Math.min(last,Math.floor((z-tile.z)*f)))
       // Traffic keeps to what the parked cars and the gaps in front of them leave of the road.
-      return taken(tile,x,z,3.2,1)?PAVEMENT:tile.ground[(1+v)*tile.dim+u+1]
+      return taken(tile,x,z,PASS)?PAVEMENT:tile.ground[(1+v)*tile.dim+u+1]
     },
   }
 }
