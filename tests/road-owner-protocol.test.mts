@@ -65,6 +65,33 @@ function watch(dx:number,dz:number,ride:boolean){
   if(!ride)for(const [road,far] of [['street',4],['side',5]] as const)for(const sign of [1,-1])
     assert.ok([...Array(far).keys()].slice(2).some(n=>[...seen.keys()].includes(road+' '+n*sign)),`${name}: nobody drives on the ${road}, way ${sign}`)
 }
+// The other roads can load after the player has looked at the street for a while, or behind a cut.
+for(const seen of [true,false])test(`the other layer takes over its roads ${seen?'and nobody in view vanishes or appears':'at once behind a cut'}`,()=>{
+  const {data,net}=town(0,0),flow=new Flow(net,site),traffic=createTraffic(data,{surface:()=>({y:10})},{},undefined,3),focus={x:0,z:250}
+  const streets:Streets={open:traffic.open,close:traffic.close,cede:traffic.cede,enter:traffic.enter,leaving:traffic.leaving,release:traffic.release}
+  const step=(i:number)=>traffic.update({dt:i?.1:0,clock:start+i/10,focus,limit:Infinity,range:320})
+  for(let i=0;i<30;i++)step(i)
+  const side=(a:{x:number;z:number})=>Math.abs(a.x)<10&&a.z>45,before=step(30).filter(side)
+  assert.ok(before.length>1,before.length+' cars on the side road')
+  flow.seen=seen
+  let known=new Map(step(31).map(a=>[a.id,a]))
+  for(let i=32;i<600;i++){
+    if(flow.door!==streets)exchange(flow,streets)
+    const actors=step(i)
+    flow.advance(start+i/10,focus.x,focus.z,actors.map((a):Body=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.4,w:.97,speed:a.speed})))
+    const cars=flow.visible(start+i/10,focus.x,focus.z)
+    traffic.around(cars.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.25,w:1,speed:a.speed})),()=>exchange(flow,streets))
+    if(!seen){
+      assert.deepEqual(actors.filter(side).map(a=>a.id),[],'the street gave the side road up')
+      assert.ok(cars.some(side),'the side road is not empty')
+      return
+    }
+    const now=new Map([...actors,...cars].map(a=>[a.id,a] as const))
+    for(const [id,a] of known)if(!now.has(id)&&Math.hypot(a.x-focus.x,a.z-focus.z)<300)assert.fail(`${id} vanishes at ${a.x.toFixed()},${a.z.toFixed()} after ${i/10} s`)
+    for(const [id,a] of now)if(!known.has(id)&&Math.hypot(a.x-focus.x,a.z-focus.z)<200)assert.fail(`${id} appears at ${a.x.toFixed()},${a.z.toFixed()} after ${i/10} s`)
+    known=now as typeof known
+  }
+})
 // The flow layer sorts roads into cells of 200 m, the controller into cells of 40 m.
 const shifts=[0,1.7,95,104,191,199]
 for(const ride of [false,true])for(let part=0;part<2;part++)test(`one layer drives each road${ride?' while the player rides past':''}, part ${part+1}`,()=>{

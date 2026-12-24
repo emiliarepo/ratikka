@@ -17,7 +17,7 @@ export interface Streets extends Door {
 export function exchange(flow:Flow,streets:Streets,offers:Offer[]=[]){
   if(flow.door!==streets){
     flow.door=streets
-    streets.cede?.((...at)=>flow.drives(...at))
+    streets.cede?.((...at)=>flow.drives(...at),flow.seen)
     flow.begin()
     return
   }

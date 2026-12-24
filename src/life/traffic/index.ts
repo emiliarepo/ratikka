@@ -50,8 +50,9 @@ interface RoadTraffic {
       its end cars have to stop to be out of the way, or undefined where no turn fits. */
   open(key:number,line:Lane,into:boolean):number|undefined
   close(key:number):void
-  /** Leaves the roads that the flow layer drives to it, as told by a place and heading. */
-  cede(drives:Drives):void
+  /** Leaves the roads that the flow layer drives to it, as told by a place and heading.
+      If the player already looks at them, cars there drive on until they are out of sight. */
+  cede(drives:Drives,seen?:boolean):void
   /** Takes over a car from that lane, `s` metres along it, once its whole turn is clear. */
   enter(key:number,car:Visitor):boolean
   /** Cars that have left this street by such a lane, rear and all. */
@@ -1709,10 +1710,13 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     for(const road of leaves.get(key)?.roads??[])road.leaves=road.leaves?.filter(l=>l.key!==key)
     if(leaves.delete(key))signs=0
   }
-  function cede(test:Drives){
+  function cede(test:Drives,seen=false){
     drives=test
     for(const kind of ['car','bus'] as const)for(const road of roads(kind))road.ceded=undefined
-    for(const a of active??[])if(away(a))a.sleeping=true
+    if(seen||!active)return
+    for(const a of active)if(away(a))a.sleeping=true
+    active=active.filter(a=>!a.sleeping)
+    clearance.refresh(active)
   }
   // A driver out of sight who was about to turn off stays on the street instead.
   function stay(a:Actor){

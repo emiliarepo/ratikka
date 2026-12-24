@@ -20,7 +20,7 @@ export interface Door {
   open(key:number,line:Lane,into:boolean):number|undefined
   close(key:number):void
   /** Tells which roads this layer drives, for the other one to leave them alone. */
-  cede?(drives:(x:number,z:number,tx:number,tz:number)=>boolean):void
+  cede?(drives:(x:number,z:number,tx:number,tz:number)=>boolean,seen:boolean):void
 }
 /** The first car on a lane that leads into a tram street. */
 export interface Offer {i:number;key:number;id:number;type:Make;half:number;s:number;v:number;wait?:number}

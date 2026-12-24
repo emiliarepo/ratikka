@@ -2,7 +2,7 @@
   {
     "name": "the street keeps all its roads",
     "file": "life/traffic/flow/region.js",
-    "from": "streets.cede?.((...at) => flow.drives(...at));",
+    "from": "streets.cede?.((...at) => flow.drives(...at), flow.seen);",
     "to": ";",
     "check": "tests/road-owner-protocol.test.mjs",
     "fails": "one layer drives"
@@ -30,5 +30,21 @@
     "to": "const away = (a) => false &&",
     "check": "tests/road-owner-protocol.test.mjs",
     "fails": "one layer drives"
+  },
+  {
+    "name": "cars in view are gone when the other layer takes over",
+    "file": "life/traffic/index.js",
+    "from": "if (seen || !active)",
+    "to": "if (!active)",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "nobody in view vanishes"
+  },
+  {
+    "name": "cars behind a cut are drawn once more",
+    "file": "life/traffic/index.js",
+    "from": "active = active.filter(a => !a.sleeping);\n        clearance.refresh(active);\n    }\n    // A driver out of sight",
+    "to": "    }\n    // A driver out of sight",
+    "check": "tests/road-owner-protocol.test.mjs",
+    "fails": "at once behind a cut"
   }
 ]
