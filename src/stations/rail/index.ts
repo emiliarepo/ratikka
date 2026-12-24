@@ -814,6 +814,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const pending=new Set<Site>()
   // Stations out of sight whose cuts the distant ground will need soon.
   const surveys=new Set<Site>()
+  // How many tiles are being fitted to a station. A released station is empty, and its tile would close over it.
+  const held=new Map<Site,number>()
   function releaseStation(site:Site){
     pending.delete(site)
     site.live?.dispose()
@@ -837,8 +839,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(site.live)return site.live
     const live=yield* prepare(site)
     if(site.shown||pending.has(site))return live
-    const [oldest]=pending
-    if(pending.size>=2)releaseStation(oldest)
+    for(const other of pending){
+      if(pending.size<2)break
+      if(!held.has(other))releaseStation(other)
+    }
     pending.add(site)
     return live
   }
@@ -899,8 +903,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const open=sites.filter(({data:s})=>!s.airport&&!s.rockStation&&!s.kivisto).flatMap(s=>s.data.islands.map(openPlatform))
   function* fitting(tile:HeightTile|GroundTile):Work<Fit>{
     if('ground' in tile)yield* sinkGround(tile,open)
+    const near=sites.filter(site=>distance(site,tile.x,tile.z,192)<=accessMargin)
+    for(const site of near)held.set(site,(held.get(site)??0)+1)
+    try{return yield* fittingTo(tile,near)}
+    finally{
+      for(const site of near){
+        const others=held.get(site)!-1
+        if(others)held.set(site,others)
+        else held.delete(site)
+      }
+    }
+  }
+  function* fittingTo(tile:HeightTile|GroundTile,near:readonly Site[]):Work<Fit>{
     const {x,z}=tile,stations:Station[]=[]
-    for(const site of sites)if(distance(site,x,z,192)<=accessMargin)stations.push(yield* reserve(site))
+    for(const site of near)stations.push(yield* reserve(site))
     if('plants' in tile&&tile.plants&&stations.length){
       const kept:Tile['plants']=[]
       for(const [i,plant] of tile.plants.entries()){
@@ -915,9 +931,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const faces:Float32Array[]=[]
     if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals))
     for(const other of neighbours){
-      const near=other.cuts.filter(cut=>reaches(cut,x,z,192))
-      if(!near.length)continue
-      cuts.push(...near)
+      const shared=other.cuts.filter(cut=>reaches(cut,x,z,192))
+      if(!shared.length)continue
+      cuts.push(...shared)
       faces.push(...yield* other.faces())
     }
     return yield* fitCuts(cuts,faces,tile)
@@ -935,16 +951,19 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
   function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true){
     const job=queue.then(async()=>{
-      const work=fitting(tile)
-      for(;;){
-        const end=performance.now()+budget()
-        let step=work.next()
-        while(!step.done&&performance.now()<end)step=work.next()
-        if(step.done){keep(tile,step.value);return}
-        await rest()
-        // The train has passed it, and the next tile waits.
-        if(!wanted())return
-      }
+      const work=(function*():Work<void>{keep(tile,yield* fitting(tile))})()
+      try{
+        for(;;){
+          const end=performance.now()+budget()
+          let step=work.next()
+          while(!step.done&&performance.now()<end)step=work.next()
+          if(step.done)return
+          await rest()
+          // The train has passed it, and the next tile waits.
+          if(!wanted())return
+        }
+      // A tile that is given up lets go of its stations.
+      }finally{work.return()}
     })
     queue=job.catch(()=>{})
     return job
@@ -996,7 +1015,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
-      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site))releaseStation(site)
+      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site)&&!held.has(site))releaseStation(site)
       if(d<START)show(site,jumped&&d<SEEN?0:d,until)
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
