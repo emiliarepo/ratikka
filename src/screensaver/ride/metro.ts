@@ -41,6 +41,8 @@ const PLATFORM=[-42,36] as const
 const LIGHTS=-190
 /** What the film leaves out at a cut: the wait at a platform, and the dark of a tunnel. */
 export const dull=({s,speed,stop,daylight}:Position)=>speed<.1||!daylight&&!(s-stop>LIGHTS&&s-stop<30)
+/** Seconds that a view of a tunnel lasts. */
+const DARK=6
 /** Metres before the next stop where the last view of the way there begins. */
 const COMING=-420
 /** Whether the film takes up here again, after a long view between two stations. */
@@ -79,6 +81,8 @@ export function createCuts(random:Random){
       }
       // The platform comes soon enough. No short cut before it.
       if(age>length&&!(at<0&&at>COMING*.8))return go(other())
+      // A few seconds of the dark are enough.
+      if(age>DARK&&dull({s,speed,stop,daylight})&&speed>.1)return go(other())
     },
   }
 }
@@ -126,7 +130,7 @@ export async function createMetroFilm(client:Pick<MetroClient,'film'>,display:St
         const at=position(),to=at&&cuts.next(at,seconds)
         if(to){
           if(cuts.left==='exterior')skip(({speed})=>speed>.5)
-          else if(to!=='exterior')skip(coming)
+          else if(to!=='exterior')skip(p=>coming(p)&&!dull(p))
           if(to==='cab')skip(p=>!dull(p))
           world.choose(to)
         }

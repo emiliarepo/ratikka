@@ -300,6 +300,8 @@ function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random
       open[side]+=clamp((free-5)/50,0,1)
       // Two seconds of a wall right outside are enough.
       wall[side]=free<12?wall[side]+1:0
+      // Nor does a shot begin with one.
+      if(t<2&&free<12)until[side]=0
       if(wall[side]===2)until[side]=Math.min(until[side],t)
     }
     n++
@@ -320,6 +322,10 @@ function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random
 
 /** The cab comes at most once a minute, which is about six shots. */
 export const cabWasLately=(past:readonly Kind[])=>past.slice(-6).includes('cab')
+/** When the street offers nothing: the cab, or the camera behind the vehicle when the cab was there lately.
+ * A window could face a wall. */
+export const spare=(set:Scenery,time:number,past:readonly Kind[]):Kind=>
+  cabWasLately(past)&&past.at(-1)!=='chase'&&!set.footing(up(set.at(set.along(time)),2.4)).covered?'chase':'cab'
 /** Mostly from outside, and never the same picture twice in a row. */
 /** Pictures that show the place, for the beginning of a ride. */
 const openings=new Set<Kind>(['platform','pass','wide','crane','behind','above'])
@@ -363,8 +369,7 @@ function ending(set:Scenery,start:number,seconds:number){
   return seconds
 }
 function *search(set:Scenery,start:number,past:readonly Kind[],random:Random,opening:boolean):Generator<void,Shot>{
-  // When the street offers nothing, the view from inside goes on.
-  let best:Shot={kind:past.at(-1)!=='cab'&&cabWasLately(past)?'window':'cab',seconds:7,score:.35}
+  let best:Shot={kind:spare(set,start,past),seconds:7,score:.35}
   for(const [n,kind] of order(past,random,opening).entries()){
     // Later choices must be better to win, so that the order keeps its say.
     const late=1-.05*n

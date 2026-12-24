@@ -9,7 +9,7 @@ import {choose,dusk,moment,type Candidate,type Told,type Vehicle} from './cast.j
 import {sight,stretch,SHORTEST,type Step} from './sights.js'
 import {createScenery,tracks} from './scenery.js'
 import {createMetroFilm,metroRides,type MetroFilm,type MetroRide} from './metro.js'
-import {cabWasLately,createWatch,height,pause,plan,trouble,worth,type Kind,type Place,type Shot,type View} from './shots.js'
+import {createWatch,height,pause,plan,spare,trouble,worth,type Kind,type Place,type Shot,type View} from './shots.js'
 
 type Entry=SessionTraffic&{parked?:false}
 export interface Service extends Candidate {entry:Entry}
@@ -129,7 +129,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     }).catch((error:unknown)=>console.warn(error))
   }
   /** Something to show at once, until the next picture is found. */
-  const rest=():Shot=>({kind:cabWasLately(kinds)&&kinds.at(-1)!=='cab'?'window':'cab',seconds:7,score:0})
+  const rest=():Shot=>({kind:spare(set,game.clock,kinds),seconds:7,score:0})
   /** A car that is about to fill the picture. The camera above the roofs does not mind. */
   function carAt({eye,aim}:View){
     if(eye.y>city.ground.surface(eye.x,eye.z,eye.y).y+4.5)return false

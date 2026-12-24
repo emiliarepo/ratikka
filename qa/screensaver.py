@@ -164,6 +164,29 @@ PACE = """async seconds=>{
 }"""
 
 
+# Runs the ride as fast as it goes, for so long on the wall.
+SOAK = """async seconds=>{
+  const {stage}=ratikka,tick=()=>new Promise(requestAnimationFrame),end=performance.now()+seconds*1000
+  window.soaked??=0;ratikka.loading=true
+  while(performance.now()<end&&stage.lens.operator){
+    if(!stage.lens.operator.shot.moving){ratikka.show.frame(.3);soaked+=.3}else ratikka.show.frame(0)
+    await tick()
+  }
+  const {memory}=stage.display.info
+  return {film:Math.round(soaked),line:stage.lens.operator?.shot.line,tiles:stage.city.active.size,shapes:memory.geometries,textures:memory.textures,shaders:memory.programs,nodes:document.querySelectorAll('*').length}
+}"""
+
+
+def soak(page, seconds):
+    """What stays in memory must level off."""
+    cdp = page.context.new_cdp_session(page)
+    for _ in range(round(seconds/15)):
+        row = page.evaluate(SOAK, 15)
+        cdp.send('HeapProfiler.collectGarbage')
+        row['MB'] = round(cdp.send('Runtime.getHeapUsage')['usedSize']/1e6)
+        print(json.dumps(row), flush=True)
+
+
 def pace(page, seconds):
     rows = page.evaluate(PACE, seconds)
     gaps = sorted(r['gap'] for r in rows)
@@ -246,6 +269,7 @@ def main():
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
     parser.add_argument('--near', help='Begin with a vehicle that reaches this stop within a kilometre')
+    parser.add_argument('--soak', type=float, default=0, help='Only run on for so many seconds, as fast as it goes, and tell what stays in memory')
     parser.add_argument('--steps', choices=['picture', 'sound'], help='With --video, film in fixed steps: every frame of the picture, or in another run the sound')
     parser.add_argument('--pace', type=float, default=0, help='Only measure the frames for so many seconds, and explain the slow ones')
     parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
@@ -296,7 +320,9 @@ def main():
               ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined
               table.at=function(...a){const all=at.apply(this,a);if(!new Error().stack.includes('services'))return all
                 const there=e=>{const stop=!ratikka.show&&near&&routes[e.key].stops.find(s=>s.name===near);return !near||ratikka.show||!!stop&&stop.s-e.s>60&&stop.s-e.s<1000}
-                return all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]&&there(e))}}""", [args.line, args.near])
+                const some=all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]&&there(e))
+                // The ride would look for a busier hour with fewer than four.
+                return near&&!ratikka.show?[some,some,some,some].flat():some}}""", [args.line, args.near])
         page.evaluate(DICE, args.seed)
         if args.steps:
             page.evaluate(HOLD)
@@ -310,6 +336,10 @@ def main():
             raise
         page.evaluate('const other=Math.random;Object.defineProperty(Math,"random",{configurable:true,writable:true,value:other})')
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
+        if args.soak:
+            soak(page, args.soak)
+            assert not errors, errors[:5]
+            return
         if args.pace:
             page.evaluate('ratikka.loading=false')
             pace(page, args.pace)

@@ -43,6 +43,14 @@ test('every stop is seen from its platform, and no shot is a flash',()=>{
   assert.ok(shots.map(({view})=>view==='exterior'?'|':'.').join('').split('|').every(way=>way.length<3),shots.map(({view})=>view).join(' '))
 })
 
+test('a tunnel is left after a few seconds',()=>{
+  const cuts=createCuts(()=>.5)
+  cuts.next({s:50,speed:9,stop:0,daylight:false},.1)
+  let t=0
+  while(!cuts.next({s:200+t*15,speed:15,stop:0,daylight:false},.1)&&t<60)t+=.1
+  assert.ok(t>5&&t<7,t+' s')
+})
+
 test('a Metro ride takes a train that serves its station, on the tracks of its line',()=>{
   type Service=Parameters<typeof metroRides>[0]
   const stops=[0,900,1900,3000,4200].map(s=>({s})),stations=stops.map((_,i)=>({fi:'Asema '+i}))
