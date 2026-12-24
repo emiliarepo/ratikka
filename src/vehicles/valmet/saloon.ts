@@ -21,7 +21,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
         [2.05, end - 2.05, 0.91],
       ]) {
         deck(b, 0, (a + d / 2) * s, 2.216, d, y);
-        b.box(steel, 0, y - 0.095, (a + 0.016) * s, 2.203, 0.177, 0.031);
+        b.box(steel, 0, y - 0.095, (a + 0.012) * s, 2.203, 0.177, 0.031);
         b.box(yellow, 0, y + 0.004, (a + 0.035) * s, 2.202, 0.008, 0.035);
       }
     }
@@ -42,7 +42,7 @@ export function floor(b: Batch, index: number, start: number, end: number) {
         if (y > 0.36) b.box(yellow, x + 0.086, y + 0.004, z, 0.048, 0.008, width);
       }
       for (const s of [-1, 1]) {
-        b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.726, 0.553, 0.027);
+        b.box(dark, 0.752, 0.632, z + (s * width) / 2, 0.718, 0.553, 0.027);
         b.surface(4);
         b.rod(steel, [0.51, 0.91, z + s * 0.825], [0.51, 2.966, z + s * 0.825], 0.021);
         b.rod(steel, [0.51, 1.85, z + s * 0.825], [1.056, 1.38, z + s * 0.825], 0.021);

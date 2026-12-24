@@ -11,9 +11,7 @@ type V3=Node<'vec3'>
 /** `eye` holds the eye in x and z, and in y how far the near crowns reach. */
 export const floraUniforms=()=>({canopyLight:triple(1.34,1.36,1.38),eye:triple(),shrubRadius:number(),time:number(),wind:number(1),broadleaf:number(1),
   /** One where crowns are shaded inside, as on phones with sun shadows. */
-  depth:number(),
-  /** One on High: single leaves and twigs, with the sun behind them. */
-  fine:number()})
+  depth:number()})
 export type FloraUniforms=ReturnType<typeof floraUniforms>
 /** Near crowns fade `out` where their proxies come `in`. Shrubs just end. */
 export type Fade='out'|'in'|'shrub'
@@ -27,7 +25,7 @@ const spray=property('float','floraSpray')
 /** Leaves let some of the sun through and take most of the sky from above. */
 class LeafLight extends PhongLightingModel {
   private sun:V3|undefined
-  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly plain:boolean){super(false)}
+  constructor(private readonly u:FloraUniforms,private readonly cell:F,private readonly height:F,private readonly fine:boolean){super(false)}
   override direct({lightDirection,lightColor}:LightingModelDirectInput,builder:NodeBuilder){
     const toLight=lightDirection as unknown as V3,colour=lightColor as unknown as V3,{cell,u}=this
     this.sun??=toLight
@@ -39,11 +37,11 @@ class LeafLight extends PhongLightingModel {
     const needles=step(2,cell).mul(step(cell,3)),leaf=step(cell,4).mul(max(needles,u.broadleaf))
     const scatter=leaf.mul(through).mul(through),soft=facing.mul(.56).add(.19)
     let lit=vec3(facing).add(vec3(1,.79,.37).mul(scatter.mul(soft)))
-    if(!this.plain){
-      // On High a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
-      const thin=smoothstep(.1,.42,spray),glow=mix(soft,thin.mul(facing.mul(.5).add(.75)),u.fine)
+    if(this.fine){
+      // On Ultra a leaf with the sun behind it glows, and the thick middle of a spray stays dark.
+      const thin=smoothstep(.1,.42,spray),glow=thin.mul(facing.mul(.5).add(.75))
       // Real leaves lose some of their green to yellow and white where the sun shines through.
-      lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),u.fine.mul(leaf))).add(mix(vec3(1,.79,.37),vec3(1.04,.72,.62),u.fine).mul(scatter.mul(glow)))
+      lit=vec3(facing).mul(mix(1,mix(.62,1.12,thin),leaf)).add(vec3(1.04,.72,.62).mul(scatter.mul(glow)))
     }
     const {reflectedLight}=builder.context as {reflectedLight:Light}
     reflectedLight.directDiffuse.addAssign(colour.mul(lit).mul(diffuseColor.rgb).div(Math.PI))
@@ -67,40 +65,51 @@ class LeafLight extends PhongLightingModel {
     sky.assign(mix(sky,grey,float(.39).sub(open.mul(.21))).mul(mix(vec3(.66,.72,.95),this.u.canopyLight,open)))
     If(u.depth.greaterThan(0),()=>{
       // Light passes from leaf to leaf, so summer shade stays a deep green.
-      // Needles are darkest and need the most.
-      const needles=step(2,cell).mul(step(cell,3))
+      // Needles are darkest and need the most. The snow on them is bright enough.
+      const needles=step(2,cell).mul(step(cell,3)),snow=smoothstep(.3,.6,spray)
       const lift=mix(vec3(1.9,2.1,1.4),vec3(4.4,4.6,2.5),needles)
-      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
+      sky.mulAssign(mix(vec3(1),lift,u.depth.mul(snow.oneMinus()).mul(step(cell,4)).mul(max(open.oneMinus(),needles.mul(.2)))))
     })
-    if(this.plain)return
-    // On High the shade of a crown is green light from the leaves around it, most towards the sun.
-    const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf).mul(u.fine)
+    if(!this.fine)return
+    // On Ultra the shade of a crown is green light from the leaves around it, most towards the sun.
+    const towards=saturate(dot(this.sun,positionViewDirection).negate()),leafy=step(cell,1).mul(u.broadleaf)
     sky.mulAssign(mix(vec3(1),vec3(1.12,1.2,.84).add(vec3(1.05,.78,.6).mul(towards.mul(towards)).mul(smoothstep(.1,.42,spray))),leafy))
   }
 }
 
-export class FloraMaterial extends LitMaterial {
-  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _plain:boolean){super()}
-  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._plain)}
-}
-
 /** The alpha that crowns leave in the picture. */
 const MARK=.01
-/** On High a leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
- * Alpha then says how many, and the blending puts the mark of foliage in its place. */
-export function softenEdges(m:FloraMaterial,on:boolean){
-  m.alphaToCoverage=on
-  m.blending=on?CustomBlending:NormalBlending
-  m.blendSrc=OneFactor
-  m.blendDst=m.blendDstAlpha=ZeroFactor
-  m.blendSrcAlpha=ConstantAlphaFactor
-  m.blendAlpha=MARK
-  m.needsUpdate=true
+
+export class FloraMaterial extends LitMaterial {
+  private _fine=false
+  constructor(readonly atlas:Texture,private readonly _u:FloraUniforms,private readonly _cell:F,private readonly _height:F,private readonly _paint:(fine:boolean)=>Node<'vec4'>,private readonly _covered:F){
+    super()
+    this.detail(false)
+  }
+  override setupLightingModel(){return new LeafLight(this._u,this._cell,this._height,this._fine)}
+  /** Ultra shows single leaves and twigs. The rest get a shader without any of it, and pay nothing.
+   * A leaf that covers part of a pixel fills as many of its samples, so that thin twigs do not come and go.
+   * Alpha then says how many, and the blending puts the mark of foliage in its place. */
+  detail(on:boolean){
+    this._fine=on
+    this.colorNode=this._paint(on)
+    // Soft edges reach further out.
+    this.alphaTestNode=on?float(.04):null
+    // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
+    // Three paints it black where it draws straight to the screen.
+    this.outputNode=vec4(output.rgb,on?this._covered:MARK)
+    this.alphaToCoverage=on
+    this.blending=on?CustomBlending:NormalBlending
+    this.blendSrc=OneFactor
+    this.blendDst=this.blendDstAlpha=ZeroFactor
+    this.blendSrcAlpha=ConstantAlphaFactor
+    this.blendAlpha=MARK
+    this.needsUpdate=true
+  }
 }
 
-/** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes.
- * A `plain` one never gets the leaves of High, and a phone pays nothing for them. */
-export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade,plain=false){
+/** Crowns of one level of detail. The shadow pass takes its bend, cutout and fade from the same nodes. */
+export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fade){
   const at=varyingProperty('vec2','floraUv'),shown=varyingProperty('float','floraFade')
   const facing=varyingProperty('vec3','floraNormal'),tint=varyingProperty('vec3','floraTint')
   const cut=[.38,.29,.2][level],covered=property('float','floraCovered')
@@ -144,7 +153,7 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
     // Fold fully covered instances into a point before rasterisation.
     return select(fade==='in'?shown.lessThanEqual(0):shown.greaterThanEqual(1),origin,placed)
   })()
-  const paint=Fn(()=>{
+  const paint=(fine:boolean)=>Fn(()=>{
     // Limit mip bleed from neighbouring cells on grazing cards in both passes.
     const least=(d:Node<'vec2'>)=>clamp(d,vec2(-.025),vec2(.025))
     const texel=texture(atlas,at).grad(least(dFdx(at)),least(dFdy(at))).toVar()
@@ -156,10 +165,10 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
       const birch=step(at.x,.25).mul(step(.25,at.y)).mul(step(at.y,.5))
       colour.assign(mix(colour,vec3(grey(colour)),birch.mul(smoothstep(.55,.75,min(bare.g,bare.b)))))
     }
-    if(plain)return vec4(bare.mul(colour),texel.a)
+    if(!fine)return vec4(bare.mul(colour),texel.a)
     // Fine twigs and leaves thin out in the smaller copies of the picture. Give them back their share.
     const wide=at.mul(2048),across=max(dot(dFdx(wide),dFdx(wide)),dot(dFdy(wide),dFdy(wide)))
-    const lost=clamp(log2(max(across,1)).mul(.5),0,4).mul(u.fine)
+    const lost=clamp(log2(max(across,1)).mul(.5),0,4)
     const alpha=texel.a.mul(lost.mul(.14).add(1)).toVar()
     // Sharp nearby. Smaller twigs and leaves are more of a haze.
     const soft=max(fwidth(alpha).mul(.6),min(lost.mul(.16),.3)).add(.001)
@@ -168,18 +177,12 @@ export function floraMaterial(atlas:Texture,level:0|1|2,u:FloraUniforms,fade?:Fa
   })()
   // Cells count from the top left, and the proxies fill the lower half.
   const cell=floor(at.x.mul(4)).add(floor(float(1).sub(at.y).mul(4)).mul(4)).sub(level?8:0)
-  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7),plain)
+  const m=new FloraMaterial(atlas,u,cell,level?fract(at.y.mul(4)):float(.7),paint,covered)
   m.side=DoubleSide
   m.alphaTest=cut
-  // Soft edges reach further out.
-  if(!plain)m.alphaTestNode=mix(cut,.04,u.fine)
   m.positionNode=place
-  m.colorNode=paint
   // Both faces of a leaf take the same light.
   m.normalNode=level?normalize(facing):normalViewGeometry
-  // Low alpha marks foliage for the lamp pass. Nothing blends with it. At zero
-  // Three paints it black where it draws straight to the screen.
-  m.outputNode=vec4(output.rgb,plain?MARK:mix(MARK,covered,u.fine))
   if(fade){
     // Static screen-door coverage keeps the cutouts opaque/depth-tested
     // and gives the near crown and its proxy complementary coverage.

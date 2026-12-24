@@ -12,7 +12,7 @@ The settings are Light, Balanced, High and Ultra. `settings.quality` is 0, 1 or 
 | Contact shade and light in the air | Off | A third of the resolution | Half | Half, over longer distances |
 | Reflections in wet streets | Sky colour only | 288 × 162, every fourth frame | 384 × 216, every third | 1280 × 720, every moving frame |
 | Film curve, lens, rain beads, weathered walls | No | No | Yes | Yes |
-| Real grass blades, windows that mirror the street | No | No | No | Yes |
+| Real grass blades, single leaves, windows that mirror the street | No | No | No | Yes |
 
 A device without floating point colour or 4× MSAA falls back to direct drawing. The title and the sunset poster skip the High look on purpose. Expect Ultra to need two to three times the GPU time of High in the centre. On an M1 Max at 2880 × 1800 it took 43 ms in a noon cab and 54 ms on a rainy night street. The owner accepts 15 to 20 frames a second there. Keep the cost of new effects off Light and phones.
 
@@ -82,7 +82,7 @@ Ultra's window reflections draw the street along six axes into one flat texture 
 
 Trees near the camera are full models, middle ones are three slices that face the eye and distant ones are a single picture. The city decides again after 34 m of movement, so full trees stay close even while a tile is loaded. Seasons change the leaves, and winter removes the grass blades. The compiler maps tree genera from the city register to the nearest model. All tree artwork is drawn by our own code.
 
-On High and Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Leaves in the shade take green light from the leaves around them, most towards the sun. Their edges fill a share of the four samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it.
+On Ultra `flora.detail` paints the same picture again with single leaves and forked twigs, so it takes no more memory or triangles. Leaves in the shade take green light from the leaves around them, most towards the sun. Their edges fill a share of the four samples of a pixel (alpha to coverage), because a twig thinner than a pixel is otherwise there in one frame and gone in the next. Making far twigs thicker instead made crowns heavy and did not calm them. The picture's alpha still has to say "foliage" to the lamp pass, so a constant in the blending writes it. The other levels have a shader without any of this, because it took about a millisecond a frame among trees.
 
 ## Flicker
 
@@ -97,6 +97,7 @@ Two faces in the same place fight for the same pixels, and which one wins change
 | Look for | Command |
 | --- | --- |
 | Overlapping faces inside models | `node qa/overlaps.mjs`, `node qa/coplanar.mjs` |
+| Two colours in one place on a vehicle, also in CI (`tests/flush.test.mts`) | `node qa/flush.mjs m300 artic` |
 | Depth ties along a route or in stations | `.venv/bin/python qa/depth_ties.py`, `qa/station_depth.py` |
 | Light that jumps on moving vehicles and people | `.venv/bin/python -m qa.moving_flicker CITY` |
 | Pixels that change while the camera creeps | `.venv/bin/python qa/temporal_flicker.py`, `qa/city_flicker.py` |
