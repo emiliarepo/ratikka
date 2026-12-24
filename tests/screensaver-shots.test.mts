@@ -63,8 +63,9 @@ test('a waiting vehicle is cut short, and the wait is left out',()=>{
 })
 
 test('the vehicle fills the picture from near, and not from far',()=>{
-  assert.ok(share(street(),{eye:{x:14,y:2,z:0},aim:{x:0,y:2,z:0},fov:46},0)>.8)
-  assert.ok(share(street(),{eye:{x:120,y:20,z:0},aim:{x:0,y:2,z:0},fov:46},0)<.25)
+  assert.ok(share(street(),{eye:{x:14,y:2,z:0},aim:{x:0,y:2,z:0},fov:46},0).fills>.8)
+  assert.ok(share(street(),{eye:{x:120,y:20,z:0},aim:{x:0,y:2,z:0},fov:46},0).fills<.25)
+  assert.equal(share(street(),{eye:{x:6,y:2,z:0},aim:{x:0,y:2,z:0},fov:46},0).ends,false)
 })
 
 test('a pole or a house right before the lens spoils a picture',()=>{

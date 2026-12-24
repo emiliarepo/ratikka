@@ -58,13 +58,15 @@ export function createScenery(game:Session,table:DutyTable,ground:RideGround,cle
       }
     return count
   }
-  function trams():Box[]{
-    const {x,y,z}=game.pose,out:Box[]=[]
+  /** The other trams now, or where the timetable puts them later. */
+  function trams(time=game.clock):Box[]{
+    const {x,y,z}=game.pose,out:Box[]=[],wait=time-game.clock
     for(const t of game.traffic){
       if(t.uid===game.controlled||isScenery(t.stock))continue
-      const p=game.routes[t.key].pose(t.s)
-      if(Math.hypot(p.x-x,p.z-z)>140||Math.abs(p.y-y)>12)continue
-      for(const {y,ring} of interior(t.stock).outline(game.routes[t.key],t,p,60))out.push(box(ring,[],y+3.7))
+      const here=game.routes[t.key].pose(t.s)
+      if(Math.hypot(here.x-x,here.z-z)>140+30*wait||Math.abs(here.y-y)>25)continue
+      const s=wait>.25&&!t.parked?table.charts[t.key].sample(t.run,time-t.offset).s:t.s,p=wait>.25?game.routes[t.key].pose(s):here
+      for(const {y,ring} of interior(t.stock).outline(game.routes[t.key],{...t,s},p,60))out.push(box(ring,[],y+3.7))
     }
     return out
   }
@@ -91,10 +93,21 @@ export function createScenery(game:Session,table:DutyTable,ground:RideGround,cle
     rail,
     roof:(x,z)=>roof(ground.tiles,x,z),
   }
-  return Object.assign(base,{now():Scenery{
-    const bodies=trams()
-    return Object.assign(Object.create(base) as Scenery,{
-      reach:(a:Place,b:Place)=>bodies.some(({outer,top})=>a.y<top&&contains(a.x,a.z,outer))?0:clearance.reach(a,b,bodies),
-    })
-  }})
+  const among=(bodies:readonly Box[])=>Object.assign(Object.create(base) as Scenery,{
+    reach:(a:Place,b:Place)=>bodies.some(({outer,top})=>a.y<top&&contains(a.x,a.z,outer))?0:clearance.reach(a,b,bodies),
+  })
+  // Many shots ask about the same half seconds.
+  const times=new Map<number,Scenery>()
+  return Object.assign(base,{
+    now:()=>among(trams()),
+    later(time:number){
+      const at=Math.round(time*2)/2
+      let set=times.get(at)
+      if(!set){
+        if(times.size>120)times.clear()
+        times.set(at,set=among(trams(at)))
+      }
+      return set
+    },
+  })
 }

@@ -67,7 +67,7 @@ for(let n=0;n<Number(rides);n++){
       game.advance(.25)
       if(!shot.look)continue
       const view=shot.look(t+.25,game.train.s),why=trouble(set,view.eye)
-      if(t===Math.floor(shot.seconds/2))sizes.push(share(set,view,game.train.s))
+      if(t===Math.floor(shot.seconds/2))sizes.push(share(set,view,game.train.s).fills)
       if(why)faults.push(`${entry.key} at ${Math.round(game.train.s)}: ${shot.kind} ${why}`)
       bad=worth(set.now(),view,game.train.s,shot.kind!=='wide')<.4?bad+.25:0
       if(bad>1.2){line+=' (given up)';past.push('cab');film+=t-shot.seconds;break}

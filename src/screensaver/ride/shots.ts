@@ -34,6 +34,8 @@ export interface Scenery {
   crossed(a:Place,b:Place,room:number):number
   /** Metres to the nearest track, whatever line it belongs to, or `most`. */
   rail(p:Place,most:number):number
+  /** The same street at a later time, with the other trams where the timetable puts them. */
+  later?(time:number):Scenery
   /** The roof of a house here, or -Infinity. */
   roof(x:number,z:number):number
 }
@@ -137,7 +139,9 @@ export function share(set:Scenery,{eye,aim,fov}:View,s:number){
     lo=Math.min(lo,angle)
     hi=Math.max(hi,angle)
   }
-  return Math.max(0,hi-lo)/(2*wide)
+  return {fills:Math.max(0,hi-lo)/(2*wide),
+    /** The front or the back is in the picture, so that it is a vehicle and not a wall. */
+    ends:lo>-wide*.93||hi<wide*.93}
 }
 
 /** What a view is worth now, or 0 for a picture nobody should see. */
@@ -153,18 +157,19 @@ interface Idea {kind:Kind;seconds:number;look:Look;bonus:number}
 
 /** Follow every frame of a shot in advance. Yields between samples, so that the planning never costs a frame. */
 export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):Generator<void,number>{
-  let sum=0,open=0,hidden=0,size=0,largest=0,n=0,last:Place|undefined
+  let sum=0,open=0,hidden=0,size=0,largest=0,walls=0,n=0,last:Place|undefined
   for(let t=0;t<=seconds+1e-6;t+=STEP){
-    const s=set.along(start+t),view=look(t,s),value=worth(set,view,s,kind!=='wide')
+    const s=set.along(start+t),view=look(t,s),value=worth(set.later?.(start+t)??set,view,s,kind!=='wide')
     // The first picture must show what the shot is about, and so must nearly all of the others.
     if(!value&&trouble(set,view.eye)||t<STEP&&value<.5)return 0
     if(last&&away(last,view.eye)>.05&&(set.crossed(last,view.eye,.5)||set.reach(last,view.eye)<away(last,view.eye)-1e-3))return 0
     hidden=value<.5?hidden+1:0
     if(hidden>1)return 0
     if(cluttered(set,view))return 0
-    const part=share(set,view,s)
-    size+=part
-    largest=Math.max(largest,part)
+    const {fills,ends}=share(set,view,s)
+    size+=fills
+    largest=Math.max(largest,fills)
+    if(!ends)walls++
     last=view.eye
     sum+=value
     open+=depth(set,view)
@@ -174,6 +179,8 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
   open/=n
   // The vehicle is what the picture is about. Only a wide view over water may keep it small.
   const fit=clamp((size/n+largest)/2/.36,kind==='wide'&&bonus>1?.8:0,1)
+  // A tram that passes may fill the picture for a moment.
+  if(walls>n*.45)return 0
   return open<.12?0:(sum/n*.6+open*.55)*bonus*fit
 }
 
@@ -220,10 +227,12 @@ function *ideas(set:Scenery,kind:Kind,start:number,random:Random):Generator<Idea
     const seconds=10+Math.round(random()*3)
     if(set.along(start+seconds)-s0<35)return
     // At window height, a little ahead or behind, and slowly along it.
-    for(const lateral of [6,7.5,9.5,12])for(const side of [first,-first])for(const lead of [.55,-.45]){
-      yield {kind,seconds,bonus:1.15,look:(t,s)=>{
+    for(const lateral of [8,10,6.8,12.5])for(const side of [first,-first])for(const lead of [1.15,-1.05]){
+      // Better over a pavement or a park than between the cars.
+      const road=[0,.5,1].some(k=>set.footing(set.at(mix(s0,set.along(start+seconds),k)+lead*set.half,side*lateral)).traffic)
+      yield {kind,seconds,bonus:road?.85:1.15,look:(t,s)=>{
         const p=set.at(s+lead*set.half+mix(-2.5,2.5,smooth(t/seconds)),side*lateral)
-        return {eye:up(p,2.45),aim:aimAt(s,lead*set.half*.25,1.95),fov:48}
+        return {eye:up(p,3),aim:aimAt(s,lead*set.half*.3,1.9),fov:50}
       }}
     }
   }else if(kind==='above'){
@@ -283,7 +292,7 @@ function *own(set:Scenery,kind:'cab'|'window'|'chase',start:number,random:Random
   if(kind==='window'){
     // The better side, unless a wall runs along it.
     const side=open[1]>=open[-1]?1:-1,view=open[side]/n
-    if(covered||view<.2||travel<25)return
+    if(covered||view<.3||travel<25)return
     return {kind,seconds,side,score:.55+view*.6}
   }
   if(kind==='cab')return {kind,seconds,score:covered>n/2?.55:travel<30?.3:.85}
