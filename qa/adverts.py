@@ -62,7 +62,7 @@ VISIT = """async ([id,each])=>{
     for(const [name,d,along] of [['near',2.1,0],['far',4.5,2.5]])
       shots.push([i+'-'+name,await take(c.x+n.x*d+n.z*along,c.y-1.6,c.z+n.z*d-n.x*along,c.x,c.z)])
   }
-  return {name:st.fi,frames:frames.length,cells:frames.map(f=>f.cell),shots,error:s.display.getContext().getError(),
+  return {name:st.fi,frames:frames.length,cells:frames.map(f=>f.cell),shots,error:s.gl.getError(),
     sheet:[...new Set(frames.map(f=>f.cell))].length,textures:s.display.info.memory.textures}
 }"""
 
@@ -90,7 +90,7 @@ STOP = """async ([key,index,hour])=>{
     s.frame(0,{})
     shots.push([name,s.display.domElement.toDataURL('image/jpeg',.9)])
   }
-  return {name:near.name,shots,calls:s.display.info.render.calls,error:s.display.getContext().getError()}
+  return {name:near.name,shots,calls:s.display.info.render.drawCalls,error:s.gl.getError()}
 }"""
 
 
