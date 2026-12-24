@@ -2,9 +2,12 @@ import gzip
 import json
 
 import numpy as np
+import pytest
+import shapely as sh
 
 from scripts import bridge_rails
-from scripts.bridge_rails import Trams, bridges, rows
+from scripts.bridge_rails import Openings, Trams, bridges, mouths, outlines, rows
+from scripts.retaining_walls import Ways
 
 # A bridge from x 20 to 80, 10 m wide, that climbs from 5 to 8 m. Its south edge has a railing for the first half.
 RIM = [[20, 5., 15, 1], [50, 6.5, 15, 0], [80, 8., 15, 0], [80, 8., 5, 0], [20, 5., 5, 0], [20, 5., 15, 0]]
@@ -104,6 +107,55 @@ def test_a_height_from_an_older_deck_goes():
     assert run([old]) == [old[:3]]
 
 
+def left(barrier, openings):
+    out = rows([barrier], 0, 0, *bridges(dict(crossings=[])), Trams({}, None), openings)
+    return [np.cumsum(np.reshape(r[2], (-1, 2)), 0)/100 for r in out]
+
+
+@pytest.mark.parametrize('kind', (0, 1))
+def test_a_way_goes_through_a_rail_and_a_noise_wall(kind):
+    path = Openings(Ways([sh.LineString([(50, 0), (50, 60)])], [1.5]))
+    before, after = left(rail([(20, 30), (80, 30)], kind), path)
+    assert np.allclose([before[-1, 0], after[0, 0]], [47.9, 52.1])
+
+
+def test_a_way_that_runs_along_or_ends_before_a_wall_leaves_it_whole():
+    wall = rail([(20, 30), (80, 30)], 1)
+    ways = Ways([sh.LineString([(20, 29), (80, 29)]), sh.LineString([(50, 0), (50, 28)])], [1.5, 1.5])
+    (whole,) = left(wall, Openings(ways))
+    assert whole.tolist() == [[20, 30], [80, 30]]
+
+
+@pytest.mark.parametrize('kind', (0, 1))
+def test_a_rail_or_a_noise_wall_never_stands_in_the_middle_of_a_way(kind):
+    path = Openings(Ways([sh.LineString([(40, 29.7), (60, 29.7)])], [1.5]))
+    before, after = left(rail([(20, 30), (80, 30)], kind), path)
+    assert before[-1, 0] < 41 and after[0, 0] > 59
+
+
+def test_the_mouth_of_a_tunnel_opens_only_at_its_own_level():
+    wall, tunnel = rail([(20, 30), (80, 30)], 1), [(sh.LineString([(50, 28), (50, 34)]), 1.5)]
+    level = Openings(tunnels=tunnel, height=lambda x, z: 5.)
+    street = Openings(tunnels=tunnel, height=lambda x, z: 9. if z > 28 else 5.)
+    assert len(left(wall, level)) == 2 and len(left(wall, street)) == 1
+
+
+def test_only_an_end_with_an_open_way_is_a_mouth(tmp_path):
+    def way(points, **tags):
+        return json.dumps(['w1', dict(highway='footway', **tags), [[25497000+x, 6673000-z] for x, z in points]], separators=(',', ':'))
+    source = tmp_path/'features.jsonl'
+    source.write_text('\n'.join((way([(0, 0), (0, 10)]), way([(0, 10), (0, 40)], tunnel='yes'), way([(0, 40), (0, 90)], tunnel='yes'))))
+    (line, _), = mouths(source)
+    assert [tuple(p) for p in line.coords] == [(0, 10), (0, 16)]
+
+
+def test_a_noise_wall_stops_people_and_a_guard_rail_does_not():
+    noise, low = rail([(20, 30), (80, 30)], 1), rail([(20, 40), (80, 40)])
+    (name, (ring,)), = outlines([noise, low, [*noise, [500, 500]]], 0, 0)
+    assert name.startswith('nw') and sh.Polygon(ring).covers(sh.LineString([(20, 30), (80, 30)]))
+    assert abs(sh.Polygon(ring).area-60*.2) < .1
+
+
 def test_only_changed_tiles_are_written(tmp_path):
     tiles = tmp_path/'city/tiles'
     tiles.mkdir(parents=True)
@@ -112,8 +164,9 @@ def test_only_changed_tiles_are_written(tmp_path):
     for name, line in (('0_0', [(22, 10), (78, 10)]), ('0_1', [(22, 100), (78, 100)])):
         (tiles/f'{name}.rc').write_bytes(gzip.compress(json.dumps(dict(barriers=[rail(line)])).encode()))
     (tmp_path/'release.json').write_text(json.dumps(dict(files={'tiles/0_0.rc': 'a', 'tiles/0_1.rc': 'b'})))
-    assert bridge_rails.apply(tmp_path, ['0_0', '0_1'], keep={(0, 0)}) == 0
-    assert bridge_rails.apply(tmp_path, ['0_0', '0_1']) == 1
+    (tmp_path/'map').write_text('')
+    assert bridge_rails.apply(tmp_path, ['0_0', '0_1'], {(0, 0)}, tmp_path/'map') == 0
+    assert bridge_rails.apply(tmp_path, ['0_0', '0_1'], source=tmp_path/'map') == 1
     files = json.loads((tmp_path/'release.json').read_bytes())['files']
     assert files['tiles/0_0.rc'] != 'a' and files['tiles/0_1.rc'] == 'b'
-    assert bridge_rails.apply(tmp_path, ['0_0', '0_1']) == 0
+    assert bridge_rails.apply(tmp_path, ['0_0', '0_1'], source=tmp_path/'map') == 0
