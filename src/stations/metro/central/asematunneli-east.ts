@@ -2,7 +2,8 @@ import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mes
 import {drawnPicture} from '../../../render/drawn.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {asematunneliColumn} from './kompass-atrium.js'
-import {compassMouth,discColumns,galleryA,galleryB,islandOutline,lampRows,mouthP,citycenterDoors,paleTiles,plainColumns,shopRoomsOf,sidesOutline,type XY} from './asematunneli-plan.js'
+import {asemaLevel,citycenterDoors,compassMouth,discColumns,edgeWest,galleryA,galleryB,lampRows,lowerCeiling,lowerFloor,mouthP,onAscent,paleTiles,piers,plainColumns,ramps,shopRoomsOf,sidesOutline,stepCorner,steps,upperFloor,UPPER,type XY} from './asematunneli-plan.js'
+import {ascentPictures,drawAscent} from './asematunneli-steps.js'
 import {createEastCompass,eastCompassStart} from './compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from './mapped-bank.js'
 import {shopRooms} from '../../parts/passage/shops.js'
@@ -15,28 +16,36 @@ import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escala
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
-import {createRailwayHallJ,railwayHallFrame,railwayWell,type RailHallSocket} from './railway-hall-j.js'
+import {createRailwayHallJ,railwayHallFrame,railwayLobby,railwayWell,type RailHallSocket} from './railway-hall-j.js'
 import {createEastNorthBalcony,northBalconySeam,type NorthBalconySocket} from './east-north-balcony.js'
 import {westWell,createCitycenterP,centralQFitFloorY,centralQFitLocal,centralQFitRoof,centralQFitRoofContains,createCentralQFit} from './asematunneli-q-fit.js'
 
 type Quality='light'|'high'
 const balcony=-.8
+/** The higher north side of the room, where J, K and L arrive. */
+const north=balcony+UPPER
 // The two opposed pavilions share the K1 railway passage (OSM 18379209).
 // J's external coordinates refer to Railway Station front doors, NOT to a
 // separate Metro portal; its internal descent and commercial hours require
 // verification. Neither K/L has a mapped step-free route.
+/** The foot of the stairs where the map has it, for a flight down to the lower floor. It ends at the higher one, at the same slope. */
+const footOf=([x,h,z]:Point,[u,w]:XY):Point=>{
+  const part=(h-north)/(h-balcony)
+  return [x+(u-x)*part,north,z+(w-z)*part]
+}
+const feet={K:[-270.12,-95.35],L:[-226.70,-97.47]} as const satisfies Record<'K'|'L',XY>
 export const asemaEastApproaches={
-  K:{osm:'n315285956',street:[-281.65,4.255,-94.73],lower:[-270.12,balcony,-95.35],kind:'street pavilion',stepFree:false},
-  L:{osm:'n189440704',street:[-212.51,4.216,-98.32],lower:[-226.70,balcony,-97.47],kind:'street pavilion',stepFree:false},
+  K:{osm:'n315285956',street:[-281.65,4.255,-94.73],lower:footOf([-281.65,4.255,-94.73],feet.K),kind:'street pavilion',stepFree:false},
+  L:{osm:'n189440704',street:[-212.51,4.216,-98.32],lower:footOf([-212.51,4.216,-98.32],feet.L),kind:'street pavilion',stepFree:false},
   J:{patterns:['n315279614','n315279616'],surfaceDoors:[[-250.50,-97.80],[-242.70,-98.10]],
     kind:'inside railway hall',stepFree:false},
 } as const
 type PavilionSide='K'|'L'
 function pavilion(code:PavilionSide){
-  const place=asemaEastApproaches[code],dx=place.street[0]-place.lower[0],dz=place.street[2]-place.lower[2]
-  const run=Math.hypot(dx,dz),tx=dx/run,tz=dz/run,rise=place.street[1]-balcony,half=1.57
-  const frame=([s,h,d]:Point):Point=>[place.lower[0]+s*tx-d*tz,balcony+h,place.lower[2]+s*tz+d*tx]
-  const local=([x,y,z]:Point):Point=>[(x-place.lower[0])*tx+(z-place.lower[2])*tz,y-balcony,
+  const place=asemaEastApproaches[code],dx=place.street[0]-feet[code][0],dz=place.street[2]-feet[code][1],mapped=Math.hypot(dx,dz)
+  const tx=dx/mapped,tz=dz/mapped,run=Math.hypot(place.street[0]-place.lower[0],place.street[2]-place.lower[2]),rise=place.street[1]-place.lower[1],half=1.57
+  const frame=([s,h,d]:Point):Point=>[place.lower[0]+s*tx-d*tz,place.lower[1]+h,place.lower[2]+s*tz+d*tx]
+  const local=([x,y,z]:Point):Point=>[(x-place.lower[0])*tx+(z-place.lower[2])*tz,y-place.lower[1],
     -(x-place.lower[0])*tz+(z-place.lower[2])*tx]
   const threshold={point:[...place.street] as Point,outward:[tx,tz] as const,halfWidth:code==='L'?1.13:1.46}
   const forecourtGrade=code==='L'?-.235:0
@@ -74,17 +83,19 @@ const xy=(p:Point):XY=>[p[0],p[2]]
 const ka=xy(asemaPlanLocal(K.frame([0,0,K.half]))),kb=xy(asemaPlanLocal(K.frame([0,0,-K.half])))
 const la=xy(asemaPlanLocal(L.frame([0,0,-L.half]))),lb=xy(asemaPlanLocal(L.frame([0,0,L.half])))
 // The plan is a fit. The mouth of J follows the stairs, which photographs show on the axis of the railway hall.
-const jMiddle=507,jHalf=railwayWell.halfWidth/planScale,jWest:XY=[jMiddle-jHalf,157],jEast:XY=[jMiddle+jHalf,157]
-export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([jMiddle,0,157]),east:[ux,uz]}
+const jMiddle=507,jHalf=railwayLobby.mouth/planScale,jWest:XY=[jMiddle-jHalf,157],jEast:XY=[jMiddle+jHalf,157]
+export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([jMiddle,UPPER,157]),east:[ux,uz]}
 export const asemaNorthBalconySocket:NorthBalconySocket={
   north:asemaPlanWorld([galleryA.north[0],0,galleryA.north[1]]),south:asemaPlanWorld([galleryA.south[0],0,galleryA.south[1]])
 }
 const southSocket={north:asemaPlanWorld([galleryB.north[0],0,galleryB.north[1]]),south:asemaPlanWorld([galleryB.south[0],0,galleryB.south[1]])}
-const perimeter=(openL:boolean,openJ=false,openBalcony=false,openCompass=false,openP=false):readonly XY[]=>[
-  ka,[302,87.5],[302,123],[397,123],[397,157],...openJ?[jWest,jEast]:[],
-  ...openL?([[682,157],[682,la[1]],la,lb,[724,153],[751,157]] as const):[],
-  ...sidesOutline(openP,openBalcony,openCompass),[269.4,164],kb,
-]
+/** The north side of the room, between the stairs of K and those of L. */
+const northSide=(openL:boolean,openJ:boolean):readonly XY[]=>[
+  kb,ka,[313,ka[1]],[313,127],[336,152],[336,157],jWest,jEast,
+  ...openL?([[682,157],[682,la[1]],la,lb,[lb[0],153],[751,157]] as const):[],
+].filter(p=>openJ||p!==jWest&&p!==jEast) as XY[]
+interface Room {upper:readonly XY[];lower:readonly XY[]}
+const roomOf=(openL:boolean,openJ=false,city=false):Room=>({upper:upperFloor(northSide(openL,openJ)),lower:lowerFloor(city)})
 const inside=(p:readonly XY[],x:number,z:number)=>{
   let state=false
   for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -93,29 +104,31 @@ const inside=(p:readonly XY[],x:number,z:number)=>{
   }
   return state
 }
-function onRoom(outer:readonly XY[],x:number,z:number){return inside(outer,x,z)&&!inside(islandOutline,x,z)}
+const onRoom=({upper,lower}:Room,x:number,z:number)=>inside(lower,x,z)||inside(upper,x,z)||onAscent(x,z)
 /** Whether somebody can stand here, clear of the walls and columns of the whole passage. */
-const wholeRoom=perimeter(true,true,true,true,true)
+const wholeRoom=roomOf(true,true,true)
 export function onAsemaFloor(x:number,z:number){
   const [u,,v]=asemaPlanLocal([x,balcony,z])
   return [-3.5,0,3.5].every(d=>onRoom(wholeRoom,u+d,v)&&onRoom(wholeRoom,u,v+d))&&
     ![...discColumns,...plainColumns].some(([a,b])=>Math.hypot(a-u,b-v)<8.5)
 }
-function contains(outer:readonly XY[],doors:ReturnType<typeof pavilion>[],p:Point){
+/** A place on the floor, at its own height. */
+export const asemaStand=([x,z]:XY)=>asemaPlanWorld([x,asemaLevel(x,z),z])
+function contains(room:Room,doors:ReturnType<typeof pavilion>[],p:Point){
   const [x,y,z]=asemaPlanLocal(p)
-  if(Math.abs(y)<.27&&onRoom(outer,x,z))return true
+  if(Math.abs(y-asemaLevel(x,z))<.27&&onRoom(room,x,z))return true
   return doors.some(({local,run,rise,half})=>{
     const [s,h,d]=local(p)
     return s>=-.02&&s<=run+1.14&&Math.abs(d)<half+.022&&
       Math.abs(h-(d>0?escalatorHeight(Math.max(0,Math.min(s,run)),run,rise):rise*Math.max(0,Math.min(1,s/run))))<.33
   })
 }
-export const asemaEastContains=(p:Point)=>contains(perimeter(false),[K],p)
+export const asemaEastContains=(p:Point)=>contains(roomOf(false),[K],p)
 function pavilionCut({place,run,tx,tz,half,code}:ReturnType<typeof pavilion>,x?:number,z?:number,size=0){
   const left=Math.min(place.street[0],place.lower[0])-2,right=Math.max(place.street[0],place.lower[0])+2
   const north=Math.min(place.street[2],place.lower[2])-2.2,south=Math.max(place.street[2],place.lower[2])+2.2
   if(x!==undefined&&z!==undefined&&(x>right||x+size<left||z>south||z+size<north))return ''
-  return `{vec2 k=worldPos.xz-vec2(${place.lower[0]},${place.lower[2]});float m=dot(k,vec2(${tx},${tz}));float w=dot(k,vec2(${-tz},${tx}));if(m>${code==='K'?'5.68':'2.65'}&&m<${run-.035}&&abs(w)<${half})discard;}`
+  return `{vec2 k=worldPos.xz-vec2(${place.lower[0]},${place.lower[2]});float m=dot(k,vec2(${tx},${tz}));float w=dot(k,vec2(${-tz},${tx}));if(m>${code==='K'?'3.28':'-.33'}&&m<${run-.035}&&abs(w)<${half})discard;}`
 }
 // Remove only the narrow pavilion well from the terrain pass; neither
 // actual threshold needs to erase the neighboring railway station shell.
@@ -129,7 +142,7 @@ export function asemaKSeaCut(openL=false,openJ=false,city=false){
   // From street height you can see beyond the first tread into K1.
   // Suppress the sea plane over the dry K1 footprint as well, not the
   // visible city around it. The station floor and railing stay unchanged.
-  const ring=perimeter(openL,openJ,true,true,city).map(([x,z])=>asemaPlanWorld([x,0,z]))
+  const ring=[...northSide(openL,openJ),...sidesOutline(city),[edgeWest,167] as const].map(([x,z])=>asemaPlanWorld([x,0,z]))
   const edges=ring.map(([a,,b],i)=>{
     const [c,,d]=ring[(i+1)%ring.length]
     if(Math.abs(d-b)<1e-6)return ''
@@ -140,7 +153,7 @@ export function asemaKSeaCut(openL=false,openJ=false,city=false){
         &&abs(dot(l,vec2(${n(-L.tz)},${n(L.tx)})))<${n(L.half+.12)})discard;`:''
   const [jx,,jz]=asemaJRailSocket.point,[ju,jv]=asemaJRailSocket.east
   const rail=openJ?`vec2 j=vSurface.xz-vec2(${n(jx)},${n(jz)});float js=dot(j,vec2(${n(jv)},${n(-ju)}));
-    if(js>-.12&&js<${n(railwayWell.rim)}&&abs(dot(j,vec2(${n(ju)},${n(jv)})))<${n(railwayWell.halfWidth)})discard;`:''
+    if(js>-.12&&js<${n(railwayLobby.shops)}&&abs(dot(j,vec2(${n(ju)},${n(jv)})))<${n(railwayLobby.mouth)})discard;`:''
   return `{vec2 k=vSurface.xz-vec2(${n(place.lower[0])},${n(place.lower[2])});
     float m=dot(k,vec2(${n(tx)},${n(tz)}));float w=dot(k,vec2(${n(-tz)},${n(tx)}));
     bool dry=false;${edges}
@@ -161,18 +174,19 @@ export function asemaJTerrainCut(x?:number,z?:number,size=0){
     float w=dot(j,vec2(${u},${v}));if(t>3.25&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
 }
 
-export const asemaKInteriorWaypoints=[[-270.12,balcony,-95.35],
-  asemaPlanWorld([285,0,142]),asemaPlanWorld([374,0,142]),asemaPlanWorld([400,0,184])] as const
-export const asemaLInteriorWaypoints=([[707,104],[704,132],[707,184]] as const).map(([x,z])=>asemaPlanWorld([x,0,z]))
+export const asemaKInteriorWaypoints=[[...asemaEastApproaches.K.lower] as Point,...([[285,142],[312,168],[400,184]] as const).map(asemaStand)]
+export const asemaLInteriorWaypoints=([[707,104],[704,132],[707,184]] as const).map(asemaStand)
 /** Dark terrazzo with the light of the lamps on it, and the older pale tiles before the compass. */
-function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
+function coreFinish(group:Group,points:readonly Point[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
   if(typeof document==='undefined')return
-  const grid=quality==='high'?1536:768,extent=720,left=240,top=90
+  const grid=quality==='high'?1536:768,extent=770,left=200,top=70
   const light=drawnPicture(grid,grid,function*(c){
     c.scale(grid/extent,grid/extent)
     c.translate(-left,-top)
     c.fillStyle='#5b5a5b'
     c.fillRect(left,top,extent,extent)
+    c.fillStyle='#85817b'
+    c.fillRect(left,top,extent,steps.north-top)
     const {x,north,south}=paleTiles
     c.fillStyle='#b3aea5'
     c.fillRect(left,north,x-left,south-north)
@@ -224,8 +238,8 @@ function coreFinish(group:Group,points:readonly XY[],faces:number[][],quality:Qu
     }
   })
   const geo=new BufferGeometry(),coords:number[]=[],uv:number[]=[],uv1:number[]=[]
-  for(const [x,z] of points){
-    coords.push(...asemaPlanWorld([x,.002,z]))
+  for(const [x,y,z] of points){
+    coords.push(...asemaPlanWorld([x,y+.002,z]))
     uv.push(x*planScale/1.5,z*planScale/1.5)
     uv1.push((x-left)/extent,1-(z-top)/extent)
   }
@@ -275,8 +289,8 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
   // the four sampled pavement heights across the small covered rear join,
   // where the raw city terrain would otherwise intersect the stair roof.
   {
-    const grade=(s:number,d:number,y:number):Point=>[s,y-balcony,d]
-    const rear=code==='K'?5.663:2.633
+    const grade=(s:number,d:number,y:number):Point=>[s,y-door.place.lower[1],d]
+    const rear=code==='K'?3.265:-.342
     const measured=code==='K'?[
       [-khalf,0,4.554,4.546,4.521,4.469],[0,khalf,4.546,4.585,4.469,4.503],
     ]:[
@@ -376,40 +390,42 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
 }
 
 export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,privateQFit=false){
-  const group=new Group(),g=new Batch(p=>p),outer=perimeter(openL,openJ,openBalcony,openBalcony,privateQFit),doors=openL?[K,L]:[K]
+  const group=new Group(),g=new Batch(p=>p),room=roomOf(openL,openJ,privateQFit),doors=openL?[K,L]:[K]
   group.name='Rautatientori · one existing K1 Asematunneli and its railway-side approaches'
   const pavilions=doors.map(d=>addPavilion(group,d,quality))
   const stone=0xbcb4a7,plaster=0xb4aa9c,granite=0x9a8175,metal=0x4c4943,light=0xfffefb
   const p=([x,z]:XY,h=0)=>asemaPlanWorld([x,h,z]),roomCeiling=3.33
-  // Both walkable lanes belong to one public floor pierced by existing
-  // solid shop footprints. The island is not a pattern, prop, or room swap.
-  const contour=outer.map(([x,z])=>new Vector2(x,z)),holes=[islandOutline.map(([x,z])=>new Vector2(x,z))]
-  const list=[...outer,...islandOutline],faces=ShapeUtils.triangulateShape(contour,holes)
-  for(const [a,b,c] of faces){
-    const l=list[a],m=list[b],r=list[c]
-    g.quad(p(l),p(m),p(r),p(r),stone)
-    if(!privateQFit)g.quad(p(l,roomCeiling),p(m,roomCeiling),p(r,roomCeiling),p(r,roomCeiling),0x3f3c39)
+  const upperCeiling=UPPER+2.86
+  const list:Point[]=[],faces:number[][]=[]
+  for(const [ring,y] of [[room.lower,0],[room.upper,UPPER]] as const){
+    const from=list.length
+    list.push(...ring.map(([x,z]):Point=>[x,y,z]))
+    faces.push(...ShapeUtils.triangulateShape(ring.map(q=>new Vector2(...q)),[]).map(f=>f.map(i=>i+from)))
   }
-  if(privateQFit){
-    const rims=[centralQFitRoof,westWell.roof].map(r=>r.map(w=>xy(asemaPlanLocal(w))))
-    const vertices=[...list,...rims.flat()]
-    const roof=ShapeUtils.triangulateShape(contour,[...holes,...rims.map(rim=>rim.map(([x,z])=>new Vector2(x,z)))])
-    for(const [a,b,c] of roof){
-      const l=vertices[a],m=vertices[b],r=vertices[c]
-      g.quad(p(l,roomCeiling),p(m,roomCeiling),p(r,roomCeiling),p(r,roomCeiling),0x3f3c39)
+  for(const f of faces){
+    const [a,b,c]=f.map(i=>asemaPlanWorld(list[i]))
+    g.quad(a,b,c,c,stone)
+  }
+  const rims=privateQFit?[centralQFitRoof,westWell.roof].map(r=>r.map(w=>xy(asemaPlanLocal(w)))):[]
+  for(const [ring,holes,y] of [[lowerCeiling(privateQFit),rims,roomCeiling],[room.upper,[],upperCeiling]] as const){
+    const all=[...ring,...holes.flat()]
+    for(const f of ShapeUtils.triangulateShape(ring.map(q=>new Vector2(...q)),holes.map(h=>h.map(q=>new Vector2(...q))))){
+      const [a,b,c]=f.map(i=>p(all[i],y))
+      g.quad(a,b,c,c,0x3f3c39)
     }
   }
   const columns:XY[]=[],lights:XY[]=[],flatPlan=([x,z]:XY):XY=>xy(p([x,z]))
-  const shops=shopRooms(balcony,roomCeiling,quality==='high'),posters=adverts(q=>q,'1000103')
+  const shops=shopRooms(balcony,roomCeiling,quality==='high'),shopsAbove=shopRooms(north,upperCeiling-UPPER,quality==='high',2.3),posters=adverts(q=>q,'1000103')
   const glazed=new Set<string>(),join=(a:XY,b:XY)=>[a,b].map(q=>q.map(v=>v.toFixed(2)).join()).sort().join('|')
   for(const room of shopRoomsOf(privateQFit)){
-    shops.add({...room,front:room.front.map(flatPlan),back:room.back.map(flatPlan)})
+    (room.upper?shopsAbove:shops).add({...room,front:room.front.map(flatPlan),back:room.back.map(flatPlan)})
     room.front.slice(1).forEach((b,i)=>glazed.add(join(room.front[i],b)))
   }
-  const wall=(a:XY,b:XY,i:number)=>{
+  /** From the floor at `base` up to the ceiling. */
+  const wall=(a:XY,b:XY,i:number,base:number,top:number,plain=false)=>{
     if(glazed.has(join(a,b)))return
     const face=(a:XY,b:XY,l:number,h:number,color:number,value=[1,1,1,1])=>
-      g.quad(p(a,l),p(b,l),p(b,h),p(a,h),color,value)
+      g.quad(p(a,base+l),p(b,base+l),p(b,base+h),p(a,base+h),color,value)
     face(a,b,-.08,.15,metal)
     const long=Math.hypot(b[0]-a[0],b[1]-a[1])*planScale,n=Math.max(1,Math.round(long/1.26))
     const q=(t:number):XY=>[a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n]
@@ -418,21 +434,37 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
       face(l,r,.15,2.56,[0xa89385,0xad9789,granite][i%3],[.58,.63,1.14,.91])
       face(r,q(j+1),.15,2.56,0x625853)
       // A poster case on every other slab, with the paper just off the stone.
-      if(long>3&&j%2===1){
+      if(!plain&&long>3&&j%2===1){
         const u=flatPlan(q(j+.16)),v=flatPlan(q(j+.84)),[x,z]=flatPlan(q(j+.5)),[ex,ez]=unit(u,v)
-        const side=onRoom(outer,...xy(asemaPlanLocal([x-ez*.3,balcony,z+ex*.3])))?1:-1
-        const off=([x,z]:XY):Point=>[x-ez*side*.03,balcony+.75,z+ex*side*.03]
+        const side=onRoom(room,...xy(asemaPlanLocal([x-ez*.3,balcony,z+ex*.3])))?1:-1
+        const off=([x,z]:XY):Point=>[x-ez*side*.03,balcony+base+.75,z+ex*side*.03]
         if(side>0)posters.frame(off(u),off(v),1.35)
         else posters.frame(off(v),off(u),1.35)
       }
     }
     face(a,b,2.56,2.615,metal)
-    face(a,b,2.615,roomCeiling,plaster,[1,1,.59,.63])
+    face(a,b,2.615,top-base,plaster,[1,1,.59,.63])
   }
-  for(const [i,a] of outer.entries()){
-    if(privateQFit&&(a===mouthP.north||a===galleryB.south)||i===outer.length-1||openL&&a===la||openJ&&a===jWest||openBalcony&&(a===galleryA.south||a===compassMouth.south))continue // only the mounted physical attachments
-    wall(a,outer[(i+1)%outer.length],i)
+  // Nothing stands where the floors meet the steps, the ramps, the stairs and the galleries.
+  const beside=(a:XY,b:XY,z:number)=>a[1]===z&&b[1]===z&&a[0]<=703&&b[0]<=703
+  const atPier=(a:XY,b:XY)=>[a,b].every(([x,z])=>z>=piers.north&&z<=piers.south&&piers.sides.some(side=>(side as XY).includes(x)))
+  const mounted=new Set([...openBalcony?[join(galleryA.south,galleryA.north),join(compassMouth.south,compassMouth.north),join(compassMouth.north,galleryA.south)]:[],
+    ...privateQFit?[join(mouthP.north,mouthP.south),join(galleryB.south,galleryB.north),join(galleryB.north,compassMouth.south)]:[],
+    ...openL?[join(la,lb)]:[],...openJ?[join(jWest,jEast)]:[],join(kb,ka)])
+  for(const [ring,base,top] of [[room.lower,0,roomCeiling],[room.upper,UPPER,upperCeiling]] as const)for(const [i,a] of ring.entries()){
+    const b=ring[(i+1)%ring.length]
+    if(!mounted.has(join(a,b))&&!beside(a,b,steps.north)&&!beside(a,b,steps.south)&&!beside(a,b,ramps.south)&&!atPier(a,b))wall(a,b,i,base,top)
   }
+  const corner:readonly XY[]=[[703,steps.north],...stepCorner]
+  for(const [i,b] of corner.slice(1,-1).entries())wall(corner[i],b,i,0,roomCeiling,true)
+  wall([683.6,230],[682.6,steps.south],1,0,roomCeiling,true)
+  wall([edgeWest,steps.south],[edgeWest,steps.north],0,0,roomCeiling,true)
+  wall([ramps.lanes[0][1],ramps.south],[ramps.lanes[0][1],steps.north],0,0,roomCeiling,true)
+  wall([ramps.lanes[1][0],steps.north],[ramps.lanes[1][0],ramps.south],0,0,roomCeiling,true)
+  drawAscent(g,p,roomCeiling,upperCeiling)
+  const disposePictures=ascentPictures(g,group,p)
+  if(openBalcony)for(const [a,b] of [[galleryA.north,compassMouth.north],...privateQFit?[[compassMouth.south,galleryB.south]]:[]])
+    g.quad(p(a,2.88),p(b,2.88),p(b,roomCeiling),p(a,roomCeiling),plaster,[.7,.7,.6,.6])
   const covered=(x:number,z:number,margin:number)=>{
     const [u,,v]=p([x,z])
     return privateQFit&&(centralQFitRoofContains(u,v,margin)||westWell.roofContains(u,v,margin))
@@ -445,13 +477,17 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     if(h>.03)for(const s of [-1,1])g.quad(at(a,s,top-h),at(b,s,top-h),at(b,s,top),at(a,s,top),color,[shade*.7,shade*.7,shade*.55,shade*.55])
   }
   // Pale slats from west to east, below a dark ceiling.
-  for(let z=124;z<729;z+=2.1){
-    const [from,to]=z>634&&z<683?[372,677]:z<158?[302,z<152?397:751]:z>704?[440,938]:[288,z<217?761:z>463&&z<514?834:682]
-    bar([from,z],[to,z],.06,roomCeiling-.1,.02,0xbdb8ae,.86+.05*Math.sin(z*7))
+  const slat=(z:number,from:number,to:number,top:number)=>bar([from,z],[to,z],.06,top-.1,.02,0xbdb8ae,.86+.05*Math.sin(z*7))
+  for(let z=steps.north+3;z<729;z+=2.1)
+    slat(z,...(z>634&&z<683?[372,677]:z>704?[440,938]:[edgeWest,z>463&&z<514?834:z<238?703:682]) as [number,number],roomCeiling)
+  for(let z=88;z<steps.north;z+=2.1){
+    if(z>157){slat(z,edgeWest,761,upperCeiling);continue}
+    slat(z,edgeWest,z<127?313:313+(z-127)*.92,upperCeiling)
+    if(openL&&z>la[1])slat(z,682,lb[0],upperCeiling)
   }
   // Between them, channels with long lamps run from north to south.
   for(const x of lampRows)for(let z=172;z<696;z+=31){
-    if(!onRoom(outer,x,z)||!onRoom(outer,x,z+25)||covered(x,z,.9)||covered(x,z+25,.9))continue
+    if(!inside(room.lower,x,z)||!inside(room.lower,x,z+25)||covered(x,z,.9)||covered(x,z+25,.9))continue
     bar([x,z-3],[x,z+28],.2,roomCeiling-.02,.13,0xd8d4cb,.9)
     bar([x,z],[x,z+21],.105,roomCeiling-.15,.012,light,1.2)
     lights.push([x,z+10])
@@ -461,7 +497,13 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     lights.push([x+11,717])
   }
   for(let x=712;x<830;x+=40)bar([x,489],[x+22,489],.1,roomCeiling-.13,.02,light,1.2)
-  for(const x of [420,480,540,600,660,720])bar([x,168],[x+26,168],.1,roomCeiling-.13,.02,light,1.2)
+  // On the higher floor the lamps lie across the way to the stairs, in staggered rows.
+  for(const [row,z] of [100,132,168,184,200].entries())for(let x=238+row%2*22;x<745;x+=44){
+    if(!inside(room.upper,x,z)||!inside(room.upper,x+26,z))continue
+    bar([x,z],[x+26,z],.1,upperCeiling-.13,.02,light,1.2)
+    lights.push([x+13,z])
+  }
+  for(const [a,b] of steps.flights)bar([a+3,steps.north+6],[Math.min(b,684)-3,steps.north+6],.09,roomCeiling-.13,.02,light,1.25)
   const n=quality==='high'?24:12
   for(const [x,z] of discColumns){
     columns.push([x,z])
@@ -497,18 +539,20 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
       signs.hanging(xy(p([524,672])),southward,balcony,3.7,['P','Keskuskatu','Centralgatan','↑'],
         ['B R','Kaivokatu','Brunnsgatan','↑'],roomCeiling)
     }
-    // Ticket machines on both sides of the way in from the trains.
-    for(const x of [442,605]){
-      const [u,y,v]=p([x,206])
+    // Ticket machines beside the doors to the railway hall.
+    for(const x of [361,656]){
+      const [u,y,v]=p([x,160.6],UPPER)
       for(const d of [-.52,.52]){
         g.box(u+d,y,v,.9,1.78,.62,0x69787d)
-        g.box(u+d,y+.78,v-.31,.86,.88,.06,0x15689a)
-        g.box(u+d,y+1.16,v-.345,.52,.36,.02,0xacc5cd)
-        g.box(u+d,y+.91,v-.345,.34,.105,.02,0x303435)
-        g.box(u+d,y+1.69,v-.31,.86,.085,.07,0xf3eedc)
+        g.box(u+d,y+.78,v+.31,.86,.88,.06,0x15689a)
+        g.box(u+d,y+1.16,v+.345,.52,.36,.02,0xacc5cd)
+        g.box(u+d,y+.91,v+.345,.34,.105,.02,0x303435)
+        g.box(u+d,y+1.69,v+.31,.86,.085,.07,0xf3eedc)
       }
-      signs.hanging([u,v-.4],southward,y,2.2,'tickets','tickets',roomCeiling)
+      signs.hanging([u,v+.4],southward,y,2.2,'tickets','tickets',upperCeiling-UPPER)
     }
+    signs.hanging(xy(p([507,171])),southward,north,4.4,['A B','Asema-aukio','Stationsplatsen','↑'],['J','Päärautatieasema','Centralstationen','↑'],upperCeiling-UPPER)
+    signs.hanging(xy(p([300,190])),east,north,3.2,['K','Elielinaukio','Elielplatsen','←'],['K','Elielinaukio','Elielplatsen','→'],upperCeiling-UPPER)
     if(privateQFit){
       const [a,b]=citycenterDoors.map(flatPlan),middle:XY=[(a[0]+b[0])/2,(a[1]+b[1])/2]
       signs.hanging(xy(p([800,490])),east,balcony,3.2,['Citycenter','Kauppakeskus','Köpcentrum','↑'],['Citycenter','Kauppakeskus','Köpcentrum','↑'],roomCeiling)
@@ -525,9 +569,9 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   const disposeSigns=signs.finish(group)
   const foot=xy(centralBankWorld([centralBankRun+eastCompassStart,17.8,0]))
   const link=openBalcony?createEastCompass(quality,foot,unit(xy(centralBankWorld([centralBankRun,17.8,0])),foot),
-    [xy(p(compassMouth.north)),xy(p(compassMouth.south))],privateQFit):undefined
+    privateQFit):undefined
   if(link)group.add(link.group)
-  const disposeGlass=shops.solid(g,group),disposeGeo=g.finish(group)
+  const disposeGlass=shops.solid(g,group),disposeGlassAbove=shopsAbove.solid(g,group),disposeGeo=g.finish(group)
   const probe=eastMeshProbe(group)
   const q=privateQFit?createCentralQFit():undefined
   const r=privateQFit?westWell.create():undefined
@@ -536,16 +580,16 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   const cityP=privateQFit?createCitycenterP(quality,xy(p(mouthP.north)),xy(p(mouthP.south))):undefined
   if(q&&r&&cityP)group.add(q.group,r.group,cityP.group)
   pavilions.forEach(p=>p.finish())
-  const disposeShops=shops.finish(group),disposePosters=complete(posters.finishing(group))
+  const disposeShops=shops.finish(group),disposeShopsAbove=shopsAbove.finish(group),disposePosters=complete(posters.finishing(group))
   const disposeFinish=coreFinish(group,list,faces,quality,columns,lights)
   const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality):undefined
   const jFrame=railway?railwayHallFrame(asemaJRailSocket):undefined
   if(railway)group.add(railway.group)
   const analytical=(start:Point,x:number,z:number)=>{
-    for(const {local,run,rise} of doors){
+    for(const {local,run,rise,place} of doors){
       const [u,,d]=local([x,start[1],z])
       if(u<-.035||u>run+.025||Math.abs(d-escalatorSide)>.51)continue
-      const h=balcony+escalatorHeight(Math.min(run,Math.max(0,u)),run,rise)
+      const h=place.lower[1]+escalatorHeight(Math.min(run,Math.max(0,u)),run,rise)
       if(Math.abs(h-start[1])<=.199)return h
     }
   }
@@ -563,13 +607,14 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
         if(cityP&&Math.abs(a[1]-balcony)<.2&&cityP.contains([x,a[1],z]))return balcony
         if(openBalcony){
           const [u,,d]=asemaPlanLocal([x,a[1],z])
-          if(u>=290.5&&u<=293&&d>413.1&&d<488.1&&Math.abs(a[1]-balcony)<.2)return balcony
+          // The floors of the galleries and of the landing above the compass meet the room here.
+          if(Math.abs(u-edgeWest)<2.6&&d>galleryA.north[1]+1&&d<(south?galleryB.south:compassMouth.south)[1]-1&&Math.abs(a[1]-balcony)<.2)return balcony
           const y=northBalconySeam(x,z,asemaNorthBalconySocket,false)??(south?northBalconySeam(x,z,southSocket,false):undefined)
           if(y!==undefined&&Math.abs(a[1]-y)<.20)return y
         }
         if(jFrame){
           const [s,h,d]=jFrame.local([x,a[1],z])
-          if(s>=0&&s<=.24&&Math.abs(h)<.17&&Math.abs(d)<railwayWell.halfWidth)return asemaJRailSocket.point[1]
+          if(s>=0&&s<=.24&&Math.abs(h)<.17&&Math.abs(d)<railwayLobby.mouth)return asemaJRailSocket.point[1]
         }
         for(const {local,run,half,place,forecourtGrade,code} of doors){
           const [u,,d]=local([x,a[1],z])
@@ -592,7 +637,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   }
   const shared=[link,south,cityP].reduce((c,p)=>p?joinStationContact(p.contact,c):c,contact)
   return {group,contact:shared,water:()=>(link?.water()??'')+(south?.water()??''),renderedFloor:(p:Point,x:number,z:number)=>probe.renderedFloor(p,x,z)??railway?.renderedFloor(p,x,z),
-    contains:(p:Point)=>!!south?.contains(p)||!!cityP?.contains(p)||!!r?.contains(p)||!!link?.contains(p)||contains(outer,doors,p)||railway?.contains(p)===true||q?.contains(p)===true,
+    contains:(p:Point)=>!!south?.contains(p)||!!cityP?.contains(p)||!!r?.contains(p)||!!link?.contains(p)||contains(room,doors,p)||railway?.contains(p)===true||q?.contains(p)===true,
     update(clock:number){cityP?.update(clock);link?.update(clock);pavilions.forEach(p=>p.update(clock));railway?.update(clock);group.updateMatrixWorld(true)},
-    dispose(){disposeSigns();south?.dispose();cityP?.dispose();r?.dispose();link?.dispose();pavilions.forEach(p=>p.dispose());railway?.dispose();q?.dispose();disposeGeo();disposeGlass();disposeShops();disposePosters();disposeFinish?.();group.removeFromParent();group.clear()}}
+    dispose(){disposeSigns();disposePictures();south?.dispose();cityP?.dispose();r?.dispose();link?.dispose();pavilions.forEach(p=>p.dispose());railway?.dispose();q?.dispose();disposeGeo();disposeGlass();disposeGlassAbove();disposeShops();disposeShopsAbove();disposePosters();disposeFinish?.();group.removeFromParent();group.clear()}}
 }

@@ -32,7 +32,7 @@ const looks:Record<Trade,Look>={
   kiosk:{wall:0xdfe3e6,floor:0xa9a7a2,lamp:0xf8fbff,goods:[0xd83a34,0xf1c232,0x2f74b5,0xf2efe6,0x3f9a54,0xe8812e]},
   grocer:{wall:0xe6e6df,floor:0xb0ada5,lamp:0xfbfcff,goods:[0xc9392f,0xf0b429,0x4b8f45,0x2f6cab,0xefe9da,0x8a4b2c,0xe57e2c]},
 }
-const GLASS=2.5,SIGN=.44,INSIDE=2.86,BAY=1.45
+const SIGN=.44,BAY=1.45
 
 const centre=(ring:readonly Plan[]):Plan=>[ring.reduce((n,p)=>n+p[0],0)/ring.length,ring.reduce((n,p)=>n+p[1],0)/ring.length]
 const facing=(a:Plan,b:Plan,to:Plan):Plan=>{
@@ -85,7 +85,8 @@ export function shopPlaces(room:ShopRoom){
 }
 
 /** `base` is the floor and `top` the ceiling of the passage, above `base`. */
-export function shopRooms(base:number,top:number,fine=true){
+export function shopRooms(base:number,top:number,fine=true,glass=2.5){
+  const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
   let last=1
   const chance=()=>(last=last*48271%2147483647)/2147483647
@@ -273,11 +274,11 @@ export function shopRooms(base:number,top:number,fine=true){
 
   /** The frames and signs go into `art`. Call `solid` before the walls are measured and `finish` after it. */
   function solid(art:Batch,group:Group){
-    const glass=new Batch(p=>p)
+    const panes=new Batch(p=>p)
     for(const {front,back} of rooms){
       const mid=centre([...front,...back]),show=longest(edges(front))
       for(const e of edges(front)){
-        const f=framed(art,...e,facing(...e,mid)),pane=framed(glass,...e,facing(...e,mid)),n=Math.max(1,Math.round(f.length/BAY)),w=f.length/n
+        const f=framed(art,...e,facing(...e,mid)),pane=framed(panes,...e,facing(...e,mid)),n=Math.max(1,Math.round(f.length/BAY)),w=f.length/n
         // Two leaves with handles stand in the middle of the longest side.
         const door=e===show&&n>1?Math.floor((n-1)/2):-9
         f.block(0,f.length,0,.02,-.03,.1,0x6d6a66)
@@ -298,7 +299,7 @@ export function shopRooms(base:number,top:number,fine=true){
       }
       for(const e of edges([front.at(-1)!,...back,front[0]]))framed(art,...e,facing(...e,mid)).quad(0,dist(...e),INSIDE,top,.02,ink)
     }
-    return glass.finish(group,.16)
+    return panes.finish(group,.16)
   }
   function finish(group:Group){
     const inside=new Batch(p=>p)
