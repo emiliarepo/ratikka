@@ -135,5 +135,10 @@ test('both escalators and the stairs of J keep a walker in the Metro from the fl
         at=[x,y,z]
       }
     }
+    // No slit in the floor between the last tread and the landing.
+    for(let s=15.4;s<16.4;s+=.0005){
+      const [x,y,z]=world([s,4.95,1.8])
+      assert.ok(j.contact.floor([x,y,z],x,z)!==undefined,`no floor at ${s.toFixed(4)}`)
+    }
   }finally{j.dispose()}
 })

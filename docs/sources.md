@@ -225,6 +225,7 @@ Looked at on 24 December 2026 for the plan in `src/town/landmarks/asema/hall-pla
 [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) gives the street doors n315279614 and n315279616, the lobbies and the stairs to the Metro.
 The [list of advertising places](https://paarautatieasema.fi/info/mainonta) and [accessibility page](https://paarautatieasema.fi/info/esteettomyys) are the station owner's, all rights reserved.
 [Commons photographs of the interior](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) are CC BY-SA 4.0 and 3.0, CC BY and CC0.
+The clock and the letters over the main doors follow photographs from [October 2024](https://commons.wikimedia.org/wiki/File:Entrance_to_Helsinki_Central_railway_station_in_October_2024.jpg) (CC BY-SA 4.0) and [December 2022](https://commons.wikimedia.org/wiki/File:Helsinki_Central_railway_station_main_entrance,_Finland,_2022_December.jpg) (CC BY 2.0).
 See [what is known and what is invented](commuter-rail.md#central-halls).
 
 ### Ring Rail station diagrams

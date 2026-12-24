@@ -2,7 +2,7 @@ import type {StreetPerson} from '../people/index.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type Curve,type Entry,type Spot} from './paths.js'
 import {seed} from '../people/kit.js'
-import {floorHeight,hallFloor,lobby,roomToWalk} from '../../town/landmarks/asema/hall-plan.js'
+import {floorHeight,hallFloor,lobby,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
 
 export interface Planar {x:number; z:number}
@@ -50,8 +50,8 @@ export interface Traveller {
   /** How much of a full step the legs take, from 0 to 1. */
   effort:number
 }
-/** Somebody who only waits, by a platform where no train comes. */
-export interface Loiterer extends Spot {id:number;yaw:number;rank:number;bag:boolean;shown:boolean}
+/** Somebody who only waits, by a platform where no train comes or on a bench in the halls. */
+export interface Loiterer extends Spot {id:number;yaw:number;rank:number;bag:boolean;shown:boolean;sits?:boolean}
 
 const c=Math.cos(.052),s=Math.sin(.052)
 const random=(id:number)=>seed(id)/4294967296
@@ -75,7 +75,9 @@ export function demand(hour:number){
 /** From the middle of the track to where people walk, stand by a door and sit in the train. */
 const LANE=3.86,EDGE=1.95,ABOARD=.5
 /** People each second, at the busiest hour, to and from one train. */
-const BOARD=.07,ALIGHT=.06,ARRIVING=26,BROWSE=.05,WAITING=22
+const BOARD=.06,ALIGHT=.06,ARRIVING=25,WAITING=17
+/** People each second, at the busiest hour, who look at the boards outside, read the one in the long hall, or meet somebody in the vaulted hall. */
+const BROWSE=.025,READ=.07,MEET=.11
 /** The same for a long-distance train, which stands longer and has more seats. */
 const FAR_BOARD=.14,FAR_ARRIVING=48
 // Trains stop well inside this distance of the mark.
@@ -86,9 +88,9 @@ export function loiterers(station:Station,data:StationData|null|undefined,stands
   const people:Loiterer[]=[],used=new Set(stands.map(p=>p.track))
   for(const {x,z,track,side} of data?.pads??[]){
     if(used.has(track))continue
-    for(let i=0;i<4;i++){
+    for(let i=0;i<3;i++){
       const id=track*1000+100+i*4,rank=random(id+500)
-      const u=x+side*(5.2+.22*random(id)),v=z+50-i*21+random(id+1)*4
+      const u=x+side*(5.2+.22*random(id)),v=z+50-i*28+random(id+1)*4
       const size=random(id+2)<.55?2:1
       for(let j=0;j<size;j++){
         const w=v+j*1.35
@@ -102,6 +104,21 @@ export function loiterers(station:Station,data:StationData|null|undefined,stands
   return people
 }
 
+/** Seats on the benches of the halls. In the vaulted hall people look towards its middle. */
+export function sitters(){
+  const people:Loiterer[]=[]
+  for(const [i,{kind,u0,u1,v0,v1}] of stalls.entries()){
+    if(kind!=='bench')continue
+    const u=(u0+u1)/2,v=(v0+v1)/2,long=v1-v0>u1-u0,half=Math.max(u1-u0,v1-v0)/2
+    for(let j=0;j<5;j++){
+      const id=60_000+i*10+j,d=(j-2)*(half-.45)/2,east=u<-47.5?1:-1,south=j%2?1:-1
+      people.push({id,rank:random(id+500)*.9,bag:false,shown:false,sits:true,
+        ...long?{u:u+east*.2,v:v+d,yaw:-east*Math.PI/2}:{u:u+d,v:v+south*.2,yaw:south>0?Math.PI:0}})
+    }
+  }
+  return people
+}
+
 /** Everybody who walks between the station hall and the trains. */
 export function createFlow(station:Station,data:StationData|null|undefined,stands:readonly Stand[],share=1){
   const pads=new Map((data?.pads??[]).map(p=>[p.track,p])),people:Traveller[]=[]
@@ -109,7 +126,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
   const places=stands.filter(p=>pads.has(p.track)&&p.doors.length).map(placeOf)
   let serial=0,last=NaN,browse=0,below=false
   /** Nobody appears at the foot of the stairs while the player is there. */
-  const entryOf=(id:number):Entry=>!below&&random(id+41)<.62?'metro':'passage'
+  const entryOf=(id:number):Entry=>!below&&random(id+41)<.78?'metro':'passage'
 
   function person(legs:Curve[],id:number,extra:Partial<Traveller>):Traveller{
     const {yaw}=legs[0].at(0)
@@ -170,8 +187,24 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
   /** Read the board in the hall, and walk on to the trains' own signs or away. */
   function reader(){
     const id=next(),wide=spread(id),spot={u:-47.8+wide(6.5),v:-46+wide(1.8)}
-    const stay={until:12+random(id+23)*60,face:wide(.35),bag:random(id+3)<.4}
-    return person([curve([...wayIn(entryOf(id),true,wide),spot]),curve([spot,...wayIn(entryOf(id+7),false,wide).reverse()])],id,stay)
+    const stay={until:20+random(id+23)*90,face:wide(.35),bag:random(id+3)<.4}
+    // Walk along the hall first and turn to the board there, clear of the benches.
+    const by=(points:Spot[])=>[...points,{u:spot.u,v:points[points.length-1].v}]
+    return person([curve([...by(wayIn(entryOf(id),true,wide)),spot]),curve([spot,...by(wayIn(entryOf(id+7),false,wide)).reverse()])],id,stay)
+  }
+  /** Wait for somebody at the side of the vaulted hall, and go on another way. */
+  function meeting(){
+    const id=next(),wide=spread(id),side=random(id+20)<.5?-1:1
+    const spot={u:-47.5+side*(5.3+wide(.75)),v:-20+wide(7)}
+    const way=(entry:Entry,out:boolean)=>{
+      const points=wayIn(entry,out,wide)
+      if(entry==='metro')return points.slice(0,-1)
+      const u=-47.5+(out?1.6:-1.6)+wide(1.2)
+      return [...points,{u,v:points[points.length-1].v},{u,v:-34}]
+    }
+    const from=entryOf(id)
+    return person([curve([...way(from,true),spot]),curve([spot,...way(from==='metro'?'passage':entryOf(id+7),false).reverse()])],id,
+      {until:40+random(id+23)*150,face:side*Math.PI/2+wide(1.4),bag:random(id+3)<.35})
   }
   /** Come out of the hall, read the boards, and go back in through other doors. */
   function browser(){
@@ -183,6 +216,9 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     leave.push(...wayThrough(leave[leave.length-1],to,false,wide))
     return person([curve([...enter,spot]),curve([spot,...leave.reverse()])],id,{until:9+random(id+23)*50,face:wide(.5)})
   }
+  /** Those who come for no train, with the seconds that they stay on average. */
+  const idle=[{make:browser,rate:BROWSE,stay:34},{make:reader,rate:READ,stay:65},{make:meeting,rate:MEET,stay:115}]
+  const idling=BROWSE+READ+MEET
   function skip(p:Traveller|undefined,part:number){
     if(!p)return
     const total=p.legs[0].length
@@ -240,9 +276,9 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       }
       if(stand.ends&&always(stand))some(ALIGHT,()=>alighter(stand))
     }
-    for(const make of [browser,reader]){
-      some(BROWSE,make)
-      for(let i=0;i<8*level*share;i++)skip(make(),1)
+    for(const {make,rate,stay} of idle){
+      some(rate,make)
+      for(let i=0;i<rate*stay*level*share;i++)skip(make(),1)
     }
   }
 
@@ -270,7 +306,11 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
       }
       place.open=open
     }
-    if((browse+=due(BROWSE*2))>=1){browse--;if(random(serial+17)<.5)browser();else reader()}
+    if((browse+=due(idling))>=1){
+      browse--
+      let pick=random(serial+17)*idling
+      idle.find(({rate})=>(pick-=rate)<0)?.make()
+    }
     for(let i=people.length-1;i>=0;i--){
       const p=people[i];p.effort+=(Number(p.moving)-p.effort)*-Math.expm1(-9*dt)
       const path=p.legs[p.leg],place=p.stand&&places.find(q=>q.stand===p.stand)
@@ -305,7 +345,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
 
 const PLATFORM=4.1,DEPTH=4.95
 /** Height of the floor under a traveller, who may be on the stairs to the Metro. */
-function under(u:number,v:number){
+export function under(u:number,v:number){
   if(v<lobby.front)return PLATFORM
   const down=(v-STAIRS.head)/(STAIRS.foot-STAIRS.head)
   return down>0?hallFloor-DEPTH*Math.min(1,down):floorHeight(u)

@@ -39,9 +39,10 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     panel(x,.32,h+.12,h+.22,back+.046,brass)
   }
   if(main){
-    block(0,2.38,9.52,11.86,back+.31,back,brass)
-    panel(0,2.12,9.65,11.73,back+.33,bronze)
-    clock.dial(0,10.69,back+.51,.874)
+    // It hangs high enough to be seen over the letters from the square.
+    block(0,2.38,10.17,12.51,back+.31,back,brass)
+    panel(0,2.12,10.3,12.38,back+.33,bronze)
+    clock.dial(0,11.34,back+.51,.874)
   }
   if(main&&open)hallBacking(g,r,1.5,8,back+.27,ink)
   else pierced(-r,r,1.5,8,back+.27,ink,openings)
@@ -158,7 +159,8 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     if(main)for(const d of [-1,1])bearers(g,x+d*1.41)
   }
   const depth=main?5.68:4.27
-  letters(g,main?18.4:15.9,sill+.23,depth-.53)
+  // They stand at the front edge, which would hide their feet from the street if they were further back.
+  letters(g,main?18.4:15.9,sill+.3,depth-.1)
   block(0,w*2+.51,sill-.39,sill+.16,depth,back,copper,true)
   block(0,w*2+.73,sill+.12,sill+.26,depth+.07,back,seam,true)
   block(0,w*2+.54,sill-.44,sill-.32,depth+.04,back,edge,true)

@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs'
-import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,type Ride} from './fixtures/metro-geometry.mjs'
+import {approach,geometry,geometryDir,platformModels,rideLift,walkingRoom,withStationCanvas,type Ride} from './fixtures/metro-geometry.mjs'
 import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centralBankWorld,createMappedCentralBank} from '../web/stations/metro/central/mapped-bank.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
@@ -7,6 +7,9 @@ import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
+import {Group,MeshBasicMaterial} from 'three'
+import {centralHall} from '../web/stations/rail/central-hall.js'
+import {hallWorld} from '../web/town/landmarks/asema/hall-plan.js'
 import {test} from 'node:test'
 import {stationStep,type StationContact,type WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
@@ -317,6 +320,14 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
   const bank=createMappedCentralBank('light',true,new Set(['A','B']),true)
   const station=city.data.stations.find(s=>s.id==='1000103')!
   const island=platformModels([station],'light',false,city.data.stations,new Map([[station.id,[...centralBankCuts(true),...centralLiftCuts()]]]))
+  // The stairs of exit J start on the floor of the railway hall.
+  const railway=withStationCanvas(()=>{
+    const halls=centralHall(new Group(),new MeshBasicMaterial(),[],{}),{x,z}=hallWorld(-47.5,-20)
+    // Somebody stands inside, so they are built at once.
+    assert.ok(halls.surface(x,z,4.15))
+    return halls
+  })
+  city.ground.rata=railway
   const start=walkingRoom(city,doors,{contact:bank.contact,contains:centralBankContains},island.obstacles)
   const {world}=stationFrame(station)
   const plan=([x,,z]:Point):Plan=>[x,z]
@@ -409,6 +420,7 @@ test('native Central street lifts and Kaivokatu stairs support off-centre return
     }
   }finally{
     island.dispose()
+    railway.dispose()
     bank.dispose()
     for(const component of new Map(doors.map(d=>[d.group,d])).values())component.dispose()
   }

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {createFlow,demand,local,loiterers,sample,world,type Stand} from '../web/life/central-passengers/flow.js'
+import {createFlow,demand,local,loiterers,sample,sitters,world,type Stand} from '../web/life/central-passengers/flow.js'
 import type {AtPlatform} from '../web/vehicles/long-distance/spec.js'
 import {curve,STAIRS} from '../web/life/central-passengers/paths.js'
-import {roomToWalk,well} from '../web/town/landmarks/asema/hall-plan.js'
+import {hallFloorAt,onStall,rooms,roomToWalk,well} from '../web/town/landmarks/asema/hall-plan.js'
 import {createTravellers} from '../web/life/central-passengers/index.js'
 
 // The platforms of Helsinki, without its columns and stairs.
@@ -223,4 +223,30 @@ test('a track serves every route that stops there, each at its own mark',()=>{
   assert(arrivals('I-0d',900)>5)
   assert.equal(arrivals('I-0b',900),0)
   assert.equal(arrivals('I-0',1074),0)
+})
+
+test('the vaulted hall has people in it all day, who cross it, wait at its sides and sit on the benches',()=>{
+  const {u0,u1,v0,v1}=rooms.entrance
+  for(const [hour,least] of [[8,12],[13,6],[22,2]]){
+    const flow=createFlow(open,data,[standing,leaving,ending]);let inside=0,waiting=0
+    // Long enough that those who stood there at the start have left.
+    for(let i=0;i<=1800;i++){
+      flow.update({clock:hour*3600+i/3,hour,eye,trains:[]})
+      if(i<900||i%30)continue
+      for(const p of flow.people){
+        const a=sample(p),{u,v}=local(a.x,a.z)
+        if(u<u0||u>u1||v<v0||v>v1||a.y<4)continue
+        inside+=1/31
+        if(!p.moving)waiting+=1/31
+      }
+    }
+    assert.ok(inside>least&&waiting>least/4,`${inside.toFixed(1)} people at ${hour}, ${waiting.toFixed(1)} of them waiting`)
+  }
+  const seats=sitters()
+  assert.ok(seats.length>=16&&new Set(seats.map(p=>p.id)).size===seats.length)
+  for(const {u,v,yaw} of seats){
+    assert.ok(onStall(u,v,0),`no bench at ${u} ${v}`)
+    // Knees point off the bench, to open floor.
+    assert.ok(hallFloorAt(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw))!==undefined&&!onStall(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw),0))
+  }
 })

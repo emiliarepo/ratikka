@@ -48,8 +48,8 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   const floor=(a:number,b:number,h:number,l=-safeWidth,r=safeWidth,c=stone)=>
     g.quad([a,h,l],[b,h,l],[b,h,r],[a,h,r],c)
   floor(0,foot+.008,0,-safeWidth,safeWidth,0xb9afa0)
-  // Just under the stone of the hall, so that only its tread nosing shows.
-  floor(head+.004,head+landing,rise-.004,-safeWidth-.1,safeWidth+.1)
+  // Just under the stone of the hall, so that only its tread nosing shows. It starts below the last tread, without a slit.
+  floor(head-.02,head+landing,rise-.004,-safeWidth-.1,safeWidth+.1)
   const gilding=typeof document==='undefined'?undefined:paint(512,256,c=>{
     const sheen=c.createLinearGradient(0,0,512,24)
     for(const [t,col] of [[0,'#805435'],[.11,'#aa7852'],[.21,'#946747'],[.39,'#dac097'],[.51,'#926641'],
