@@ -7,7 +7,7 @@ import {railFrontage as arch,railFrontWorld as world} from '../web/town/landmark
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
-import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
+import {asemaJRailSocket,asemaJTerrainCut} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/stations/metro/central/railway-native-depth.js'
 import {createRailwayHallJ,railwayHallFrame,railwayStairDoors} from '../web/stations/metro/central/railway-hall-j.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
@@ -91,6 +91,25 @@ for(const hz of [15,60])test(`the stairs in the railway hall join the one existi
       }
     }
   }finally{east[0].dispose()}
+})
+
+test('the square is cut open for the stairs only under the stone landing',()=>{
+  const open=createAsema(true),cast=new Raycaster(),down=new Vector3(0,-1,0)
+  open.group.updateMatrixWorld(true)
+  const [,from,to,half]=/t>([\d.]+)&&t<([\d.]+)&&abs\(w\)<([\d.]+)/.exec(asemaJTerrainCut())!.map(Number)
+  const [a,,b]=asemaJRailSocket.point,[u,v]=asemaJRailSocket.east
+  let hidden=0
+  try{
+    for(let x=arch.archCenter-7;x<=arch.archCenter+7;x+=.25)for(let z=0;z<6;z+=.1){
+      const at=world([x,6,z]),dx=at[0]-a,dz=at[2]-b,t=dx*v-dz*u,w=dx*u+dz*v
+      if(t<=from||t>=to||Math.abs(w)>=half)continue
+      cast.set(new Vector3(...at),down);cast.far=2
+      const hit=cast.intersectObject(open.group,true)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-arch.floor)<.01,`a hole in the square at ${x.toFixed(2)}, ${z.toFixed(2)}`)
+      hidden++
+    }
+    assert.ok(hidden>800)
+  }finally{open.group.removeFromParent()}
 })
 
 test('strict Central J render admission latches only one of the two real shared railway leaves',()=>{

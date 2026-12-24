@@ -156,12 +156,13 @@ export function asemaKSeaCut(openL=false,openJ=false,city=false){
 
 // Remove only terrain that intersects the documented stair flight and
 // bronze well; leave the forecourt, neighbor streets and K/L grades to
-// their existing surfaces. The clipped square is entirely under the roof.
+// their existing surfaces. It starts under the front of the stone landing
+// before the main doors, so the square has no hole beside it.
 export function asemaJTerrainCut(x?:number,z?:number,size=0){
   if(x!==undefined&&z!==undefined&&(x>-236||x+size<-257||z>-91||z+size<-110))return ''
   const [a,,b]=asemaJRailSocket.point,[u,v]=asemaJRailSocket.east
   return `{vec2 j=worldPos.xz-vec2(${a},${b});float t=dot(j,vec2(${v},${-u}));
-    float w=dot(j,vec2(${u},${v}));if(t>1.85&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
+    float w=dot(j,vec2(${u},${v}));if(t>3.25&&t<${(railwayWell.head+.01).toFixed(2)}&&abs(w)<${railwayWell.halfWidth})discard;}`
 }
 
 export const asemaKInteriorWaypoints=[[-270.12,balcony,-95.35],
