@@ -3,7 +3,7 @@
 const slot='ratikka.v1.comeback'
 const WAIT=60_000
 export type Scene='journey'|'paused'|'menu'|'start'
-interface Note {at:number;to?:Scene;start?:unknown}
+export interface Note {at:number;to?:Scene;start?:unknown}
 type Store=Pick<Storage,'getItem'|'setItem'>
 
 export function createComeback(store:Store|undefined,now=()=>Date.now()){
