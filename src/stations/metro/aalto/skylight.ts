@@ -1,6 +1,6 @@
 import {type Group,Mesh,MeshBasicMaterial} from 'three'
 import {model,species} from '../../../town/flora/trees.js'
-import {random} from '../../../town/flora/atlas.js'
+import {random} from '../../../core/random.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'

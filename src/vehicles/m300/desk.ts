@@ -2,12 +2,14 @@ import {stockGeometry,type MetroStock} from '../metro-stock.js';
 import * as T from 'three';
 import { batch } from '../artic/geometry.js';
 
-export const M300_PANEL_WIDTH = 1024 * 0.00146;
-export const cabPanels={
+const cabPanels={
   M100:{distance:.654,routeX:-.634,speedX:-.188,auxX:.115},
   M200:{distance:.654,routeX:-.598,speedX:-.157,auxX:.175},
   M300:{distance:1.015,routeX:-.567,speedX:-.124,auxX:.175},
 } as const;
+/** The picture from the driver's seat, in degrees. `panel` is half the width of the instruments at one metre. */
+export const cabSight=(stock:MetroStock='M300')=>stock==='M300'?{panel:1024*.00146*.53,least:0,most:114}:
+  {panel:.65/cabPanels[stock].distance,least:65,most:130};
 
 export interface DeskState {
   speed: number;

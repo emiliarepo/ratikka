@@ -23,14 +23,15 @@ for(const [offset,blocked] of [[0,true],[-.1,true],[.1,true],[-4,false]] as cons
       {id:1,kind:'car',edge:0,s:4.806429038453373+offset,speed:5.529942679139257},
       {id:2,kind:'car',edge:1,s:8.755691055202647,speed:4.364241939215646},...remote
     ])
-    const focus={x:0,z:0}
+    // Drivers return only at the edge of the view, so the player looks on from there.
+    const focus={x:0,z:0},player={x:-332,z:0}
     traffic.advance(0,[],{x:385,z:0})
     const inspect=()=>traffic.inspect(focus,150).map(a=>({...a,y:0,h:2.4,w:.97}))
     assert.deepEqual(inspect().map(a=>a.id),[2])
-    traffic.advance(0,[],focus)
+    traffic.advance(0,[],player)
     assert.deepEqual(inspect().map(a=>a.id),blocked?[2]:[1,2])
     for(let i=0;i<80;i++){
-      traffic.advance(.1,[],focus)
+      traffic.advance(.1,[],player)
       const [a,b]=inspect()
       if(b)assert.ok(!overlaps(a,b,.2),'body clearance')
     }
@@ -57,13 +58,13 @@ for(const hz of [15,60])for(const offset of [-15,-.1,0,.1]){
       {id:1,kind:'bus',edge:0,s:7.4764,speed:4.6833},
       {id:2,kind:'car',edge:0,s:59.6493+offset,speed:6.7729},...remote
     ])
-    const focus={x:0,z:0},inspect=()=>traffic.inspect(focus,150)
+    const focus={x:0,z:0},player={x:0,z:332},inspect=()=>traffic.inspect(focus,150)
     traffic.advance(0,[],{x:0,z:-390})
     assert.deepEqual(inspect().map(a=>a.id),[2])
-    traffic.advance(0,[],focus)
+    traffic.advance(0,[],player)
     if(offset===-15)assert.equal(inspect().length,2,'room to pass immediately')
     for(let i=0;i<10*hz;i++){
-      traffic.advance(1/hz,[],focus)
+      traffic.advance(1/hz,[],player)
       const [a,b]=inspect()
       if(b)assert.ok(!overlaps({...a,y:0,h:6,w:1.28},{...b,y:0,h:2.4,w:.97},.2),'body clearance')
     }

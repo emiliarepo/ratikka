@@ -76,9 +76,9 @@ export function glassStairs([a,b]:readonly [Point,Point],width:number,m:StationB
 }
 
 /** Blue frames over the tracks, from one platform to the next. */
-export function trackFrame(from:Point,to:Point,m:Batch,height=7.6){
+export function trackFrame(from:Point,to:Point,m:StationBatch,height=7.6){
   const top=Math.max(from[1],to[1])+height
-  for(const [x,y,z] of [from,to])m.post([x,y,z],.14,top-y,navy,.14,10)
+  for(const [x,y,z] of [from,to])m.solid.post([x,y,z],.14,top-y,navy,.14,10)
   m.beam([from[0],top,from[2]],[to[0],top,to[2]],.28,.42,navy)
 }
 

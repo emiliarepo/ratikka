@@ -38,6 +38,8 @@ export class Flow{
   private ease=1            // drivers stay away from an area already full of queues
   private started=false
   private settle=0
+  /** Somebody already looks at the empty roads, so the first cars may not appear in view either. */
+  seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
   // Links. A lane belongs to a road section and a turn to a junction.
@@ -1097,7 +1099,12 @@ export class Flow{
     const goal=Math.floor(clock/tick+1e-6),jump=!this.started||goal<this.now||goal-this.now>60||
       (x-this.last.x)**2+(z-this.last.z)**2>120**2
     this.bodies=bodies
-    if(jump){
+    if(jump&&this.seen){
+      this.begin()
+      this.started=true;this.seen=false
+      this.now=goal;this.focus={x,z}
+      this.refresh()
+    }else if(jump){
       this.begin()
       this.started=true
       // A few settled seconds sort out the junctions before anyone sees them.

@@ -4,6 +4,8 @@ import {rediLight} from '../east/platforms.js'
 import {Group,Vector3} from 'three'
 import {Batch,type Point,type Obstacle} from '../../parts/platforms/frame.js'
 
+// The glass over the middle of a platform.
+const canopy=17.74
 const ink=0x202c34,steel=0x71838a,oak=0xd6a675
 const white=[2,2,2,2]
 type Canvas=CanvasRenderingContext2D
@@ -341,7 +343,7 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
         for(const d of [-3.32,-2.36,-1.4,-.44])box(a,17.114,v(d+.47),.03,.024,.91,0x675f5a)
         grate.quad(pane(a,-3.50,17.14),pane(b,-3.50,17.14),pane(b,.54,17.14),pane(a,.54,17.14),
           0xffffff,[.69,.75,lit*glow,lit*.91],1.5,1.5)
-        glass.quad(pane(a,.52,17.74),pane(b,.52,17.74),pane(b,4.92,17.74),pane(a,4.92,17.74),
+        glass.quad(pane(a,.52,canopy),pane(b,.52,canopy),pane(b,4.92,canopy),pane(a,4.92,canopy),
           0xffffff,[lit*1.54,lit*1.4,lit*1.15,lit*.98],1,1)
         box(x,17.35,v(2.67),.097,.21,4.31,0xf3f1e9)
         box(x,17.1,v(3.82),4,.08,.28,0x41525b)
@@ -392,14 +394,14 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
           block(u,z,.13)
         }
         box(a+.32,15.77,z,.101,.63,.54,ink)
-        box(a+.32,16.39,z,.048,.8,.046,ink)
+        box(a+.32,16.39,z,.048,canopy-16.39,.046,ink)
         for(const d of [1,-1])label(a+.32+d*.054,z,0,-d,15.79,.511,.59,'stop')
         box(a,14.42,z-side*.161,.184,.284,.085,0x973330)
         box(a,14.49,z-side*.215,.122,.125,.054,0xe04831)
       }
       for(const x of [-57,-17,9,39]){
         box(x,16,v(3.3),.115,.34,.67,ink)
-        box(x,16.34,v(3.3),.05,1.06,.05,ink)
+        box(x,16.34,v(3.3),.05,canopy-16.34,.05,ink)
         for(const d of [1,-1])label(x+d*.061,v(3.3),0,-d,16.01,.651,.318,'emergency')
       }
       for(const [a,b] of [[-77,-31],[-21,20]]){
@@ -514,7 +516,7 @@ export function createKalasatama(quality:'light'|'high',streetA=false,extended=f
     }
     for(const x of extended?[exit+1.91,33.24]:[-55,exit,4,29]){
       const h=extended?16.23:15.96
-      for(const d of [1.01,3.75])box(x,h+.49,v(d),.04,17.74-h-.49,.04,steel)
+      for(const d of [1.01,3.75])box(x,h+.49,v(d),.04,canopy-h-.49,.04,steel)
       box(x,h,v(2.38),.15,.49,3.02,ink)
       box(x,h-.03,v(2.38),.13,.03,2.94,0xfff1cc)
       for(const dir of [-1,1])label(x+dir*.08,v(2.38),0,-dir,h+.025,2.948,.433,extended?x<0?'stairs':side>0?'D':'C':x===exit?'stairs':side>0?'east':'west')

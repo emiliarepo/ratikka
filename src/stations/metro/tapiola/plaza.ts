@@ -1,5 +1,6 @@
-import {ShapeUtils,Vector2,Texture,type Group} from 'three'
+import {Texture,type Group} from 'three'
 import type {Tile} from '../../../town/ground/spatial.js'
+import {planTriangles} from '../../parts/hall/deck.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {mitredSections} from './layout.js'
@@ -155,7 +156,7 @@ function mallRoof(plain:Batch,screen:Batch){
   const base=level+3.63,top=level+8.64
   const rim=mitredSections([outline.at(-1)!,...outline,outline[0]],.19).slice(1,-1)
   const at=([x,,z]:Point,y:number):Point=>[x,y,z]
-  for(const [i,j,k] of ShapeUtils.triangulateShape(outline.map(([x,,z])=>new Vector2(x,z)),[])){
+  for(const [i,j,k] of planTriangles(outline.map(([x,,z])=>[x,z]))){
     for(const y of [base,top]){
       const c=at(outline[k],y)
       plain.quad(at(outline[i],y),at(outline[j],y),c,c,y===base?0x65594b:0x9c9b90)

@@ -1,6 +1,7 @@
 import {Color} from 'three'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Batch,lerp3,xyz,type Ink,type LinePose,type Point,type Vertex} from '../../render/mesh.js'
+import {DrawnSolids} from '../../town/ground/drawn-solids.js'
 
 /** Draw a fitting in this colour to make it glow and light the floor at night. */
 export const glowing=new Color(0xfff4da)
@@ -11,6 +12,8 @@ const STEP=8,SHARED=6.5
 export class StationBatch extends Batch {
   readonly glow=new Batch()
   readonly lamps:Lamp[]=[]
+  /** Draw here what people walk around: the drawing is also what stops them. */
+  readonly solid=new DrawnSolids(this)
   /** Where the station's own seats stand. Its platform then gets no shared benches. */
   readonly seats:Point[]=[]
   /** Where name boards hang. Departure boards keep away from them. */

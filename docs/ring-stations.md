@@ -60,7 +60,7 @@ A station is built in steps of about 1.5 ms a frame, starting 1,000 m away. It i
 
 ## Platform furniture
 
-`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every I and P station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
+`src/stations/rail/platform-fittings.ts` places clocks, line and track displays, benches, bins and lamp posts at every station except Helsinki. It reads the finished station, so nothing stands in a column or a screen, or within 5 m of a stair, ramp or lift, and a station with its own benches gets no more beside them. Lamp posts stand only where there is no roof and no other lamp. Koivukylä and Rekola have only the K and T trains, which take nobody along yet, so `openLamps` lights the open ends of their platforms, and they get no other furniture. Every display draws one list of departures (`src/stations/rail/departures.ts`): line, destination, scheduled and expected time, track and cancellation. The stored timetable fills it. Another source replaces it through `showDepartures`. Where long-distance trains or trains of the coast line call, every track gets furniture and its display shows the trains of all lines (`signedBerths` in `berths.ts`). The track signs of Helsinki Central read the same list through `terminalPlatforms`. They are painted again only when a train on them changes, which takes about 5 ms. Colours follow the station surveys below. Furniture is drawn within 260 m of the station.
 
 ## Layout audit of the local routes
 
@@ -287,6 +287,21 @@ for the long canopy. The private model connects the island to
 Martinkyläntie and the northern footbridge toward Monsaksenraitti.
 The lift positions follow OSM nodes 2274053721 and 4729094486 with
 offsets to clear the stair flights and the train doors.
+
+### Roofs of one platform each
+
+`src/stations/rail/platform-roofs.ts` builds the long roofs from data: posts,
+rafters, ceiling, edge, lamps and waiting boxes. Post spacing and heights are
+estimates from these photos.
+
+- **Huopalahti**: white boards on cream timber rafters over pairs of dark green
+  posts ([May 2026](https://commons.wikimedia.org/wiki/File:Huopalahti_railway_station_in_May_2026.jpg)).
+- **Malmi**: ribbed grey sheet metal on blue-green steel, with panels of light in
+  the roof ([February 2015](https://commons.wikimedia.org/wiki/File:Malmi_railway_station_in_February.jpg)).
+- **Vantaankoski**: grey steel frames across the platform under clear ribbed
+  plastic ([July 2025](https://commons.wikimedia.org/wiki/File:Extreme_northern_end_of_platform_at_Vantaankoski_railway_station_on_a_sunny_evening_in_July_2025.jpg)).
+  The bridge has clear glass and a warm ceiling.
+- **Koivukylä and Rekola** are in the [guide to the main line](coast-line.md#finish-a-station-with-data).
 
 ### Names at the entrances
 
