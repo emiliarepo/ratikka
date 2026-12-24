@@ -1,4 +1,5 @@
 import {NEED,works} from '../../core/works.js'
+import {centralHall} from './central-hall.js'
 import {centralPassage} from './central-passage.js'
 import {pasila,pasilaOpening,pasilaPlatforms,insidePasilaRamp} from './pasila.js'
 import {haaga,haagaOpenings,haagaRoofs} from './haaga.js'
@@ -394,6 +395,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const root=group('Rautatieasema'),station=new StationBatch(),drawn=[station.solid],structures:Batch[]=[station],lamps:Lamp[]=[],seats:Point[]=[]
   yield
   const central=data.central?centralPassage(root,station):null
+  const entrance=data.central?centralHall(root,lit,lamps,data.central.routes):null
   yield
   if(data.central)helsinki(root,station,data.central.routes)
   const coloured=data.islands.find(i=>i.canopy?.id==='w58530742')?.canopy
@@ -511,7 +513,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   function surface(x:number,z:number,y:number){
     const cabin=mouths?.surface(x,z,y)??car.surface(x,z,y)
     if(cabin)return cabin
-    const passage=central?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
+    const passage=central?.surface(x,z,y)??entrance?.surface(x,z,y)??bole?.surface(x,z,y)??hill?.surface(x,z,y)??eastern.surface(x,z,y)??north.surface(x,z,y)??vantaa.surface(x,z,y)??western.surface(x,z,y)??west.surface(x,z,y)
     if(passage)return passage
     const hall=concourse?.surface(x,z,y)
     if(hall)return hall
@@ -578,7 +580,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     return known??=yield* levelFaces(root,[...cuts,...portals])
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
-    update:mouths?.update,
+    update:mouths?.update,updateHall:entrance?.update,
     evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
@@ -592,6 +594,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       root.removeFromParent()
       takeDown?.()
       fittings?.dispose()
+      entrance?.dispose()
       bole?.dispose()
       vantaa.dispose()
       mouths?.dispose()
@@ -605,6 +608,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     lift(p:Eye & {y:number},apply=false){return mouths?.lift(p,apply)??car.lift(p,apply)},
     contact(from:Point,x:number,z:number){
       if(drawn.some(s=>s.stops(from,x,z)))return false
+      const room=entrance?.contact(from,x,z)
+      if(room!==undefined)return room
       const cabin=mouths?.contact(from,x,z)??car.contact(from,x,z)
       if(cabin!==undefined||!western.overTram(from,x,z))return cabin
       const deck=surface(x,z,from[1])
@@ -1021,6 +1026,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const inside=!bores.length||sight.open({x:eye.x,y:eye.y??0,z:eye.z},buried)
     const time=record(_ctx)&&finite(_ctx.time)?_ctx.time:undefined
     const clock=record(_ctx)&&finite(_ctx.clock)?_ctx.clock:undefined
+    const night=record(_ctx)&&finite(_ctx.night)?_ctx.night:0
     const until=performance.now()+STEP
     // Someone who has just arrived expects to see the whole neighbourhood.
     const jumped=!(Math.hypot(eye.x-lastX,eye.z-lastZ)<100)
@@ -1033,14 +1039,13 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
         if(time!==undefined)site.live.update?.(eye.x,eye.z,time)
         site.live.furniture(d,clock,departures)
+        site.live.updateHall?.(eye,clock,night,departures)
       }
     }
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
-    if(record(_ctx)&&finite(_ctx.night)){
-      lit.color.setScalar(.85+.6*_ctx.night)
-      for(const site of sites)site.live?.evening(_ctx.night)
-    }
+    lit.color.setScalar(.85+.6*night)
+    for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.

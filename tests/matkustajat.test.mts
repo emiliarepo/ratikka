@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {InstancedMesh} from 'three'
-import {createFlow,demand,local,loiterers,sample,world,type Stand} from '../web/life/central-passengers/flow.js'
+import {createFlow,demand,local,loiterers,sample,sitters,world,type Stand} from '../web/life/central-passengers/flow.js'
 import type {AtPlatform} from '../web/vehicles/long-distance/spec.js'
-import {curve} from '../web/life/central-passengers/paths.js'
+import {curve,STAIRS} from '../web/life/central-passengers/paths.js'
+import {hallFloorAt,onStall,rooms,roomToWalk,well} from '../web/town/landmarks/asema/hall-plan.js'
 import {createTravellers} from '../web/life/central-passengers/index.js'
 
 // The platforms of Helsinki, without its columns and stairs.
@@ -17,7 +18,9 @@ const leaving:Stand={track:1,leaves:true,ends:false,marks:{'I-0':42},doors:doors
 const ending:Stand={track:18,leaves:false,ends:true,marks:{'I-0':900},doors:doors(18)}
 const eye={x:-240,y:0,z:-195}
 const inTrain=(u:number)=>data.pads.some(p=>Math.abs(p.x-u)<1)
-const inHall=(v:number)=>v>-59
+const inHall=(v:number)=>v>-58.6
+/** The foot of the stairs to the Metro, and the corner of the shopping passage. */
+const away=(u:number,v:number)=>u< -92||v>STAIRS.end-1
 
 test('people only appear and disappear inside trains and the station hall, and never jump',()=>{
   for(const hz of [15,60]){
@@ -30,13 +33,30 @@ test('people only appear and disappear inside trains and the station hall, and n
       if(i)for(const [id,a] of now){
         const b=before.get(id)
         if(b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<=1.7/hz+1e-6)
-        else{came++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||inHall(v),`appeared at ${u} ${v}`)}
+        else{came++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||away(u,v),`appeared at ${u} ${v}`)}
       }
-      for(const [id,a] of before)if(!now.has(id)){went++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||inHall(v),`left at ${u} ${v}`)}
+      for(const [id,a] of before)if(!now.has(id)){went++;const {u,v}=local(a.x,a.z);assert.ok(inTrain(u)||away(u,v),`left at ${u} ${v}`)}
       before=now
     }
     assert.ok(came>20&&went>20)
   }
+})
+
+test('people keep clear of walls, kiosks and glass on their way through the halls, and take the stairs',()=>{
+  const flow=createFlow(open,data,[standing,leaving,ending]);let deepest=0,seen=0
+  for(let i=0;i<900;i++){
+    flow.update({clock:28800+i/3,hour:8,eye,trains:[{key:'I-0',s:42,doors:i%40<20?1:0},{key:'I-0',s:900,doors:i%40<20?1:0}]})
+    for(const p of flow.people){
+      const a=sample(p),{u,v}=local(a.x,a.z)
+      if(!inHall(v))continue
+      seen++
+      if(v>well.v0-.8&&u>well.u0&&u<well.u1){
+        assert.ok(u>-49.4&&u<-45.6,`beside the stairs at ${u} ${v}`)
+        assert.ok(a.y<=4.15);deepest=Math.min(deepest,a.y)
+      }else assert.ok(roomToWalk(u,v),`inside something at ${u.toFixed(2)} ${v.toFixed(2)}`)
+    }
+  }
+  assert.ok(seen>5000&&deepest<-.79)
 })
 
 test('travellers gather before a departure and board while the doors are open',()=>{
@@ -203,4 +223,30 @@ test('a track serves every route that stops there, each at its own mark',()=>{
   assert(arrivals('I-0d',900)>5)
   assert.equal(arrivals('I-0b',900),0)
   assert.equal(arrivals('I-0',1074),0)
+})
+
+test('the vaulted hall has people in it all day, who cross it, wait at its sides and sit on the benches',()=>{
+  const {u0,u1,v0,v1}=rooms.entrance
+  for(const [hour,least] of [[8,12],[13,6],[22,2]]){
+    const flow=createFlow(open,data,[standing,leaving,ending]);let inside=0,waiting=0
+    // Long enough that those who stood there at the start have left.
+    for(let i=0;i<=1800;i++){
+      flow.update({clock:hour*3600+i/3,hour,eye,trains:[]})
+      if(i<900||i%30)continue
+      for(const p of flow.people){
+        const a=sample(p),{u,v}=local(a.x,a.z)
+        if(u<u0||u>u1||v<v0||v>v1||a.y<4)continue
+        inside+=1/31
+        if(!p.moving)waiting+=1/31
+      }
+    }
+    assert.ok(inside>least&&waiting>least/4,`${inside.toFixed(1)} people at ${hour}, ${waiting.toFixed(1)} of them waiting`)
+  }
+  const seats=sitters()
+  assert.ok(seats.length>=16&&new Set(seats.map(p=>p.id)).size===seats.length)
+  for(const {u,v,yaw} of seats){
+    assert.ok(onStall(u,v,0),`no bench at ${u} ${v}`)
+    // Knees point off the bench, to open floor.
+    assert.ok(hallFloorAt(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw))!==undefined&&!onStall(u-.8*Math.sin(yaw),v-.8*Math.cos(yaw),0))
+  }
 })

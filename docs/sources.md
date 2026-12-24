@@ -219,6 +219,17 @@ the southeast end by about 0.9 m. The posts, glazing, seating, lights
 and signs follow the platform photos above. Their spacing and heights
 are estimates. The compiled outline measures 90.94 by 6.29 m.
 
+### Halls of Helsinki Central
+
+Looked at on 24 December 2026 for the plan in `src/town/landmarks/asema/hall-plan.ts`. Nothing of them is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) gives the street doors n315279614 and n315279616, the lobbies and the stairs to the Metro.
+The [list of advertising places](https://paarautatieasema.fi/info/mainonta) and [accessibility page](https://paarautatieasema.fi/info/esteettomyys) are the station owner's, all rights reserved.
+[Commons photographs of the interior](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) are CC BY-SA 4.0 and 3.0, CC BY and CC0.
+The stairwell of exit J and the main doors follow photographs of the hall from [April 2020](https://commons.wikimedia.org/wiki/File:Great_hall_of_the_Central_Station_in_Helsinki,_Finland_during_the_COVID-19_pandemic,_2020_April.jpg) (CC BY 4.0), [September 2023](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Helsinki_Central_railway_station_on_an_evening_in_September_2023.jpg), [December 2023](https://commons.wikimedia.org/wiki/File:Interior_of_Helsinki_Central_railway_station_with_a_puddle_on_the_floor.jpg) and [2025](https://commons.wikimedia.org/wiki/File:Helsingin_p%C3%A4%C3%A4rautatieaseman_aula_2025L-3-marit_Henriksson.jpg) (all CC BY-SA 4.0). They gave the measures.
+Photographs from [May 2022](https://commons.wikimedia.org/wiki/File:Central_station,_Helsinki_%28IMG_20220521_102942_1-RR%29.jpg) (CC BY-SA 4.0) and [2015](https://commons.wikimedia.org/wiki/File:Up_the_stairs_into_the_great_hall_of_Central_railway_station_in_Helsinki,_Finland,_2015.jpg) (CC BY 2.0) confirmed them.
+The clock and the letters over the main doors follow photographs from [October 2024](https://commons.wikimedia.org/wiki/File:Entrance_to_Helsinki_Central_railway_station_in_October_2024.jpg) (CC BY-SA 4.0) and [December 2022](https://commons.wikimedia.org/wiki/File:Helsinki_Central_railway_station_main_entrance,_Finland,_2022_December.jpg) (CC BY 2.0).
+See [what is known and what is invented](commuter-rail.md#central-halls).
+
 ### Ring Rail station diagrams
 
 See the [dated HSL inventory and layout audit](ring-stations.md) for all

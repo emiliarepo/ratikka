@@ -15,6 +15,7 @@ import {platformFittings} from '../web/stations/metro/admission/platform-fitting
 import {prepareSourceEastAccess} from '../web/stations/metro/admission/source-east-atlas.js'
 import {wholeMapNativeStreetRelease} from '../web/stations/metro/admission/whole-map-native-roster.js'
 import {stationList} from '../web/stations/list.js'
+import {createRata} from '../web/stations/rail/index.js'
 import type {StationHall,StationRoom} from '../web/stations/room.js'
 import {createStations} from '../web/stations/parts/platforms/index.js'
 import {fitEastTile} from '../web/stations/metro/admission/masks.js'
@@ -76,6 +77,8 @@ export async function wholeMetro(stage:string,quality:'light'|'high'='light'){
     tiles.set(key,tile)
     return tile
   }
+  // The stairs of exit J start on the floor of the railway hall.
+  ground.rata=createRata(paths,true)??undefined
   const landmarks=new Group(),bridges=new Group()
   scene.add(landmarks,bridges,...portals.components.map(d=>d.group),...halls.flatMap(h=>h.group??[]))
   landmarks.add(atlas.group)
