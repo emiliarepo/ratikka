@@ -34,8 +34,8 @@ const TURN=Math.PI*2,SPREAD=.16,SHINE=130
 
 /** How strongly wet and snowy ground answer to these lamps. Zero without them. */
 export const underLamps={wet:number(),snow:number()}
-/** What turns the plain colour of a street lamp into warm light of about 3000 K. */
-export const WARM=[1,.92,.74] as const
+/** Makes the plain colour of a street lamp a little warmer. Chosen by eye: the lamps should still look nearly white. */
+export const WARM=[1,.98,.94] as const
 /** How much brighter than white the head of a street lamp is, so that the bloom draws it as a star. Only High has the range for it. */
 export const headGlare=number(1)
 

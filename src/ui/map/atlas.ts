@@ -417,9 +417,10 @@ function margins(c:CanvasRenderingContext2D,{x,z,k,w,h}:Viewport,bounds:Bounds){
   }
 }
 
-export function atlas(meta:MapMeta,refresh:()=>void){
+/** `reached` hears how far a map on a phone has come, for the session report. */
+export function atlas(meta:MapMeta,refresh:()=>void,reached:(step:string)=>void=()=>{}){
   if(!bounds(meta.bounds))throw Error("Invalid city bounds")
-  let squares:Squares|undefined,data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false
+  let squares:Squares|undefined,data:Prepared&Partial<Pick<Awaited<ReturnType<typeof prepare>>,'names'|'streets'>>|null=null,scale=1,backup:HTMLImageElement|null=null,cache:(Frame&{palette:ReturnType<typeof mapColours>})|null=null,requested=false,closed=false,drawn=false
   const buffer=document.createElement('canvas')
   const touch=matchMedia('(pointer:coarse)').matches
   let pending:AbortController|undefined
@@ -427,7 +428,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     if(requested||closed)return
     requested=true
     if(Squares.has(meta)){
-      const own=squares=new Squares(meta,()=>{cache=null;refresh()})
+      const own=squares=new Squares(meta,()=>{cache=null;refresh()},reached)
       own.open().then(()=>{if(squares===own)refresh()}).catch(()=>{
         // The whole file, or the small one on a phone, still makes a map.
         if(squares!==own)return
@@ -439,7 +440,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
   function whole(){
     const controller=pending=touch?new AbortController():undefined
     const light=touch&&meta.extras?.includes('minimap.rc')
-    ;(light?prepareLight(()=>scale,controller?.signal):prepare(controller?.signal)).then(result=>{
+    ;(light?prepareLight(()=>scale,controller?.signal,reached):prepare(controller?.signal)).then(result=>{
       if(closed||controller?.signal.aborted)return
       data=result
       refresh()
@@ -478,6 +479,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
       const shown=squares?.look({x,z,k,w:bw,h:bh})??data
       if(shown)draw(g,shown,x,z,k,bw,bh,palette)
       cache={w:bw,h:bh,x,z,k,dpr,palette}
+      if(!drawn){drawn=true;reached('drawn')}
     }
     const a=cache.w*k/cache.k,b=cache.h*k/cache.k
     c.drawImage(buffer,(w-a)/2+(cache.x-x)*k,(h-b)/2+(cache.z-z)*k,a,b)
@@ -487,7 +489,7 @@ export function atlas(meta:MapMeta,refresh:()=>void){
     if(touch){
       pending?.abort()
       pending=undefined
-      requested=false
+      requested=drawn=false
       data=null
       squares?.close()
       squares=undefined

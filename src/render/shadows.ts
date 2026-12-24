@@ -200,6 +200,15 @@ class LayeredShadow extends ShadowNode {
     try{if(this.casters.children.length)renderer.render(this.casters,camera)}
     finally{this.casters.children=[]}
   }
+  /** Give the memory of both maps back. The next frame with shadows makes them again, and only such
+   * a frame may read them. */
+  release(){
+    if(!this.still)return
+    this.still.dispose()
+    this.still=undefined
+    this.shadowMap?.dispose()
+    this.display.shadowMap.needsUpdate=true
+  }
   /** Three drops the shadow whenever it builds a shader without one, as at night.
    * Shaders from before would then read a destroyed map in the morning, so the
    * map stays for as long as the page does. */
@@ -233,5 +242,7 @@ export function createShadows(display:Display,sun:T.DirectionalLight,showAll=()=
     },
     /** Draw what stands still again in the next frame that has shadows. */
     refresh(){node.due=true},
+    /** Let go of the maps until the next frame that has shadows. */
+    release(){node.release()},
   }
 }
