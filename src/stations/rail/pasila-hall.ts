@@ -361,7 +361,7 @@ export function* pasilaHall(root:Group,lights:StationBatch,frame:LinePose,point:
       box(u,e,(top+under)/2,.5,.6,under-top,pale)
       for(const d of [-.18,0,.18])box(u-side*.26,e+d,(top+under)/2,.03,.08,under-top,rib)
     }
-    if(v1>ROWS)box((u0+u1)/2,v1,(top+under)/2,u1-u0,.08,under-top,pale)
+    if(v1>ROWS)for(const v of [v0,v1])box((u0+u1)/2,v,(top+under)/2,u1-u0,.08,under-top,pale)
   }
   // Ribbed stone between the shops towards the street, and walls to the lobbies at both ends.
   for(const [u0,u1,v0,v1] of pasilaStreet){
