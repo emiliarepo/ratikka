@@ -1,3 +1,4 @@
+import { roomFragment, roomUniforms, roomVertex, type Behind } from "../saloon/glass.js";
 import * as T from "three";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
@@ -18,6 +19,13 @@ export const signs = [
   "Koeajo|Provtur",
   "",
 ];
+// Wine-red seats and brown timber, under lamps that reach both ends.
+const pub: Behind = {
+  seat: 0x8a2a35,
+  wall: 0x7a4322,
+  heights: [2.05, 1.64, 2.72, 5.85],
+};
+
 export function finishes(low: boolean) {
   const canvas =
     typeof document === "undefined"
@@ -199,6 +207,29 @@ export function finishes(low: boolean) {
     shininess: 100,
     specular: 0x7897ad,
   });
+  if (low)
+    glass.onBeforeCompile = (shader) => {
+      shader.uniforms.pubNight = lamps;
+      Object.assign(shader.uniforms, roomUniforms(pub));
+      shader.vertexShader =
+        roomVertex.head +
+        "varying vec3 cabinPoint;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\ncabinPoint=position;" + roomVertex.body,
+        );
+      shader.fragmentShader =
+        "varying vec3 cabinPoint; uniform float pubNight;\n" +
+        roomFragment +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+      vec3 room=saloon(cabinPoint,reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001)),
+        vec3(1.,.72,.44)*(.12+.45*pubNight));
+      outgoingLight=mix(room,outgoingLight,.21);
+      #include <opaque_fragment>`,
+        );
+    };
   const glow = new T.MeshBasicMaterial(attrs),
     print = new T.MeshBasicMaterial({ ...attrs, map, alphaTest: 0.32 });
   const head = new T.MeshBasicMaterial(attrs),

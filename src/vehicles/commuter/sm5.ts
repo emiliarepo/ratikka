@@ -1,6 +1,6 @@
 import type { Vertex } from './batch.js';
 import { lilac, pearl, rubber, slate, steel, violet } from './cab.js';
-import { badge, GLASS, LED, pane, plate, button, printSm5, SALOON, sign } from './finish.js';
+import { badge, doorPane, GLASS, LED, pane, plate, button, printSm5, SALOON, sign } from './finish.js';
 import { pantograph } from './gear.js';
 import { sm5Interior } from './interior.js';
 import { panel } from './panel.js';
@@ -21,7 +21,7 @@ export const sm5Type: TrainType = {
   bogies: { motor: [32.36], trailing: [17.55], shared: [0] },
   gap: { half: 0.302, depth: 0.67, fold: 0.119, ink: 0x41444a },
   lintel: 0.84,
-  leaf: { ink: pearl, inside: 0xb7b9b8, frame: 0.497, glass: 0.417 },
+  leaf: { ink: pearl, inside: 0xb7b9b8, frame: 0.497, glass: 0.417, pane: doorPane },
   print: { button, plate, paint: printSm5 },
   trim: sm5Trim,
   roof({ box, rod }, s, high) {

@@ -123,11 +123,12 @@ function material(map:CanvasTexture<HTMLCanvasElement>,level:number,uniforms:Uni
               * mix(vec3(.66,.72,.95), canopyLight, openSky);
           if (floraDepth > 0.) {
             // Light passes from leaf to leaf, so summer shade stays a deep green.
-            // Needles are darkest and need the most.
+            // Needles are darkest and need the most. The snow on them is bright enough.
             float cell = floor(vMapUv.x*4.) + 4.*floor((1.-vMapUv.y)*4.) - ${level?'8.':'0.'};
             float needles = step(2.,cell) * step(cell,3.);
+            float snow = smoothstep(.3,.6,dot(texel.rgb/max(.35,texel.a), vec3(.3,.59,.11)));
             vec3 lift = mix(vec3(1.9,2.1,1.4), vec3(4.4,4.6,2.5), needles);
-            reflectedLight.indirectDiffuse *= mix(vec3(1.), lift, floraDepth * step(cell,4.) * max(1.-openSky, .2*needles));
+            reflectedLight.indirectDiffuse *= mix(vec3(1.), lift, floraDepth * (1.-snow) * step(cell,4.) * max(1.-openSky, .2*needles));
           }
         #endif
       `)
