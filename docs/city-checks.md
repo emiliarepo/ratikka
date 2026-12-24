@@ -16,7 +16,7 @@ The branch must contain the workflow, so merge `main` into older branches first.
 | Suite | Runs | Runner |
 | --- | --- | --- |
 | `regional` | `qa.regional_selector` with `--rooms`, `--legacy` and `--ring`, one job each, and `--coast` in four parts | Ubuntu, SwiftShader. `--ring` uses macOS, Metal |
-| `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs` and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 15 jobs | Ubuntu, no browser |
+| `metro` | `qa/metro_rides.mjs`, `qa/metro_transfers.mjs`, `qa/metro_walls.mjs` (the doors let people in from the street and the walls beside them do not, with light and with high quality models) and `qa/metro_entrances.mjs`: whole Metro rides, changes to the other line and to the trams, and every open entrance walked between train and door, and every lift ridden to each of its floors, in 19 jobs | Ubuntu, no browser |
 | `world` | The doors and vehicle clearance of [`qa.world`](world-check.md). It only reports | Ubuntu, no browser |
 | `client` | Every file in `tests/*.test.mjs`, in four shards | Ubuntu, no browser |
 | `traffic` | `qa/wait_circles.mts` on every tram line both ways at 08:00, 12:00 and 16:30, and `qa/cars_in_view.mts` at 16:30 and 8x. Both ride with the cars of the tram streets and of all other roads. Not part of `all` | Ubuntu, no browser |

@@ -1,6 +1,6 @@
 import {M300_DOORS} from '../../../vehicles/m300/geometry.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
-import {signSymbol} from '../../parts/platforms/symbols.js'
+import {signSymbol,bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {batchArtwork,paint,polished} from '../../parts/platforms/finishes.js'
 import {islandDirectory} from '../../parts/platforms/information.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
@@ -82,8 +82,8 @@ function* relief({frame:{half,length},solid,rock,boards,sign,high}:PlatformInter
   band(-.018,2.32,3.91,ink)
   soffit(2.32,-.018,.33,0xffeee0)
   band(.33,2.32,3.13,0x282939)
-  band(.34,2.37,2.69,0xf5f9ff)
-  band(.34,2.69,3.01,0xd91f20)
+  band(.34,2.37,2.69,bandWhite)
+  band(.34,2.69,3.01,bandRed)
   band(.345,3.055,3.123,0x424149,0x191c25)
   soffit(3.13,-.018,.47,0x242431)
   band(.47,3.13,3.22,0x171b26)
@@ -191,8 +191,8 @@ function* ceiling({solid,rock,high,frame:{length,half}}:PlatformInterior){
         const z=j*.09
         solid.quad([x-.015,.006,z],[x,.006,z-.015],[x+.015,.006,z],[x,.006,z+.015],0x706f69)
       }
-      panel(-7.02,7.02,2.47,2.78,0xfffcf4,.39)
-      panel(-7.02,7.02,2.78,3.09,0xd91f20,.39)
+      panel(-7.02,7.02,2.47,2.78,bandWhite,.39)
+      panel(-7.02,7.02,2.78,3.09,bandRed,.39)
       for(const z of [-5.4,-1.8,1.8,5.4])box(.25,2.308,z,.18,.018,1.65,0xfffaf0)
     }
   }

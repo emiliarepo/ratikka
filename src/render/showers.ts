@@ -1,9 +1,12 @@
 import * as T from 'three'
 import type {Sky,Weather} from './weather.js'
 
+/** Two rooms in one frame, turned from the axes of the city, where nothing falls. */
+export interface Shelter {x:number;z:number;cos:number;sin:number;boxes:readonly {u0:number;u1:number;v0:number;v1:number;top:number}[]}
+
 // Tile a seeded 30 metre cube about the observer. World-space drift avoids
 // gluing the drops to the windscreen. The opaque depth buffer hides indoor rain.
-export function showers(scene:T.Scene,sky?:Sky){
+export function showers(scene:T.Scene,sky?:Sky,shelter?:Shelter){
   let state=1292
   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
   const steps=2800, data=new Float32Array(steps*4)
@@ -13,7 +16,10 @@ export function showers(scene:T.Scene,sky?:Sky){
   g.setIndex([0,1,2,2,1,3])
   g.setAttribute('seed',new T.InstancedBufferAttribute(data,4))
   g.instanceCount=steps
-  const u={tm:{value:0},flakes:{value:0},night:{value:0},roof:{value:0},
+  const u={tm:{value:0},flakes:{value:0},night:{value:0},roof:{value:0},below:{value:0},
+    frame:{value:new T.Vector4(shelter?.x,shelter?.z,shelter?.cos,shelter?.sin)},
+    dry:{value:[0,1].map(i=>{const b=shelter?.boxes[i];return b?new T.Vector4(b.u0,b.v0,b.u1,b.v1):new T.Vector4()})},
+    ceiling:{value:new T.Vector2(shelter?.boxes[0]?.top??-1e3,shelter?.boxes[1]?.top??-1e3)},
     high:sky?.u.high??{value:0},cover:sky?.u.cover??{value:0}}
   const mat=new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
@@ -21,9 +27,12 @@ export function showers(scene:T.Scene,sky?:Sky){
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec4 seed;
-      uniform float tm,flakes,roof,high,cover;
+      uniform float tm,flakes,roof,below,high,cover;
+      uniform vec4 frame,dry[2];
+      uniform vec2 ceiling;
       varying float alpha;
       varying vec2 uv0;
+      float inside(vec2 q,vec4 room){vec2 a=step(room.xy,q)*step(q,room.zw);return a.x*a.y;}
       void main(){
         float snow=flakes;
         vec3 p=seed.xyz+vec3(1.43,-mix(11.9,1.08,snow)*(.83+seed.w*.26),-.64)*tm;
@@ -47,7 +56,10 @@ export function showers(scene:T.Scene,sky?:Sky){
           mv.xy+=vec2(position.x*mix(.016,.043,snow),position.y*mix(.278,.044,snow))*(.68+seed.w*.76);
           mv.x-=position.y*(1.-snow)*.044;
         }
-        alpha*=1.-high*smoothstep(.01,.92,cover);
+        vec2 d=p.xz+cameraPosition.xz-frame.xy,q=vec2(d.x*frame.z-d.y*frame.w,d.x*frame.w+d.y*frame.z);
+        vec2 under=step(vec2(p.y+cameraPosition.y),ceiling);
+        alpha*=1.-max(under.x*inside(q,dry[0]),under.y*inside(q,dry[1]));
+        alpha*=(1.-below)*(1.-high*smoothstep(.01,.92,cover));
         gl_Position=projectionMatrix*mv;
         #include <logdepthbuf_vertex>
         uv0=vec2(position.x,position.y-.5);
@@ -76,9 +88,12 @@ export function showers(scene:T.Scene,sky?:Sky){
   rain.renderOrder=9000
   rain.frustumCulled=false
   scene.add(rain)
-  return function update(ctx:{time:number,night:number,weather:Weather},g:{view:string}){
-    rain.visible=ctx.weather==='rain'||ctx.weather==='snow'
+  return function update(ctx:{time:number,night:number,weather:Weather,below?:number},g:{view:string}){
+    // Walls hide only the drops behind them. Deep under the ground there are none.
+    const below=ctx.below??0
+    rain.visible=below<1&&(ctx.weather==='rain'||ctx.weather==='snow')
     if(!rain.visible)return
+    u.below.value=below
     u.tm.value=ctx.time
     u.night.value=ctx.night
     u.flakes.value=ctx.weather==='snow'?1:0

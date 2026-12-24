@@ -1,3 +1,4 @@
+import {bandRed} from '../../parts/platforms/symbols.js'
 import {Group,Plane,Vector3} from 'three'
 import {Batch,kamppiWestEnd,kamppiWestInset,stationRoom,type Station,type Point} from '../../parts/platforms/frame.js'
 import {createLiftCar} from '../../parts/access/lift-car.js'
@@ -64,7 +65,7 @@ export function westLiftGallery(group:Group,room:Batch,station:Station){
     const [a,b]=plan(exit+.146,d-.78)
     signs.face([a,b],[-westU,-westV],M+2.35,.203,.24,{letter:String(i+1)})
   }
-  room.box(exit+.097,M+2.62,5.77,.145,.255,right-left,0xce241a)
+  room.box(exit+.097,M+2.62,5.77,.145,.255,right-left,bandRed,true)
   signs.face(plan(exit+.176,5.77),[-westU,-westV],M+2.63,3.54,.236,'name')
   const axis=[westU,westV] as const
   room.box(center-depth-.113,hall+2.32,5.77,.144,.532,right-left,0x252731)

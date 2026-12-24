@@ -3,7 +3,7 @@ import {panelSteps} from '../../../render/panels.js'
 import {complete,type Steps} from '../../../core/works.js'
 import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
 
-const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
+export const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
 export type Point=[number,number,number]
 export interface Entrance {
@@ -95,7 +95,8 @@ interface Enclosure {
   roof?:{height:number;half:(x:number)=>number}
 }
 
-const fullLight=[1,1,1,1],frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
+export const fullLight=[1,1,1,1]
+const frontLight=[.58,.58,.87,.87],sideLight=[.4,.4,.66,.66],underLight=[.36,.36,.36,.36]
 
 // Reuse a few pairs per capacity during synchronous station construction. A
 // station draws several materials at once.
@@ -121,8 +122,8 @@ export class Batch {
     return batch
   }
   private uv:number[]=[]
-  constructor(private world:(p:Point)=>Point,private map?:Texture,private enclosure?:Enclosure,
-              private projectUV?:(p:Point)=>[number,number]){}
+  constructor(readonly world:(p:Point)=>Point,readonly map?:Texture,private enclosure?:Enclosure,
+              readonly projectUV?:(p:Point)=>[number,number]){}
   quad(a:Point,b:Point,c:Point,d:Point,color:number|readonly [number,number,number,number],light=fullLight,u=1,v=1,offset=0,startU=0){
     const at=this.quads++*12,base=this.tint
     if(at===this.buffers.positions.length){
@@ -150,14 +151,16 @@ export class Batch {
     if(this.map&&this.projectUV)for(const p of [a,b,c,d])this.uv.push(...this.projectUV(p))
     else if(this.map)this.uv.push(startU,offset,u,offset,u,v+offset,startU,v+offset)
   }
-  box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number){
+  /** `even` leaves out the shade of the sides, for a strip or sign that is lit itself. */
+  box(x:number,y:number,z:number,w:number,h:number,depth:number,color:number,even=false){
     const l=x-w/2,r=x+w/2,f=z-depth/2,b=z+depth/2,t=y+h
     const a:Point=[l,y,f],c:Point=[r,y,f],d:Point=[r,y,b],e:Point=[l,y,b]
     const A:Point=[l,t,f],C:Point=[r,t,f],D:Point=[r,t,b],E:Point=[l,t,b]
-    this.quad(a,c,C,A,color,frontLight)
-    this.quad(e,d,D,E,color,frontLight)
-    this.quad(a,e,E,A,color,sideLight)
-    this.quad(c,d,D,C,color,sideLight)
+    const front=even?fullLight:frontLight,side=even?fullLight:sideLight
+    this.quad(a,c,C,A,color,front)
+    this.quad(e,d,D,E,color,front)
+    this.quad(a,e,E,A,color,side)
+    this.quad(c,d,D,C,color,side)
     // Continuous finishes own the contact plane, even in a different material batch.
     const roof=this.enclosure?.roof
     if(!roof||Math.fround(t)!==Math.fround(roof.height)||Math.max(-f,b)>Math.min(roof.half(l),roof.half(r))){

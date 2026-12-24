@@ -1,3 +1,4 @@
+import {bandRed,bandWhite,metroRed} from '../../parts/platforms/symbols.js'
 import {passage} from '../../parts/access/passage.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import {hallEdgeOpen,hallLiftLobby as liftLobby,hallNorth,northWell,westHallSupport,type Rect} from './west-hall.js'
@@ -110,8 +111,8 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
     glazing.quad(streetWorld(a),streetWorld(b),streetWorld(c),streetWorld(d),color)
   }}
   p.box(0,2.52,.04,8.05,1.58,.26,dark)
-  p.box(0,2.55,-.11,7.89,.36,.076,0xc52724)
-  p.box(0,2.42,-.125,7.89,.145,.084,0xd1d4cc)
+  p.box(0,2.55,-.11,7.89,.36,.076,bandRed,true)
+  p.box(0,2.42,-.125,7.89,.145,.084,bandWhite,true)
   for(let i=0;i<13;i++)p.box(0,3.08+i*.068,-.104,7.49,.024,.072,0x171719)
   for(const sign of [-1,1]){
     p.box(sign*3.92,0,.13,.22,2.53,.31,dark)
@@ -215,7 +216,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
       return t
     }
     const names=sign(1024,64,c=>{
-      c.fillStyle='#be2721';c.fillRect(0,0,1024,64)
+      c.fillStyle=metroRed;c.fillRect(0,0,1024,64)
       c.fillStyle='#f9f8ef';c.font='bold 34px sans-serif'
       c.fillText('M',13,45);c.font='italic 29px sans-serif'
       c.fillText('Rautatientori  /  Järnvägstorget',69,43)
@@ -230,7 +231,7 @@ export function createCentralUpperAccess(quality:'light'|'high',sharedWestBalcon
     }
     const exit=sign(512,80,c=>{
       c.fillStyle='#f6f1e7';c.fillRect(0,0,512,80)
-      c.fillStyle='#c82422';c.fillRect(0,0,512,17)
+      c.fillStyle=metroRed;c.fillRect(0,0,512,17)
       c.fillStyle='#17678b';c.fillRect(10,24,44,48)
       c.font='bold 32px sans-serif';c.fillStyle='#ffffff';c.fillText('↑',24,60)
       c.fillStyle='#24282a';c.font='bold 22px sans-serif';c.fillText('Ulos / Ut  A',70,52)

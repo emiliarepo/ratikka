@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import type {MeshBasicMaterial,Group} from 'three'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
@@ -216,8 +217,8 @@ function doorFrames(b:Batch,glass:Batch,{west,south,doorRise}:HallPlan){
     }
     for(const dir of [-1,1]){
       const a=west+dir*.12
-      box(a,2.25,z+k*2.45,.006,.241,1.995,0xffffff)
-      box(a,2.491,z+k*2.45,.006,.241,1.995,0xdd271f)
+      box(a,2.25,z+k*2.45,.006,.241,1.995,bandWhite,true)
+      box(a,2.491,z+k*2.45,.006,.241,1.995,bandRed,true)
     }
     box(west-.057,2.75,z+k*1.446,.122,.873,.054,ink)
     box(west,2.972,u,.11,.235,.41,steel)
@@ -342,8 +343,8 @@ function gateLine(readers:Batch,lanes:readonly number[],label:Panel){
 }
 
 function band(fittings:Batch,l:number,r:number,y:number,z:number){
-  for(const [h,c] of [[y,0xf5f2ea],[y+.225,0xd92220]])
-    fittings.quad([l,h,z],[r,h,z],[r,h+.225,z],[l,h+.225,z],c,[.78,.86,1.03,.86])
+  for(const [h,c] of [[y,bandWhite],[y+.225,bandRed]])
+    fittings.quad([l,h,z],[r,h,z],[r,h+.225,z],[l,h+.225,z],c)
 }
 
 function machineWall(fittings:Batch,{doorRise:rise,south}:HallPlan,page:Panel){
