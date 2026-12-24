@@ -87,6 +87,28 @@ RECORD = """async seconds=>{
 }"""
 
 
+# A page with a moving picture and a tone, to try the recorder without a city.
+TRIAL = """()=>{
+  const from=document.createElement('canvas'),pen=from.getContext('2d'),line=document.createElement('p')
+  from.width=1280;from.height=720;line.textContent='Test';document.body.append(line)
+  const sound=new AudioContext(),tone=sound.createOscillator(),level=sound.createGain()
+  level.gain.value=.2;tone.connect(level).connect(sound.destination);tone.start()
+  window.ratikka={stage:{display:{domElement:from}},show:{line,frame(){pen.fillStyle='#246';pen.fillRect(0,0,1280,720);pen.fillStyle='#fc4';pen.fillRect(performance.now()/5%1280,300,120,120)}}}
+  const go=()=>{ratikka.show.frame(1/60);requestAnimationFrame(go)}
+  go()
+  return sound.resume()
+}"""
+
+
+def record(page, path, seconds):
+    with path.open('wb', buffering=0) as film:
+        # Each second goes to disk at once, so that a job which is cut off keeps its film.
+        def keep(part):
+            film.write(base64.b64decode(part))
+        page.expose_function('keepFilm', keep)
+        print('Video:', page.evaluate(RECORD, seconds), flush=True)
+
+
 def picture(page, path):
     page.wait_for_timeout(500)
     page.screenshot(path=path, type='jpeg', quality=85)
@@ -113,6 +135,7 @@ def sheet(rows, path, wide):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', type=Path)
+    parser.add_argument('--trial', action='store_true', help='Only record five seconds of a test page with a tone')
     parser.add_argument('--out', type=Path, default=ROOT/'.local/screensaver')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     parser.add_argument('--hour', type=float, default=14)
@@ -127,6 +150,15 @@ def main():
     parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.trial:
+        with chromium() as browser:
+            page = browser.new_page()
+            page.add_init_script(TAP)
+            page.goto('data:text/html,<body><button>Go</button>')
+            page.click('button')
+            page.evaluate(TRIAL)
+            record(page, args.out/'film.webm', 5)
+        return
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
         page = browser.new_page(**(dict(viewport=dict(width=390, height=844), is_mobile=True, has_touch=True) if args.phone
@@ -170,10 +202,7 @@ def main():
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
         if args.video:
             page.evaluate('ratikka.loading=false')
-            with (args.out/'film.webm').open('wb', buffering=0) as film:
-                # Each second goes to disk at once, so that a job which is cut off keeps its film.
-                page.expose_function('keepFilm', lambda part: film.write(base64.b64decode(part)) and None)
-                print('Video:', page.evaluate(RECORD, args.video), flush=True)
+            record(page, args.out/'film.webm', args.video)
             assert not errors, errors[:5]
             return
         rows = []
