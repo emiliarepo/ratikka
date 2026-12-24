@@ -5,7 +5,7 @@ import {nest} from '../web/screensaver/lights/land.js'
 import {STRIDE} from '../web/screensaver/lights/glow.js'
 import {network,along,colours,type Way} from '../web/screensaver/lights/ways.js'
 import {Flight,nameOf,placeOn} from '../web/screensaver/lights/flight.js'
-import {morningAfter,type Light} from '../web/screensaver/lights/traffic.js'
+import {busyAfter,type Light} from '../web/screensaver/lights/traffic.js'
 
 const way=(key:string,z:number,length=8000,line='4'):Way=>{
   const n=length/10,points=new Float32Array(3*(n+1))
@@ -65,11 +65,12 @@ test('captions name the bridge or the next stop',()=>{
   along(four,99999,out)
   assert.equal(out[0],8000)
 })
-test('the map goes on with the morning',()=>{
-  const day=86400
-  assert.equal(morningAfter(2*3600),5.6*3600)
-  assert.equal(morningAfter(day-60),day+5.6*3600)
-  assert.equal(morningAfter(7*day-60),5.6*3600)
+test('the map goes on when the city is busy again, and stays there',()=>{
+  const day=86400,count=(clock:number)=>Math.max(0,(clock%day/3600-5)*50)
+  const then=busyAfter(2*3600,count)
+  assert.ok(then!==undefined&&count(then)>=60&&then<7*3600)
+  assert.ok((busyAfter(7*day-60,count)??day)<7*3600)
+  assert.equal(busyAfter(0,()=>20),undefined)
 })
 test('the camera never jumps, stops or flies into a house in an hour',()=>{
   let seed=7

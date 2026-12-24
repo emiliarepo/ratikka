@@ -7,8 +7,8 @@ import {along,metroWay,wayOf,type Way} from './ways.js'
 const DAY=86400,WEEK=7*DAY
 /** The map runs this many times faster than the clock. */
 export const PACE=4
-/** With fewer vehicles than this the night has come to rest, and the map goes on with the morning. */
-const FEW=40,MORNING=5.6*3600
+/** With fewer vehicles than this the night has come to rest, and the map goes on when there are many again. */
+const FEW=40,MANY=60
 /** Rods in a vehicle and in the trail behind it, and the most vehicles at once. */
 const BODY=3,TRAIL=8,MOST=900
 /** Seconds of its way that the trail shows. */
@@ -25,10 +25,12 @@ export interface Light {
   here:boolean
 }
 
-/** The next morning in which many lines run. */
-export const morningAfter=(clock:number)=>{
-  const day=Math.floor(clock/DAY)*DAY+MORNING
-  return mod(day>clock?day:day+DAY,WEEK)
+/** The next time at which many vehicles run, or nothing when no hour of the week is that busy. */
+export function busyAfter(clock:number,count:(clock:number)=>number){
+  for(let t=600;t<WEEK;t+=600){
+    const then=mod(clock+t,WEEK)
+    if(count(then)>=MANY)return then
+  }
 }
 
 /** Every vehicle of the timetable as a light with a trail. */
@@ -43,6 +45,8 @@ export class Traffic {
   private readonly metro:readonly {way:Way;route:MetroService['routes'][number]}[]
   private readonly spot=new Float32Array(3*(BODY+TRAIL+1))
   private fresh=true
+  /** A small network never has many vehicles, and nothing is skipped. */
+  private skips=true
   constructor(private readonly table:Timetable,service:MetroService|undefined,clock:number){
     this.clock=mod(clock,WEEK)
     const trams=Object.values(table.routes).map(wayOf)
@@ -55,30 +59,36 @@ export class Traffic {
     if(!light||light.way!==way)this.lights.set(id,light={id,way,s,speed,line,shown:this.fresh?1:0,here:true})
     Object.assign(light,{s,speed,here:true})
   }
+  private *running(clock:number):Generator<[id:string,way:Way,s:number,speed:number,line?:string]>{
+    for(const {uid,offset,key,s,speed} of this.table.at(clock)){
+      const way=this.byKey.get(key)
+      if(way)yield [uid+'/'+offset,way,s,speed,way.line]
+    }
+    const seen=new Set<string>()
+    for(const {way,route} of this.metro){
+      for(const frame of route.at(clock)){
+        const id=frame.run.id+'/'+frame.offset+'/'+route.id
+        if(outOfService(frame)||seen.has(id))continue
+        seen.add(id)
+        yield [id,way,frame.s,frame.speed,frame.run.trip.line]
+      }
+    }
+  }
   private find(){
     for(const light of this.lights.values())light.here=false
     let count=0
-    for(const {uid,offset,key,s,speed} of this.table.at(this.clock)){
-      const way=this.byKey.get(key)
-      if(!way)continue
-      this.meet(uid+'/'+offset,way,s,speed,way.line)
-      count++
-    }
-    const seen=new Set<string>()
-    for(const {way,route} of this.metro)for(const frame of route.at(this.clock)){
-      const id=frame.run.id+'/'+frame.offset+'/'+route.id
-      if(outOfService(frame)||seen.has(id))continue
-      seen.add(id)
-      this.meet(id,way,frame.s,frame.speed,frame.run.trip.line)
-      count++
-    }
+    for(const found of this.running(this.clock)){this.meet(...found);count++}
     return count
   }
   update(seconds:number){
     this.clock=mod(this.clock+seconds*PACE,WEEK)
-    if(this.find()<FEW){
-      this.clock=morningAfter(this.clock)
-      this.find()
+    if(this.find()<FEW&&this.skips){
+      const busy=busyAfter(this.clock,clock=>[...this.running(clock)].length)
+      this.skips=busy!==undefined
+      if(busy!==undefined){
+        this.clock=busy
+        this.find()
+      }
     }
     this.fresh=false
     for(const [id,light] of this.lights){
