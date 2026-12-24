@@ -31,6 +31,19 @@ test('round bodies keep the length, width and height that traffic counts on',()=
   assert.ok(rim.boundingSphere!.radius<.62)
 })
 
+test('the side of a bus and a van reaches down to its lower edge between the wheels',()=>{
+  const ray=new T.Raycaster()
+  for(const [name,g,half] of [['bus',bus(),1.25],['van',van(),1]] as const){
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide}))
+    for(const side of [-1,1])for(const z of [-2.4,-1,-.5,0,.8])for(const y of [.36,.45,.7]){
+      if(name==='van'&&z< -1)continue
+      ray.set(new T.Vector3(side*5,y,z),new T.Vector3(-side,0,0))
+      const hit=ray.intersectObject(mesh)[0]
+      assert.ok(hit&&Math.abs(hit.point.x)>half-.04,`${name}: a hole at ${y}, ${z}`)
+    }
+  }
+})
+
 const at=(fleet:ReturnType<typeof createFleet>,name:string)=>{
   const mesh=fleet.group.children.find(m=>m.name===name)
   assert.ok(mesh instanceof T.InstancedMesh)
@@ -39,7 +52,7 @@ const at=(fleet:ReturnType<typeof createFleet>,name:string)=>{
 test('wheels stand on the slope under their vehicle and roll as far as it drives',()=>{
   const fleet=createFleet(),eye={x:0,y:2,z:0},speed=8
   for(const type of ['van','bus','lorry','artic'])for(const pitch of [0,.08]){
-    const r=type==='van'?.35:.5,name=type==='van'?'alloy wheels':'steel wheels'
+    const r=type==='van'?.35:type==='bus'?.54:.5,name=type==='van'?'alloy wheels':'steel wheels'
     const draw=(time:number)=>{
       const car={id:3,type,x:10-Math.sin(.7)*speed*time,y:5,z:-10-Math.cos(.7)*speed*time,yaw:.7,pitch,speed,bend:0,d:200}
       fleet.reset(time);fleet.add(car,eye,0);fleet.flush()

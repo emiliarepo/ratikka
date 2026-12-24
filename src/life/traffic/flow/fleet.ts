@@ -175,7 +175,10 @@ export function createFleet(glide?:Glide){
     const l=(from+to)/2,h=.03
     under.add(at.x+Math.sin(yaw)*l,at.y+h-Math.sin(pitch)*l,at.z+Math.cos(yaw)*l,yaw,pitch,2*w-.4,1,plain,to-from-.5)
   }
-  const all=[...models.flat(),...fine,...rims,...windows.values(),under,light],near=rolling()
+  // A bus has its own light inside: hardly to be seen by day, and warm at night.
+  const inside=new T.MeshBasicMaterial({vertexColors:true}),warmth=new T.Color()
+  const saloon=crowd(round.saloon(),inside,8,'saloon'),riders=[3,7,13].map(n=>crowd(round.riders(n),inside,4,'riders')),panels=crowd(round.litWindows(),inside,16,'lit windows')
+  const all=[...models.flat(),...fine,...rims,...windows.values(),under,saloon,...riders,panels,light],near=rolling()
   /** The wheels of a body that stands at a place, after so many metres. The first two steer. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number,steer:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -217,6 +220,13 @@ export function createFleet(glide?:Glide){
       if(close){
         roll(axles[shape],a,a.yaw,pitch,close.metres,type==='artic'?0:close.steer)
         shade(gloomy[shape],a,a.yaw,pitch)
+      }
+      if(type==='bus'){
+        const lit=T.MathUtils.smoothstep(night,.12,.4)
+        if(close){
+          warmth.setRGB(.38+1.5*lit,.4+1.25*lit,.42+.9*lit)
+          for(const m of [saloon,riders[(h>>>4)%3]])m.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth)
+        }else if(lit>.5)panels.add(a.x,a.y,a.z,a.yaw,pitch,1,1,warmth.setScalar(.6*lit))
       }
       count++
       // Only the end turned to the viewer has lamps worth drawing.
@@ -262,6 +272,6 @@ export function createFleet(glide?:Glide){
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();gloom.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();inside.dispose();gloom.dispose();group.clear()},
   }
 }
