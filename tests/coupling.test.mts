@@ -188,6 +188,12 @@ test('the player can board any unit, ride and drive it, and find it again',{skip
     again.start(saved as never)
     assert.equal(again.unit,unit)
     assert.equal(again.number,session.number)
+    // Whoever looks at the track ahead does so from the first unit, and keeps their own unit otherwise.
+    for(const view of ['saloon','exterior','front','cab'] as const){
+      again.start({...saved,view} as never)
+      assert.equal(again.unit,view==='front'||view==='cab'?endUnit(run,1):unit,view)
+      assert.equal(again.number,unitNumber('sm5',number,again.unit))
+    }
     // The driver sits in front.
     assert.ok(session.takeOver())
     assert.ok(session.train instanceof Cab&&session.train.units===2)

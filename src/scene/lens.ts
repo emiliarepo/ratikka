@@ -119,7 +119,10 @@ export class Lens{
     if(game.walking){
       game.view=v==='follow'?'follow':'walk'
     }else if(game.seated&&v==='aisle')game.stand()
-    else if(cameras.some(mode=>mode===v))game.view=v
+    else if(cameras.some(mode=>mode===v)){
+      game.view=v
+      game.lookAhead()
+    }
     this.reset()
   }
   next(game:Session){

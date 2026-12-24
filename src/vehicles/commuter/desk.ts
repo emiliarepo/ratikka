@@ -78,8 +78,8 @@ function control(action:DeskAction){
   return b.build()
 }
 
-export function cabDesk(sections:CarSection[],back=0){
-  const panel=instruments()
+export function cabDesk(sections:CarSection[],back:number,doors:readonly number[]){
+  const panel=instruments(doors)
   const display=new T.MeshBasicMaterial({map:panel.texture,toneMapped:false})
   const body=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:18})
   const frame=new T.MeshPhongMaterial({color:0x222a30})

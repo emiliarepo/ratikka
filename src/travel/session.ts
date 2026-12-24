@@ -377,6 +377,10 @@ export class Session{
     const t=this.train
     if(this.mode==='drive'&&t instanceof Cab)this.enterUnit(unitsOf(t)<2?0:endUnit(t,t.direction))
   }
+  /** Whoever wants to see the track ahead looks out of the first unit, not at the back of it. */
+  lookAhead(train:Coupled=this.train){
+    if(this.mode==='ride'&&(this.view==='cab'||this.view==='front')&&unitsOf(train)>1)this.enterUnit(endUnit(train,1))
+  }
   get walking(){return this.mode==='walk'}
   get standing(){return this.mode==='ride'&&this.view==='aisle'}
   get seated(){return this.mode==='ride'&&this.view==='saloon'}
@@ -641,6 +645,7 @@ export class Session{
     }
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
+    this.lookAhead(run)
     return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
