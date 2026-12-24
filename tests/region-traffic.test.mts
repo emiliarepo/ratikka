@@ -57,6 +57,36 @@ test('continuing or jumping to a time gives that time its own traffic',()=>{
   }
 })
 
+test('traffic that gets going in steps ends up like traffic that starts at once',()=>{
+  let asked=0
+  const site:Site={...flat,paving:()=>{asked++;return 7}}
+  const once=new Flow(net(),site)
+  once.advance(at,0,20)
+  const whole=asked,flow=new Flow(net(),site)
+  // It has been running somewhere else before.
+  flow.advance(at-5000,900,20)
+  let pictures=0,most=0
+  for(;pictures<2000;pictures++){
+    asked=0
+    flow.approach(at,0,20,0)
+    most=Math.max(most,asked)
+    if(flow.now===once.now)break
+  }
+  assert.ok(pictures>50&&pictures<300,`${pictures} pictures`)
+  assert.ok(most<whole/3,`${most} of ${whole} questions in one picture`)
+  flow.approach(at,0,20,0)
+  assert.deepEqual(copy(flow.visible(at,0,20)),copy(once.visible(at,0,20)))
+  // Then it runs on, and whoever comes up in the middle of it gets all of it.
+  const early=new Flow(net(),site)
+  for(let i=0;i<10;i++)early.approach(at,0,20,0)
+  for(let i=1;i<=60;i++){
+    flow.approach(at+i/20,0,20,0)
+    once.advance(at+i/20,0,20);early.advance(at+i/20,0,20)
+  }
+  assert.deepEqual(copy(flow.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
+  assert.deepEqual(copy(early.visible(at+3,0,20)),copy(once.visible(at+3,0,20)))
+})
+
 test('cars never jump, overlap, appear in view or drive on the left',()=>{
   const flow=new Flow(net(),flat),known=new Map<number,FlowCar>()
   let most=0
