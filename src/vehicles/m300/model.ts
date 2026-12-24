@@ -439,7 +439,7 @@ export function* buildCar(materials: Materials, near: boolean, i: number, doors:
       box(steel, side * 1.47, 1.078, z, 0.26, 0.044, 1.31);
       if (near) {
         for (const dir of sides) {
-          box(0xc9d1d2, side * 1.47, 2.365, z + dir * 0.732, 0.044, 1.51, 0.128, 'glow');
+          box(0xc9d1d2, side * 1.468, 2.365, z + dir * 0.732, 0.04, 1.51, 0.128, 'glow');
           box(0x81949d, side * 1.439, 2.178, z + dir * 0.732, 0.034, 0.15, 0.082, 'glow');
         }
         for (const dir of sides) box(rubber, side * 1.532, 2.114, z + dir * 0.667, 0.117, 2.028, 0.034);
