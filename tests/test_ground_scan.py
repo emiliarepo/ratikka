@@ -119,3 +119,11 @@ def test_a_bridge_with_its_own_model_counts_as_drawn():
     shape, = scan.deck_shapes(paths)
     assert shape.area == pytest.approx(121*13, rel=.02)
     assert shape.contains(sh.Point(*pasilansilta.world([0., 6.])))
+
+
+def test_the_west_end_of_junatie_counts_as_drawn():
+    straight = [[0., 10., -5., 5.], [60., 10., -5., 5.]]
+    further = [[100., 10., -5., 5.], [160., 10., -5., 5.]]
+    paths = dict(crossings=[], bridges=[], junatie=dict(road=straight, ramp=straight, spur=further))
+    assert len(scan.deck_shapes(paths)) == 3
+    assert sh.union_all(scan.deck_shapes(paths)).area == pytest.approx(2*61*11, rel=.02)

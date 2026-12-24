@@ -278,3 +278,64 @@ def test_a_stair_in_the_middle_of_a_footbridge_does_not_pull_it_down():
     ends = [way('west', [(-40, 0), (0, 0)], highway='footway'), way('east', [(30, 0), (70, 0)], highway='footway')]
     decks = build(*ends, a, b, way('stairs', [(15, 0), (15, 9)], highway='steps'))
     assert np.allclose(road_decks.run(decks, [[1, 0], [15, 0], [29, 0]]), 10, atol=.05)
+
+
+def carried(deck_list, way_):
+    """Share of a bridge way that has a deck under it."""
+    return way_.g.intersection(sh.union_all([d.g for d in deck_list])).length/way_.g.length
+
+
+OUTLINE = way('outline', [(0, -14), (30, -14), (30, 14), (0, 14), (0, -14)], man_made='bridge', layer='1')
+
+
+def test_both_halves_of_a_wide_road_get_a_deck(monkeypatch):
+    # One mapped outline holds both, with an open gap between them. Only the longer half used to stay.
+    halves = [way('north', [(0, -8), (30, -8)], highway='motorway', bridge='yes', layer='1', lanes='3', oneway='yes'),
+              way('south', [(30, 8), (1, 8)], highway='motorway', bridge='yes', layer='1', lanes='2', oneway='yes')]
+    monkeypatch.setattr(road_decks, 'hollow', lambda *a: False)
+    decks = build(*halves, OUTLINE)
+    assert [round(carried(decks, h), 2) for h in halves] == [1, 1]
+    assert not any({'north', 'south'} <= set(d.get('members')) for d in decks)
+    for h in halves:
+        assert np.allclose(road_decks.run([d for d in decks if h.id in d.get('members')], h.g.coords), 10, atol=.05)
+
+
+def test_halves_that_touch_still_share_one_slab():
+    halves = [way('north', [(0, -4), (30, -4)], highway='primary', bridge='yes', layer='1', lanes='2'),
+              way('south', [(0, 3), (30, 3)], highway='primary', bridge='yes', layer='1', lanes='2')]
+    decks = build(*halves, OUTLINE)
+    assert {tuple(d.get('members')) for d in decks} == {('north', 'south')}
+
+
+def test_a_gently_curved_bridge_is_covered_to_its_edges():
+    # It turns too little to be cut, and the arc leaves its chord by 9 m, more than half its width.
+    x = np.linspace(0, 470, 24)
+    arc = way('arc', np.column_stack((x, 9-9*((x-235)/235)**2)).tolist(), highway='primary', bridge='yes', layer='1')
+    flat = SimpleNamespace(routes=[], at=lambda x, z: 10., height=lambda p: np.full(len(np.atleast_2d(p)), 10.))
+    decks = build(arc, land=flat)
+    assert len(decks) == 1
+    lanes = road_decks.driven([arc])
+    assert lanes.difference(sh.union_all([d.g for d in decks])).area < 1
+
+
+def test_a_box_that_holds_two_lanes_apart_keeps_both(monkeypatch):
+    # A short lane in the middle joins the halves at the west end. Past it, one box holds two pieces.
+    fork = [way(name, [(0, z), (size, z)], highway='primary', bridge='yes', layer='1', lanes='1', oneway='yes')
+            for name, z, size in (('left', -5, 30), ('right', 5, 30), ('middle', 0, 10))]
+    monkeypatch.setattr(road_decks, 'hollow', lambda *a: False)
+    flat = SimpleNamespace(routes=[], at=lambda x, z: 10., height=lambda p: np.full(len(np.atleast_2d(p)), 10.))
+    decks = build(*fork, OUTLINE, land=flat)
+    assert [carried(decks, f) > .95 for f in fork] == [True]*3
+    assert len({d.id for d in decks}) == len(decks)
+    assert overlap(decks) < 1
+
+
+def test_a_ramp_that_parts_from_its_road_does_not_fold_the_centre_line():
+    road = way('road', [(0, 0), (30, 0)], highway='motorway', bridge='yes', layer='1')
+    ramp = way('ramp', [(30, 7), (0, 0)], highway='motorway_link', bridge='yes', layer='1')
+    assert road_decks.hairpin(sh.LineString([(30, 0), (0, 0), (30, 7)]))
+    assert not road_decks.hairpin(sh.LineString([(0, 0), (20, 0), (20, 20)]))
+    assert road_decks.spine([road, ramp]).length < 31
+    # Two pieces of one street still make one run.
+    halves = [way('a', [(0, 0), (15, 0)], highway='primary'), way('b', [(15, 0), (30, 0)], highway='primary')]
+    assert road_decks.spine(halves).length == 30
