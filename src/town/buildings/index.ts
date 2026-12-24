@@ -594,6 +594,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
+      // Under a window of the street floor most old and postwar houses have one of the cellar, where the pavement leaves room.
+      if(ground&&!shop&&!entry&&!rhythm&&grade&&p.finish===0&&Math.abs(p.ny)<.02&&[3,7,8].includes(typ)&&b.seed%6&&sill>.2&&sill<.3&&hash(b.seed+i*53)%7&&
+         fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
     if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
@@ -605,6 +608,8 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 
 /** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
 const DOOR=12,WINDOW=5
+/** The last byte of a window on the street floor with a window of the cellar below it. */
+const CELLAR=8
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){
   const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
