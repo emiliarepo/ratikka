@@ -69,7 +69,8 @@ def check(page, url, profile, query):
         assert page.is_hidden('#recovery')
         print(profile, 'WebGPU lost twice, goes on with', api, flush=True)
 
-    # The last loss was a moment ago, so the page must not go in a circle.
+    # The page must not go in a circle. A slow computer took over a minute since the last loss, so say it was now.
+    page.evaluate("sessionStorage.setItem('ratikka.v1.comeback',JSON.stringify({at:Date.now()}))")
     lose()
     page.wait_for_selector('#retry', state='visible')
     assert page.evaluate('ratikka.interrupted&&ratikka.stage.gl.isContextLost()')
