@@ -45,7 +45,7 @@ export function saloon(kit:Batch,stock:ClassicStock,doors:number[],end:number){
           support([side*.539,2.897,dz],[side*1.413,2.897,dz],.013)
         }
       }
-      screenCase(kit,side,z)
+      screenCase(kit,stock,side,z)
     }
     for(const [j,{z,dir}] of rows.entries()){
       const x=side*.959,w=modern?.921:.952

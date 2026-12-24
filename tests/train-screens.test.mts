@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
+import {Raycaster,Vector3} from 'three'
+import {createMetroTrain} from '../web/vehicles/m300/index.js'
+import {screenCorners} from '../web/vehicles/metro-screens/index.js'
+import {stockGeometry} from '../web/vehicles/metro-stock.js'
 import {programme,type Ride} from '../web/vehicles/metro-screens/programme.js'
 import {story} from '../web/vehicles/metro-screens/story.js'
 
@@ -48,4 +52,17 @@ test('each stretch has its own part of the serial',()=>{
 
 test('a train that waits between stops keeps its picture',()=>{
   assert.deepEqual(at(5,.3,{clock:100}),at(5,.3,{clock:900}))
+})
+
+for(const stock of ['M100','M200','M300'] as const)test(`no part of an ${stock} covers a screen`,()=>{
+  const train=createMetroTrain({stock}),{centres,doors}=stockGeometry(stock),car=train.cars[1]
+  train.group.updateMatrixWorld(true)
+  for(const s of doors.slice(3,6))for(const side of [-1,1])for(const corner of screenCorners(stock,side,centres[1]-s)){
+    // From a metre away on the side of the seats, straight at the corner.
+    const from=new Vector3(...corner),ahead=new Vector3(0,0,-side).transformDirection(car.matrixWorld)
+    from.z+=side
+    const [hit]=new Raycaster(car.localToWorld(from),ahead,0,.99).intersectObject(car,true)
+    assert.ok(!hit,`${hit?.object.name} is ${(1-(hit?.distance??1)).toFixed(3)} m in front of ${corner.map(n=>n.toFixed(2))}`)
+  }
+  train.dispose()
 })
