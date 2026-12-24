@@ -4,6 +4,7 @@ import {centralBankContains,centralBankCuts,centralLiftCuts,centralBankRun,centr
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
 import {joinStationContact} from '../web/stations/parts/access/street-portal.js'
+import {islandOutline,shopRoomsOf,sidesOutline,type XY} from '../web/stations/metro/central/asematunneli-plan.js'
 import type {Plan} from '../web/stations/parts/access/passage.js'
 
 import assert from 'node:assert/strict'
@@ -58,20 +59,45 @@ for(const hz of [15,60])test(`K actual street pavilion to both sides of the one 
 test('actual K glass and central shop footprints are solid and the high street cannot claim the basement',()=>{
   const a=createEastAsematunneli('light')
   try {
-    const p=pose(plan([583,358])),q=plan([615,358])
+    const p=pose(plan([456,358])),q=plan([480,358])
     assert.equal(stationStep(a.contact,p,q[0],q[2]),undefined)
     assert.equal(asemaEastContains(q),false)
     for(const sign of [-1,1]){
       const old=pose(k(c,.50,sign*1.72)),next=k(c,-.12,sign*1.72)
       assert.equal(stationStep(a.contact,old,next[0],next[2]),undefined)
     }
-    const [x,y,z]=plan([550,350]);assert.equal(asemaEastContains([x,y+4.9,z]),false)
+    const [x,y,z]=plan([415,350]);assert.equal(asemaEastContains([x,y+4.9,z]),false)
     assert.equal(stationStep(a.contact,{x,y:y+4.9,z,bearing:0,pitch:0},x,z),undefined)
     assert.match(asemaKTerrainCut(-384,-192,192),/abs\(w\)<1.57/)
     assert.equal(asemaKTerrainCut(-192,-192,192),'')
     assert.equal(asemaEastApproaches.J.kind,'inside railway hall')
     assert.equal(asemaEastApproaches.K.stepFree,false)
     assert.equal(asemaEastApproaches.L.stepFree,false)
+  }finally{a.dispose()}
+})
+test('Asematunneli has no more open floor than the plan of 2025, and its shops stand behind solid glass',()=>{
+  const area=(ring:readonly XY[])=>Math.abs(ring.reduce((sum,[x,z],i)=>{
+    const [u,v]=ring[(i+1)%ring.length]
+    return sum+x*v-u*z
+  },0)/2)*.096**2
+  const hall:XY[]=[[302,123],[397,123],[397,157],[751,157],...sidesOutline(true,true,true)]
+  const floor=area(hall)-area(islandOutline)
+  // The plan gives 2,040 square metres of walkway. The compass well takes some of it here.
+  assert.ok(floor>1700&&floor<2040,'open floor '+floor)
+  const a=createEastAsematunneli('light',true,true,true,true)
+  try{
+    for(const {name,front,back} of shopRoomsOf(true)){
+      assert.ok(area([...front,...back])>8,name)
+      for(const [i,b] of front.slice(1).entries()){
+        const c=front[i],n=Math.hypot(b[0]-c[0],b[1]-c[1])
+        for(let s=6;s<n-5;s+=12){
+          const [x,z]=[c[0]+(b[0]-c[0])*s/n,c[1]+(b[1]-c[1])*s/n],u=-(b[1]-c[1])/n*6,v=(b[0]-c[0])/n*6
+          const sides=[plan([x+u,z+v]),plan([x-u,z-v])],open=sides.filter(p=>a.contains(p))
+          assert.equal(open.length,1,name+' has the passage on one side at '+[x,z])
+          assert.ok(a.contact.obstructed(open[0],sides.find(p=>p!==open[0])!),name+' lets people through its glass at '+[x,z])
+        }
+      }
+    }
   }finally{a.dispose()}
 })
 test('the glass pavilions over K and L keep the street out of the stairs and leave their doors open',()=>{
@@ -133,7 +159,7 @@ for(const hz of [15,60])test(`J inside the railway hall connects physically to t
   const a=createEastAsematunneli('light',true,true)
   const j=railwayHallFrame(asemaJRailSocket).world
   const routeJ=railwayHallJWalk.map(q=>j([...q]));const p=pose(routeJ[0])
-  const route=[...routeJ.slice(1),plan([525,182]),plan([630,179]),...asemaLInteriorWaypoints.slice().reverse(),
+  const route=[...routeJ.slice(1),plan([525,182]),plan([630,184]),...asemaLInteriorWaypoints.slice().reverse(),
     // Confirm a separate L street door is reachable without reclassifying
     // the main railway hall as a pavement portal.
     [asemaEastApproaches.L.lower[0],-.8,asemaEastApproaches.L.lower[2]+.72] as Point,

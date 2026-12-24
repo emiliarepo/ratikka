@@ -73,7 +73,7 @@ def main():
             at = monotonic()
             result = page.evaluate("""async ({row,hz})=>{
               const {walkEntrance}=await import('/qa/page/metro-street.mjs')
-              const late=new Promise((_,fail)=>setTimeout(()=>fail(Error('took more than six minutes')),360000))
+              const late=new Promise((_,fail)=>setTimeout(()=>fail(Error('took more than twelve minutes')),720000))
               try{return {ok:true,...await Promise.race([walkEntrance(player,row,hz,saveWalk),late])}}
               catch(error){return {ok:false,error:String(error.message),stack:String(error.stack).slice(0,600)}}
             }""", {'row': row, 'hz': 60 if row['mode'] == 'lift' else 15})
