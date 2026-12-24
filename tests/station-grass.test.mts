@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {Box3,Group,InstancedMesh,Mesh,Triangle,Vector3} from 'three'
-import {CELL,sow} from '../web/town/flora/blades.js'
+import {CELL,sow,survey,trackMap} from '../web/town/flora/blades.js'
 import {section} from '../web/town/bridges/profile.js'
 import {Ground,hydrate,localSurface,type Tile} from '../web/town/ground/spatial.js'
 import {createYard} from '../web/town/landmarks/yard/index.js'
@@ -16,6 +16,11 @@ import {coastPlan} from '../web/stations/rail/coast-plan.js'
 import {ramps} from '../web/stations/rail/ramps.js'
 import {plainSides} from '../web/stations/rail/platform-edge.js'
 import {openPlatform,type Platform} from '../web/stations/rail/platform-ground.js'
+import {itisBallastHidesTerrain,itisBallastTerrainFragment} from '../web/stations/metro/itakeskus/ballast-view.js'
+import {itisWorld} from '../web/stations/metro/itakeskus/layout.js'
+import {terrainKit} from '../web/town/ground/terrain.js'
+import {layBanks,railMap} from '../web/life/winter/banks.js'
+import {calm} from './calm-sky.mjs'
 
 // City checks unpack the city in web/city.
 const city=process.env.RATIKKA_CITY??new URL('../web/city',import.meta.url).pathname
@@ -46,6 +51,48 @@ function world(){
   }
   return {paths,rata,ground,tileAt,cuts}
 }
+
+test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn beside it stays',()=>{
+  // The station takes the ground away only near the eye. A lawn at the height of the rails covers the whole tile.
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const kit=terrainKit({bounds:[x,z,x+192,z+192]},{step:8,h:'',ground:''},calm(),undefined,'',itisBallastTerrainFragment)
+  const removed=kit.removed(tile),walked=()=>null,inBed=(at:[number,number,number])=>itisBallastHidesTerrain(at)
+  let bare=0,lawn=0
+  for(let i=x/CELL;i<(x+192)/CELL;i+=3)for(let k=z/CELL;k<(z+192)/CELL;k+=2){
+    const before=sow(tile,i,k,[],walked),after=sow(tile,i,k,[],walked,removed)
+    const roots=({n,root}:typeof before)=>Array.from({length:n},(_,j):[number,number,number]=>[root[4*j],root[4*j+1],root[4*j+2]])
+    const left=roots(before).filter(at=>!inBed(at))
+    bare+=before.n-left.length
+    lawn+=after.n
+    assert(roots(after).filter(inBed).length<4)
+    // The lawn may end up to half a metre before the bed, but no earlier.
+    const kept=new Set(roots(after).map(String))
+    const clear=left.filter(([u,y,v])=>[-.75,0,.75].every(a=>[-.75,0,.75].every(b=>!inBed([u+a,y,v+b]))))
+    assert.deepEqual(clear.filter(at=>!kept.has(String(at))).length,0)
+  }
+  assert(bare>5000&&lawn>5000,`${bare} tufts in the bed, ${lawn} beside it`)
+  // A track runs out of the station, and the snow beside it begins where the roof ends.
+  const rails=railMap({a:{points:Array.from({length:120},(_,j)=>itisWorld([-150+j,0,12])).map(([u,,v])=>[u,5.2,v])}})
+  const heaps=(gone?:typeof removed)=>layBanks(tile,rails,undefined,gone)
+  const [plain,open]=[heaps(),heaps(removed)]
+  assert(plain.some(h=>inBed([h.x,h.y,h.z])))
+  assert(open.length>0&&open.every(h=>!inBed([h.x,h.y,h.z])))
+})
+
+test('no grass grows in the gravel of a train track, and a tram lawn and the lawn over a tunnel stay',()=>{
+  const dim=196,tile={key:'0_0',i:0,k:0,x:0,z:0,dim,factor:1,h:new Int16Array(193*193).fill(500),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const count=(vehicle:string,y:number)=>{
+    const near=trackMap({a:{vehicle,points:[[30,y,-9],[30,y,3],[30,y,15],[30,y,27]]}})
+    const {n,root}=sow(tile,2,1,near(2,1),()=>null)
+    return Array.from({length:n},(_,j)=>Math.abs(root[4*j]-30)).filter(off=>off<2).length
+  }
+  assert.equal(count('sm5',5.2),0)
+  assert(count('artic',5.2)>500)
+  assert(count('sm5',-9)>500)
+})
 
 /** Height of a platform over a place. */
 function over({x0,x1,z0,z1,tops}:Platform,x:number,z:number){
@@ -343,4 +390,18 @@ test('people walk between the street and the platform on every ramp',{skip},t=>{
   assert.deepEqual([...near],[],'too near a track')
   assert(here.length>=15)
   assert.deepEqual(wrong,[])
+})
+
+test('a cell whose ground is looked up over several frames grows the same grass',()=>{
+  const [x,z]=[37*192,-24*192],dim=196
+  const tile={key:'37_-24',i:37,k:-24,x,z,dim,factor:1,h:new Int16Array(193*193).fill(520),ground:new Uint8Array(dim*dim),
+    blocked:new Uint8Array(Math.ceil(193**2/8)),props:[]} as unknown as Tile
+  const i=Math.floor((x+90)/CELL),k=Math.floor((z+90)/CELL),gone=(px:number)=>px<(i+.5)*CELL,walked=()=>undefined
+  const whole=sow(tile,i,k,[],walked as never,gone),taken=new Uint8Array((CELL/.5+3)**2)
+  let done=0
+  while(done<taken.length)done=survey(tile,i,k,gone,taken,done,performance.now()+.02)
+  const parts=sow(tile,i,k,[],walked as never,()=>{throw Error('Asked again')},taken)
+  assert.ok(whole.n>100)
+  assert.equal(parts.n,whole.n)
+  assert.deepEqual(parts.root,whole.root)
 })
