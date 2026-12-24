@@ -1,0 +1,22 @@
+import type {Stage,StageSettings} from '../scene/stage.js'
+import type {MetroJourney} from '../travel/metro/journey.js'
+
+/** What a part may use of the game. It never saves, and never changes the player's settings. */
+export interface Host {
+  readonly stage:Stage
+  readonly settings:Readonly<StageSettings>
+  /** The Metro trains of the city, once the Metro has loaded. */
+  readonly trains?:MetroJourney
+}
+
+/** One kind of screensaver. The frame in `index.ts` runs it and shows its captions. */
+export interface Part {
+  /** The first picture can be drawn. Until then the loading cover stays up. */
+  readonly ready:Promise<void>
+  /** Move on by this many seconds and draw. */
+  frame(seconds:number):void
+  /** A quiet line for the moment, or nothing. */
+  caption():string|undefined
+  dispose():void
+}
+export type MakePart=(host:Host)=>Part

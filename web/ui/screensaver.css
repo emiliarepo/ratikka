@@ -1,0 +1,8 @@
+/* The game without its interface: one quiet line, and nothing else until somebody touches it. */
+.screensaver,.screensaver #world{cursor:none}
+.screensaver :is(#speech-caption,#notice){display:none}
+#screensaver{position:fixed;inset:0;z-index:6;pointer-events:none;color:var(--ivory);font-family:var(--title)}
+#screensaver>p{position:absolute;left:max(env(safe-area-inset-left),clamp(20px,3.4vw,64px));bottom:max(env(safe-area-inset-bottom),clamp(20px,4.6vh,56px));
+  max-width:80vw;margin:0;font:var(--strong) clamp(var(--text-4),1.6vw,var(--text-6))/1.25 var(--title);
+  text-shadow:0 1px 14px var(--shade-deep),0 0 2px var(--shade-deep);opacity:0;transition:opacity 1.6s ease}
+#screensaver>p.on{opacity:1}
