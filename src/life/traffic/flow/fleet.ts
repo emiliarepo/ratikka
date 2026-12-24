@@ -2,7 +2,10 @@ import type {Glide} from '../../people/glide.js'
 import {glideInstances} from '../../people/kit.js'
 import * as T from 'three'
 import {coachwork,coachworks} from '../../../vehicles/cars/coachwork.js'
-import {BUS,LORRY,TRAILER,VAN,bus as roundBus,lorry as roundLorry,tractor as roundTractor,tractorWheels,trailer as roundTrailer,van as roundVan,wheel,type Wheels} from '../../../vehicles/cars/heavy.js'
+import * as round from '../../../vehicles/cars/heavy.js'
+import type {Wheels} from '../../../vehicles/cars/heavy.js'
+import {dress} from '../../../render/dress.js'
+import {carGlass} from '../../../render/rainlight/lacquer.js'
 import {Hull,chassis,glass,grey,lightCar,rubber,white,type P} from '../../../vehicles/cars/hull.js'
 import {paintwork} from '../../../vehicles/cars/paintwork.js'
 import {seed} from '../../people/kit.js'
@@ -98,14 +101,14 @@ const liveries=[0xf1f1ee,0xe9e7e0,0xd8dadb,0xf3f3f1,0x3d5f8c,0xd98a45,0x55786a,0
 const CLOSE=60
 
 export type FleetCar=Pick<FlowCar,'id'|'x'|'y'|'z'|'yaw'|'speed'> & {type?:string;plough?:boolean;pitch?:number;bend?:number;braking?:boolean;d:number}
-const axles:Readonly<Record<Exclude<Make,'car'>,Wheels>>={van:VAN,bus:BUS,lorry:LORRY,artic:TRAILER}
+const axles:Readonly<Record<Exclude<Make,'car'>,Wheels>>={van:round.VAN,bus:round.BUS,lorry:round.LORRY,artic:round.TRAILER}
 
 export function createFleet(glide?:Glide){
   const group=new T.Group()
   group.name='Regional traffic'
   const paint=paintwork()
   const glow=new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide})
-  const ink=new T.Color(),plain=new T.Color(0xffffff)
+  const ink=new T.Color(),plain=new T.Color(0xffffff),smoke=new T.Color(0x577483)
   function crowd(geometry:T.BufferGeometry,material:T.Material,size:number,name:string,shade=false){
     let mesh=make(size)
     const owners:number[]=[]
@@ -159,10 +162,14 @@ export function createFleet(glide?:Glide){
   const light=crowd(new T.PlaneGeometry(.3,.17),glow,512,'lamps')
   // The few that drive past close by have round bodies.
   const fine=[...cars.map((_,i)=>crowd(coachwork(coachworks[i]),paint,24,'car '+i+' close')),
-    ...([[roundVan,'van'],[roundLorry,'lorry'],[roundTrailer,'trailer'],[roundBus,'bus'],[()=>roundTractor(PIN),'tractor']] as const)
+    ...([[round.van,'van'],[round.lorry,'lorry'],[round.trailer,'trailer'],[round.bus,'bus'],[()=>round.tractor(PIN),'tractor']] as const)
       .map(([build,name])=>crowd(build(),paint,8,name+' close',true))]
-  const rims=[false,true].map(steel=>crowd(wheel(steel?LORRY.r:VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
-  const all=[...models.flat(),...fine,...rims,light],rolled=odometer()
+  const pane=dress(new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,shininess:65,specular:0x96a6b0}),{},carGlass)
+  // By shape, as above. A trailer has no windows.
+  const windows=new Map(([[3,round.vanGlass],[4,round.lorryGlass],[6,round.busGlass],[7,()=>round.tractorGlass(PIN)]] as const)
+    .map(([shape,build])=>[shape as number,crowd(build(),pane,8,'windows')]))
+  const rims=[false,true].map(steel=>crowd(round.wheel(steel?round.LORRY.r:round.VAN.r,steel),paint,32,(steel?'steel':'alloy')+' wheels',true))
+  const all=[...models.flat(),...fine,...rims,...windows.values(),light],rolled=odometer()
   /** The wheels of a body that stands at a place, after so many metres. */
   function roll({axles,x,r,steel}:Wheels,at:{x:number;y:number;z:number},yaw:number,pitch:number,metres:number){
     const s=Math.sin(yaw),c=Math.cos(yaw),p=Math.sin(pitch),q=Math.cos(pitch)
@@ -181,8 +188,11 @@ export function createFleet(glide?:Glide){
       const type=makes.find(m=>m===a.type)??'car',h=seed(a.id+311),pitch=a.pitch??0
       const shape=type==='car'?(h>>>9)%3:type==='van'?3:type==='lorry'?4:type==='artic'?5:6
       ink.set(a.plough?0xf08a24:type==='lorry'||type==='artic'?liveries[h%liveries.length]:tint(h,type))
-      const close=a.d<CLOSE*CLOSE,level=a.d<150*150?0:1,body=(shape:number)=>close?fine[shape]:models[shape][level]
-      body(shape).add(a.x,a.y,a.z,a.yaw,pitch,1,1,ink)
+      const close=a.d<CLOSE*CLOSE,level=a.d<150*150?0:1,body=(shape:number,x:number,y:number,z:number,yaw:number)=>{
+        (close?fine[shape]:models[shape][level]).add(x,y,z,yaw,pitch,1,1,ink)
+        if(close)windows.get(shape)?.add(x,y,z,yaw,pitch,1,1,smoke)
+      }
+      body(shape,a.x,a.y,a.z,a.yaw)
       const metres=close&&type!=='car'?rolled.advance(car,now):0
       if(close&&type!=='car')roll(axles[type],a,a.yaw,pitch,metres)
       count++
@@ -191,8 +201,8 @@ export function createFleet(glide?:Glide){
       const [y,w,l]=lamps[type],bend=a.bend??0,front=(eye.x-x)*-s+(eye.z-z)*-c>0
       if(type==='artic'){
         const px=a.x-s*PIN,pz=a.z-c*PIN,pin={x:px,y:a.y+Math.sin(pitch)*PIN,z:pz}
-        body(7).add(px,pin.y,pz,a.yaw+bend,pitch,1,1,ink)
-        if(close)roll(tractorWheels(PIN),pin,a.yaw+bend,pitch,metres)
+        body(7,px,pin.y,pz,a.yaw+bend)
+        if(close)roll(round.tractorWheels(PIN),pin,a.yaw+bend,pitch,metres)
         // The headlights turn with the tractor, the tail lights stay on the trailer.
         if(front){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
@@ -212,6 +222,6 @@ export function createFleet(glide?:Glide){
     setShadows(on:boolean){for(const m of all)m.setShadows(on)},
     /** The second half of a step, in the frame after an update. */
     step(){for(const m of all)m.step()},
-    dispose(){for(const m of all)m.dispose();glow.dispose();group.clear()},
+    dispose(){for(const m of all)m.dispose();glow.dispose();pane.dispose();group.clear()},
   }
 }

@@ -2,7 +2,7 @@ import {Press,type P} from './coachwork.js'
 
 // Round bodies of vans, buses and lorries, for when they are close. The wheels are apart, so that they can turn.
 // White surfaces take the paint of the vehicle. The front faces -z.
-const white=0xffffff,glass=0x1c262d,rubber=0x15171b,dark=0x202328,steel=0x8d9498,chassis=0x2b2f34
+const white=0xffffff,glass=0x1c262d,tinted=0x1b2228,rubber=0x15171b,dark=0x202328,steel=0x8d9498,chassis=0x2b2f34
 const lamp=0xe9eff2,red=0x86121a,amber=0xd98a1f,plate=0xe9ebe5
 
 /** One height of a body: half its width, and where its nose and its tail are. */
@@ -15,13 +15,14 @@ interface Shell {
   /** Places along the side where a colour may change. */
   marks?:readonly number[]
   axles?:readonly number[];r?:number
+  look:Look
 }
 /** What a square of a shell shows. `z` is its middle on the side, and it is on the nose, the side or the tail. */
 type Look=(ring:number,where:'nose'|'pillar'|'side'|'tail',z:number)=>number
 
 const steps=4
-/** A tall body of one skin: flat sides, round corners and open wheel arches. */
-function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0}:Shell,look:Look){
+/** A tall body of one skin: flat sides, round corners and open wheel arches. Its windows are holes, and the panes are drawn apart. */
+function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0,look}:Shell,panes=false){
   const R=r+.07,side=[...marks]
   for(const z of axles)for(let i=0;i<=8;i++)side.push(z-R*Math.cos(i*Math.PI/8))
   side.sort((p,q)=>p-q)
@@ -39,7 +40,8 @@ function shell(m:Press,{rings,corners:[a,b],marks=[],axles=[],r=0}:Shell,look:Lo
     k<last?look(ring,'side',((side[k-first-1]??-Infinity)+(side[k-first]??Infinity))/2):look(ring,'tail',0)
   const shades=new Set<number>()
   for(let ring=1;ring<rings.length;ring++)for(let k=1;k<rows[0].length;k++)shades.add(color(k-1,ring-1))
-  for(const shade of shades)m.pair(rows,shade,(k,ring)=>color(k,ring)===shade)
+  for(const shade of shades)if((shade===glass)===panes)m.pair(rows,panes?white:shade,(k,ring)=>color(k,ring)===shade)
+  if(panes)return
   m.face([...rows[0],...rows[0].slice(1,-1).reverse().map(([x,y,z]):P=>[-x,y,z])].reverse(),white)
 }
 /** The dark inside of the wheel arches, and the shade on the road. */
@@ -49,6 +51,23 @@ function under(m:Press,w:number,r:number,axles:readonly number[],from:number,to:
   m.face([[w,.04,from],[-w,.04,from],[-w,.04,to],[w,.04,to]],0x0b0c0e)
 }
 const each=(f:(s:number)=>void)=>{f(-1);f(1)}
+function ball(m:Press,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
+  m.sheet(Array.from({length:5},(_,i)=>{
+    const a=i*Math.PI/4
+    return Array.from({length:9},(_,k):P=>[x+w*Math.sin(a)*Math.sin(k*Math.PI/4),y+h*Math.cos(a),z+d*Math.sin(a)*Math.cos(k*Math.PI/4)])
+  }),color)
+}
+/** A driver on the left, with the seat, the wheel and the dashboard. `y` is the height of the seat. */
+function driver(m:Press,x:number,y:number,z:number,w:number,front:number){
+  m.box(-x,y+.02,z,.5,.12,.5,0x34353a)
+  m.box(-x,y+.4,z+.24,.48,.8,.1,0x34353a)
+  m.box(-x,y+.34,z+.06,.4,.52,.24,0x344452)
+  ball(m,-x,y+.78,z+.03,.1,.14,.11,0xaa836b)
+  ball(m,-x,y+.86,z+.05,.107,.085,.12,0x37302e)
+  each(s=>m.box(-x+s*.17,y+.34,z-.2,.09,.09,.42,0x344452))
+  m.box(-x,y+.4,z-.42,.4,.05,.05,dark)
+  m.box(0,y+.2,(front+z-.45)/2,w,.26,z-.45-front,dark)
+}
 function wiper(m:Press,s:number,from:number,to:number,y:number,z:number){
   const blade:P[]=[[from,y,z],[from,y+.035,z],[to,y+.2,z+.02],[to,y+.165,z+.02]]
   m.face(s>0?blade:blade.map(([x,h,q]):P=>[-x,h,q]).reverse(),dark)
@@ -65,12 +84,16 @@ function mirror(m:Press,x:number,y:number,z:number,h:number){
 export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean}
 
 export const VAN:Wheels={axles:[-1.65,1.6],x:.985,r:.35,steel:false}
+const vanSkin:Shell={corners:[.26,.09],axles:VAN.axles,r:VAN.r,marks:[-1.62,-.62,-.56,2.3],rings:[
+    [2.13,.74,-.98,2.46],[2.11,.82,-1.1,2.54],[2.04,.875,-1.24,2.6],[1.9,.905,-1.4,2.62],
+    [1.24,.965,-2.02,2.64],[1.16,.98,-2.12,2.645],[1.1,.985,-2.38,2.65],[.98,.995,-2.55,2.655],[.76,1.005,-2.64,2.66],[.6,1.01,-2.66,2.66],[.34,1,-2.63,2.65],[.25,.97,-2.58,2.61]],
+  look:(ring,where,z)=>ring===3&&(where==='nose'||where==='side'&&z>-1.7&&z<-.6)?glass:ring===3&&where==='tail'?tinted:ring>=9?dark:white}
 export function van(){
   const m=new Press(),{axles,r}=VAN
-  shell(m,{corners:[.26,.09],axles,r,marks:[-1.62,-.62,-.56,2.3],rings:[
-    [2.13,.74,-.98,2.46],[2.11,.82,-1.1,2.54],[2.04,.875,-1.24,2.6],[1.9,.905,-1.4,2.62],
-    [1.24,.965,-2.02,2.64],[1.16,.98,-2.12,2.645],[1.1,.985,-2.38,2.65],[.98,.995,-2.55,2.655],[.76,1.005,-2.64,2.66],[.6,1.01,-2.66,2.66],[.34,1,-2.63,2.65],[.25,.97,-2.58,2.61]]},
-  (ring,where,z)=>ring===3&&(where==='nose'||where==='side'&&z>-1.7&&z<-.6||where==='tail')?glass:ring>=9?dark:white)
+  shell(m,vanSkin)
+  driver(m,.46,.92,-1.12,1.7,-1.98)
+  m.box(.46,.94,-1.12,.5,.12,.5,0x34353a);m.box(.46,1.32,-.88,.48,.8,.1,0x34353a)
+  m.box(0,1.3,-.6,1.84,1.5,.04,0x3a3f44)
   under(m,.99,r,axles,-2.6,2.62,.2)
   mirror(m,.93,1.36,-1.62,.26)
   // Seams of the doors, and the rail that the side door runs on.
@@ -93,17 +116,27 @@ export function van(){
 }
 
 export const BUS:Wheels={axles:[-3.28,2.95],x:1.23,r:.5,steel:true}
-export function bus(){
-  const m=new Press(),{axles,r}=BUS
-  const posts=[-4.6,-2.4,-1,.4,1.8,3.7,5.1]
-  shell(m,{corners:[.3,.16],axles,r,marks:[-5.45,5.6],rings:[
+const busSkin:Shell={corners:[.3,.16],axles:BUS.axles,r:BUS.r,marks:[-5.45,5.6],rings:[
     [3.05,1,-5.5,5.66],[3.03,1.1,-5.64,5.76],[2.95,1.19,-5.76,5.84],[2.78,1.225,-5.84,5.88],[2.44,1.235,-5.89,5.9],
-    [1.12,1.255,-5.96,5.93],[1.02,1.26,-5.965,5.935],[.55,1.26,-5.95,5.94],[.34,1.25,-5.92,5.92],[.27,1.22,-5.87,5.88]]},
-  (ring,where,z)=>{
+    [1.12,1.255,-5.96,5.93],[1.02,1.26,-5.965,5.935],[.55,1.26,-5.95,5.94],[.34,1.25,-5.92,5.92],[.27,1.22,-5.87,5.88]],
+  look(ring,where,z){
     if(ring===3&&(where==='nose'||where==='pillar'))return dark
     if(ring===4)return where==='tail'?glass:where==='side'&&z>5.5?white:glass
     return ring>=8?dark:white
+  }}
+export function bus(){
+  const m=new Press(),{axles,r}=BUS
+  const posts=[-4.6,-2.4,-1,.4,1.8,3.7,5.1]
+  shell(m,busSkin)
+  // The saloon: a floor, a pale ceiling, pairs of seats and yellow poles.
+  driver(m,.62,.95,-4.95,2.2,-5.8)
+  m.box(0,.36,0,2.3,.06,11.2,0x4a4f55)
+  m.box(0,2.66,.2,2.2,.04,10.8,0xcfd4d4)
+  for(const z of [-3.7,-2.9,-2.1,-1.3,1,1.8,2.6,3.4])each(s=>{
+    m.box(s*.74,.86,z,.86,.1,.44,0x2f5583)
+    m.box(s*.74,1.2,z+.23,.84,.66,.08,0x2f5583)
   })
+  for(const z of [-4.2,-.95,.35,3.75])each(s=>m.box(s*.3,1.5,z,.035,2.3,.035,0xe8a839))
   under(m,1.24,r,axles,-5.9,5.9,.22)
   // The destination in amber light, on a dark band over the windscreen.
   m.box(0,2.62,-5.93,1.5,.2,.03,0x0d0f11)
@@ -142,13 +175,19 @@ export function bus(){
   return m.geometry()
 }
 
+function cabSkin(z:number,roof:number,axle:number):Shell{
+  const tail=z+2.06
+  return {corners:[.24,.07],axles:[axle],r:.5,marks:[z+.42,z+1.42,z+1.5],rings:[
+    [roof+.02,.98,z+.62,tail-.12],[roof,1.08,z+.46,tail-.05],[roof-.1,1.16,z+.33,tail-.01],[roof-.45,1.19,z+.2,tail],
+    [1.62,1.23,z+.04,tail],[1.5,1.235,z+.015,tail],[1.3,1.24,z,tail],[.82,1.245,z-.01,tail],[.5,1.24,z+.03,tail],[.4,1.2,z+.08,tail]],
+  look:(ring,where,at)=>ring===3&&(where==='nose'||where==='side'&&at>z+.4&&at<z+1.45)?glass:ring>=7&&where!=='side'||ring>=8?dark:white}
+}
 /** The cab of a lorry over its front axle, from its nose at `z` with a roof at `roof`. */
 function cab(m:Press,z:number,roof:number,axle:number,tall=false){
   const tail=z+2.06
-  shell(m,{corners:[.24,.07],axles:[axle],r:.5,marks:[z+.42,z+1.42,z+1.5],rings:[
-    [roof+.02,.98,z+.62,tail-.12],[roof,1.08,z+.46,tail-.05],[roof-.1,1.16,z+.33,tail-.01],[roof-.45,1.19,z+.2,tail],
-    [1.62,1.23,z+.04,tail],[1.5,1.235,z+.015,tail],[1.3,1.24,z,tail],[.82,1.245,z-.01,tail],[.5,1.24,z+.03,tail],[.4,1.2,z+.08,tail]]},
-  (ring,where,at)=>ring===3&&(where==='nose'||where==='side'&&at>z+.4&&at<z+1.45)?glass:ring>=7&&where!=='side'||ring>=8?dark:white)
+  shell(m,cabSkin(z,roof,axle))
+  driver(m,.58,1.22,z+1.15,2.1,z+.3)
+  m.box(0,1.95,tail-.08,2.2,1.3,.03,0x4a4f55)
   m.box(0,.75,z+1.05,1.9,.7,1.7,rubber)
   // Grille, lamps, a step, wipers and a sun visor.
   m.box(0,1.14,z-.045,1.66,.42,.05,dark)
@@ -175,8 +214,8 @@ function cab(m:Press,z:number,roof:number,axle:number,tall=false){
 /** A closed load space: rails along its edges, a stripe, and two doors at the back. */
 function load(m:Press,from:number,to:number,low:number,high:number){
   const w=1.275
-  shell(m,{corners:[.06,.05],rings:[[high,w-.07,from+.07,to-.05],[high-.02,w-.02,from+.02,to-.01],[high-.07,w,from,to],[high-.17,w,from,to],[low+.15,w,from,to],[low,w,from,to]]},
-    ring=>ring===2||ring===4?steel:white)
+  shell(m,{corners:[.06,.05],rings:[[high,w-.07,from+.07,to-.05],[high-.02,w-.02,from+.02,to-.01],[high-.07,w,from,to],[high-.17,w,from,to],[low+.15,w,from,to],[low,w,from,to]],
+    look:ring=>ring===2||ring===4?steel:white})
   each(s=>{
     m.box(s*(w+.004),low+(high-low)*.36,(from+to)/2,.006,.5,to-from-1.1,0xdfe2e2)
     // Hinges and locking bars.
@@ -262,3 +301,8 @@ export function wheel(r:number,heavy:boolean){
   }
   return m.geometry().translate(0,-r,0)
 }
+
+/** The windows of a body, to see through. */
+const panes=(skin:Shell)=>{const m=new Press();shell(m,skin,true);return m.geometry()}
+export const vanGlass=()=>panes(vanSkin),busGlass=()=>panes(busSkin),lorryGlass=()=>panes(cabSkin(-4.7,2.95,-3.4)),
+  tractorGlass=(pin:number)=>panes(cabSkin(pin-8.2,3.35,pin-6.9))
