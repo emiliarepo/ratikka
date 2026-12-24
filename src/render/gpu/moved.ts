@@ -29,6 +29,8 @@ export interface Steps {
 /** What a draw was made of when it last went through all of Three's steps. */
 interface Known {
   drawn:Drawn;next:Known|undefined
+  /** What it was drawn with. */
+  pipeline:object
   /** Undefined for what can change in ways that are not looked for here. */
   own:{state:State;nodes:Node[];uniforms:Uniforms[];pictures:Uniforms[]}|undefined
   version:number;look:number;shadow:boolean;flipped:boolean;dropped:number;surface:string
@@ -58,9 +60,9 @@ const flips=({elements:m}:Matrix4)=>m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]
  * which brings up to date what all of them share, such as the eye and the lights.
  * Three keeps a shader for each set of lights, fog, shadows and kind of target. One that
  * is in use in this picture therefore fits all of these, and they need no look here.
- * `changed` hears of a shape that does not stand still. `isReady` tells whether a shader
- * is built, and does not count those that are not. */
-export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(drawn:object)=>boolean){
+ * `changed` hears of a shape that does not stand still. `built` gives the pipeline of a draw,
+ * or nothing while its shader is being built, and does not count those. */
+export function drawMoved(three:Steps,changed:(drawn:object)=>void,built:(drawn:object)=>object|undefined){
   const own={on:REVISION===KNOWN,shortened:0,kept:0}
   const {_nodes,backend}=three,all=three._renderObjectDirect
   const known=new WeakMap<Object3D,Known>(),looks=new WeakMap<Material,Look>(),begun=new Set<State>()
@@ -127,7 +129,8 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
   /** Keep what the draw that just went through all the steps was made of. */
   function keep(k:Known|undefined,drawn:Drawn,object:Shape){
     const {geometry}=object,{material}=drawn
-    if(!isReady(drawn))return
+    const pipeline=built(drawn)
+    if(!pipeline)return
     if(!k||k.drawn!==drawn){
       if(k)drop(k.drawn)
       k={drawn,own:partsOf(drawn,object),next:known.get(object),place:new Float64Array(16)} as Known
@@ -141,6 +144,7 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
     }
     if(!k.own)return
     begun.add(k.own.state)
+    k.pipeline=pipeline
     k.version=material.version;k.look=lookOf(material);k.surface=surface
     k.shadow=object.receiveShadow;k.flipped=flips(object.matrixWorld);k.dropped=three._attributes.disposeVersion
     k.geometry=geometry
@@ -153,11 +157,12 @@ export function drawMoved(three:Steps,changed:(drawn:object)=>void,isReady:(draw
     k.spotted=k.spots?.version??0;k.tinted=k.tints?.version??0
     k.restless=drawn.getMonitor().hasNode||[k.spots,k.tints].some(list=>list?.usage===DynamicDrawUsage)
   }
-  /** Is this the draw we know, apart from the place and the numbers of the shape? */
+  /** Is this the draw we know, apart from the place and the numbers of the shape? What changed may have changed back
+   * before its shader was built. Three then has another pipeline for it, and a browser throws at one that is not ready. */
   function same(k:Known,{geometry,matrixWorld,receiveShadow,instanceMatrix,instanceColor}:Shape,material:Material){
     if(k.geometry!==geometry||k.version!==material.version||k.shadow!==receiveShadow||k.surface!==surface||k.look!==lookOf(material)
       ||k.spots!==instanceMatrix||k.tints!==instanceColor
-      ||k.dropped!==three._attributes.disposeVersion||k.index!==geometry.index||geometry.index&&k.indexed!==geometry.index.version)return false
+      ||k.pipeline!==built(k.drawn)||k.dropped!==three._attributes.disposeVersion||k.index!==geometry.index||geometry.index&&k.indexed!==geometry.index.version)return false
     const {names,lists,versions}=k
     for(let i=0;i<names.length;i++){
       const list=geometry.attributes[names[i]] as BufferAttribute
