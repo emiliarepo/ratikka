@@ -63,7 +63,8 @@ def test_teeth_need_a_face_that_turns(tmp_path):
     def cells(h):
         (tmp_path/'h').write_bytes(np.rint(h*100).astype('<i2').tobytes())
         (tmp_path/'g').write_bytes(np.full(h.shape, 6, 'u1').tobytes())
-        return scan.strip((tmp_path, h.shape, 0, 0, 0, np.array([True, True])))
+        with (tmp_path/'h').open('r+b') as high, (tmp_path/'g').open('r+b') as paint:
+            return scan.strip(((high.fileno(), paint.fileno()), h.shape, 0, 0, 0, np.array([True, True])))
     straight = cells(np.where(x > 50, 13., 10.))
     skew = cells(np.where(x+.4*z > 90, 13., 10.))
     assert len(straight) and not straight[:, 4].any()
@@ -119,3 +120,26 @@ def test_a_bridge_with_its_own_model_counts_as_drawn():
     shape, = scan.deck_shapes(paths)
     assert shape.area == pytest.approx(121*13, rel=.02)
     assert shape.contains(sh.Point(*pasilansilta.world([0., 6.])))
+
+
+def flat(job):
+    """One tile as high in centimetres as the name of the city says."""
+    city, files, shape, x0, z0, key = job
+    scan.lattice(files[0], '<i2', shape)[:] = int(city.name)
+    scan.lattice(files[1], 'u1', shape)[:] = 7
+    edge = np.full(193, int(city.name), '<i2').tobytes()
+    return [], [], [edge]*4
+
+
+def test_the_lattice_has_no_name_on_the_disk(tmp_path):
+    cache = tmp_path/'cache'
+    cache.mkdir()
+    for high in 300, 500:
+        city = tmp_path/str(high)
+        city.mkdir()
+        (city/'city.json').write_text('{"cells": ["0_0"], "bounds": [0, 0, 192, 192]}')
+        # The second city gets the numbers of the files of the first.
+        lat = scan.Lattice(city, cache, 1, read=flat)
+        assert not list(cache.iterdir())
+        assert lat.at(50, 60) == high/100 and lat.g[60, 50] == 7
+        del lat
