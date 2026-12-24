@@ -44,6 +44,8 @@ On Windows use `.venv\Scripts\python.exe` for the project interpreter. The [musi
 | Sample measured façade and roof colours | `.venv/bin/python scripts/build.py --colours` |
 | Refresh derived map, fronts, traffic, boats and walking paths | `.venv/bin/python scripts/build.py --extras-only` |
 | Add the minimap's small map to a finished bake | `.venv/bin/python -m compiler.minimap CITY` |
+| Cut the full map of a finished bake into squares, after the line above | `.venv/bin/python -m compiler.map_squares CITY` |
+| List the street lamps of a finished bake, for the light of far streets | `.venv/bin/python -m compiler.lamp_places CITY` |
 | Check the current city | `.venv/bin/python -m compiler.validate` |
 | Recompile the typed client only | `npm run build` |
 | Check the client contracts | `npm run typecheck` |
@@ -81,7 +83,7 @@ The published city covers the whole Metro and the Ring Rail loop. It starts from
 
 1. Assemble the wider map with `.venv/bin/python compiler/sources/extent/build.py --regional`, in a separate writable copy of the source cache. Sheets, limits and hashes are in the [source inventory](sources.md#regional-metro-and-ring-rail-bake).
 2. Fetch the [land cover](sources.md) and run `.venv/bin/python compiler/sources/lamps/fetch.py`. The bake skips missing lamps without a warning.
-3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python -m compiler.leikkaus` first. Without it about 8,000 houses lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
+3. Run `.venv/bin/python scripts/regional_bake.py .local/region-next`. It sets the line profile, fetches the building register and the upright walls of the houses, bakes, builds the extras and runs the checks. The walls are 155 MB the first time and take about three minutes, later 1.5 minutes. For a bake without this script, run `python compiler/sources/buildings/fetch.py` and `python -m compiler.leikkaus` first. Without them about 11,000 houses get a guessed height and 8,000 lean. Land cover, streets, ground, tiles and lamps are spread over `--workers` processes, three by default. The workers share the loaded city with the first process. Choose fewer when memory is short. A shape that cannot be joined no longer ends the bake: the log and `audit.json` list it as a fault, and `python qa/bake_holes.py RAW CITY` refuses a city that has a hole beside a line. It stops when disk or memory runs short. Use a second checkout for it, because the compiler loads modules while it runs and must not see edits.
 4. Add the railways and pack the city. `LIVE` is the published stage. `SHEETS` holds the three northern MML sheets, normally `.local/sources/extent/raw`. `ring.json` comes from `.venv/bin/python -m compiler.ring_rail`.
 
 ```sh

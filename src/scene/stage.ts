@@ -1,3 +1,4 @@
+import {streetsAhead} from './ahead.js'
 import {caption as showCaption} from '../ui/caption.js'
 import {packStationLighting} from '../render/packed.js'
 import {canReverse,reverseEye} from '../render/depth.js'
@@ -407,7 +408,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const joinedDoors=new Set(doors.filter(d=>nativeCenter&&portals&&d.join?.(portals,scene,nativeCenter,city)))
   if(portals||closedEast?.length)city.ground.passageContact=(from,x,z)=>{
     if(closedEast?.some(r=>!(metroNetwork&&sourceEast?.canEnter(r.id))&&crossedStreetPortal({point:r.street,outward:r.outward,halfWidth:1.32},from,[x,from[1],z],true)))return false
-    return portals?.pavement(from,x,z)
+    return sourceEast?.blocks(from,x,z)?false:portals?.pavement(from,x,z)
   }
   city.ground.passageSurface=portals
   city.flora.canopyLight.value=sky.u.canopyLight.value
@@ -802,6 +803,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       if(!shared&&!game.paused&&!lens.free){
         if(game.train instanceof Cab)game.train.adhesion=railAdhesion(settings.season,settings.weather)
         works.season=settings.season
+        game.most=streetsAhead(game,at=>city.stands(at))
         const tAdv=performance.now()
         game.advance(dt,inputs)
         spent.trams=performance.now()-tAdv
@@ -809,7 +811,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }
       if((!game.walking&&fleet.player.route.key!==game.key)||fleet.player.fleetNumber!==game.number||fleet.player.stock!==game.stock)fleet.setRoute(game.key,game.number,game.stock)
     }
-    const elapsed=step*game.rate
+    const elapsed=step*game.tempo
     time+=elapsed
     const {season,weather}=settings
     ctx={time,contactHeight:track.clearances.height,hour:mod(game.clock/3600,24),clock:game.clock,walker:onBoard?null:game.walker,season,

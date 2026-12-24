@@ -8,10 +8,11 @@ from shapely import Polygon
 
 from .geo import CACHE, read, HEL, T, X0, X1, Z0, Z1, ORIGIN, digest, parts
 from .space import tile_key
+from . import canopies
 from .building_heights import storeys
 from .districts import DISTRICT_PROFILES
 from .facades import RENDER_EXCLUDED, consolidate
-from .register import Register
+from .register import Register, shared
 from .perustus import FITTED, SPECIAL, extrusion_foot, fit
 from .leikkaus import CROOKED, collapsed, distant, leaning, named, replacement, straighter
 
@@ -125,6 +126,9 @@ def style(f):
     use=f.get('tyyppi','') or ''
     size=f.g.area
     x,z = f.g.centroid.coords[0]
+    # A chimney or a mast house has no windows. 'station' is the plain cladding.
+    if not f.get('mesh_count') and f.get('high')>30 and size<100:
+        return 'station'
     if f.get('high')<5.4 or size<28:
         return 'small'
     if use in ('Tehdas','Varastorakennus','Autotalli','Vaja','Halli','Talousrakennus'):
@@ -166,7 +170,7 @@ class Buildings:
         self.distant={}
         path=CACHE/'colours/colours.json'
         self.colour=read(path) if path.exists() else {}
-        self.register = Register.read()
+        self.register = shared()
         data = np.load(HEL/'buildings_lod2.npz')
         tri = data['triangles'].astype('float64')
         tri += data['origin']-[*ORIGIN,0.]
@@ -192,7 +196,7 @@ class Buildings:
         origin = np.array([i*T+T/2,0,k*T+T/2])
         n = f.get('mesh_count',0)
         g=f.g.simplify(.105)
-        far=None
+        far=hung=None
         if n>0:
             a = f.get('mesh_start')
             mesh=tri[a:a+n]
@@ -233,17 +237,25 @@ class Buildings:
             samples=self.city.land.height(coords)
             base=footing(samples)
             top=base+f.get('extrusion_height', f.get('high'))
-            low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
-            mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
+            hung = canopies.model(self.city,f,g,base)
+            if hung is None:
+                low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
+                mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
+            else:
+                mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8
+                self.city.counts['openBuildings'] += 1
         if top-base<1.6 or top<.4:
             self.city.issue(f,'noVolume','Mesh below grade or non-volumetric feature')
             return
         edges=[ [ring.round(2).tolist() for ring in rings(p)] for p in polygons(g)]
         address = f"{f.get('katunimi_suomi') or ''} {f.get('osoitenumero') or ''}".strip()
         custom=CUSTOM.get(f.get('ratu'))
-        item = dict(id=f.id,ratu=f.get('ratu'),kind=style(f),year=f.get('year'),facade=f.get('facade'),
+        # The client draws a shape of its own only from its triangles, and 'station' has no windows.
+        shaped = n>0 or hung is not None
+        kind = 'station' if hung is not None and f.get('building') in canopies.OPEN else style(f)
+        item = dict(id=f.id,ratu=f.get('ratu'),kind=kind,year=f.get('year'),facade=f.get('facade'),
                     floors=f.get('floors'),base=round(base,2),top=round(top,2),address=address,
-                    mesh=n>0,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
+                    mesh=shaped,seed=digest(f.id),rings=edges,**building_data(mesh,origin))
         if far:
             item['refined']=True
         observation=self.colour.get(str(item['ratu']))
@@ -258,7 +270,7 @@ class Buildings:
         self.city.counts["buildingFaces"] += fit(self.city,f,item,origin)
         # Fit uses the original style to decide whether to shift a buried plinth.
         finish = USE_FINISH.get(f.get('tyyppi'))
-        if (item['kind'] != 'small' and not custom and item['ratu'] not in FITTED
+        if (item['kind'] not in ('small', 'station') and not custom and item['ratu'] not in FITTED
                 and f.id not in SPECIAL and f.id not in RENDER_EXCLUDED):
             if finish:
                 item['kind'] = finish
@@ -296,9 +308,9 @@ class Buildings:
             self.skyline[i,k].append([round(skyline_low,1),round(top,1),skyline_kind,
                                        outline.round(1).ravel().tolist(),item['id'],item['seed'],
                                        item['facade'],item['floors'],
-                                       item['tri'] if n and first else None,item.get('colour')] +
-                                      ([True] if item.get('wide') and n else []) +
+                                       item['tri'] if shaped and first else None,item.get('colour')] +
+                                      ([True] if item.get('wide') and shaped else []) +
                                       ([False,None,item['register']] if 'register' in item else []))
-            if n:
+            if shaped:
                 break  # The measured mesh already includes all parts.
             first=False

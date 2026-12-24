@@ -40,6 +40,9 @@ LIP = .12     # Top above the ground it holds
 ASIDE = 1.5   # Metres between a mapped wall and its step in the survey
 FACE = 2.      # Half the width of a face as the survey smears it
 MINE = 3.     # A mapped wall explains every step this close to it
+SKIRT = 6.    # The survey smears the foot and the top of a face no further than this
+RIDGE = .05   # A smaller lip shows to nobody
+WHOLE = .8    # A point this far up a face belongs to the ground above it
 SUNK = .4     # Foot below the ground in front
 HALO = 16     # Lattice points around a tile that can change something in it
 # Every cell has its north-east to south-west diagonal, as the client draws it.
@@ -353,7 +356,7 @@ def build(h, paint, free, mapped=(), room=None):
     z, x = line.around(h.shape, 4)
     far[z, x] = line.nearest(np.column_stack((x, z)).astype(float))[3] > 4
     h = np.where(far, survey, h)
-    h, upper, lower = settle(h, field, free, line, np.concatenate(levels))
+    h, upper, lower = settle(survey, h, field, free, line, np.concatenate(levels))
     z, x = np.nonzero(upper | lower)
     p = np.column_stack((x, z)).astype(float)
     spot, normal, _, _ = line.nearest(p)
@@ -424,7 +427,43 @@ class Lines:
         return spot[rows, pick], normal, self.index[k]+(t > .5), np.where(past, np.inf, d[rows, pick])
 
 
-def settle(h, field, free, line, levels):
+def follow(survey, h, field, free, line, levels):
+    """Take the rest of a smeared face with the points beside the wall that were given the level of their side.
+
+    Ground that fell away from the wall in the survey may not stand above the foot of the wall now, nor ground that
+    rose behind it lie below the top. Otherwise the outer part of the smear stays behind as a row of teeth."""
+    moved = np.abs(h-survey) > RIDGE
+    if not moved.any():
+        return h
+    behind = np.zeros(h.shape)
+    z, x = line.around(h.shape, SKIRT)
+    p = np.column_stack((x, z)).astype(float)
+    spot, normal, k, d = line.nearest(p)
+    # The field is as good as nothing out here, so the line tells the sides apart.
+    side = np.sign(np.where(d < 1.5, field[z, x], ((p-spot)*normal).sum(axis=1)))
+    # Ground beyond the other level of the wall is no smear of this face.
+    foot, top = levels[k].T
+    share = (survey[z, x]-foot)/np.maximum(top-foot, .1)
+    behind[z, x] = np.where((d < SKIRT) & (np.where(side > 0, 1-share, share) < WHOLE), side, 0)
+    for side in (1, -1):
+        # Upside down, the top of a wall is the foot of one.
+        mine, was, now = (behind == -side) & free, survey*side, h*side
+        live = moved & mine & (now < was)
+        for _ in range(2*int(SKIRT)):
+            low = now.copy()
+            for a, b in ((np.s_[:, :-1], np.s_[:, 1:]), (np.s_[:-1], np.s_[1:]), (np.s_[:-1, 1:], np.s_[1:, :-1])):
+                for near, out in ((a, b), (b, a)):
+                    on = live[near] & mine[out] & (was[near] >= was[out]) & (now[out] > now[near]+RIDGE)
+                    low[out] = np.where(on, np.minimum(low[out], now[near]), low[out])
+            live = low < now
+            if not live.any():
+                break
+            now = low
+        h = now*side
+    return h
+
+
+def settle(survey, h, field, free, line, levels):
     """Give every point beside a wall the level of its own side.
 
     Returns the heights and the two rows of points next to the line."""
@@ -438,6 +477,7 @@ def settle(h, field, free, line, levels):
     wrong &= (d < 1.5) | (up != (h[z, x] > middle))
     h = h.copy()
     h[z[wrong], x[wrong]] = np.where(up, top, foot)[wrong]
+    h = follow(survey, h, field, free, line, levels)
     near, above = np.zeros(h.shape, bool), np.zeros(h.shape, bool)
     near[z, x] = d < 1.5
     above[z, x] = up

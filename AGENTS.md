@@ -48,7 +48,7 @@ Run commands from the repository root with Node 20+, Python 3.11+ and a WebGL 2 
 | Check a compiled network and its duties | `node qa/network.mjs web/city` and `node qa/ajot.mjs web/city` |
 | Play a prepared build | `npm start` |
 
-Allow several GB for the first [city build](docs/rebuilding.md). Keep the same line profile for acquisition, compilation and route checks. Use a separate output tree for experiments. A partial build can overwrite a working city. Check test skips when a fixture is missing.
+Allow several GB for the first [city build](docs/rebuilding.md). Keep the same line profile for acquisition, compilation and route checks. Use a separate output tree for experiments. A partial build can overwrite a working city. Tests that need a city skip themselves, so run [City checks](docs/city-checks.md) before you call them passed.
 
 For full-city checks, prefer the [City checks workflow](docs/city-checks.md) over a local run: `gh workflow run city-checks.yml --ref BRANCH`.
 
@@ -66,5 +66,6 @@ For full-city checks, prefer the [City checks workflow](docs/city-checks.md) ove
 - One agent owns a station from research to the finished walk. Follow the [station skill](.agents/skills/station-work/SKILL.md) and include it in every station brief. HSL’s current station map decides the layout.
 - On new routes inspect every stop and difficult stretch in both directions. Check cab, passenger, pedestrian and side-street views, bridge ends and grade separation. Fix clipping and broken paths first. Release playable increments through the normal selector without preview labels.
 - Never edit, stage or publish the optional reference game in `.local/reference/ratikka`, its archive, assets, generated data or hosting configuration. RATIKKA must build independently. Keep raw downloads, commercial or unresolved assets, tool installations, screenshots, logs and compiled city bundles out of Git.
+- When you are corrected, or fix a mistake that happened before, make it impossible. Add a row to [mistakes that cannot come back](.agents/skills/check-changes/SKILL.md#mistakes-that-cannot-come-back).
 - Run `git diff --check` before committing and `python3 qa/check_tree.py HEAD` on every outgoing commit. Validate before merging. Put lasting rules and measurements in the matching [guide](docs/README.md) when work lands. Distinguish local results, merged changes on the beta and the released version. "Live" means released.
 - When players would notice a change, add a note in [changes](docs/changes/README.md). Leave the version, `src/ui/releases.ts` and `CHANGELOG.md` alone. To publish a version or hotfix, follow the [release skill](.agents/skills/release/SKILL.md) and the [web edition checks](docs/web-edition.md). Merging to `main` updates only the [beta](https://beta.ratikka.pages.dev). A new version tag deploys the game to Cloudflare Pages; local city re-bakes sync separately to Cloudflare R2.

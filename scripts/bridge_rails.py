@@ -8,7 +8,11 @@ the decks have their final heights:
 
 A deck draws its own railing along most of its rim, and there the mapped rail
 goes. Elsewhere the rail stands on the deck. A rail that passes below a bridge
-stays on the ground. A second run changes nothing.
+stays on the ground.
+
+A rail or a noise wall on the ground opens where a mapped street, path or stair
+goes through it. What is left of a noise wall gets an outline that stops people.
+A second run changes nothing.
 """
 from functools import lru_cache
 import gzip
@@ -20,13 +24,16 @@ import sys
 
 import numpy as np
 import shapely as sh
+import shapely.ops
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from compiler.geo import T, pack, parts  # noqa: E402
+from compiler.geo import GEODATA, T, pack, parts  # noqa: E402
+from compiler.layout import PATH_WIDTH, ROAD_WIDTH, width  # noqa: E402
 from compiler.regional_rail import ground  # noqa: E402
 from scripts.city_release_v3 import marker  # noqa: E402
+from scripts.retaining_walls import Ways, parted  # noqa: E402
 
 BESIDE = 3.  # The map draws a guard rail up to this far outside the deck
 ON = .6  # And a noise wall this far. Others follow the street beside the bridge
@@ -39,6 +46,11 @@ SHORT = .5
 STUB = 3.  # On a deck a shorter piece only fills an opening in the railing
 TRAM = 1.6  # From the middle of a tram track to a rail
 DOOR = 2.7  # At a stop, so that people can get out
+INTO = 6.  # A rail this far inside the mouth of a tunnel can still stand in the way
+OUTSIDE = 4.  # The level of the way is read this far in front of the mouth
+FLOOR = 1.  # Ground less than this above that level is the floor of the way, not the street over it
+THICK = .1  # Half a noise wall
+NOISE = 'nw'  # Outlines of noise walls start with this
 UNDER, OVER = 1., 3.5  # A rail this far below or above the track does not touch the tram
 
 
@@ -132,6 +144,66 @@ class Trams:
         return out
 
 
+def mouths(source):
+    """The first metres of every mapped tunnel for people or cars where an open way leads in, with half its width."""
+    tunnels, ends = [], set()
+    with Path(source).open() as rows:
+        for row in rows:
+            if row[2] != 'w' or '"highway"' not in row:
+                continue
+            _, tags, points = json.loads(row)
+            kind = tags.get('highway', '').removesuffix('_link')
+            if len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or tags.get('indoor', 'no') != 'no':
+                continue
+            if tags.get('tunnel', 'no') in ('no', 'building_passage'):
+                ends.update(map(tuple, (points[0], points[-1])))
+            else:
+                tunnels.append((points, width(tags, kind)/2))
+    out = []
+    for points, half in tunnels:
+        for way in (points, points[::-1]):
+            if tuple(way[0]) in ends:
+                line = sh.LineString((np.asarray(way)-(25497000, 6673000))*(1, -1))
+                out.append((sh.ops.substring(line, 0, INTO), half))
+    return out
+
+
+class Openings:
+    """Where people and cars go through what stands on the ground."""
+
+    def __init__(self, ways=None, tunnels=(), height=None):
+        self.ways, self.height = ways or Ways(), height
+        self.tunnels = [Ways([line], [half]) for line, half in tunnels]
+        self.tree = sh.STRtree([line for line, _ in tunnels])
+
+    def floor(self, line, p):
+        """Whether the ground at a place is the floor of the tunnel that starts there."""
+        a, b = np.array(line.coords[:2])
+        front = a-(b-a)/np.hypot(*(b-a))*OUTSIDE
+        return self.height(p.x, p.y)-self.height(*front) < FLOOR
+
+    def pieces(self, points):
+        """What is left of a rail or a noise wall."""
+        wall, line = np.column_stack((points, np.zeros((len(points), 2)))), sh.LineString(points)
+        gaps = self.ways.through(wall)
+        for n in self.tree.query(line, predicate='intersects'):
+            mouth = self.tree.geometries[n]
+            if self.floor(mouth, mouth.intersection(line).centroid):
+                gaps += self.tunnels[n].through(wall)
+        return [p[:, :2] for p in parted(wall, gaps)] if gaps else [points]
+
+
+def outlines(barriers, i, k):
+    """The bodies of the noise walls on the ground, as rows for the outlines that stop people."""
+    out = []
+    for row in barriers:
+        if row[0] == 1 and len(row) < 4:
+            body = sh.LineString(unpacked(row, i, k)).buffer(THICK, cap_style='flat', join_style='mitre')
+            out += [[f'{NOISE}{i}_{k}_{len(out)+n}', [np.round(r.coords[:-1], 2).tolist() for r in (g.exterior, *g.interiors)]]
+                    for n, g in enumerate(parts(body))]
+    return out
+
+
 def settle(line, decks, tree, noise=False):
     """Pieces of a rail or noise wall as (points, heights). The heights are None on the ground."""
     reach = ON if noise else BESIDE
@@ -178,20 +250,22 @@ def unpacked(row, i, k):
     return np.cumsum(np.reshape(row[2], (-1, 2)), 0)/100+(i*T, k*T)
 
 
-def rows(barriers, i, k, decks, tree, trams):
+def rows(barriers, i, k, decks, tree, trams, openings=None):
     """The rows of one tile. A rail that moved onto a deck can meet its railing there, so go on until nothing changes."""
+    openings = openings or Openings()
     for _ in range(5):
-        before, barriers = barriers, once(barriers, i, k, decks, tree, trams)
+        before, barriers = barriers, once(barriers, i, k, decks, tree, trams, openings)
         if barriers == before:
             break
     return barriers
 
 
-def once(barriers, i, k, decks, tree, trams):
+def once(barriers, i, k, decks, tree, trams, openings):
     out = []
     for row in barriers:
         line = sh.LineString(unpacked(row, i, k))
         pieces = [p for piece in settle(line, decks, tree, row[0] == 1) for p in trams.clear(*piece)]
+        pieces = [p for q, y in pieces for p in ([(q, y)] if y is not None else ((o, None) for o in openings.pieces(q)))]
         if same(row, pieces, i, k):
             out.append(row)
             continue
@@ -209,27 +283,31 @@ def bridges(paths):
     return decks, sh.STRtree([d.shape for d in decks])
 
 
-def apply(stage, names, keep=()):
+def apply(stage, names, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Write the rails of the named tiles into a stage. Returns the number of tiles changed."""
     stage = Path(stage)
     release = json.loads((stage/'release.json').read_bytes())
     paths = json.loads(gzip.decompress((stage/'city/paths.rc').read_bytes()))
     decks, tree = bridges(paths)
-    trams = Trams(paths, ground(stage/'city'))
+    height = ground(stage/'city')
+    trams, openings = Trams(paths, height), Openings(Ways.mapped(Path(source)), mouths(source), height)
     changed = 0
     for name in names:
         i, k = map(int, name.split('_'))
-        cell = sh.box(i*T, k*T, i*T+T, k*T+T)
-        # Rails only change near a deck or a tram, so most tiles need no reading.
-        if (i, k) in keep or not (len(tree.query(cell.buffer(BESIDE))) or len(trams.tree.query(cell.buffer(DOOR)))):
+        if (i, k) in keep:
             continue
         path = stage/f'city/tiles/{name}.rc'
-        tile = json.loads(gzip.decompress(path.read_bytes()))
-        old = tile.get('barriers', [])
-        new = rows(old, i, k, decks, tree, trams)
-        if new == old:
+        data = gzip.decompress(path.read_bytes())
+        # Most tiles have no rail, and reading them whole takes ten times longer.
+        if b'"barriers"' not in data:
             continue
-        tile['barriers'] = new
+        tile = json.loads(data)
+        old, walls = tile.get('barriers', []), tile.get('walls', [])
+        new = rows(old, i, k, decks, tree, trams, openings)
+        solid = [w for w in walls if not w[0].startswith(NOISE)]+outlines(new, i, k)
+        if new == old and solid == walls:
+            continue
+        tile['barriers'], tile['walls'] = new, solid
         # A trial shares its files with the stage, so never write into one.
         part = path.with_suffix('.part')
         pack(part, tile)
