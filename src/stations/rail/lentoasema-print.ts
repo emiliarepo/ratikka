@@ -178,9 +178,9 @@ export function airportPrints(){
       c.fillStyle='#0a6b2e'
       text('VR',26,60,42,undefined,'bold');text('Junalippuja',26,90,24,w-52)
       c.fillStyle='#0b1418';c.fillRect(24,122,w-48,190)
-      const sky=c.createLinearGradient(0,130,0,300)
-      sky.addColorStop(0,'#5aa9d8');sky.addColorStop(.6,'#cfe4ea');sky.addColorStop(.62,'#4b7a45');sky.addColorStop(1,'#29512b')
-      c.fillStyle=sky;c.fillRect(32,130,w-64,174)
+      for(const [ink,y,h] of [['#5aa9d8',130,45],['#8fc4e0',175,35],['#cfe4ea',210,25],['#4b7a45',235,30],['#29512b',265,39]] as const){
+        c.fillStyle=ink;c.fillRect(32,y,w-64,h)
+      }
       c.fillStyle='white';text('Aloita uusi',46,236,24);text('junamatka',46,264,24)
       c.fillStyle='#101517';c.fillRect(140,336,60,70);c.fillRect(30,350,84,12)
       c.fillStyle='#f0f3f0';c.fillRect(150,346,40,24)

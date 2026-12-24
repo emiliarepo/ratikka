@@ -73,25 +73,45 @@ function spots(m:StationBatch,p:Run,from:number,to:number,h:number,out:number){
 
 /** Metres from the steps to the roof of a shaft, and from the floor to the roof of the hall before it. */
 const TALL=5.4,HALL=7.2
-/** Cast concrete around a long bank of escalators, high and dark above, with lamps in the roof. */
-export function shaft(m:StationBatch,kit:LentoasemaKit,p:Run,width:number,last:boolean,open:boolean){
-  const slope=p.rise/p.length,r=width+.13,LOW=3.8,n=Math.max(2,Math.round(p.length/2.4))
-  // Near the street the roof comes down again.
-  const tall=(s:number)=>last?LOW+(TALL-LOW)*Math.max(0,Math.min(1,(p.length-12-s)/6)):TALL
-  const at=(s:number,q:number,h:number)=>xyz(p,q,s*slope+h,s)
-  for(let k=0;k<n;k++){
-    const a=k*p.length/n,b=(k+1)*p.length/n
-    for(const side of [-1,1]){
-      const q=side*r,y=(s:number,h:number)=>s*slope+h
-      kit.cast.sheet([at(a,q,-.42),at(b,q,-.42),at(b,q,tall(b)),at(a,q,tall(a))],[[a,y(a,-.42)],[b,y(b,-.42)],[b,y(b,tall(b))],[a,y(a,tall(a))]],0xffffff,[1.15,1.15,.8,.8])
-      m.beam(at(a,q-side*.07,1.0),at(b,q-side*.07,1.0),.1,.06,0x9ba0a2)
+/** The same near the street. */
+export const ROOFED=3.8
+/** Cast concrete around a long bank of escalators, high and dark above, with lamps in the roof. It opens into the
+ * high hall at the foot, comes down before the street, or ends as an open well in the floor of a glass hall there. */
+export function shaft(m:StationBatch,kit:LentoasemaKit,p:Run,width:number,open:boolean,street?:'covered'|'well'){
+  const slope=p.rise/p.length,r=width+.13,LOW=ROOFED,PARAPET=1.05
+  // The roof of a well ends where the steps have come this near the floor.
+  const roof=street==='well'?p.length-(LOW+.1)/slope:p.length
+  const tall=(s:number)=>street==='covered'?LOW+(TALL-LOW)*Math.max(0,Math.min(1,(p.length-12-s)/6)):
+    street==='well'?s>roof-.01?p.rise+PARAPET-s*slope:LOW+(TALL-LOW)*Math.max(0,Math.min(1,(roof-1-s)/4)):TALL
+  const at=(s:number,q:number,h:number)=>xyz(p,q,s*slope+h,s),y=(s:number,h:number)=>s*slope+h
+  const part=(from:number,to:number,covered:boolean)=>{
+    const n=Math.max(1,Math.round((to-from)/2.4))
+    for(let k=0;k<n;k++){
+      const a=from+k*(to-from)/n,b=from+(k+1)*(to-from)/n
+      // The end of the roof belongs to it, and not to the open part.
+      const high=(s:number)=>covered&&s===to?tall(s-.02):tall(s)
+      for(const side of [-1,1]){
+        const q=side*r
+        kit.cast.sheet([at(a,q,-.42),at(b,q,-.42),at(b,q,high(b)),at(a,q,high(a))],[[a,y(a,-.42)],[b,y(b,-.42)],[b,y(b,high(b))],[a,y(a,high(a))]],0xffffff,covered?[1.15,1.15,.8,.8]:[1.2,1.2,1.5,1.5])
+        m.beam(at(a,q-side*.07,1),at(b,q-side*.07,1),.1,.06,0x9ba0a2)
+        if(!covered)m.beam(at(a,q,high(a)),at(b,q,high(b)),.22,.08,0x9ba0a2)
+      }
+      if(!covered)continue
+      m.quad(at(a,-r,high(a)),at(a,r,high(a)),at(b,r,high(b)),at(b,-r,high(b)),k%2?0x4b5052:0x565b5d)
+      m.beam(at(a,-r,high(a)-.1),at(a,r,high(a)-.1),.12,.2,0x2f3335)
     }
-    m.quad(at(a,-r,tall(a)),at(a,r,tall(a)),at(b,r,tall(b)),at(b,-r,tall(b)),k%2?0x4b5052:0x565b5d)
-    m.beam(at(a,-r,tall(a)-.1),at(a,r,tall(a)-.1),.12,.2,0x2f3335)
   }
-  for(const [s,h] of [[0,tall(0)],[p.length,tall(p.length)]])if(h>3.7&&!(open&&!s))
-    kit.cast.sheet([at(s,-r,3.55),at(s,r,3.55),at(s,r,h),at(s,-r,h)],[[0,0],[2*r,0],[2*r,h-3.55],[0,h-3.55]],0xffffff,[1,1,.8,.8])
-  for(let s=1.5;s<p.length-1;s+=2.4)for(const side of [-1,1]){
+  part(0,roof,true)
+  if(roof<p.length){
+    part(roof,p.length,false)
+    // The wall across the well, from its roof to the parapet.
+    const low=LOW,high=p.rise+PARAPET-roof*slope
+    kit.cast.sheet([at(roof,-r,low),at(roof,r,low),at(roof,r,high),at(roof,-r,high)],[[0,0],[2*r,0],[2*r,high-low],[0,high-low]],0xffffff,[1.3,1.3,1.5,1.5])
+    m.beam(at(roof,-r,high),at(roof,r,high),.22,.08,0x9ba0a2)
+  }
+  const ends=[...open?[]:[0],...street?[]:[p.length]]
+  for(const s of ends)kit.cast.sheet([at(s,-r,3.55),at(s,r,3.55),at(s,r,TALL),at(s,-r,TALL)],[[0,0],[2*r,0],[2*r,TALL-3.55],[0,TALL-3.55]],0xffffff,[1,1,.8,.8])
+  for(let s=1.5;s<roof-1;s+=2.4)for(const side of [-1,1]){
     m.glow.axis(p,side*r*.45,s*slope+tall(s)-.12,s,.24,.08,.24,0xfff8ea)
     if(side<0)m.lamp(at(s,0,tall(s)-.4),11,46)
   }

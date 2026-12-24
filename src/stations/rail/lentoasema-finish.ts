@@ -63,13 +63,11 @@ export const castConcrete=()=>repeating(drawnPicture(512,512,c=>{
   c.fillStyle='#d9d8d3'
   c.fillRect(0,0,512,512)
   for(let i=0;i<260;i++){
-    const x=random()*512,y=random()*512,r=20+random()*70,dark=random()<.55,a=.02+random()*.045
-    for(const [u,v] of [[0,0],[512,0],[-512,0],[0,512],[0,-512]]){
-      const g=c.createRadialGradient(x+u,y+v,0,x+u,y+v,r)
-      g.addColorStop(0,dark?`rgba(70,72,72,${a})`:`rgba(255,255,252,${a})`)
-      g.addColorStop(1,'rgba(128,128,128,0)')
-      c.fillStyle=g
-      c.fillRect(x+u-r,y+v-r,2*r,2*r)
+    const x=random()*512,y=random()*512,r=20+random()*70,a=.004+random()*.01
+    // Soft clouds of many thin rings, which go on over the edges of the picture.
+    c.fillStyle=random()<.55?`rgba(70,72,72,${a})`:`rgba(255,255,252,${a})`
+    for(const [u,v] of [[0,0],[512,0],[-512,0],[0,512],[0,-512]])for(let k=1;k<=5;k++){
+      c.beginPath();c.arc(x+u,y+v,r*k/5,0,7);c.fill()
     }
   }
   // Runs of water down the boards.

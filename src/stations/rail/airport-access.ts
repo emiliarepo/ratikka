@@ -6,12 +6,12 @@ import {end,entrances,run,type Run} from './airport-plan.js'
 import {airportLifts} from './airport-lifts.js'
 import {pavilion,enclose,type Walk} from './airport-halls.js'
 import {HALL,LIFTS,OPEN,WELL,landingGlass,streetHall,wellWalls} from './aviapolis-access.js'
-import {highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
+import {ROOFED,highHall,passageCeiling,posterRow,posterWall,shaft,side,well,type Look} from './lentoasema-access.js'
 import type {LentoasemaKit} from './lentoasema-kit.js'
 import {glowing,StationBatch} from './station-batch.js'
 
 type Walker={x:number,y:number,z:number}
-const steel=0x9babb0,light=glowing,ink=0x263344
+const steel=0x9babb0,light=glowing,ink=0x1c2023
 const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<1330&&z< -15950&&z> -16450
 const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
@@ -22,7 +22,7 @@ function escalator(root:Group,m:Batch,p:Run,width:number,material:ReturnType<typ
     const treads=new Batch(),r=side*width/2
     for(let i=0;i<count;i++){
       treads.axis(p,r,(i+.5)*height-.15,(i+.5)*depth,width-.16,.3,depth,0x51585a)
-      treads.axis(p,r,(i+.5)*height+.006,i*depth+.023,width-.16,.015,.045,0xe5cf85)
+      treads.axis(p,r,(i+.5)*height+.006,i*depth+.023,width-.16,.015,.045,0x8d8a78)
     }
     const mesh=treads.add(root,material,'Liukuportaat')!
     return (time:number)=>{
@@ -90,7 +90,7 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
       walks.push(w)
       animate.push({p,move:escalator(root,m,p,width,material)})
       if(!kit)wellWalls(m,p,i>0)
-      else if(i)shaft(m,kit,p,width,i===flights.length,i===1)
+      else if(i)shaft(m,kit,p,width,i===1,i<flights.length?undefined:name==='Tietotie'?'well':'covered')
       else well(m,panes,kit,p,width,name==='Lentoasema')
       if(i===0){
         openings.push(w,landing(p,0,7.6,-4,4,true))
@@ -124,7 +124,13 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
             [round-.2,round+.4,left,right],[front-.2,front+.2,left,-2.65],[front-.2,front+.2,2.65,right]])
             walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:r,steps:false})
         }
-        if(name==='Tietotie')cuts.push(landing(p,-1,2,6,11,true))
+        if(name==='Tietotie'){
+          // The floor of the glass hall goes round the well, and its parapets stop people.
+          const open=(ROOFED+.1)*p.length/p.rise,r=width+.13
+          cuts.push(landing(p,-1,2,6,11,true),landing(p,-25.9,0,-6.9,-r,true),landing(p,-25.9,0,r,6.9,true),landing(p,-25.9,-open,-r,r,true))
+          for(const [from,to,l,q] of [[-open-.2,.05,-r-.15,-r+.12],[-open-.2,.05,r-.12,r+.15],[-open-.2,-open+.2,-r,r]])
+            walls.push({axis:run(xyz(p,0,p.rise,p.length+from),xyz(p,0,p.rise,p.length+to)),left:l,right:q,steps:false})
+        }
         if(name==='Lentoasema'){
           const q=run(street[1],street[2])
           for(let s=1;s<q.length;s+=2.6){
