@@ -247,6 +247,22 @@ def test_street_returns_over_covered_track_but_not_over_the_open_cutting():
     assert np.array_equal(bored, h)
 
 
+def test_the_bank_of_a_stair_is_no_rim_for_the_lid_over_covered_track():
+    from compiler.geo import GRID, X0, Z0
+    rail = [Feature('lid', sh.LineString([(X0+150, Z0-50), (X0+150, Z0+350)]), {'railway': 'subway', 'tunnel': 'yes'})]
+    city = world(sh.box(5000, 5000, 5001, 5001), ways=rail)
+    street = np.full((300, 300), 7.6)
+    h = street.copy()
+    h[100:200, 125:130] = h[100:200, 165:170] = h[100:105, 125:170] = h[195:200, 125:170] = 12
+    wet, ground = np.zeros(h.shape, bool), np.full(h.shape, ROAD, 'u1')
+    assert Relief(city).apply(h, wet, ground, X0, Z0)[150, 147] > 11
+    bank = np.flatnonzero(h > street)
+    z, x = np.divmod(bank, h.shape[1])
+    city.land.stair_banks = z*GRID[1]+x, street.flat[bank]
+    out = Relief(city).apply(h, wet, ground, X0, Z0)
+    assert abs(out[150, 147]-7.6) < .05 and out[150, 127] == 12
+
+
 def test_trunks_leave_doors_and_path_centres_but_line_the_path():
     ways = [Feature('p', sh.LineString([(0, 0), (100, 0)]), {'highway': 'footway'}),
             Feature('r', sh.LineString([(0, 50), (100, 50)]), {'highway': 'residential'})]

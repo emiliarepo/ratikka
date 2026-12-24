@@ -16,30 +16,26 @@ async function onPage(run:()=>Promise<void>){
   }
 }
 
-test('the title builds no shaders early, a desktop warms once and a phone before every journey',()=>onPage(async()=>{
+test('a phone builds the shaders of its first picture before every journey',()=>onPage(async()=>{
   const scene=new Scene(),camera=new PerspectiveCamera()
-  for(const phone of [true,false]){
-    // A second look finds no further view of the city.
-    const events:string[]=[],once=['frame','compile','frame']
-    const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
-    const warm=createWarmup(display,scene,()=>{},()=>phone)
-    const frame=()=>{events.push('frame');display.render(scene,camera)}
-    await warm(true,frame)
-    assert.deepEqual(events,[])
-    await warm(false,frame);await warm(false,frame)
-    assert.deepEqual(events,[...once,...phone?once:[]])
-  }
+  // A second look finds no further view of the city.
+  const events:string[]=[],once=['frame','compile','frame']
+  const display={alone,render(){},getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{events.push('compile')}} as unknown as Display
+  const warm=createWarmup(display,scene,()=>{})
+  const frame=()=>{events.push('frame');display.render(scene,camera)}
+  await warm(frame);await warm(frame)
+  assert.deepEqual(events,[...once,...once])
 }))
 
 test('the frame before the shaders are ready draws only its separate passes',()=>onPage(async()=>{
   const scene=new Scene(),baked=new Scene(),camera=new PerspectiveCamera(),drawn:Object3D[]=[]
   const render=(root:Object3D)=>{drawn.push(root)}
   const display={alone,render,getRenderTarget:()=>null,setRenderTarget(){},compileAsync:async()=>{}} as unknown as Display
-  const warm=createWarmup(display,scene,()=>{},()=>true)
-  await warm(false,()=>{display.render(scene,camera);display.render(baked,camera)})
+  const warm=createWarmup(display,scene,()=>{})
+  await warm(()=>{display.render(scene,camera);display.render(baked,camera)})
   assert.deepEqual([...new Set(drawn)],[baked])
   assert.equal(display.render,render,'drawing works again')
-  await assert.rejects(warm(false,()=>{throw Error('lost')}))
+  await assert.rejects(warm(()=>{throw Error('lost')}))
   assert.equal(display.render,render,'a failed frame gives drawing back')
 }))
 
@@ -54,7 +50,7 @@ test('each mirror is prepared after the one before, and the target is given back
       target='left behind'
       busy--
     }} as unknown as Display
-  await createWarmup(display,scene,()=>{cleared++},()=>false)(false,()=>{display.render(scene,mirror);display.render(scene,camera)})
+  await createWarmup(display,scene,()=>{cleared++})(()=>{display.render(scene,mirror);display.render(scene,camera)})
   assert.deepEqual(seen,[mirror,camera])
   assert.equal(target,'screen')
   assert.ok(cleared>=seen.length)

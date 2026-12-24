@@ -28,6 +28,7 @@ from qa.regional_selector import ROOT, chromium, pinned_city
 SCENES = {
     'cab': dict(start=dict(mode='drive', key='12-0', s=700, time=16 * 3600, view='cab'), weather='clear', season='summer'),
     'rush': dict(start=dict(mode='drive', key='12-0', s=245, time=16 * 3600, view='exterior'), weather='clear', season='summer'),
+    'cars': dict(start=dict(mode='drive', key='9-0', s=5250, time=16 * 3600, view='cab'), weather='clear', season='summer'),
     'rain': dict(start=dict(mode='drive', key='12-0', s=245, time=22.8 * 3600, view='exterior'), weather='rain', season='autumn'),
     'metro': dict(metro=dict(mode='drive', index=5, direction=1, line='M1', time=12 * 3600), weather='clear', season='summer'),
     'train': dict(start=dict(mode='drive', key='I-0', index=6, time=16 * 3600, view='cab'), weather='clear', season='summer'),

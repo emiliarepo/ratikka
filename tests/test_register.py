@@ -32,6 +32,14 @@ def test_missing_values_stay_unknown():
     assert Register().match(sh.box(0, 0, 40, 12)) == (None, None)
 
 
+def test_storeys_and_floor_area_need_real_numbers():
+    register = Register([row(0, 0, 40, 12, kerrosten_lkm=4, kerala=1900),
+                         row(60, 0, 10, 10, kerrosten_lkm=999999999, kerala=999999999)])
+    assert register.size(sh.box(0, 0, 40, 12)) == (4, 1900)
+    assert register.size(sh.box(60, 0, 70, 10)) == (None, None)
+    assert register.size(sh.box(200, 0, 240, 12)) == (None, None)
+
+
 def test_pages_are_read_and_the_manifest_is_not(tmp_path):
     (tmp_path/'000000.json').write_text(json.dumps(dict(features=[row(0, 0, 40, 12)])))
     (tmp_path/'manifest.json').write_text('{}')
