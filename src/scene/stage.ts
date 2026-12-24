@@ -423,7 +423,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   city.flora.canopyLight.value=sky.u.canopyLight.value
   progress(.45)
   await nextPaint()
-  const details=decorate(city,fronts)
+  const details=decorate(city,fronts,mobileBoot?undefined:sky.u.film)
   // Static eastern scenery uses the original surveyed chainages. Rebase only the train and bore data.
   if(western)metro=Object.assign(western.base,western.extension)
   // The archived scenery above still uses the original chainages.

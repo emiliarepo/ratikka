@@ -45,12 +45,13 @@ const block={id:'stepped',base:0,top:12,floors:3,kind:'office',seed:25,mesh:true
 function shell(parts:Triangle[],depth=0){
   return parts.flatMap(tri=>tri.flatMap(([x,y])=>[x*100,y*100,depth]))
 }
-// The cells of the first wall. A line for the drawn ground follows them when there is terrain.
+// The size of a bay in the first wall, 4 bytes, and then its cells. A line for the drawn ground follows them when there is terrain.
 function cellsOf(mesh:ReturnType<ReturnType<typeof buildingKit>['build']>){
   assert.ok(mesh)
-  const data=openingData(mesh.geometry),{fieldInfo:f}=mesh.geometry.attributes
+  const data=openingData(mesh.geometry),{fieldInfo:f,houseInfo:h}=mesh.geometry.attributes
   assert.ok(data)
-  return data.slice(0,4+4*f.getW(0)*f.getZ(0))
+  const start=Math.floor(Math.abs(h.getW(0))/4)*4
+  return data.slice(start-4,start+4*f.getW(0)*f.getZ(0))
 }
 function build(parts:number[],x=-96,kind=block.kind,postwar=false,id=block.id){
   const kit=buildingKit({})
@@ -158,7 +159,7 @@ test('a party-wall cut blanks one opening without renumbering later bays',()=>{
   assert.deepEqual(behind.cells(cut.length*3),full.cells(0))
 })
 
-test('a deep wall gives the exact size of a bay and a storey before its cells',()=>{
+test('every wall gives the exact size of a bay and a storey before its cells',()=>{
   const kit=buildingKit({}),tri=new Int16Array(shell(rect(0,0,11.3,12.4)))
   const read=(deep:boolean)=>{
     const mesh=kit.build({x:0,z:0,buildings:[{...block,tri}]},new Set(),deep)
@@ -171,8 +172,10 @@ test('a deep wall gives the exact size of a bay and a storey before its cells',(
     return {size,cells,bays:f.getW(0),rise:Math.max(f.getY(1),f.getY(2))-f.getY(0)}
   }
   const deep=read(true),plain=read(false)
-  assert.ok(Math.abs(deep.size[0]-11.3/deep.bays)<.001)
-  assert.ok(Math.abs(deep.size[1]*deep.rise-12.4)<.005)
+  for(const {size,bays,rise} of [deep,plain]){
+    assert.ok(Math.abs(size[0]-11.3/bays)<.001)
+    assert.ok(Math.abs(size[1]*rise-12.4)<.005)
+  }
   assert.deepEqual(deep.cells,plain.cells)
   kit.plaster.dispose()
 })
@@ -366,8 +369,7 @@ test('a raised wall base admits plain street panes only on corroborated terrain,
     const tri=new Int16Array(shell(rect(0,height,11,top)))
     const mesh=kit.build({x:-96,z:-96,buildings:[{...block,tri}],h},new Set())
     assert.ok(mesh)
-    const data=openingData(mesh.geometry)
-    assert.ok(data)
+    const data=cellsOf(mesh)
     const bays=[4,16,28,40].map(start=>Array.from(data.slice(start,start+4)))
     mesh.geometry.dispose()
     return bays
