@@ -1,3 +1,5 @@
+import {complete} from '../../../core/works.js'
+import {adverts} from '../../parts/adverts/index.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageEscalators} from '../../parts/access/passage.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
@@ -942,39 +944,20 @@ export function createHerttoniemiStudy(quality:'light'|'high',surface:Surface='a
     }
   }
   function posters(){
-    const designs=[['SAARISTO','SKÄRGÅRD','#14445c','#d9884d','#f4e3b4'],['KESÄ','SOMMAR','#21534d','#b7c87b','#f4c572'],
-      ['JAZZ','HELSINKI','#412f47','#c85542','#ffdbaa'],['YÖ','NATT','#222e45','#51849c','#d1d7bc']]
-    const map=batchArtwork(512,1536,c=>designs.forEach(([fi,sv,ink,sky,sun],i)=>{
-      const y=(3-i)*384
-      c.fillStyle=sky;c.fillRect(0,y,512,384)
-      c.fillStyle=sun;c.beginPath();c.arc(362,y+149,99,0,Math.PI*2);c.fill()
-      for(let j=0;j<4;j++){
-        c.fillStyle=[ink,sky,sun,ink][j];c.beginPath()
-        c.moveTo(0,y+384)
-        for(let x=0;x<=512;x+=8)c.lineTo(x,y+193+j*41+Math.sin(x*.019+i+j)*24+Math.cos(x*.043+j)*9)
-        c.lineTo(512,y+384);c.fill()
-      }
-      c.fillStyle='#fff9e9';c.font='bold 72px Arial';c.fillText(fi,24,y+80,422)
-      c.font='36px Arial';c.fillText(sv,27,y+124,290)
-    }))
-    resources.push(()=>map.dispose())
-    const art=new Batch(hertsiWorld,map)
-    for(const dir of [-1,1])for(const [i,x] of [-103,-81,-77.95,-49,-46,-22.3,-4.7,2.4,11.9].entries()){
+    const ads=adverts(hertsiWorld,'1000109')
+    for(const dir of [-1,1])for(const x of [-103,-81,-77.95,-49,-46,-22.3,-4.7,2.4,11.9]){
       const z=dir*10.284
       solid.box(x,platform+.16,z,2.67,1.71,.085,steel)
       solid.box(x,platform+.22,z-dir*.046,2.57,1.59,.031,0x282729)
-      const row=(i+(dir>0?1:0))%designs.length
       const v=z-dir*.067
-      art.quad([x+dir*1.25,platform+.27,v],[x-dir*1.25,platform+.27,v],
-        [x-dir*1.25,platform+1.77,v],[x+dir*1.25,platform+1.77,v],0xffffff,[.86,.89,1.17,1.07],1,.248,.001+row*.25)
+      ads.frame([x+dir*1.25,platform+.27,v],[x-dir*1.25,platform+.27,v],1.5)
     }
     for(let i=0;i<3;i++){
       const x=-98.44+i*1.46,v=.44-2.816
       side(solid,x,x+1.01,platform+.43,platform+1.83,v-.013,steel)
-      art.quad([x+.021,platform+.48,v],[x+.979,platform+.48,v],
-        [x+.979,platform+1.79,v],[x+.021,platform+1.79,v],0xffffff,[.86,.89,1.17,1.07],1,.248,.001+.25*i)
+      ads.frame([x+.021,platform+.48,v],[x+.979,platform+.48,v],1.31)
     }
-    resources.push(art.finish(group))
+    resources.push(complete(ads.finishing(group)))
   }
   function platformEnds(){
     const edge=fitted??hertsiArtEdge

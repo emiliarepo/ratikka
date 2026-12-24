@@ -86,7 +86,11 @@ function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:
       const x=(i+.5)*pitch
       for(const o of [-.69,.69])led(x+o,2.48,edge(x+o,0,.063)[2],1.28,.059)
       const u=x-s*1.52,v=x+s*1.52
-      if(i%6<3)surface.poster(edge(v,.46,-4.4),edge(u,.46,-4.4),1.62,i%7===1?0:1+i%4,.38)
+      if(i%6<3){
+        const a=edge(v,.46,-4.4),b=edge(u,.46,-4.4)
+        if(i%7===1)surface.guideBoard(a,b,1.62,.38)
+        else surface.advert(a,b,1.62,[.34,.36,.44,.42])
+      }
       else rock.quad(edge(u,.46,-4.4),edge(v,.46,-4.4),edge(v,2.08,-4.4),edge(u,2.08,-4.4),0x9a8b7b,[.48,.5,.75,.73])
       if(i%3===1)for(const d of [.25,-4.3]){
         const right=(x>exit)===(s>0)
@@ -180,7 +184,7 @@ function benches({solid,block}:PlatformInterior,x:number,z:number){
 }
 
 function lining({solid,high,block}:PlatformInterior,surface:Surface){
-  const {tile,flute,ribbon,poster}=surface
+  const {tile,flute,ribbon,guideBoard}=surface
   const box=solid.box.bind(solid)
   function panel(a:Plan,b:Plan,color:number,material=tile,light=1){
     const len=Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -220,7 +224,8 @@ function lining({solid,high,block}:PlatformInterior,surface:Surface){
     if(i===-1)return
     box(x,.686,z+k*.062,w,1.52,.114,steel)
     box(x,.742,z+k*.116,w-.09,1.429,.04,ink)
-    poster([x-k*(w/2-.073),.761,z+k*.144],[x+k*(w/2-.073),.761,z+k*.144],1.382,i)
+    const a:Point=[x-k*(w/2-.073),.761,z+k*.144],b:Point=[x+k*(w/2-.073),.761,z+k*.144]
+    guideBoard(a,b,1.382)
     box(x,2.182,z+k*.099,w+.05,.037,.154,steel)
   }
   return {panel,round,face,placard}
@@ -239,7 +244,7 @@ function pier({solid,block,sign}:PlatformInterior,{panel,round,face,placard}:Ret
     panel([a,z-1.66],[a,z+1.66],ivory)
     barrier(block,[a-s*.24,z-1.66],[a-s*.24,z+1.66],.24)
     box(a+s*.112,0,z,.203,2.32,2.71,0x151920)
-    surface.poster([a+s*.222,.092,z+s*1.285],[a+s*.222,.092,z-s*1.285],2.165,k===s?2:3)
+    surface.advert([a+s*.222,.092,z+s*1.285],[a+s*.222,.092,z-s*1.285],2.165)
     box(a+s*.06,2.376,z,.116,.42,3.18,ink)
     sign([a+s*.122,2.394,z+s*1.56],[a+s*.122,2.394,z-s*1.56],.38,0)
   }
