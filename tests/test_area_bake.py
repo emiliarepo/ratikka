@@ -132,6 +132,14 @@ def test_a_house_on_other_ground_takes_its_new_shape_along():
     assert area_bake.rebuilt(house, old, new) == house | dict(tri=mesh(17, 17, 317, -33))
 
 
+def test_a_new_height_replaces_another_one():
+    old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=8, floors=1)
+    house = old | dict(tri=mesh(0, 0, 340), top=8.4)
+    new = old | dict(tri=mesh(0, 0, 900), top=14, floors=3)
+    assert area_bake.rebuilt(house, old, new) == new
+    assert area_bake.rebuilt(old | dict(tri=mesh(0, 40, 300)), old, old | dict(tri=mesh(0, 0, 300, 9))) is None
+
+
 def test_a_change_that_finds_no_place_in_the_stage_stops_the_bake(tmp_path, flat):
     old = dict(id='b1', tri=mesh(0, 0, 300), base=5, top=9)
     stage = tmp_path/'stage'

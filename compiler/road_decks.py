@@ -202,8 +202,8 @@ def groups(ways, chosen, stops):
         # A slab is level from side to side, so a lower lane on it would end at a step.
         a, b = sorted((a, b), key=lambda f: f.g.length)
         # Over a railway the lanes rise together. Alone the lower one can stay in the way of the trains.
-        if any(w.get('railway') in ('rail', 'subway', 'light_rail') and not traversable(w) and w.get('tunnel') in (None, 'no') and
-               w.g.crosses(a.g) and w.g.crosses(b.g) for w in ways.near(a.g)):
+        if any(w.get('railway') in ('rail', 'subway', 'light_rail') and w.get('tunnel') in (None, 'no') and
+               (w.g.crosses(a.g) or w.g.crosses(b.g)) for w in ways.near(sh.union(a.g, b.g))):
             return True
         s = np.linspace(0, a.g.length, 9)
         at = sh.line_locate_point(b.g, sh.line_interpolate_point(a.g, s))

@@ -38,6 +38,8 @@ HUMP = .4     # A smaller rise stops nobody
 ROOM = 1.6    # Headroom above the ground of both sides, or the way does not pass below
 BANK = .25    # Ground that falls more than this in a metre is a bank
 SIDE = .4     # Beside the way the ground is level with it this far
+SHOULDER = .8 # A way on the ground needs its bank this far beside it
+STAND = 1.     # and is another level where it lies this much higher
 LAP = 1.      # The ground below a track that a bridge carries can go this far out from below it
 GAP = 2.      # Two bridges this close to each other, or a little more, leave no bank between them
 RISE = 1.     # and then climbs this much a metre
@@ -47,9 +49,9 @@ GRADE = .12   # The two sides lie further apart in height than this only where t
 
 
 def mapped(source):
-    """Streets and paths that lie on the ground or below it, with half their width, and the bridges that a client model
-    draws as areas."""
-    lines, half, ids, drawn = [], [], [], []
+    """Streets and paths that lie on the ground or below it, with half their width, the bridges that a client model
+    draws as areas, and the ground of every way that lies on it, stairs too."""
+    lines, half, ids, drawn, standing = [], [], [], [], []
     with source.open() as rows:
         for row in rows:
             if row[2] != 'w' or '"highway"' not in row:
@@ -59,6 +61,10 @@ def mapped(source):
             if ident in DRAWN and kind != 'steps' and kind in PATH_WIDTH:
                 line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
                 drawn.append(line.buffer(width(tags, kind)/2+RIDGE))
+            if (len(points) > 1 and (kind in PATH_WIDTH or kind in ROAD_WIDTH) and tags.get('area') != 'yes' and
+                    all(tags.get(k, 'no') == 'no' for k in ('bridge', 'tunnel', 'indoor')) and tags.get('layer', '0') == '0'):
+                line = sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1))
+                standing.append((line, width(tags, kind)/2+SHOULDER))
             if (len(points) < 2 or kind not in PATH_WIDTH and kind not in ROAD_WIDTH or kind == 'steps' or tags.get('area') == 'yes' or
                     tags.get('bridge', 'no') != 'no' or tags.get('indoor', 'no') != 'no' or
                     tags.get('layer', '0') not in ('0', '-1')):
@@ -66,7 +72,7 @@ def mapped(source):
             lines.append(sh.LineString((np.asarray(points)-(25497000, 6673000))*(1, -1)))
             half.append(width(tags, kind)/2)
             ids.append(ident)
-    return lines, half, ids, drawn
+    return lines, half, ids, drawn, standing
 
 
 class Ways:
@@ -107,6 +113,21 @@ class Ways:
         return sh.LineString([*self.onward(n, 0)[::-1], *self.lines[n].coords, *self.onward(n, -1)])
 
 
+class Standing:
+    """The ways that lie on the ground. Where one ends at a bridge, its bank carries it."""
+    def __init__(self, rows):
+        self.lines, self.half = [line for line, _ in rows], [half for _, half in rows]
+        self.tree = sh.STRtree(self.lines)
+
+    def over(self, area, line, deck):
+        """The ground of other ways in an area, outside a bridge."""
+        below = line.buffer(.5)
+        found = [self.lines[n].intersection(area.buffer(1)) for n in self.tree.query(area, predicate='intersects')]
+        half = [self.half[n] for n in self.tree.query(area, predicate='intersects')]
+        rows = [part.buffer(h, cap_style='flat') for part, h in zip(found, half) if part.length and not below.covers(part)]
+        return sh.union_all(rows).difference(deck.buffer(LAP)) if rows else sh.Polygon()
+
+
 class Ground:
     """Heights of a stage in metres, read and changed by position."""
     def __init__(self, city, keep=()):
@@ -129,14 +150,17 @@ class Ground:
             out[n] = (h[d, c]*(1-u)+h[d, c+1]*u)*(1-v)+(h[d+1, c]*(1-u)+h[d+1, c+1]*u)*v
         return out
 
-    def lower(self, area, level):
-        """Bring the points of an area down to a level given by position."""
+    def lower(self, area, level, standing=None):
+        """Bring the points of an area down to a level given by position. What stands higher than a step stays."""
         x0, z0, x1, z1 = area.bounds
         x, z = np.meshgrid(np.arange(np.ceil(x0), x1+1), np.arange(np.ceil(z0), z1+1))
         on = sh.contains_xy(area, x, z)
         x, z = x[on].astype(int), z[on].astype(int)
         y = level(np.column_stack((x, z)))
         # Next to a kept tile the ground falls from its edge, so that both share it.
+        up = np.full(len(x), np.inf)
+        if standing is not None and not standing.is_empty:
+            up[sh.contains_xy(standing, x, z)] = STAND
         far = sh.distance(self.kept, sh.points(x, z)) if self.kept else np.full(len(x), np.inf)
         for i in range(int(x0//T)-1, int(x1//T)+1):
             for k in range(int(z0//T)-1, int(z1//T)+1):
@@ -146,7 +170,7 @@ class Ground:
                     continue
                 h = self.fresh.setdefault((i, k), self.tile(i, k).copy())
                 now = h[b[own], a[own]]
-                h[b[own], a[own]] = np.fmin(now, np.fmax(y[own], now-EDGE*far[own]))
+                h[b[own], a[own]] = np.where(now-y[own] > up[own], now, np.fmin(now, np.fmax(y[own], now-EDGE*far[own])))
 
     def shave(self, area):
         """Take narrow ridges in an area away."""
@@ -172,6 +196,9 @@ def humps(ground, ways, deck):
             if part.geom_type != 'LineString' or part.length < 1:
                 continue
             a, b = sorted(line.project(sh.Point(part.coords[e])) for e in (0, -1))
+            # A tunnel can come back to its own mouth, and then the ends of a part say little.
+            if b-a > part.length+1:
+                continue
             s = np.arange(max(0, a-OUT), min(line.length, b+OUT)+.01, .5)
             before, after = s < a-PAST, s > b+PAST
             if not before.any() or not after.any():
@@ -209,7 +236,7 @@ class Tracks:
         return area.difference(sh.union_all(kept))
 
 
-def clear(ground, ways, rails, decks):
+def clear(ground, ways, rails, decks, standing):
     """Clear the ways below some bridges once. Returns the places."""
     places = []
     for deck in decks:
@@ -224,7 +251,7 @@ def clear(ground, ways, rails, decks):
                 return s+RISE*np.maximum(0, sh.distance(line, q)-reach)
             part = substring(line, first, last)
             area = part.buffer(reach+3, cap_style='flat')
-            ground.lower(rails.beside(area, max(low, high)+ROOM), level)
+            ground.lower(rails.beside(area, max(low, high)+ROOM), level, standing.over(area, line, sh.Polygon(deck['outline']).buffer(0)))
             at = part.interpolate(.5, normalized=True)
             places.append((round(at.x), round(at.y), round(rise, 1), ways.ids[n], deck['way']))
     ground.tiles.update({cell: h.copy() for cell, h in ground.fresh.items()})
@@ -234,13 +261,13 @@ def clear(ground, ways, rails, decks):
 def apply(stage, keep=(), source=GEODATA/'osm/features.jsonl'):
     """Clear the ways below the bridges of a stage. Returns the places as (x, z, metres of hump, way, bridge)."""
     stage = Path(stage)
-    *found, drawn = mapped(source)
-    ways, ground, places = Ways(*found), Ground(stage/'city', keep), []
+    *found, drawn, standing = mapped(source)
+    ways, ground, places, standing = Ways(*found), Ground(stage/'city', keep), [], Standing(standing)
     paths = read(stage/'city/paths.rc')
     rails = Tracks(paths, paths['crossings'])
     # What one bridge leaves beside the next one shows on another look.
     for _ in range(3):
-        found = clear(ground, ways, rails, paths['crossings'])
+        found = clear(ground, ways, rails, paths['crossings'], standing)
         places += found
         if not found:
             break

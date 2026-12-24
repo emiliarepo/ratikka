@@ -22,7 +22,7 @@ import sys
 import numpy as np
 from rasterio.features import rasterize
 from rasterio.transform import Affine
-from scipy.ndimage import binary_closing, binary_opening, map_coordinates, maximum_filter, maximum_filter1d
+from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt, label, map_coordinates, maximum_filter, maximum_filter1d
 from scipy.spatial import cKDTree
 import shapely as sh
 import shapely.affinity
@@ -73,6 +73,8 @@ MIDDLE = .6   # Nobody gets past a wall this close to the middle of a way
 MOUTH = 10.   # A tunnel stays open this far in
 LOST = .25    # Nobody meets a smaller change of the ground on a way
 EVEN = .6     # A way that climbs less than this in a metre can be walked
+EASY = .3     # A path comes down this much a metre where a wall took the earth off it
+DEEP = 2.5    # unless that is more than this
 NARROW = 2.   # Half the width of a way that is a path
 CLIMB = 2.    # and people get up this much where no wall stands
 SURE = 5.8    # A finished wall can be lower than that below a deck
@@ -167,13 +169,41 @@ class Ways:
             worse |= passed & (now-was > EVEN) & ((s == 0) | (s == self.open.geometries[n].length))
             runs = np.split(np.arange(len(s)), np.flatnonzero(np.diff(moved))+1)
             spots = [at for run in runs if moved[run[0]] and (tunnel or worse[max(0, run[0]-1):run[-1]+2].any())
-                     for at in s[run][passed[run]]]
+                     and (tunnel or not 0 < (was-now)[run].min() < (was-now)[run].max() < DEEP) for at in s[run][passed[run]]]
             for at in self.cuts(n, lines):
                 near = np.abs(s-at) < 2
                 if near.any() and (n in self.modelled or passed[near].all() and best[near].max() > EVEN):
                     spots.append(at)
             out += [self.around(n, at) for at in spots]
         return out
+
+    def slopes(self, i, k, before, after):
+        """New ground where a way comes down to the level that a wall gave it, so that no step stands at the end."""
+        x, z = i*T-HALO, k*T-HALO
+        after = after.copy()
+        for n in self.tree.query(sh.box(x+2, z+2, x+SIZE-3, z+SIZE-3), predicate='intersects'):
+            way = self.tree.geometries[n]
+            s, rows = self.steps(i, k, way, self.half[n], before, after)
+            if len(s) < 3:
+                continue
+            (was, slope, _), (now, step, _) = rows
+            down = (was-now > LOST) & (was > WET/100+.1)
+            want = now.copy()
+            for run in np.split(np.arange(len(s)), np.flatnonzero(np.diff(down))+1):
+                a, b = run[0], run[-1]
+                if not down[a] or (was-now)[run].max() > DEEP:
+                    continue
+                for end, on in ((a, a > 0), (b, b < len(s)-1)):
+                    near = np.s_[max(0, end-1):end+2]
+                    if on and step[near].max() > EASY and slope[near].max() < CLIMB:
+                        want[run] = np.maximum(want[run], was[run]-EASY*np.abs(s[run]-s[end]))
+            if (want > now+.05).any():
+                part = way.intersection(sh.box(x, z, x+SIZE, z+SIZE)).buffer(self.half[n]+CLEAR, cap_style='flat')
+                r, c = np.nonzero(burned([part], i, k) & (after < before))
+                y = np.interp(sh.line_locate_point(way, sh.points(c+x, r+z)), s, want)
+                raised = np.interp(sh.line_locate_point(way, sh.points(c+x, r+z)), s, want > now+.05) > .5
+                after[r, c] = np.where(raised, np.clip(y, after[r, c], before[r, c]), after[r, c])
+        return after
 
     def freed(self, i, k, area, before, after):
         """Whether the ways in an area run even on the ground of a finished wall, and no better on the survey. Then the
@@ -506,6 +536,14 @@ def burned(shapes, i, k):
                      default_value=1, dtype='u1') > 0
 
 
+def patches(raised, lost):
+    """The rest of raised ground that lies on lost ways. A part of it would stand around them as a rim."""
+    if not (raised & lost).any():
+        return np.zeros(raised.shape, bool)
+    area, _ = label(raised & (distance_transform_edt(~lost) < AWAY))
+    return np.isin(area, np.unique(area[raised & lost])) & raised
+
+
 def parted(wall, gaps):
     """The stretches of a wall outside the gaps."""
     line = sh.LineString(wall[:, :2])
@@ -553,10 +591,14 @@ def opened(stage, i, k):
             walls += parted(wall, gaps) if gaps else [wall]
         found = walls, *found[1:]
     walls, dx, dz, fresh = found
-    ways += stage.ways.lost(i, k, h, fresh)
+    lost = burned(stage.ways.lost(i, k, h, fresh), i, k)
     # Where a way climbs through, it keeps the slope of the survey. Elsewhere the wall makes that slope a step.
-    calm = burned(ways, i, k) & (dx == 0) & (dz == 0)
-    return h, paint, (walls, dx, dz, np.where(calm, h, fresh))
+    # Nor does the ground beside a wall come up over a way.
+    x, z = origin[:2]
+    over = (fresh-h > EVEN) & (h > WET/100+.1) & burned(stage.ways.near(sh.box(x, z, x+SIZE, z+SIZE)), i, k)
+    calm = burned(ways, i, k) | lost | patches(fresh-h > LOST, lost | over)
+    calm &= (dx == 0) & (dz == 0)
+    return h, paint, (walls, dx, dz, stage.ways.slopes(i, k, h, np.where(calm, h, fresh)))
 
 
 def guards(wall, paint, open_=None, above=None):

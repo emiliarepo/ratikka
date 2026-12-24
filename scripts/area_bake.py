@@ -341,8 +341,14 @@ def rebuilt(house, old, new):
             return None
         # The ground of the whole city can lift a house a little.
         moves = np.unique(now-was, axis=0)
-        if len(moves) > 1 or moves[0, 0] or moves[0, 2]:
+        if moves[:, [0, 2]].any():
             return None
+        if len(moves) > 1:
+            # The same walls with another height. A new height goes on them, any other change does not.
+            low = was[:, 1] == was[:, 1].min()
+            if new['top'] == old['top'] or new['base'] != old['base'] or (now-was)[low].any():
+                return None
+            return {**out, **{f: new[f] for f in shape if f in new}, 'base': house['base']}
         up = int(moves[0, 1])
     for f in ('tri', 'wide', 'cuts'):
         out.pop(f, None)

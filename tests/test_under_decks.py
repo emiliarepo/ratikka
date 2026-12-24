@@ -88,3 +88,19 @@ def test_a_kept_tile_and_its_neighbour_share_their_edge(clear):
     _, before, after = clear([('w1', PATH, [(4, 20), (4, 100)])], keep={(-1, 0)}, deck=[[-6, 55], [14, 55], [14, 65], [-6, 65]])
     assert np.array_equal(after[:, 0], before[:, 0])
     assert after[60, 4] < 14
+
+
+def test_a_street_that_comes_to_the_bridge_keeps_its_bank(clear):
+    # The street on top ends at the bridge, 7 m from the middle of the path below.
+    street = ('w2', {'highway': 'residential'}, [(60, 60), (90, 60)])
+    _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)]), street])
+    assert after[20:100, 93] == pytest.approx(10, abs=.05)
+    assert after[60, 60:89] == pytest.approx(before[60, 60:89], abs=.01)
+    _, before, after = clear([('w1', PATH, [(92.5, 20), (92.5, 100)])])
+    assert after[60, 88] < before[60, 88]-1
+
+
+def test_a_tunnel_that_comes_back_to_its_mouth_cuts_no_trench(clear):
+    loop = [(100, 20), (100, 60), (150, 60), (150, 140), (104, 140), (104, 62), (100, 61), (100, 100)]
+    _, before, after = clear([('w1', PATH, loop)])
+    assert np.array_equal(after[70:, 140:], before[70:, 140:])
