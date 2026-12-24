@@ -116,6 +116,7 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     }
     return strength
   }
+  function again(){ready=false}
   function release(){
     map.dispose()
     ready=false
@@ -125,5 +126,5 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     depth.dispose()
     light.dispose()
   }
-  return {update,release,dispose,matrix,depth}
+  return {update,again,release,dispose,matrix,depth}
 }
