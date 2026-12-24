@@ -3,7 +3,7 @@ import type {Line,Solid} from './holes.js'
 export interface Sheet {position:Float32Array<ArrayBuffer>;normal:Float32Array<ArrayBuffer>;index:Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>}
 
 /** Metres. A corner this near to a side of a hole lies on it. */
-const TOUCH=1e-3
+const TOUCH=1e-5
 const CELL=8
 
 /** The side of a shape: a piece of an edge between two old corners, or of a cut along a plane. */
