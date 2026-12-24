@@ -134,9 +134,10 @@ export function cinemaNodes(u:CinemaUniforms&{airTint:V3;sunlight:V3},grains:Tex
     const c=vec3(0).toVar()
     If(sunSeen.greaterThanEqual(.004),()=>{
       const d=uv.sub(sunLens.xy).mul(vec2(aspect,1)).toVar(),r=length(d).toVar(),angle=atan(d.y,d.x).toVar()
-      const needles=grain(vec2(angle.mul(.37),.31)).x.mul(grain(vec2(angle.mul(1.7),.73)).y)
-      const star=pow(abs(cos(angle.mul(3).add(.5))),90).mul(exp(r.mul(-7))).mul(.5)
-      const veil=exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012))).add(needles.mul(exp(r.mul(-5.5))).mul(.55)).add(star)
+      // A few broad, faint rays that end at their own lengths. Many fine ones look ruled.
+      const needles=grain(vec2(angle.mul(.043),.31)).x.mul(grain(vec2(angle.mul(.19),.73)).y).mul(exp(r.mul(grain(vec2(angle.mul(.071),.57)).x.mul(-13).sub(4))))
+      const star=pow(abs(cos(angle.mul(3).add(.5))),90).mul(exp(r.mul(-9))).mul(.22)
+      const veil=exp(r.mul(-2.6)).mul(.13).add(float(.009).div(r.mul(r).add(.012))).add(needles.mul(.3)).add(star)
       c.assign(u.sunlight.mul(veil))
       c.addAssign(vec3(1,.72,.45).mul(.085).mul(exp(abs(d.y).mul(-150))).mul(exp(abs(d.x).mul(-2.4))))
       const axis=vec2(.5).sub(sunLens.xy).mul(vec2(aspect,1)).toVar()

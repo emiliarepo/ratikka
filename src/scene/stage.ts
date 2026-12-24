@@ -33,6 +33,7 @@ import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {unported} from '../render/gpu/unported.js'
+import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
 import {headlight,type Lamp} from '../render/optics/lamps.js'
 import type {Cabin} from '../render/optics/cinema.js'
 import {WorkCars} from '../travel/workcars.js'
@@ -452,7 +453,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.terminus.showDepartures(routes,source)
   }
   showDepartures(timetabled(table))
-  const weatherFX=showers(scene,sky)
   const track=createTrack(rails,paths,table,{mobile:pointer.matches})
   city.poles=track.poleLamps.map(([x,y,z])=>hangingLight('mast',x,y,z))
   if(meta.extras?.includes('lamps.rc'))void read('lamps.rc').then(raw=>{city.places=lampPlaces(raw,shine)})
@@ -465,7 +465,19 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   lens.clearance.wires=()=>wires(Object.values(routes).filter(route=>route.vehicle!=='sm5'))
   const fleet=new Fleet(routes,shadows.join)
   fleet.setRoute('12-0')
-  const optics=createOptics(display,scene,camera,sky,city)
+  const platformRooms=()=>metroNetwork?.root.children.flatMap(layer=>layer.children).filter(room=>room.userData.stationId)??[]
+  /** The stations around the eye, with their halls and platforms. A door can be 100 m from the far end of a hall. */
+  function roomsNear(eye:T.Vector3){
+    const near=[...stationsNear.near(eye,130),...city.rata?.near(eye,60)??[]]
+    if(!metro?.stations.some(s=>s.entrances.some(e=>Math.hypot(e.x-eye.x,e.z-eye.z)<130)))return near
+    return [...near,...platformRooms(),...city.scenery.flatMap(({room,group})=>[room,group]),city.east?.group,eastern?.scenery.group]
+      .filter(room=>room!==undefined).filter(room=>room.visible)
+  }
+  const optics=createOptics(display,scene,camera,sky,city,{shelters:track.stops,rooms:roomsNear})
+  /** Everything that carries people, for the rain. The Metro adds its trains to the roots that move. */
+  const vehicles={*[Symbol.iterator](){yield* shadows.moving;yield city.terminus.group}}
+  // Phones keep the few drops of old.
+  const weatherFX=showers(scene,sky,display,optics.cover,mobileBoot)
   const lamplight=mobileBoot?createLamplight(display,city,sky.u.haze):undefined
   if(lamplight)scene.add(lamplight.halos,lamplight.dots)
   if(optics.dots)scene.add(optics.dots)
@@ -544,8 +556,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     tramLamps.push([x-tx*16,y+1.15,z-tz*16,braking?11:7,beam*(braking?4.8:1.8),1,.14,.08])
   }
   /** Light from the saloon on the street beside the car. */
-  function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number){
-    for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72])
+  function pushTramWindows(x:number,y:number,z:number,tx:number,tz:number,beam:number,phone:boolean){
+    if(phone){for(const along of [-8,0,8])tramLamps.push([x+tx*along,y+2.6,z+tz*along,7.5,beam*6,1,.9,.72]);return}
+    for(const along of [-9,0,9])for(const side of [-1,1])
+      tramLamps.push([x+tx*along-tz*side*1.4,y+2.1,z+tz*along+tx*side*1.4,9,beam*26,1,.79,.53,Math.atan2(-tz*side,tx*side)+WINDOW+MOVING])
   }
   let lastMirrorHour=NaN,lastShadowChanged=-1,lastShadowPaused=false,shadowSkipped=0
   const settled=new T.Vector3(Infinity,0,0)
@@ -755,7 +769,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     track.update(eye,outdoor)
     if(draw){
       marine.update(outdoor,eye.position)
-      weatherFX(outdoor,{view:'exterior'})
+      weatherFX(outdoor,{view:'exterior'},0,eye,vehicles)
       sky.reflect(eye,false,false)
       lastMirror=false
       // Old street actors have no place at the new eye or service time.
@@ -950,7 +964,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       }else speech.cancelVisit()
     }
     marine.update(ctx,camera.position)
-    weatherFX(ctx,game)
+    weatherFX(ctx,game,quality,camera,vehicles)
     rainlight.update(ctx,settings.ultra?3:settings.quality,reflective,heavyAdvance||tileBuilt)
     const mirrorMoved=!lastMirror||lastMirrorPos.distanceToSquared(p)>.0025||
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
@@ -1005,13 +1019,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         const gp=game.pose
         const braking=(game.train.brake??0)>.08||game.train.speed<.15
         pushTramLamps(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,braking)
-        if(lampmap)pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam)
+        pushTramWindows(gp.x,gp.y,gp.z,gp.tx,gp.tz,beam,!!lampmap)
       }
-      for(let i=0;i<fleet.visible.length&&tramLamps.length<14;i++){
+      for(let i=0;i<fleet.visible.length&&tramLamps.length<(lampmap?14:64);i++){
         const v=fleet.visible[i]
         if(v.dist>6400)continue
         pushTramLamps(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,v.entry.speed<.2)
-        if(lampmap)pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam)
+        pushTramWindows(v.pos.x,v.pos.y,v.pos.z,v.pos.tx,v.pos.tz,beam,!!lampmap)
       }
       yard.lamps(tramLamps,beam,game.clock)
       farTrains.lamps(tramLamps,beam)

@@ -13,6 +13,7 @@ import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import {part} from '../core/part.js'
+import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
 import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
@@ -50,6 +51,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
+  for(const {group,length} of tram.sections)keepDry(group,length,isTrain(stock)?3.2:2.4)
   let notice:string|undefined
   /** The bodies alone, without doors, displays and wipers. */
   function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
