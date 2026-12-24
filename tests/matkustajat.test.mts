@@ -50,8 +50,8 @@ test('people keep clear of walls, kiosks and glass on their way through the hall
       const a=sample(p),{u,v}=local(a.x,a.z)
       if(!inHall(v))continue
       seen++
-      if(v>well.v0-.8&&u>well.u0){
-        assert.ok(u>-46.3&&u<-42.6,`beside the stairs at ${u} ${v}`)
+      if(v>well.v0-.8&&u>well.u0&&u<well.u1){
+        assert.ok(u>-49.4&&u<-45.6,`beside the stairs at ${u} ${v}`)
         assert.ok(a.y<=4.15);deepest=Math.min(deepest,a.y)
       }else assert.ok(roomToWalk(u,v),`inside something at ${u.toFixed(2)} ${v.toFixed(2)}`)
     }

@@ -195,7 +195,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
   /** Wait for somebody at the side of the vaulted hall, and go on another way. */
   function meeting(){
     const id=next(),wide=spread(id),side=random(id+20)<.5?-1:1
-    const spot={u:-47.5+side*(5.3+wide(.75)),v:-20+wide(7)}
+    const spot={u:-47.5+side*(5.3+wide(.75)),v:-21.5+wide(5.4)}
     const way=(entry:Entry,out:boolean)=>{
       const points=wayIn(entry,out,wide)
       if(entry==='metro')return points.slice(0,-1)
@@ -287,7 +287,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     const {clock}=now,dt=clock-last,level=demand(now.hour)
     last=clock
     const player=now.walker?local(now.walker.x,now.walker.z):null
-    below=!!player&&Math.hypot(player.u+44.5,player.v-STAIRS.foot)<15
+    below=!!player&&Math.hypot(player.u+47.5,player.v-STAIRS.foot)<15
     if(!(dt>=0&&dt<60)){
       fill(level,now)
       return

@@ -1,8 +1,8 @@
 [
-  {"name":"j-head-of-the-stairs","point":[-244.86709191235775,4.15,-107.25490894404844],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"j-fixed-stair-head","point":[-244.85672798206798,4.15,-107.02514256498277],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"j-lower-comb","point":[-243.93241673570785,-0.8,-93.41296607773974],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"j-k1-railway-mouth","point":[-243.8621222520033,-0.8,-91.85455063712041],"radius":0.23,"heightTolerance":0.24,"capture":false},
+  {"name":"j-head-of-the-stairs","point":[-248.09809606665735,4.15,-111.2433693180397],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-fixed-stair-head","point":[-248.08773213636758,4.15,-111.01360293897403],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-lower-comb","point":[-247.55511624060634,-0.8,-99.20560902351225],"radius":0.23,"heightTolerance":0.24,"capture":true},
+  {"name":"j-k1-railway-mouth","point":[-247.22031623168027,-0.8,-91.78315599543433],"radius":0.23,"heightTolerance":0.24,"capture":false},
   {"name":"j-k1-retail-island","point":[-245.36772160751508,-0.8,-89.0598687982195],"radius":0.24,"heightTolerance":0.24,"capture":true},
   {"name":"k1-past-west-wall","point":[-257.3166003597658,-0.8,-87.65601960261085],"radius":0.26,"heightTolerance":0.25,"capture":false},
   {"name":"k1-inner-turn","point":[-258.306640519227,-0.8,-86.16989831460842],"radius":0.26,"heightTolerance":0.25,"capture":true},
@@ -34,9 +34,9 @@
   {"name":"return-k1-inner-turn","point":[-258.306640519227,-0.8,-86.16989831460842],"radius":0.26,"heightTolerance":0.25,"capture":true},
   {"name":"return-k1-past-west-wall","point":[-257.3166003597658,-0.8,-87.65601960261085],"radius":0.26,"heightTolerance":0.25,"capture":false},
   {"name":"return-j-k1-retail-island","point":[-245.36772160751508,-0.8,-89.0598687982195],"radius":0.24,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-k1-railway-mouth","point":[-243.8621222520033,-0.8,-91.85455063712041],"radius":0.23,"heightTolerance":0.24,"capture":false},
-  {"name":"return-j-lower-comb","point":[-243.93241673570785,-0.8,-93.41296607773974],"radius":0.23,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-fixed-stair-head","point":[-244.85672798206798,4.15,-107.02514256498277],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"return-j-head-of-the-stairs","point":[-244.86709191235775,4.15,-107.25490894404844],"radius":0.19,"heightTolerance":0.24,"capture":true},
-  {"name":"j-hall","point":[-245.007,4.15,-110.352],"radius":0.24,"heightTolerance":0.24,"capture":true}
+  {"name":"return-j-k1-railway-mouth","point":[-247.22031623168027,-0.8,-91.78315599543433],"radius":0.23,"heightTolerance":0.24,"capture":false},
+  {"name":"return-j-lower-comb","point":[-247.55511624060634,-0.8,-99.20560902351225],"radius":0.23,"heightTolerance":0.24,"capture":true},
+  {"name":"return-j-fixed-stair-head","point":[-248.08773213636758,4.15,-111.01360293897403],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"return-j-head-of-the-stairs","point":[-248.09809606665735,4.15,-111.2433693180397],"radius":0.19,"heightTolerance":0.24,"capture":true},
+  {"name":"j-hall","point":[-248.23643200574256,4.15,-114.31025098643798],"radius":0.24,"heightTolerance":0.24,"capture":true}
 ]

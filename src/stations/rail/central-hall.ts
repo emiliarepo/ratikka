@@ -1,6 +1,8 @@
 import {BufferAttribute,CanvasTexture,Color,DoubleSide,MeshBasicMaterial,SRGBColorSpace,type Group,type Material,type MeshBasicMaterial as Lit} from 'three'
 import type {Lamp} from '../../render/optics/lamps.js'
 import {Batch,group,paint,xyz,type Ink,type Point} from '../../render/mesh.js'
+import {doorRow} from '../../town/landmarks/asema/door-leaf.js'
+import {doorBays,openBays,railFrontage} from '../../town/landmarks/asema/hall-frontage.js'
 import type {Deck} from '../../town/ground/spatial.js'
 import {departureBoard as board,doors,floorHeight,hallFloor as F,hallFloorAt,hallLocal,lobbies,lobby,outdoors,rooms,screens,stalls,well,
   type Area,type Stall} from '../../town/landmarks/asema/hall-plan.js'
@@ -183,8 +185,8 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     // Lines of red granite divide the grey stone. Grey bands cross the red terrazzo of the west end.
     for(const v of [-42.9,-49.3])pave(red,{u0:-82,u1:-13,v0:v-.11,v1:v+.11},granite,.008)
     for(let u=-79;u<-13;u+=6)pave(red,{u0:u-.11,u1:u+.11,v0:-49.19,v1:-43.01},granite,.008)
-    for(const v of [-12.6,-34.6])pave(red,{u0:hall.u0+1,u1:hall.u1-1,v0:v-.11,v1:v+.11},granite,.008)
-    for(const u of [-52.6,-42.4])pave(red,{u0:u-.11,u1:u+.11,v0:-34.49,v1:-12.71},granite,.008)
+    for(const v of [-15.6,-34.6])pave(red,{u0:hall.u0+1,u1:hall.u1-1,v0:v-.11,v1:v+.11},granite,.008)
+    for(const u of [-52.6,-42.4])pave(red,{u0:u-.11,u1:u+.11,v0:-34.49,v1:-15.71},granite,.008)
     for(let i=0;i<6;i++){
       const u=-101+i*3.2,a=at(u,-51.6,floorHeight(u)+.008),b=at(u+.5,-51.6,floorHeight(u+.5)+.008)
       const w=u+13.4>-82?-82:u+13.4,q=-51.6+(w-u),n=Math.min(-38.2,q)
@@ -213,9 +215,9 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
     const frame=(u:number,v:number,h:number,w:number,d:number,t:number)=>box(u,v,h,w,d,t,bronze)
     // The arched window over the main doors, with small panes and a ring of round lamps.
     const bow=6.1,sky=(x:number)=>12.7+Math.sqrt(Math.max(0,bow**2-(x-wide)**2))
-    const main=doors.filter(d=>d.along==='v')
+    const main=doors.filter(d=>d.along==='v'),{leafHalf,bay,head}=railFrontage
     wall(hall.u0,hall.v1,hall.u1,hall.v1,F,curve,plaster,[
-      ...main.map(d=>({from:d.at-d.half-hall.u0,to:d.at+d.half-hall.u0,low:F,high:7.12})),
+      ...doorBays.map(u=>({from:u-leafHalf-hall.u0,to:u+leafHalf-hall.u0,low:F,high:head})),
       {from:wide-bow,to:wide+bow,low:8.1,high:sky,lit:light}],.75)
     for(let i=0;i<=16;i++){
       const x=-bow+i*bow/8,top=sky(wide+x)
@@ -234,21 +236,21 @@ export function centralHall(parent:Group,lit:Lit,lamps:Lamp[],routes:unknown){
         m.beam(at(u,hall.v1-.08,h),at(middle-r*Math.cos(b),hall.v1-.08,12.7+r*Math.sin(b)),.12,.62,moulding)
       }
     }
-    // The square clock hangs low in the window, on the right as people leave.
-    box(middle-3.7,hall.v1-.2,9.7,1.6,.14,1.6,bronze)
-    picture(middle-3.7,hall.v1-.28,9.7,1.4,1.4,'north',[0,HALL_HIGH,ROW,ROW])
-    // Dark doors under it. Two pairs stand open, the others are shut.
-    for(const u of [-56.1,-53.3,-47.9,-45.4,-40,-38.3]){
-      const w=Math.abs(u+38.3)<.1?1.5:1.9
-      box(u,hall.v1-.05,F+1.55,w,.1,3.1,wood)
-      for(const s of [-1,1])for(let k=0;k<3;k++)box(u+s*w/4,hall.v1-.11,F+1.1+k*.75,w*.34,.03,.5,0xffffff,light)
-      box(u,hall.v1-.12,F+1.05,w*.7,.06,.06,brass)
+    // The square clock hangs low in the middle of the window.
+    box(middle,hall.v1-.2,10.4,1.6,.14,1.6,bronze)
+    picture(middle,hall.v1-.28,10.4,1.4,1.4,'north',[0,HALL_HIGH,ROW,ROW])
+    // One row of five equal double doors under it, the same as outside. The second and the fourth pair stand open.
+    doorRow((colour,...corners)=>{
+      const [p,q,r,s]=corners.map(([x,h,z])=>at(x,z,h))
+      m.quad(p,q,r,s,colour)
+    },{middle,pitch:bay,half:leafHalf,low:F,high:head},openBays,hall.v1-.03,-1,false)
+    for(let i=0;i<=5;i++){
+      const u=middle+(i-2.5)*bay,w=bay-2*leafHalf
+      box(u,hall.v1-.06,(F+head)/2,w,.12,head-F,wood)
+      for(let h=F+.2;h<head-.1;h+=.24)m.post(at(u,hall.v1-.12,h-.1),.075,.2,oak,.075,6)
     }
-    for(const {at:u,half} of main){
-      for(const s of [-1,1])box(u+s*(half+.12),hall.v1-.05,F+1.5,.2,.16,3.05,wood)
-      box(u,hall.v1-.05,F+3.1,half*2+.45,.16,.26,wood)
-      sign(6,u,hall.v1-.12,F+3.5,3,'north')
-    }
+    box(middle,hall.v1-.08,head+.09,5*bay+.32,.18,.2,wood)
+    for(const {at:u} of main)sign(6,u,hall.v1-.12,head+.55,3,'north')
     yield
     // Side walls: tiles below, pilasters above, a glazed arch to the restaurant and one to the ticket hall.
     for(const side of [-1,1]){

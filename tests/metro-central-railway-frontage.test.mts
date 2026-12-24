@@ -12,6 +12,7 @@ import {centralCompassNativeOrigin,centralRailwayNativeOrigin} from '../web/stat
 import {createRailwayHallJ,railwayHallFrame,railwayStairDoors} from '../web/stations/metro/central/railway-hall-j.js'
 import {createCentralEastStreetPortals} from '../web/stations/metro/central/east-street-portals.js'
 import {createCentralStreetPortals} from '../web/stations/metro/central/street-portals.js'
+import {centralK1AdditionalDoors} from '../web/stations/metro/admission/native-central-area.js'
 import {centralStreetStation} from '../web/stations/metro/central/street-runtime.js'
 import {railwayForecourtHeight,railwayForecourtStep} from '../web/stations/metro/central/railway-hall-frontage.js'
 
@@ -33,6 +34,13 @@ test('the eastern entrances share one physical K1 component, no production URL o
   }finally{privateDoors[0].dispose();old[0].dispose()}
 })
 
+test('the release list holds the ways down where they are built, or no Metro room opens',()=>{
+  for(const {id,threshold} of railwayStairDoors(asemaJRailSocket)){
+    const listed=centralK1AdditionalDoors.find(door=>door.entrance===id)?.threshold
+    assert.deepEqual([listed?.point,listed?.halfWidth],[threshold.point,threshold.halfWidth])
+  }
+})
+
 test('open only the two real south arch bays and keep neighboring exterior, roof and opaque center',()=>{
   const original=createAsema(),open=createAsema(true)
   const cast=(model:ReturnType<typeof createAsema>,x:number,y:number)=>{
@@ -48,7 +56,7 @@ test('open only the two real south arch bays and keep neighboring exterior, roof
       assert.equal(cast(open,x,5.54).length,0)
       assert.ok(cast(open,x,8.61).length>0)
     }
-    for(const x of [-53.74,-47.5,-41.50])assert.ok(cast(open,x,5.54).length>0)
+    for(const x of [-53.66,-47.7,-46.3,-41.34])assert.ok(cast(open,x,5.54).length>0)
   }finally{original.dispose();open.dispose()}
 })
 
@@ -144,10 +152,10 @@ test('the main Central A keeps native depth only with independent physical A and
 test('both escalators and the stairs of J keep a walker in the Metro from the floor below to the street doors',()=>{
   const j=createRailwayHallJ(asemaJRailSocket,'light'),{world}=railwayHallFrame(asemaJRailSocket)
   try{
-    for(const d of [-2.75,-1.1,1.8])for(const way of [1,-1]){
-      const from=way>0?.3:15.8
+    for(const d of [-2.76,-1.2,0,1.2,2.76])for(const way of [1,-1]){
+      const from=way>0?.3:20
       let at=world([from,way>0?0:4.95,d])
-      for(let s=from;s>=.3&&s<=15.8;s+=way*.05){
+      for(let s=from;s>=.3&&s<=20;s+=way*.05){
         const [x,,z]=world([s,0,d]),target=[x,at[1],z] as typeof at,y=j.contact.floor(at,x,z)
         assert.ok(j.contains(target),`${d} ${way} leaves the Metro at ${s.toFixed(2)}`)
         assert.ok(y!==undefined&&!j.contact.obstructed(at,[x,y,z]),`${d} ${way} stops at ${s.toFixed(2)}`)
@@ -155,8 +163,8 @@ test('both escalators and the stairs of J keep a walker in the Metro from the fl
       }
     }
     // No slit in the floor between the last tread and the landing.
-    for(let s=15.4;s<16.4;s+=.0005){
-      const [x,y,z]=world([s,4.95,1.8])
+    for(let s=19.6;s<20.6;s+=.0005){
+      const [x,y,z]=world([s,4.95,0])
       assert.ok(j.contact.floor([x,y,z],x,z)!==undefined,`no floor at ${s.toFixed(4)}`)
     }
   }finally{j.dispose()}

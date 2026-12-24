@@ -10,11 +10,13 @@ import type {StationContact} from '../../parts/access/walk-surface.js'
 
 type Quality='light'|'high'
 export type RailHallSocket={point:Point; east:readonly [number,number]}
-export const railwayWell:Readonly<Record<'halfWidth'|'rim'|'head',number>>={halfWidth:3.84,rim:8.80,head:15.55}
+export const railwayWell:Readonly<Record<'halfWidth'|'foot'|'rim'|'head',number>>={halfWidth:3.6,foot:8.35,rim:14,head:19.75}
 // The stairs start on the floor of the railway station's own hall, which src/stations/rail/central-hall.ts draws.
-const {halfWidth:safeWidth,rim,head}=railwayWell,foot=2.37,run=head-foot,rise=railFrontage.floor+.8
+const {halfWidth:safeWidth,foot,rim,head}=railwayWell,run=head-foot,rise=railFrontage.floor+.8
 /** How far the landing reaches past the stair head. Street and Metro hand walkers over on it. */
 const landing=1.1,sill=.32
+/** Photographs show the stairs in the middle and one escalator on each side: down in the west, up in the east. */
+const BELT={at:2.76,width:1.62,half:.67},STAIR=1.93
 // A source-fit *internal* door profile: HSL J is the railway building's
 // main hall, not an exterior Metro opening. The station's accessibility
 // page reserves step-free Metro access for the separate Asema-aukio lift.
@@ -25,14 +27,14 @@ export function railwayHallFrame(socket:RailHallSocket){
   return {world,local}
 }
 export const railwayHallJWalk=[
-  [head+.7,rise,2.10],[head,rise,2.10],[foot-.42,0,2.10],[.50,0,2.10],
+  [head+.7,rise,0],[head,rise,0],[foot-.42,0,0],[.50,0,0],
 ] as const
-/** The two ways down from the hall, the escalators in the west and the stairs in the east. Each carries the name of
- * the main street door in front of it. */
+/** The ways down from the hall: the western escalator, and the stairs with the eastern one. Each carries the name of
+ * the main street door behind it. */
 export function railwayStairDoors(socket:RailHallSocket){
   const {world}=railwayHallFrame(socket),[u,v]=socket.east
   return railFrontage.leaves.map(({id,side})=>{
-    const [d,halfWidth]=side==='west'?[-1.95,1.72]:[1.80,2.04]
+    const [d,halfWidth]=side==='west'?[-BELT.at,.94]:[.94,BELT.at]
     return {id,side,threshold:{point:world([head+sill,rise,d]),outward:[v,-u] as const,halfWidth},start:world([head+3.4,rise,d])}
   })
 }
@@ -40,11 +42,14 @@ export function railwayStairDoors(socket:RailHallSocket){
 export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   const group=new Group(),{world,local}=railwayHallFrame(socket),g=new Batch(world)
   group.name='Rautatientori · J Railway Station internal hall and bronze stair well'
-  const bronze=0x786449,stone=0x8e8e88,plaster=0xd2c1a6,granite=0xa28c80,dark=0x3e3934
-  const belt=createEscalator({run,rise,width:3.23,lanes:2,quality,skirt:'metal'})
-  const out=world([foot,0,-1.95]);belt.group.position.set(...out)
-  belt.group.rotation.y=Math.atan2(socket.east[0],socket.east[1])
-  group.add(belt.group)
+  const stone=0x8e8e88,plaster=0xd2c1a6,granite=0xa28c80,dark=0x3e3934
+  const belts=([-1,1] as const).map(side=>{
+    const belt=createEscalator({run,rise,width:BELT.width,lanes:1,singleDirection:side,quality,skirt:'metal'})
+    belt.group.position.set(...world([foot,0,side*BELT.at]))
+    belt.group.rotation.y=Math.atan2(socket.east[0],socket.east[1])
+    group.add(belt.group)
+    return belt
+  })
   const floor=(a:number,b:number,h:number,l=-safeWidth,r=safeWidth,c=stone)=>
     g.quad([a,h,l],[b,h,l],[b,h,r],[a,h,r],c)
   floor(0,foot+.008,0,-safeWidth,safeWidth,0xb9afa0)
@@ -66,13 +71,13 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   for(let i=0;i<steps;i++){
     const a=foot+i*tread,b=a+tread,y=(i+1)*rise/steps,old=y-rise/steps
     for(let j=0;j<4;j++){
-      const d=-.20+(safeWidth+.20)*j/4,r=d+(safeWidth+.20)/4
+      const d=-STAIR+STAIR*j/2,r=d+STAIR/2
       const light=.5+.51*i/steps
       g.quad([a,y,d],[a,y,r],[b,y,r],[b,y,d],0xd3cabb,[light,light*1.04,light*.67,light*.76])
       floor(a,b,y+.0005,d,d+.005,0x645d56)
     }
-    g.quad([a,old,-.20],[a,old,safeWidth],[a,y,safeWidth],[a,y,-.20],0x746a60)
-    floor(a,a+.024,y+.0008,-.20,safeWidth,dark)
+    g.quad([a,old,-STAIR],[a,old,STAIR],[a,y,STAIR],[a,y,-STAIR],0x746a60)
+    floor(a,a+.024,y+.0008,-STAIR,STAIR,dark)
   }
   function parapet(a:number,b:number,length:number,cross=false){
     const p=(s:number,h:number,d:number):Point=>cross?[a+d,rise+h,b+s]:[a+s,rise+h,b+d]
@@ -93,13 +98,6 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   }
   for(const k of [-1,1]){
     parapet(rim,k*safeWidth,head-rim)
-    g.quad([foot,-.08,k*safeWidth],[head,rise-.12,k*safeWidth],[head,rise+.17,k*safeWidth],
-      [foot,.17,k*safeWidth],granite)
-    g.quad([foot,.91,k*3.67],[head,rise+.91,k*3.67],[head,rise+.96,k*3.67],[foot,.96,k*3.67],0x918375)
-    for(let j=0;j<11;j++){
-      const t=j/11
-      g.box(foot+t*run,t*rise+.90,k*3.75,.034,.048,.193,bronze)
-    }
   }
   parapet(rim,-safeWidth,2*safeWidth,true)
   const direction=typeof document==='undefined'?undefined:paint(1024,64,c=>{
@@ -133,22 +131,18 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
   signs.face([x,z],[socket.east[1],-socket.east[0]],y,3.83,.43,['J','Päärautatieasema','Centralstationen','↑'])
   g.box(.024,roof,0,.084,.74,safeWidth*2,0x73665e)
   g.box(.02,roof+.043,0,.084,.481,3.91,0x232426)
-  for(let i=0;i<33;i++){
-    const a=i/33,b=(i+.64)/33,slab=(t:number,d:number):Point=>[t*rim,roof+(rise-.23-roof)*t-.009,d]
+  for(let i=0;i<52;i++){
+    const a=i/52,b=(i+.64)/52,slab=(t:number,d:number):Point=>[t*rim,roof+(rise-.23-roof)*t-.009,d]
     g.quad(slab(a,-safeWidth),slab(b,-safeWidth),slab(b,safeWidth),slab(a,safeWidth),0x897c71,[.56,.91,.94,.58])
     if(i%5===3)for(const d of [-2,1.9])
       g.box(a*rim,slab(a,d)[1]-.061,d,.14,.064,2.52,0xfff3d9)
   }
   g.quad([0,roof,-safeWidth],[rim,rise-.23,-safeWidth],[rim,rise-.23,safeWidth],[0,roof,safeWidth],plaster)
-  for(const k of [-1,1]){
-    g.quad([0,0,k*safeWidth],[rim,rise*(rim-foot)/run,k*safeWidth],
-      [rim,rise-.23,k*safeWidth],[0,roof,k*safeWidth],granite)
-  }
   const dispose=g.finish(group),releasePanels=panels.finish(group),releaseStrip=strip.finish(group)
   const releaseSigns=signs.finish(group),probe=eastMeshProbe(group)
   const onBelt=(p:Point)=>{
     const [s,h,d]=local(p)
-    return s>=foot&&s<=head&&d>-3.42&&d<-.46&&Math.abs(h-escalatorHeight(s-foot,run,rise))<.34
+    return s>=foot&&s<=head&&Math.abs(Math.abs(d)-BELT.at)<BELT.half&&Math.abs(h-escalatorHeight(s-foot,run,rise))<.34
   }
   const contact:StationContact={
     floor(p,x,z){
@@ -167,7 +161,7 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
       if(!onBelt(p))return
       const [s,,d]=local(p)
       if(s<foot+.4||s>head-.4)return
-      const drift=escalatorSpeed(run,rise)*(d<-1.95?-1:1)
+      const drift=escalatorSpeed(run,rise)*(d<0?-1:1)
       return {x:socket.east[1]*drift,z:-socket.east[0]*drift}
     },
   }
@@ -177,9 +171,9 @@ export function createRailwayHallJ(socket:RailHallSocket,quality:Quality){
     return onBelt(p)||s>=0&&s<=head+landing&&Math.abs(d)<=safeWidth&&Math.abs(y-rise*Math.max(0,Math.min(1,(s-foot)/run)))<.31
   }
   return {group,contact,contains,renderedFloor:probe.renderedFloor,
-    update(clock:number){belt.update(clock);group.updateMatrixWorld(true)},
+    update(clock:number){for(const belt of belts)belt.update(clock);group.updateMatrixWorld(true)},
     dispose(){
-      dispose();releasePanels();releaseStrip();releaseSigns();belt.dispose()
+      dispose();releasePanels();releaseStrip();releaseSigns();for(const belt of belts)belt.dispose()
       gilding?.dispose();direction?.dispose();group.removeFromParent();group.clear()
     }}
 }

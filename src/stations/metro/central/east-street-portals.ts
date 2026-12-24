@@ -43,7 +43,7 @@ export function createCentralEastStreetPortals(quality:'high'|'light',openL=fals
   /** The hall of the railway station shows above the stairs of exit J. */
   const onStairs=(at:Point)=>{
     const [s,h,d]=jStairs([...at])
-    return s>4&&s<railwayWell.head+1.2&&h>.4&&Math.abs(d)<railwayWell.halfWidth
+    return s>railwayWell.foot+1.6&&s<railwayWell.head+1.2&&h>.4&&Math.abs(d)<railwayWell.halfWidth
   }
   const streetSight:StreetPortal['streetSight']=at=>openRailway&&onStairs(at)||registered.some(({door:{point:[x,y,z]}})=>
     Math.abs(at[1]-y)<1.15&&Math.hypot(at[0]-x,at[2]-z)<3.3)

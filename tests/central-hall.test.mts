@@ -5,8 +5,10 @@ import type {Point} from '../web/render/mesh.js'
 import type {Lamp} from '../web/render/optics/lamps.js'
 import {centralHall} from '../web/stations/rail/central-hall.js'
 import {createAsema} from '../web/town/landmarks/asema/index.js'
-import {porch} from '../web/town/landmarks/asema/hall-frontage.js'
-import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,screens,sheltered,stalls,well} from '../web/town/landmarks/asema/hall-plan.js'
+import {doorBays,porch,railFrontage} from '../web/town/landmarks/asema/hall-frontage.js'
+import {doors,dryHalls,floorHeight,hallFloorAt,hallLocal,hallWorld,lobbies,lobby,onStall,outdoors,rooms,screens,sheltered,stalls,well} from '../web/town/landmarks/asema/hall-plan.js'
+import {asemaJRailSocket} from '../web/stations/metro/central/asematunneli-east.js'
+import {railwayHallFrame,railwayWell} from '../web/stations/metro/central/railway-hall-j.js'
 
 const context={fillRect(){},fillText(){},beginPath(){},arc(){},stroke(){},fill(){},moveTo(){},lineTo(){},save(){},restore(){},translate(){},rotate(){},closePath(){}}
 function withHall(run:(hall:ReturnType<typeof centralHall>,root:Group,lamps:Lamp[])=>void){
@@ -32,13 +34,13 @@ function walk(hall:ReturnType<typeof centralHall>,places:readonly Spot[],start:n
   return y
 }
 const main=doors.filter(d=>d.along==='v')
-const across=(gate:number,side:number):Spot[]=>[[-47.5,-12],[-47.5,-44.5],[lobbies[gate]+side,-46.8],[lobbies[gate]+side,-59.2]]
+const across=(gate:number,side:number):Spot[]=>[[-47.5,-17],[-47.5,-44.5],[lobbies[gate]+side,-46.8],[lobbies[gate]+side,-59.2]]
 
 for(const hz of [15,60])test(`every main door leads through the halls to every lobby and back at ${hz} Hz`,()=>withHall(hall=>{
   for(const {at} of main)for(const gate of [0,1,2])for(const side of [-2.4,2.4]){
     // The stairs to the Metro open behind the doors. People go round them on the side of their door.
-    const round=at<-47?-51.5:-41.2
-    const way:Spot[]=[[at,.2],[at,-1.95],[round,-2.15],[round,-10.6],...across(gate,side)]
+    const round=at<-47.5?-52.2:-42.8
+    const way:Spot[]=[[at,.4],[at,-3.4],[round,-4.6],[round,-15],...across(gate,side)]
     assert.equal(walk(hall,way,4.15,hz),4.15)
     assert.equal(walk(hall,[...way].reverse(),4.15,hz),4.15)
   }
@@ -58,10 +60,11 @@ test('nobody walks through walls, kiosks or shut doors, or into the stairwell',(
     const a=hallWorld(...from),b=hallWorld(...to)
     return hall.contact([a.x,floorHeight(from[0]),a.z],b.x,b.z)===false
   }
-  assert.ok(stops([-46.2,-10.3],[-46.2,-9.4]),'the stairs belong to the Metro')
-  assert.ok(stops([-50.5,-5],[-50.2,-5]),'the parapet of the stairs')
+  assert.ok(stops([-47.5,-14.4],[-47.5,-13.6]),'the stairs belong to the Metro')
+  assert.ok(stops([-51.5,-10],[-51.2,-10]),'the parapet of the stairs')
   assert.ok(stops([-57.6,-14],[-58.1,-14]),'the restaurant is closed')
-  assert.ok(stops([-48,-2.1],[-48,-1.6]),'a shut leaf between the main doors')
+  assert.ok(stops([-47.8,-2.1],[-47.8,-1.6]),'a shut leaf between the main doors')
+  assert.ok(stops([-48.5,-2.4],[-48.8,-2.4]),'the edge of a leaf that stands open')
   for(const {u0,u1,v0,v1,kind} of stalls)assert.ok(stops([(u0+u1)/2,v0-.35],[(u0+u1)/2,v0+.1])||stops([u0-.35,(v0+v1)/2],[u0+.1,(v0+v1)/2]),kind+' at '+u0)
   for(const u of lobbies)assert.ok(stops([u,-51.9],[u,lobby.back-.35]),'the fixed glass')
 }))
@@ -72,7 +75,15 @@ test('the plan keeps ways, kiosks and the stairs apart',()=>{
       assert.ok(!outdoors(u,v)&&(u<well.u0||u>well.u1||v<well.v0),s.kind+' stands in the hall')
     assert.ok(onStall((s.u0+s.u1)/2,(s.v0+s.v1)/2))
   }
-  assert.equal(hallFloorAt(-46,-6),undefined)
+  assert.equal(hallFloorAt(-46,-10),undefined)
+  // Photographs show the stairs on the axis of the hall, with room for people between them and the doors.
+  assert.ok(Math.abs((well.u0+well.u1)/2-(rooms.entrance.u0+rooms.entrance.u1)/2)<.01)
+  assert.ok(rooms.entrance.v1-well.v1>5.5)
+  const {world}=railwayHallFrame(asemaJRailSocket)
+  for(const [s,d,u,v] of [[railwayWell.head,-railwayWell.halfWidth,well.u0,well.v0],[railwayWell.rim,railwayWell.halfWidth,well.u1,well.v1]]){
+    const [x,,z]=world([s,0,d]),at=hallLocal(x,z)
+    assert.ok(Math.hypot(at.u-u,at.v-v)<.08,'the stairs of the Metro fit the opening in the floor')
+  }
   for(const s of screens)assert.ok(s.y-s.height/2>7.8,'the screens hang over the doors')
 })
 
@@ -97,8 +108,15 @@ test('the drawn halls leave every way open to the eye and close the rest',()=>wi
   }
   const name=(h:ReturnType<typeof clear>)=>h[0]&&`${h[0].object.name} at ${JSON.stringify(hallLocal(h[0].point.x,h[0].point.z))}`
   try{
-    for(const {at} of main)assert.equal(name(clear([at,1.5],[at,-9])),undefined,'main door')
-    assert.equal(name(clear([-47.5,-3],[-47.5,-51.5])),undefined,'entrance hall to long hall')
+    for(const {at} of main)assert.equal(name(clear([at,1.5],[at,-7.4],6.2)),undefined,'main door')
+    // The five pairs are alike and stand in one row. The street shows through their panes too.
+    assert.equal(doorBays.length,5)
+    for(const [i,u] of doorBays.entries())for(const s of [-1,1]){
+      const pane=u+s*railFrontage.leafHalf/2
+      assert.equal(name(clear([pane,1.5],[pane,-7.4],6.595)),undefined,'pane of pair '+i)
+      if(i%2===0)assert.ok(clear([pane+.4,1.5],[pane+.4,-7.4],6.595).length,'wood of pair '+i)
+    }
+    assert.equal(name(clear([-47.5,-3],[-47.5,-51.5],6.2)),undefined,'entrance hall to long hall')
     for(const u of lobbies)for(const s of [-2.4,2.4])assert.equal(name(clear([u+s,-50],[u+s,-61])),undefined,'lobby')
     assert.equal(name(clear([-80,-45],[-15,-45])),undefined,'along the long hall')
     for(const d of doors.filter(d=>d.along==='u'))assert.equal(name(clear([d.outside*1.02,d.at],[d.from<-50?-90:-3,d.at])),undefined,d.id)

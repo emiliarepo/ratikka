@@ -72,7 +72,8 @@ export function createAsema(openPublicHall=false){
     const a=110.22/2
     block((-a+sides[0])/2,sides[0]+a,1.35,15.59,-.78,-24.76,stone,true)
     block((a+sides[1])/2,a-sides[1],1.35,15.59,-.78,-24.76,stone,true)
-    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-.78,-24.76,stone,true)
+    // Under the floor it begins behind the stairs to the Metro.
+    block((sides[0]+sides[1])/2,sides[1]-sides[0],1.35,4.12,-3,-24.76,stone,true)
   }else block(0,110.22,1.35,15.59,-.78,-24.76,stone,true)
   for(const s of [-1,1]){
     gallery(s*32.85,28.76,7,15.85,3.55)

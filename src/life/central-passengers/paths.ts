@@ -64,7 +64,7 @@ export function yieldTo(p:{aside:number;way:number},at:Spot&{yaw:number},walker:
 /** Where people enter and leave the picture: down the stairs to the Metro, and round the corner of the shopping passage. */
 export type Entry='metro'|'passage'
 /** The place before the stairs where people turn, and the end of the way under the ground. */
-export const STAIRS={head:-9.3,foot:3.9,end:12} as const
+export const STAIRS={head:-13.5,foot:-2.1,end:12} as const
 
 /** People keep to the right, so those on their way out to the trains use the eastern doors of a lobby. */
 const doorOf=(gate:number,out:boolean,wide:(half:number)=>number)=>lobbies[gate]+(out?2.5:-2.5)+wide(.6)
@@ -74,8 +74,8 @@ export function wayIn(entry:Entry,out:boolean,wide:(half:number)=>number):Spot[]
     const u=-89.2+(out?.9:-.9)+wide(.5),v=out?-48+wide(.9):-49.4+wide(.6)
     return [{u:-94.2,v:-57+wide(.8)},{u,v:-57+wide(.8)},{u,v}]
   }
-  const stair=-44.6+(out?.75:-.75)+wide(.5),u=-47.5+(out?1.9:-1.9)+wide(1.7)
-  return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-15},{u,v:-46.4+wide(1.5)}]
+  const stair=-47.5+(out?.85:-.85)+wide(.45),u=-47.5+(out?1.9:-1.9)+wide(1.7)
+  return [{u:stair,v:STAIRS.end},{u:stair,v:STAIRS.head-1.6},{u,v:-19},{u,v:-46.4+wide(1.5)}]
 }
 /** On through the glass doors to the head of the platforms. */
 export function wayThrough(from:Spot,gate:number,out:boolean,wide:(half:number)=>number):Spot[]{

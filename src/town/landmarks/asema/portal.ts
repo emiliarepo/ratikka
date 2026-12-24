@@ -2,15 +2,30 @@ import {letters} from './letters.js'
 import {PI,cos,sin,sqrt,stone,light,shade,plinth,brass,bronze,ink,copper,edge,seam,cream,noise,type atelier,type Point3,type LoftSlice} from './atelier.js'
 import type {clocks} from './clock.js'
 import {bearers} from './bearers.js'
-import {frontOpenings,hallBacking,porch} from './hall-frontage.js'
+import {frontOpenings,hallBacking,openBays,porch,railFrontage} from './hall-frontage.js'
+import {doorRow} from './door-leaf.js'
 import type {Opening} from './atelier.js'
+
+/** Two rows of doors, one to the street and one to the hall, with posts and a lintel between them. */
+function mainDoors({face,block}:ReturnType<typeof atelier>,back:number){
+  const {bay,leafHalf:half,floor,head}=railFrontage,front=back+.37
+  doorRow((colour,...corners)=>face(colour,...corners),{middle:0,pitch:bay,half,low:floor,high:head},openBays,front,1,true)
+  const x=(i:number)=>i*bay,post=(bay-2*half)
+  for(let i=-2;i<=3;i++){
+    const at=i===-2?x(-2)-half-post/4:i===3?x(2)+half+post/4:x(i)-bay/2,w=i===-2||i===3?post/2:post
+    block(at,w,floor,head+.02,front+.08,HALL_WALL,0x2c2019)
+  }
+  block(0,5*bay,head,head+.45,front+.06,HALL_WALL,bronze)
+}
+/** The wall of the hall behind the doors stands here in the frame of the façade. */
+const HALL_WALL=-1.74
 
 // Fanlight over a broad bronze marquee. Each vertical stops at the actual
 // arch, and a stepped return separates the stone voussoirs from the glazing.
 export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<typeof clocks>,'dial'>,main=false,open:boolean|readonly Opening[]=false){
   const {face,panel,pierced,block,ring,loft,bar}=g
   /** Leaves that stand open. The others are closed for good. */
-  const openings=main&&open?frontOpenings:Array.isArray(open)?open as readonly Opening[]:[]
+  const openings=Array.isArray(open)?open as readonly Opening[]:[]
   const r=main?6.24:5.7,y=main?12.75:10.72,w=main?10.92:8.56
   const z=main?1.14:0,back=z-2.37,top=main?24.28:21.94
   const arch=(a: number,b: number,t: number,u: number,c: number)=>ring(0,y,a,b,z+t,z+u,c,48,0,PI)
@@ -51,28 +66,26 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
   const landing=main?4.15:porch.floor,edgeAt=main?3.14:1.55
   block(0,2*r+.24,landing-.19,landing,edgeAt,back-.2,shade)
   block(0,2*r+.24,3.2,landing-.19,edgeAt,edgeAt-1.2,shade)
-  for(const s of [-1,1]){
+  if(main&&open)mainDoors(g,back)
+  else for(const s of [-1,1]){
     const x=s*5.73
     panel(x,.79,4.14,7.23,back+.31,bronze)
     for(let i=-1;i<=1;i++)panel(x+i*.226,.137,4.28,7.04,back+.37,cream,'dim')
   }
-  // Beside the open pairs the shut ones are narrower.
-  const leaves=main&&open?[[-4.66,1.5],[-.84,2.04],[1.51,2.04],[3.21,1.35]]
-    :[-4.30,-2.15,0,2.15,4.30].filter(x=>openings.every(o=>Math.abs(o[0]-x)>1)).map(x=>[x,2.04])
-  for(const [x,width] of leaves){
-    const k=width/2.04
-    block(x,width,3.6,sill,back+.37,back+.26,0x8e532e)
+  const leaves=main&&open?[]:[-4.30,-2.15,0,2.15,4.30].filter(x=>openings.every(o=>Math.abs(o[0]-x)>1))
+  for(const x of leaves){
+    block(x,2.04,3.6,sill,back+.37,back+.26,0x8e532e)
     for(const s of [-1,1]){
-      const a=x+s*.48*k
-      panel(a,.77*k,4.2,sill-.28,back+.41,brass)
-      panel(a,.68*k,4.27,sill-.37,back+.43,0x754a31)
-      for(const h of [4.85,5.86])panel(a,.76*k,h,h+.1,back+.46,bronze)
+      const a=x+s*.48
+      panel(a,.77,4.2,sill-.28,back+.41,brass)
+      panel(a,.68,4.27,sill-.37,back+.43,0x754a31)
+      for(const h of [4.85,5.86])panel(a,.76,h,h+.1,back+.46,bronze)
       for(const h of [4.69,5.49,6.46]){
-        ring(a,h,0,.25*k,back+.498,back+.498,brass,8)
-        ring(a,h,0,.211*k,back+.505,back+.505,bronze,8)
-        ring(a,h,0,.172*k,back+.52,back+.52,0x516575,8,0,2*PI,'warm')
+        ring(a,h,0,.25,back+.498,back+.498,brass,8)
+        ring(a,h,0,.211,back+.505,back+.505,bronze,8)
+        ring(a,h,0,.172,back+.52,back+.52,0x516575,8,0,2*PI,'warm')
       }
-      block(x+s*.16*k,.046,4.84,5.65,back+.57,back+.42,cream)
+      block(x+s*.16,.046,4.84,5.65,back+.57,back+.42,cream)
     }
   }
   for(const [x,half,floor,head] of openings){
@@ -111,8 +124,9 @@ export function portal(g: ReturnType<typeof atelier>,clock: Pick<ReturnType<type
     block(s*(r+.18),.36,3.45,y,z-.027,z-.09,light)
     // The first return is already the front of the stone pier.
     if(main)for(let j=1;j<5;j++){
-      const radius=outer+j*.217
-      block(s*(radius+.108),.215,4.1,y,z+j*.22-.09,z-.17,light)
+      const x=s*(outer+j*.217+.108),front=z+j*.22-.09
+      block(x,.215,5.33,y,front,z-.17,light)
+      block(x,.215,1.5,5.33,front+.03,z-.17,plinth)
     }
   }
   if(main){

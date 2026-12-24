@@ -69,8 +69,9 @@ export function asemaPlanLocal([x,y,z]:Point):Point{
 const xy=(p:Point):XY=>[p[0],p[2]]
 const ka=xy(asemaPlanLocal(K.frame([0,0,K.half]))),kb=xy(asemaPlanLocal(K.frame([0,0,-K.half])))
 const la=xy(asemaPlanLocal(L.frame([0,0,-L.half]))),lb=xy(asemaPlanLocal(L.frame([0,0,L.half])))
-const jWest:XY=[480,157],jEast:XY=[560,157],linkSouth:XY=[288,322],linkNorth:XY=[288,283]
-export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([520,0,157]),east:[ux,uz]}
+// The plan is a fit. The mouth of J follows the stairs, which photographs show on the axis of the railway hall.
+const jMiddle=507,jHalf=railwayWell.halfWidth/planScale,jWest:XY=[jMiddle-jHalf,157],jEast:XY=[jMiddle+jHalf,157],linkSouth:XY=[288,322],linkNorth:XY=[288,283]
+export const asemaJRailSocket:RailHallSocket={point:asemaPlanWorld([jMiddle,0,157]),east:[ux,uz]}
 export const asemaNorthBalconySocket:NorthBalconySocket={
   north:asemaPlanWorld([linkNorth[0],0,linkNorth[1]]),south:asemaPlanWorld([linkSouth[0],0,linkSouth[1]])
 }

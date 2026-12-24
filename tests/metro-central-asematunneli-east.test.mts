@@ -150,9 +150,9 @@ test('J opens a guarded internal stair only, never a fake door through the packe
   const a=createEastAsematunneli('light',true,true),b=createEastAsematunneli('light',true)
   const j=railwayHallFrame(asemaJRailSocket).world
   try{
-    const at=j([8.8,5.43,5.1]),inside=j([8.8,5.43,3.2])
+    const at=j([14,5.43,4.9]),inside=j([14,5.43,3])
     assert.equal(stationStep(a.contact,pose(at),inside[0],inside[2]),undefined)
-    const before=j([7.1,5.43,4.2]),outside=j([6.38,5.43,4.2])
+    const before=j([12.3,5.43,4]),outside=j([11.58,5.43,4])
     assert.equal(stationStep(a.contact,pose(before),outside[0],outside[2]),undefined)
     assert.equal(b.contains(at),false)
     const nose=j([-.08,0,0]),lower=j([.10,0,0])

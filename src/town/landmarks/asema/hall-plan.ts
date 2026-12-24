@@ -32,10 +32,13 @@ const lobbyAreas=lobbies.map(u=>area(u-lobby.half,u+lobby.half,lobby.front,lobby
 export const fronts:readonly (readonly [from:number,to:number])[]=[-82,...lobbies.flatMap(u=>[u-lobby.half-.2,u+lobby.half+.2]),-13]
   .reduce<[number,number][]>((all,u,i)=>{if(i%2)all[all.length-1][1]=u;else all.push([u,u]);return all},[])
 
-/** The well of exit J, the stairs and escalators to the Metro. It is open to the hall at its north end. */
-export const well=area(-50.09,-42.41,-9.3,-2.54)
+/**
+ * The well of exit J, the stairs to the Metro between two escalators. It is open to the hall at its north end.
+ * Its place comes from cameras fitted to four photographs: on the axis of the hall, 6 m from the doors.
+ */
+export const well=area(-51.1,-43.9,-13.5,-7.75)
 /** The floor in front of the stairs belongs to the Metro station, which hands walkers over there. */
-export const landing=area(well.u0,well.u1,-10.05,well.v0)
+export const landing=area(well.u0,well.u1,well.v0-.75,well.v0)
 
 /** Street doors. People walk through `half` metres to each side; the floor there is level with the street outside. */
 export interface HallDoor {id:string;along:'u'|'v';at:number;half:number;from:number;to:number;floor:number;outside:number}
@@ -74,6 +77,8 @@ const ramp=(value:number,from:number,to:number,low:number)=>
 /** The ends of the building stand lower than its middle, and their floors rise a hand's breadth. */
 export const floorHeight=(u:number)=>u<-94?ramp(u,-103,-94,westFloor):u>-11?ramp(u,3.5,-11,eastFloor):hallFloor
 
+/** The inner leaves of the open main doors stand out into the hall. */
+const folded=railFrontage.leaves.flatMap(({x})=>[-1,1].map(s=>x+s*railFrontage.leafHalf)).map(u=>area(u-.03,u+.03,rooms.entrance.v1-1.1,rooms.entrance.v1))
 const doorAt=(u:number,v:number)=>doors.find(d=>{
   const [across,along]=d.along==='u'?[v,u]:[u,v]
   return Math.abs(across-d.at)<=d.half-BODY&&along>=Math.min(d.from,d.to)&&along<=Math.max(d.from,d.to)
@@ -91,7 +96,7 @@ export function hallFloorAt(u:number,v:number){
   const door=doorAt(u,v)
   if(door)return door.floor
   if(inside(porch,u,v))return porch.floor
-  if(inside(well,u,v,-BODY)||inside(landing,u,v))return
+  if(inside(well,u,v,-BODY)||inside(landing,u,v)||folded.some(a=>inside(a,u,v,-.2)))return
   if(!all.some(a=>inside(a,u,v,BODY))&&!lobbyAreas.some(a=>inside(a,u,v,BODY))&&
     !joints.some(a=>inside(a,u,v)&&(a.u1-a.u0<2?v>=a.v0+BODY&&v<=a.v1-BODY:u>=a.u0+BODY&&u<=a.u1-BODY)))return
   return floorHeight(u)
