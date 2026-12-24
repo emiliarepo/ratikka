@@ -730,6 +730,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     lastMirror=false
     lastShadowChanged=-1
     note('first picture')
+    await display.caughtUp()
     frame(0,{})
     if(gameMode!=='menu'){
       // A computer never leaves these out. On a phone no frame builds a shader after this.
@@ -737,6 +738,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       hold.begin(pointer.matches?0:undefined)
     }
     await nextPaint()
+    await display.caughtUp()
     if(!mobileBoot)void startRegion(earlyTraffic)
   }
   // The door's neighbourhood has already streamed in during the walk.

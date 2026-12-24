@@ -59,7 +59,7 @@ const before=(a:Wanted,b:Wanted)=>Number(b.seen)-Number(a.seen)||Number(b.first)
  * shader as usual. What `waits` names does too, but is compiled ahead when it can be.
  * On a `phone` no frame builds a shader at all, because one can take a second there. What must not be a
  * hole, such as the ground, is drawn in the `standIn` until its own shader is ready. */
-export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
+export function createHold(display:Pick<Display,'caughtUp'|'ahead'|'holds'|'preparing'|'initTexture'|'getRenderTarget'|'render'|'renderObject'|'idle'|'missed'|'patient'|'makeshift'>,scene:T.Scene,camera:T.Camera,never:(o:T.Object3D)=>boolean,waits:(o:T.Object3D)=>boolean=()=>false,now=()=>performance.now(),
   phone:{standIn(o:Drawn,material:T.Material):T.Material|undefined;first?(o:Drawn):boolean}|undefined=undefined){
   const known=new WeakMap<T.Material,Set<string>>(),compiled=new WeakMap<T.Material,Set<string>>()
   const last=new WeakMap<T.Object3D,T.Material>()
@@ -258,6 +258,7 @@ export function createHold(display:Pick<Display,'ahead'|'holds'|'preparing'|'ini
       const order=display.ahead(scene,camera,some.map(item=>item.o),target)
       while(!order.done&&now()<end)await new Promise(resolve=>setTimeout(resolve,5))
       if(order.done)for(const {material,key} of some)add(known,material,key)
+      await display.caughtUp(end-now())
     }
   }
   return {

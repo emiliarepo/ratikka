@@ -451,6 +451,8 @@ export class Player{
       await prepare()
       await nextPaint()
       await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
+      const chip=this.chip()
+      if(chip)trace.step('picture whole, '+chip)
       reveal()
     }catch(error){fatal(error)}
     finally{this.loading=false}
@@ -680,6 +682,7 @@ export class Player{
         await this.stage.prepare(options,n=>progress(.1+.78*n),false,step=>this.note(step,step==='shaders'))
         this.resumeShift(home?undefined:options.shift)
         await nextPaint()
+        await this.stage.display.caughtUp()
         this.stage.frame(0,{})
         progress(.97)
         if(home)this.menu()
@@ -899,9 +902,9 @@ export class Player{
     }
     if(this.riding<this.nextSeen)return
     this.nextSeen=this.riding+1
-    const {info}=this.stage.display,{active,pending,loadQueue}=this.stage.city
+    const {info,backlog}=this.stage.display,{active,pending,loadQueue}=this.stage.city
     trace.latest(`${Math.round(this.riding)} s into the journey, ${rate}x${this.where()}, `+
-      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.memory.programs} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`,this.slow.facts())
+      `${info.memory.geometries}/${info.memory.textures} on the graphics chip, ${info.memory.programs} shaders, ${active.size} tiles and ${pending.size+loadQueue.length} to come`,{...this.slow.facts(),...backlog&&{'graphics chip behind, longest ms':backlog.worst}})
   }
   /** The menu still loads tiles and the far skyline, and a phone can end it. */
   private idle(dt:number){
@@ -922,9 +925,14 @@ export class Player{
     const s=this.metro?this.metro.journey.train?.s:this.game.train?.s
     return s===undefined?'':` at ${Math.round(s)} m`
   }
+  /** How near the graphics chip came to the 3 s after which WebKit gives it up. */
+  private chip(){
+    const {backlog}=this.stage.display
+    return backlog&&`graphics chip at most ${backlog.read()} ms behind`
+  }
   /** What the last stretch cost, and what its final frame drew. */
   private speed(){
-    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=tally?.read()
+    const {info:{render,memory},tally,shadowTurns}=this.stage.display,pace=this.pace.read(),asked=[tally?.read(),this.chip()].filter(Boolean).join(', ')
     const shadows=shadowTurns?shadowTurns.one?', shadows in one pass':', shadows in two steps':''
     if(shadowTurns)shadowTurns.one=!shadowTurns.one
     return pace&&` · ${pace}, ${render.drawCalls} draws, ${(render.triangles/1e6).toFixed(2)} million triangles, ${memory.programs} shaders${asked?', '+asked:''}${shadows}`
@@ -949,6 +957,11 @@ export class Player{
     this.nextSave=now+12000
   }
   frame(now:number){
+    // The chip has not kept up. One longer frame is better than a chip that is given up.
+    if(!this.interrupted&&this.stage.display.backlog?.behind){
+      requestAnimationFrame(t=>this.frame(t))
+      return
+    }
     try{
       const gap=now-this.last,began=performance.now(),riding=this.playing&&this.last>0
       if(!this.interrupted)this.step(now)

@@ -56,13 +56,13 @@ test('the ground is in every picture, also while its shader is being built ahead
 
 test('a shader that never comes does not keep the cover up',async()=>{
   let now=0,pictures=0
-  await untilWhole({missed:1,drawn:()=>Promise.resolve()},()=>{pictures++;now+=1000},3000,()=>now)
+  await untilWhole({missed:1,caughtUp:async()=>{},drawn:()=>Promise.resolve()},()=>{pictures++;now+=1000},3000,()=>now)
   assert.equal(pictures,3)
 })
 
 test('the cover waits for a graphics card that is behind, but not for ever',async()=>{
   let drawn=()=>{},done=false
-  const card={missed:0,drawn:()=>new Promise<void>(resolve=>{drawn=resolve})}
+  const card={missed:0,caughtUp:async()=>{},drawn:()=>new Promise<void>(resolve=>{drawn=resolve})}
   const waiting=untilWhole(card,()=>{}).then(()=>{done=true})
   await new Promise(resolve=>setTimeout(resolve,30))
   assert.equal(done,false)

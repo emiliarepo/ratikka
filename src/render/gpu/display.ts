@@ -6,6 +6,7 @@ import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,tex
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
 import {tally} from './tally.js'
+import {Backlog} from './backlog.js'
 import {Idle,type Shapes} from './idle.js'
 import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} from './uploads.js'
 import {beforeFilm} from '../film.js'
@@ -111,6 +112,8 @@ export class Display extends WebGPURenderer {
   idle:Idle|undefined
   /** What the frames ask of the graphics chip. */
   tally:ReturnType<typeof tally>|undefined
+  /** What the graphics chip still has to do. Only WebGPU tells. */
+  backlog:Backlog|undefined
   /** Whether what moves is drawn into the shadow map in one pass, or in the usual two steps. Only while they are compared. */
   shadowTurns:{one:boolean}|undefined
   /** Shapes that this frame left out because their shader was still being built. Three says nothing about them. */
@@ -147,7 +150,9 @@ export class Display extends WebGPURenderer {
       this.gone=true
       const {lost}=this
       this.lost=undefined
-      lost?.([info.reason,info.message].filter(Boolean).join(': ')||'no reason given')
+      const {backlog}=this,late=backlog?.age
+      lost?.(([info.reason,info.message].filter(Boolean).join(': ')||'no reason given')+
+        (backlog?`, with work ${Math.round(late??0)} ms old and ${backlog.read()} ms at most`:''))
     }
   }
   /** `WebGPU` or `WebGL 2`, known once `init` is done. */
@@ -160,6 +165,8 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** Wait until the graphics chip has done what it was given, before it gets more. Costs nothing if it has. */
+  async caughtUp(patience?:number){await this.backlog?.caughtUp(patience)}
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){
@@ -360,6 +367,7 @@ export class Display extends WebGPURenderer {
     this.built.length=0
     this.idle?.step(performance.now())
     this.tally?.frame()
+    this.backlog?.mark()
     if(this.recorder)this.recorder.repeated=0;
     (this as unknown as Internals)._nodes.nodeFrame.update()
   }
@@ -377,7 +385,10 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
   note(device?'graphics device ready':'WebGL 2 instead of WebGPU, '+why)
   const display=new Display(canvas,device)
   display.lost=lost
-  if(device)display.tally=tally(device)
+  if(device){
+    display.tally=tally(device)
+    display.backlog=new Backlog(device.queue)
+  }
   try{await display.init()}
   catch(fault){
     note('no graphics, '+String(fault).slice(0,160))

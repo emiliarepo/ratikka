@@ -31,7 +31,7 @@ export function createWarmup(display:Display,scene:Scene,again:()=>void,coarse:(
       await ready
       return !!ready
     })
-    try{while(await next()&&!document.hidden);}
+    try{while(await next()&&!document.hidden)await display.caughtUp()}
     finally{
       // Three leaves the target of the last shader in place when it is done.
       display.setRenderTarget(target)

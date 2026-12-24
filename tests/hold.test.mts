@@ -11,7 +11,7 @@ function setup(never:(o:T.Object3D)=>boolean=()=>false,waits:typeof never=()=>fa
   const versions=new Map<T.Texture,number>()
   let clock=0
   const display={
-    preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,
+    preparing:false,patient:false,makeshifts:0,getRenderTarget:()=>null,caughtUp:async()=>{},
     makeshift(){this.makeshifts++},
     holds:(map:T.Texture)=>versions.get(map)===map.version,
     ahead(_scene:T.Scene,_view:T.Camera,shapes:readonly T.Object3D[]){const order={done:false,shapes};orders.push(order);return order},
