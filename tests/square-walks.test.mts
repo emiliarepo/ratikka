@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {busyness,calls} from '../compiler/sources/walkers/busy.mjs'
 import {walks,type XZ} from '../compiler/sources/walkers/squares.mjs'
-import {pedestrianIndex} from '../web/life/walkers/index.js'
+import {Ground} from '../web/town/ground/spatial.js'
+import {createWalkers,pedestrianIndex} from '../web/life/walkers/index.js'
 
 const outer:XZ[]=[[0,0],[90,0],[90,70],[0,70]]
 const entry=(x:number,z:number)=>({x,z})
@@ -61,4 +62,33 @@ test('busier walks have more people, and older cities keep theirs',()=>{
   }
   assert.equal(count({}),4);assert.equal(count({hot:true}),10)
   assert.equal(count({hot:true,busy:0}),4);assert.equal(count({busy:1}),7);assert.equal(count({busy:.5}),5)
+})
+
+test('whoever is in the picture is drawn first, also after the eye turns',()=>{
+  // A square of 120 m full of walks, seen through a narrow phone.
+  const loops=Array.from({length:49},(_,n)=>{
+    const x=n%7*40-150,z=Math.floor(n/7)*40-150
+    return {busy:1,points:[[x,z,n*4+1],[x+60,z+5,n*4+2],[x+55,z+60,n*4+3],[x,z+58,n*4+4]] as [number,number,number][]}
+  })
+  const ground=new Ground({cells:[]},{bridges:[],platforms:[]})
+  ground.surface=(x,z)=>({x,y:0,z,blocked:false,kind:'walk',tile:'fixture'})
+  const town=()=>createWalkers({version:1,loops},ground,{},{platforms:[]}),focus={x:0,y:0,z:0},half=.35
+  const visible=(people:readonly {x:number;z:number}[],a:number)=>people.filter(p=>{
+    const on=p.x*Math.cos(a)+p.z*Math.sin(a)
+    return on>0&&Math.abs(p.z*Math.cos(a)-p.x*Math.sin(a))<on*half
+  }).length
+  function look(frame?:number){
+    const walkers=town(),seen:number[]=[]
+    for(let i=0;i<=240;i++){
+      const a=Math.min(1,Math.max(0,(i-60)/60))*Math.PI/2
+      const people=walkers.update({clock:17*3600+i/30,focus,limit:22,forward:{x:Math.cos(a),z:Math.sin(a)},frame})
+      assert.ok(people.length<=22)
+      if(i%60===0)seen.push(visible(people,a))
+    }
+    walkers.dispose()
+    return seen
+  }
+  const usual=look(),framed=look(half)
+  assert.ok(framed[0]>=1.5*usual[0],`${usual[0]} people in the picture became ${framed[0]}`)
+  assert.ok(framed[4]>=.6*framed[0],`${framed[0]} people became ${framed[4]} after the turn`)
 })

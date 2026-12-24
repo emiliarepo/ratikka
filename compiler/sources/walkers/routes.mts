@@ -23,7 +23,7 @@ class Vertex {
   constructor(readonly id: number,readonly x: number,readonly z: number){}
   get point(){return this.ground??=ground.surface(this.x,this.z)}
 }
-interface Edge {a: Vertex; b: Vertex; length: number; way: number; cross: boolean; uses: number; lane?: number; square?: boolean}
+interface Edge {a: Vertex; b: Vertex; length: number; way: number; cross: boolean; uses: number; lane?: number; square?: boolean; want?: number}
 
 const [city,out]=process.argv.slice(2)
 const {ways,crossings,squares,draws,osm}: FootGraph=JSON.parse(readFileSync(0,'utf8'))
@@ -154,51 +154,52 @@ function lane(f: Edge){
   }
   return f.lane=1
 }
-/** `least` is the share of a walk that nobody walks yet. In busy places people also share their ways. */
-function ring(e: Edge,least: number,shared: number){
+/** How many walks a stretch should have: one where it is quiet, three in the busiest places. */
+const wanted=(e: Edge)=>e.want??=1+Math.round(2*busyAt((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2))
+const least=185,most=1050,sharp=.9
+/** Whether a walk would turn back on itself at `q`. */
+const back=(p: Vertex,q: Vertex,r: Vertex)=>(p.x-q.x)*(r.x-q.x)+(p.z-q.z)*(r.z-q.z)>sharp*Math.hypot(p.x-q.x,p.z-q.z)*Math.hypot(r.x-q.x,r.z-q.z)
+/** Keep a circuit, unless `enough` finds that it adds too little. Each link leads from its node to the next one. */
+function keep(nodes: Vertex[],links: Edge[],length: number,enough: (busy: number)=>boolean){
+  const n=nodes.length
+  if(nodes.some((q,i)=>back(nodes[(i+n-1)%n],q,nodes[(i+1)%n])))return false
+  const busy=nodes.reduce((sum,q,i)=>sum+busyAt(q.x,q.z)*links[i].length,0)/length
+  if(!enough(busy))return false
+  const id=nodes.map(n=>n.id).sort((a,b)=>a-b).join(',')
+  if(seen.has(id))return false
+  seen.add(id)
+  for(const f of links)f.uses++
+  loops.push({hot: busy>=.5,busy: Math.round(busy*100)/100,points:nodes.map(({x,z,id},i)=>[cm(x),cm(z),id,links[i].way,+links[i].cross,lane(links[i])])})
+  return true
+}
+function ring(e: Edge){
   let a=e.a,b=e.b
   const left: Vertex[]=[],right: Vertex[]=[]
   let length=e.length
   while(a!==b){
-    if(length>1050)return
+    if(length>most)return
     if(a.depth>=b.depth){left.push(a);length+=a.edge!.length;a=a.parent!}
     else{right.push(b);length+=b.edge!.length;b=b.parent!}
   }
-  if(length<185||length>1050)return
-  const nodes=[...left,a,...right.reverse()]
-  const links=[...left.map(n=>n.edge!),...right.map(n=>n.edge!),e]
-  let fresh=0,used=0,crowd=0,square=0
-  for(let i=0;i<nodes.length;i++){
-    const p=nodes[(i+nodes.length-1)%nodes.length],q=nodes[i],r=nodes[(i+1)%nodes.length]
-    if((p.x-q.x)*(r.x-q.x)+(p.z-q.z)*(r.z-q.z)>.81*links[(i+links.length-1)%links.length].length*links[i].length)return
-    const f=links[i]
-    crowd+=busyAt(q.x,q.z)*f.length
-    if(f.square&&!f.uses)square+=f.length
+  if(length<least||length>most)return
+  const links=[...left.map(n=>n.edge!),...right.map(n=>n.edge!).reverse(),e]
+  let fresh=0,used=0
+  for(const f of links){
     if(!f.uses)fresh+=f.length
     used+=f.length*f.uses
   }
-  const busy=crowd/length
-  // A walk over a square may follow known pavements on the way back.
-  if(fresh<length*least*(1-busy)||used>length*(shared+1.25*busy+(square>12?1:0)))return
-  const id=nodes.map(n=>n.id).sort((a,b)=>a-b).join(',')
-  if(seen.has(id))return
-  seen.add(id)
-  for(const f of links)f.uses++
-  loops.push({hot: busy>=.5,busy: Math.round(busy*100)/100,points:nodes.map(({x,z,id},i)=>[cm(x),cm(z),id,links[i].way,+links[i].cross,lane(links[i])])})
+  keep([...left,a,...right.reverse()],links,length,busy=>fresh>=length*.16&&used<=length*(1.55+1.25*busy))
 }
 // The pavements get their walks first, as if there were no squares.
 const pavements=every.slice(0,paths)
-for(let pass=0;pass<22;pass++){
-  const edges=pass<14?pavements:every
+for(let pass=0;pass<14;pass++){
   for(const p of vertices.values()){p.parent=null;p.tree.length=0;p.depth=-1;p.root=p}
-  for(let i=edges.length-1;i>0;i--){
-    const j=Math.floor(random()*(i+1));[edges[i],edges[j]]=[edges[j],edges[i]]
+  for(let i=pavements.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));[pavements[i],pavements[j]]=[pavements[j],pavements[i]]
   }
   function root(p: Vertex){while(p!==p.root){p.root=p.root.root;p=p.root}return p}
   const rest: Edge[]=[]
-  // An edge outside the tree closes a circuit, so whatever nobody walks yet waits until the tree is there.
-  if(pass>=14)edges.sort((a,b)=>+!a.uses-+!b.uses)
-  for(const e of edges){
+  for(const e of pavements){
     const {a,b}=e,u=root(a),v=root(b)
     if(u===v){rest.push(e);continue}
     u.root=v
@@ -216,7 +217,93 @@ for(let pass=0;pass<22;pass++){
       }
     }
   }
-  for(const e of rest)ring(e,pass<14?.16:.05,pass<14?1.55:2.2)
+  for(const e of rest)ring(e)
+}
+// Then whatever still needs people gets a walk of its own, back through other places that need them.
+const from=new Map<Vertex,Edge[]>()
+for(const e of every)for(const p of [e.a,e.b]){
+  const list=from.get(p)
+  if(list)list.push(e)
+  else from.set(p,[e])
+}
+// No round leads over an edge that alone joins two parts, such as a dead end.
+const alone=new Set<Edge>()
+{
+  const order=new Map<Vertex,number>(),low=new Map<Vertex,number>()
+  for(const start of from.keys()){
+    if(order.has(start))continue
+    const path: {at: Vertex; by?: Edge; next: number}[]=[{at: start,next: 0}]
+    order.set(start,order.size);low.set(start,order.get(start)!)
+    while(path.length){
+      const top=path[path.length-1],{at,by}=top,e=from.get(at)![top.next++]
+      if(!e){
+        path.pop()
+        const before=path.at(-1)?.at
+        if(before){
+          low.set(before,Math.min(low.get(before)!,low.get(at)!))
+          if(low.get(at)!>order.get(before)!)alone.add(by!)
+        }
+        continue
+      }
+      if(e===by)continue
+      const b=e.a===at?e.b:e.a
+      if(order.has(b))low.set(at,Math.min(low.get(at)!,order.get(b)!))
+      else{order.set(b,order.size);low.set(b,order.get(b)!);path.push({at: b,by: e,next: 0})}
+    }
+  }
+}
+interface Step {at: Vertex; cost: number; length: number; by: Edge; last: Vertex; before?: Step}
+function close(e: Edge,noise: number){
+  const heap: Step[]=[],done=new Set<Vertex>([e.b])
+  function push(step: Step){
+    let i=heap.push(step)-1
+    while(i){
+      const up=(i-1)>>1
+      if(heap[up].cost<=step.cost)break
+      heap[i]=heap[up];i=up
+    }
+    heap[i]=step
+  }
+  function pop(){
+    const top=heap[0],step=heap.pop()!
+    let i=0
+    for(;heap.length;){
+      let next=2*i+1
+      if(next+1<heap.length&&heap[next+1].cost<heap[next].cost)next++
+      if(next>=heap.length||heap[next].cost>=step.cost)break
+      heap[i]=heap[next];i=next
+    }
+    if(heap.length)heap[i]=step
+    return top
+  }
+  function leave(at: Vertex,last: Vertex,cost: number,length: number,before?: Step){
+    for(const by of from.get(at)!){
+      const next=by.a===at?by.b:by.a
+      if(by===e||alone.has(by)||done.has(next)||length+by.length+Math.hypot(next.x-e.a.x,next.z-e.a.z)>most||back(last,at,next))continue
+      const spare=Math.max(0,by.uses+1-wanted(by))
+      push({at: next,cost: cost+by.length*(1+1.5*spare)*(1+noise*random()),length: length+by.length,by,last: at,before})
+    }
+  }
+  leave(e.b,e.a,0,e.length)
+  while(heap.length){
+    const step=pop()
+    if(done.has(step.at))continue
+    done.add(step.at)
+    if(step.at!==e.a){leave(step.at,step.last,step.cost,step.length,step);continue}
+    if(step.length<least)return false
+    const nodes=[e.a],links=[e]
+    const steps: Step[]=[]
+    for(let s: Step|undefined=step;s;s=s.before)steps.unshift(s)
+    for(const s of steps){nodes.push(s.last);links.push(s.by)}
+    return keep(nodes,links,step.length,()=>true)
+  }
+  return false
+}
+// Where no round is found once, none is looked for again.
+const hopeless=new Set(alone)
+for(let walks=1;walks<=3;walks++)for(const e of every){
+  if(hopeless.has(e)||e.uses>=Math.min(walks,wanted(e)))continue
+  if(![0,2,8,30].some(noise=>close(e,noise)))hopeless.add(e)
 }
 const data=gzipSync(JSON.stringify({version:1,osm,city:hash,loops}))
 writeFileSync(out,data)

@@ -340,7 +340,7 @@ export class Neighbours{
     const limit=[22,38,50][this.detail]
     this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
-      walker:game.walker,limit,rush:this.detail>0}),clock,limit)
+      walker:game.walker,limit,rush:this.detail>0,frame:1/eye.projectionMatrix.elements[0]}),clock,limit)
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker

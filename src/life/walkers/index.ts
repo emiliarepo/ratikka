@@ -22,6 +22,8 @@ interface Frame {
   windows?:readonly Spot[]
   /** At rush hour, more people around the eye in busy places and fewer far away. */
   rush?:boolean
+  /** Half the width of the picture at a distance of one. Whoever is in it is drawn before those beside it. */
+  frame?:number
 }
 type Visible=StreetPerson & {d:number;rank:number}
 import {sparakoffSections} from '../../vehicles/sparakoff/spec.js'
@@ -194,7 +196,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
   let previous=NaN,hadWalker=false,crowded=false,frame=0,left=new Set<number>(),last=new Map<number,Visible>()
   // Whoever is in view stays. Nobody comes or goes while somebody can see it.
   const lookers=new Map<number,boolean>()
-  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false}:Frame){
+  function update({clock,focus,trams=[],cars=[],walker,limit=56,forward,walking,aside,windows=[],rush=false,frame:half}:Frame){
     // Session clock already accounts for pause, time scale and fixed ticks.
     const delta=clock-previous,reset=!(delta>=0&&delta<=1)
     const dt=reset?0:delta
@@ -245,9 +247,12 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     }
     function onward(p:Planar){return forward?(p.x-focus.x)*forward.x+(p.z-focus.z)*forward.z:0}
     function inView(p:Planar,d:number){return d<=126**2&&onward(p)>=-.16*Math.sqrt(d)-8}
+    /** The picture with a margin of ten degrees, so that people are there before the eye turns to them. */
+    const edge=half===undefined?.65:Math.cos(Math.min(Math.PI/2,Math.atan(half)+Math.PI/18)),first=half===undefined?.47:.12
+    const inFrame=(p:Planar,d:number)=>!!forward&&onward(p)>edge*Math.sqrt(d)
     /** Who is drawn first: the nearest, those ahead, those waiting at a stop and those already in view. */
     function rank(id:number,p:Planar,d:number){
-      return d*(forward&&onward(p)>.65*Math.sqrt(d)?.47:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
+      return d*(inFrame(p,d)?first:1)*(id>=510000&&id<1000000?.31:1)*(last.has(id)?.42:1)
     }
     function submit(id:number,p:Point,yaw:number,speed:number,riding=false,hand=0,grip=0,sill?:Sill,rolling?:Rolling){
       const aid=rolling?.aid??(grip?undefined:aidOf(id,false))
@@ -287,6 +292,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     const loops=[...nearby?.(focus)??[]].flatMap(loop=>[{loop,actors:loop.actors,extra:false},...thick?[{loop,actors:loop.rush(),extra:true}]:[]])
     let extras=0
     const out=new Set<number>()
+    /** Whoever finds no room in the picture does not turn up close by later. Beside the picture nobody would see it. */
+    const turnAway=(id:number,p:Planar)=>{if(half===undefined||inFrame(p,dist(focus,p)))out.add(id)}
     const opening=busy&&!crowded&&!reset
     const chosen:{loop:Loop;a:LoopActor;s:number;sign:number;origin:ReturnType<typeof sample>;rank:number}[]=[]
     for(const {loop,actors,extra} of loops)for(const a of actors){
@@ -308,7 +315,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     // The ground and the furniture around each person cost the most, so only those with a chance of being drawn get them.
     if(chosen.length>2*limit){
       chosen.sort((p,q)=>p.rank-q.rank||p.a.id-q.a.id)
-      for(const {a} of chosen.splice(2*limit))out.add(a.id)
+      for(const {a,origin} of chosen.splice(2*limit))turnAway(a.id,origin)
     }
     for(const {loop,a,s,sign,origin} of chosen){
       const {id,speed}=a
@@ -351,7 +358,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     const visible:Visible[]=[],next=new Map<number,Visible>()
     for(const p of people){
       // Whoever found no room far away does not turn up close by either.
-      if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){out.add(p.id);continue}
+      if(thick&&(visible.length>=limit||left.has(p.id)&&p.d<NEAR**2)){turnAway(p.id,p);continue}
       if(visible.length>=limit)break
       // In a crowd two people brush past each other. Neither blinks out for it.
       if(!(thick&&last.has(p.id))&&visible.some(q=>dist(p,q)<.72**2&&Math.abs(p.y-q.y)<2)){out.add(p.id);continue}
