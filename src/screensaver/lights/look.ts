@@ -1,5 +1,5 @@
 import type {Node} from 'three/webgpu'
-import {cameraPosition,exp,float,mix,positionWorld,pow,smoothstep,vec2,vec3} from 'three/tsl'
+import {cameraPosition,exp,float,floor,fract,hash,mix,positionWorld,pow,sin,smoothstep,step,vec2,vec3} from 'three/tsl'
 import {number} from '../../render/gpu/nodes.js'
 
 type V3=Node<'vec3'>
@@ -11,11 +11,19 @@ export const u={
   pixel:number(.001),
 }
 
-/** The sky at the end of dusk: red at the horizon, most of it in the west, and dark blue above. */
+/** The sky at the end of dusk: rose at the horizon, warmest in the west, and deep blue above. */
 export const skyAt=(towards:V3):V3=>{
   const west=smoothstep(-1,.9,towards.xz.dot(vec2(-.93,.36))),up=towards.y.max(0)
-  const low=mix(vec3(.09,.018,.045),vec3(.4,.05,.065),west)
-  return mix(low,vec3(.012,.013,.042),float(1).sub(exp(up.mul(-5.5)))) as V3
+  const low=mix(vec3(.13,.036,.075),vec3(.37,.072,.075),west),middle=mix(vec3(.045,.028,.085),vec3(.085,.036,.09),west)
+  return mix(mix(low,middle,smoothstep(0,.15,up)),vec3(.0105,.0175,.056),smoothstep(.08,.55,up)) as V3
+}
+/** A few stars, high enough to be clear of the haze. */
+export const starsAt=(towards:V3):V3=>{
+  const net=towards.xz.div(towards.y.max(0).add(.35)).mul(46),cell=floor(net).add(400)
+  const own=hash(cell.x.add(cell.y.mul(811))),two=hash(cell.y.add(cell.x.mul(577)))
+  const off=fract(net).sub(.5).sub(vec2(own,two).sub(.5).mul(.7)).length()
+  const breath=sin(u.time.mul(two.mul(.7).add(.3)).add(own.mul(40))).mul(.25).add(.75)
+  return vec3(.8,.88,1).mul(smoothstep(.075,.01,off).mul(step(.8,hash(own.mul(8191)))).mul(two.mul(two)).mul(breath).mul(smoothstep(.1,.4,towards.y))) as V3
 }
 const away=():V3=>positionWorld.sub(cameraPosition) as V3
 /** How much of a light comes through the air to the eye, from 1 down to 0. */

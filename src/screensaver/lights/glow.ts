@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
-import {attribute,cameraPosition,cross,exp,float,max,mix,normalize,positionGeometry,smoothstep,varying,vec3} from 'three/tsl'
+import {attribute,cameraPosition,cross,exp,float,floor,fract,hash,max,mix,normalize,positionGeometry,smoothstep,step,varying,vec3} from 'three/tsl'
 import {clear,u} from './look.js'
 
 /** Start with its power, end with its power, then colour and half the width in metres. */
@@ -16,6 +16,10 @@ export interface GlowOptions {
   /** Lie on the ground in place of facing the eye, and grow darker where narrower than a pixel. */
   flat?:boolean
   dynamic?:boolean
+  /** Only the soft light around, without a rod in its middle. */
+  soft?:boolean
+  /** A street: cars drive along it, with white lights on one side and red ones on the other. */
+  cars?:boolean
 }
 
 /** Rods of light with a soft edge. The brightest one counts where several meet, so neither the joints of a
@@ -58,7 +62,17 @@ export class Glow {
   }
 }
 
-function glowMaterial({least,flat}:GlowOptions,share:number){
+/** Metres between two places for a car, and how fast they go on the quick clock of the map. */
+const GAP=46,DRIVE=26
+function carsOn(s:Node<'float'>,side:Node<'float'>,width:Node<'float'>,near:Node<'float'>){
+  const lane=step(0,side),way=lane.mul(2).sub(1),at=s.sub(u.time.mul(DRIVE).mul(way)).div(GAP),place=floor(at)
+  const own=hash(place.add(200000).mul(2).add(lane)),there=step(.62,own)
+  const off=fract(at).sub(own.sub(.62).mul(1.6).add(.2)).mul(GAP).div(width.max(2.2)),aside=side.abs().sub(.5).mul(1.9)
+  const spot=exp(off.mul(off).add(aside.mul(aside)).mul(-2.2)).mul(there).mul(near.mul(near))
+  return mix(vec3(.5,.02,.008),vec3(.62,.5,.34),lane).mul(spot) as Node<'vec3'>
+}
+
+function glowMaterial({least,flat,soft,cars}:GlowOptions,share:number){
   const from=attribute<'vec4'>('head','vec4'),to=attribute<'vec4'>('tail','vec4'),paint=attribute<'vec4'>('paint','vec4')
   const end=positionGeometry.x,side=positionGeometry.y
   const rod=to.xyz.sub(from.xyz),length=rod.length(),along=rod.div(max(length,.001))
@@ -69,10 +83,11 @@ function glowMaterial({least,flat}:GlowOptions,share:number){
   // Along the rod, across it, and the size of both, so that the two ends can differ in width.
   const s=varying(mix(reach.negate(),length.add(reach),end)),t=varying(side.mul(reach)),w=varying(width),l=varying(length)
   const past=max(max(s.negate(),s.sub(l)),0),d=past.mul(past).add(t.mul(t)).sqrt().div(w)
-  const colour=varying(paint.xyz),power=mix(varying(from.w),varying(to.w),s.div(l.max(.001)).clamp(0,1)).mul(flat?varying(paint.w.div(width)):float(1))
-  const edge=float(1).sub(smoothstep(.65,1.1,d))
+  const colour=varying(paint.xyz),span=mix(varying(from.w),varying(to.w),s.div(l.max(.001)).clamp(0,1)),power=(cars?float(1):span).mul(flat?varying(paint.w.div(width)):float(1))
+  const edge=soft?float(0):float(1).sub(smoothstep(.65,1.1,d))
   const halo=exp(d.mul(-.95)).mul(float(1).sub(smoothstep(REACH*.6,REACH,d))).mul(.42)
-  const light=colour.mul(power).mul(edge.add(halo)),white=power.sub(1).max(0).mul(edge.mul(.5).add(halo.mul(.12)))
+  const traffic=cars?carsOn(span,t.div(w),w,varying(paint.w.div(width))):vec3(0)
+  const light=colour.mul(power).mul(edge.add(halo)).add(traffic),white=power.sub(1).max(0).mul(edge.mul(.5).add(halo.mul(.12)))
   const material=new MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
     blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor})
   material.positionNode=here.add(along.mul(mix(reach.negate(),reach,end))).add(across.mul(side.mul(reach)))

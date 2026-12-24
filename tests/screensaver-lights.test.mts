@@ -20,7 +20,7 @@ const square=(x:number,z:number,size:number,back=false):[number,number][]=>{
 test('houses come largest first, with their walls outwards whichever way the outline runs',()=>{
   const shells:Shell[]=[[2,14,'small',square(0,0,10).flat()],[0,30,'office',square(100,0,50,true).flat()],[0,9,'shed',square(300,0,4).flat()]]
   const made=district(shells)!
-  assert.equal(made.own.length/2,8)
+  assert.equal(made.own.length/3,8)
   assert.equal(made.own[0],30)
   assert.equal(made.index.length,12)
   // Twice the area seen from above has one sign for every house.
@@ -32,6 +32,12 @@ test('houses come largest first, with their walls outwards whichever way the out
   assert.equal(made.steps[made.steps.length-1].walls,8)
   assert.ok(made.steps[0].walls<8)
   assert.equal(district([[0,1,'pier',square(0,0,50).flat()]]),undefined)
+})
+test('towers and landmarks get more light than plain houses',()=>{
+  const flood=(kind:string,height:number)=>district([[0,height,kind,square(0,0,20).flat()]])!.own[2]
+  assert.equal(flood('apartment',20),0)
+  assert.ok(flood('office',90)>flood('office',50))
+  assert.equal(flood('landmark',20),1)
 })
 test('far away only large houses are drawn',()=>{
   const pixel=.001

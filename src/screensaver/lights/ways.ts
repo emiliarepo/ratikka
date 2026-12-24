@@ -94,7 +94,7 @@ export function network(ways:readonly Way[]){
       for(let k=1;k<kept.length;k++){
         const a=3*kept[k-1],b=3*kept[k]
         if(a===b)continue
-        rods.push(p[a],p[a+1],p[a+2],.62,p[b],p[b+1],p[b+2],.62,...colour,2.4)
+        rods.push(p[a],p[a+1],p[a+2],.6,p[b],p[b+1],p[b+2],.6,...colour,.95)
       }
       // Tracks at an angle or a little apart are close to these cells as well.
       for(let k=i;k<=end;k++)mine.push(id(p[3*k],p[3*k+2]))

@@ -12,7 +12,7 @@ const FEW=40,MORNING=5.6*3600
 /** Rods in a vehicle and in the trail behind it, and the most vehicles at once. */
 const BODY=3,TRAIL=8,MOST=900
 /** Seconds of its way that the trail shows. */
-const BEHIND=14
+const BEHIND=8
 
 export interface Light {
   readonly id:string
@@ -34,6 +34,8 @@ export const morningAfter=(clock:number)=>{
 /** Every vehicle of the timetable as a light with a trail. */
 export class Traffic {
   readonly glow=new Glow(MOST*(BODY+TRAIL),{least:1.35,behind:.25,dynamic:true})
+  /** The light that each vehicle throws around itself. */
+  readonly aura=new Glow(MOST,{least:1.6,behind:.3,dynamic:true,soft:true})
   readonly lights=new Map<string,Light>()
   readonly ways:readonly Way[]
   clock:number
@@ -87,24 +89,30 @@ export class Traffic {
   }
   private draw(){
     const {data}=this.glow,{spot}=this
-    let at=0
+    let at=0,count=0
     for(const {way,s,speed,shown} of this.lights.values()){
       if(at+(BODY+TRAIL)*STRIDE>data.length)break
-      const half=way.vehicle/2,front=s+half,trail=24+speed*BEHIND
+      const half=way.vehicle/2,front=s+half,trail=20+speed*BEHIND
       for(let i=0;i<=BODY+TRAIL;i++)along(way,i<=BODY?front-i*way.vehicle/BODY:s-half-trail*((i-BODY)/TRAIL)**1.3,spot,3*i)
-      const [r,g,b]=way.colour,power=(i:number)=>shown*(i<=BODY?3.2:1.5*(1-(i-BODY)/TRAIL)**1.4)
+      const [r,g,b]=way.colour,power=(i:number)=>shown*(i<=BODY?5:1.8*(1-(i-BODY)/TRAIL)**1.4)
       for(let i=0;i<BODY+TRAIL;i++,at+=STRIDE){
         for(let k=0;k<3;k++){data[at+k]=spot[3*i+k];data[at+4+k]=spot[3*i+3+k]}
         const body=i<BODY
         data[at+3]=power(i)
         data[at+7]=body?power(BODY):power(i+1)
         data[at+8]=r;data[at+9]=g;data[at+10]=b
-        data[at+11]=body?3.1:2.7
+        data[at+11]=body?1.75:1.25
       }
+      const around=this.aura.data,j=STRIDE*count++
+      for(let k=0;k<3;k++){around[j+k]=spot[3*(BODY-2)+k];around[j+4+k]=spot[3*(BODY-1)+k]}
+      around[j+3]=around[j+7]=shown*1.1
+      around[j+8]=.35+.65*r;around[j+9]=.35+.65*g;around[j+10]=.35+.65*b
+      around[j+11]=5
       // The trail starts dimmer than the vehicle itself.
-      data[at-TRAIL*STRIDE+3]=shown*1.5
+      data[at-TRAIL*STRIDE+3]=shown*1.8
     }
     this.glow.show(at/STRIDE)
+    this.aura.show(count)
   }
-  dispose(){this.glow.dispose();this.lights.clear()}
+  dispose(){this.glow.dispose();this.aura.dispose();this.lights.clear()}
 }

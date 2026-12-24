@@ -4,7 +4,7 @@ import {cameraPosition,float,mx_noise_float,positionLocal,positionWorld,pow,vec2
 import type {CompactWays} from '../../ui/map/compact.js'
 import type {Bounds} from '../../ui/map/data.js'
 import {STRIDE} from './glow.js'
-import {inAir,skyAt,u} from './look.js'
+import {inAir,skyAt,starsAt,u} from './look.js'
 
 type Ring=[number,number][]
 /** Beyond the haze. */
@@ -69,12 +69,14 @@ function flat(areas:readonly {ring:Ring;islands:Ring[]}[],y:number){
   return shape
 }
 
-/** Large streets as faint rods on the ground. */
+/** Large streets as faint rods on the ground. Their ends hold the metres driven so far in place of a power. */
 export function streets(ways:CompactWays){
   const rods:number[]=[]
+  let from=0
   for(const way of shapes(ways,'main'))for(let i=1;i<way.length;i++){
-    const [x,z]=way[i-1],[a,c]=way[i]
-    rods.push(x,.4,z,1,a,.4,c,1,.03,.0155,.0065,5)
+    const [x,z]=way[i-1],[a,c]=way[i],to=from+Math.hypot(a-x,c-z)
+    rods.push(x,.4,z,from,a,.4,c,to,.03,.0155,.0065,3.2)
+    from=to%50000
   }
   if(rods.length%STRIDE)throw Error('Uneven rods')
   return new Float32Array(rods)
@@ -93,10 +95,10 @@ export function createLand(ways:CompactWays,[left,,right,bottom]:Bounds){
     group.add(mesh)
     return mesh
   }
-  const dome=layer(new T.SphereGeometry(100,48,24),skyAt(positionLocal.normalize()),0)
+  const dome=layer(new T.SphereGeometry(100,48,24),skyAt(positionLocal.normalize()).add(starsAt(positionLocal.normalize())) as Node<'vec3'>,0)
   const soil=mx_noise_float(positionWorld.xz.mul(.0011)).mul(.25).add(1)
-  const plain=layer(new T.CircleGeometry(OUT*1.6,64).rotateX(-Math.PI/2),inAir(vec3(.0042,.0062,.0088).mul(soil) as Node<'vec3'>),1)
-  layer(flat([...shapes(ways,'green')].map(ring=>({ring,islands:[]})),0),inAir(vec3(.0026,.0062,.0062).mul(soil) as Node<'vec3'>),2)
+  const plain=layer(new T.CircleGeometry(OUT*1.6,64).rotateX(-Math.PI/2),inAir(vec3(.0098,.0068,.0066).mul(soil) as Node<'vec3'>),1)
+  layer(flat([...shapes(ways,'green')].map(ring=>({ring,islands:[]})),0),inAir(vec3(.0062,.0076,.0052).mul(soil) as Node<'vec3'>),2)
   // The sea goes on where the map ends.
   const sea=[...shapes(ways,'sea')].map(ring=>ring.map(([x,z]):[number,number]=>
     [x>=right-2?x+OUT:x<=left+2?x-OUT:x,z>=bottom-2?z+OUT:z]))
@@ -106,7 +108,7 @@ export function createLand(ways:CompactWays,[left,,right,bottom]:Bounds){
   const swell=mx_noise_float(positionWorld.xz.mul(vec2(.011,.023)).add(drift)).add(mx_noise_float(positionWorld.xz.mul(vec2(.047,.031)).sub(drift.mul(3))).mul(.5))
     .mul(float(1).sub(far.div(7000).clamp(0,1)))
   const mirror=skyAt(vec3(from.x,from.y.abs().add(swell.mul(.06)).max(.01),from.z))
-  const water=vec3(.0008,.0036,.0105).add(mirror.mul(pow(float(1).sub(from.y.abs()),4).mul(.42).add(.02)))
+  const water=vec3(.0016,.0085,.0215).add(mirror.mul(pow(float(1).sub(from.y.abs()),4).mul(.5).add(.05)))
   layer(flat([...nest(sea),...lakes],0),inAir(water as Node<'vec3'>),3)
   return {group,
     /** The sky and the plain have no end, wherever the eye goes. */
