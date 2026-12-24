@@ -39,14 +39,14 @@ function brushed(){
   const c=normalize(positionWorld.sub(cameraPosition)).dot(along).clamp(-.985,.985).toVar(),slant=c.div(c.mul(c).oneMinus().sqrt()).toVar()
   const band=(out:number)=>{
     const far=vec2(float(HEIGHT).sub(place.y),z.sub(out)).length(),u=place.x.add(far.mul(slant)).toVar()
-    const w=slant.abs().mul(.1).add(.3).toVar(),soft=w.max(fwidth(u)).toVar()
+    const w=slant.abs().mul(.045).add(.27).toVar(),soft=w.max(fwidth(u)).toVar()
     const d=fract(u.div(STEP)).sub(.5).mul(STEP).div(soft)
     // Bands too fine for the picture run together to their mean.
     return mix(d.mul(d).negate().exp().mul(w.div(soft)),w.mul(1.77/STEP),smoothstep(STEP*.2,STEP*.45,soft)) as F
   }
   const fine=texture(grain(),vec2(place.x.mul(.16),place.y.add(z).mul(1.7))).r
-  const lamps=band(-OUT).add(band(OUT)).mul(.62)
-  const steel=painted.mul(fine.mul(.34).add(.3)).add(painted.mul(vec3(1,.955,.87)).mul(lamps).mul(fine.mul(.35).add(.78)))
+  const lamps=band(-OUT).add(band(OUT)).mul(.56)
+  const steel=painted.mul(fine.mul(.3).add(.2)).add(painted.mul(vec3(1,.955,.87)).mul(lamps).mul(fine.mul(.35).add(.78)))
   return dress(new MeshBasicMaterial({vertexColors:true,side:DoubleSide,fog:false}),{colorNode:steel})
 }
 let shared:MeshBasicMaterial|undefined
