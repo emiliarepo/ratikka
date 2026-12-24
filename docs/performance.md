@@ -99,6 +99,7 @@ One run each on the regional city on 21 December 2026 ([#529](https://github.com
 | Are textures uploaded twice? | `.venv/bin/python qa/streaming.py --check` |
 | What does road traffic cost on the CPU? | `node qa/road-ride.mjs web/city 12-0` |
 | Where does a frame go, by system, picture and garbage? | `.venv/bin/python -m qa.frame_budget STAGE cab`. Scenes: `cab`, `rush`, `rain`, `metro`, `train`. Add `--phone` for touch |
+| Did the coming version get slower than the live one? | `.venv/bin/python -m qa.release_speed STAGE --before LIVE_WEB`, once for each release on a quiet Mac. It takes about ten minutes |
 | Is a whole frame faster than in an older build? | `.venv/bin/python -m qa.frame_budget STAGE rain --against OLD_WEB` |
 | Did a lighting change get slower? | `.venv/bin/python -m qa.immersion STAGE --against OLD_WEB` |
 
