@@ -14,6 +14,8 @@ export const enclosure=-2
 export const setback=1
 // The ceiling of a passage and the underside of an upper floor.
 export const soffit=-3
+// The walls and the ceiling inside a passage at street level.
+export const vault=-4
 
 /** Return zero for the regular façade, one for a complete upper storey,
  * and a negative finish for unglazed metalwork.

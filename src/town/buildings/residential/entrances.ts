@@ -1,0 +1,77 @@
+import {paintedWalls} from '../index.js'
+import {gateways,type Mouth} from '../solid/gateways.js'
+import {streetRows} from '../shopfronts/model.js'
+import {localSurface,type Building,type Tile} from '../../ground/spatial.js'
+import {inside,type Residence} from './layout.js'
+import {clearance,frame,type Instance} from './place.js'
+
+type House=Building & Pick<Residence,'base'|'top'|'seed'>
+const granite=0x7d7a76,concrete=0xb9b5ac,iron=0x24282a,sheet=0x4a4f51,globe=0xfff0cf
+/** Surfaces of streets, pavements and squares. */
+const paved=new Set([6,8,10,11,15,19,23,24])
+const OLD:ReadonlySet<unknown>=new Set(['classic','jugend','civic'])
+
+/** Steps, surrounds and canopies at the street doors of a house, and the frames, gates and lamps of its gateways.
+ * The doors themselves are painted by the shader of the wall. Only for tiles close by. */
+export function entrances(b:House,shell:unknown,tile:Tile,fronts:unknown,solids:Instance[],stone:number){
+  const cx=tile.x+96,cz=tile.z+96,old=OLD.has(b.kind)
+  for(const {ceiling,mouths} of gateways(b.tri,b.base)){
+    // One gate for each passage, at the end on the street.
+    const street=mouths.findIndex(m=>paved.has(outside(m).id))
+    mouths.forEach((m,i)=>mouth(m,ceiling,i===street))
+  }
+  if(streetRows(fronts).length)return
+  const painted=paintedWalls(shell,cx,cz,fronts,tile.h)
+  if(painted)for(const wall of painted.walls)if(wall.upright)for(const {left,right,bottom,top,door} of wall.openings)if(door){
+    const w=right-left,{x,z}=wall.at((left+right)/2,bottom),{dx,dz}=wall
+    if(!inside(b,x+dz*.3,z-dx*.3)||inside(b,x-dz*.5,z+dx*.5))continue
+    const box=frame(solids,x,z,dx,dz),ground=localSurface(tile,x-dz*.45,z+dx*.45).y,rise=bottom-ground
+    // Up to three steps. Where the floor lies higher, the map has stairs or the door is not real.
+    if(rise>.03&&rise<.55){
+      const n=Math.max(1,Math.round(rise/.17))
+      for(let k=0;k<n;k++){
+        const h=rise*(1-k/n)
+        box(0,ground+h/2-.06,(k+1)*.15,w+.36+k*.24,h+.12,(k+1)*.3,old?granite:concrete)
+      }
+    }
+    if(old){
+      // A stone surround with a small ledge above.
+      const foot=Math.min(bottom,ground),tall=top+.12-foot
+      if(!wall.covers(left-.24,right+.24,bottom+.1,top+.42))continue
+      for(const side of [-1,1])box(side*(w/2+.12),foot+tall/2,.05,.22,tall,.12,stone)
+      box(0,top+.18,.06,w+.5,.2,.14,stone)
+      box(0,top+.31,.12,w+.66,.07,.26,stone)
+    }else if(b.seed%4&&clearance(tile,b,x,z,dx,dz,w+.5,.95,true)<top-1.9){
+      box(0,top+.2,.5,w+.5,.09,1,sheet)
+      box(0,top+.145,.5,w+.4,.03,.9,concrete)
+    }
+    box(w/2+.3,top-.35,.1,.14,.24,.16,globe)
+  }
+
+  function outside({x,z,dx,dz}:Mouth){return localSurface(tile,cx+x-dz*1.2,cz+z+dx*1.2)}
+
+  function mouth(m:Mouth,ceiling:number,gated:boolean){
+    const {dx,dz,width:w}=m,x=cx+m.x,z=cz+m.z,ground=outside(m).y,tall=ceiling-ground
+    if(tall<1.9||tall>6)return
+    const box=frame(solids,x,z,dx,dz),post=w>5?.3:.22,wall=(u:number)=>inside(b,x+dx*u+dz*.4,z+dz*u-dx*.4)&&!inside(b,x+dx*u-dz*.4,z+dz*u+dx*.4)
+    const sides=[-1,1].filter(s=>wall(s*(w/2+post)))
+    // Stone jambs with a granite block at the foot, where wheels would scrape the corner.
+    for(const s of sides){
+      box(s*(w/2+post/2),ground+tall/2,.03,post,tall+.1,.1,stone)
+      box(s*(w/2+post/2),ground+.22,.08,post+.02,.62,.2,granite)
+    }
+    const from=sides.includes(-1)?-post:0,to=sides.includes(1)?post:0
+    box((from+to)/2,ceiling+.15,.04,w+to-from,.3,.12,stone)
+    if(old)box(0,ceiling+.2,.07,.3,.48,.16,stone)
+    if(!gated)return
+    // Iron gates stand open against the side walls.
+    const leaf=Math.min(w/2-.1,1.9),high=Math.min(tall-.25,2.7),deep=-.45
+    for(const s of [-1,1]){
+      const u=s*(w/2-.07)
+      for(const y of [.14,high*.55,high])box(u,ground+y,deep-leaf/2,.045,.05,leaf,iron)
+      for(let k=0,n=Math.round(leaf/.16);k<=n;k++)box(u,ground+.1+(high-.05)/2,deep-leaf*k/n,k%n?.022:.05,high-.05,k%n?.022:.05,iron)
+      box(u,ground+high*.32,deep-leaf/2,.02,high*.42,leaf-.06,iron)
+    }
+    box(0,ceiling-.13,-.6,.22,.22,.22,globe)
+  }
+}
