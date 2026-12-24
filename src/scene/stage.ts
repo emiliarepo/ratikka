@@ -666,7 +666,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       },
     }:undefined)
   city.hold=hold
-  const settle=createSettle(()=>hold.gather(0,o=>within(o,fleet.player.group),4000))
+  const settle=createSettle(async()=>{
+    const began=performance.now()
+    await hold.gather(0,o=>within(o,fleet.player.group),4000)
+    note(`the picture stood still ${Math.round(performance.now()-began)} ms for a view of the own vehicle`)
+  })
   /** The loading picture is up. */
   let covered=true
   screen.trust(hold.drawn)
