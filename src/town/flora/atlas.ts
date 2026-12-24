@@ -13,7 +13,7 @@ const palettes:Record<Season,readonly string[]> = {
   winter: ['988067','8c755c','506851','405b50','836849','ac9674']
 }
 
-function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string) {
+function line(c:CanvasRenderingContext2D,x:number,y:number,u:number,v:number,w:number,color:string|CanvasGradient) {
   c.beginPath()
   c.moveTo(x,y)
   c.lineTo(u,v)
@@ -52,12 +52,16 @@ function spray(c:CanvasRenderingContext2D,id:number,season:Season,r:()=>number,f
   }
   if(bare) {
     // Leaf cards are attached to the supporting twig at their centre.
+    // Twigs lie so close in a shrub that dark ones close up to a black block.
+    const shrub=id===4,bark=shrub?'#8d7867':'#604c3e'
     for(let i=0;i<5;i++) {
       const x=75+r()*362, y=40+r()*145
       const u=256+(x-256)*.45, v=210-r()*40
-      line(c,256,256,u,v,5,'#604c3e')
-      line(c,u,v,x,y,2.4,'#604c3e')
-      line(c,u,v,x+r()*120-60,y+55,1.8,'#604c3e')
+      line(c,256,256,u,v,5,bark)
+      line(c,u,v,x,y,2.4,bark)
+      line(c,u,v,x+r()*120-60,y+55,1.8,bark)
+      // A trace of snow on the upper side.
+      if(shrub&&i%2===0)line(c,u,v-3,u+(x-u)*.6,v+(y-v)*.6-3,2.6,'#e6ecf1')
     }
     return
   }
@@ -223,8 +227,16 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
         c.rect(14,14,484,484)
         c.clip()
         const X=(x:number)=>256+x*500/width,Y=(y:number)=>498-y*484
+        // The far shape is darkest at its foot. A bare shrub stands there in full sight, so its wood is painted lighter towards the ground.
+        const shrub=i===12&&season==='winter'
+        let bark:string|CanvasGradient=i===8?'#f4f3e7':'#584133'
+        if(shrub){
+          bark=c.createLinearGradient(0,Y(0),0,Y(.45))
+          bark.addColorStop(0,'#f0dccb')
+          bark.addColorStop(1,'#816d5d')
+        }
         if(layer===0||layer===3)for(const [a,b,w] of limbs)
-          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),i===8?'#f4f3e7':'#584133')
+          line(c,X(a.x),Y(a.y),X(b.x),Y(b.y),Math.max(1,w*850/width),bark)
         for(const {p,w,h,yaw,angle,shade} of ordered) {
           const slice=p.z < -.11*width ? 1 : p.z > .11*width ? 2 : 0
           if(layer!==3&&layer!==slice)continue
@@ -242,7 +254,7 @@ function draw(c:CanvasRenderingContext2D,canvas:HTMLCanvasElement,models:readonl
           c.restore()
         }
         // Preserve the open silhouette while shading the underside of the crown.
-        if(i<13) {
+        if(i<13&&!shrub) {
           const shadow=c.createLinearGradient(0,30,0,410)
           shadow.addColorStop(0,'rgba(15,44,49,0)')
           shadow.addColorStop(.54,'rgba(15,44,49,.15)')
