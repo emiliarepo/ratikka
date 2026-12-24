@@ -84,8 +84,8 @@ export function shopPlaces(room:ShopRoom){
   }
 }
 
-/** `base` is the floor and `top` the ceiling of the passage, above `base`. */
-export function shopRooms(base:number,top:number,fine=true,glass=2.5){
+/** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass. */
+export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
   const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
   let last=1
@@ -284,17 +284,17 @@ export function shopRooms(base:number,top:number,fine=true,glass=2.5){
         f.block(0,f.length,0,.02,-.03,.1,0x6d6a66)
         for(let i=0;i<n;i++){
           const leaf=i===door||i===door+1,s=i*w,t=s+w
-          if(!leaf)f.block(s,t,.02,.16,-.02,.06,ink)
-          f.block(s-.025,s+.025,0,GLASS,-.03,.07,ink)
+          if(!leaf)f.block(s,t,.02,.16,-.02,.06,frame)
+          f.block(s-.025,s+.025,0,GLASS,-.03,.07,frame)
           if(leaf){
-            f.block(s+.03,t-.03,2.16,2.21,-.01,.05,ink)
+            f.block(s+.03,t-.03,2.16,2.21,-.01,.05,frame)
             const h=i===door?t-.12:s+.12
             f.block(h-.018,h+.018,.8,1.5,-.09,-.05,0xd3d6d6)
           }
           pane.quad(s,t,leaf?.02:.16,GLASS,0,0x9db4bd,[.7,.9,1.25,1.05])
         }
-        f.block(f.length-.025,f.length+.025,0,GLASS,-.03,.07,ink)
-        f.block(-.02,f.length+.02,GLASS,GLASS+SIGN+.06,-.07,.1,ink)
+        f.block(f.length-.025,f.length+.025,0,GLASS,-.03,.07,frame)
+        f.block(-.02,f.length+.02,GLASS,GLASS+SIGN+.06,-.07,.1,frame)
         f.quad(0,f.length,GLASS+SIGN+.06,top,0,0xb4aa9c,[1.1,1.1,.72,.72])
       }
       for(const e of edges([front.at(-1)!,...back,front[0]]))framed(art,...e,facing(...e,mid)).quad(0,dist(...e),INSIDE,top,.02,ink)

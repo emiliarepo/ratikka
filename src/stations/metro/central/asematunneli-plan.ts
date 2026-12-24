@@ -12,6 +12,10 @@ import type {ShopRoom} from '../../parts/passage/shops.js'
  * shows them with seven risers. No source gives the height, so .15 m for each is an estimate. */
 export type XY=readonly [number,number]
 
+const reach=Math.hypot(11.75,.53)
+/** Where the plan lies on the map: a place on the map and in the plan, metres for one unit, the way east and the lower floor. */
+export const planFrame={at:[-259.71,-61.89],from:[363,457],scale:.096,east:[11.75/reach,-.53/reach],level:-.8} as const
+
 const curve=(cx:number,cz:number,r:number,from:number,to:number,n:number):XY[]=>
   Array.from({length:n+1},(_,i)=>{const a=(from+(to-from)*i/n)*Math.PI/180;return [cx+r*Math.cos(a),cz+r*Math.sin(a)]})
 

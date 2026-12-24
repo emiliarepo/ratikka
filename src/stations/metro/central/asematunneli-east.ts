@@ -1,8 +1,13 @@
 import {BufferGeometry,CanvasTexture,DoubleSide,Float32BufferAttribute,Group,Mesh,MeshBasicMaterial,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import type {Node} from 'three/webgpu'
+import {Fn,texture,uv} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {drawnPicture} from '../../../render/drawn.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {asematunneliColumn} from './kompass-atrium.js'
-import {asemaLevel,citycenterDoors,compassMouth,discColumns,edgeWest,galleryA,galleryB,lampRows,lowerCeiling,lowerFloor,mouthP,onAscent,paleTiles,piers,plainColumns,ramps,shopRoomsOf,sidesOutline,stepCorner,steps,upperFloor,UPPER,type XY} from './asematunneli-plan.js'
+import {asemaLevel,citycenterDoors,compassMouth,discColumns,edgeWest,galleryA,galleryB,lampRows,lowerCeiling,lowerFloor,mouthP,onAscent,paleTiles,piers,plainColumns,planFrame,ramps,shopRoomsOf,sidesOutline,stepCorner,steps,upperFloor,UPPER,type XY} from './asematunneli-plan.js'
+import {hallMirror,hallShade,type HallLights} from './asematunneli-mirror.js'
 import {ascentPictures,drawAscent} from './asematunneli-steps.js'
 import {createEastCompass,eastCompassStart} from './compass-side-bank.js'
 import {centralBankRun,centralBankWorld} from './mapped-bank.js'
@@ -16,12 +21,12 @@ import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escala
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
-import {createRailwayHallJ,railwayHallFrame,railwayLobby,railwayWell,type RailHallSocket} from './railway-hall-j.js'
+import {createRailwayHallJ,railwayHallFrame,railwayLamps,railwayLobby,railwayWell,type RailHallSocket} from './railway-hall-j.js'
 import {createEastNorthBalcony,northBalconySeam,type NorthBalconySocket} from './east-north-balcony.js'
 import {westWell,createCitycenterP,centralQFitFloorY,centralQFitLocal,centralQFitRoof,centralQFitRoofContains,createCentralQFit} from './asematunneli-q-fit.js'
 
 type Quality='light'|'high'
-const balcony=-.8
+const balcony=planFrame.level
 /** The higher north side of the room, where J, K and L arrive. */
 const north=balcony+UPPER
 // The two opposed pavilions share the K1 railway passage (OSM 18379209).
@@ -68,8 +73,7 @@ export const asemaKThreshold=K.threshold,asemaKApron=K.apron,asemaLThreshold=L.t
 // 2025-09-30 (nykytilanne), NOT the future layout on p.98. Fit rotation to
 // the actual OSM east-belt endpoints and scale to the shown approximately
 // 3,278 m² of shop + public area; geometry below is a fit, not a survey.
-const roomAnchor=[-259.71,-61.89],anchor=[363,457],planScale=.096,n=Math.hypot(11.75,.53)
-const ux=11.75/n,uz=-.53/n
+const {at:roomAnchor,from:anchor,scale:planScale,east:[ux,uz]}=planFrame
 export {asemaK1Walks} from './asematunneli-plan.js'
 export function asemaPlanWorld([x,y,z]:Point):Point{
   const a=(x-anchor[0])*planScale,b=(z-anchor[1])*planScale
@@ -177,21 +181,21 @@ export function asemaJTerrainCut(x?:number,z?:number,size=0){
 export const asemaKInteriorWaypoints=[[...asemaEastApproaches.K.lower] as Point,...([[285,142],[312,168],[400,184]] as const).map(asemaStand)]
 export const asemaLInteriorWaypoints=([[707,104],[704,132],[707,184]] as const).map(asemaStand)
 /** Dark terrazzo with the light of the lamps on it, and the older pale tiles before the compass. */
-function coreFinish(group:Group,points:readonly Point[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
+function coreFinish(group:Group,polish:ReturnType<typeof hallMirror>['polish'],points:readonly Point[],faces:number[][],quality:Quality,columns:XY[],lights:XY[]){
   if(typeof document==='undefined')return
   const grid=quality==='high'?1536:768,extent=770,left=200,top=70
   const light=drawnPicture(grid,grid,function*(c){
     c.scale(grid/extent,grid/extent)
     c.translate(-left,-top)
-    c.fillStyle='#5b5a5b'
+    c.fillStyle='#7d7870'
     c.fillRect(left,top,extent,extent)
-    c.fillStyle='#85817b'
+    c.fillStyle='#8a857c'
     c.fillRect(left,top,extent,steps.north-top)
     const {x,north,south}=paleTiles
-    c.fillStyle='#b3aea5'
+    c.fillStyle='#96908a'
     c.fillRect(left,north,x-left,south-north)
     yield
-    c.fillStyle='#8f8a82'
+    c.fillStyle='#857f78'
     for(let u=left;u<x;u+=3.44)c.fillRect(u,north,.3,south-north)
     for(let v=north;v<south;v+=3.44)c.fillRect(left,v,x-left,.3)
     yield
@@ -225,7 +229,6 @@ function coreFinish(group:Group,points:readonly Point[],faces:number[][],quality
     }
   })
   light.colorSpace=SRGBColorSpace;light.anisotropy=quality==='high'?8:2
-  light.channel=1
   const stone=batchArtwork(512,512,c=>{
     c.fillStyle='#bdb9b4'
     c.fillRect(0,0,512,512)
@@ -237,35 +240,36 @@ function coreFinish(group:Group,points:readonly Point[],faces:number[][],quality
       c.fillRect(x,y,r,1+(n>>23)%4)
     }
   })
-  const geo=new BufferGeometry(),coords:number[]=[],uv:number[]=[],uv1:number[]=[]
+  const geo=new BufferGeometry(),coords:number[]=[],tiles:number[]=[],pools:number[]=[]
   for(const [x,y,z] of points){
     coords.push(...asemaPlanWorld([x,y+.002,z]))
-    uv.push(x*planScale/1.5,z*planScale/1.5)
-    uv1.push((x-left)/extent,1-(z-top)/extent)
+    tiles.push(x*planScale/1.5,z*planScale/1.5)
+    pools.push((x-left)/extent,1-(z-top)/extent)
   }
   geo.setAttribute('position',new Float32BufferAttribute(coords,3))
-  geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  geo.setAttribute('uv1',new Float32BufferAttribute(uv1,2))
+  geo.setAttribute('uv',new Float32BufferAttribute(tiles,2))
+  geo.setAttribute('uv1',new Float32BufferAttribute(pools,2))
   geo.setIndex(faces.flat())
-  const material=new MeshBasicMaterial({map:stone,lightMap:light,lightMapIntensity:Math.PI*1.75,side:DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+  const material=new MeshBasicMaterial({side:DoubleSide,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
+  steady(dress(material,{colorNode:Fn(()=>polish(()=>texture(stone,uv()).rgb.mul(texture(light,uv(1)).rgb).mul(1.32)))() as Node<'vec3'>}))
   const mesh=new Mesh(geo,material);mesh.name='K1 · terrazzo visual surface'
   group.add(mesh)
   return ()=>{mesh.removeFromParent();geo.dispose();material.dispose();light.dispose();stone.dispose()}
 }
 
 /** A white column under a wide disc, with two bands of brass and a steel rail. */
-function discColumn(g:Batch,[x,y,z]:Point,height:number,n:number){
-  const ring=(low:number,high:number,r:number,q:number,colour:number,a=1,b=a)=>{
-    const at=(i:number,s:number,h:number):Point=>[x+s*Math.cos(i*2*Math.PI/n),y+h,z+s*Math.sin(i*2*Math.PI/n)]
+function discColumn(g:Batch,metal:Batch,[x,y,z]:Point,height:number,sides:number){
+  const ring=(low:number,high:number,r:number,q:number,colour:number,a=1,b=a,on=g)=>{
+    const n=on===g?sides:sides*3,at=(i:number,s:number,h:number):Point=>[x+s*Math.cos(i*2*Math.PI/n),y+h,z+s*Math.sin(i*2*Math.PI/n)]
     const shade=(i:number)=>.86+.16*Math.cos(i*2*Math.PI/n)+.07*Math.sin(i*4*Math.PI/n)
-    for(let i=0;i<n;i++)g.quad(at(i,r,low),at(i+1,r,low),at(i+1,q,high),at(i,q,high),colour,[shade(i)*a,shade(i+1)*a,shade(i+1)*b,shade(i)*b])
+    for(let i=0;i<n;i++)on.quad(at(i,r,low),at(i+1,r,low),at(i+1,q,high),at(i,q,high),colour,[shade(i)*a,shade(i+1)*a,shade(i+1)*b,shade(i)*b])
   }
   ring(0,.06,.5,.5,0x2c2a29)
   ring(.06,.36,.47,.47,0xe6e2da,.62,.8)
-  ring(.36,.52,.49,.49,0xa1804b,.72,1.22)
+  ring(.36,.52,.49,.49,0xb08544,.95,1.05,metal)
   ring(.52,.55,.49,.47,0x6f5526)
   ring(.55,.6,.47,.47,0xe6e2da,.8)
-  ring(.6,.76,.49,.49,0xa1804b,.8,1.28)
+  ring(.6,.76,.49,.49,0xb08544,.95,1.05,metal)
   ring(.76,.78,.49,.46,0xe4c98a)
   ring(.78,height-.42,.46,.46,0xefece4,.84,1.02)
   for(const h of [.92,1.04])ring(h,h+.035,.55,.55,0xc3c5c4,.7,1.2)
@@ -390,10 +394,10 @@ function addPavilion(group:Group,door:ReturnType<typeof pavilion>,quality:Qualit
 }
 
 export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,openBalcony=false,privateQFit=false){
-  const group=new Group(),g=new Batch(p=>p),room=roomOf(openL,openJ,privateQFit),doors=openL?[K,L]:[K]
+  const group=new Group(),g=new Batch(p=>p),bronze=new Batch(p=>p),slats=new Batch(p=>p),lamps=new Batch(p=>p),room=roomOf(openL,openJ,privateQFit),doors=openL?[K,L]:[K]
   group.name='Rautatientori · one existing K1 Asematunneli and its railway-side approaches'
   const pavilions=doors.map(d=>addPavilion(group,d,quality))
-  const stone=0xbcb4a7,plaster=0xb4aa9c,granite=0x9a8175,metal=0x4c4943,light=0xfffefb
+  const stone=0xbcb4a7,plaster=0xb4aa9c,granite=0x9a8175,metal=0x4c4943
   const p=([x,z]:XY,h=0)=>asemaPlanWorld([x,h,z]),roomCeiling=3.33
   const upperCeiling=UPPER+2.86
   const list:Point[]=[],faces:number[][]=[]
@@ -414,7 +418,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
       g.quad(a,b,c,c,0x3f3c39)
     }
   }
-  const columns:XY[]=[],lights:XY[]=[],flatPlan=([x,z]:XY):XY=>xy(p([x,z]))
+  const columns:XY[]=[],lights:XY[]=[],shining:HallLights={lamps:[],windows:[]},flatPlan=([x,z]:XY):XY=>xy(p([x,z]))
   const shops=shopRooms(balcony,roomCeiling,quality==='high'),shopsAbove=shopRooms(north,upperCeiling-UPPER,quality==='high',2.3),posters=adverts(q=>q,'1000103')
   const glazed=new Set<string>(),join=(a:XY,b:XY)=>[a,b].map(q=>q.map(v=>v.toFixed(2)).join()).sort().join('|')
   for(const room of shopRoomsOf(privateQFit)){
@@ -431,7 +435,7 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     const q=(t:number):XY=>[a[0]+(b[0]-a[0])*t/n,a[1]+(b[1]-a[1])*t/n]
     for(let j=0;j<n;j++){
       const l=q(j),r=q(j+.993)
-      face(l,r,.15,2.56,[0xa89385,0xad9789,granite][i%3],[.58,.63,1.14,.91])
+      face(l,r,.15,2.56,[0x8a6d5e,0x8e7161,0x80655a][i%3],[.58,.63,1.14,.91])
       face(r,q(j+1),.15,2.56,0x625853)
       // A poster case on every other slab, with the paper just off the stone.
       if(!plain&&long>3&&j%2===1){
@@ -461,8 +465,8 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   wall([edgeWest,steps.south],[edgeWest,steps.north],0,0,roomCeiling,true)
   wall([ramps.lanes[0][1],ramps.south],[ramps.lanes[0][1],steps.north],0,0,roomCeiling,true)
   wall([ramps.lanes[1][0],steps.north],[ramps.lanes[1][0],ramps.south],0,0,roomCeiling,true)
-  drawAscent(g,p,roomCeiling,upperCeiling)
-  const disposePictures=ascentPictures(g,group,p)
+  drawAscent(g,bronze,p,roomCeiling,upperCeiling)
+  const disposePictures=ascentPictures(bronze,group,p)
   if(openBalcony)for(const [a,b] of [[galleryA.north,compassMouth.north],...privateQFit?[[compassMouth.south,galleryB.south]]:[]])
     g.quad(p(a,2.88),p(b,2.88),p(b,roomCeiling),p(a,roomCeiling),plaster,[.7,.7,.6,.6])
   const covered=(x:number,z:number,margin:number)=>{
@@ -476,8 +480,14 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     g.quad(at(a,-1,top-h),at(b,-1,top-h),at(b,1,top-h),at(a,1,top-h),color,[shade,shade,shade,shade])
     if(h>.03)for(const s of [-1,1])g.quad(at(a,s,top-h),at(b,s,top-h),at(b,s,top),at(a,s,top),color,[shade*.7,shade*.7,shade*.55,shade*.55])
   }
+  /** A lit lamp under the ceiling. The floor and the metal mirror it. */
+  const lamp=(a:XY,b:XY,half:number,top:number)=>{
+    const [u,v]=unit(xy(p(a)),xy(p(b))),at=(q:XY,side:number):Point=>{const [x,,z]=p(q);return [x-v*side*half,balcony+top,z+u*side*half]}
+    lamps.quad(at(a,-1),at(b,-1),at(b,1),at(a,1),0xffffff)
+    shining.lamps.push([a,b])
+  }
   // Pale slats from west to east, below a dark ceiling.
-  const slat=(z:number,from:number,to:number,top:number)=>bar([from,z],[to,z],.06,top-.1,.02,0xbdb8ae,.86+.05*Math.sin(z*7))
+  const slat=(z:number,from:number,to:number,top:number)=>slats.quad(p([from,z-1.05],top-.12),p([to,z-1.05],top-.12),p([to,z+1.05],top-.12),p([from,z+1.05],top-.12),0x918779)
   for(let z=steps.north+3;z<729;z+=2.1)
     slat(z,...(z>634&&z<683?[372,677]:z>704?[440,938]:[edgeWest,z>463&&z<514?834:z<238?703:682]) as [number,number],roomCeiling)
   for(let z=88;z<steps.north;z+=2.1){
@@ -488,26 +498,26 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   // Between them, channels with long lamps run from north to south.
   for(const x of lampRows)for(let z=172;z<696;z+=31){
     if(!inside(room.lower,x,z)||!inside(room.lower,x,z+25)||covered(x,z,.9)||covered(x,z+25,.9))continue
-    bar([x,z-3],[x,z+28],.2,roomCeiling-.02,.13,0xd8d4cb,.9)
-    bar([x,z],[x,z+21],.105,roomCeiling-.15,.012,light,1.2)
+    bar([x,z-3],[x,z+28],.2,roomCeiling-.02,.13,0x8f867a,.9)
+    lamp([x,z],[x,z+21],.105,roomCeiling-.165)
     lights.push([x,z+10])
   }
   if(privateQFit)for(let x=470;x<930;x+=40){
-    bar([x,717],[x+22,717],.1,roomCeiling-.13,.02,light,1.2)
+    lamp([x,717],[x+22,717],.1,roomCeiling-.15)
     lights.push([x+11,717])
   }
-  for(let x=712;x<830;x+=40)bar([x,489],[x+22,489],.1,roomCeiling-.13,.02,light,1.2)
+  for(let x=712;x<830;x+=40)lamp([x,489],[x+22,489],.1,roomCeiling-.15)
   // On the higher floor the lamps lie across the way to the stairs, in staggered rows.
   for(const [row,z] of [100,132,168,184,200].entries())for(let x=238+row%2*22;x<745;x+=44){
     if(!inside(room.upper,x,z)||!inside(room.upper,x+26,z))continue
-    bar([x,z],[x+26,z],.1,upperCeiling-.13,.02,light,1.2)
+    lamp([x,z],[x+26,z],.1,upperCeiling-.15)
     lights.push([x+13,z])
   }
-  for(const [a,b] of steps.flights)bar([a+3,steps.north+6],[Math.min(b,684)-3,steps.north+6],.09,roomCeiling-.13,.02,light,1.25)
+  for(const [a,b] of steps.flights)lamp([a+3,steps.north+6],[Math.min(b,684)-3,steps.north+6],.09,roomCeiling-.15)
   const n=quality==='high'?24:12
   for(const [x,z] of discColumns){
     columns.push([x,z])
-    discColumn(g,p([x,z]),roomCeiling,n)
+    discColumn(g,bronze,p([x,z]),roomCeiling,n)
   }
   for(const [x,z] of plainColumns){
     columns.push([x,z])
@@ -572,6 +582,9 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
     privateQFit):undefined
   if(link)group.add(link.group)
   const disposeGlass=shops.solid(g,group),disposeGlassAbove=shopsAbove.solid(g,group),disposeGeo=g.finish(group)
+  // Under the lamps the hall itself is rather dim and warm.
+  hallShade(group)
+  const mirror=hallMirror(shining),finishes=[mirror.slats(slats,group),mirror.bronze(bronze,group),lamps.finish(group)]
   const probe=eastMeshProbe(group)
   const q=privateQFit?createCentralQFit():undefined
   const r=privateQFit?westWell.create():undefined
@@ -581,8 +594,13 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   if(q&&r&&cityP)group.add(q.group,r.group,cityP.group)
   pavilions.forEach(p=>p.finish())
   const disposeShops=shops.finish(group),disposeShopsAbove=shopsAbove.finish(group),disposePosters=complete(posters.finishing(group))
-  const disposeFinish=coreFinish(group,list,faces,quality,columns,lights)
-  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality):undefined
+  if(openJ)for(const {s,d,length,across} of railwayLamps){
+    const at=(s:number,d:number):XY=>[jMiddle+d/planScale,157-s/planScale]
+    shining.lamps.push(across?[at(s,d-length/2),at(s,d+length/2)]:[at(s-length/2,d),at(s+length/2,d)])
+  }
+  for(const {front} of shopRoomsOf(privateQFit))front.slice(1).forEach((b,i)=>shining.windows.push([front[i],b]))
+  const disposeFinish=coreFinish(group,mirror.polish,list,faces,quality,columns,lights)
+  const railway=openJ?createRailwayHallJ(asemaJRailSocket,quality,mirror):undefined
   const jFrame=railway?railwayHallFrame(asemaJRailSocket):undefined
   if(railway)group.add(railway.group)
   const analytical=(start:Point,x:number,z:number)=>{
@@ -639,5 +657,5 @@ export function createEastAsematunneli(quality:Quality,openL=false,openJ=false,o
   return {group,contact:shared,water:()=>(link?.water()??'')+(south?.water()??''),renderedFloor:(p:Point,x:number,z:number)=>probe.renderedFloor(p,x,z)??railway?.renderedFloor(p,x,z),
     contains:(p:Point)=>!!south?.contains(p)||!!cityP?.contains(p)||!!r?.contains(p)||!!link?.contains(p)||contains(room,doors,p)||railway?.contains(p)===true||q?.contains(p)===true,
     update(clock:number){cityP?.update(clock);link?.update(clock);pavilions.forEach(p=>p.update(clock));railway?.update(clock);group.updateMatrixWorld(true)},
-    dispose(){disposeSigns();disposePictures();south?.dispose();cityP?.dispose();r?.dispose();link?.dispose();pavilions.forEach(p=>p.dispose());railway?.dispose();q?.dispose();disposeGeo();disposeGlass();disposeGlassAbove();disposeShops();disposeShopsAbove();disposePosters();disposeFinish?.();group.removeFromParent();group.clear()}}
+    dispose(){disposeSigns();disposePictures();south?.dispose();cityP?.dispose();r?.dispose();link?.dispose();pavilions.forEach(p=>p.dispose());railway?.dispose();q?.dispose();disposeGeo();disposeGlass();disposeGlassAbove();disposeShops();disposeShopsAbove();disposePosters();disposeFinish?.();finishes.forEach(f=>f());mirror.dispose();group.removeFromParent();group.clear()}}
 }
