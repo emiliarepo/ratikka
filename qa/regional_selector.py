@@ -47,13 +47,14 @@ def check_ring(page):
           const a=window.player,g=a.game,run=g.table.next(key,0,28800)[0].run
           await a.start({key,mode:'drive',time:run.start-20,number:36})
           for(const hz of [15,60])for(let i=0;i<5;i++)a.stage.frame(1/hz,{})
-          return [g.stock,g.key,a.stage.gl.getError(),a.stage.city.failed.size]
+          return [g.stock,g.key,trouble()]
         }""", key)
-        assert result == ['x54' if key.startswith('12-') else 'sm5', key, 0, 0], result
+        assert result == ['x54' if key.startswith('12-') else 'sm5', key, None], result
     for key in ('I-0', 'P-0'):
         assert page.evaluate('key=>ratikka.game.routes[key].serviceCount', key) == 26
         remaining_calls(page, key)
-        assert page.evaluate('!ratikka.stage.gl.getError() && !ratikka.stage.city.failed.size')
+        wrong = page.evaluate('trouble()')
+        assert not wrong, wrong
         print(key, 'passed scheduled boarding, door and reboarding checks')
 
 
