@@ -362,6 +362,8 @@ brown wood wool and pale concrete beside it, the blocks and the dark guide
 band of the platform, and the back-to-back steel seats. Each way up has a
 glass lobby, bare concrete beside the escalators, posts with a red or a green
 lamp, and dark glass along the platform.
+The sides of the escalators are glass there, not steel as at the airport. The
+paving mirrors the lamps softly.
 
 The entrance halls follow the outlines of OSM buildings 320317131, 320317134
 and 452947236, 40 m by 6.6 m, and replace them. OSM also has their doors and
