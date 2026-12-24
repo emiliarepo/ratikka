@@ -40,7 +40,6 @@ export const sm2Type: TrainType = {
   // One car has all the motors, but every wheel is of the same size.
   bogies: { motor: [3.86, 22.76], trailing: [], shared: [] },
   gap: { half: 0.24, depth: 0.56, fold: 0.1, ink: 0x2b2e30, top: 3.5 },
-  lintel: 0.01,
   leaf: {
     ink: green, inside: 0xa43450, frame: 0.21, glass: 0.16, pane: doorPane,
     slots: { apart: 0.29, y: 2.02, h: 0.76 },
@@ -118,7 +117,7 @@ export const sm2Type: TrainType = {
       // The driver's window has two panes in a black frame, with the number of the car below it.
       face(1.592, out * 24.66, 2.13, 0.94, 0.88, 0x14181a);
       for (const d of [-0.215, 0.215]) face(1.595, out * 24.66 + d, 2.2, 0.38, 0.74, 0x26343a, GLASS);
-      face(1.592, out * 24.66, 1.84, 0.62, 0.21, 0xffffff, 0, fleet[i]);
+      face(1.592, out * 24.66, 1.84, 0.62, 0.21, white, 0, fleet[i]);
       if (high) face(1.592, out * 24.2, bottom + 0.04, 0.5, 0.05, steel);
     }
   },

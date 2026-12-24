@@ -49,7 +49,7 @@ export function printSm2(c: CanvasRenderingContext2D, line: string, destination:
   }
   // The handle in the middle of a leaf.
   const [bx, by, bw] = button;
-  rect(bx, by, bw, bw, green);
+  rect(bx - 6, by - 6, bw + 12, bw + 12, green);
   c.beginPath();
   c.roundRect(bx + 32, by + 8, 36, 84, 18);
   c.fillStyle = '#0c5c28';

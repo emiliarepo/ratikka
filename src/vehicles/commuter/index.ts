@@ -89,7 +89,7 @@ function build(type: TrainType, high: boolean) {
   for (const z of DOORS) {
     // A continuous passage and bright vestibule revealed by either pair.
     box(0, FLOOR - 0.035, z, 3.19, 0.07, 1.45, steel);
-    box(0, 3.43, z, 3.174, type.lintel, 1.426, pearl);
+    if (type.lintel) box(0, 3.43, z, 3.174, type.lintel, 1.426, pearl);
     box(0, 2.966, z, 3.19, 0.115, 1.432, rubber);
     for (const d of sides) {
       box(0, 1.78, z + d * 0.693, 3.172, 2.37, 0.074, 0xabb2b2);

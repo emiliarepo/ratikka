@@ -32,8 +32,8 @@ export interface TrainType {
   bogies: { motor: readonly number[]; trailing: readonly number[]; shared: readonly number[] };
   /** The bellows, and half the gap between the car bodies. They reach up to `top`, or as high as on the Sm5. */
   gap: { half: number; depth: number; fold: number; ink: number; top?: number };
-  /** Height of the wall over a door. */
-  lintel: number;
+  /** Height of the wall over a door, where the roof starts that high. */
+  lintel?: number;
   /** The doors. `pane` is the part of the printed saloon that shows through their glass. An oval spans both leaves, and `slots` are
    *  two narrow windows in each. `bands` are painted across the outside. */
   leaf: {
