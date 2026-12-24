@@ -92,9 +92,9 @@ export async function changeToTrain(a:Game,rows:readonly Row[]){
   a.loading=true
   let steps=0
   // The search keeps the page busy, so a timer outside it would never fire.
-  const end=performance.now()+600000
+  const end=performance.now()+18*60_000
   const patient:typeof ground={surface:(u,v,h)=>ground.surface(u,v,h),move(p,dx,dz){
-    if(performance.now()>end)throw Error('no way to the trains found in ten minutes')
+    if(performance.now()>end)throw Error('time ran out: no way to the trains found within 18 minutes')
     return ground.move(p,dx,dz)
   }}
   const street=onStreet(game,patient,()=>{if(++steps%15===0)stage.frame(0,{})})

@@ -48,6 +48,8 @@ def inputs(args):
         python('compiler/sources/signals/fetch.py')
     if not (CACHE/'lamps/lamps.json').is_file():
         python('compiler/sources/lamps/fetch.py')
+    if not (CACHE/'kerbside/kerbside.json').is_file():
+        python('compiler/sources/kerbside/fetch.py')
 
 
 def decoder():
