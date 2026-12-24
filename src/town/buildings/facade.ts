@@ -536,7 +536,7 @@ export function createFacade(u:SkyUniforms,grains:Texture,rooms=true,deep=false)
             const clear=max(above,panes).mul(one.sub(fade)).toVar()
             glass.assign(mix(timber,glass,clear))
             // By day the stairwell is dark behind the glass. At night its light falls from above, brighter in some houses.
-            lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.35).add(.3)).mul(mix(.45,1.1,t.clamp(0,1))))))
+            lit.assign(clear.mul(select(shop,lit,night.mul(glassID.mul(.26).add(.17)).mul(mix(.45,1.1,t.clamp(0,1))))))
             warmth.assign(mix(warmth,vec3(1,.72,.38),select(shop,0,1)))
             sheen.assign(clear.mul(.94).add(.06))
           })
