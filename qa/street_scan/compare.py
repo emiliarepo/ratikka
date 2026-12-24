@@ -15,8 +15,8 @@ HIGH, WORSE, SAME = 1., .4, 15.
 def rails(city):
     """Points of the lines, and the stops with their names."""
     routes = json.loads(gzip.decompress((city/'paths.rc').read_bytes()))['routes'].values()
-    stops = {(s['x'], s['z']): s['name'] for r in routes for s in r['stops']}
-    return dict(line=np.array([(p[0], p[2]) for r in routes for p in r['points']]), stops=np.array(list(stops)), names=list(stops.values()))
+    stops = {(s['x'], s['z']): s['name'] for r in routes for s in r.get('stops') or ()}
+    return dict(line=np.array([(p[0], p[2]) for r in routes for p in r.get('points') or ()]), stops=np.array(list(stops)), names=list(stops.values()))
 
 
 def blocked(cities):

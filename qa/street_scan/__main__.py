@@ -172,14 +172,16 @@ def main():
     if args.cells:
         cells &= {tuple(map(int, c.split('_'))) for c in args.cells}
     ways = load(args.map)
-    walks = lines(ways, cells)
+    if args.against and (missing := [p for p in args.against if not p.with_suffix('.npz').exists()]):
+        sys.exit(f'The .npz file is missing beside {missing[0]}')
+    walks, around = lines(ways, cells), rails(args.city)
     rows, cost, places = look(args.city.resolve(), dict(ways=walks, step=args.step), args.library.resolve(), args.pause)
     if args.raw:
         args.raw.write_text(json.dumps(rows))
     source = Source(mapped(args.map))
     found = robbed(rows)+source.buried(rows)+gathered(rows, Doors(ways))
     kinds = {w[0]: w[1] for w in ways}
-    here = dict(ways=[w[0] for w in walks], kinds=[kinds[w[0]] for w in walks], places=places, **rails(args.city))
+    here = dict(ways=[w[0] for w in walks], kinds=[kinds[w[0]] for w in walks], places=places, **around)
     report = dict(cost=cost, cells=sorted(cells), findings=found)
     if args.json:
         args.json.write_text(json.dumps(report)+'\n')
