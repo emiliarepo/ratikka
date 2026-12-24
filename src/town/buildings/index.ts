@@ -471,11 +471,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
-    if(deep){
-      // Deep walls need the size of a bay and a storey, and the slope of the position across a pixel is too rough for it.
-      const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
-      atlas.push(...size(pitch),...size(step))
-    }
+    // Deep walls and shop rooms need the size of a bay and a storey, and the slope of the position across a pixel is too rough for it.
+    const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
+    atlas.push(...size(pitch),...size(step))
     p.offset=atlas.length/4
     if(blankGable(b,p.hi-p.lo,longest)){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
@@ -816,7 +814,7 @@ const chanceOf=(grains:T.Texture|undefined)=>{
 }
 
 export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
-  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,deep):()=>new FacadeMaterial(deep)
+  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,!plain,deep):()=>new FacadeMaterial(deep)
   const material=shader(false),plaster=material()
   // Only Ultra ever asks for this one.
   let deepMaterial:typeof material|undefined

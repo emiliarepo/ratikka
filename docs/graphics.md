@@ -70,7 +70,7 @@ All of it hangs on the sun shadows setting. Without them a phone keeps the earli
 - `facade.ts` paints the depth of walls on Ultra. High, Medium, Light and phones have a shader and a table of windows without any of it, so they pay nothing. A tile is built with one or the other, and builds its walls again when Ultra goes on or off. Windows sit 24 cm into the wall and shop windows 30 cm. Sills, the cornice at the eaves and the edges of windows block only the sun, through `sunShare`, so a wall already in the shade gets no second shadow.
 - The depth fades out between 95 and 138 m, before it switches off at 140 m, so nothing pops.
 - Houses built before 1940 get a deep cornice. `houseInfo.y` holds the seed, plus 256 for a house on its own ground line, 512 for one whose ground line is only drawn, and 1024 for an old one.
-- Just before the window cells of a wall, `houseInfo`'s table holds the size of a bay and a storey. Taken from the change across a pixel instead, it is too rough: the bars of deep windows get jagged edges.
+- Just before the window cells of a wall, `houseInfo`'s table holds the size of a bay and a storey. Taken from the change across a pixel instead, it is too rough: the bars of deep windows get jagged edges, and the goods in a shop window break into dots.
 - After the window cells of a wall, `houseInfo`'s table holds the ground line and then the eaves, 4 bytes a bay each. The survey cuts fronts into pieces and few of them end at a whole number of storeys, so a cornice hangs from that height. Gables, wooden houses and pieces with more wall above them have none.
 - The granite at the foot of a wall has level courses. It ends at doors and shop windows.
 

@@ -4,7 +4,8 @@ import type {Node} from 'three/webgpu'
 import {Fn,If,Loop,abs,acos,asin,atan,clamp,cos,dot,exp,float,floor,fract,length,max,min,mix,mod,pow,select,sign,sin,smoothstep,sqrt,step,texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {four,matrix,number,triple} from '../gpu/nodes.js'
 import {look} from '../gpu/passes.js'
-import type {Sky} from '../weather.js'
+import type {Sky,SkyTime} from '../weather.js'
+import {rainfall} from '../wetness.js'
 import {speckle,type Space} from './space.js'
 
 type F=Node<'float'>
@@ -14,7 +15,7 @@ type V3=Node<'vec3'>
 // Where the glass of the player's vehicle is. The tangent and centre describe
 // the car around the eye. A `wide` one is a train. Anything beside or ahead of that box is outside.
 export interface Cabin {x:number;y:number;z:number;tx:number;tz:number;along:number;front:boolean;car:T.Object3D;wide?:boolean}
-export interface CinemaFrame {time:number;weather:string;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
+export interface CinemaFrame extends Pick<SkyTime,'weather'|'turning'> {time:number;night:number;cabin?:Cabin|null;tracking?:boolean;still?:boolean}
 
 const SHUTTER=1/80
 /** What the camera and the glass around it tell the last pass. */
@@ -251,7 +252,7 @@ export function createCinema(sky:Sky,u:CinemaUniforms){
       sunLens.set((p[0]*v.x/facing-p[8])*.5+.5,(p[5]*v.y/facing-p[9])*.5+.5,sky.u.sunBright.value*(1-sky.u.mist.value),0)
 
     const c=ctx.cabin
-    u.wetGlass.value=on&&c&&ctx.weather==='rain'?1:0
+    u.wetGlass.value=on&&c?rainfall(ctx):0
     carSide.set(0,0,0,99)
     blade.w=0
     if(c){
