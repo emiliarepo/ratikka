@@ -14,7 +14,8 @@ export const releases:readonly [Release,...Release[]]=[
       'Phones run more smoothly when you turn round or ride into new streets, and what stands around your stop is there when you arrive. If a phone takes the graphics away, the game starts again by itself and your journey goes on.',
       'Rain leaves its mark. Streets stay wet when the sky clears, and the puddles dry last. On High, rain and snow are much denser, and roofs, bridges and stop shelters keep them off you.',
       'On computers, lamps, headlights and shop windows light houses, trees and trams at night. On High you can look into the shops, clouds cast shadows and cars mirror the street, and on Ultra trees have single leaves. This uses WebGPU. Browsers without it still run the game.',
-      'People with prams and in wheelchairs now ride the Metro, commuter trains and Valmet trams too, and Metro doors and other small details no longer flicker.'
+      'People with prams and in wheelchairs now ride the Metro, commuter trains and Valmet trams too, and Metro doors and other small details no longer flicker.',
+      'Cars look like cars now, with round bodies, wheel arches, alloy wheels, lamps and mirrors. Estates and a sports car have joined the hatchbacks, and parked cars stand along their bays.'
     ]
   },
   {
