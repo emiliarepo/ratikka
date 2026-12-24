@@ -55,7 +55,7 @@ export function load(dir:string){
   }
   const traffic=createTraffic(roads,{surface},routes)
   const sizes={bus:[6,1.28],car:[2.4,.97],cycle:[1,.38]}
-  return {routes,table,ground,traffic,sizes}
+  return {routes,table,ground,roads,traffic,sizes}
 }
 type World=ReturnType<typeof load>
 interface Scenario {key:string;day:number;seconds:number;index:number;last:number;mid:boolean;board?:boolean}

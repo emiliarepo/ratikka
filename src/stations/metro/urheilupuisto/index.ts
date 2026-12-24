@@ -9,6 +9,7 @@ import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {eastHall,eastTerrainCut} from './c.js'
 import {slopeHeight,streetHall} from './street.js'
+import {hallContact} from '../west/contact.js'
 import {registerHallDoors} from '../west/registration.js'
 import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
 
@@ -66,59 +67,39 @@ export function westHall(ground:Ground,quality:'light'|'high'){
   lifts.push(...east.lifts)
   for(const lift of lifts)group.add(lift.group)
   const contains=(p:Point)=>p[0]<edge(p[2])+.65||east.contains(p)
-  const walk:MappedStationWalk={contains,contact:{
-    ownsFloor:contains,
-    canSave:()=>false,
-    floor(from,x,z){
-      const [u,y,v]=from
-      for(const lift of lifts){
-        const support=lift.contact.floor(from,x,z)
-        if(support!==undefined)return support
+  const contact=hallContact(lifts,contains,([u,y,v],x,z)=>{
+    if(east.contains([x,y,z]))return east.floor(y,x,z)
+    if(x>=top&&x<=bottom&&lanes.some(d=>Math.abs(z-axis(x)-d)<.47)&&Math.abs(y-elevation(x))<.15)
+      return elevation(x)
+    if(Math.abs(y-deck)<.15){
+      if(x>=-9217.32&&x<=edge(z)+.66&&z> -547.1&&z< -539.65)return deck
+      if(x>=bottom&&x<=edge(z)+.66&&z>=-539.65&&z< -534.86)return deck
+    }
+    if(Math.abs(y-hall)>=.18)return
+    if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
+    if(x> -9236.1&&x< -9225.9&&z>=-555.48&&z< -535.47&&
+      (z> -554.55||x> -9234.5))return hall
+    if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
+    if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
+    for(const door of exits){
+      const d=(x-door.x)*door.side
+      if(Math.abs(z-door.z)>1.12)continue
+      if(d>=-.4&&d<.85)return hall
+      if(d>=.85&&d<1.8){
+        const p={x:u,y,z:v}
+        if(ground.move(p,x-u,z-v)&&Math.abs(p.y-hall)<.17)return p.y
       }
-      if(east.contains([x,y,z]))return east.floor(y,x,z)
-      if(x>=top&&x<=bottom&&lanes.some(d=>Math.abs(z-axis(x)-d)<.47)&&Math.abs(y-elevation(x))<.15)
-        return elevation(x)
-      if(Math.abs(y-deck)<.15){
-        if(x>=-9217.32&&x<=edge(z)+.66&&z> -547.1&&z< -539.65)return deck
-        if(x>=bottom&&x<=edge(z)+.66&&z>=-539.65&&z< -534.86)return deck
-      }
-      if(Math.abs(y-hall)>=.18)return
-      if(x> -9234.5&&x< -9206.32&&z> -560.18&&z< -555.48)return hall
-      if(x> -9236.1&&x< -9225.9&&z>=-555.48&&z< -535.47&&
-        (z> -554.55||x> -9234.5))return hall
-      if(x>=-9225.9&&x< -9219.71&&z> -547.1&&z< -539.77)return hall
-      if(x>=-9225.9&&x<top&&z>=-539.77&&z< -535.47)return hall
-      for(const door of exits){
-        const d=(x-door.x)*door.side
-        if(Math.abs(z-door.z)>1.12)continue
-        if(d>=-.4&&d<.85)return hall
-        if(d>=.85&&d<1.8){
-          const p={x:u,y,z:v}
-          if(ground.move(p,x-u,z-v)&&Math.abs(p.y-hall)<.17)return p.y
-        }
-      }
-    },
-    obstructed:(p,q)=>lifts.some(l=>l.contact.obstructed(p,q))||
-      q[2]< -559.78&&q[0]> -9222.68&&q[0]< -9220.12,
-    advanceSupport(p,dt){
-      let support:number|undefined
-      for(const lift of lifts)support=lift.contact.advanceSupport!(p,dt)??support
-      return support
-    },
-    interaction(p,apply){
-      for(const lift of lifts){
-        const cue=lift.contact.interaction!(p,apply)
-        if(cue)return cue
-      }
-    },
-    carry([x,y,z]){
-      if(x<=top||x>=bottom||Math.abs(y-elevation(x))>.1)return
-      const lane=lanes.find(d=>Math.abs(z-axis(x)-d)<.47)
-      if(lane===undefined)return
-      const speed=(lane<=0?-1:1)*escalatorSpeed(run,rise)*38/run
-      return {x:speed,z:speed*.55/38}
-    },
-  }}
+    }
+  },([x,y,z])=>{
+    if(x<=top||x>=bottom||Math.abs(y-elevation(x))>.1)return
+    const lane=lanes.find(d=>Math.abs(z-axis(x)-d)<.47)
+    if(lane===undefined)return
+    const speed=(lane<=0?-1:1)*escalatorSpeed(run,rise)*38/run
+    return {x:speed,z:speed*.55/38}
+  })
+  const walk:MappedStationWalk={contains,contact:{...contact,
+    obstructed:(p,q)=>contact.obstructed(p,q)||
+      q[2]< -559.78&&q[0]> -9222.68&&q[0]< -9220.12}}
   const blue=0x343381,metal=0xa8b5bd,ink=0x282e36,white=0xf5f2ea
   const box=art.box.bind(art)
   function slab(a:number,b:number,l:number,r:number,y:number,color:number){

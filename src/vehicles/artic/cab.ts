@@ -151,7 +151,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
         return p;
       };
       const facets = low ? 8 : 16;
-      rod(0x344452, lens(0), lens(0.012), r, 'paint', facets);
+      rod(0x344452, lens(-0.004), lens(0.012), r, 'paint', facets);
       rod(steel, lens(0.011), lens(0.015), r * 0.84, 'paint', facets);
       rod(rubber, lens(0.014), lens(0.019), r * 0.72, 'paint', facets);
       rod(0xffffff, lens(0.018), lens(0.022), r * 0.49, lamp, facets);
@@ -170,7 +170,7 @@ export function cab(b: Batch, tip: number, white: number, low: boolean, rear: bo
   rod(steel, [0, 1.002, tip], [0, 1.002, tip - 0.012], 0.083, 'paint', 24);
   rod(0x43566a, [0, 1.002, tip - 0.012], [0, 1.002, tip - 0.019], 0.066, 'paint', 24);
   rod(silver, [0, 1.002, tip - 0.019], [0, 1.002, tip - 0.022], 0.047, 'paint', 16);
-  rod(dark, [0, 0.455, tip], [0, 0.455, tip - 0.01], 0.03);
+  rod(dark, [0, 0.455, tip + 0.004], [0, 0.455, tip - 0.01], 0.03);
   if (low) return;
   // Rubber reveal and the return on the inside of the white A pillars.
   panel(rubber, 1.326, 1.36, -0.65, 0.65, 'paint', -0.016);
@@ -283,7 +283,7 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
     );
   }
   for (const x of [-desk.step, 0, desk.step]) {
-    block(rubber, x, 0, -0.009, 0.343, 0.215, 0.016);
+    block(rubber, x, 0, -0.012, 0.343, 0.215, 0.016);
     bezel(
       x,
       0,
@@ -312,7 +312,7 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
     for (let i = 0; i < 5; i++) {
       const x = (s * desk.step) / 2,
         y = 0.078 - i * 0.039;
-      block(rubber, x, y, 0, 0.041, 0.037, 0.032);
+      block(rubber, x, y, -0.002, 0.041, 0.037, 0.036);
       block([0x87938e, 0x5c6e73, 0xc98e33, 0x577380, 0x459577][i], x, y, 0.017, 0.03, 0.025, 0.01, 'glow');
       // Raised keys with simple engraved plus, minus and paired bars.
       if (i < 2) {
@@ -330,13 +330,13 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
       const x = s * (0.596 + i * 0.063);
       if (i === 2) {
         // Guarded rocker and illuminated telltale at the end of each switch bank.
-        block(rubber, x, 0.05, 0.001, 0.052, 0.075, 0.031);
+        block(rubber, x, 0.05, -0.002, 0.052, 0.075, 0.037);
         block(0x5d6a71, x, 0.066, 0.019, 0.042, 0.032, 0.018);
         block(0x34414b, x, 0.034, 0.023, 0.042, 0.03, 0.025);
         block(s === 1 ? 0xffba57 : 0x9fe0c8, x, 0.068, 0.029, 0.019, 0.004, 0.002, 'glow');
         block(silver, x, 0.034, 0.037, 0.012, 0.002, 0.002);
       } else {
-        rod(steel, at(x, 0.05, -0.016), at(x, 0.05, 0.002), 0.026, 'paint', 16);
+        rod(steel, at(x, 0.05, -0.02), at(x, 0.05, 0.002), 0.026, 'paint', 16);
         rod(0x1e272d, at(x, 0.05, 0), at(x, 0.05, 0.024), 0.022, 'paint', 16);
         rod(0x56616a, at(x, 0.05, 0.024), at(x, 0.05, 0.026), 0.019, 'paint', 16);
         const angle = (i - 1) * 0.63 * s;
@@ -348,12 +348,12 @@ export function instrumentDesk(b: Batch, tip: number, lever: Batch = b) {
           block(silver, x + 0.033 * Math.sin(a), 0.05 + 0.033 * Math.cos(a), -0.014, 0.003, 0.004, 0.003);
         }
       }
-      rod(rubber, at(x, -0.038, -0.016), at(x, -0.038, 0.005), 0.027, 'paint', 16);
+      rod(rubber, at(x, -0.038, -0.02), at(x, -0.038, 0.005), 0.027, 'paint', 16);
       rod(steel, at(x, -0.038, 0.005), at(x, -0.038, 0.008), 0.024, 'paint', 16);
       rod([0x288765, 0xb27921, 0x9e3432][i], at(x, -0.038, 0.008), at(x, -0.038, 0.015), 0.02, 'glow', 16);
-      rod([0x5cd5a5, 0xffcd6a, 0xe05a48][i], at(x, -0.038, 0.015), at(x, -0.038, 0.016), 0.017, 'glow', 16);
+      rod([0x5cd5a5, 0xffcd6a, 0xe05a48][i], at(x, -0.038, 0.015), at(x, -0.038, 0.019), 0.017, 'glow', 16);
       if (i === 1) {
-        block(rubber, x, -0.038, 0.017, 0.016, 0.004, 0.002);
+        block(rubber, x, -0.038, 0.022, 0.016, 0.004, 0.002);
       } else {
         for (const a of sides)
           for (const b of sides) {

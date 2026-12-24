@@ -1,5 +1,5 @@
 import {wetness} from '../wetness.js'
-import {reflectFloor,drawReflection} from './reflection.js'
+import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
 import type {Display} from '../gpu/display.js'
@@ -128,7 +128,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     street.probe.live.value=0
     let drewStreet=false
     if(wet){
-      const floor=city.ground.surface(p.x,p.z).y
+      const floor=floorBelow(city.ground,p)
       // Below the ground nobody sees the street, and drawing it would compile its shaders again.
       const strength=p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
       street.probe.live.value=strength

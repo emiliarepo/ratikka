@@ -4,7 +4,7 @@ import {sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
 import {dress,neighbours,outlines,skylineRows,type Finish} from './residential/dress.js'
@@ -39,7 +39,8 @@ type WeatherUniforms={u?:SkyUniforms&Pick<Sky['u'],'grains'>}
 interface Plane extends WallExtent,BayPlane {
   finish:number;occupied:number;offset:number
   // Ground heights follow the window cells of this wall.
-  grounded:boolean
+  /** 1 for a house that stands on its own ground line, 2 for one whose ground line is only drawn. */
+  grounded:0|1|2
   triangles:Triangle[]
   nx:number;ny:number;nz:number;distance:number
 }
@@ -50,7 +51,8 @@ interface Attributes {
 }
 type Mesh=T.Mesh<T.BufferGeometry,FacadeMaterial>
 interface BuildingKit {
-  build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>):Mesh|null
+  /** `deep` walls show their depth. They cost more to make and to draw. */
+  build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep?:boolean):Mesh|null
   plaster:FacadeMaterial
   fronts?:unknown
 }
@@ -164,6 +166,8 @@ function swatch(b:BuildingFinish & Finish){
   const a=bareBrick(b)?brick:palette[k]||palette.apartment
   return gradeSwatch(b,a[hash(b.seed)%a.length])
 }
+/** The colour of the sheet on a roof. */
+export const roofTone=(b:unknown)=>building(b)?metal(b):roof[0]
 function metal(b:BuildingFinish & Finish){
   const own=hall(b.id)
   if(own)return own.roof
@@ -308,7 +312,27 @@ function unmapped(b:Building):number{
   return area>300?15:area>75?4:0
 }
 
-function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void){
+/** The top of the visible wall at a distance along it. */
+function crown(p:Plane,u:number){
+  let top=-Infinity
+  for(const tri of p.triangles)for(let i=0;i<3;i++){
+    const [a,y]=tri[i],[b,v]=tri[(i+1)%3]
+    if(u<Math.min(a,b)-.01||u>Math.max(a,b)+.01)continue
+    top=Math.max(top,Math.abs(a-b)<.02?Math.max(y,v):y+(v-y)*clamp((u-a)/(b-a),0,1))
+  }
+  return top
+}
+
+/** Where the eaves run over one bay. The survey cuts a front into pieces, so a piece with more wall above it has none. */
+function eaves(p:Plane,planes:readonly Plane[],lo:number,hi:number):[number,number]|undefined{
+  const inset=Math.min(.05,(hi-lo)*.1),a=crown(p,lo+inset),b=crown(p,hi-inset),mid=(lo+hi)/2
+  if(!Number.isFinite(a)||!Number.isFinite(b)||Math.abs(a-b)>(hi-lo)*.12)return
+  for(const o of planes)if(o!==p&&o.finish===0&&o.dx===p.dx&&o.dz===p.dz&&o.lo<mid&&o.hi>mid&&o.top>a+.4&&
+    Math.abs((o.x-p.x)*p.nx+(o.z-p.z)*p.nz)<.8&&crown(o,mid)>Math.max(a,b)+.4)return
+  return [a,b]
+}
+
+function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly FrontRow[],h?:Int16Array,inspect?:(entry:Entry)=>void,deep=false){
   const a=b.tri
   const fitted=sashFlag(b)===2
   const street=!b.landmark&&!b.sompa&&!fitted?h:undefined
@@ -357,7 +381,7 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     if(!p){
       const theta=Math.round(Math.atan2(nx||0,nz)*38)/38
       p={x:a[q]*.01,z:a[q+2]*.01,dx:Math.cos(theta),dz:-Math.sin(theta),lo:Infinity,hi:-Infinity,
-        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,grounded:false,triangles:[],
+        bottom:Infinity,top:-Infinity,area:0,finish:0,spans:0,occupied:0,offset:0,grounded:0,triangles:[],
         nx,ny,nz,distance:a[q]*nx+a[q+1]*ny+a[q+2]*nz}
       planes.push(p)
     }
@@ -407,13 +431,28 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
   // Dressed buildings stand on their own ground line. Pick doors where the
   // floor meets it.
   const soil=b.type&&grade?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<1e-6?groundLine(grade,p):undefined])):undefined
+  // Other houses only show where their wall meets the ground, and only on deep walls.
+  const foot=soil??(h&&deep?new Map(planes.map(p=>[p,p.finish===0&&Math.abs(p.ny)<.05?groundLine(h,p):undefined])):undefined)
   const doors=soil?doorways(b,planes,soil,longest,storey):undefined
   let front=-Infinity
   if(b.type==='shop')for(const p of planes)if(p.hi-p.lo>longest*.55)front=Math.max(front,frontScore(b.seed,p.dx,p.dz))
   const describe=(p:Plane)=>{
-    const line=soil?.get(p)
+    const line=foot?.get(p)
     if(!line)return
-    p.grounded=true
+    p.grounded=soil?1:2
+    if(!soil){
+      // The street may lie storeys above the floor that the survey counts from, so both ends of a bay take 16 bits.
+      const high=(u:number)=>{const v=Math.round(clamp((line(u)-base)/storey/16+.5,0,1)*65535);return [v>>8,v&255]}
+      for(let i=0;i<p.spans;i++)atlas.push(...high(p.lo+i*(p.hi-p.lo)/p.spans),...high(p.lo+(i+1)*(p.hi-p.lo)/p.spans))
+      // The eaves carry a cornice, so the same bays hold the top of the wall. Nothing is a gable or a cut.
+      const tall=(y:number)=>{const v=Math.round(clamp((y-base)/storey/64,0,1)*65535);return [v>>8,v&255]}
+      for(let i=0;i<p.spans;i++){
+        const width=(p.hi-p.lo)/p.spans,edge=eaves(p,planes,p.lo+i*width,p.lo+(i+1)*width)
+        if(edge)atlas.push(...tall(edge[0]),...tall(edge[1]))
+        else atlas.push(0,0,0,0)
+      }
+      return
+    }
     // Four heights across each bay, within 1.25 storeys of the floor.
     for(let i=0;i<p.spans;i++)for(let k=0;k<4;k++)
       atlas.push(Math.round(clamp((line(p.lo+(i+k/3)*(p.hi-p.lo)/p.spans)-base)/storey/2.5+.5,0,1)*255))
@@ -432,6 +471,11 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
     const step=p.finish===setback?p.top-p.bottom:storey
     const datum=p.finish===setback?p.bottom-step*(levels-1):base
     const fits=wallCoverage(p.triangles)
+    if(deep){
+      // Deep walls need the size of a bay and a storey, and the slope of the position across a pixel is too rough for it.
+      const size=(metres:number)=>{const v=Math.round(clamp(metres/16,0,1)*65535);return [v>>8,v&255]}
+      atlas.push(...size(pitch),...size(step))
+    }
     p.offset=atlas.length/4
     if(blankGable(b,p.hi-p.lo,longest)){
       for(let i=0;i<p.spans*levels;i++)atlas.push(0,0,0,0)
@@ -618,28 +662,34 @@ function shopLights(b:Building,cx:number,cz:number,{faces,storey,levels,typ}:Ret
   }
 }
 
-function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
+const ceilingPaint=new T.Color(0xc9c4b8)
+function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array,deep=false){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
   const sash=sashFlag(b)
-  const shape=layout(b,cx,cz,atlas,rows,h),{faces,levels,storey,typ}=shape
+  const shape=layout(b,cx,cz,atlas,rows,h,undefined,deep),{faces,levels,storey,typ}=shape
   recent.set(b,{shape,atlas})
   const a=b.renderTri??b.tri,base=b.base
   const facade=swatch(b),cap=metal(b)
   const random=b.seed%251
   const brick=bareBrick(b)
   const garage=b.kind==='garage'||b.ratu===66515
+  // The register's year picks the houses with a deep cornice.
+  const old=deep&&!!b.year&&b.year<1940
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
-    color.setHex(p?facade:cap)
-    const finish=plane?.finish||sheet
+    // A flat face that looks down is a ceiling, not the back of a roof.
+    const under=!plane&&ny<-.95
+    if(under)color.setHex(facade).lerp(ceilingPaint,.6)
+    else color.setHex(p?facade:cap)
+    const finish=under?soffit:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
     const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
     const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
-    const ambient=ny<-.32?.45:1
+    const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
       const ip=slot*3,it=slot*4
@@ -663,7 +713,7 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
         dst.field[it+3]=ribbed?1:0
       }
       dst.type[it]=p?typ:finish
-      dst.type[it+1]=random+(p?.grounded?256:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
+      dst.type[it+1]=random+(p?.grounded??0)*256+(p&&old?1024:0);dst.type[it+2]=garage?b.facade==='metal'?-3:-2:(brick?1:0)+2*(p?.occupied||0)
       slot++
     }
   }
@@ -734,15 +784,43 @@ function skyline(pos:Float32Array,norm:Float32Array,count:number,west:number,nor
   return heights
 }
 
+/** The colours of the walls of a tile, in the squares of `skyline`, as square roots. The last of four is 0 without a wall. */
+function wallColours(pos:Float32Array,norm:Float32Array,rgb:Float32Array,count:number,west:number,north:number){
+  const sums=new Float32Array(48*48*4),out=new Uint8Array(48*48*4)
+  for(let i=0;i<count;i+=3){
+    const o=i*3
+    if(Math.abs(norm[o+1])>.3)continue
+    // Walk along the wall from its western or northern end to the other.
+    const xs=[pos[o],pos[o+3],pos[o+6]],zs=[pos[o+2],pos[o+5],pos[o+8]],lie=Math.max(...xs)-Math.min(...xs)>Math.max(...zs)-Math.min(...zs)?xs:zs
+    const a=lie.indexOf(Math.min(...lie)),b=lie.indexOf(Math.max(...lie)),long=Math.hypot(xs[b]-xs[a],zs[b]-zs[a]),steps=Math.ceil(long/3)
+    const tall=Math.max(pos[o+1],pos[o+4],pos[o+7])-Math.min(pos[o+1],pos[o+4],pos[o+7]),share=tall*long/Math.max(steps,1)
+    for(let k=0;k<steps;k++){
+      const t=(k+.5)/steps,x=Math.floor((xs[a]+(xs[b]-xs[a])*t-west)/4),z=Math.floor((zs[a]+(zs[b]-zs[a])*t-north)/4)
+      if(x<0||z<0||x>47||z>47)continue
+      const to=(z*48+x)*4
+      for(let c=0;c<3;c++)sums[to+c]+=rgb[o+c]*share
+      sums[to+3]+=share
+    }
+  }
+  for(let i=0;i<sums.length;i+=4)if(sums[i+3]>0){
+    for(let c=0;c<3;c++)out[i+c]=Math.round(Math.sqrt(Math.min(sums[i+c]/sums[i+3],1))*255)
+    out[i+3]=255
+  }
+  return out
+}
+
 // Reads the same grains as the hash of the facade shader.
 const chanceOf=(grains:T.Texture|undefined)=>{
   const data=(grains?.image as {data?:ArrayLike<number>}|undefined)?.data
   return data?(x:number,y:number)=>data[((y&255)*256+(x&255))*4]/255:undefined
 }
 
-export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted):BuildingKit{
-  const {u}=weather,material:(map?:T.Texture)=>FacadeMaterial=u?createFacade(u,u.grains.value):()=>new FacadeMaterial(),plaster=material()
-  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>){
+export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<string>=unrestricted,plain=false):BuildingKit{
+  const {u}=weather,shader=(deep:boolean):(map?:T.Texture)=>FacadeMaterial=>u?createFacade(u,u.grains.value,deep):()=>new FacadeMaterial(deep)
+  const material=shader(false),plaster=material()
+  // Only Ultra ever asks for this one.
+  let deepMaterial:typeof material|undefined
+  function build(tile:BuildingTile,suppressed:ReadonlySet<number|string|null|undefined>,deep=false){
     const all=tile.buildings.filter(building),blocks=all.filter(b=>!builtSites.has(b.id)&&b.landmark!=='paanu'&&!suppressed.has(b.ratu)&&!suppressed.has(b.id))
     const fronts=record(kit.fronts)?kit.fronts:undefined
     const front=(b:Building)=>fronts?.[b.id]??b.sompa?.fronts
@@ -757,7 +835,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     let i=0
     const chance=chanceOf(u?.grains.value),shops:ShopLight[]=[]
     for(const {b,roof,plant} of dressed){
-      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant)
+      i=fillBuilding(b,tile.x+96,tile.z+96,dst,i,atlas,frontRows(front(b)),tile.h,roof,plant,deep)
       const known=recent.get(b)
       if(chance&&known)shopLights(b,tile.x+96,tile.z+96,known.shape,atlas,chance,shops)
     }
@@ -765,7 +843,7 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     for(const [name,data,size] of [['position',dst.pos,3],['normal',dst.norm,3],['color',dst.rgb,3],['fieldInfo',dst.field,4],['houseInfo',dst.type,4]] as const)
       g.setAttribute(name,new T.BufferAttribute(data.subarray(0,i*size),size))
     const map=openingMap(g,atlas)
-    const surface=material(map)
+    const surface=(deep?deepMaterial??=shader(true):material)(map)
     g.addEventListener('dispose',()=>{map.dispose();surface.dispose()})
     const mesh=new T.Mesh(g,surface)
     // Draw the shell before its trim regardless of tile material creation order.
@@ -775,6 +853,8 @@ export function buildingKit(weather:WeatherUniforms,builtSites:ReadonlySet<strin
     mesh.userData.shops=shops
     mesh.userData.shapes=dressed.map(({b})=>b.renderTri??b.tri)
     mesh.userData.skyline=skyline(dst.pos,dst.norm,i,tile.x,tile.z)
+    // Only light that bounces between houses asks for these, and phones have none.
+    if(!plain)mesh.userData.walls=wallColours(dst.pos,dst.norm,dst.rgb,i,tile.x,tile.z)
     mesh.userData.dispose=()=>g.dispose()
     return mesh
   }

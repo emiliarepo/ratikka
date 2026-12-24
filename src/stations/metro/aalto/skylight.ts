@@ -3,7 +3,7 @@ import {MeshBasicNodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,abs,attribute,cameraPosition,dot,float,floor,fract,max,mix,modelWorldMatrixInverse,normalize,positionGeometry,pow,reflect,select,smoothstep,step,
   texture,varying,vec2,vec3,vec4} from 'three/tsl'
 import {model,species} from '../../../town/flora/trees.js'
-import {random} from '../../../town/flora/atlas.js'
+import {random} from '../../../core/random.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'

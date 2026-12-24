@@ -19,3 +19,32 @@ test('bellows keep the exact normals Three computes through curves and grades',(
     }
   }
 })
+
+test('bellows are shaped again before any point is a millimetre out of place',()=>{
+  const make=()=>{
+    const front={length:8,group:new Group()},back={length:10,group:new Group()}
+    const flex=joint(front,back,new MeshBasicMaterial(),true)
+    back.group.position.z=-9
+    flex()
+    const mesh=front.group.children[0] as Mesh<BufferGeometry>
+    return {flex,back,position:mesh.geometry.getAttribute('position')}
+  }
+  const slow=make()
+  let shaped=0,worst=0,version=slow.position.array.slice()
+  for(let i=1;i<=400;i++){
+    const place=(m:ReturnType<typeof make>)=>{m.back.group.rotation.set(i*1e-6,i*2e-5,0,'YXZ');m.back.group.position.x=i*3e-5}
+    place(slow)
+    slow.flex()
+    if(slow.position.array.some((n,j)=>n!==version[j])){shaped++;version=slow.position.array.slice()}
+    const exact=make()
+    place(exact)
+    exact.back.group.position.y=1
+    exact.flex()
+    exact.back.group.position.y=0
+    exact.flex()
+    for(let j=0;j<exact.position.count;j++)
+      worst=Math.max(worst,Math.hypot(...[0,1,2].map(k=>exact.position.getComponent(j,k)-slow.position.getComponent(j,k))))
+  }
+  assert.ok(worst<.0018&&worst>0,`${worst} m`)
+  assert.ok(shaped>10&&shaped<200,`${shaped} times`)
+})

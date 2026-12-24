@@ -55,7 +55,8 @@ test('seasonal colour is deterministic and distinct',()=>{
   assert.ok(maple[0]/maple[1]>2,'crimson maple')
   assert.ok(birch[0]/birch[2]>1.2&&birch[1]>birch[2],'golden birch')
   assert.ok(seasonal(id('cherry'),'spring',1)[2]>2,'blossom')
-  for(const k of ['pine','spruce'])assert.ok(seasonal(id(k),'winter',1)[2]>1.8,'frost')
+  // The tint also falls on the snow in the picture, which has to stay white.
+  for(const k of ['pine','spruce'])for(const part of seasonal(id(k),'winter',1))assert.ok(part>=1&&part<=1.25,'snow on '+k)
   assert.notDeepEqual(seasonal(id('oak'),'autumn',1),seasonal(id('oak'),'summer',1))
   // Packed Safari-safe tiles never carry atlas cell overflow.
   for(const k of species)for(const s of seasons)assert.ok(seasonal(id(k),s,9).every(v=>v>0&&v<3))

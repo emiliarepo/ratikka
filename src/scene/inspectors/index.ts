@@ -207,7 +207,6 @@ export class Tickets {
       this.left=[]
       this.since=0
       lens.reset()
-      lens.lastFov=0
       app.transition()
     }
   }

@@ -13,6 +13,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from qa.browser import ROOT, chromium, serve, sync_playwright
+from qa.story import Story
 
 READY = 'window.__ratikkaSmoke?.startsWith("PASS")'
 
@@ -37,8 +38,12 @@ def files(web):
 
 class Visit:
     """A tab, with the times it loaded the page and the files that answer 404."""
+    latest: 'Visit | None' = None
+
     def __init__(self, browser, base):
         self.page = browser.new_page(viewport=dict(width=1280, height=800))
+        self.story = Story(self.page)
+        Visit.latest = self
         self.page.set_default_timeout(90000)
         self.base, self.missing, self.cured, self.loads = base, None, False, 0
         self.silent, self.held = None, []
@@ -156,9 +161,15 @@ def main():
             web = Path(tmp)
         path, *names = files(web)
         with serve(web) as base, (webkit if args.browser == 'webkit' else chromium)() as browser:
-            if not args.silent:
-                check(browser, base+path, out, *names)
-            silent(browser, base+path, names[0])
+            try:
+                if not args.silent:
+                    check(browser, base+path, out, *names)
+                silent(browser, base+path, names[0])
+            except Exception:
+                if Visit.latest:
+                    print('page loads:', Visit.latest.loads, 'missing file:', Visit.latest.missing, flush=True)
+                    Visit.latest.story.tell()
+                raise
 
 
 if __name__ == '__main__':

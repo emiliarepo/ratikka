@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,type RenderTarget} from 'three'
+import {Group,Mesh,MeshBasicMaterial,PerspectiveCamera,Scene,Vector3,type RenderTarget} from 'three'
 import {createRainlight} from '../web/render/rainlight/index.js'
+import {floorBelow,reflectFloor} from '../web/render/rainlight/reflection.js'
 import {mirrorNormal,pane,street} from '../web/render/rainlight/shaders.js'
 import {createSky,type SkyRenderer} from '../web/render/weather.js'
 
@@ -52,4 +53,28 @@ test('only rain draws the street in the ground, and new sizes reach steady mater
   frame(4,'rain')
   assert.equal(rebound(),before+1)
   assert.ok(pane.live.value>0)
+})
+
+test('the wet street mirrors at the deck below the eye, not at a bridge overhead or the ground far below',()=>{
+  // Like the ground, it knows a deck only by a height close to it.
+  const ground=(...decks:number[])=>({surface:(_x:number,_z:number,y:number)=>({y:decks.find(d=>Math.abs(d-y)<=1.65)??0})})
+  assert.equal(floorBelow(ground(),{x:0,y:1.7,z:0}),0)
+  assert.equal(floorBelow(ground(6),{x:0,y:1.7,z:0}),0)
+  assert.equal(floorBelow(ground(6),{x:0,y:7.7,z:0}),6)
+  for(const y of [9,12,16,25])assert.equal(floorBelow(ground(6),{x:0,y,z:0}),6)
+  assert.equal(floorBelow(ground(),{x:0,y:30,z:0}),0)
+})
+
+test('on level ground every point along the mirrored ray shows the same place of the picture',()=>{
+  const camera=new PerspectiveCamera(60,1.6,.1,4000),eye=new PerspectiveCamera(60,1.6,.1,4000)
+  camera.position.set(2,6.7,3)
+  camera.lookAt(30,5.4,9)
+  camera.updateMatrixWorld()
+  reflectFloor(camera,eye,5)
+  eye.updateMatrixWorld()
+  const at=(p:Vector3)=>p.applyMatrix4(eye.matrixWorldInverse).applyMatrix4(eye.projectionMatrix)
+  const foot=new Vector3(16,5,7),ray=foot.clone().sub(camera.position).normalize()
+  ray.y*=-1
+  const here=at(foot.clone()),there=at(foot.clone().addScaledVector(ray,14))
+  assert.ok(Math.hypot(here.x-there.x,here.y-there.y)<1e-6)
 })

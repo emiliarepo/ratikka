@@ -2,6 +2,7 @@ import {BackSide,Mesh,SphereGeometry,type Data3DTexture,type Texture} from 'thre
 import {NodeMaterial,type Node} from 'three/webgpu'
 import {Fn,If,Loop,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,clamp,dot,exp,float,floor,fract,fwidth,max,min,mix,normalize,
   positionGeometry,pow2,smoothstep,sqrt,texture,texture3D,uniform,varying,vec2,vec3,vec4} from 'three/tsl'
+import {CLOUD_FAR,type Clouds} from './clouds.js'
 import type {SkyUniforms} from './weather.js'
 
 export const moonPos=vec3(-.64,.53,-.44).normalize()
@@ -26,7 +27,7 @@ export function createAir(u:SkyUniforms,grains:Texture){
   return {noise,gradient,glow}
 }
 
-export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture){
+export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture,clouds?:Clouds){
   const {noise,gradient,glow}=createAir(u,grains)
   const {amber,night,cloud,sunBright}=u
   const {sunlight,horizon,sunDir}=u
@@ -46,7 +47,17 @@ export function createDome(u:SkyUniforms,grains:Texture,banks:Data3DTexture){
         .add(float(1).sub(smoothstep(.00009,.000134,l)).mul(1.2))))
     })
     const veil=float(1).toVar(),slope=d.xz.div(h.add(.125)).toVar(),across=fwidth(slope).toVar()
-    If(cloud.greaterThan(.25).and(h.greaterThan(.006)),()=>{
+    if(clouds)If(clouds.on.greaterThan(0).and(h.greaterThan(.001)),()=>{
+      const seen=clouds.look(d).toVar(),share=max(seen.a,.001),sunny=seen.r.div(share).toVar(),open=seen.g.div(share).toVar()
+      const rim=sunlight.mul(sunBright).mul(exp(distSun.mul(-6.5)).mul(.42).add(.09)).toVar()
+      const scatter=vec3(.39,.135,.038).mul(amber).mul(exp(distSun.mul(-5)))
+      const tint=mix(u.cloudShade.mul(open.mul(.55).add(.62)),u.cloudLight.mul(1.08),sunny).add(rim.mul(sunny)).add(scatter.mul(sunny.mul(.58).add(.42)))
+      // Far clouds take the colour of the air in front of them.
+      const near=exp(seen.b.div(share).mul(-CLOUD_FAR/24000)),shown=seen.a.mul(smoothstep(.001,.05,h)).toVar()
+      col.assign(mix(col,mix(col,tint,near),shown))
+      veil.assign(float(1).sub(shown))
+    })
+    If(cloud.greaterThan(.25).and(h.greaterThan(.006)).and(clouds?clouds.on.lessThan(.5):true),()=>{
       // Six samples through a bank, bottom to top. Perspective is softened
       // near the sea line to integrate distant banks into the air colour.
       const drift=vec2(.00091,.00036).mul(u.cloudPhase).toVar()

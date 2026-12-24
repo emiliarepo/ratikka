@@ -128,6 +128,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Pictures of the city from another eye**
 
 - Draw them into a `scenePicture`. Three builds all shaders again for another format, sample count or kind of depth, or for other lights or another fog.
+- Its texture is marked as linear light, like the picture that Three makes for the screen. With another mark the two share one entry for each shape, but throw out each other’s shader, so every drawing of a mirror orders the city’s shaders again. On phones, which leave out a shape until its shader is ready, such shapes never come. `gpu-one-picture.test.mts` and the `shaders` City check guard this.
 - `tiltNear` cuts away what lies behind a mirror. It needs no `ClippingGroup`, so shapes keep their shaders. Hide the surface that shows the picture, as [platforms/reflection.ts](../src/stations/parts/platforms/reflection.ts) does. A target cannot be read while it is drawn.
 - Shaders also depend on the lights in the scene. A scene that `display.ahead` prepares for needs its lights in it at that moment, and not only while it is drawn.
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.
@@ -143,6 +144,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 - Derivatives: take `fwidth`, `dFdx` and `dFdy` before any `If` that can differ within a triangle. Inside one they are undefined where its two sides meet, and single pixels along kerbs flicker in a picture that stands still. The shaders of `main` did the same and got away with it. Three turns the browser's own warning off. If the value belongs to one side only, work it out for both, as `filling` in `town/ground/shader.ts` does. Branches on a uniform or on a number of the whole triangle are safe.
 - A plain texture read inside such a branch is no better, because it measures its own derivatives to choose a mipmap. Give it `.level()` or `.grad()`, as `grown` in `town/ground/shader.ts` does.
 - Three writes a variable that only `.grad()` reads at that reading, inside the branch, even after `.toVar()`. Declare it with a value and `assign` the derivative, as the mark on the Artic does.
+- Three would record a render bundle for every smaller copy of every picture, about 700 by the end of a start. `render/gpu/mipmaps.ts` draws them plainly instead. WebKit makes a Metal indirect command buffer of each bundle, and with them the graphics chip of GitHub's virtual Macs hung when the page was reloaded after a ride: in 13 of 16 runs, and in none of 11 with plain draws. Whether real Macs and iPhones do that is not known. Our own recordings (`record.ts`) alone did not cause it.
 - `Data3DTexture` gets no mipmaps. Sample level 0 and fade fine detail with `fwidth`.
 - A depth picture that no target owns gets the samples of the canvas, and a shader then cannot compare it. One that belongs to another target keeps its old size. Make both with `lightMap`.
 - Two `compileAsync` at once mix up their state inside Three. Call it through `display.alone` or `display.ahead`.
@@ -156,6 +158,9 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Fallback on WebGL 2**
 
 - It reads the image of every texture in every frame. `drawnPicture` paints during an upload only.
+- A compute shader has no filter for shadow maps. `sunAt` in `optics/mist.ts` loads four texels and weighs them.
+- A compute shader cannot read and write the same half float picture. `optics/bounce.ts` keeps its light in a buffer and copies it to the picture in a second step.
+- `toReadOnly()` changes the buffer node itself, also for the shader that writes it.
 - A shader that throws away every pixel fails with `missing fragment shader outputs`.
 - Three declares byte and short attributes as whole numbers but binds them as decimals. `Display` corrects this.
 
@@ -163,8 +168,9 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 
 - Three counts several frames in one animation callback as one, so shadows and light colours would stand still. `stage.frame` calls `display.beginFrame()`. Code that calls `display.render` by itself must do so too.
 - `?shadowturns` in the address compares two ways to draw the shadows of what moves: a copy of the standing map and then a pass, or one pass that starts from that map. They change places with each line of speed in the session log, which names the one that was on.
+- On a phone, no frame may show the player's own vehicle with parts left out. The loading picture stays up to 8 s for anything that is missing, and up to 20 s for the own vehicle (`display.missedOwn`). When the vehicle changes in play, or a commuter train is first seen from inside, `render/settle.ts` keeps the last picture until the new one is ready, for about 4 s at most.
 - `info.render.calls` counts passes. Draws are in `info.render.drawCalls` and shaders in `info.memory.programs`.
-- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). After that it asks.
+- Three cannot recover a lost device. The game saves the journey, reloads the page and goes on there, at most once a minute (`core/comeback.ts`). When a tab loses WebGPU in plain view a second time, it goes on with WebGL 2 at once. After that it asks. The new page says in one line that the graphics stopped. In Settings, the session log ends such a session with "lost its graphics", and `graphics lost before` counts them on this device.
 
 ## Speed so far
 
@@ -214,8 +220,6 @@ The measured share comes from a profile of line 12 on 22 December 2026, on a ver
 | Culling of static tiles in a compute shader, with indirect draws | Merged materials. Recorded draws are there already, see below. | Streets can be seen from further away |
 | Ambient occlusion | Depth and normals after the main pass, at half size | Depth in doorways, under vehicles and trees. 0.5 to 1.5 ms of graphics time. |
 | Temporal anti-aliasing | Motion vectors for instances, vehicles and leaves | Quiet wires and twigs. Can replace four-fold sampling, so close to free, but ghosting needs work. |
-| Mist and light shafts | A coarse 3D grid filled by a compute shader, with the sun map | 0.5 to 1 ms of graphics time. Best together with the lamps. |
-| Snow and rain | Particles moved by a compute shader, stopped by roofs with a height map | 100,000 flakes for less than 0.5 ms, with no script time |
 
 Lamps came first, since dusk and wet streets gain most. See [graphics](graphics.md#how-the-light-works). They sit in one floating point picture and not in a storage buffer, so WebGL 2 could read them too. On 22 December 2026 they took no more than 0.2 ms more graphics time than the old pass on a wet street at 2448 by 1530, and 0.35 ms of script, on an M1 Max busy with other work. The glow in the air is all that is left of the old pass, at half size.
 
@@ -225,8 +229,8 @@ What the ported materials already make cheap:
 
 | Effect | Ready | Still to do |
 | --- | --- | --- |
-| Mist and light shafts | `steps.ts` has depth in metres, the sun map and the lamp positions in one place. | The 3D grid |
-| Dense rain and snow | `showers.ts` moves each drop in the vertex shader, and `puffs.ts` each puff. More drops cost no script. | Roofs that stop them, which needs a height map |
+| Mist and light shafts | `optics/mist.ts` fills a grid of 160 × 90 × 64 cells in one compute pass. The sun maps light each cell. | Mist in high places: it lies near sea level now |
+| Dense rain and snow | `showers.ts` moves 36,000 drops on High in the vertex shader. `optics/cover.ts` maps roofs, bridges, stop shelters, station rooms, railway stations with their canopies, and rail bridges (marked with `userData.roof`) from above, and ends each drop there. Drops outside the picture, nine in ten, fold up before they look up a roof or a lamp. Near a station it does so on every quality. Vehicles move, so they are not on that map: `dry.ts` gives the shader the bodies of the 16 nearest trams and trains, and no drop falls inside one. A new kind of vehicle calls `keepDry`. | Drops that wait on leaves |
 | Lying snow | Banks and roof edges take their shape in the vertex shader from one noise picture. | Depth from a map, so that ploughs, feet and wheels leave tracks |
 | Wet streets | `wetPaving` covers the ground. Quays, piers and the building site have their colour in one node each. | The same film on those, on bridge decks and on platforms |
 

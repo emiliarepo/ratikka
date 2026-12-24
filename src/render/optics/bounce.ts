@@ -1,0 +1,288 @@
+import * as T from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Break,Fn,If,Loop,cos,dot,float,floor,fract,globalId,instancedArray,int,inverseSqrt,ivec2,length,max,min,mix,mod,normalize,pow,select,sin,smoothstep,sqrt,step,textureStore,uvec3,vec2,vec3,vec4} from 'three/tsl'
+import type {Display} from '../gpu/display.js'
+import {MOVING,WINDOW} from '../gpu/lamplight.js'
+import {colour,matrix,number,triple} from '../gpu/nodes.js'
+import {GAPS,HIGH,LAYER,WIDE} from '../gpu/surroundings.js'
+import type {Sky,SkyUniforms} from '../weather.js'
+import {createAbove} from './above.js'
+import type {Casters,CasterCity} from './distance.js'
+
+type F=Node<'float'>
+type V2=Node<'vec2'>
+type V3=Node<'vec3'>
+type V4=Node<'vec4'>
+const RAYS=32,STEPS=26,GROUP=4
+/** Pictures until every point of the near and of the far grid has had its turn. */
+const TURNS=[8,16] as const
+/** How many turns a point remembers, as a rule and just after the light or the city has changed. */
+const CALM=14,HASTY=5
+/** Looks around from every point after a jump, and pictures in which their light then comes in. */
+const LOOKS=6,GROW=10
+/** Seconds that the eye needs to get used to a darker or a brighter street. */
+const ADAPT=1.6
+
+/** The light of the sky without that of the ground. `sky.fill` balances a blue sky with a brown ground, but here the ground
+ * has its real colour. Under cloud and in mist the sky is therefore nearly white by day, or a cream wall would turn grey. */
+export function skyLight({color,intensity}:Pick<T.HemisphereLight,'color'|'intensity'>,{cloud,mist,night}:Pick<SkyUniforms,'cloud'|'mist'|'night'>,out:T.Color){
+  const {r,g,b}=color,plain=.2126*r+.7152*g+.0722*b
+  const veil=.85*Math.max(T.MathUtils.smoothstep(cloud.value,.44,1),Math.min(mist.value,1))*(1-night.value)
+  return out.setRGB(r+(plain-r)*veil,g+(plain-g)*veil,b+(plain-b)*veil).multiplyScalar(intensity)
+}
+/** Fills the grids of `Surroundings`. Each point looks along some rays over the maps of `above.ts`, and gathers the sky, the
+ * sun and the lamps on what they meet, and what that got from around it the turn before. Only a share of the points has its
+ * turn in each picture. New points at the edge of a grid, where they do not count yet, are filled at once. */
+export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,casters:Casters,maps:{sun:TextureNode;distantSun:TextureNode;distant:T.Matrix4}){
+  const {surroundings,lamps}=display
+  if(!surroundings||!city)return
+  const {grid,corners}=surroundings,above=createAbove(display,city,casters,city.palette)
+  const {groundAt,deckAt,colourAt,decks,middle}=above
+  const reversed=!!display.reversedDepthBuffer,{snow,night}=sky.u
+  const turn=matrix(),beam=colour(),towards=triple(),skyFill=colour(),day=number(),sunClip=matrix(),distantClip=matrix()
+  const far=number(),start=triple(),span=triple(),stride=number(1),memory=number(CALM),forget=number()
+  /** The light of each point in RGB. W counts its turns so far, and is 0 inside a wall. */
+  const points=instancedArray(WIDE*WIDE*HIGH*12,'vec4')
+  const inside=(q:V3)=>{const e=min(q,vec3(1).sub(q)).toVar();return min(e.x,min(e.y,e.z))}
+  const wrap=(cell:V3)=>cell.sub(floor(cell.div(vec3(WIDE,HIGH,WIDE))).mul(vec3(WIDE,HIGH,WIDE)))
+  const lit=(from:TextureNode,at:V3)=>{
+    const size=vec2(from.size(int(0) as unknown as Node) as unknown as V2)
+    const d=(from.load(ivec2(vec2(at.x,float(1).sub(at.y)).mul(size))) as unknown as V4).r
+    return reversed?step(d,at.z):step(at.z,d)
+  }
+  const sunlit=(p:V3)=>{
+    const share=float(1).toVar(),q=sunClip.mul(vec4(p,1)).xyz.toVar()
+    If(inside(q).greaterThan(0),()=>{share.assign(lit(maps.sun,q))}).Else(()=>{
+      const s=distantClip.mul(vec4(p,1)).xyz.toVar()
+      If(inside(s).greaterThan(0),()=>{share.assign(lit(maps.distantSun,s))})
+    })
+    return share
+  }
+  const lamplit=(p:V3,n:V3)=>{
+    const sum=vec3(0).toVar()
+    lamps?.around(p,(place,light)=>{
+      const pane=light.w.greaterThan(WINDOW)
+      // Trams and cars pass faster than the points can follow, and would leave a trail.
+      If(select(pane,light.w.lessThan(WINDOW+MOVING),light.w.lessThanEqual(0)),()=>{
+        const delta=place.xyz.sub(p).toVar(),d=dot(delta,delta).toVar(),reach=floor(place.w).div(16),left=max(0,float(1).sub(d.div(reach.mul(reach)))).toVar()
+        const l=delta.mul(inverseSqrt(max(d,.0001))).toVar(),shape=smoothstep(-.2,.52,l.y).mul(.9).add(.1).toVar()
+        If(pane,()=>{
+          const way=light.w.sub(4+WINDOW)
+          shape.assign(smoothstep(.02,.7,l.x.mul(sin(way)).add(l.z.mul(cos(way))).negate()))
+        })
+        sum.addAssign(light.rgb.mul(left.mul(left).mul(shape).mul(max(0,dot(n,l))).div(d.add(30)).mul(4.1)))
+      })
+    })
+    // A spot right by a lamp must not outshine the whole street.
+    return sum.div(max(sum.r,max(sum.g,sum.b)).mul(.5).add(1))
+  }
+  // By day `sky.fill` is as blue as the sky should be. At night the city keeps it dark blue, so that the lamps read as warm.
+  const skyAt=(d:V3)=>skyFill.mul(mix(mix(1.3,.7,night),1,max(d.y,0))).mul(mix(vec3(1),vec3(1.6,1.45,1.4),night))
+
+  /** The points of this order: a block of the grid, or every few layers of it. */
+  const each=(work:(cell:V3,at:V3)=>void)=>Fn(()=>{
+    const id=vec3(globalId).toVar()
+    If(id.x.lessThan(span.x).and(id.y.lessThan(span.y)).and(id.z.lessThan(span.z)),()=>{
+      const cell=start.add(id.mul(vec3(1,1,stride))).toVar()
+      work(cell,wrap(cell).toVar())
+    })
+  })().computeKernel([GROUP,GROUP,GROUP])
+  const first=(at:V3)=>int(at.x.add(at.y.add(far.mul(HIGH)).mul(WIDE).add(at.z).mul(WIDE))).mul(6)
+
+  const gather=each((cell,at)=>{
+    const p=cell.add(.5).mul(select(far.greaterThan(.5),GAPS[1],GAPS[0])).toVar()
+    const faces=Array.from({length:6},()=>vec4(0).toVar())
+    const free=p.y.greaterThan(groundAt(p.xz).add(.15)).toVar()
+    If(free,()=>{
+      const own=fract(sin(dot(at,vec3(12.99,78.23,37.72))).mul(43758.5)).mul(6.2832).toVar()
+      Loop(RAYS,({i}:{i:Node<'int'>})=>{
+        const h=float(i).add(.5).div(RAYS).mul(2).sub(1).toVar(),a=float(i).mul(2.399963).add(own),w=sqrt(max(0,float(1).sub(h.mul(h))))
+        const d=turn.mul(vec4(cos(a).mul(w),h,sin(a).mul(w),0)).xyz.toVar()
+        const t=float(0).toVar(),before=float(0).toVar(),hit=float(0).toVar()
+        Loop(STEPS,()=>{
+          before.assign(t)
+          t.addAssign(max(.9,t.mul(.19)))
+          const q=p.add(d.mul(t)).toVar()
+          If(decks.greaterThan(.5),()=>{
+            const deck=deckAt(q.xz).toVar()
+            If(q.y.sub(deck).mul(p.y.add(d.y.mul(before)).sub(deck)).lessThan(0),()=>{
+              hit.assign(2)
+              t.assign(clampTo(deck.sub(p.y).div(d.y),before,t))
+              Break()
+            })
+          })
+          If(q.y.lessThan(groundAt(q.xz)),()=>{hit.assign(1);Break()})
+          If(q.y.greaterThan(middle.y),()=>{Break()})
+        })
+        const seen=skyAt(d).toVar()
+        If(hit.greaterThan(.5),()=>{
+          const n=vec3(0,1,0).toVar(),albedo=vec3(.3).toVar(),wall=float(0).toVar(),q=p.add(d.mul(t)).toVar()
+          If(hit.greaterThan(1.5),()=>{
+            // The top or the underside of a bridge.
+            n.y.assign(select(d.y.greaterThan(0),-1,1))
+          }).Else(()=>{
+            for(let k=0;k<4;k++){
+              const half=before.add(t).mul(.5).toVar(),m=p.add(d.mul(half)).toVar(),under=m.y.lessThan(groundAt(m.xz))
+              t.assign(select(under,half,t))
+              before.assign(select(under,before,half))
+            }
+            q.assign(p.add(d.mul(before)))
+            const met=p.add(d.mul(t)).xz.toVar()
+            wall.assign(step(.8,groundAt(met).sub(q.y)))
+            If(wall.greaterThan(.5),()=>{
+              const e=1.6,slope=vec2(groundAt(q.xz.sub(vec2(e,0))).sub(groundAt(q.xz.add(vec2(e,0)))),groundAt(q.xz.sub(vec2(0,e))).sub(groundAt(q.xz.add(vec2(0,e))))).clamp(-12,12).toVar()
+              n.assign(select(length(slope).greaterThan(.5),vec3(slope.x,0,slope.y).div(max(length(slope),.01)),d.negate()))
+              If(dot(n,d).greaterThan(0),()=>{n.assign(vec3(d.x,0,d.z).negate().div(max(length(d.xz),.01)))})
+            })
+            albedo.assign(colourAt(met,wall.greaterThan(.5),groundAt(met)))
+          })
+          albedo.assign(mix(albedo,vec3(.78,.80,.84),snow.mul(max(n.y,0))))
+          const off=q.add(n.mul(.6)).toVar(),light=beam.mul(max(0,dot(n,towards))).toVar()
+          If(day.greaterThan(.01).and(dot(n,towards).greaterThan(0)),()=>{light.mulAssign(sunlit(off))})
+          light.addAssign(lamplit(off,n))
+          const around=surroundings.at(off,n)
+          light.addAssign(around.rgb.add(skyFill.mul(around.w.oneMinus().mul(.4))))
+          // Homes with their lamps on.
+          light.addAssign(vec3(1,.62,.30).mul(night.mul(.1).mul(wall)))
+          seen.assign(light.mul(albedo))
+        })
+        const parts=[d.x,d.x.negate(),d.y,d.y.negate(),d.z,d.z.negate()]
+        parts.forEach((v,k)=>faces[k].addAssign(vec4(seen,1).mul(max(0,v))))
+      })
+    })
+    const o=first(at).toVar(),turns=points.element(o).w.mul(forget.oneMinus()).toVar(),next=min(turns.add(1),memory).toVar()
+    faces.forEach((sum,k)=>{
+      const held=points.element(o.add(k)),now=sum.rgb.div(max(sum.w,.001))
+      held.assign(select(free,vec4(mix(held.rgb,now,next.reciprocal()),next),vec4(0)))
+    })
+  })
+  gather.setName('Surroundings')
+  const keep=each((_,at)=>{
+    const o=first(at).toVar()
+    for(let k=0;k<6;k++){
+      const held=points.element(o.add(k)),light=vec4(held.rgb,min(held.w,1)).toVar(),row=at.y.add(far.mul(6).add(k).mul(LAYER)).add(1).toVar()
+      const put=(y:F)=>textureStore(grid,uvec3(vec3(at.x,y,at.z)),light).toStack()
+      put(row)
+      If(at.y.lessThan(.5),()=>{put(row.add(HIGH))}).ElseIf(at.y.greaterThan(HIGH-1.5),()=>{put(row.sub(HIGH))})
+    }
+  })
+  keep.setName('Surroundings, kept')
+
+  // The eye opens up in a dark street and closes in an open square, slowly and only a little.
+  const eye=instancedArray(1,'vec4'),eyeAt=triple(),eyeWay=triple(),pace=number(1)
+  const adapt=Fn(()=>{
+    const ahead=eyeWay.mul(7).add(eyeAt).toVar(),seen=surroundings.at(ahead,vec3(0,1,0)).add(surroundings.at(ahead,normalize(eyeWay.negate()))).mul(.5).toVar()
+    const level=max(dot(seen.rgb.div(max(seen.w,.05)),vec3(.2126,.7152,.0722)),.02)
+    const wanted=mix(1,pow(mix(1.42,.40,night).div(level),.35).clamp(.78,1.25),smoothstep(.1,.6,seen.w))
+    const held=eye.element(int(0))
+    held.assign(vec4(mix(held.x,wanted,pace)))
+  })().compute(1)
+  adapt.setName('Eye')
+  /** How far the eye is open: 1 as a rule. */
+  const open=mix(1,eye.element(int(0)).x,surroundings.share)
+
+  let drawn=0,changed=-1,picture=0,hasty=0,filled=[false,false],then=0,since=0
+  /** Looks around that each grid still has to take after a jump, and how far its light is in the picture since. */
+  const looks=[0,0]
+  let placed=false,grown=0
+  const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
+  /** Look around from a block of points, given in points of the grid `k`. */
+  function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
+    far.value=k
+    start.value.copy(from)
+    span.value.set(x,y,z)
+    stride.value=step
+    forget.value=fresh?1:0
+    spin.random()
+    turn.value.makeRotationFromQuaternion(spin)
+    const size=[x,y,z].map(n=>Math.ceil(n/GROUP))
+    display.compute(gather,size)
+    display.compute(keep,size)
+  }
+  /** Bring a grid to the eye. */
+  function follow(k:number,{x,y,z}:T.Vector3){
+    const gap=GAPS[k],corner=corners[k].value,size=[WIDE,HIGH,WIDE]
+    old.copy(corner)
+    low.set(Math.round(x/gap)-WIDE/2,Math.round((y-(k?30:9))/gap),Math.round(z/gap)-WIDE/2)
+    const moved=low.toArray().map((v,i)=>v-old.getComponent(i))
+    corner.copy(low)
+    if(!filled[k]||moved.some(v=>Math.abs(v)>3)){
+      // Elsewhere: no ride moves this far in one picture. A few looks on everything, one in each picture, and some hasty turns to follow.
+      filled[k]=true
+      looks[k]=LOOKS
+    }else moved.forEach((v,i)=>{
+      if(!v)return
+      const from=low.clone(),block=[...size]
+      if(v>0)from.setComponent(i,low.getComponent(i)+size[i]-v)
+      block[i]=Math.abs(v)
+      fill(k,from,block[0],block[1],block[2],1,true)
+    })
+    if(looks[k]){
+      fill(k,low,WIDE,HIGH,WIDE,1,looks[k]===LOOKS)
+      looks[k]--
+      hasty=TURNS[1]*4
+      return
+    }
+    const turns=TURNS[k]
+    low.z+=T.MathUtils.euclideanModulo(picture-low.z,turns)
+    fill(k,low,WIDE,HIGH,WIDE/turns,turns,false)
+  }
+  /** `share` is how far the eye is under the open sky, and `fine` asks for the near grid too. */
+  function update(camera:T.Camera,share:number,fine:boolean){
+    // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
+    const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
+    if(!fine)filled[0]=false
+    if(!share){filled=[false,false];grown=0;show();return}
+    const {position}=camera,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
+    const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
+    // The maps end 384 m away. Beyond half of that they are of no use at the new place.
+    if(far>190)placed=false
+    if(!above.next()&&(!placed||far>40||built||Math.abs(position.y+160-ahead.y)>25)||far>190){
+      drawn=0
+      changed=city!.changed??0
+      above.start(position)
+    }else if(above.step()){
+      placed=true
+      hasty=Math.max(hasty,TURNS[1]*2)
+    }
+    // After a jump the plain light from above stands in until there are maps and a first look.
+    if(!placed){filled=[false,false];grown=0;show();return}
+    beam.value.copy(sun.color).multiplyScalar(sun.intensity)
+    day.value=sun.intensity
+    towards.value.copy(sun.position).sub(sun.target.position).normalize()
+    skyLight(even,sky.u,skyFill.value)
+    sunClip.value.copy(sun.shadow.matrix)
+    distantClip.value.copy(maps.distant)
+    // Another time of day or weather.
+    light.set(sun.intensity,even.intensity,night.value*3+snow.value*3).addScaledVector(towards.value,2)
+    const change=light.distanceTo(was)
+    if(change>.25){was.copy(light);hasty=TURNS[1]*3}
+    // Day light must not linger after a jump into the night.
+    if(change>1)filled=[false,false]
+    memory.value=hasty>0?HASTY:CALM
+    hasty--
+    picture++
+    const early=looks[1]>0||!filled[1]
+    follow(1,position)
+    // One grid at a time has all of its points look around.
+    const settled=!early&&!looks[1]
+    if(fine&&settled)follow(0,position)
+    surroundings!.fine.value=fine?1:0
+    grown=!settled||fine&&looks[0]?0:Math.min(1,grown+1/GROW)
+    show()
+    const now=performance.now()
+    // Right after a jump the light still settles, and the eye with it.
+    since=grown<1?0:since+1
+    pace.value=since<40?1:1-Math.exp(-Math.min(now-then,250)/1000/ADAPT)
+    then=now
+    eyeAt.value.copy(position)
+    camera.getWorldDirection(eyeWay.value)
+    if(fine)display.compute(adapt)
+  }
+  return {update,open,share:surroundings.share,dispose(){
+    above.dispose()
+    for(const work of [gather,keep,adapt])work.dispose()
+    for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()
+  }}
+}
+const clampTo=(v:F,low:F,high:F)=>min(max(v,low),high)

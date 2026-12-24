@@ -1,0 +1,58 @@
+import {SRGBColorSpace} from 'three'
+import {drawnPicture} from '../../render/drawn.js'
+import type {Poster} from './choice.js'
+
+export const WIDE=640,HIGH=960
+const COLUMNS=3,ROWS=2
+/** Plain card under the posters, for the mounts. */
+const CARD=16
+const width=COLUMNS*WIDE,height=ROWS*HIGH+CARD
+/** The plain card on a sheet, as [x, height, y, x]. */
+export const card=[.6,.4*CARD/height,.3*CARD/height,.4] as const
+/** One poster on a sheet, as [left, bottom, right, top]. */
+export function cell(i:number){
+  const u=i%COLUMNS/COLUMNS,v=1-(Math.floor(i/COLUMNS)+1)*HIGH/height,edge=1.5
+  return [u+edge/width,v+edge/height,u+(WIDE-edge)/width,v+(HIGH-edge)/height] as const
+}
+
+const file=(name:Poster)=>new URL('../../adverts/'+name+'.webp',import.meta.url)
+async function picture(name:Poster,scale:number,signal:AbortSignal){
+  const response=await fetch(file(name),{signal})
+  if(!response.ok)throw Error('No poster '+name)
+  return createImageBitmap(await response.blob(),{resizeWidth:WIDE*scale,resizeHeight:HIGH*scale,resizeQuality:'high'})
+}
+
+/** Up to six posters on one texture. `ready` calls back when they can be hung, and with white paper if they cannot be fetched. */
+export function posterSheet(names:readonly Poster[],scale:number){
+  const leaving=new AbortController()
+  let pictures:ImageBitmap[]=[],shown=false,blank=false
+  const load=async()=>{pictures=await Promise.all(names.map(name=>picture(name,scale,leaving.signal)))}
+  const map=drawnPicture(width*scale,height*scale,function*(c){
+    c.scale(scale,scale)
+    c.fillStyle='#fff'
+    c.fillRect(0,0,width,height)
+    // The pictures went after the first upload. A lost graphics context asks for them again.
+    if(!pictures.length&&shown&&!blank)load().then(()=>{map.needsUpdate=true},()=>{blank=true})
+    for(const [i,image] of pictures.entries()){
+      c.drawImage(image,i%COLUMNS*WIDE,Math.floor(i/COLUMNS)*HIGH,WIDE,HIGH)
+      yield
+    }
+  })
+  map.anisotropy=4
+  map.colorSpace=SRGBColorSpace
+  map.onUpdate=()=>{
+    for(const image of pictures)image.close()
+    pictures=[]
+    shown=true
+  }
+  function ready(hang:()=>void){
+    const done=()=>{if(!leaving.signal.aborted)hang()}
+    if(typeof createImageBitmap!=='function')done()
+    else load().then(done,()=>{blank=true;done()})
+  }
+  return {map,ready,dispose(){
+    leaving.abort()
+    for(const image of pictures)image.close()
+    map.dispose()
+  }}
+}
