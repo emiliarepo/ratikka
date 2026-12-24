@@ -366,7 +366,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
   return {people,update}
 }
 
-const PLATFORM=4.1,DEPTH=4.95
+const PLATFORM=4.1,DEPTH=3.9
 /** Height of the floor under a traveller, who may be on the stairs to the Metro. */
 export function under(u:number,v:number){
   if(v<lobby.front)return PLATFORM
