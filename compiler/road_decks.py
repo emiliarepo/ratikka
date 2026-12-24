@@ -159,6 +159,9 @@ def levels(ways, chosen, taken, land):
         for s, node in (stops[f.id][0], stops[f.id][-1]):
             if node in fixed or len(edges[node]) > 1:
                 continue
+            if beside := passing(ways, node):
+                fixed[node] = float(np.median([alongside(land, w.g, node) for w in beside]))
+                continue
             # A mapper stopped here. Read the ground straight ahead.
             other = f.g.interpolate(min(5, f.g.length) if s == 0 else max(0, f.g.length-5))
             u = np.array(node)-(other.x, other.y)
@@ -184,6 +187,18 @@ def levels(ways, chosen, taken, land):
     if loose:
         out = relax(land, edges, {n: y for n, y in fixed.items() if n not in loose})
     return {f.id: [(s, out[n]) for s, n in stops[f.id]] for f in chosen}
+
+
+def passing(ways, node):
+    """The streets and paths on the ground that a bridge meets at their side."""
+    return [w for w in ways.near(sh.Point(node), .02) if w.get('highway') and w.get('highway') != 'steps' and
+            not traversable(w) and w.get('tunnel') in (None, 'no') and node in map(key, w.g.coords[1:-1])]
+
+
+def alongside(land, g, node):
+    """The level of a street where a bridge meets its side."""
+    at = g.project(sh.Point(node))
+    return float(np.median(land.height(sh.get_coordinates(sh.line_interpolate_point(g, np.clip(at+np.arange(-3, 4), 0, g.length))))))
 
 
 def relax(land, edges, fixed):
@@ -373,13 +388,14 @@ def beneath(ways, line, shape, layer, land):
 
 
 def onto(ways, line, w, layer):
-    """Where a street or a track goes on along the bridge itself. There the slab holds its last metres on the bank."""
+    """Where a street or a track goes on along the bridge itself, or the bridge ends at its side. The slab lies on it there."""
     kind = 'highway' if w.get('highway') else 'railway'
 
     def along(g):
         d = np.subtract(g.coords[-1], g.coords[0])
         return d/max(np.linalg.norm(d), .01)
-    return [p for p in map(sh.Point, w.g.coords) if line.distance(p) < 14 and any(
+    ends = [sh.Point(p) for p in (line.coords[0], line.coords[-1]) if w in passing(ways, key(p))]
+    return ends+[p for p in map(sh.Point, w.g.coords) if line.distance(p) < 14 and any(
         r.get(kind) and traversable(r) and level(r) == layer and abs(along(r.g)@along(line)) > .94 and
         key(p.coords[0]) in (key(r.g.coords[0]), key(r.g.coords[-1])) for r in ways.near(p, .02))]
 

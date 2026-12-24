@@ -405,3 +405,15 @@ def test_a_ramp_that_parts_from_its_road_does_not_fold_the_centre_line():
     # Two pieces of one street still make one run.
     halves = [way('a', [(0, 0), (15, 0)], highway='primary'), way('b', [(15, 0), (30, 0)], highway='primary')]
     assert road_decks.spine(halves).length == 30
+
+
+def test_a_boardwalk_that_leaves_the_side_of_a_street_starts_on_the_street():
+    # Straight ahead of the boardwalk, past the street, the ground climbs a cliff.
+    land = Land()
+    land.h[:] = 6.
+    land.h[:60-3] = 10.
+    street = way('street', [(-40, 0), (0, 0), (40, 0)], highway='service')
+    walk = way('walk', [(0, 0), (0, 30)], highway='path', bridge='boardwalk')
+    on = way('on', [(0, 30), (0, 60)], highway='path')
+    decks = build(street, walk, on, land=land)
+    assert np.allclose(road_decks.run(decks, [[0, 1], [0, 15], [0, 29]]), 6, atol=.1)
