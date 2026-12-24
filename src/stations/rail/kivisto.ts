@@ -7,7 +7,7 @@ import {LOBBY,PAST,kivistoLobby} from './kivisto-lobby.js'
 import {along,kivistoEntries} from './kivisto-plan.js'
 import {kivistoPrints,type KivistoPrint} from './kivisto-print.js'
 import {toned} from './lentoasema-finish.js'
-import {ringKit} from './ring-kit.js'
+import {polish,ringKit} from './ring-kit.js'
 import {layFloor,slabs} from './slabs.js'
 import type {StationBatch} from './station-batch.js'
 
@@ -17,7 +17,7 @@ const PLATFORM=.55,WALL=12,BOX=8.6,INNER=3.2,CEILING=6.45,COLUMN=3.35
 const ROWS=6,PARTS=3
 /** Across the ceiling, from the wall: cast concrete, brown panels of wood wool, and a pale band beside the glass. */
 const WOOL=8.7,PALE=5.2
-const panels=[0xd6dadd,0xd6dadd,0xe2e5e7,0xe2e5e7,0xa3abb2,0xa3abb2,0x7d858d,0xc9bfae]
+const panels=[0xd6dadd,0xd6dadd,0xe2e5e7,0xe2e5e7,0xa3abb2,0xa3abb2,0x83898e,0xcdc8be]
 const grid=0x6a7174,dark=0x2b2f31,steel=0xb9bdbe,lamp=0xfff6e6,PANEL=6.4/ROWS
 
 /** From the edge inwards, in metres: brown blocks, the dark guide band, a pale kerb and the worn yellow line. */
@@ -37,7 +37,7 @@ export function* kivisto(covers:Point[][],m:StationBatch,floor:Batch,root:Group,
   const kit=yield* ringKit<KivistoPrint>('Kivistö',kivistoPrints),{cast,rough,pierced,print,printed}=kit
   const cuts:{a:Point,b:Point,width:number}[]=[],panes=new Batch()
   yield
-  const stones=slabs('#a39c92',(i,j)=>202+(i*7+j*3)%5*6,true),paving=paint({map:stones}),deck=floor.add(root,paving,'Laiturikiveys')
+  const stones=slabs('#9b9b98',(i,j)=>206+(i*7+j*3)%5*4,true),paving=polish(paint({map:stones,color:0xc3cde0}),.75),deck=floor.add(root,paving,'Laiturikiveys')
   // Small pale stones, laid along the platform.
   if(deck)layFloor(deck,kivistoEntries[1].tx,kivistoEntries[1].tz,3.6)
   /** Whether a place is under the low ceiling of a way up, or this much beside its end. */

@@ -189,7 +189,8 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   yield
 
   // From Tikkurilantie to Aviabulevardi: a blue wall, cabinets, three shelters with their seats, a cabinet, black
-  // stones to sit on, the ticket machine and the other blue wall.
+  // stones to sit on, the ticket machine and the other blue wall. They fill the platform between the escalators
+  // in the shares that the map gives them.
   const box=(p:LinePose,r:number,w:number,h:number,l:number,ink:Ink)=>m.solid.axis(p,r,PLATFORM+h/2,0,w,h,l,ink)
   const sides=(name:AviapolisPrint,p:LinePose,s:number,out:number,low:number,tall:number,l:number,light=1,u0=0,u1=1)=>{
     for(const side of [-1,1]){
@@ -224,7 +225,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
   }
   /** Pierced steel to the height of the hips and printed glass above it, around benches. One long side has a row of seats. */
   function shelter(i:number){
-    const p=at(i),w=1.05,L=8.6,tall=2.6,n=4,d=L/n
+    const p=at(i),w=1.05,L=11.6,tall=2.6,n=5,d=L/n
     m.solid.whole(()=>{
       for(const side of [-1,1]){
         m.solid.axis(p,side*w,PLATFORM+.09,0,.12,.18,L,0x3c4144)
@@ -244,7 +245,7 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
       kit.facing('mesh',p,way*(L/2+.01),0,PLATFORM+.655,2*w,.95,way,1.15)
       kit.facing('frosted',p,way*(L/2+.01),0,PLATFORM+1.835,2*w,1.41,way,1.2)
     }
-    for(const s of [-2.8,0,2.8]){
+    for(const s of [-4.2,-1.4,1.4,4.2]){
       for(const side of [-1,1]){
         m.solid.axis(p,side*(w+.38),PLATFORM+.44,s,.5,.09,1.95,black)
         for(const u of [-.75,.75])m.axis(p,side*(w+.38),PLATFORM+.2,s+u,.4,.4,.08,0x3a3f42)
@@ -253,13 +254,13 @@ export function* aviapolis(points:Point[],root:Group,structures:Batch[],floor:Ba
     }
   }
   yield
-  for(const i of [16.6,31.8])blueWall(i)
-  cabinet(17.7,2.2);cabinet(18.6,5);cabinet(28.9,2.2)
+  for(const i of [16.4,31.8])blueWall(i)
+  cabinet(17.8,2.2);cabinet(19.5,6.4);cabinet(27.8,2.6)
   yield
-  for(const i of [21.5,22.9,24.3])shelter(i)
+  for(const i of [21.7,23.6,25.5])shelter(i)
   yield
-  stones(30.2,-2.4);stones(30.2,2.4)
-  const machine=at(30.2)
+  stones(29,-1.6);stones(29,1.6)
+  const machine=at(30.3)
   box(machine,0,.72,1.95,.86,0x0b5aa8)
   sides('tickets',machine,0,.366,PLATFORM+.05,1.88,.85,1.25)
   yield

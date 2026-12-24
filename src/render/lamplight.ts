@@ -10,6 +10,7 @@ import {four,number,pair} from './gpu/nodes.js'
 import {look,pictureNode} from './gpu/passes.js'
 import {createDistantLamps} from './optics/distant-lamps.js'
 import {eachLamp,pooled,sightline,type Lamp,type LightCity,type LightTime} from './optics/lamps.js'
+import {rainfall,wetness} from './wetness.js'
 
 type F=Node<'float'>
 type V3=Node<'vec3'>
@@ -33,6 +34,8 @@ const mirrorPlaces=blank(),mirrorLights=blank()
 const shared=(values:T.Vector4[])=>uniformArray(values,'vec4').setGroup(renderGroup) as unknown as List
 const mirrorPlace=shared(mirrorPlaces),mirrorLight=shared(mirrorLights)
 const wet=number(),mirrorCount=number()
+/** How strongly lamps glow in the wet air, which ends with the rain. */
+const shower=number()
 /** Where the eye is on the ground. */
 const seat=pair()
 let phone=false
@@ -163,8 +166,8 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   const haloMaterial=new NodeMaterial()
   {
     // Close by, the wide glow would lie over the whole picture like a veil.
-    const lampAt=attribute<'vec4'>('halo','vec4').xyz,air=varying(wet.mul(smoothstep(6,20,distance(lampAt,cameraPosition))))
-    const size=mix(.9,6.5,wet),at=varying(positionGeometry.xy.mul(size)),tint=varying(attribute<'vec4'>('tint','vec4').rgb) as unknown as V3
+    const lampAt=attribute<'vec4'>('halo','vec4').xyz,air=varying(shower.mul(smoothstep(6,20,distance(lampAt,cameraPosition))))
+    const size=mix(.9,6.5,shower),at=varying(positionGeometry.xy.mul(size)),tint=varying(attribute<'vec4'>('tint','vec4').rgb) as unknown as V3
     Object.assign(haloMaterial,{lights:false,fog:false,transparent:true,depthWrite:false,
       // Adds light, and leaves the mark of leaves in alpha alone.
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
@@ -178,7 +181,8 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   const ease=easedLamps()
   let clock=0
   function mirror(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number}){
-    wet.value=ctx.weather==='rain'&&ctx.season!=='winter'?ctx.night:0
+    wet.value=ctx.season!=='winter'?wetness(ctx)*ctx.night:0
+    shower.value=ctx.season!=='winter'?rainfall(ctx)*ctx.night:0
     mirrorCount.value=0
     if(!wet.value)return
     // A new one in every frame, for it holds on to a tile that may be let go.
@@ -197,7 +201,7 @@ export function createLamplight(display:Display,city:LightCity,haze:Node<'float'
   function off(){
     halos.visible=false
     distant.off()
-    area.value.w=wet.value=0
+    area.value.w=wet.value=shower.value=0
   }
   /** Draw the pools around the eye. Call it outside other passes. */
   function update(camera:T.PerspectiveCamera,ctx:LightTime&{season?:string;time?:number},on:boolean){

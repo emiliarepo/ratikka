@@ -19,16 +19,17 @@ export type Look='cast'|'rock'|'pierced'|'red'
 /** The stain of the concrete beside the escalators: two shades of blue at the airport, two of red at Aviapolis. */
 export const STAIN={blue:[sea,0x3a8090],red:[RED,0xa04a35]} as const
 /** Glass, stained concrete and the gate around the escalators at a platform. The signs of the gate are `gateSigns`. */
-export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[tone,other]:readonly [number,number]){
-  const slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
-  const head=(s:number)=>4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>Math.max(CLEAR,s*slope+3.68)
+export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[tone,other]:readonly [number,number],lanes=2){
+  // At Aviapolis the concrete stands level, up to the head of a person at the top of the steps.
+  const level=lanes===3,slope=p.rise/p.length,r=width+.12,CLEAR=8.1,n=Math.round(p.length/1.4)
+  const head=(s:number)=>level?p.rise+1.8:4.7+(p.rise+1.1-4.7)*s/p.length,top=(s:number)=>level?11.32:Math.max(CLEAR,s*slope+3.68)
   for(const side of [-1,1]){
     for(let k=0;k<n;k++){
       const a=k*p.length/n,b=(k+1)*p.length/n,q=side*r
       // The stain in the concrete runs from green at the foot to blue at the top.
-      const shade=(s:number,h:number)=>1.5+.5*noise(s*.7+side*9,h*.9)-.05*h
+      const shade=(s:number,h:number)=>level?1.75+.75*noise(s*.5+side*9,h*.45)-.075*Math.abs(h-5):1.5+.5*noise(s*.7+side*9,h*.9)-.05*h
       kit.cast.sheet([xyz(p,q,0,a),xyz(p,q,0,b),xyz(p,q,head(b),b),xyz(p,q,head(a),a)],[[a,0],[b,0],[b,head(b)],[a,head(a)]],
-        k%3?tone:other,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
+        k%3||level?tone:other,[shade(a,0),shade(b,0),shade(b,head(b)),shade(a,head(a))])
       m.beam(xyz(p,q,head(a),a),xyz(p,q,head(b),b),.2,.09,dark)
       panes.quad(xyz(p,q,head(a),a),xyz(p,q,head(b),b),xyz(p,q,top(b),b),xyz(p,q,top(a),a),0x9db3b0)
       m.beam(xyz(p,q,head(a),a),xyz(p,q,top(a),a),.1,.1,dark)
@@ -39,10 +40,14 @@ export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[
   kit.cast.sheet([xyz(p,-r,0,p.length+.3),xyz(p,r,0,p.length+.3),xyz(p,r,p.rise-.3,p.length+.3),xyz(p,-r,p.rise-.3,p.length+.3)],[[0,0],[2*r,0],[2*r,p.rise],[0,p.rise]],tone,[1.6,1.6,1.2,1.2])
   // Where the steps come near the ceiling of the hall, a white one of their own follows them.
   const near=(CLEAR-3.68)/slope
-  m.quad(xyz(p,-r,CLEAR,near),xyz(p,r,CLEAR,near),xyz(p,r,p.rise+3.68,p.length),xyz(p,-r,p.rise+3.68,p.length),toned(white,CEILING*.8))
-  spots(m,p,near+.6,p.length-.4,3.62,.9)
+  if(level)for(let s=3;s<p.length;s+=4)m.lamp(xyz(p,0,s*slope+3.4,s),11,46)
+  else{
+    m.quad(xyz(p,-r,CLEAR,near),xyz(p,r,CLEAR,near),xyz(p,r,p.rise+3.68,p.length),xyz(p,-r,p.rise+3.68,p.length),toned(white,CEILING*.8))
+    spots(m,p,near+.6,p.length-.4,3.62,.9)
+  }
   // The landing hangs in the hall.
   m.axis(p,0,p.rise-.2,p.length+3.8,8.1,.3,7.6,0x8b8f90)
+  if(level){glassGate(m,panes,p,r,lanes);return}
   // The gate: steel posts with a light for each direction, a flat roof, grey panels and the signs.
   for(const q of [-r,0,r]){
     m.axis(p,q,q?CLEAR/2:2.8,-.2,.24,q?CLEAR:5.6,.36,steel)
@@ -55,6 +60,24 @@ export function well(m:StationBatch,panes:Batch,kit:RingKit,p:Run,width:number,[
     m.axis(p,side*r/2,4.5,-.26,.03,2,.03,0x4b5053)
   }
   m.axis(p,0,5.62,-.2,2*r+.3,.14,.4,dark)
+}
+/** The gate at Aviapolis: a post of brushed steel beside each lane, a glass roof over them and glass above it. */
+function glassGate(m:StationBatch,panes:Batch,p:Run,r:number,lanes:number){
+  const bright=0xb4b6b4,LOW=2.86,HIGH=5.6
+  for(let k=0;k<=lanes;k++){
+    const q=-r+2*r*k/lanes
+    m.axis(p,q,LOW/2,-.25,.2,LOW,.5,toned(bright,1.25))
+    m.axis(p,q,LOW/2,-.508,.05,LOW,.012,toned(bright,1.9))
+    m.axis(p,q,(LOW+HIGH)/2,-.1,.12,HIGH-LOW,.12,dark)
+    // A light in the post beside each lane shows its direction.
+    if(k<lanes)m.glow.axis(p,q+.2,1.3,-.44,.07,.07,.03,k?0x4dff7c:0xff3a2c)
+    if(k<lanes)m.axis(p,q+.14,1.3,-.4,.2,.3,.05,dark)
+    if(k<lanes)panes.quad(xyz(p,q,LOW,-.1),xyz(p,q+2*r/lanes,LOW,-.1),xyz(p,q+2*r/lanes,HIGH,-.1),xyz(p,q,HIGH,-.1),0x9db3b0)
+    m.beam(xyz(p,q,LOW+.05,-1.1),xyz(p,q,LOW+.05,1.1),.07,.09,steel)
+  }
+  panes.quad(xyz(p,-r,LOW+.1,-1.1),xyz(p,r,LOW+.1,-1.1),xyz(p,r,LOW+.1,1.1),xyz(p,-r,LOW+.1,1.1),0xc4d4d2)
+  for(const s of [-1.1,0,1.1])m.axis(p,0,LOW+.05,s,2*r+.2,.1,.08,toned(bright,1.1))
+  for(const h of [4.2,HIGH])m.axis(p,0,h,-.1,2*r+.1,.1,.12,dark)
 }
 /** What stands on the gate at Lentoasema. */
 export function gateSigns(m:StationBatch,kit:RingKit<Print>,p:Run,width:number,airport:boolean){

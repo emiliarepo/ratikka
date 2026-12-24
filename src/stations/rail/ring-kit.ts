@@ -1,4 +1,4 @@
-import type {Group,Texture} from 'three'
+import type {Group,MeshLambertMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {cameraPosition,materialEmissive,normalize,positionWorld,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
@@ -10,6 +10,11 @@ import {CAST,PIERCED,Sheets,castConcrete,chips,piercedMetal} from './lentoasema-
 import type {PrintSheet} from './print-sheet.js'
 import type {StationBatch} from './station-batch.js'
 
+/** Polished stone throws back the pale ceiling at a low angle. */
+export function polish<M extends MeshLambertMaterial>(material:M,strength=.6){
+  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().oneMinus()
+  return dress(material,{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(strength).add(.02)))})
+}
 /** Metres that one repeat of the stone chips covers. */
 const CHIPS=1.6
 /** What the deep hall of a station on the Ring Rail Line and its ways out share: one mesh and one picture for each
@@ -22,9 +27,7 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   yield
   const cast=new Sheets(...CAST),pierced=new Sheets(...PIERCED),rough=new Sheets(4.2,2.1),floor=new Sheets(CHIPS,CHIPS),print=new Sheets()
   const posters=adverts(p=>p,'4')
-  // Polished stone throws back the pale ceiling at a low angle.
-  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().oneMinus()
-  const polished=dress(pictured(chips()),{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(.6).add(.02)))})
+  const polished=polish(pictured(chips()))
   const prints=keep(sheet.material())
   if(prints.map)keep(prints.map)
   const concrete=castConcrete(),holes=piercedMetal()

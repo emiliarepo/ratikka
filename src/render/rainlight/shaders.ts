@@ -49,7 +49,7 @@ function seenIn(from:Probe,fallback:V3,point:V3,warp:V2|undefined,blur:F){
 
 /** Share of a place that the live street reflection covers. */
 export const soaked=({rain,snow}:Pick<SkyUniforms,'rain'|'snow'>,reach:F)=>
-  rain.mul(one.sub(snow)).mul(one.sub(smoothstep(46,96,reach))).mul(step(distance(street.viewer,cameraPosition),.01))
+  smoothstep(0,.35,rain).mul(one.sub(snow)).mul(one.sub(smoothstep(46,96,reach))).mul(step(distance(street.viewer,cameraPosition),.01))
 
 /** What the wet film needs to know of the paving below. */
 export interface Wet {
@@ -78,7 +78,7 @@ export function slopeOf({high}:SkyUniforms):V3{
 /** Water on paving, for the light that already left it. */
 export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){
   const grains=texture(noise),at=(uv:V2,lod:F)=>grains.sample(uv.div(256)).level(lod) as unknown as Node<'vec4'>
-  const {high,night}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
+  const {high,night,rain,falling}=u,{live}=street,footprint=max(metre.x,metre.y).toVar()
   const ray=reflect(view.negate(),up).toVar(),shown=world.add(ray.mul(AWAY)).toVar()
   const road=step(.5,moisture).toVar(),tile=mix(.5,tone,near).toVar(),joint=recess.mul(near)
   // Flood shallow depressions first. Anisotropic breakup at the lip
@@ -87,7 +87,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   const fleck=at(p.mul(vec2(4.2,8.7)).add(patina.mul(.43)),lod).gb.sub(.5).toVar()
   const cut=vec2(p.x.mul(.91).add(p.y.mul(.415)),p.y.mul(.91).sub(p.x.mul(.415)))
   const basin=patina.mul(.39).add(scatter.mul(.17)).add(speck.mul(.18)).add(fleck.x.mul(.11))
-    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).toVar()
+    .add(at(cut.mul(vec2(.78,2.1)).add(speck.mul(.21)),lod).a.mul(.26)).sub(one.sub(rain).mul(.42)).toVar()
   const pool=smoothstep(.51,.68,basin).mul(mix(.46,.79,road)).toVar()
   const film=smoothstep(.28,.72,basin.add(tile.sub(.5).mul(.12))).toVar()
   const grit=clamp(float(.82).sub(pool.mul(.71)).add(float(.5).sub(tile).mul(.25)),.06,1).toVar()
@@ -96,7 +96,7 @@ export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view
   warp.y.addAssign(tile.sub(.5).mul(.021).mul(near))
   // A short expanding capillary ring refracts the sky only where
   // water collects. The cell, time offset and centre are world-locked.
-  If(pool.greaterThan(.01).and(footprint.lessThan(.06)),()=>{
+  If(falling.greaterThan(0).and(pool.greaterThan(.01)).and(footprint.lessThan(.06)),()=>{
     const pos=p.mul(1.63).toVar(),seed=at(floor(pos).add(.5),float(0)).rgb.toVar()
     const offset=fract(pos).sub(.5).sub(seed.xy.sub(.5).mul(.43)).toVar(),age=fract(u.t.mul(1.6).add(seed.z)).toVar()
     const delta=length(offset).sub(age.mul(.28)).toVar()
