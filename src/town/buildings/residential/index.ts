@@ -179,8 +179,8 @@ function decorate(b:House,tile:Tile,near:boolean,solids:Instance[],panes:Instanc
   }
 }
 
-/** `rain` adds gutters and rainwater pipes. Phones go without. */
-export function createResidential(fronts?:unknown,rain=true){
+/** Phones go without gutters and rainwater pipes. The city learns that it is on one after the kits are made, so each tile asks. */
+export function createResidential(fronts?:unknown,city:{readonly mobile?:boolean}={}){
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,8,1,true)
   const finish=new T.MeshLambertMaterial(),night=number(),glass=glazing(night)
   const color=new T.Color()
@@ -221,7 +221,7 @@ export function createResidential(fronts?:unknown,rain=true){
         decorateWalls(b,styled?.finish??b,tile,level===0,solids,spec,record(fronts)?fronts[b.id]:undefined)
       }
       // Last, so that the pipes keep off the trim of their own house.
-      if(rain&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
+      if(!city.mobile&&level===0&&!area&&finite(b.seed)&&finite(b.base)&&finite(b.top)&&drained(b,styled))
         rainPipes({...b,seed:b.seed,base:b.base,top:b.top},styled?.finish??b,tile,
           styled?.roof&&{shape:styled.roof,overhang:styled.overhang??0},record(fronts)?fronts[b.id]:undefined,solids,lo,tubes,pipes)
       if(b.decorationCut){

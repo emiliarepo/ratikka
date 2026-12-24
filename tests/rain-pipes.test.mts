@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ShapeUtils,Vector2} from 'three'
+import {CylinderGeometry,InstancedMesh,ShapeUtils,Vector2} from 'three'
 import {drained,rainPipes,type Tubes} from '../web/town/buildings/residential/pipes.js'
+import {createResidential} from '../web/town/buildings/residential/index.js'
 import {dress} from '../web/town/buildings/residential/dress.js'
 import {paintedWalls} from '../web/town/buildings/index.js'
 import type {Building,Tile} from '../web/town/ground/spatial.js'
@@ -92,4 +93,12 @@ test('gutters hang under the level eaves of a pitched roof only',()=>{
     assert.ok(long.every(([m])=>Math.abs(m.elements[5])<.05&&(Math.abs(m.elements[14])>6.2||Math.abs(m.elements[12])>15.2)))
   }
   assert.ok(roofs>5,`${roofs} roofs`)
+})
+
+test('a city that turns out to be on a phone gets none',()=>{
+  const city={mobile:false},kit=createResidential(undefined,city),tile=ground([house(3)])
+  const hung=()=>kit.makeTile(tile,0)?.children.some(o=>o instanceof InstancedMesh&&o.geometry instanceof CylinderGeometry)??false
+  assert.ok(hung())
+  city.mobile=true
+  assert.ok(!hung())
 })

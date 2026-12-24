@@ -35,7 +35,7 @@ interface TileDetail {
 export function decorate(city:DecorationCity,fronts:unknown){
   const excluded=city.replacements??replacements
   city.buildings.fronts=fronts
-  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(fronts,!city.mobile),createQuays(),
+  const kits:readonly TileDetail[]=[createSteps(),createNiemi(),createMeilahti(),createHaakon(),createKarhupuisto(),createSompa(),createVerkko(),createFronts(fronts),createResidential(fronts,city),createQuays(),
     createKivitalo(fronts,city.buildings.plaster,excluded)]
   city.customTile=(tile,l)=>{
     let base=streetScene(tile,l)
