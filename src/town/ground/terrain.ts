@@ -4,6 +4,7 @@ import {complete,type Work} from '../../core/works.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
+import {openingAt} from '../../render/gpu/openings.js'
 import {carve,type Sheet} from './carve.js'
 import {readHoles} from './holes.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
@@ -352,13 +353,14 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     patch.laid?.shape.dispose()
     patch.laid=patch.laying=undefined
   }
+  const cutsOf=(tile:HeightField,opening=cut?.(tile.x,tile.z,SIZE,tile))=>(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
   // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
   function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material']){
     const opening=cut?.(tile.x,tile.z,SIZE,tile)
     // A fragment-only finish on an existing shaft must not force a new
     // mesh LOD or alter any shared Ground heights around it.
     const bed=tile.bedrock
-    const cuts=(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
+    const cuts=cutsOf(tile,opening)
     let material=retained
     if(!material){
       const land=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
@@ -409,6 +411,16 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
     maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
+  const gone=new WeakMap<object,(x:number,y:number,z:number)=>boolean>()
+  /** Has a station taken the ground of this tile away here? Whatever grows or lies on it goes too. */
+  function removed(tile:SurfaceTile&HeightField){
+    let at=gone.get(tile)
+    if(!at){
+      const row=tile.dim
+      gone.set(tile,at=openingAt(cutsOf(tile),{rcOrigin:[tile.x,tile.z,tile.factor],rcLand:(a,b)=>tile.ground[b*row+a]}))
+    }
+    return at
+  }
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
-  return {distant,create,mark,shared,cull,prepare,opening}
+  return {distant,create,mark,shared,cull,prepare,opening,removed}
 }
