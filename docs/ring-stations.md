@@ -421,8 +421,9 @@ two upper flights follow 1006424517 and 1006424516. Tietotie has four
 switchback flights within the entrance of building 355761291. The short,
 overlapping OSM step lines there do not give credible runs for the rise, so
 the landing spacing is estimated. The fitted levels
-remain provisional. The model uses two moving lanes per bank and one vertical
-car per lift bank. It does not reproduce every parallel machine.
+remain provisional. The model uses two moving lanes per bank at Lentoasema, three at
+Aviapolis, and one car per lift bank. It does not reproduce every parallel
+machine.
 
 The terminal link follows way 1006424521 through the travel centre to door
 9310842905. Two bounded openings in shell `br18943528` preserve the terminal
@@ -449,6 +450,7 @@ photographs of 2014 to 2022. They give the arches, the ceiling and its rods, the
 gate, the red wells, the concrete and rock on either side of the passages, the
 slanted steel beside the lifts and the balloon lamps. The floor mirrors the light
 boxes along a circle that keeps within 0.7 m of the middle of the platform.
+The red walls stand level, 1.8 m above the upper landing, with glass over them.
 
 The escalators are the shared ones with steel sides (`skirt: 'steel'`). Their
 bright bands move with the eye, as on brushed metal, and cost no reflection
