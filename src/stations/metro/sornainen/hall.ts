@@ -1,6 +1,7 @@
 import {hameentieWindow,pavilion,streetSigns,wellLength} from './pavilion.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import type {Group} from 'three'
+import {bandRed} from '../../parts/platforms/symbols.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import type {StreetThreshold,DepartureScreen} from '../../parts/access/street-portal.js'
@@ -57,8 +58,8 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
       art.quad(door(-1.01,2.764),door(1.01,2.764),door(1.01,2.97),door(-1.01,2.97),0x363232,[1,.91,.41,.42])
       if(k>0)signs.face(q,axis,h+2.337,2.02,.22,'lift')
       else{
-        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
-        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
+        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xffffff)
+        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),bandRed)
         const hood=(v:number,y:number,x=0)=>p(-.158-x-(y-2.765)*.86,y,d+Math.sign(d)*v)
         art.quad(hood(-1.01,2.765),hood(1.01,2.765),hood(1.01,3.43),hood(-1.01,3.43),0x212125)
         for(let j=0;j<7;j++){

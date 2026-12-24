@@ -1,3 +1,4 @@
+import {bandRed} from '../platforms/symbols.js'
 import {Batch,type Point} from '../platforms/frame.js'
 import {servedLift,type LiftFloor,type LiftStop,type MiddleStop} from './vertical-lift.js'
 import type {StationContact} from './walk-surface.js'
@@ -96,7 +97,7 @@ export function createLiftCar(spec:CarSpec){
     b.box(0,y-.032,z+side(f)*.061,2*width-.016,.040,.286,trim)
     if(!spec.customHeader){
       b.box(0,y+2.322,z+side(f)*.077,1.207,.408,.044,bodywork)
-      b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,0xc62c2a)
+      b.box(0,y+2.516,z+side(f)*.105,1.17,.18,.018,bandRed,true)
       b.box(-.27*side(f),y+2.364,z+side(f)*.106,.55,.135,.018,0x237496)
     }
     b.box(-.760*side(f),y+.889,z+side(f)*.077,.12,.27,.044,trim)

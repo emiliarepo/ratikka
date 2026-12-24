@@ -1,5 +1,6 @@
 import type {Group} from 'three'
 import {random} from '../../../core/random.js'
+import {signPaper} from '../../parts/platforms/symbols.js'
 import {exitBoard,fitText,hallStrip,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
 import {batchArtwork,signPanels,polished} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -20,7 +21,7 @@ function notices(world:(q:Point)=>Point){
     signSymbol(c,'lift',395,643,86)
     c.restore()
     c.fillStyle='#252828';c.fillRect(901,558,120,164)
-    c.fillStyle='#f9fbff';c.font='bold 34px Arial';c.textAlign='center'
+    c.fillStyle=signPaper;c.font='bold 34px Arial';c.textAlign='center'
     fitText(c,'AED',961,697,101)
     c.beginPath();c.arc(943,607,25,0,Math.PI*2);c.arc(979,607,25,0,Math.PI*2);c.fill()
     c.beginPath();c.moveTo(922,620);c.lineTo(961,658);c.lineTo(1000,620);c.fill()
@@ -167,12 +168,12 @@ export function sotkatieMaterials(world:(q:Point)=>Point,exit:Parameters<typeof 
       c.font=h*.33+'px Arial';fitText(c,'Plattformsområde    Platform area',32,h*.78,968)
       return
     }
-    c.fillStyle='#f9fbff';c.fillRect(0,0,1024,h)
+    c.fillStyle=signPaper;c.fillRect(0,0,1024,h)
     stationName(c,0,half,'Koivusaari','Björkholmen',1024,1024/half)
     if(row==='pair'){
       c.fillStyle='#484a47';c.fillRect(0,half,1024,half)
       for(const x of [18,1024-18-5*half]){
-        c.fillStyle='#f9fbff';c.fillRect(x,half,5*half,half)
+        c.fillStyle=signPaper;c.fillRect(x,half,5*half,half)
         signSymbol(c,'lift',x,half,half)
         signSymbol(c,'access',x+half,half,half)
         c.fillStyle='#162d40';c.font='bold '+half*.32+'px Arial';c.textBaseline='middle'

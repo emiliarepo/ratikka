@@ -1,6 +1,6 @@
 import type {Batch,Point} from './frame.js'
 
-import {metroRed,signBlue,signSymbol,type SignSymbol,type Arrow,type Connection} from './symbols.js'
+import {metroRed,signBlue,signPaper as paper,signSymbol,type SignSymbol,type Arrow,type Connection} from './symbols.js'
 export {metroRed,signSymbol} from './symbols.js'
 
 type Sign=(a:Point,b:Point,h:number,row:number)=>void
@@ -24,7 +24,7 @@ export function arrivalBoards(b:Batch,sign:Sign,diagram:number,x:number,z:number
 
 type Exit=readonly [letters:string,fi:string,sv:string,connections?:readonly Connection[],access?:'escalator'|'lift']
 type Paint=CanvasRenderingContext2D
-const paper='#f9fbff',ink='#101419'
+const ink='#101419'
 const destinations:Record<string,readonly [Exit,Exit?]>={
   '2000107':[['A-C','Meritie, Finnoonsilta','Sjövägen, Finnobron']],
   '2000108':[['A','Kaitaantie','Kaitansvägen']],
@@ -165,7 +165,7 @@ export function platformStrip(c:Paint,y:number,height:number,first:Exit,second:E
 export function liftPair(c:Paint,h:number,fi:string,sv:string){
   const cell=h*.5
   stationName(c,0,cell,fi,sv,1024,undefined,false,false)
-  c.fillStyle='#fffcf4'
+  c.fillStyle=paper
   c.fillRect(0,cell,1024,cell)
   for(const mid of [256,768]){
     signSymbol(c,'M',mid-1.5*cell,cell,cell)

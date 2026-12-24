@@ -38,10 +38,6 @@ function stationTexture(map:CanvasTexture){
   return map
 }
 
-export function nameplate(fi:string,sv:string){
-  if(typeof document!=='undefined')return paint(1024,96,c=>stationName(c,0,96,fi,sv))
-}
-
 export function terrazzoPainter(){
   let seed=43
   const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
