@@ -8,7 +8,8 @@ const paints=[0x914035,0x283544,0x235467,0xe3e4df,0xb7babe,0x454954,0x235189,0xf
   0x686f76,0x303437,0xb02a23,0xe4ded0,0x506e68,0x424158,0x90979b,0x23252c]
 
 export function tint(a:number,type?:string){
-  return type==='bus'?0x1465a5:type==='van'&&a%3?0xe2e1da:paints[a%16]
+  // Buses are blue, and every fourth is the orange of a trunk route.
+  return type==='bus'?a%4?0x0b6fb8:0xee6a1c:type==='van'&&a%3?0xe2e1da:paints[a%16]
 }
 
 // Rings run anticlockwise from the right rear. Extra points keep corners tight.
@@ -36,36 +37,29 @@ const specs:readonly (readonly [number,number,number,number,number,number,number
   // width radius, half length, tyre radius, axles, belt, roof, windscreen and backlight
   [.89,2.13,.321,-1.34,1.31,.887,1.47,-1.21,-.46,1.82,1.36],
   [.93,2.36,.343,-1.47,1.41,.967,1.61,-1.32,-.53,2.23,1.94],
-  [.91,2.30,.323,-1.44,1.365,.922,1.437,-1.32,-.48,1.717,.92],
-  [1.01,2.66,.362,-1.65,1.61,1.12,2.15,-2.16,-1.54,2.59,2.53],
-  [1.26,5.93,.486,-3.28,2.95,1.06,3.04,-5.875,-5.75,5.86,5.82]
+  [.91,2.30,.323,-1.44,1.365,.922,1.437,-1.32,-.48,1.717,.92]
 ]
 function vehicle(part:Part,index:number) {
   const [w,l,r,front,rear,belt,roof,f,F,b,B]=specs[index]
-  const bus=index===4,van=index===3, tall=bus||van
-  const sill=w-.052, top=w-(bus?.081:van?.112:.189)
-  const ty=roof-(tall?.17:.082), dy=ty-belt
-  const capacity=bus?8:28
+  const sill=w-.052, top=w-.189
+  const ty=roof-.082
+  const capacity=28
   const body=part(capacity,({add,box,rod,ball})=>{
     add(shell([[.184,w-.079,-l+.129,l-.126],[.269,w-.015,-l+.04,l-.035],
       [.422,w,-l,l],[belt-.164,w,-l+.032,l-.022],[belt-.075,w-.018,-l+.088,l-.05],
-      [belt,sill,-l+(bus?.065:.174),l-.08]]))
+      [belt,sill,-l+.174,l-.08]]))
     add(shell([[ty-.016,top+.011,F-.024,B+.023],[ty+.039,top,F,B],
       [roof,top-.072,F+.101,B-.074]],.143))
     for(const s of sides){
       const u=s*sill, v=s*top
-      for(const [z,Z,size] of [[f+.044,F+.048,.044],[b-.047,B-.047,tall?.069:.082]]){
+      for(const [z,Z,size] of [[f+.044,F+.048,.044],[b-.047,B-.047,.082]]){
         rod(white,new V(u-s*.034,belt-.018,z),new V(v-s*.039,ty,Z),size,size)
       }
       const mirror=f+.245
       rod(charcoal,new V(u,belt+.054,mirror),new V(s*(w+.118),belt+.123,mirror),.029)
       ball(white,s*(w+.122),belt+.132,mirror,.113,.063,.071)
-      if(!bus) for(const z of [f+.982,f+1.904]) box(white,s*(w+.004),belt-.137,z,.028,.034,.179)
-      if(van){
-        box(white,s*(sill-.053),belt+dy*.5,1.01,.07,dy,3.058,0,0,s*.064)
-      }
+      for(const z of [f+.982,f+1.904]) box(white,s*(w+.004),belt-.137,z,.028,.034,.179)
     }
-    if(van) box(white,0,belt+dy*.48,b-.02,1.84,dy,.097)
   },'paint')
   const glass=part(capacity,({add})=>{
     const pane=add(shell([[belt-.01,sill,f,b],[belt+.038,sill-.009,f+.021,b-.018],
@@ -85,31 +79,18 @@ function vehicle(part:Part,index:number) {
         rod(rubber,new V(s*(w-.036),r,axle),new V(x+.011*s,r,axle),r+.04,r+.04,18)
       }
       box(charcoal,s*w,.261,(front+rear)/2,.023,.069,rear-front-2*r-.064)
-      const pillars=bus?[-4.53,-3.05,-1.56,0,1.61,3.12,4.52]:van?[-.55]:[f+1.163,b-(b-B+.145)]
-      for(const z of pillars){
+      for(const z of [f+1.163,b-(b-B+.145)]){
         rod(charcoal,new V(s*sill,belt,z),new V(s*top,ty,z+.044),.053,.053,6)
-        if(!bus) box(0x42454a,s*(w+.002),belt*.61,z,.009,belt*.63,.009)
+        box(0x42454a,s*(w+.002),belt*.61,z,.009,belt*.63,.009)
       }
       box(charcoal,s*sill,belt+.003,(f+b)/2,.027,.039,b-f-.151)
       box(silver,s*(sill+.007),belt-.022,(f+b)/2,.022,.012,b-f-.152)
       if(index===1) box(charcoal,s*(top-.131),roof+.024,(F+B)/2,.039,.046,B-F-.31)
-      if(bus) {
-        box(0xe4edf0,s*(w+.001),.806,0,.014,.235,l*2-.38)
-        box(0x2d98c4,s*(w+.002),.595,0,.014,.171,l*2-.38)
-        box(charcoal,s*(w-.027),2.602,0,.049,.048,11.38)
-        box(charcoal,s*(w-.054),2.295,0,.038,.033,11.44)
-        box(0xe8a839,s*.59,2.25,0,.03,.03,10.66)
-        for(const z of [-3.02,0,2.94]) rod(0xe8a839,new V(s*.59,belt,z),new V(s*.59,2.25,z),.018)
-        if(s===1) for(const z of [-5.083,-.15,4.48]){
-          box(charcoal,w+.014,1.364,z,.031,2.316,1.22)
-          for(const d of sides) box(0x334857,w+.035,1.556,z+d*.288,.017,1.779,.478)
-        }
-      }
       for(const end of sides){
         box(charcoal,s*w*.709,belt-.274,end*(l-.021),w*.452,.148,.066)
         box(end<0?0xb8c3c6:0x9b1923,s*(w-.009),belt-.246,end*(l-.295),.031,.109,.313)
       }
-      for(const z of bus?[-4,-2.56,-1.14,.28,1.7,3.12,4.54]:[f+.936,f+1.76]){
+      for(const z of [f+.936,f+1.76]){
         const x=s*w*.479
         box(charcoal,x,belt+.033,z,w*.463,.386,.137,-.147)
         ball(0x34353a,x,belt+.263,z+.049,.126,.094,.075)
@@ -123,19 +104,13 @@ function vehicle(part:Part,index:number) {
     for(let i=0;i<3;i++) box(0x4b5053,0,.323+i*.064,-l-.04,w*1.16,.009,.012)
     box(0x282b2f,0,belt-.25,-l-.014,w*1.019,.111,.042)
     box(silver,0,belt-.208,-l-.038,w*1.042,.016,.009)
-    if(!tall) {
-      for(const s of sides) {
-        rod(0x454749,new V(s*w*.691,belt+.002,f),new V(s*w*.538,belt+.002,-l+.171),.004)
-        box(charcoal,s*w*.807,.344,-l+.004,.195,.065,.027)
-        box(silver,s*w*.807,.354,-l-.011,.131,.013,.012)
-      }
-      box(charcoal,0,belt-.094,l-.029,w*1.568,.012,.017)
-      box(0x8c1d17,0,.299,l-.021,w*1.58,.025,.016)
+    for(const s of sides) {
+      rod(0x454749,new V(s*w*.691,belt+.002,f),new V(s*w*.538,belt+.002,-l+.171),.004)
+      box(charcoal,s*w*.807,.344,-l+.004,.195,.065,.027)
+      box(silver,s*w*.807,.354,-l-.011,.131,.013,.012)
     }
-    if(bus) {
-      box(charcoal,0,ty-.15,F-.029,2*top-.166,.256,.106)
-      box(0xdee3e4,0,roof+.119,.89,1.69,.258,5.42)
-    }
+    box(charcoal,0,belt-.094,l-.029,w*1.568,.012,.017)
+    box(0x8c1d17,0,.299,l-.021,w*1.58,.025,.016)
     for(const s of sides){
       const z=s*(l+.048)
       box(0xe9ebe5,0,.438,z,.477,.113,.019)
@@ -154,7 +129,7 @@ function vehicle(part:Part,index:number) {
   },'lamp')
   const headlights=lights(-1),tails=lights(1)
   return (base:THREE.Matrix4,a:number,angle:number,braking:boolean|undefined,night:number,wheel:Instance)=>{
-    body(base,tint(a,bus?'bus':van?'van':'car'))
+    body(base,tint(a))
     trim(base)
     glass(base,0x577483)
     headlights(base,night>.34?0xfff6d5:0xe3edf1)
@@ -249,9 +224,9 @@ export function vehicles(part:Part) {
     disk(charcoal,.275,.093)
   },'paint')
   const models=specs.map((_,i)=>vehicle(part,i))
-  return ({id,x,y,z,yaw,pitch,braking,type,plough:clears,snowed}:StreetVehicle,distance:number,night:number,time=0)=>{
+  return ({id,x,y,z,yaw,pitch,braking,plough:clears,snowed}:StreetVehicle,distance:number,night:number,time=0)=>{
     const a=seed(id+311)
-    const model=models[type==='bus'?4:type==='van'?3:(a>>>9)%3]
+    const model=models[(a>>>9)%3]
     const flat=transform(null,x,y,z,0,yaw),base=pitch?transform(flat,0,0,0,pitch):flat
     if(clears)return (plough??=snowplough(part))(base,distance,braking,night,time,wheel)
     // The blanket is cut for the hatchback.

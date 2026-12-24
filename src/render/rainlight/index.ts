@@ -1,16 +1,16 @@
-import {reflectFloor,drawReflection} from './reflection.js'
-import {cityDepth,copyEye,reversed} from '../depth.js'
+import {wetness} from '../wetness.js'
+import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
+import {copyEye} from '../depth.js'
 import * as T from 'three'
-import {paving,glazing} from './shaders.js'
+import type {Display} from '../gpu/display.js'
+import {mirrorNormal,pane as paneProbe,street as streetProbe,tones,type Probe} from './shaders.js'
 import type {Sky,Season,Weather} from '../weather.js'
 
 type Point={x:number; z:number}
 type Model={group:T.Object3D}
-type MaterialField=T.Object3D & {material:T.Material}
-type TileRow={tile:Point; field:MaterialField; house?:T.Object3D|null; trees:readonly T.Object3D[]; props?:T.Object3D|null}
+type TileRow={tile:Point; field:T.Object3D; house?:T.Object3D|null; trees:readonly T.Object3D[]; props?:T.Object3D|null}
 type City={
-  crossings?:{deckMaterial:T.Material}
-  active:ReadonlyMap<string,TileRow>; changed:number
+  active:ReadonlyMap<string,TileRow>
   layers:Record<'terrain'|'buildings'|'trees'|'objects'|'landmarks'|'bridges',T.Object3D>
   terminus?:Model|null; square:readonly Model[]; university:Model; ring:Model; halli?:Model|null; zoo?:Model|null
   ground:{surface(x:number,z:number):{y:number}}
@@ -19,76 +19,43 @@ type Section={group:T.Object3D; length:number}
 type Car=Model & {sections:readonly Section[]}
 type Fleet={player:Car; visible:readonly {train:Car}[]}
 type Frame={weather:Weather; season:Season; hour:number}
-type Shader=Parameters<T.Material['onBeforeCompile']>[0]
-type CarData={body:T.Object3D[]; glass:T.Material|undefined}
+type CarData={body:T.Object3D[]; glass:boolean}
 
 function material(object:T.Object3D){
   return 'material' in object&&object.material instanceof T.Material?object.material:undefined
 }
 
-function probe(display:T.WebGLRenderer,sky:Sky,camera:T.PerspectiveCamera,mirror?:T.Vector3){
-  const target=new T.WebGLRenderTarget(1,1,{
-    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,...(reversed(display)&&{depthTexture:cityDepth(display)})
-  })
-  const uniforms={
-    rlViewer:{value:camera.position},rlImage:{value:target.texture},rlLive:{value:0},rlClip:{value:new T.Matrix4()},
-    rlHorizon:sky.u.horizon,rlTop:sky.u.skyTop,skyMid:sky.u.skyMid,
-    rlHigh:sky.u.high,rlNight:sky.u.night,...(mirror?{rlMirror:{value:mirror}}:{})
-  }
-  return {target,uniforms,eye:new T.PerspectiveCamera(),last:-100}
-}
-
-export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
-  const glassNormal=new T.Vector3()
-  const street=probe(display,sky,camera),pane=probe(display,sky,camera,glassNormal)
-  const patches=new Map<T.Material,()=>void>(),cars=new WeakMap<Car,CarData>()
-  function patch(mat:T.Material,source:ReturnType<typeof probe>,extend:(shader:Shader)=>void){
-    if(patches.has(mat))return
-    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey,base=key.call(mat)
-    function restore(){
-      if(display.getContext().isContextLost())return
-      mat.removeEventListener('dispose',restore)
-      mat.onBeforeCompile=compile
-      mat.customProgramCacheKey=key
-      mat.needsUpdate=true
-      patches.delete(mat)
-    }
-    mat.addEventListener('dispose',restore)
-    patches.set(mat,restore)
-    mat.onBeforeCompile=function(shader,renderer){
-      compile.call(this,shader,renderer)
-      Object.assign(shader.uniforms,source.uniforms)
-      extend(shader)
-    }
-    mat.customProgramCacheKey=()=>base+'-rainlight-1'
-    mat.needsUpdate=true
+export function createRainlight(display:Display,scene:T.Scene,camera:T.PerspectiveCamera,city:City,sky:Sky,fleet:Fleet){
+  const eyes=(probe:Probe)=>({probe,eye:new T.PerspectiveCamera(),last:-100})
+  const street=eyes(streetProbe),pane=eyes(paneProbe),cars=new WeakMap<Car,CarData>()
+  for(const {probe} of [street,pane]){
+    probe.viewer.value=camera.position
+    probe.live.value=0
   }
 
   // Borrow only the nearby draw list. Do not reparent objects, change visibility
-  // or render the terrain, water or glass back into their own texture.
+  // or render the terrain, water or glass back into their own texture. With the sun
+  // and the fill of the city itself, its materials keep the shaders they have.
   const pass=new T.Scene()
+  pass.name='Rainlight'
   pass.matrixWorldAutoUpdate=false
-  const sun=new T.DirectionalLight(),fill=new T.HemisphereLight()
+  const {sun,fill}=sky
   const direction=new T.Vector3(),aim=new T.Vector3(),local=new T.Vector3()
   const lastRotation=new T.Quaternion(),inverse=new T.Quaternion(),lastSide=new T.Vector3(),streetEye=new T.Vector3()
   const paneRotation=new T.Quaternion(),paneEye=new T.Vector3(),forward=new T.Vector3()
   let lastWeather:Weather|undefined,lastHour=NaN,lastQuality:number|undefined
-  let tick=0,changed=-1
-  function draw(source:ReturnType<typeof probe>,w:number,h:number,body?:readonly T.Object3D[]|null){
-    const {target,eye,uniforms}=source
-    target.setSize(w,h)
+  let tick=0
+  function draw(source:typeof street,w:number,h:number,body?:readonly T.Object3D[]|null){
+    const {probe:{target,clip},eye}=source
+    if(target.width!==w||target.height!==h){
+      target.setSize(w,h)
+      // Steady ground would go on reading the old one.
+      display.rebind()
+    }
+    display.adopt(eye)
     eye.updateMatrixWorld()
-    uniforms.rlClip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+    clip.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
     pass.fog=scene.fog
-    sun.position.copy(sky.u.sunDir.value)
-    sun.color.copy(sky.sun.color)
-    sun.intensity=sky.sun.intensity
-    fill.position.copy(sky.fill.position)
-    fill.color.copy(sky.fill.color)
-    fill.groundColor.copy(sky.fill.groundColor)
-    fill.intensity=sky.fill.intensity
-    sun.updateMatrixWorld()
-    fill.updateMatrixWorld()
     const list=pass.children
     list.push(sun,fill,sky.sky)
     const p=eye.position
@@ -117,57 +84,21 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     const existing=cars.get(car)
     if(existing)return existing
     const body:T.Object3D[]=[]
-    let glass:T.Material|undefined
+    let glass=false
     car.group.traverse(o=>{
       if(o.name==='glass'){
-        const candidate=material(o)
-        if(candidate?.transparent)glass=candidate
+        if(material(o)?.transparent)glass=true
       }
       if(o.name==='paint'||o.name==='head'||o.name==='tail')body.push(o)
     })
-    if(glass)patch(glass,pane,glazing)
     const result={body,glass}
     cars.set(car,result)
     return result
   }
 
-  // Compile the actual terrain and car shader variants during loading too.
-  function terrain(material:T.Material){
-    patch(material,street,paving)
-  }
-
-  // The bridge decks use the same planar reflection and uniforms as paving.
-  // The secondary slabs may all be outside the initial loading radius.
-  if(city.crossings)terrain(city.crossings.deckMaterial)
-  city.layers.bridges.traverse(o=>{
-    const deck=material(o)
-    if(deck?.userData.deckFinish)terrain(deck)
-  })
-  function prepare(){
-    if(changed!==city.changed){
-      changed=city.changed
-      for(const row of city.active.values())terrain(row.field.material)
-    }
-    carData(fleet.player)
-  }
-
-  // The pane and road use a shadowless fill + sun pair. Precompile those
-  // programs before the first exterior cut, without detaching live objects.
-  function compile(local:T.Group){
-    pass.fog=scene.fog
-    const list=pass.children
-    list.push(sun,fill,sky.sky,local)
-    list.push(...carData(fleet.player).body)
-    try{
-      display.compile(pass,camera)
-    }finally{
-      list.length=0
-    }
-  }
-
   function update(ctx:Frame,quality=1,enabled=true,defer=false){
     tick++
-    prepare()
+    for(const [name,tone] of Object.entries(tones))tone.value.copy(sky.u[name as keyof typeof tones].value)
     const p=camera.position
     const selection:{candidate:{nearest:Car; section:T.Object3D}|null}={candidate:null}
     let distance=75**2,inside=false
@@ -189,18 +120,18 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
     const live=enabled&&quality>0
-    const wet=live&&ctx.weather==='rain'&&ctx.season!=='winter'
+    const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
     const high=quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality
     if(!wet)street.last=-100
-    street.uniforms.rlLive.value=0
+    street.probe.live.value=0
     let drewStreet=false
     if(wet){
-      const floor=city.ground.surface(p.x,p.z).y
+      const floor=floorBelow(city.ground,p)
       // Below the ground nobody sees the street, and drawing it would compile its shaders again.
       const strength=p.y<floor-3?0:1-T.MathUtils.smoothstep(p.y-floor,13,35)
-      street.uniforms.rlLive.value=strength
+      street.probe.live.value=strength
       const eye=street.eye
       const streetMoved=streetEye.distanceToSquared(p)>.0025||Math.abs(camera.quaternion.dot(lastRotation))<.99998
       const streetStride=streetMoved?(ultra?1:high?3:4):10
@@ -216,7 +147,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       }
     }
     const exterior=live&&!inside&&selection.candidate
-    pane.uniforms.rlLive.value=exterior?1:0
+    pane.probe.live.value=exterior?1:0
     if(!exterior){pane.last=-100;return}
     // Never stack both planar reflection passes onto the same frame.
     if(drewStreet&&!cut)return
@@ -243,7 +174,7 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       lastSide.copy(direction)
       paneEye.copy(p)
       paneRotation.copy(camera.quaternion)
-      glassNormal.copy(direction)
+      mirrorNormal.value.copy(direction)
       copyEye(eye,camera)
       eye.position.addScaledVector(direction,-2*(Math.abs(side)-1.17))
       camera.getWorldDirection(forward).reflect(direction)
@@ -257,10 +188,11 @@ export function createRainlight(display:T.WebGLRenderer,scene:T.Scene,camera:T.P
       draw(pane,high?480:320,high?270:180)
     }
   }
+  /** Draw both pictures anew in the next frame. */
+  function again(){street.last=pane.last=-100}
   function dispose(){
-    for(const restore of patches.values())restore()
-    street.target.dispose()
-    pane.target.dispose()
+    street.probe.target.dispose()
+    pane.probe.target.dispose()
   }
-  return {prepare,terrain,compile,update,dispose}
+  return {update,again,dispose}
 }

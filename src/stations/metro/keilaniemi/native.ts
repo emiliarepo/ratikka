@@ -3,6 +3,7 @@ import {Group,Mesh,MeshBasicMaterial,MeshPhongMaterial} from 'three'
 import {random} from '../../../core/random.js'
 import {keilaDirectory,mountKeilaDirectory} from './directory.js'
 import {liftReflection,reflectGrille} from './lighting.js'
+import {hallGlass,hallStone} from './gleam.js'
 import {add,dist,dot,inPassage,normal,passage,passageCarry,passageEscalatorSteps,passageFloor,point,section,sub,unit,
   type Passage,type Plan,type Section} from '../../parts/access/passage.js'
 import {footprint} from '../../parts/access/footprint.js'
@@ -946,9 +947,10 @@ export function keilaEnd(station:Station,north:boolean,main:StreetThreshold,side
   const reflection=liftReflection(station)
   const washPlane:Point=[north?hallEnd(mid)-.142:washS+.142,mid,hallEnd(mid+1)-hallEnd(mid)]
   const landings={shaftS,hall,deck,high,reflection,directory,washPlane}
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'glass',landings)
+  const map={grille,axis:m.axis,sign:m.sign,origin:m.at(0)}
+  reflectGrille(group,m.axis,hallGlass(map,landings))
   release.push(floor.finish(group))
-  reflectGrille(group,grille,m.axis,m.sign,m.at(0),'stone',landings)
+  reflectGrille(group,m.axis,hallStone(map,landings))
   function surface([,y]:Point,x:number,z:number){
     const p:Plan=[x,z]
     for(const path of paths){

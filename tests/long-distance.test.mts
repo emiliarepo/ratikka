@@ -37,7 +37,7 @@ test('the carriages follow each other from the locomotive to the driving trailer
 })
 
 test('spacing counts the side of the train that faces the other one',()=>{
-  const far={key:'N32-0',s:0,run},near={key:'R-0',s:0},{half}=trains.sm7
+  const far={key:'N32-0',s:0,run},near={key:'R-0',s:0,run:{stock:'sm7'}},{half}=trains.sm7
   assert.ok(Math.abs(spacingTo(routes,far,near)-(124+half+4.8))<.01)
   assert.ok(Math.abs(spacingTo(routes,near,far)-(half+54+4.8))<.01)
   assert.equal(spacingTo(routes,near,far),spacingTo(routes,far,near,-1))

@@ -112,6 +112,13 @@ export function joined(ground:LandingGround,from:Point,to:Point,steps={left:3500
   return false
 }
 
+/** The height of the ground around a scene, of one kind if given. Beyond an edge the level of the scene goes on. */
+export const floorOf=(ground:{surface(x:number,z:number,y:number):{y:number;kind?:string;missing?:boolean}},kind?:string)=>
+  (x:number,z:number,y:number)=>{
+    const s=ground.surface(x,z,y)
+    return !s.missing&&(!kind||s.kind===kind)&&Math.abs(s.y-y)<.5?s.y:y
+  }
+
 interface Candidate {kind:Softness;x:number;z:number;y:number}
 function candidates(ground:LandingGround,from:Point,season:string,random:()=>number){
   const found:Candidate[]=[],turn=random()*6.283

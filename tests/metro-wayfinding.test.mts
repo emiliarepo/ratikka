@@ -94,10 +94,12 @@ test('Tapiola glass can draw before the signs without uploading a blank reflecti
     const releaseFace=face.finish(group)
     const glass=batchArtwork(64,64,()=>{}),pane=new Batch(p=>p,glass)
     pane.box(0,0,0,1,1,1,0xffffff)
-    const releaseGlass=polished(pane,group,[1,0],'',1,labels)
+    const releaseGlass=polished(pane,group,[1,0],({plain})=>plain)
     assert.equal(words,0)
     const [sign,mirror]=group.children
     upload(mirror)
+    assert.equal(words,0)
+    upload(sign)
     assert.ok(words>0)
     assert.equal(glass.image.width,64)
     assert.ok(labels instanceof CanvasTexture)

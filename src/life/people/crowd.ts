@@ -6,6 +6,7 @@ import {mouthOf} from './body/head.js'
 import {lookOf,type Look} from './body/look.js'
 import {pramFrame,strike} from './body/pose.js'
 import {aids} from './aid.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import {bicycles} from './bike.js'
 import {smallCrowd} from './budget.js'
 import {suitOf} from './body/suit.js'
@@ -41,8 +42,8 @@ const pushed=(p:StreetPerson)=>standing(p).multiply(pramFrame(p,frame))
 /** People of any number and kind. Call `begin`, then `draw` for each, then `finish`.
  * A new scene starts with plain bodies and gets its details in the next updates. After that one body is made
  * in an update, the closest first, so that a full tram that comes into sight does not hold up a frame. */
-export function createPeople(group:Group,part:Part,glide?:Glide){
-  const skins=new Skins(group),bodies=new Map<number,Body>(),spare:number[]=[]
+export function createPeople(group:Group,part:Part,glide?:Glide,light?:Shape){
+  const skins=new Skins(group,light),bodies=new Map<number,Body>(),spare:number[]=[]
   let night=0,round=0,rows=0,known=0,last:Position|undefined,moved=false,opening=false,fresh=true
   let helps:ReturnType<typeof aids>|undefined
   let bike:ReturnType<typeof bicycles>|undefined
@@ -139,10 +140,12 @@ export function createPeople(group:Group,part:Part,glide?:Glide){
     const {id,x,y,z,yaw,pose,wears,fined,singing}=person,{look}=body
     body.seen=round
     body.owner=glide?.slot??-1
-    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0))
+    skins.place(body.row,x,y,z,yaw,night*(person.lamps??0),person.fade)
     // The body stays in its place and its rank. Only the limbs wait until somebody can see them.
     if(unseen)return
     const at=strike(person,look,time,distance,skins.data,skins.bones(body.row)),size=look.head
+    // What is not part of the body cannot fade, and comes when half of its owner is there.
+    if((person.fade??1)<.5)return
     if(pose==='cycle')(bike??=bicycles(part))(at.base,[0xdb7137,0x375983,0x9b3d41,0x202838,0x427b86,0x852f4f][(seed(id+533)>>>4)%6],at.gait)
     const {aid}=person
     if(at.stick)(helps??=aids(part)).stick(standing(person),id,...at.stick)

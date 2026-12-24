@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from './symbols.js'
 import {interior as lauttasaari} from '../../metro/lauttasaari/platform.js'
 import {interior as hakaniemi} from '../../metro/hakaniemi/platform.js'
 import {interior as university} from '../../metro/university/platform.js'
@@ -18,6 +19,7 @@ import {harbourPlatform} from '../../metro/ruoholahti/harbour.js'
 import {hakaniemiSeating,kurviAbutment,kurviEnds,kurviLanding} from '../../metro/east/platforms.js'
 import {isSornainenNorthApron,type SornainenNorthApron} from '../../metro/sornainen/north-apron.js'
 import {type Material,type Plane,Group,Mesh} from 'three'
+import {cutOpening,outside} from '../../../render/gpu/openings.js'
 import {Batch,finishEach,stationRoom,type Station,type Obstacle,type Point} from './frame.js'
 import {opening as espoonlahtiOpening} from '../../metro/espoonlahti/plan.js'
 import {opening as kivenlahtiOpening} from '../../metro/kivenlahti/plan.js'
@@ -53,7 +55,7 @@ export function exactCompiledIsland(source:object,station:Station){
 
 // Metres from a platform up to a street that cannot look down on it.
 const DEEP=8
-const steel=0x9ca3a6,black=0x282d33,red=0xd91f20,white=0xfff7e6
+const steel=0x9ca3a6,black=0x282d33,white=0xfff7e6
 
 function* build(station:Station,profile:StationProfile,line:readonly Station[],quality:Quality,maps:ReturnType<typeof finishes>,obstacles:Obstacle[],opening?:Plane[][],nativeAaltoA=false,nativeAaltoB=false,sornNorthApron?:SornainenNorthApron){
   const mappedBank=opening!==undefined
@@ -149,8 +151,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     const face=corten?aaltoFasciaInset:island?-4.42:-4.6
     const boardH=corten?.48:.67,base=2.93-boardH
     wall(face-.02,base-.05,boardH+.1,0x21252a)
-    wall(face,base,boardH/2,0xf5f8ff,1.3)
-    wall(face,base+boardH/2,boardH/2,red,1.08)
+    for(const [y,ink] of [[base,bandWhite],[base+boardH/2,bandRed]])
+      solid.quad(edge(0,y,face),edge(length,y,face),edge(length,y+boardH/2,face),edge(0,y+boardH/2,face),ink)
     if(!island){
       wall(-4.64,.35,.08,steel)
       wall(-4.63,-.52,.11,0xc59339)
@@ -320,7 +322,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     for(const [a,b] of abutments){
       yield
       solid.quad([x,0,a],[x,0,b],[x,3.06,b],[x,3.06,a],hall.lining,[.23,.23,.55,.55])
-      box(x,2.48,(a+b)*.5,.1,.38,b-a,red)
+      box(x,2.48,(a+b)*.5,.1,.38,b-a,bandRed,true)
       box(inner,0,(a+b)*.5,.12,.32,b-a,black)
     }
     // The actual A opening joins its platform apron. The two unrelated
@@ -466,8 +468,8 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
           }
         }
         // Continuous white info stripe (Ulos A–E) + bright orange-red Sörnäinen · Sörnäs band.
-        box(cx,2.22,faceZ+s*.065,cw+.04,.25,.08,0xe6e4de)
-        box(cx,2.47,faceZ+s*.07,cw+.04,.40,.08,red)
+        box(cx,2.22,faceZ+s*.065,cw+.04,.25,.08,bandWhite,true)
+        box(cx,2.47,faceZ+s*.07,cw+.04,.40,.08,bandRed,true)
         // Bilingual station name along the orange-red band.
         const nameSpan=Math.min(4.2,cw*.4)
         const dSign=faceZ+s*.115
@@ -560,7 +562,7 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
       yield
       stairBox(x,.001,z+k*2.15,run,3.8,.46,hall.lining)
       stairBox(x,0,z+k*2.15,run+.02,.25,.5,steel)
-      stairBox(x,2.55,z+k*2.15,run+.02,.32,.5,red)
+      stairBox(x,2.55,z+k*2.15,run+.02,.32,.5,bandRed)
     }
     const lane=triple?1.19:1.8
     for(const k of triple?[-1,0,1]:[-.5,.5]){
@@ -622,26 +624,9 @@ function* build(station:Station,profile:StationProfile,line:readonly Station[],q
     if(aaltoGlass&&aaltoBoards)dispose.push(yield* aaltoGlass.finishing(group,.22),yield* aaltoBoards.finishing(group,world))
     dispose.push(yield* boards.finishing(group,world))
     if(opening?.length){
-      const materials=new Set<Material>()
+      const materials=new Set<Material>(),keep=outside(opening)
       for(const item of group.children)if(item instanceof Mesh&&!Array.isArray(item.material))materials.add(item.material)
-      if(opening.length===1){
-        for(const m of materials){m.clippingPlanes=opening[0];m.clipIntersection=true}
-      }else{
-        const float=(n:number)=>n.toFixed(9)
-        const volumes=opening.map(section=>'('+section.map(({normal:n,constant:d})=>
-          `(dot(physicalRoomPos,vec3(${float(n.x)},${float(n.y)},${float(n.z)}))+(${float(d)})<0.)`).join('&&')+')').join('||')
-        for(const m of materials){
-          const prepare=m.onBeforeCompile,key=m.customProgramCacheKey()
-          m.onBeforeCompile=(shader,renderer)=>{
-            prepare.call(m,shader,renderer)
-            shader.vertexShader='varying vec3 physicalRoomPos;\n'+shader.vertexShader.replace('#include <project_vertex>',
-              '#include <project_vertex>\nphysicalRoomPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-            shader.fragmentShader='varying vec3 physicalRoomPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-              '#include <clipping_planes_fragment>\nif('+volumes+')discard;')
-          }
-          m.customProgramCacheKey=()=>key+'|'+volumes
-        }
-      }
+      for(const m of materials)cutOpening(m,keep)
     }
     return {mappedBank,group,centre,dispose(){for(const free of dispose)free();release?.()}}
   }

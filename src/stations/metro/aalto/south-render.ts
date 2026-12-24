@@ -1,4 +1,5 @@
 import {CanvasTexture,Group,Mesh,SRGBColorSpace} from 'three'
+import {cutOpening,openings} from '../../../render/gpu/openings.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PassageLayout as Layout} from '../../parts/passage/layout.js'
 import {nativeEnvelope} from './passage.js'
@@ -8,32 +9,20 @@ const sill=aaltoSouthThreshold.point,face=aaltoSouthThreshold.outward
 const sin=Math.sin(face),cos=Math.cos(face)
 const fmt=(n:number)=>n.toFixed(8)
 const wallOwners=['bhsy103532949J','bhsy103532949J windows','bhsy103532949J curtain glazing','Aalto campus facade trim'] as const
+const door=`vec2 asD=worldPos.xz-vec2(${fmt(sill[0])},${fmt(sill[2])});
+  float asS=dot(asD,vec2(${fmt(-sin)},${fmt(cos)}));
+  float asU=dot(asD,vec2(${fmt(cos)},${fmt(sin)}));
+  if(asS>.44&&asS<1.59&&abs(asU)<1.21&&worldPos.y>6.680&&worldPos.y<9.44)discard;`
 export function fitAaltoSouthFacade(group:Group){
   const owners=group.children.filter((o):o is Mesh=>o instanceof Mesh&&wallOwners.some(x=>x===o.name))
   if(owners.length!==wallOwners.length||owners.some(o=>Array.isArray(o.material)))throw Error('Missing reviewed Aalto southeast facade owner')
   const materials=new Set(owners.map(o=>o.material))
   if(group.children.some(o=>o instanceof Mesh&&materials.has(o.material)&&!owners.includes(o)))
     throw Error('Aalto southeast facade materials are owned by a different surface too')
-  for(const mat of materials){
-    if(Array.isArray(mat))continue
-    const prior=mat.onBeforeCompile.bind(mat)
-    const key=mat.customProgramCacheKey()
-    // Compose with the separately verified campus A cut on the same
-    // opaque owner. Neither door erases the other's aperture.
-    mat.onBeforeCompile=(shader,renderer)=>{
-      prior(shader,renderer)
-      shader.vertexShader='varying vec3 asDoor;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\nasDoor=(modelMatrix*vec4(transformed,1.)).xyz;')
-      shader.fragmentShader='varying vec3 asDoor;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-         vec2 asD=asDoor.xz-vec2(${fmt(sill[0])},${fmt(sill[2])});
-         float asS=dot(asD,vec2(${fmt(-sin)},${fmt(cos)}));
-         float asU=dot(asD,vec2(${fmt(cos)},${fmt(sin)}));
-         if(asS>.44&&asS<1.59&&abs(asU)<1.21&&asDoor.y>6.680&&asDoor.y<9.44)discard;`)
-    }
-    mat.customProgramCacheKey=()=>key+';aalto-southeast-door'
-    mat.needsUpdate=true
-  }
+  // Compose with the separately verified campus A cut on the same
+  // opaque owner. Neither door erases the other's aperture.
+  const keep=openings()(door)
+  for(const mat of materials)if(keep&&!Array.isArray(mat))cutOpening(mat,keep)
 }
 type Fit=ReturnType<typeof fitAaltoSouthPassage>
 type Coords=readonly [number,number]

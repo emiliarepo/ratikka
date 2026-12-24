@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import type {PlatformInterior} from '../../parts/platforms/interior.js'
 import {centralBankFoot,centralBankWorld,vestibule} from './mapped-bank.js'
@@ -57,12 +58,16 @@ function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:
     const wall=(d:number,a:number,b:number,col:number,l=1)=>{
       solid.quad(edge(0,a,d),edge(length,a,d),edge(length,b,d),edge(0,b,d),col,[.56*l,.56*l,.97*l,.97*l])
     }
+    const band=(d:number,y:number)=>{
+      for(const [a,b,ink] of [[y,y+.28,bandWhite],[y+.28,y+.56,bandRed]])
+        solid.quad(edge(0,a,d),edge(length,a,d),edge(length,b,d),edge(0,b,d),ink)
+    }
     wall(0,-1.62,0,0x76706a)
     wall(-.015,-.24,-.01,0xddd5ce)
     rock.quad(edge(0,-1.7,-4.7),edge(length,-1.7,-4.7),edge(length,3.43,-4.7),edge(0,3.43,-4.7),
       0x85817c,[.17,.17,.57,.57],length/3,1.4)
-    for(const [d,a,b,col] of [[-4.45,-.58,-.46,0x997026],[-4.5,.19,.3,0x4e5056],[-4.42,.4,2.15,0x322d30],
-      [-4.33,2.16,2.44,0xaaa197],[-4.33,2.44,2.72,0xaf3930]])wall(d,a,b,col)
+    for(const [d,a,b,col] of [[-4.45,-.58,-.46,0x997026],[-4.5,.19,.3,0x4e5056],[-4.42,.4,2.15,0x322d30]])wall(d,a,b,col)
+    band(-4.33,2.16)
     const profile=[[-4.7,3.43,.34],[-4.42,4.42,.4],[-3.61,5.15,.42],[-2.38,5.55,.47],[-.26,5.62,.49],
       [.17,5.58,.65],[1.84,5.39,.86],[3.3,5.06,.87],[4.47,4.56,.63],[5.76,4.19,.31]]
     for(let i=1;i<profile.length;i++){
@@ -78,19 +83,22 @@ function* cavern({frame:{half,length},solid,rock,high}:PlatformInterior,surface:
     wall(.205,3.145,3.213,0x6a6561)
     wall(.209,3.514,3.642,0x47413f)
     wall(.23,2.49,3.145,ink)
-    wall(.24,2.53,2.81,0xf7fbff,1.41)
-    wall(.24,2.81,3.09,0xe32120,1.16)
+    band(.24,2.53)
     solid.quad(edge(0,2.49,.23),edge(length,2.49,.23),edge(length,2.49,-.13),edge(0,2.49,-.13),ink)
     for(let i=0;i<40;i++){
       yield
       const x=(i+.5)*pitch
       for(const o of [-.69,.69])led(x+o,2.48,edge(x+o,0,.063)[2],1.28,.059)
       const u=x-s*1.52,v=x+s*1.52
-      if(i%6<3)surface.poster(edge(v,.46,-4.4),edge(u,.46,-4.4),1.62,i%7===1?0:1+i%4,.38)
+      if(i%6<3){
+        const a=edge(v,.46,-4.4),b=edge(u,.46,-4.4)
+        if(i%7===1)surface.guideBoard(a,b,1.62)
+        else surface.advert(a,b,1.62)
+      }
       else rock.quad(edge(u,.46,-4.4),edge(v,.46,-4.4),edge(v,2.08,-4.4),edge(u,2.08,-4.4),0x9a8b7b,[.48,.5,.75,.73])
       if(i%3===1)for(const d of [.25,-4.3]){
         const right=(x>exit)===(s>0)
-        surface.ribbon(edge(x+s*4.06,2.53-(d<0?.37:0),d),edge(x-s*4.06,2.53-(d<0?.37:0),d),right,.56,d<0?.58:1.21)
+        surface.ribbon(edge(x+s*4.06,2.53-(d<0?.37:0),d),edge(x-s*4.06,2.53-(d<0?.37:0),d),right)
       }
     }
     for(const x of [0,length]){
@@ -180,7 +188,7 @@ function benches({solid,block}:PlatformInterior,x:number,z:number){
 }
 
 function lining({solid,high,block}:PlatformInterior,surface:Surface){
-  const {tile,flute,ribbon,poster}=surface
+  const {tile,flute,ribbon,guideBoard}=surface
   const box=solid.box.bind(solid)
   function panel(a:Plan,b:Plan,color:number,material=tile,light=1){
     const len=Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -220,7 +228,8 @@ function lining({solid,high,block}:PlatformInterior,surface:Surface){
     if(i===-1)return
     box(x,.686,z+k*.062,w,1.52,.114,steel)
     box(x,.742,z+k*.116,w-.09,1.429,.04,ink)
-    poster([x-k*(w/2-.073),.761,z+k*.144],[x+k*(w/2-.073),.761,z+k*.144],1.382,i)
+    const a:Point=[x-k*(w/2-.073),.761,z+k*.144],b:Point=[x+k*(w/2-.073),.761,z+k*.144]
+    guideBoard(a,b,1.382)
     box(x,2.182,z+k*.099,w+.05,.037,.154,steel)
   }
   return {panel,round,face,placard}
@@ -239,7 +248,7 @@ function pier({solid,block,sign}:PlatformInterior,{panel,round,face,placard}:Ret
     panel([a,z-1.66],[a,z+1.66],ivory)
     barrier(block,[a-s*.24,z-1.66],[a-s*.24,z+1.66],.24)
     box(a+s*.112,0,z,.203,2.32,2.71,0x151920)
-    surface.poster([a+s*.222,.092,z+s*1.285],[a+s*.222,.092,z-s*1.285],2.165,k===s?2:3)
+    surface.advert([a+s*.222,.092,z+s*1.285],[a+s*.222,.092,z-s*1.285],2.165)
     box(a+s*.06,2.376,z,.116,.42,3.18,ink)
     sign([a+s*.122,2.394,z+s*1.56],[a+s*.122,2.394,z-s*1.56],.38,0)
   }

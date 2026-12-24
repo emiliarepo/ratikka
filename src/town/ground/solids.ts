@@ -32,10 +32,10 @@ function file(cells:Cells,s:Solid){
     else cells.set(key,[s])
   }
 }
-/** A line of the given half length. A yaw of zero runs along x, and `across` turns it by a right angle. */
-const line=(x:number,y:number,z:number,yaw:number,half:number,r:number,across=false):Solid=>{
+/** A line of the given half length. A yaw of zero runs along x. */
+const line=(x:number,y:number,z:number,yaw:number,half:number,r:number):Solid=>{
   const c=Math.cos(yaw)*half,s=Math.sin(yaw)*half
-  return {x,y,z,r,dx:across?-s:c,dz:across?c:s}
+  return {x,y,z,r,dx:c,dz:s}
 }
 const indexed=new WeakMap<SolidTile,Cells>()
 function solids(tile:SolidTile){

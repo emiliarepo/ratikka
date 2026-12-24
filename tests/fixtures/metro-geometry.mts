@@ -123,7 +123,7 @@ export function walkingNetwork({service,ground}:Pick<ReturnType<typeof geometry>
     east?:ConstructorParameters<typeof MetroJourney>[2],hz:15|60=60){
   return function start(door:StreetDoor,offset=0,direction:DirectionId=0,start=1.6,time=47000){
     let j=new MetroJourney(service,obstacles,east,walks)
-    const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east?door.threshold.point[1]:undefined)
+    const [x,z]=approach(door.threshold,start,offset),f=ground.surface(x,z,east||ground.rata?door.threshold.point[1]:undefined)
     assert.ok(!f.blocked&&!f.missing,'Missing or blocked pavement at '+door.entrance)
     let person={x,y:f.y,z,bearing:door.threshold.outward+Math.PI,pitch:-.12}
     const at=():Point=>[person.x,person.y,person.z]

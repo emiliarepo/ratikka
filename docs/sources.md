@@ -19,10 +19,12 @@ The checked-in code describes acquisition and processing. The cache and prepared
 | HSY building register | [Storeys, age and cladding](#building-register) of unsurveyed buildings | `pks_rakennukset_paivittyva`, CC BY 4.0. The client holds a 384 m summary. |
 | Municipal aerial photography | Current construction and visual checks | [2026 flight](surveys.md#orthophotos). Internal reference only while distribution terms are unresolved. |
 | Valmet MLNRV II | Dimensions, equipment, interior and finish | [Vehicle references and assumptions](vehicles.md#valmet). Original model and generated instrument faces. Keep the reference drawings and photographs out of builds. |
+| Sm4 commuter train | Length, layout, colours and interior | [Facts and what is unconfirmed](commuter-rail.md#sm4). Wikipedia, and photographs CC BY-SA that were only looked at. None is stored here or copied into a texture. |
 | Sm7 commuter train | Length, layout, colours and interior | [Facts, pictures and what is unconfirmed](commuter-rail.md#sm7). Photographs CC BY 4.0 and CC BY-SA 4.0, only looked at. None is stored here or copied into a texture. |
 | Helsinki operator identity | Optional local livery study | [Vehicle study](vehicles.md). Keep generated mark contours and guide outside public builds pending separate review. |
 | Typography | Finlandica and Manrope | Google Fonts [Finlandica](https://github.com/google/fonts/tree/main/ofl/finlandica) and [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope), SIL OFL 1.1. The source distribution includes both notices beside the fonts. |
-| Three.js | WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
+| Poster typography | Outlines in the pictures of `web/adverts` | Google Fonts [Schibsted Grotesk, Onest, Unbounded, Newsreader, Space Grotesk, Hanken Grotesk, Archivo, Sora, Fraunces, Source Serif 4, Figtree, Public Sans, Bricolage Grotesque, Caprasimo, Outfit, Red Hat Display, Jost, Cinzel, Gabarito, Big Shoulders, Syne, Libre Franklin, Familjen Grotesk, Instrument Serif, Lexend, Anton, Josefin Sans, IBM Plex Mono, Overpass, Playfair Display, Barlow Condensed, League Gothic, Rubik, Manrope, Epilogue, Bitter, Limelight and Lora](https://github.com/google/fonts/tree/main/ofl), SIL OFL 1.1. [`media/adverts/fonts.py`](../media/adverts/fonts.py) fetches them with their notices. No font file ships. |
+| Three.js | WebGPU and WebGL renderer | [Three.js](https://github.com/mrdoob/three), MIT. Preserve the bundled copyright notice. |
 
 The photos used to evaluate style, the handoff archive and the reference simulator never enter a data conversion. The code creates its own drawing, vehicle, map, loading and sound assets. Before supplying any generated city to third parties, review the applicable licence links, attribute providers visibly and satisfy the ODbL distribution or offer obligations for derived databases.
 
@@ -239,6 +241,17 @@ the southeast end by about 0.9 m. The posts, glazing, seating, lights
 and signs follow the platform photos above. Their spacing and heights
 are estimates. The compiled outline measures 90.94 by 6.29 m.
 
+### Halls of Helsinki Central
+
+Looked at on 24 December 2026 for the plan in `src/town/landmarks/asema/hall-plan.ts`. Nothing of them is stored in the game.
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL) gives the street doors n315279614 and n315279616, the lobbies and the stairs to the Metro.
+The [list of advertising places](https://paarautatieasema.fi/info/mainonta) and [accessibility page](https://paarautatieasema.fi/info/esteettomyys) are the station owner's, all rights reserved.
+[Commons photographs of the interior](https://commons.wikimedia.org/wiki/Category:Interior_of_Helsinki_Central_railway_station) are CC BY-SA 4.0 and 3.0, CC BY and CC0.
+The stairwell of exit J and the main doors follow photographs of the hall from [April 2020](https://commons.wikimedia.org/wiki/File:Great_hall_of_the_Central_Station_in_Helsinki,_Finland_during_the_COVID-19_pandemic,_2020_April.jpg) (CC BY 4.0), [September 2023](https://commons.wikimedia.org/wiki/File:Diagonal_view_of_interior_of_Helsinki_Central_railway_station_on_an_evening_in_September_2023.jpg), [December 2023](https://commons.wikimedia.org/wiki/File:Interior_of_Helsinki_Central_railway_station_with_a_puddle_on_the_floor.jpg) and [2025](https://commons.wikimedia.org/wiki/File:Helsingin_p%C3%A4%C3%A4rautatieaseman_aula_2025L-3-marit_Henriksson.jpg) (all CC BY-SA 4.0). They gave the measures.
+Photographs from [May 2022](https://commons.wikimedia.org/wiki/File:Central_station,_Helsinki_%28IMG_20220521_102942_1-RR%29.jpg) (CC BY-SA 4.0) and [2015](https://commons.wikimedia.org/wiki/File:Up_the_stairs_into_the_great_hall_of_Central_railway_station_in_Helsinki,_Finland,_2015.jpg) (CC BY 2.0) confirmed them.
+The clock and the letters over the main doors follow photographs from [October 2024](https://commons.wikimedia.org/wiki/File:Entrance_to_Helsinki_Central_railway_station_in_October_2024.jpg) (CC BY-SA 4.0) and [December 2022](https://commons.wikimedia.org/wiki/File:Helsinki_Central_railway_station_main_entrance,_Finland,_2022_December.jpg) (CC BY 2.0).
+See [what is known and what is invented](commuter-rail.md#central-halls).
+
 ### Ring Rail station diagrams
 
 See the [dated HSL inventory and layout audit](ring-stations.md) for all
@@ -337,6 +350,10 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 #### Long-distance trains
 
 `python -m compiler.sources.rails.long_distance OUTPUT` fetches the trains and their vehicles for the week from 14 December 2026, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1`, under the same licence. It keeps the times and tracks at Helsinki, Pasila, Tikkurila and Leppävaara, and leaves out museum trains and cancelled ones. The answer is 876 trains, SHA-256 `f117cee99d3de536da2dfbf8747abd0b0cc2a42e52218523675a221d3655e7b9`. Fintraffic can correct old days, so a new download can have another hash.
+
+#### Commuter train lengths
+
+How many units each commuter train had, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1` for 15 to 20 December 2026, under the same licence. The [table of lengths](commuter-rail.md#trains-of-several-units) keeps the hours when every train of a line had more than one unit, on each day from Tuesday to Friday, on the Saturday or on the Sunday. Nothing reads the files at build time.
 
 ## Soundtrack
 

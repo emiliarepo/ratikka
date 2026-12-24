@@ -77,7 +77,7 @@ The script compiles the area twice, with the compiler of that commit and with yo
 
 Bridges change only where they reach into an area, because the script knows too little about those further out. It stops without a `release.json` and names every house, bridge or tile whose change found no place in the stage, for example because a later step gave a house another shape. Look at each one, then name those that may stay with `--leave`.
 
-Where a new rule makes one place worse and the rule cannot wait, `scripts/restore_ground.py STAGE CITY --at x,z,metres` puts the ground of an older city back in a circle. The steps that make ramps and walls change the ground there again, so run it once more after the last of them, with `--walls`. `--deck` takes a bridge from the older city and `--level WAY,FIRST,LAST` straightens one that dips. Each such place waits for a rule, so list it in the pull request.
+Where a new rule makes one place worse and the rule cannot wait, add the place to `compiler/overrides/restored_places.json`. `scripts/restore_ground.py STAGE CITY before` then puts the ground of an older city back in a circle on the packed stage. The steps that make ramps and walls change that ground again, so `after` does the same after the last of them, with the walls. The list can also take a bridge from the older city, straighten one that dips, or raise the ground where a bridge ends with a lip over it. Each place waits for a rule, so take it out when the rule works.
 
 Some things need a full bake: the far horizon, lamps, traffic and walking routes, and rules that read ground more than 380 m away.
 
@@ -116,8 +116,8 @@ Measured on 22 and 23 December 2026 on an M-series Mac that other work shared, w
 | – buildings | 3.5 min | |
 | – tiles | 16 min | Street lines first, in one process, then three |
 | – road joins and lamps | 8 min | |
-| Large map | 16 min | 82% reads the land cover |
-| Traffic and walking routes | 21 min | One process each |
+| Large map | 16 min | 82% reads the land cover. This part now has three processes |
+| Traffic and walking routes | 21 min | One process each. They now run beside the large map |
 | Stage | 23 min | 35 CPU min for walls, 11 for ramps, 9 for the first packing, 3 for house feet |
 | Release check, network and duties | 4 min | |
 

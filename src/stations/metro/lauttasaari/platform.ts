@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {M300_DOORS} from '../../../vehicles/m300/geometry.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork,paint} from '../../parts/platforms/finishes.js'
@@ -83,8 +84,8 @@ function* flank({frame:{length,half},solid,rock,boards,sign}:PlatformInterior,s:
   soffit(2.37,.04,.48,0x6a6770)
   soffit(2.353,.14,.36,0xfffcf6)
   band(.48,2.37,3.17,0x24222a)
-  band(.485,2.422,2.75,0xf7fbff)
-  band(.485,2.75,3.078,0xd91f20)
+  band(.485,2.422,2.75,bandWhite)
+  band(.485,2.75,3.078,bandRed)
   soffit(3.17,.04,.48,0x40394b)
   for(let i=0;i<8;i++){
     yield
@@ -168,8 +169,8 @@ function* end({frame:{length,half},solid}:PlatformInterior,s:number){
     panel(k*w,k*(w+4.7),4.14,ceiling,ink)
     panel(k*gateHalf,k*w,0,ceiling,0x353745,0,0x171820)
     for(let i=0;i<32;i++)panel(k*gateHalf,k*w,.18+i*.149,.216+i*.149,0x5d6069,.025)
-    panel(k*gateHalf,k*w,2.44,2.75,0xf7fbff,.144)
-    panel(k*gateHalf,k*w,2.75,3.066,0xd91f20,.144)
+    panel(k*gateHalf,k*w,2.44,2.75,bandWhite,.144)
+    panel(k*gateHalf,k*w,2.75,3.066,bandRed,.144)
     for(let i=0;i<3;i++){
       yield
       const z=k*(1.17+i*2.15)

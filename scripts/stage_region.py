@@ -326,6 +326,7 @@ def assemble(folders, live, output, doors):
     print(houses, 'houses brought down to the ground', flush=True)
     print(len(train_room.apply(output)[0]), 'bridge slabs changed for the trains below', flush=True)
     print(bridge_rails.apply(output, cells, keep=FROZEN), 'tiles with guard rails on bridges', flush=True)
+    print('Walls made whole:', house_cuts.mend(output), flush=True)
     if wrong := house_cuts.check(city)[1]:
         raise ValueError(f'{len(wrong)} houses would lose walls, see scripts/house_cuts.py: {wrong[:5]}')
     # The kept tiles and the ramps moved some lamps since the bake.

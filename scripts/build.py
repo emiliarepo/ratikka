@@ -1,5 +1,6 @@
 """Rebuild RATIKKA locally from attributable sources. All outputs stay outside Git."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import os
 import json
@@ -94,9 +95,29 @@ def install_metro(meta, section='central'):
     meta['extras'].append('metro.rc')
 
 
-def extras(metro=False):
+def together(*jobs):
+    """Run jobs that read nothing of each other side by side. The first failure stops the build once all have ended."""
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        for job in [pool.submit(job) for job in jobs]:
+            job.result()
+
+
+def maps():
     python('-m', 'compiler.cartography')
+    # The manifest already lists the small map, so this leaves city.json alone.
     python('-m', 'compiler.minimap')
+
+
+def traffic():
+    python('compiler/sources/traffic/extract.py','web')
+    run('node','compiler/sources/traffic/compile.mjs','web')
+
+
+def walkers():
+    python('compiler/sources/walkers/compile.py','--city','web/city')
+
+
+def extras(metro=False):
     python('-m', 'compiler.piers', '--output', 'web/city/piers.rc')
     python('compiler/sources/fronts/extract.py', '--city', 'web/city')
     shutil.copyfile(CACHE / 'fronts/fronts.json', CITY / 'fronts.json')
@@ -114,9 +135,7 @@ def extras(metro=False):
     meta = json.loads(source.read_text())
     if 'signals.rc' in meta['extras']:
         python('-m','compiler.signals')
-    python('compiler/sources/traffic/extract.py','web')
-    run('node','compiler/sources/traffic/compile.mjs','web')
-    python('compiler/sources/walkers/compile.py','--city','web/city')
+    together(maps, traffic, walkers)
     for layer in ('traffic','walkers'):
         shutil.copyfile(ROOT/'.local'/layer/(layer+'.rc'), CITY/(layer+'.rc'))
     python('-m','compiler.marine','--city','web/city')

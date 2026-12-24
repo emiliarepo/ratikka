@@ -22,9 +22,9 @@ SETUP = """async quality=>{
   s.resize()
   await s.prepare({mode:'drive',key:'I-0',index:0,time:46800,view:'cab'})
   window.shot=()=>{
-    const gl=s.display.getContext(),r=s.display.info
+    const gl=s.gl,r=s.display.info
     if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
-    return {calls:r.render.calls,triangles:r.render.triangles,geometries:r.memory.geometries,textures:r.memory.textures,
+    return {calls:r.render.drawCalls,triangles:r.render.triangles,geometries:r.memory.geometries,textures:r.memory.textures,
       pixels:s.display.domElement.toDataURL('image/jpeg',.86).split(',')[1]}
   }
   const [run]=[g.table.next('I-0',0,28800)[0].run]
