@@ -222,7 +222,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
     {
       const r=-10.6,s=134.7,inner=-9.03,outer=-12.04,finish=150.5,top=22.64
       m.axis(p,(inner+outer)/2,17.21-p.y,s,inner-outer,.35,3.82,0xb2aaa0)
-      m.axis(p,(inner+outer)/2,(top+17.1)/2-p.y,s-1.83,inner-outer,.18+top-17.1,.24,0x969185)
+      m.axis(p,-9.4,(top+17.1)/2-p.y,s-1.83,.74,.18+top-17.1,.24,0x969185)
       for(const edge of [inner,outer]){
         const start=edge===inner?s+1.78:s-1.84
         const len=finish-start
@@ -230,6 +230,10 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
         m.axis(p,edge,top-p.y,(finish+start)/2,.38,.16,len,steel)
       }
       m.axis(p,(r-9)/2,17.21-p.y,s,-9-r,.35,3.7,0xb2aaa0)
+      // The cycle path turns at the mouth and climbs beside the tracks to Angervotie.
+      path('w777949077',2.4,0,at(-10.85,s,17.4),at(-10.85,133.1,17.4),at(-12.6,129.5,17.85),at(-13.5,118,19.48))
+      for(const [a,b,tall] of [[at(-9.72,132.7,18.9),at(-11.35,129.7,18.9),3.4],[at(-11.35,129.7,18.85),at(-12.25,118,19.15),2.3],
+        [at(-12.04,132.86,18.2),at(-13.85,129.3,18.05),2],[at(-13.85,129.3,18),at(-14.75,118,18.9),1.5]] as const)m.beam(a,b,.2,tall,0xaaa79c)
     }
     // The southern underpass ends at both sides, and a passage leads on to the cycle tunnel south of it.
     for(const r of [-1.45,11.5])m.axis(p,r,-3.15,-133,.15,4.4,3.72,0xbdb7a5)
@@ -272,7 +276,7 @@ export function haaga(ids:Set<string>,m:StationBatch,root:Group){
   if(ids.has('w30727334')&&ids.has('w30727336'))
     for(const r of [[-8.72,-5.85],[5.85,8.72]] as const)cuts.push({p:rock,s:[117,225],r,below:28})
   if(junction){
-    for(const [r0,r1,s0,s1] of [[28.8,41,133.18,136.22],[-1.45,11.5,-134.86,-131.14],[8.1,11.1,-147.4,-134.86],[-12,29,132.84,136.56],
+    for(const [r0,r1,s0,s1] of [[28.8,41,133.18,136.22],[-1.45,11.5,-134.86,-131.14],[8.1,11.1,-147.4,-134.86],[-12,29,132.84,136.56],[-14.9,-9.6,117.8,133.2],
       [-1.34,1.74,-136.8,-114.7],[-.99,2.09,115.2,134.7],[-12.05,-9.01,134.7,150.5],
       [.43,2.77,-1.36,1.36],[-12,2.8,-3.05,-.55],[-12,1.88,-13.42,-10.58]] as const)
       cuts.push({p:hoplax,s:[s0,s1],r:[r0,r1]})
