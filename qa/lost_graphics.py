@@ -6,7 +6,7 @@ notice each time and start again by itself: with fewer effects, with the fewest,
 import argparse
 from pathlib import Path
 
-from qa.browser import ROOT, serve, sync_playwright
+from qa.browser import ROOT, chromium, serve
 
 # From here on the device takes no work, and `lost` never answers.
 SILENT = """if(globalThis.GPUDevice){const open=GPUDevice.prototype.createCommandEncoder
@@ -14,7 +14,7 @@ SILENT = """if(globalThis.GPUDevice){const open=GPUDevice.prototype.createComman
 STEPS = "JSON.parse(localStorage['ratikka.v1.trace']).steps"
 RIDING = "window.ratikka?.playing&&!ratikka.loading&&!window.__dead"
 STATE = """()=>{const {game,stage,settings}=ratikka
-  return {api:stage.display.api,mode:game.mode,key:game.key,s:Math.round(game.train.s),drawn:JSON.parse(localStorage['ratikka.v1.trace']).facts.shadows,
+  return {api:stage.display.api,mode:game.mode,key:game.key,s:Math.round(game.train?.s??0),drawn:JSON.parse(localStorage['ratikka.v1.trace']).facts.shadows,
     chosen:settings.shadows,losses:localStorage['ratikka.v1.losses']}}"""
 
 
@@ -22,16 +22,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--web', type=Path, default=ROOT/'web')
     args = parser.parse_args()
-    with serve(args.web) as base, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel='chromium', args=['--enable-gpu', '--use-angle=metal'])
+    with serve(args.web) as base, chromium() as browser:
         page = browser.new_page(viewport=dict(width=420, height=746), is_mobile=True, has_touch=True)
-        page.set_default_timeout(120000)
+        # On Linux the processor draws the pictures, and a start takes minutes.
+        page.set_default_timeout(400000)
         page.add_init_script(SILENT)
         page.goto(base+'/?qa', wait_until='commit')
         page.wait_for_function("window.__ratikkaSmoke?.startsWith('PASS')&&window.ratikka")
         assert page.evaluate('ratikka.stage.display.api') == 'WebGPU', 'this browser has no WebGPU, so there is nothing to lose'
         page.evaluate("void ratikka.start({mode:'ride',key:'12-0',index:4,time:43200})")
-        page.wait_for_function(f"{STEPS}.some(s=>s.endsWith(' shaders')||s.includes(' shaders '))")
+        page.wait_for_function(f"(s=>s.slice(s.findIndex(t=>/ start ride /.test(t))).some(t=>/ shaders\\b/.test(t))&&s.some(t=>/ start ride /.test(t)))({STEPS})")
         for turn, (api, told) in enumerate((('WebGPU', 'starting the same journey again'), ('WebGPU', 'coming back'), ('WebGL 2', 'coming back'))):
             before = page.evaluate(STATE)
             page.evaluate('window.__dead=true')
@@ -46,7 +46,6 @@ def main():
             if turn:
                 assert abs(now['s']-before['s']) < 80, 'the ride did not go on where it was'
             page.wait_for_timeout(4000)
-        browser.close()
 
 
 main()
