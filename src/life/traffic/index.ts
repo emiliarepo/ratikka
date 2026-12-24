@@ -1239,8 +1239,8 @@ interface Way {
 }
 /** The closest anybody may plan to pass. The last check in `request` uses points in between, where a long vehicle swings a little further. */
 const slim=(a:Box)=>.32+.004*a.h
-/** Whether a body is out of reach for a driver who goes on by some metres. */
-const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+reach(a,b,.45))**2
+/** Whether a body is out of reach for a driver who goes on by some metres. A little more than the half lengths is always enough. */
+const far=(a:RoadSample,b:RoadSample,end:number)=>(a.x-b.x)**2+(a.z-b.z)**2>(end+a.h+b.h+2)**2
 /**
  * Who is in a driver's way if all stand at their stops. Only one driver tries
  * another stop at a time, so the answers for all other pairs are kept.
