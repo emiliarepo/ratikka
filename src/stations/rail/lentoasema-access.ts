@@ -13,7 +13,7 @@ import {glowing,type StationBatch} from './station-batch.js'
 export const RED=0xb4553c
 const steel=0x55595a,dark=0x24282b,sea=0x3f8f98,white=0xf4f1e8
 /** The stained concrete beside the long escalators. */
-const slate=0x7fa9b8
+const slate=0x86a0b4
 /** Light on walls and ceilings of the ways out, so that a paint of 1 means what it shows. */
 const WALL=1.9,CEILING=3
 export type Look='cast'|'rock'|'pierced'|'red'

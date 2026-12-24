@@ -4,7 +4,7 @@ import {filmCurve} from '../film.js'
 import {Break,Fn,If,Loop,abs,clamp,cos,dot,exp,exp2,float,floor,fract,int,inverseSqrt,length,log,max,min,mix,neutralToneMapping,normalize,pow,
   round,sRGBTransferOETF,screenCoordinate,select,sin,smoothstep,step,vec2,vec3,vec4} from 'three/tsl'
 import {colour,matrix,number,pair,triple} from '../gpu/nodes.js'
-import {look,passes,pictureNode,place} from '../gpu/passes.js'
+import {besides,look,passes,pictureNode,place,softSun} from '../gpu/passes.js'
 import type {Clouds} from '../clouds.js'
 import type {SkyUniforms} from '../weather.js'
 import {cinemaNodes,type CinemaUniforms} from './cinema.js'
@@ -22,9 +22,11 @@ export const opticsUniforms=()=>({
   towardsSun:number(),
   /** Is the air in the grid of mist.ts? */
   misty:number(),
+  /** The size of a metre in the depth maps of the sun, for `softSun`. */
+  sunMetre:triple(1,1,1),distantMetre:triple(1,1,1),
   distantTexel:number()})
 export type OpticsUniforms=ReturnType<typeof opticsUniforms>
-export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode}
+export type Pictures=Record<'raw'|'lighting'|'near'|'indirect'|'bright'|'wide'|'glow'|'spread'|'halo'|'spill',Texture>&{sun:TextureNode;distantSun:TextureNode;sunDepth:TextureNode}
 /** Sizes in pixels of the small pictures. */
 export const stepSizes=()=>({lighting:pair(1,1),near:pair(1,1)})
 export type StepSizes=ReturnType<typeof stepSizes>
@@ -39,7 +41,7 @@ const inwards=(p:V2)=>{const e=both(p).toVar();return min(e.x,e.y)}
 
 export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:CinemaUniforms,sizes:StepSizes,through:Through|undefined,maps:Pictures,grains:Texture,around?:{open:F;share:F},clouds?:Clouds){
   const {image,pixel,frustum,ray,rangeAt,eyeAt,normalAt}=space,{night,dusk,high,film,sunlight,airTint,amber,adaptation}=sky
-  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'>)=>pictureNode(maps[name])
+  const picture=(name:Exclude<keyof Pictures,'sun'|'distantSun'|'sunDepth'>)=>pictureNode(maps[name])
   const spill=picture('spill')
   const snapped=()=>floor(place.div(pixel)).add(.5).mul(pixel).toVar()
 
@@ -115,9 +117,9 @@ export function createSteps(space:Space,sky:SkyUniforms,u:OpticsUniforms,cinema:
           const density=one.sub(exp(metres.div(-31))).toVar(),light=float(0).toVar()
           const start=u.sunClip.mul(vec4(0,0,0,1)).xyz.toVar(),travel=u.sunClip.mul(vec4(dir,0)).xyz.toVar()
           Loop(steps,({i})=>{
-            const t=float(i).add(seed).div(steps)
+            const t=float(i).add(seed).div(steps).toVar()
             const q=start.add(travel.mul(log(one.sub(density.mul(t))).mul(-31))).toVar(),edge=min(q,vec3(1).sub(q)).toVar()
-            light.addAssign(smoothstep(0,.065,min(min(edge.x,edge.y),edge.z)).mul(passes(maps.sun,q)))
+            light.addAssign(smoothstep(0,.065,min(min(edge.x,edge.y),edge.z)).mul(through?softSun(maps.sunDepth,q,u.sunMetre,besides(t.mul(steps))):passes(maps.sun,q)))
           })
           const veil=density.mul(light.div(steps)).toVar()
           // Raise local contrast where only part of the ray is lit.

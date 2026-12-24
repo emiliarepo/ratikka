@@ -6,7 +6,7 @@ import {copyEye} from './depth.js'
 import {scenePicture} from './gpu/passes.js'
 import {createLand} from './land.js'
 import {createSea} from './sea.js'
-import {rainfall,wetness} from './wetness.js'
+import {falling,rainfall,wetness} from './wetness.js'
 import {LOOKS,type Turning} from './passing.js'
 import type {Lighting} from './lighting.js'
 import {createClouds} from './clouds.js'
@@ -149,7 +149,7 @@ export interface SkyRenderer extends Partial<Pick<Display,'reversedDepthBuffer'|
 export const skyUniforms=()=>({
   sunDir:triple(0,1,0),
   sunlight:colour(),skyTop:colour(),skyMid:colour(),horizon:colour(),cloudLight:colour(),cloudShade:colour(),
-  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),snow:number(),
+  t:number(),cloudPhase:number(),night:number(),dusk:number(),closed:number(),cloud:number(),mist:number(),wind:number(),rain:number(),falling:number(),deck:number(),snow:number(),
   sunBright:number(),haze:number(),showMirror:number(),amber:number(),
   wallGrain:pair(.96,.086),
   canopyLight:triple(1.34,1.36,1.38),
@@ -244,12 +244,14 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
     // `rain` is water on the ground. Drops make rings in it only while they fall.
     u.rain.value=wetness({weather,wet})
     u.falling.value=rainfall({weather,turning})
+    // `snow` is winter on the ground. This is rain or snow in the air, which closes the clouds.
+    u.deck.value=falling({weather,turning})
     // Keep cloud travel on its own shared clock: neither scene time jumps
     // nor switching between the street and Metro reset the phase.
     u.cloudPhase.value=cloudTravel(u.cloudPhase.value,cloudSeconds,wind)
     u.cover.value=lighting?.cover??0
     u.adaptation.value=lighting?.adaptation??0
-    const key=[Math.floor(hour*3600),season,weather,turning?LOOK.map(part=>turning[part].toFixed(3)).join():'',lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
+    const key=[Math.floor(hour*3600),season,weather,turning?[...LOOK,'fall'as const].map(part=>turning[part].toFixed(3)).join():'',lighting?(lighting.post?2:1):0,Math.round(below*100),Math.round(platform*100),sun.shadow.mapSize.x].join(' ')
     if(last!==key){
       last=key
       const look=turning??LOOKS[weather],{cloud,mist}=look
@@ -350,6 +352,8 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
         if(renderer.toneMapping===T.CustomToneMapping&&!lighting?.post&&renderer.shadowMap.enabled){
           fill.intensity*=1-.24*bright
           sun.intensity*=1+.12*bright
+          // Nor does light bounce there. Sunny ground lights the shaded side of trams and houses from below.
+          fill.groundColor.multiply(color(0xffffff).lerp(color(0xffffff).setRGB(2.7,2.8,3.05),bright*(1-grey)))
         }
 
         // Rose light in the east, blue ambient in the shadows. Reflections
@@ -381,6 +385,12 @@ export function createSky(scene:T.Scene,renderer:SkyRenderer,seaMask=''){
           u.airTint.value.copy(u.horizon.value).lerp(u.skyMid.value,.38)
         }
       }
+      // Wet air scatters the lamps of the city. The air of the light pass does that on High.
+      if(u.falling.value>0&&renderer.toneMapping===T.CustomToneMapping&&!lighting?.post)
+        for(const {value} of [u.horizon,u.skyMid,u.skyTop,u.cloudShade,u.cloudLight]){
+          const l=value.r*.3+value.g*.55+value.b*.15
+          value.lerp(color(0xffffff).setRGB(l*1.16,l*1.12,l*1.3),.7*night*u.falling.value)
+        }
       fog.color.copy(u.horizon.value).lerp(u.skyMid.value,.13)
       let density=.00052+.00063*high+.00046*grey+.00548*mist+.00017*night+.00039*amber
       density*=1-.15*daylight-.16*clearDay

@@ -228,7 +228,7 @@ export function createPassage(passage:Passage,share=1){
     above=eye.y-centre[1]>3.5
     if(!(dt>=0&&dt<30))fill(level)
     else if(dt>0){
-      const spot=walker&&Math.abs(walker.y-centre[1])<1?{u:walker.x,v:walker.z}:null
+      const spot=walker&&Math.abs(walker.y-centre[1])<1.4?{u:walker.x,v:walker.z}:null
       for(const {id,at} of arrivals.take(centre,passage.reach)){
         if(people.length>=MOST)continue
         const from=ends.map(([name])=>name).reduce((a,b)=>{
@@ -236,7 +236,8 @@ export function createPassage(passage:Passage,share=1){
           return gap(a)<gap(b)?a:b
         })
         // From where they are, on past the foot of the stairs that they came down.
-        const to=end(random(id+3),from),path=route(from,to).filter(name=>Math.abs(nodes[name][1]-centre[1])<.1||name===to)
+        const to=end(random(id+3),from),way=route(from,to)
+        const path=way.slice(way.findIndex(name=>Math.abs(nodes[name][1]-at[1])<.3))
         if(path.length>1){
           const p=add(id,path[0],to,at)
           if(p&&p.legs.length)p.speed=1.1+.45*random(id+84)
