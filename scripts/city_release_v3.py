@@ -33,10 +33,13 @@ OUTER_CITY = 'bee17157fe236121a3ef0657defc145a9306a1a69aef1c582a8d75bfa8c42bb4'
 # The third full bake: the coast line to Kauklahti, the main line to the edge, long-distance trains and new ground.
 COAST_CITY = '4bcb20421c49c2af1dd3a3b9f03fbbf05eccd03d9fcf89b61ab12c391362f206'
 
+# The fourth full bake: streets, tunnels, stairs and passages through houses are open.
+OPEN_WAYS = 'cedde5beee65ed691a2047c6814445cb516c6f4a3804d1deca1b3aab8dd6f352'
+
 
 def reviewed_cities():
     """The exact inventories above, never a pattern. qa/check_city.py keeps the client's copy equal."""
-    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY
+    return CANDIDATE, SMOOTH_GROUND, OUTER_CITY, COAST_CITY, OPEN_WAYS
 
 
 def reviewed(revision):

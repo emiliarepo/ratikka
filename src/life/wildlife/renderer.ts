@@ -2,6 +2,8 @@ import * as T from 'three'
 import {instantiateWildlifeRig, poseWildlife, type WildlifeRigInstance} from './animate.js'
 import {createWildlifeRigs, type AnimalRigDef, type Species} from './models.js'
 import type {Animal} from './motion.js'
+import {dress} from '../../render/dress.js'
+import {streetLight} from '../../render/lamplight.js'
 
 export const maxVisible = 88
 const waterline: Partial<Record<Species, number>> = {swan:.305, goose:.21, duck:.14, mallard_hen:.14, seagull:.18}
@@ -56,7 +58,7 @@ function distantPose(def: AnimalRigDef, rig: WildlifeRigInstance) {
 export function wildlifeRenderer() {
   const group = new T.Group()
   group.name = 'City wildlife'
-  const material = new T.MeshLambertMaterial({vertexColors:true})
+  const material = dress(new T.MeshLambertMaterial({vertexColors:true}), {}, streetLight())
   const ripple = new T.MeshBasicMaterial({color:0xc2e0dc, transparent:true, opacity:.28, depthWrite:false})
   const batches: T.InstancedMesh[] = [], casters: T.InstancedMesh[] = []
   function batch(name: string, geo: T.BufferGeometry, cast: boolean, surface: T.Material = material) {

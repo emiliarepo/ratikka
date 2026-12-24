@@ -1,5 +1,6 @@
 import type {MetroData,MetroDirection,MetroTrip} from '../travel/metro/data.js'
 import {releaseHash,releasedMetroFiles} from '../stations/metro/admission/release.js'
+import {patiently} from '../core/patient.js'
 
 // Exact offline outputs of metro_west_extension and metro_kivenlahti for the December feed.
 const kivenlahtiHash='0e815b3299828e669fc951d47a3b9a68880efefd3c028d84b6d54dbd61dfaf2b'
@@ -65,11 +66,11 @@ export async function westernTracks(base:MetroData,matinkyla:ArrayBuffer,kivenla
 }
 
 // Keep the archive's world proofs and guarded tiles off the local terrain.
-export async function localSupplement(path:string){
+export const localSupplement=(path:string)=>patiently(async()=>{
   const response=await fetch('./'+path,{redirect:'error'})
   if(!response.ok)throw Error('Missing local supplement '+path)
   return response.arrayBuffer()
-}
+})
 
 export async function archivedFiles(load=localSupplement){
   const files=await releasedMetroFiles(

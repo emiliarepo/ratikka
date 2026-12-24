@@ -18,13 +18,14 @@ const piece=(i:number,k:number)=>({version:1,names:[['Katu '+i,i*1024+9,k*1024+9
 const files:string[]=[]
 for(let i=-20;i<20;i++)for(let k=-20;k<20;k++)files.push(`map-${i}-${k}.rc`)
 const asked:string[]=[]
-let broken=''
+let broken='',dropped=''
 Object.assign(globalThis,{fetch:async(url:URL,{signal}:{signal?:AbortSignal}={})=>{
   const name=new URL(url).pathname.split('/').at(-1)!
   asked.push(name)
   await new Promise(done=>setTimeout(done))
   signal?.throwIfAborted()
   if(name===broken)return new Response('',{status:404})
+  if(name===dropped){dropped='';throw new TypeError('Load failed')}
   const at=/^map-(-?\d+)-(-?\d+)\.rc$/.exec(name)
   return new Response(JSON.stringify(at?piece(+at[1],+at[2]):name==='minimap.rc'?small:index))
 }})
@@ -88,5 +89,20 @@ test('a square that is missing is asked for once, and the small file stays in it
   for(let i=0;i<3;i++){map.look(near);await settle()}
   assert.equal(asked.filter(name=>name===broken).length,1)
   assert.equal(map.look(near)!.groups.main.length,2)
+  map.close()
+})
+
+test('the map comes although the connection drops, for the small file and for a square',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  broken=''
+  const map=new Squares(meta,()=>{})
+  dropped='minimap.rc'
+  await map.open()
+  assert.equal(map.look(near)!.groups.main.length,2,'no street is there twice')
+  dropped='map-0-0.rc'
+  map.look({...near,x:9000});await settle()
+  map.look(near)
+  await new Promise(done=>setTimeout(done,900))
+  assert.equal(map.look(near)!.groups.lane.length,1)
   map.close()
 })

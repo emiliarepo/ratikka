@@ -1,5 +1,22 @@
-import { roomFragment, roomUniforms, roomVertex, type Behind } from "../saloon/glass.js";
 import * as T from "three";
+import { MeshPhongNodeMaterial } from "three/webgpu";
+import {
+  Fn,
+  abs,
+  cos,
+  diffuseColor,
+  float,
+  max,
+  mix,
+  materialEmissive,
+  positionGeometry,
+  sin,
+  smoothstep,
+  vec3,
+} from "three/tsl";
+import { number } from "../../render/gpu/nodes.js";
+import { GlossMaterial, seen } from "../../render/gpu/lit.js";
+import { roomOf, saloonBehind, type Behind } from "../saloon/glass.js";
 export type Point = [number, number, number];
 export const red = 0xdf1426,
   wine = 0x8c1020,
@@ -137,99 +154,72 @@ export function finishes(low: boolean) {
   }
   setService("Ravintola");
   const attrs = { side: T.DoubleSide, vertexColors: true };
-  const metal = new T.MeshPhongMaterial({
+  const metal = new MeshPhongNodeMaterial({
     ...attrs,
     shininess: 48,
     specular: 0x706151,
   });
-  const timber = new T.MeshPhongMaterial({
+  const timber = new MeshPhongNodeMaterial({
     ...attrs,
     shininess: 22,
     specular: 0x372822,
   });
-  timber.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      "varying vec3 plank;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nplank=position;",
-      );
-    shader.fragmentShader =
-      "varying vec3 plank;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
- float u=plank.x*93.+plank.y*17.+plank.z*79.;
- float grain=u+1.6*sin(u*.07+plank.y*3.)+.5*sin(u*.44);
- diffuseColor.rgb*=.91+.09*sin(grain)+.047*cos(3.2*grain);
- `,
-      );
-  };
-  const paint = new T.MeshPhongMaterial({
+  // The colour of each vertex multiplies this.
+  timber.colorNode = Fn(() => {
+    const p = positionGeometry;
+    const u = p.x.mul(93).add(p.y.mul(17)).add(p.z.mul(79)).toVar();
+    const grain = u
+      .add(sin(u.mul(0.07).add(p.y.mul(3))).mul(1.6))
+      .add(sin(u.mul(0.44)).mul(0.5))
+      .toVar();
+    return vec3(
+      sin(grain).mul(0.09).add(0.91).add(cos(grain.mul(3.2)).mul(0.047)),
+    );
+  })();
+  const paint = new MeshPhongNodeMaterial({
     ...attrs,
     shininess: 36,
     specular: 0x353439,
   });
   // Local falloff under the ceiling lamps, without adding scene lights.
-  const lamps = { value: 0 };
-  if (!low)
-    for (const material of [paint, metal, timber]) {
-      const prepare = material.onBeforeCompile;
-      material.customProgramCacheKey = () =>
-        material === timber ? "pub-grain" : "pub-lights";
-      material.onBeforeCompile = (shader, renderer) => {
-        prepare.call(material, shader, renderer);
-        shader.uniforms.pubNight = lamps;
-        shader.vertexShader =
-          "varying vec3 cabinPoint;\n" +
-          shader.vertexShader.replace(
-            "#include <begin_vertex>",
-            "#include <begin_vertex>\ncabinPoint=position;",
-          );
-        shader.fragmentShader =
-          "varying vec3 cabinPoint; uniform float pubNight;\n" +
-          shader.fragmentShader.replace(
-            "#include <emissivemap_fragment>",
-            `#include <emissivemap_fragment>
-       vec3 p=abs(cabinPoint);
-       float indoor=(1.-smoothstep(1.02,1.105,p.x))*(1.-smoothstep(5.85,6.42,p.z))*smoothstep(.76,.97,p.y)*(1.-smoothstep(2.98,3.015,p.y));
-       float falloff=.29+.38*smoothstep(.95,2.83,p.y)+.07*cos(5.236*p.z);
-       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.44)*indoor*falloff*(.24+.92*pubNight);
-      `,
-          );
-      };
-    }
-  const glass = new T.MeshPhongMaterial({
+  const lamps = number();
+  if (!low) {
+    const p = abs(positionGeometry),
+      one = float(1);
+    const indoor = one
+      .sub(smoothstep(1.02, 1.105, p.x))
+      .mul(one.sub(smoothstep(5.85, 6.42, p.z)))
+      .mul(smoothstep(0.76, 0.97, p.y))
+      .mul(one.sub(smoothstep(2.98, 3.015, p.y)));
+    const falloff = smoothstep(0.95, 2.83, p.y)
+      .mul(0.38)
+      .add(0.29)
+      .add(cos(p.z.mul(5.236)).mul(0.07));
+    const light = diffuseColor.rgb
+      .mul(vec3(1, 0.72, 0.44))
+      .mul(indoor)
+      .mul(falloff)
+      .mul(lamps.mul(0.92).add(0.24));
+    for (const material of [paint, metal, timber])
+      material.emissiveNode = materialEmissive.add(light);
+  }
+  // Seen from the street, the light model has its saloon behind the glass.
+  const inside = seen((sum, light) => {
+    const sky = light.indirectDiffuse.div(max(diffuseColor.rgb, vec3(0.001)));
+    const lamp = vec3(1, 0.72, 0.44).mul(lamps.mul(0.45).add(0.12));
+    sum.assign(mix(saloonBehind(sky, lamp), sum, 0.21));
+  });
+  const pane = low
+    ? Object.assign(new GlossMaterial(inside), { room: roomOf(pub) })
+    : new T.MeshPhongMaterial();
+  const glass = Object.assign(pane, {
     ...attrs,
     transparent: !low,
     depthWrite: low,
     opacity: low ? 1 : 0.21,
     shininess: 100,
-    specular: 0x7897ad,
   });
-  if (low)
-    glass.onBeforeCompile = (shader) => {
-      shader.uniforms.pubNight = lamps;
-      Object.assign(shader.uniforms, roomUniforms(pub));
-      shader.vertexShader =
-        roomVertex.head +
-        "varying vec3 cabinPoint;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\ncabinPoint=position;" + roomVertex.body,
-        );
-      shader.fragmentShader =
-        "varying vec3 cabinPoint; uniform float pubNight;\n" +
-        roomFragment +
-        shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          `
-      vec3 room=saloon(cabinPoint,reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.001)),
-        vec3(1.,.72,.44)*(.12+.45*pubNight));
-      outgoingLight=mix(room,outgoingLight,.21);
-      #include <opaque_fragment>`,
-        );
-    };
+  glass.specular.setHex(0x7897ad);
   const glow = new T.MeshBasicMaterial(attrs),
     print = new T.MeshBasicMaterial({ ...attrs, map, alphaTest: 0.32 });
   const head = new T.MeshBasicMaterial(attrs),

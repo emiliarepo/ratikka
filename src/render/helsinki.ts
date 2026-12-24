@@ -8,25 +8,29 @@ export function seasonNow(date=new Date()):Season{
 /** The sky to draw when nobody can tell us the real one. */
 export const usualSky:Readonly<Record<Season,Weather>>={spring:'clouds',summer:'clouds',autumn:'overcast',winter:'overcast'}
 
-export interface Observation {weather:Weather;label:string;time:number}
-const FRESH=2*3600e3,EVERY=30*60e3,PATIENCE=6000
+export interface Observation {weather:Weather;label:string;time:number;rained?:number}
+const FRESH=2*3600e3,EVERY=30*60e3,DAMP=30*60e3,PATIENCE=6000
 // Kaisaniemi, the weather station beside the Central Railway Station.
 const station='https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature'+
   '&storedquery_id=fmi::observations::weather::simple&fmisid=100971&parameters=t2m,n_man,wawa,vis,ri_10min&starttime='
 
 /** Reads the newest value of each measurement. Returns null unless they describe the sky now. */
 export function readObservation(xml:string,now:number):Observation|null{
+  let rained:number|undefined
   const latest=new Map<string,{time:number;value:number}>()
   for(const [,at,name,text] of xml.matchAll(/<BsWfs:Time>([^<]+)<\/BsWfs:Time>\s*<BsWfs:ParameterName>(\w+)<\/BsWfs:ParameterName>\s*<BsWfs:ParameterValue>([^<]+)</g)){
     const time=Date.parse(at),value=Number(text)
-    if(!Number.isFinite(value)||!(Math.abs(now-time)<FRESH)||time<(latest.get(name)?.time??0))continue
+    if(!Number.isFinite(value)||!(Math.abs(now-time)<FRESH))continue
+    // Table 4680: 50 to 66 is drizzle and rain, 80 to 84 showers and 90 to 99 thunder.
+    if(name==='ri_10min'?value>=.1:name==='wawa'&&(value>=50&&value<67||value>=80&&value<85||value>=90))rained=Math.max(rained??0,time)
+    if(time<(latest.get(name)?.time??0))continue
     latest.set(name,{time,value})
   }
   const get=(name:string)=>latest.get(name)?.value
   const cloud=get('n_man'),code=get('wawa'),view=get('vis'),rain=get('ri_10min')??0,cold=(get('t2m')??5)<=1
   if(cloud===undefined&&code===undefined)return null
   const time=Math.max(...[...latest.values()].map(v=>v.time))
-  const is=(weather:Weather,label:string)=>({weather,label,time})
+  const is=(weather:Weather,label:string)=>({weather,label,time,...!cold&&rained!==undefined&&{rained}})
   // WMO table 4680, present weather from an automatic station.
   const kind=code===undefined?0:Math.floor(code/10)
   const strength=(name:string,n:number)=>n===1?'light '+name:n===3?'heavy '+name:name
@@ -52,6 +56,11 @@ export class Today{
   private get current(){return this.seen&&this.now()-this.seen.time<FRESH?this.seen:null}
   get season(){return seasonNow(new Date(this.now()))}
   get weather(){return this.current?.weather??usualSky[this.season]}
+  /** How wet the streets are after rain within the last half hour, from 0 to 1. */
+  get wet(){
+    const age=this.now()-(this.current?.rained??-Infinity)
+    return age<DAMP?Math.min(1,1-age/(2*DAMP)):0
+  }
   /** Empty when unknown, so the menu never claims weather it has not been told about. */
   get label(){return this.current?.label??''}
   /** Asks at most every half hour. Never throws, and resolves to whether an answer arrived. */

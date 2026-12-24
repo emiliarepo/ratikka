@@ -54,6 +54,20 @@ Each tile has a 193 × 193 height lattice and a material raster at one or three 
 
 `python -m qa.path_gaps web/city` lists short breaks in paving and `python -m qa.crossing_paths` the ends of crossings. Their results are leads. Look at the place and the source polygon before filling anything.
 
+## Openings for stations
+
+Stations, tunnels and lifts say in a few lines of text where the ground gives way. A shader that reads such a text is a shader of its own, and building one in the middle of a ride can hold up a picture. The ground is therefore cut before it is drawn, distant ground and near tiles alike:
+
+- `src/town/ground/holes.ts` reads the text as solids with flat sides. `src/town/ground/carve.ts` cuts them out of the triangles. Triangles that share an edge also share every new corner on it, so no gap can show.
+- `cutTile()` in `terrain.ts` cuts a near tile after its heights are final and before it is shown, within the time that loading has in a frame. A tile without openings shares its triangle list with all others.
+- The text stays the only source. Walking, grass and the sea read the same text or the same surveys as before.
+- Rocks get their shape in the shader. Where one reaches into an opening, all rocks of the tile keep a shader of their own.
+- An opening with round sides, or one that looks at the eye or at a picture, stays in the shader. It is worth writing openings with straight sides.
+- Cutting a patch takes up to 30 ms where the texts are long. `prepare()` in `terrain.ts` does it in steps of about a millisecond, nearest patch first, from 180 m before the patch is needed. Only a jump still has to wait.
+- `tests/ground-holes.test.mts` starts the game in Node with whatever city `RATIKKA_STAGE` names. It compares all distant ground with openings to the text at many points, and looks for gaps and doubled triangles. It also rides through the city twice: no patch may come late, and no step may hold up a frame. It takes about a minute and a half.
+
+On 24 December 2026, 97 of 2,412 distant patches had openings. They needed 97 shaders before and 4 since. Of 190 near tiles with openings, 9 still need their own. `tests/ground-holes-near.test.mts` compares these; `GROUND_PART=0/2` and `1/2` split it between two processes.
+
 ## Roads
 
 [The road compiler](../compiler/roads.py) turns OSM ways into streets, and [the client](../src/town/streets/roads/index.ts) paints them.

@@ -21,11 +21,15 @@ def steepest(h, where=None):
     return max(down.max(initial=0), across.max(initial=0))
 
 
+def tram(key, xy):
+    return SimpleNamespace(key=key, line=sh.LineString(xy))
+
+
 def world(water, buildings=(), ways=()):
     """A flat neighbourhood far from any tram."""
     empty = Layer([])
     return SimpleNamespace(
-        land=SimpleNamespace(sea=Layer([Feature('w', water, {})])), mainline=sh.LineString([(9000, 0), (9100, 0)]),
+        land=SimpleNamespace(sea=Layer([Feature('w', water, {})])), routes=[tram('12-0', [(9000, 0), (9100, 0)])],
         buildings=Layer(buildings), ways=Layer(ways), tracks=empty, bridges=empty, crossings=empty,
         platforms=empty)
 
@@ -96,8 +100,48 @@ def test_paved_edges_and_tram_streets_stay_exact():
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
     ground[:] = GRASS
     assert not np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
-    city.mainline = sh.LineString([(100, 0), (100, 200)])
+    city.routes = [tram('12-0', [(100, 0), (100, 200)])]
     assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
+
+
+def test_a_brook_beside_line_15_eases_down_but_its_track_bed_stays():
+    brook = sh.Polygon([(40, -10), (52, -10), (60, 210), (48, 210)])
+    _, _, wet = lattice(brook)
+    h = np.where(wet, 1.5, 3.5)
+    ground = np.full(h.shape, GRASS, 'u1')
+    city = world(brook)
+    city.routes = [tram('15-0', [(75, 0), (75, 200)])]
+    city.tracks = Layer([Feature('t', city.routes[0].line.buffer(2.8), {})])
+    out = Relief(city).apply(h, wet, ground, 0, 0)
+    assert steepest(out[5:-5]) < 1.2 < steepest(h[5:-5])
+    assert np.array_equal(out[:, 69:82], h[:, 69:82])
+    # Where an older line shares the street, its reviewed ground stays.
+    city.routes.append(tram('13-0', [(90, 0), (90, 200)]))
+    assert np.array_equal(Relief(city).apply(h, wet, ground, 0, 0), h)
+
+
+def test_paving_above_a_cliff_keeps_its_edge():
+    h = np.full((200, 200), 4.)
+    h[:, 100:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    # The paving is drawn up to vertex 98.
+    assert np.array_equal(out[:, :99], h[:, :99])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+
+
+def test_a_cliff_right_beside_paving_rises_towards_it():
+    h = np.full((200, 200), 4.)
+    h[:, 98:] = 1
+    ground = np.full(h.shape, GRASS, 'u1')
+    ground[:, :98] = ROAD
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert np.array_equal(out[:, :98], h[:, :98])
+    assert steepest(out[5:-5]) < 1.2 < steepest(h)
+    # And paving at the foot of a cliff gets no taller edge either.
+    out = Relief(world(sh.box(5000, 5000, 5001, 5001))).apply(5-h, np.zeros(h.shape, bool), ground, 0, 0)
+    assert steepest(out[5:-5]) < 1.2
 
 
 def test_overlapping_windows_give_the_same_vertices():

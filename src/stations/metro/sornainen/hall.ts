@@ -1,6 +1,7 @@
 import {hameentieWindow,pavilion,streetSigns,wellLength} from './pavilion.js'
 import type {Tile} from '../../../town/ground/spatial.js'
 import type {Group} from 'three'
+import {bandRed} from '../../parts/platforms/symbols.js'
 import {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {passageFinish} from '../../parts/access/passage-finish.js'
 import type {StreetThreshold,DepartureScreen} from '../../parts/access/street-portal.js'
@@ -14,6 +15,7 @@ import {batchArtwork,finishes,polished} from '../../parts/platforms/finishes.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {bankHalf,lobbyWidth,bankPosts,stationBins,warningStuds} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
+import {hallGleam} from './gleam.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
   const map=typeof document==='undefined'?undefined:batchArtwork(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
@@ -57,8 +59,8 @@ function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSign
       art.quad(door(-1.01,2.764),door(1.01,2.764),door(1.01,2.97),door(-1.01,2.97),0x363232,[1,.91,.41,.42])
       if(k>0)signs.face(q,axis,h+2.337,2.02,.22,'lift')
       else{
-        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xf5ebd7)
-        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),0xc42e1e)
+        exits.quad(door(-1.01,2.31),door(1.01,2.31),door(1.01,2.561),door(-1.01,2.561),0xffffff)
+        art.quad(door(-1.01,2.561),door(1.01,2.561),door(1.01,2.764),door(-1.01,2.764),bandRed)
         const hood=(v:number,y:number,x=0)=>p(-.158-x-(y-2.765)*.86,y,d+Math.sign(d)*v)
         art.quad(hood(-1.01,2.765),hood(1.01,2.765),hood(1.01,3.43),hood(-1.01,3.43),0x212125)
         for(let j=0;j<7;j++){
@@ -620,17 +622,7 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
   }
   return {draw,surfaces,stairWall,finish(){
     const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
-    release.push(polished(floor,group,[...tileAxis],`
-      vec2 p = vMapUv*4.8;
-      float grain = texture2D(map,vMapUv).g;
-      vec2 ray = eyeRay.xz/max(-eyeRay.y,.14);
-      float lamp = p.x+ray.x*(2.97+.54*(grain-.85));
-      float dist = abs(mod(lamp,2.56)-1.28);
-      float grazing = 1.-abs(normalize(eyeRay).y);
-      float strip = 1.-smoothstep(.0,.44+.1*abs(ray.x),dist);
-      outgoingLight *= .885+.035*cos((p.x-1.28)*2.454);
-      outgoingLight += vec3(.089,.094,.092)*grain*strip*(.17+.83*grazing*grazing);
-    `))
+    release.push(polished(floor,group,[...tileAxis],hallGleam))
     return ()=>{
       for(const drop of release)drop()
       panel?.dispose();fins?.dispose()

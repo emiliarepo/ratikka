@@ -1,3 +1,4 @@
+import {bandRed,bandWhite,metroRed,signPaper} from '../../parts/platforms/symbols.js'
 import {Float32BufferAttribute,Mesh,type Group} from 'three'
 import type {concourseSigns} from '../../parts/access/concourse-signs.js'
 import {batchArtwork,signPanels} from '../../parts/platforms/finishes.js'
@@ -347,14 +348,14 @@ function northPanel(g:CanvasRenderingContext2D,p:PanelText,h:number){
     return
   }
   if(p.kind==='cab'){
-    g.fillStyle='#d91f20';g.fillRect(0,0,1024,row)
-    g.fillStyle='white';g.fillRect(0,row,1024,row)
+    g.fillStyle=metroRed;g.fillRect(0,0,1024,row)
+    g.fillStyle=signPaper;g.fillRect(0,row,1024,row)
     for(const [i,s] of (['M','lift','access'] as const).entries())signSymbol(g,s,512+(i-1.5)*row,row,row)
     return
   }
   if(p.kind==='metro'){
     stationName(g,0,row,'Hakaniemi','Hagnäs')
-    g.fillStyle='#fffcfb';g.fillRect(0,row,1024,row)
+    g.fillStyle=signPaper;g.fillRect(0,row,1024,row)
     signSymbol(g,'↑',0,row,row)
     signSymbol(g,'M',row,row,row)
     g.fillStyle='#151923'
@@ -491,8 +492,8 @@ export function crossGallery(q:Batch,y:number,signs:ReturnType<typeof concourseS
         q.quad(p(left,h,.01),p(right,h,.01),p(right,k,.01),p(left,k,.01),col,[.56*l,.68*l,l,l])
       panel(0,.26,0x948b82)
       panel(.26,2.25,navy)
-      panel(2.25,2.46,cream,1.56)
-      panel(2.46,2.68,0xce2418,1.46)
+      for(const [low,top,ink] of [[2.25,2.46,bandWhite],[2.46,2.68,bandRed]])
+        q.quad(p(left,low,.01),p(right,low,.01),p(right,top,.01),p(left,top,.01),ink)
       panel(2.68,3.22,navy,.58)
     }
   }
@@ -624,8 +625,8 @@ export function northGlazing(q:Batch,{facade,glass}:ReturnType<typeof northFinis
     for(let i=0;i<n;i++){
       const a=l+(r-l)*i/n,b=l+(r-l)*(i+1)/n
       panel(a,b,2.35,3.02,.049,0x24272b)
-      panel(a,b,2.425,2.693,.079,0xf5f2ee)
-      panel(a,b,2.693,2.96,.079,0xd4321f)
+      panel(a,b,2.425,2.693,.079,bandWhite)
+      panel(a,b,2.693,2.96,.079,bandRed)
     }
     for(let i=0;i<12;i++){
       const angle=Math.PI*i/6

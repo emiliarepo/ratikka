@@ -189,6 +189,7 @@ for(let visit=0;visit<2;visit++){
   assert.equal(streamed.group.children.length,initial+1)
   const deck=streamed.group.children.at(-1)
   assert.ok(deck instanceof Mesh)
+  assert.ok(deck.userData.roof,'no rain falls under a rail bridge')
   let freed=false
   deck.geometry.addEventListener('dispose',()=>{freed=true})
   streamed.update({},{x:2000,z:0})
@@ -219,6 +220,11 @@ try{
     assert.equal(stations.group.children.length,empty)
     stations.update({},{x,z:10})
     assert.equal(stations.group.children.length,empty+1)
+    // Rain stops at the roof of the station that somebody stands in.
+    const [here,...others]=stations.near({x,z:10},60)
+    assert.ok(here.getObjectByName('Stop '+x))
+    assert.equal(others.length,0)
+    assert.equal(stations.near({x:x+300,z:10},60).length,0)
     const stop=stations.group.getObjectByName('Stop '+x)
     assert.ok(stop)
     const sign=stop.children.find(o=>o instanceof Mesh&&o.material instanceof MeshBasicMaterial)

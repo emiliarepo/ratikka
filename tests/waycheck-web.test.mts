@@ -17,7 +17,8 @@ test('QA loads a standalone web bundle with its vendored Three.js, scoped to tha
     await Promise.all([
       writeFile(join(temp,'package.json'),'{"type":"commonjs"}'),
       writeFile(join(web,'three.js'),'export const revision="vendored"'),
-      writeFile(join(web,'route.js'),'import {revision} from "three"; export const route=revision+" route"'),
+      writeFile(join(web,'three.tsl.js'),'export const language="tsl"'),
+      writeFile(join(web,'route.js'),'import {revision} from "three"; import {language} from "three/tsl"; export const route=[revision,language,"route"].join(" ")'),
       writeFile(join(near,'caller.js'),'module.exports = () => import("three")')
     ])
     const alias=join(temp,'export')
@@ -27,7 +28,7 @@ test('QA loads a standalone web bundle with its vendored Three.js, scoped to tha
       import {register} from 'node:module';
       const root=${JSON.stringify(pathToFileURL(alias+sep).href)};
       register(${JSON.stringify(hook)}, {data:{root,three:new URL('three.js',root).href}});
-      assert.equal((await import(new URL('route.js',root))).route,'vendored route');
+      assert.equal((await import(new URL('route.js',root))).route,'vendored tsl route');
       const outside=await import(${JSON.stringify(pathToFileURL(join(near,'caller.js')).href)});
       await assert.rejects(outside.default(),{code:'ERR_MODULE_NOT_FOUND'});
     `

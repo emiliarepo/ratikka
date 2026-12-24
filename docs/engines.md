@@ -1,8 +1,10 @@
 # Renderer choice • 14 December 2026
 
-**Production uses Three.js, WebGL 2 and a shared offline city.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
+**Production uses Three.js and a shared offline city. Since 23 December 2026 it draws with [WebGPU](webgpu.md), and with WebGL 2 where the browser has no WebGPU.** The earlier [matched Metal scenes](renderers.md) informed that choice. The next graphics review is open to both Godot and Rust. No engine change has been selected.
 
 ## WebGPU and Rust/Wasm trials • 22 December 2026
+
+The move was made on 23 December 2026 after all, and [the WebGPU guide](webgpu.md) describes the result. What follows is the reading from before.
 
 This is a reading of `17bd307b` and Three.js 0.187. Nothing was built, run or timed for it. Line numbers refer to that commit. Rows marked *inferred* are reasoning. The rest is quoted from this repository or a linked source. Thresholds are proposals.
 
@@ -41,7 +43,7 @@ Sizes count non-blank GLSL lines in template strings and are approximate. Small 
 | --- | --- | --- |
 | `onBeforeCompile` | 61 hooks in 52 files, [listed below](#every-shader-hook) | Large, about 3,100 lines. Terrain (384) and buildings (371) are the biggest. Unported hooks are ignored, so the material loses its finish. |
 | `ShaderMaterial` | `render/optics/lamps.ts:131`, `render/optics/index.ts:48`, `render/weather.ts:365` (sky), `render/weather.ts:374` (sea), `render/showers.ts:18` | Large, about 900 lines including the two rows below |
-| Post-processing | `render/optics/index.ts:17–72`, `render/optics/shaders.ts`, `render/optics/cinema.ts`. Custom chain with 10 targets, no `EffectComposer`. | Large, 571 lines |
+| Post-processing | `render/optics/index.ts:17–72`, `render/optics/steps.ts`, `render/optics/cinema.ts`. Custom chain with 10 targets, no `EffectComposer`. | Large, 571 lines |
 | Local lamps | `render/optics/lamps.ts:119–198` | Medium, 82 lines |
 | Render targets | `render/rainlight/index.ts:29`, `stations/parts/platforms/reflection.ts:34`, `render/optics/lamps.ts:121`, `render/optics/index.ts:17,20`, `render/weather.ts:341`, `scene/warm.ts:35` | Small each. Recheck depth range, texture orientation and MSAA depth. |
 | Reflections | Wet street and tram glass in `render/rainlight/index.ts:40` with `render/rainlight/shaders.ts`. Sea in `render/weather.ts:400`. Metro platforms in `stations/parts/platforms/reflection.ts:34`. | Medium, about 100 lines plus the sea. The sea's oblique clip matrix assumes WebGL depth. |

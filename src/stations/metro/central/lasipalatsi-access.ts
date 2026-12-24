@@ -1,3 +1,4 @@
+import {bandRed,metroRed} from '../../parts/platforms/symbols.js'
 import {CanvasTexture,Group,Mesh,MeshBasicMaterial,SRGBColorSpace} from 'three'
 import {eastMeshProbe} from '../admission/mesh-probe.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
@@ -178,13 +179,13 @@ export function createLasipalatsiFAccess(openD=false,openGH=false){
   g.quad(frame(cap,rise+2.62,-half-.12),frame(run+.18,rise+2.62,-half-.12),
     frame(run+.18,rise+2.62,half+.12),frame(cap,rise+2.62,half+.12),dark)
   g.quad(frame(run+.125,rise+2.28,-half-.11),frame(run+.125,rise+2.28,half+.11),
-    frame(run+.125,rise+2.62,half+.11),frame(run+.125,rise+2.62,-half-.11),0xa52b22)
+    frame(run+.125,rise+2.62,half+.11),frame(run+.125,rise+2.62,-half-.11),bandRed)
   let map:CanvasTexture|undefined,disposeSign:(()=>void)|undefined
   if(typeof document!=='undefined'){
     const c=document.createElement('canvas');c.width=640;c.height=76
     const p=c.getContext('2d')
     if(p){
-      p.fillStyle='#aa3327';p.fillRect(0,0,640,76);p.fillStyle='#315d8c';p.fillRect(557,0,83,76)
+      p.fillStyle=metroRed;p.fillRect(0,0,640,76);p.fillStyle='#315d8c';p.fillRect(557,0,83,76)
       p.fillStyle='#f8eed9';p.font='700 36px sans-serif';p.fillText('M',21,49);p.fillText('F',586,50)
       p.font='600 25px sans-serif';p.fillText('Rautatientori',89,34);p.font='500 18px sans-serif';p.fillText('Järnvägstorget',90,59)
       map=new CanvasTexture(c);map.colorSpace=SRGBColorSpace

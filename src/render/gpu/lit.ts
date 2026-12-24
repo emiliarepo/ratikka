@@ -1,0 +1,63 @@
+import {MeshLambertNodeMaterial,MeshPhongNodeMaterial,MeshStandardNodeMaterial,PhongLightingModel,PhysicalLightingModel,type Node,type NodeBuilder,type VarNode} from 'three/webgpu'
+import {vec3} from 'three/tsl'
+
+/** The light that has reached a surface, split as Three splits it. Assign to the parts. */
+export type Light=Readonly<Record<'directDiffuse'|'directSpecular'|'indirectDiffuse'|'indirectSpecular',Node<'vec3'>>>
+export type Shape=(light:Light)=>void
+export const lightOf=(builder:NodeBuilder)=>(builder.context as {reflectedLight:Light}).reflectedLight
+
+/** Change the sum of all light, as code before `<opaque_fragment>` changed `outgoingLight`. */
+export const seen=(change:(sum:VarNode<'vec3',Node<'vec3'>>,light:Light)=>void):Shape=>light=>{
+  const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
+  const sum=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar()
+  change(sum,light)
+  directDiffuse.assign(sum)
+  for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
+}
+
+/** Three's light with a last word once all lamps and shadows are in. It takes the
+ * place of a hook after `<lights_fragment_end>`. Add a gleam to `directSpecular`,
+ * where the old shaders used `totalEmissiveRadiance`. */
+class ShapedLight extends PhongLightingModel {
+  constructor(specular:boolean,private readonly shape?:Shape){super(specular)}
+  override start(builder:NodeBuilder){
+    super.start(builder)
+    this.shape?.(lightOf(builder))
+  }
+}
+class ShapedSheen extends PhysicalLightingModel {
+  constructor(private readonly shape?:Shape){super()}
+  override start(builder:NodeBuilder){
+    super.start(builder)
+    this.shape?.(lightOf(builder))
+  }
+}
+
+// Three knows two materials apart by their nodes. It cannot see a shape.
+const numbers=new WeakMap<Shape,number>()
+let last=0
+function number(shape?:Shape){
+  if(!shape)return ''
+  const known=numbers.get(shape)??++last
+  numbers.set(shape,known)
+  return '-'+known
+}
+
+/** Lambert. Its nodes and its shape are shared by all materials of a kind. */
+export class LitMaterial extends MeshLambertNodeMaterial {
+  constructor(private readonly _shape?:Shape){super()}
+  override setupLightingModel():PhongLightingModel{return new ShapedLight(false,this._shape)}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
+}
+/** Phong, for what gleams in lamp light. */
+export class GlossMaterial extends MeshPhongNodeMaterial {
+  constructor(private readonly _shape?:Shape){super()}
+  override setupLightingModel(){return new ShapedLight(true,this._shape)}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
+}
+/** Three's standard material, for metal and roughness. */
+export class SheenMaterial extends MeshStandardNodeMaterial {
+  constructor(private readonly _shape?:Shape){super()}
+  override setupLightingModel(){return new ShapedSheen(this._shape)}
+  override customProgramCacheKey(){return super.customProgramCacheKey()+number(this._shape)}
+}

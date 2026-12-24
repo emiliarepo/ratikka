@@ -30,6 +30,7 @@ RENDER = """async ([eye,target])=>{
   s.camera.position.set(...eye)
   s.camera.lookAt(...target)
   s.camera.updateMatrixWorld(true)
+  s.display.beginFrame()
   s.display.render(s.scene,s.camera)
   return eye[1]
 }"""

@@ -5,6 +5,7 @@ import {GAPS} from './light.js'
 import {dot} from './lettering.js'
 import {networkFrom,type Bounds,type XY} from './data.js'
 import {drawnLines,linePath,networkLayer,stroke,type DrawnLine} from './network.js'
+import {pieces} from './pieces.js'
 import {mapPalette} from './palette.js'
 
 // Draws the ground of the minimap: the full map's streets, water and lines, without
@@ -42,24 +43,6 @@ let entrances:readonly Entrance[]=[],platforms:readonly XY[][]=[]
 let lines:ReturnType<typeof networkLayer>|undefined
 let missing=2
 const post=(value:MiniReply,transfer:Transferable[]=[])=>self.postMessage(value,{transfer})
-
-const PIECE=2**20
-/** The file in pieces, each fetched when the last one is used up. A browser that gets
- * all 29 MB at once keeps them in memory, however slowly the page reads. */
-async function* pieces(url:string){
-  for(let at=0;;at+=PIECE){
-    const response=await fetch(url,{headers:{Range:`bytes=${at}-${at+PIECE-1}`}})
-    if(at&&response.status===416)return
-    if(!response.ok||!response.body)throw Error('Missing map atlas')
-    const input=response.body.getReader()
-    let length=0
-    try{
-      for(let part=await input.read();!part.done;part=await input.read()){length+=part.value.length;yield part.value}
-    }finally{await input.cancel().catch(()=>{})}
-    // Some hosts send only whole files.
-    if(response.status!==206||length<PIECE)return
-  }
-}
 
 /** Feeds the unpacked file to `take` until that has enough. */
 async function unpack(url:string,take:(bytes:Uint8Array)=>boolean){

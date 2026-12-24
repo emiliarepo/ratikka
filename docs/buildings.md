@@ -24,7 +24,7 @@ Tested on 9,178 surveyed houses that the register knows, against the average hei
 
 Neighbouring shells often share a wall, which flickers when both are drawn. [`facades.py`](../compiler/facades.py) groups faces by exact integer plane and gives each patch one owner. Measured faces beat fallback prisms, then the stable ID decides. Walls even a centimetre apart stay separate.
 
-Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows.
+Cuts that fall between centimetres go into the optional `cuts` field, which only affects drawing. A row is a triangle index followed by groups of nine coordinates. The original `tri`, collision and entrances stay as they were. The renderer still plans windows from the original mesh, because planning from the visible remainder once changed the top-floor windows. A house can change or go after its walls were shared out. Its neighbour's wall then touches no other one, and `python scripts/house_cuts.py --mend STAGE` takes out its rows so that the whole wall is drawn. The stage script runs it last.
 
 [`wall_faces.py`](../compiler/wall_faces.py) re-triangulates bent survey walls for drawing. Collision keeps the original.
 
@@ -52,6 +52,10 @@ The client plans openings from the visible wall triangles in `src/town/buildings
 - A window needs the whole opening, with its trim, inside one connected part of the wall. A rejected bay keeps its place in the count, so nothing shifts beside a hole.
 - An upper bay that fails gets one narrower sash if that fits. A balcony recess can fail on its own and leave the glass.
 - An uphill pane can be shortened from below when the ground covers it. At least 60 cm of glass must remain.
+- `streetDoor` in `src/town/buildings/index.ts` gives a long front without a usable door one of its own, in the bay nearest its middle where the pavement meets a floor. On a slope that can be any storey. It needs ground heights, so distant tiles keep the window that was there. The same holds for the walls of passages.
+- The survey cuts a curved or stepped front into many short walls, and each has a middle. `spareDoors` leaves one door within 14 m on those and gives the others a window.
+- `solid/gateways.ts` finds passages through a house from its shell alone: a flat low ceiling with walls along it and open ends. Those walls get no windows, and `facade.ts` lights them from the ends by day and by lamps at night. Recesses, canopies and high ceilings are left alone.
+- `residential/entrances.ts` adds steps, stone surrounds, canopies, lamps, gateway frames and iron gates close by, and nothing on phones. One end of a passage gets a gate, the one whose ground looks most like a street.
 - A generated door can have its sill raised on a shallow, nearly level rise of 10–22 cm. Deeper burial stays as it is and needs a look.
 - Fitted shopfronts keep their surveyed dimensions and hide the generated bays behind them. Keep the front manifest and the excluded IDs in step.
 

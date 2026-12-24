@@ -11,7 +11,7 @@ interface DeckGround {
   pasila?:{surface(x:number,z:number,y:number):DeckHit|null|undefined}
 }
 interface Frame {
-  dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'reversedDepth'>;
+  dt:number;clock?:number;hour?:number;share?:number;camera:Pick<Camera,'position'|'projectionMatrix'|'matrixWorldInverse'|'coordinateSystem'|'reversedDepth'>;
   trams?:readonly (Tram&{key?:string;s?:number})[];walker?:Point|null;
   people:(StreetPerson&{d:number})[];cars:(StreetVehicle&{d:number})[]
   far?:readonly AtPlatform[]
