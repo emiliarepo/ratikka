@@ -36,15 +36,14 @@ WALK = """async ([name,key,hz,i])=>{
     }
   }
   function wait(){for(let j=0;j<hz*8;j++)g.stride(1/hz,{})}
-  const down=street<p.y,hall=name==='Kivistö',shaft=down?p.run-2:p.run+4
+  const down=street<p.y,hall=name==='Kivistö',shaft=hall?p.lift:down?p.run-2:p.run+4
   const start=along(),lane=Math.sign(across())*(hall?4.4:3.35),stair=hall?0:-1.25
-  go(at(lane,start));go(at(lane,-4.5));go(at(stair,-4.5));go(at(stair,p.run+1))
+  go(at(lane,start));go(at(lane,hall?-6:-4.5));go(at(stair,hall?-6:-4.5));go(at(stair,p.run+1))
   if(Math.abs(w.y-street)>.2)throw Error('stairs '+w.y)
-  const cross=p.run+(down?15:7)
+  const cross=hall?p.door:p.run+(down?15:7)
   const reach=hall?(i===2?17:12):down?26:name==='Leinelä'?(i?39:-25):(i?-31:30)
-  if(hall)go(at(2.77,p.run+1))
-  go(at(hall?2.77:stair,cross));go(at(reach,cross))
-  go(at(hall?2.77:stair,cross))
+  go(at(stair,cross));go(at(reach,cross))
+  go(at(stair,cross))
   if(name==='Leinelä'&&!i){
     go(at(20,cross));go(at(20,cross+3.6))
     for(const level of [36.3,street]){
@@ -56,7 +55,7 @@ WALK = """async ([name,key,hz,i])=>{
     go(at(20,cross));go(at(stair,cross))
   }
   if(hall){
-    go(at(2.77,p.run+1));go(at(-1.52,p.run+1));go(at(-1.52,p.run-.3))
+    go(at(0,p.run+2));go(at(-1.52,p.run+2));go(at(-1.52,p.run-.3))
     for(let j=0;j<hz*42;j++)g.stride(1/hz,{})
     if(Math.abs(w.y-p.y)>.05)throw Error('down escalator')
     go(at(-1.52,-2));go(at(1.52,-2));go(at(1.52,.3))
@@ -64,9 +63,11 @@ WALK = """async ([name,key,hz,i])=>{
     if(Math.abs(w.y-street)>.05)throw Error('up escalator')
     go(at(1.52,p.run+1));go(at(0,p.run+1))
   }
-  go(at(stair,-4.5))
+  go(at(stair,hall?-6:-4.5))
+  // Kivistö's lifts open to the platform behind the stairs, and to the stairs in the street. The others do the reverse.
+  const low=hall?shaft+2.2:shaft-2,high=hall?shaft-2.2:cross
   for(const r of hall?[-1.28,1.28]:[1.35]){
-    go(at(hall?Math.sign(r)*3.1:r,-4.5));go(at(hall?Math.sign(r)*3.1:r,shaft-2));go(at(r,shaft-2))
+    go(at(hall?Math.sign(r)*4:r,hall?-6:-4.5));go(at(hall?Math.sign(r)*4:r,low));go(at(r,low))
     if(ground.rata.lift(w,true)?.handled)wait()
     go(at(r,shaft))
     for(const level of [street,p.y]){
@@ -74,12 +75,12 @@ WALK = """async ([name,key,hz,i])=>{
       wait()
       if(Math.abs(w.y-level)>.01)throw Error('floor '+w.y)
       if(level===street){
-        go(at(r,cross));go(at(reach,cross));go(at(r,cross));go(at(r,shaft))
+        go(at(r,high));go(at(r,cross));go(at(reach,cross));go(at(r,cross));go(at(r,high));go(at(r,shaft))
       }
     }
-    go(at(r,shaft-2));go(at(hall?Math.sign(r)*3.1:r,shaft-2));go(at(hall?Math.sign(r)*3.1:r,-4.5))
+    go(at(r,low));go(at(hall?Math.sign(r)*4:r,low));go(at(hall?Math.sign(r)*4:r,hall?-6:-4.5))
   }
-  go(at(lane,-4.5));go(at(lane,start));go(origin)
+  go(at(lane,hall?-6:-4.5));go(at(lane,start));go(origin)
   if(Math.abs(w.y-top)>.1||!g.board())throw Error('reboard')
   a.stage.frame(1/hz,{})
   return [a.stage.gl.getError(),a.stage.city.failed.size]

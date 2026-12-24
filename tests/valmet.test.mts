@@ -47,6 +47,19 @@ test('MLNRV II dimensions, deck and capacity', () => {
   car.dispose();
 });
 
+test('the guard bar hangs from the nose near and far', () => {
+  for (const detail of ['high', 'low'] as const) {
+    const car = createValmet({ detail });
+    car.group.updateMatrixWorld(true);
+    for (const end of [-1, 1])
+      for (const x of [-0.686, 0.686]) {
+        const [hit] = new T.Raycaster(new T.Vector3(x, 0.4, end * 20), new T.Vector3(0, 0, -end)).intersectObject(car.group, true);
+        assert.ok(hit && Math.abs(Math.abs(hit.point.z) - 13.11) < 0.05, `${detail}: no holder at ${x} m`);
+      }
+    car.dispose();
+  }
+});
+
 test('a passenger pushed to the side of a doorway still walks in', () => {
   const points = Array.from({ length: 41 }, (_, i): [number, number, number] => [0, 0, -i * 5]);
   const route = new Route('1-0', { points, speed: points.map(() => 12), length: 200, first: 0, last: 200, line: '1', destination: 'Eira', stops: [] });

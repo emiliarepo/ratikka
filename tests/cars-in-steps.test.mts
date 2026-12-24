@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {PerspectiveCamera,type BufferGeometry,type Object3D} from 'three'
+import {Route} from '../web/core/route.js'
+import {Fleet} from '../web/scene/fleet.js'
+import {createStock} from '../web/vehicles/long-distance/models.js'
+import {createFarTrains} from '../web/vehicles/long-distance/index.js'
+import {vehiclesOf} from '../web/vehicles/long-distance/spec.js'
+
+const ctx:Record<PropertyKey,unknown>=new Proxy({},{get:(target:Record<PropertyKey,unknown>,key)=>target[key]??(()=>ctx)})
+Object.defineProperty(globalThis,'document',{value:{createElement:()=>({getContext:()=>ctx})},configurable:true})
+
+for(const [stock,line] of [['x54','12'],['x34','4']] as const)test(`a detailed ${stock} is begun before a walker needs it, and shows from the same distance`,()=>{
+  const route=new Route('test',{line,length:400,first:0,last:400,stops:[{s:0,side:1},{s:400,side:1}],speed:Array<number>(201).fill(10),
+    points:Array.from({length:201},(_,i):[number,number,number]=>[0,0,-2*i])})
+  // With no time for a frame's work, one step is made in each.
+  const fleet=new Fleet({test:route},undefined,0),camera=new PerspectiveCamera(),entry={key:'test',s:0,uid:'a',unit:0,run:{number:441},stock,speed:0,doors:0,doorSide:1 as const,direction:1 as const}
+  fleet.setRoute('test')
+  const names=()=>[...fleet.pool.keys()].filter(key=>key.startsWith('high'))
+  let time=0
+  const look=(metres:number)=>{
+    camera.position.set(0,2,-entry.s-metres)
+    time+=1/60
+    fleet.update({mode:'walk',view:'walk',others:[entry],ownsParkedCar:()=>false} as unknown as Parameters<Fleet['update']>[0],
+      {time,clock:0,night:0,weather:'clouds'} as Parameters<Fleet['update']>[1],camera)
+    return fleet.visible[0]
+  }
+  const making=()=>(fleet as unknown as {makings:Map<string,{made?:unknown}>}).makings
+  look(150)
+  assert.equal(making().size,0)
+  look(144)
+  assert.equal(making().size,1)
+  assert.equal([...making().values()][0].made,undefined,'not all in one picture')
+  for(let metres=144;metres>100.5;metres-=.15)assert.equal(look(metres).train.seats.length,0,'the simple one at '+metres)
+  const ready=[...making().values()][0].made
+  assert.ok(ready,'whole in time')
+  assert.deepEqual(names(),[])
+  const {train}=look(99.5)
+  assert.ok(train.seats.length>0)
+  assert.equal(names().length,1)
+  assert.equal(making().size,0)
+  look(120)
+  assert.equal(making().size,0,'the pool still has it')
+})
+
+const shapeOf=(root:Object3D)=>{
+  const found:BufferGeometry[]=[]
+  root.traverse(o=>{if('geometry' in o)found.push(o.geometry as BufferGeometry)})
+  return found.map(g=>[...Object.values(g.attributes),g.index].map(a=>a&&[...a.array]))
+}
+test('a long-distance carriage made in steps is the same as one made at once',()=>{
+  for(const v of vehiclesOf('Sr3 Ed Edo'))for(const high of [false,true]){
+    const steps=createStock(),once=createStock()
+    let pictures=0
+    steps.soon(v,high,0,50)
+    for(;pictures<3;pictures++)steps.work(0)
+    // Whoever needs it before it is ready gets all of it.
+    assert.deepEqual(shapeOf(steps.vehicle(v,high,0).group),shapeOf(once.vehicle(v,high,0).group))
+    steps.dispose();once.dispose()
+  }
+})
