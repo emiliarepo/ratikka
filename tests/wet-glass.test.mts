@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {skyUniforms,type Sky} from '../web/render/weather.js'
+import {skyUniforms,type Sky,type Weather} from '../web/render/weather.js'
 import {wetGlass} from '../web/render/wet-glass.js'
 
 test('the panes with drops ride with the car, and are only there in rain',()=>{
@@ -12,7 +12,7 @@ test('the panes with drops ride with the car, and are only there in rain',()=>{
   car.add(wipers)
   scene.add(car,glass.group)
   const [front,sides,cab]=glass.group.children
-  const drive=(z:number,weather:string,view:boolean|undefined)=>{
+  const drive=(z:number,weather:Weather,view:boolean|undefined)=>{
     car.position.set(100,5,z)
     camera.position.set(100.2,7,z+.5)
     const cabin=view===undefined?null:{x:100,y:5,z:z+.5,tx:0,tz:1,along:.5,front:view,car}

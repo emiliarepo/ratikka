@@ -6,7 +6,7 @@ import {centralQNativeOrigin} from '../web/stations/metro/central/railway-native
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
+import {asemaPlanWorld,createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/stations/metro/central/asematunneli-q-fit.js'
 
 const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true)
@@ -49,8 +49,8 @@ test('Q meets the same original K1 hall and existing J junction, with no duplica
   const q=open(),base=closed()
   try{
     const from=pivot(-.48,0),sharedJ:readonly number[]=[-245.368,-.8,-89.06]
-    const points=[from,[-229.4,-.8,-42.70],[-231.14,-.8,-42.72],[-233.329,-.8,-43.558],[-235.2,-.8,-45.6],
-      [-261.2,-.8,-71.6],[-260.8,-.8,-73.6],[-260.4,-.8,-74],sharedJ] as const
+    // West out of the stairs, and north between the shops to the foot of J.
+    const points=[from,...([[660,661],[640,640],[640,300],[640,192],[600,184],[530,182]] as const).map(([x,z])=>asemaPlanWorld([x,0,z])),sharedJ]
     for(const reversed of [false,true]){
       const rows=reversed?[...points].reverse():points
       const p=pose(rows[0]),w=new StationWalkSurface(q.contact,{x:0,z:0})
@@ -67,11 +67,11 @@ test('Q meets the same original K1 hall and existing J junction, with no duplica
         }
         assert.ok(gap()<.047)
       }
-      assert.ok(moved>1550)
+      assert.ok(moved>1100)
     }
-    // Retain the nearby, earlier K1 proxy column that is outside Q.
-    assert.equal(base.contact.obstructed([-231.1,-.8,-44.20],[-229.1,-.8,-44.20]),true)
-    assert.equal(q.contact.obstructed([-231.1,-.8,-44.20],[-229.1,-.8,-44.20]),true)
+    // The shop beside the stairs is solid with and without them.
+    const outside=asemaPlanWorld([672,0,615]),inside=asemaPlanWorld([688,0,615])
+    for(const hall of [base,q])assert.equal(hall.contact.obstructed(outside,inside),true)
     const air=pivot(centralQFitRun-.17,.03)
     assert.equal(base.contact.floor(air,air[0],air[2]),undefined)
     assert.ok(q.contact.floor(air,air[0],air[2])!==undefined)

@@ -29,7 +29,7 @@ interface Platform {berth:Berth,centre:Point,seed:number,crowd:Waiter[],guests:W
 const NEAR=170,DRAWN=120,PLACES=14,GUESTS=12,PACE=1.35
 // Trains stop well inside this distance of the mark.
 const STOPPED=4
-const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Myyrmäki','Oulunkylä'])
+const busy=new Set(['Pasila','Tikkurila','Huopalahti','Malmi','Lentoasema','Aviapolis','Myyrmäki','Oulunkylä'])
 const random=(n:number)=>{
   let h=Math.imul(n^n>>>15,0x2c1b3c6d)
   h=Math.imul(h^h>>>12,0x297a2d39)

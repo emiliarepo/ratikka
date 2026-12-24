@@ -1,6 +1,7 @@
 import type {StreetPerson} from '../people/index.js'
 import type {Position} from '../../vehicles/saloon/index.js'
 import {curve,gateFor,gates,STAIRS,towards,wayIn,wayOut,wayThrough,yieldTo,type Curve,type Entry,type Spot} from './paths.js'
+import {arrivals} from '../passages/arrivals.js'
 import {seed} from '../people/kit.js'
 import {floorHeight,hallFloor,lobby,roomToWalk,stalls} from '../../town/landmarks/asema/hall-plan.js'
 import type {AtPlatform} from '../../vehicles/long-distance/spec.js'
@@ -287,7 +288,7 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
     const {clock}=now,dt=clock-last,level=demand(now.hour)
     last=clock
     const player=now.walker?local(now.walker.x,now.walker.z):null
-    below=!!player&&Math.hypot(player.u+47.5,player.v-STAIRS.foot)<15
+    below=!!player&&Math.hypot(player.u+47.5,player.v-STAIRS.foot)<(player.v>STAIRS.foot?75:15)
     if(!(dt>=0&&dt<60)){
       fill(level,now)
       return
@@ -335,7 +336,13 @@ export function createFlow(station:Station,data:StationData|null|undefined,stand
         const step=Math.min(p.speed*dt,path.length-p.along)
         p.along+=step
         p.distance+=step
-        if(p.along>=path.length&&p.leg===p.legs.length-1){people.splice(i,1);continue}
+        if(p.along>=path.length&&p.leg===p.legs.length-1){
+          // Down the stairs, the passage takes over.
+          const {x,y,z}=sample(p)
+          if(path.at(p.along).v>STAIRS.end-.1)arrivals.add(p.id,[x,y,z])
+          people.splice(i,1)
+          continue
+        }
       }
       p.yaw=towards(p.yaw,path.at(p.along).yaw,Math.min(1,dt*8))
     }

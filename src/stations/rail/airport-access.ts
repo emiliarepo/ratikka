@@ -1,4 +1,5 @@
 import type {Cut} from './ground-cuts.js'
+import {escalatorHeight,escalatorSpeed,escalatorSteps} from '../parts/escalator/index.js'
 import type {Group} from 'three'
 import {Batch,paint,xyz,type Point} from '../../render/mesh.js'
 import {platformBoard} from './platform-boards.js'
@@ -16,42 +17,27 @@ const near=(x:number,z:number)=>x>470&&x<770&&z< -14750&&z> -15200||x>1180&&x<13
 const across=(p:Run,x:number,z:number)=>(z-p.z)*p.tx-(x-p.x)*p.tz
 const along=(p:Run,x:number,z:number)=>(x-p.x)*p.tx+(z-p.z)*p.tz
 
-function escalator(root:Group,m:Batch,p:Run,width:number,material:ReturnType<typeof paint>){
-  const count=Math.ceil(p.length/.39),depth=p.length/count,height=p.rise/count
-  const bands=[-1,1].map(side=>{
-    const treads=new Batch(),r=side*width/2
-    for(let i=0;i<count;i++){
-      treads.axis(p,r,(i+.5)*height-.15,(i+.5)*depth,width-.16,.3,depth,0x51585a)
-      treads.axis(p,r,(i+.5)*height+.006,i*depth+.023,width-.16,.015,.045,0x8d8a78)
-    }
-    const mesh=treads.add(root,material,'Liukuportaat')!
-    return (time:number)=>{
-      const s=side*((time*.62)%depth-depth/2)
-      mesh.position.set(p.tx*s,s*p.rise/p.length,p.tz*s)
-      mesh.updateMatrix()
-    }
-  })
-  const [x,y,z]=end(p),top={...p,x,y,z}
-  for(const r of [-width,0,width]){
-    m.stripe(p,top,r,r,-.12,steel,.92)
-    // Close the gap beside the steps.
-    if(r)m.stripe(p,top,r,r-Math.sign(r)*.12,-.04,0x33383a)
-    for(const h of [.08,.95])m.beam(xyz(p,r,h),xyz(p,r,p.rise+h,p.length),.14,.1,h>.5?ink:light)
-  }
-  for(const s of [0,p.length]){
-    const h=s?p.rise:0
-    for(const side of [-1,1]){
-      m.axis(p,side*.12,h+.82,s,.095,.095,.4,side*(s?-1:1)>0?0x5bea80:0xed3a32)
-    }
-  }
-  return (time:number)=>{for(const move of bands)move(time)}
+/** Escalators side by side: the way of each, and the distance between them. The first one on the left goes down. */
+export interface Bank {pitch:number,lanes:readonly {r:number,way:-1|1}[]}
+/** People have this much room to each side of the middle of a lane. */
+const ROOM=.56
+function* escalators(root:Group,p:Run,width:number,count:2|3){
+  const pitch=width*2/count,lanes=Array.from({length:count},(_,i)=>({r:(i-(count-1)/2)*pitch,way:i?1 as const:-1 as const}))
+  const model=yield* escalatorSteps({run:p.length,rise:p.rise,width:pitch*count,lanes:count,steps:1.08,quality:'light',skirt:'steel'})
+  // Three lanes stand half a lane to one side of their own middle.
+  model.group.position.set(...xyz(p,count===3?-pitch/2:0))
+  model.group.rotation.y=Math.atan2(-p.tz,p.tx)
+  root.add(model.group)
+  return {bank:{pitch,lanes} satisfies Bank,model}
 }
 
 export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit){
-  const terminal=!!kit,lifts=yield* airportLifts(root,terminal),material=paint(),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
+  const terminal=!!kit,lifts=yield* airportLifts(root,terminal),walks:Walk[]=[],cuts:Walk[]=[],walls:Walk[]=[],openings:Walk[]=[]
   const glass=paint({transparent:true,opacity:.35,depthWrite:false})
-  const animate:{p:Run,move:(time:number)=>void}[]=[]
+  const animate:{p:Run,move:(time:number)=>void,dispose:()=>void}[]=[]
   yield
+  /** The lane somebody stands in. */
+  const laneAt=(w:Walk,r:number)=>w.bank?.lanes.find(l=>Math.abs(r-l.r)<=ROOM)
   for(const {platform,station,name,sv,hall,flights,street} of entrances){
     if((station==='Lentoasema')!==terminal)continue
     const m=new StationBatch(),avi=station==='Aviapolis',accent=avi?0x8b5543:0x287a8a
@@ -87,9 +73,10 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
     for(const [i,p] of [platform,...flights].entries()){
       yield
       const width=name==='Tietotie'&&i>0?1.64:2.32
-      const w={axis:p,left:-width,right:width,steps:true}
+      const {bank,model}=yield* escalators(root,p,width+(avi?.05:.11),2)
+      const w:Walk={axis:p,left:-width,right:width,steps:true,bank}
       walks.push(w)
-      animate.push({p,move:escalator(root,m,p,width,material)})
+      animate.push({p,move:model.update,dispose:model.dispose})
       if(!kit)wellWalls(m,p,i>0)
       else if(i)shaft(m,kit,p,width,i===1,i<flights.length?undefined:name==='Tietotie'?'well':'covered')
       else well(m,panes,kit,p,width,name==='Lentoasema')
@@ -249,9 +236,9 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
       if(r<left||r>right)continue
       const s=along(p,x,z)
       if(s< -.01||s>p.length+.01)continue
-      const h=p.y+s*p.rise/p.length
+      const h=p.y+(w.bank?escalatorHeight(s,p.length,p.rise):s*p.rise/p.length)
       if(Math.abs(y-h)>.42)continue
-      return {x,y:h,z,blocked:steps&&(Math.abs(r)<.14||Math.abs(r)>right-.14),kind:steps?'escalator':'hall',object:w}
+      return {x,y:h,z,blocked:steps&&!laneAt(w,r),kind:steps?'escalator':'hall',object:w}
     }
   }
   /** Glass, parapets and the open well of a street hall. The steps and the lifts come first. */
@@ -294,14 +281,14 @@ export function* airportAccess(root:Group,structures:Batch[],kit?:LentoasemaKit)
       lifts.advance(p,dt)
       const hit=find(p.x,p.z,p.y)
       if(!hit?.object.steps||hit.blocked)return
-      const a=hit.object.axis,s=along(a,p.x,p.z),step=Math.sign(across(a,p.x,p.z))*.62*dt
+      const a=hit.object.axis,s=along(a,p.x,p.z),step=(laneAt(hit.object,across(a,p.x,p.z))?.way??0)*escalatorSpeed(a.length,a.rise)*dt
       p.x+=a.tx*step;p.z+=a.tz*step
-      p.y=a.y+Math.max(0,Math.min(a.length,s+step))*a.rise/a.length
+      p.y=a.y+escalatorHeight(Math.max(0,Math.min(a.length,s+step)),a.length,a.rise)
     },
     update(x:number,z:number,time:number){
       if(!near(x,z))return
       for(const {p,move} of animate)if(Math.hypot(x-p.x,z-p.z)<140)move(time)
     },
-    dispose(){lifts.dispose();material.dispose();glass.dispose()}
+    dispose(){lifts.dispose();for(const {dispose} of animate)dispose();glass.dispose()}
   }
 }

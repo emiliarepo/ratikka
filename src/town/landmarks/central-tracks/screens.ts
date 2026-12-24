@@ -1,21 +1,14 @@
 import * as T from 'three'
 import {batch} from '../laiturikatos/frame.js'
+import {SHAPE,wideShow} from '../../adverts/wide-show.js'
 import type {TrackSigns} from './index.js'
-
-/** Pictures of the wide screens, in the order they are shown. Each is in web/adverts with `laaja` before its name. */
-export const wide=['huomio','makkara','kotiin','pulut','jalkijuna','viikonloppu','laukku','tyhjaa'] as const
-export type Wide=(typeof wide)[number]
-/** One picture says how long it stays, so keep the two alike. */
-export const SECONDS=10
-export const wideAt=(clock:number):Wide=>wide[((Math.floor(clock/SECONDS)%wide.length)+wide.length)%wide.length]
 
 /** Three screens in front of the main entrance, between the first columns of the platform roof. The middle one has the
  * departures of the station on the side of the trains. */
-const bays=[-39.6,-55.6,-71.6],LINE=-65,Y=10.85,WIDE=10.4,HIGH=2.496
+const bays=[-39.6,-55.6,-71.6],LINE=-65,Y=10.85,WIDE=10.4,HIGH=WIDE*SHAPE
 /** Which way the pictures face: 1 is towards the station building. */
 export const faces=bays.flatMap((x,i)=>[1,-1].map(d=>({x,d,board:i===1&&d<0})))
 
-const file=(name:Wide)=>new URL('../../../adverts/laaja'+name+'.webp',import.meta.url)
 const ROWS=5,BOARD=[1600,384] as const
 
 const minutes=(time:string)=>{const [h,m]=time.split(':').map(Number);return h*60+m}
@@ -40,11 +33,11 @@ function paper(w:number,h:number){
 
 /** The advertising screens and the large departure board over the concourse of Helsinki Central. */
 export function createConcourseScreens(){
-  const group=new T.Group(),touch=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
+  const group=new T.Group()
   group.name='Asemahallin näytöt'
-  const show=paper(touch?800:1600,touch?192:384),board=paper(...BOARD)
+  const show=wideShow(),board=paper(...BOARD),boardInk=new T.MeshBasicMaterial({map:board.map,toneMapped:false})
   const casing=batch(group,new T.MeshLambertMaterial({vertexColors:true}))
-  const lit=[show,board].map(({map})=>batch(group,new T.MeshBasicMaterial({map,toneMapped:false})))
+  const lit=[show.material,boardInk].map(material=>batch(group,material))
   for(const x of bays){
     casing.box(x,Y,LINE,WIDE+.3,HIGH+.3,.5,0x15181b)
     casing.box(x,Y+HIGH/2+.2,LINE,WIDE+.42,.1,.6,0x345765)
@@ -58,36 +51,9 @@ export function createConcourseScreens(){
     lit[board?1:0].quad([a,Y-HIGH/2,z],[b,Y-HIGH/2,z],[b,Y+HIGH/2,z],[a,Y+HIGH/2,z],0,[0,0,1,0,1,1,0,1])
   }
   const meshes=[casing,...lit].map(b=>b.finish())
-  const lights=meshes.slice(1).map(m=>m.material as T.MeshBasicMaterial)
-  const loaded=new Map<Wide,ImageBitmap|undefined>()
-  let shown='',wanted:Wide|undefined,gone=false
-  const blank=()=>{show.c.fillStyle='#101c2c';show.c.fillRect(0,0,show.w,show.h);show.map.needsUpdate=true}
-  function draw(){
-    const image=wanted&&loaded.get(wanted)
-    if(!image||shown===wanted)return
-    shown=wanted!
-    show.c.drawImage(image,0,0,show.w,show.h)
-    show.map.needsUpdate=true
-  }
-  function fetchPicture(name:Wide){
-    if(loaded.has(name)||typeof createImageBitmap!=='function')return
-    loaded.set(name,undefined)
-    void fetch(file(name)).then(r=>r.ok?r.blob():Promise.reject(Error(r.statusText))).then(createImageBitmap).then(image=>{
-      if(gone||!loaded.has(name))return image.close()
-      loaded.set(name,image)
-      draw()
-    }).catch(()=>{/* The picture before it stays. */})
-  }
   function update({clock=0,night=0}:{clock?:number,night?:number}){
-    for(const light of lights)light.color.setScalar(1-.22*night)
-    const now=wideAt(clock)
-    if(now===wanted)return
-    wanted=now
-    const next=wideAt(clock+SECONDS)
-    for(const [name,image] of loaded)if(name!==now&&name!==next){image?.close();loaded.delete(name)}
-    fetchPicture(now)
-    fetchPicture(next)
-    draw()
+    show.update(clock,night)
+    boardInk.color.setScalar(1-.22*night)
   }
   /** Write the next trains of all tracks. */
   function trains(signs:TrackSigns,now:number){
@@ -110,12 +76,9 @@ export function createConcourseScreens(){
     }
     map.needsUpdate=true
   }
-  blank()
   trains(new Map(),0)
   return {group,update,trains,dispose(){
-    gone=true
-    for(const image of loaded.values())image?.close()
-    show.map.dispose()
+    show.dispose()
     board.map.dispose()
     for(const mesh of meshes){mesh.geometry.dispose();mesh.material.dispose()}
     group.removeFromParent()

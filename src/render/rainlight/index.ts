@@ -1,3 +1,4 @@
+import {wetness} from '../wetness.js'
 import {floorBelow,reflectFloor,drawReflection} from './reflection.js'
 import {copyEye} from '../depth.js'
 import * as T from 'three'
@@ -119,7 +120,7 @@ export function createRainlight(display:Display,scene:T.Scene,camera:T.Perspecti
     for(const {train} of fleet.visible)consider(train)
     const nearest=selection.candidate?.nearest
     const live=enabled&&quality>0
-    const wet=live&&ctx.weather==='rain'&&ctx.season!=='winter'
+    const wet=live&&wetness(ctx)>.01&&ctx.season!=='winter'
     const high=quality>=2,ultra=quality===3
     const cut=ctx.weather!==lastWeather||Math.abs(ctx.hour-lastHour)>.08||quality!==lastQuality
     lastWeather=ctx.weather;lastHour=ctx.hour;lastQuality=quality

@@ -2,6 +2,7 @@ import type {Group} from 'three'
 import type {Tile} from '../../town/ground/spatial.js'
 import {cutStreetShell} from '../parts/access/shell-opening.js'
 import {xyz,type Batch,type Point} from '../../render/mesh.js'
+import type {Bank} from './airport-access.js'
 import {platformBoard} from './platform-boards.js'
 import {end,entrances,run,type Run} from './airport-plan.js'
 import {toned} from './lentoasema-finish.js'
@@ -40,7 +41,7 @@ export function pavilion(root:Group,m:Batch,glass:Batch,upper:Run,name:string,st
 
 /** Draws one side of a way out, from one place to another on the line of its edge. */
 export type Side=(edge:Run,outward:number,from:number,to:number)=>void
-export type Walk={axis:Run,left:number,right:number,steps:boolean,side?:Side,ceiling?:false,
+export type Walk={axis:Run,left:number,right:number,steps:boolean,side?:Side,ceiling?:false,bank?:Bank,
   /** Closes the wall over an opening, where the room is higher than what opens there. */
   over?:(edge:Run,from:number,to:number)=>void}
 

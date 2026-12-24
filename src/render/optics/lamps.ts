@@ -7,17 +7,19 @@ import {number,triple} from '../gpu/nodes.js'
 import {look,numberPicture,Pass,passPicture,pick,pictureNode,place} from '../gpu/passes.js'
 import type {CinemaFrame,CinemaUniforms} from './cinema.js'
 import type {Space} from './space.js'
-import {closedLight,closedShops,type Weather} from '../weather.js'
+import {closedLight,closedShops,type SkyTime} from '../weather.js'
+import {LOOKS} from '../passing.js'
+import {rainfall,wetness} from '../wetness.js'
 import {GONE} from '../gpu/far-lamps.js'
 import {headGlare,underLamps,WARM,WINDOW} from '../gpu/lamplight.js'
 import {createDistantLamps} from './distant-lamps.js'
 import type {FarGround} from './far-streets.js'
 import type {LampPlaces} from './lamp-places.js'
 
-export interface LightTime {
+export interface LightTime extends Pick<SkyTime,'weather'|'wet'|'turning'> {
   /** How far the eye is into a station deep underground, from 0 to 1. */
   below?:number
-  night:number,hour:number,weather:Weather,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
+  night:number,hour:number,dynamicLamps?:readonly Lamp[],cabin?:{front:boolean}|null}
 export type Lamp=readonly [x:number,y:number,z:number,reach:number,power:number,r:number,g:number,b:number,
   /** Direction of a beam, as an angle around the vertical. A lamp without one shines down. */
   ahead?:number]
@@ -233,7 +235,7 @@ export const pooled=(give:Pool)=>(...[x,y,z,reach,watt,r,g,b,ahead]:Lamp)=>
   ahead===undefined?give(x,y,z,reach,watt,r,g,b):give(x+Math.sin(ahead)*reach*.2,y,z+Math.cos(ahead)*reach*.2,reach*.38,watt*.0163,r,g,b)
 /** Every lamp that is lit around the eye, with its power now. */
 export function eachLamp(city:LightCity,ctx:LightTime,eye:T.Vector3,shownOnly:boolean,visit:(...lamp:Lamp)=>void){
-  const glow=Math.max(ctx.night,ctx.weather==='rain'?.94:0)
+  const glow=Math.max(ctx.night,rainfall(ctx)*.94)
   // A station deep underground has its own light.
   if(glow<=.002||(ctx.below??0)>.99)return
   // What moves comes first, as a square of the ground has room for only so many.
@@ -340,7 +342,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     const {lamps}=display
     if(!lamps||!city)return
     const {x,z}=camera.position,{cabin}=ctx
-    lamps.wet.value=ctx.weather==='rain'?1-(ctx.below??0):0
+    lamps.wet.value=wetness(ctx)*(1-(ctx.below??0))
     underLamps.wet.value=lamps.wet.value*ctx.night
     underLamps.snow.value=ctx.night
     headGlare.value=shared.film.value>0?3:1
@@ -367,7 +369,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
   const distant=city&&display.lamps&&createDistantLamps(display,city,display.lamps.far,shared.haze,2500,WARM)
   /** The glow of lamps in the air. The grid of mist.ts leaves it out, because its cells are wider than a lamp. */
   function draw(ctx:LightTime,w:number,h:number){
-    const wet=ctx.weather==='rain'?1:0
+    const wet=wetness(ctx)
     count=found=0
     shared.spill.value=0
     // High keeps the row of lamps down the street lit.
@@ -395,7 +397,7 @@ export function localLights(display:Display,camera:T.PerspectiveCamera,
     params.wet.value=wet
     // Metres of car beside the eye. The road starts just past the windscreen.
     params.cabin.value=ctx.cabin?ctx.cabin.front?3.5:30:0
-    params.air.value=shared.film.value>0?ctx.night*(ctx.weather==='mist'?.0011:wet||ctx.weather==='snow'?.0007:.0003):0
+    params.air.value=shared.film.value>0?ctx.night*(ctx.turning??LOOKS[ctx.weather]).air:0
     display.setRenderTarget(map)
     const alpha=display.getClearAlpha()
     display.getClearColor(vColor)

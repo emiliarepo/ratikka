@@ -93,7 +93,7 @@ export const families:Families={
   animals:['src/life/wildlife/'],
 }
 /** Everybody else in the street: they travel, walk and drive, or draw and light those who perform. */
-const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/tripla/',
+const others=['src/life/people/','src/life/walkers/','src/life/traffic/','src/life/central-passengers/','src/life/passages/','src/life/tripla/',
   'src/life/metro-exchange/','src/life/metro-passengers/','src/life/encounters/{company,figures,lamps}.ts']
 const spread=(rows:readonly string[])=>rows.flatMap(row=>{
   const m=/^(.*)\{(.*)\}(.*)$/.exec(row)
