@@ -7,6 +7,7 @@ import shapely as sh
 
 from compiler import tunnel_mouths
 from compiler.geo import Feature, Layer
+from compiler.objects import footing
 from test_graded_streets import AXIS, R, at, lay, way  # noqa: F401 (fixture)
 
 OUT = way('out', [(-46, 0), (0, 0)], highway='primary')
@@ -107,6 +108,15 @@ def test_the_opening_stops_before_a_house(dig):
     row = [Feature('a', sh.box(-1, -10, 8, 10), {}), Feature('b', sh.box(8, -10, 40, 10), {})]
     assert dig(HILL, OUT, LONG, houses=row)[2] == []
     assert dig(HILL, OUT, LONG, houses=[Feature('house', sh.box(3, -10, 40, 10), {})])[2] == []
+
+
+def test_a_house_with_a_corner_over_the_opening_stays_on_the_hill(dig):
+    side = next(f for f in dig(HILL, OUT, LONG)[3].surfaces if f.id.endswith('-floor')).g.bounds[3]
+    house, far = Feature('house', sh.box(6, side-.1, 14, side+8), {}), Feature('far', sh.box(6, side+9, 14, side+20), {})
+    _, _, decks, city = dig(HILL, OUT, LONG, houses=[house, far])
+    assert len(decks) == 1 and list(city.footings) == ['house']
+    assert footing(city.footings['house']) == pytest.approx(11, abs=.1)
+    assert footing(city.land.height(sh.get_coordinates(house.g))) < 10
 
 
 @pytest.mark.parametrize('ground', [

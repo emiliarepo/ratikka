@@ -234,12 +234,13 @@ class Buildings:
             top = float(mesh[:,:,1].max())
         else:
             coords=sh.get_coordinates(g)
-            samples=self.city.land.height(coords)
-            base=footing(samples)
+            samples=getattr(self.city,'footings',{}).get(f.id)
+            dug=samples is not None
+            base=footing(samples if dug else self.city.land.height(coords))
             top=base+f.get('extrusion_height', f.get('high'))
             hung = canopies.model(self.city,f,g,base)
             if hung is None:
-                low = extrusion_foot(self.city,f,g,base,origin[[0,2]])
+                low = base-1.6 if dug else extrusion_foot(self.city,f,g,base,origin[[0,2]])
                 mesh=np.concatenate([prism(p,low,top) for p in polygons(g)])
             else:
                 mesh, top, low = hung, float(hung[:,:,1].max()), base-1.8
