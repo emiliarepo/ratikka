@@ -66,10 +66,14 @@ export interface Wet {
 }
 /** Metres to what a wet street shows. On level ground at the height of the mirror any distance gives the same picture. */
 const AWAY=14
-/** Which way the ground faces in the world. Take it before any branch. Walls count as level. */
-export function slopeOf():V3{
-  const face=normalize(cameraWorldMatrix.mul(vec4(normalViewGeometry,0)).xyz)
-  return select(face.y.greaterThan(.6),face,vec3(0,1,0)).toVar()
+/** Which way the ground faces in the world. Take it before any branch. Walls count as level, and so does everything below High. */
+export function slopeOf({high}:SkyUniforms):V3{
+  const up=vec3(0,1,0).toVar()
+  If(high.greaterThan(0),()=>{
+    const face=normalize(cameraWorldMatrix.mul(vec4(normalViewGeometry,0)).xyz)
+    up.assign(select(face.y.greaterThan(.6),face,vec3(0,1,0)))
+  })
+  return up
 }
 /** Water on paving, for the light that already left it. */
 export function wetPaving(u:SkyUniforms,noise:Texture,dry:V3,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near}:Wet){

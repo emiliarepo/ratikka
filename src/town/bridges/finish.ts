@@ -157,7 +157,7 @@ const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
 const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
   const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
   const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
-  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf()
+  const world=positionLocal,view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf(u)
   If(moisture.greaterThan(.15),()=>{
     const damp=rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)).toVar()
     const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()

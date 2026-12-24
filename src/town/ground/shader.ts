@@ -409,7 +409,7 @@ export function createGround(u:GroundUniforms){
     const sun=sunlight.mul(sunBright).toVar(),lit=litMask(light).toVar()
     const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1)).toVar()
     // Before the branches: a derivative inside one is undefined at its edge, see docs/webgpu.md.
-    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf()
+    const metre=fwidth(world.xz).toVar(),flat=normalize(cross(dFdx(world),dFdy(world))).toVar(),up=slopeOf(u)
     If(high.and(spec.greaterThan(.001)),()=>{
       const n=flat.mul(select(flat.y.lessThan(0),-1,1)).toVar()
       If(rockLook.bent.greaterThan(.5),()=>{n.assign(rockLook.normal)})
