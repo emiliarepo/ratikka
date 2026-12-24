@@ -2,16 +2,17 @@ import type {Group,MeshBasicMaterial} from 'three'
 import {xyz,type LinePose,type Point} from '../../render/mesh.js'
 import type {Work} from '../../core/works.js'
 import {adverts} from '../parts/adverts/index.js'
+import {strong,type Poster} from '../../town/adverts/choice.js'
 import type {Canopy} from './canopy.js'
 import type {StationBatch} from './station-batch.js'
 import {doorways,wellPose,type Well} from './stairwell.js'
 
 /** Stations whose platforms have lit advertising cases in photographs, with the number that picks their posters. */
-const kinds:Partial<Record<string,{number:string,body:number}>>={
+const kinds:Partial<Record<string,{number:string,body:number,posters?:readonly Poster[]}>>={
   // Upright screens on the posts of the canopy.
   'Pasila · Böle':{number:'1',body:0x14171a},
   // Poster cases on feet of their own.
-  Leppävaara:{number:'2',body:0x8b9296}
+  Leppävaara:{number:'2',body:0x8b9296,posters:strong}
 }
 const WIDE=1.16,HIGH=1.74,LOW=.52
 /** The light of the posters. At night the lamps of the platform shine on them as well, and white paper would glare. */
@@ -27,7 +28,7 @@ interface Roof {roof:Canopy,posts:readonly number[],wells?:readonly Well[],shaft
 export function advertCases(roofs:readonly Roof[],m:StationBatch,level:(x:number,z:number,y:number)=>number){
   const kind=kinds[roofs[0]?.roof.name??'']
   if(!kind)return
-  const ads=adverts(p=>p,kind.number)
+  const ads=adverts(p=>p,kind.number,kind.posters)
   for(const {roof:{axis:[a,b]},posts,wells=[],shafts=[]} of roofs){
     const {pose,length}=wellPose({points:[a,b]}),busy=doorways(wells,shafts)
     const floor=(x:number,z:number,s:number)=>level(x,z,a[1]+(b[1]-a[1])*s/length)

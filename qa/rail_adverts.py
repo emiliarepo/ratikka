@@ -96,7 +96,8 @@ CASES = """async ([name,hour])=>{
     }
     if(!g.ground.surface(c.x-n[0]*.1,c.z-n[1]*.1,y).blocked)faults.push([i,'walk through'])
   }
-  for(const i of [0,1,frames.length-1])for(const [far,d,side] of [['near',2.3,0],['far',9,1.4]]){
+  for(const i of frames.keys())for(const [far,d,side] of [['near',2.3,0],['far',9,1.4]]){
+    if(far==='far'&&i>1&&i<frames.length-1)continue
     const {c,n,low}=frames[i],e=[n[1],-n[0]]
     shots.push([i+'-'+far,await look(c.x+n[0]*d+e[0]*side,low+1.15,c.z+n[1]*d+e[1]*side,c.x,low+.9,c.z)])
   }
