@@ -16,6 +16,7 @@ import {eastMeshProbe} from '../admission/mesh-probe.js'
 import type {StationContact} from '../../parts/access/walk-surface.js'
 import {stationStep} from '../../parts/access/walk-surface.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
+import {streetWall} from './gleam.js'
 import {blueWall,busBank,westToe,westBank,kamppiApron,kamppiDoorFascia,kamppiHallY,kamppiInHall,kamppiLocal,kamppiStation,kamppiThreshold,kamppiWestDoors,kamppiWestHall,
   kamppiWestLower,kamppiWestPackMatches,kamppiWestRun,kamppiWestUpper,kamppiWorld,fitKamppiWestOwner,westU,westV} from './west-fit.js'
 export {kamppiArchive,kamppiStation} from './west-fit.js'
@@ -172,31 +173,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     if(i%3===0)downlight(...blueWall(a,.54),roof-.081,.087)
     if(i%4===0)structural.quad(blue(a,.06,.062),blue(a+.012,.06,.062),blue(a+.012,3.56,.062),blue(a,3.56,.062),0x11151c)
   }
-  const releaseWall=polished(wall,group,[westU,westV],`
-    float d=vMapUv.x*28.;
-    float t=clamp((d-7.4)/8.4,0.,1.57079633);
-    vec2 n=vec2(sin(t),cos(t));
-    vec2 p=vec2(-24.4,-10.8)+n*8.442+vec2(min(d-7.4,0.),min(20.595-d,0.));
-    float h=.067+vMapUv.y*3.473;
-    vec2 r=reflect(eyeRay.xz,n);
-    float face=abs(dot(normalize(eyeRay).xz,n));
-    float gloss=.21+.44*pow(1.-face,2.);
-    float panel=(8.992-p.y)/max(.001,r.y);
-    vec2 uv=vec2((-9.844-p.x-panel*r.x)/6.712,(h+panel*eyeRay.y-2.465)/.49);
-    float within=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
-    vec2 roof=p+r*((3.68-h)/max(.001,eyeRay.y));
-    float rail=abs(mod(roof.x+15.37,2.44)-1.22);
-    float spots=abs(mod(roof.y+13.58,1.58)-.79);
-    float lit=step(0.,eyeRay.y)*step(roof.x,-.4)*step(-17.,roof.x)*step(abs(roof.y+4.),10.);
-    float halo=lit*exp(-4.*(rail*rail+spots*spots));
-    float spot=halo*exp(-65.*(rail*rail+spots*spots));
-    vec2 frame=p+r*((9.24-p.y)/max(.001,r.y));
-    float pane=abs(mod(frame.x+15.05,1.26)-.63);
-    float glazing=step(0.,r.y)*step(abs(frame.x+12.6),4.)*step(abs(h+panel*eyeRay.y-1.28),1.18);
-    outgoingLight+=vec3(.11,.12,.13)*gloss*glazing*smoothstep(.02,.13,pane);
-    outgoingLight+=vec3(.046,.089,.147)*gloss+vec3(.88,.9,.98)*(.75*spot+.1*halo)*gloss;
-    outgoingLight=mix(outgoingLight,texture2D(stationSign,uv).rgb,within*gloss);
-  `,1,sign)
+  const releaseWall=polished(wall,group,[westU,westV],streetWall(sign))
   frees.push(()=>{releaseWall();cobalt?.dispose()})
   const health=typeof document==='undefined'?undefined:paint(1024,healthHeight,c=>healthBoard(c,true))
   const badge=new Batch(kamppiWorld,health)
@@ -253,12 +230,12 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
   structural.box(-1.747,high+3.42,-11.763,.047,.35,.064,metal)
   frees.push(dial.dispose)
   const screens=new Batch(p=>p),signs=concourseSigns(screens,'Kamppi','Kampen')
-  const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5])=>{
+  const board=(s:number,d:number,axis:XY,w:number,back:Parameters<typeof signs.hanging>[5],top=3.77)=>{
     const [x,,z]=kamppiWorld([s,high,d])
-    signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,3.77)
+    signs.hanging([x,z],axis,kamppiHallY(s,d),w,'platform',back,top)
   }
   board(-27.51,.64,[westU,westV],2.65,['B','Runeberginkatu','Runebergsgatan','↑'])
-  board(-11.68,-17.5,[-westV,westU],3.72,['A','Salomonkatu','Salomonsgatan','↑'])
+  board(-11.68,-17.5,[-westV,westU],3.72,['A','Salomonkatu','Salomonsgatan','↑'],3.86)
   for(const d of kamppiWestDoors){
     if(d.label==='C')continue
     const sv=d.label==='A'?'Salomonsgatan':'Runebergsgatan'
@@ -376,7 +353,7 @@ export function createKamppiWestStreet(quality:'high'|'light',station:Station,wi
     return stationStep(contact,{x:from[0],y:from[1],z:from[2],bearing:0,pitch:0},x,z)?.[1]??false
   }
   const common={station:kamppiStation,roomName:'Kamppi west · health centre',surfaceKey:'7-0',group,contact,contains,
-    departureScreens:[{at:kamppiWorld([-8.91,high+2.52,-2.12]),bearing:Math.atan2(westV,westU),width:1.75,roof}],
+    departureScreens:[{at:kamppiWorld([-8.91,high+2.52,-2.12]),bearing:Math.atan2(westV,westU),width:1.75}],
     seaCut(){
       const [x,,z]=kamppiWorld([0,0,0])
       return `{vec2 p=vSurface.xz-vec2(${x},${z});

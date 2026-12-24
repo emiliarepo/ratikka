@@ -23,7 +23,7 @@ DRIVE = """async ([tram,frames])=>{
     else player.subway.frame(t,1/30,{power:1,forward:1})
     handler.push(performance.now()-t)
   }
-  if(s.display.getContext().getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
+  if(s.gl.getError()||s.city.failed.size)throw Error('Rendering or streaming failure')
   const distance=(tram?s.game.train.s:j.train.s)-start
   if(!(distance>10))throw Error('Drive stalled')
   return {intervals,handler,distance}

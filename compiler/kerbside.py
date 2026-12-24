@@ -1,0 +1,342 @@
+"""Fill the kerbs of finished tiles from Helsinki's own registers: parked cars, litter bins and bollards.
+
+Cars stand only in bays the city has marked for them, and only where the packed
+ground is paved. Every car, bin and bollard keeps clear of rails, platforms,
+crossings, house walls, doors and the lines that people and traffic follow.
+"""
+import argparse
+from collections import Counter
+import gzip
+import json
+from math import atan2, cos, floor, pi, sin
+
+import numpy as np
+import shapely as sh
+from shapely.affinity import rotate, translate
+
+from .geo import CACHE, OUT, T, Layer, compact, digest, osm, pack, read, write, xz
+from .layout import (ASPHALT_CYCLE, ASPHALT_WALK, CAST_ROAD, CONCRETE, CURB, CYCLE, PATH_WIDTH, PAVE, ROAD, ROADSETTS,
+                     ROAD_WIDTH, SETT, STONE, TRAM, main_surface)
+from .sources.traffic.extract import lanes
+from .spread import spread
+from .streetlamps import City, Spots, closer, read_tile
+
+SOURCE = CACHE/'kerbside/kerbside.json'
+# Bays that a car may use. Scooter racks, bans and motorcycle bays stay empty.
+CARS = {'', 'Sähköauto', 'Taxi', 'Taxi, lataus', 'Taksi', 'Kuormauspaikka', 'Inva', 'CD', 'Virka-auto',
+        'henkilöauto, pakettiauto', 'Valtioneuvosto', 'Kaupunginkanslia'}
+LENGTH, WIDTH = 4.3, 1.75       # The drawn car, with its bumpers.
+PITCH = 6.2                     # One bay along a kerb.
+ACROSS = 2.5                    # One bay at a right angle to it.
+FULL = 3                        # Out of four bays, this many are taken.
+RAIL = 1.95                     # From a track's centre line to paintwork.
+ZEBRA = 5.                      # The law's distance before a crossing, from its middle.
+CARRIAGEWAY = (ROAD, ROADSETTS, CAST_ROAD)
+# Many marked bays are paved with setts or slabs beside the asphalt.
+PARKING = (*CARRIAGEWAY, SETT, CONCRETE, PAVE, STONE, ASPHALT_WALK, CURB)
+KEPT_FREE = (CYCLE, ASPHALT_CYCLE, TRAM)
+PASSING = 2.3                   # Two cars can still meet, from the centre line of a street.
+ONE_WAY = 1.5
+LANE = 1.4                      # Half a bus, from the line that traffic follows.
+CYCLING = .6                    # Half a cyclist and some air, likewise.
+STOP_SIGN = 12.                 # The law's distance from the sign of a bus or tram stop.
+PLATFORM = 2.
+CROSSING = 6.5                  # From the point on the centre line where a mapped crossing is.
+OURS = ('bay:', 'ylre-bin:', 'ylre-bollard:')
+GUESSED = 'offroute-car:'
+BINS = ('roska-astia',)
+BOLLARDS = ('metallipollari', 'kivipollari')
+
+
+def kind_of(material):
+    """What a register row draws as. Ashtrays, recycling and movable barriers draw as nothing."""
+    name = material.lower()
+    if any(word in name for word in BINS):
+        return 'bin'
+    if any(word in name for word in BOLLARDS) and 'väliaikainen' not in name:
+        return 'bollard'
+    return None
+
+
+def stalls(ident, setting, polygon):
+    """The car places of one marked bay: middle, heading and a key that never changes."""
+    box = polygon.minimum_rotated_rectangle
+    if box.geom_type != 'Polygon' or box.area < 7:
+        return
+    a, b, c = (np.array(p) for p in list(box.exterior.coords)[:3])
+    long, short = (b-a, c-b) if np.linalg.norm(b-a) >= np.linalg.norm(c-b) else (c-b, b-a)
+    length, depth = np.linalg.norm(long), np.linalg.norm(short)
+    middle = np.array(box.centroid.coords[0])
+    along = long/length
+    if along[0] < 0 or along[0] == 0 and along[1] < 0:
+        along = -along          # The same bay is numbered the same way whatever corner it starts from.
+    if setting.startswith('vino'):
+        return
+    right_angle = setting.startswith('kohtisuor') and depth >= LENGTH-.2
+    # A single bay may be drawn as a short, deep box.
+    if not right_angle and depth > 3.4:
+        return
+    pitch = ACROSS if right_angle else PITCH
+    count = max(1, floor((length+.4)/pitch))
+    if not right_angle and length < LENGTH+.3:
+        return
+    for n in range(count):
+        p = middle+along*(n-(count-1)/2)*(length/count)
+        heading = atan2(along[1], along[0])+(pi/2 if right_angle else 0)
+        yield p, heading, f'bay:{ident}:{n}'
+
+
+def footprint(p, heading, length=LENGTH, width=WIDTH):
+    return translate(rotate(sh.box(-length/2, -width/2, length/2, width/2), heading, origin=(0, 0), use_radians=True), *p)
+
+
+def followed(ways, modes):
+    """The lines that street traffic of these kinds follows, by the rule of its own compiler."""
+    for f in ways:
+        if f.g.geom_type != 'LineString' or f.g.length < 1:
+            continue
+        for mode in modes:
+            for sign, offset, *_ in lanes(f.p, mode):
+                line = f.g if sign > 0 else f.g.reverse()
+                # With z to the south, a positive offset is to the right.
+                line = line.offset_curve(offset) if offset else line
+                if not line.is_empty:
+                    yield line
+
+
+class Street:
+    """What stands and moves around a place."""
+    def __init__(self, city, ways, nodes):
+        self.city = city
+        self.lanes = sh.STRtree(list(followed(ways, ('car', 'bus'))))
+        self.cycling = sh.STRtree(list(followed(ways, ('cycle',))))
+        self.platforms = sh.STRtree([f.g for f in ways if 'platform' in (
+            f.get('public_transport'), f.get('highway'), f.get('railway'))])
+        self.stops = sh.STRtree([f.g for f in nodes if f.get('highway') == 'bus_stop' or f.get('railway') == 'tram_stop'
+                                 or f.get('public_transport') == 'platform'])
+        self.crossings = sh.STRtree([f.g for f in nodes if f.get('highway') == 'crossing'])
+        self.road = Layer(f for f in ways if f.get('highway') in ROAD_WIDTH and main_surface(f))
+        self.walk = Layer(f for f in ways if f.get('highway') in PATH_WIDTH and main_surface(f))
+        self.cars, self.doors = Spots(), Spots()
+        for f in nodes:
+            if f.get('entrance') or f.get('railway') == 'subway_entrance':
+                self.doors.add(f.g.x, f.g.y)
+
+    def block(self, p):
+        return self.city.block((floor(p[0]/T), floor(p[1]/T)))
+
+    def things(self, p):
+        """What else stands around, without what this pass puts there and the guesses it replaces."""
+        return np.array([[q[1], q[3]] for b in self.blocks(p) for q in b.props
+                         if q[0] != 'zebra' and not str(q[6]).startswith((*OURS, GUESSED))]).reshape(-1, 2)
+
+    def blocks(self, p):
+        i, k = floor(p[0]/T), floor(p[1]/T)
+        near = (self.city.block((i+a, k+b)) for a in (-1, 0, 1) for b in (-1, 0, 1))
+        return [b for b in near if b]
+
+    def in_traffic(self, shape, p):
+        """Whether anybody who passes on the road would touch it."""
+        if any(lane.distance(shape) < LANE for b in self.blocks(p) for lane in b.lanes):
+            return True
+        if (self.lanes.query(shape, predicate='dwithin', distance=LANE).size
+                or self.cycling.query(shape, predicate='dwithin', distance=CYCLING).size):
+            return True
+        return any(f.g.distance(shape) < (ONE_WAY if f.get('oneway') == 'yes' else PASSING)
+                   for f in self.road.near(shape, PASSING) if f.get('highway') != 'service')
+
+    def on_rails(self, shape, p, space):
+        track = self.city.track
+        reach = 6.
+        rows = [self.city.tracks[track.query_ball_point(p, reach)][:, [0, 2]]] if track is not None else []
+        rails = self.city.around((floor(p[0]/T), floor(p[1]/T))).rails
+        rows.append(rails[np.abs(rails[:, [0, 2]]-p).max(axis=1) < reach][:, [0, 2]])
+        near = np.concatenate(rows)
+        return len(near) and sh.distance(sh.points(near), shape).min() < space
+
+    def clear(self, shape, p, space):
+        """Nothing built, planted or put up within `space`."""
+        around = self.city.around((floor(p[0]/T), floor(p[1]/T)))
+        if around.walls.query(shape, predicate='dwithin', distance=space).size:
+            return False
+        for points in (around.trees[:, :2], self.city.masts[:, [0, 2]], self.things(p)):
+            near = points[np.abs(points-p).max(axis=1) < 5] if len(points) else points
+            if len(near) and sh.distance(sh.points(near), shape).min() < space:
+                return False
+        return not (self.city.decks.query(shape, predicate='intersects').size
+                    or self.city.platforms.query(shape, predicate='intersects').size)
+
+    def car(self, p, heading):
+        """Height of a car that may stand here, or why it may not."""
+        shape = footprint(p, heading)
+        c, s = cos(heading), sin(heading)
+        heights = []
+        for a in np.linspace(-LENGTH/2, LENGTH/2, 13):
+            for b in np.linspace(-WIDTH/2, WIDTH/2, 6):
+                q = p[0]+a*c-b*s, p[1]+a*s+b*c
+                block = self.block(q)
+                if block is None:
+                    return 'outside the baked tiles'
+                y, slope, material, blocked = block.at(*q)
+                if blocked or y < .35 or slope > .13 or material not in PARKING:
+                    return 'not on open street'
+                heights.append(y)
+        if max(heights)-min(heights) > .45:
+            return 'not on open street'
+        if self.on_rails(shape, p, RAIL):
+            return 'by the rails'
+        if self.city.around((floor(p[0]/T), floor(p[1]/T))).zebras.query(
+                shape, predicate='dwithin', distance=ZEBRA).size or self.crossings.query(
+                shape, predicate='dwithin', distance=CROSSING).size:
+            return 'by a crossing'
+        if (self.platforms.query(shape, predicate='dwithin', distance=PLATFORM).size
+                or self.stops.query(shape, predicate='dwithin', distance=STOP_SIGN).size):
+            return 'by a stop'
+        if self.in_traffic(shape, p):
+            return 'in a traffic lane'
+        if self.walk.touches(shape, .6):
+            return 'on a walking route'
+        if not self.clear(shape, p, .45):
+            return 'against something'
+        return float(np.mean(heights))
+
+    def post(self, p, kind):
+        """Height of a bin or a bollard that may stand here, or why it may not."""
+        block = self.block(p)
+        if block is None:
+            return 'outside the baked tiles'
+        y, slope, material, blocked = block.at(*p)
+        if blocked or y < .35 or slope > .45 or material in KEPT_FREE or kind == 'bin' and material in CARRIAGEWAY:
+            return 'not on open pavement'
+        shape = sh.Point(p)
+        if self.on_rails(shape, p, RAIL):
+            return 'by the rails'
+        if self.in_traffic(shape.buffer(.25), p):
+            return 'in a traffic lane'
+        # A bollard leaves a wheelchair half of the way on each side. A bin stands beside the way.
+        if self.walk.touches(shape, .95 if kind == 'bin' else .6):
+            return 'on a walking route'
+        if self.doors.within(*p, 1.6):
+            return 'by a door'
+        if self.city.around((floor(p[0]/T), floor(p[1]/T))).walls.query(
+                shape, predicate='dwithin', distance=.25).size or self.city.decks.query(
+                shape, predicate='intersects').size:
+            return 'against something'
+        return y
+
+
+def read_packed(path):
+    with gzip.open(path) as stream:
+        return json.load(stream)
+
+
+def order(p):
+    """Neighbours follow each other, so that few tiles stay open."""
+    return floor(p[0]/T/4), floor(p[1]/T), floor(p[0]/T)
+
+
+def install(paths, cells, root, ways, nodes, source=SOURCE, workers=1):
+    """Rewrite the affected tiles in place and return what was placed or left out."""
+    report, props, register = Counter(), {}, read(source)
+    city = City(root, cells, paths)
+    street = Street(city, ways, nodes)
+
+    def put(kind, p, y, yaw, ident):
+        props.setdefault(f'{floor(p[0]/T)}_{floor(p[1]/T)}', []).append(
+            [kind, round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), round(yaw, 3), 1., ident])
+        report[kind] += 1
+
+    places = []
+    for ident, use, setting, polygons in register['bays']:
+        if use not in CARS:
+            report['bay for something else'] += 1
+            continue
+        for n, ring in enumerate(polygons):
+            polygon = sh.Polygon(xz(ring)).buffer(0)
+            if polygon.is_empty:
+                continue
+            for p, heading, key in stalls(f'{ident}.{n}', setting, polygon):
+                # A bay that bends has corners of its box outside the paint.
+                if polygon.buffer(.35).intersection(footprint(p, heading)).area < .97*LENGTH*WIDTH:
+                    report['bay too bent or small'] += 1
+                elif digest(key) % 4 >= FULL:
+                    report['bay left free'] += 1
+                else:
+                    places.append((p, heading, key))
+    for p, heading, key in sorted(places, key=lambda r: (*order(r[0]), r[2])):
+        if street.cars.within(*p, 2.2):
+            report['bay marked twice'] += 1
+            continue
+        y = street.car(p, heading)
+        if isinstance(y, str):
+            report['car '+y] += 1
+            continue
+        street.cars.add(*p)
+        # Most face the way that traffic on their side goes, and some do not.
+        nearest = street.road.nearest(sh.Point(p))
+        s = nearest.g.project(sh.Point(p))
+        (ax, az), (bx, bz) = (nearest.g.interpolate(v).coords[0] for v in (max(0, s-1), s+1))
+        dx, dz = bx-ax, bz-az
+        if nearest.get('oneway') != 'yes' and (p[0]-ax)*-dz+(p[1]-az)*dx < 0:
+            dx, dz = -dx, -dz
+        if dx*cos(heading)+dz*sin(heading) < 0:
+            heading += pi
+        put('parked_car', p, y, heading, key)
+
+    posts = []
+    for ident, material, e, n in register['points']:
+        kind = kind_of(material)
+        if kind:
+            posts.append((tuple(map(float, xz([e, n]))), kind, f'ylre-{kind}:{ident}'))
+    standing = dict(bin=Spots(), bollard=Spots())
+    for p, kind, key in sorted(posts, key=lambda r: (*order(r[0]), r[2])):
+        block = street.block(p)
+        if block is None:
+            report[f'{kind} outside the baked tiles'] += 1
+            continue
+        apart = 4. if kind == 'bin' else .9
+        if closer(street.things(p), p, apart) or standing[kind].within(*p, apart) or street.cars.within(*p, 2.6):
+            report[f'{kind} already there or in a bay'] += 1
+            continue
+        y = street.post(p, kind)
+        if isinstance(y, str):
+            report[f'{kind} {y}'] += 1
+            continue
+        standing[kind].add(*p)
+        put(kind, p, y, 0., key)
+
+    def rewrite(key):
+        tile, count = read_tile(root, key), Counter()
+
+        def keep(p):
+            # A guessed car gives way where the city says where cars stand.
+            if p[6].startswith(GUESSED) and street.cars.within(p[1], p[3], 25):
+                count['guessed car replaced'] += 1
+                return False
+            return not p[6].startswith(OURS)
+        kept = [p for p in tile['props'] if keep(p)]
+        if len(kept) == len(tile['props']) and key not in props:
+            return count
+        tile['props'] = kept+sorted(props.get(key, []), key=lambda p: p[6])
+        pack(root/'tiles'/f'{key}.rc', tile)
+        count['tiles'] = 1
+        return count
+    for count in spread(rewrite, touched(cells, props), workers, chunk=16):
+        report.update(count)
+    return dict(sorted(report.items()))
+
+
+def touched(cells, props):
+    """Tiles that got something, and their neighbours, whose guessed cars may give way."""
+    around = {f'{i+a}_{k+b}' for i, k in (map(int, key.split('_')) for key in props) for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    return [key for key in cells if key in around]
+
+
+if __name__ == '__main__':
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    meta = read(OUT/'city.json')
+    result = install(read_packed(OUT/'paths.rc'), meta['cells'], OUT, *osm())
+    meta['counts']['parked_car'] = meta['counts'].get('parked_car', 0)+result.get('parked_car', 0)
+    write(OUT/'city.json', compact(meta))
+    for name, count in result.items():
+        print(f'{count:7} {name}')

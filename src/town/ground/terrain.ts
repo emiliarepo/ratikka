@@ -1,20 +1,30 @@
-import {lampShader} from '../../render/lamplight.js'
 import * as T from 'three'
-import {edgeGLSL} from './edges/index.js'
+import {vec2} from 'three/tsl'
+import {complete,type Work} from '../../core/works.js'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
-import {facetHead,facetVertex,facets} from './rock/facets.js'
-import {rockFragment,rockPaint,rockResolve,rockVertex} from './rock/shader.js'
+import {flag,number} from '../../render/gpu/nodes.js'
+import {facets} from './rock/facets.js'
+import {openingAt} from '../../render/gpu/openings.js'
+import {carve,type Sheet} from './carve.js'
+import {readHoles,type Box,type Solid} from './holes.js'
+import {createGround,transition,type GroundMaterial} from './shader.js'
+import type {SkyUniforms} from '../../render/weather.js'
 
 type HeightField=Pick<Tile,'x'|'z'|'h'>&{shift?:Shift}
+type NearTile=SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>
+/** The openings of a near tile: their text, what of it is left to a shader, and the ground without them at each level. */
+type Opened={cuts:string; forced:boolean; rest:string; holes:readonly Solid[]; levels:({sheet:Sheet; sphere:T.Sphere}|undefined)[]}
 type SurfaceTile=Pick<Tile,'x'|'z'|'ground'|'dim'|'factor'> & {height?:number; edgePixels?:Tile['edgePixels']}
+/** The rock of one tile, and what its loose rocks were drawn in, by the text of their openings. */
+type OwnSkin=RockSkin&{ground:T.DataTexture;finishes:Map<string,GroundMaterial>}
 type Bounds={cells?:readonly string[]; bounds:readonly [number,number,number,number]}
 type Horizon={step:number; h:string|Int16Array<ArrayBuffer>; ground:string|Uint8Array<ArrayBuffer>}
-type RockSkin={map:T.IUniform<T.DataTexture>;at:T.IUniform<T.Vector3>;facets?:boolean}
-type Uniforms=Record<string,T.IUniform<unknown>>
+type RockSkin={map:T.DataTexture;at:T.Vector3}
 type TerrainLevel=0|1|2
-type NearTileOptics=Readonly<{fragment:string;activeIn:(scene:T.Scene)=>boolean}>
-type TerrainMesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>
-type Patch={submerged?:boolean; surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null}
+type TerrainMesh=T.Mesh<T.BufferGeometry,GroundMaterial>
+type Patch={surveyed?:boolean; sample:HeightField|null; col:number; row:number; origin:[number,number]; dx:number; dz:number; mesh:TerrainMesh|null; /** Square of the way to the eye, for the order. */ away:number; laying?:Work<Laid|null>; laid?:Laid|null}
+/** The shape of distant ground, the text of its openings and what of that is left to a shader. */
+type Laid={shape:T.BufferGeometry; cuts:string; rest:string}
 
 // Material identities come from the compiler. These are colour swatches in sRGB,
 // not orthophotography. All procedural detail is in world metres across seams.
@@ -24,468 +34,36 @@ const palette=[
   0xb7aba0,0x8e837c,0xc8c3b9,0xa7a39a,0x786e62,0xa89176,0x807d79,
   0x92918e,0x84827f,0x938f89
 ]
+/** The same colours as light. */
+export const groundColours:readonly (readonly number[])[]=palette.map(v=>new T.Color(v).toArray())
+const perimeterReach=SIZE*1.5
 const indices=new Map<string,Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>>()
+// How surely each metre is rock, blended between them.
+function rockMap(data:Uint8Array<ArrayBuffer>,side:number){
+  const map=arrayTexture(data,side,side,T.RGFormat)
+  map.minFilter=map.magFilter=T.LinearFilter
+  return map
+}
 function arrayTexture(data:Uint8Array<ArrayBuffer>,w:number,h:number,format:T.PixelFormat=T.RedFormat){
   const map=new T.DataTexture(data,w,h,format)
   map.needsUpdate=true
   return map
 }
-const vertexHead=`varying vec3 worldPos;`
-const rockVaryings='varying vec3 rcFace,rcPattern;\nvarying float rcLoose;\n'
-const vertexGrain='uniform sampler2D grains;\n'
-const head=`
-  varying vec3 worldPos;
-  uniform sampler2D rcLand, grains, rcTint;
-  uniform vec3 rcOrigin;
-  uniform bool rcHigh;
-  uniform float t, night, rain, snow, autumn, sunBright, cloud, wind;
-  uniform vec3 skyMid,skyTop,sunDir,sunlight;
-  float rcRough=.88, rcSpec=0.;
-  float rcGGX(vec3 n,vec3 v,vec3 l,float rough){
-    vec3 h=normalize(v+l);
-    float nh=max(dot(n,h),0.),nv=max(dot(n,v),.001),nl=max(dot(n,l),0.);
-    float a=max(rough*rough,.012),a2=a*a;
-    float d=nh*nh*(a2-1.)+1.;
-    float D=a2/(3.14159*d*d);
-    float k=(rough+1.)*(rough+1.)*.125;
-    float G=(nv/(nv*(1.-k)+k))*(nl/(nl*(1.-k)+k));
-    return min(D*G/(4.*nv*nl+.001),6.);
-  }
-  float grain(vec2 p){return texture2D(grains,p/256.).x;}
-  // The compiler marks ponds and upper rivers with 255, outside the palette.
-  bool inlandWater(float id){return id>254.5;}
-  vec3 swatch(float id){return inlandWater(id)?vec3(.055,.098,.088):texture2D(rcTint,vec2((id+.5)/32.,.5)).rgb;}
-  float rcBed(ivec2 at){float m=floor(texelFetch(rcLand,at,0).r*255.+.5);return m<3.5||m==14.||m==15.?1.:0.;}
-  vec3 perimeter(){
-    float variation=grain(worldPos.xz*.012)*.35+.82;
-    vec3 base=mix(vec3(.167,.208,.126)*variation,vec3(.77,.8,.82),snow*.64);
-    return base*(.78+grain(worldPos.xz*.08)*.36);
-  }
-  float rcHash(vec2 uv){return texture2D(grains,(floor(uv)+.5)/256.,-4.).y;}
-  vec2 rcRipple(vec2 p,float time){
-    vec2 g=p*1.65;
-    vec2 cell=floor(g),f=fract(g)-.5;
-    float h=rcHash(cell),h2=rcHash(cell+vec2(37.,17.));
-    float phase=fract(time*1.35+h);
-    vec2 d=f-vec2(h-.5,h2-.5)*.45;
-    float r=length(d);
-    float ring=sin((r-phase*.48)*44.)*exp(-r*10.)*(1.-phase)*smoothstep(.0,.08,phase);
-    return (r>.001?d/r:vec2(0.))*ring;
-  }
-  float stoneJoint(vec2 p,vec2 dims,float width){
-    vec2 g=p/dims;
-    vec2 dd=fwidth(g);
-    g.x+=.5*mod(floor(g.y),2.);
-    vec2 edge=min(fract(g),1.-fract(g))*dims;
-    vec2 seam=1.-smoothstep(vec2(width*.42),max(vec2(width),dims*dd),edge);
-    return max(seam.x,seam.y)*(1.-smoothstep(.055,.4,max(dd.x,dd.y)));
-  }
-  float rcSunRim=0.;
-  // Filter each joint across its projected pixel width. The stone colour
-  // also needs filtering when several rows fit in one pixel.
-  vec3 paving(vec2 cell,vec2 size,vec2 pixel,float width,float grainValue,float variation,float nearFade,
-              out float stoneTone,out float recess){
-    vec2 footprint=pixel/size;
-    float span=max(footprint.x,footprint.y);
-    vec3 meanStone=vec3(1.-width*.82*(1./size.x+1./size.y));
-    if(span>=1. || nearFade==0.){
-      stoneTone=.5;
-      recess=0.;
-      return meanStone;
-    }
-    vec2 face=fract(cell)-.5;
-    vec2 margin=(.5-abs(face))*size;
-    vec2 edge=margin+width*.28*(grainValue-.5);
-    vec2 aa=max(pixel,.001);
-    vec2 joint=clamp((width*.62-edge)/aa+.5,vec2(0.),min(width*1.24/aa,1.));
-    vec2 rim=(1.-smoothstep(vec2(0.),width+aa,edge))*min(width/aa,1.);
-    float resolved=1.-smoothstep(.14,1.,span);
-    // A pixel straddling a joint should not flip between two full stone colours.
-    vec2 coverage=min(margin*2./aa,1.);
-    float toneWeight=coverage.x*coverage.y;
-    vec2 tone=texelFetch(grains,ivec2(mod(floor(cell),256.)),0).gb-.5;
-    stoneTone=.5+resolved*toneWeight*tone.x;
-    recess=resolved*max(joint.x,joint.y);
-    rcSunRim=.32*nearFade*resolved*dot(sign(face)*rim,sunDir.xz);
-    vec3 stone=vec3(1.+variation*tone.x)+tone.y*vec3(.115,.029,-.074);
-    stone=mix(vec3(1.),stone,toneWeight);
-    return mix(meanStone,stone*(1.-.68*max(joint.x,joint.y)),resolved);
-  }
-`
-const transition=4
-// Ask about distant ground this much before it is laid, in metres past its limit.
-const SURVEY=350
-const fragment=`
-  vec2 rawUV=(worldPos.xz-rcOrigin.xy)*rcOrigin.z;
-  vec2 dim=vec2(textureSize(rcLand,0));
-  vec2 groundUV=clamp(rawUV,vec2(0.),dim-2.);
-  vec2 st=(groundUV+1.)/dim;
-  float id=floor(texture2D(rcLand,st).r*255.+.5);
-  #ifdef RC_EDGES
-    float rcAO,rcBevel,edgeSecond,edgeBlend;
-    rcResolve(groundUV,id,rcAO,rcBevel,edgeSecond,edgeBlend);
-  #else
-    // Reconstruct smooth diagonal/organic edges on coarse (factor=1) off-route tiles
-    // instead of 1-metre nearest-neighbour staircases.
-    vec2 cellP=groundUV+.5;
-    ivec2 i0=clamp(ivec2(floor(cellP)),ivec2(0),ivec2(dim)-2);
-    vec2 f=fract(cellP);
-    float id00=floor(texelFetch(rcLand,i0,0).r*255.+.5);
-    float id10=floor(texelFetch(rcLand,i0+ivec2(1,0),0).r*255.+.5);
-    float id01=floor(texelFetch(rcLand,i0+ivec2(0,1),0).r*255.+.5);
-    float id11=floor(texelFetch(rcLand,i0+ivec2(1,1),0).r*255.+.5);
-    float edgeSecond=id, edgeBlend=0., coarseAO=0., coarseBevel=1.;
-    if(id00!=id10||id00!=id01||id00!=id11){
-      // Organic domain warp on natural boundaries (grass/woods/rock/gravel); keep
-      // paved/road-to-road edges crisp and straight.
-      bool nat00=id00<5.5||id00==9.||id00==14.||id00==15.;
-      bool nat10=id10<5.5||id10==9.||id10==14.||id10==15.;
-      bool nat01=id01<5.5||id01==9.||id01==14.||id01==15.;
-      bool nat11=id11<5.5||id11==9.||id11==14.||id11==15.;
-      bool allNatural=nat00&&nat10&&nat01&&nat11;
-      vec2 fw=f;
-      if(allNatural){
-        vec2 warp=(texture2D(grains,worldPos.xz*(.42/256.)).gb-.5)*.34+
-                  (texture2D(grains,worldPos.xz*(1.7/256.)).rg-.5)*.12;
-        fw=clamp(f+warp,0.,1.);
-      }
-      vec4 acc=vec4(0.);
-      float dist2=dot(cameraPosition.xz-worldPos.xz,cameraPosition.xz-worldPos.xz);
-      if(dist2<22500.){
-        vec2 g1=1.-fw, g2=fw*fw, g3=g2*fw;
-        vec4 wx=vec4(g1.x*g1.x*g1.x,3.*g3.x-6.*g2.x+4.,-3.*g3.x+3.*g2.x+3.*fw.x+1.,g3.x)/6.;
-        vec4 wy=vec4(g1.y*g1.y*g1.y,3.*g3.y-6.*g2.y+4.,-3.*g3.y+3.*g2.y+3.*fw.y+1.,g3.y)/6.;
-        // C2 cubic B-spline over the 4x4 neighbourhood turns discrete 1 m grid steps
-        // on curved off-route roads and paths into smooth continuous curves.
-        ivec2 lim=ivec2(dim)-1;
-        for(int dy=-1;dy<=2;dy++){
-          float ky=wy[dy+1];
-          for(int dx=-1;dx<=2;dx++){
-            float k=wx[dx+1]*ky;
-            float m=floor(texelFetch(rcLand,clamp(i0+ivec2(dx,dy),ivec2(0),lim),0).r*255.+.5);
-            if(m==id00)acc.x+=k;
-            else if(m==id10)acc.y+=k;
-            else if(m==id01)acc.z+=k;
-            else if(m==id11)acc.w+=k;
-          }
-        }
-      }else{
-        // Beyond 150 m a 1 m texel is near sub-pixel; 4-corner bilinear weights
-        // save 12 texelFetches per edge pixel with identical distant silhouette.
-        acc.x=(1.-fw.x)*(1.-fw.y);
-        float w10=fw.x*(1.-fw.y), w01=(1.-fw.x)*fw.y, w11=fw.x*fw.y;
-        if(id10==id00)acc.x+=w10; else acc.y+=w10;
-        if(id01==id00)acc.x+=w01; else if(id01==id10)acc.y+=w01; else acc.z+=w01;
-        if(id11==id00)acc.x+=w11; else if(id11==id10)acc.y+=w11; else if(id11==id01)acc.z+=w11; else acc.w+=w11;
-      }
-      float best=acc.x, runner=0.; id=id00; edgeSecond=id00;
-      if(acc.y>best){runner=best;edgeSecond=id;best=acc.y;id=id10;}
-      else if(acc.y>runner){runner=acc.y;edgeSecond=id10;}
-      if(acc.z>best){runner=best;edgeSecond=id;best=acc.z;id=id01;}
-      else if(acc.z>runner){runner=acc.z;edgeSecond=id01;}
-      if(acc.w>best){runner=best;edgeSecond=id;best=acc.w;id=id11;}
-      else if(acc.w>runner){runner=acc.w;edgeSecond=id11;}
-      // Feather the narrow transition band so coarse boundaries read smoothly.
-      if(edgeSecond!=id){
-        float feather=allNatural?.18:.06;
-        edgeBlend=(1.-smoothstep(0.,feather,best-runner))*.5;
-        // Synthesize subtle kerb gutter AO and raised sidewalk lip on off-route streets.
-        bool idRoad=id==7.||id==8.||id==24.;
-        bool idWalk=id==6.||id==10.||id==11.||id==12.||id==13.||id==19.||id==23.;
-        bool secRoad=edgeSecond==7.||edgeSecond==8.||edgeSecond==24.;
-        bool secWalk=edgeSecond==6.||edgeSecond==10.||edgeSecond==11.||edgeSecond==12.||edgeSecond==13.||edgeSecond==19.||edgeSecond==23.;
-        if(idRoad&&secWalk)coarseAO=edgeBlend*.28;
-        else if(idWalk&&secRoad)coarseBevel=1.+edgeBlend*.08;
-      }
-    }
-  #endif
-${rockResolve}  vec2 p=worldPos.xz;
-  float reach=distance(cameraPosition,worldPos);
-  vec2 q=mat2(.998,.055,-.055,.998)*p;
-  vec2 pixel=fwidth(q);
-  vec3 base=edgeBlend>0.?mix(swatch(id),swatch(edgeSecond),edgeBlend):swatch(id);
-  float nearBlend=1.-smoothstep(27.,155.,reach);
-  bool vegetation=id<3.5 || id==14.;
-  vec3 mineral=texture2D(grains,p*(.293/256.)).rgb;
-  float speck=grain(p*6.2), patina=mineral.r, scatter=grain(p*.049);
-  // Bend the repeating aggregate with metre-scale noise. Keep derivatives
-  // continuous across material boundaries, including grass alongside roads.
-  vec2 fineUV=p*(83./256.);
-  if(rcHigh)fineUV+=(mineral.gb-.5)*(12./256.);
-  vec2 dx=dFdx(fineUV),dy=dFdy(fineUV);
-  float scale=rcHigh && vegetation ? 26./83. : 1.;
-  vec3 fines=textureGrad(grains,fineUV*scale,dx*scale,dy*scale).rgb;
-  float g=fines.r;
-  float wear=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
-  float stain=clamp(scatter*.5+patina*.5,.0,1.);
-  vec3 albedo=base;
-  float stoneTone=.5,recess=0.;
-  float moisture=.0;
-  if(rcHigh){
-    wear=1.+.38*(g-.5)+.095*(speck-.5);
-    albedo*=1.+.11*(scatter-.5);
-  }
-  // Gentle moving cloud-shadow dappling on partly cloudy daylight frames (all tiers).
-  float partly=smoothstep(.08,.45,cloud)*(1.-smoothstep(.72,.96,cloud))*sunBright;
-  if(partly>.01){
-    vec2 drift=p*.0016+vec2(t*.0028*max(.35,wind),t*.0011*max(.35,wind));
-    float dapple=smoothstep(.34,.68,texture2D(grains,drift).r);
-    albedo*=1.-partly*.13*dapple;
-  }
-  if(vegetation){
-    float m=rcHigh ? mineral.g : grain(p*.71+speck*.22);
-    // Unclassified verges should read as one surface from the tram.
-    // Avoid metre-wide patches of bare soil and sub-pixel grain at a distance.
-    float turf=rcHigh ? fines.r : grain(p*26.);
-    if(id==0.){
-      albedo=base*mix(vec3(.77,.90,.68),vec3(1.08,1.11,.84),stain);
-      albedo*=1.+(.16*(m-.5)+.28*(turf-.5))*nearBlend;
-    }else{
-      albedo=mix(base*vec3(.77,.84,.71),base*vec3(1.33,1.15,.88),stain);
-      albedo*=mix(.80,1.17,m)*mix(1.,mix(.72,1.26,turf),nearBlend);
-    }
-    float dry=smoothstep(.35,.76,m*.48+patina*.32+speck*.20);
-    albedo*=mix(vec3(.77,.91,1.01),vec3(1.07,1.01,.86),dry);
-    if(rcHigh){
-      albedo*=1.+nearBlend*(.11*(turf-.5)+.24*(fines.g-.5));
-    }
-    albedo=mix(albedo,albedo*vec3(1.55,.88,.68),autumn);
-    albedo=mix(albedo,vec3(.865,.89,.93)*(.87+patina*.23),snow);
-  }else{
-    albedo*=mix(.83,1.16,stain)*wear;
-    float a=1.;
-    bool slab=id==6.||id==10.||id==12.||id==16.||id==19.;
-    bool sett=id==11.||id==22.||id==13.||id==20.||id==17.;
-    if(slab||sett){
-      vec2 size=slab?(id==10.?vec2(.72,.36):id==6.?vec2(.42,.42):vec2(.45,.3))
-                    :(id==13.?vec2(.206,.115):vec2(.163,.129));
-      vec2 cell=q/size;
-      cell.x+=.5*mod(floor(cell.y),2.);
-      if(rcHigh){
-        vec3 stone=paving(cell,size,pixel,slab?.012:.008,g,slab?.20:.36,nearBlend,stoneTone,recess);
-        albedo*=mix(vec3(1.),stone,nearBlend);
-      }else{
-        stoneTone=rcHash(cell);
-        recess=stoneJoint(q,size,slab?.012:.008);
-        a=slab?(.861+.267*stoneTone)*(1.-recess*.6):(.68+.54*stoneTone)*(1.-.53*recess);
-      }
-      moisture=slab?.22:.27;
-    }else if(id==7.||id==8.||id==23.||id==24.){
-      if(rcHigh){
-        float aggregate=smoothstep(.56,.86,fines.b)-smoothstep(.57,.84,fines.g);
-        float repair=smoothstep(.43,.50,patina*.65+scatter*.29+speck*.06);
-        a=(.92+.135*repair)*(1.+.34*aggregate);
-        albedo*=vec3(1.04,1.015,.97);
-      }else{
-        float filling=grain(p*.5+grain(p*1.63)*.2);
-        float aa=max(fwidth(filling),.001);
-        float stainline=(1.-smoothstep(.003,.022+aa,abs(filling-.32)))/(1.+aa*27.);
-        // Rolled asphalt has aggregate and repaired edges rather than paver
-        // joints. Preserve the compiled colour and foot/cycle distinction.
-        float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,max(fwidth(p.x),fwidth(p.y))));
-        float clumps=(.87+.28*speck)*(.9+.21*patina);
-        a=(.85+.22*filling)*mix(1.,grit*clumps,nearBlend)*(1.-.17*stainline);
-        albedo*=vec3(1.03,1.01,.975);
-      }
-      albedo*=id==23.?vec3(1.09,1.05,1.):vec3(.99,1.,1.02);
-      moisture=.67;
-    }else if(id==25.){
-      // A cast track bed gets broad aggregate mottling and a small paste sheen.
-      float particles=mix(.935,1.055,speck);
-      a=particles*mix(.89,1.07,patina);
-      if(rcHigh)a*=1.+.21*(fines.b-.5);
-      moisture=.42;
-    }else if(rcHigh && id==9.){
-      a=.92+.35*smoothstep(.49,.76,fines.g)+.24*(speck-.5);
-    }
-    albedo*=mix(1.,a,nearBlend);
-    if(id==5.||id==9.||id==15.)albedo*=mix(.83,1.14,patina);
-    float cover=smoothstep(.16,.71,stain*.84+speck*.16);
-    float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.)?.12:.66;
-    albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
-  }
-  float snowLies=vegetation?snow:snow*.2;
-  if(snow>.5&&reach<120.&&!inlandWater(id)){
-    // Snow lies thicker than the kerb, so its rim wanders over the hard edge.
-    vec2 g4=groundUV+.5+(mineral.gb-.5)*2.4,g5=floor(g4),h4=g4-g5;
-    h4=h4*h4*(3.-2.*h4);
-    vec4 beds=vec4(rcBed(ivec2(g5)),rcBed(ivec2(g5)+ivec2(1,0)),rcBed(ivec2(g5)+ivec2(0,1)),rcBed(ivec2(g5)+ivec2(1,1)));
-    float bed=mix(mix(beds.x,beds.y,h4.x),mix(beds.z,beds.w,h4.x),h4.y);
-    if(vegetation)albedo*=1.-.2*(1.-smoothstep(.55,1.,bed))*(1.-smoothstep(60.,120.,reach));
-    else if(id!=16.&&id!=13.){
-      float torn=grain(p*1.35)*.5+grain(p*4.3)*.3+speck*.2-.5;
-      float spill=smoothstep(.5,1.02,bed+.55*torn)*.85;
-      if(spill>.01){
-        // The square of earth round a street tree is too small to spill over.
-        // A verge also has a bed further along its edge.
-        ivec2 g6=ivec2(g5);float along=0.;
-        for(int i=0;i<4;i++){
-          ivec2 side=ivec2(i%2==0?3:-3,i<2?9:-9);
-          along+=rcBed(g6+side)+rcBed(g6+side.yx);
-        }
-        spill*=min(1.,along);
-      }
-      albedo=mix(albedo,vec3(.80,.835,.89)*(.86+patina*.2),spill);
-      snowLies=max(snowLies,spill*snow);
-    }
-  }
-${rockPaint}  // Diffuse, warm/dark flecks and lower contrast at long range.
-  if(!rcHigh)albedo*=mix(.77,1.17,grain(p*.135+patina*.3));
-  vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
-  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
-  albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
-  albedo*=1.-rain*.18;
-  bool pond=inlandWater(id);
-  if(pond){
-    // Still water: a dark body under broken sky colour. Ice carries snow.
-    float drift=grain(p*.31+vec2(t*.05,-t*.03));
-    albedo=mix(mix(base,skyMid*.30,.36)*(.90+.20*drift),vec3(.74,.79,.84)*(.9+.12*patina),snow*.85);
-    moisture=1.;
-  }
-  // Saturated shoreline band and a narrow, wet granite edge.
-  float wet=1.-smoothstep(.21,.89,worldPos.y);
-  #ifndef RC_EDGES
-    if(vegetation&&wet>.01&&rockCover<.5){
-      albedo=mix(albedo,swatch(4.)*(.82+.24*patina),wet*.72);
-    }
-  #endif
-  albedo*=1.-wet*.44;
-  if(rcHigh){
-    bool slabM=id==6.||id==10.||id==12.||id==16.||id==19.;
-    bool settM=id==11.||id==22.||id==13.||id==20.||id==17.;
-    bool asphaltM=id==7.||id==8.||id==23.||id==24.;
-    if(pond){
-      rcRough=mix(.14,.8,snow);rcSpec=1.;
-    }else if(rockCover>.5){
-      rcRough=rcStone;rcSpec=.12;
-    }else if(vegetation){
-      rcRough=.95;rcSpec=0.;
-    }else if(asphaltM){
-      rcRough=clamp(.54+.20*(.5-fines.b),.34,.78);
-      rcSpec=.34;
-    }else if(settM){
-      rcRough=mix(.40,.90,recess);
-      rcSpec=.46*(1.-recess*.85);
-    }else if(slabM){
-      rcRough=mix(.50,.90,recess);
-      rcSpec=.34*(1.-recess*.8);
-    }else if(id==25.){
-      rcRough=.52;rcSpec=.30;
-    }else{
-      rcRough=.86;rcSpec=.06;
-    }
-    if((!vegetation||rockCover>.5)&&!pond){
-      float puddle=rain*smoothstep(.26,.62,patina+speck*.22)*(1.-snow);
-      float damp=max(puddle,wet*.85);
-      rcRough=mix(rcRough,.09,damp);
-      rcSpec=mix(rcSpec,.92,damp);
-    }
-    rcSpec*=(1.-snow*.85)*(.35+.65*nearBlend);
-  }
-  #ifdef RC_EDGES
-    albedo*=(1.-rcAO)*mix(1.,rcBevel,nearBlend);
-  #else
-    albedo*=(1.-coarseAO)*mix(1.,coarseBevel,nearBlend);
-  #endif
-  if(any(notEqual(rawUV,groundUV))){
-    float reachOutside=length(rawUV-groundUV)/rcOrigin.z;
-    albedo=mix(albedo,perimeter(),smoothstep(0.,${transition}.,reachOutside));
-  }
-  diffuseColor.rgb=albedo;
-`
 
-const fadeDistance=96
-const perimeterReach=SIZE*1.5
-const farFragment=`
-  vec2 uv=(worldPos.xz-rcOrigin.xy);
-  vec2 beyond=abs(uv-clamp(uv,vec2(0.),extent));
-  float outside=length(beyond);
-  // Two exterior axes meet beyond both detail strips. Keep the corner.
-  if(outside<${transition}.&&min(beyond.x,beyond.y)==0.&&texture2D(excluded,uv/extent).r>.5)discard;
-  float id=floor(texture2D(rcLand,(uv/8.+.5)/vec2(textureSize(rcLand,0))).r*255.+.5);
-  vec3 base=inlandWater(id)?vec3(.09,.127,.10):swatch(id);
-  if(id<3.5||id==14.)base=mix(base,base*vec3(1.42,.90,.70),autumn);
-  base=mix(base,vec3(.77,.8,.82),snow*.64);
-  float macro=.88+grain(worldPos.xz*.018)*.24;
-  diffuseColor.rgb=outside>0.?perimeter():base*macro*(.78+grain(worldPos.xz*.08)*.36);
-`
-
-function surface(shared:Uniforms,tile:SurfaceTile,mask:T.DataTexture|null=null,extent:T.Vector2|null=null,cut='',tileOptics?:NearTileOptics,rock?:RockSkin,
-  map=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)){
-  const far=!!mask
-  const mat=new T.MeshLambertMaterial(rock?.facets?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:{side:T.FrontSide})
-  const origin=new T.Vector3(tile.x,tile.z,tile.factor)
-  const pixels=rock?.facets?undefined:tile.edgePixels
-  const edgeMap=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
-  const art=!far&&tileOptics, rcTileOptics={value:false}
-  if(art)mat.onBeforeRender=(_renderer,scene)=>{rcTileOptics.value=art.activeIn(scene)}
-  mat.customProgramCacheKey=()=>(far?'horizon-4':edgeMap?'city-ground-edges-5':'city-ground-7')+(rock?.facets?'facets':'')+cut+
-    (art?'\nrcTileOptics:'+art.fragment:'')
-  mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,shared,{rcLand:{value:map},rcOrigin:{value:origin}})
-    if(edgeMap)shader.uniforms.rcEdges={value:edgeMap}
-    if(art)shader.uniforms.rcTileOptics=rcTileOptics
-    if(far)Object.assign(shader.uniforms,{excluded:{value:mask},extent:{value:extent}})
-    if(rock)Object.assign(shader.uniforms,{rcRock:rock.map,rcRockAt:rock.at})
-    shader.vertexShader=(rock?.facets?'#define RC_FACETS\n':'')+vertexHead+'\n'+(far?'':rockVaryings+facetHead+(rock?.facets?vertexGrain+rockVertex:''))+
-      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(far?'':facetVertex)+'worldPos=transformed;')
-    shader.fragmentShader=(shared.lampMap?lampShader:'')+head+(far?'':rockFragment)+(far?'uniform vec3 horizon; uniform vec2 extent; uniform sampler2D excluded;\n':edgeMap?'\n#define RC_EDGES\n'+edgeGLSL:'')+
-      (art?'uniform bool rcTileOptics;\n':'')+shader.fragmentShader.replace('#include <color_fragment>',
-        cut+(art?'if(rcTileOptics){'+art.fragment+'}\n':'')+(far?farFragment:fragment))
-    if(!far)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-      if(rcBent)normal=normalize((viewMatrix*vec4(rcNormal,0.)).xyz);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      reflectedLight.directDiffuse*=1.+rcSunRim;${shared.lampMap?'\n      reflectedLight.indirectDiffuse+=diffuseColor.rgb*lamplight(worldPos,vec3(0.,1.,0.));':''}
-      if(rcHigh && rcSpec>.001){
-        vec3 viewDir=normalize(cameraPosition-worldPos);
-        vec3 surfN=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
-        if(surfN.y<0.)surfN=-surfN;
-        if(rcBent)surfN=rcNormal;
-        vec2 micro=(texture2D(grains,worldPos.xz*(41./256.)).gb-.5)*(.085*rcRough*nearBlend);
-        if(rain>.05&&rcRough<.26&&nearBlend>.05){
-          vec2 rip=rcRipple(worldPos.xz,t);
-          micro+=rip*(.085*rain*nearBlend*(1.-rcRough*3.2));
-        }
-        surfN=normalize(surfN+vec3(micro.x,0.,micro.y));
-        float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
-        float fresnel=.04+.96*pow(1.-max(dot(surfN,viewDir),0.),5.);
-        float spec=rcGGX(surfN,viewDir,sunDir,rcRough);
-        vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
-        totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*rcSpec*(.16+.34*fresnel);
-        totalEmissiveRadiance+=skyRefl*fresnel*rcSpec*(1.-rcRough*.84)*(.18+.22*(1.-night));
-      }else if(moisture>.15||wet>.05){
-        vec3 viewDir=normalize(cameraPosition-worldPos);
-        float damp=max(rain*smoothstep(.28,.64,patina)*(1.-snow),wet*.75);
-        float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
-        float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
-        vec3 halfV=normalize(viewDir+sunDir);
-        float spec=pow(max(halfV.y,0.),mix(18.,72.,damp));
-        float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
-        vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
-        totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
-        totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
-      }
-      if(snowLies>.2&&sunBright>.1&&nearBlend>.05&&rockCover<.5){
-        // Single crystals, smaller than a pixel beyond a few metres. Each one
-        // flashes only from its own direction, so they twinkle as the eye moves.
-        vec2 crystal=worldPos.xz*31.,own=floor(crystal);
-        float seed=rcHash(own),span=max(fwidth(crystal.x),fwidth(crystal.y));
-        vec3 eye=normalize(cameraPosition-worldPos);
-        float facet=fract(seed*61.+dot(eye,vec3(17.,9.,23.)));
-        float spark=(1.-smoothstep(.12,.42,length(crystal-own-.5)))*smoothstep(.962,.99,seed)*smoothstep(.86,1.,facet);
-        totalEmissiveRadiance+=sunlight*sunBright*spark*snowLies*(1.-smoothstep(.35,1.1,span))*.5;
-      }`)
-    if(far)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      outgoingLight=mix(outgoingLight,horizon,smoothstep(0.,${fadeDistance}.,outside));
-      #include <opaque_fragment>
-    `)
+/** Whether a rock may reach into a hole. Boulders are up to three metres wide. */
+function beside(cells:ArrayLike<number>,holes:readonly Solid[]){
+  for(let n=0;n<cells.length;n+=2){
+    const x=cells[n],z=cells[n+1]
+    if(holes.some(({box:[x0,z0,x1,z1]})=>x>x0-ROCK&&x<x1+ROCK&&z>z0-ROCK&&z<z1+ROCK))return true
   }
-  // The compiler maps live in custom uniforms, outside the standard
-  // material texture slots. Also release them on a WebGL context reset.
-  if(!rock?.facets)mat.addEventListener('dispose',()=>{map.dispose();edgeMap?.dispose()})
-  mat.userData.dispose=()=>mat.dispose()
-  return mat
+  return false
 }
+const ROCK=4
 
+// Ask about distant ground this much before it is laid, in metres past its limit.
+const SURVEY=480
+// Start to cut its openings this much before, a little at a time.
+const AHEAD=180
 /** How far detail steps can part along a tile edge. A deeper skirt hangs into rooms below. */
 export function skirtDrop(h:ArrayLike<number>,edge:number){
   const at=(i:number)=>h[[i,192+i*193,i+192*193,i*193][edge]]
@@ -595,7 +173,7 @@ function geometry(tile:HeightField,step:number,nx=192/step,nz=nx,far=false,col=0
   return g
 }
 
-export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
+export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{grains:T.IUniform<T.Texture>}},cut?:(x:number,z:number,size:number,tile?:HeightField)=>string,farCut:string|((x:number,z:number,size:number)=>string)='',
   nearFragment?:(x:number,z:number,size:number)=>string,rockTier:()=>number=()=>1,
   /** Told of distant ground some time before its cuts are asked for. */
   survey?:(x:number,z:number,size:number)=>void){
@@ -607,11 +185,25 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     const c=new T.Color(v)
     ints.set([Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255),255],i*4)
   })
-  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:{value:0},rcHigh:{value:false},rcRockTier:{value:1}}
-  const skins=new WeakMap<T.Material,RockSkin&{ground:T.DataTexture}>()
+  const shared={...weather.u,rcTint:{value:arrayTexture(ints,32,1,T.RGBAFormat)},autumn:number(0),rcHigh:flag(),rcRockTier:number(1)}
+  const ground=createGround(shared)
+  const skins=new WeakMap<T.Material,OwnSkin>()
   // Tiles without rock share one empty texel.
-  const noRock:RockSkin={map:{value:arrayTexture(new Uint8Array(2),1,1,T.RGFormat)},at:{value:new T.Vector3()}}
-  // Don't bind the optional reflection as a material input for ordinary terrain.
+  const noRock:RockSkin={map:rockMap(new Uint8Array(2),1),at:new T.Vector3()}
+  function dispose(material:GroundMaterial,map:T.Texture,cuts:string){
+    material.userData.cuts=cuts
+    material.addEventListener('dispose',()=>map.dispose())
+    material.userData.dispose=()=>material.dispose()
+  }
+  function surface(tile:SurfaceTile,land:T.Texture,skin:RockSkin,cuts:string,rest:string,relief=false){
+    const pixels=relief?undefined:tile.edgePixels
+    const edges=pixels?arrayTexture(pixels.data,pixels.width,pixels.height,T.RGBAFormat):null
+    const material=ground.near(land,new T.Vector3(tile.x,tile.z,tile.factor),skin,edges,relief)
+    material.maskNode=ground.mask(rest)
+    if(!relief)dispose(material,land,cuts)
+    if(edges)material.addEventListener('dispose',()=>edges.dispose())
+    return material
+  }
   const maskW=(x1-x)/SIZE,maskH=(z1-z)/SIZE
   const maskData=new Uint8Array(maskW*maskH)
   const mask=arrayTexture(maskData,maskW,maskH)
@@ -620,15 +212,36 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
   // Partition it on identical grid corners, excluding entirely submerged slabs.
   const distant=new T.Group()
   const horizonMap=arrayTexture(data.ground,data.dim,data.height)
-  const materials=new Map<string,T.MeshLambertMaterial>()
-  function distantMaterial(sample:HeightField,size:number){
-    const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,size)
+  const distantGround=ground.far(mask,vec2(x1-x,z1-z))
+  const materials=new Map<string,GroundMaterial>()
+  // All distant ground shares a shader, except where an opening needs one of its own.
+  function distantMaterial(cuts:string){
     let material=materials.get(cuts)
     if(!material){
-      material=surface(shared,data,mask,new T.Vector2(x1-x,z1-z),cuts,undefined,undefined,horizonMap)
+      material=distantGround(horizonMap,new T.Vector3(x,z,1))
+      material.maskNode=ground.mask(cuts)
+      dispose(material,horizonMap,cuts)
       materials.set(cuts,material)
     }
     return material
+  }
+  const sheetOf=(g:T.BufferGeometry)=>({position:g.attributes.position.array,normal:g.attributes.normal.array,index:g.index!.array}) as Sheet
+  function use(g:T.BufferGeometry,{position,normal,index}:Sheet){
+    g.setAttribute('position',new T.BufferAttribute(position,3))
+    g.setAttribute('normal',new T.BufferAttribute(normal,3))
+    g.setIndex(new T.BufferAttribute(index,1))
+  }
+  function areaOf(g:T.BufferGeometry):Box{
+    const {min,max}=g.boundingBox??(g.computeBoundingBox(),g.boundingBox!)
+    return [min.x,min.z,max.x,max.z]
+  }
+  /** Leaves out the triangles in the openings. Returns the text of those that only a shader can read. */
+  function* open(g:T.BufferGeometry,cuts:string):Work<string>{
+    if(!cuts.trim())return ''
+    yield
+    const {solids,rest}=yield* readHoles(cuts,areaOf(g)),sheet=sheetOf(g),cut=yield* carve(sheet,solids)
+    if(cut!==sheet)use(g,cut)
+    return rest
   }
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
@@ -654,7 +267,7 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
       if(h&&!h.some(t=>t>=18))continue
       const origin:[number,number]=[x+(col+dx*.5)*step,z+(row+dz*.5)*step]
       const sample=h?{x:x+col*step,z:z+row*step,h}:null
-      patches.push({sample,origin,col,row,dx,dz,mesh:null})
+      patches.push({sample,origin,col,row,dx,dz,mesh:null,away:0})
     }
   }
   // The coarse grid spans omitted and inactive detail cells too. Only its
@@ -683,13 +296,41 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     g.computeBoundingSphere()
     return g
   }
+  function* lay({sample:kept,col,row,dx,dz}:Patch):Work<Laid|null>{
+    let sample=kept
+    if(!sample&&grid){
+      const h=patchHeights(grid,col,row,dx,dz)
+      if(!h.some(t=>t>=18))return null
+      sample={x:x+col*step,z:z+row*step,h}
+    }
+    if(!sample)return null
+    const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,step*Math.max(dx,dz))
+    yield
+    const shape=patchGeometry(sample,dx,dz)
+    return {shape,cuts,rest:yield* open(shape,cuts)}
+  }
+  const laying=new Set<Patch>()
+  /** Lays distant ground that is about to come into reach, for some milliseconds. Says whether there was any. */
+  function prepare(ms:number){
+    const until=performance.now()+ms
+    let any=false
+    for(const patch of [...laying].sort((a,b)=>a.away-b.away))for(;;){
+      if(any&&performance.now()>=until)return true
+      any=true
+      const {done,value}=patch.laying!.next()
+      if(done){patch.laid=value;laying.delete(patch);break}
+    }
+    return any
+  }
   // Keep the 16-bit heights for recovery and return trips. Expand only
   // nearby patches, with a margin on either side of the original cutoff.
+  /** Returns how many patches had to be laid at once, because nobody had come near them before. */
   function cull(cx:number,cz:number,radius:number){
     const limit=radius+410
+    let hurried=0
     for(const patch of patches){
       const {origin,col,row,dx,dz}=patch
-      const d2=(origin[0]-cx)**2+(origin[1]-cz)**2
+      const d2=patch.away=(origin[0]-cx)**2+(origin[1]-cz)**2
       if(patch.mesh&&d2>(limit+192)**2){
         patch.mesh.removeFromParent()
         patch.mesh.geometry.dispose()
@@ -699,15 +340,22 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
         patch.surveyed=true
         survey(x+col*step,z+row*step,step*Math.max(dx,dz))
       }
-      if(!patch.mesh&&!patch.submerged&&d2<(limit+48)**2){
-        let sample=patch.sample
-        if(!sample&&grid){
-          const h=patchHeights(grid,col,row,dx,dz)
-          if(!h.some(t=>t>=18)){patch.submerged=true;continue}
-          sample={x:x+col*step,z:z+row*step,h}
+      if(patch.laid===undefined&&!patch.mesh&&d2<(limit+AHEAD)**2){
+        patch.laying??=lay(patch)
+        laying.add(patch)
+      }else if(patch.laying&&d2>(limit+AHEAD+100)**2)forget(patch)
+      if(!patch.mesh&&patch.laid!==null&&d2<(limit+48)**2){
+        if(!patch.laid){
+          // After a jump the ground cannot wait.
+          hurried++
+          patch.laid=complete(patch.laying!)
+          laying.delete(patch)
+          if(!patch.laid)continue
         }
-        if(!sample)continue
-        const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMaterial(sample,step*Math.max(dx,dz)))
+        const {shape,cuts,rest}=patch.laid
+        patch.laid=patch.laying=undefined
+        const mesh=patch.mesh=new T.Mesh(shape,distantMaterial(rest))
+        mesh.userData.cuts=cuts
         mesh.renderOrder=10
         mesh.userData.origin=origin
         mesh.updateMatrixWorld(true)
@@ -716,31 +364,15 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
       }
       if(patch.mesh)patch.mesh.visible=d2<limit**2
     }
+    return hurried
   }
-  // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
-  function create(tile:SurfaceTile & HeightField & Pick<Tile,'key'|'fineTerrain'|'shift'> & Partial<Pick<Tile,'bedrock'>>,level:TerrainLevel,retained?:TerrainMesh['material'],tileOptics?:NearTileOptics){
-    const opening=cut?.(tile.x,tile.z,SIZE,tile)
-    // A fragment-only finish on an existing shaft must not force a new
-    // mesh LOD or alter any shared Ground heights around it.
-    const bed=tile.bedrock
-    const cuts=(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
-    let material=retained
-    if(!material){
-      const ground=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
-      let skin=noRock
-      if(bed){
-        const map=arrayTexture(bed.map,193,193,T.RGFormat)
-        map.minFilter=map.magFilter=T.LinearFilter
-        skin={map:{value:map},at:{value:new T.Vector3(tile.x,tile.z,1)}}
-      }
-      material=surface(shared,tile,null,null,cuts,tileOptics,skin,ground)
-      if(bed){
-        skins.set(material,{...skin,ground})
-        material.addEventListener('dispose',()=>skin.map.value.dispose())
-      }
-    }
-    // Coarser triangles can cross the track beyond the retaining wall.
-    if(opening||tile.fineTerrain)level=0
+  /** Drops what was prepared on a way that was not taken. */
+  function forget(patch:Patch){
+    laying.delete(patch)
+    patch.laid?.shape.dispose()
+    patch.laid=patch.laying=undefined
+  }
+  function nearGeometry(tile:NearTile,level:TerrainLevel){
     const nearStep=[1,2,4][level]
     const span=SIZE/nearStep
     const i=tile.x/SIZE,k=tile.z/SIZE
@@ -752,21 +384,84 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     }
     const boundary=[reach(tile.z===z,i,k-1),reach(tile.x+SIZE===x1,i+1,k),
       reach(tile.z+SIZE===z1,i,k+1),reach(tile.x===x,i-1,k)]
-    const field=new T.Mesh(geometry(tile,nearStep,span,span,false,0,0,boundary,step),material)
+    return geometry(tile,nearStep,span,span,false,0,0,boundary,step)
+  }
+  const opened=new WeakMap<object,Opened>()
+  const cutsOf=(tile:HeightField,opening=cut?.(tile.x,tile.z,SIZE,tile))=>(opening??'')+(nearFragment?.(tile.x,tile.z,SIZE)??'')
+  /** Cuts the openings of a near tile, once its heights are final. `create` does it at once where nobody did it before. */
+  function* cutTile(tile:NearTile):Work<Opened>{
+    const opening=cut?.(tile.x,tile.z,SIZE,tile)??''
+    const cuts=cutsOf(tile,opening),forced=!!(opening||tile.fineTerrain)
+    const made:Opened={cuts,forced,rest:'',holes:[],levels:[]}
+    if(cuts.trim()){
+      yield
+      // Coarser triangles can cross the track beyond the retaining wall.
+      for(const level of forced?[0] as const:[0,1,2] as const){
+        const g=nearGeometry(tile,level),sheet=sheetOf(g)
+        yield
+        if(!level)Object.assign(made,yield* nearHoles(cuts,areaOf(g)))
+        const cut=yield* carve(sheet,made.holes)
+        if(cut!==sheet)made.levels[level]={sheet:cut,sphere:g.boundingSphere!}
+      }
+    }
+    opened.set(tile,made)
+    return made
+  }
+  function* nearHoles(cuts:string,area:Box):Work<Pick<Opened,'holes'|'rest'>>{
+    const {solids,rest}=yield* readHoles(cuts,area)
+    return {holes:solids,rest}
+  }
+  // Compute a 1 m resolution nearby surface, relaxing to 2 or 4 m farther out.
+  function create(tile:NearTile,level:TerrainLevel,retained?:TerrainMesh['material']){
+    // A fragment-only finish on an existing shaft must not force a new
+    // mesh LOD or alter any shared Ground heights around it.
+    const bed=tile.bedrock,{cuts,forced,rest,holes,levels}=opened.get(tile)??complete(cutTile(tile))
+    let material=retained
+    if(!material){
+      const land=arrayTexture(tile.ground,tile.dim,tile.height||tile.dim)
+      let skin=noRock
+      if(bed){
+        skin={map:rockMap(bed.map,193),at:new T.Vector3(tile.x,tile.z,1)}
+      }
+      material=surface(tile,land,skin,cuts,rest)
+      if(bed){
+        const finishes:OwnSkin['finishes']=new Map()
+        skins.set(material,{...skin,ground:land,finishes})
+        material.addEventListener('dispose',()=>{
+          skin.map.dispose()
+          for(const finish of finishes.values())finish.dispose()
+        })
+      }
+    }
+    if(forced)level=0
+    // Every mesh gets buffers of its own, because the old one of a tile is dropped after the new one is made.
+    const open=levels[level],laid=open?new T.BufferGeometry():nearGeometry(tile,level)
+    if(open){
+      use(laid,open.sheet)
+      laid.boundingSphere=open.sphere.clone()
+    }
+    const field=new T.Mesh(laid,material)
     field.receiveShadow=true
     field.name='maa '+tile.key
     // Broken faces and boulders near the camera, in the ground's own finish.
     const tier=shared.rcRockTier.value=rockTier(),own=skins.get(material)
     let relief:TerrainMesh|null=null
     if(bed&&own&&level<2&&(tier>0||bed.boulders.length)){
-      const finish=surface(shared,tile,null,null,cuts,undefined,{...own,facets:true},own.ground)
-      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],finish,field.geometry.boundingSphere)
-      if(relief)field.add(relief)
-      else finish.dispose()
+      relief=facets(tile,bed,level===0&&tier>0,[4,4,7,10][tier],material,field.geometry.boundingSphere)
+      if(relief){
+        // Rocks take their shape in the shader, so there their holes have to be too.
+        const text=holes.length&&beside(relief.geometry.attributes.rockCell.array,holes)?cuts:rest
+        // They keep their finish at every level of the tile, as the ground does. A shader goes with its material,
+        // and beside a station opening no other tile has the same one.
+        let finish=own.finishes.get(text)
+        if(!finish)own.finishes.set(text,finish=surface(tile,own.ground,own,cuts,text,true))
+        relief.material=finish
+        field.add(relief)
+      }
     }
     field.userData.dispose=(keepMaterial?:boolean)=>{
       field.geometry.dispose()
-      if(relief){relief.geometry.dispose();relief.material.dispose()}
+      relief?.geometry.dispose()
       if(!keepMaterial)material.userData.dispose()
     }
     return field
@@ -776,6 +471,18 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:Uniforms},cut?
     maskData[i+k*maskW]=value?255:0
     mask.needsUpdate=true
   }
+  const gone=new WeakMap<object,(x:number,y:number,z:number)=>boolean>()
+  /** Has a station taken the ground of this tile away here? Whatever grows or lies on it goes too. */
+  function removed(tile:SurfaceTile&HeightField){
+    let at=gone.get(tile)
+    if(!at){
+      const row=tile.dim
+      gone.set(tile,at=openingAt(opened.get(tile)?.cuts??cutsOf(tile),{rcOrigin:[tile.x,tile.z,tile.factor],rcLand:(a,b)=>tile.ground[b*row+a]}))
+    }
+    return at
+  }
   const opening=(x:number,z:number)=>cut?.(x,z,SIZE)??''
-  return {distant,create,mark,shared,cull,opening}
+  /** All that opens the near ground of a tile. */
+  const texts=(x:number,z:number)=>opening(x,z)+(nearFragment?.(x,z,SIZE)??'')
+  return {distant,create,cutTile,mark,shared,cull,prepare,opening,removed,texts}
 }

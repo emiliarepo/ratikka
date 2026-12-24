@@ -11,6 +11,8 @@ export const noise=(i: number)=>.5+.5*sin(78.23*sin(17.553*i+.3))
 
 export type Point3 = readonly [x: number,y: number,z: number,shade?: number]
 export type LoftSlice = readonly [x: number,y: number,z: number,radius: number,depth?: number]
+/** An opening in a wall: its middle, half its width, its sill and its head. */
+export type Opening=readonly [x:number,half:number,sill:number,head:number]
 interface Batch {xyz: number[]; rgb: number[]; idx: number[]; panels:number[]}
 
 export function atelier(group: T.Group){
@@ -39,6 +41,18 @@ export function atelier(group: T.Group){
   function panel(x: number,w: number,y: number,h: number,z: number,c: number,layer?: string,lo=1,hi=lo){
     const l=x-w/2,r=x+w/2
     face(c,[l,y,z,lo],[r,y,z,lo],[r,h,z,hi],[l,h,z,hi],layer)
+  }
+  /** A panel with openings side by side. */
+  function pierced(l: number,r: number,y: number,h: number,z: number,c: number,openings: readonly Opening[],layer?: string){
+    let at=l
+    const strip=(a: number,b: number,low: number,high: number)=>{if(b-a>.001&&high-low>.001)panel((a+b)/2,b-a,low,high,z,c,layer)}
+    for(const [x,half,sill,head] of [...openings].sort((a,b)=>a[0]-b[0])){
+      strip(at,x-half,y,h)
+      strip(x-half,x+half,y,Math.max(y,sill))
+      strip(x-half,x+half,head,h)
+      at=x+half
+    }
+    strip(at,r,y,h)
   }
   // Returns to the wall on all four sides. The back is optional for freestanding parts.
   function block(x: number,w: number,y: number,h: number,z: number,t: number,c: number,closed=false){
@@ -85,5 +99,5 @@ export function atelier(group: T.Group){
     parts.clear()
     return materials
   }
-  return {wall,point,face,panel,block,bar,ring,loft,finish}
+  return {wall,point,face,panel,pierced,block,bar,ring,loft,finish}
 }

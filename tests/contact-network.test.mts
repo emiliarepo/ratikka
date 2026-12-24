@@ -62,8 +62,19 @@ test('touch jumps retire and restore wire, mast, lamp and concrete geometry',()=
   move(2000)
   assert.equal(released,4)
   assert.equal(meshes().length,0)
+  move(2000.5)
   move(400)
   assert.equal(meshes().length,4)
+  // Less than a metre keeps the last look, and a full metre takes a new one.
+  const flags=()=>meshes().map(o=>o.visible)
+  const near=flags()
+  move(359.2)
+  assert.notDeepEqual(flags(),near)
+  move(360.1)
+  assert.equal(flags()[3],true)
+  move(360.3)
+  assert.deepEqual(flags(),near)
+  move(400)
   for(const [i,mesh] of meshes().entries()){
     const old=geometry(first[i]),next=geometry(mesh)
     assert.notEqual(next,old)
@@ -92,4 +103,23 @@ test('the wire dips under a tunnel roof that carries a railway, and only there',
   // A bridge above the railway keeps its own wire.
   assert.equal(contactHeight({x:0,y:27,z:0}),5.5)
   assert.ok(!covered({x:0,y:27,z:0}))
+})
+
+test('the wire dips under a low bridge and keeps its height under a high one',()=>{
+  // The bridge runs east. Its west bank is lower. The tram passes below it on the x of the test.
+  const bridge={way:'w1',wire:true,depth:.65,axis:[-20,0,1,0,40,21,22,0],outline:[[-20,-3],[20,-3],[20,3],[-20,3]],faces:[]}
+  const {covered,contactHeight}=lowRoofs({crossings:[bridge,{...bridge,way:'w2',wire:undefined,axis:[-20,0,1,0,40,19,19,0]}]})
+  assert.ok(Math.abs(contactHeight({x:0,y:16,z:0})-(21.5-.65-.08-16))<1e-9)
+  assert.ok(contactHeight({x:10,y:16,z:0})>contactHeight({x:0,y:16,z:0}))
+  for(let z=0,last=contactHeight({x:0,y:16,z:0});z<80;z++){
+    const next=contactHeight({x:0,y:16,z})
+    assert.ok(next>=last&&next-last<.05)
+    last=next
+  }
+  assert.equal(contactHeight({x:0,y:16,z:60}),5.5)
+  assert.ok(covered({x:0,y:16,z:12})&&!covered({x:0,y:16,z:14}))
+  assert.equal(contactHeight({x:0,y:14,z:0}),5.5)
+  assert.ok(!covered({x:0,y:13,z:0}))
+  // A tram on the bridge is not below it.
+  assert.equal(contactHeight({x:0,y:21.5,z:0}),5.5)
 })

@@ -1,8 +1,9 @@
-import {Vector3} from 'three'
+import {Quaternion,Vector3} from 'three'
 import {angle,approach,clamp} from '../../core/route.js'
 import {openAtRest,sideOf,type Rider} from '../../vehicles/saloon/index.js'
-import {m300Side} from '../../vehicles/m300/geometry.js'
+import {M300_FLOOR,m300Side} from '../../vehicles/m300/geometry.js'
 import {saloonFor} from '../../vehicles/m300/saloon.js'
+import {saloonPlace} from '../../vehicles/saloon/camera.js'
 import {stockGeometry} from '../../vehicles/metro-stock.js'
 import type {Pedestrian,Session} from '../../travel/session.js'
 import type {Ground} from '../../town/ground/spatial.js'
@@ -43,7 +44,7 @@ export function platformSlide(foot:Pedestrian,rail:{x:number;z:number},at:OnPlat
     const run=slide(d=>{const f=clamp(Math.abs(d)/ramp,0,1);return at(d,inset*f*f*(3-2*f))})
     const end=run.direction*run.length
     let fits=true
-    for(let i=0;i<8&&fits;i++)fits=!!at(end+radius*Math.cos(i*Math.PI/4),inset+radius*Math.sin(i*Math.PI/4))
+    for(let i=0;i<24&&fits;i++)fits=!!at(end+radius*Math.cos(i*Math.PI/12),inset+radius*Math.sin(i*Math.PI/12))
     if(fits&&run.length>=2.4&&run.length>best.length+(house?4:0)){best=run;house=radius}
   }
   // Beside a stair there may be room to slide but none for the target.
@@ -86,7 +87,7 @@ export function surfaceVehicle(stage:{game:Session;fleet:Fleet;city:{ground:Grou
     set rate(v){g.rate=v},
     rise(){if(!g.standing)g.stand()},
     throwOut(season){
-      const p=g.rider,{route,train}=g,{ground}=stage.city
+      const p=g.rider,{route,car:train}=g,{ground}=stage.city
       if(!p)return null
       const {s:at,speed,doors,doorSide,flip}=train
       const foot=room.landing(route,{s:at,speed,doors,doorSide,flip,stop:g.stop},ground,p.z)
@@ -113,12 +114,13 @@ export function surfaceVehicle(stage:{game:Session;fleet:Fleet;city:{ground:Grou
 export function metroVehicle(world:Underground):Vehicle|null{
   const j=world.journey,first=j.train
   if(j.mode!=='ride'||!first||!j.rider)return null
+  const at=new Vector3(),turn=new Quaternion()
   const stock=j.stockFor(first),room=saloonFor(stock),geometry=stockGeometry(stock)
   const cabin:Cabin={
-    get reach(){return room.reach(j.rider?.z??0)},
+    get reach(){return room.roomAt(j.rider?.z??0)},
     doors:geometry.doors.flatMap(d=>[{z:-d,side:1},{z:-d,side:-1}]),half:1.6,
     get people(){return world.car?.riders?.people??[]},
-    lane:(z,x)=>clamp(x,...room.aisle(z)),
+    lane:(z,x)=>clamp(x,...room.bounds(z,x)),
   }
   const side=()=>{
     const f=j.train
@@ -137,8 +139,9 @@ export function metroVehicle(world:Underground):Vehicle|null{
     set rate(v){j.rate=v},
     rise(){if(world.view!=='saloon')world.choose('saloon')},
     place(p,yaw){
-      const q=world.car!.model.aisleEye(p.x,p.z,0)
-      return {x:q.x,y:q.y,z:q.z,yaw:Math.atan2(-q.tx,-q.tz)+yaw}
+      saloonPlace(world.car!.model,room,{...room.sectionAt(p.z),x:p.x,y:M300_FLOOR,z:p.z},at,turn)
+      const {x,y,z}=at
+      return {x,y,z,yaw:2*Math.atan2(turn.y,turn.w)+yaw}
     },
     throwOut(){
       const f=j.train,foot=j.doorFoot,p=j.rider

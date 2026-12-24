@@ -65,6 +65,19 @@ def mapped(source):
     return (sh.STRtree(lines), np.array(half), np.array(road), ids), apart
 
 
+def beds(paths):
+    """The ground of trams and trains, which keeps its height, and the lowest level of the track on each piece."""
+    out, low = [], []
+    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
+        for q in lines:
+            at = np.asarray(q['points'])[:, :3]
+            # Short pieces keep the search near a block small.
+            for n in range(0, len(at)-1, 40):
+                out.append(sh.LineString(at[n:n+41, [0, 2]]).buffer(reach))
+                low.append(at[n:n+41, 1].min())
+    return sh.STRtree(out), np.array(low)
+
+
 def convert(job):
     """New bytes of the tiles of one block that get a ramp, and the ramps in them."""
     city, names, keep, doors = job
@@ -131,13 +144,7 @@ def apply(stage, names, jobs=2, keep=(), doors=(), source=GEODATA/'osm/features.
     WAYS, apart = mapped(source)
     paths = read(stage/'city/paths.rc')
     decks = [sh.Polygon(c['outline']).buffer(DECK) for c in paths['crossings'] if len(c.get('outline') or ()) > 2]
-    tracks = []
-    for reach, lines in ((TRAM, [q for q in paths['routes'].values() if 'of' not in q]), (RAIL, paths.get('rata', {}).get('lines', []))):
-        for q in lines:
-            at = np.asarray(q['points'])[:, [0, 2]]
-            # Short pieces keep the search near a block small.
-            tracks += [sh.LineString(at[n:n+41]).buffer(reach) for n in range(0, len(at)-1, 40)]
-    SOLID = sh.STRtree(decks), sh.STRtree(tracks), sh.STRtree(apart)
+    SOLID = sh.STRtree(decks), beds(paths)[0], sh.STRtree(apart)
     groups = {}
     for name in names:
         i, k = map(int, name.split('_'))

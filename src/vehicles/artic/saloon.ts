@@ -30,7 +30,7 @@ export function saloon(
       const [x, y, tone] = cove[i];
       return [s * x, y, j ? b : a, tone];
     });
-    for (const x of [0.885, 0.903, 0.921]) box(trim, s * x, 2.496, z, 0.01, 0.004, d);
+    for (const x of [0.885, 0.903, 0.921]) box(trim, s * x, 2.497, z, 0.01, 0.01, d);
     for (let i = 1; i <= 3; i++) {
       const p = a + (i * d) / 4;
       rod(alloy, [s * 0.412, 2.383, p], [s * 0.412, 2.69, p], 0.014, 'paint', 6);
@@ -38,7 +38,7 @@ export function saloon(
       if (s > 0) box(0xa6b1b5, 0, 2.685, p, 0.921, 0.006, 0.008);
     }
     box(trim, s * 0.565, 2.672, z, 0.175, 0.038, d);
-    box(0xfff9ea, s * 0.565, 2.65, z, 0.125, 0.02, d, 'glow');
+    box(0xfff9ea, s * 0.565, 2.65, z, 0.125, 0.02, d - 0.01, 'glow');
     surface(4);
     rod(alloy, [s * 0.412, 2.383, a], [s * 0.412, 2.383, b], 0.019);
     for (const door of openings[s]) {
@@ -49,7 +49,7 @@ export function saloon(
         box(0xffbc22, s * 0.606, 1.408, pos, 0.075, 0.176, 0.073);
         box(0xad2417, s * 0.606, 1.409, pos + t * -0.039, 0.049, 0.051, 0.011);
       }
-      box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width);
+      box(trim, s * 1.058, 2.474, door.z, 0.197, 0.16, door.width - 0.01);
       for (let j = -1; j < 2; j++) {
         const p = door.z + j * 0.31;
         rod(trim, [s * 0.412, 2.38, p], [s * 0.412, 2.18, p], 0.014);
@@ -68,7 +68,7 @@ export function saloon(
       box(trim, centre, 0.737, p, 0.816, 0.054, 0.422);
       grid(0x555e68, 4, 4, (i, j) => [
         centre + s * [-0.56, -0.39, 0.31, 0.42][i],
-        0.361,
+        0.364,
         p + [-0.369, -0.19, 0.19, 0.369][j],
         i === 0 || j === 0 || j === 3 ? 1 : 0.16,
       ]);
@@ -184,7 +184,7 @@ export function saloon(
       for (let i = 1; i < bends.length; i++)
         rod(alloy, hand(...bends[i - 1]), hand(...bends[i]), 0.016, 'paint', 6);
       rod(trim, hand(0.27, 1.16), hand(0.271, 1.363), 0.021);
-      rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.022);
+      rod(0xe4af32, hand(0.271, 1.355), hand(0.271, 1.37), 0.026);
     }
     surface(5);
   }
@@ -194,7 +194,7 @@ export function saloon(
     for (const s of [-1, 1]) {
       box(0x9ca7ac, s * 0.987, 1.5, p, 0.305, 2.277, 0.06);
       box(0x9ca7ac, s * 0.574, 2.512, p, 0.578, 0.265, 0.06);
-      box(0x9ca7ac, s * 0.758, 2.315, p, 0.163, 0.208, 0.059);
+      box(0x9ca7ac, s * 0.758, 2.315, p, 0.163, 0.208, 0.067);
     }
     strip(
       0xffffff,

@@ -2,12 +2,12 @@
 from argparse import ArgumentParser
 from base64 import b64decode
 from pathlib import Path
-from qa.browser import OUT, chromium
-from qa.metro_east_through import eastern_city
+from qa.browser import OUT, ROOT, chromium
+from qa.regional_selector import pinned_city
 
 
 JOURNEY = """async ([key,hz,stop])=>{
-  const {stage:s,game:g}=ratikka,gl=s.display.getContext(),shots={}
+  const {stage:s,game:g}=ratikka,gl=s.gl,shots={}
   const index=stop<0?g.routes[key].stops.length+stop:stop
   const {run,offset}=g.table.next(key,0,28800)[0]
   await s.prepare({key,mode:'ride',time:run.arrive[index]+3+offset,rideId:run.uid,
@@ -186,9 +186,8 @@ def check(page, url, stops):
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.ratikka?.subway', timeout=90000)
     page.evaluate("""async()=>{
-      const a=ratikka,s=a.stage,g=a.game,gl=s.display.getContext()
+      const a=ratikka,s=a.stage,g=a.game,gl=s.gl
       a.loading=true
-      if(!(gl instanceof WebGL2RenderingContext))throw Error('WebGL 2 required')
       for(const key of ['12-0','12-1'])for(const hz of [15,60]){
         await s.prepare({mode:'drive',key,index:0,time:30600,view:'cab'})
         for(let i=0;i<5;i++)s.frame(1/hz,{})
@@ -210,5 +209,5 @@ if __name__ == '__main__':
     parser = ArgumentParser()
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with eastern_city(args.candidate, 'kivenlahti') as url, chromium() as browser:
-        check(browser.new_page(viewport={'width': 880, 'height': 550}), url, (1, -2, 0, -1))
+    with pinned_city(args.candidate, ROOT / 'web') as url, chromium() as browser:
+        check(browser.new_page(viewport={'width': 880, 'height': 550}), url + '/?qa', (1, -2, 0, -1))

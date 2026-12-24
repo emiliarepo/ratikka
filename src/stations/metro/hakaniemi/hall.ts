@@ -7,5 +7,5 @@ export function hall({portals,quality,metro}:Trunk):StationHall|undefined{
   if(!portals.atStation(HAKANIEMI).length||hakaniemiAccess(metro.week,HAKANIEMI,HAKANIEMI_D)!=='market-hall-only')return
   const market=createHakaniemiMarket(quality)
   portals.streetConcourse=market
-  return {station:HAKANIEMI,group:market.group,sea:market.seaCut(),street:{cut:market.terrainCut},update:market.update}
+  return {station:HAKANIEMI,group:market.group,sea:market.seaCut(),street:{cut:market.terrainCut},streetDoors:market.streetDoors,update:market.update}
 }

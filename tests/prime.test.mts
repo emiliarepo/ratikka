@@ -6,8 +6,7 @@ import {createPrimer} from '../web/render/prime.js'
 function setup(){
   const scene=new T.Scene(),layer=new T.Group(),view=new T.PerspectiveCamera()
   scene.add(layer)
-  const display={info:{programs:[]},clippingPlanes:[],properties:{get:()=>({})},getRenderTarget:()=>null}
-  const renderer=display as unknown as T.WebGLRenderer
+  const renderer:Parameters<typeof createPrimer>[0]={ahead:()=>({done:false}),holds:()=>false,getRenderTarget:()=>null}
   const mesh=(parent:T.Object3D,x=0)=>{
     const o=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial())
     o.position.x=x
@@ -25,7 +24,7 @@ function setup(){
     assert([cab,near,far].every(o=>o.layers.mask===1),'every shape gets its layer back')
     return shown
   }
-  return {primer,sight,drawn}
+  return {primer,sight,drawn,far}
 }
 
 test('a tram or train in a tunnel stays in the picture while far station rooms wait',()=>{
@@ -40,4 +39,11 @@ test('in the Metro the streets above wait until their shaders are ready',()=>{
   const {primer,sight,drawn}=setup()
   primer.hide({...sight,streets:true})
   assert.deepEqual(drawn(),[false,true,false])
+})
+
+test('people underground stay, though the numbers of their shape say nothing about where they are',()=>{
+  const {primer,sight,drawn,far}=setup()
+  far.frustumCulled=false
+  primer.hide({...sight,streets:true})
+  assert.deepEqual(drawn(),[false,true,true])
 })

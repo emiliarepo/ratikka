@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
-import {gunzipSync} from 'node:zlib'
 import {test} from 'node:test'
-import {readMetro} from '../web/travel/metro/data.js'
-import {geometry,geometryDir,withStationCanvas} from './fixtures/metro-geometry.mjs'
+import {geometry,geometryDir,trunkStations,withStationCanvas} from './fixtures/metro-geometry.mjs'
 import {signs} from '../web/stations/parts/platforms/finishes.js'
 
 import {Group,Raycaster,Vector3,Mesh} from 'three'
@@ -14,13 +11,12 @@ import {createKulosaari} from '../web/stations/metro/kulosaari/index.js'
 import {alignment} from '../web/stations/tunnel/alignment.js'
 import {createMetroTrain,M300_DOORS,M300_DOOR_WIDTH} from '../web/vehicles/m300/index.js'
 
-const path=process.env.METRO_FILE??'web/city/metro.rc'
-const packed={skip:!existsSync(path)}
-const pack=()=>readMetro(JSON.parse(gunzipSync(readFileSync(path)).toString()))
+const packed={skip:!geometryDir}
+const pack=()=>geometry([]).data
 
-test('each hall displays the loaded line in order and both endpoints',{skip:packed.skip&&!geometryDir},()=>{
+test('each hall displays the loaded line in order and both endpoints',packed,()=>{
   const labels:string[]=[]
-  const {stations}=packed.skip?geometry([]).data:pack()
+  const {stations}=pack()
   for(const line of [stations,stations.filter(s=>s.id>='1000102'&&s.id<='1000104')]){
     for(const station of line){
       labels.length=0
@@ -41,7 +37,8 @@ test('each hall displays the loaded line in order and both endpoints',{skip:pack
 })
 
 test('both M300 door edges and centre open onto clear platform with reachable landings',packed,()=>withStationCanvas(()=>{
-  const {stations,directions}=pack()
+  const stations=trunkStations(),served=new Set(stations.map(s=>s.id))
+  const directions=pack().directions.map(d=>({...d,stops:d.stops.filter(s=>served.has(s.station))}))
   const train=createMetroTrain()
   for(const quality of ['light','high'] as const){
     const halls=createStations(stations,quality)

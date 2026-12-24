@@ -16,7 +16,8 @@ const cycle:XYZ[]=[
   [-814.51,17.05,268.08],[-814.68,17.09,266.43],[-814.77,17.11,265.77],
   [-814.92,17.12,265.16],[-815.24,17.14,264.3],[-815.66,17.16,263.41],[-823,17.2,241],
 ]
-const at={x:-814,z:268}
+// Drivers return only at the edge of the view, so the player looks on from there.
+const at={x:-814,z:268},player={x:at.x+332,z:at.z}
 function lane(w:number,p:XYZ[],destination:number,speed:number):Edge{
   const first=p[0],last=p.at(-1)!
   return {w,p,v:speed,next:[[destination,[last,[last[0]-30,last[1],last[2]-30],
@@ -52,11 +53,11 @@ for(const hz of [15,60])test('mixed approach does not strand a rider when a moto
   for(const oncoming of [-1.4,-1.05,-.8])for(const bikeOffset of [-.15,0,.15])
     for(const reversed of [false,true])for(const speed of [0,4,5]){
       const {sim,motor,rider}=fixture(oncoming,bikeOffset,reversed,speed)
-      sim.advance(0,[],at)
+      sim.advance(0,[],player)
       assert.deepEqual(sim.inspect(at,60).map(p=>p.id),[rider.id],'defer the incoming car, not the active rider')
       let moved=false
       for(let tick=0;tick<15*hz;tick++){
-        const rows=sim.update({dt:1/hz,focus:at,limit:8})
+        const rows=sim.update({dt:1/hz,focus:player,limit:8,range:400})
         if(rows.length!==2)continue
         const boxes=rows.map(({kind,x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),
           h:kind==='cycle'?1:2.4,w:kind==='cycle'?.38:.97}))
@@ -104,6 +105,7 @@ const trackPoints:Point[]=[
   [-240.0961,9.6451,1316.7842],[-236.1111,9.7996,1316.4421],[-232.1261,9.9553,1316.0995]
 ]
 const activeId=12000152,wakingId=12000170,focus={x:-266,z:1321}
+const onlooker={x:focus.x+332,z:focus.z}
 function crossingWake(delay:number,control?:'overpass'|'parallel'){
   const length=trackPoints.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-trackPoints[i][0],p[2]-trackPoints[i][2]),0)
   const rail=new Route('3-1',{length,first:0,last:length,points:trackPoints,
@@ -127,7 +129,7 @@ function crossingWake(delay:number,control?:'overpass'|'parallel'){
   const [approach]=sim.inspect(focus,60)
   assert.equal(approach?.id,activeId)
   assert.ok(approach.committed,'the moving car has an exit lease')
-  sim.advance(0,[],focus)
+  sim.advance(0,[],onlooker)
   return sim
 }
 for(const hz of [15,60])test('an active curve keeps its exit when a second car wakes at '+hz+' Hz',()=>{
@@ -136,7 +138,7 @@ for(const hz of [15,60])test('an active curve keeps its exit when a second car w
     assert.deepEqual(sim.inspect(focus,60).map(a=>a.id),[activeId],'do not wake into the committed exit')
     let rejoined=false
     for(let i=0;i<18*hz;i++){
-      const rows=sim.update({dt:1/hz,focus,limit:8})
+      const rows=sim.update({dt:1/hz,focus:onlooker,limit:8,range:400})
       if(rows.length!==2)continue
       rejoined=true
       const boxes=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:2.4,w:.97}))
@@ -162,7 +164,7 @@ test('unrelated parallel and grade-separated cars can still wake beside a leased
   const receiving:XYZ[]=[[-362.19,10,811.12],[-367.26,9.89,803.92],[-382.58,9.6,781.68],[-394.37,9.47,764.56],[-405.88,9.51,747.85],[-427.08,9.79,717.06]]
   const turn:XYZ[]=[first.at(-1)!,[-360.13,10.05,815.25],[-360.05,10.05,814.64],[-360.25,10.04,813.96],[-360.64,10.03,813.23],receiving[0]]
   const remote:XYZ[]=[[5000,10,6000],[56000,10,6000]]
-  const checkpoint={x:-359,z:817}, aID=12000135,bID=12000455
+  const checkpoint={x:-359,z:817},player={x:-692,z:817}, aID=12000135,bID=12000455
   function at(path:readonly XYZ[],s:number){
    for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],d=Math.hypot(b[0]-a[0],b[2]-a[2])
@@ -194,7 +196,7 @@ test('unrelated parallel and grade-separated cars can still wake beside a leased
    const activeRows=sim.inspect(checkpoint,60)
    assert.deepEqual(activeRows.map(a=>a.id),[bID])
    assert.equal(activeRows[0].committed,false,'active approach has no crossing lease')
-   sim.advance(0,[],checkpoint)
+   sim.advance(0,[],player)
    return sim
   }
   for(const hz of [15,60])test(`an unleased approach clears the shared receiving lane before a trapping wake (${hz} Hz)`,()=>{
@@ -203,7 +205,7 @@ test('unrelated parallel and grade-separated cars can still wake beside a leased
     assert.deepEqual(sim.inspect(checkpoint,60).map(a=>a.id),[bID])
     const departed=new Set<number>()
     for(let i=0;i<15*hz;i++){
-     const rows=sim.update({dt:1/hz,focus:checkpoint,limit:8})
+     const rows=sim.update({dt:1/hz,focus:player,limit:8,range:400})
      if(rows.length===2){
       const boxes=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:2.4,w:.97}))
       assert.equal(overlaps(boxes[0],boxes[1]),false,'no rendered physical contact')
@@ -237,7 +239,7 @@ for(const hz of [15,60])test('opposing cyclists pass the Korppaanmäki bend at '
       {id:1,kind:'cycle',edge:0,s,speed:0},
       {id:2,kind:'cycle',edge:1,s:4.7,speed:0}
     ])
-    for(let i=0;i<15*hz;i++){
+    for(let i=0;i<18*hz;i++){
       const rows=sim.update({dt:1/hz,focus,limit:2})
       assert.equal(rows.length,2)
       const [a,b]=rows.map(({x,y,z,yaw})=>({x,y,z,tx:-Math.sin(yaw),tz:-Math.cos(yaw),h:1,w:.38}))

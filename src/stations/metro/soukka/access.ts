@@ -4,8 +4,9 @@ import {cellKey,type Tile} from '../../../town/ground/spatial.js'
 import {connectHall,hallView} from '../west/registration.js'
 import type {StreetPortal} from '../../parts/access/street-portal.js'
 import {inclinedLift,inclineCarEnd} from '../../parts/access/inclined-lift.js'
-import {glazedLeaf,orientedLift} from '../../parts/access/lift-car.js'
-import {createEscalator,escalatorHeight,escalatorSpeed} from '../../parts/escalator/index.js'
+import {glazedLeaf,type orientedLift} from '../../parts/access/lift-car.js'
+import {flightModel,movingStairs} from '../../parts/hall/flights.js'
+import {hallLift,hallRoom,requireStation} from '../../parts/hall/room.js'
 import type {MappedStationWalk} from '../../../travel/metro/journey.js'
 import {servedLift} from '../../parts/access/vertical-lift.js'
 import {Batch,type Point,type Station} from '../../parts/platforms/frame.js'
@@ -13,6 +14,8 @@ import {hallContact,insideFloor} from '../west/contact.js'
 import {soukkaOpenings as openings,fitSoukkaShells,soukkaFit,soukkaPlan,soukkaShells,soukkaTileKeys,type SoukkaPlan,type SoukkaShell} from './plan.js'
 import {cheek,portalDepth} from './street.js'
 import {soukkaView} from './view.js'
+
+const id='2000109'
 
 export function soukkaAccess(station:Station,quality:'light'|'high',tiles:readonly Tile[]=[]){
   const plan=soukkaPlan(station)
@@ -38,30 +41,18 @@ export async function prepareSoukka(station:Station,quality:'light'|'high',tiles
 }
 
 export function soukkaRoom(stations:readonly Station[],quality:'light'|'high'){
-  const station=stations.find(s=>s.id==='2000109')
-  if(!station)throw Error('Missing Soukka platform')
-  return localRoom(station,soukkaAccess(station,quality))
-}
-
-function localRoom(station:Station,room:ReturnType<typeof soukkaAccess>){
-  const {group,walk,dispose}=room
-  const [x,,z]=station.platform[1]
-  return {station:station.id,group,walk,dispose,residency:room.residency,crossing:()=>undefined,streetSight:()=>false,
-    update(eye:{x:number;z:number},seconds:number){
-      group.visible=Math.hypot(eye.x-x,eye.z-z)<300
-      if(group.visible)room.update(seconds)
-    }}
+  const station=requireStation(stations,id,'Soukka')
+  return hallRoom(station,soukkaAccess(station,quality))
 }
 
 export async function open({stations,quality,ground,reader,onApproach}:Site){
-  const station=stations.find(s=>s.id==='2000109')
-  if(!station)throw Error('Missing Soukka platform')
+  const station=requireStation(stations,id,'Soukka')
   const closed=()=>stationRoom(soukkaRoom(stations,quality))
   if(!soukkaTileKeys.every(k=>ground.keys.has(k)))return closed()
   const tiles=await Promise.all(soukkaTileKeys.map(k=>reader.read(k))).catch(()=>undefined)
   if(!tiles)return closed()
   const room=await prepareSoukka(station,quality,tiles,soukkaShells,onApproach)
-  const local=localRoom(station,room)
+  const local=hallRoom(station,room)
   if(!room.fit)return stationRoom(local)
   const {walk,fit,plan:{east,west,M,C,pavement:apron}}=room
   // A fast approach can reach the sill before the outdoor tile has streamed in.
@@ -83,15 +74,14 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
   group.add(view.group)
   const lifts:ReturnType<typeof orientedLift>[]=[]
   function addLift(axis:typeof west,u:number,v:number,levels:[number,number],destinations:[string,string],
-    direction:[number,number],sameSide:boolean){
-    const [x,,z]=axis.world(u,0,v)
-    const car=orientedLift({cx:0,cz:0,width:1.1,depth:1.1,door:.72,upperSide:1,levels,
-      travel:Math.max(6,(levels[0]-levels[1])/2),sameSide,glazed:true,atBottom:true,
-      name:'Soukka · '+destinations[0],cab:'Hissikori',destinations},[x,z],direction)
+    direction:[number,number]|undefined,sameSide:boolean){
+    const car=hallLift(axis,u,v,{width:1.1,depth:1.1,door:.72,levels,
+      travel:Math.max(6,(levels[0]-levels[1])/2),sameSide,glazed:true,
+      name:'Soukka · '+destinations[0],cab:'Hissikori',destinations},direction)
     lifts.push(car)
     group.add(car.group)
   }
-  for(const v of [1.8,4])addLift(west,11.4,v,[V,M],['V · C','M · Metro'],[west.dx,west.dz],false)
+  for(const v of [1.8,4])addLift(west,11.4,v,[V,M],['V · C','M · Metro'],undefined,false)
   for(const u of [9.3,11.5,13.7,15.9]){
     const car=deepLift(plan,u)
     lifts.push(car)
@@ -104,23 +94,13 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
     group.add(car.group)
     return car
   })
-  const banks=flights.map(({axis,start,run,rise,low,centre})=>{
-    const bank=createEscalator({run,rise,width:5.4,lanes:3,quality,skirt:'metal'})
-    bank.group.position.set(...axis.world(start,low,centre-.9))
-    bank.group.rotation.y=Math.atan2(-axis.dz,axis.dx)
+  const banks=flights.map(flight=>{
+    const bank=flightModel(flight,quality,'metal')
+    flight.axis.place(bank.group)
     group.add(bank.group)
     return bank
   })
-  function belt(x:number,y:number,z:number){
-    for(const {axis,start,run,rise,low,centre} of flights){
-      const [u,v]=axis.local(x,z),d=u-start,lane=Math.round((v-centre)/1.8)
-      if(d<0||d>run||Math.abs(lane)>1||Math.abs(v-centre-lane*1.8)>.42)continue
-      const height=low+escalatorHeight(d,run,rise)
-      if(Math.abs(height-y)>.18)continue
-      const speed=(lane<0?-1:1)*escalatorSpeed(run,rise)
-      return {height,x:axis.dx*speed,z:axis.dz*speed}
-    }
-  }
+  const belt=movingStairs(flights)
   // Keep a body clear of the portal's solid cheek at A.
   function behindCheek(x:number,y:number,z:number){
     if(closed||y<A-.6||y>A+.6)return false
@@ -152,7 +132,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
       const y=car.contact.floor(p,x,z)
       if(y!==undefined)return y
     }
-    const y=p[1],step=belt(x,y,z)
+    const y=p[1],step=belt([x,y,z])
     if(step)return step.height
     for(const {axis,low,rise,run} of stairs){
       const [u,v]=axis.local(x,z),h=low+rise*u/run
@@ -184,7 +164,7 @@ function buildAccess(station:Station,quality:'light'|'high',plan:SoukkaPlan,fit:
       const [u,v]=axis.local(x,z)
       if(u<=0&&u>=-6&&Math.abs(v)<6.8&&Math.abs(p[1]-M)<.15)return M
     }
-  },([x,y,z])=>belt(x,y,z))
+  },belt)
   const [left,right]=inclines.map(l=>l.contact)
   const walk:MappedStationWalk={contains,contact:{...base,
     obstructed:(p,q)=>crossesGlass(p,q)||base.obstructed(p,q)||inclines.some(l=>l.contact.obstructed(p,q)),

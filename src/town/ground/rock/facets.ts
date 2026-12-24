@@ -1,56 +1,53 @@
 import * as T from 'three'
 import type {Tile} from '../spatial.js'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,If,abs,attribute,cameraPosition,cos,distance,dot,float,normalize,positionGeometry,select,sin,smoothstep,varyingProperty,vec2,vec3} from 'three/tsl'
 import type {Bedrock} from './field.js'
+import {rockNoise,rockRelief,type RockMap} from './shader.js'
 
 const side=193,limit=1400
 
+const W='vec4'
+/** Written by the vertex shader below and read by the painter. */
+export const facetSurface={pattern:varyingProperty('vec3','rockPattern'),face:varyingProperty('vec3','rockFace'),loose:varyingProperty('float','rockLoose')}
+
 // One instance per steep metre of rock, tessellated and pushed out in the
 // vertex shader. The ground stays underneath and still sets the collision.
-export const facetHead=`
-  #ifdef RC_FACETS
-  attribute vec4 rockHeights,rockEast,rockSouth;
-  attribute vec2 rockCell;
-  uniform float rcRockTier;
-  #endif
-`
-export const facetVertex=`
-  #ifdef RC_FACETS
-  vec3 rockUp;
-  float rockLoose=0.;
-  if(rockSouth.w>9.e3){
+export const facetPosition=(grains:T.Texture,rock:RockMap)=>Fn(()=>{
+  const heights=attribute<typeof W>('rockHeights',W),east=attribute<typeof W>('rockEast',W),south=attribute<typeof W>('rockSouth',W)
+  const cell=attribute<'vec2'>('rockCell','vec2'),f=positionGeometry.xz
+  const up=vec3(0).toVar(),pattern=vec3(0).toVar(),result=vec3(0).toVar(),loose=float(0).toVar()
+  const noise=rockNoise(grains)
+  If(south.w.greaterThan(9e3),()=>{
     // A boulder: the grid folds over a flattened, chipped sphere.
-    vec2 o=position.xz*2.-1.;
-    o=vec2(o.x-o.y,o.x+o.y)*.5;
-    rockUp=normalize(vec3(o.x,1.-abs(o.x)-abs(o.y),o.y));
-    vec4 v=rockEast;
-    vec3 at=vec3(rockCell.x,rockHeights.x,rockCell.y);
-    float chip=rockNoise(rockUp.xz*2.6+v.y*200.)*.45+rockNoise(rockUp.zx*5.3+rockUp.y*3.+v.y*90.)*.2;
-    vec3 shape=rockUp*vec3(1.15,.72+.3*v.y,.88)*(.68+chip);
-    float turn=v.y*6.28;
-    shape.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*shape.xz;
-    rockUp.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*rockUp.xz;
-    transformed=at+shape*v.x-vec3(0.,v.x*.12,0.);
-    rcPattern=transformed;
-    rockLoose=1.;
-  }else{
-    vec2 f=position.xz;
+    const o=f.mul(2).sub(1),fold=vec2(o.x.sub(o.y),o.x.add(o.y)).mul(.5).toVar()
+    const v=east,sphere=normalize(vec3(fold.x,float(1).sub(abs(fold.x)).sub(abs(fold.y)),fold.y)).toVar()
+    const chip=noise(sphere.xz.mul(2.6).add(v.y.mul(200))).mul(.45)
+      .add(noise(sphere.zx.mul(5.3).add(sphere.y.mul(3)).add(v.y.mul(90))).mul(.2))
+    const shape=sphere.mul(vec3(1.15,v.y.mul(.3).add(.72),.88)).mul(chip.add(.68)).toVar()
+    const angle=v.y.mul(6.28),c=cos(angle).toVar(),s=sin(angle).toVar()
+    const turned=(p:Node<'vec3'>)=>vec3(c.mul(p.x).sub(s.mul(p.z)),p.y,s.mul(p.x).add(c.mul(p.z)))
+    up.assign(turned(sphere))
+    result.assign(vec3(cell.x,heights.x,cell.y).add(turned(shape).mul(v.x)).sub(vec3(0,v.x.mul(.12),0)))
+    pattern.assign(result)
+    loose.assign(1)
+  }).Else(()=>{
     // The same diagonal as the ground beneath.
-    vec3 k=f.x+f.y<=1.?vec3(1.-f.x-f.y,f.x,f.y):vec3(f.x+f.y-1.,1.-f.y,1.-f.x);
-    vec3 pick=f.x+f.y<=1.?rockHeights.xyz:rockHeights.wyz;
-    vec3 east=f.x+f.y<=1.?rockEast.xyz:rockEast.wyz,south=f.x+f.y<=1.?rockSouth.xyz:rockSouth.wyz;
-    rockUp=normalize(vec3(-dot(k,east),1.,-dot(k,south)));
-    rcPattern=vec3(rockCell.x+f.x,dot(k,pick),rockCell.y+f.y);
-    vec2 r=textureLod(rcRock,(rcPattern.xz-rcRockAt.xy+.5)/193.,0.).rg;
-    float away=distance(cameraPosition,rcPattern);
-    float rise=smoothstep(.55,.9,r.x)*smoothstep(.90,.70,rockUp.y)*(1.-smoothstep(.65,1.,away/(rcRockTier>2.?150.:85.)));
-    transformed=rcPattern+rockUp*(rise*rockRelief(rcPattern,r.y));
-  }
-  rcFace=rockUp;
-  rcLoose=rockLoose;
-  #else
-  rcPattern=position;rcFace=normal;rcLoose=0.;
-  #endif
-`
+    const first=f.x.add(f.y).lessThanEqual(1).toVar()
+    const k=select(first,vec3(float(1).sub(f.x).sub(f.y),f.x,f.y),vec3(f.x.add(f.y).sub(1),float(1).sub(f.y),float(1).sub(f.x))).toVar()
+    const corners=(of:Node<'vec4'>)=>dot(k,select(first,of.xyz,of.wyz))
+    up.assign(normalize(vec3(corners(east).negate(),1,corners(south).negate())))
+    pattern.assign(vec3(cell.x.add(f.x),corners(heights),cell.y.add(f.y)))
+    const r=(rock.map.sample(pattern.xz.sub(rock.at.xy).add(.5).div(193)) as unknown as TextureNode).level(float(0)).rg.toVar()
+    const away=distance(cameraPosition,pattern).div(select(rock.tier.greaterThan(2),150,85))
+    const rise=smoothstep(.55,.9,r.x).mul(float(1).sub(smoothstep(.70,.90,up.y))).mul(float(1).sub(smoothstep(.65,1,away)))
+    result.assign(pattern.add(up.mul(rise.mul(rockRelief(grains,pattern,r.y)))))
+  })
+  facetSurface.pattern.assign(pattern)
+  facetSurface.face.assign(up)
+  facetSurface.loose.assign(loose)
+  return result
+})()
 const grids=new Map<number,T.PlaneGeometry>()
 function grid(n:number){
   let g=grids.get(n)
@@ -61,7 +58,7 @@ function grid(n:number){
   return g
 }
 
-export function facets(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,near:boolean,segments:number,material:T.MeshLambertMaterial,sphere:T.Sphere|null){
+export function facets<M extends T.Material>(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,near:boolean,segments:number,material:M,sphere:T.Sphere|null){
   const cells:[drop:number,p:number][]=[],{h}=tile
   if(near)for(let z=0;z<192;z++)for(let x=0;x<192;x++){
     const p=z*side+x
@@ -103,7 +100,7 @@ export function facets(tile:Pick<Tile,'h'|'x'|'z'|'key'>,{map,boulders}:Bedrock,
   g.setAttribute('rockSouth',new T.InstancedBufferAttribute(south,4))
   g.instanceCount=n
   g.boundingSphere=sphere&&new T.Sphere(sphere.center.clone(),sphere.radius+1)
-  const mesh=new T.Mesh<T.BufferGeometry,T.MeshLambertMaterial>(g,material)
+  const mesh=new T.Mesh<T.BufferGeometry,M>(g,material)
   mesh.name='kallio '+tile.key
   mesh.receiveShadow=true
   // Drawn first, so the ground behind it fails the depth test unshaded.

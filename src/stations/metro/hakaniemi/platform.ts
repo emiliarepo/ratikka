@@ -1,3 +1,4 @@
+import {bandRed,bandWhite} from '../../parts/platforms/symbols.js'
 import {Batch,stationFrame,type Point} from '../../parts/platforms/frame.js'
 import {hakaniemiNorthCrossHall as crossHall} from './north-fit.js'
 import {paint} from '../../parts/platforms/finishes.js'
@@ -258,8 +259,8 @@ function* trackside({solid,rock,frame:{length,half,world},group,boards,sign}:Pla
     strip(-.528,-.414,4.45,0xdaa13f,.61,.89)
     strip(.63,1.99,4.51,0x2d292d)
     for(const h of [.59,1.99])strip(h,h+.043,4.45,0x71322c)
-    strip(2.07,2.312,4.43,0xe2dbd4,.66,.85)
-    strip(2.312,2.57,4.43,0xc43222,.61,.66)
+    strip(2.07,2.317,4.43,bandWhite)
+    strip(2.317,2.57,4.43,bandRed)
     for(const y of [3.71,3.83,3.95,4.07])strip(y,y+.046,4.61,ink)
     const n=46,r=3.63*s
     for(let i=0;i<n;i++){

@@ -1,3 +1,4 @@
+import {random} from '../../../core/random.js'
 import {
   BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
   Mesh, MeshBasicMaterial, SRGBColorSpace, type Group,
@@ -41,8 +42,7 @@ function artwork({id,fi,sv}:StationNames,door:string,high:boolean,sheet:Sheet){
   const c=image.getContext('2d')!
   c.scale(image.width/1024,image.width/1024)
   // Seed the stone, treeline and window pattern; no flicker on rebuild.
-  let seed=Number(id)
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const rand=random(Number(id))
   function region(key:Finish,draw:(w:number,h:number)=>void){
     const rect=sheet.panels[key]
     if(!rect)return

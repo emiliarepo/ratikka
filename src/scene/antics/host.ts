@@ -40,6 +40,7 @@ const shapes:Record<Stock|MetroStock,Shape>={
   x34:{half:13.8,eye:[0,1.92,1.24],screen:.42,gull:[3.5,1.5,1],brow:[3.45,.46],roof:3.4,shelf:[.62,1.45,.5],floor:.38,lead:4.1},
   valmet:{half:13.26,eye:[0,2.066,1.356],screen:.21,gull:[3.42,1.4,1],brow:[3.2,.3],roof:3.54,shelf:[.58,1.75,.38],floor:.9,lead:4.1},
   sparakoff:{half:7,eye:[0,2,1.4],screen:.3,gull:[3.4,1.5,1],brow:[3.2,.4],roof:3.5,shelf:[.5,1.4,.8],floor:.9,lead:4.1},
+  sm4:{half:27.185,eye:[0,2.48,2.555],screen:.8,gull:[4.34,3.2,1.12],brow:[4,1.4],roof:4.34,shelf:[.95,2.17,1.45],floor:1.2,lead:7.5},
   sm5:{half:37.6,eye:[0,2.48,2.555],screen:.86,gull:[4.3,3.5,1.12],brow:[3.85,2],roof:4.39,shelf:[.95,2.17,1.45],floor:1.2,lead:7.5},
   sm7:{half:37.6,eye:[0,2.48,2.555],screen:.82,gull:[4.34,3.6,1.12],brow:[3.75,2.1],roof:4.34,shelf:[.95,2.17,1.45],floor:1.2,lead:7.5},
   M100:{half:44.2,eye:[-.54,2.52,1.4],screen:.42,gull:[3.68,1.75,.9],brow:[3.66,.55],...metro,shelf:[-.04,2.3,.7]},
@@ -90,7 +91,7 @@ export function mount(thing:Object3D,host:Host,d:number){
 function surfaceHost({stage,game:g}:App):Host|undefined{
   const {fleet}=stage,left=g.walking?fleet.visible.find(v=>g.ownsParkedCar(v.entry)):undefined
   if(g.walking&&!left)return
-  const car=left?.train??fleet.player,train=left?.entry??g.train,route=car.route
+  const car=left?.train??fleet.player,train=left?.entry??g.car,route=car.route
   const shape=shapes[car.stock],turned=cabEnd(train)===1,way='direction' in train&&train.direction===-1?-1:1
   // Lengths of the shape are rounded. The model knows its own.
   const half=car.sections.reduce((n,s)=>n+s.length,0)/2
@@ -105,7 +106,7 @@ function surfaceHost({stage,game:g}:App):Host|undefined{
   return {
     car,stock:car.stock,shape:{...shape,half},metro:false,bodies,turned,aboard:!left,driving:!left&&g.mode==='drive',
     view:left?'walk':g.view,speed:Math.abs(train.speed),doors:train.doors,stopped:Math.abs(train.speed)<.03,
-    mark:stop&&!stop.edge&&!stop.closed?{index,ahead:way*(stop.s-train.s),side:stop.side*way as 1|-1}:undefined,
+    mark:stop&&!stop.edge&&!stop.closed?{index,ahead:way*(stop.s-(train.at??train.s)),side:stop.side*way as 1|-1}:undefined,
     ahead,
     headroom(){
       const at=ahead(-shape.gull[1])

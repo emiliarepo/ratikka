@@ -1,12 +1,14 @@
-import {Group,ShapeUtils,Vector2} from 'three'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {Group} from 'three'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
+import {flightModel} from '../../parts/hall/flights.js'
 import {signPanels} from '../../parts/platforms/finishes.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {exitBoard,hallStrip,liftPair,stationName} from '../../parts/platforms/wayfinding.js'
 import {suspendedClock} from '../west/clock.js'
 import {floorGuide,guideBend,type GuideBand} from '../../parts/platforms/floor-guide.js'
 import {kaitaaFacade} from './facade.js'
-import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,cars,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
+import {apronEnd,apronHeight,apronWidth,entrance,halfWidth,bank,cars,flight,floors,hall,lower,platform,readers,upper,opening,underpass} from './plan.js'
 
 const roof=4.19,dark=0x25282c,steel=0x969da0,light=0xfffaeb,concrete=0xd4cfc5
 
@@ -42,11 +44,7 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
   for(const {plan,y,open} of floors){
     yield
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      yield
-      solid.quad(at(a),at(b),at(c),at(c),0xbab5af)
-      solid.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),dark)
-    }
+    layDeck(plan,at,roof,solid,0xbab5af,solid,dark)
     for(let i=0;i<plan.length;i++){
       yield
       if(open.includes(i))continue
@@ -104,8 +102,7 @@ export function* kaitaaView(quality:'light'|'high',closed=false){
       solid.box(u,y+.004,-3.375,.055,.003,4.58,0x818082)
     }
   }
-  const stairs=createEscalator({run,rise,width:3.6,lanes:2,skirt:'metal',quality})
-  stairs.group.position.set(foot,platform,centre)
+  const stairs=flightModel(flight,quality,'metal')
   group.add(stairs.group)
   // Formwork joints and paired tie holes follow the incline. The ceiling has
   // a perforated centre field with black recessed lighting channels either side.

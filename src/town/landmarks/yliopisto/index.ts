@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {Fn,If,attribute,float,floor,fract,fwidth,max,min,mix,mod,smoothstep,uv as place,vec2,vec3} from 'three/tsl'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {campusSigns} from './signs.js'
 import type {StationParts} from '../station-parts.js'
 
@@ -6,6 +9,18 @@ import {D,rise,top,point} from '../../buildings/vuorikatu.js'
 export {replacedIds} from '../../buildings/vuorikatu.js'
 type Point = ReturnType<typeof point>
 type Ring = readonly (readonly [number,number])[]
+
+// Brick courses, with mortar that fades below pixel size.
+const courses=Fn(()=>{
+  const one=float(1),colour=painted.toVar(),st=place().div(vec2(.1485,.0462)).toVar(),width=max(fwidth(st),vec2(.0001)).toVar()
+  If(attribute<'float'>('masonry','float').greaterThan(.5),()=>{
+    st.x.addAssign(mod(floor(st.y),2).mul(.5))
+    const edge=min(fract(st),one.sub(fract(st))),joint=one.sub(smoothstep(vec2(.005),vec2(.029,.073).add(width.mul(.4)),edge)).toVar()
+    const mortar=max(joint.x,joint.y).mul(one.sub(smoothstep(.2,1.3,width.y)))
+    colour.assign(mix(colour,vec3(.39,.30,.23).mul(ink),mortar.mul(.38)))
+  })
+  return colour
+})()
 
 export function createYliopisto(parts:StationParts=new Set()){
   const openMetroA=parts.has('university-a')
@@ -284,21 +299,7 @@ export function createYliopisto(parts:StationParts=new Set()){
   map.generateMipmaps=true;map.minFilter=T.LinearMipMapLinearFilter;map.needsUpdate=true
   textures.push(map)
   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,map,roughness:.84})
-  mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float masonry; varying float wall;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nwall=masonry;')
-    shader.fragmentShader='varying float wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      if(wall>.5){
-        vec2 st=vMapUv/vec2(.1485,.0462);
-        vec2 width=max(fwidth(st),vec2(.0001));
-        st.x+=mod(floor(st.y),2.)*.5;
-        vec2 edge=min(fract(st),1.-fract(st));
-        vec2 joint=1.-smoothstep(vec2(.005),vec2(.029,.073)+width*.4,edge);
-        float mortar=max(joint.x,joint.y)*(1.-smoothstep(.2,1.3,width.y));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.30,.23),mortar*.38);
-      }`)
-  }
+  steady(dress(mat,{colorNode:courses}))
   const mesh=new T.Mesh(geo,mat)
   mesh.castShadow=mesh.receiveShadow=true
   group.add(mesh)
