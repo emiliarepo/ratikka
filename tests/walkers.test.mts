@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {readRC} from '../qa/ajot.mjs'
 import {decodeWalkers,walkerNetwork} from '../web/scene/scene-data.js'
 import {Ground} from '../web/town/ground/spatial.js'
-import {createFade} from '../web/life/walkers/fade.js'
+import {besideOf,createFade} from '../web/life/walkers/fade.js'
 import {createWalkers} from '../web/life/walkers/index.js'
 import {x54} from '../web/life/walkers/exchange.js'
 import {Route} from '../web/core/route.js'
@@ -60,7 +60,7 @@ test('a pedestrian keeps a crossing delay across cells and rejoins the clock aft
   assert.deepEqual(sim.update(frame),fresh.update(frame))
 })
 
-test('nobody is run over by a tram on a curve, or appears in front of it',()=>{
+for(const half of [undefined,.35])test('nobody is run over by a tram on a curve, or appears in front of it'+(half?', seen from its cab':''),()=>{
   // Straight, a bend to the right with a radius of 20 m, and straight on. People cross the bend.
   const radius=20,bend=radius*Math.PI/2,length=160,before=70
   const points=Array.from({length:length+1},(_,s):[number,number,number]=>{
@@ -79,17 +79,24 @@ test('nobody is run over by a tram on a curve, or appears in front of it',()=>{
   const dt=1/10,speed=5.3
   let seen=0
   for(let drive=0;drive<80;drive++){
-    let clock=28800+drive*13.7
+    let clock=28800+drive*13.7,before=new Set<number>()
     for(let s=drive%2?35:62;s<115;s+=speed*dt){
       clock+=dt
-      const people=walkers.update({clock,focus:{...route.pose(s),y:2},limit:200,
+      const pose=route.pose(s),focus={...pose,y:2},forward={x:pose.tx,y:0,z:pose.tz}
+      const people=walkers.update({clock,focus,limit:200,...half&&{forward,beside:besideOf(focus,forward,half)},
         trams:[{key,s,uid:'t',speed,stock:'x54',number:400,player:true,doors:0,doorSide:1}]})
       const [nose]=bodySections(route,s,x54.lengths),u=-Math.sin(nose.yaw),v=-Math.cos(nose.yaw)
       for(const {id,x,z} of people)if(id>=1000000){
         seen++
+        // Whoever is new does not stand where the tram will be within three seconds.
+        if(!before.has(id))for(let later=0;later<=3;later+=.25){
+          const [then]=bodySections(route,s+speed*later,x54.lengths),dx=x-then.x,dz=z-then.z,c=Math.cos(then.yaw),e=Math.sin(then.yaw)
+          assert.ok(Math.abs(dx*e+dz*c)>x54.lengths[0]/2||Math.abs(dx*c-dz*e)>1.2,`drive ${drive}: somebody appears in front at ${s.toFixed(0)} m`)
+        }
         const ahead=(x-nose.x)*u+(z-nose.z)*v-x54.lengths[0]/2,aside=(x-nose.x)*v-(z-nose.z)*u
         assert.ok(ahead<-.6||ahead>.6||Math.abs(aside)>1.2,`drive ${drive}: hit at ${s.toFixed(0)} m`)
       }
+      before=new Set(people.map(p=>p.id))
     }
   }
   assert.ok(seen>10000)
