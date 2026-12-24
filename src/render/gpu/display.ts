@@ -1,7 +1,7 @@
 import {Surroundings} from './surroundings.js'
 import {LampLighting,Lamplight} from './lamplight.js'
 import {Color,CustomToneMapping,Group,NeutralToneMapping,PCFShadowMap,type BufferAttribute,type Camera,type Material,type Object3D,type OrthographicCamera,type PerspectiveCamera,type RenderTarget,type Scene,type Texture} from 'three'
-import {MeshBasicNodeMaterial,QuadMesh,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
+import {MeshBasicNodeMaterial,QuadMesh,StandardDrawingPipeline,WebGPURenderer,type Node,type NodeBuilder} from 'three/webgpu'
 import {Fn,color,float,max,min,renderGroup,renderOutput,screenUV,select,sqrt,texture,toneMappingExposure,uniform,vec4} from 'three/tsl'
 import {forgetWithShape,type Records} from './forget.js'
 import {drawMoved,type Steps} from './moved.js'
@@ -11,9 +11,10 @@ import {keepNarrow,sendWithoutWaiting,uploadChanges,type Uploads,type Widening} 
 import {beforeFilm} from '../film.js'
 import {shrinkWithoutBundles,type Shrinker} from './mipmaps.js'
 import {editionOf} from './nodes.js'
-import {avoidsWebGPU,askForDevice,noticeDeath} from './device.js'
+import {avoidsWebGPU,askForDevice,buildFew,noticeDeath} from './device.js'
 import {Recorder,type Drawn as Draw,type Host,type Item} from './record.js'
 import {paintOnlyFor} from '../drawn.js'
+import {nearView} from './precise.js'
 
 /** A `ShaderMaterial` holds GLSL, which WebGPU cannot read. Until it is ported
  * it draws in the flat colour of `userData.plain`, or not at all without one. */
@@ -90,6 +91,17 @@ export interface Order {readonly done:boolean}
 
 const shadowMasks=new WeakMap<Node,Node>()
 
+/** Leaves out objects that a depth pass cannot draw before Three tests them
+ * against the camera frustum or adds them to the render list. Still lets
+ * `project` walk into their children, which may cast shadows on their own. */
+class FilteringPipeline extends StandardDrawingPipeline {
+  keep:((object:Object3D)=>boolean)|null=null
+  override isCulled(object:Object3D,camera:Camera){
+    if(this.keep&&!this.keep(object))return true
+    return super.isCulled(object,camera)
+  }
+}
+
 /** The renderer of the game. WebGPU where the browser has it, WebGL 2 otherwise. */
 export class Display extends WebGPURenderer {
   /** `autoUpdate` and `needsUpdate` pace the sun map, see render/shadows.ts. */
@@ -123,20 +135,31 @@ export class Display extends WebGPURenderer {
   urgent:((shape:Object3D)=>boolean)|undefined
   /** Frames must not wait for a shader now. A shape without one is left out, and `missed` counts it. */
   patient=false
+  /** What is drawn once and kept, such as a shadow map. It is drawn `again` when a picture from `together` had holes, as it
+   * may have them too. Some of it takes several pictures, and until then it is not `whole`. */
+  kept:{again():void;whole():boolean}|undefined
+  /** Goes up with every shader that is ordered and every one that arrives, whoever asked for it. */
+  progress=0
   /** The shapes that this frame built a shader for. On a phone, one can take a second. */
   readonly built:string[]=[]
+  /** Whether `together` orders all shaders at once. A phone may not hold so many, and draws as usual there. */
+  gathers=true
+  private gathered:Promise<unknown>[]|undefined
   private gone=false
   private epoch=0
   private orders:Promise<unknown>=Promise.resolve()
-  private kept:[RenderTarget|null,number,number]|undefined
+  private before:[RenderTarget|null,number,number]|undefined
+  private readonly culling=new FilteringPipeline()
 
   /** Draws with WebGPU on `device`, and with WebGL 2 without one. */
   constructor(canvas:HTMLCanvasElement,device?:GPUDevice){
     super({canvas,device,forceWebGL:!device,antialias:true,alpha:false,reversedDepthBuffer:true,
       powerPreference:POWER,trackTimestamp:new URLSearchParams(location.search).has('gputime')})
+    this.drawingPipeline=this.culling
     this.info.autoReset=false
     this.toneMapping=NeutralToneMapping
     Object.assign(this.shadowMap,{enabled:true,type:PCFShadowMap,autoUpdate:true,needsUpdate:false})
+    Object.assign(this.contextNode.value as object,{modelViewMatrix:nearView})
     this.library.addMaterial(PlainMaterial,'ShaderMaterial')
     this.library.materialNodes.set('MeshBasicMaterial',SignMaterial)
     const complain=this.onError,gone=this.onDeviceLost
@@ -165,6 +188,13 @@ export class Display extends WebGPURenderer {
   }
   /** Wait until the graphics card has drawn all that it was given. The fallback cannot say. */
   async drawn(){await (this as unknown as {backend:{device?:GPUDevice}}).backend.device?.queue.onSubmittedWorkDone()}
+  /** Skip objects that fail `keep` before Three's frustum test during `draw`. */
+  withKeep<T>(keep:(object:Object3D)=>boolean,draw:()=>T){
+    const previous=this.culling.keep
+    this.culling.keep=keep
+    try{return draw()}
+    finally{this.culling.keep=previous}
+  }
   /** Give the graphics memory back at once, while the page closes. The renderer's
    * own `dispose` waits for a promise first, and by then the page may be gone. */
   close(){
@@ -228,6 +258,18 @@ export class Display extends WebGPURenderer {
   adopt(camera:PerspectiveCamera|OrthographicCamera){(this as unknown as Internals)._updateCamera(camera,false)}
   /** Is this picture on the graphics card as it is now? */
   holds(map:Texture){return (this as unknown as Internals)._textures.get(map).version===map.version}
+  /** Draw a picture that nobody sees yet, and order every shader that it lacks at the same time. The usual way builds them one
+   * after the other. The picture leaves out what waits, even if it is `urgent`, and `missed` counts it. Says, once all are
+   * there, whether the next picture will show more. */
+  async together(draw:()=>void){
+    if(!this.gathers){draw();return false}
+    const links=this.gathered=[] as Promise<unknown>[]
+    try{draw()}finally{this.gathered=undefined}
+    const holes=links.length>0||this.missed>0
+    if(holes)this.kept?.again()
+    await Promise.all(links)
+    return holes||this.kept?.whole()===false
+  }
   /** Wait for a turn to call `compileAsync`. Two at once would mix up their state inside Three. */
   alone<T>(build:()=>Promise<T>){
     const turn=this.orders.then(build)
@@ -274,29 +316,35 @@ export class Display extends WebGPURenderer {
   }
   private target():[RenderTarget|null,number,number]{return [this.getRenderTarget(),this.getActiveCubeFace(),this.getActiveMipmapLevel()]}
   /** Three is building something ahead at this moment, and not drawing. */
-  get preparing(){return !!this.kept}
+  get preparing(){return !!this.before}
   _beginPreCompile(state:{item:unknown}){
     // Three starts on the first shape while its caller still has a target of its own set.
-    this.kept=state.item?[null,0,0]:this.target();
+    this.before=state.item?[null,0,0]:this.target();
     (super['_beginPreCompile' as never] as (state:{item:unknown})=>void).call(this,state)
   }
   /** Three would leave its own target in place, and the next frame would be drawn into that. */
   _finishPreCompile(){
     (super['_finishPreCompile' as never] as ()=>void).call(this)
-    if(this.kept)this.setRenderTarget(...this.kept)
-    this.kept=undefined
+    if(this.before)this.setRenderTarget(...this.before)
+    this.before=undefined
   }
   /** Look up the textures of everything again when it is next drawn. Three skips
    * what has not changed, even when a texture that all share was made anew. */
   rebind(){this.epoch++}
   /** For `createDisplay`: heed `rebind` and `steady`, and paint pictures and send numbers only for an upload. */
   adjust(phone=false){
-    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),all=2
+    const {_nodes,_pipelines,_textures,backend}=this as unknown as Internals,{needsRefresh,getForRenderAsync}=_nodes,{isReady}=_pipelines,seen=new WeakMap<Drawn,number>(),looked=new WeakSet<object>(),all=2
     _nodes.needsRefresh=drawn=>{
       const {object,material}=drawn,own='isShadowPassMaterial' in material&&object.material&&!Array.isArray(object.material)?object.material:material
       const edition=editionOf(own)
       // Three takes any node for one that changes with every object and frame.
-      if(edition!==undefined)drawn.getMonitor().hasNode=false
+      const monitor=drawn.getMonitor()
+      if(edition!==undefined)monitor.hasNode=false
+      // It does the same for `nearView`, which only changes when the shape or the eye moves.
+      else if(!looked.has(monitor)){
+        looked.add(monitor)
+        monitor.hasNode&&=Object.values(material).some((value:unknown)=>typeof value==='object'&&value!==null&&'isNode' in value)
+      }
       const need=needsRefresh.call(_nodes,drawn),now=this.epoch+(edition??0)
       if((seen.get(drawn)??0)===now)return need
       seen.set(drawn,now)
@@ -308,7 +356,7 @@ export class Display extends WebGPURenderer {
       // One that failed never comes.
       if(!pipeline||backend.get(pipeline).error)return false
       // Asked for once more without a list for promises, it is there on return.
-      if(this.urgent?.(drawn.object)){
+      if(!this.gathered&&(drawn.object instanceof QuadMesh||this.urgent?.(drawn.object))){
         backend.createRenderPipeline(drawn,null)
         if(isReady.call(_pipelines,drawn))return true
       }
@@ -318,8 +366,13 @@ export class Display extends WebGPURenderer {
     }
     const {createRenderPipeline}=backend
     backend.createRenderPipeline=(drawn,links)=>{
-      if(!links&&!this.preparing)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
-      createRenderPipeline.call(backend,drawn,links??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null))
+      if(!links&&!this.preparing&&!this.gathered)this.built.push(nameOf(drawn as {pipeline:object}&Drawn))
+      const orders=links??this.gathered??(this.patient&&!('isShadowPassMaterial' in (drawn as {pipeline:object}&Drawn).material)?[]:null),before=orders?.length
+      createRenderPipeline.call(backend,drawn,orders)
+      for(const order of orders?.slice(before)??[]){
+        this.progress++
+        void order.then(()=>{this.progress++})
+      }
     }
     if(phone&&backend.device)sendWithoutWaiting(backend.device)
     if(!backend.gl&&backend.device)shrinkWithoutBundles(backend.textureUtils._getPassUtils(),backend.device)
@@ -375,6 +428,13 @@ export class Display extends WebGPURenderer {
   }
 }
 
+/** How many shaders a phone may build at once behind the loading cover, by `?shaders=4` in the address. Without it a
+ * phone builds one after the other. */
+export function shadersAtOnce(asked:URLSearchParams){
+  const most=Number(asked.get('shaders'))
+  return Number.isInteger(most)&&most>0?most:undefined
+}
+
 /** Add `?webgl` to the address to try the WebGL 2 fallback, `?direct` to draw
  * everything anew in every frame, or `?shadowturns` to compare two ways to draw
  * the shadows, which change places with every line of speed in the session log. `note` hears each step before and after the wait. */
@@ -402,6 +462,12 @@ export async function createDisplay(canvas:HTMLCanvasElement,lost?:Display['lost
     display.lighting=new LampLighting(display.lamps,display.surroundings)
   }
   display.adjust(phone)
+  if(phone){
+    const most=display.api==='WebGPU'?shadersAtOnce(asked):undefined
+    display.gathers=!!most
+    if(device&&most)buildFew(device,most)
+    if(most)note(`${most} shaders at a time`)
+  }
   if(asked.has('shadowturns'))display.shadowTurns={one:false}
   if(asked.has('direct')){
     if(display.recorder)display.recorder.on=false

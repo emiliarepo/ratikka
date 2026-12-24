@@ -57,7 +57,7 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
   const lights=localLights(display,camera,city,{space,spill:u.spill,high:sky.u.high,film:sky.u.film,skyFill:u.skyFill,haze:sky.u.haze,car:glass})
   const steps=createSteps(space,sky.u,u,glass,sizes,mist?.through,{raw:raw.texture,lighting:lighting.texture,near:near.texture,indirect:indirect.texture,
     bright:bright.texture,wide:wide.texture,glow:glow.texture,spread:spread.texture,halo:halo.texture,spill:lights.map.texture,
-    sun,distantSun:far},sky.u.grains.value,bounce,sky.clouds)
+    sun,distantSun:far,sunDepth:loaded.sun},sky.u.grains.value,bounce,sky.clouds)
   const measure=new Pass('Metres',vec4(metres.x.div(pick(depthOf(hdr),place,space.size).r.add(metres.y)),0,0,1))
   const settle=new Pass('Bounce, settled',steps.settle),denoise=new Pass('Shade, settled',steps.smooth),highlight=new Pass('Bright spots',steps.extract)
   const blur={wide:new Pass('Glow 1',steps.blur('bright',1,blurred.wide)),glow:new Pass('Glow 2',steps.blur('wide',1.35,blurred.glow)),
@@ -94,6 +94,14 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     note(blurred.halo,spread)
   }
 
+  /** Draw every kept map anew in the next frame. */
+  function again(){
+    distance.again()
+    cover?.again()
+    bounce?.again()
+  }
+  /** Some take several pictures. */
+  const whole=()=>!bounce?.waiting()
   // The targets come back at the next use. Three keeps them until told otherwise.
   function release(){
     if(!tier)return
@@ -181,6 +189,8 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
       u.fillEye.value.copy(sky.fill.position).transformDirection(camera.matrixWorldInverse)
       // The lamp pass reads the car's frame.
       cinema.update(ctx,camera,film,smear)
+      for(const [{value:{elements:e}},{value}] of [[u.sunClip,u.sunMetre],[u.distantClip,u.distantMetre]] as const)
+        value.set(Math.hypot(e[0],e[4],e[8]),Math.hypot(e[1],e[5],e[9]),Math.hypot(e[2],e[6],e[10])*(display.reversedDepthBuffer?1:-1))
       u.misty.value=mist&&quality>=2&&(ctx.below??0)<.5?1:0
       if(u.misty.value)mist?.update(camera)
       measure.draw(display,range)
@@ -215,5 +225,5 @@ export function createOptics(display:Display,scene:T.Scene,camera:T.PerspectiveC
     const passes=[measure,settle,denoise,highlight,...Object.values(blur),...[...graded.values()].flatMap(own=>Object.values(own))]
     for(const resource of [...targets,...passes])resource.dispose()
   }
-  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,release,dispose}
+  return {supported,dots:lights.dots,casters,cover,render,warmStreet,resize,again,whole,release,dispose}
 }

@@ -40,11 +40,12 @@ export function createCasters(display:Display,city:CasterCity|undefined){
       for(const {house} of city.active.values())if(house)houses.add(house)
       for(const room of whole??[])room.traverse(part=>houses.add(part))
       const target=display.getRenderTarget(),paint=display.getRenderObjectFunction()
+      const keep=(object:T.Object3D)=>object.castShadow||houses.has(object)||!!(whole&&object.userData.roof)
       display.setRenderObjectFunction((...drawing)=>{
-        if(drawing[0].castShadow||houses.has(drawing[0])||whole&&drawing[0].userData.roof)display.renderObject(...drawing)
+        if(keep(drawing[0]))display.renderObject(...drawing)
       })
       display.setRenderTarget(map)
-      try{display.render(casters,eye)}
+      try{display.withKeep(keep,()=>display.render(casters,eye))}
       finally{
         casters.children=[]
         houses.clear()
@@ -116,6 +117,7 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     }
     return strength
   }
+  function again(){ready=false}
   function release(){
     map.dispose()
     ready=false
@@ -125,5 +127,5 @@ export function createDistantSun(display:Display,sky:Sky,city:CasterCity|undefin
     depth.dispose()
     light.dispose()
   }
-  return {update,release,dispose,matrix,depth}
+  return {update,again,release,dispose,matrix,depth}
 }

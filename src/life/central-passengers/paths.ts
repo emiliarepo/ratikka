@@ -64,7 +64,7 @@ export function yieldTo(p:{aside:number;way:number},at:Spot&{yaw:number},walker:
 /** Where people enter and leave the picture: down the stairs to the Metro, and round the corner of the shopping passage. */
 export type Entry='metro'|'passage'
 /** The place before the stairs where people turn, and the end of the way under the ground. */
-export const STAIRS={head:-13.5,foot:-2.1,end:12} as const
+export const STAIRS={head:-13.5,foot:-4.52,end:-4.3} as const
 
 /** People keep to the right, so those on their way out to the trains use the eastern doors of a lobby. */
 const doorOf=(gate:number,out:boolean,wide:(half:number)=>number)=>lobbies[gate]+(out?2.5:-2.5)+wide(.6)

@@ -350,6 +350,10 @@ Which track every train used, and when it came and left, from Fintraffic's [trai
 
 `python -m compiler.sources.rails.long_distance OUTPUT` fetches the trains and their vehicles for the week from 14 December 2026, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1`, under the same licence. It keeps the times and tracks at Helsinki, Pasila, Tikkurila and Leppävaara, and leaves out museum trains and cancelled ones. The answer is 876 trains, SHA-256 `f117cee99d3de536da2dfbf8747abd0b0cc2a42e52218523675a221d3655e7b9`. Fintraffic can correct old days, so a new download can have another hash.
 
+#### Commuter train lengths
+
+How many units each commuter train had, from `trains/DATE` and `compositions/DATE` at `https://rata.digitraffic.fi/api/v1` for 15 to 20 December 2026, under the same licence. The [table of lengths](commuter-rail.md#trains-of-several-units) keeps the hours when every train of a line had more than one unit, on each day from Tuesday to Friday, on the Saturday or on the Sunday. Nothing reads the files at build time.
+
 ## Soundtrack
 
 Checked on 22 December 2026. Eight pieces of the [game’s music](sound.md#music) and the [auditions](../media/score/auditions/render.py) behind them use 276 recordings from two libraries by Versilian Studios, both under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) according to the licence file at the pinned commit.

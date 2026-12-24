@@ -87,7 +87,7 @@ export function surfaceVehicle(stage:{game:Session;fleet:Fleet;city:{ground:Grou
     set rate(v){g.rate=v},
     rise(){if(!g.standing)g.stand()},
     throwOut(season){
-      const p=g.rider,{route,train}=g,{ground}=stage.city
+      const p=g.rider,{route,car:train}=g,{ground}=stage.city
       if(!p)return null
       const {s:at,speed,doors,doorSide,flip}=train
       const foot=room.landing(route,{s:at,speed,doors,doorSide,flip,stop:g.stop},ground,p.z)

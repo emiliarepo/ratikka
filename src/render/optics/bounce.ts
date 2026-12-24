@@ -15,7 +15,7 @@ type V3=Node<'vec3'>
 type V4=Node<'vec4'>
 const RAYS=32,STEPS=26,GROUP=4
 /** Pictures until every point of the near and of the far grid has had its turn. */
-const TURNS=[8,16] as const
+const TURNS=[16,32] as const
 /** How many turns a point remembers, as a rule and just after the light or the city has changed. */
 const CALM=14,HASTY=5
 /** Looks around from every point after a jump, and pictures in which their light then comes in. */
@@ -185,6 +185,8 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
   /** Looks around that each grid still has to take after a jump, and how far its light is in the picture since. */
   const looks=[0,0]
   let placed=false,grown=0
+  /** The city from above is still being drawn. */
+  let waiting=false
   const spin=new T.Quaternion(),low=new T.Vector3(),old=new T.Vector3(),light=new T.Vector3(),was=new T.Vector3()
   /** Look around from a block of points, given in points of the grid `k`. */
   function fill(k:number,from:T.Vector3,x:number,y:number,z:number,step:number,fresh:boolean){
@@ -232,7 +234,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     // The plain curve of Balanced turns deep shade into navy, so it keeps half of the even light.
     const show=()=>{surroundings!.share.value=(fine?share:share*.5)*grown}
     if(!fine)filled[0]=false
-    if(!share){filled=[false,false];grown=0;show();return}
+    if(!share){filled=[false,false];grown=0;waiting=false;show();return}
     const {position}=camera,ahead=above.next()??middle.value,far=Math.hypot(position.x-ahead.x,position.z-ahead.z)
     const {sun,fill:even}=sky,built=city!.changed!==changed&&++drawn>30
     // The maps end 384 m away. Beyond half of that they are of no use at the new place.
@@ -246,6 +248,7 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
       hasty=Math.max(hasty,TURNS[1]*2)
     }
     // After a jump the plain light from above stands in until there are maps and a first look.
+    waiting=!placed
     if(!placed){filled=[false,false];grown=0;show();return}
     beam.value.copy(sun.color).multiplyScalar(sun.intensity)
     day.value=sun.intensity
@@ -279,7 +282,9 @@ export function createBounce(display:Display,sky:Sky,city:CasterCity|undefined,c
     camera.getWorldDirection(eyeWay.value)
     if(fine)display.compute(adapt)
   }
-  return {update,open,share:surroundings.share,dispose(){
+  /** Look at the city from above anew, as after a jump. */
+  function again(){placed=false;above.stop()}
+  return {update,again,waiting:()=>waiting,open,share:surroundings.share,dispose(){
     above.dispose()
     for(const work of [gather,keep,adapt])work.dispose()
     for(const store of [points,eye])(store.value as unknown as {dispose?():void}).dispose?.()

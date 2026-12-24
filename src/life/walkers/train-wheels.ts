@@ -90,7 +90,7 @@ export function createTrainWheels(paths:unknown,surface:(x:number,z:number,y:num
       active.add(uid)
       let seat=seats.get(uid)
       if(!seat)seats.set(uid,seat={aboard:somebody(key,.4),open:0})
-      const stop=t.speed===0||Math.abs(t.speed)<.02?around.find(({berth,place})=>Object.hasOwn(berth.marks,t.key)&&Math.abs(t.s-berth.marks[t.key])<STOPPED&&
+      const stop=t.speed===0||Math.abs(t.speed)<.02?around.find(({berth,place})=>Object.hasOwn(berth.marks,t.key)&&Math.abs((t.at??t.s)-berth.marks[t.key])<STOPPED&&
         // Trains of the other type and trains that turned round have this door elsewhere.
         Math.hypot(place.at.x-at.x,place.at.z-at.z)<5):undefined
       const shown=visit(seat,{dt,at,bay:trainBays[stock],place:stop?.place,doors:t.open===false?0:t.doors,key})

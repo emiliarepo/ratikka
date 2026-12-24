@@ -32,7 +32,7 @@ const looks:Record<Trade,Look>={
   kiosk:{wall:0xdfe3e6,floor:0xa9a7a2,lamp:0xf8fbff,goods:[0xd83a34,0xf1c232,0x2f74b5,0xf2efe6,0x3f9a54,0xe8812e]},
   grocer:{wall:0xe6e6df,floor:0xb0ada5,lamp:0xfbfcff,goods:[0xc9392f,0xf0b429,0x4b8f45,0x2f6cab,0xefe9da,0x8a4b2c,0xe57e2c]},
 }
-const GLASS=2.5,SIGN=.44,INSIDE=2.86,BAY=1.45
+const SIGN=.44,BAY=1.45
 
 const centre=(ring:readonly Plan[]):Plan=>[ring.reduce((n,p)=>n+p[0],0)/ring.length,ring.reduce((n,p)=>n+p[1],0)/ring.length]
 const facing=(a:Plan,b:Plan,to:Plan):Plan=>{
@@ -84,8 +84,9 @@ export function shopPlaces(room:ShopRoom){
   }
 }
 
-/** `base` is the floor and `top` the ceiling of the passage, above `base`. */
-export function shopRooms(base:number,top:number,fine=true){
+/** `base` is the floor and `top` the ceiling of the passage, above `base`. `frame` is the colour of the metal round the glass. */
+export function shopRooms(base:number,top:number,fine=true,glass=2.5,frame=ink){
+  const GLASS=glass,INSIDE=glass+.36
   const rooms:ShopRoom[]=[]
   let last=1
   const chance=()=>(last=last*48271%2147483647)/2147483647
@@ -273,32 +274,32 @@ export function shopRooms(base:number,top:number,fine=true){
 
   /** The frames and signs go into `art`. Call `solid` before the walls are measured and `finish` after it. */
   function solid(art:Batch,group:Group){
-    const glass=new Batch(p=>p)
+    const panes=new Batch(p=>p)
     for(const {front,back} of rooms){
       const mid=centre([...front,...back]),show=longest(edges(front))
       for(const e of edges(front)){
-        const f=framed(art,...e,facing(...e,mid)),pane=framed(glass,...e,facing(...e,mid)),n=Math.max(1,Math.round(f.length/BAY)),w=f.length/n
+        const f=framed(art,...e,facing(...e,mid)),pane=framed(panes,...e,facing(...e,mid)),n=Math.max(1,Math.round(f.length/BAY)),w=f.length/n
         // Two leaves with handles stand in the middle of the longest side.
         const door=e===show&&n>1?Math.floor((n-1)/2):-9
         f.block(0,f.length,0,.02,-.03,.1,0x6d6a66)
         for(let i=0;i<n;i++){
           const leaf=i===door||i===door+1,s=i*w,t=s+w
-          if(!leaf)f.block(s,t,.02,.16,-.02,.06,ink)
-          f.block(s-.025,s+.025,0,GLASS,-.03,.07,ink)
+          if(!leaf)f.block(s,t,.02,.16,-.02,.06,frame)
+          f.block(s-.025,s+.025,0,GLASS,-.03,.07,frame)
           if(leaf){
-            f.block(s+.03,t-.03,2.16,2.21,-.01,.05,ink)
+            f.block(s+.03,t-.03,2.16,2.21,-.01,.05,frame)
             const h=i===door?t-.12:s+.12
             f.block(h-.018,h+.018,.8,1.5,-.09,-.05,0xd3d6d6)
           }
           pane.quad(s,t,leaf?.02:.16,GLASS,0,0x9db4bd,[.7,.9,1.25,1.05])
         }
-        f.block(f.length-.025,f.length+.025,0,GLASS,-.03,.07,ink)
-        f.block(-.02,f.length+.02,GLASS,GLASS+SIGN+.06,-.07,.1,ink)
+        f.block(f.length-.025,f.length+.025,0,GLASS,-.03,.07,frame)
+        f.block(-.02,f.length+.02,GLASS,GLASS+SIGN+.06,-.07,.1,frame)
         f.quad(0,f.length,GLASS+SIGN+.06,top,0,0xb4aa9c,[1.1,1.1,.72,.72])
       }
       for(const e of edges([front.at(-1)!,...back,front[0]]))framed(art,...e,facing(...e,mid)).quad(0,dist(...e),INSIDE,top,.02,ink)
     }
-    return glass.finish(group,.16)
+    return panes.finish(group,.16)
   }
   function finish(group:Group){
     const inside=new Batch(p=>p)
