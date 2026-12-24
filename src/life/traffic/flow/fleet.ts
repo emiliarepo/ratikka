@@ -239,17 +239,17 @@ export function createFleet(glide?:Glide){
       count++
       // Only the end turned to the viewer has lamps worth drawing.
       let s=Math.sin(a.yaw),c=Math.cos(a.yaw),x=a.x,z=a.z
-      const [y,w,l]=lamps[type],bend=a.bend??0
+      const [y,w,l]=lamps[type],bend=a.bend??0,front=(eye.x-x)*-s+(eye.z-z)*-c>0
       if(type==='artic'){
         const px=a.x-s*PIN,pz=a.z-c*PIN
         models[7][level].add(px,a.y+Math.sin(pitch)*PIN,pz,a.yaw+bend,pitch,1,1,ink)
-        // Seen from ahead, the lamps are those of the tractor.
-        if((eye.x-a.x)*-s+(eye.z-a.z)*-c>0){
+        // The headlights turn with the tractor, the tail lights stay on the trailer.
+        if(front){
           s=Math.sin(a.yaw+bend);c=Math.cos(a.yaw+bend)
           x=px+s*PIN;z=pz+c*PIN
         }
       }
-      const front=(eye.x-x)*-s+(eye.z-z)*-c>0,dir=front?1:-1,far=Math.sqrt(a.d)
+      const dir=front?1:-1,far=Math.sqrt(a.d)
       if(!front&&night<.3&&!a.braking&&far>120)return
       ink.set(front?night>.34?0xfff3cf:0xe3edf1:a.braking?0xff301e:night>.34?0xc01a14:0x7a1518)
       // A lamp glares at a distance where its glass alone would be too small to see.
