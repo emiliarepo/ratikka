@@ -18,8 +18,8 @@
   {
     "name": "the junction is given back before the trailer is out",
     "file": "life/traffic/index.js",
-    "from": "a.s > a.h + 1)",
-    "to": "a.s > 1)",
+    "from": "a.s > a.h + 1 ?",
+    "to": "a.s > 1 ?",
     "check": "tests/trailer-protocol.test.mjs",
     "fails": "touches nobody"
   }
