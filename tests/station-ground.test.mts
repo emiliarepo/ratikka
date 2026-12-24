@@ -191,7 +191,7 @@ test('no cut at any ring station leaves a hole in the ground',t=>{
   const paths=read('paths')
   if(!record(paths)||!record(paths.rata))return t.skip('No ring line')
   const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)
@@ -283,7 +283,7 @@ test('distant ground learns of the airport in steps and is cut the same',t=>{
   assert.ok(record(stop)&&typeof stop.x==='number'&&typeof stop.z==='number')
   let made=0
   const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>{made++;return {getContext:()=>context}}}})
   const whole=createRata(paths,true),stepped=createRata(paths,true)
   assert.ok(whole?.terrainCut&&stepped?.terrainCut)
@@ -311,7 +311,7 @@ test('a station stays whole while a tile is fitted to it',async t=>{
   const paths=read('paths'),stops=record(paths)&&record(paths.routes)&&record(paths.routes['I-0'])&&paths.routes['I-0'].stops
   if(!Array.isArray(stops))return t.skip('No ring line')
   const context=new Proxy({},{get:(_,key)=>key==='measureText'?()=>({width:1}):
-    key==='createLinearGradient'?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
+    String(key).includes('Gradient')?()=>({addColorStop(){}}):()=>undefined,set:()=>true})
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
   const rata=createRata(paths,true)
   assert.ok(rata)

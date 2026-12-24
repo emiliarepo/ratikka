@@ -1,4 +1,4 @@
-import {Press,type P} from './coachwork.js'
+import {Press,type Lights,type P,type Wheels} from './coachwork.js'
 
 // Round bodies of vans, buses and lorries, for when they are close. The wheels are apart, so that they can turn.
 // White surfaces take the paint of the vehicle. The front faces -z.
@@ -50,19 +50,13 @@ function under(m:Press,w:number,r:number,axles:readonly number[],from:number,to:
   for(const z of axles)m.box(0,r+.16,z,2*w-.5,2*r-.1,2*r+.14,rubber)
 }
 const each=(f:(s:number)=>void)=>{f(-1);f(1)}
-function ball(m:Press,x:number,y:number,z:number,w:number,h:number,d:number,color:number){
-  m.sheet(Array.from({length:5},(_,i)=>{
-    const a=i*Math.PI/4
-    return Array.from({length:9},(_,k):P=>[x+w*Math.sin(a)*Math.sin(k*Math.PI/4),y+h*Math.cos(a),z+d*Math.sin(a)*Math.cos(k*Math.PI/4)])
-  }),color)
-}
 /** A driver on the left, with the seat, the wheel and the dashboard. `y` is the height of the seat. */
 function driver(m:Press,x:number,y:number,z:number,w:number,front:number){
   m.box(-x,y+.02,z,.5,.12,.5,0x34353a)
   m.box(-x,y+.4,z+.24,.48,.8,.1,0x34353a)
   m.box(-x,y+.34,z+.06,.4,.52,.24,0x344452)
-  ball(m,-x,y+.78,z+.03,.1,.14,.11,0xaa836b)
-  ball(m,-x,y+.86,z+.05,.107,.085,.12,0x37302e)
+  m.ball(-x,y+.78,z+.03,.1,.14,.11,0xaa836b)
+  m.ball(-x,y+.86,z+.05,.107,.085,.12,0x37302e)
   each(s=>m.box(-x+s*.17,y+.34,z-.2,.09,.09,.42,0x344452))
   m.box(-x,y+.4,z-.42,.4,.05,.05,dark)
   m.box(0,y+.2,(front+z-.45)/2,w,.26,z-.45-front,dark)
@@ -78,9 +72,6 @@ function mirror(m:Press,x:number,y:number,z:number,h:number){
     m.box(s*(x+.14),y,z+.052,.1,h-.06,.01,0x9fb1ba,s*.12)
   })
 }
-
-/** Wheels of a body: along it, half the width at the tyre, the radius, and whether they are steel ones. */
-export interface Wheels {axles:readonly number[];x:number;r:number;steel:boolean}
 
 export const VAN:Wheels={axles:[-1.65,1.6],x:.985,r:.35,steel:false}
 const vanSkin:Shell={corners:[.26,.09],axles:VAN.axles,r:VAN.r,marks:[-1.62,-.62,-.56,2.3],rings:[
@@ -280,9 +271,7 @@ export type Shade=readonly [w:number,from:number,to:number]
 export const shades:Readonly<Record<'van'|'bus'|'lorry'|'artic',Shade>>={van:[.99,-2.6,2.62],bus:[1.24,-5.9,5.86],lorry:[1.24,-4.7,4.7],artic:[1.24,-5.35,8.18]}
 export const tractorShade=(pin:number):Shade=>[1.24,pin-8.2,1.2]
 
-/** Where a pair of lamps shines: height, half the distance between them, metres from the middle, how far they turn to the side, and their size as shares of .3 by .17 m. */
-export type Lamps=readonly [y:number,x:number,z:number,turn:number,wide:number,high:number]
-export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',{front:Lamps;back:Lamps}>>={
+export const lamps:Readonly<Record<'van'|'bus'|'lorry'|'artic',Lights>>={
   van:{front:[.85,.72,2.65,.42,1,.5],back:[1.2,.93,2.67,0,.3,2.9]},
   bus:{front:[.8,.86,6.02,.3,1.15,.55],back:[1.32,1.05,5.95,0,.42,3.6]},
   lorry:{front:[.77,.93,4.79,.25,1.2,.65],back:[.84,.95,4.665,0,1.15,.8]},
