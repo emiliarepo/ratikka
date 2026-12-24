@@ -6,7 +6,7 @@ import {alignSashes,sashFlag} from './stone/survey.js'
 import * as T from 'three'
 import {clamp} from '../../core/route.js'
 import {distantCity,type BuildingColour,type BuildingFinish} from '../ground/distant.js'
-import {roofFinish,sheet,setback,type WallExtent} from './roof.js'
+import {roofFinish,sheet,setback,soffit,type WallExtent} from './roof.js'
 import {windowLight} from './windows.js'
 import {hall,unglazed} from './halls.js'
 import {finite,list,record} from '../../core/rc.js'
@@ -609,6 +609,9 @@ const finish=`
   if(vType.x>=0.){
     vec3 walls=windows(diffuseColor.rgb,glowWindow);
     diffuseColor.rgb=walls;
+  }else if(vType.x< -2.5){
+    // Matt plaster. A ceiling sees the ground and never mirrors the sky.
+    diffuseColor.rgb*=mix(.93,1.04,noise(vSurface.xz*.8));
   }else{
     vec2 uvRoof=vSurface.xz;
     float fade=1.-smoothstep(75.,255.,length(cameraPosition-vSurface));
@@ -642,7 +645,7 @@ const finish=`
 function material(weather:WeatherUniforms,map:T.DataTexture|null=null){
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   mat.userData.panes=true
-  mat.customProgramCacheKey=()=> 'helsinki-facade-11'
+  mat.customProgramCacheKey=()=> 'helsinki-facade-12'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,weather.u,{openings:{value:map}})
     shader.vertexShader=vary+'attribute vec4 fieldInfo; attribute vec4 houseInfo;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -1083,6 +1086,7 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
   return {walls,storey,levels}
 }
 
+const ceilingPaint=new T.Color(0xc9c4b8)
 function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,atlas:number[],rows:readonly FrontRow[]|undefined,h?:Int16Array,roof?:PitchedRoof,plant?:Int32Array){
   if(tapuli.has(b.id)&&!b.facade&&!b.landmark)
     b={...b,kind:'office',facade:'brick',colour:[0x984933,1,0x514f50,1]}
@@ -1097,14 +1101,17 @@ function fillBuilding(b:Building,cx:number,cz:number,dst:Attributes,slot:number,
   for(const f of faces){
     const {q,nx,ny,nz,plane}=f
     const p=plane&&plane.finish>=0?plane:undefined
-    color.setHex(p?facade:cap)
-    const finish=plane?.finish||sheet
+    // A flat face that looks down is a ceiling, not the back of a roof.
+    const under=!plane&&ny<-.95
+    if(under)color.setHex(facade).lerp(ceilingPaint,.6)
+    else color.setHex(p?facade:cap)
+    const finish=under?soffit:plane?.finish||sheet
     // Fold from eave to ridge. Quantise the run across the slope to keep
     // near-coplanar centimetre survey triangles on the same seam grid.
     const ribbed=!p&&Math.abs(ny)<.993
     const angle=ribbed?Math.round(Math.atan2(nx,nz)*32)/32:0
     const acrossX=ribbed?Math.cos(angle):0,acrossZ=ribbed?-Math.sin(angle):0
-    const ambient=ny<-.32?.45:1
+    const ambient=under?.72:ny<-.32?.45:1
     for(let j=0;j<9;j+=3){
       const v=q+j,x=a[v]*.01,y=a[v+1]*.01,z=a[v+2]*.01
       const ip=slot*3,it=slot*4

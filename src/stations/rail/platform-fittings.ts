@@ -1,6 +1,5 @@
 import {Box3,BufferAttribute,BufferGeometry,CanvasTexture,InstancedMesh,Mesh,MeshBasicMaterial,SRGBColorSpace,Triangle,Vector3,type Object3D} from 'three'
 import {Batch,group,xyz,type LinePose,type Point} from '../../render/mesh.js'
-import type {Solid} from '../../town/ground/solids.js'
 import type {Berth} from './berths.js'
 import type {Canopy} from './canopy.js'
 import {LIST,ROW,WIDTH,drawBoard,drawDial,drawList,listed,status,type Departures} from './departures.js'
@@ -33,12 +32,14 @@ const OWN=160
 const boards=[-34,-11,13,36],seats=[-46,-24,0,24,46],shifts=[0,1.5,-1.5,3,-3,4.5,-4.5,6,-6]
 /** Metres between a departure board and the name boards. */
 const APART=9
-const BENCH=.98,REACH=150,POSTS=21,LIT=11,WAY=5
+const REACH=150,POSTS=21,LIT=11,WAY=5
 
 function lampPost(m:StationBatch,q:LinePose,{post,foot}:Style){
   const at:Point=[q.x,q.y,q.z]
-  if(foot)m.post(at,.27,.36,0xaba79e,.27,14)
-  m.post(at,.085,4.75,post,.055)
+  m.solid.whole(()=>{
+    if(foot)m.solid.post(at,.27,.36,0xaba79e,.27,14)
+    m.solid.post(at,.085,4.75,post,.055)
+  })
   m.axis(q,0,4.8,0,1.5,.07,.2,post)
   m.glow.axis(q,0,4.745,0,1.36,.04,.15,glowing)
   m.lamp([q.x,q.y+4.6,q.z],15,85)
@@ -47,7 +48,6 @@ function lampPost(m:StationBatch,q:LinePose,{post,foot}:Style){
 /** Lamp posts along the open ends of a platform where no train with passengers stops yet. Other platforms get theirs from `furnish`. */
 export function openLamps({axis:[a,b],name}:Pick<Canopy,'axis'|'name'>,surface:(x:number,z:number,y:number)=>{y:number}|null|undefined,ways:readonly Point[],m:StationBatch){
   const length=Math.hypot(b[0]-a[0],b[2]-a[2]),p={x:a[0],y:a[1],z:a[2],tx:(b[0]-a[0])/length,tz:(b[2]-a[2])/length}
-  const posts:Point[]=[]
   for(const [from,step] of [[0,-1],[length,1]])for(let d=LIT;d<REACH;d++){
     const s=from+step*d,width=[]
     for(let r=-9;r<=9;r+=.5){
@@ -58,9 +58,7 @@ export function openLamps({axis:[a,b],name}:Pick<Canopy,'axis'|'name'>,surface:(
     const [x,,z]=xyz(p,(width[0]+width[width.length-1])/2,0,s),hit=surface(x,z,p.y)
     if(!hit||ways.some(w=>Math.hypot(w[0]-x,w[2]-z)<WAY)||m.lamps.some(l=>Math.abs(l[1]-hit.y)<7&&Math.hypot(l[0]-x,l[2]-z)<(l[1]>hit.y+4.4?POSTS-.5:LIT)))continue
     lampPost(m,{...p,x,y:hit.y,z},styleOf(name))
-    posts.push([x,hit.y,z])
   }
-  return (x:number,z:number)=>posts.some(q=>Math.hypot(q[0]-x,q[2]-z)<.4)
 }
 
 /** The deck beside the track: its near edge, and the line along which furniture stands. */
@@ -199,7 +197,8 @@ function under({a,b,c}:Triangle,x:number,z:number){
  */
 export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,lamps:StationBatch['lamps'],own:readonly Point[]=[],dials:readonly Clock[]=[],names:readonly Point[]=[],screens:readonly Clock[]=[]){
   const details=group('Laiturikalusteet'),m=new StationBatch(),faces=new Batch(),uv:number[]=[]
-  const solids:{x:number,y:number,z:number,tx:number,tz:number,l:number,w:number}[]=[]
+  /** Where something stands on the floor. */
+  const placed:Point[]=[]
   const clocks:Clock[]=[]
   function spot(berth:Berth,s:number,l:number,w:number,back=.5):Spot|undefined{
     const r=deckOf(berth,s,surface,back)
@@ -245,7 +244,7 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     for(const o of options)if(suits(o)&&(!floor(o)||!o.blocked&&!(yield* inWay(o.at))))return o
     return undefined
   }
-  const taken=(p:Point,gap:number)=>solids.some(o=>Math.hypot(o.x-p[0],o.z-p[2])<gap)
+  const taken=(p:Point,gap:number)=>placed.some(o=>Math.hypot(o[0]-p[0],o[2]-p[2])<gap)
   const row=new Map(berths.map((b,i)=>[b,i]))
   function picturePart(centre:Point,right:[number,number],w:number,h:number,u0:number,u1:number,line:number,tall=ROW){
     const [x,y,z]=centre,[a,b]=right
@@ -268,8 +267,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     const hung=roof<y+6.5
     if(hung)for(const r of [-.95,.55])m.axis(q,r,(2.9+roof-y)/2,0,.045,roof-y-2.9,.045,post)
     else{
-      m.post([x,y,z],.07,3,post)
-      solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:.2,w:.2})
+      m.solid.post([x,y,z],.07,3,post)
+      placed.push(place.at)
     }
     m.axis(q,-.42,2.65,0,1.66,.46,.13,0x1b2c55)
     m.axis(q,.78,2.65,0,.56,.56,.13,0x22282c)
@@ -293,28 +292,31 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     const seated=own.some(([u,h,v])=>Math.abs(h-y)<1.5&&Math.abs((v-z)*pose.tx-(u-x)*pose.tz)<9&&Math.abs((u-x)*pose.tx+(v-z)*pose.tz)<OWN)
     if(!seated){
       const back=berth.side*.2
-      for(let i=0;i<4;i++)m.axis(q,back-Math.sign(back)*.115*(i+.5),.45,0,.095,.04,1.84,seat)
-      for(const h of [.66,.8])m.axis(q,back+Math.sign(back)*.03,h,0,.035,.105,1.84,seat)
-      for(const s of [-.7,.7]){
-        m.axis(q,0,.215,s,.36,.43,.05,post)
-        m.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
-      }
-      solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:BENCH,w:.32})
+      m.solid.whole(()=>{
+        for(let i=0;i<4;i++)m.solid.axis(q,back-Math.sign(back)*.115*(i+.5),.45,0,.095,.04,1.84,seat)
+        for(const h of [.66,.8])m.solid.axis(q,back+Math.sign(back)*.03,h,0,.035,.105,1.84,seat)
+        for(const s of [-.7,.7]){
+          m.solid.axis(q,0,.215,s,.36,.43,.05,post)
+          m.solid.axis(q,back+Math.sign(back)*.055,.62,s,.04,.5,.05,post)
+        }
+      })
+      placed.push(place.at)
     }
     const [u,,v]=xyz(q,0,0,1.32)
-    m.post([u,y-.02,v],.17,.1,post,.17,10)
-    m.post([u,y+.08,v],.19,.72,steel,.2,10)
-    m.post([u,y+.8,v],.21,.05,post,.21,10)
-    solids.push({x:u,y,z:v,tx:pose.tx,tz:pose.tz,l:.22,w:.22})
+    m.solid.whole(()=>{
+      m.solid.post([u,y-.02,v],.17,.1,post,.17,10)
+      m.solid.post([u,y+.08,v],.19,.72,steel,.2,10)
+      m.solid.post([u,y+.8,v],.21,.05,post,.21,10)
+    })
+    placed.push([u,y,v])
   }
   yield
   for(const {berth,at,s,blocked,roof} of wanted.posts){
     const [x,y,z]=at
     if(blocked||roof<Infinity||taken(at,2.4))continue
     if([...lamps,...m.lamps].some(l=>Math.abs(l[1]-y)<7&&Math.hypot(l[0]-x,l[2]-z)<LIT+(l[1]>y+4.4?POSTS-LIT-.5:0))||(yield* inWay(at)))continue
-    const pose=berth.at(s),style=styleOf(berth.name),{foot}=style
-    lampPost(m,{...pose,x,y,z},style)
-    solids.push({x,y,z,tx:pose.tx,tz:pose.tz,l:foot?.27:.13,w:foot?.27:.13})
+    lampPost(m,{...berth.at(s),x,y,z},styleOf(berth.name))
+    placed.push(at)
   }
   yield
   // Clocks that belong to the building.
@@ -362,14 +364,8 @@ export function* furnish(berths:readonly Berth[],root:Object3D,surface:Surface,l
     corners.needsUpdate=true
   }
   update(12*3600)
-  details.userData.count={displays:heads.length,solids:solids.length,lamps:m.lamps.length}
-  // Round shapes that enclose the blocked boxes, so that the player slides round them first.
-  const standing:Solid[]=solids.map(({x,y,z,tx,tz,l,w})=>{
-    const half=Math.max(0,l-w)
-    return {x,y,z,r:Math.hypot(l-half+.2,w+.2)-.2,dx:tx*half,dz:tz*half}
-  })
-  return {details,batch:m,standing,
-    blocked:(x:number,z:number)=>solids.some(o=>Math.abs((x-o.x)*o.tx+(z-o.z)*o.tz)<o.l+.2&&Math.abs((z-o.z)*o.tx-(x-o.x)*o.tz)<o.w+.2),
+  details.userData.count={displays:heads.length,solids:placed.length,lamps:m.lamps.length}
+  return {details,batch:m,standing:m.solid.rounded(),
     update,
     dispose(){hands.dispose();ink.dispose();print?.dispose();board?.map.dispose()}}
 }

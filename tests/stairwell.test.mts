@@ -2,19 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch,type Point} from '../web/render/mesh.js'
 import {islandPaving} from '../web/stations/rail/main-line.js'
+import {StationBatch} from '../web/stations/rail/station-batch.js'
 import {stairwell,wellData,wellHole,type Well} from '../web/stations/rail/stairwell.js'
 import {underCanopy} from '../web/stations/rail/canopy.js'
 
 // Down to the south from a platform at 27 m. The house covers the first 14 m.
 const well:Well={id:'w1',house:'w2',points:[[0,27,0],[0,21,20]],width:3,steps:33,open:14}
 const build=(w=well,roofed=false)=>{
-  const batch=new Batch(),glass=new Batch()
+  const batch=new StationBatch(),glass=new Batch()
   return {...stairwell(w,batch,glass,roofed),batch,glass}
 }
 
 test('stairs lead from the platform to the street, and their walls hold',()=>{
   for(const steps of [33,0]){
-    const {surface}=build({...well,steps})
+    const {surface,batch}=build({...well,steps})
     let y=27
     for(let z=.1;z<20;z+=.2){
       const hit=surface(0,z,y)
@@ -23,7 +24,8 @@ test('stairs lead from the platform to the street, and their walls hold',()=>{
       y=hit.y
       for(const x of [-1.6,1.6])assert(surface(x,z,y)?.blocked,`wall at ${z}`)
       // Nobody gets so close to a wall that the view cuts into it.
-      for(const x of [-1.35,1.35])assert(surface(x,z,y)?.blocked,`beside the wall at ${z}`)
+      for(const x of [-1.35,1.35])assert(batch.solid.meets(x,z,y),`beside the wall at ${z}`)
+      assert(!batch.solid.meets(0,z,y),`between the walls at ${z}`)
     }
     assert(y<21.2)
   }

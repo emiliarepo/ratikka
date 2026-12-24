@@ -72,6 +72,18 @@ const level=(decks:readonly Deck[],[x,z,y]:Spot)=>{
   return h
 }
 
+/** Walls and slabs that would come through a platform by less than this end below it. Higher ones stand on it. */
+const POKE=.35,BELOW=.03
+/** How high something may reach between two points under the platforms, which can slope. */
+function belowPaving(decks:readonly Deck[],[ax,az]:readonly [number,number],[bx,bz]:readonly [number,number],high:number,width=0){
+  const l=Math.hypot(bx-ax,bz-az)||1,u=(bx-ax)/l,v=(bz-az)/l,n=Math.ceil(l/.5),tops:number[]=[]
+  for(let i=0;i<=n;i++)for(const r of width?[-width/2,0,width/2]:[0])for(const deck of decks){
+    const y=paving(deck,ax+u*l*i/n-v*r,az+v*l*i/n+u*r)
+    if(y!==undefined&&high>y-BELOW&&high<y+POKE)tops.push(y-BELOW)
+  }
+  return Math.min(high,...tops)
+}
+
 function shaftPose({at:[x,z],door:[u,v]}:Shaft):LinePose{
   const d=Math.hypot(u-x,v-z)
   return {x,y:0,z,tx:(u-x)/d,tz:(v-z)/d}
@@ -202,17 +214,6 @@ function platformSigns({axis:[a,b],width,name,wood}:Canopy,sv:string,track:strin
 const JOIN=.05
 const joined=(cut:Cut):Cut=>({...cut,s:[cut.s[0]-JOIN,cut.s[1]+JOIN],r:[cut.r[0]-JOIN,cut.r[1]+JOIN]})
 
-/** A person: room to the nearest wall, the highest edge to step over, and the height of the head. */
-const CLEAR=.28,STEP=.3,HEAD=1.75
-function wallAt(a:readonly [number,number],b:readonly [number,number],low:number,high:number,width:number){
-  const {length,at}=wellPose({points:[[a[0],0,a[1]],[b[0],0,b[1]]]})
-  return (x:number,z:number,y:number)=>{
-    if(!(y+HEAD>low&&y+STEP<high))return false
-    const {s,r}=at(x,z)
-    return s>-CLEAR&&s<length+CLEAR&&Math.abs(r)<width/2+CLEAR
-  }
-}
-
 type Walker={x:number,y:number,z:number}
 /** A moving stair that carries whoever stands on it. */
 function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
@@ -247,8 +248,7 @@ function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
 
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const solid:((x:number,z:number,y:number)=>boolean)[]=[]
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -310,7 +310,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     const spot=(p:Spot):Point=>[p[0],level(decks,p),p[1]]
     if(station.rooms){
-      const own=passages(station.rooms,m,root,glass)
+      const own=passages(station.rooms,m,root,glass,(a,b,high)=>belowPaving(decks,[a[0],a[2]],[b[0],b[2]],high))
       rooms.push(own)
       cuts.push(...own.cuts)
     }
@@ -318,18 +318,13 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       const place=station.rooms?.find(r=>r.id===room)
       if(place)screens.push(wallScreen(place,side,at,m))
     }
-    for(const {line:[a,b],low,high,width,colour=0xa7a39a} of station.walls??[]){
-      const y=(low+high)/2
-      m.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
-      solid.push(wallAt(a,b,low,high,width))
+    for(const {line:[a,b],low,high:top,width,colour=0xa7a39a} of station.walls??[]){
+      const high=belowPaving(decks,a,b,top,width),y=(low+high)/2
+      m.solid.beam([a[0],y,a[1]],[b[0],y,b[1]],width,high-low,colour)
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
     for(const [a,b] of station.rails??[])railing(spot(a),spot(b),m,glass)
-    for(const [a,b] of station.frames??[]){
-      const from=spot(a),to=spot(b)
-      trackFrame(from,to,m)
-      posts.push(from,to)
-    }
+    for(const [a,b] of station.frames??[])trackFrame(spot(a),spot(b),m)
     for(const {from,to,width,top} of station.covers??[]){
       const a=spot(from),b=spot(to),{pose,length}=wellPose({points:[a,b]})
       const [low,high]=typeof top==='number'?[top,top]:top
@@ -358,8 +353,6 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
       }
       return undefined
     },
-    /** Whether someone whose feet are at this height would stand in a wall. */
-    walled:(x:number,z:number,y:number)=>solid.some(hit=>hit(x,z,y)),
     advance(w:Walker,dt:number){
       clock+=dt
       for(const {bank,ride} of belts){
@@ -367,6 +360,5 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         ride(w,dt)
       }
     },
-    blocked:(x:number,z:number)=>posts.some(p=>Math.abs(p[0]-x)<.4&&Math.abs(p[2]-z)<.4),
     dispose(){for(const part of [...rooms,...belts.map(b=>b.bank)])part.dispose()}}
 }

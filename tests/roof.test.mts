@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {hydrate} from '../web/town/ground/spatial.js'
-import {roofFinish,sheet,enclosure,setback} from '../web/town/buildings/roof.js'
+import {roofFinish,sheet,enclosure,setback,soffit} from '../web/town/buildings/roof.js'
 import {buildingKit} from '../web/town/buildings/index.js'
 
 const wall=(y:number,h:number,w:number,coverage=1)=>({lo:0,hi:w,bottom:y,top:y+h,area:w*h*coverage})
@@ -23,12 +23,12 @@ function build(b:unknown){
   const k=buildingKit({})
   const m=k.build({x:-96,z:-96,buildings:[b]},new Set())
   assert.ok(m)
-  const {houseInfo,fieldInfo,position,normal}=m.geometry.attributes
+  const {houseInfo,fieldInfo,position,normal,color}=m.geometry.attributes
   const cleanup:unknown=m.userData.dispose
   assert.equal(typeof cleanup,'function')
   if(typeof cleanup==='function')cleanup()
   k.plaster.dispose()
-  return {houseInfo,fieldInfo,position,normal}
+  return {houseInfo,fieldInfo,position,normal,color}
 }
 
 test('split attic diagonals get one complete band, ground bays do not become sheet metal',()=>{
@@ -42,6 +42,18 @@ test('split attic diagonals get one complete band, ground bays do not become she
   assert.equal(f.getY(6),f.getZ(6)-1)
   assert.equal(f.getY(8),f.getZ(8))
   for(let i=12;i<18;i++)assert.equal(h.getX(i),sheet)
+})
+
+test('the ceiling of a passage is plaster in the light of its house, a roof and a sloping eave stay sheet metal',()=>{
+  const flat=(y:number,z:number,up:boolean)=>up?[0,y,z,0,y,z+400,400,y,z]:[0,y,z,400,y,z,0,y,z+400]
+  const slope=[0,900,900,400,900,900,0,1100,1300]
+  const house=(kind:string)=>build({id:'test',ratu:1,base:0,top:12,floors:4,kind,seed:42,mesh:true,
+    tri:new Int16Array([...flat(360,0,false),...flat(1200,0,true),...slope])})
+  const {houseInfo:h,normal:n,color:c}=house('office')
+  assert.deepEqual([0,3,6].map(i=>[h.getX(i),Math.sign(n.getY(i))]),[[soffit,-1],[sheet,1],[sheet,-1]])
+  // Light and nearly grey, whatever metal lies on the roof.
+  const paint=[c.getX(0),c.getY(0),c.getZ(0)]
+  assert.ok(Math.min(...paint)>.2&&Math.max(...paint)/Math.min(...paint)<1.6,String(paint))
 })
 
 const dir=new URL('../web/city/tiles/',import.meta.url)
