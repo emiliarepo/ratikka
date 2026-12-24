@@ -850,6 +850,11 @@ export class CityView {
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0
     this.banks.update(camera.position,this.active,snowy,simple)
     this.eaves.update(camera.position,this.active,snowy,simple)
+    // Parked cars take their round bodies as one comes close.
+    for(const {props} of this.active.values()){
+      const approach:unknown=props?.userData.approach
+      if(typeof approach==='function')approach.call(props,p.x,p.z)
+    }
     if(this.zoo){
       this.zoo.group.visible=Math.hypot(p.x-2043,p.z+772)<900
       if(this.zoo.group.visible)this.zoo.update(ctx)
