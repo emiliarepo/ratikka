@@ -231,7 +231,7 @@ export class Pages{
     const compartment=(rows:Map<string,Seat[]>)=>[...rows.values()].map(row=>{
       const buttons=row.map(({x,facing,fold,i})=>{
         const slot=wide?(x<-.95?1:x<-.5?2:x<0?3:x<.95?5:6):(x<-.7?1:x<0?2:x<.7?4:5)
-        const position=slot===1||slot===(wide?6:5)?'window':g.stock==='sm5'&&slot===2?'middle':'aisle'
+        const position=slot===1||slot===(wide?6:5)?'window':(g.stock==='sm4'||g.stock==='sm5')&&slot===2?'middle':'aisle'
         const rear=g.stock!=='x54'?facing<0:facing>0
         const caption=`Seat ${i+1}, ${position}, ${fold?'side':rear?'rear':'forward'} facing`
         const taken=g.interior.occupied(g.number,i)?'Occupied':g.interior.blocked(g.number,i)?'Folded up':''

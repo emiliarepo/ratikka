@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // The body of a car as one mesh: pressed sides with open wheel arches, a cabin of glass and alloy wheels.
 // White surfaces take the paint of the car. The front faces -z.
-type P=readonly [number,number,number]
+export type P=readonly [number,number,number]
 const white=0xffffff,glass=0x1c262d,rubber=0x15171b,dark=0x202328,alloy=0xa9b0b4,chrome=0x8d9498
 
 export interface Coachwork {
@@ -27,7 +27,7 @@ export const coachworks:readonly Coachwork[]=[
 const mix=(a:number,b:number,u:number)=>a+(b-a)*u
 const clamp=(u:number)=>Math.max(0,Math.min(1,u))
 
-class Press {
+export class Press {
   private readonly p:number[]=[]
   private readonly n:number[]=[]
   private readonly c:number[]=[]

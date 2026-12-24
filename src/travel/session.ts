@@ -1,7 +1,7 @@
 import {openAtRest,sideOf,cabEnd} from '../vehicles/saloon/index.js'
 import {interior,shortPlatforms,supportsValmet,supportsX54,valmetLine,valmetNumber,x34Number,isScenery,type Stock,type SceneryStock} from '../vehicles/stock.js'
-import {isTrain,trainLength,trains,trainStock} from '../vehicles/train-type.js'
-import {MOST as MOST_UNITS,endUnit,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
+import {isTrain,lineStocks,trains,trainStock} from '../vehicles/train-type.js'
+import {MOST as MOST_UNITS,endUnit,longestReach,stockOf,unitAt,unitNumber,unitsAt,unitsOf,unitsThatFit,type Coupled,type Unit} from '../vehicles/commuter/coupling.js'
 // Service time, roles and vehicle ownership are independent of input and rendering.
 import {Separation,clearOfSwitches,spacingTo,drive,sameBerth,spacing,turnbackOccupied} from './separation.js'
 import type {StreetSurface,RailSurface} from '../town/ground/spatial.js'
@@ -451,7 +451,7 @@ export class Session{
     const forward=active&&(required||stock==='valmet'||stock==='x34')&&
       supportsValmet(key,this.routes,this.table.turns)&&!cab?.flip&&cab?.doorSide!==-1&&(!parked||parked.key===key)
     if(required&&!forward)throw Error('Missing a right-hand stop or forward connection on '+key)
-    this.stock=active&&route.vehicle==='sm5'?trainStock(route.line):!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
+    this.stock=active&&route.vehicle==='sm5'?lineStocks(route.line).find(s=>s===stock)??trainStock(route.line):!forward?'x54':stock==='x34'?'x34':stock==='sparakoff'&&compact?'sparakoff':'valmet'
     this.assignment=(this.stock!=='x54'||compact)&&mode==='walk'&&!parked?assignment:undefined
     this.seat=clamp(seat|0,0,this.interior.seats.length-1)
     this.paused=false
@@ -479,7 +479,7 @@ export class Session{
         // The driver gets the train that leaves from here next.
         const next:DutyRun|undefined=route.vehicle==='sm5'&&route.stops[index].code?
           this.table.nextAt(berth(route,route.stops[index]),this.clock,1,key).find(d=>d.run.key===key)?.run:undefined
-        if(next?.units){
+        if(next?.units&&next.stock===this.stock){
           cab.units=next.units
           cab.mirrored=next.mirrored
         }
@@ -590,7 +590,7 @@ export class Session{
   /** Leave out units for which some platform on the way is too short. */
   private coupled(cab:Cab){
     if(cab.units===undefined)return cab
-    const units=unitsThatFit(cab.route,cab.units)
+    const units=unitsThatFit(cab.route,cab.units,stockOf(cab.route,cab))
     if(units>1)cab.units=units
     else{
       delete cab.units
@@ -607,8 +607,9 @@ export class Session{
     this.controlled=entry.uid
     this.displaced=null
     if(this.route.vehicle==='sm5'){
-      const type=trainStock(this.route.line)
+      const type=stockOf(this.route,entry)
       this.stock=type
+      this.seat=clamp(this.seat,0,this.interior.seats.length-1)
       this.unit=clamp(unit,0,unitsOf(entry.run)-1)
       this.number=unitNumber(type,numberFor(entry),this.unit)
     }else if(this.stock!=='x54'&&(entry.run.flip||!supportsValmet(entry.key,this.routes,this.table.turns)))this.stock='x54'
@@ -645,7 +646,7 @@ export class Session{
     // Units can leave a train at Helsinki.
     this.enterUnit(Math.min(this.unit,unitsOf(run)-1))
     this.lookAhead(run)
-    return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},{flip:run.flip??false,
+    return Object.assign(state,run.units===undefined?{}:{units:run.units,mirrored:run.mirrored},run.stock?{stock:run.stock}:{},{flip:run.flip??false,
       traction:clamp(state.acceleration/1.1,0,1),brake:clamp(-state.acceleration/1.1,0,1)})
   }
   private scheduledVehicle(t:TrafficEntry):{stock:Stock|SceneryStock,number:number}|undefined{
@@ -659,9 +660,8 @@ export class Session{
     const assignment=this.assignment
     const line=this.routes[t.key].line
     if(this.routes[t.key].far)return {stock:'kauko',number:numberFor(t)}
-    const {vehicle,line:letter}=this.routes[t.key]
-    if(vehicle==='sm5'){
-      const type=trainStock(letter)
+    if(this.routes[t.key].vehicle==='sm5'){
+      const type=stockOf(this.routes[t.key],t.run)
       return {stock:type,number:trains[type].unit(numberFor(t))}
     }
     if(assignment&&t.uid===assignment.uid&&t.offset===assignment.offset&&valmetLine(line)&&!t.flip)
@@ -772,7 +772,7 @@ export class Session{
       const route=this.routes[entry.key]
       if(route.passing)continue
       if(!entry.parked&&(entry.stop>=route.serviceCount-1||displayService(route,entry.run,entry).phase==='depot-leg'))continue
-      const reach=route.vehicle==='sm5'?trainLength(route)/2-4.6:20
+      const reach=isTrain(entry.stock)?trains[entry.stock].half-4.6:20
       for(const car of unitsAt(route,entry)){
         const pos=route.pose(car.s)
         const dx=p.x-pos.x,dz=p.z-pos.z
@@ -805,7 +805,7 @@ export class Session{
       for(let index=0;index<route.serviceCount-1;index++){
         const stop=route.stops[index]
         const mid=route.pose(stop.s,stop.side*2.41)
-        const half=route.vehicle==='sm5'?trainLength(route)/2*unitsThatFit(route,MOST_UNITS):16
+        const half=route.vehicle==='sm5'?longestReach(route):16
         if(Math.abs(mid.y-p.y)>2||Math.hypot(mid.x-p.x,mid.z-p.z)>max+half+9)continue
         const hit=route.nearest(p.x,p.z,stop.s-half-2,stop.s+half+2)
         const edge=route.vehicle==='sm5'?route.pose(clamp(hit.s,stop.s-half,stop.s+half),stop.side*2.41):null

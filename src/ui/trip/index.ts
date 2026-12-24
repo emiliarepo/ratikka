@@ -14,7 +14,7 @@ import {checkStop,type Location} from '../map/data.js'
 import {boarding,find,lineGroups,nearest,places,type Call,type Place} from './places.js'
 import {landing} from './landing.js'
 import {outlook,rideOptions,search,vehicles,type VehicleRow} from './catalogue.js'
-import {trainNames,trainStock} from '../../vehicles/train-type.js'
+import {isTrain,trainNames,trainStock} from '../../vehicles/train-type.js'
 import type {ActiveRun} from '../../travel/service.js'
 import type {Pose} from '../../core/route.js'
 import type {TrafficEntry} from '../../travel/separation.js'
@@ -73,7 +73,7 @@ const PACE=.1
 const esc=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const distance=(metres:number)=>metres<1000?Math.round(metres/10)*10+' m':(metres/1000).toFixed(1)+' km'
 const day=(time:number)=>mod(Math.floor(time/86400),7)
-const carName=(c:VehicleRow)=>(c.dir.vehicle?trainNames[trainStock(c.dir.line)]:'Tram')+' '+c.number
+const carName=(c:VehicleRow)=>(c.dir.vehicle?trainNames[isTrain(c.entry.stock)?c.entry.stock:trainStock(c.dir.line)]:'Tram')+' '+c.number
 const model=(name:string)=>name.replace(' MLNRV II','')
 const row=(sub:Sub,glyph:IconName,label:string,value:string)=>
   `<button type="button" class="trip-row" data-do="sub" data-sub="${sub}">${icon(glyph)}<span>${label}</span><b>${esc(value)}</b>${icon('next')}</button>`

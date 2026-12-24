@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { batch } from './batch.js';
+import { batch, type Rect } from './batch.js';
 import { cab, pearl, rubber, slate, steel } from './cab.js';
 import { finish, GLASS, SALOON, STRIP } from './finish.js';
 import { bogie } from './gear.js';
-import { panel } from './panel.js';
+import { halfOval, panel } from './panel.js';
+import { sm4Type } from './sm4.js';
 import { sm5Type } from './sm5.js';
 import { sm7Type } from './sm7.js';
 import type { TrainInterior } from './interior.js';
@@ -17,7 +18,7 @@ export const WIDTH = 3.2,
   DOOR_WIDTH = 1.3,
   PANTOGRAPH_HEIGHT = 5.98;
 /** Every commuter train type. A new one needs an interior, a type and a name here. */
-export const trainTypes: Record<TrainStock, TrainType> = { sm5: sm5Type, sm7: sm7Type };
+export const trainTypes: Record<TrainStock, TrainType> = { sm4: sm4Type, sm5: sm5Type, sm7: sm7Type };
 const white = 0xffffff,
   sides = [-1, 1];
 type Part = { geo: T.BufferGeometry; section?: number } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
@@ -43,13 +44,18 @@ function build(type: TrainType, high: boolean) {
         const z = center + dir * 0.335;
         const inner = panel(buf, -s, high);
         inner(-1.509, z, 0.64, 0.656, 2.27, leaf.inside, STRIP);
-        inner(-1.504, z, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
-        inner(-1.501, z, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
+        // Half of an oval reaches from the edge where the leaves meet.
+        const glass = (side: number, x: number, y: number, w: number, h: number, ink: number, kind?: number, map?: Rect, r?: number) =>
+          leaf.oval
+            ? halfOval(buf, side, high)(x, center, dir, y, w, h, ink, kind, map)
+            : (side === s ? face : inner)(x, z, y, w, h, ink, kind, map, r);
+        glass(-s, -1.504, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
+        glass(-s, -1.501, 1.41, leaf.glass, 1.305, 0x263a42, GLASS, undefined, 0.075);
         inner(-1.498, z - dir * 0.31, 0.64, 0.034, 2.27, rubber);
         inner(-1.497, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         buf.box(1.5495 * s, 1.81, z, 0.069, 2.4, 0.663, leaf.ink);
-        face(1.587, z, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
-        face(1.59, z, 1.41, leaf.glass, 1.305, white, SALOON, leaf.pane, 0.075);
+        glass(s, 1.587, 1.36, leaf.frame, 1.4, rubber, 0, undefined, 0.112);
+        glass(s, 1.59, 1.41, leaf.glass, 1.305, white, SALOON, leaf.pane, 0.075);
         face(1.593, z - dir * 0.324, 0.61, 0.022, 2.4, rubber);
         face(1.595, z - dir * 0.1, 1.16, 0.128, 0.128, white, STRIP, print.button);
         if (high) {
@@ -66,9 +72,9 @@ function build(type: TrainType, high: boolean) {
     for (let i = -2; i <= 2; i++) box(0, 2.3, z + i * gap.fold, 2.86, 3.28, 0.054, gap.ink);
   }
   const edges = [-type.nose.join, ...room.joints, type.nose.join];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < room.lengths.length; i++) {
     const a = edges[i] + (i ? gap.half : 0),
-      b = edges[i + 1] - (i === 3 ? 0 : gap.half);
+      b = edges[i + 1] - (i === room.joints.length ? 0 : gap.half);
     type.body(body, { i, a, b, high });
   }
   for (const z of DOORS) {
@@ -92,7 +98,7 @@ function build(type: TrainType, high: boolean) {
   return [{ geo: body.build() }, ...leaves];
 }
 
-// Split complete faces at the Jacobs bogies. Static station sets retain the
+// Split complete faces between the cars. Static station sets retain the
 // original five batches. Running sets share one set of local section meshes.
 function split(part: Part, { centres, sectionAt }: TrainInterior): Part[] {
   const {geo}=part, position=geo.getAttribute('position'), index=geo.getIndex()!;

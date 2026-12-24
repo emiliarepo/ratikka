@@ -6,7 +6,7 @@ import {assertPaths,routesFrom,wholeRoutes,type Pose} from '../web/core/route.js
 import {DutyTable,surfaceRoutes} from '../web/travel/duties.js'
 import {LONGEST as FARTHEST,ahead,behind} from '../web/vehicles/long-distance/spec.js'
 import {record} from '../web/core/rc.js'
-import {trainLength} from '../web/vehicles/train-type.js'
+import {halfTrain} from '../web/vehicles/commuter/coupling.js'
 import {readRC} from './ajot.mjs'
 
 // Every train is this wide.
@@ -18,7 +18,7 @@ export function meetings(table:DutyTable,from:number,to:number,step=2){
   for(let time=from;time<to;time+=step){
     const on=table.at(time).filter(e=>table.routes[e.key].vehicle==='sm5').map(e=>{
       const route=table.routes[e.key]
-      const at=(d:number)=>route.pose(e.s+d),half=trainLength(route)/2,from=-behind(route,e.run,half,e.s),to=ahead(route,e.run,half,e.s)
+      const at=(d:number)=>route.pose(e.s+d),half=halfTrain(route,e.run),from=-behind(route,e.run,half,e.s),to=ahead(route,e.run,half,e.s)
       return {e,p:at((from+to)/2),half:(to-from)/2,
         body:()=>Array.from({length:Math.ceil((to-from)/4)+1},(_,k):Pose=>at(Math.min(to,from+k*4)))}
     }).sort((a,b)=>a.p.x-b.p.x)

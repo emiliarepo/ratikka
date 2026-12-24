@@ -10,7 +10,7 @@ async function within<T>(work:Promise<T>,late:()=>boolean){
   return result
 }
 
-/** Milliseconds for which a computer waits for its shaders. Without a wait it would build them one after the other,
+/** Milliseconds for which a page that orders all its shaders at once waits for them. Without a wait it would build them one after the other,
  * and the page would stand still for longer than this. */
 export const COMPUTER=30000
 /** Milliseconds without any news of a shader, after which the rest is taken to be lost. */
