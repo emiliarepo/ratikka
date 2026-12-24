@@ -261,6 +261,8 @@ def test_a_block_that_the_map_only_outlines_gets_its_registered_storeys():
     (13, 52778, 14558, 5),   # A tower on a mall
     (8, 87464, 46952, 3),
     (6, None, 5000, 6),      # No floor area to compare
+    (26, 11550, 590, 26),    # Cirrus, a slim tower that fills three quarters
+    (14, 14000, 7859, 3),    # A shopping centre with one tower, such as Espoontori
     (None, 900, 300, None),
 ])
 def test_one_tower_does_not_raise_a_whole_mall(floors, area, footprint, expected):
@@ -272,6 +274,36 @@ def test_the_height_on_the_map_comes_first_unless_it_is_a_slip():
     record([tower, slip], Register(), dict(bw1=40., bw2=2.))
     assert building_height(tower) == 40
     assert building_height(slip) == pytest.approx(1.65+10*3.08)
+
+
+def test_a_car_park_keeps_its_storeys_without_floor_area():
+    # The airport's P1/P2 has eight decks on the map and 5,983 square metres of floor area in the register.
+    airport = unmeasured(floors=8, building='parking', amenity='parking')
+    airport.g = box(200, 0, 300, 79)
+    office = unmeasured('bw2', x=400, floors=8, building='office')
+    office.g = box(400, 0, 500, 79)
+    # Nobody mapped the decks of the third. The fourth lies on the roof of a shopping centre with a tower.
+    decks, roof = (unmeasured(f'bw{n}', x=200*n, building='parking') for n in (3, 4))
+    decks.g, roof.g = box(600, 0, 700, 15), box(800, 0, 900, 69)
+    record([airport, office, decks, roof], registered((7, 5983), (7, 5983), (7, 298), (14, 15338)), {})
+    assert airport.get('floors') == 8 and building_height(airport) == pytest.approx(1.65+8*3.08)
+    assert (office.get('floors'), decks.get('floors'), roof.get('floors')) == (2, 7, 4)
+
+
+@pytest.mark.parametrize('use, floors, height, kept', [
+    ('apartments', 5, 5., False),      # bw399030876 has five storeys in the register
+    ('sports_centre', 3, 5., False),   # Vantaan Energia Areena
+    ('house', 2, 2., False),
+    ('detached', None, 2., False),
+    ('house', 1, 2.5, True),
+    ('shed', None, 2., True),
+    ('shed', 1, 2., True),
+])
+def test_a_height_on_the_map_must_fit_the_registered_storeys_and_the_use(use, floors, height, kept):
+    f = unmeasured(building=use)
+    record([f], registered((floors, None)), dict(bw1=height))
+    assert (f.get('height_m') == height) == kept
+    assert (building_height(f) == height) == kept
 
 
 def test_surveyed_and_client_fitted_buildings_keep_their_height():
