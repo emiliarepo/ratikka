@@ -33,6 +33,7 @@ import {createHetki} from '../life/encounters/index.js'
 import {createScenes} from '../life/sketches/index.js'
 import {setSmallCrowd} from '../life/people/budget.js'
 import {createOptics} from '../render/optics/index.js'
+import {COMPUTER,untilWhole} from '../render/whole.js'
 import {createDisplay,type Display} from '../render/gpu/display.js'
 import {unported} from '../render/gpu/unported.js'
 import {MOVING,WINDOW} from '../render/gpu/lamplight.js'
@@ -688,11 +689,20 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   /** The loading picture is up. */
   let covered=true
   screen.trust(hold.drawn)
-  const warm=createWarmup(display,scene,()=>{
+  const again=()=>{
     rainlight.again()
     surroundings.again()
     lastMirror=false
-  },()=>pointer.matches)
+  }
+  const warm=createWarmup(display,scene,again)
+  display.kept={
+    again(){
+      again()
+      optics.again()
+      lastShadowChanged=-1
+    },
+    whole:optics.whole,
+  }
   // A walk started from the Metro must prepare the same surface fleet
   // as a walk started from the title, even without a prior tram trip.
   const prepareSurfaceFleet=()=>Object.values(routes).some(r=>shortPlatforms(r.line))?loadValmet():Promise.resolve()
@@ -750,7 +760,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     if(gameMode!=='menu')fleet.warm(routes[game.key],game.stock,3)
     lastMirror=false
     note('shaders')
-    await warm(gameMode==='menu',()=>frame(0,{}))
+    if(!display.idle)await untilWhole(display,()=>{frame(0,{})},COMPUTER)
+    else if(gameMode!=='menu')await warm(()=>frame(0,{}))
     cadence.forgive()
     // A rehearsed frame draws neither the reflection nor the shadows.
     lastMirror=false
