@@ -61,9 +61,15 @@ export function lightCar({l,w,belt,roof,foot,front,back,tail}:Pick<Coachwork,'l'
   for(const z of [-l*.63,l*.61])h.wheel(z,w+.005,.32)
   for(const z of [front+.62,back-.12])for(const s of [-1,1])
     h.face([[s*(w-.055),belt,z-.05*s],[s*(w-.055),belt,z+.05*s],[s*(top+.015),roof-.06,z+.04*s],[s*(top+.015),roof-.06,z-.04*s]],white)
-  h.box(-l-.015,-l+.1,.3,.46,w*.6,rubber)
-  // The dark lower edge and the number plate, which show at any distance where the round body does.
-  h.box(l-.1,l+.015,.2,.38,w*.66,rubber)
+  h.box(-l-.015,-l+.1,.3,.46,w*.63,rubber)
+  h.box(-l-.03,-l,.49,.59,.24,0xe9ebe5)
+  h.box(foot-.03,foot+.1,belt-.02,belt+.06,w-.16,rubber)
+  // What shows of the round body from far away: the dark lower edge, the tyres seen from behind and in front, and the number plates.
+  h.box(l-.1,l+.015,.26,.41,w*.66,rubber)
+  for(const z of [-l*.63,l*.61])for(const s of [-1,1])for(const d of [-1,1]){
+    const x=s*(w-.11),k=d*.11
+    h.face([[x-k,.02,z+d*.2],[x+k,.02,z+d*.2],[x+k,.34,z+d*.3],[x-k,.34,z+d*.3]],rubber)
+  }
   h.box(l,l+.03,.58,.68,.24,0xe9ebe5)
   h.ground(l,w)
   return h.geometry()
