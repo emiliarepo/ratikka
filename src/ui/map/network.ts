@@ -2,6 +2,7 @@ import {mapColours} from './palette.js'
 import type {Location,MapStop,Network,Projection,XY} from './data.js'
 import {colour} from './palette.js'
 import type {Direction} from '../trip/lines.js'
+import {places,steps,stretches,type Place,type Stretch} from './line-labels.js'
 
 const offsets={a:0,b:0,dx:0,dz:0,shared:false}
 type Node=typeof offsets & {line:string;x:number;z:number;tx:number;tz:number}
@@ -43,21 +44,12 @@ function bundle(main:readonly Path[],hero:string,reach:number){
   const active=family(hero)
   const grid=new Map<number,Node[]>(),size=Math.max(24,reach),cell=(x:number,z:number)=>Math.floor(x/size)*10000+Math.floor(z/size)
   const paths=main.map(({line,shape})=>{
-    const nodes:Node[]=[]
-    for(let i=1;i<shape.length;i++){
-      const [x,z]=shape[i-1],[u,v]=shape[i],len=Math.hypot(u-x,v-z)
-      if(!len)continue
-      const n=Math.ceil(len/10)
-      for(let j=0;j<n;j++){
-        const a=x+(u-x)*j/n,b=z+(v-z)*j/n,id=cell(a,b)
-        const node={...offsets,x:a,z:b,line,tx:(u-x)/len,tz:(v-z)/len}
-        const bucket=grid.get(id)??[]
-        if(!bucket.length)grid.set(id,bucket)
-        bucket.push(node);nodes.push(node)
-      }
+    const nodes=steps(shape).map((step):Node=>({...offsets,...step,line}))
+    for(const node of nodes.slice(0,-1)){
+      const id=cell(node.x,node.z),bucket=grid.get(id)??[]
+      if(!bucket.length)grid.set(id,bucket)
+      bucket.push(node)
     }
-    const [x,z]=shape[shape.length-1],{tx,tz}=nodes[nodes.length-1]
-    nodes.push({...offsets,x,z,line,tx,tz})
     return {nodes,line}
   })
   for(const {nodes,line} of paths){
@@ -111,49 +103,12 @@ export function badgeIndex(count:number,at:(i:number)=>XY,stops:readonly Locatio
   return best
 }
 
-/** Whether a path comes within so many metres of a point. Most of a line is far away, so it looks at the box of a stretch first. */
-export function passes(path:readonly XY[],[x,z]:XY,reach:number){
-  for(let i=1;i<path.length;i++){
-    const a=path[i-1][0],b=path[i-1][1],u=path[i][0],v=path[i][1]
-    if(x-a>reach&&x-u>reach||a-x>reach&&u-x>reach||z-b>reach&&z-v>reach||b-z>reach&&v-z>reach)continue
-    const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
-    if(Math.hypot(x-a-dx*t,z-b-dz*t)<=reach)return true
-  }
-  return false
-}
-
-// Trains share tracks and a colour, so put each number on a stretch of its own.
-// Without one, keep the numbers far from each other and from the ends.
-export function railBadges(rails:readonly Path[]){
-  const placed:XY[]=[]
-  // Compare thinned paths: every point against every other line's full path takes most of a second.
-  const thin=rails.map(({shape})=>{
-    const stride=Math.ceil(shape.length/300)
-    return shape.filter((_,i)=>i%stride===0||i===shape.length-1)
-  })
-  return thin.map(points=>{
-    const alone=points.filter(p=>thin.every(other=>other===points||!passes(other,p,150)))
-    const own=alone.length?alone:points,avoid=[...placed,own[0],own[own.length-1]]
-    const room=(p:XY)=>Math.min(...avoid.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])))
-    const best=own.reduce((a,b)=>room(b)>room(a)?b:a)
-    placed.push(best)
-    const step=Math.ceil(own.length/12)
-    return [best,...own.filter((_,i)=>i%step===0)]
-  })
-}
-
 export function networkLayer(network:Network,covered:(x:number,z:number)=>boolean){
   const routes=Object.values(network.routes)
   const get=(line:string)=>routes.filter(r=>r.line===line)
-  let numbered='',badges:XY[][]=[]
   const prepare=(rows:readonly DrawnLine[],active:string,reach:number)=>{
-    const rails=rows.filter(r=>r.rail),id=String(rails.map(r=>r.key))
-    if(id!==numbered){numbered=id;badges=railBadges(rails)}
-    const trams=bundle(rows.filter(r=>!r.rail),active,reach).map(({nodes,line})=>{
-      const stops=rows.find(r=>r.line===line)!.stops
-      return {line,nodes,index:badgeIndex(nodes.length,i=>[nodes[i].a,nodes[i].b],stops,covered)}
-    })
-    return {trams,rails:rails.map((r,i)=>({...r,spots:badges[i]})).filter(r=>r.line!==active)}
+    const trams=bundle(rows.filter(r=>!r.rail),active,reach).map(({nodes,line})=>({line,nodes}))
+    return {trams,rails:rows.filter(r=>r.rail&&r.line!==active)}
   }
   let bundles:ReturnType<typeof prepare>={trams:[],rails:[]},anchor:string|undefined
   /** Every line as the overview shows it, with the width of its stroke. */
@@ -168,17 +123,15 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     const spread=Math.min(1,Math.max(.3,k/.12))
     // From the middle zooms on, no line may cover the next one.
     const least=(width+.3)*Math.min(1,Math.max(0,(k-.02)/.025))
-    const trams=bundles.trams.map(({line,nodes,index})=>{
+    const trams=bundles.trams.map(({line,nodes})=>{
       const points=nodes.map((n):XY=>{
         const [u,v]=screen(n.a,n.b)
         const gap=Math.max(least,(width+1.2)*spread)+(n.shared?(hero-width)/2+1:0)*Math.max(spread,least&&.7)
         return [u+n.dx*gap,v+n.dz*gap]
       })
-      const step=Math.max(1,Math.floor(points.length/24))
-      return {line,points,badges:[points[index],...points.filter((_,i)=>i%step===0)].filter(Boolean)}
+      return {line,points}
     })
-    const rails=bundles.rails.map(({line,shape,spots})=>
-      ({line,points:shape.map(p=>screen(...p)),badges:spots.map(p=>screen(...p))}))
+    const rails=bundles.rails.map(({line,shape})=>({line,points:shape.map(p=>screen(...p))}))
     return {trams,rails,width}
   }
   // Lines on both sides of a wide street are one bundle from afar and two close up. Joining
@@ -194,5 +147,14 @@ export function networkLayer(network:Network,covered:(x:number,z:number)=>boolea
     }
     return [...rails,...trams]
   }
-  return {get,drawing,overview}
+  let shared:{id:string;all:Stretch[]}|undefined,standing:{id:string;list:Place[]}|undefined
+  /** The places for the labels of every line but the chosen one, which has its own. */
+  function labelPlaces(rows:readonly DrawnLine[],active:string){
+    const id=String(rows.map(r=>r.key))
+    if(shared?.id!==id)shared={id,all:stretches(rows,rows.flatMap(r=>r.stops))}
+    const own=active+' '+id
+    if(standing?.id!==own)standing={id:own,list:places(shared.all,active,covered)}
+    return standing.list
+  }
+  return {get,drawing,overview,labelPlaces}
 }

@@ -352,8 +352,8 @@ export function createHakaniemiNorthGeometry(quality:'high'|'light',withStreetLi
     }))
   }
   const junctions=[junction(226.27,-1232.61,lowerY,3.15,3.25,'left'),junction(215.17,-1237.47,lowerY,3.13,3.19,'straight',true)]
-  signs.hanging([194.19,-1287.04],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'platform',3.65)
-  signs.hanging([216.51,-1286.12],[0,1],hallY,2.16,['B','Porthaninkatu','Porthansgatan','↑'],'platform',3.65)
+  signs.hanging([194.19,-1287.04],[0,1],hallY,2.46,['A','Toinen linja','Andra linjen','↑'],'platform',3.71)
+  signs.hanging([216.51,-1286.12],[0,1],hallY,2.16,['B','Porthaninkatu','Porthansgatan','↑'],'platform',3.71)
   if(deep){
     signs.hanging([220.34,-1284.96],[0,1],hallY,1.56,'lift',['B','Porthaninkatu','Porthansgatan','←'],3.73)
     signs.hanging([223.42,-1284.96],[0,1],hallY,3.58,'liftPair',['B','Porthaninkatu','Porthansgatan','←'],3.73)

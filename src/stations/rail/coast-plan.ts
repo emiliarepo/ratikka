@@ -102,6 +102,8 @@ export interface CoastStation {
   fences?:readonly (readonly [from:Spot,to:Spot])[]
   /** Other solid houses that stand where these parts are. */
   houses?:readonly string[]
+  /** Bridges of the city that reach over a way of the station. They keep the part to the right of the line. */
+  trims?:readonly {way:string,line:readonly [from:readonly [x:number,z:number],to:readonly [x:number,z:number]]}[]
 }
 
 export const coastPlan:readonly CoastStation[]=[
