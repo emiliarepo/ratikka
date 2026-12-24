@@ -3,7 +3,8 @@
     python scripts/restore_ground.py STAGE CITY --at x,z,metres [--at ...] [--drop DECK ...]
 
 Heights, paint, blocked ground, plants and props inside each circle come from CITY. Heights ease
-over EASE metres at its edge. Walls come later, from the ground. `--drop` takes decks away.
+over EASE metres at its edge. Walls come later, from the ground. `--drop` takes decks away. It fails when
+the edge of a circle is steeper than both cities, so move or resize that circle.
 """
 import argparse
 from base64 import b64decode
@@ -27,6 +28,7 @@ from scripts.retaining_walls import packed, read  # noqa: E402
 
 T = 192
 EASE = 4.
+ROUGH = 30  # The edge of a circle can be this many centimetres a metre steeper than both cities
 
 
 def within(places, x, z):
@@ -71,7 +73,25 @@ def restored(tile, old, places):
     return int((after != before).sum())
 
 
-def apply(stage, city, places, drop=()):
+def steps(h):
+    """The largest step from a lattice point to the next ones, by point."""
+    out = np.zeros(h.shape)
+    for a, b in ((np.s_[:, 1:], np.s_[:, :-1]), (np.s_[1:], np.s_[:-1])):
+        d = np.abs(h[a]-h[b])
+        out[a], out[b] = np.maximum(out[a], d), np.maximum(out[b], d)
+    return out
+
+
+def rough(i, k, new, old, after, places):
+    """Places where the edge of a circle is steeper than both cities, as (centimetres, x, z)."""
+    x, z = np.meshgrid(i*T+np.arange(T+1), k*T+np.arange(T+1))
+    deep = within(places, x, z)
+    more = (steps(after)-np.maximum(steps(new), steps(old)))*((deep > -2) & (deep < EASE+1))
+    return [(round(float(more[at])), int(x[at]), int(z[at])) for at in [np.unravel_index(more.argmax(), more.shape)] if more[at] > ROUGH]
+
+
+def apply(stage, city, places, drop=(), found=None):
+    """Change a stage. Returns the moved lattice points by tile, and adds rough edges to `found`."""
     stage, city, moved = Path(stage), Path(city), {}
     release = json.loads((stage/'release.json').read_bytes())
 
@@ -86,7 +106,11 @@ def apply(stage, city, places, drop=()):
     for i, k in sorted(cells):
         name = f'tiles/{i}_{k}.rc'
         tile = read(stage/'city'/name)
-        moved[name] = restored(tile, read(city/name), places)
+        old = read(city/name)
+        heights = [unpack_heights(t['hPlanes']).astype(float) for t in (tile, old)]
+        moved[name] = restored(tile, old, places)
+        if found is not None:
+            found += rough(i, k, *heights, unpack_heights(tile['hPlanes']).astype(float), places)
         put(name, tile)
     if drop:
         paths = read(stage/'city/paths.rc')
@@ -108,5 +132,9 @@ if __name__ == '__main__':
     parser.add_argument('--at', action='append', required=True, metavar='X,Z,METRES')
     parser.add_argument('--drop', action='append', default=[], metavar='DECK')
     args = parser.parse_args()
-    for name, points in apply(args.stage, args.city, [tuple(map(float, a.split(','))) for a in args.at], args.drop).items():
+    edges = []
+    for name, points in apply(args.stage, args.city, [tuple(map(float, a.split(','))) for a in args.at], args.drop, edges).items():
         print(name, points)
+    for step, x, z in edges:
+        print(f'the edge at ({x}, {z}) is {step} cm a metre steeper than both cities')
+    sys.exit(int(bool(edges)))

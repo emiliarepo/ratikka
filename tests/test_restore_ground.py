@@ -46,3 +46,11 @@ def test_a_circle_gets_the_older_ground_and_the_rest_stays(tmp_path):
     assert [c['way'] for c in read(stage/'city/paths.rc')['crossings']] == ['w1']
     files = json.loads((stage/'release.json').read_bytes())['files']
     assert all(sha == hashlib.sha256((stage/'city'/name).read_bytes()).hexdigest() for name, sha in files.items())
+
+
+def test_a_circle_whose_edge_is_a_step_is_reported(tmp_path):
+    for name, height, rough in (('low', 1050, []), ('high', 1500, [125])):
+        stage, old = city(tmp_path/name/'new', height, 1, []), city(tmp_path/name/'old', 1000, 1, [])
+        found = []
+        restore_ground.apply(stage, old/'city', [(60, 60, 12)], found=found)
+        assert [step for step, *_ in found] == rough
