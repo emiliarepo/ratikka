@@ -30,7 +30,8 @@ function facesOf(root:Object3D){
     const {index,drawRange}=mesh.geometry
     const pos=mesh.geometry.getAttribute('position'),color=mesh.geometry.getAttribute('color')
     const end=Math.min((index??pos).count,drawRange.start+drawRange.count)
-    const corner=(k:number)=>new Vector3().fromBufferAttribute(pos,k).applyMatrix4(mesh.matrixWorld)
+    // Metro doors move by morphs.
+    const corner=(k:number)=>mesh.getVertexPosition(k,new Vector3()).applyMatrix4(mesh.matrixWorld)
     const ink=(k:number)=>new Color(color.getX(k),color.getY(k),color.getZ(k))
     for(let k=drawRange.start;k+2<end;k+=3){
       const [i,j,l]=index?[index.getX(k),index.getX(k+1),index.getX(k+2)]:[k,k+1,k+2]
@@ -119,6 +120,8 @@ export function flush(root:Object3D,gapM=.0011):Spot[]{
       if(!both||both.areaM2<1e-5)continue
       const {at,areaM2}=both,one=colorAt(a,at),two=colorAt(b,at)
       if(a.material===b.material&&one&&two&&Math.max(Math.abs(one.r-two.r),Math.abs(one.g-two.g),Math.abs(one.b-two.b))<.012)continue
+      // Nobody sees the underside of a door or a step.
+      if(a.n.y<-.9&&at.y<1.2)continue
       if(!shows(at,a.n,gap))continue
       const colors=[one?.getHexString()??a.material.name,two?.getHexString()??b.material.name].sort().join(' on ')
       const k=[cell(at.x),cell(at.y),cell(at.z),a.n.toArray().map(Math.round)].join()
@@ -133,16 +136,18 @@ export function flush(root:Object3D,gapM=.0011):Spot[]{
 }
 
 const straight={pose:(s:number)=>({x:s,y:0,z:0,tx:1,tz:0})}
-function metro(stock:MetroStock){
+type Vehicle={roots:readonly Object3D[],open:(doors:number)=>void}
+function metro(stock:MetroStock):Vehicle{
   const train=createMetroTrain({stock})
-  train.update(straight,0)
-  return [train.group]
+  return {roots:[train.group],open:doors=>{train.update(straight,0,doors)}}
 }
-const ends=(sections:readonly {group:Object3D}[])=>sections.map(s=>s.group)
-const vehicles:Record<string,()=>Object3D[]>={
+const tram=(car:{sections:readonly {group:Object3D}[],update:(frame:{doors:number,doorSide:1})=>unknown}):Vehicle=>
+  ({roots:car.sections.map(s=>s.group),open:doors=>{car.update({doors,doorSide:1})}})
+const vehicles:Record<string,()=>Vehicle>={
   m300:()=>metro('M300'),m200:()=>metro('M200'),m100:()=>metro('M100'),
-  artic:()=>ends(createArtic().sections),valmet:()=>ends(createValmet().sections),x34:()=>ends(createX34().sections),
-  sparakoff:()=>[createSparakoff().group],sm5:()=>[createTrain({stock:'sm5'}).group],
+  artic:()=>tram(createArtic()),valmet:()=>tram(createValmet()),x34:()=>tram(createX34()),
+  sparakoff:()=>{const car=createSparakoff();return {roots:[car.group],open(){}}},
+  sm5:()=>{const car=createTrain({stock:'sm5'});return {roots:[car.group],open:doors=>{car.update({doors,side:1})}}},
 }
 export const vehicleNames=Object.keys(vehicles)
 
@@ -152,7 +157,18 @@ export function flushOn(name:string){
     get:(target,k)=>Reflect.get(target,k)??(()=>{}),
   })
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  try{return vehicles[name]().flatMap(root=>flush(root))}
+  try{
+    // One side opens and the other stays shut. An open door shows edges that a shut one hides.
+    const {roots,open}=vehicles[name](),worst=new Map<string,Spot>()
+    for(const doors of [.5,1]){
+      open(doors)
+      for(const spot of roots.flatMap(root=>flush(root))){
+        const k=[...spot.at.toArray(),...spot.normal.toArray()].map(v=>v.toFixed(2)).join()
+        if((worst.get(k)?.areaM2??0)<spot.areaM2)worst.set(k,spot)
+      }
+    }
+    return [...worst.values()].sort((a,b)=>b.areaM2-a.areaM2)
+  }
   finally{Reflect.deleteProperty(globalThis,'document')}
 }
 

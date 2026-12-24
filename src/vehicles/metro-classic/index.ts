@@ -16,7 +16,7 @@ function* slidingDoors(group:T.Group,materials:Materials,near:boolean,stock:Clas
     const z=centre+dir*half/2
     const slab=(a:number,b:number,u=z,w=half-.002)=>{
       box(orange,x*side,(a+b)/2,u,.039,b-a,w)
-      if(near)box(0xece7df,(x-.023)*side,(a+b)/2,u,.006,b-a,w,'glow')
+      if(near)box(0xece7df,(x-.023)*side,(a+b)/2,u,.006,b-a,w-.008,'glow')
     }
     slab(1.11,y-h/2)
     slab(y+h/2,3.126)
