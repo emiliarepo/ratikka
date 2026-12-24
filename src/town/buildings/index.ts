@@ -530,6 +530,10 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
           else if(phase===2){width=.328;rhythm=255}
         }
       }
+      if(!line&&!fitted&&!rows?.length&&pitch>=2.4&&p.finish===0&&Math.abs(p.ny)<.02&&balconied(b,typ,p,longest,levels,i,j)){
+        // The door of a balcony. Without room for one the bay gets a small window below.
+        width=.2;sill=.03;head+=.045;rhythm=BALCONY
+      }
       const center=p.lo+(i+.5)*pitch,y=datum+j*step
       if(line){
         // Leave wall between the soil and the sill, or drop the window.
@@ -594,6 +598,9 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
       // plain pane in this bay without changing the balcony phase next door.
       if(balcony&&sill<=plainSill+.005&&
          !fits(center-.425*pitch,center+.425*pitch,y+.046*step,y+.942*step))rhythm=85
+      // Under a window of the street floor most old and postwar houses have one of the cellar, where the pavement leaves room.
+      if(ground&&!shop&&!entry&&!rhythm&&grade&&p.finish===0&&Math.abs(p.ny)<.02&&[3,7,8].includes(typ)&&b.seed%6&&sill>.2&&sill<.3&&hash(b.seed+i*53)%7&&
+         fits(center-.16*pitch,center+.16*pitch,y+.03*step,y+.17*step)&&pavement(grade,p,center,.3*pitch)<y+.035*step)rhythm=CELLAR
       atlas.push(Math.round(width*255),Math.round(sill*255),Math.round(head*255),rhythm)
     }
     if(h&&!doors&&!spare?.has(p)&&!fitted&&!b.landmark&&!b.sompa&&!rows?.length&&typ>=3&&typ<=10&&p.finish===0&&Math.abs(p.ny)<.02&&p.hi-p.lo>Math.max(6,longest*.4))
@@ -605,6 +612,23 @@ function layout(b:Building,cx:number,cz:number,atlas:number[],rows?:readonly Fro
 
 /** The last byte of a cell with a street door above the lowest floor, and of a window in the bay that would have the door of its wall. */
 const DOOR=12,WINDOW=5
+/** The last byte of a window on the street floor with a window of the cellar below it. */
+const CELLAR=8
+/** The last byte of the glazed door to a balcony that hangs outside the wall. */
+const BALCONY=20
+/** Whether an old house has a balcony in this bay: one or two stacks on a long wall of a stone house, and more on one of the thirties.
+ * The map does not say what a house is used for, so very long and low ones, which are mostly offices and halls, have none. */
+function balconied(b:Building,typ:number,p:Plane,longest:number,levels:number,i:number,j:number){
+  if(typ<5||typ>7||b.landmark||b.sompa||!((b.floors??0)>=4)||longest>45||j<2||j>levels-2||p.spans<5||p.hi-p.lo<Math.max(12,longest*.4))return false
+  const lot=Math.floor(b.seed/7)%5,form=Math.floor(b.seed/35)%6,middle=Math.floor(p.spans*.51),last=p.spans-1
+  // Not every stack starts on the same floor or reaches the one below the eaves.
+  if(j<2+(form%3===1&&levels>5?1:0)||form>3&&levels>6&&j===levels-2)return false
+  if(typ===7)return lot<3&&i>0&&i<last&&i!==middle&&i%(3+form%3)===1+b.seed%3
+  if(lot>=(typ===5?2:3)||typ===5&&j>3)return false
+  const side=1+Math.floor((p.spans-4)*(.1+.05*(b.seed%4)))
+  if(p.spans<9||form===0)return i===middle
+  return form<4?i===side||i===last-side:i===(form===4?side:last-side)
+}
 /** The survey cuts a curved or stepped front into many short walls. Of those under 8 m only one within 14 m keeps its door, and the others get a window. */
 function spareDoors(planes:readonly Plane[],base:number,storey:number){
   const kept:{x:number;z:number;p:Plane}[]=[],spare=new Set<Plane>()
@@ -642,6 +666,10 @@ export interface Opening {
   left:number;right:number;bottom:number;top:number
   /** A street door. It reaches down to the floor. */
   door?:boolean
+  /** The door of a balcony outside the wall. */
+  balcony?:boolean
+  /** A low window of the cellar, under one of the street floor. */
+  cellar?:boolean
 }
 export interface PaintedWall {
   lo:number;hi:number;bottom:number;pitch:number;spans:number
@@ -673,8 +701,11 @@ export function paintedWalls(b:unknown,cx:number,cz:number,fronts?:unknown,h?:In
       const balcony=typ>=8&&typ<=10&&j>0&&(i+b.seed%251)%3===0&&atlas[cell+3]!==85&&atlas[cell+3]!==DOOR
       const middle=p.lo+(i+.5)*pitch,half=(balcony?Math.max(width,.425):width)*pitch
       openings.push({left:middle-half,right:middle+half,
+        balcony:atlas[cell+3]===BALCONY,
         door:atlas[cell+3]===DOOR||j===0&&sill<.2&&(atlas[cell]===72||atlas[cell]===82),
         bottom:b.base+(j+(balcony?Math.min(sill,.046):sill))*storey,top:b.base+(j+(balcony?Math.max(head,.942):head))*storey})
+      // The plinth of the house and the pipes keep off the window of the cellar too.
+      if(atlas[cell+3]===CELLAR)openings.push({left:middle-.147*pitch+.05,right:middle+.147*pitch-.05,bottom:b.base+.046*storey,top:b.base+.15*storey,cellar:true})
     }
     const run=Math.hypot(p.nx,p.nz),det=p.dx*p.nz-p.dz*p.nx
     walls.push({lo:p.lo,hi:p.hi,bottom:p.bottom,pitch,spans:p.spans,dx:p.nz/run,dz:-p.nx/run,

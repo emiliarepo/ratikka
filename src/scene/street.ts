@@ -27,7 +27,7 @@ import {sideRails} from '../town/track/points/index.js'
 import {localSurface} from '../town/ground/spatial.js'
 import {cityCars,createTraffic,type Foreign} from '../life/traffic/index.js'
 import {clearsSnow} from '../life/winter/plough.js'
-import {createFade} from '../life/walkers/fade.js'
+import {besideOf,createFade} from '../life/walkers/fade.js'
 import {createWalkers} from '../life/walkers/index.js'
 import {createWindows} from '../life/walkers/windows.js'
 import {playerId} from '../town/ground/solids.js'
@@ -197,7 +197,7 @@ export class Neighbours{
   people:(StreetPerson&{d:number})[]=[]
   cars:(StreetVehicle&{d:number})[]=[]
   region?:RegionTraffic
-  /** Everybody on the roads past the few nearest. */
+  /** Everybody on the roads, with round bodies for the nearest. */
   readonly fleet:ReturnType<typeof createFleet>
   private yields:(RoadUser|RegionTraffic['near'][number])[]=[]
   declare roadUsers?:RoadUser[]
@@ -318,18 +318,19 @@ export class Neighbours{
       for(const a of region.near)yields.push(a)
     }
     this.cars=cars.slice(0,most)
-    // The fleet draws all vans, buses and lorries, and the cars past the few nearest.
-    const own=(a:StreetVehicle)=>!a.type||a.type==='car'
-    this.fleet.reset(clock)
-    for(const a of [...this.cars.filter(a=>!own(a)),...cars.slice(most),...large])this.fleet.add(a,focus,ctx.night)
+    // Only snow ploughs and the car under a blanket of snow have bodies of their own.
+    const own=cars.filter(a=>a.plough)
+    this.fleet.reset(clock,this.mobile||this.detail===0?35:undefined)
+    for(const a of [...cars,...large])if(!('plough' in a))this.fleet.add(a,focus,ctx.night)
     for(const a of region?.rest??[])this.fleet.add(a,focus,ctx.night)
     this.fleet.flush()
     // The walking routes can load after the journey starts, and nobody may stand on them.
     if(this.shops&&this.traffic)this.windows??=createWindows(this.city.ground,this.shops.fronts,this.walkers.ways,this.shops.entrances)
     const limit=[22,38,50][this.detail]
+    const beside=besideOf(focus,fwd,1/eye.projectionMatrix.elements[0])
     this.people=this.fade(this.walkers.update({clock,windows:this.windows?.near(focus),focus,forward:fwd,trams,cars:yields,walking:game.mode==='walk',
       aside:game.solids&&((p,y,dx,dz)=>game.solids?.aside(p,y,dx,dz)??p),
-      walker:game.walker,limit,rush:this.detail>0}),clock,limit)
+      walker:game.walker,limit,rush:this.detail>0,beside}),clock,limit,beside)
     this.people.push(...cycles.slice(0,4+this.detail*3))
     if(game.walker&&game.mode==='walk'){
       const p=game.walker
@@ -350,7 +351,7 @@ export class Neighbours{
     const inside=game.mode==='drive'||game.mode==='ride'
     this.board(inside?this.people.filter(p=>p.aboard):[])
     this.life.update({eye:focus,time:clock,night:ctx.night,season:ctx.season,
-      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:this.cars.filter(own)})
+      people:inside?this.people.filter(p=>!p.aboard):this.people,cars:[...own,...extra.cars]})
     this.threats.length=0
     for(let i=0;i<corridors.length;i++){
       const c=corridors[i]

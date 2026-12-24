@@ -17,7 +17,7 @@ export type Day='week'|'sat'|'sun'
 // Trains with more than one unit or of the newer type, by when they leave Helsinki or come in: two units, or
 // as many as x says, or a single Sm7. Between the first and the last time of a row every train was like that,
 // on most weekdays from Tuesday 15 to Friday 18 December 2026 and on that weekend. Everything else is a single
-// unit of the usual type. The few trains of Sm2 units count as Sm4. From the open data on train compositions:
+// unit of the usual type. From the open data on train compositions:
 // Fintraffic / digitraffic.fi, CC BY 4.0. See docs/commuter-rail.md.
 type Times=Partial<Record<`${Day} ${'out'|'in'}`,string>>
 const formations:Readonly<Record<string,Times>>={
@@ -34,8 +34,8 @@ const formations:Readonly<Record<string,Times>>={
   L:{'week out':'05:33-06:03','sat out':'00:03 23:33','sat in':'00:53-01:53','sun out':'00:03','sun in':'00:53-01:53'},
   P:{'week out':'06:28-07:58 13:38-18:38'},
   R:{
-    'week out':'04:20 05:10=sm7 05:40x3 06:10 06:40x3 07:10x4 07:40-10:10 10:40=sm7 11:10x3 11:40 12:10=sm7 12:40 13:10=sm7 13:40-14:40 15:10x4 15:30x3 15:50x4 16:10-16:45x3 17:10x4 17:40-18:10 18:40-19:10=sm7 19:40-21:10 21:40=sm7 22:10-22:40 23:40x3',
-    'week in':'00:49=sm7 05:49-06:19 06:49-07:19x3 07:49x4 08:04-08:29x3 08:49x4 09:19-10:19 10:49=sm7 11:19-12:49 13:19=sm7 13:49 14:19=sm7 14:49-16:19 16:49x3 17:19-18:19 18:49=sm7 19:19x3 19:49 20:19x4 20:49 21:19=sm7 21:49-22:49 23:49=sm7',
+    'week out':'04:20 05:10=sm7 05:40x3 06:10 06:40x3 07:10x4 07:40-10:10 10:40=sm7 11:10x3 11:40 12:10=sm7 12:40 13:10=sm7 13:40-14:40 15:10x4 15:30x3=sm2 15:50x4 16:10-16:26x3=sm2 16:45x3 17:10x4 17:40-18:10 18:40-19:10=sm7 19:40-21:10 21:40=sm7 22:10-22:40 23:40x3',
+    'week in':'00:49=sm7 05:49-06:19 06:49x3 07:19x3=sm2 07:49x4 08:04x3=sm2 08:19x3 08:29x3=sm2 08:49x4 09:19-10:19 10:49=sm7 11:19-12:49 13:19=sm7 13:49 14:19=sm7 14:49-16:19 16:49x3 17:19-18:19 18:49=sm7 19:19x3 19:49 20:19x4 20:49 21:19=sm7 21:49-22:49 23:49=sm7',
     'sat out':'00:40 07:10 09:10x3 09:40-12:10 12:40=sm7 13:10-14:40 15:10x3 15:40=sm7 16:10-17:40 18:10=sm7 18:40 19:10x3 19:40-20:10 20:40=sm7 21:10 22:10-23:40',
     'sat in':'00:49 08:49 09:49-11:19 11:49x3 12:19 12:49x4 13:19-14:19 14:49x3 15:19=sm7 15:49-17:19 17:49=sm7 18:19-19:49 20:19=sm7 20:49x3 21:19-22:49',
     'sun out':'00:40 07:10 09:10x3 09:40 11:10-12:10 12:40=sm7 13:10-14:40 15:10x3 15:40=sm7 16:10-16:40 17:10x3 17:40 18:10=sm7 18:40-19:40 22:10 23:40',
@@ -51,8 +51,8 @@ const formations:Readonly<Record<string,Times>>={
     'sat out':'10:12-19:12 23:12','sat in':'11:49-20:49','sun out':'11:12-18:42','sun in':'12:49-20:19'},
   Y:{'week out':'06:52 15:23-16:23','week in':'08:40 17:10-18:10'},
   Z:{
-    'week out':'00:10 06:30=sm7 07:30 09:45=sm7 12:45 13:45-14:45=sm7 15:35-16:35x3 17:45=sm7 18:45 20:45=sm7 21:45',
-    'week in':'00:19 06:33 07:24-08:24x3 09:05=sm7 10:14 12:14=sm7 15:14 16:14-17:14=sm7 20:14=sm7 21:14 23:14=sm7',
+    'week out':'00:10 06:30=sm7 07:30 09:45=sm7 12:45 13:45-14:45=sm7 15:35x3 16:35x3=sm2 17:45=sm7 18:45 20:45=sm7 21:45',
+    'week in':'00:19 06:33 07:24x3 08:24x3=sm2 09:05=sm7 10:14 12:14=sm7 15:14 16:14-17:14=sm7 20:14=sm7 21:14 23:14=sm7',
     'sat out':'07:45-11:45=sm7 12:45 13:45-14:45=sm7 15:45 16:45-17:45=sm7 18:45 19:45-20:45=sm7 21:45',
     'sat in':'00:19-01:29 10:14-14:14=sm7 15:14 16:14-17:14=sm7 18:14 19:14-20:14=sm7 21:14 22:14-23:14=sm7',
     'sun out':'09:45 10:45-11:45=sm7 12:45 13:45-14:45=sm7 15:45 16:45-17:45=sm7 18:45 19:45-20:45=sm7',
@@ -66,7 +66,7 @@ const seconds=(text:string)=>{
 }
 const table=new Map(Object.entries(formations).map(([line,times])=>[line,new Map(Object.entries(times).map(([when,rows])=>
   [when,rows.split(' ').map(row=>{
-    const [when,stock]=row.split('='),[span,units=stock?'1':'2']=when.split('x'),[from,to=from]=span.split('-')
+    const [when,stock]=row.split('='),[span,units=stock==='sm7'?'1':'2']=when.split('x'),[from,to=from]=span.split('-')
     return {from:seconds(from)-SLACK,to:seconds(to)+SLACK,units:Number(units),stock:isTrain(stock)?stock:undefined}
   })]))]))
 

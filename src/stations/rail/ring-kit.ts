@@ -1,4 +1,4 @@
-import type {Group,Texture} from 'three'
+import type {Group,MeshLambertMaterial,Texture} from 'three'
 import type {Node} from 'three/webgpu'
 import {cameraPosition,materialEmissive,normalize,positionWorld,vec3} from 'three/tsl'
 import {dress,painted} from '../../render/dress.js'
@@ -11,6 +11,11 @@ import type {PrintSheet} from './print-sheet.js'
 import {slabs} from './slabs.js'
 import type {StationBatch} from './station-batch.js'
 
+/** Polished stone throws back the pale ceiling at a low angle. */
+export function polish<M extends MeshLambertMaterial>(material:M,strength=.6){
+  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().oneMinus()
+  return dress(material,{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(strength).add(.02)))})
+}
 /** Metres that one repeat of the stone chips covers. */
 const CHIPS=1.6
 /** Metres that one repeat of the tiles of the street hall covers. */
@@ -25,15 +30,14 @@ export function* ringKit<N extends string>(title:string,sheet:PrintSheet<N>){
   yield
   const cast=new Sheets(...CAST),pierced=new Sheets(...PIERCED),rough=new Sheets(4.2,2.1),floor=new Sheets(CHIPS,CHIPS),tiles=new Sheets(TILES,TILES),print=new Sheets()
   const posters=adverts(p=>p,'4')
-  // Polished stone throws back the pale ceiling at a low angle.
-  const facing=normalize(positionWorld.sub(cameraPosition)).y.abs().oneMinus()
-  const polished=dress(pictured(chips()),{colorNode:painted,emissiveNode:(materialEmissive as unknown as Node<'vec3'>).add(vec3(.5,.49,.46).mul(facing.pow(5).mul(.6).add(.02)))})
+  const polished=polish(pictured(chips()))
   const prints=keep(sheet.material())
   if(prints.map)keep(prints.map)
-  const surfaces=[[cast,pictured(castConcrete()),'betoni'],[pierced,pictured(piercedMetal()),'reikälevyt'],
+  const concrete=castConcrete(),holes=piercedMetal()
+  const surfaces=[[cast,pictured(concrete),'betoni'],[pierced,pictured(holes),'reikälevyt'],
     [rough,keep(paint({map:rock})),'käytävien kallio'],[floor,polished,'lattiat'],[tiles,pictured(slabs('#6d6c69',(i,j)=>158+(i*7+j*5)%6*4,false,4)),'laatat'],[print,prints,'opasteet']] as const
   let takeDown:(()=>void)|undefined
-  return {cast,pierced,rough,floor,tiles,print,rock,posters,printed:sheet.printed,
+  return {cast,pierced,rough,floor,tiles,print,rock,concrete,holes,posters,printed:sheet.printed,
     /** An upright print. `way` tells whether its front looks back along the line or on along it. */
     facing(name:N,p:LinePose,s:number,r:number,h:number,w:number,tall:number,way:-1|1,light=1){
       const d=-way*w/2

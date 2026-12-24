@@ -33,7 +33,7 @@ CABS = {
 }
 FLEET = {
     f'{stock}-{view}': [stock, view]
-    for stock in ('M100', 'M200', 'M300', 'sm4', 'sm5', 'sm7', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
+    for stock in ('M100', 'M200', 'M300', 'sm2', 'sm4', 'sm5', 'sm7', 'x34', 'x54', 'artic', 'valmet', 'sparakoff')
     for view in ('left', 'right', 'front', 'aisle')
 }
 CITY = {

@@ -68,6 +68,6 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
     }))
   }
   assert.ok(rows.every(people=>people.some(a=>a.id===98231)&&people.length>2))
-  assert.equal(digest(roots,rows),'ba0bd099ada656ae873e598578fe5e1b63fb99706a5aa6858034d7ee5e1fbc0a')
+  assert.equal(digest(roots,rows),'016e12ef551e540a45898dc8dddaeb5526b1630a255e248b761d4b2471ecd3ad')
   crowd.life.dispose()
 })

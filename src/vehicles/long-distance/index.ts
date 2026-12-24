@@ -15,7 +15,10 @@ const EARSHOT=260
 /** Metres a second of a train that will not stop, and seconds between the warning and the train. */
 const PASSING=20,WARNING=12
 
-export function createFarTrains(){
+/** Metres before it is needed that a detailed carriage is begun, and milliseconds of a frame for that work. */
+const LEAD=45,PACE=3
+
+export function createFarTrains(pace=PACE){
   const group=new T.Group(),trains=new Map<string,Shown>()
   group.name='Kaukojunat'
   let stock:FarStock|undefined,loading=false,heard:{x:number;z:number;distance:number;speed:number}|undefined
@@ -55,6 +58,9 @@ export function createFarTrains(){
           // Keep the detailed one a little longer on the way out than on the way in.
           const high=dist<near*(known?.high?1.15:1),end=i===0?1:i===list.length-1?-1:0,turn=end+'/'+list[i].cab
           let coach=known?.coach
+          // Out of sight there is time to make it little by little.
+          if(!coach&&dist>=range){stock.soon(list[i],false,i,dist);continue}
+          if(!high&&dist<near+LEAD)stock.soon(list[i],true,i,dist)
           if(!coach||known?.high!==high||known.turn!==turn){
             coach?.group.removeFromParent()
             coach=stock.vehicle(list[i],high,end,i)
@@ -68,6 +74,7 @@ export function createFarTrains(){
           if(end&&dist<140)ends.push({...part,front:end===1,dist})
         }
       }
+      stock?.work(pace)
       for(const [uid,shown] of trains)if(!using.has(uid)){
         shown.group.removeFromParent()
         trains.delete(uid)

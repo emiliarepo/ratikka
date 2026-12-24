@@ -3,6 +3,7 @@ import {drive,pose,term,type Cars,type Links} from './kernel.js'
 import {course,laneLine,turnLine,type Course,type Line,type Site,type Survey} from './lanes.js'
 import {heading,joins,kerbed,prune,turn,RING,type Net} from './net.js'
 import type {Lane} from '../gates.js'
+import {complete,type Work} from '../../../core/works.js'
 import {FRONT,hitch,PIN,REAR,type Hitched} from '../hitch.js'
 
 // Traffic for every road without trams. Cars follow lanes at even spacing in
@@ -14,6 +15,7 @@ export interface FlowCar {
   id:number;kind:'car'|'bus';type:Make;x:number;y:number;z:number;yaw:number;pitch:number
   speed:number;braking:boolean;d:number
   bend:number       // how far a tractor turns from its trailer
+  signal:-1|0|1     // the indicator: left, none or right
 }
 export interface Reach {fast:number;street:number}     // furthest a car is drawn
 /** The other side of a tram street: it takes the lanes that cars can cross over by. */
@@ -54,6 +56,7 @@ export class Flow{
   seen=false
   private focus={x:0,z:0}
   private last={clock:0,x:0,z:0}
+  private returning?:Work      // a fresh start that is being made in steps
   // Links. A lane belongs to a road section and a turn to a junction.
   private kind=new Uint8Array(0)
   private owner=new Int32Array(0)    // global lane number, or junction
@@ -66,6 +69,7 @@ export class Flow{
   private merge=new Uint8Array(0)
   private level=new Uint8Array(0)
   private smooth=new Uint8Array(0)
+  private veer=new Uint8Array(0)     // turns that drivers signal: 1 to the right, 2 to the left
   private clash:number[][]=[]        // turns that cannot be driven at the same time
   private past:number[][]=[]         // and where each of those has cleared this one
   private first:number[][]=[]        // and where this one first comes near them
@@ -166,7 +170,7 @@ export class Flow{
     const early=new Float32Array(n);early.set(this.early);this.early=early
     this.halt=grow(this.halt);this.asked=grow(this.asked);this.stood=grow(this.stood);this.until=grow(this.until)
     const stand=new Float64Array(n);stand.set(this.stand);this.stand=stand
-    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth)
+    this.kind=bytes(this.kind);this.merge=bytes(this.merge);this.level=bytes(this.level);this.smooth=bytes(this.smooth);this.veer=bytes(this.veer)
     this.owner=grow(this.owner);this.source=grow(this.source);this.goal=grow(this.goal);this.tail=grow(this.tail)
     this.head=grow(this.head);this.left=grow(this.left);this.users=grow(this.users)
     for(let i=n-1;i>=old;i--)this.unused.push(i)
@@ -304,6 +308,9 @@ export class Flow{
     this.turns[a].push(t);this.entries[b].push(t)
     // Straight on beats a turn, and a main road beats a side street.
     this.smooth[t]=gentle?1:0
+    // Nobody signals where the road only bends, or on the way into a roundabout.
+    const n0=this.owner[t]
+    this.veer[t]=Math.abs(angle)<.5||net.flags[f]&RING||net.at[n0+1]-net.at[n0]<3?0:angle>0?1:2
     this.level[t]=net.rank[e]*4+(net.flags[e]&RING?30:0)+(gentle?2:0)
     const others:number[]=[]
     for(let i=net.at[this.owner[t]];i<net.at[this.owner[t]+1];i++)for(const link of this.active.get(net.meet[i])?.links??[])
@@ -665,7 +672,8 @@ export class Flow{
     }
     return Math.sqrt(best)
   }
-  private refresh(){
+  private refresh(){complete(this.refreshing())}
+  private* refreshing():Work{
     const {net,focus}=this,far=Math.max(this.reach.fast+260,this.reach.street+140),found=new Set<number>()
     const distance=(e:number)=>this.distance(e)
     const n=Math.ceil(far/200)
@@ -679,6 +687,7 @@ export class Flow{
       if(!net.open[e])continue
       // City streets wait for their tile, which shows the real carriageway.
       if(net.rank[e]<3&&!this.paved(e))continue
+      yield
       const c=course(net,e,this.site,this.survey)
       if(!c.open){
         net.open[e]=0
@@ -693,7 +702,7 @@ export class Flow{
     }
     // A street that turned out to be blocked can leave others without a way on.
     for(const [e,row] of [...this.active])if(row.open!==net.open[e]&&(this.settle||distance(e)>this.view(e)))this.unload(e,row.links)
-    for(const e of added)if(this.active.has(e))this.wire(e)
+    for(const e of added)if(this.active.has(e)){this.wire(e);yield}
     for(const e of added)this.openDoors(e)
     this.closeGates()
     this.findJams()
@@ -1177,6 +1186,10 @@ export class Flow{
     this.move()
   }
   begin(){
+    this.returning=undefined
+    this.empty()
+  }
+  private empty(){
     for(const [e,row] of [...this.active])this.unload(e,row.links)
     // Hand out places from the start again, so any two fresh starts agree.
     const all=this.cars.link.length,links=this.kind.length
@@ -1188,9 +1201,33 @@ export class Flow{
     this.ease=1
     this.started=false
   }
+  private jumped(clock:number,x:number,z:number){
+    const goal=Math.floor(clock/tick+1e-6)
+    return !this.started||goal<this.now||goal-this.now>60||(x-this.last.x)**2+(z-this.last.z)**2>120**2
+  }
+  /** Begins anew at this time and place. */
+  private* restarting(clock:number,x:number,z:number):Work{
+    this.empty()
+    this.started=true
+    // A few settled seconds sort out the junctions before anyone sees them.
+    this.now=Math.floor(clock/tick+1e-6)-50;this.settle=1;this.focus={x,z}
+    yield* this.refreshing()
+    for(let i=0;i<50;i++){yield;this.step()}
+    this.settle=0
+    this.last={clock,x,z}
+  }
+  /** For a player underground who will soon see the street: gets the traffic going in some milliseconds of each
+   * picture, so that the first look at the street does not wait for all of it. */
+  approach(clock:number,x:number,z:number,pace:number){
+    if(!this.returning&&!this.jumped(clock,x,z)){this.advance(clock,x,z);return}
+    this.bodies=[]
+    const start=performance.now(),steps=this.returning??=this.restarting(clock,x,z)
+    do if(steps.next().done){this.returning=undefined;return}
+    while(performance.now()-start<pace)
+  }
   advance(clock:number,x:number,z:number,bodies:readonly Body[]=[]){
-    const goal=Math.floor(clock/tick+1e-6),jump=!this.started||goal<this.now||goal-this.now>60||
-      (x-this.last.x)**2+(z-this.last.z)**2>120**2
+    if(this.returning){complete(this.returning);this.returning=undefined}
+    const goal=Math.floor(clock/tick+1e-6),jump=this.jumped(clock,x,z)
     this.bodies=bodies
     if(jump&&this.seen){
       this.begin()
@@ -1198,13 +1235,7 @@ export class Flow{
       this.now=goal;this.focus={x,z}
       this.refresh()
     }else if(jump){
-      this.begin()
-      this.started=true
-      // A few settled seconds sort out the junctions before anyone sees them.
-      this.now=goal-50;this.settle=1;this.focus={x,z}
-      this.refresh()
-      for(let i=0;i<50;i++)this.step()
-      this.settle=0
+      complete(this.restarting(clock,x,z))
     }else while(this.now<goal){
       // Sample the path of the player at the tick itself, not at the frame.
       const t=clock>this.last.clock?((this.now+1)*tick-this.last.clock)/(clock-this.last.clock):1
@@ -1267,6 +1298,8 @@ export class Flow{
       row.id=this.id[i];row.kind=type==='bus'?'bus':'car';row.type=type
       row.x=px;row.y=(joined?.y??(fy+q[1])/2)+(off?off[1]*late:0);row.z=pz;row.yaw=joined?.yaw??Math.atan2(-dx,-dz);row.pitch=joined?.pitch??Math.atan2(dy,flat)
       row.bend=joined?.bend??0
+      const t=this.kind[k]===TURN?k:l.length[k]-s<30?this.goalOf(i):-1
+      row.signal=t<0||!this.veer[t]?0:this.veer[t]===1?1:-1
       row.speed=c.v[i];row.braking=c.brake[i]>1.25&&c.v[i]>.3||c.v[i]<.3;row.d=d
       out[n++]=row
     }

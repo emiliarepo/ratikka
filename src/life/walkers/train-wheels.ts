@@ -9,11 +9,15 @@ import type {Tram} from './index.js'
 import {close,figure,floorFor,placeAt,settle,somebody,visit,waitingAt,type Frame,type Place,type Room,type Seat,type Shown} from './rollers.js'
 
 const sill=1.6
-/** The folding seats beside the accessible toilet, next to a door of the first car of the second half. */
-export const trainBays:Record<TrainStock,Room&{section:number;door:number}>={
+/** The folding seats beside the accessible toilet, next to a door of the first car of the second half. The Sm2 has none. */
+export const trainBays:Record<Exclude<TrainStock,'sm2'>,Room&{section:number;door:number}>={
   sm4:{section:1,door:18,sill,mid:.2,past:1.4,x:-.82,z:-2.35},
   sm5:{section:2,door:12.45,sill,mid:.2,past:1.4,x:-.82,z:-2.35},
   sm7:{section:2,door:16.83,sill,mid:0,past:2.75,x:-.82,z:-2.72,back:.28},
+}
+const usualBay=(line:string|undefined)=>{
+  const stock=trainStock(line)
+  return trainBays[stock==='sm2'?'sm4':stock]
 }
 const NEAR=150,STOPPED=4
 interface Hit {y:number;blocked?:boolean;kind?:string}
@@ -26,7 +30,7 @@ interface Now {
 }
 
 /** The middle of the car at the door beside the bay, on the floor. */
-export function bayFrame(route:Routes[string],s:number,stock:TrainStock,flip?:boolean):Frame{
+export function bayFrame(route:Routes[string],s:number,stock:keyof typeof trainBays,flip?:boolean):Frame{
   const {lengths,centres,floorAt}=trains[stock],{section,door}=trainBays[stock]
   const {x,y,z,yaw,pitch}=bodySections(route,s,lengths,flip)[section]
   const tx=-Math.sin(yaw),tz=-Math.cos(yaw),climb=Math.tan(pitch),back=door-centres[section]
@@ -35,7 +39,7 @@ export function bayFrame(route:Routes[string],s:number,stock:TrainStock,flip?:bo
 
 export function createTrainWheels(paths:unknown,surface:(x:number,z:number,y:number)=>Hit,seed=53000000){
   const stops=signedBerths(paths).map((berth,i):Stop=>{
-    const bay=trainBays[trainStock(berth.line)],{x,y,z,tx,tz}=berth.at(-bay.door)
+    const bay=usualBay(berth.line),{x,y,z,tx,tz}=berth.at(-bay.door)
     return {berth,bay,place:placeAt({x,y,z,tx,tz,climb:0},berth.side,sill,seed+i*37,.35)}
   })
   const seats=new Map<string,Seat>()
@@ -65,7 +69,7 @@ export function createTrainWheels(paths:unknown,surface:(x:number,z:number,y:num
     place.checked=true
   }
   /** Where a crowd leaves room: metres along the track from the mark of this platform. */
-  const roomAt=(berth:Berth)=>-trainBays[trainStock(berth.line)].door
+  const roomAt=(berth:Berth)=>-usualBay(berth.line).door
 
   function update({clock,eye,trams,routes,walking,people}:Now){
     let dt=Math.max(0,clock-last)
@@ -84,7 +88,7 @@ export function createTrainWheels(paths:unknown,surface:(x:number,z:number,y:num
     const active=new Set<string>()
     for(const t of trams){
       const {stock}=t,route=routes[t.key]
-      if(!isTrain(stock)||!route)continue
+      if(!isTrain(stock)||stock==='sm2'||!route)continue
       const at=bayFrame(route,t.s,stock,t.flip)
       if(!near(at))continue
       const uid=t.uid??t.key,key=hash([...uid].reduce((n,c)=>Math.imul(n,31)+c.charCodeAt(0)|0,7))

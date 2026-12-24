@@ -47,11 +47,20 @@ export function inPlace(route:Pick<Route,'far'|'stops'|'line'>,{s,speed=0,run}:{
   return {before,inside:before<=0&&!aside,committed:before>0&&v>.05&&before<v*v/1.8+v*1.6+10}
 }
 
+const central=(route:Route,end:0|-1)=>route.stops.at(end)?.name==='Helsinki'
+/** The type of the real train, if this run leaves Helsinki or comes in there. */
+function atHelsinki({routes}:Timetable,{key,day,trip:{departures,arrivals}}:DutyRun){
+  const route=routes[key],out=central(route,0)
+  if(route.far||!out&&!central(route,-1))return
+  return realTrain(route.line,out?'out':'in',day,out?departures[0]:arrivals[arrivals.length-1]).stock
+}
 function link(table:Timetable,runs:readonly DutyRun[]){
   for(const run of runs){
     if(run.trip.next===undefined)continue
     const next:DutyRun|undefined=table.byId.get(run.trip.next)
     if(!next||next.previousId||next.day!==run.day)throw Error('No run after '+run.uid)
+    // The Sm2s run in the rush only. They go to the depot instead, and come from there.
+    if(atHelsinki(table,run)==='sm2'!==(atHelsinki(table,next)==='sm2'))continue
     run.next=next
     run.reverses=!run.trip.through
     run.ends=!!table.routes[next.key].passing
@@ -59,7 +68,6 @@ function link(table:Timetable,runs:readonly DutyRun[]){
   }
 }
 
-const central=(route:Route,end:0|-1)=>route.stops.at(end)?.name==='Helsinki'
 /** Give every train its type and its units. Units join and leave only at Helsinki, and the type never changes on the way. */
 function couple(table:Timetable,runs:readonly DutyRun[]){
   for(const first of runs){

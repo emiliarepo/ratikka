@@ -967,6 +967,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // frame doesn't upload the entire view. The enclosed pass clears it.
       const upload=tick%12===0
       if(upload||onBoard==='warm')city.update(camera,forward,ctx,heavyAdvance)
+      if(onBoard==='warm'&&!heavyAdvance)life.region?.approach(game.clock,p)
       if(upload){
         stationsNear(p,()=>optics.warmStreet(quality),true)
       }

@@ -12,7 +12,7 @@ const choices:readonly Stock[]=['x54','x34','valmet']
 export class RollingStock {
   preference:Stock='x54'
   private train?:Stock
-  private readonly numbers:Record<Stock,number>={sm4:12,sm5:36,sm7:7,x54:638,x34:441,valmet:109}
+  private readonly numbers:Record<Stock,number>={sm2:16,sm4:12,sm5:36,sm7:7,x54:638,x34:441,valmet:109}
 
   constructor(private readonly routes:Routes,private readonly turns:Turns){}
 
