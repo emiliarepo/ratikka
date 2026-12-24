@@ -5,7 +5,7 @@ import {Bird} from './ui/photo/index.js'
 import {Photo} from './ui/photo/photo.js'
 import {makeStage,nextPaint,type Stage,type StageSettings} from './scene/stage.js'
 import {other,isSessionSave,type JourneyMode,type Session,type SessionSave} from './travel/session.js'
-import {untilWhole} from './render/whole.js'
+import {COMPUTER,untilWhole} from './render/whole.js'
 import {releasePage} from './render/recovery.js'
 import {createTrace,describe} from './core/trace.js'
 import {part,started as ready} from './core/part.js'
@@ -470,7 +470,7 @@ export class Player{
       await nextPaint()
       await prepare()
       await nextPaint()
-      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})})
+      await untilWhole(this.stage.display,()=>{if(this.metro)this.subway?.still();else this.stage.frame(0,{})},this.stage.display.idle?undefined:COMPUTER)
       reveal()
       return true
     }catch(error){fatal(error)}
