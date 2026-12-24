@@ -35,8 +35,8 @@ export const pasilaShops:readonly ShopRoom[]=[
     return {name,trade,tone,front:[[u0,v0+.2],[u0,v1],[r,v1],[r,v0+.2]],back:[]}
   }),
   // Their fronts look into the hall.
-  ...pasilaStreet.map(([u0,u1,v0,v1],i):ShopRoom=>{
+  ...pasilaStreet.map(([u0,u1,v0],i):ShopRoom=>{
     const [name,trade,tone]=street[i]
-    return {name,trade,tone,front:[[u0,v0],[u1,v0]],back:[[u1,v1-1.6],[u0,v1-1.6]]}
+    return {name,trade,tone,front:[[u0,v0],[u1,v0]],back:[[u1,v0+4.2],[u0,v0+4.2]],simple:true}
   })
 ]
