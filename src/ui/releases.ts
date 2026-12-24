@@ -6,6 +6,15 @@ type Release = {
 
 export const releases:readonly [Release,...Release[]]=[
   {
+    version:'2.11.1',
+    date:'2026-12-24',
+    notes:[
+      'The front page shows a new trailer, with more stations, the streets of a rainy evening and a map you can hold in your hand.',
+      'The entrances of the western Metro stations stay in the street after a Metro trip.',
+      'The M100 Metro train has its real windows, with a wall beside each door, and the back of its bicycle sign no longer shows as loose white dots.'
+    ]
+  },
+  {
     version:'2.11.0',
     date:'2026-12-24',
     notes:[
