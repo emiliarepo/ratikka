@@ -785,6 +785,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   let lamps:readonly Lamp[]=[]
   const mat=paint(),gravel=paint({map:aggregate()}),fill=paint({map:aggregate(LinearFilter)})
   const decks=structures.map(batch=>batch.add(root,mat,'Sillat ja laiturit')).filter(mesh=>mesh!==null)
+  // Rail bridges cast no shadow, but people stand dry under them.
+  for(const deck of decks)deck.userData.roof=true
   for(const batch of structures)batch.clear()
   const tieShape=new BoxGeometry(2.6,.14,.236),tiePaint=paint({vertexColors:false})
   if(!stream)layFor(Infinity)
@@ -1003,6 +1005,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
         const batch=new Batch()
         section.draw(batch)
         section.mesh=batch.add(root,mat,'Sillat ja laiturit')
+        if(section.mesh)section.mesh.userData.roof=true
       }
       if(section.mesh)section.mesh.visible=d<DRAWN&&(inside||!tubes.has(section))
     }
@@ -1058,7 +1061,11 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     mat.dispose()
     lit.dispose()
   }
-  return {group:root,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
+  /** The stations with a part within `reach` metres. Their roofs keep the rain off. */
+  function near(eye:{x:number;z:number},reach:number){
+    return sites.flatMap(site=>site.live?.root.visible&&distance(site,eye.x,eye.z)<reach?[site.live.root]:[])
+  }
+  return {group:root,near,tracks:lines.map(line=>line.points),get lamps(){return lamps},showDepartures(source:Departures){departures=source},update,dispose,shells,roofs,fitTerminal:data.airportTunnel?fitTerminal:undefined,
     openPasila:ids.has('w688162493'),terrainCut:sites.length||portals.length?terrainCut:undefined,surveyGround,pitFloor,fitGround,prepareGround,prepareTracks,shareGround,
     /** Houses of a tile that stand on platforms, stairs or passages. Its retaining walls open for them. */
     inTheWay(tile:{key:string,buildings:readonly Record<string,unknown>[],retaining?:unknown}){

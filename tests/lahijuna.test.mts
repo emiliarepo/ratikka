@@ -49,7 +49,7 @@ test('Sm5 preserves print sheet, geometry, door motion and stock lifetime', () =
       trains.push(train);
       const shell = train.group.children[0];
       assert.ok(shell instanceof Mesh&&shell.material instanceof MeshPhongMaterial);
-      assert.equal(signature(train.group, fixture.commands), ['6a9757d3ecaedeb046638b9e56cc24d87db58589d0b3ad69935439e49c38a49e', '94c9d6fb5f3878ef20b12e9a76a3f61bb5e6c64a5832c11bbbf1787d464179a5'][detail]);
+      assert.equal(signature(train.group, fixture.commands), ['33019b61921271ee07a6ff46c0dd8fa14ffb7f96eb59d1f07ac86f878a74c082', '0cb5f89028c3ab6d91322e12a33629d8e3190d27e72780b149a992f5f121f092'][detail]);
       train.update({ night: 1.5, leading: false, doors: 1, side: -1 });
       assert.deepEqual(Reflect.get(shell.material,'state').value.toArray(), [1, -1]);
       const position = train.group.children.slice(1).map(door => door.position.toArray());

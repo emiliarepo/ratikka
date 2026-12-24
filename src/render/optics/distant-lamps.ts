@@ -11,8 +11,8 @@ const TILE=192
 const EACH=200
 
 /** The lamps beyond those that light the street one by one: their pools in two maps, and their heads as dots out to `sight` metres. */
-export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number){
-  const guess=city.roads&&farStreets(city.roads),dots=createLampDots(sight>1500?24576:8192,haze)
+export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,haze:Node<'float'>,sight:number,tint:readonly [r:number,g:number,b:number]=[1,1,1]){
+  const guess=city.roads&&farStreets(city.roads),dots=createLampDots(sight>1500?24576:8192,haze,tint)
   // Lamps of tiles that were here stay lit when the tile is gone. Only a city without a list of its lamps needs this.
   const seen=new Map<string,readonly Lamp[]>()
   /** All street lamps of the tiles within `reach`, and whether their tile is too far away for posts. */
@@ -41,7 +41,7 @@ export function createDistantLamps(display:Display,city:LightCity,far:FarLamps,h
         left=Array.from(around(x,z,map.half),([lamp])=>lamp)
       }
       // A few in each frame, so that a ride never waits for them. After a jump all at once.
-      for(const lamp of left.splice(jumped?0:-EACH))map.add(lamp)
+      for(const lamp of left.splice(jumped?0:-EACH))map.add(lamp,tint)
       if(left.length)return
       left=undefined
       map.end()
