@@ -3,6 +3,8 @@ import {vec2} from 'three/tsl'
 import {SIZE,bytes,type Shift,type Tile} from './spatial.js'
 import {flag,number} from '../../render/gpu/nodes.js'
 import {facets} from './rock/facets.js'
+import {carve,type Sheet} from './carve.js'
+import {readHoles} from './holes.js'
 import {createGround,transition,type GroundMaterial} from './shader.js'
 import type {SkyUniforms} from '../../render/weather.js'
 
@@ -191,8 +193,8 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
   const horizonMap=arrayTexture(data.ground,data.dim,data.height)
   const distantGround=ground.far(mask,vec2(x1-x,z1-z))
   const materials=new Map<string,GroundMaterial>()
-  function distantMaterial(sample:HeightField,size:number){
-    const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,size)
+  // All distant ground shares a shader, except where an opening needs one of its own.
+  function distantMaterial(cuts:string){
     let material=materials.get(cuts)
     if(!material){
       material=distantGround(horizonMap,new T.Vector3(x,z,1))
@@ -201,6 +203,19 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
       materials.set(cuts,material)
     }
     return material
+  }
+  /** Leaves out the triangles in the openings. Returns the text of those that only a shader can read. */
+  function open(g:T.BufferGeometry,cuts:string){
+    if(!cuts.trim())return ''
+    const {min,max}=g.boundingBox??(g.computeBoundingBox(),g.boundingBox!)
+    const {solids,rest}=readHoles(cuts,[min.x,min.z,max.x,max.z])
+    const sheet={position:g.attributes.position.array,normal:g.attributes.normal.array,index:g.index!.array} as Sheet,cut=carve(sheet,solids)
+    if(cut!==sheet){
+      g.setAttribute('position',new T.BufferAttribute(cut.position,3))
+      g.setAttribute('normal',new T.BufferAttribute(cut.normal,3))
+      g.setIndex(new T.BufferAttribute(cut.index,1))
+    }
+    return rest
   }
   distant.name='Maa • far'
   const stride=72,step=horizon.step,patches:Patch[]=[]
@@ -279,7 +294,9 @@ export function terrainKit(meta:Bounds,horizon:Horizon,weather:{u:SkyUniforms&{g
           sample={x:x+col*step,z:z+row*step,h}
         }
         if(!sample)continue
-        const mesh=patch.mesh=new T.Mesh(patchGeometry(sample,dx,dz),distantMaterial(sample,step*Math.max(dx,dz)))
+        const cuts=typeof farCut==='string'?farCut:farCut(sample.x,sample.z,step*Math.max(dx,dz)),shape=patchGeometry(sample,dx,dz)
+        const mesh=patch.mesh=new T.Mesh(shape,distantMaterial(open(shape,cuts)))
+        mesh.userData.cuts=cuts
         mesh.renderOrder=10
         mesh.userData.origin=origin
         mesh.updateMatrixWorld(true)
