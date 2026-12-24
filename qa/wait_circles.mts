@@ -92,9 +92,10 @@ function ride({routes,table,ground,traffic}:ReturnType<typeof load>,key:string){
     if(!(i%10))loadTiles(city,ground,focus.x,focus.z)
     // The controller looks at these cars from its next step on.
     const trams=game.traffic.map(t=>({...routes[t.key].pose(t.s),speed:t.speed})).filter(t=>Math.hypot(t.x-focus.x,t.z-focus.z)<340)
+    region.join(traffic)
     region.advance({clock:game.clock,night:0,detail:2,mobile:false,eye:focus,forward:{x:0,z:0},trams,people:[],
       actors:traffic.update({dt:0,clock:game.clock,focus,limit:Infinity,range:320})})
-    traffic.around(region.boxes)
+    traffic.around(region.boxes,()=>region.exchange(traffic))
     if(i%10)continue
     const rows=traffic.inspect(focus,2000),users=new Map<Id,typeof rows[number]>(rows.map(a=>[a.id,a]))
     const waits=new Map<Id,Id>(),now=new Set<string>()

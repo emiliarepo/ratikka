@@ -1,4 +1,4 @@
-import {adverts} from '../../parts/adverts/index.js'
+import {adverts,lamps} from '../../parts/adverts/index.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {paint} from '../../parts/platforms/finishes.js'
 import {fitText} from '../../parts/platforms/wayfinding.js'
@@ -56,7 +56,7 @@ export function* galleries({station,frame:{world,length,half},solid,rock,boards,
     box(kiosk,.004,side,.18,2.29,.715,0x15181e)
     box(kiosk+.058,.13,side,.078,2.09,.677,0x343b46)
     const face=(z:number,h:number):Point=>[kiosk+.102,h,side+z]
-    ads.frame(face(.314,.48),face(-.314,.48),1.683,[1.17,1.3,1.5,1.48])
+    ads.frame(face(.314,.48),face(-.314,.48),1.683)
     box(kiosk+.096,.337,side,.017,.041,.44,0x8d9395)
     if(s<0){
       block(kiosk+.447,side,.32)
@@ -95,12 +95,12 @@ export function* galleries({station,frame:{world,length,half},solid,rock,boards,
           const place=(i*3+j)%7,x=s>0?r:l,u=s>0?l:r
           if(place<2)continue
           if(place===3||place===6){
-            ads.frame(p(x,.69,-4.555),p(u,.69,-4.555),1.54,[.42,.51,.73,.68])
+            ads.frame(p(x,.69,-4.555),p(u,.69,-4.555),1.54)
             continue
           }
           const art=fitPanel([p(x,.69,-4.555),p(u,.69,-4.555),p(u,2.23,-4.555),p(x,2.23,-4.555)],192/(1024*.248))
           prints.quad(...art,
-            0xf3eadf,[.42,.51,.73,.68],1,.248,.001+((i*7+j)%4)/4)
+            0xf3eadf,[...lamps],1,.248,.001+((i*7+j)%4)/4)
         }
       }
       if(i%4===1)sign(p(m+s*2.15,2.38,-4.535),p(m-s*2.15,2.38,-4.535),.586,boards.ribbon(s,m,landings[0][0]))

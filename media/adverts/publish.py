@@ -21,7 +21,7 @@ def picture(image):
 
 if __name__ == '__main__':
     files = sorted((OUT / 'png').glob('[a-z]*.png'))
-    columns, wide, high, gap = 4, 600, 900, 40
+    columns, wide, high, gap = 8, 400, 600, 28
     rows = -(-len(files) // columns)
     sheet = Image.new('RGB', (columns * (wide + gap) + gap, rows * (high + gap) + gap), '#77797b')
     for i, file in enumerate(files):

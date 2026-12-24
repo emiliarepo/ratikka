@@ -108,7 +108,7 @@ def e(d,x,y,s):
     for t in range(5):
         X=x+72+t*54;b_=26-abs(t-2)*3
         d.path(f'M{X} {y+122+abs(t-2)*9}Q{X+34} {y+140} {X+30} {y+206}Q{X+4} {y+180} {X-b_/3:.0f} {y+138+abs(t-2)*6}Z','#c08a55')
-        d.path(f'M{X+2} {y+124+abs(t-2)*9}Q{X+30} {y+144} {X+30} {y+204}','none'if 0 else None,stroke='#2c1508',stroke_width=3.4)
+        d.path(f'M{X+2} {y+124+abs(t-2)*9}Q{X+30} {y+144} {X+30} {y+204}',None,stroke='#2c1508',stroke_width=3.4)
     r=random.Random(3)
     for _ in range(420):
         u=r.gauss(0,.42);v=r.random()**1.6;X=x+182+u*150;Y=y+110+v*105+abs(u)*40
