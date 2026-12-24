@@ -29,17 +29,16 @@ export function gableRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch){
     for(const s of [.03,length-.03])m.beam(at(0,RIDGE+.05,s),at(tip,EAVE+.05,s),.06,.22,cream)
   }
   m.beam(at(0,RIDGE+.17,0),at(0,RIDGE+.17,length),.3,.06,red)
-  const n=Math.max(1,Math.round((length-2)/BAY)),step=(length-2)/n,posts:number[]=[],benches:number[]=[]
+  const n=Math.max(1,Math.round((length-2)/BAY)),step=(length-2)/n
   for(let i=0;i<=n*RAFTERS;i++){
     const s=1+i*step/RAFTERS
     for(const e of [-1,1])m.beam(at(0,RIDGE-.09,s),at(e*(half-.1),under(half-.1)-.09,s),.08,.18,cream)
   }
   for(let i=0;i<=n;i++){
     const s=1+i*step,mid=s+step/2,p=level(s)
-    posts.push(s)
-    m.axis(p,0,.22,s,2*PAIR+.5,.44,.42,concrete)
+    m.solid.axis(p,0,.22,s,2*PAIR+.5,.44,.42,concrete)
     for(const e of [-1,1]){
-      m.axis(p,e*PAIR,(.44+under(PAIR)-.4)/2,s,.17,under(PAIR)-.84,.17,steel)
+      m.solid.axis(p,e*PAIR,(.44+under(PAIR)-.4)/2,s,.17,under(PAIR)-.84,.17,steel)
       m.beam(at(e*PAIR,2.75,s),at(e*(half-.7),under(half-.7)-.2,s),.1,.14,cream)
     }
     m.axis(p,0,2.72,s,2*PAIR+.3,.16,.12,cream)
@@ -51,18 +50,13 @@ export function gableRoof({axis:[a,b],width}:Canopy,m:StationBatch,glass:Batch){
       m.lamp(at(r,h-.2,mid),9.5,42)
     }
     if(i%BENCH!==1)continue
-    benches.push(mid)
     const long=step-1.4,q=level(mid)
     m.seats.push(at(0,0,mid))
     glass.axis(q,0,1.15,mid,.02,1.9,long,0x91bbc7)
     for(const e of [-1,1]){
-      m.axis(q,0,1.1,mid+e*long/2,.06,2.2,.06,steel)
-      m.axis(q,e*.3,.46,mid,.42,.07,long-.5,seat)
+      m.solid.axis(q,0,1.1,mid+e*long/2,.06,2.2,.06,steel)
+      m.solid.axis(q,e*.3,.46,mid,.42,.07,long-.5,seat)
       for(const d of [-1,1])m.axis(q,e*.3,.21,mid+d*(long/2-.6),.34,.42,.08,steel)
     }
-  }
-  return (x:number,z:number)=>{
-    const s=(x-pose.x)*pose.tx+(z-pose.z)*pose.tz,r=Math.abs((z-pose.z)*pose.tx-(x-pose.x)*pose.tz)
-    return r<PAIR+.45&&posts.some(q=>Math.abs(q-s)<.4)||r<.75&&benches.some(q=>Math.abs(q-s)<step/2-.5)
   }
 }

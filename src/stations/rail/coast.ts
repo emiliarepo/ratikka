@@ -236,7 +236,7 @@ function moving({id,up,open}:Escalator,foot:Point,head:Point,root:Group){
 
 /** The walks and lifts of the coast line stations among these platforms. */
 export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Batch){
-  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],posts:Point[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
+  const links:Access[]=[],lifts:StationLift[]=[],cuts:Cut[]=[],rooms:ReturnType<typeof passages>[]=[],clocks:Clock[]=[],screens:Clock[]=[],belts:ReturnType<typeof moving>[]=[]
   for(const {station,decks} of present(islands.filter(i=>i.coast))){
     const over:(Strip & {round:boolean})[]=[],strips:Strip[]=(station.ways??[]).map(({top,foot:[x,z,y],width})=>({points:[[top[0],level(decks,top),top[1]],[x,y,z]],width}))
     for(const {id,line,width,steps=0,dug,rail,glass:covered} of station.walks??[]){
@@ -312,11 +312,7 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
     }
     for(const {line:[a,b],height} of station.windows??[])windows(spot(a),spot(b),height,m,glass)
     for(const [a,b] of station.rails??[])railing(spot(a),spot(b),m,glass)
-    for(const [a,b] of station.frames??[]){
-      const from=spot(a),to=spot(b)
-      trackFrame(from,to,m)
-      posts.push(from,to)
-    }
+    for(const [a,b] of station.frames??[])trackFrame(spot(a),spot(b),m)
     for(const {from,to,width,top} of station.covers??[]){
       const a=spot(from),b=spot(to),{pose,length}=wellPose({points:[a,b]})
       const [low,high]=typeof top==='number'?[top,top]:top
@@ -352,6 +348,5 @@ export function coast(islands:readonly Deck[],m:StationBatch,root:Group,glass:Ba
         ride(w,dt)
       }
     },
-    blocked:(x:number,z:number)=>posts.some(p=>Math.abs(p[0]-x)<.4&&Math.abs(p[2]-z)<.4),
     dispose(){for(const part of [...rooms,...belts.map(b=>b.bank)])part.dispose()}}
 }

@@ -6,8 +6,8 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs
 import type {AddressInfo} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {Session,fate,memoryKill,pace,ride,table,testPhone,wanted} from '../qa/phone.mjs'
-import type {Look,Report} from '../qa/page/phone.mjs'
+import {Session,compare,duel,fate,memoryKill,pace,ride,table,testPhone,wanted} from '../qa/phone.mjs'
+import type {Look,Report,Timing} from '../qa/page/phone.mjs'
 
 const ID='00000000-0000000000000001',listed=(productType:string|undefined,udid=ID)=>
   ({result:{devices:[{hardwareProperties:{udid,...productType&&{productType}}}]}})
@@ -73,14 +73,14 @@ test('pace and table',()=>{
 })
 
 /** A phone that is only a script: it answers as Safari would, and `strike` can take its page away. */
-async function pretend(strike:(what:string,phone:{die():void;hangUp():void})=>void){
+async function pretend(strike:(what:string,phone:{die():void;hangUp():void;fail(why:string):void})=>void){
   let state:Look={here:true,url:'',graphics:'webgpu',loading:false,problem:'',menu:true,riding:false,map:false,saved:true,rate:'1×',errors:[],gaps:[16,17],now:null,past:[]}
   let mark='',pages=0,gone=false
   const page=()=>{
-    state={...state,menu:true,riding:false,map:false,rate:'1×',past:state.now?[state.now,...state.past]:[],now:report('page '+ ++pages,'open',['0.1 page opened'])}
+    state={...state,problem:'',menu:true,riding:false,map:false,rate:'1×',past:state.now?[state.now,...state.past]:[],now:report('page '+ ++pages,'open',['0.1 page opened'])}
     mark=''
   }
-  const phone={die:page,hangUp(){gone=true}}
+  const phone={die:page,hangUp(){gone=true},fail(why:string){state.problem=why}}
   const press:Record<string,()=>void>={
     '#journeys [data-do="trip"]'(){Object.assign(state,{map:true})},
     '[data-do="launch"][data-mode="ride"]'(){Object.assign(state,{menu:false,map:false,riding:true})},
@@ -108,7 +108,10 @@ async function pretend(strike:(what:string,phone:{die():void;hangUp():void})=>vo
       strike(at,phone)
       return null
     }
-    const args=body.args as [string,boolean?]
+    const args=body.args as [string,boolean?],code=String(body.script)
+    if(code.includes('lay('))return null
+    if(code.includes('clock('))return null
+    if(code.includes('timing('))return timed(20,10)
     if(args.length===1){[mark]=args;return null}
     return {...state,here:mark===args[0]}
   }
@@ -153,4 +156,41 @@ test('a lost session ends the run',async()=>{
     assert.equal(steps.at(-1)?.name,'ride at 8x')
     assert.equal(steps.at(-1)?.verdict,'session lost')
   }finally{stop();rmSync(out,{recursive:true,force:true})}
+})
+
+const timed=(gap:number,work:number,more:Partial<Timing>={}):Timing=>({frames:100,gap,work,width:390,height:844,left:[],graphics:'',riding:true,...more})
+test('two versions are told apart by the middle of their rounds, and only with the same picture',()=>{
+  const text=duel(['https://a','https://b'],[[timed(30,20),timed(20,12),timed(25,15)],[timed(18,9,{graphics:'webgpu'}),timed(22,11)]])
+  assert.match(text,/\| https:\/\/a \| 25\.0 \(20\.0–30\.0\) \| 15\.0 \(12\.0–20\.0\) \| not said \| 3 \|/)
+  assert.match(text,/\| https:\/\/b \| 20\.0 \(18\.0–22\.0\) \| 10\.0 \(9\.0–11\.0\) \| webgpu \| 2 \|/)
+  assert.doesNotMatch(text,/not all of one size|left parts|kept up/)
+  assert.match(duel(['a','b'],[[timed(30,20)],[timed(18,9,{width:300})]]),/not all of one size/)
+  assert.match(duel(['a','b'],[[timed(30,20,{left:['shadows']})],[timed(18,9)]]),/left parts/)
+  assert.match(duel(['a','b'],[[timed(16.7,9)],[timed(16.7,5)]]),/kept up/)
+})
+
+test('a comparison needs two secure addresses, and still refuses other phones',()=>{
+  const start=(compare:string)=>()=>execFileSync(process.execPath,['qa/phone.mjs','--device',ID,'--compare',compare],{stdio:'pipe',env:{...process.env,PATH:'/nowhere'}})
+  assert.throws(start('https://a.example'),/two https addresses/)
+  assert.throws(start('https://a.example,http://b.example'),/two https addresses/)
+  assert.throws(start('https://a.example,https://b.example'),/xcrun/)
+})
+
+test('versions take turns in both orders, and one that does not start leaves the others their turns',async()=>{
+  const out=mkdtempSync(join(tmpdir(),'phone-')),visited:string[]=[]
+  const {session,stop}=await pretend(what=>{if(what.startsWith('/url'))visited.push(what.slice(-1))})
+  const times={settle:0,ride:0,wait:5}
+  try{
+    const {rows,failed}=await compare(session,['https://a','https://b'],3,out,times)
+    assert.equal(visited.join(''),'abbaab')
+    assert.deepEqual([rows.map(row=>row.length),failed],[[3,3],[]])
+    assert.equal(readdirSync(out).length,6)
+  }finally{stop();rmSync(out,{recursive:true,force:true})}
+  const second=await pretend((what,phone)=>{if(what.endsWith('https://b'))phone.fail('No WebGPU')})
+  const again=mkdtempSync(join(tmpdir(),'phone-'))
+  try{
+    const {rows,failed}=await compare(second.session,['https://a','https://b'],2,again,times)
+    assert.deepEqual(rows.map(row=>row.length),[2,0])
+    assert.match(duel(['a','b'],rows,failed),/https:\/\/b says: No WebGPU/)
+  }finally{second.stop();rmSync(again,{recursive:true,force:true})}
 })
