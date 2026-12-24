@@ -9,6 +9,11 @@ TROUBLE = """window.trouble=()=>{
 }"""
 
 
+def wait_for_start(page):
+    """A software renderer draws the first pictures. The slowest machines take over 90 seconds."""
+    page.wait_for_function('window.player?.subway?.cityJourney', timeout=240000)
+
+
 def expose_player(page):
     # Instrument only the local test response. The qa flag changes door admission.
     def expose(route):

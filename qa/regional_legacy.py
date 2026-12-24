@@ -1,4 +1,5 @@
 """Generate checkpoints from the pinned V2 timetable and resume them in V3."""
+from qa.regional_rooms import wait_for_start
 from qa.story import Story
 
 
@@ -63,7 +64,7 @@ def check_legacy(page, url):
     assert result['count'] == 90
     assert not result['failures']
     page.goto(url, wait_until='commit')
-    page.wait_for_function('window.player?.subway?.cityJourney')
+    wait_for_start(page)
     assert page.evaluate('player.saved') == result['example']
     # A click waits for a few frames, which can take a software renderer many seconds.
     story.count_frames()

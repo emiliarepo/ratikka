@@ -66,13 +66,14 @@ def check(stage, web, rooms=False, legacy=False, ring=False, coast=False, missin
         page.on('pageerror', lambda error: errors.append(error.stack))
         page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
         if rooms or legacy or ring or coast or missing:
-            from qa.regional_rooms import check_missing_room, check_rooms, expose_player
+            from qa.regional_rooms import check_missing_room, check_rooms, expose_player, wait_for_start
             expose_player(page)
             if missing:
                 check_missing_room(page, url, missing)
                 assert not errors, errors
                 return
             page.goto(url, wait_until='commit')
+            wait_for_start(page)
             if ring:
                 check_ring(page)
             if coast:
