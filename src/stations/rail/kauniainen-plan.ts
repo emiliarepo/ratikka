@@ -30,10 +30,10 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     // The paving of platform 3 stops short of the lift.
     {id:'landing-3',line:[at(-27.3,0),at(-29.2,0)],width:3},
     // Stairs in the open air on the south side of platform 4, and their landings.
-    {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'w1545216862',line:[spot(-23.4,-19.9,FLOOR),at(-39.7,-19.9)],width:2.2,steps:38,dug:2.7},
     {id:'w1310469494',line:[at(-39.6,-19.9),at(-45.2,-19.9)],width:2.4,rail:true},
     {id:'w1547024945',line:[at(-45,-19.9),spot(-57.5,-21.4,26.4)],width:2.4,rail:true},
-    {id:'w1545216872',line:[spot(23.9,-19.9,FLOOR),at(40.3,-19.9)],width:2.2,steps:38,dug:true},
+    {id:'w1545216872',line:[spot(23.9,-19.9,FLOOR),at(40.3,-19.9)],width:2.2,steps:38,dug:2.7},
     {id:'landing-4',line:[at(40.2,-19.9),at(51.1,-20)],width:2.4,rail:true},
     {id:'w1545216867',line:[spot(62.6,-20.1,23.85),at(51,-20)],width:2.4,steps:22},
     {id:'east-4',line:[at(-44.3,-19),at(-44.3,-17.3)],width:2.4,rail:true},
@@ -51,7 +51,7 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
       rim:[corner(-11.5,-3.4,FLOOR),corner(-11.5,2.4,FLOOR),corner(-29.8,2.4,FLOOR),corner(-29.8,1.4,FLOOR),corner(-29.8,-1.4,FLOOR),corner(-29.8,-3.4,FLOOR)],
       open:{0:true,3:DECK-.1},lamps:[[at(-12.5,-2.2),at(-28.5,-2.2)]]},
     {id:'street-3',height:{walls:25.2},finish,
-      rim:[corner(-4.5,-3.4,21.6),corner(-4.5,2.4,21.6),corner(-11.5,2.4,FLOOR),corner(-11.5,-3.4,FLOOR)],open:{0:true,2:true}},
+      rim:[corner(-3.9,-3.4,21.58),corner(-3.9,2.4,21.58),corner(-11.5,2.4,FLOOR),corner(-11.5,-3.4,FLOOR)],open:{0:true,2:true}},
     {id:'w1545216854',height:CEILING-FLOOR,finish,
       rim:[corner(14.5,-2.4,21.8),corner(14.5,3.8,21.8),corner(32.6,3.8,FLOOR),corner(32.6,1.4,FLOOR),corner(32.6,-1.4,FLOOR),corner(32.6,-2.4,FLOOR)],
       open:{0:true,3:DECK-.1},lamps:[[at(15.5,.7),at(31.5,.7)]]},
@@ -70,6 +70,8 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
   walls:[
     // The bridges that carry the platforms, and the bed of platform 2.
     block([-12.5,-.4],[15.5,-.4],SLAB,26.9,10),block([-12.5,-16],[15.5,-16],SLAB,27.1,3.4),
+    // The bed of the two tracks between them, just over the ceiling of the bridge.
+    block([-12.5,-9.85],[15.5,-9.85],SLAB+.05,26.1,8.8),
     block([EAST,2.5],[-46.6,2.5],25.3,26.6,4.4),block([49.3,2.5],[WEST,2.5],25.2,26.3,4.4),
     block([-46.6,3.2],[-23.6,3.2],25.3,26.8,3),block([33.2,3.2],[49.3,3.2],25.3,26.8,3),
     block([-23.6,2.5],[-12.5,2.5],25.3,26.8,4.4),block([15.5,2.5],[33.2,2.5],25.3,26.8,4.4),
@@ -84,6 +86,9 @@ export const kauniainen:CoastStation={name:'Kauniainen',sv:'Grankulla',decks:['w
     ...([[EAST+1,-45.6],[-43,-19.9],[-17.7,42.5],[45.1,105]] as const).flatMap(([from,to])=>beside(from,to,-17.5)),
     // Where platform 1 ends above the slope.
     [[-12127.93,-4669.94],[-12125.72,-4667.21]]],
+  // Kauniaistenraitti beside the passage to platform 4 is mapped a metre too wide.
+  trims:[{way:'w1299858203',line:[at(20,-21.5),at(-20,-21.5)]}],
+  screens:[{room:'w1545216864',side:1,at:3},{room:'w1545216854',side:1,at:3},{room:'w1545216860',side:1,at:4.4}],
   signs:[
     {at:spot(-11.4,-.5,24.85),towards:at(20,-.5),...three,arrow:'up',flat:true},
     {at:spot(14.4,.7,24.85),towards:at(-20,.7),...three,arrow:'up',flat:true},

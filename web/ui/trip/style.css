@@ -1,6 +1,5 @@
 .map-controls:not(.located) button:last-child{display:none!important}
 .route-disc{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 var(--space-3);border-radius:var(--round-2);font:var(--heavy) var(--text-4) var(--title);color:var(--ivory);flex:none}
-.line-beta{display:inline-block;vertical-align:.12em;font:var(--heavy) var(--text-1)/1.35 var(--title);letter-spacing:0;background:var(--note);color:var(--note-ink);border:1px solid var(--note);padding:0 var(--space-3);border-radius:var(--round-1);white-space:nowrap}
 /* The trip page: one panel over the whole map, a sheet on a phone held upright. */
 #screen.trip{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;--pad:24px}
 .trip #atlas{position:absolute;inset:0}
@@ -27,8 +26,7 @@
 /* Focus takes the place of the chosen ring, so neither reaches the heading or the next tile. */
 .trip #page .line-tile:focus-visible,.trip #page .line-tile[data-pad-focus]:focus{outline-width:3px;outline-offset:1.5px;box-shadow:0 0 0 1.5px var(--paper)}
 .trip-way{display:flex;align-items:center;gap:var(--space-5);margin-top:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--faint)}
-.trip-way .route-disc{position:relative;min-width:var(--tap);height:var(--tap);font-size:var(--text-5)}
-.trip-way .line-beta{position:absolute;top:-10px;right:-12px;font-size:var(--text-1);padding:0 var(--space-2)}
+.trip-way .route-disc{min-width:var(--tap);height:var(--tap);font-size:var(--text-5)}
 .trip-way .segment{flex:1}
 .trip-way strong{font:var(--strong) var(--text-4)/1.2 var(--title)}
 .segment i{font-style:normal}

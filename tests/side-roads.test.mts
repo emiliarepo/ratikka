@@ -42,29 +42,34 @@ function run(hz:number,seconds:number,{net=town(),roads=data,seen=(_:{x:number;z
   const here=(z:number)=>z>1000||clock>=start+loads,rough:Site={surface:(x,z)=>({y:here(z)?dip(z):10}),deck:()=>undefined,relief:()=>10,paving:(x,z)=>here(z)?z<6||x>-4&&x<7?7:0:undefined}
   const height=loads<0?()=>10:(z:number)=>dip(z)
   const flow=new Flow(net,loads<0?site:rough),traffic=createTraffic(roads,{surface:(x,z)=>z<6||loads<0||here(z)?{y:height(z)}:null},{},undefined,1.5)
-  let entered=0,left=0,before=new Map<number,{x:number;y:number;z:number;v:number;type:string;d:number}>()
+  let entered=0,left=0,before=new Map<number,{x:number;y:number;z:number;v:number;type:string;d:number;street:boolean}>()
   const streets:Streets={open:traffic.open,close:traffic.close,cede:traffic.cede,leaving:traffic.leaving,
     enter:(key,car)=>{const taken=traffic.enter(key,car);if(taken)entered++;return taken},
     release:id=>{left++;traffic.release(id)}}
   for(let i=0;i<=seconds*hz;i++){
     clock=start+i/hz
-    exchange(flow,streets)
+    if(flow.door!==streets)exchange(flow,streets)
     const actors=traffic.update({dt:i?1/hz:0,clock,focus,limit:Infinity,range:320})
     const bodies:Body[]=actors.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:2.4,w:.97,speed:a.speed}))
     flow.advance(clock,focus.x,focus.z,bodies)
     const cars=flow.visible(clock,focus.x,focus.z)
-    traffic.around(cars.map(a=>({x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:a.type==='car'?2.25:2.66,w:1,speed:a.speed})))
+    traffic.around(cars.map(a=>({id:a.id,x:a.x,y:a.y,z:a.z,tx:-Math.sin(a.yaw),tz:-Math.cos(a.yaw),h:a.type==='car'?2.25:2.66,w:1,speed:a.speed})),()=>exchange(flow,streets))
     if(i>hz)actors.forEach(seen)
     const now:typeof before=new Map()
     for(const a of [...actors,...cars]){
       assert.ok(!now.has(a.id),a.id+' exists twice at '+i/hz)
-      now.set(a.id,{x:a.x,y:a.y,z:a.z,v:a.speed,type:a.type??'',d:Math.sqrt(a.d)})
+      now.set(a.id,{x:a.x,y:a.y,z:a.z,v:a.speed,type:a.type??'',d:Math.sqrt(a.d),street:actors.some(b=>b===a)})
     }
     for(const [id,a] of now){
       const was=before.get(id)
       if(!was)assert.ok(!i||a.d>280,id+' appeared at '+a.x+','+a.z)
       else{
         assert.ok(Math.hypot(a.x-was.x,a.z-was.z)<Math.max(a.v,was.v)/hz+.25,id+' jumped at '+a.x+','+a.z)
+        if(a.street!==was.street){
+          const way=Math.hypot(a.x-was.x,a.z-was.z)*hz,where=` at ${a.x},${a.z}, ${was.v} to ${a.v} m/s`
+          assert.ok(a.v>was.v-1,id+' stopped dead on changing layer'+where)
+          assert.ok(Math.abs(way-a.v)<.5+a.v*.2,id+' moved at '+way+' m/s on changing layer'+where)
+        }
         // A tenth of a second of the way down to the real ground, and no more.
         assert.ok(Math.abs(a.y-was.y)<.12+2.4/hz,id+' dropped by '+(was.y-a.y).toFixed(2)+' at '+a.x+','+a.z)
         assert.equal(a.type,was.type)

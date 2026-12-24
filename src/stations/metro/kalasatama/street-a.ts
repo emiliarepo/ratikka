@@ -759,8 +759,8 @@ export function createKalasatamaStreetA(quality:'high'|'light',station:Station,w
   const terrainCut=(x?:number,z?:number,size=0)=>plainCuts(groundCuts,x,z,size)
   const common={station:station.id,surfaceKey:'13-0',label:'A',group:g,residency:redi?.interior.residency,contact,pavementApron:.75,terrainCut,groundCuts,
     departureScreens:redi?[
-      {at:kalaWorld([38.15,15.25,-23.11]),bearing:theta+Math.PI/2,width:.94,roof:17.29},
-      {at:kalaWorld([38.15,15.25,-4.77]),bearing:theta+Math.PI/2,width:.93,roof:17.29,amber:true},
+      {at:kalaWorld([38.15,15.25,-23.11]),bearing:theta+Math.PI/2,width:.94},
+      {at:kalaWorld([38.15,15.25,-4.77]),bearing:theta+Math.PI/2,width:.93,amber:true},
     ] as const:undefined,
     roomName:redi?'Hermannin rantatie · REDI':'Hermannin rantatie street hall',
     contains(p:Point){const [u,y,v]=kalaLocal(p);return lifts.some(car=>car.contains(p))||supports(u,v,y)!==undefined},

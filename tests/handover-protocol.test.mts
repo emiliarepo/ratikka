@@ -113,6 +113,17 @@ test('a car changes hands exactly where it was, and only on ground that is there
   }
   assert.ok(compared>5)
 })
+test('a car keeps its speed when it changes layer',()=>{
+  for(const id of [900,901])for(const v of [3,7]){
+    const traffic=createTraffic(data,ground,{},[]),car={key:into,id,type:'car' as const,half:2.25,s:42,v}
+    traffic.advance(0,[],focus)
+    assert.notEqual(traffic.open(into,lane(1.7,[60,45,30,14]),true),undefined)
+    // The other layer drew it just now, so the street still knows that place.
+    traffic.around([{id,x:1.7,y:10,z:18,tx:0,tz:-1,h:2.25,w:1,speed:v}],()=>assert.ok(traffic.enter(into,car)))
+    const [a]=traffic.update({dt:.1,focus,limit:Infinity})
+    assert.ok(a.speed>v-1,id+' slowed from '+v+' to '+a.speed+' m/s')
+  }
+})
 test('a car stays in view where the ground lies lower than the map of the junction says',()=>{
   const low={surface:(_:number,z:number)=>({y:10-2.3*Math.exp(-(((z-11)/4)**2))})}
   for(const id of [900,901]){

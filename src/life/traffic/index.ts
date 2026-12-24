@@ -25,7 +25,7 @@ export type Drives=(x:number,z:number,tx:number,tz:number)=>boolean
 interface TrafficFrame {dt:number;clock?:number;focus:Planar;trams?:readonly TramInput[];limit?:number;range?:number}
 // A vehicle of the region-wide flow layer. Each road has cars of one layer, so
 // this controller only meets it where their roads cross.
-export interface Foreign extends Box {speed:number}
+export interface Foreign extends Box {id?:number;speed:number}
 interface Work {ticks:number;requests:number;pairs:number;conflicts:number;cached:number;cells:number;peakCells:number}
 type Constraint='capacity'|'body'|'rail'|'opposing'|'exit'|'grant'
 interface Inspection extends Planar {
@@ -1549,6 +1549,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   const entries=new Map<number,Entry>(),leaves=new Map<number,{scale:Scale;roads:Road[]}>()
   const cells:Partial<Record<Kind,Grid<Road>>>={}
   let visitors=0,fresh=13000000,drives:Drives|undefined,signs=0
+  let drawn=1 // how far into the last step everybody was drawn, which is where cars change layer
   let lately:readonly Tram[]=[]
   const guests=new Map<number,Guest>()
   // Roads that the flow layer drives are its own. Drivers asleep pass along them
@@ -1731,7 +1732,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
   function enter(key:number,car:Visitor){
     const entry=entries.get(key)
     if(!entry||!actors||!active)return false
-    const u=clamp(elapsed/step,0,1),kind=car.half>4?'bus':'car',s=metres(entry.scale,car.s)+(1-u)*car.v*step
+    const kind=car.half>4?'bus':'car',s=metres(entry.scale,car.s)+(1-drawn)*car.v*step
     // Cars use the roads for cars. A bus may use both, but keeps to its own if it can.
     const fit=entry.joints.some(j=>j.kind===kind)?entry.joints.filter(j=>j.kind===kind):entry.joints
     const open=fit.filter(j=>onward(j.road,j.s,0,key>>4)),joints=open.length?open:fit
@@ -1754,12 +1755,12 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     // Whoever queues behind on the same road follows, and does not hold the turn up.
     const {p:own}=a,behind=(b:Actor)=>b.p.tx*own.tx+b.p.tz*own.tz>.8&&(b.p.x-own.x)*own.tx+(b.p.z-own.z)*own.tz<-1&&
       Math.abs((b.p.x-own.x)*own.tz-(b.p.z-own.z)*own.tx)<2
-    const others=active.filter(b=>(b.p.x-own.x)**2+(b.p.z-own.z)**2<60**2),hosts=guests.get(key)?.hosts
+    const about=active.filter(b=>(b.p.x-own.x)**2+(b.p.z-own.z)**2<60**2),hosts=guests.get(key)?.hosts
     // Nobody gets past somebody who has stopped to let this car out.
-    const stopped=others.filter(b=>b.speed<1&&hosts?.has(b)),ends=new Map<Actor,number>()
-    const near=others.filter(b=>!behind(b)&&!stopped.includes(b))
+    const stopped=about.filter(b=>b.speed<1&&hosts?.has(b)),ends=new Map<Actor,number>()
+    const near=about.filter(b=>!behind(b)&&!stopped.includes(b))
     if(stopped.length)for(const b of near)for(let d=1;d<38;d+=2)if(stopped.some(c=>overlaps(sample(b,d),c.p))){ends.set(b,d);break}
-    if(others.some(b=>overlaps(a.p,b.p,.3))||lately.some(t=>intersectsTrain(a.p,t,clearance)))return false
+    if(about.some(b=>overlaps(a.p,b.p,.3))||lately.some(t=>intersectsTrain(a.p,t,clearance)))return false
     // Somebody moving now may keep their speed, set off or stop. The whole turn has to be clear of all three.
     // Ask for twenty seconds at a time, and never in front of a tram.
     if((car.wait??0)%40>20&&!lately.some(t=>(t.x-own.x)**2+(t.z-own.z)**2<120**2)){
@@ -1783,6 +1784,8 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     const close=neighbours(grid,a).filter(b=>!behind(b)),wish=request(a,close,lately,reservations(lately,clearance),rail,clearance,grid,undefined,false)
     if(wish.limit<=Math.min(span,wish.horizon)||close.some(b=>trapsPair(a,b,sample,overlaps))||!placements(active)(a))return false
     guests.delete(key)
+    // It would stop for the place where the other layer still has it.
+    others=others.filter(b=>b.id!==car.id)
     a.forecast=undefined
     actors.push(a)
     active=[...active===actors?actors:[...active,a]].sort((b,c)=>b.id-c.id)
@@ -1791,11 +1794,11 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     return true
   }
   function leaving(){
-    const out:Visitor[]=[],u=clamp(elapsed/step,0,1)
+    const out:Visitor[]=[]
     if(leaves.size||visitors)for(const a of active??[]){
       const key=a.path[0].door
       const scale=key!==undefined&&a.s>a.h+1?leaves.get(key)?.scale:undefined
-      if(key!==undefined&&scale)out.push({key,id:a.id,type:a.look??(a.kind==='bus'?'bus':'car'),half:a.h,s:nominal(scale,a.s-(1-u)*a.speed*step),v:a.speed})
+      if(key!==undefined&&scale)out.push({key,id:a.id,type:a.look??(a.kind==='bus'?'bus':'car'),half:a.h,s:nominal(scale,a.s-(1-drawn)*a.speed*step),v:a.speed})
     }
     return out
   }
@@ -1977,7 +1980,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     profile:()=>({...work}),
     // A title-screen flyover runs its own clock and has no passenger
     // service. The new journey must start with its actual berths reserved.
-    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=visitors=0;part=1;clearance.refresh([])},
+    begin(){work=counters();meeting=undefined;guests.clear();claims.clear();departing.clear();actors=active=centre=undefined;elapsed=phase=visitors=0;part=drawn=1;clearance.refresh([])},
     room:Object.assign(clearance.room,{yielding,claim}),advance,
     around(vehicles,meet){others=vehicles;meeting=meet},
     open,close,cede,enter,leaving,release,
@@ -1993,6 +1996,7 @@ export function createTraffic(data:TrafficData,ground:Ground,routes:Routes,start
     update({dt,clock,focus,trams=[],limit=32,range=215}:TrafficFrame){
       if(!actors||dt)advance(dt,trams,focus,clock)
       const u=Math.max(0,elapsed/step),visible:RoadUser[]=[]
+      drawn=Math.min(u,1)
       for(const {id,kind,look,prev,p,speed,braking} of active??[]){
         const x=lerp(prev.x,p.x,u),z=lerp(prev.z,p.z,u)
         const d=(focus.x-x)**2+(focus.z-z)**2
