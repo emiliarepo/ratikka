@@ -205,6 +205,10 @@ def compile_area(area, store, paths, info):
         from compiler.height_owners import OWNERS, Heights, mapped
         land.heights = Heights(land)
         land.heights.claim(mapped(city))
+    if find_spec('compiler.house_ground'):
+        from compiler import house_ground
+        house_ground.apply(city)
+        wrote('house_ground', 'soil')
     road_bed(city)
     wrote('graded_streets', 'street')
     land.adjust()

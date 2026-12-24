@@ -289,10 +289,12 @@ class City:
         from .crossings import ShoreBridges
         self.streets = registry('streets')
         self.buildings = self.collect_buildings()
-        from . import graded_streets
+        from . import graded_streets, height_owners, house_ground
         from .height_owners import AUTHORED, STREET, TRACK, Heights, mapped
         self.land.heights = Heights(self.land)
         self.land.heights.claim(mapped(self))
+        house_ground.apply(self)
+        self.land.wrote('house_ground', height_owners.SOIL)
         graded_streets.apply(self)
         self.land.wrote('graded_streets', STREET)
         self.land.adjust()
