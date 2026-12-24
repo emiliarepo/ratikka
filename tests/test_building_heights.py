@@ -296,6 +296,11 @@ def test_a_car_park_keeps_its_storeys_without_floor_area():
     ('house', 2, 2., False),
     ('detached', None, 2., False),
     ('house', 1, 2.5, True),
+    ('block', 2, 4., False),           # Kaari, a mall
+    ('retail', 3, 6., False),          # Isomyyri
+    ('house', 2, 4.8, True),           # An upper floor under the roof
+    ('apartments', 5, 12., True),
+    ('parking', 3, 6., True),
     ('residential', 3, 23., False),    # bw1185553304
     ('detached', 1, 8.5, True),        # A steep roof
     ('hangar', 3, 25., True),          # Leko7
