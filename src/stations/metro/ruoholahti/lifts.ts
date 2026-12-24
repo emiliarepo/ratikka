@@ -98,9 +98,9 @@ export function createHarbourLifts({world,local,levels}:Origin,stationData:Stati
       const k=f?1:-1,z=harbourLiftCentre+(halfDepth+.176)*k
       const [x,,v]=world([s,0,z])
       const inward:Along=[(east[2]-origin[2])*k,(origin[0]-east[0])*k]
-      signs.face([x,v],inward,levels[f]+2.35,1.18,.238,'lift')
-      const [a,,b]=world([s+k*.699,0,z])
-      signs.face([a,b],inward,levels[f]+2.35,.2,.238,{letter:String(ix+1)})
+      signs.face([x,v],inward,levels[f]+2.337,1,.2,'lift')
+      const [a,,b]=world([s+k*.594,0,z])
+      signs.face([a,b],inward,levels[f]+2.337,.17,.2,{letter:String(ix+1)})
       const header=levels[f]+2.158,face=z-k*.057
       station.box(s,header,face,1.24,.146,.039,0x404347)
       station.box(s,header+.028,z-k*.028,1.12,.071,.018,0xa3a59f)
