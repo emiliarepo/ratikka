@@ -114,7 +114,8 @@ export function createSauna(app:App){
       const front=next.turned?new T.Matrix4().set(-1,0,0,0,0,1,0,0,0,0,-1,middle,0,0,0,1):new T.Matrix4().makeTranslation(0,0,middle)
       const glass:T.Mesh[]=[]
       group.traverse(o=>{
-        if(o instanceof T.Mesh&&o.material instanceof T.MeshPhongMaterial&&o.material.transparent&&o.material.opacity<.9)glass.push(o)
+        // What gleams and shows what is behind it. Some vehicles have materials of their own.
+        if(o instanceof T.Mesh&&o.material instanceof T.Material&&'shininess' in o.material&&o.material.transparent&&o.material.opacity<.9)glass.push(o)
       })
       for(const pane of glass){
         const local=front.clone().multiply(inverse).multiply(pane.matrixWorld)

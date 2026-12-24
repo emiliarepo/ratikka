@@ -3,13 +3,6 @@ import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {exitBoard,signSymbol,stationName,fitText} from '../../parts/platforms/wayfinding.js'
 import type {Group} from 'three'
 
-export const floorView=(source:string)=>'uniform vec2 deckAxis; varying vec3 eyeRay;\n'+source.replace(
-  '#include <begin_vertex>',`
-  #include <begin_vertex>
-  vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-  eyeRay = vec3(dot(delta.xz,deckAxis),delta.y,dot(delta.zx,deckAxis*vec2(1.,-1.)));
-  `)
-
 const hall=[
   '                  #     ',
   ' ################ # ### ',

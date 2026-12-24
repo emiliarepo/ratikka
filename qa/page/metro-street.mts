@@ -19,7 +19,8 @@ interface Game {
   loading:boolean
   readonly game:{readonly routes:Record<string,{vehicle?:string;line:string;stops:readonly {s:number;name?:string}[];pose(s:number):{x:number;y:number;z:number}}>;walker:MetroWalker|null;clock:number;walking:boolean;startOnFoot(time:number,at:MetroWalker):void;advance(dt:number,input:object):void}
   readonly stage:{
-    readonly display:{getContext():WebGL2RenderingContext}
+    readonly display:{readonly domElement:HTMLCanvasElement}
+    readonly gl:{isContextLost():boolean;getError():number}
     readonly hold:{readonly busy:unknown}
     readonly city:{readonly failed:{size:number};readonly ground:{move(p:MetroWalker,dx:number,dz:number):boolean;surface(x:number,z:number,y?:number):{y:number;blocked?:boolean}}}
     prepareEmergence(at:{x:number;z:number;tx:number;tz:number}):Promise<unknown>
@@ -213,8 +214,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
     // The streets around the door are still loaded, so take the outdoor pictures first.
     for(const shot of shots.sort((a,b)=>Number(a.inside)-Number(b.inside)))await picture(shot,save)
   }
-  const gl=stage.display.getContext()
-  if(gl.isContextLost()||gl.getError()||stage.city.failed.size)throw Error('drawing or loading failed')
+  if(stage.gl.isContextLost()||stage.gl.getError()||stage.city.failed.size)throw Error('drawing or loading failed')
   return {metres:Math.round(down.metres+up.metres+off.metres),seconds:Math.round(down.seconds+up.seconds+off.seconds),run:aboard.run,
     shots:shots.map(({name,pose:{x,y,z,bearing}})=>name+' '+[x,y,z,bearing].map(n=>n.toFixed(2)).join(' '))}
 
@@ -237,9 +237,7 @@ export async function walkEntrance(a:Game,row:Row,hz:number,save?:Save){
       }while((stage.hold.busy||frames<8)&&performance.now()<until)
       stage.frame(0,{})
     }
-    const canvas=stage.display.getContext().canvas
-    if(!(canvas instanceof HTMLCanvasElement))throw Error('no canvas')
-    await save(name,canvas.toDataURL('image/jpeg',.82))
+    await save(name,stage.display.domElement.toDataURL('image/jpeg',.82))
     b.world=undefined
   }
 }

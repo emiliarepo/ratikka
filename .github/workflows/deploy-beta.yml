@@ -18,43 +18,8 @@ permissions:
   deployments: write
 
 jobs:
-  # The unfinished WebGPU graphics, as a second page of the beta. It gets no secrets,
-  # and the beta goes out without it when this fails.
-  webgpu:
-    name: Package the WebGPU build
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: webgpu
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Package the client
-        run: |
-          npm ci
-          npm run build
-          node scripts/vendor.mjs
-          python3 scripts/package_site.py --no-city --out .local/webgpu-site
-      - uses: actions/upload-artifact@v4
-        with:
-          name: webgpu-site
-          path: .local/webgpu-site/dist
-          retention-days: 1
-
   beta:
     name: Package & deploy beta
-    needs: webgpu
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -79,24 +44,13 @@ jobs:
           node scripts/vendor.mjs
           python3 qa/check_tree.py HEAD
           python3 scripts/package_site.py --no-city --out .local/cloudflare
+          # The WebGPU version had its own address on the beta. Bookmarks to it now open the game.
+          printf '/webgpu /play/ 302\n/webgpu/* /play/ 302\n' > .local/cloudflare/dist/_redirects
 
       - name: Check that the pinned city is uploaded and the beta cannot reach players
         run: |
           python3 scripts/city_release.py "$LIVE_URL"
           python3 scripts/pages_preview_guard.py
-
-      - name: Fetch the WebGPU build
-        id: webgpu
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: webgpu-site
-          path: .local/webgpu-site
-
-      - name: Add the WebGPU build
-        if: steps.webgpu.outcome == 'success'
-        continue-on-error: true
-        run: python3 scripts/beta_webgpu.py .local/cloudflare/dist .local/webgpu-site
 
       - name: Deploy
         id: pages

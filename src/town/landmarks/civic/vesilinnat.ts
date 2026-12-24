@@ -1,6 +1,9 @@
 // Ilmala waterworks. Retain the measured footprints and roof datums.
 // No texture atlas, photo projection or independent draw per window.
 import type {MeshLambertMaterial} from 'three'
+import {Fn,If,abs,dot,float,floor,fract,fwidth,max,mod,normalLocal,positionLocal,select,smoothstep,vec2,vec3} from 'three/tsl'
+import {dress,ink,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import type {Point} from '../../../render/mesh.js'
 import {civic,edge,type Fabric,type Plan} from './fabric.js'
 import {first,second,terraces,parapets,steps,tread,inner,east,divider,top,back,turn,
@@ -90,34 +93,23 @@ function penthouse(m:Fabric,g:Fabric,w:number,z:number,y:number,h:number){
 
 // The reservoirs get very close to the car windows. Fade out each scale
 // before it gets smaller than a pixel, including courses seen end-on.
-function masonry(m:MeshLambertMaterial){
-  m.customProgramCacheKey=()=>'ilmala-brick-1'
-  const uv='varying vec3 vClay;\n'
-  m.onBeforeCompile=s=>{
-    s.vertexShader=uv+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      vClay=vec3(abs(normal.x)>.7?position.z:position.x,position.y,abs(normal.y));
-    `)
-    s.fragmentShader=uv+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 brickSize=vec2(.285,.101);
-      vec2 clay=vClay.xy/brickSize;
-      vec2 pixel=max(fwidth(clay),vec2(.0001));
-      float coverage=1.-smoothstep(.24,1.08,max(pixel.x,pixel.y));
-      if(vClay.z<.15 && diffuseColor.r>diffuseColor.g*1.52){
-        clay.x+=.5*mod(floor(clay.y),2.);
-        vec2 join=abs(fract(clay)-.5);
-        vec2 line=smoothstep(vec2(.478,.448)-pixel*.5,vec2(.478,.448)+pixel*.5,join);
-        vec3 tile=fract(floor(clay).xyx*vec3(.1031,.103,.0973));
-        tile+=dot(tile,tile.yzx+33.33);
-        float variation=fract((tile.x+tile.y)*tile.z)-.5;
-        float mortar=max(line.x,line.y);
-        diffuseColor.rgb*=1.+coverage*(.35*variation+.24*mortar);
-        diffuseColor.rgb+=vec3(.018,.021,.022)*coverage*mortar;
-      }
-    `)
-  }
-}
+const courses=Fn(()=>{
+  const p=positionLocal,n=normalLocal,colour=painted.toVar(),one=float(1)
+  const clay=vec2(select(abs(n.x).greaterThan(.7),p.z,p.x),p.y).div(vec2(.285,.101)).toVar(),pixel=max(fwidth(clay),vec2(.0001)).toVar()
+  const coverage=one.sub(smoothstep(.24,1.08,max(pixel.x,pixel.y)))
+  If(abs(n.y).lessThan(.15).and(colour.r.greaterThan(colour.g.mul(1.52))),()=>{
+    clay.x.addAssign(mod(floor(clay.y),2).mul(.5))
+    const join=abs(fract(clay).sub(.5)),width=vec2(.478,.448)
+    const line=smoothstep(width.sub(pixel.mul(.5)),width.add(pixel.mul(.5)),join).toVar()
+    const tile=fract(floor(clay).xyx.mul(vec3(.1031,.103,.0973))).toVar()
+    tile.addAssign(dot(tile,tile.yzx.add(33.33)))
+    const variation=fract(tile.x.add(tile.y).mul(tile.z)).sub(.5),mortar=max(line.x,line.y).toVar()
+    colour.mulAssign(coverage.mul(variation.mul(.35).add(mortar.mul(.24))).add(1))
+    colour.addAssign(vec3(.018,.021,.022).mul(coverage).mul(mortar))
+  })
+  return colour
+})()
+const masonry=(m:MeshLambertMaterial)=>steady(dress(m,{colorNode:courses}))
 
 function stair(m:Fabric,g:Fabric,detail:boolean){
   for(const [a,b,c,d,lo,hi] of terraces){

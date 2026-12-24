@@ -42,12 +42,14 @@ function riders(car: number, seed: number, high: boolean,stock:MetroStock) {
     if (car !== 3) seat(1, side, 3);
   }
   if (car !== 0 && !rows) {
+    // The left side of the front car is the bay for prams and wheelchairs.
+    const wall = car === 3 ? -1 : side;
     people.push({
       id: hash(own + 16),
-      x: -side * 0.78,
+      x: -wall * 0.78,
       y: 0,
       z: 8.67,
-      yaw: -side * 0.38,
+      yaw: -wall * 0.38,
       speed: 0,
       pose: 'stand',
       aboard: true,

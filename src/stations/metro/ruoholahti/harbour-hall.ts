@@ -4,66 +4,14 @@ import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {batchArtwork} from '../../parts/platforms/finishes.js'
 import {fitPanel,type WestPanels} from '../west/panels.js'
 import {signSymbol} from '../../parts/platforms/wayfinding.js'
-import {floorView} from './harbour-ceramic.js'
+import {gleam} from '../../parts/platforms/gleam.js'
+import {columnLine,columns,hallGleam,lamps,machines,type HallPlan} from './gleam.js'
 
 const ink=0x20242a,steel=0xa9aba8,blue=0x0085c8
-const columns=[-3.57,.04,3.65,7.26],columnLine=1.256
 const readerX=-2.51,readerZ=.51
-const machines=[-11.49,-9.13]
-const lamps=[-14.8,-12.16,-9.51,-6.9,-4.27,-1.66,1.05,3.54,5.86]
-
-type HallPlan={west:number;south:number;north:number;returnWall:number;doorRise:number;front:number;lifts:boolean;lanes:readonly number[]}
 
 export function lightHall(floor:MeshBasicMaterial,axis:number[],plan:HallPlan,edge:(s:number,d:number)=>[number,number]){
-  const gates=plan.lanes.flatMap(d=>edge(readerX,d+readerZ))
-  floor.onBeforeCompile=shader=>{
-    shader.uniforms.gates={value:gates}
-    shader.uniforms.booths={value:machines}
-    shader.uniforms.walls={value:[plan.west,plan.north,plan.south,plan.front]}
-    shader.uniforms.turn={value:plan.returnWall}
-    shader.uniforms.deckAxis={value:axis}
-    shader.uniforms.strips={value:lamps}
-    shader.uniforms.posts={value:columns}
-    shader.uniforms.postLine={value:columnLine}
-    shader.vertexShader=floorView(shader.vertexShader)
-    shader.fragmentShader=`uniform float strips[${lamps.length}], posts[${columns.length}], postLine, turn;
-    uniform vec2 booths, gates[${plan.lanes.length}]; uniform vec4 walls;
-    varying vec3 eyeRay;
-    `+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      vec2 floorPos = vMapUv*2.1;
-      float grain = texture2D(map,vMapUv).g;
-      vec2 hit = floorPos + eyeRay.xz*3.55/max(.1,-eyeRay.y);
-      float pool = 0., reflected = 0.;
-      for(int j=0;j<${lamps.length};j++){
-        pool += 1.-smoothstep(.2,1.95,abs(strips[j]-floorPos.x));
-        reflected += 1.-smoothstep(.05,.59,abs(strips[j]-hit.x+.67*(grain-.71)));
-      }
-      float edge = 1.-smoothstep(walls.y,walls.y+3.6,floorPos.y);
-      float side = smoothstep(1.05,1.08,floorPos.y);
-      float column = 10.;
-      for(int j=0;j<${plan.lifts?columns.length:1};j++) column=min(column,abs(floorPos.x-posts[j]));
-      float clearance = min(length(vec2(column,floorPos.y-postLine)),
-        length(floorPos-vec2(-4.07,1.26)));
-      float border = mix(walls.w,walls.z,step(floorPos.x,turn));
-      float wall = min(min(floorPos.x-walls.x,floorPos.y-walls.y),border-floorPos.y);
-      float flank = smoothstep(turn,turn+.04,floorPos.x)*side;
-      float glaze = edge*.14*(1.-smoothstep(.1,2.4,abs(hit.y+4.83)));
-      outgoingLight *= (.49+.19*pool+.16*edge+.62*flank)*mix(.28,1.,smoothstep(.14,.66,clearance));
-      outgoingLight *= mix(.63,1.,smoothstep(0.,.78,wall));
-      float kiosk=min(abs(floorPos.x-booths.x),abs(floorPos.x-booths.y));
-      outgoingLight *= mix(.42,1.,smoothstep(.28,.92,length(vec2(kiosk,floorPos.y-walls.z+.25))));
-      float reader=10.;
-      for(int j=0;j<${plan.lanes.length};j++) reader=min(reader,length(floorPos-gates[j]));
-      outgoingLight *= mix(.24,1.,smoothstep(.06,.5,reader));
-      vec2 bin = abs(floorPos-vec2(-2.78,1.26))-vec2(.52,.23);
-      outgoingLight *= mix(.5,1.,smoothstep(0.,.35,length(max(bin,vec2(0.)))));
-      float lamps = (1.-smoothstep(2.,4.,abs(hit.y)))*reflected;
-      outgoingLight += vec3(.93,.97,1.)*grain*(lamps*.096+glaze);
-      outgoingLight += vec3(.05,.074,.095)*edge*(1.-smoothstep(.3,1.35,abs(hit.y+4.83)));
-      #include <opaque_fragment>
-      `)
-  }
+  gleam(floor,axis,hallGleam(plan,plan.lanes.map(d=>edge(readerX,d+readerZ))))
 }
 
 function labels(){

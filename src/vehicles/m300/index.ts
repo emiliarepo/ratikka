@@ -3,6 +3,7 @@ import {buildClassicCar} from '../metro-classic/index.js';
 import {stockGeometry,type MetroStock} from '../metro-stock.js';
 import * as T from 'three';
 import {complete,type Finished} from '../../core/works.js';
+import {keepDry} from '../../render/dry.js';
 import { buildDesk, type DeskState } from './desk.js';
 import {finishes,saloonLighting} from './finishes.js';
 import { buildCar, buildGangway } from './model.js';
@@ -38,6 +39,7 @@ export function* trainSteps({stock='M300', detail = 'near', line = 'M1', fi = 'K
     const doors = geometry.doors.slice(i * 3, i * 3 + 3).map((s) => centre - s);
     const car = stock!=='M300' ? yield* buildClassicCar(stock,materials,near,i,doors) : yield* buildCar(materials, near, i, doors);
     group.add(car.body);
+    keepDry(car.body,22.1,M300_WIDTH);
     cars.push({ ...car, centre, doors });
   }
   yield;

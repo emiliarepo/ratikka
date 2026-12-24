@@ -14,7 +14,7 @@ else:
     import city_release_v3 as v3
 
 ROOT = Path(__file__).resolve().parents[1]
-VENDOR = ('LICENSE','build/three.core.js','build/three.module.js')
+VENDOR = ('LICENSE','build/three.core.js','build/three.tsl.js','build/three.webgpu.js')
 BUNDLES = ('city.json','paths.rc','timetable.rc','network.rc','fronts.json','horizon.rc','kartta.rc','map.webp')
 
 MARK_NAME = re.compile(rb'\bloadOperatorMark\b')

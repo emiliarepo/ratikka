@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {Route} from '../web/core/route.js'
 import {Ground,type Platform} from '../web/town/ground/spatial.js'
 import {x34Sections} from '../web/vehicles/x34/spec.js'
+import {foldedUp} from '../web/vehicles/valmet/interior.js'
+import {valmetSections} from '../web/vehicles/valmet/spec.js'
 import {createExchange,valmet,x34,x54,type Layout,type Rolling} from '../web/life/walkers/exchange.js'
 
 const s=70
@@ -11,11 +13,12 @@ const p:Platform&{code:string;s:number;side:1}={track:'13-0',code:'H0001',s,widt
 const ground=new Ground({cells:[]},{bridges:[],platforms:[p]})
 const line=new Route(p.track,{length:140,first:0,last:140,line:'13',stops:[p],
   points:Array.from({length:141},(_,x)=>[x,5,0]),speed:Array(141).fill(25)})
-const sections=(layout:Layout)=>layout===x34?x34Sections(line,s):line.sections(s,layout.lengths)
+const sections=(layout:Layout)=>layout===x34?x34Sections(line,s):layout===valmet?valmetSections(line,s):line.sections(s,layout.lengths)
 
 interface Seen {id:number;x:number;y:number;z:number;yaw:number;speed:number;aboard:boolean;rolling:Rolling}
+const numbers=Array.from({length:42},(_,i)=>71+i),roomy=numbers.find(foldedUp)!,taken=numbers.find(n=>!foldedUp(n))!
 /** One stop, with doors that open after a second and close after `open` more. */
-function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30,before=1){
+function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30,before=1,number=roomy){
   // Everybody draws the same lot, so there is always one on board and one who waits.
   const lot=aid==='pram'?.1:.16
   const exchange=createExchange({[p.track]:line},[p],ground,()=>lot)
@@ -26,7 +29,7 @@ function visit(layout:Layout,aid:'pram'|'chair',fps:number,open=30,before=1){
     const submit:Parameters<typeof exchange.platform>[0]=(id,q,yaw,speed,aboard,_hand,_grip,_sill,rolling)=>{
       if(rolling)seen.push({...q,id,yaw,speed,aboard,rolling})
     }
-    exchange.vehicle('tram',{s,key:p.track,doors:t>1&&t<1+open?1:0,doorSide:t<.5?before:1,speed:0,until:Math.max(0,1+open-t)},parts,layout,i?1/fps:0,submit)
+    exchange.vehicle('tram',{s,number,key:p.track,doors:t>1&&t<1+open?1:0,doorSide:t<.5?before:1,speed:0,until:Math.max(0,1+open-t)},parts,layout,i?1/fps:0,submit)
     exchange.platform(submit,i?1/fps:0)
     frames.push(seen)
   }
@@ -42,7 +45,7 @@ const pieces=({x,z,yaw,rolling}:Seen)=>{
   }))
 }
 
-for(const [name,layout,before] of [['Artic',x54,1],['X34',x34,1],['Artic with the bay on this side',x54,-1]] as const)for(const aid of ['pram','chair'] as const)
+for(const [name,layout,before] of [['Artic',x54,1],['X34',x34,1],['Valmet',valmet,1],['Artic with the bay on this side',x54,-1]] as const)for(const aid of ['pram','chair'] as const)
 test(`${name}: one ${aid} gets off, another gets on, and both fit through the door`,()=>{
   const frames=visit(layout,aid,30,30,before),part=sections(layout)[layout.bay!.section]
   const door=layout.doors.find(d=>d.side===1&&d.section===layout.bay!.section)!
@@ -62,14 +65,14 @@ test(`${name}: one ${aid} gets off, another gets on, and both fit through the do
       assert.ok(Math.hypot(q.x-before.x,q.z-before.z)<.05&&Math.abs(q.y-before.y)<.04,'nobody jumps')
       for(const c of pieces(q)){
         if(c.out>.95&&c.out<1.4)assert.ok(Math.abs(c.x-middle)<door.width/2,`through the jamb: ${c.x-middle} at ${i}`)
-        assert.ok(c.out>-1.12&&(!q.aboard||Math.abs(c.x-middle)<2.6),`through the far wall: ${c.out}`)
+        assert.ok(c.out>(layout===valmet?-.83:-1.12)&&(!q.aboard||Math.abs(c.x-middle)<2.6),`through the far wall: ${c.out}`)
       }
     }
   }
 })
 
 test('people with wheels end in the same place at 15 and 60 Hz',()=>{
-  for(const layout of [x54,x34])for(const aid of ['pram','chair'] as const){
+  for(const layout of [x54,x34,valmet])for(const aid of ['pram','chair'] as const){
     const [a,b]=[15,60].map(fps=>visit(layout,aid,fps).at(-1)!)
     for(const [i,q] of a.entries())assert.ok(Math.hypot(q.x-b[i].x,q.z-b[i].z)<.02&&Math.abs(q.yaw-b[i].yaw)<.02)
   }
@@ -82,6 +85,9 @@ test('nobody starts over the sill when the tram is about to leave',()=>{
   }
 })
 
-test('trams with steps or without a free bay take no wheels',()=>{
-  assert.equal(valmet.bay,undefined)
+test('a Valmet with somebody on the folding seats takes no wheels',()=>{
+  for(const aid of ['pram','chair'] as const){
+    const frames=visit(valmet,aid,30,30,1,taken)
+    assert.ok(frames.every(f=>f.length===1&&!f[0].aboard&&f[0].speed===0),'one waits, and nobody is on board')
+  }
 })

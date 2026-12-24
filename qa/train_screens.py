@@ -48,7 +48,7 @@ RIDE = """async ({line,time,index})=>{
     if(map.version!==version){repaints.push(performance.now()-from);version=map.version}
     if(++frames%20===0)await sleep(0)
   }
-  return {shots,stock:j.stockFor?.(j.train)??j.train?.run.stock,frames,repaints:repaints.length,error:s.display.getContext().getError()}
+  return {shots,stock:j.stockFor?.(j.train)??j.train?.run.stock,frames,repaints:repaints.length,error:s.gl.getError()}
 }"""
 
 

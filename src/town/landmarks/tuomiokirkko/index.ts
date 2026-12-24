@@ -1,3 +1,6 @@
+import {materialEmissive} from 'three/tsl'
+import {dress,ink} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {packSurface} from '../../../render/packed.js'
 import {Batch,group,paint} from '../../../render/mesh.js'
 import {east,south,yaw,blocks,tuomiokirkkoSurface} from './ground.js'
@@ -15,17 +18,14 @@ export function createTuomiokirkko(quality=1){
   terrace(frame)
   root.position.set(east,0,south)
   root.rotation.y=yaw
-  const stone=paint(),windows=paint()
+  const stone=paint(),windows=paint(),dusk={value:0}
   // Keep the shadows under the cornices when the floodlights come on.
-  stone.customProgramCacheKey=()=> 'tuomiokirkko-lime'
-  stone.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb * diffuseColor.rgb;')
-  }
+  steady(dress(stone,{emissiveNode:materialEmissive.mul(ink).mul(ink)}),dusk)
   const shell=solid.add(root,stone,'Engel & Lohrmann',quality>0)
   if(quality===0&&shell)packSurface(shell.geometry)
   light.add(root,windows,'Ikkunat')
   function update(night:number){
+    dusk.value=night
     stone.emissive.setHex(0xffedcd).multiplyScalar(.64*night)
     windows.emissive.setHex(0xffb862).multiplyScalar(1.09*night)
   }

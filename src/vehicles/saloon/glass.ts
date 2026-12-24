@@ -1,4 +1,7 @@
-import {Color,Vector4} from 'three'
+import {Color,Vector3} from 'three'
+import {Fn,If,abs,float,floor,fract,fwidth,max,min,mix,modelViewMatrix,normalize,positionGeometry,positionView,select,sin,smoothstep,step,varying,vec3,vec4} from 'three/tsl'
+import type {Node} from 'three/webgpu'
+import {ownNumber,ownTriple} from '../../render/gpu/nodes.js'
 
 /** What shows through the windows of the light model, which has no saloon of its own. */
 export interface Behind {
@@ -11,52 +14,49 @@ export interface Behind {
 /** Surface code of a window pane in the paint of a light model. */
 export const PANE=6
 
-export const roomUniforms=({seat,wall,heights}:Behind)=>({
-  roomSeat:{value:new Color(seat)},roomWall:{value:new Color(wall)},roomHeights:{value:new Vector4(...heights)}
-})
+type V3=Node<'vec3'>
+type F=Node<'float'>
+export interface Room {seat:Vector3;wall:Vector3;heights:Vector3;lamps:number}
+const triple=(hex:number)=>new Vector3(...new Color(hex).toArray())
+export const roomOf=({seat,wall,heights:[a,b,c,lamps]}:Behind):Room=>({seat:triple(seat),wall:triple(wall),heights:new Vector3(a,b,c),lamps})
+/** A material with panes has the room of its vehicle. */
+interface Own {room:Room}
+const seat=ownTriple<Own>(m=>m.room.seat),wall=ownTriple<Own>(m=>m.room.wall)
+const heights=ownTriple<Own>(m=>m.room.heights),lamps=ownNumber<Own>(m=>m.room.lamps)
+const place=varying(positionGeometry)
+// The model is only moved and turned, so the way back needs no matrix of its own.
+const sight=varying(vec4(positionView,0).mul(modelViewMatrix).xyz)
 
-export const roomVertex={
-  head:'varying vec3 carRay;\n',
-  // The model is only moved and turned, so its inverse needs no matrix of its own.
-  body:'\ncarRay=position+modelViewMatrix[3].xyz*mat3(modelViewMatrix);'
+const row=(d:V3,x:F,far:F,light:V3)=>{
+  const t=x.sub(place.x).div(d.x).toVar(),q=place.add(d.mul(t)).toVar()
+  const n=floor(q.z.div(.8)).toVar(),u=abs(q.z.sub(n.mul(.8)).sub(.4)).toVar(),soft=fwidth(place.z).add(.008).toVar()
+  const back=float(1).sub(smoothstep(float(.18).sub(soft),soft.add(.18),u))
+  const top=float(1).sub(smoothstep(float(-.03).sub(soft),soft.add(.03),q.y.add(u.mul(u).mul(1.4)).sub(heights.x)))
+  const taken=step(.36,fract(sin(n.mul(12.99).add(x.mul(7))).mul(43758.5)))
+  const ink=mix(vec3(.10,.12,.14),seat,smoothstep(-.5,-.34,q.y.sub(heights.x)))
+  return vec4(ink.mul(light),back.mul(top).mul(taken).mul(step(0,t)).mul(step(t,far)))
 }
-/** The saloon that a ray from the eye meets behind the pane at `p`, all in metres of the car body.
+/** The saloon that a ray from the eye meets behind the pane, in metres of the car body.
  * `sky` is the light that falls in from outside and `lamp` the light of the saloon. */
-export const roomFragment=`
-  varying vec3 carRay;
-  uniform vec3 roomSeat,roomWall;
-  uniform vec4 roomHeights;
-  vec4 roomRow(vec3 p,vec3 d,float x,float far,vec3 light){
-    float t=(x-p.x)/d.x;
-    vec3 q=p+d*t;
-    float n=floor(q.z/.8),u=abs(q.z-.8*n-.4),soft=.008+fwidth(p.z);
-    float back=1.-smoothstep(.18-soft,.18+soft,u);
-    float top=1.-smoothstep(-.03-soft,.03+soft,q.y+1.4*u*u-roomHeights.x);
-    float taken=step(.36,fract(sin(n*12.99+x*7.)*43758.5));
-    vec3 ink=mix(vec3(.10,.12,.14),roomSeat,smoothstep(-.5,-.34,q.y-roomHeights.x));
-    return vec4(ink*light,back*top*taken*step(0.,t)*step(t,far));
-  }
-  vec3 saloon(vec3 p,vec3 sky,vec3 lamp){
-    vec3 d=normalize(carRay);
-    d+=vec3(1e-4)*(step(0.,d)*2.-1.);
-    float side=d.x>0.?1.08:-1.08,over=d.y>0.?roomHeights.z+.2:.36;
-    float across=max(0.,(side-p.x)/d.x),up=max(0.,(over-p.y)/d.y),far=min(across,up);
-    vec3 q=p+d*far;
-    float lit=1.-smoothstep(roomHeights.w,roomHeights.w+.1,abs(q.z));
-    vec3 light=sky+lamp*lit,room;
-    if(up<across){
-      float tube=1.-smoothstep(.05,.09,abs(abs(q.x)-.53));
-      room=d.y>0.?roomWall*light+lamp*lit*tube:vec3(.09,.11,.14)*light;
-    }else{
-      // The windows on the other side show the street, and a little of the lamps.
-      float pane=smoothstep(roomHeights.y-.03,roomHeights.y+.03,q.y)*(1.-smoothstep(roomHeights.z-.03,roomHeights.z+.03,q.y));
-      pane*=smoothstep(.02,.035,abs(fract(q.z/1.5)-.5)*1.5);
-      room=mix(roomWall*light,sky*.18+vec3(.007,.011,.013),pane);
-    }
-    vec3 seats=light+.3*(.4+lamp);
-    vec4 row=roomRow(p,d,side>0.?.7:-.7,far,seats);
-    room=mix(room,row.rgb,row.a);
-    row=roomRow(p,d,side>0.?-.7:.7,far,seats);
-    return mix(room,row.rgb,row.a);
-  }
-`
+export const saloonBehind=(sky:V3,lamp:V3)=>Fn(()=>{
+  const d=normalize(sight).toVar()
+  d.addAssign(step(vec3(0),d).mul(2).sub(1).mul(1e-4))
+  const side=select(d.x.greaterThan(0),float(1.08),float(-1.08)).toVar(),over=select(d.y.greaterThan(0),heights.z.add(.2),float(.36))
+  const across=max(0,side.sub(place.x).div(d.x)).toVar(),up=max(0,over.sub(place.y).div(d.y)).toVar(),far=min(across,up).toVar()
+  const q=place.add(d.mul(far)).toVar(),lit=float(1).sub(smoothstep(lamps,lamps.add(.1),abs(q.z))).toVar()
+  const light=sky.add(lamp.mul(lit)).toVar(),room=vec3(.09,.11,.14).mul(light).toVar()
+  If(up.greaterThanEqual(across),()=>{
+    // The windows on the other side show the street, and a little of the lamps.
+    const pane=smoothstep(heights.y.sub(.03),heights.y.add(.03),q.y).mul(float(1).sub(smoothstep(heights.z.sub(.03),heights.z.add(.03),q.y)))
+      .mul(smoothstep(.02,.035,abs(fract(q.z.div(1.5)).sub(.5)).mul(1.5)))
+    room.assign(mix(wall.mul(light),sky.mul(.18).add(vec3(.007,.011,.013)),pane))
+  }).ElseIf(d.y.greaterThan(0),()=>{
+    const tube=float(1).sub(smoothstep(.05,.09,abs(abs(q.x).sub(.53))))
+    room.assign(wall.mul(light).add(lamp.mul(lit).mul(tube)))
+  })
+  const seats=light.add(lamp.add(.4).mul(.3)).toVar(),edge=select(d.x.greaterThan(0),float(.7),float(-.7)).toVar()
+  const distant=row(d,edge,far,seats).toVar()
+  room.assign(mix(room,distant.rgb,distant.a))
+  const near=row(d,edge.negate(),far,seats).toVar()
+  return mix(room,near.rgb,near.a)
+})()

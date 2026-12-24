@@ -13,6 +13,8 @@ export interface StreetPerson extends MovingActor {
   grip?:number
   sill?:Sill
   aboard?:boolean
+  /** How far somebody who has just come into view has taken shape, from 0 to 1. */
+  fade?:number
   footing?:Footing
   /** A ticket inspector's plain dark clothes and hi-vis vest. */
   officer?:boolean
@@ -84,6 +86,7 @@ import * as THREE from 'three'
 import {batches} from './kit.js'
 import {cleared} from './clear.js'
 import type {Glide} from './glide.js'
+import type {Shape} from '../../render/gpu/lit.js'
 import {createPeople} from './crowd.js'
 import {vehicles} from './vehicles.js'
 
@@ -109,11 +112,11 @@ function odometer() {
   }
 }
 
-export function createLife(glide?:Glide) {
+export function createLife(glide?:Glide,light?:Shape) {
   const group=new THREE.Group()
   group.name='Street life'
-  const pool=batches(group,glide)
-  const people=createPeople(group,pool.part,glide), car=vehicles(pool.part)
+  const pool=batches(group,glide,light,true)
+  const people=createPeople(group,pool.part,glide,light), car=vehicles(pool.part)
   const steps=odometer(), wheels=odometer()
   return {
     group,

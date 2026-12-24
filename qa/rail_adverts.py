@@ -56,9 +56,9 @@ CENTRAL = """async hour=>{
     ['trains',[-55.6,5.7,-86],[-55.6,10,-65]],['board',[-55.6,5.7,-75],[-55.6,10.8,-65]],
     ['side',[-28,5.7,-74],[-60,9.5,-65]]])
     shots.push([name,await look(...at(...eye),...at(...to))])
-  const count=on=>{group.visible=on;s.frame(0,{});return s.display.info.render.calls}
+  const count=on=>{group.visible=on;s.frame(0,{});return s.display.info.render.drawCalls}
   const without=count(false),calls=count(true)-without
-  return {key,shots,calls,error:s.display.getContext().getError()}
+  return {key,shots,calls,error:s.gl.getError()}
 }"""
 
 CASES = """async ([name,hour])=>{
@@ -101,7 +101,7 @@ CASES = """async ([name,hour])=>{
     const {c,n,low}=frames[i],e=[n[1],-n[0]]
     shots.push([i+'-'+far,await look(c.x+n[0]*d+e[0]*side,low+1.15,c.z+n[1]*d+e[1]*side,c.x,low+.9,c.z)])
   }
-  return {key,shots,cases:frames.length,faults,error:s.display.getContext().getError()}
+  return {key,shots,cases:frames.length,faults,error:s.gl.getError()}
 }"""
 
 

@@ -64,7 +64,7 @@ export function roofLip(geometry:Surface,x0:number,z0:number){
 export function createRoofs(shared:Record<string,T.IUniform<unknown>>){
   const group=new T.Group(),lips=new Map<string,{source:T.BufferGeometry;mesh:T.Mesh|null}>()
   group.name='Räystäslumi'
-  let material:T.MeshLambertMaterial|undefined
+  let material:T.Material|undefined
   function drop(key:string){
     const lip=lips.get(key)
     lip?.mesh?.removeFromParent()
