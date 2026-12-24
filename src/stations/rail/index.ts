@@ -39,7 +39,8 @@ import {atIlmala,ilmala,ilmalaHouses} from './ilmala.js'
 import {platformRamps} from './ramps.js'
 import {stairwell,tiled,wellData,wellHole,type Well} from './stairwell.js'
 import {BoxGeometry,Color,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,BufferAttribute,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ShapeUtils,Vector2,Vector3,type Group,type Object3D,type MagnificationTextureFilter,type BufferGeometry,MeshLambertMaterial,type Material,type Sphere} from 'three'
-import {shelter,underCanopy,type Canopy} from './canopy.js'
+import {shelter,underCanopy,type Canopy,type RoofBlocks} from './canopy.js'
+import {advertCases,posterLight} from './advert-cases.js'
 import {Batch,group,paint,xyz,lerp3,type LinePose,type Point} from '../../render/mesh.js'
 import {StationBatch} from './station-batch.js'
 import {woodRoofs,type WoodRoof} from './wood-roof.js'
@@ -427,7 +428,7 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
       c.name==='Koivukylä'?koivukylaRoof(c,station,root,paving,level):
       look?platformRoof(c,look,station,root,level,named,wells):shelter(c,root,station,level,named,wells)
   }
-  const barriers:ReturnType<typeof shelter>[]=[]
+  const barriers:RoofBlocks[]=[],stands:Parameters<typeof advertCases>[0][number][]=[]
   for(const i of data.islands)if(i.canopy&&i.canopy.id!=='w323876056'){
     barriers.push(styled(i.canopy,!mainCanopy(i.canopy),i.wells))
     yield
@@ -436,7 +437,11 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const wooden:WoodRoof[]=[]
   for(const i of data.islands)for(const roof of i.roofs??[]){
     if(roof.wood)wooden.push({roof:{...roof,wood:roof.wood},wells:i.wells,shafts:i.shafts})
-    else barriers.push(roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells))
+    else{
+      const blocks:RoofBlocks=roof.glass?glassRoof(roof,station,panes,i.wells,i.shafts):styled(roof,true,i.wells)
+      barriers.push(blocks)
+      stands.push({roof,posts:blocks.posts??[],wells:i.wells,shafts:i.shafts})
+    }
     yield
   }
   woodRoofs(wooden,station,panes,root)
@@ -490,7 +495,8 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   const mouths=data.airport&&(yield* airportTunnel(data.airport.tunnel,root,structures,paving,data.airport.terminal))
   yield
   const bole=data.islands.some(i=>i.ids.includes('w688162493'))?yield* pasila(root,station,level,data.berths):null
-  if(bole)barriers.push(...bole.barriers)
+  if(bole){barriers.push(...bole.barriers);stands.push(...bole.roofs)}
+  const papers=advertCases(stands,station,level)
   yield
   const original=yield* stationLifts(root,[...(concourse?.lifts??[]),...hill?.lifts??[],...eastern.lifts,...north.lifts,...vantaa.lifts,...western.lifts,...(bole?.lifts??[]),...(central?.lifts??[]),...west.lifts],data.lift&&railLift(data.lift))
   yield
@@ -546,6 +552,9 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
     seats.push(...batch.seats)
   }
   const fittings=data.berths.length?yield* furnish(data.berths,root,surface,lamps,seats,west.clocks,station.names,west.screens):null
+  const paper:MeshBasicMaterial[]=[]
+  const posters=papers&&group('Mainokset'),takeDown=papers&&posters&&(yield* papers(posters,paper))
+  if(posters)root.add(posters)
   if(fittings){
     const {batch,details}=fittings
     drawn.push(batch.solid)
@@ -572,15 +581,18 @@ function* buildStation(data:StationData,mat:MeshLambertMaterial,lit:MeshBasicMat
   }
   return {root,surface,cuts,faces,lamps,standing:fittings?.standing??[],keepPlant:car.keepPlant,
     update:mouths?.update,updateHall:entrance?.update,
+    evening(night:number){for(const material of paper)material.color.setScalar(posterLight(night))},
     /** Small things, drawn only from nearby, and the clocks. */
     furniture(distance:number,clock?:number,departures?:Departures){
       if(bole&&clock!==undefined&&distance<FURNITURE)bole.update(clock,departures)
+      if(posters)posters.visible=distance<FURNITURE
       if(!fittings)return
       fittings.details.visible=distance<FURNITURE
       if(fittings.details.visible&&clock!==undefined)fittings.update(clock,departures)
     },
     dispose(){
       root.removeFromParent()
+      takeDown?.()
       fittings?.dispose()
       entrance?.dispose()
       bole?.dispose()
@@ -819,6 +831,8 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const pending=new Set<Site>()
   // Stations out of sight whose cuts the distant ground will need soon.
   const surveys=new Set<Site>()
+  // How many tiles are being fitted to a station. A released station is empty, and its tile would close over it.
+  const held=new Map<Site,number>()
   function releaseStation(site:Site){
     pending.delete(site)
     site.live?.dispose()
@@ -842,8 +856,10 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     if(site.live)return site.live
     const live=yield* prepare(site)
     if(site.shown||pending.has(site))return live
-    const [oldest]=pending
-    if(pending.size>=2)releaseStation(oldest)
+    for(const other of pending){
+      if(pending.size<2)break
+      if(!held.has(other))releaseStation(other)
+    }
     pending.add(site)
     return live
   }
@@ -904,8 +920,20 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   const open=sites.filter(({data:s})=>!s.airport&&!s.rockStation&&!s.kivisto).flatMap(s=>s.data.islands.map(openPlatform))
   function* fitting(tile:HeightTile|GroundTile):Work<Fit>{
     if('ground' in tile)yield* sinkGround(tile,open)
+    const near=sites.filter(site=>distance(site,tile.x,tile.z,192)<=accessMargin)
+    for(const site of near)held.set(site,(held.get(site)??0)+1)
+    try{return yield* fittingTo(tile,near)}
+    finally{
+      for(const site of near){
+        const others=held.get(site)!-1
+        if(others)held.set(site,others)
+        else held.delete(site)
+      }
+    }
+  }
+  function* fittingTo(tile:HeightTile|GroundTile,near:readonly Site[]):Work<Fit>{
     const {x,z}=tile,stations:Station[]=[]
-    for(const site of sites)if(distance(site,x,z,192)<=accessMargin)stations.push(yield* reserve(site))
+    for(const site of near)stations.push(yield* reserve(site))
     if('plants' in tile&&tile.plants&&stations.length){
       const kept:Tile['plants']=[]
       for(const [i,plant] of tile.plants.entries()){
@@ -920,9 +948,9 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     const faces:Float32Array[]=[]
     if(cuts.length)for(const station of stations)faces.push(yield* station.faces(portals))
     for(const other of neighbours){
-      const near=other.cuts.filter(cut=>reaches(cut,x,z,192))
-      if(!near.length)continue
-      cuts.push(...near)
+      const shared=other.cuts.filter(cut=>reaches(cut,x,z,192))
+      if(!shared.length)continue
+      cuts.push(...shared)
       faces.push(...yield* other.faces())
     }
     return yield* fitCuts(cuts,faces,tile)
@@ -940,16 +968,19 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
   /** Fit one tile at a time, a few milliseconds a frame, before the tile is drawn. */
   function prepareGround(tile:HeightTile|GroundTile,budget:()=>number,rest:()=>Promise<unknown>,wanted=()=>true){
     const job=queue.then(async()=>{
-      const work=fitting(tile)
-      for(;;){
-        const end=performance.now()+budget()
-        let step=work.next()
-        while(!step.done&&performance.now()<end)step=work.next()
-        if(step.done){keep(tile,step.value);return}
-        await rest()
-        // The train has passed it, and the next tile waits.
-        if(!wanted())return
-      }
+      const work=(function*():Work<void>{keep(tile,yield* fitting(tile))})()
+      try{
+        for(;;){
+          const end=performance.now()+budget()
+          let step=work.next()
+          while(!step.done&&performance.now()<end)step=work.next()
+          if(step.done)return
+          await rest()
+          // The train has passed it, and the next tile waits.
+          if(!wanted())return
+        }
+      // A tile that is given up lets go of its stations.
+      }finally{work.return()}
     })
     queue=job.catch(()=>{})
     return job
@@ -1002,7 +1033,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     lastX=eye.x;lastZ=eye.z
     for(const site of sites){
       const d=distance(site,eye.x,eye.z)
-      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site))releaseStation(site)
+      if(stream&&d>START+60&&(site.live||site.job)&&!pending.has(site)&&!surveys.has(site)&&!held.has(site))releaseStation(site)
       if(d<START)show(site,jumped&&d<SEEN?0:d,until)
       if(site.live){
         site.live.root.visible=primed(site,site.live,d)&&d<DRAWN
@@ -1014,6 +1045,7 @@ export function createRata(paths:unknown,stream=false,sky?:Sky){
     survey(until)
     lamps=sites.filter(site=>site.live&&distance(site,eye.x,eye.z)<LIT).flatMap(site=>site.live?.lamps??[])
     lit.color.setScalar(.85+.6*night)
+    for(const site of sites)site.live?.evening(night)
     if(!unfinished&&inside===seenInside&&(eye.x-seenX)**2+(eye.z-seenZ)**2<1)return
     seenX=eye.x;seenZ=eye.z;seenInside=inside;unfinished=false
     // Lay track and bridges before they are seen, a few in a frame. The first always fits.

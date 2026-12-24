@@ -1,7 +1,7 @@
-import {Group} from 'three'
+import {Group,Mesh,MeshBasicMaterial} from 'three'
 import {Batch,touch,type Point} from '../platforms/frame.js'
 import type {Steps} from '../../../core/works.js'
-import {arrange,hanging} from '../../../town/adverts/choice.js'
+import {arrange,hanging,posters,type Poster} from '../../../town/adverts/choice.js'
 import {card,cell,HIGH,posterSheet,WIDE} from '../../../town/adverts/sheet.js'
 
 const white=0xffffff,mount=0x23272a
@@ -20,16 +20,17 @@ const chance=(p:Point)=>{
 
 /** The advertising frames of one station. They share one sheet, one mesh and one draw. The sheet
  * is fetched when the station is built and leaves with it. */
-export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
+export function adverts(world:(p:Point)=>Point,station:string,all=posters as readonly Poster[],now=Date.now()){
   const frames:Frame[]=[]
   /** A frame from its lower left to its lower right corner, as people see it. */
   function frame(a:Point,b:Point,h:number){
     const n=distance(a,b)>1.2*h?2:1
     for(let i=0;i<n;i++)frames.push({a:between(a,b,i/n),b:between(a,b,(i+1)/n),h})
   }
-  function* finishing(group:Group):Steps<()=>void>{
+  /** `outdoors` receives the paper, for a place that has to dim it at night. */
+  function* finishing(group:Group,outdoors?:MeshBasicMaterial[]):Steps<()=>void>{
     if(!frames.length||typeof document==='undefined')return ()=>{}
-    const names=hanging(station,now),sheet=posterSheet(names,touch?.matches?.5:1)
+    const names=hanging(station,now,all),sheet=posterSheet(names,touch?.matches?.5:1)
     const batch=new Batch(p=>p,sheet.map)
     const chosen=arrange(frames.map(({a,b})=>world(between(a,b,.5))),names.length)
     for(const [i,{a,b,h}] of frames.entries()){
@@ -53,6 +54,7 @@ export function adverts(world:(p:Point)=>Point,station:string,now=Date.now()){
     const paper=new Group()
     paper.name='adverts'
     const dispose=yield* batch.finishing(paper)
+    if(outdoors)paper.traverse(o=>{if(o instanceof Mesh&&o.material instanceof MeshBasicMaterial)outdoors.push(o.material)})
     sheet.ready(()=>group.add(paper))
     return ()=>{
       sheet.dispose()

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {existsSync,statSync} from 'node:fs'
 import {test} from 'node:test'
-import {arrange,hanging,posters,SHOWN} from '../web/town/adverts/choice.js'
+import {arrange,hanging,posters,SHOWN,strong} from '../web/town/adverts/choice.js'
 
 const stations=['1000101','1000102','1000103','1000104','1000109'],now=Date.UTC(2026,11,24)
 
@@ -21,6 +21,15 @@ test('a station keeps its posters for a campaign, and no poster hangs everywhere
   }
   assert.deepEqual(hanging('1000102',now),hanging('1000102',now+3600e3))
   assert.notDeepEqual(hanging('1000102',now),hanging('1000102',now+15*86400e3))
+})
+
+test('a place in the light of lamps never gets a poster on white paper',()=>{
+  for(let week=0;week<60;week++){
+    const shown=hanging('2',now+week*7*86400e3,strong)
+    assert.equal(new Set(shown).size,SHOWN)
+    for(const name of shown)assert.ok(strong.includes(name),name)
+  }
+  for(const name of ['penkkivirasto','lapanen','ehdot','piip','nelio','aanetta'] as const)assert.ok(!strong.includes(name),name)
 })
 
 test('neighbours differ, and copies hang as far apart as they can',()=>{
