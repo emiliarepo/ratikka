@@ -98,7 +98,11 @@ function wallMaterial(){
   }
   const windows=mix(lights(whole),lights(whole.add(1)),smoothstep(.55,1,level.fract())).add(vec3(.85,.42,.13).mul(awake).mul(smoothstep(0,3,level)).mul(.07))
   const flood=varying(own.z).setInterpolation('flat','first')
-  const lamps=vec3(.4,.27,.135).mul(flood).mul(exp(positionWorld.y.mul(-.012)).mul(.7).add(.3)).mul(step(.9,flood).mul(.75).add(.12))
+  // Lamps on the ground light a landmark from below, and its bells or its clock have a light of their own under each roof.
+  const landmark=step(.9,flood),up=positionWorld.y,below=varying(height).sub(up),post=st.x.fract().sub(.5).abs()
+  const raised=exp(up.mul(-.06)).mul(1.15).add(exp(up.mul(-.02)).mul(.16)).mul(facing.mul(.3).add(.8)).mul(smoothstep(.5,.4,post).mul(.25).add(.75))
+  const bells=smoothstep(.31,.24,post).mul(smoothstep(2.2,2.9,below)).mul(smoothstep(8.2,7.2,below)).mul(step(30,varying(height)))
+  const lamps=mix(vec3(.048,.0324,.0162).mul(flood).mul(exp(up.mul(-.012)).mul(.7).add(.3)),vec3(.5,.3,.125).mul(raised).add(vec3(1.3,.8,.34).mul(bells)),landmark)
   const wallColour=vec3(.0065,.0085,.017).add(vec3(.034,.006,.01).mul(facing.max(0))).add(vec3(.055,.027,.01).mul(exp(positionWorld.y.mul(-.22))))
   material.colorNode=inAir(wallColour.add(lamps).add(windows.mul(step(flood,.9)).mul(flood.mul(.5).add(1))) as Node<'vec3'>)
   return material
