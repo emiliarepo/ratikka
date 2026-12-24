@@ -151,26 +151,28 @@ const vehicles:Record<string,()=>Vehicle>={
 }
 export const vehicleNames=Object.keys(vehicles)
 
-export function flushOn(name:string){
+/** The vehicles are drawn without a page, so their pictures go to a canvas that only listens. */
+export function offPage<A>(draw:()=>A,fillText:(text:string,x:number,y:number,width?:number)=>void=()=>{}){
   const gradient=()=>({addColorStop(){}})
-  const context=new Proxy({measureText:()=>({width:100}),createLinearGradient:gradient,createRadialGradient:gradient},{
+  const context=new Proxy({measureText:()=>({width:100}),fillText,createLinearGradient:gradient,createRadialGradient:gradient},{
     get:(target,k)=>Reflect.get(target,k)??(()=>{}),
   })
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
-  try{
-    // One side opens and the other stays shut. An open door shows edges that a shut one hides.
-    const {roots,open}=vehicles[name](),worst=new Map<string,Spot>()
-    for(const doors of [.5,1]){
-      open(doors)
-      for(const spot of roots.flatMap(root=>flush(root))){
-        const k=[...spot.at.toArray(),...spot.normal.toArray()].map(v=>v.toFixed(2)).join()
-        if((worst.get(k)?.areaM2??0)<spot.areaM2)worst.set(k,spot)
-      }
-    }
-    return [...worst.values()].sort((a,b)=>b.areaM2-a.areaM2)
-  }
+  try{return draw()}
   finally{Reflect.deleteProperty(globalThis,'document')}
 }
+export const flushOn=(name:string)=>offPage(()=>{
+  // One side opens and the other stays shut. An open door shows edges that a shut one hides.
+  const {roots,open}=vehicles[name](),worst=new Map<string,Spot>()
+  for(const doors of [.5,1]){
+    open(doors)
+    for(const spot of roots.flatMap(root=>flush(root))){
+      const k=[...spot.at.toArray(),...spot.normal.toArray()].map(v=>v.toFixed(2)).join()
+      if((worst.get(k)?.areaM2??0)<spot.areaM2)worst.set(k,spot)
+    }
+  }
+  return [...worst.values()].sort((a,b)=>b.areaM2-a.areaM2)
+})
 
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const names=process.argv.slice(2)
