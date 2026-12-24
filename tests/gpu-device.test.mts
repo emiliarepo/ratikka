@@ -53,6 +53,9 @@ test('a tab that lost WebGPU goes on with WebGL 2, and is told so once',()=>{
   assert.equal(avoidWebGPU(store),true)
   assert.equal(avoidsWebGPU(store),true)
   assert.equal(avoidWebGPU(store),false,'so a second loss ends in words, not in a circle')
+  const later=Date.now()+2*3600_000
+  assert.equal(avoidsWebGPU(store,later),false,'a later visit in the same tab tries again')
+  assert.equal(avoidWebGPU(store,later),true)
   const full={getItem:()=>null,setItem(){throw Error('full')}}
   assert.equal(avoidWebGPU(full),false)
 })

@@ -55,15 +55,20 @@ export function noticeDeath(device:Pick<GPUDevice,'createCommandEncoder'>,dead:(
 }
 
 const slot='ratikka.v1.webgl'
+/** A phone keeps its tabs for weeks. A later visit tries WebGPU again. */
+const WHILE=3600_000
 type Store=Pick<Storage,'getItem'|'setItem'>
 const tabStore=():Store|undefined=>{try{return sessionStorage}catch{return undefined}}
 
-export function avoidsWebGPU(store=tabStore()){
-  try{return !!store?.getItem(slot)}catch{return false}
+export function avoidsWebGPU(store=tabStore(),now=Date.now()){
+  try{
+    const age=now-Number(store?.getItem(slot)??NaN)
+    return age>=0&&age<WHILE
+  }catch{return false}
 }
-/** Start with WebGL 2 for as long as this tab is open. Returns false when that
+/** Start with WebGL 2 in this tab for the next hour. Returns false when that
  * was so already, or cannot be remembered. */
-export function avoidWebGPU(store=tabStore()){
-  if(!store||avoidsWebGPU(store))return false
-  try{store.setItem(slot,'1');return true}catch{return false}
+export function avoidWebGPU(store=tabStore(),now=Date.now()){
+  if(!store||avoidsWebGPU(store,now))return false
+  try{store.setItem(slot,String(now));return true}catch{return false}
 }
