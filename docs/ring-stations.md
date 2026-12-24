@@ -451,6 +451,10 @@ pass. The moving steps do not hold the ground back, because
 [`ground-cuts.ts`](../src/stations/rail/ground-cuts.ts) counts only faces that stand
 still. A closed frame below the steps does, so leave it in place.
 
+The photographs show the blue stained concrete at the platform only. The same stain
+beside the long escalators, and the places of the machine, benches and lamps in the
+glass hall at Tietotie, are guesses.
+
 Run `python -m qa.airport_stations CANDIDATE` with the regional candidate
 directory containing `city` and `release.json`. The check
 prepares Line 12 in both directions. At each I and P call it checks the

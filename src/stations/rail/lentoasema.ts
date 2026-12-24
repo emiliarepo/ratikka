@@ -158,9 +158,11 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
   yield* mural.hang(root,clothPaint,'Lentoaseman taideseinät')
 
   // The white ceiling: smooth panels between thin arches, brightest over the lamps.
+  /** No lamp hangs over the escalators at the ends. */
+  const hangs=(s:number)=>s>west+3&&s<east-5
   const white=(s:number,r:number)=>{
-    const d=((s-lamps.first)/LAMPS%1+1.5)%1-.5
-    return (.27+.95*Math.exp(-((d*LAMPS/2.7)**2)-(r/3.1)**2)-.1*(r/CEILING)**2)/UNDER
+    const lamp=lamps.first+Math.round((s-lamps.first)/LAMPS)*LAMPS,pool=hangs(lamp)?.95*Math.exp(-(((s-lamp)/2.7)**2)-(r/3.1)**2):0
+    return ((hangs(lamp)?.27:.2)+pool-.1*(r/CEILING)**2)/UNDER
   }
   const across=Array.from({length:11},(_,i)=>(i/5-1)*CEILING),pieces=Math.round((to-from)/1.25)
   for(let i=0;i<pieces;i++){
@@ -177,7 +179,7 @@ export function* lentoasema(points:Point[],root:Group,structures:Batch[],floor:B
     for(const side of [-1,1])m.quad(at(s,side*CEILING,LOW),at(t,side*CEILING,LOW),at(t,side*(CEILING+.05),LOW+.3),at(s,side*(CEILING+.05),LOW+.3),toned(0xcfccc4,1.5))
   }
   yield
-  for(let s=lamps.first;s<=lamps.last+.1;s+=LAMPS)if(s>west+3&&s<east-5)hangingLamp(m,s,at)
+  for(let s=lamps.first;s<=lamps.last+.1;s+=LAMPS)if(hangs(s))hangingLamp(m,s,at)
   yield
 
   // Dark beams on rods carry the signs over both sides of the platform.
