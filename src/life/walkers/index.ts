@@ -278,6 +278,7 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
     // Whoever is in view when the rush ends walks on until they are out of sight.
     const loops=[...nearby?.(focus)??[]].flatMap(loop=>[{loop,actors:loop.actors,extra:false},...thick?[{loop,actors:loop.rush(),extra:true}]:[]])
     let extras=0
+    const opening=busy&&!crowded&&!reset
     for(const {loop,actors,extra} of loops)for(const a of actors){
       const {id,speed}=a,known=last.has(id)
       if(known&&extra)extras++
@@ -287,6 +288,8 @@ export function createWalkers(bundle:WalkerBundle|ReturnType<typeof pedestrianIn
       const sign=Math.sign(speed),origin=sample(loop,s,sign)
       const away=dist(origin,focus)
       if(away>145**2||busy&&!known&&away>reach(id)**2)continue
+      // Who rides into a busy place meets the crowd ahead. It does not appear around them.
+      if(opening&&extra&&!known&&away<NEAR**2)left.add(id)
       a.stamp=frame
       const ahead=sample(loop,s+sign*.82,sign),behind=sample(loop,s-sign*.42,sign)
       const yaw=facing(ahead.x-behind.x,ahead.z-behind.z)

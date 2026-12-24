@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {readRC} from '../qa/ajot.mjs'
 import {decodeWalkers,walkerNetwork} from '../web/scene/scene-data.js'
 import {Ground} from '../web/town/ground/spatial.js'
+import {createFade} from '../web/life/walkers/fade.js'
 import {createWalkers} from '../web/life/walkers/index.js'
 
 test('walker identity, yielding, density and clock resets match the original simulation',()=>{
@@ -145,4 +146,23 @@ test('rush hour fills busy places near the eye, and nobody appears close by',()=
     before=now
   }
   walkers.dispose()
+  // A tram rides into the busy place, whose lines call within 200 m.
+  const tram=town(many),fade=createFade()
+  let seen=new Map<number,number>(),met=0
+  for(let i=0;i<=900;i++){
+    const clock=rushAt+i/30,at={x:-260+8*i/30,y:0,z:0}
+    const now=fade(tram.update({clock,focus:at,limit:50,rush:true,forward:{x:1,z:0}}),clock,50)
+    assert.ok(now.length<=50)
+    const shares=new Map(now.map(p=>[p.id,p.fade??1]))
+    if(i)for(const {id,x,z} of now)if(!seen.has(id)){
+      met++
+      assert.ok(x<at.x||Math.hypot(x-at.x,z)>40,`${id} appeared ${Math.hypot(x-at.x,z).toFixed(1)} m ahead after ${i/30} s`)
+    }
+    // Nobody changes by more than one step, neither coming nor going.
+    if(i)for(const id of new Set([...seen.keys(),...shares.keys()]))
+      assert.ok(Math.abs((shares.get(id)??0)-(seen.get(id)??0))<.05,`${id} pops after ${i/30} s`)
+    seen=shares
+  }
+  assert.ok(met>20,`${met} people came into view`)
+  tram.dispose()
 })
