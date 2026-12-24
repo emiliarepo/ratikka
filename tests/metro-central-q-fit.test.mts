@@ -6,7 +6,7 @@ import {centralQNativeOrigin} from '../web/stations/metro/central/railway-native
 import {StreetPortals} from '../web/stations/parts/access/street-portal.js'
 import type {WalkPose} from '../web/stations/parts/access/walk-surface.js'
 import {StationWalkSurface} from './fixtures/walk-surface.mjs'
-import {asemaPlanWorld,createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
+import {asemaPlanWorld,asemaStand,createEastAsematunneli} from '../web/stations/metro/central/asematunneli-east.js'
 import {centralQFitFloorY,centralQFitFrame,centralQFitLocal,centralQFitRun,centralQFitSill,centralQFitSurfaceCut} from '../web/stations/metro/central/asematunneli-q-fit.js'
 
 const open=(quality:'light'|'high'='light')=>createEastAsematunneli(quality,true,true,true,true)
@@ -48,9 +48,9 @@ for(const hz of [15,60])test(`fixed Q treads and real upper sill join the origin
 test('Q meets the same original K1 hall and existing J junction, with no duplicate room or lost retained corner',()=>{
   const q=open(),base=closed()
   try{
-    const from=pivot(-.48,0),sharedJ:readonly number[]=[-245.368,-.8,-89.06]
+    const from=pivot(-.48,0),sharedJ:readonly number[]=[-245.368,.25,-89.06]
     // West out of the stairs, and north between the shops to the foot of J.
-    const points=[from,...([[660,661],[640,640],[640,300],[640,192],[600,184],[530,182]] as const).map(([x,z])=>asemaPlanWorld([x,0,z])),sharedJ]
+    const points=[from,...([[660,661],[640,640],[640,300],[642,240],[642,200],[600,184],[530,182]] as const).map(asemaStand),sharedJ]
     for(const reversed of [false,true]){
       const rows=reversed?[...points].reverse():points
       const p=pose(rows[0]),w=new StationWalkSurface(q.contact,{x:0,z:0})
@@ -60,7 +60,7 @@ test('Q meets the same original K1 hall and existing J junction, with no duplica
         for(let i=0;i<950&&gap()>.042;i++){
           const step=Math.min(.04,gap())
           assert.ok(w.move(p,(next[0]-p.x)*step/gap(),(next[2]-p.z)*step/gap()),JSON.stringify({p,next,reversed}))
-          assert.ok(Math.abs(p.y+.8)<.06)
+          assert.ok(p.y>-.86&&p.y<.31)
           assert.equal(p.bearing,.44)
           assert.equal(p.pitch,-.17)
           moved++

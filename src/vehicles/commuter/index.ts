@@ -23,7 +23,7 @@ const white = 0xffffff,
 type Part = { geo: T.BufferGeometry; section?: number } & ({ s: number; dir: number } | { s?: undefined; dir?: undefined });
 const cache = new Map<string, {parts: Part[]; refs: number}>();
 interface TrainOptions {stock?: TrainStock; line?: string; destination?: string; number?: number; detail?: number}
-interface TrainFrame {night?: number; leading?: boolean; doors?: number; side?: number}
+interface TrainFrame {night?: number; leading?: boolean; lamps?: 'both' | 'white' | 'red' | 'none'; doors?: number; side?: number}
 
 function build(type: TrainType, high: boolean) {
   const { room, leaf, print, gap, bogies } = type;
@@ -148,8 +148,8 @@ export function createTrain({ stock: model = 'sm5', line = 'I', destination = 'L
   let disposed = false;
   return {
     group, shells, repaint,
-    update({ night = 0, leading = true, doors = 0, side = 1 }: TrainFrame = {}) {
-      state.value.set(T.MathUtils.clamp(night, 0, 1), leading ? 1 : -1);
+    update({ night = 0, leading = true, lamps = 'both', doors = 0, side = 1 }: TrainFrame = {}) {
+      state.value.set(T.MathUtils.clamp(night, 0, 1), {both: 1, white: 2, red: 3, none: 0}[lamps] * (leading ? 1 : -1));
       for (const { mesh, s, dir } of leaves) {
         const t = s === side ? T.MathUtils.clamp(doors, 0, 1) : 0;
         mesh.position.set(s * 0.109 * Math.min(1, t * 8), 0, dir * 0.681 * Math.max(0, (t - 0.125) / 0.875));

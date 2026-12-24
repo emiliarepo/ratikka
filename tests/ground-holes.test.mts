@@ -3,13 +3,11 @@ import {test} from 'node:test'
 import {Mesh} from 'three'
 import {complete,type Work} from '../web/core/works.js'
 import {carve,type Sheet} from '../web/town/ground/carve.js'
-import {readHoles,type Solid} from '../web/town/ground/holes.js'
+import {readHoles} from '../web/town/ground/holes.js'
 import {root} from './fixtures/baseline.mjs'
 import {startGame} from './fixtures/game.mjs'
-import {compareGround,goneBy} from './fixtures/ground-holes.mjs'
+import {compareGround,goneBy,spots} from './fixtures/ground-holes.mjs'
 
-let seed=7
-const random=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff
 const never=()=>false
 const grid=(wide:number,deep:number)=>{
   const index=new Uint16Array(6*(wide-1)*(deep-1))
@@ -29,11 +27,6 @@ function field(x:number,z:number):Sheet{
     normal[3*(i+41*k)+1]=1
   }
   return {position,normal,index:grid(41,41)}
-}
-/** Points all over the ground, but most of them near the holes. */
-const spots=([x0,z0,x1,z1]:readonly number[],solids:readonly Solid[])=>(turn:number):[number,number]=>{
-  const [a,b,c,d]=turn%4?solids[turn%solids.length]?.box??[x0,z0,x1,z1]:[x0,z0,x1,z1]
-  return [a-.5+random()*(c-a+1),b-.5+random()*(d-b+1)]
 }
 const outline=[[4,4],[20,6],[22,18],[12,12],[5,21]]
 const turns=outline.map(([x,z],i)=>{

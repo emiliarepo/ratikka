@@ -432,7 +432,7 @@ const pack=process.env.UPHILL_CITY
 if(pack)test('compare stock opening atlases across the packed city',()=>{
   const kit=buildingKit({})
   kit.fronts=JSON.parse(readFileSync(pack+'/fronts.json','utf8'))
-  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0,sunk=0
+  let tiles=0,buildings=0,openings=0,affected=0,raised=0,upper=0,shops=0,entries=0,dressed=0,clear=0,sunk=0,doors=0,moved=0
   for(const key of readdirSync(pack+'/tiles').filter(k=>k.endsWith('.rc'))){
     const tile=hydrate(JSON.parse(gunzipSync(readFileSync(pack+'/tiles/'+key)).toString()))
     tiles++
@@ -470,15 +470,37 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
       }
       // The ground lines move the cells of later walls along, so line both tables up wall by wall.
       const aligned=new Uint8Array(a.length)
+      let passages=false
       for(let j=0;j<Math.min(q.count,g.count);j+=3){
         const from=Math.floor(Math.abs(g.getW(j))/4)*4,to=Math.floor(Math.abs(q.getW(j))/4)*4,size=4*f.getZ(j)*f.getW(j)
-        if(to)aligned.set(c.subarray(from,from+size),to)
+        // The walls of a passage have no windows, and only houses close by know their passages.
+        if(!to)continue
+        if(f.getW(j)!==n.getW(j)){
+          assert.equal(n.getW(j),0,key+' '+b.id+' loses bays outside a passage')
+          aligned.set(a.subarray(to,to+size),to)
+          passages=true
+          continue
+        }
+        const cells=c.subarray(from,from+size)
+        // A front without a usable door gets one where the pavement meets a floor. Nothing else on it changes.
+        const street=cells.findIndex((v,k)=>k%4===3&&v===12)-3
+        if(street>=0&&!aligned[to+street+2]){
+          doors++
+          assert.ok(!cells.some((v,k)=>k%4===3&&v===12&&k!==street+3),key+' '+b.id+' has two street doors on a wall')
+          assert.ok(cells[street+2]>cells[street+1]+80,key+' '+b.id+' has a low door')
+        }
+        aligned.set(cells,to)
       }
       let count=0
       for(let i=4;i<a.length;i+=4){
         if(!a[i])continue
         openings++
-        if(a[i+1]===aligned[i+1])continue
+        if(a[i+1]===aligned[i+1]||aligned[i+3]===12)continue
+        // From afar the wall of a passage can hold the one door of a stepped front. Close by the walls next to it share the doors anew.
+        if(passages&&(a[i+3]===5||aligned[i+3]===5)){
+          moved++
+          continue
+        }
         // A shop front below the street becomes a cellar window or plain wall.
         const below=!aligned[i]||aligned[i+3]===85&&a[i+3]!==85
         if(!below)assert.ok(aligned[i+1]>a[i+1]&&aligned[i+1]<aligned[i+2])
@@ -513,8 +535,8 @@ if(pack)test('compare stock opening atlases across the packed city',()=>{
     }
   }
   kit.plaster.dispose()
-  assert.ok(dressed&&clear&&entries)
-  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear,sunk})
+  assert.ok(dressed&&clear&&entries&&doors)
+  console.log({tiles,buildings,openings,affected,raised,upper,shops,entries,dressed,clear,sunk,doors,moved})
 })
 
 test('a foundation can bring an existing door into the vertical threshold survey',()=>{

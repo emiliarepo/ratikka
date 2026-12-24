@@ -66,6 +66,18 @@ export function nearbyStations(sites:readonly StationSite[],phone=false){
   return Object.assign(draw,{near})
 }
 
+const staticSubtrees=new WeakSet<Object3D>()
+
+/** Freeze a subtree whose transforms and children never change once built.
+ * `updateVisibleOnly` skips recursing into it unless an ancestor moves or a
+ * forced update runs. */
+export function freezeStaticSubtree(root:Object3D){
+  root.parent?.updateWorldMatrix(true,false)
+  root.updateMatrixWorld(true)
+  root.traverse(o=>{o.matrixAutoUpdate=false})
+  staticSubtrees.add(root)
+}
+
 function update(o:Object3D,force:boolean){
   if(o.updateMatrixWorld!==Object3D.prototype.updateMatrixWorld)return o.updateMatrixWorld(force)
   if(!o.visible){
@@ -81,7 +93,7 @@ function update(o:Object3D,force:boolean){
     }
     o.matrixWorldNeedsUpdate=false
     force=true
-  }
+  }else if(staticSubtrees.has(o))return
   for(const child of o.children)update(child,force)
 }
 

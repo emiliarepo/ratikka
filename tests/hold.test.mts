@@ -222,6 +222,29 @@ test('numbers that are packed away stay so until the shader is built, and are no
   assert.equal(s.orders.length,1)
 })
 
+test('a far tram appears on a phone when all of it can be drawn, and not its hoops first',()=>{
+  const s=setup(o=>o.name==='near'),tram=new T.Group(),paint=new T.MeshBasicMaterial(),rubber=new T.MeshBasicMaterial()
+  const hold=createHold(s.display as unknown as Parameters<typeof createHold>[0],s.scene,s.camera,o=>o.name==='near',()=>false,s.now,
+    {standIn:()=>undefined,unit:o=>o.parent===tram?tram:undefined})
+  const street=s.mesh('street',new T.MeshBasicMaterial())
+  hold.begin(1)
+  assert.deepEqual(s.frame(),['street'])
+  s.scene.add(tram)
+  // Another tram has shown the shader of the hoops already.
+  const other=s.mesh('other hoops',rubber)
+  s.frame();s.orders.forEach(order=>{order.done=true});s.frame();s.frame()
+  assert.deepEqual(s.frame(),['street','other hoops'])
+  tram.add(s.mesh('hoops',rubber),s.mesh('body',paint))
+  assert.deepEqual(s.frame(),['street','other hoops'],'hoops alone would hang in the air')
+  assert.ok(hold.busy)
+  for(let i=0;i<4;i++){s.orders.forEach(order=>{order.done=true});s.frame()}
+  assert.deepEqual(s.frame(),['street','hoops','body','other hoops'])
+  // What stands close never waits.
+  tram.add(s.mesh('near',new T.MeshBasicMaterial()))
+  assert.ok(s.frame().includes('near'))
+  assert.ok(street)
+})
+
 test('what a phone took off its card comes back a few at a time, the first at once',()=>{
   const s=setup(o=>o.name==='tram'),{display}=s,card=new Set<T.BufferGeometry>()
   const idle=new Idle({_geometries:{has:shape=>card.has(shape)}},shape=>card.delete(shape))

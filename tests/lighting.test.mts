@@ -281,3 +281,12 @@ test('dusk adds no glow under rain, cloud or snow',()=>{
     assert.ok(u.amber.value<.05&&u.horizon.value.r<=u.horizon.value.b)
   }
 })
+
+test('only what falls from the sky closes the clouds',()=>{
+  const deck=(time:Partial<SkyTime>)=>{sample({...day,...time});return u.deck.value}
+  assert.equal(deck({season:'winter'}),0)
+  assert.equal(deck({season:'winter',weather:'snow'}),1)
+  assert.equal(deck({weather:'rain'}),1)
+  // The street is still wet after the rain, under an open sky.
+  assert.equal(deck({weather:'clouds',wet:1}),0)
+})
