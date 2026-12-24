@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {BufferAttribute,Group,Mesh,MeshLambertMaterial,PerspectiveCamera,Vector3} from 'three'
+import {MeshLambertNodeMaterial} from 'three/webgpu'
 import {Ground,type Tile} from '../web/town/ground/spatial.js'
 import {streetScene,Neighbours} from '../web/scene/street.js'
 
@@ -13,8 +14,9 @@ function digest(roots:readonly Group[],rows:readonly Neighbours['people'][]) {
     root.traverse(mesh=>{
       if(!(mesh instanceof Mesh))return
       const {geometry,material}=mesh
-      assert.ok(material instanceof MeshLambertMaterial)
-      sha.update(JSON.stringify([mesh.name,mesh.castShadow,material.type,material.vertexColors]))
+      // Street materials that take lamplight are made of nodes, and just as plain otherwise.
+      assert.ok(material instanceof MeshLambertMaterial||material instanceof MeshLambertNodeMaterial)
+      sha.update(JSON.stringify([mesh.name,mesh.castShadow,'MeshLambertMaterial',material.vertexColors]))
       for(const attr of [...Object.values(geometry.attributes),geometry.index]){
         assert.ok(attr instanceof BufferAttribute)
         const {array}=attr
@@ -50,7 +52,7 @@ test('street furniture, baked grade and neighbours match the original JS',()=>{
   for(let i=0;i<36;i++){
     const walker={x:22+i*.45,y:3.2,z:33,bearing:.6,pitch:0}
     crowd.update({clock:28800+i/30,traffic:[],mode:'walk',view:'follow',pace:1.6,walker,walking:true,
-        controlled:null,displaced:null,key:'fixture',stock:'x54',
+        controlled:null,displaced:null,key:'fixture',stock:'x54',number:638,
         train:{s:0,speed:0,doors:0,doorSide:1,traction:0,brake:0}},
       {night:0,season:'summer'},camera,direction)
     rows.push(crowd.people.map(person=>{

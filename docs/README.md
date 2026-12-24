@@ -22,6 +22,7 @@ Open work, defects and ideas are [GitHub issues](https://github.com/emiliarepo/r
 | --- | --- |
 | [Architecture](architecture.md) | You are new to the code, or don't know which file owns something. |
 | [Graphics](graphics.md) | You change light, weather, water, trees or materials, or see flicker. |
+| [WebGPU](webgpu.md) | You write or change a material, shader or pass, or something draws wrong in one browser only. |
 | [Performance](performance.md) | The game stutters, loads slowly or runs out of memory, or you change streaming. |
 | [Renderers](renderers.md) | You want the measured results of the old Godot and Rust studies. |
 | [Engines](engines.md) | You wonder why the game uses Three.js, or plan an engine trial. |

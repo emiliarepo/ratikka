@@ -13,10 +13,10 @@ PROFILE = """async ([key,start,quality])=>{
   await c.prepare(pose(0),undefined,true)
   const data={key,quality,changes:0,newMaterials:0,uploads:0,repeats:0,repeatBytes:0,queueMs:0,peakMs:0}
   const land=new WeakSet(),seen=new WeakSet()
-  const upload=gl.texSubImage2D
-  gl.texSubImage2D=function(...args){
-    const src=args[8]
-    if(land.has(src)){
+  const {backend}=s.display,[card,name]=backend.gl?[backend.gl,'texSubImage2D']:[backend.device.queue,'writeTexture'],upload=card[name]
+  card[name]=function(...args){
+    const src=args.find(arg=>land.has(arg))
+    if(src){
       data.uploads++
       if(seen.has(src)){
         data.repeats++
@@ -33,7 +33,7 @@ PROFILE = """async ([key,start,quality])=>{
     }
     s.lens.free={x:p.x,y:p.y+2.5,z:p.z,yaw:-p.bearing,pitch:-.12,fov:66}
     s.frame(0,{})
-    if(gl.isContextLost()||gl.getError()||!s.display.info.render.calls||
+    if(gl.isContextLost()||gl.getError()||!s.display.info.render.drawCalls||
        s.camera.position.distanceTo(s.lens.free)>.01)throw Error('Bad view')
   }
   draw(pose(0))
@@ -59,7 +59,7 @@ PROFILE = """async ([key,start,quality])=>{
     draw(p)
     await new Promise(requestAnimationFrame)
   }
-  gl.texSubImage2D=upload
+  card[name]=upload
   if(!data.changes||!data.uploads)throw Error('Missing transitions or uploads')
   return data
 }"""
@@ -79,7 +79,7 @@ CHECK = """async ()=>{
   let materials=0,geometries=0
   first.field.material.addEventListener('dispose',()=>materials++)
   first.field.geometry.addEventListener('dispose',()=>geometries++)
-  pages.show('map')
+  pages.show('trip')
   pages.map.focus(east.x,east.z,100)
   pages.hide()
   const second=await move(east)
@@ -123,7 +123,7 @@ DRIVE = """async ([key,mode,hz,quality])=>{
     if(i===1||i===5*hz)frames.push(s.display.domElement.toDataURL().split(',')[1])
     const {x,z}=s.camera.position
     if(c.active.get(cellKey(x,z))?.field.parent!==c.layers.terrain)throw Error('Missing ground')
-    if(c.failed.size||gl.isContextLost()||gl.getError()||!s.display.info.render.calls)
+    if(c.failed.size||gl.isContextLost()||gl.getError()||!s.display.info.render.drawCalls)
       throw Error('Bad frame')
     await new Promise(requestAnimationFrame)
   }

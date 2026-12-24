@@ -46,6 +46,7 @@ jobs:
           - coast --part 2/4
           - coast --part 3/4
           - coast --part 4/4
+          - shaders
     steps:
       - uses: actions/checkout@v4
         with:
@@ -291,6 +292,9 @@ jobs:
       - name: What the Mac says about lost graphics
         if: ${{ !cancelled() && (steps.missing.outcome == 'failure' || steps.reload.outcome == 'failure') }}
         run: qa/mac_graphics_log.sh 20
+      - name: A phone that loses its graphics without a word
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.lost_graphics
       - name: Inspectors under the loading cover
         if: ${{ !cancelled() && steps.city.outcome == 'success' }}
         run: python -u -m qa.inspectors "${{ steps.city.outputs.stage }}" --cover
@@ -299,6 +303,9 @@ jobs:
         run: |
           python -u -m qa.moving_flicker "${{ steps.city.outputs.stage }}" --settings balanced ultra phone \
             --shots 'saloon x54' 'cab valmet' 'saloon sparakoff' 'saloon metro' 'ring cars' 'far tram'
+      - name: Colours of Metro walls on a phone
+        if: ${{ !cancelled() && steps.city.outcome == 'success' }}
+        run: python -u -m qa.phone_walls "${{ steps.city.outputs.stage }}"
 
   views:
     name: Street views

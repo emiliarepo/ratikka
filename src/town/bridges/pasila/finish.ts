@@ -1,8 +1,15 @@
 import {Float32BufferAttribute,type BufferGeometry,type Mesh} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,If,abs,attribute,dot,float,floor,fract,fwidth,length,max,min,mix,mod,normalView,positionLocal,positionViewDirection,select,smoothstep,step,
+  texture,varying,vec2,vec3} from 'three/tsl'
 import {studyWeather,type DeckUniforms} from '../finish.js'
+import {fitting} from '../../../render/lamplight.js'
+import {dress,painted} from '../../../render/dress.js'
+import {steady} from '../../../render/gpu/nodes.js'
 import {paint,type Batch,type Vertex,type Ink} from '../../../render/mesh.js'
 
 export type PavingWeather={u?:DeckUniforms}
+type F=Node<'float'>
 
 // Coordinates stay in the surveyed deck frame. Distances to both sides of
 // each strip follow its taper, even on the approaches and under the paint.
@@ -21,111 +28,82 @@ export function paving(batch:Batch){
   return {face,bind}
 }
 
-const common=`
-varying vec2 deckPoint;
-varying vec3 strip;
-`
-const head=common+`
-uniform sampler2D grains;
-uniform float rain,snow;
-uniform vec3 skyMid;
-float band(float x,float halfWidth,float aa){
-  return 1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(x));
-}
-float repeatDist(float x,float size){
-  return abs(mod(x+.5*size,size)-.5*size);
-}
-`
-const finish=`
-if(strip.x>.5){
-  vec2 p=deckPoint;
-  float aa=max(.002,.55*max(fwidth(p.x),fwidth(p.y)));
-  float closeUp=1.-smoothstep(.035,.18,aa);
-  float nearEdge=min(strip.y,strip.z);
-  float width=strip.y+strip.z;
-  float grit=texture2D(grains,p*.31).r-.5;
-  float wear=texture2D(grains,p*.022).g-.5;
-  float stain=texture2D(grains,p*.0037).b-.5;
-  vec3 stone=diffuseColor.rgb;
-  float cover=.55;
-  if(strip.x<1.5){
-    // Sandblasted granite in a stepped pattern with alternating returns.
-    vec2 cell=p*vec2(1.25,2.5);
-    float course=floor(cell.y);
-    cell.x+=.5*abs(mod(course,12.)-6.);
-    float shade=textureLod(grains,(floor(cell)+.5)/256.,0.).g;
-    float ribbon=mod(floor(cell.x)+floor(course/12.)*3.,6.);
-    vec2 joint=abs(fract(cell)-.5)*vec2(.8,.4);
-    float mortar=min(.4-joint.x,.2-joint.y);
-    stone*=1.+closeUp*((shade-.5)*.49-.43*band(mortar,.007,aa));
-    stone*=1.-.24*(1.-smoothstep(.05,.4,aa))*step(4.5,ribbon);
-    if(width<8.&&p.y>14.&&p.y<21.){
-      stone=mix(stone,vec3(.42,.4,.37),band(strip.y,.19,aa));
-      stone*=1.-.62*closeUp*band(strip.y-.24,.036,aa);
-    }
-    // Linear drainage at the taxi court and an inset approach to the doors.
-    if(p.x> -9.&&p.x<58.&&p.y< -20.){
-      float d=min(abs(p.y+46.),min(abs(p.x-53.),abs(p.y+26.)));
-      float slot=band(d,.092,aa);
-      float grate=band(repeatDist(p.x+p.y,.058),.012,aa);
-      stone=mix(stone,vec3(.055,.041,.035)*(.62+grate),slot*closeUp);
-      float guide=band(p.x-49.,.19,aa)*step(p.y,-46.);
-      stone*=1.-guide*(.3+.26*closeUp*band(repeatDist(p.x,.056),.012,aa));
-      if(p.x>10.&&p.x<45.){
-        float bay=repeatDist(p.x-10.,2.5);
-        float end=abs(abs(p.y+34.6)-5.6);
-        float line=max(band(bay,.047,aa)*step(end,1.1),band(end,.047,aa)*step(bay,.36));
-        stone=mix(stone,vec3(.69,.67,.59),line*.78*closeUp);
-      }
-    }
-  }else if(strip.x<2.5){
-    // Carriageways. Keep both tyre paths and lane lines clear of the zebras.
-    cover=.1;
-    float count=p.y<0.?(p.x> -11.&&p.x<68.?3.:2.):(p.x> -11.?2.:1.);
-    float lane=width/count;
-    float track=abs(repeatDist(strip.y,lane)-lane*.5);
-    stone*=1.+.21*stain-.19*band(track-.84+wear*.06,.155,.14+aa);
-    stone*=.68+.32*smoothstep(0.,.42,nearEdge);
-    float edgeLine=band(nearEdge-.19,.052,aa);
-    float divider=step(1.5,count)*band(repeatDist(strip.y,lane),.06,aa)*step(.5,nearEdge);
-    float dash=band(repeatDist(p.x,9.),1.5,.04+aa);
-    float clear=min(abs(p.x+147.46)-3.,min(abs(p.x+11.)-4.,abs(p.x-68.)-3.));
-    float line=max(edgeLine,divider*dash)*smoothstep(0.,.08,clear);
-    stone=mix(stone,vec3(.71,.69,.62),line*(.84+.23*wear)*(1.-smoothstep(.09,.34,aa)));
-    float drain=band(nearEdge-.075,.042,aa);
-    stone*=1.-.67*drain*closeUp;
-    float lid=length(vec2(repeatDist(p.x+3.,28.),strip.y-.83));
-    float casting=band(lid,.316,aa);
-    float ribs=band(repeatDist(p.x+p.y,.075),.015,aa);
-    stone=mix(stone,vec3(.048,.045,.043)*(.76+.4*ribs+.55*band(lid-.27,.016,aa)),casting*closeUp);
-  }else if(strip.x<3.5){
-    cover=.16;
-    stone*=.76+.24*smoothstep(.03,.29,nearEdge);
-    float stripe=band(nearEdge-.065,.036,aa);
-    stone=mix(stone,vec3(.58,.57,.53),stripe*closeUp);
-  }else{
-    cover=.14;
-    stone*=.85+.15*smoothstep(.0,.13,nearEdge);
-  }
-  stone*=1.+.56*grit+.26*wear+.16*stain;
-  float wet=rain*(1.-snow);
-  float grazing=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-  stone*=1.-.27*wet;
-  stone=mix(stone,skyMid,wet*(.13+.14*stain)*grazing);
-  diffuseColor.rgb=mix(stone,vec3(.79,.83,.88),snow*cover*smoothstep(-.43,.17,stain+.28*wear));
-}
-`
+const one=float(1)
+const band=(x:F,half:number,aa:F)=>one.sub(smoothstep(aa.negate().add(half),aa.add(half),abs(x)))
+const repeatDist=(x:F,size:F)=>abs(mod(x.add(size.mul(.5)),size).sub(size.mul(.5)))
+
+const pavingOf=({grains:{value:noise},rain,snow,skyMid}:DeckUniforms)=>Fn(()=>{
+  const grains=texture(noise),at=(uv:Node<'vec2'>)=>grains.sample(uv) as unknown as Node<'vec4'>
+  const strip=varying(attribute<'vec3'>('section','vec3')),p=positionLocal.xz.toVar(),stone=painted.toVar()
+  If(strip.x.greaterThan(.5),()=>{
+    const aa=max(.002,max(fwidth(p.x),fwidth(p.y)).mul(.55)).toVar(),closeUp=one.sub(smoothstep(.035,.18,aa)).toVar()
+    const nearEdge=min(strip.y,strip.z).toVar(),width=strip.y.add(strip.z).toVar()
+    const grit=at(p.mul(.31)).r.sub(.5),wear=at(p.mul(.022)).g.sub(.5).toVar(),stain=at(p.mul(.0037)).b.sub(.5).toVar()
+    const cover=float(.55).toVar()
+    const inlay=(tone:Node<'vec3'>,share:F)=>{stone.assign(mix(stone,tone,share))}
+    If(strip.x.lessThan(1.5),()=>{
+      // Sandblasted granite in a stepped pattern with alternating returns.
+      const cell=p.mul(vec2(1.25,2.5)).toVar(),course=floor(cell.y).toVar()
+      cell.x.addAssign(abs(mod(course,12).sub(6)).mul(.5))
+      const shade=(grains.sample(floor(cell).add(.5).div(256)) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
+      const ribbon=mod(floor(cell.x).add(floor(course.div(12)).mul(3)),6)
+      const joint=abs(fract(cell).sub(.5)).mul(vec2(.8,.4)).toVar(),mortar=min(float(.4).sub(joint.x),float(.2).sub(joint.y))
+      stone.mulAssign(closeUp.mul(shade.g.sub(.5).mul(.49).sub(band(mortar,.007,aa).mul(.43))).add(1))
+      stone.mulAssign(one.sub(one.sub(smoothstep(.05,.4,aa)).mul(step(4.5,ribbon)).mul(.24)))
+      If(width.lessThan(8).and(p.y.greaterThan(14)).and(p.y.lessThan(21)),()=>{
+        inlay(vec3(.42,.4,.37),band(strip.y,.19,aa))
+        stone.mulAssign(one.sub(closeUp.mul(band(strip.y.sub(.24),.036,aa)).mul(.62)))
+      })
+      // Linear drainage at the taxi court and an inset approach to the doors.
+      If(p.x.greaterThan(-9).and(p.x.lessThan(58)).and(p.y.lessThan(-20)),()=>{
+        const d=min(abs(p.y.add(46)),min(abs(p.x.sub(53)),abs(p.y.add(26))))
+        const slot=band(d,.092,aa),grate=band(repeatDist(p.x.add(p.y),float(.058)),.012,aa)
+        inlay(vec3(.055,.041,.035).mul(grate.add(.62)),slot.mul(closeUp))
+        const guide=band(p.x.sub(49),.19,aa).mul(step(p.y,-46))
+        stone.mulAssign(one.sub(guide.mul(closeUp.mul(band(repeatDist(p.x,float(.056)),.012,aa)).mul(.26).add(.3))))
+        If(p.x.greaterThan(10).and(p.x.lessThan(45)),()=>{
+          const bay=repeatDist(p.x.sub(10),float(2.5)).toVar(),end=abs(abs(p.y.add(34.6)).sub(5.6)).toVar()
+          const line=max(band(bay,.047,aa).mul(step(end,1.1)),band(end,.047,aa).mul(step(bay,.36)))
+          inlay(vec3(.69,.67,.59),line.mul(.78).mul(closeUp))
+        })
+      })
+    }).ElseIf(strip.x.lessThan(2.5),()=>{
+      // Carriageways. Keep both tyre paths and lane lines clear of the zebras.
+      cover.assign(.1)
+      const count=select(p.y.lessThan(0),select(p.x.greaterThan(-11).and(p.x.lessThan(68)),3,2),select(p.x.greaterThan(-11),2,1)).toVar()
+      const lane=width.div(count).toVar(),track=abs(repeatDist(strip.y,lane).sub(lane.mul(.5)))
+      stone.mulAssign(stain.mul(.21).add(1).sub(band(track.sub(.84).add(wear.mul(.06)),.155,aa.add(.14)).mul(.19)))
+      stone.mulAssign(smoothstep(0,.42,nearEdge).mul(.32).add(.68))
+      const edgeLine=band(nearEdge.sub(.19),.052,aa)
+      const divider=step(1.5,count).mul(band(repeatDist(strip.y,lane),.06,aa)).mul(step(.5,nearEdge))
+      const dash=band(repeatDist(p.x,float(9)),1.5,aa.add(.04))
+      const clear=min(abs(p.x.add(147.46)).sub(3),min(abs(p.x.add(11)).sub(4),abs(p.x.sub(68)).sub(3)))
+      const line=max(edgeLine,divider.mul(dash)).mul(smoothstep(0,.08,clear))
+      inlay(vec3(.71,.69,.62),line.mul(wear.mul(.23).add(.84)).mul(one.sub(smoothstep(.09,.34,aa))))
+      stone.mulAssign(one.sub(band(nearEdge.sub(.075),.042,aa).mul(.67).mul(closeUp)))
+      const lid=length(vec2(repeatDist(p.x.add(3),float(28)),strip.y.sub(.83))).toVar()
+      const ribs=band(repeatDist(p.x.add(p.y),float(.075)),.015,aa)
+      inlay(vec3(.048,.045,.043).mul(ribs.mul(.4).add(.76).add(band(lid.sub(.27),.016,aa).mul(.55))),band(lid,.316,aa).mul(closeUp))
+    }).ElseIf(strip.x.lessThan(3.5),()=>{
+      cover.assign(.16)
+      stone.mulAssign(smoothstep(.03,.29,nearEdge).mul(.24).add(.76))
+      inlay(vec3(.58,.57,.53),band(nearEdge.sub(.065),.036,aa).mul(closeUp))
+    }).Else(()=>{
+      cover.assign(.14)
+      stone.mulAssign(smoothstep(0,.13,nearEdge).mul(.15).add(.85))
+    })
+    stone.mulAssign(grit.mul(.56).add(wear.mul(.26)).add(stain.mul(.16)).add(1))
+    const wet=rain.mul(one.sub(snow)).toVar(),grazing=one.sub(abs(dot(normalView,positionViewDirection)))
+    stone.mulAssign(one.sub(wet.mul(.27)))
+    inlay(skyMid,wet.mul(stain.mul(.14).add(.13)).mul(grazing))
+    inlay(vec3(.79,.83,.88),snow.mul(cover).mul(smoothstep(-.43,.17,stain.add(wear.mul(.28)))))
+  })
+  return stone
+})()
 
 export function deckMaterial(weather?:PavingWeather|null){
   const u=weather?.u??studyWeather()
-  const material=paint()
-  material.onBeforeCompile=shader=>{
-    for(const key of ['grains','rain','snow','skyMid'] as const)shader.uniforms[key]=u[key]
-    shader.vertexShader=common+'attribute vec3 section;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\ndeckPoint=position.xz;strip=section;')
-    shader.fragmentShader=head+shader.fragmentShader.replace(
-      '#include <color_fragment>','#include <color_fragment>\n'+finish)
-  }
+  const material=steady(dress(paint(),{colorNode:pavingOf(u)},fitting))
   if(!weather?.u)material.addEventListener('dispose',()=>u.grains.value.dispose())
   return material
 }

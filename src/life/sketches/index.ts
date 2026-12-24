@@ -7,6 +7,7 @@ import {pickMoment,visitChoice} from '../encounters/kamppi.js'
 import type {StreetPerson} from '../people/index.js'
 import {batches,transform} from '../people/kit.js'
 import type {Lamp} from '../../render/optics/lamps.js'
+import {streetLight} from '../../render/lamplight.js'
 import {scenes} from './scenes.js'
 import type {Play,Scene} from './staging.js'
 
@@ -57,7 +58,7 @@ export function createScenes(ground:Surfaces,sound?:{antic(kind:Antic,seconds?:n
     run=was=undefined
   }
   function start(scene:Scene,y:number):Run{
-    const pool=batches(group)
+    const pool=batches(group,undefined,streetLight())
     return {scene,pool,play:scene.build(pool.part),t:0,said:new Set(),base:transform(null,scene.x,y,scene.z,0,scene.yaw,0),y}
   }
   function update(now:Moment,eye:Point):readonly StreetPerson[]{

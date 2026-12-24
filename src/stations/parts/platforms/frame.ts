@@ -1,7 +1,7 @@
 import {storingPanels} from '../../../render/packed.js'
 import {panelSteps} from '../../../render/panels.js'
 import {complete,type Steps} from '../../../core/works.js'
-import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Object3D,type Texture} from 'three'
+import {Color,BufferAttribute,BufferGeometry,Float32BufferAttribute,Mesh,MeshBasicMaterial,DoubleSide,Group,type Texture} from 'three'
 
 export const touch=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'):undefined
 
@@ -168,11 +168,11 @@ export class Batch {
     }
     if(y!==this.enclosure?.floor)this.quad(a,c,d,e,color,underLight)
   }
-  finish(group:Group,opacity=1,reflection?:Texture){
-    return complete(this.finishing(group,opacity,reflection))
+  finish(group:Group,opacity=1){
+    return complete(this.finishing(group,opacity))
   }
   /** The same mesh, made in steps. */
-  *finishing(group:Group,opacity=1,reflection?:Texture):Steps<()=>void>{
+  *finishing(group:Group,opacity=1):Steps<()=>void>{
     const material=new MeshBasicMaterial({map:this.map??null,vertexColors:true,side:DoubleSide,fog:false,
       transparent:opacity<1,opacity,depthWrite:opacity===1,forceSinglePass:true})
     if(this.polished)material.userData.platformFloor=true
@@ -214,6 +214,7 @@ export class Batch {
     this.buffers=empty
     this.quads=this.uv.length=0
     const mesh=new Mesh(geometry,material)
+    mesh.visible=count>0
     group.add(mesh)
     yield
     return ()=>{geometry.dispose();material.dispose()}

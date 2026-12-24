@@ -6,7 +6,7 @@ page clock advances 1/60 s a frame, so two builds draw the same journey however
 busy the computer is. Each scene is loaded once and gives:
 
   pace     frame gap, script and graphics time, and the slowest frames with what they built
-  passes   draws, triangles, state changes and uploads for each picture drawn in a frame
+  passes   draws, triangles, pipelines, bindings and uploads for each picture drawn in a frame
   graphics graphics time of the frame with one part left out at a time (--graphics)
   script   CPU samples by system, as a share of the script and in milliseconds
   garbage  kilobytes made in a frame, by system and by function
@@ -21,6 +21,7 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+from qa.graphics import install
 from qa.regional_rooms import expose_player
 from qa.regional_selector import ROOT, chromium, pinned_city
 
@@ -68,100 +69,46 @@ LOAD = """async ([v,phone,quality])=>{
 }"""
 
 PACE = """async count=>{
-  const s=player.stage,gl=s.display.getContext(),{info}=s.display
-  const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const tick=()=>new Promise(requestAnimationFrame),rows=[],queries=[]
-  const facts=()=>[info.programs.length,info.memory.textures,info.memory.geometries,s.city.budget.tiles]
+  const s=player.stage,{display,gl}=s,tick=()=>new Promise(requestAnimationFrame),rows=[]
+  const facts=()=>{const {shaders,textures,geometries}=graphics.counts(display);return [shaders,textures,geometries,s.city.budget.tiles]}
   let last=await tick()
   for(let i=0;i<count;i++){
-    const before=facts(),q=ext&&gl.createQuery(),t=performance.now()
-    if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
-    stepFrame()
-    if(q)gl.endQuery(ext.TIME_ELAPSED_EXT)
-    const script=performance.now()-t,now=await tick()
-    rows.push({script,gap:now-last,made:facts().map((n,j)=>n-before[j])})
-    queries.push(q)
+    const before=facts(),spent=graphics.timed(display,stepFrame),now=await tick()
+    rows.push({script:spent.script,gpu:spent.graphics,gap:now-last,made:facts().map((n,j)=>n-before[j])})
     last=now
   }
-  for(let i=0;i<count;i++)if(queries[i]){
-    for(let n=0;n<200&&!gl.getQueryParameter(queries[i],gl.QUERY_RESULT_AVAILABLE);n++)await tick()
-    rows[i].gpu=gl.getQueryParameter(queries[i],gl.QUERY_RESULT)/1e6
-  }
-  const {geometries,textures}=info.memory
-  return {rows,geometries,textures,heap:performance.memory.usedJSHeapSize/1e6,disjoint:!!ext&&gl.getParameter(ext.GPU_DISJOINT_EXT),
+  for(const row of rows)row.gpu=await row.gpu
+  const {geometries,textures,repeated}=graphics.counts(display)
+  return {rows,geometries,textures,repeated,heap:performance.memory.usedJSHeapSize/1e6,
     size:[gl.drawingBufferWidth,gl.drawingBufferHeight],failed:s.city.failed.size,error:gl.getError()}
 }"""
 
 # Every pass has its own target. Three asks for it through the renderer, also for shadows.
 PASSES = """async count=>{
-  const s=player.stage,d=s.display,gl=d.getContext(),passes={}
-  const size=[gl.drawingBufferWidth,gl.drawingBufferHeight]
-  const name=t=>!t?'screen':t.texture.name||(t.samples?'city ':t.width===size[0]?'full ':'')+t.width+'x'+t.height
-  let row
-  const enter=t=>{
-    const label=name(t)
-    row=passes[label]??={draws:0,triangles:0,instanced:0,programs:0,uniforms:0,textures:0,arrays:0,states:0,uploads:0,uploaded:0}
-  }
-  const setTarget=d.setRenderTarget
-  d.setRenderTarget=function(t,...rest){enter(t);return setTarget.call(this,t,...rest)}
-  const undo=[()=>{d.setRenderTarget=setTarget}]
-  const watch=(names,note)=>{
-    for(const key of names){
-      const own=gl[key]
-      gl[key]=function(...args){note(args);return own.apply(gl,args)}
-      undo.push(()=>{delete gl[key]})
-    }
-  }
-  const drawn=(mode,n,times=1)=>{row.draws++;if(times>1)row.instanced++;if(mode===gl.TRIANGLES)row.triangles+=n/3*times}
-  watch(['drawArrays'],([m,,n])=>drawn(m,n))
-  watch(['drawElements'],([m,n])=>drawn(m,n))
-  watch(['drawArraysInstanced'],([m,,n,c])=>drawn(m,n,c))
-  watch(['drawElementsInstanced'],([m,n,,,c])=>drawn(m,n,c))
-  const multi=gl.getExtension('WEBGL_multi_draw')
-  if(multi){
-    const own=multi.multiDrawElementsWEBGL
-    multi.multiDrawElementsWEBGL=function(m,n,at,...rest){drawn(m,n.slice(at,at+rest[rest.length-1]).reduce((a,b)=>a+b,0));return own.call(multi,m,n,at,...rest)}
-    undo.push(()=>{delete multi.multiDrawElementsWEBGL})
-  }
-  watch(['useProgram'],()=>row.programs++)
-  watch(['bindTexture'],()=>row.textures++)
-  watch(['bindVertexArray'],()=>row.arrays++)
-  watch(['enable','disable','depthMask','depthFunc','blendFunc','blendFuncSeparate','cullFace','frontFace','polygonOffset'],()=>row.states++)
-  watch(['uniform1f','uniform1i','uniform2f','uniform3f','uniform4f','uniform1fv','uniform1iv','uniform2fv','uniform3fv','uniform4fv','uniformMatrix3fv','uniformMatrix4fv'],()=>row.uniforms++)
-  const bytes=a=>{const view=a.find(v=>ArrayBuffer.isView(v));if(!view)return 0
-    const n=typeof a.at(-1)==='number'&&a.length>4?a.at(-1)*view.BYTES_PER_ELEMENT:0;return n||view.byteLength}
-  watch(['bufferData','bufferSubData'],a=>{row.uploads++;row.uploaded+=bytes(a)})
-  watch(['texImage2D','texSubImage2D','texSubImage3D'],a=>{row.uploads++;row.uploaded+=a.find(v=>ArrayBuffer.isView(v))?.byteLength??0})
+  const watch=graphics.watch(player.stage.display)
   try{
     for(let i=0;i<count;i++){
       await new Promise(requestAnimationFrame)
-      enter(null)
       stepFrame()
     }
-  }finally{for(const back of undo)back()}
-  for(const own of Object.values(passes))for(const key in own)own[key]/=count
-  return passes
+  }finally{watch.stop()}
+  for(const own of Object.values(watch.rows))for(const key in own)own[key]/=count
+  return watch.rows
 }"""
 
 # Timers of single passes overlap on Apple chips. Leave one part out instead and
 # time the whole frame. Others use the graphics card too, and they only ever add,
 # so the lower quartile is closest to the truth.
 WITHOUT = """async count=>{
-  const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2'),{relief,layers}=s
+  const {display,relief,layers}=player.stage
   const time=async()=>{
-    const queries=[],spent=[]
+    const spent=[]
     for(let i=0;i<count+4;i++){
       await new Promise(requestAnimationFrame)
-      const q=gl.createQuery()
-      gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
-      stepFrame()
-      gl.endQuery(ext.TIME_ELAPSED_EXT)
-      if(i>3)queries.push(q)
+      const {graphics:time}=graphics.timed(display,stepFrame)
+      if(i>3)spent.push(await time)
     }
-    for(const q of queries){
-      while(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))await new Promise(requestAnimationFrame)
-      spent.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
-    }
+    if(spent[0]===null)throw Error('This browser cannot time the graphics card')
     return spent.sort((a,b)=>a-b)[count>>2]
   }
   const out={everything:await time()}
@@ -206,27 +153,17 @@ def where(frame):
 # Frames back to back, each waited for. A display rate cannot hide a saving, and the graphics card cannot slow
 # down between frames to save power. The lower quartile leaves out frames shared with other programs.
 WHOLE = """async count=>{
-  const s=player.stage,gl=s.display.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const whole=[],script=[],graphics=[],queries=[],pixel=new Uint8Array(4)
+  const {display}=player.stage,whole=[],script=[],times=[]
   await new Promise(requestAnimationFrame)
   for(let i=0;i<count;i++){
-    const q=ext&&gl.createQuery(),t=performance.now()
-    if(q)gl.beginQuery(ext.TIME_ELAPSED_EXT,q)
-    stepFrame()
-    if(q)gl.endQuery(ext.TIME_ELAPSED_EXT)
-    script.push(performance.now()-t)
-    s.display.setRenderTarget(null)
-    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    const t=performance.now(),spent=graphics.timed(display,stepFrame)
+    script.push(spent.script)
+    times.push(spent.graphics)
+    await graphics.done(display)
     whole.push(performance.now()-t)
-    if(q)queries.push(q)
-  }
-  for(const q of queries){
-    for(let i=0;i<200&&!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE);i++)await new Promise(requestAnimationFrame)
-    graphics.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
-    gl.deleteQuery(q)
   }
   const low=(a,share=.25)=>a.sort((x,y)=>x-y)[Math.floor(a.length*share)]??0
-  return {whole:low(whole),slow:low(whole,.95),script:low(script),graphics:low(graphics)}
+  return {whole:low(whole),slow:low(whole,.95),script:low(script),graphics:low(await Promise.all(times))??0}
 }"""
 
 
@@ -242,7 +179,7 @@ def split(nodes, weigh):
             system, passing = name, True
         elif passing:
             system, passing = name, False
-        if in_three and frame['functionName'] in ('renderObjects', 'projectObject', 'updateMatrixWorld', 'getProgram', 'sort'):
+        if in_three and frame['functionName'] in ('_renderObjects', '_projectObject', 'updateMatrixWorld', '_createObjectPipeline', 'sort'):
             drawing = frame['functionName']
         elif name.endswith((':updateMatrixWorld', 'nearby:update')):
             drawing = 'updateMatrixWorld'
@@ -296,7 +233,7 @@ def middle(values):
 def pace(data):
     rows, out = data.pop('rows'), {}
     for key in ('gap', 'script', 'gpu'):
-        values = sorted(r[key] for r in rows if key in r)
+        values = sorted(r[key] for r in rows if r[key] is not None)
         if values:
             out[key] = middle(values)
             out[key + '25'] = round(values[len(values) // 4], 2)
@@ -316,6 +253,7 @@ def opened(browser, url, phone, errors):
     page.set_default_timeout(180000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     expose_player(page)
+    install(page)
     page.goto(url, wait_until='commit')
     page.wait_for_function('window.player?.subway?.cityJourney')
     return page
@@ -366,7 +304,7 @@ def duel(browser, urls, name, args):
 
 def table(name, out):
     print(f'\n=== {name}\n', json.dumps(out['pace']))
-    keys = ('draws', 'triangles', 'programs', 'uniforms', 'textures', 'arrays', 'states', 'uploads', 'uploaded')
+    keys = ('draws', 'triangles', 'instanced', 'pipelines', 'bindings', 'uploads', 'uploaded')
     print(f"{'pass':26}", *(f'{k:>10}' for k in keys))
     for label, row in out['passes'].items():
         print(f'{label:26}', *(f'{row[k]:10.0f}' for k in keys))

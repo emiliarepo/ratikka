@@ -1,17 +1,21 @@
 import {
   Group, Mesh, BufferGeometry, Float32BufferAttribute, Color, DoubleSide,
-  MeshStandardMaterial, MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
+  MeshBasicMaterial, CanvasTexture, SRGBColorSpace, type ColorRepresentation
 } from 'three'
 import {drawnPicture} from '../../render/drawn.js'
 import {stopPostInset} from '../ground/spatial.js'
 import {advertCase,stopPosters} from './adverts.js'
 import {displayPost,flagWidth,isIsland,shelterBack,shelterFront,sheltered,signAlong,signDepth} from './footprint.js'
 import type {Point} from '../../core/route.js'
+import {abs,diffuseColor,dot,float,normalView,positionGeometry,positionViewDirection,pow,smoothstep,varying,vec3} from 'three/tsl'
+import {SheenMaterial,seen,type Light} from '../../render/gpu/lit.js'
+import {fitting} from '../../render/lamplight.js'
+import {ownNumber} from '../../render/gpu/nodes.js'
 
 type Rect=readonly [x:number,y:number,width:number,height:number]
 type Part='body'|'print'|'leds'|'glass'|'lamps'
 type Parts=Record<'body'|'print'|'leds',BufferGeometry> & Partial<Record<'glass'|'lamps',BufferGeometry>> & {refs:number}
-type Material=MeshStandardMaterial|MeshBasicMaterial
+type Material=SheenMaterial|MeshBasicMaterial
 type Caption=string|number
 type DisplayRow=readonly [line:Caption,destination:string,swedish:string,minutes:Caption]
 type Departure={line?:Caption|null,destination?:string|null,destinationSV?:string|null,minutes?:Caption|null}
@@ -25,6 +29,27 @@ export interface StopDisplay {
   time?:number;night?:number;departures?:readonly Departure[]|((time:number)=>readonly Departure[]);clock?:Caption
 }
 function departureArray(value:StopDisplay['departures']):value is readonly Departure[]{return Array.isArray(value)}
+
+// Local wash from the ceiling strips without a scene light per stop.
+class BodyMaterial extends SheenMaterial {
+  readonly wash={value:0}
+  constructor(readonly end:number){super(underLamps)}
+}
+const wash=ownNumber<BodyMaterial>(m=>m.wash.value),end=ownNumber<BodyMaterial>(m=>m.end),place=varying(positionGeometry)
+const ceiling=seen(sum=>{
+  const lit=float(1).sub(smoothstep(end.sub(.68),end,abs(place.z))).mul(float(1).sub(smoothstep(2.64,2.71,place.y)))
+  sum.addAssign(diffuseColor.rgb.mul(vec3(.59,.48,.36)).mul(wash.mul(lit)))
+})
+const underLamps=(light:Light)=>{
+  fitting(light)
+  ceiling(light)
+}
+// Approximate sky reflection on the bent returns without a cube map.
+const skyRim=seen((sum,{indirectDiffuse})=>{
+  const edge=pow(float(1).sub(abs(dot(normalView,positionViewDirection))),3).toVar()
+  diffuseColor.a.addAssign(edge.mul(.46))
+  sum.addAssign(vec3(.38,.47,.52).mul(edge).mul(indirectDiffuse))
+})
 
 // All dimensions in metres. Model the right-hand platform, then turn the
 // complete assembly (including text) around for the opposite platform.
@@ -203,16 +228,20 @@ function build(width:number,shelter:Shelter,side:number):Parts {
     plate(sx-.017,3.265,-.96,.965,.57,.97,.58,0,[0,.25,.375,.28125])
 
     // Rear glazing flows around the ends in quarter-circle returns.
+    // Rails and the safety pattern stand 4 mm off the glass, on the side they face.
+    // In one plane with it they would flicker.
     function pane(x:number,z:number,X:number,Z:number) {
+      const length=Math.hypot(X-x,Z-z),u=(z-Z)/length*.004,w=(X-x)/length*.004
       function band(target:ReturnType<typeof batch>,a:number,b:number,c:ColorRepresentation) {
         target.quad([x,a,z],[X,a,Z],[X,b,Z],[x,b,z],c)
       }
       band(glass,.185,2.565,0x75baca)
+      x+=u;X+=u;z+=w;Z+=w
       band(body,.145,.186,steel)
       band(body,2.555,2.59,silver)
       for(const y of [.91,1.51]) {
         band(body,y,y+.014,enamel)
-        const n=Math.ceil(Math.hypot(X-x,Z-z)/.105)
+        const n=Math.ceil(length/.105)
         for(let i=0;i<n;i++) {
           const at=(u:number,v:number):Point=>[x+(X-x)*u/n,y+v,z+(Z-z)*u/n]
           body.quad(at(i+.25,.041),at(i+.75,.041),at(i+.75,.074),at(i+.25,.074),enamel)
@@ -420,7 +449,8 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   group.name='Pysäkki '+code+' '+name
   if(side<0) group.rotation.y=Math.PI
   const display=displayPanel(1024,576,scale)
-  const printedBody=new MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.5})
+  const printedBody=new BodyMaterial(shelter==='korkeasaari'?6.6:4.23)
+  Object.assign(printedBody,{vertexColors:true,metalness:.18,roughness:.5})
   const printed=rows??[{lines:[String(line)],destination,destinationSV}]
   const signMap=legible(drawnPicture(2048*scale,1024*scale,c=>drawSigns(c,name,nameSV,code,platform,printed,zone,scale)))
   const printedSigns=new MeshBasicMaterial({map:signMap,toneMapped:false})
@@ -428,35 +458,12 @@ export function createStop({name='Korkeasaari',nameSV='Högholmen',code='H0872',
   const materials:[id:Part,mat:Material,texture?:CanvasTexture][]=[
     ['body',printedBody],['print',printedSigns,signMap],['leds',ledDisplay,display.map]
   ]
-  const wash={value:0}
+  const wash=printedBody.wash
   let lamps:MeshBasicMaterial|undefined
   if(full) {
-    const glass=new MeshStandardMaterial({vertexColors:true,side:DoubleSide,
+    const glass=new SheenMaterial(skyRim)
+    Object.assign(glass,{vertexColors:true,side:DoubleSide,
       transparent:true,opacity:.26,depthWrite:false,roughness:.18,forceSinglePass:true})
-    // Approximate sky reflection on the bent returns without a cube map.
-    glass.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>', `
-        float edge = pow(1.0 - abs(dot(normal,normalize(vViewPosition))), 3.0);
-        diffuseColor.a += 0.46 * edge;
-        outgoingLight += vec3(.38,.47,.52) * edge * reflectedLight.indirectDiffuse;
-        #include <opaque_fragment>
-      `)
-    }
-    // Local wash from the ceiling strips without a scene light per stop.
-    printedBody.userData.wash=wash
-    printedBody.onBeforeCompile=shader=>{
-      shader.uniforms.stopWash=wash
-      shader.uniforms.stopEnd={value:shelter==='korkeasaari'?6.6:4.23}
-      shader.vertexShader='varying vec3 stopPos;\n'+shader.vertexShader.replace(
-        '#include <begin_vertex>', '#include <begin_vertex>\nstopPos=position;')
-      shader.fragmentShader='varying vec3 stopPos; uniform float stopWash,stopEnd;\n'+shader.fragmentShader.replace(
-        '#include <opaque_fragment>', `
-          float lit=(1.0-smoothstep(stopEnd-.68,stopEnd,abs(stopPos.z)))
-                  *(1.0-smoothstep(2.64,2.71,stopPos.y));
-          outgoingLight += diffuseColor.rgb * vec3(.59,.48,.36) * stopWash * lit;
-          #include <opaque_fragment>
-        `)
-    }
     lamps=new MeshBasicMaterial({vertexColors:true,toneMapped:false})
     materials.push(['glass',glass],['lamps',lamps])
   }

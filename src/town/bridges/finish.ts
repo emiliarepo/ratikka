@@ -1,19 +1,18 @@
-import type {Material,Texture} from 'three'
-import {Color,DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,Vector3} from 'three'
+import {DataTexture,RepeatWrapping,LinearFilter,LinearMipmapLinearFilter,type Material,type MeshLambertMaterial,type MeshStandardMaterial,type Texture} from 'three'
+import type {Node,TextureNode} from 'three/webgpu'
+import {Fn,If,abs,attribute,cameraPosition,clamp,distance,dot,exp,float,floor,fract,fwidth,length,max,min,mix,mod,normalize,positionLocal,pow,property,
+  select,smoothstep,step,texture,uv,varying,vec2,vec3} from 'three/tsl'
+import {dress,painted} from '../../render/dress.js'
+import type {Light} from '../../render/gpu/lit.js'
+import {among,steady} from '../../render/gpu/nodes.js'
+import {addLamplight} from '../../render/lamplight.js'
+import {slopeOf,soaked,wetPaving} from '../../render/rainlight/shaders.js'
+import {skyUniforms,type SkyUniforms} from '../../render/weather.js'
 
+type F=Node<'float'>
+type V2=Node<'vec2'>
 export type Finish='SECONDARY'|'PITKA'|'PAVERS'|'GRAIN'
-export interface DeckUniforms {
-  grains:{value:Texture}
-  skyMid:{value:Color}
-  skyTop?:{value:Color}
-  sunDir?:{value:Vector3}
-  sunlight?:{value:Color}
-  sunBright?:{value:number}
-  night?:{value:number}
-  rain:{value:number}
-  snow:{value:number}
-  t:{value:number}
-}
+export type DeckUniforms=SkyUniforms&{grains:{value:Texture}}
 
 // Standalone bridge studies have no sky kit. CityView can supply weather.u
 // to use the exact same noise field and lighting as the banks.
@@ -29,173 +28,162 @@ export function studyWeather(){
   map.magFilter=LinearFilter
   map.minFilter=LinearMipmapLinearFilter
   map.generateMipmaps=map.needsUpdate=true
-  return {
-    grains:{value:map},
-    skyMid:{value:new Color(0x9eabb2)},
-    skyTop:{value:new Color(0x527ca6)},
-    sunDir:{value:new Vector3(.45,.75,.48)},
-    sunlight:{value:new Color(0xfff4de)},
-    sunBright:{value:.8},
-    night:{value:0},
-    rain:{value:0},
-    snow:{value:0},
-    t:{value:0}
-  }
+  const u=skyUniforms()
+  u.skyMid.value.setHex(0x9eabb2)
+  u.skyTop.value.setHex(0x527ca6)
+  u.sunDir.value.set(.45,.75,.48)
+  u.sunlight.value.setHex(0xfff4de)
+  u.sunBright.value=.8
+  return {...u,grains:{value:map}}
 }
 
-const head=`
-varying vec3 worldPos,deckLane;
-uniform sampler2D grains;
-uniform float rain,snow,t,sunBright,night;
-uniform vec3 skyMid,skyTop,sunDir,sunlight;
-float grain(vec2 p){return texture2D(grains,p/256.).x;}
-float rcHash(vec2 q){return textureLod(grains,(mod(floor(q),256.)+.5)/256.,0.).y;}
-float stoneJoint(vec2 p,vec2 size,float width){
-  vec2 q=p/size;
-  vec2 footprint=fwidth(q);
-  q.x+=.5*mod(floor(q.y),2.);
-  vec2 edge=min(fract(q),1.-fract(q))*size;
-  vec2 joint=1.-smoothstep(vec2(width*.42),max(vec2(width),size*footprint),edge);
-  return max(joint.x,joint.y)*(1.-smoothstep(.055,.4,max(footprint.x,footprint.y)));
+const one=float(1),hold=(name:string)=>property('float',name)
+// What the paint tells the light, as in the ground shader.
+const look={moisture:hold('deckMoisture'),patina:hold('deckPatina'),near:hold('deckNear'),soaked:hold('deckSoaked'),tone:hold('deckTone'),
+  recess:hold('deckRecess'),speck:hold('deckSpeck'),scatter:hold('deckScatter'),grain:hold('deckGrain')}
+
+function stoneJoint(p:V2,pixel:V2,size:V2,width:F){
+  const q=p.div(size).toVar(),footprint=pixel.div(size).toVar()
+  q.x.addAssign(mod(floor(q.y),2).mul(.5))
+  const edge=min(fract(q),fract(q).oneMinus()).mul(size)
+  const joint=vec2(1).sub(smoothstep(vec2(width.mul(.42)),max(vec2(width),size.mul(footprint)),edge)).toVar()
+  return max(joint.x,joint.y).mul(one.sub(smoothstep(.055,.4,max(footprint.x,footprint.y))))
 }
 // Integrate a stripe over the pixel, including subpixel paint at distance.
-float stripeCoverage(float d,float width,float pixel){
-  float w=max(.004,pixel);
-  return clamp((.5*(w+width)-abs(d))/w,0.,min(width/w,1.));
+function stripeCoverage(d:F,width:number,pixel:F){
+  const w=max(.004,pixel).toVar()
+  return clamp(w.add(width).mul(.5).sub(abs(d)).div(w),0,min(float(width).div(w),1))
 }
-float brokenLine(float s,float pixel){
-  float d=abs(mod(s,6.)-1.5);
-  return mix(stripeCoverage(min(d,6.-d),3.,pixel),.5,smoothstep(1.,4.,pixel));
+function brokenLine(s:F,pixel:F){
+  const d=abs(mod(s,6).sub(1.5)).toVar()
+  return mix(stripeCoverage(min(d,float(6).sub(d)),3,pixel),.5,smoothstep(1,4,pixel))
 }
-`
+/** Snow lies thinner where people drive and cycle. */
+const thinSnow=(id:F)=>among(id,7,8,13,24,25,31)
 
-const finish=`
-  vec2 p=worldPos.xz;
-  float reach=distance(cameraPosition,worldPos);
-  float nearBlend=1.-smoothstep(27.,155.,reach);
-  float id=floor(deckLane.z+.5);
-  float speck=grain(p*6.2), patina=grain(p*.293), scatter=grain(p*.049);
-  float g=grain(p*83.);
-  float pixel=max(fwidth(p.x),fwidth(p.y));
-  vec3 albedo=diffuseColor.rgb;
-  float stoneTone=.5,recess=0.;
-  float moisture=.0;
-  if(id>0.){
-    // Match terrain.ts aggregate grain and warm asphalt/stone tone across abutments.
-    float wear=mix(mix(.75,1.26,g),mix(.82,1.19,speck),.39);
-    float stain=.5*(scatter+patina);
-    albedo*=mix(.85,1.15,stain)*wear;
-    if(id==6.||id==10.||id==12.||id==19.||id==11.||id==13.){
-      vec2 q=mat2(.998,.055,-.055,.998)*p;
-      bool small=id==11.||id==13.;
-      vec2 size=small?(id==13.?vec2(.206,.115):vec2(.163,.129)):
-                id==10.?vec2(.72,.36):id==6.?vec2(.42):vec2(.45,.3);
-      vec2 cell=q/size;
-      cell.x+=.5*mod(floor(cell.y),2.);
-      float edge=stoneJoint(q,size,small?.008:.012);
-      stoneTone=rcHash(cell);
-      recess=edge;
-      float detail=1.+(stoneTone-.5)*(small?.49:.26);
-      albedo*=mix(detail*(1.-edge*.57),1.,smoothstep(.04,.48,pixel/size.y));
-      moisture=small?.27:.22;
-    }else{
-      float filling=grain(p*.5+grain(p*1.63)*.2);
-      float grit=mix(.87+.30*g,1.,smoothstep(.015,.052,pixel));
-      float clumps=(.89+.24*speck)*(.91+.19*patina);
-      albedo*=mix(1.,(.86+.20*filling)*grit*clumps,nearBlend);
-      albedo*=vec3(1.025,1.01,.98);
-      moisture=.67;
+const paintOf=(kind:Finish,u:DeckUniforms)=>Fn(()=>{
+  const {rain,snow,skyMid}=u,grains=texture(u.grains.value)
+  const grain=(p:V2)=>grains.sample(p.div(256)).x
+  const lane=kind==='SECONDARY'?varying(attribute<'vec3'>('lane','vec3')):kind==='PITKA'?vec3(uv().yx.mul(3),7):vec3(0,0,kind==='PAVERS'?6:7)
+  const {moisture,patina,near,speck,scatter,grain:g,tone,recess}=look
+  const world=positionLocal,p=world.xz.toVar(),reach=distance(cameraPosition,world).toVar(),id=floor(lane.z.add(.5)).toVar()
+  near.assign(one.sub(smoothstep(27,155,reach)))
+  speck.assign(grain(p.mul(6.2)))
+  patina.assign(grain(p.mul(.293)))
+  scatter.assign(grain(p.mul(.049)))
+  g.assign(grain(p.mul(83)))
+  tone.assign(.5)
+  recess.assign(0)
+  moisture.assign(0)
+  const pixel=max(fwidth(p.x),fwidth(p.y)).toVar(),albedo=painted.toVar()
+  const q=vec2(p.x.mul(.998).sub(p.y.mul(.055)),p.x.mul(.055).add(p.y.mul(.998))).toVar(),spread=fwidth(q).toVar(),beside=kind==='PITKA'?fwidth(lane).toVar():vec2(0)
+  If(id.greaterThan(0),()=>{
+    // Match the ground's aggregate grain and warm asphalt/stone tone across abutments.
+    const stain=scatter.add(patina).mul(.5).toVar()
+    const filling=grain(p.mul(.5).add(grain(p.mul(1.63)).mul(.2))).toVar()
+    const blotch=grain(p.mul(.135).add(patina.mul(.3))).toVar()
+    const paved=()=>{
+      const small=among(id,11,13).toVar()
+      const size=select(small,select(id.equal(13),vec2(.206,.115),vec2(.163,.129)),
+        select(id.equal(10),vec2(.72,.36),select(id.equal(6),vec2(.42),vec2(.45,.3)))).toVar()
+      const cell=q.div(size).toVar()
+      cell.x.addAssign(mod(floor(cell.y),2).mul(.5))
+      recess.assign(stoneJoint(q,spread,size,select(small,.008,.012)))
+      const stone=(grains.sample(mod(floor(cell),256).add(.5).div(256)) as unknown as TextureNode).level(float(0)) as unknown as Node<'vec4'>
+      tone.assign(stone.y)
+      const detail=tone.sub(.5).mul(select(small,.49,.26)).add(1)
+      albedo.mulAssign(mix(detail.mul(one.sub(recess.mul(.57))),1,smoothstep(.04,.48,pixel.div(size.y))))
+      moisture.assign(select(small,.27,.22))
     }
-    albedo*=mix(.80,1.15,grain(p*.135+patina*.3));
-    float cover=smoothstep(.16,.71,stain*.84+speck*.16);
-    float snowCover=(id==7.||id==13.||id==8.||id==24.||id==25.||id==31.)?.12:.66;
-    albedo=mix(albedo,vec3(.796,.839,.914),snow*cover*snowCover);
-    float line=.0;
-    #ifdef PITKA
-      float x=abs(deckLane.x),s=deckLane.y;
+    const rolled=()=>{
+      const grit=mix(g.mul(.30).add(.87),1,smoothstep(.015,.052,pixel))
+      const clumps=speck.mul(.24).add(.89).mul(patina.mul(.19).add(.91))
+      albedo.mulAssign(mix(1,filling.mul(.20).add(.86).mul(grit).mul(clumps),near))
+      albedo.mulAssign(vec3(1.025,1.01,.98))
+      moisture.assign(.67)
+    }
+    albedo.mulAssign(mix(.85,1.15,stain).mul(mix(mix(.75,1.26,g),mix(.82,1.19,speck),.39)))
+    if(kind==='PAVERS')paved()
+    else if(kind==='SECONDARY')If(among(id,6,10,11,12,13,19),paved).Else(rolled)
+    else rolled()
+    albedo.mulAssign(mix(.80,1.15,blotch))
+    const cover=smoothstep(.16,.71,stain.mul(.84).add(speck.mul(.16)))
+    albedo.assign(mix(albedo,vec3(.796,.839,.914),snow.mul(cover).mul(select(thinSnow(id),.12,.66))))
+    const line=float(0).toVar()
+    if(kind==='PITKA'){
+      const x=abs(lane.x).toVar(),s=lane.y
       // Both banks are asphalt across the rails. Carry the bank's grain
       // through the expansion joint before easing into quieter deck wear.
-      float bank=1.-smoothstep(.15,6.,min(s,75.-s));
-      float filling=grain(p*.5+grain(p*1.63)*.2);
-      float grit=mix(.85+.36*g,1.,smoothstep(.015,.056,pixel));
-      float clumps=(.87+.28*speck)*(.9+.21*patina);
-      float aggregate=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39);
-      vec3 apron=diffuseColor.rgb*mix(.83,1.16,stain)*aggregate;
-      apron*=mix(1.,(.85+.22*filling)*mix(1.,grit*clumps,nearBlend),nearBlend);
-      apron*=mix(.77,1.17,grain(p*.135+patina*.3));
-      albedo=mix(albedo,apron,bank);
-      float dx=fwidth(deckLane.x),ds=fwidth(s);
+      const bank=one.sub(smoothstep(.15,6,min(s,float(75).sub(s))))
+      const grit=mix(g.mul(.36).add(.85),1,smoothstep(.015,.056,pixel))
+      const clumps=speck.mul(.28).add(.87).mul(patina.mul(.21).add(.9))
+      const aggregate=mix(mix(.71,1.31,g),mix(.795,1.23,speck),.39)
+      const apron=painted.mul(mix(.83,1.16,stain).mul(aggregate)).toVar()
+      apron.mulAssign(mix(1,filling.mul(.22).add(.85).mul(mix(1,grit.mul(clumps),near)),near))
+      apron.mulAssign(mix(.77,1.17,blotch))
+      albedo.assign(mix(albedo,apron,bank))
+      const dx=beside.x,ds=beside.y
       // The centre divider and lane lines share the rail bed's depth.
-      line=stripeCoverage(x-.105,.10,dx);
-      line+=stripeCoverage(x-3.25,.10,dx)*brokenLine(s,ds);
-      line+=stripeCoverage(x-6.73,.10,dx)+stripeCoverage(x-8.97,.08,dx);
-      float track=abs(x-5.0)-.79;
-      albedo*=1.-.105*exp(-track*track*10.)*(.65+.7*patina);
-      albedo*=1.-.24*exp(-abs(x-6.95)*4.);
-    #endif
-    #ifdef SECONDARY
-      if(id==31.){
-        // Fit to YLRE 646536/537/585/588 in oblique ten metre slices.
-        // The metadata axis is straight and misses the southern bend.
-        float s=deckLane.y-.4*deckLane.x;
-        vec2 bend=max(vec2(s)-vec2(49.,141.),vec2(0.));
-        vec2 curve=vec2(.00212327,.00198905)*bend;
-        float centre=-.07983+.03501*s+dot(curve,bend);
-        float slope=.03501+2.*(curve.x+curve.y);
-        float x=abs(deckLane.x+centre)/length(vec2(1.-.4*slope,slope));
-        float dx=fwidth(x),ds=fwidth(s);
-        line=stripeCoverage(x-4.32,.11,dx)*brokenLine(s,ds);
-        line+=stripeCoverage(x-.57,.10,dx);
-        line*=smoothstep(2.,9.,s)*(1.-smoothstep(184.,193.,s));
-        float wheel=abs(abs(x-4.32)-1.9)-.79;
-        albedo*=1.-.09*exp(-wheel*wheel*9.);
-      }
-    #endif
-    albedo=mix(albedo,vec3(.76,.74,.66)*(.76+.26*speck),clamp(line,0.,1.));
-  }
-  vec3 reflected=reflect(normalize(worldPos-cameraPosition),vec3(0,1,0));
-  float reflectivity=rain*(.16+moisture)*smoothstep(.28,.65,patina+speck*.24);
-  albedo=mix(albedo,albedo*.4+skyMid*.35,reflectivity);
-  albedo*=1.-rain*.18*step(.01,moisture);
-  diffuseColor.rgb=albedo;
-`
+      line.assign(stripeCoverage(x.sub(.105),.10,dx))
+      line.addAssign(stripeCoverage(x.sub(3.25),.10,dx).mul(brokenLine(s,ds)))
+      line.addAssign(stripeCoverage(x.sub(6.73),.10,dx).add(stripeCoverage(x.sub(8.97),.08,dx)))
+      const track=abs(x.sub(5)).sub(.79).toVar()
+      albedo.mulAssign(one.sub(exp(track.mul(track).mul(-10)).mul(patina.mul(.7).add(.65)).mul(.105)))
+      albedo.mulAssign(one.sub(exp(abs(x.sub(6.95)).mul(-4)).mul(.24)))
+    }
+    if(kind==='SECONDARY')If(id.equal(31),()=>{
+      // Fit to YLRE 646536/537/585/588 in oblique ten metre slices.
+      // The metadata axis is straight and misses the southern bend.
+      const s=lane.y.sub(lane.x.mul(.4)).toVar(),bend=max(vec2(s).sub(vec2(49,141)),vec2(0)).toVar()
+      const curve=vec2(.00212327,.00198905).mul(bend).toVar()
+      const centre=s.mul(.03501).sub(.07983).add(dot(curve,bend)),slope=curve.x.add(curve.y).mul(2).add(.03501).toVar()
+      const x=abs(lane.x.add(centre)).div(length(vec2(one.sub(slope.mul(.4)),slope))).toVar()
+      const dx=fwidth(x).toVar(),ds=fwidth(s)
+      line.assign(stripeCoverage(x.sub(4.32),.11,dx).mul(brokenLine(s,ds)))
+      line.addAssign(stripeCoverage(x.sub(.57),.10,dx))
+      line.mulAssign(smoothstep(2,9,s).mul(one.sub(smoothstep(184,193,s))))
+      const wheel=abs(abs(x.sub(4.32)).sub(1.9)).sub(.79).toVar()
+      albedo.mulAssign(one.sub(exp(wheel.mul(wheel).mul(-9)).mul(.09)))
+    })
+    albedo.assign(mix(albedo,vec3(.76,.74,.66).mul(speck.mul(.26).add(.76)),clamp(line,0,1)))
+  })
+  const reflectivity=rain.mul(moisture.add(.16)).mul(smoothstep(.28,.65,patina.add(speck.mul(.24))))
+  // Close by, a film with the street in it takes over, as on the ground.
+  look.soaked.assign(select(moisture.greaterThan(0),soaked(u,reach),0))
+  albedo.assign(mix(albedo,albedo.mul(.4).add(skyMid.mul(.35)),reflectivity.mul(one.sub(look.soaked))))
+  albedo.mulAssign(one.sub(rain.mul(.18).mul(step(.01,moisture))))
+  return albedo
+})()
 
-const deckSheen=`
-  if(moisture>.15){
-    vec3 viewDir=normalize(cameraPosition-worldPos);
-    float damp=rain*smoothstep(.28,.64,patina)*(1.-snow);
-    float sheen=mix(moisture*.32,.82,damp)*(1.-snow*.85)*(.35+.65*nearBlend);
-    float fresnel=.04+.96*pow(1.-max(viewDir.y,0.),4.);
-    vec3 halfV=normalize(viewDir+sunDir);
-    float spec=pow(max(halfV.y,0.),mix(18.,72.,damp));
-    float litMask=smoothstep(0.,.045,dot(reflectedLight.directDiffuse,vec3(.333)));
-    vec3 skyRefl=mix(skyMid,skyTop,clamp(viewDir.y*.5+.25,0.,1.));
-    totalEmissiveRadiance+=sunlight*sunBright*litMask*spec*sheen*(.14+.26*fresnel);
-    totalEmissiveRadiance+=skyRefl*fresnel*sheen*(.12+.16*(1.-night));
-  }
-`
-
-const fallbackDeckUniforms={
-  skyTop:{value:new Color(0x527ca6)},
-  sunDir:{value:new Vector3(.45,.75,.48)},
-  sunlight:{value:new Color(0xfff4de)},
-  sunBright:{value:.8},
-  night:{value:0}
+const sheenOf=(u:DeckUniforms)=>(light:Light)=>{
+  const {rain,snow,night,skyMid,skyTop,sunDir,sunlight,sunBright}=u,{moisture,patina,near}=look
+  const {directDiffuse,directSpecular,indirectDiffuse,indirectSpecular}=light
+  const world=positionLocal
+  addLamplight(light,world,vec3(0,1,0),undefined,.95)
+  const view=normalize(cameraPosition.sub(world)).toVar(),metre=fwidth(world.xz).toVar(),up=slopeOf(u)
+  If(moisture.greaterThan(.15),()=>{
+    const damp=rain.mul(smoothstep(.28,.64,patina)).mul(one.sub(snow)).toVar()
+    const sheen=mix(moisture.mul(.32),.82,damp).mul(one.sub(snow.mul(.85))).mul(near.mul(.65).add(.35)).toVar()
+    const fresnel=pow(one.sub(max(view.y,0)),4).mul(.96).add(.04).toVar()
+    const spec=pow(max(normalize(view.add(sunDir)).y,0),mix(18,72,damp))
+    const lit=smoothstep(0,.045,dot(directDiffuse,vec3(.333)))
+    const above=mix(skyMid,skyTop,clamp(view.y.mul(.5).add(.25),0,1))
+    directSpecular.addAssign(sunlight.mul(sunBright).mul(lit).mul(spec).mul(sheen).mul(fresnel.mul(.26).add(.14)))
+    directSpecular.addAssign(above.mul(fresnel).mul(sheen).mul(one.sub(night).mul(.16).add(.12)))
+  })
+  If(look.soaked.greaterThan(0),()=>{
+    const {speck,scatter,grain,tone,recess}=look,p:V2=world.xz
+    const dry=directDiffuse.add(directSpecular).add(indirectDiffuse).add(indirectSpecular).toVar()
+    const film=wetPaving(u,u.grains.value,dry,{p,metre,world,view,up,moisture,patina,speck,scatter,grain,tone,recess,near})
+    directDiffuse.assign(mix(dry,film,look.soaked))
+    for(const part of [directSpecular,indirectDiffuse,indirectSpecular])part.assign(vec3(0))
+  })
 }
 
-export function deckFinish<M extends Material>(material:M,kind:Finish,uniforms:DeckUniforms){
-  material.defines={...material.defines,[kind]:1}
-  material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,fallbackDeckUniforms,uniforms)
-    const lane=kind==='SECONDARY'?'lane':kind==='PITKA'?'vec3(uv.yx*3.,7.)':
-      kind==='PAVERS'?'vec3(0.,0.,6.)':'vec3(0.,0.,7.)'
-    shader.vertexShader=(kind==='SECONDARY'?'attribute vec3 lane;\n':'')+
-      'varying vec3 worldPos,deckLane;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nworldPos=position;deckLane='+lane+';')
-    shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n'+finish).replace('#include <lights_fragment_end>',
-      '#include <lights_fragment_end>\n'+deckSheen)
-  }
+export function deckFinish<M extends MeshLambertMaterial|MeshStandardMaterial>(material:M,kind:Finish,uniforms:DeckUniforms){
+  dress(material,{colorNode:paintOf(kind,uniforms)},sheenOf(uniforms))
   material.userData.deckFinish=uniforms
+  // Only the glow of the handrails changes, after dark.
+  steady<Material>(material,{get value(){return material.lightMapIntensity}})
   return material
 }

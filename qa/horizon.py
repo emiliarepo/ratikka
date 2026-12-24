@@ -9,6 +9,7 @@ from PIL import Image, ImageChops, ImageStat
 
 from browser import ROOT, OUT, chromium, serve
 from jokeri_gallery import OUTER, TAKE
+from graphics import install
 
 VIEWS = {
     **OUTER,
@@ -58,6 +59,7 @@ def main():
     records = {}
     with serve(ROOT/'web') as url, chromium() as client:
         page = client.new_page(viewport=dict(width=640, height=360), is_mobile=True, has_touch=True)
+        install(page)
         page.goto(url+'/?qa')
         page.wait_for_function('window.__ratikkaSmoke', timeout=80000)
         assert page.evaluate('window.__ratikkaSmoke').startswith('PASS')

@@ -79,10 +79,9 @@ TAKE = """async ([v,quality])=>{
     // One body gets its closer shape in each update.
     run(40)
   }
-  const gl=s.display.getContext()
-  if(gl.getError()||s.city.failed.size)throw Error('Failed scene')
-  const {calls,triangles}=s.display.info.render
-  return {calls,triangles,seen,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
+  const {render:drawn}=s.display.info,{triangles}=drawn
+  if(s.gl.getError()||s.city.failed.size)throw Error('Failed scene')
+  return {calls:drawn.drawCalls??drawn.calls,triangles,seen,pixels:s.display.domElement.toDataURL('image/png').split(',')[1]}
 }"""
 
 

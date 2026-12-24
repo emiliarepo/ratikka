@@ -49,7 +49,7 @@ type FlickerApp={
 async () => {
   const T=await import('three')
   const app=(window as Window&typeof globalThis&{ratikka:FlickerApp}).ratikka,{stage}=app
-  const {scene,camera,display,game,fleet,life}=stage,gl=display.getContext()
+  const {scene,camera,display,game,fleet,life}=stage,gl=stage.gl
   // Something may pass in front or cast its shadow. Flicker turns back again and again.
   const again=4
   app.loading=true
@@ -131,18 +131,37 @@ async () => {
       }
     }
   }
+  // A canvas can be copied until the end of the task that drew it, on WebGPU as
+  // on WebGL. Rows run from the bottom up.
+  const copy=new OffscreenCanvas(1,1),ink=copy.getContext('2d',{willReadFrequently:true})!
   function grab(){
-    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,p=new Uint8Array(w*h*4)
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p)
-    return p
+    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+    if(copy.width!==w||copy.height!==h)Object.assign(copy,{width:w,height:h})
+    ink.setTransform(1,0,0,-1,0,h)
+    ink.drawImage(display.domElement,0,0)
+    return new Uint8Array(ink.getImageData(0,0,w,h).data.buffer)
   }
   function without<R>(objects:readonly import('three').Object3D[],draw:()=>R){
     const was=objects.map(o=>o.visible)
     for(const o of objects)o.visible=false
     try{return draw()}finally{objects.forEach((o,i)=>{o.visible=was[i]})}
   }
+  const late=display as {missed?:number;beginFrame?():void}
+  /** A phone leaves out what has no shader yet, and a film without the saloon shows the street go by instead. Shaders
+   * are only built between frames, so wait for them until this many in a row were whole. WebGL builds them at once
+   * and counts nothing. */
+  async function whole(draw:()=>void,rows:number){
+    if(late.missed===undefined)return
+    for(let i=0,good=0;good<rows;i++){
+      draw()
+      good=late.missed?0:good+1
+      if(!late.missed)continue
+      if(i>=900)throw Error(`${late.missed} shapes were never drawn`)
+      await new Promise(resolve=>setTimeout(resolve,50))
+    }
+  }
   // Pixels of the moving bodies, but not of the street behind their glass.
-  function outline(){
+  async function outline(){
     const clear:import('three').Object3D[]=[],roots:import('three').Object3D[]=[fleet.group,life.group]
     const metro=scene.getObjectByName('Metro trains')
     if(metro)roots.push(metro)
@@ -153,7 +172,15 @@ async () => {
     const auto=display.shadowMap.autoUpdate
     display.shadowMap.autoUpdate=false
     const draw=()=>{display.render(scene,camera);return grab()}
-    const [a,b]=without(clear,()=>[draw(),without(roots,draw)])
+    const hide=()=>without(clear,()=>[draw(),without(roots,draw)])
+    // Nothing else draws straight to the canvas, so this needs shaders of its own.
+    let pair=hide()
+    await whole(()=>{
+      // Every frame may bring back only so many shapes, too.
+      late.beginFrame?.()
+      pair=hide()
+    },1)
+    const [a,b]=pair
     display.shadowMap.autoUpdate=auto
     return Uint8Array.from({length:a.length/4},(_,i)=>+(Math.abs(a[i*4]-b[i*4])+Math.abs(a[i*4+1]-b[i*4+1])+Math.abs(a[i*4+2]-b[i*4+2])>6))
   }
@@ -217,14 +244,17 @@ async () => {
       }
       if(app.settings.shadows&&!next.metro)align(next.phase??0)
     },
-    set(settings:Record<string,unknown>){
+    async set(settings:Record<string,unknown>){
       Object.assign(app.settings,settings)
       stage.resize()
-      // Shaders, tiles and the resized buffers.
+      // Some shadows and pictures are drawn anew only in every ninth frame or so.
+      await whole(()=>step(0),20)
+      if(app.settings.shadows&&shot&&!shot.metro)align(shot.phase??0)
+      // Tiles and the resized buffers.
       for(let i=0;i<8;i++)step(1/60)
     },
     /** `area` keeps to the middle of the picture, where the followed body is. */
-    film(count:number,hz:number,area:[w:number,h:number],threshold:number){
+    async film(count:number,hz:number,area:[w:number,h:number],threshold:number){
       const frames:Uint8Array[]=[],strays=new Set<string>(),redrawn:number[]=[],began=game.train.s
       for(let i=0;i<count;i++){
         step(1/hz)
@@ -232,7 +262,7 @@ async () => {
         if(!since)redrawn.push(i)
         frames.push(grab())
       }
-      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):outline()
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight,mask=shot?.photo||shot?.whole?new Uint8Array(w*h).fill(1):await outline()
       const turns=new Uint8Array(w*h)
       let size=0,patch=0
       const light=(p:Uint8Array,i:number)=>(p[i*4]*54+p[i*4+1]*183+p[i*4+2]*19)>>8
@@ -252,7 +282,7 @@ async () => {
       // A thin edge crawls as it moves, so count only pixels inside a patch.
       const around=[-w-1,-w,-w+1,-1,1,w-1,w,w+1]
       for(let i=w+1;i<w*h-w-1;i++)if(turns[i]>=again&&around.reduce((n,d)=>n+ +(turns[i+d]>=again),0)>6)patch++
-      if(gl.getError()||stage.city.failed.size)throw Error('Failed scene')
+      if(gl.getError()||stage.city.failed.size)throw Error('Failed scene '+[...stage.city.failed,...(display as {faults?:string[]}).faults??[]].join(' ').slice(0,1500))
       film={frames,turns,mask,w,h}
       return {body:size/(w*h),flicker:patch/Math.max(1,size),moved:game.train.s-began,strays:[...strays],redrawn}
     },

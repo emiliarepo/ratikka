@@ -15,6 +15,7 @@ import {batchArtwork,finishes,polished} from '../../parts/platforms/finishes.js'
 import {escalatorHeight} from '../../parts/escalator/index.js'
 import {bankHalf,lobbyWidth,bankPosts,stationBins,warningStuds} from './north-apron.js'
 import {kurviStreets,stairPartition,type kurviPassages} from './kurvi.js'
+import {hallGleam} from './gleam.js'
 
 function bankSignals(group:Group,art:Batch,signs:ReturnType<typeof concourseSigns>,s:Passage){
   const map=typeof document==='undefined'?undefined:batchArtwork(1024,128,c=>exitBoard(c,0,128,['A-E','',''],'↑',0,1024,128,true))
@@ -621,17 +622,7 @@ function hallPanels(group:Group,art:Batch,head:number,tileAxis:Plan){
   }
   return {draw,surfaces,stairWall,finish(){
     const release=[walls.finish(group),...[...ceilings.values()].map(roof=>roof.finish(group))]
-    release.push(polished(floor,group,[...tileAxis],`
-      vec2 p = vMapUv*4.8;
-      float grain = texture2D(map,vMapUv).g;
-      vec2 ray = eyeRay.xz/max(-eyeRay.y,.14);
-      float lamp = p.x+ray.x*(2.97+.54*(grain-.85));
-      float dist = abs(mod(lamp,2.56)-1.28);
-      float grazing = 1.-abs(normalize(eyeRay).y);
-      float strip = 1.-smoothstep(.0,.44+.1*abs(ray.x),dist);
-      outgoingLight *= .885+.035*cos((p.x-1.28)*2.454);
-      outgoingLight += vec3(.089,.094,.092)*grain*strip*(.17+.83*grazing*grazing);
-    `))
+    release.push(polished(floor,group,[...tileAxis],hallGleam))
     return ()=>{
       for(const drop of release)drop()
       panel?.dispose();fins?.dispose()

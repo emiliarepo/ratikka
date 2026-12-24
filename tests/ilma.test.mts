@@ -4,6 +4,7 @@ import {DynamicDrawUsage,StaticDrawUsage,MeshBasicMaterial,BufferGeometry,Float3
 import {storeStationPanels,packStationLighting,packSurface} from '../web/render/packed.js'
 import {canSharpen,createCadence} from '../web/render/cadence.js'
 import {terrainKit} from '../web/town/ground/terrain.js'
+import {calm} from './calm-sky.mjs'
 
 test('only the small high-density coarse Light preset adapts',()=>{
   const base={quality:0,resolution:.91,shadows:false,reflections:false}
@@ -34,7 +35,7 @@ test('steady frames earn a boost, sustained misses back off with increasing cool
   assert.deepEqual(run(250,1/100),[1.05])
 })
 
-const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},{u:{}})
+const kit=terrainKit({bounds:[0,0,192,192]},{step:8,h:'',ground:''},calm())
 const tile={key:'-1_1',x:-192,z:192,h:Int16Array.from({length:193**2},(_,i)=>i*173%1709-880),
   factor:1,dim:194,ground:new Uint8Array(194**2)}
 for(const level of [0,1,2] as const)test('rebuilt ground '+level+' keeps its material, faces, normals, skirt and winding',()=>{
@@ -87,7 +88,8 @@ test('packed static normals and colours retain signed values within half a step'
   assert.equal(geometry.attributes.position,position)
   assert.ok(n instanceof InterleavedBufferAttribute&&c instanceof InterleavedBufferAttribute)
   assert.equal(n.data,c.data)
-  assert.equal(n.data.array.byteLength,normal.byteLength)
+  assert.equal(n.data.array.byteLength,1024*16)
+  assert.equal(n.offset%4+c.offset%4,0,'WebGPU reads four values from each')
   for(const [a,values] of [[n,normal],[c,color]] as const){
     for(let i=0;i<values.length;i++)assert.ok(Math.abs(a.getComponent(Math.floor(i/3),i%3)-values[i])<=.50001/32767)
   }
@@ -110,7 +112,7 @@ test('HDR tints do not get clipped',()=>{
 test('far land keeps its visibility boundary and rebuilds after a distant jump',()=>{
   const h=new Int16Array(145*73)
   h.fill(123)
-  const ground=terrainKit({bounds:[0,0,1152,576]},{step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+  const ground=terrainKit({bounds:[0,0,1152,576]},{step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
   const {children}=ground.distant
   assert.equal(children.length,0)
   ground.cull(288,288,100)
@@ -138,7 +140,7 @@ test('coarse terrain supports overhanging walls at every edge and keeps offshore
   const h=new Int16Array(49*25).fill(320)
   for(let col=18;col<=30;col++)h[col]=-160
   const kit=terrainKit({bounds:[-192,-192,192,0]},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
   kit.cull(0,0,100)
   const [mesh]=kit.distant.children
   assert.ok(mesh instanceof Mesh)
@@ -157,7 +159,7 @@ test('coarse terrain supports overhanging walls at every edge and keeps offshore
 test('a missing neighbour joins the coarse profile without lowering the detail surface',()=>{
   const h=new Int16Array(49*49).fill(400)
   const kit=terrainKit({bounds:[-192,-192,192,192],cells:['-1_-1','0_-1','0_0']},
-    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},{u:{}})
+    {step:8,h:Buffer.from(h.buffer).toString('base64'),ground:''},calm())
   const heights=new Int16Array(193*193).fill(400)
   heights[192*193+4]=270
   const tile={key:'-1_-1',x:-192,z:-192,h:heights,ground:new Uint8Array(193*193),dim:193,factor:1}
@@ -168,7 +170,7 @@ test('a missing neighbour joins the coarse profile without lowering the detail s
   }
 })
 
-test('station lighting halves storage without clipping highlights or touching moving colors',()=>{
+test('station lighting saves a third of its storage without clipping highlights or touching moving colors',()=>{
   const geometry=new BufferGeometry()
   const rgb=new Float32Array(512*3)
   rgb.set([.03,.82,1.24])
@@ -183,7 +185,9 @@ test('station lighting halves storage without clipping highlights or touching mo
   color.setUsage(StaticDrawUsage)
   packStationLighting(mesh)
   const packed=geometry.attributes.color
-  assert.equal(packed.array.byteLength,rgb.byteLength/2)
+  assert.equal(packed.array.byteLength,rgb.byteLength*2/3)
+  assert.equal(packed.itemSize,4,'WebGPU has no format for three halves')
+  assert.equal(packed.getW(0),1)
   assert.ok(Math.abs(packed.getX(0)-.03)<.0001)
   assert.ok(Math.abs(packed.getY(0)-.82)<.001)
   assert.ok(Math.abs(packed.getZ(0)-1.24)<.001)

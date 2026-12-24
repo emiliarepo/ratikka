@@ -6,6 +6,8 @@ import {aaltoSeating} from '../aalto/furniture.js'
 import {Batch,finishEach,stationFrame,type Obstacle,type Point,type Station} from '../../parts/platforms/frame.js'
 import {batchArtwork,finishes,paint,signPanels,signs} from '../../parts/platforms/finishes.js'
 import {exitBoard,fitText,signSymbol,stationName} from '../../parts/platforms/wayfinding.js'
+import {gleam} from '../../parts/platforms/gleam.js'
+import {graniteGleam} from './gleam.js'
 
 const sides=[-1,1],cap=5.24,slot=3.64,ridge=7.06,black=0x141519,metal=0xa7acb1
 type Frame=ReturnType<typeof stationFrame>
@@ -66,43 +68,7 @@ function polish(group:Group,frame:Frame,reflection:Texture){
   const slab=group.children.at(-1)
   if(!(slab instanceof Mesh&&slab.material instanceof MeshBasicMaterial))throw Error('Missing granite floor')
   const [x,,z]=frame.world([0,0,0]),[u,,v]=frame.world([frame.length,0,0])
-  const axis=[(u-x)/frame.length,(v-z)/frame.length]
-  const profile=[frame.length,frame.half(0),frame.half(frame.length),cap]
-  const material=slab.material
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.weave={value:reflection}
-    shader.uniforms.islandAxis={value:axis}
-    shader.uniforms.islandSize={value:profile}
-    shader.vertexShader='uniform vec2 islandAxis; varying vec3 graniteRay;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>',`
-      #include <begin_vertex>
-      vec3 delta = position + modelViewMatrix[3].xyz * mat3(modelViewMatrix);
-      graniteRay = vec3(dot(delta.xz,islandAxis),delta.y,dot(delta.zx,islandAxis*vec2(1.,-1.)));
-      `)
-    shader.fragmentShader='uniform sampler2D weave; uniform vec4 islandSize; varying vec3 graniteRay;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>',`
-      vec2 deck = vMapUv * 4.8;
-      vec2 ray = graniteRay.xz / max(.05,-graniteRay.y);
-      float grain = texture2D(map, vMapUv).g;
-      vec2 hit = deck + ray * islandSize.w + (grain-.75)*vec2(.24,.14);
-      float width = mix(islandSize.y,islandSize.z,clamp(hit.x/islandSize.x,0.,1.))-.24;
-      float end = (mix(.45,islandSize.x-.45,step(0.,ray.x))-deck.x)/(ray.x+.00001);
-      float inRoom = smoothstep(4.5,6.1,end);
-      float side = (sign(ray.y)*width-deck.y) / (ray.y+.00001);
-      float band = min(end,side) + (grain-.75)*.14;
-      float fascia = smoothstep(2.04,2.34,band)*(1.-smoothstep(2.86,3.15,band));
-      float lit = smoothstep(3.55,3.76,abs(hit.y))*(1.-smoothstep(5.2,5.5,side));
-      vec2 uv = vec2(hit.x/islandSize.x, .5+hit.y*.125);
-      vec3 lines = texture2D(weave,uv, .65).rgb*(1.-smoothstep(3.4,3.65,abs(hit.y)));
-      vec3 signLight = mix(vec3(.84,.9,1.),vec3(.86,.06,.025),smoothstep(2.49,2.7,band));
-      float gloss = (.05+.33*pow(1.-abs(normalize(graniteRay).y),2.))*grain;
-      vec3 ceiling = lines*1.65 + lit*vec3(.42,.42,.49);
-      float jamb = abs(fract((deck.y+end*ray.y)/1.8)-.5);
-      vec3 endGlass = vec3(.162,.181,.196)*smoothstep(0.,.9,end)*smoothstep(.01,.12,jamb);
-      outgoingLight += gloss*(mix(endGlass,ceiling,inRoom) + fascia*signLight);
-      #include <opaque_fragment>
-      `)
-  }
+  gleam(slab.material,[(u-x)/frame.length,(v-z)/frame.length],graniteGleam(reflection,[frame.length,frame.half(0),frame.half(frame.length)],cap))
 }
 
 function* paving(frame:Frame,tiles:Batch,obstacles:Obstacle[]){

@@ -1,10 +1,14 @@
 import * as T from 'three';
 import type { createMetroTrain as Factory } from '../../web/vehicles/m300/index.js';
+/** From qa/page/graphics.ts. */
+interface Graphics {
+  stand(width: number, height: number): Promise<object>;
+  draw(display: object, scene: T.Scene, camera: T.Camera): void;
+}
 const path = '/vehicles/m300/index.js';
 const { createMetroTrain }: { createMetroTrain: typeof Factory } = await import(path);
-const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(1080, 640);
-document.body.appendChild(renderer.domElement);
+const { graphics } = window as unknown as { graphics: Graphics };
+const renderer = await graphics.stand(1080, 640);
 const camera = new T.PerspectiveCamera(61, 1080 / 640, 0.025, 220);
 const train = createMetroTrain(),
   far = createMetroTrain({ detail: 'far' });
@@ -73,6 +77,6 @@ function renderM300(sceneName: string, name: string, hz: number, seconds: number
     camera.position.set(side === 'left' ? -5 : 5, door.y + 1.54, door.z + 1.8);
     camera.lookAt(0, door.y + 1, door.z);
   }
-  renderer.render(scene, camera);
+  graphics.draw(renderer, scene, camera);
 }
 Object.assign(window, { renderM300 });

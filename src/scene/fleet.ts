@@ -13,6 +13,7 @@ import {displayService} from '../travel/depot.js'
 import {numberFor,type Session,type SessionTraffic,type Train} from '../travel/session.js'
 import type {Pose,Route,Routes} from '../core/route.js'
 import {part} from '../core/part.js'
+import {keepDry} from '../render/dry.js'
 import type {Rider,Position} from '../vehicles/saloon/index.js'
 import {interior,isScenery,valmetLine,type Stock} from '../vehicles/stock.js'
 import type {Service} from '../vehicles/artic/index.js'
@@ -38,6 +39,8 @@ export async function loadValmet(){
 }
 
 export {loadOperatorMark}
+/** The views from inside the player's vehicle. */
+export const INSIDE:readonly string[]=['cab','saloon','aisle']
 const tmp=new T.Vector3()
 export const aisleCamera=(eye:T.Camera,tram:Car,p:Rider)=>saloonCamera(eye,tram,interior(tram.stock),p)
 
@@ -50,6 +53,7 @@ export function makeCar(route:Route,detail:Service['detail']='high',number=638,s
     stock==='valmet'&&kit?kit.createValmet(service):
     createTram({line:route.line,destination,fleetNumber:number,detail})
   const lengths=tram.sections.map(s=>s.length)
+  for(const {group,length} of tram.sections)keepDry(group,length,isTrain(stock)?3.2:2.4)
   let notice:string|undefined
   /** The bodies alone, without doors, displays and wipers. */
   function place(s:number,state:Pick<Train|SessionTraffic,'flip'>){
@@ -221,7 +225,7 @@ export class Fleet{
   update(game:Session,ctx:Frame,camera:T.Camera,posed=false,forward?:{x:number;z:number}|null,quality:0|1|2=2,mirror=false,deferSpawn=false){
     const inCar=game.mode==='drive'||game.mode==='ride'||game.mode==='menu'
     this.player.group.visible=inCar
-    if(this.player.livery==='train')this.player.inside(inCar&&['cab','saloon','aisle'].includes(game.view))
+    if(this.player.livery==='train')this.player.inside(inCar&&INSIDE.includes(game.view))
     this.passengers.length=0
     if(inCar){
       if(!posed)this.player.pose(game.train.s,game.train,ctx,game.mode==='ride'?game.ride?.run:null)

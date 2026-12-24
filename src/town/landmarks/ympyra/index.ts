@@ -1,4 +1,11 @@
 import * as T from 'three'
+import type {Scene} from 'three'
+import type {Node,NodeBuilder} from 'three/webgpu'
+import {Fn,If,abs,atan,attribute,cameraPosition,cos,dot,float,floor,fract,fwidth,length,max,min,mix,normalWorld,normalize,positionLocal,positionWorld,pow,reference,reflect,
+  renderGroup,smoothstep,step as past,vec2,vec3} from 'three/tsl'
+import {dress} from '../../../render/dress.js'
+import {seen} from '../../../render/gpu/lit.js'
+import {number,steady} from '../../../render/gpu/nodes.js'
 type Point = readonly [x:number,y:number,z:number]
 type Style = [paint:number,kind?:number,id?:number]
 
@@ -11,124 +18,85 @@ const point=(i: number,r: number,y: number): Point=>[Math.cos(i*step)*r,y,Math.s
 const bronze=0x594e45, lip=0x9b9784, dark=0x292a2b, copper=0x83998d
 const pane=1, patina=2, shop=3, lamp=4, fluting=5, timber=6
 
+type V2=Node<'vec2'>
 // One opaque pass. Retain the city's hemisphere, shadows, fog and exposure.
 // Skylines in the glass are a procedural proxy. The reflected ray moves with
 // the eye while the blinds and office partitions stay fixed to the sash.
-function facade(night: T.IUniform<number>){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.55})
-  m.onBeforeCompile=s=>{
-    s.uniforms.uNight=night
-    const shared='varying vec4 vPanel; varying vec3 vLocal;\n'
-    s.vertexShader=shared+'attribute vec4 panel;\n'+s.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nvPanel=panel; vLocal=position;')
-    s.fragmentShader=shared+`
-      uniform float uNight;
-      float rnd(vec2 p){
-        vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
-        q+=dot(q,q.yzx+33.33);
-        return fract((q.x+q.y)*q.z);
-      }
-      float grain(vec2 p){
-        vec2 i=floor(p),f=fract(p);
-        f=f*f*(3.-2.*f);
-        return mix(mix(rnd(i),rnd(i+vec2(1,0)),f.x),
-                   mix(rnd(i+vec2(0,1)),rnd(i+1.),f.x),f.y);
-      }
-    `+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 uvp=vPanel.xy;
-      float k=vPanel.z, id=vPanel.w;
-      vec2 cell=vec2(id, 3.);
-      float seed=rnd(cell), x=uvp.x, y=uvp.y;
-      float foot=max(fwidth(x),fwidth(y));
-      float fine=1.-smoothstep(.006,.022,foot);
-      if(abs(k-2.)<.25){
-        // Folded seams, dark runoff from the cap and blooms of verdigris.
-        vec2 p=uvp+vec2(seed*57.,id);
-        float bloom=.55*grain(p*vec2(5.,2.))+.3*grain(p*14.)+.15*grain(p*65.);
-        float edge=min(x,1.-x);
-        float wick=grain(p*vec2(47.,3.));
-        float stain=smoothstep(.16,.91,bloom+.15*(seed-.5)-.24*y+.13*wick);
-        outgoingLight*=mix(vec3(.68,.65,.63),vec3(.98,1.19,1.09),stain);
-        outgoingLight*=.88+.20*wick+.10*seed;
-        outgoingLight*=1.-.33*(1.-smoothstep(0.,.024+foot,edge))*fine;
-        outgoingLight+=vec3(.08,.095,.07)*fine*(1.-smoothstep(.003,.012,abs(x-.022)))*(1.-uNight);
-      }else if(abs(k-1.)<.25 || abs(k-3.)<.25){
-        bool retail=k>2.;
-        vec3 V=normalize(vViewPosition);
-        vec3 ray=inverseTransformDirection(reflect(-V,normal),viewMatrix);
-        float fres=pow(1.-abs(dot(V,normal)),3.);
-        float az=atan(ray.x,ray.z)*5.;
-        float h=ray.y+.024*(seed-.5);
-        float block=rnd(vec2(floor(az),17.));
-        float skyline=smoothstep(-.05,.02,h-.23*block);
-        vec3 sky=vec3(.52,.67,.83);
-        #ifdef USE_FOG
-          sky=mix(fogColor,vec3(.18,.42,.71)*(1.-uNight),smoothstep(.0,.68,h));
-        #endif
-        vec3 reflection=mix(vec3(.045,.065,.085)*(.5+block)*(1.-.87*uNight),sky,skyline);
-        reflection*=.68+.46*grain(vec2(az*1.6,h*18.));
-        reflection*=mix(vec3(.53,.73,.94),vec3(.92,.97,1.),seed);
-        float room=rnd(vec2(floor(id/3.),4.));
-        float shade=rnd(vec2(id,7.));
-        float blind=smoothstep(.99-shade*1.25,1.01-shade*1.25,y)*step(.55,shade);
-        float slats=.95+.05*cos(y*300.)*(1.-smoothstep(.003,.016,fwidth(y)));
-        float recess=1.-.48*smoothstep(.82,1.,y);
-        vec3 inside=mix(vec3(.021,.028,.034),vec3(.27,.29,.28)*slats,blind);
-        float lit=smoothstep(.68,.76,room)*(.6+.4*seed);
-        // Parallax on an implied shallow display wall behind the glazing.
-        vec3 eyeRay=inverseTransformDirection(-V,viewMatrix);
-        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-        float shift=dot(eyeRay.xz,vec2(-worldN.z,worldN.x))/max(.35,dot(V,normal));
-        float sx=x+.36*shift;
-        float strip=step(.16,sx)*step(sx,.84)*step(.48,y)*step(y,.505);
-        if(retail){
-          float shelfY=y+.17*eyeRay.y;
-          float frame=step(.045,fract(sx));
-          float aisle=step(.13,shelfY)*step(shelfY,.64)*frame;
-          vec2 shelf=vec2(sx*11.,shelfY*8.);
-          float jar=rnd(floor(shelf)+id);
-          float stock=step(.13,fract(shelf.x))*step(fract(shelf.y),.4+.49*jar);
-          float rail=step(.91,fract(shelf.y));
-          vec3 merch=mix(vec3(.32,.08,.026),vec3(.09,.24,.21),jar);
-          merch=mix(merch,vec3(.52,.38,.16),step(.74,jar));
-          float goods=aisle*mix(.45,stock,fine);
-          float counter=step(.14,shelfY)*step(shelfY,.32)*step(.45,seed);
-          inside=vec3(.044,.037,.03)*(.6+frame)+merch*goods;
-          inside=mix(inside,vec3(.13,.072,.032),counter);
-          inside+=vec3(.24,.18,.1)*aisle*rail*fine;
-          lit=(.52+.46*room)*(.28+.33*frame+.54*goods-.29*counter);
-          blind=0.;
-          strip=step(.79,shelfY)*step(shelfY,.812);
-          reflection*=.56;
-        }
-        vec3 bulb=mix(vec3(1.,.58,.27),vec3(.84,.88,.94),smoothstep(.84,.98,room));
-        vec3 light=bulb*lit*(.04+uNight)*(.28+.26*blind+strip*1.8)*(.65+.45*seed);
-        outgoingLight=(inside*(1.-.94*uNight)+light)*recess*(.55+.45*seed)
-          +reflection*(.19+.52*fres+.12*seed)*(1.-.5*blind)+outgoingLight*.22;
-      }else if(abs(k-4.)<.25){
-        outgoingLight+=vec3(1.,.72,.41)*(.32+2.*uNight);
-      }else if(abs(k-5.)<.25){
-        outgoingLight*=.88+.12*cos(x*31.416)*(1.-smoothstep(.04,.12,fwidth(x)));
-        outgoingLight+=vec3(.07,.045,.02)*uNight*(.14+smoothstep(4.,10.6,vLocal.y));
-      }else if(abs(k-6.)<.25){
-        float radius=length(vLocal.xz);
-        outgoingLight*=1.-.24*(1.-smoothstep(.02,.13,fract(radius*9.)))*(1.-smoothstep(.03,.095,fwidth(radius)));
-        outgoingLight+=vec3(.09,.042,.016)*uNight*(.14+pow(max(0.,cos((radius-26.)*.785)),6.));
-      }else if(abs(k-7.)<.25){
-        float radius=length(vLocal.xz);
-        vec2 seams=abs(fract(vLocal.xz*1.65)-.5);
-        outgoingLight*=1.-.24*smoothstep(.465,.5,max(seams.x,seams.y))*fine;
-        outgoingLight*=.52+.48*smoothstep(29.,38.,radius);
-        outgoingLight+=vec3(.044,.022,.008)*uNight*(.22+pow(max(0.,cos((radius-26.)*.785)),4.));
-      }
-      #include <opaque_fragment>
-    `)
-  }
-  return m
-}
+const one=float(1),dusk=number()
+const rnd=Fn(([p]:[V2])=>{
+  const q=fract(p.xyx.mul(vec3(.1031,.1030,.0973))).toVar()
+  q.addAssign(dot(q,q.yzx.add(33.33)))
+  return fract(q.x.add(q.y).mul(q.z))
+})
+const grain=Fn(([p]:[V2])=>{
+  const i=floor(p).toVar(),f=fract(p).toVar(),s=f.mul(f).mul(vec2(3).sub(f.mul(2))).toVar()
+  return mix(mix(rnd(i),rnd(i.add(vec2(1,0))),s.x),mix(rnd(i.add(vec2(0,1))),rnd(i.add(1)),s.x),s.y)
+})
+/** The fog of the scene, which the glass reflects low in the sky. */
+const mist=Fn((_:[],builder:NodeBuilder)=>{
+  const {fog}=(builder as unknown as {scene:Scene}).scene
+  return fog?vec3(reference('color','color',fog).setGroup(renderGroup) as unknown as Node<'vec3'>):vec3(.52,.67,.83)
+})
+const facade=()=>steady(dress(new T.MeshStandardMaterial({vertexColors:true,roughness:.55}),{},seen(sum=>{
+  const panel=attribute<'vec4'>('panel','vec4'),uvp=panel.xy.toVar(),k=panel.z.toVar(),id=panel.w.toVar(),local=positionLocal
+  const seed=rnd(vec2(id,3)).toVar(),x=uvp.x,y=uvp.y,span=fwidth(uvp).toVar(),foot=max(span.x,span.y).toVar(),fine=one.sub(smoothstep(.006,.022,foot)).toVar()
+  const radius=length(local.xz).toVar(),ring=fwidth(radius).toVar(),is=(kind:number)=>abs(k.sub(kind)).lessThan(.25)
+  If(is(2),()=>{
+    // Folded seams, dark runoff from the cap and blooms of verdigris.
+    const p=uvp.add(vec2(seed.mul(57),id)).toVar(),bloom=grain(p.mul(vec2(5,2))).mul(.55).add(grain(p.mul(14)).mul(.3)).add(grain(p.mul(65)).mul(.15))
+    const wick=grain(p.mul(vec2(47,3))).toVar(),edge=min(x,one.sub(x))
+    const stain=smoothstep(.16,.91,bloom.add(seed.sub(.5).mul(.15)).sub(y.mul(.24)).add(wick.mul(.13)))
+    sum.mulAssign(mix(vec3(.68,.65,.63),vec3(.98,1.19,1.09),stain).mul(wick.mul(.20).add(seed.mul(.10)).add(.88)))
+    sum.mulAssign(one.sub(one.sub(smoothstep(0,foot.add(.024),edge)).mul(fine).mul(.33)))
+    sum.addAssign(vec3(.08,.095,.07).mul(fine).mul(one.sub(smoothstep(.003,.012,abs(x.sub(.022))))).mul(one.sub(dusk)))
+  }).ElseIf(is(1).or(is(3)),()=>{
+    const retail=k.greaterThan(2),look=normalize(positionWorld.sub(cameraPosition)).toVar(),n=normalWorld,facing=dot(look,n).negate().toVar()
+    const ray=reflect(look,n).toVar(),glance=max(0,one.sub(abs(facing))).toVar(),fres=glance.mul(glance).mul(glance)
+    const az=atan(ray.x,ray.z).mul(5).toVar(),h=ray.y.add(seed.sub(.5).mul(.024)).toVar(),block=rnd(vec2(floor(az),17)).toVar()
+    const sky=mix(mist(),vec3(.18,.42,.71).mul(one.sub(dusk)),smoothstep(0,.68,h))
+    const reflection=mix(vec3(.045,.065,.085).mul(block.add(.5)).mul(one.sub(dusk.mul(.87))),sky,smoothstep(-.05,.02,h.sub(block.mul(.23))))
+      .mul(grain(vec2(az.mul(1.6),h.mul(18))).mul(.46).add(.68)).mul(mix(vec3(.53,.73,.94),vec3(.92,.97,1),seed)).toVar()
+    const room=rnd(vec2(floor(id.div(3)),4)).toVar(),shade=rnd(vec2(id,7)).toVar(),hem=shade.mul(1.25).toVar()
+    const blind=smoothstep(float(.99).sub(hem),float(1.01).sub(hem),y).mul(past(.55,shade)).toVar()
+    const slats=cos(y.mul(300)).mul(one.sub(smoothstep(.003,.016,span.y))).mul(.05).add(.95),recess=one.sub(smoothstep(.82,1,y).mul(.48))
+    const inside=mix(vec3(.021,.028,.034),vec3(.27,.29,.28).mul(slats),blind).toVar(),lit=smoothstep(.68,.76,room).mul(seed.mul(.4).add(.6)).toVar()
+    // Parallax on an implied shallow display wall behind the glazing.
+    const shift=dot(look.xz,vec2(n.z.negate(),n.x)).div(max(.35,facing)),sx=x.add(shift.mul(.36)).toVar()
+    const strip=past(.16,sx).mul(past(sx,.84)).mul(past(.48,y)).mul(past(y,.505)).toVar()
+    If(retail,()=>{
+      const shelfY=y.add(look.y.mul(.17)).toVar(),frame=past(.045,fract(sx)).toVar(),aisle=past(.13,shelfY).mul(past(shelfY,.64)).mul(frame).toVar()
+      const shelf=vec2(sx.mul(11),shelfY.mul(8)).toVar(),jar=rnd(floor(shelf).add(id)).toVar()
+      const stock=past(.13,fract(shelf.x)).mul(past(fract(shelf.y),jar.mul(.49).add(.4))),rail=past(.91,fract(shelf.y))
+      const merch=mix(mix(vec3(.32,.08,.026),vec3(.09,.24,.21),jar),vec3(.52,.38,.16),past(.74,jar))
+      const goods=aisle.mul(mix(.45,stock,fine)).toVar(),counter=past(.14,shelfY).mul(past(shelfY,.32)).mul(past(.45,seed)).toVar()
+      inside.assign(mix(vec3(.044,.037,.03).mul(frame.add(.6)).add(merch.mul(goods)),vec3(.13,.072,.032),counter)
+        .add(vec3(.24,.18,.1).mul(aisle).mul(rail).mul(fine)))
+      lit.assign(room.mul(.46).add(.52).mul(frame.mul(.33).add(goods.mul(.54)).sub(counter.mul(.29)).add(.28)))
+      blind.assign(0)
+      strip.assign(past(.79,shelfY).mul(past(shelfY,.812)))
+      reflection.mulAssign(.56)
+    })
+    const bulb=mix(vec3(1,.58,.27),vec3(.84,.88,.94),smoothstep(.84,.98,room))
+    const light=bulb.mul(lit).mul(dusk.add(.04)).mul(blind.mul(.26).add(strip.mul(1.8)).add(.28)).mul(seed.mul(.45).add(.65))
+    sum.assign(inside.mul(one.sub(dusk.mul(.94))).add(light).mul(recess).mul(seed.mul(.45).add(.55))
+      .add(reflection.mul(fres.mul(.52).add(seed.mul(.12)).add(.19)).mul(one.sub(blind.mul(.5)))).add(sum.mul(.22)))
+  }).ElseIf(is(4),()=>{
+    sum.addAssign(vec3(1,.72,.41).mul(dusk.mul(2).add(.32)))
+  }).ElseIf(is(5),()=>{
+    sum.mulAssign(cos(x.mul(31.416)).mul(one.sub(smoothstep(.04,.12,span.x))).mul(.12).add(.88))
+    sum.addAssign(vec3(.07,.045,.02).mul(dusk).mul(smoothstep(4,10.6,local.y).add(.14)))
+  }).ElseIf(is(6),()=>{
+    sum.mulAssign(one.sub(one.sub(smoothstep(.02,.13,fract(radius.mul(9)))).mul(one.sub(smoothstep(.03,.095,ring))).mul(.24)))
+    sum.addAssign(vec3(.09,.042,.016).mul(dusk).mul(pow(max(0,cos(radius.sub(26).mul(.785))),6).add(.14)))
+  }).ElseIf(is(7),()=>{
+    const seams=abs(fract(local.xz.mul(1.65)).sub(.5))
+    sum.mulAssign(one.sub(smoothstep(.465,.5,max(seams.x,seams.y)).mul(fine).mul(.24)).mul(smoothstep(29,38,radius).mul(.48).add(.52)))
+    sum.addAssign(vec3(.044,.022,.008).mul(dusk).mul(pow(max(0,cos(radius.sub(26).mul(.785))),4).add(.22)))
+  })
+})))
 
 export function createYmpyra(){
-  const group=new T.Group(), night={value:0}
+  const group=new T.Group()
   group.name='Ympyrätalo · 2078'
   group.position.set(X,0,Z)
   const pos: number[]=[],rgb: number[]=[],panel: number[]=[],indices: number[]=[],color=new T.Color()
@@ -271,7 +239,7 @@ export function createYmpyra(){
   geo.setAttribute('panel',new T.Float32BufferAttribute(panel,4))
   geo.setIndex(indices)
   geo.computeVertexNormals()
-  const shell=new T.Mesh(geo,facade(night))
+  const shell=new T.Mesh(geo,facade())
   shell.castShadow=shell.receiveShadow=true
   group.add(shell)
   // Newly typeset place and service names only. The alpha-tested atlas
@@ -320,7 +288,7 @@ export function createYmpyra(){
   const enamel=new T.MeshBasicMaterial({map:atlas,alphaTest:.32})
   group.add(new T.Mesh(type,enamel))
   return {group,update(ctx: {night: number}){
-    night.value=ctx.night
+    dusk.value=ctx.night
     enamel.color.setScalar(.87+.4*ctx.night)
   },dispose(){
     type.dispose()

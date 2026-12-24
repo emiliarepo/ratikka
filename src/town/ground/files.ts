@@ -1,5 +1,6 @@
 import {hydrate} from './spatial.js'
 import {asset} from '../../core/city-url.js'
+import {patiently} from '../../core/patient.js'
 export {asset}
 export async function cityResponse(url:URL,signal?:AbortSignal){
   const response=await fetch(url,{signal})
@@ -21,8 +22,8 @@ export async function cityResponse(url:URL,signal?:AbortSignal){
   return new Response(chunk[0]===31?stream.pipeThrough(new DecompressionStream('gzip')):stream)
 }
 
-export async function fetchCity(url:URL):Promise<unknown>{
-  return (await cityResponse(url)).json()
+export function fetchCity(url:URL):Promise<unknown>{
+  return patiently(async()=>(await cityResponse(url)).json())
 }
 
 export const file=(name:string)=>fetchCity(asset(name))
@@ -88,9 +89,11 @@ export class TileReader{
   async read(key:string):Promise<Tile>{
     const url=asset('tiles/'+key+'.rc')
     if(!this.workers.length)return hydrate(await fetchCity(url))
-    const res=await fetch(url)
-    if(!res.ok)throw Error('Missing city tile '+key)
-    const buffer=await res.arrayBuffer()
+    const buffer=await patiently(async()=>{
+      const res=await fetch(url)
+      if(!res.ok)throw Error('Missing city tile '+key)
+      return res.arrayBuffer()
+    })
     if(!this.workers.length)return hydrate(await fetchCity(url))
     const slot=this.workers[this.cursor++%this.workers.length]
     return new Promise<Tile>((resolve,reject)=>{
