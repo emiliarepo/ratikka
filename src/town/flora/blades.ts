@@ -94,6 +94,19 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
     for(let i=a;i<a+4;i++)for(let k=b;k<b+4;k++)if(covered(i,k))return true
     return false
   }
+  const taken=new Uint8Array(side*side)
+  /** Whether the ground is gone here or up to half a metre away. Asking for every tuft would be slow. */
+  function gone(px:number,pz:number){
+    const a=Math.floor((px-x)/PAVED)+1,b=Math.floor((pz-z)/PAVED)+1
+    for(const n of [b*side+a,b*side+a+1,(b+1)*side+a,(b+1)*side+a+1]){
+      if(!taken[n]){
+        const at=localSurface(tile,x+(n%side-1)*PAVED,z+(Math.floor(n/side)-1)*PAVED)
+        taken[n]=removed(at.x,at.y,at.z)?2:1
+      }
+      if(taken[n]===2)return true
+    }
+    return false
+  }
   let seed=Math.imul(i,73856093)^Math.imul(k,19349663)|1,n=0,low=Infinity,high=-Infinity
   const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296}
   for(let j=0;j<total;j++){
@@ -112,7 +125,7 @@ export function sow(tile:Tile,i:number,k:number,near:readonly number[],walked:Wa
       if(off<1.7)tall=Math.min(tall,.075)
       if(Math.abs(off-.53)<.2){rail=true;break}
     }
-    if(rail||paved(px,pz)||removed(px,at.y,pz))continue
+    if(rail||gone(px,pz)||paved(px,pz))continue
     root.set([px,at.y,pz,pick],n*4)
     kind[n*2]=tall;kind[n*2+1]=at.id
     low=Math.min(low,at.y);high=Math.max(high,at.y)

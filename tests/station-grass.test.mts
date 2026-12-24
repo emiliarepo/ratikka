@@ -63,10 +63,12 @@ test('nothing grows or lies on the roofed track bed of Itäkeskus, and the lawn 
     const roots=({n,root}:typeof before)=>Array.from({length:n},(_,j):[number,number,number]=>[root[4*j],root[4*j+1],root[4*j+2]])
     const left=roots(before).filter(at=>!inBed(at))
     bare+=before.n-left.length
-    lawn+=left.length
-    // A blade within a millimetre of the edge may go either way.
-    assert(Math.abs(after.n-left.length)<4,`${after.n} tufts and not ${left.length}`)
+    lawn+=after.n
     assert(roots(after).filter(inBed).length<4)
+    // The lawn may end up to half a metre before the bed, but no earlier.
+    const kept=new Set(roots(after).map(String))
+    const clear=left.filter(([u,y,v])=>[-.75,0,.75].every(a=>[-.75,0,.75].every(b=>!inBed([u+a,y,v+b]))))
+    assert.deepEqual(clear.filter(at=>!kept.has(String(at))).length,0)
   }
   assert(bare>5000&&lawn>5000,`${bare} tufts in the bed, ${lawn} beside it`)
   // A track runs out of the station, and the snow beside it begins where the roof ends.

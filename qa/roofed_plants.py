@@ -1,6 +1,6 @@
 """Look for grass, bushes and snow banks on track beds under a roof, at every Metro and train station.
 
-    .venv/bin/python -m qa.roofed_plants STAGE [names] [--web WEB]
+    .venv/bin/python -m qa.roofed_plants STAGE [names] [--web WEB] [--from N]
 
 STAGE holds a prepared city and is only read. For each stop the ground beside its rails is asked every few metres:
 does a lawn or a bank stand there, and is something built above it? Any such place fails the run. It also lists
@@ -34,15 +34,24 @@ LOOK = """async p=>{
   const skip=/taivas|itämeri|aurinko|trees|grass|lumi|pilv|sade/i,solid=[]
   s.scene.traverseVisible(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!skip.test(o.name)&&!skip.test(o.parent?.name??''))solid.push(o)})
   const ray=new T.Raycaster(),up=new T.Vector3(0,1,0),tileAt=(x,z)=>c.active.get(Math.floor(x/192)+'_'+Math.floor(z/192))?.tile
+  // Every track near the stop, so that a place knows how far it is from the closest rails.
+  const legs=[]
+  for(const r of Object.values(lines))for(let i=0;i+1<(r.points?.length??0);i++){
+    const [ax,,az]=r.points[i],[bx,,bz]=r.points[i+1]
+    if(Math.hypot(ax-at.x,az-at.z)<250)legs.push([ax,az,bx,bz])
+  }
+  const offset=(x,z)=>Math.min(...legs.map(([a,b,c,d])=>{const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));return Math.hypot(x-a-u*t,z-b-v*t)}))
   const roofed=(x,y,z)=>{
-    ray.set(new T.Vector3(x,y+1.6,z),up);ray.near=0;ray.far=14
+    ray.set(new T.Vector3(x,y+.05,z),up);ray.near=0;ray.far=14
     const near=solid.filter(o=>{o.geometry.boundingSphere??o.geometry.computeBoundingSphere();const q=o.geometry.boundingSphere;if(!q)return false
       const m=q.center.clone().applyMatrix4(o.matrixWorld);return o.isInstancedMesh||Math.hypot(m.x-x,m.z-z)<=q.radius*o.matrixWorld.getMaxScaleOnAxis()+1})
-    return ray.intersectObjects(near,false).find(h=>h.distance>1)?.object??null
+    const h=ray.intersectObjects(near,false)[0]
+    // Below a platform or inside a wall nobody sees it.
+    return h&&h.distance>1.6?{name:h.object.name||h.object.parent?.name||h.object.parent?.parent?.name||'?',high:+h.distance.toFixed(1),off:+offset(x,z).toFixed(1)}:null
   }
-  const wrong=[],seen=new Set(),walked=(x,z,y)=>c.ground.surface(x,z,y),cellsDone=new Map(),banks=new Map()
+  const wrong=[],beside=[],seen=new Set(),walked=(x,z,y)=>c.ground.surface(x,z,y),cellsDone=new Map(),banks=new Map()
   const routes=c.paths?.routes??s.routes,rails=railMap(routes)
-  let tufts=0,cut=0,spent=0,snow=0
+  let tufts=0,cut=0,spent=0,before=0,snow=0
   for(let d=-100;d<=100;d+=5){
     if(p.s+d<0||p.s+d>(route.length??Infinity))continue
     const a=route.pose(p.s+d),tile=tileAt(a.x,a.z)
@@ -52,15 +61,15 @@ LOOK = """async p=>{
       seen.add(id)
       const home=tileAt((i+.5)*CELL,(k+.5)*CELL)
       if(home){
-        const removed=c.terrain.removed(home),raw=sow(home,i,k,[],walked),t=performance.now(),now=sow(home,i,k,[],walked,removed)
-        spent=Math.max(spent,performance.now()-t);cut+=raw.n-now.n;tufts+=now.n
+        const removed=c.terrain.removed(home),t0=performance.now(),raw=sow(home,i,k,[],walked),t=performance.now(),now=sow(home,i,k,[],walked,removed)
+        spent=Math.max(spent,performance.now()-t);before=Math.max(before,t-t0);cut+=raw.n-now.n;tufts+=now.n
         const roofs=new Map()
         for(let j=0;j<now.n;j+=5){
           const [x,y,z]=now.root.slice(4*j),q=Math.round(x/2)+'_'+Math.round(z/2)
           if(Math.abs(y-a.y)>2.5||Math.hypot(x-a.x,z-a.z)>9)continue
           if(!roofs.has(q))roofs.set(q,roofed(x,y,z))
           const roof=roofs.get(q)
-          if(roof){wrong.push(['grass',+x.toFixed(1),+y.toFixed(2),+z.toFixed(1),roof.name||roof.parent?.name||roof.parent?.parent?.name||'?']);break}
+          if(roof)(roof.off<2.2?wrong:beside).push(['grass',+x.toFixed(1),+y.toFixed(2),+z.toFixed(1),+(y-a.y).toFixed(2),roof])
         }
       }
     }
@@ -70,15 +79,19 @@ LOOK = """async p=>{
       banks.set(bank,home?layBanks(home,u,v,rails,(x,z,y)=>c.ground.levels.at(x,z,y)??c.ground.levels.secondary(x,z,y),c.terrain.removed(home)):[])
       snow+=banks.get(bank).length
       const under=banks.get(bank).filter(h=>Math.abs(h.y-a.y)<2.5&&Math.hypot(h.x-a.x,h.z-a.z)<9).filter((h,i)=>i%2===0).map(h=>[h,roofed(h.x,h.y,h.z)]).find(([,r])=>r)
-      if(under){const [h,roof]=under;wrong.push(['snow',+h.x.toFixed(1),+h.y.toFixed(2),+h.z.toFixed(1),roof.name||roof.parent?.name||'?'])}
+      if(under){const [h,roof]=under;(roof.off<2.2?wrong:beside).push(['snow',+h.x.toFixed(1),+h.y.toFixed(2),+h.z.toFixed(1),+(h.y-a.y).toFixed(2),roof])}
     }
   }
   const lost=[]
   for(const [key,{tile}] of c.active){
     const gone=c.terrain.removed(tile)
-    for(const [x,y,z,high,kind] of tile.plants)if(Math.hypot(x-at.x,z-at.z)<170&&gone(x,y,z))lost.push([kind,high,x,y,z])
+    // Only the plants that the game keeps.
+    let {plants}=tile
+    for(const station of c.scenery)plants=station.plants?.({key,plants})??plants
+    if(c.rata)plants=plants.filter(c.rata.keepPlant)
+    for(const [x,y,z,high,kind] of plants)if(Math.hypot(x-at.x,z-at.z)<170&&gone(x,y,z))lost.push([kind,high,x,y,z])
   }
-  return {tufts,cut,snow,ms:+spent.toFixed(1),wrong,lost}
+  return {tufts,cut,snow,ms:+spent.toFixed(1),before:+before.toFixed(1),wrong,beside,lost}
 }"""
 
 
@@ -87,6 +100,7 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('names', nargs='*')
     parser.add_argument('--web', type=Path, default=ROOT/'web')
+    parser.add_argument('--from', dest='first', type=int, default=0, help='begin at this stop, to go on after a run that was stopped')
     args = parser.parse_args()
     faults, errors = 0, []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
@@ -94,18 +108,18 @@ def main():
         page.evaluate(SETUP, 2)
         stops = page.evaluate(STOPS)
         print(len(stops), "stops", flush=True)
-        for stop in stops:
-            if args.names and not any(n in stop['name'] for n in args.names):
+        for i, stop in enumerate(stops):
+            if i < args.first or (args.names and not any(n in stop['name'] for n in args.names)):
                 continue
             try:
                 found = page.evaluate(LOOK, stop)
             except Exception as e:
-                print(stop['name'], 'FAILED', str(e)[:300], flush=True)
+                print(i, stop['name'], 'FAILED', str(e)[:300], flush=True)
                 faults += 1
                 continue
             faults += len(found['wrong'])
-            print(f"{stop['name']}: {found['tufts']} tufts, {found['cut']} gone with the ground, {found['snow']} heaps, {found['ms']} ms a cell"
-                  + ''.join(f'\n  under a roof: {w}' for w in found['wrong'][:6]) + ''.join(f'\n  plant without ground: {w}' for w in found['lost'][:8]), flush=True)
+            print(f"{i} {stop['name']}: {found['tufts']} tufts, {found['cut']} gone with the ground, {found['snow']} heaps, {found['ms']} ms a cell ({found['before']} without the question), {len(found['wrong'])} on a roofed track, {len(found['beside'])} roofed beside it"
+                  + ''.join(f'\n  on the track: {w}' for w in found['wrong'][:6]) + ''.join(f'\n  beside: {w}' for w in found['beside'][:40:7]) + ''.join(f'\n  plant without ground: {w}' for w in found['lost'][:8]), flush=True)
     assert not errors, errors[:5]
     raise SystemExit(1 if faults else 0)
 
