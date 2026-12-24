@@ -86,8 +86,8 @@ def record(buildings, register, heights):
         floors, area = register.size(f.g)
         # Parking decks are no floor area in the register. Where only the register has storeys and an area
         # of more than one of them, they belong to the house below the parking.
-        if ((f.get('building') in PARKING or f.get('amenity') == 'parking')
-                and (known or area and area < f.g.area)):
+        parking = f.get('building') in PARKING or f.get('amenity') == 'parking'
+        if parking and (known or area and area < f.g.area):
             area = None
         n = whole_storeys(known or floors, area, f.g.area)
         if n and n != known:
@@ -95,10 +95,10 @@ def record(buildings, register, heights):
             counts['cappedStoreys' if known else 'registeredStoreys'] += 1
             f.p['register_year'] = register.match(f.g)[0]
         height = heights.get(f.id)
-        # A height below two metres a storey is a slip, such as the height of the roof alone. So is a home of 2 m,
-        # and one of 23 m with three storeys.
+        # A height below 2.4 metres a storey is a slip, such as 4 m for a mall with two. The decks of a car park and
+        # a single storey may have two. A home of 2 m is a slip too, and so is one of 23 m with three storeys.
         home, highest = f.get('building') in HOMES, known or floors
-        least = max(2*(n or 0), 2.5 if home else 0)
+        least = max((2 if parking or n == 1 else 2.4)*(n or 0), 2.5 if home else 0)
         most = 5*highest+4+hangs(f) if home and highest else 230
         if height and 1.5 < height < 230 and least <= height <= most:
             f.p['height_m'] = height
