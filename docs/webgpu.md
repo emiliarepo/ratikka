@@ -128,6 +128,7 @@ A mean difference of about 2 of 255 is normal. Blending now happens in linear li
 **Pictures of the city from another eye**
 
 - Draw them into a `scenePicture`. Three builds all shaders again for another format, sample count or kind of depth, or for other lights or another fog.
+- Its texture is marked as linear light, like the picture that Three makes for the screen. With another mark the two share one entry for each shape, but throw out each other’s shader, so every drawing of a mirror orders the city’s shaders again. On phones, which leave out a shape until its shader is ready, such shapes never come. `gpu-one-picture.test.mts` and the `shaders` City check guard this.
 - `tiltNear` cuts away what lies behind a mirror. It needs no `ClippingGroup`, so shapes keep their shaders. Hide the surface that shows the picture, as [platforms/reflection.ts](../src/stations/parts/platforms/reflection.ts) does. A target cannot be read while it is drawn.
 - Shaders also depend on the lights in the scene. A scene that `display.ahead` prepares for needs its lights in it at that moment, and not only while it is drawn.
 - Copy the eye with `copyEye`. `Camera.copy` forgets the reversed depth, and Three then undoes your changes to the projection. Call `display.adopt(camera)` if you read its projection before the first picture.

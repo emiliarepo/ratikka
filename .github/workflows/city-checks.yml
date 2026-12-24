@@ -46,6 +46,7 @@ jobs:
           - coast --part 2/4
           - coast --part 3/4
           - coast --part 4/4
+          - shaders
     steps:
       - uses: actions/checkout@v4
         with:

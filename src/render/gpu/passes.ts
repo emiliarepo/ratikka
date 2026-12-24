@@ -1,4 +1,4 @@
-import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
+import {DepthTexture,GreaterEqualCompare,HalfFloatType,LessEqualCompare,LinearFilter,LinearSRGBColorSpace,NearestFilter,NoBlending,NoToneMapping,RenderTarget,RedFormat,RGBAFormat,type Blending,type PerspectiveCamera,type RenderTargetOptions,type Texture} from 'three'
 import {NodeMaterial,QuadMesh,type Node,type TextureNode} from 'three/webgpu'
 import {float,ivec2,texture,uv,vec2} from 'three/tsl'
 import type {Display} from './display.js'
@@ -26,14 +26,14 @@ export function lightMap({reversedDepthBuffer}:{reversedDepthBuffer?:boolean}){
 export const pictureNode=(map:Texture)=>texture(map) as TextureNode
 
 /** A place for the scene to be drawn into. Three builds the shaders of the whole
- * scene again for every other format, sample count or kind of depth. All pictures of
+ * scene again for every other format, colour space, sample count or kind of depth. All pictures of
  * the scene therefore look alike, down to the picture that Three itself makes when
  * it draws straight to the screen. The samples are gone after each drawing, so what
  * draws on top of an earlier one has to ask for `storeMultisampledColorBuffer`.
  * Without a depth texture of its own, the depth samples are discarded too. */
 export const scenePicture=(w:number,h:number,options:RenderTargetOptions={})=>{
   const discardDepth=options.depthTexture?{}:{storeMultisampledDepthBuffer:false,storeMultisampledStencilBuffer:false,resolveDepthBuffer:false}
-  return new RenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,samples:4,generateMipmaps:false,storeMultisampledColorBuffer:false,...discardDepth,...options})
+  return new RenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,samples:4,colorSpace:LinearSRGBColorSpace,generateMipmaps:false,storeMultisampledColorBuffer:false,...discardDepth,...options})
 }
 /** A picture made by a pass. */
 export const passPicture=(options:RenderTargetOptions={})=>
