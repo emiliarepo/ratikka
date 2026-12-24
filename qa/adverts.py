@@ -1,8 +1,8 @@
 """Stand in front of the advertising frames of Metro stations, and look along the platform.
 
-    python -m qa.adverts STAGE --out DIR [--station ID,ID] [--each 3] [--phone]
+    python -m qa.adverts STAGE --out DIR [--station ID,ID] [--each 2] [--phone]
 
-Every station gives one picture of a whole platform and a few of single frames. The posters
+Every station gives a few frames of each height, close by and from an angle. The posters
 come from the station's own mesh, so a frame that moves is found again.
 """
 import argparse
@@ -50,15 +50,14 @@ VISIT = """async ([id,each])=>{
     return s.display.domElement.toDataURL('image/jpeg',.9)
   }
   const shots=[]
-  const side=(f,k,d,along=0)=>[f.c.x+k*f.n.x*d+f.n.z*along,f.c.y-1.6,f.c.z+k*f.n.z*d-f.n.x*along]
-  for(let i=0;i<frames.length;i+=Math.max(1,Math.ceil(frames.length/each))){
-    const f=frames[i]
-    for(const [name,d,along] of [['near',2.1,0],['far',6.5,3.5]]){
-      // Behind the wall there is little to see, so the bigger picture is the one in front.
-      const both=[]
-      for(const k of [1,-1])both.push(await take(...side(f,k,d,along),f.c.x,f.c.z))
-      shots.push([i+'-'+name,both.sort((a,b)=>b.length-a.length)[0]])
-    }
+  // The first and last frame of every height, each from the side where its text reads the right way.
+  // A frame that was given from right to left then shows the back of its wall.
+  const kinds=Map.groupBy(frames.keys(),i=>frames[i].h.toFixed(2))
+  const few=[...kinds.values()].flatMap(all=>all.filter((_,i)=>i%Math.max(1,Math.ceil((all.length-1)/(each-1||1)))===0))
+  for(const i of few){
+    const {c,n}=frames[i]
+    for(const [name,d,along] of [['near',2.1,0],['far',4.5,2.5]])
+      shots.push([i+'-'+name,await take(c.x+n.x*d+n.z*along,c.y-1.6,c.z+n.z*d-n.x*along,c.x,c.z)])
   }
   return {name:st.fi,frames:frames.length,cells:frames.map(f=>f.cell),shots,error:s.display.getContext().getError(),
     sheet:[...new Set(frames.map(f=>f.cell))].length,textures:s.display.info.memory.textures}
@@ -70,7 +69,7 @@ def main():
     parser.add_argument('stage', type=Path)
     parser.add_argument('--out', type=Path, default=ROOT/'.local/advert-views')
     parser.add_argument('--station', default='1000101,1000102,1000103,1000104,1000109')
-    parser.add_argument('--each', type=int, default=4)
+    parser.add_argument('--each', type=int, default=2, help='Frames of every height')
     parser.add_argument('--phone', action='store_true')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
