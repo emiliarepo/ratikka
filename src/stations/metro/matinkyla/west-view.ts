@@ -1,20 +1,22 @@
-import {Color,Group,Mesh,MeshBasicMaterial,PlaneGeometry,ShapeUtils,SRGBColorSpace,Vector2} from 'three'
+import {Color,Group,SRGBColorSpace} from 'three'
 import {drawnPicture} from '../../../render/drawn.js'
-import {createEscalator,escalatorHeight} from '../../parts/escalator/index.js'
+import {escalatorHeight} from '../../parts/escalator/index.js'
+import {layDeck} from '../../parts/hall/deck.js'
+import {flightModel} from '../../parts/hall/flights.js'
+import {hangSign} from '../../parts/hall/sign-plate.js'
 import {Batch,type Point} from '../../parts/platforms/frame.js'
 import {floorGuide,guideRibs} from '../../parts/platforms/floor-guide.js'
 import {hallStrip,liftPair} from '../../parts/platforms/wayfinding.js'
 import {stoneEdge} from './stone.js'
-import {westBanks,westEdge,westLevels,westLifts,westMouths,westWorld} from './west.js'
+import {westAxis,westBanks,westEdge,westLevels,westLifts,westMouths} from './west.js'
 
 type Plan=[number,number]
 const tiles=[0x243246,0x476879,0x839fa1,0x32465a,0x6a7285,0xa0ad7b,0x304559,0x517d88]
 
-export function createMatinkylaWest(quality:'light'|'high',live=false){
+export function createMatinkylaWest(quality:'light'|'high'){
   const floors:{y:number;plan:Plan[];open:number[]}[]=[]
   const group=new Group(),batch=new Batch(p=>p)
-  group.position.set(...westWorld([0,0,0]))
-  group.rotation.y=-7*Math.PI/8
+  westAxis.place(group)
   const [platform,turn,hall,street]=westLevels
   const roof=3.65
   const signs:(()=>void)[]=[]
@@ -25,11 +27,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
       else liftPair(paint,128,'Matinkylä','Mattby')
     })
     map.colorSpace=SRGBColorSpace
-    const mesh=new Mesh(new PlaneGeometry(width,width/8),new MeshBasicMaterial({map,fog:false}))
-    mesh.position.set(...at)
-    mesh.rotation.y=yaw
-    group.add(mesh)
-    signs.push(()=>{mesh.geometry.dispose();mesh.material.dispose();map.dispose()})
+    signs.push(hangSign(group,map,at,yaw,width))
   }
   function wall(a:Point,b:Point,h:number,color:number){
     batch.quad(a,b,[b[0],b[1]+h,b[2]],[a[0],a[1]+h,a[2]],color,[.69,.69,1,1])
@@ -43,10 +41,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
   function room(y:number,plan:Plan[],open:number[],stripes:number[]=[]){
     floors.push({y,plan,open})
     const at=(i:number,h=0):Point=>[plan[i][0],y+h,plan[i][1]]
-    for(const [a,b,c] of ShapeUtils.triangulateShape(plan.map(p=>new Vector2(...p)),[])){
-      batch.quad(at(a),at(b),at(c),at(c),0xd6cfc3)
-      batch.quad(at(a,roof),at(b,roof),at(c,roof),at(c,roof),0xf3f2ee)
-    }
+    layDeck(plan,at,roof,batch,0xd6cfc3,batch,0xf3f2ee)
     for(let i=0;i<plan.length;i++){
       if(open.includes(i))continue
       const a=at(i),b=at((i+1)%plan.length)
@@ -145,10 +140,8 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     batch.box(u,y+roof-.09,23.94,.18,.07,5.45,0x32353b)
     for(const v of [22,24,26])batch.box(u,y+roof-.11,v,.11,.015,.24,0xfffcf0)
   }
-  const banks=westBanks.map(({from,to,v,low,high},i)=>{
-    const run=to-from,rise=high-low
-    const bank=createEscalator({run,rise,width:5.4,lanes:3,quality})
-    bank.group.position.set(from,low,v-.9)
+  const banks=westBanks.map((flight,i)=>{
+    const {u:from,v,low,run,rise}=flight,bank=flightModel(flight,quality)
     group.add(bank.group)
     const count=Math.ceil(run/.27)
     for(let j=0;j<count;j++){
@@ -163,7 +156,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     }
     return bank
   })
-  const cars=westLifts.map((pair,i)=>pair.map(({u,v})=>{
+  for(const [i,pair] of westLifts.entries())for(const {v} of pair){
     const low=i?hall:platform,high=i?street:hall
     const left=i?102.8:27.2,right=i?105.1:29.5
     for(const side of [-1,1]){
@@ -176,16 +169,8 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
     }
     wall([left,low+roof,v-1.14],[left,low+roof,v+1.14],high-low,0x545e68)
     wall([right,low,v-1.14],[right,low,v+1.14],high-low,0x545e68)
-    if(live)return
-    const car=new Group(),cab=new Batch(p=>p)
-    cab.box(0,-.09,0,2.3,.09,2.24,0x9fa7a9)
-    cab.box(0,2.36,0,2.3,.09,2.24,0xfffdf4)
-    for(const sign of [-1,1])cab.box(0,0,sign*1.09,2.3,2.36,.05,0xb6bfc2)
-    car.position.set(u,low,v)
-    group.add(car)
-    const dispose=cab.finish(car)
-    return {dispose,move(y:number){car.position.y=Math.max(low,Math.min(high,y))}}
-  }))
+  }
+
   // Ribs lead from both doors to the banks and lifts, and on to the island.
   const ribs=guideRibs([-.09,0,.09],.038,0x626563)
   const guide=(y:number,...path:Plan[])=>floorGuide(batch,path.map(([u,v])=>[u,y,v]),ribs)
@@ -199,7 +184,7 @@ export function createMatinkylaWest(quality:'light'|'high',live=false){
   guide(turn,[37.9,24.19],[35,24.19],[35,-3.04],[29.1,-3.04])
   guide(platform,[25.9,lower],[4,lower])
   const release=batch.finish(group)
-  return {group,floors,moveLift(bank:0|1,index:0|1,y:number){cars[bank][index]?.move(y)},
+  return {group,floors,
     update(seconds:number){for(const b of banks)b.update(seconds)},
-    dispose(){group.removeFromParent();release();for(const releaseSign of signs)releaseSign();for(const b of banks)b.dispose();for(const car of cars.flat())car?.dispose()}}
+    dispose(){group.removeFromParent();release();for(const releaseSign of signs)releaseSign();for(const b of banks)b.dispose()}}
 }

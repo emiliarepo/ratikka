@@ -96,6 +96,13 @@ const putItem=(k:string,v:unknown)=>{try{localStorage.setItem('ratikka.v1.'+k,JS
 const settings={...defaults}
 const tab=(()=>{try{return sessionStorage}catch{return undefined}})()
 const strain=createStrain(tab),comeback=createComeback(tab)
+/** The log keeps only a few sessions, so how often the graphics were lost has its own note. */
+const losses=()=>{const n=getItem('losses');return finite(n)&&n>0?n:0}
+const markLoss=(what:string)=>{
+  trace.step(what)
+  trace.end('graphics lost')
+  putItem('losses',losses()+1)
+}
 const trace=createTrace((()=>{try{return localStorage}catch{return undefined}})())
 const least=()=>({quality:0,ultra:false,resolution:.75,shadows:false,reflections:false,optics:false} as const)
 const graphics=relievable<Settings>(settings,[
@@ -312,6 +319,7 @@ export class Player{
       if(does!=='help')stage.sound.bell()
       if(does!=='ring')remark((does==='wait'?wait:help).next(stage.game.elapsed))
     }
+    stage.game.onSignal=()=>tell('That signal said stop.',2600)
     stage.talk.on=talking=>this.score.speech(talking)
     stage.scenes.on=line=>{if(settings.captions)caption(line,4)}
     this.title=new Title(this)
@@ -371,7 +379,7 @@ export class Player{
     stage.display.lost=why=>{
       if(this.interrupted)return
       this.interrupted=true
-      trace.step('graphics lost, '+why)
+      markLoss('graphics lost, '+why)
       // Lost in plain view, so it was too much. The next page draws less.
       if(coarse&&!document.hidden)strain.fail()
       const to=this.loading||this.game.mode==='menu'&&!this.metro?'menu':this.playing?'journey':'paused'
@@ -381,9 +389,16 @@ export class Player{
       this.input.clear()
       stage.sound.suspend()?.catch(()=>{})
       get('recovery').hidden=false
+      // The system may take the card from a page in the background. That says nothing against WebGPU.
+      const seen=!document.hidden
+      const change=()=>{
+        if(!seen||stage.display.api!=='WebGPU'||!avoidWebGPU(tab))return false
+        trace.step('lost again, so WebGL 2 in this tab')
+        return true
+      }
       const again=()=>{
         // A journey that could not be saved would be gone.
-        if(!this.warned&&comeback.leave(to))location.reload()
+        if(!this.warned&&comeback.leave(to,change))location.reload()
         else get('retry').hidden=false
       }
       // A page in the background may not load, so wait for the player.
@@ -1015,7 +1030,10 @@ async function boot(){
   })
   window.addEventListener('pagehide',()=>{strain.foreground(false);trace.end('closed')})
   trace.step('page opened',{version:releases[0].version,browser:browserOf(navigator.userAgent),city:document.querySelector<HTMLMetaElement>('meta[name="ratikka-city"]')?.content.slice(0,8)??'local',
-    'starts cut short':strain.crashes})
+    'starts cut short':strain.crashes,'graphics lost before':losses()})
+  // Only the page that follows such an end by itself, not a visit the next day.
+  const restarted=trace.past[0]?.ended==='graphics lost'&&
+    performance.getEntriesByType('navigation').some(n=>n instanceof PerformanceNavigationTiming&&n.type==='reload')
   const unopened=getItem('unopened')
   if(finite(unopened)&&unopened>0){
     trace.step(`the page had to say ${unopened}x that the game did not start`,{'did not start':unopened})
@@ -1027,8 +1045,7 @@ async function boot(){
   let halted=false
   const lost=(why:string)=>{
     halted=true
-    trace.step('graphics lost while loading, '+why)
-    trace.end('graphics lost')
+    markLoss('graphics lost while loading, '+why)
     // A browser that lost WebGPU once tends to lose it again, but WebGL 2 still works in it.
     if(avoidWebGPU(tab))trace.step('starting again with WebGL 2 in this tab')
     else if(strain.crashes)return fatal(Error('The graphics stopped again while loading. Close other tabs, restart the browser and try again.'))
@@ -1060,16 +1077,17 @@ async function boot(){
   get('later').addEventListener('click',()=>{get('missing').hidden=true})
   trace.step('counting')
   player.note('menu')
-  void player.comeBack(comeback.arrive())
+  const back=player.comeBack(comeback.arrive())
   void stage.city.horizon.skyline.then(()=>trace.step('skyline ready'),()=>trace.step('no skyline'))
   if(desktop)void offerUpdate(get('update'))
   await new Promise(resolve=>setTimeout(resolve,560))
   window.__ratikkaSmoke='PASS title · '+stage.meta.cells.length+' tiles · '+stage.fleet.player.seats.length+' passenger seats'
-  if(strain.crashes&&graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
+  if(restarted)void back.then(()=>tell('The graphics stopped, so the game started again.'+(graphics.eased?' Graphics are reduced for now.':''),5400))
+  else if(strain.crashes&&graphics.eased)tell('The last session ended unexpectedly. Graphics are reduced for now.',5400)
   const ride=getItem('steady')
   if(settled(ride)&&ride.poor){
     putItem('steady',{...ride,poor:false})
-    if(!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
+    if(!restarted&&!graphics.eased&&settings.quality)tell('The last ride ran slowly on this device. Light scenery in Settings is faster.',5400)
   }
   if(stage.metroUnavailable)tell('Metro could not load. Trams still work, and your existing saves are unchanged.',5400)
 }

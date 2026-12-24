@@ -67,9 +67,9 @@ export function createCard(){
       groups.map(group=>group.map(seen).join()).join(' | ')].join('  '))
     waiting.length=0
   }
-  const picture=({size,format,label}:{size:{width?:number;height?:number;depthOrArrayLayers?:number};format:string;label?:string})=>{
+  const picture=({size,format,label,mipLevelCount=1}:{size:{width?:number;height?:number;depthOrArrayLayers?:number};format:string;label?:string;mipLevelCount?:number})=>{
     const own:Picture={kind:[label,size.width,size.height,size.depthOrArrayLayers,format].join('/'),writes:0,hash:''}
-    return {picture:own,width:size.width??1,height:size.height??1,format,createView:()=>({picture:own}),destroy(){own.hash=GONE}}
+    return {picture:own,width:size.width??1,height:size.height??1,depthOrArrayLayers:size.depthOrArrayLayers??1,mipLevelCount,format,createView:()=>({picture:own}),destroy(){own.hash=GONE}}
   }
   const features=new Set(['core-features-and-limits','float32-filterable','rg11b10ufloat-renderable'])
   const limits={maxBindGroups:4,maxUniformBufferBindingSize:65536,maxStorageBufferBindingSize:2**27,maxSampledTexturesPerShaderStage:16,maxTextureDimension2D:8192,

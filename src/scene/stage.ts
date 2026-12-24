@@ -42,6 +42,7 @@ import {createFarTrains} from '../vehicles/long-distance/index.js'
 import {createRainlight} from '../render/rainlight/index.js'
 import {createSurroundings} from '../town/streets/furniture/index.js'
 import {createHold} from '../render/hold.js'
+import {createSettle} from '../render/settle.js'
 import {createWarmup} from './warm.js'
 import * as T from 'three'
 import {asset,file} from '../town/ground/files.js'
@@ -52,6 +53,7 @@ import {shortPlatforms} from '../vehicles/stock.js'
 import {atPlatforms,type AtPlatform} from '../vehicles/long-distance/spec.js'
 import {routesFrom,mod} from '../core/route.js'
 import {part as fetched} from '../core/part.js'
+import {patiently} from '../core/patient.js'
 import {DutyTable,surfaceRoutes} from '../travel/duties.js'
 import {fitBridges} from '../town/bridges/index.js'
 import {createSoundscape} from '../audio/index.js'
@@ -61,7 +63,7 @@ import {createLighting} from '../render/lighting.js'
 import {stationList} from '../stations/list.js'
 import {joinStreets,type StationHall,type StationRoom,type StreetFit} from '../stations/room.js'
 import {CityView,type CityFit} from './city.js'
-import {Fleet,loadOperatorMark,loadValmet} from './fleet.js'
+import {Fleet,INSIDE,loadOperatorMark,loadValmet} from './fleet.js'
 import {Lens} from './lens.js'
 import {posts,wires} from './clearance.js'
 import {stopSolids} from '../town/stops/footprint.js'
@@ -192,11 +194,11 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return (typeof load==='function'?load(report):load).then(v=>{report(1);return v})
   }
   let metroUnavailable=false
-  const getBytes=async(name:string)=>{
+  const getBytes=(name:string)=>patiently(async()=>{
     const response=await fetch(asset(name),{redirect:'error'})
     if(!response.ok)throw Error('Missing released city role '+name)
     return response.arrayBuffer()
-  }
+  })
   const inventoryP=cityRevision&&cityProducer?cityFiles(cityRevision,cityProducer,getBytes).catch(error=>{
     metroUnavailable=true
     console.warn('Metro release unavailable',error)
@@ -497,6 +499,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     return new Neighbours(city,routes,paths,traffic,walkers,streetCars,metroTracks)
   })()
   game.roads=life.traffic??undefined
+  game.signals=signals.priority
+  game.roadUsers=()=>life.roadUsers??[]
   life.shops={fronts,entrances:[...metro?.stations.flatMap(s=>s.entrances)??[],...halls.flatMap(hall=>hall.streetDoors??[])]}
   let pendingStreet:Promise<void>|undefined
   async function prepareStreet(){
@@ -613,7 +617,6 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     city.force=true
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    lens.lastFov=0
   }
   function title(){
     game.mode='menu'
@@ -641,6 +644,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   // Without ground, water, a bridge or rails, a tram would drive on the sea or in the air.
   const base=(o:T.Object3D)=>within(o,city.layers.terrain,city.layers.bridges,track.railLayer,sky.water)
   if(!pointer.matches)display.urgent=base
+  display.own=o=>within(o,inMetro?metroNetwork?.root:fleet.player.group)
   // A gap in a tram or in a station floor would be worse than a wait. A computer leaves out only new ground far away,
   // while the distant view still stands in for it. From a tram or the street, the Metro is a part of the view like any other.
   let inMetro=false
@@ -664,6 +668,13 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       },
     }:undefined)
   city.hold=hold
+  const settle=createSettle(async()=>{
+    const began=performance.now()
+    await hold.gather(0,o=>within(o,fleet.player.group),4000)
+    note(`the picture stood still ${Math.round(performance.now()-began)} ms for a view of the own vehicle`)
+  })
+  /** The loading picture is up. */
+  let covered=true
   screen.trust(hold.drawn)
   const warm=createWarmup(display,scene,()=>{
     rainlight.again()
@@ -689,9 +700,10 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   }
   async function prepare(options:StageStart,report:(value:number)=>void=()=>{},all=false,note:(step:string)=>void=()=>{}){
     hold.end()
+    covered=true
     // Make room for the next streets behind the loading cover.
     display.idle?.release()
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -735,13 +747,14 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       // A computer never leaves these out. On a phone no frame builds a shader after this.
       if(pointer.matches)await hold.gather(AROUND,base,12000)
       hold.begin(pointer.matches?0:undefined)
+      covered=false
     }
     await nextPaint()
     if(!mobileBoot)void startRegion(earlyTraffic)
   }
   // The door's neighbourhood has already streamed in during the walk.
   function emerge(options:StartOptions){
-    signals.reset()
+    signals.priority?.reset()
     calls.reset()
     winter.reset()
     scenes.reset()
@@ -809,7 +822,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     }),
   ],mobileBoot)
   function updatePortals(){
-    for(const hall of halls)hall.update?.(game.clock)
+    for(const hall of halls)if(hall.group?.visible!==false)hall.update?.(game.clock)
     portals?.animateNearby(camera.position,game.clock)
   }
   /** A short scene places its actors, or the camera, once the vehicles are in position. */
@@ -835,6 +848,7 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
   const part=(name:string)=>{if(told<5)story?.extend(', '+name)}
   function frame(dt:number,inputs:Partial<JourneyInput>,shared=false,metroEye=false,onBoard?:RideSurface,sealed=false){
     inMetro=shared||metroEye
+    if(settle.busy&&!inMetro)return
     if(story&&told<5&&++told<5)story.step('picture '+told)
     if(adaptive){
       const ratio=cadence.sample(dt,relief.spent())
@@ -935,6 +949,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
     details.update(ctx)
     track.update(camera,ctx)
     fleet.update(game,ctx,camera,true,forward,settings.quality,mirror,heavyAdvance||tileBuilt)
+    // The inside of a commuter train is made when somebody first looks.
+    if(pointer.matches&&onTram&&!menu&&settle.look(covered,fleet.player,fleet.player.livery==='train'&&INSIDE.includes(game.view)))return
     if(!menu){
       yard.update(game,ctx,camera,settings.quality,pointer.matches)
       farTrains.update(game,ctx.night,camera,settings.quality,pointer.matches)
@@ -943,8 +959,8 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
         crowd:settings.quality===0||pointer.matches?0:settings.quality===1?1:2},camera.position)
     }else life.guests=[]
     life.update(game,ctx,camera,forward)
-    fleet.drawRiders(ctx,camera.position)
-    signals.update(ctx,camera.position,game,life.roadUsers)
+    fleet.drawRiders(ctx,camera.position,mirror||reflective&&settings.ultra?undefined:forward)
+    signals.update(ctx,camera.position)
     const speaker=hetki.update({...ctx,people:life.people},camera.position,game)
     const speech=sound.speaking(silent?0:settings.volume*settings.speech)
     if(speech){
@@ -970,12 +986,16 @@ export async function makeStage(canvas:HTMLCanvasElement,settings:StageSettings,
       Math.abs(camera.quaternion.dot(lastMirrorQuat))<.99998||Math.abs(ctx.hour-lastMirrorHour)>1e-4
     const mirrorStride=settings.ultra?mirrorMoved?1:6:mirrorMoved?(coarse?(settings.quality===2?7:9):(settings.quality===2?6:7)):(coarse?20:18)
     const drawMirror=mirror&&(!lastMirror||(game.paused&&!lens.bird&&mirrorMoved)||(!heavyAdvance&&!tileBuilt&&tick%mirrorStride===0))
-    if(tramView){
-      if(drawMirror)updatePortals()
-      else withEscalatorView(updatePortals)
-    }
     part('mirror and light')
-    stationsNear(p,()=>sky.reflect(camera,mirror,drawMirror,mirrorHide),metroEye,onTram)
+    stationsNear(p,()=>{
+      // Aboard a tram only the halls and parts that this picture shows need to
+      // move. They follow the clock, so the first picture of the rest is right too.
+      if(tramView){
+        if(drawMirror)updatePortals()
+        else withEscalatorView(updatePortals)
+      }
+      sky.reflect(camera,mirror,drawMirror,mirrorHide)
+    },metroEye,onTram)
     if(drawMirror){
       lastMirrorPos.copy(p)
       lastMirrorQuat.copy(camera.quaternion)

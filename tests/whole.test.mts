@@ -56,13 +56,23 @@ test('the ground is in every picture, also while its shader is being built ahead
 
 test('a shader that never comes does not keep the cover up',async()=>{
   let now=0,pictures=0
-  await untilWhole({missed:1,drawn:()=>Promise.resolve()},()=>{pictures++;now+=1000},3000,()=>now)
+  await untilWhole({missed:1,missedOwn:0,drawn:()=>Promise.resolve()},()=>{pictures++;now+=1000},3000,9000,()=>now)
   assert.equal(pictures,3)
+})
+
+test('the cover stays up longer for the vehicle of the player, but not for ever',async()=>{
+  let now=0,pictures=0
+  const display={missed:2,missedOwn:1,drawn:()=>Promise.resolve()},draw=()=>{pictures++;now+=1000}
+  await untilWhole(display,draw,3000,9000,()=>now)
+  assert.equal(pictures,9)
+  now=pictures=0
+  await untilWhole(display,()=>{draw();if(pictures===5)display.missedOwn=0},3000,9000,()=>now)
+  assert.equal(pictures,5,'a bush does not keep it up any longer')
 })
 
 test('the cover waits for a graphics card that is behind, but not for ever',async()=>{
   let drawn=()=>{},done=false
-  const card={missed:0,drawn:()=>new Promise<void>(resolve=>{drawn=resolve})}
+  const card={missed:0,missedOwn:0,drawn:()=>new Promise<void>(resolve=>{drawn=resolve})}
   const waiting=untilWhole(card,()=>{}).then(()=>{done=true})
   await new Promise(resolve=>setTimeout(resolve,30))
   assert.equal(done,false)

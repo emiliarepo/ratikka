@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { finite, record as isRecord } from '../../core/rc.js';
 import type { Palette } from './livery.js';
 import { tramMaterials } from './shader.js';
+import { roomOf, type Behind } from '../saloon/glass.js';
+
+const saloonBehind: Behind = { seat: 0xe29b38, wall: 0xd4dcdd, heights: [1.62, 1.17, 2.37, 2.55] };
 
 export type Materials = ReturnType<typeof finishes>['materials'];
 export type AtlasRegion = readonly [u0: number, v0: number, u1: number, v1: number];
@@ -28,7 +31,7 @@ export async function loadOperatorMark(url = asset('vehicle-mark.json')) {
 // The same generated atlas supplies destination blinds, fleet markings, and cab instruments.
 export function finishes(
   line: string, destination: string, fleetNumber: number, low: boolean, palette: Pick<Palette, 'mark'>,
-  stableGlazing = false,
+  stableGlazing = false, behind = saloonBehind,
 ) {
   const canvas = document.createElement('canvas');
   canvas.width = low ? 512 : 1024;
@@ -78,7 +81,7 @@ export function finishes(
   const basic = (options: THREE.MeshBasicMaterialParameters = {}) =>
     new THREE.MeshBasicMaterial({ ...opts, toneMapped: false, ...options });
   const daylight = { value: 1 };
-  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing);
+  const { paint, glass } = tramMaterials(map, new THREE.Color(palette.mark), daylight, stableGlazing, roomOf(behind));
   const materials = {
     paint,
     glass,

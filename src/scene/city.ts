@@ -117,6 +117,9 @@ type Active={
   house:ReturnType<ReturnType<typeof buildingKit>['build']>
   trees:ReturnType<ReturnType<typeof createFlora>['makeTile']>[]
   props:T.Object3D|null|undefined
+  /** The houses that something else stands in for, and whether the walls have depth. */
+  hidden:ReadonlySet<number|string|null|undefined>
+  deep:boolean
   lights:readonly Lamp[]
 }
 const keys=['terrain','buildings','landmarks','trees','bridges','objects'] as const
@@ -284,7 +287,7 @@ export class CityView {
       this.ground.eastAccess=this.east.street
       this.replacements=new Set([...this.replacements,...eastShells])
     }
-    this.buildings=buildingKit(weather,this.replacements)
+    this.buildings=buildingKit(weather,this.replacements,mobile)
     this.flora=createFlora()
     this.horizon=makeHorizon(horizon,weather,this.flora,true,this.replacements,mobile)
     this.bridges=createBridges(paths.bridges,weather)
@@ -485,6 +488,8 @@ export class CityView {
   }
   /** A loading screen is up. */
   private preparing=false
+  /** Only Ultra pays for walls with depth and trees with single leaves. */
+  private get deep(){return this.ultra&&!this.mobile}
   private lod(){return this.ultra?ULTRA_LOD:(this.mobile?MOBILE_LODS:LODS)[this.quality]}
   select(x:number,z:number,tx=0,tz=0,horizonBudget=Infinity){
     this.origin={x,z}
@@ -521,7 +526,7 @@ export class CityView {
     if(this.failed.size&&!this.preparing&&performance.now()>this.retry)this.failed.clear()
     this.renderQueue=wanted.filter(r=>{
       const row=this.active.get(r.key)
-      return row?.level!==r.level
+      return row?.level!==r.level||row.deep!==this.deep
     })
     // A hole goes before a finer tile.
     if(this.hurried)this.renderQueue.sort((a,b)=>Number(this.active.has(a.key))-Number(this.active.has(b.key)))
@@ -608,7 +613,7 @@ export class CityView {
     const row=this.active.get(tile.key)
     const retained=row?.field.material
     const field=this.terrain.create(tile,level,retained)
-    let hidden=this.suppressed
+    let hidden:Active['hidden']=row?.hidden??this.suppressed
     const extra=row?.extra??this.scenery.flatMap(station=>{
       const {group,replaced}=station.furnish?.(tile)??{}
       if(!group||!replaced)return []
@@ -617,9 +622,9 @@ export class CityView {
       hidden=new Set([...hidden,...replaced])
       return [group]
     })
-    const house=row?row.house:this.buildings.build(tile,hidden)
+    const {deep}=this,old=row&&row.deep===deep?row.house:undefined,house=old!==undefined?old:this.buildings.build(tile,hidden,deep)
     if(house){
-      if(!row){
+      if(house!==old){
         shareVertices(house.geometry)
         packSurface(house.geometry)
         this.layers.buildings.add(house)
@@ -636,6 +641,7 @@ export class CityView {
       freezeStatic(props)
     }
     if(row){
+      if(row.house!==house)remove(row.house)
       row.field.removeFromParent()
       row.field.userData.dispose(!!retained)
       for(const obj of [row.props,...(trees===row.trees?[]:row.trees)])remove(obj)
@@ -651,7 +657,7 @@ export class CityView {
     for(const obj of trees){
       if(!obj.parent){this.layers.trees.add(obj);freezeStatic(obj)}
     }
-    this.active.set(tile.key,{tile,level,field,trees,house,props,extra,lights:row?.lights??streetLights(tile)})
+    this.active.set(tile.key,{tile,level,field,trees,house,props,extra,hidden,deep,lights:row?.lights??streetLights(tile)})
     this.ground.tiles.set(tile.key,tile)
     const parts=[field,...house?[house]:[],...props?[props]:[],...trees]
     if(!row)this.unready.set(tile.key,{parts,laid:false})
@@ -837,6 +843,7 @@ export class CityView {
     if(this.halli.group.visible)this.halli.update(ctx)
     this.terrain.shared.rcHigh.value=this.mobile?this.rich:this.quality===2
     this.flora.depth.value=this.mobile&&this.rich?1:0
+    this.flora.detail(this.deep)
     this.terrain.shared.autumn.value=ctx.season==='autumn'?1:0
     this.blades.update(camera,this.active,this.ultra,ctx.season)
     const snowy=ctx.season==='winter',simple=this.mobile||this.quality===0
