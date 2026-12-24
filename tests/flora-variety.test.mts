@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {Color,InstancedMesh} from 'three'
 import {crown,geometry,model,species} from '../web/town/flora/trees.js'
 import {growth,seasonal} from '../web/town/flora/seasons.js'
@@ -127,4 +128,21 @@ test('legacy four species tiles stay valid and change colour with the season',()
     flora.dispose()
     assert.equal(group.children.length,0)
   }finally{restore()}
+})
+
+test('the compiler knows how far every crown reaches',()=>{
+  // scripts/track_trees.py keeps crowns out of passing trains with these numbers.
+  const known=JSON.parse(readFileSync(new URL('../compiler/crowns.json',import.meta.url),'utf8')) as Record<string,number[]>
+  assert.deepEqual(Object.keys(known).sort(),[...species].sort())
+  species.forEach((name,id)=>{
+    const m=model(id),p=geometry(m,id).attributes.position,far=Array<number>(10).fill(0),size=crown[id]<2?5:4
+    // The cards of the leaves come last. A leaf fills an ellipse of its card and not the corners.
+    for(let k=p.count-m.cards.length*size;k<p.count;k+=size)for(let i=0;i<24;i++)for(const r of [.25,.5]){
+      const u=.5+r*Math.cos(i*Math.PI/12),v=.5+r*Math.sin(i*Math.PI/12),share=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v]
+      const [x,y,z]=[p.getX,p.getY,p.getZ].map(get=>share.reduce((sum,w,j)=>sum+w*get.call(p,k+j),0))
+      const row=Math.min(9,Math.max(0,Math.floor(y*10)))
+      far[row]=Math.max(far[row],Math.hypot(x,z))
+    }
+    assert.deepEqual(known[name],far.map(v=>+v.toFixed(3)),name)
+  })
 })

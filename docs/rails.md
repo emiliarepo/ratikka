@@ -65,6 +65,12 @@ Do not place a speed board at every split in an OSM way. A board needs dated ima
 
 The X54 also runs on 4 and 5. Lines keep their Valmet positions. The remaining tight places are the 0.8 m ramp at Tahitinkatu, a lamp in the wider pavement, the Valmet sweep at H0408, H0413, H0417, H0420 and H0425, and the line 10 ramps at H0140, H0143 and H0148. Repeat the clearance checks with each city bake.
 
+## Trees beside the tracks
+
+The compiler keeps a trunk 3.05 m from the middle of a tram track, but a crown is often wider. [`track_trees.py`](../scripts/track_trees.py) runs last on the finished stage, where the lines of trams, Metro and trains are known. It compares the drawn shape of every tree and bush with the space of a passing vehicle: 1.7 m to each side for trams and 1.75 m for trains and the Metro, and only at the height of the vehicle. A plant that reaches in moves up to 2 m on soft ground, or gets smaller, down to 45% of its height, or both, or goes. A tree in paving never moves. All others stay exactly where they are. `scripts/track_trees.py STAGE --count` lists the places by line and changes nothing.
+
+The published city of December 2026 has 1,872 such plants: 804 beside trams, 730 beside trains and 338 beside the Metro. The pass moves 1,023, makes 559 smaller, does both to 203 and leaves out 87.
+
 ## Overhead wire
 
 [`contact.py`](../compiler/contact.py) places line 12 supports and [`contactnet.py`](../compiler/contactnet.py) the others. Supports keep clear of roads, lanes, cycle paths, crossings, platforms, bridge edges and the swept car. Spans are at most 52 m. OSM has no mast nodes near line 12, so every mast, bridge and tunnel position is an estimate, and façade anchors are not surveyed. Missing terrain never justifies a mast. A row without a base is a suspended span.
