@@ -99,7 +99,9 @@ test('a street with tracks in it closes, a road beside a tram line stays open',(
   const lanes:number[]=[]
   for(let z=-200;z<1500;z+=5)lanes.push(3,z,0,1)
   const taken=build(town(),track(14),bounds,true,lanes)
-  for(let z=100;z<1400;z+=100)assert.ok(near(taken,0,z)>=20)
+  // The side street at 300 m still reaches it, since cars can turn into that lane.
+  for(let z=100;z<1400;z+=100)if(z!==300)assert.ok(near(taken,0,z)>=20)
+  assert.ok(near(taken,0,300)<1)
 })
 
 test('roads that cross without a shared point have no junction',()=>{
