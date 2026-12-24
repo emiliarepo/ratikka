@@ -1,6 +1,6 @@
 import type {Host,Part} from '../part.js'
 import {clamp,mix} from '../../core/route.js'
-import {helsinkiTime,type Session,type SessionTraffic} from '../../travel/session.js'
+import {helsinkiTime,isTrainView,type Session,type SessionTraffic} from '../../travel/session.js'
 import {sunPosition} from '../../render/weather.js'
 import {isTrain} from '../../vehicles/train-type.js'
 import {isScenery} from '../../vehicles/stock.js'
@@ -53,7 +53,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
   let over=false,missed=0,stood=0
   let shot:Shot={kind:'cab',seconds:8,score:0},age=0,ride=0,length=SHORTEST,next:Shot|undefined
   let thinking:ReturnType<typeof plan>|undefined,cutAt=0,dark=1,leaving=false,moving:Promise<void>|undefined
-  let aim:Place|undefined,below:MetroFilm|undefined
+  let foreseen:number|undefined,aim:Place|undefined,below:MetroFilm|undefined
   const opened=performance.now()
 
   const operator={
@@ -62,7 +62,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     get sky(){return {hour:(below?.clock??game.clock)/3600%24,season:settings.season,weather:settings.weather}},
     place(camera:Parameters<NonNullable<typeof lens.operator>['place']>[0],dt:number){
       if(below||!shot.look)return false
-      const view=shot.look(age,game.train.s),{eye}=camera
+      const view=shot.look(age,foreseen??game.train.s),{eye}=camera
       // A steady hand: the lens follows the vehicle with a little weight.
       const k=aim?1-Math.exp(-7*dt):1
       aim=aim?{x:mix(aim.x,view.aim.x,k),y:mix(aim.y,view.aim.y,k),z:mix(aim.z,view.aim.z,k)}:view.aim
@@ -79,7 +79,9 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     let best=-1,value=-Infinity
     for(const [i,s] of seats.entries()){
       if(game.interior.occupied(game.number,i)||Math.sign(s.x)*flip!==side)continue
-      const v=Math.abs(s.x)*2+(s.facing===flip?2:0)-Math.abs(s.z)*.03+random()*.5
+      // The back of the seat in front would fill the window.
+      const back=seats.some(o=>o!==s&&Math.abs(o.x-s.x)<.6&&(s.z-o.z)*s.facing>.2&&(s.z-o.z)*s.facing<1.5)
+      const v=Math.abs(s.x)*2+(s.facing===flip?2:0)-(back?3:0)-Math.abs(s.z)*.03+random()*.5
       if(v>value){value=v;best=i}
     }
     if(best>=0)game.seat=best
@@ -88,13 +90,17 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     shot=to
     age=stood=0
     // What happens while the vehicle waits is left out.
-    for(;missed>0;missed-=.25)game.advance(Math.min(.25,missed))
+    game.leap(missed)
     missed=0
     aim=undefined
     next=thinking=undefined
     watch.reset()
     kinds.push(to.kind)
     if(kinds.length>12)kinds.shift()
+    enter(to)
+  }
+  /** Take the camera of a shot. */
+  function enter(to:Shot){
     if(to.kind==='window')seat(to.side??1)
     lens.cutTo(game,to.kind==='cab'?'cab':to.kind==='window'?'saloon':'chase')
     // An upright picture shows the road, and not mostly the desk.
@@ -102,6 +108,21 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
     if(to.kind==='window'&&innerWidth<innerHeight)lens.pitch=.26
     // Out of the window, not at the seat in front.
     if(to.kind==='window'&&!isTrain(game.stock))lens.yaw=-(to.side??1)*.42
+  }
+  /** Have the next picture built while the present one goes on, so that the cut does not stop the film. */
+  function foresee(to:Shot){
+    const s=set.along(cutAt)
+    stage.foresee(()=>{
+      const kept={shot,age,aim,foreseen},{view,seat:taken}=game,{yaw,pitch}=lens
+      shot=to;age=0;aim=undefined;foreseen=s
+      enter(to)
+      return ()=>{
+        ({shot,age,aim,foreseen}=kept)
+        game.seat=taken
+        if(isTrainView(view))lens.cutTo(game,view)
+        Object.assign(lens,{yaw,pitch})
+      }
+    }).catch((error:unknown)=>console.warn(error))
   }
   /** Something to show at once, until the next picture is found. */
   const rest=():Shot=>({kind:cabWasLately(kinds)&&kinds.at(-1)!=='cab'?'window':'cab',seconds:7,score:0})
@@ -190,7 +211,7 @@ export function createRide(host:Host,random:()=>number=Math.random):Part{
       const began=performance.now()
       while(thinking&&performance.now()-began<SLICE){
         const step=thinking.next()
-        if(step.done){next=step.value;thinking=undefined}
+        if(step.done){next=step.value;thinking=undefined;foresee(next)}
       }
     }
     if(shot.look){

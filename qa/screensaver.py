@@ -18,7 +18,16 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from qa.browser import chromium
 from qa.regional_selector import ROOT, pinned_city
 
+RATE = 30
 SEED = """seed=>{Math.random=()=>{seed=Math.imul(seed^seed>>>15,1|seed);seed^=seed+Math.imul(seed^seed>>>7,61|seed);return ((seed^seed>>>14)>>>0)/4294967296}}"""
+# The ride throws dice of its own, so that one seed always gives one film.
+DICE = """seed=>{const other=Math.random,own=()=>{seed=Math.imul(seed^seed>>>15,1|seed);seed^=seed+Math.imul(seed^seed>>>7,61|seed);return ((seed^seed>>>14)>>>0)/4294967296}
+  Object.defineProperty(Math,'random',{configurable:true,get:()=>!ratikka.show&&new Error().stack.includes('createRide')?own:other})}"""
+# Until the film starts, the ride stands still.
+HOLD = """()=>{let show=ratikka.show;Object.defineProperty(ratikka,'show',{configurable:true,get:()=>show,set(to){
+  show=to
+  if(to){const frame=to.frame.bind(to);to.frame=dt=>frame(window.filming?dt:0)}
+}})}"""
 FILM = """async ([seconds,every])=>{
   const a=window.ratikka,{stage}=a,out=[],tick=()=>new Promise(requestAnimationFrame)
   const kept=window.film??={t:0,next:0,since:0,last:'',line:''}
@@ -62,16 +71,60 @@ TAP = """(()=>{const connect=AudioNode.prototype.connect
     return connect.call(this,to,...rest)
   }})()"""
 # The picture with its caption and its fade, as the screen shows them.
-RECORD = """async seconds=>{
+PAINT = """
   const {show,stage}=ratikka,from=stage.display.domElement,to=document.createElement('canvas'),pen=to.getContext('2d')
   to.width=1280;to.height=720
+  const paint=said=>{
+    pen.globalAlpha=1;pen.drawImage(from,0,0,1280,720)
+    const dark=Number(document.querySelector('.curtain')?.style.opacity??0)
+    if(said>.01){pen.globalAlpha=said;pen.font='600 24px Finlandica';pen.fillStyle='#fcf9eb';pen.shadowColor='#061c23f2';pen.shadowBlur=14;pen.fillText(show.line.textContent,44,680);pen.shadowBlur=0}
+    if(dark){pen.globalAlpha=dark;pen.fillStyle='#000';pen.fillRect(0,0,1280,720)}
+  }
+"""
+# One film in two runs. Both take the same steps, so a busy computer cannot show in either.
+# The first draws every frame, and waits for it. The second keeps up with the clock and records what is heard.
+STEPS = """async ([seconds,rate,picture])=>{"""+PAINT+"""
+  const {city,lens}=stage,cuts=[],tick=()=>new Promise(requestAnimationFrame)
+  const busy=()=>lens.operator?.shot?.moving||city.pending.size+city.loadQueue.length+city.renderQueue.length>0
+  let last='',age=0,said=0,waited=0
+  const step=i=>{
+    show.frame(1/rate)
+    const shot=lens.operator?.shot,name=shot?.line+' '+shot?.kind
+    if(name!==last||shot?.age<age)cuts.push([+(i/rate).toFixed(2),name])
+    last=name;age=shot?.age??0
+    said=Math.max(0,Math.min(1,said+(show.line.className==='on'?1:-1)/rate/.6))
+  }
+  ratikka.loading=window.filming=true
+  if(picture)for(let i=0;i<seconds*rate;i++){
+    const before=cuts.length
+    step(i)
+    for(let n=0;n<(cuts.length>before?6:0)||n<300&&busy();n++){await tick();show.frame(0);waited++}
+    paint(said)
+    const blob=await new Promise(done=>to.toBlob(done,'image/jpeg',.94)),read=new FileReader()
+    await new Promise(done=>{read.onload=done;read.readAsDataURL(blob)})
+    await window.keepFilm(read.result.slice(read.result.indexOf('base64,')+7))
+    await tick()
+  }else{
+    let saving=Promise.resolve();const recorder=new MediaRecorder(window.heard.stream,{mimeType:'audio/webm;codecs=opus',audioBitsPerSecond:192e3})
+    recorder.ondataavailable=e=>{if(!e.data.size)return;saving=saving.then(async()=>{const read=new FileReader();await new Promise(done=>{read.onload=done;read.readAsDataURL(e.data)});await window.keepFilm(read.result.slice(read.result.indexOf('base64,')+7))})}
+    await new Promise(done=>{recorder.onstart=done;recorder.start(1000)})
+    const began=performance.now()
+    for(let i=0;i<seconds*rate;){
+      const now=(performance.now()-began)/1000*rate
+      if(i<now&&!lens.operator?.shot?.moving)step(i++)
+      waited=Math.max(waited,(now-i)/rate)
+      await tick()
+    }
+    await new Promise(done=>{recorder.onstop=done;recorder.stop()})
+    await saving
+  }
+  return {cuts,waited:+waited.toFixed(2)}
+}"""
+RECORD = """async seconds=>{"""+PAINT+"""
   const frame=show.frame.bind(show),gaps=[];let last=performance.now()
   show.frame=dt=>{
     frame(dt)
-    pen.globalAlpha=1;pen.drawImage(from,0,0,1280,720)
-    const dark=Number(document.querySelector('.curtain')?.style.opacity??0),said=Number(getComputedStyle(show.line).opacity)
-    if(said>.01){pen.globalAlpha=said;pen.font='600 24px Finlandica';pen.fillStyle='#fcf9eb';pen.shadowColor='#061c23f2';pen.shadowBlur=14;pen.fillText(show.line.textContent,44,680);pen.shadowBlur=0}
-    if(dark){pen.globalAlpha=dark;pen.fillStyle='#000';pen.fillRect(0,0,1280,720)}
+    paint(Number(getComputedStyle(show.line).opacity))
     const now=performance.now();gaps.push(now-last);last=now
   }
   const stream=to.captureStream(30)
@@ -127,7 +180,7 @@ TRIAL = """()=>{
   from.width=1280;from.height=720;line.textContent='Test';document.body.append(line)
   const sound=new AudioContext(),tone=sound.createOscillator(),level=sound.createGain()
   level.gain.value=.2;tone.connect(level).connect(sound.destination);tone.start()
-  window.ratikka={stage:{display:{domElement:from}},show:{line,frame(){pen.fillStyle='#246';pen.fillRect(0,0,1280,720);pen.fillStyle='#fc4';pen.fillRect(performance.now()/5%1280,300,120,120)}}}
+  window.ratikka={stage:{display:{domElement:from},lens:{},city:{pending:new Set(),loadQueue:[],renderQueue:[]}},show:{line,frame(){pen.fillStyle='#246';pen.fillRect(0,0,1280,720);pen.fillStyle='#fc4';pen.fillRect(performance.now()/5%1280,300,120,120)}}}
   const go=()=>{ratikka.show.frame(1/60);requestAnimationFrame(go)}
   go()
   return sound.resume()
@@ -141,6 +194,17 @@ def record(page, path, seconds):
             film.write(base64.b64decode(part))
         page.expose_function('keepFilm', keep)
         print('Video:', page.evaluate(RECORD, seconds), flush=True)
+
+
+def film(page, out, seconds, picture):
+    """The picture goes to film.mjpeg and the sound to sound.webm. Their cuts are kept beside them, to compare."""
+    with (out/('film.mjpeg' if picture else 'sound.webm')).open('wb', buffering=0) as kept:
+        def keep(part):
+            kept.write(base64.b64decode(part))
+        page.expose_function('keepFilm', keep)
+        made = page.evaluate(STEPS, [seconds, RATE, picture])
+    (out/('film.json' if picture else 'sound.json')).write_text(json.dumps(made['cuts']))
+    print('Picture:' if picture else 'Sound:', made, flush=True)
 
 
 def picture(page, path):
@@ -181,6 +245,7 @@ def main():
     parser.add_argument('--phone', action='store_true')
     parser.add_argument('--metro', action='store_true', help='Film the Metro only')
     parser.add_argument('--video', type=float, default=0, help='Record so many seconds in real time, with sound, to film.webm')
+    parser.add_argument('--steps', choices=['picture', 'sound'], help='With --video, film in fixed steps: every frame of the picture, or in another run the sound')
     parser.add_argument('--pace', type=float, default=0, help='Only measure the frames for so many seconds, and explain the slow ones')
     parser.add_argument('--line', help='Film this line only, or one line for the first ride and another for the next, such as 4,12')
     args = parser.parse_args()
@@ -192,7 +257,10 @@ def main():
             page.goto('data:text/html,<body><button>Go</button>')
             page.click('button')
             page.evaluate(TRIAL)
-            record(page, args.out/'film.webm', 5)
+            if args.steps:
+                film(page, args.out, 5, args.steps == 'picture')
+            else:
+                record(page, args.out/'film.webm', 5)
         return
     errors = []
     with pinned_city(args.stage.resolve(), args.web.resolve()) as url, chromium() as browser:
@@ -226,6 +294,9 @@ def main():
             page.evaluate("""list=>{const lines=list.split(','),{table,routes}=ratikka.stage,at=table.at
               ratikka.keptSubway=ratikka.subway;ratikka.subway=undefined
               table.at=function(...a){const all=at.apply(this,a);return new Error().stack.includes('services')?all.filter(e=>routes[e.key].line===lines[ratikka.show?lines.length-1:0]):all}}""", args.line)
+        page.evaluate(DICE, args.seed)
+        if args.steps:
+            page.evaluate(HOLD)
         page.click('[data-do=film-ride]')
         try:
             page.wait_for_function('ratikka.show&&!ratikka.loading', timeout=70000)
@@ -234,10 +305,15 @@ def main():
             print('Errors:', errors[:8])
             picture(page, args.out/'stuck.jpg')
             raise
+        page.evaluate('const other=Math.random;Object.defineProperty(Math,"random",{configurable:true,writable:true,value:other})')
         page.evaluate('()=>{ratikka.loading=true;ratikka.subway??=ratikka.keptSubway}')
         if args.pace:
             page.evaluate('ratikka.loading=false')
             pace(page, args.pace)
+            return
+        if args.steps:
+            film(page, args.out, args.video, args.steps == 'picture')
+            assert not errors, errors[:5]
             return
         if args.video:
             page.evaluate('ratikka.loading=false')

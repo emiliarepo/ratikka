@@ -40,7 +40,8 @@ function slims(tile:ClearTile){
   for(const [x,y,z,height,kind] of tile.plants??[]){
     if(low.has(kind)||height<2.5)continue
     add(cells,{x,y,z,top:y+height*.4,r:.2})
-    add(cells,{x,y:y+height*.3,z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
+    // The branches of a spruce begin near the ground.
+    add(cells,{x,y:y+height*(kind==='spruce'?.08:.3),z,top:y+height,r:Math.min(5.5,height*(crowns[kind]??.34))})
   }
   return cells
 }

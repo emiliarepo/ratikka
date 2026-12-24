@@ -133,3 +133,10 @@ test('stop signs and masts stand where they are drawn',()=>{
   assert.deepEqual([mast.x,mast.z,mast.top],[4,5,9])
   assert.ok(sign.x>5&&sign.z>1.4&&sign.z<3.8)
 })
+
+test('the branches of a spruce begin near the ground, and people walk under a linden',()=>{
+  const crossed=(kind:string)=>new Clearance(city({buildings:[],plants:[[50,0,50,12,kind]]}))
+    .crossed({x:51.5,y:2,z:40},{x:51.5,y:2,z:60},.1)
+  assert.ok(crossed('spruce')>0)
+  assert.equal(crossed('linden'),0)
+})

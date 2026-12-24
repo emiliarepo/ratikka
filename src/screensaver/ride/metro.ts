@@ -41,18 +41,28 @@ const PLATFORM=[-42,36] as const
 const LIGHTS=-190
 /** What the film leaves out at a cut: the wait at a platform, and the dark of a tunnel. */
 export const dull=({s,speed,stop,daylight}:Position)=>speed<.1||!daylight&&!(s-stop>LIGHTS&&s-stop<30)
-/** Cuts between the train's own cameras: each stop is seen from its platform, and the way there from inside. */
+/** Metres before the next stop where the last view of the way there begins. */
+const COMING=-420
+/** Whether the film takes up here again, after a long view between two stations. */
+export const coming=({s,stop}:Position)=>s-stop<0&&s-stop>COMING
+/** Cuts between the train's own cameras. Each stop is seen from its platform, and the way there from inside:
+ * one long view, or two when the stations are far apart. */
 export function createCuts(random:Random){
-  let view:MetroView='exterior',age=0,length=10,stood=0,filmed:number|undefined
+  let view:MetroView='exterior',inside:MetroView=random()<.5?'cab':'saloon',age=0,length=10,stood=0,filmed:number|undefined,left:MetroView|undefined
   const go=(to:MetroView)=>{
+    left=view
     view=to
     age=stood=0
-    length=(to==='cab'?7:6)+random()*3
+    length=17+random()*6
+    if(to!=='exterior')inside=to
     return to
   }
+  const other=():MetroView=>inside==='cab'?'saloon':'cab'
   return {
     get view(){return view},
     get age(){return age},
+    /** The camera before this one. */
+    get left(){return left},
     /** The camera to cut to now, if any. */
     next({s,speed,stop,daylight}:Position,dt:number):MetroView|undefined{
       age+=dt
@@ -60,7 +70,7 @@ export function createCuts(random:Random){
       const at=s-stop
       if(view==='exterior'){
         filmed??=stop
-        if(at>PLATFORM[1]||at<PLATFORM[0]||stood>5)return go('saloon')
+        if(at>PLATFORM[1]||at<PLATFORM[0]||stood>5)return go(other())
         return
       }
       if(at>PLATFORM[0]&&at<2&&filmed!==stop&&age>2.5){
@@ -68,7 +78,7 @@ export function createCuts(random:Random){
         return go('exterior')
       }
       // The platform comes soon enough. No short cut before it.
-      if(age>length&&!(at<PLATFORM[0]&&at>-150))return go(view==='cab'?'saloon':'cab')
+      if(age>length&&!(at<0&&at>COMING*.8))return go(other())
     },
   }
 }
@@ -115,8 +125,9 @@ export async function createMetroFilm(client:Pick<MetroClient,'film'>,display:St
       if(f&&seconds){
         const at=position(),to=at&&cuts.next(at,seconds)
         if(to){
-          if(to==='saloon'&&at.speed<.1)skip(({speed})=>speed>.5)
-          else if(to==='cab')skip(p=>!dull(p))
+          if(cuts.left==='exterior')skip(({speed})=>speed>.5)
+          else if(to!=='exterior')skip(coming)
+          if(to==='cab')skip(p=>!dull(p))
           world.choose(to)
         }
       }

@@ -964,6 +964,13 @@ export class Session{
     const next=from+(to-from)*(1-Math.exp(-real/(to<from?.2:.8)))
     this.brake=most>=rate&&next>rate*.98?Infinity:next
   }
+  /** Let time pass at once, behind a cut of a film. The cars are left out, and settle again around the new moment. */
+  leap(seconds:number){
+    const {roads}=this
+    this.roads=undefined
+    try{for(;seconds>0;seconds-=.25)this.advance(Math.min(.25,seconds))}
+    finally{this.roads=roads}
+  }
   advance(real:number,input:JourneyInput={}){
     if(this.paused||this.mode==='menu')return
     this.ease(real)

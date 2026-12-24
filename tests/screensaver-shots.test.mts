@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {cluttered,createWatch,inside,order,pause,plan,seen,share,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
+import {cluttered,createWatch,inside,order,pause,plan,screened,seen,share,trouble,worth,type Kind,type Place,type Scenery,type View} from '../web/screensaver/ride/shots.js'
 
 interface House {x0:number;x1:number;z0:number;z1:number;top:number}
 interface Options {houses?:House[];speed?:number;tunnel?:boolean;hill?:number;water?:boolean;bridge?:'open'|'stayed';stops?:number[]}
@@ -128,6 +128,29 @@ test('no picture comes twice in a row, and the camera also gets in',()=>{
   assert.ok(aboard>.15&&aboard<.55,String(aboard))
   assert.equal(new Set(past).size,9)
   for(let i=0;i<296;i++)assert.ok(past.slice(i,i+5).filter(kind=>kind==='above').length<2,'too often from above')
+})
+
+test('a tree in front of the vehicle is seen before the shot, and a pole does no harm',()=>{
+  // Something round at x 14, between a camera at x 30 and the track.
+  const round=(radius:number):Scenery=>({...street(),crossed(a,b,room){
+    const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((14-a.x)*dx-a.z*dz)/(dx*dx+dz*dz)))
+    return Math.hypot(a.x+dx*t-14,a.z+dz*t)<radius+room?1:0
+  }})
+  const view={eye:{x:30,y:4,z:0},aim:{x:0,y:2,z:0},fov:40}
+  assert.equal(screened(round(2.2),view),true)
+  assert.equal(screened(round(.15),view),false)
+  assert.equal(screened(street(),view),false)
+})
+
+test('a shot lasts four seconds unless its picture is blocked',()=>{
+  const until=(value:number)=>{
+    const watch=createWatch()
+    for(let t=0;t<20;t+=.05)if(watch.poor(value,.05))return t
+    return Infinity
+  }
+  assert.ok(until(0)<2)
+  assert.ok(until(.3)>=4&&until(.3)<6)
+  assert.equal(until(.8),Infinity)
 })
 
 test('a shot is given up when the vehicle stays hidden, but not for a passing van',()=>{

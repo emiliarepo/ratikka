@@ -129,6 +129,17 @@ export function cluttered(set:Scenery,{eye,aim}:View){
   return houses>1
 }
 
+/** A tree or another wide thing stands before the vehicle in the middle of the picture. A pole does not. */
+export function screened(set:Scenery,{eye,aim}:View){
+  const dx=aim.x-eye.x,dz=aim.z-eye.z,l=Math.hypot(dx,dz),k=Math.min(1,Math.max(0,l-4)/l,26/l)
+  let rays=0
+  for(const turn of [-.12,-.06,0,.06,.12]){
+    const c=Math.cos(turn)*k,s=Math.sin(turn)*k
+    if(set.crossed(eye,{x:eye.x+dx*c-dz*s,y:mix(eye.y,aim.y,k),z:eye.z+dx*s+dz*c},.05))rays++
+  }
+  return rays>3
+}
+
 /** The height of the picture in degrees. An upright phone shows less to each side, so it sees more of the height. */
 export const height=(fov:number,aspect:number)=>aspect<1?fov*1.35:fov
 /** The share of the picture's width that the vehicle fills. */
@@ -165,7 +176,7 @@ export function *rate(set:Scenery,{kind,seconds,look,bonus}:Idea,start:number):G
     // The first picture must show what the shot is about, and so must nearly all of the others.
     if(!value&&trouble(set,view.eye)||t<STEP&&value<.5)return 0
     if(last&&away(last,view.eye)>.05&&(set.crossed(last,view.eye,.5)||set.reach(last,view.eye)<away(last,view.eye)-1e-3))return 0
-    hidden=value<.5?hidden+1:0
+    hidden=value<.5||screened(set,view)?hidden+1:0
     if(hidden>1)return 0
     if(cluttered(set,view))return 0
     const {fills,ends}=share(set,view,s)
@@ -371,16 +382,19 @@ function *search(set:Scenery,start:number,past:readonly Kind[],random:Random,ope
   return best
 }
 
+/** Seconds that a shot lasts at least, unless its picture is blocked. */
+const LEAST=4
 /** Gives a shot up when the street turns out other than planned: a tram stops in front, or the vehicle waits out of sight. */
 export function createWatch(){
-  let bad=0,since=0
+  let bad=0,since=0,age=0
   return {
-    reset(){bad=0;since=0},
+    reset(){bad=0;since=0;age=0},
     /** True when it is time to cut. `value` is what the picture is worth. */
     poor(value:number,seconds:number){
       since+=seconds
+      age+=seconds
       if(since<.25)return false
-      bad=value<.4?bad+since:0
+      bad=value<(age<LEAST?.15:.4)?bad+since:0
       since=0
       return bad>1.2
     },

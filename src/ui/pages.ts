@@ -385,7 +385,7 @@ function screensaverPage(){
   ]
   return head('Screensaver')+'<div class="scroll"><nav class="options shows">'+rows.map(([action,name,what,print])=>
     `<button type="button" data-do="${action}"><img src="../prints/${print}.svg" alt=""><span>${name}<small>${what}</small></span></button>`).join('')+
-    '</nav><p class="hint">It uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
+    '</nav><p class="hint">The ride uses your season, light and sound. Touch the screen or press any key to stop.</p></div>'
 }
 
 function historyPage(){
