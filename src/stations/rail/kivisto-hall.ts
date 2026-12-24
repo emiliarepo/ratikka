@@ -14,6 +14,8 @@ import type {StationBatch} from './station-batch.js'
 // give the coloured blades of pierced metal, the glass behind them, the concrete base and the doors in the long sides.
 // The height is judged from the photographs.
 const ROOF=7.2,TOP=8.4,HEAD=3,FLOOR=3.6
+/** Metres between two blades. Close together, they hide the glass from the side and leave narrow gaps from the front. */
+const PITCH=.3
 const frame=0x33393d,steel=0xb3b7b7,lamp=0xfff4da
 const looks=[
   {low:0xc9481f,high:0x7a2320},
@@ -60,7 +62,7 @@ export function* kivistoHalls(root:Group,fittings:StationBatch,glass:Batch,kit:R
       }
     }
     for(const side of [-1,1]){
-      for(let s=from+.2;s<to-.1;s+=.42)blade(side*(HALF+.06),s,side*.27,.11,inDoor(s)?HEAD+.2:.12)
+      for(let s=from+PITCH;s<to-.1;s+=PITCH)blade(side*(HALF+.06),s,side*.2,.17,inDoor(s)?HEAD+.2:.12)
       yield
       for(const [a,b] of [[from,door-DOOR],[door+DOOR,to]] as const){
         // Beside the stairs the base is a parapet. Past them it only carries the glass.
@@ -91,7 +93,7 @@ export function* kivistoHalls(root:Group,fittings:StationBatch,glass:Batch,kit:R
     }
     yield
     for(const [s,out] of [[from,-1],[to,1]]){
-      for(let r=-HALF+.1;r<HALF;r+=.42)blade(r,s+out*.06,.11,out*.27,.12)
+      for(let r=-HALF+PITCH/2;r<HALF;r+=PITCH)blade(r,s+out*.06,.17,out*.2,.12)
       m.axis(p,0,base+.3,s-out*.1,2*HALF,.64,.2,0xa5a29b)
       glass.quad(at(-HALF,s,.6),at(HALF,s,.6),at(HALF,s,ROOF),at(-HALF,s,ROOF),0x9fc0c2)
       for(const h of [HEAD,5.2,ROOF,TOP-.35])m.beam(at(-HALF,s,h),at(HALF,s,h),.12,.12,frame)
