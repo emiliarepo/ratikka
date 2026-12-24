@@ -6,7 +6,7 @@ import pytest
 from shapely import box
 
 from compiler import layout
-from compiler.building_heights import building_height, estimates, record, whole_storeys
+from compiler.building_heights import building_height, estimates, mapped_heights, record, whole_storeys
 from compiler.geo import Feature, Layer
 from compiler.objects import Buildings, style
 from compiler.register import Register
@@ -296,6 +296,10 @@ def test_a_car_park_keeps_its_storeys_without_floor_area():
     ('house', 2, 2., False),
     ('detached', None, 2., False),
     ('house', 1, 2.5, True),
+    ('residential', 3, 23., False),    # bw1185553304
+    ('detached', 1, 8.5, True),        # A steep roof
+    ('hangar', 3, 25., True),          # Leko7
+    ('church', 1, 19., True),
     ('shed', None, 2., True),
     ('shed', 1, 2., True),
 ])
@@ -304,6 +308,31 @@ def test_a_height_on_the_map_must_fit_the_registered_storeys_and_the_use(use, fl
     record([f], registered((floors, None)), dict(bw1=height))
     assert (f.get('height_m') == height) == kept
     assert (building_height(f) == height) == kept
+
+
+def test_a_raised_home_keeps_the_height_of_its_top():
+    f = unmeasured(building='apartments', min_height='12.5')
+    record([f], registered((1, None)), dict(bw1=15.85))
+    assert building_height(f) == 15.85
+
+
+def test_a_broad_home_keeps_the_height_of_its_highest_part():
+    # bw638603120 has seven storeys, but floor area for three.
+    f = unmeasured(building='apartments', floors=7)
+    record([f], registered((7, 600)), dict(bw1=28.))
+    assert (f.get('floors'), building_height(f)) == (4, 28.)
+
+
+def test_a_roof_that_makes_up_most_of_the_height_counts_by_half(tmp_path):
+    pytest.importorskip('osmium')
+    houses = [(56, 56), (25, 23), (43, 2.35), (4.7, 3), (25, None)]
+    ways = ''.join(f'<way id="{n}"><tag k="building" v="yes"/><tag k="height" v="{h}"/>'
+                   + (f'<tag k="roof:height" v="{r} m"/>' if r else '') + '</way>'
+                   for n, (h, r) in enumerate(houses, 1))
+    source = tmp_path/'map.osm'
+    source.write_text(f'<osm version="0.6">{ways}</osm>')
+    # Keilaniemen Portti slopes to the ground and Myyrmäki-halli is an arch. The others stay.
+    assert mapped_heights(source) == dict(bw1=28., bw2=13.5, bw3=43., bw4=4.7, bw5=25.)
 
 
 def test_surveyed_and_client_fitted_buildings_keep_their_height():
